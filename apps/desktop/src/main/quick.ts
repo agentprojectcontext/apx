@@ -142,8 +142,9 @@ export function createQuick(opts: {
     clearTimeout(pending);
     pending = undefined;
     pressedVisible = undefined;
-    win?.destroy();
+    const previous = win;
     win = undefined;
+    if (previous && !previous.isDestroyed()) previous.destroy();
     clearTimeout(dismiss);
     unreadCount = 0;
     updateBadge();
