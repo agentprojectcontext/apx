@@ -496,6 +496,7 @@ app.whenReady().then(() => {
     isOwnWindow: (sender) =>
       sender === panel.webContents || popout.isPanel(sender) || quick.isQuick(sender) || artifactWindows.owns(sender),
     disconnected: () => {
+      quick.disconnect();
       hostFiles.connect(false);
       computer.cancelPointer();
       updater.connect(undefined);

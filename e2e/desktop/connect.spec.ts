@@ -77,7 +77,19 @@ async function question(page: Page): Promise<Page> {
 async function windowAt(app: ElectronApplication, test: (url: string) => boolean): Promise<Page> {
   // Quick chat preloads the core too; it must not satisfy a main-panel navigation.
   const matching = () => app.windows().find((p) => !p.isClosed() && !p.url().includes("quick=1") && test(p.url()));
-  await expect.poll(() => Boolean(matching()), { timeout: 20_000 }).toBe(true);
+  try {
+    await expect.poll(() => Boolean(matching()), { timeout: 20_000 }).toBe(true);
+  } catch (error) {
+    const windows = await app.evaluate(({ webContents }) =>
+      webContents.getAllWebContents().map((contents) => ({
+        id: contents.id,
+        url: contents.getURL(),
+        loading: contents.isLoadingMainFrame(),
+        crashed: contents.isCrashed(),
+      })),
+    );
+    throw new Error(`Window navigation did not finish: ${JSON.stringify(windows)}`, { cause: error });
+  }
   return matching() as Page;
 }
 
@@ -538,6 +550,32 @@ test("a panel that reloads while its SSH server restarts waits for it instead of
     await client.serverUp();
     const back = await windowAt(app, (u) => u.startsWith(client.panelUrl));
     await expect(back.locator("#root > *").first()).toBeVisible();
+  } finally {
+    await client.close();
+  }
+});
+
+test("changing connection retires its preloaded quick chat", async () => {
+  const client = await sshClient("quick-change");
+  try {
+    await client.serverUp();
+    const app = await client.launch();
+    const panel = await windowAt(app, (url) => url.startsWith(client.panelUrl));
+    await expect(panel.locator("#root > *").first()).toBeVisible();
+    const quick = () => app.windows().find((page) => !page.isClosed() && page.url().includes("quick=1"));
+    await expect.poll(() => Boolean(quick())).toBe(true);
+    const previous = quick() as Page;
+    await changeConnection(app);
+    await expect.poll(() => previous.isClosed()).toBe(true);
+    const chooser = await question(await windowAt(app, (url) => url.startsWith("apx-app://")));
+    await chooser.locator("#pick-client").click();
+    await chooser.getByRole("radio", { name: "SSH" }).click();
+    await chooser.locator("#ssh").fill("ops@box");
+    await chooser.locator("#client-go").click();
+    const connected = await windowAt(app, (url) => url.startsWith(client.panelUrl));
+    await expect(connected.locator("#root > *").first()).toBeVisible();
+    await expect.poll(() => Boolean(quick())).toBe(true);
+    expect(quick()).not.toBe(previous);
   } finally {
     await client.close();
   }

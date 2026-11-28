@@ -28,6 +28,7 @@ export function createQuick(opts: {
 }) {
   let win: BrowserWindow | undefined;
   let tray: Tray | undefined;
+  let connected = false;
   let shortcut: string | undefined;
   let pending: ReturnType<typeof setTimeout> | undefined;
   let dismiss: ReturnType<typeof setTimeout> | undefined;
@@ -120,6 +121,10 @@ export function createQuick(opts: {
   }
 
   function toggle(fromTray: boolean, target = placement(fromTray)): void {
+    if (!connected) {
+      opts.openMain();
+      return;
+    }
     clearTimeout(dismiss);
     const w = window();
     if (w.isVisible()) {
@@ -132,8 +137,26 @@ export function createQuick(opts: {
     w.focus();
   }
 
+  function disconnect(): void {
+    connected = false;
+    clearTimeout(pending);
+    pending = undefined;
+    pressedVisible = undefined;
+    win?.destroy();
+    win = undefined;
+    clearTimeout(dismiss);
+    unreadCount = 0;
+    updateBadge();
+  }
+
   return {
+    disconnect,
     start(): void {
+      connected = true;
+      if (tray) {
+        window();
+        return;
+      }
       tray = new Tray(trayImage());
       updateBadge();
       if (process.platform === "darwin") nativeTheme.on("updated", updateBadge);
@@ -246,11 +269,11 @@ export function createQuick(opts: {
       return Boolean(win && !win.isDestroyed() && sender === win.webContents);
     },
     stop(): void {
-      clearTimeout(pending);
-      clearTimeout(dismiss);
+      disconnect();
       globalShortcut.unregisterAll();
       nativeTheme.off("updated", updateBadge);
       tray?.destroy();
+      tray = undefined;
     },
   };
 }
