@@ -85,6 +85,7 @@ function ConnectedApp() {
         }).call("system.ping", {});
       } catch (error) {
         if (error instanceof ApxError && error.code === "unauthorized") {
+          nativeVoice.forget();
           await forgetCarCore();
           await clearCreds();
           setCreds(null);

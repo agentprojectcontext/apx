@@ -1,6 +1,6 @@
 // The super-agent's button in the middle of the bottom bar: a tap calls it when calls work; otherwise holding it records
 // a voice note for it, letting go sends the note and sliding away drops it.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type GestureResponderEvent, Text, View } from "react-native";
 import { useAttachments } from "../chat/useAttachments";
 import { useVoiceNote } from "../chat/useVoiceNote";
@@ -51,7 +51,18 @@ export function RobyButton({
   const [goingTo, setGoingTo] = useState<string>();
   const files = useAttachments(client, goingTo);
   const voice = useVoiceNote({ client, threadId: goingTo, upload: files.upload });
-  const pressed = useRef({ x: 0, y: 0, at: 0, released: false });
+  const pressed = useRef({ x: 0, y: 0, at: 0, released: true, mode });
+  const currentMode = useRef(mode);
+  currentMode.current = mode;
+  if (pressed.current.mode !== mode) pressed.current.released = true;
+  useEffect(() => {
+    if (pressed.current.mode === mode) return;
+    if (now.current === "on" || now.current === "cancelling") {
+      void voice.cancel();
+      now.current = "off";
+      setShown("off");
+    }
+  }, [mode, voice.cancel]);
   const label = mode === "call" ? t("voiceCall", { name: agent.name }) : t("robyHold", { name: agent.name });
 
   const send = async () => {
@@ -77,21 +88,23 @@ export function RobyButton({
     // A note still being sent takes no new one.
     if (now.current !== "off") return;
     const { pageX, pageY } = event.nativeEvent;
-    pressed.current = { x: pageX, y: pageY, at: Date.now(), released: false };
+    pressed.current = { x: pageX, y: pageY, at: Date.now(), released: false, mode };
     if (mode === "call") return;
     going.current = target();
     setGoingTo(going.current?.id);
     setRecording("starting");
-    void voice.start().then((started) => {
-      if (!started) return setRecording("off");
-      // Let go before the microphone was ready: what it took is dropped like a tap.
-      if (pressed.current.released) {
-        void voice.cancel();
-        setRecording("off");
-        return;
-      }
-      setRecording("on");
-    });
+    void voice
+      .start(() => pressed.current.released || pressed.current.mode !== currentMode.current)
+      .then((started) => {
+        if (!started) return setRecording("off");
+        // Let go before the microphone was ready: what it took is dropped like a tap.
+        if (pressed.current.released) {
+          void voice.cancel();
+          setRecording("off");
+          return;
+        }
+        setRecording("on");
+      });
   };
   const move = (event: GestureResponderEvent) => {
     if (mode === "call" || (now.current !== "on" && now.current !== "cancelling")) return;
@@ -100,7 +113,7 @@ export function RobyButton({
     setRecording(far ? "cancelling" : "on");
   };
   const release = () => {
-    if (now.current === "sending") return;
+    if (now.current === "sending" || pressed.current.released || pressed.current.mode !== mode) return;
     pressed.current.released = true;
     if (mode === "call") return call();
     const tap = Date.now() - pressed.current.at < TAP_MS;

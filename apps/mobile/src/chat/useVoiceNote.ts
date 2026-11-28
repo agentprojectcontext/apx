@@ -32,18 +32,27 @@ export function useVoiceNote({
   const status = useAudioRecorderState(recorder, 250);
   const [state, setState] = useState<"idle" | "recording" | "transcribing">("idle");
   /** False when the microphone was refused: nothing records. */
-  const start = useCallback(async (): Promise<boolean> => {
-    const permission = await requestRecordingPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert(t("voiceNote"), t("micDenied"));
-      return false;
-    }
-    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-    await recorder.prepareToRecordAsync();
-    recorder.record();
-    setState("recording");
-    return true;
-  }, [recorder]);
+  const start = useCallback(
+    async (cancelled: () => boolean = () => false): Promise<boolean> => {
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert(t("voiceNote"), t("micDenied"));
+        return false;
+      }
+      if (cancelled()) return false;
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      if (!cancelled()) await recorder.prepareToRecordAsync();
+      if (cancelled()) {
+        await recorder.stop().catch(() => undefined);
+        await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+        return false;
+      }
+      recorder.record();
+      setState("recording");
+      return true;
+    },
+    [recorder],
+  );
   /** The uploaded audio and what was heard in it; nothing when the recording or its upload failed. */
   const stop = useCallback(async (): Promise<{ audio: string; words?: string } | undefined> => {
     await recorder.stop();
