@@ -34,6 +34,37 @@ export type OldFilesOptions = {
 type Candidate = AgedMedia & { held: boolean };
 type JobLog = { abs: string; bytes: number; at: number };
 
+function isHeld(m: AgedMedia, held: Set<string>, quoted: Set<string>): boolean {
+  const name = path
+    .basename(m.path)
+    .replace(/\.[^.]*$/, "")
+    .toLowerCase();
+  return held.has(m.id) || quoted.has(m.id.toLowerCase()) || quoted.has(name);
+}
+
+/** Deletes a file and the date folders it leaves empty, never a root itself. */
+function unlink(abs: string, roots: string[]): number | undefined {
+  let bytes: number;
+  try {
+    const st = fs.lstatSync(abs);
+    if (!st.isFile()) return undefined;
+    bytes = st.blocks !== undefined && st.blocks > 0 ? st.blocks * 512 : st.size;
+    fs.unlinkSync(abs);
+  } catch (e) {
+    // Already gone: its row can go too.
+    return (e as NodeJS.ErrnoException).code === "ENOENT" ? 0 : undefined;
+  }
+  for (let dir = path.dirname(abs); roots.some((r) => isInside(r, dir) && !samePath(r, dir)); ) {
+    try {
+      fs.rmdirSync(dir);
+    } catch {
+      break;
+    }
+    dir = path.dirname(dir);
+  }
+  return bytes;
+}
+
 export function createOldFiles(o: OldFilesOptions) {
   const limits = o.limits ?? LIMITS;
   const clock = limits.now ?? Date.now;
@@ -63,13 +94,7 @@ export function createOldFiles(o: OldFilesOptions) {
       await breathe();
       for (const id of o.store.documents(part.map((m) => m.id))) held.add(id);
     }
-    return aged.map((m) => {
-      const name = path
-        .basename(m.path)
-        .replace(/\.[^.]*$/, "")
-        .toLowerCase();
-      return { ...m, held: held.has(m.id) || quoted.has(m.id.toLowerCase()) || quoted.has(name) };
-    });
+    return aged.map((m) => ({ ...m, held: isHeld(m, held, quoted) }));
   }
 
   /** When each command ended, null while it runs; read a page at a time. */
@@ -102,29 +127,6 @@ export function createOldFiles(o: OldFilesOptions) {
   }
 
   const cutoff = (days: OldAge, now: number) => now - days * DAY;
-
-  /** Deletes a file and the date folders it leaves empty, never a root itself. */
-  function unlink(abs: string, roots: string[]): number | undefined {
-    let bytes: number;
-    try {
-      const st = fs.lstatSync(abs);
-      if (!st.isFile()) return undefined;
-      bytes = st.blocks !== undefined && st.blocks > 0 ? st.blocks * 512 : st.size;
-      fs.unlinkSync(abs);
-    } catch (e) {
-      // Already gone: its row can go too.
-      return (e as NodeJS.ErrnoException).code === "ENOENT" ? 0 : undefined;
-    }
-    for (let dir = path.dirname(abs); roots.some((r) => isInside(r, dir) && !samePath(r, dir)); ) {
-      try {
-        fs.rmdirSync(dir);
-      } catch {
-        break;
-      }
-      dir = path.dirname(dir);
-    }
-    return bytes;
-  }
 
   return {
     /** What each age would free now. */
@@ -163,8 +165,13 @@ export function createOldFiles(o: OldFilesOptions) {
         const at = new Date(now).toISOString();
         for (const part of slices((await files(before)).filter((m) => !m.held))) {
           await breathe();
+          // Refresh live references after yielding; nothing can interleave through unlink and forget.
+          const held = o.store.held();
+          const quoted = o.store.quoted();
+          for (const id of o.store.documents(part.map((m) => m.id))) held.add(id);
           const gone: string[] = [];
           for (const m of part) {
+            if (isHeld(m, held, quoted)) continue;
             // A date folder that is a link out of the home is never followed.
             if (!insideReal(o.home, m.path)) continue;
             const bytes = unlink(m.path, roots);

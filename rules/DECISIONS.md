@@ -6891,7 +6891,9 @@ The owner wants to free them by age while chats and tasks keep what matters.
   outside those folders are not offered.
 - **What stays.** A file a task holds (snapshot or draft), a sticker, a file in a pinned chat, a document a message
   opens, and any file whose id or file name an artifact's HTML, a memory note, or a project's notes, context or
-  description quotes. The count shows how many stay and their size.
+  description quotes. The count shows how many stay and their size. Each removal slice rereads live references
+  after its last yield, then removes files and updates messages without yielding again. A task attachment, pin,
+  document or quoted reference added after counting therefore protects its file before that slice removes it.
 - **Commands.** A running command's output is never removed; a finished one goes by when it ended (its row's
   `ended_at`), an output whose row is gone by its file's time. The job row, and the tool result in the chat, stay.
   **Free up space** no longer removes commands' output after 30 days: it would have made the 30-day choice empty and

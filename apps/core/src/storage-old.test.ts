@@ -170,3 +170,78 @@ test("through the protocol: counting and removing by age, and models with what t
     ["ggml-base.bin"],
   );
 });
+
+test("a reference created between removal slices protects the remaining files", async () => {
+  const { store } = env.core;
+  const chat = store.threads.create({ kind: "loose", title: "Live cleanup references", agent_ids: ["superagent"] });
+  const media = store.tx(() =>
+    Array.from({ length: 401 }, (_, index) =>
+      file(`media/uploads/2026-01-01/slice-${index}.txt`, chat.id, "text/plain"),
+    ),
+  );
+  let protectedBetweenSlices = false;
+  const old = createOldFiles({
+    home: env.home,
+    store: {
+      ...store.mediaAging,
+      forget: (ids, at) => {
+        store.mediaAging.forget(ids, at);
+        if (!protectedBetweenSlices && media.some((m) => fs.existsSync(m.path))) {
+          store.threads.arrange(chat.id, { pinned: true });
+          protectedBetweenSlices = true;
+        }
+      },
+    },
+    limits: { maxEntries: 10_000, deadlineMs: 60_000, now: () => Date.now() + 100 * DAY },
+  });
+  const removed = await old.clear({ days: 90, files: true, jobs: false });
+  assert.ok(protectedBetweenSlices, "the pin was saved with files still awaiting removal");
+  assert.ok(removed.files > 0 && removed.files < media.length);
+  const kept = media.filter((m) => fs.existsSync(m.path));
+  assert.ok(kept.length > 0);
+  for (const m of kept) assert.ok(store.media.get(m.id));
+});
+
+for (const protection of ["pinned chat", "memory note"] as const) {
+  test(`a ${protection} created after the cleanup snapshot keeps its file`, async () => {
+    const { store } = env.core;
+    const chat = store.threads.create({ kind: "loose", title: "Concurrent reference", agent_ids: ["superagent"] });
+    const media = file(`media/uploads/2026-01-01/${protection.replaceAll(" ", "-")}.txt`, chat.id, "text/plain");
+    const message = store.messages.add({
+      thread_id: chat.id,
+      author: { kind: "user" },
+      parts: [{ type: "file", media_id: media.id, mime: media.mime, name: "reference.txt", bytes: media.bytes }],
+      quiet: true,
+    });
+    let protectedAfterSnapshot = false;
+    const protect = () => {
+      if (protectedAfterSnapshot) return;
+      protectedAfterSnapshot = true;
+      if (protection === "pinned chat") store.threads.arrange(chat.id, { pinned: true });
+      else store.memories.add({ scope: "global", text: `Keep ${media.id}`, source: "owner" });
+    };
+    const old = createOldFiles({
+      home: env.home,
+      store: {
+        ...store.mediaAging,
+        held: () => {
+          const snapshot = store.mediaAging.held();
+          if (protection === "pinned chat") protect();
+          return snapshot;
+        },
+        quoted: () => {
+          const snapshot = store.mediaAging.quoted();
+          if (protection === "memory note") protect();
+          return snapshot;
+        },
+      },
+      limits: { maxEntries: 10_000, deadlineMs: 60_000, now: () => Date.now() + 100 * DAY },
+    });
+    await old.clear({ days: 90, files: true, jobs: false });
+    assert.ok(protectedAfterSnapshot);
+    assert.ok(fs.existsSync(media.path), "a new live reference prevents removing its file");
+    assert.ok(store.media.get(media.id), "the referenced media row stays");
+    const kept = store.messages.list(chat.id).find((m) => m.id === message.id)?.parts[0];
+    assert.ok(kept && !("removed_at" in kept && kept.removed_at));
+  });
+}
