@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// The --e2e coverage run as CI splits it (unit, panel in six, desktop), every part at once on this machine, then merged
-// into coverage/all like CI's coverage-report: `pnpm verify` in the remote runner's box (rules/TESTING.md#remote-runner).
+// Run CI's unit, panel and desktop coverage parts on one machine, then merge them into coverage/all.
+// This is `pnpm verify` in the remote runner's box (rules/TESTING.md#remote-runner).
 //   node scripts/coverage-parallel.ts             # builds once, runs the parts side by side (4 at a time), merges
 //   APX_COVERAGE_JOBS=8 node scripts/coverage-parallel.ts   # more or fewer at a time
 // Each part's output goes to coverage/all/logs/<part>.log; a failing part's last lines are shown.
@@ -10,13 +10,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RunTimers } from "../apps/core/src/engine/engine.ts";
 import { stopTree } from "../apps/core/src/processes.ts";
+import { WEB_SHARDS } from "./coverage-e2e.ts";
 
 export type Part = { name: string; args: string[] };
 
 /** The same parts as verify.yml's coverage matrix, the longest first. */
 export const PARTS: Part[] = [
   { name: "unit", args: ["--part=unit"] },
-  ...[1, 2, 3, 4, 5, 6].map((i) => ({ name: `web-${i}-of-6`, args: ["--part=web", `--shard=${i}/6`] })),
+  ...WEB_SHARDS.map((shard) => ({
+    name: `web-${shard.replace("/", "-of-")}`,
+    args: ["--part=web", `--shard=${shard}`],
+  })),
   { name: "desktop", args: ["--part=desktop"] },
 ];
 
@@ -31,9 +35,8 @@ export const BUILDS: string[][] = [
 ];
 
 /**
- * Parts running at once. All eight together start six sandbox cores, six Chromiums and the unit run in the same second,
- * and the setup each panel part replays first then misses its 30 s budget; four (unit, capped to a few files at once,
- * and three panel parts) keep each part near its speed alone. `APX_COVERAGE_JOBS` changes it.
+ * Bound concurrent parts so the unit run and the browser setup projects do not saturate the runner.
+ * `APX_COVERAGE_JOBS` changes the concurrency, not the number of shards.
  */
 export const JOBS = 4;
 
@@ -79,7 +82,7 @@ const defaultAfter: RunTimers["after"] = (ms, callback) => {
   return () => clearTimeout(timer);
 };
 
-/** Builds, runs every part at once, merges; resolves true when anything failed. */
+/** Builds, runs the parts in bounded lanes, and merges; resolves true when anything failed. */
 export async function runTogether(o: TogetherOptions): Promise<boolean> {
   const now = o.now ?? Date.now;
   const after = o.after ?? defaultAfter;

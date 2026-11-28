@@ -74,7 +74,11 @@ type SuiteOptions = {
   results?: string;
 };
 
-/** Local coverage uses the same six complete Playwright shards as CI, without raising per-command deadlines. */
+// Smaller shards leave room for startup, test retries and teardown within the same command deadline.
+const WEB_SHARD_COUNT = 8;
+export const WEB_SHARDS = Array.from({ length: WEB_SHARD_COUNT }, (_, i) => `${i + 1}/${WEB_SHARD_COUNT}`);
+
+/** Local coverage uses the same complete Playwright shards as CI. */
 export async function runE2ESuites(which: Suites, options: SuiteOptions): Promise<boolean> {
   const platform = options.platform ?? process.platform;
   const env = options.env ?? process.env;
@@ -96,7 +100,7 @@ export async function runE2ESuites(which: Suites, options: SuiteOptions): Promis
   options.snapshot(path.join(options.root, "packages/ui/dist"));
   let failed = false;
   if (which.web) {
-    const shards = typeof which.web === "string" ? [which.web] : ["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"];
+    const shards = typeof which.web === "string" ? [which.web] : WEB_SHARDS;
     for (const shard of shards) {
       if (!(await run(pnpm, ["exec", "playwright", "test", "--project", "chromium", `--shard=${shard}`, ...output])))
         failed = true;

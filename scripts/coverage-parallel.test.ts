@@ -69,7 +69,7 @@ test("builds once, runs every CI part with no more than the limit at a time, the
     const parts = fake.calls.filter((c) => c.args.includes("--together"));
     assert.deepEqual(
       parts.map((c) => c.args.filter((a) => a.startsWith("--part") || a.startsWith("--shard"))),
-      [["--part=unit"], ...[1, 2, 3, 4, 5, 6].map((i) => ["--part=web", `--shard=${i}/6`]), ["--part=desktop"]],
+      [["--part=unit"], ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => ["--part=web", `--shard=${i}/8`]), ["--part=desktop"]],
     );
     assert.ok(parts.every((c) => c.args.includes("--e2e") && c.log?.endsWith(".log")));
     assert.equal(new Set(parts.map((c) => c.log)).size, PARTS.length, "each part writes a log of its own");
@@ -79,12 +79,7 @@ test("builds once, runs every CI part with no more than the limit at a time, the
     );
     assert.equal(parts.find((c) => c.args.includes("--part=unit"))?.env.TEST_TIME_SCALE, "2");
     assert.equal(parts.find((c) => c.args.includes("--part=desktop"))?.env.TEST_TIME_SCALE, undefined);
-    assert.deepEqual(commands.at(-1)?.slice(1), [
-      "scripts/test-coverage.ts",
-      "--e2e",
-      "--merge",
-      `--expect-parts=${PARTS.length}`,
-    ]);
+    assert.deepEqual(commands.at(-1)?.slice(1), ["scripts/test-coverage.ts", "--e2e", "--merge", "--expect-parts=10"]);
   } finally {
     await dir.remove();
   }
@@ -109,16 +104,16 @@ test("a failed build runs no part against stale output", async () => {
 test("one failing part keeps the run red, shows its log's last lines and still merges the rest", async () => {
   const dir = tempDir("coverage-parallel-");
   try {
-    const fake = fakeStart({ fail: (c) => c.args.includes("--shard=3/6") });
+    const fake = fakeStart({ fail: (c) => c.args.includes("--shard=3/8") });
     const lines: string[] = [];
     assert.equal(
       await runTogether({ root: dir.path, env: {}, start: fake.start, print: (l) => lines.push(l), staggerMs: 0 }),
       true,
     );
     const out = lines.join("\n");
-    assert.match(out, /✗ web-3-of-6/);
-    assert.match(out, /output of .*--shard=3\/6/);
-    assert.match(out, /Full output: coverage[/\\]all[/\\]logs[/\\]web-3-of-6\.log/);
+    assert.match(out, /✗ web-3-of-8/);
+    assert.match(out, /output of .*--shard=3\/8/);
+    assert.match(out, /Full output: coverage[/\\]all[/\\]logs[/\\]web-3-of-8\.log/);
     assert.ok(fake.calls.at(-1)?.args.includes("--merge"));
   } finally {
     await dir.remove();
@@ -144,12 +139,12 @@ test("a part that outlives its limit is stopped and fails the run", async () => 
     });
     await waitFor(() => fake.waiting.length === 2, "both parts started");
     for (const finish of fake.waiting.splice(1)) finish();
-    await waitFor(() => lines.some((l) => l.startsWith("✓ web-1-of-6")), "the quick part ended");
+    await waitFor(() => lines.some((l) => l.startsWith("✓ web-1-of-8")), "the quick part ended");
     timers.tick(1000);
     assert.equal(await run, true);
     assert.deepEqual(fake.stopped, ["scripts/test-coverage.ts --e2e --part=unit --together"]);
     assert.match(lines.join("\n"), /✗ unit .*out of time/);
-    assert.match(lines.join("\n"), /✓ web-1-of-6/);
+    assert.match(lines.join("\n"), /✓ web-1-of-8/);
   } finally {
     await dir.remove();
   }
