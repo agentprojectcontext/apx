@@ -73,7 +73,12 @@ for (const [width, scope, language] of [
       await page.setViewportSize({ width, height: 900 });
       await open(page, `#thread=${thread}`);
       await page.getByRole("textbox", { name: /Escribile|Message/ }).fill("evaluate browser three times");
+      const sent = page.waitForResponse(
+        (response) =>
+          response.url().endsWith("/rpc/threads.send") && response.request().postDataJSON()?.thread === thread,
+      );
       await page.keyboard.press("Enter");
+      expect((await sent).ok()).toBe(true);
       const card = page.locator(".inputcard.is-pending");
       const once = card.getByRole("button", { name: spanish ? "Aceptar una vez" : "Approve once", exact: true });
       try {
