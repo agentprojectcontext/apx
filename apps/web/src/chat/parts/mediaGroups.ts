@@ -11,8 +11,24 @@ export type MediaBlock =
   | { kind: "part"; part: Part; index: number };
 
 const isImage = (p: Part): p is ImageLike =>
-  p.type === "image" ? Boolean(p.media_id || p.url) : p.type === "file" && !p.document && p.mime.startsWith("image/");
-const isVideo = (p: Part): p is VideoPart => p.type === "file" && !p.document && p.mime.startsWith("video/");
+  p.type === "image"
+    ? Boolean((p.media_id && !p.removed_at) || p.url)
+    : p.type === "file" && !p.document && !p.removed_at && p.mime.startsWith("image/");
+const isVideo = (p: Part): p is VideoPart =>
+  p.type === "file" && !p.document && !p.removed_at && p.mime.startsWith("video/");
+
+/** A picture whose file was removed to free space, as the file chip that says so. */
+export function removedImage(p: Extract<Part, { type: "image" }>): VideoPart | undefined {
+  if (!p.removed_at || !p.media_id) return undefined;
+  return {
+    type: "file",
+    media_id: p.media_id,
+    mime: p.mime ?? "image/*",
+    name: p.alt,
+    bytes: 0,
+    removed_at: p.removed_at,
+  };
+}
 
 /** `skip`: parts shown elsewhere (tool calls fold into their own group), which do not split a run of media. */
 export function mediaBlocks(parts: readonly Part[], skip: (p: Part) => boolean = () => false): MediaBlock[] {
@@ -31,12 +47,17 @@ export function mediaBlocks(parts: readonly Part[], skip: (p: Part) => boolean =
   return out;
 }
 
-/** Voice notes and the files that are not pictures or videos (those show as media blocks), shown in a bubble. */
+/**
+ * Voice notes and the files that are not pictures or videos (those show as media blocks), shown in a bubble; a
+ * picture or video whose file was removed shows here too, as a chip that says so.
+ */
 export function bubbleFiles(parts: readonly Part[]): Array<Extract<Part, { type: "file" | "audio" }>> {
-  return parts.filter(
-    (p): p is Extract<Part, { type: "file" | "audio" }> =>
-      p.type === "audio" || (p.type === "file" && (Boolean(p.document) || !/^(image|video)\//.test(p.mime))),
-  );
+  return parts.flatMap((p): Array<Extract<Part, { type: "file" | "audio" }>> => {
+    if (p.type === "audio") return [p];
+    if (p.type === "image") return removedImage(p) ? [removedImage(p) as VideoPart] : [];
+    if (p.type !== "file") return [];
+    return p.document || p.removed_at || !/^(image|video)\//.test(p.mime) ? [p] : [];
+  });
 }
 
 /**

@@ -25,10 +25,13 @@ const signedIn = (store: Store, id: string) => Boolean(store.settings.get(`googl
 
 /** A store this big that cannot give space back is worth one compaction. */
 const BIG_STORE_BYTES = 500 * 1024 * 1024;
+/** Chat files this old are worth one look at Settings › Storage › Remove old files. */
+const OLD_FILES_DAYS = 90;
 
 export const newsFacts = (store: Store, o: { hermes?: boolean; storeSize?: StoreSize } = {}): NewsFacts => ({
   hermes: o.hermes ?? false,
   bigStore: o.storeSize !== undefined && !o.storeSize.incremental && o.storeSize.bytes >= BIG_STORE_BYTES,
+  oldFiles: store.mediaAging.anyOlderThan(new Date(Date.now() - OLD_FILES_DAYS * 86_400_000).toISOString()),
   artifacts: store.surfaces.list().length,
   desktop: store.devices.list().some((d) => d.platform === "desktop"),
   devices: store.devices.list().length,

@@ -340,6 +340,9 @@
 .filechip__size {
   color: var(--apx-fg-subtle);
 }
+.filechip.is-removed {
+  border-style: dashed;
+}
 
 /* What fills the context: by kind, what is left, then compact or see what the chat spent. */
 .ctxcard__pop {

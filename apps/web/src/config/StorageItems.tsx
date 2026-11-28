@@ -1,4 +1,4 @@
-import type { StorageBackup, StorageComputer } from "@apx/protocol";
+import type { StorageBackup, StorageComputer, StorageModel } from "@apx/protocol";
 import { Button, Dialog, Skeleton } from "@apx/ui";
 import { useCallback, useEffect, useState } from "react";
 import { dayLabel, shortWhen } from "../common/format.ts";
@@ -73,6 +73,7 @@ function useList<T>(load: () => Promise<T[]>) {
 
 const loadComputers = async () => (await client.call("storage.computers.list", {})).computers;
 const loadBackups = async () => (await client.call("storage.backups.list", {})).backups;
+const loadModels = async () => (await client.call("storage.models.list", {})).models;
 
 /** Each of the agents' computers: its size, whether it is on, and a delete once it is off. */
 export function ComputerItems({ onFreed }: { onFreed: () => void }) {
@@ -188,6 +189,54 @@ export function BackupItems({ onFreed }: { onFreed: () => void }) {
             >
               {t("storage.delete")}
             </Button>
+          </li>
+        ))}
+      </ul>
+      {dialog}
+    </>
+  );
+}
+
+/** Each downloaded model: what it is for, its size, and a delete when nothing uses it (it is downloaded again). */
+export function ModelItems({ onFreed }: { onFreed: () => void }) {
+  const t = useT();
+  const { items, error, reload } = useList(loadModels);
+  const { ask, dialog } = useDelete(reload, onFreed);
+  const name = (m: StorageModel) =>
+    m.purpose === "transcription" ? t("storage.models.transcription", { name: m.name }) : m.name;
+  if (error && !items) return <p className="usage__error">{t("storage.unavailable", { error })}</p>;
+  if (!items) return <Skeleton height={48} shape="block" />;
+  if (!items.length) return <p className="usage__note">{t("storage.models.empty")}</p>;
+  return (
+    <>
+      <ul className="storage-items" data-testid="storage-models">
+        {items.map((m) => (
+          <li key={m.id} className="storage-items__row">
+            <div className="storage-items__text">
+              <span className="storage-items__name">{name(m)}</span>
+              <span className="storage-items__meta">
+                {m.in_use && <span className="usage__state is-on">{t("storage.models.inUse")}</span>}
+                {human(m.bytes)}
+              </span>
+              <span className="usage__note">{t(m.in_use ? "storage.models.inUseHint" : "storage.models.again")}</span>
+            </div>
+            {!m.in_use && (
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-label={`${t("storage.delete")}: ${name(m)}`}
+                onClick={() =>
+                  ask({
+                    title: t("storage.models.confirmTitle", { name: name(m) }),
+                    body: t("storage.models.confirmBody", { size: human(m.bytes) }),
+                    done: "storage.models.deleted",
+                    run: () => client.call("storage.models.delete", { id: m.id }),
+                  })
+                }
+              >
+                {t("storage.delete")}
+              </Button>
+            )}
           </li>
         ))}
       </ul>

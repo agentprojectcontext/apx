@@ -181,6 +181,8 @@ const KnownPart = z.discriminatedUnion("type", [
       /** The tool call that generated this picture, scoped to its run, including across split messages. */
       tool_call_id: () => z.string().optional(),
       alt: () => z.string().default(""),
+      /** Its file was removed from this computer to free space (Settings › Storage): the message stays. */
+      removed_at: () => z.string().optional(),
     }),
   ),
   /** Recorded or synthesized speech; the bytes come from media.get. */
@@ -190,6 +192,7 @@ const KnownPart = z.discriminatedUnion("type", [
       media_id: () => Id,
       mime: () => z.string(),
       transcript: () => z.string().optional(),
+      removed_at: () => z.string().optional(),
     }),
   ),
   /** A file from either participant; document snapshots also open in the side panel. */
@@ -200,6 +203,7 @@ const KnownPart = z.discriminatedUnion("type", [
       name: () => z.string(),
       mime: () => z.string(),
       bytes: () => z.number().int(),
+      removed_at: () => z.string().optional(),
       document: () =>
         z
           .object(

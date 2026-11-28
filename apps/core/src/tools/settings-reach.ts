@@ -113,6 +113,10 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
     "an agents' computer and all it holds go only when the owner deletes it (DECISIONS.md#d-185)",
   "storage.backups.delete":
     "a backup copy of the owner's data goes only when the owner deletes it (DECISIONS.md#d-185)",
+  "storage.old.clear":
+    "received files and command output go only when the owner picks an age and sees what it frees (DECISIONS.md#d-291)",
+  "storage.models.delete":
+    "a downloaded model goes only when the owner deletes it in Settings › Storage (DECISIONS.md#d-291)",
   "instance.import":
     "bringing a whole setup in replaces agents, Flows and settings; the owner looks at its preview first (DECISIONS.md#d-192)",
   "desktop.set": MACHINE,

@@ -10,7 +10,7 @@ export const esStorage: Record<keyof typeof enStorage, string> = {
   "storage.partial": "Como mínimo: había demasiado para contarlo todo.",
   "storage.free": "Liberar espacio",
   "storage.freeHint":
-    "Borra la caché y los registros viejos que APX vuelve a crear cuando los necesita. Tus chats, memoria, archivos, proyectos y copias de seguridad quedan.",
+    "Borra la caché y los registros viejos que APX vuelve a crear cuando los necesita. Tus chats, memoria, archivos, proyectos, salidas de comandos y copias de seguridad quedan.",
   "storage.freeCta": "Liberar {size}",
   "storage.nothing": "No hay nada para liberar",
   "storage.freed": "Se liberaron {size}.",
@@ -39,6 +39,35 @@ export const esStorage: Record<keyof typeof enStorage, string> = {
   "storage.backups.confirmBody":
     "Esta copia de tus chats, memoria y tareas se borra para siempre, y se liberan {size}. Lo que APX tiene ahora queda como está.",
   "storage.backups.deleted": "Copia borrada. Se liberaron {size}.",
+  "storage.old.title": "Borrar archivos viejos",
+  "storage.old.hint":
+    "Archivos recibidos o enviados en chats, y lo que imprimieron los comandos terminados. Los chats y las tareas quedan, y sus mensajes dicen que el archivo se borró.",
+  "storage.old.age": "Más viejos que",
+  "storage.old.days": "{n} días",
+  "storage.old.files": "Archivos en chats: {size} ({n})",
+  "storage.old.filesHint":
+    "Fotos, notas de voz y documentos. Lo que usa un chat fijado, una tarea, una nota, un artefacto o un proyecto queda.",
+  "storage.old.filesKept":
+    "Quedan {n} ({size}) porque los usa un chat fijado, una tarea, una nota, un artefacto o un proyecto.",
+  "storage.old.filesNone": "Archivos en chats: ninguno tan viejo",
+  "storage.old.jobsNone": "Salida de comandos: ninguna tan vieja",
+  "storage.old.jobs": "Salida de comandos: {size} ({n})",
+  "storage.old.jobsHint":
+    "Lo que imprimieron los comandos terminados. Qué hizo cada uno y cómo terminó queda en su chat.",
+  "storage.old.cta": "Borrar {size}",
+  "storage.old.remove": "Borrar",
+  "storage.old.confirmTitle": "¿Borrar lo que tiene más de {n} días?",
+  "storage.old.confirmFiles": "Se borran para siempre {n} archivos de chats ({size}).",
+  "storage.old.confirmJobs": "Se borra para siempre la salida de {n} comandos terminados ({size}).",
+  "storage.old.confirmStays": "Tus chats y tareas quedan, y cada mensaje dice que su archivo se borró.",
+  "storage.models.transcription": "Transcripción de voz ({name})",
+  "storage.models.inUse": "En uso",
+  "storage.models.inUseHint": "Tus notas de voz se pasan a texto con este modelo.",
+  "storage.models.again": "Si lo borrás y lo necesitás después, se descarga de nuevo.",
+  "storage.models.empty": "No hay modelos descargados.",
+  "storage.models.confirmTitle": "¿Borrar {name}?",
+  "storage.models.confirmBody": "Se liberan {size}. Si lo elegís de nuevo en Voz, se descarga otra vez.",
+  "storage.models.deleted": "Modelo borrado. Se liberaron {size}.",
   "storage.compact.title": "Achicar el archivo de chats",
   "storage.compact.hint":
     "La salida vieja de comandos y archivos que tus agentes ya no leen queda como una nota corta, y el archivo devuelve el espacio. Antes se guarda una copia en Copias de seguridad.",

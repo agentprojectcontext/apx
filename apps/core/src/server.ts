@@ -147,6 +147,7 @@ import { syncRuntimeSkills } from "./skills/runtimes.ts";
 import { skillsFor } from "./skills/skills.ts";
 import { createStorage, type StorageOptions } from "./storage.ts";
 import { createStorageItems } from "./storage-items.ts";
+import { createOldFiles } from "./storage-old.ts";
 import { createTelemetry } from "./telemetry.ts";
 import { countUsage } from "./telemetry-counts.ts";
 import { type TelemetrySink, telemetrySink } from "./telemetry-sink.ts";
@@ -437,6 +438,11 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   const storageItems = createStorageItems({
     home: config.home,
     changed: storage.changed,
+    modelsInUse: () =>
+      store.settings
+        .read("services")
+        .filter((s) => s.enabled && s.model)
+        .map((s) => s.model as string),
     ...(vmLifecycle
       ? {
           computer: {
@@ -1023,6 +1029,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       storage: {
         ...storage,
         items: storageItems,
+        old: createOldFiles({ home: config.home, store: store.mediaAging, changed: storage.changed }),
         compact: async () => {
           const backups = path.join(config.home, "backups");
           fs.mkdirSync(backups, { recursive: true });

@@ -16,6 +16,26 @@ import { useMediaUrl } from "./useMediaUrl.ts";
  * PDF, text), an open button; audio also plays inline. Pictures and videos have their own grid and carousel.
  */
 export function FilePart({ part }: { part: Extract<Part, { type: "file" }> }) {
+  return part.removed_at ? <RemovedFile name={part.name} /> : <KeptFile part={part} />;
+}
+
+/** A file whose bytes were removed from this computer to free space: its name stays, and it says so. */
+export function RemovedFile({ name }: { name: string }) {
+  const t = useT();
+  return (
+    <div className="filechip is-removed">
+      <span className="filechip__icon">
+        <Icons.Archive size={16} />
+      </span>
+      <span className="filechip__info">
+        <span className="filechip__name">{name}</span>
+        <span className="filechip__size">{t("file.removed")}</span>
+      </span>
+    </div>
+  );
+}
+
+function KeptFile({ part }: { part: Extract<Part, { type: "file" }> }) {
   const t = useT();
   const thread = useNav((s) => s.threadId);
   const [busy, setBusy] = useState(false);

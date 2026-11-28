@@ -45,7 +45,7 @@ import { chipFold, isChip } from "./parts/chips.ts";
 import { FilePart } from "./parts/FilePart.tsx";
 import { imageGenerationBlocks } from "./parts/imageGeneration.ts";
 import { AudioPart } from "./parts/lazyAudio.tsx";
-import type { MediaBlock } from "./parts/mediaGroups.ts";
+import { type MediaBlock, removedImage } from "./parts/mediaGroups.ts";
 import { PlanPart } from "./parts/PlanPart.tsx";
 import { ToolGroup } from "./parts/ToolGroup.tsx";
 import { planLast } from "./planLast.ts";
@@ -353,9 +353,11 @@ function renderCard(p: Part, agent: Agent | undefined, message: Msg, ended: bool
           <BrowserPart part={p} agent={agent} threadId={message.thread_id} />
         </Suspense>
       );
-    case "image":
+    case "image": {
       // One with a source is in its message's picture grid; one without has nothing to show.
-      return null;
+      const removed = removedImage(p);
+      return removed ? <FilePart part={removed} /> : null;
+    }
     case "file":
       return <FilePart part={p} />;
     case "audio":

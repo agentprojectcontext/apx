@@ -161,6 +161,7 @@ export const esChat: Partial<Record<MessageKey, string>> = {
   "md.writing": "Generando…",
   "md.diagram": "Diagrama",
   "md.diagramFailed": "No se pudo dibujar este diagrama: se muestra su código.",
+  "file.removed": "Se borró para liberar espacio",
   "file.download": "Descargar",
   "file.unavailable": "No se pudo abrir este archivo. Descargalo para verlo.",
   "file.open": "Abrir",

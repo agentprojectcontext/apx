@@ -9,7 +9,7 @@ export const enStorage = {
   "storage.partial": "At least this much: there was too much to count it all.",
   "storage.free": "Free up space",
   "storage.freeHint":
-    "Removes caches and old logs that APX makes again when it needs them. Your chats, memory, files, projects and backups stay.",
+    "Removes caches and old logs that APX makes again when it needs them. Your chats, memory, files, projects, commands' output and backups stay.",
   "storage.freeCta": "Free up {size}",
   "storage.nothing": "Nothing to free up",
   "storage.freed": "Freed {size}.",
@@ -38,6 +38,34 @@ export const enStorage = {
   "storage.backups.confirmBody":
     "This copy of your chats, memory and tasks is deleted for good, and {size} are freed. What APX has now stays as it is.",
   "storage.backups.deleted": "Backup deleted. Freed {size}.",
+  "storage.old.title": "Remove old files",
+  "storage.old.hint":
+    "Files received or sent in chats, and what finished commands printed. Chats and tasks stay, and their messages say the file was removed.",
+  "storage.old.age": "Older than",
+  "storage.old.days": "{n} days",
+  "storage.old.files": "Files in chats: {size} ({n})",
+  "storage.old.filesHint":
+    "Photos, voice notes and documents. What a pinned chat, a task, a note, an artifact or a project uses stays.",
+  "storage.old.filesKept":
+    "{n} stay ({size}) because a pinned chat, a task, a note, an artifact or a project uses them.",
+  "storage.old.filesNone": "Files in chats: none this old",
+  "storage.old.jobsNone": "Commands' output: none this old",
+  "storage.old.jobs": "Commands' output: {size} ({n})",
+  "storage.old.jobsHint": "What finished commands printed. What each one did and how it ended stay in its chat.",
+  "storage.old.cta": "Remove {size}",
+  "storage.old.remove": "Remove",
+  "storage.old.confirmTitle": "Remove what is older than {n} days?",
+  "storage.old.confirmFiles": "{n} files in chats ({size}) are deleted for good.",
+  "storage.old.confirmJobs": "The output of {n} finished commands ({size}) is deleted for good.",
+  "storage.old.confirmStays": "Your chats and tasks stay, and each message says its file was removed.",
+  "storage.models.transcription": "Voice transcription ({name})",
+  "storage.models.inUse": "In use",
+  "storage.models.inUseHint": "Your voice notes are written out with it.",
+  "storage.models.again": "If you delete it and need it later, it is downloaded again.",
+  "storage.models.empty": "There are no downloaded models.",
+  "storage.models.confirmTitle": "Delete {name}?",
+  "storage.models.confirmBody": "{size} are freed. If you choose it again in Voice, it is downloaded again.",
+  "storage.models.deleted": "Model deleted. Freed {size}.",
   "storage.compact.title": "Shrink the chats' file",
   "storage.compact.hint":
     "Old command and file output your agents no longer read is kept as a short note, and the file gives the space back. A copy is saved in Backups first.",

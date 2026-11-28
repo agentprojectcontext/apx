@@ -159,6 +159,7 @@ export const enChat = {
   "md.writing": "Writing…",
   "md.diagram": "Diagram",
   "md.diagramFailed": "This diagram could not be drawn, so its code is shown.",
+  "file.removed": "Removed to free up space",
   "file.download": "Download",
   "file.unavailable": "This file could not be opened. Download it instead.",
   "file.open": "Open",

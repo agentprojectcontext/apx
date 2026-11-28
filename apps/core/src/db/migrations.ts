@@ -1529,4 +1529,6 @@ export const MIGRATIONS: readonly string[] = [
   DROP INDEX IF EXISTS runs_trimmed;
   CREATE INDEX runs_retention ON runs(state, trimmed, ended_at, id, thread_id) WHERE ended_at IS NOT NULL;
   `,
+  // The owner's cleanup by age reads chat files by when they arrived (DECISIONS.md#d-291).
+  `CREATE INDEX media_created ON media(created_at);`,
 ];
