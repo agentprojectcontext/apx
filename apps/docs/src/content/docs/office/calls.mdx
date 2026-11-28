@@ -26,7 +26,8 @@ with its switch, the model it uses and the folder its models are kept in:
   light voice (about 3 GB), which keeps it quick with everything else open; from 16 GB you can pick **Full** under
   **Quality** (about 6 GB), which sounds more natural. You can follow the download there, or turn the voice off.
 - It runs with [uv](https://docs.astral.sh/uv/). When this Mac has none, APX downloads it into its own folder, so an
-  install from the app's installer needs no terminal.
+  install from the app's installer needs no terminal. Its Python packages (about 1.3 GB) are kept once, in
+  `~/.apx/v2/voice-env`, and installed again only when a new version of APX needs others.
 - To transcribe without APX speaking, **Install** in APX's row under **Hear** downloads only what hears (about 0.6 GB
   for the light voice), without the speaking voice.
 - With less than 8 GB of memory, or on another computer, APX's voice does not run: use a voice service of your own

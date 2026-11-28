@@ -142,7 +142,8 @@ import { createPush } from "./services/push.ts";
 import { createServices } from "./services/registry.ts";
 import { mediaData } from "./services/uploads.ts";
 import { createUv } from "./services/uv.ts";
-import { createVoiceEngine } from "./services/voice-engine.ts";
+import { createVoiceEngine, ENGINE, REMOTE } from "./services/voice-engine.ts";
+import { sweepVoiceEnvs, uvCacheDir } from "./services/voice-env.ts";
 import { createSignIn } from "./sign-in.ts";
 import { syncRuntimeSkills } from "./skills/runtimes.ts";
 import { skillsFor } from "./skills/skills.ts";
@@ -530,12 +531,13 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   });
   const upkeep = createUpkeep({ store, llm, log });
   const aside = createAside({ store, llm });
+  const uvProgram = createUv({ dir: path.join(config.home, "bin"), log });
   const voiceEngine = createVoiceEngine({
     log,
     home: config.home,
     owner: () => ownerIdentity(store).name,
     quality: () => store.settings.read("voice").quality ?? "auto",
-    uvProgram: createUv({ dir: path.join(config.home, "bin"), log }),
+    uvProgram,
   });
   const services = createServices({
     voice: voiceEngine,
@@ -1089,6 +1091,17 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   flows.kick();
   updates.start();
   telemetry.start();
+  // The core that looks after this machine's voice removes the voice environments nothing uses (DECISIONS.md#d-290).
+  if (config.voice.auto) {
+    const uv = uvProgram.now();
+    void (async () =>
+      sweepVoiceEnvs({
+        home: config.home,
+        log,
+        scripts: [ENGINE, REMOTE],
+        uvCache: uv && (await uvCacheDir(uv)),
+      }))().catch((err) => log.warn({ err: errorMessage(err) }, "voice environments not swept"));
+  }
   const idleTrim = createIdleTrim();
   idleTrim.start();
   // The owner's skills get their vectors now, so the first message does not wait for them.
