@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { ownerIdentity, saveOwnerIdentity } from "../domain/owner.ts";
+import { createLog } from "../log.ts";
 import { callHandlers } from "../rpc/calls.ts";
 import { callLineIndex, callName } from "../services/call-lines.ts";
-import { greetingLine } from "../services/greetings.ts";
-import { manualTimers, waitFor } from "../testkit/platform.ts";
+import { createGreetings, greetingLine } from "../services/greetings.ts";
+import { manualTimers, tempDir, waitFor } from "../testkit/platform.ts";
 import { createCalls, type ToEngine } from "./calls.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
@@ -111,6 +112,8 @@ test("consecutive calls use the chosen nickname and persist separate localized g
         assert.ok(hellos.has(call.setup.greeting));
         assert.ok(byes.has(call.setup.farewell));
       }
+      calls.hear(call.thread, { type: "said", text: call.setup.greeting });
+      calls.hear(call.thread, { type: "said", text: call.setup.farewell });
       calls.end(call.thread);
     }
     saveOwnerIdentity(store, { call_me: "  " });
@@ -125,6 +128,77 @@ test("consecutive calls use the chosen nickname and persist separate localized g
   } finally {
     saveOwnerIdentity(store, before);
   }
+});
+
+test("two consecutive prepared requests get the next recording and advance only the preplayed opening", async () => {
+  const dir = tempDir("apx-prepared-call-");
+  const store = env.core.store;
+  const calls = callsAt({ t: 0 });
+  let enabled = true;
+  const greetings = createGreetings({
+    dir: dir.path,
+    enabled: () => enabled,
+    voice: () => ({ locale: "en-US", gender: "female", owner: callName(store), engine: "native" }),
+    index: (mode, locale) => callLineIndex(store, "hello", mode, locale),
+    record: async (text) => Buffer.from(text),
+    log: createLog("test", true),
+  });
+  try {
+    let previous: string | undefined;
+    for (let i = 0; i < 2; i++) {
+      // This is the confirmation both wake clients make immediately before playback.
+      const prepared = await waitFor(() => {
+        const answer = greetings.get("quick");
+        return answer.pcm ? answer : undefined;
+      }, "the selected prepared opening");
+      if (previous) assert.notEqual(prepared.key, previous);
+      const byeIndex = callLineIndex(store, "bye", "quick", "en-US");
+      const call = calls.redeem(calls.start({ voice: "female", locale: "en-US", mode: "quick", greeted: true }).ticket);
+      assert.equal(call.setup.greeting, prepared.text);
+      assert.equal(call.setup.greeted, "1");
+      assert.notEqual(greetings.get("quick").key, prepared.key);
+      assert.equal(callLineIndex(store, "bye", "quick", "en-US"), byeIndex);
+      // Ending before the engine loads must not undo a greeting the device already played.
+      calls.end(call.thread);
+      previous = prepared.key;
+    }
+  } finally {
+    enabled = false;
+    greetings.refresh();
+    await dir.remove();
+  }
+});
+
+test("failed starts and manual hangups do not consume unspoken salutations", () => {
+  const calls = callsAt({ t: 0 });
+  const start = () => calls.redeem(calls.start({ voice: "female", locale: "es" }).ticket);
+  const first = start();
+  calls.hear(first.thread, { type: "said", text: first.setup.greeting });
+  calls.hear(first.thread, { type: "said", text: first.setup.farewell });
+  calls.end(first.thread);
+  let unspoken: ReturnType<typeof start> | undefined;
+  for (let i = 0; i < 3; i++) {
+    const failed = start();
+    assert.notEqual(failed.setup.greeting, first.setup.greeting);
+    assert.notEqual(failed.setup.farewell, first.setup.farewell);
+    if (unspoken) {
+      assert.equal(failed.setup.greeting, unspoken.setup.greeting);
+      assert.equal(failed.setup.farewell, unspoken.setup.farewell);
+    }
+    unspoken = failed;
+    calls.end(failed.thread);
+  }
+  const after = start();
+  assert.equal(after.setup.greeting, unspoken?.setup.greeting);
+  assert.equal(after.setup.farewell, unspoken?.setup.farewell);
+  calls.hear(after.thread, { type: "said", text: after.setup.greeting });
+  // A repeated frame must not advance the same line twice.
+  calls.hear(after.thread, { type: "said", text: after.setup.greeting });
+  calls.end(after.thread);
+  const next = start();
+  assert.notEqual(next.setup.greeting, after.setup.greeting);
+  assert.equal(next.setup.farewell, after.setup.farewell);
+  calls.end(next.thread);
 });
 
 test("what the owner says and what the voice answers are written in the call, one message per turn", () => {

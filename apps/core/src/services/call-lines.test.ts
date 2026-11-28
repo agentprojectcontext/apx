@@ -11,14 +11,14 @@ import { greetingLine } from "./greetings.ts";
 
 test("all call languages have three distinct, named or anonymous opening and closing lines", () => {
   for (const locale of ["es-AR", "es", "en-US"] as const) {
-    for (const name of ["", "Little star"]) {
+    for (const name of ["", "Little star", "A$&B", "A$`B", "A$'B", "A$$B"]) {
       for (const mode of ["quick", "call"] as const) {
         const hello = [0, 1, 2].map((i) => greetingLine(mode, locale, name, i));
         const bye = [0, 1, 2].map((i) => callLine("bye", locale, name, i));
         assert.equal(new Set(hello).size, 3);
         assert.equal(new Set(bye).size, 3);
         for (const text of [...hello, ...bye]) {
-          assert.equal(text.includes("Little star"), Boolean(name));
+          if (name) assert.ok(text.includes(name));
           assert.doesNotMatch(text, /undefined|\{n\}|,\s*[?.]/);
         }
       }

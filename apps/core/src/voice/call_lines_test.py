@@ -47,6 +47,54 @@ class CallLines(unittest.IsolatedAsyncioTestCase):
         self.assertIn('exactly "Dale, Little star, hablamos."', call.system["content"])
         self.assertNotIn("two-word goodbye", call.system["content"])
 
+    async def test_goodbyes_and_leaving_use_the_selected_closing_without_a_model(self):
+        for heard in ("chau", "bye", "tengo que cortar", "me tengo que ir", "adiós", "eso es todo"):
+            with self.subTest(heard=heard):
+                call = self.call()
+                call.reply = AsyncMock()
+                words = concurrent.futures.Future()
+                words.set_result((heard, None))
+                await call.answer([words])
+                call.say.assert_awaited_once_with("Dale, Little star, hablamos.")
+                call.hang_up.assert_awaited_once_with("goodbye")
+                call.reply.assert_not_awaited()
+
+    async def test_selected_lines_reach_the_audio_socket(self):
+        call = self.call()
+        call.say = self.engine.Call.say.__get__(call)
+        call.ws.send_bytes = AsyncMock()
+        call.show = Mock()
+        await call.greet([b"opening audio"])
+        call.ws.send_bytes.assert_awaited_once_with(b"opening audio")
+        call.ws.send_bytes.reset_mock()
+        spoken = []
+
+        def speak(text, lang, voice, emit, stop):
+            spoken.append(text)
+            emit(b"closing audio")
+            done = concurrent.futures.Future()
+            done.set_result(None)
+            return done
+
+        self.engine.speech.mouth.speak = speak
+        words = concurrent.futures.Future()
+        words.set_result(("chau", None))
+        await call.answer([words])
+        self.assertEqual(spoken, ["Dale, Little star, hablamos."])
+        call.ws.send_bytes.assert_awaited_once_with(b"closing audio")
+        call.hang_up.assert_awaited_once_with("goodbye")
+
+    async def test_a_goodbye_word_inside_a_request_does_not_end_the_call(self):
+        for heard in ("no, chau todavía no", "decile chau a Acme", "bye, what about tomorrow?"):
+            with self.subTest(heard=heard):
+                call = self.call()
+                call.reply = AsyncMock()
+                words = concurrent.futures.Future()
+                words.set_result((heard, None))
+                await call.answer([words])
+                call.hang_up.assert_not_awaited()
+                call.reply.assert_awaited_once()
+
     async def test_preplayed_greeting_is_not_spoken_again(self):
         call = self.call(greeted="1")
         await call.greet([b"audio"])

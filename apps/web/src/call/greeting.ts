@@ -30,6 +30,14 @@ export function nextGreeting(
   return held?.key === answer.key ? { held, askIn: REFRESH_MS } : { held: undefined, askIn: RETRY_MS };
 }
 
+/** A wake must confirm its cached recording before playing it; a failed check cannot replay an old variant. */
+export function confirmedGreeting(
+  held: HeldGreeting | undefined,
+  answer: GreetingAnswer | undefined,
+): HeldGreeting | undefined {
+  return answer ? nextGreeting(held, answer).held : undefined;
+}
+
 /** When the microphone may be sent again, for a greeting of `durationS` that started playing at `startedAt` (ms). */
 export const echoUntil = (startedAt: number, durationS: number): number =>
   startedAt + Math.ceil(durationS * 1000) + ECHO_TAIL_MS;

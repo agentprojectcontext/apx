@@ -23,7 +23,7 @@ const lines: Record<Kind, Record<VoiceLocale, readonly [string, string, string]>
 
 export function callLine(kind: Kind, locale: VoiceLocale, owner: string, index = 0): string {
   const choices = lines[kind][locale];
-  return (choices[index % choices.length] ?? choices[0]).replace("{n}", owner ? `, ${owner.trim()}` : "");
+  return (choices[index % choices.length] ?? choices[0]).replace("{n}", () => (owner ? `, ${owner.trim()}` : ""));
 }
 
 /** A separate persisted cursor per language and mode; reads and cache refreshes never consume a line. */

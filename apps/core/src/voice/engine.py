@@ -69,9 +69,9 @@ QUIET_BEFORE_NEWS_S = 0.8
 TOLD_SENTENCES = 3
 
 from call_words import (  # noqa: E402
-    ACCENT, ACK, BYE_HEARD, DONE_BY, ECHO_S, END, FAILED, HANG_UP, HISTORY,
+    ACCENT, ACK, BYE_HEARD, DONE_BY, ECHO_S, END, FAILED, HISTORY,
     HOLD_ON, HOLD_ON_S, LEAVING, MARKUP, NOISE, PROMPT, QUICK, QUICK_BYE,
-    QUICK_CONFUSED, SENTENCE_END, SKIP, STT_HINT, TASK, TONGUE, WORD,
+    QUICK_CONFUSED, SENTENCE_END, SKIP, STT_HINT, TASK, TONGUE, WORD, closing_request,
 )
 
 speech: Speech | None = None
@@ -680,7 +680,7 @@ class Call:
         await self.send({"type": "partial", "text": ""})
         text, self.carry = " ".join(t for t in (self.carry, new) if t), ""
         # A quick request's goodbye is the core's to hear: it answers "heard" with "end".
-        if not self.quick and HANG_UP.match(text) and len(text.split()) <= 8:
+        if not self.quick and len(text.split()) <= 12 and closing_request(text, self.name):
             self.history.append({"role": "user", "content": text})
             await self.send({"type": "state", "state": "speaking"})
             await self.say(self.farewell)

@@ -15,6 +15,20 @@ HANG_UP = re.compile(r"^\W*(?:(?:bueno|listo|ok(?:ay)?|dale|gracias|perfecto|joy
                      r"no,? (?:nada|gracias)|ya est[aá]|est[aá])\W*)*(?:cort[aá]|colg[aá]|cortamos|cort[aá] nom[aá]s|"
                      r"nada m[aá]s|eso es todo|eso era todo|ya est[aá]|listo,? gracias|gracias,? listo|"
                      r"hang up|that'?s all|that'?s it|nothing else)(?:\W+(?:gracias|chau|thanks|bye))*\W*$", re.I)
+CLOSING = re.compile(
+    r"(?:(?:bueno|listo|ok|okay|dale|gracias|thanks|well|entonces)\s+)*"
+    r"(?:chau|chao|adiós|adios|hasta luego|nos vemos|bye|goodbye|see you|"
+    r"tengo que cortar|te corto|te dejo|me tengo que ir|i have to go|gotta go|talk to you later|talk later)"
+    r"(?:\s+(?:gracias|thanks|chau|bye|dale|ok|okay))*", re.I)
+
+
+def closing_request(text, name):
+    words = re.findall(r"\w+", text.lower())
+    names = set(re.findall(r"\w+", name.lower()))
+    rest = " ".join(word for word in words if word not in names)
+    return bool(HANG_UP.fullmatch(text) or CLOSING.fullmatch(rest))
+
+
 MARKUP = re.compile(r"[*_#`]+")
 WORD = re.compile(r"\w+")
 HISTORY = 60  # exchanges a call keeps for its model; the system prompt always goes

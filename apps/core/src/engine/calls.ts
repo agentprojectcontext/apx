@@ -99,6 +99,7 @@ type Live = {
   thinking: Map<number, AbortController>;
   /** A quick request's endings (DECISIONS.md#d-289). */
   quick?: QuickEnding;
+  salutations?: { hello: string; bye: string; locale: VoiceLocale; helloSpoken: boolean; byeSpoken: boolean };
 };
 
 export type CallTicket = {
@@ -110,6 +111,7 @@ export type CallTicket = {
   device?: string | undefined;
   /** The device played the greeting itself before the call began. */
   greeted?: boolean | undefined;
+  helloIndex?: number;
   until: number;
 };
 
@@ -325,8 +327,7 @@ export function createCalls(deps: {
         if (live !== l) return;
         log.info({ thread: l.thread, reason }, "quick request ending");
         for (const ac of l.thinking.values()) ac.abort();
-        if (reason === "goodbye")
-          line = callLine("bye", locale, callName(store), callLineIndex(store, "bye", "quick", locale, true));
+        if (reason === "goodbye" && l.salutations) line = l.salutations.bye;
         if (l.send) l.send({ type: "end", reason, text: line });
         else endLive(l.thread);
         timers.after(QUICK_END_GRACE_MS, () => {
@@ -403,7 +404,7 @@ export function createCalls(deps: {
         locale: p.locale,
         mode,
         ...(p.device ? { device: p.device } : {}),
-        ...(p.greeted ? { greeted: true } : {}),
+        ...(p.greeted ? { greeted: true, helloIndex: callLineIndex(store, "hello", mode, p.locale) } : {}),
         until: now() + TICKET_MS,
       });
       return { thread_id: thread.id, ticket, expires_in: TICKET_MS / 1000 };
@@ -430,6 +431,14 @@ export function createCalls(deps: {
       live = l;
       log.info({ thread: t.thread, agent: agent.id, mode: t.mode, device: t.device }, "call started");
       const owner = callName(store);
+      l.salutations = {
+        hello: greetingLine(t.mode, t.locale, owner, t.helloIndex ?? callLineIndex(store, "hello", t.mode, t.locale)),
+        bye: callLine("bye", t.locale, owner, callLineIndex(store, "bye", t.mode, t.locale)),
+        locale: t.locale,
+        helloSpoken: t.greeted === true,
+        byeSpoken: false,
+      };
+      if (t.greeted) callLineIndex(store, "hello", t.mode, t.locale, true);
       const ownerName = owner || "the owner";
       const isBoss = agent.kind === "secretary";
       return {
@@ -439,8 +448,8 @@ export function createCalls(deps: {
           locale: t.locale,
           mode: t.mode,
           owner,
-          greeting: greetingLine(t.mode, t.locale, owner, callLineIndex(store, "hello", t.mode, t.locale, true)),
-          farewell: callLine("bye", t.locale, owner, callLineIndex(store, "bye", t.mode, t.locale, t.mode === "call")),
+          greeting: l.salutations.hello,
+          farewell: l.salutations.bye,
           confused: QUICK_LINES[t.locale].confused,
           greeted: t.greeted ? ("1" as const) : ("" as const),
           agent: agent.name,
@@ -517,6 +526,19 @@ export function createCalls(deps: {
         const text = `${l.spoken} ${e.text}`.trim();
         setText(id, text);
         if (e.type === "said") {
+          const lines = l.salutations;
+          if (lines && e.text.trim()) {
+            for (const kind of ["hello", "bye"] as const) {
+              const spokenKey = kind === "hello" ? "helloSpoken" : "byeSpoken";
+              if (
+                !lines[spokenKey] &&
+                lines[kind].replace(/\s+/g, " ").startsWith(e.text.trim().replace(/\s+/g, " "))
+              ) {
+                callLineIndex(store, kind, l.mode, lines.locale, true);
+                lines[spokenKey] = true;
+              }
+            }
+          }
           l.spoken = text;
           preview(thread, e.text);
         }

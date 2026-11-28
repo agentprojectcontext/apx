@@ -145,9 +145,12 @@ class VoiceService : Service() {
         val r = core.call("voice.wake",
           JSONObject().put("data", Base64.encodeToString(clip, Base64.NO_WRAP)).put("mime", "audio/wav"), timeoutS = 30)
         Log.d(TAG, "wake check ${ms}ms: ${r.optBoolean("awake")}")
-        if (r.optBoolean("awake")) main.post {
-          starts.run(ticket) {
-            if (settings.wake && settings.paired()) startCall("quick", null, null, false, greet = true)
+        if (r.optBoolean("awake")) {
+          val prepared = Greeting.current(this, core)
+          main.post {
+            starts.run(ticket) {
+              if (settings.wake && settings.paired()) startCall("quick", null, null, false, greet = true, prepared = prepared)
+            }
           }
         }
       } catch (e: Exception) {
@@ -158,7 +161,7 @@ class VoiceService : Service() {
     }
   }
 
-  private fun startCall(mode: String, agent: String?, thread: String?, full: Boolean, greet: Boolean = false) {
+  private fun startCall(mode: String, agent: String?, thread: String?, full: Boolean, greet: Boolean = false, prepared: ByteArray? = null) {
     if (call != null) {
       show(full)
       return
@@ -177,7 +180,7 @@ class VoiceService : Service() {
       starts.run(ticket) {
         pending = null
         if (!settings.paired() || (greet && !settings.wake)) return@run
-        val greeting = if (greet) Greeting.load(this) else null
+        val greeting = if (greet) prepared else null
         callFromWake = greet
         call = CallSession(this, Core(settings.url, settings.token), mode, agent, thread, greeting) { reason ->
           main.post {
