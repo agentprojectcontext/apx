@@ -30,6 +30,8 @@ sus modelos:
 - Corre con [uv](https://docs.astral.sh/uv/). Si esta Mac no lo tiene, APX lo descarga en su propia carpeta, así que
   una instalación desde el instalador de la app no necesita terminal. Sus paquetes de Python (unos 1,3 GB) se guardan
   una sola vez, en `~/.apx/v2/voice-env`, y se instalan de nuevo solo cuando una versión nueva de APX necesita otros.
+  APX elimina automáticamente los entornos anteriores que ya no se usan solo de esa carpeta, no del caché compartido
+  de uv. Los entornos que versiones anteriores de APX dejaron en ese caché siguen ahí.
 - Para transcribir sin que APX hable, **Instalar** en la fila de APX debajo de **Escuchar** descarga solo lo que
   escucha (unos 0,6 GB con la voz liviana), sin la voz que habla.
 - Con menos de 8 GB de memoria, o en otra computadora, la voz de APX no corre: usá un servicio de voz tuyo en

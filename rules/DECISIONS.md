@@ -6862,11 +6862,11 @@ and 0.2 GB for `remote.py`, and nothing ever removed them: one Mac had 27 of the
   again. The voice and its download run with `<env>/bin/python <script>`, from whichever checkout. A change of
   declared packages gets a new environment; another core making the same one waits on its lock file.
 - **The core that looks after this machine's voice** (`voice.auto`, so no test or scratch core) sweeps at start:
-  APX's own environments other than the current ones, and the `engine-<hash>` / `remote-<hash>` environments
-  `uv run --script` left in uv's cache, but only those whose `pyvenv.cfg` names the voice's script and that hold its
-  packages, that no running process's command line uses, and that did not change in the last 30 minutes (one may
-  still be installing). Where processes cannot be listed nothing is removed. Never `uv cache clean`: other projects
-  run from that cache (qvox's `engine-mlx-*` among them).
+  only APX's own older environments under `<home>/voice-env`, excluding the current ones, those with an active
+  installation lock, and those a running process's command line uses. Where processes cannot be listed nothing is
+  removed. The shared uv cache is never swept automatically: script names, prompts and matching packages do not
+  prove APX ownership. Legacy `uv run --script` environments stay there, even if they appear to match APX's voice.
+  Never `uv cache clean`: other projects run from that cache.
 - uv still comes from D-236 when the Mac has none.
 
 Rejected: `UV_PROJECT_ENVIRONMENT` (projects only, not scripts); one fixed folder reinstalled in place (a core on

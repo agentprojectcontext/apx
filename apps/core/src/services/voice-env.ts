@@ -9,16 +9,9 @@ import type { Log } from "../log.ts";
 import { voiceProcessEnv } from "./voice-process-env.ts";
 
 const INSTALL_MS = 20 * 60_000;
-/** An environment of `uv run --script` changed this recently may still be installing: left alone. */
-const FRESH_MS = 30 * 60_000;
 /** Bumped to remake every environment even when no script changed what it declares. */
 const FORMAT = 1;
 const MARKER = "apx-env.json";
-/** The voice's scripts, and packages only their environments hold, so another project's `engine.py` is never one. */
-const SCRIPTS: Record<string, string[]> = {
-  engine: ["mlx_audio", "faster_whisper", "fastapi"],
-  remote: ["fastapi", "onnxruntime", "transformers", "uvicorn"],
-};
 const NAMED = /^(engine|remote)-[0-9a-f]{16}$/;
 
 type Run = typeof spawn;
@@ -170,14 +163,11 @@ export type SweepDeps = {
   log: Log;
   /** The voice's scripts as this core has them: their current environments stay. */
   scripts: string[];
-  /** uv's cache folder (`uv cache dir`), where `uv run --script` made an environment per script path. */
-  uvCache?: string | undefined;
   /** Every running process's command line; undefined where they cannot be listed, and then nothing is removed. */
   processes?: () => Promise<string[] | undefined>;
-  now?: () => number;
 };
 
-/** Removes the voice's environments no process uses: older ones of APX's own, and those `uv run --script` left. */
+/** Removes unused older environments only under APX's home; shared uv caches have no APX provenance. */
 export async function sweepVoiceEnvs(deps: SweepDeps): Promise<string[]> {
   const lines = await (deps.processes ?? listProcesses)();
   if (!lines) return [];
@@ -205,16 +195,6 @@ export async function sweepVoiceEnvs(deps: SweepDeps): Promise<string[]> {
     if (NAMED.test(name) && !keep.has(name) && !held(`${dir}.lock`) && !inUse(dir)) remove(dir);
   }
 
-  if (deps.uvCache) {
-    const cache = path.join(deps.uvCache, "environments-v2");
-    const now = (deps.now ?? Date.now)();
-    for (const name of entries(cache)) {
-      const dir = path.join(cache, name);
-      if (!NAMED.test(name) || !ours(dir, name.split("-")[0] as string)) continue;
-      if (now - changed(dir) < FRESH_MS || inUse(dir)) continue;
-      remove(dir);
-    }
-  }
   if (removed.length) deps.log.info({ removed }, "unused voice environments removed");
   return removed;
 }
@@ -227,54 +207,11 @@ const entries = (dir: string) => {
   }
 };
 
-/** Made by `uv run --script` for this voice script: its prompt names the script and it has the voice's packages. */
-function ours(dir: string, script: string): boolean {
-  const marks = SCRIPTS[script];
-  if (!marks) return false;
-  let cfg: string;
-  try {
-    cfg = fs.readFileSync(path.join(dir, "pyvenv.cfg"), "utf8");
-  } catch {
-    return false;
-  }
-  if (/^prompt\s*=\s*(.*)$/m.exec(cfg)?.[1]?.trim() !== `${script}.py`) return false;
-  const site = sitePackages(dir);
-  return Boolean(site) && marks.every((m) => fs.existsSync(path.join(site as string, m)));
-}
-
-function sitePackages(dir: string): string | undefined {
-  const win = path.join(dir, "Lib", "site-packages");
-  if (fs.existsSync(win)) return win;
-  const lib = path.join(dir, "lib");
-  const py = entries(lib).find((n) => n.startsWith("python"));
-  return py ? path.join(lib, py, "site-packages") : undefined;
-}
-
-/** When the environment last changed: its folder or its packages, which an install adds to as it goes. */
-function changed(dir: string): number {
-  let at = 0;
-  for (const p of [dir, sitePackages(dir)]) {
-    try {
-      if (p) at = Math.max(at, fs.statSync(p).mtimeMs);
-    } catch {}
-  }
-  return at;
-}
-
 function listProcesses(): Promise<string[] | undefined> {
   if (process.platform === "win32") return Promise.resolve(undefined);
   return new Promise((resolve) => {
     execFile("ps", ["-axww", "-o", "command="], { maxBuffer: 32 * 1024 * 1024, timeout: 10_000 }, (err, out) =>
       resolve(err ? undefined : out.split("\n")),
-    );
-  });
-}
-
-/** uv's cache folder, as uv itself reports it (it follows UV_CACHE_DIR and XDG_CACHE_HOME). */
-export function uvCacheDir(uv: string): Promise<string | undefined> {
-  return new Promise((resolve) => {
-    execFile(uv, ["cache", "dir"], { timeout: 10_000 }, (err, out) =>
-      resolve(err ? undefined : out.trim() || undefined),
     );
   });
 }

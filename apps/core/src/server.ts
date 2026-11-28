@@ -143,7 +143,7 @@ import { createServices } from "./services/registry.ts";
 import { mediaData } from "./services/uploads.ts";
 import { createUv } from "./services/uv.ts";
 import { createVoiceEngine, ENGINE, REMOTE } from "./services/voice-engine.ts";
-import { sweepVoiceEnvs, uvCacheDir } from "./services/voice-env.ts";
+import { sweepVoiceEnvs } from "./services/voice-env.ts";
 import { createSignIn } from "./sign-in.ts";
 import { syncRuntimeSkills } from "./skills/runtimes.ts";
 import { skillsFor } from "./skills/skills.ts";
@@ -1100,14 +1100,11 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   telemetry.start();
   // The core that looks after this machine's voice removes the voice environments nothing uses (DECISIONS.md#d-290).
   if (config.voice.auto) {
-    const uv = uvProgram.now();
-    void (async () =>
-      sweepVoiceEnvs({
-        home: config.home,
-        log,
-        scripts: [ENGINE, REMOTE],
-        uvCache: uv && (await uvCacheDir(uv)),
-      }))().catch((err) => log.warn({ err: errorMessage(err) }, "voice environments not swept"));
+    void sweepVoiceEnvs({
+      home: config.home,
+      log,
+      scripts: [ENGINE, REMOTE],
+    }).catch((err) => log.warn({ err: errorMessage(err) }, "voice environments not swept"));
   }
   const idleTrim = createIdleTrim();
   idleTrim.start();

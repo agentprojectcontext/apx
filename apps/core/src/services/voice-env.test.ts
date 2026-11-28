@@ -131,11 +131,17 @@ function uvEnv(cache: string, name: string, prompt: string, packages: string[], 
 const NOW = Date.parse("2026-11-28T12:00:00Z");
 const VOICE = ["mlx_audio", "faster_whisper", "fastapi", "numpy"];
 
-test("the sweep removes the voice's unused environments in uv's cache, never one in use, qvox's or another project's", async (t) => {
+test("the sweep leaves shared uv environments intact even with the exact same voice dependencies", async (t) => {
   const tmp = tempDir();
   t.after(() => tmp.remove());
   const home = path.join(tmp.path, "home");
   const cache = path.join(tmp.path, "uv-cache");
+  const previousCache = process.env.UV_CACHE_DIR;
+  process.env.UV_CACHE_DIR = cache;
+  t.after(() => {
+    if (previousCache === undefined) delete process.env.UV_CACHE_DIR;
+    else process.env.UV_CACHE_DIR = previousCache;
+  });
   const engine = engineAt(tmp.path, "apx");
   const stale = uvEnv(cache, "engine-8267d458346e2c4a", "engine.py", VOICE);
   const running = uvEnv(cache, "engine-bb569b2f6c9fd4a4", "engine.py", VOICE);
@@ -158,12 +164,17 @@ test("the sweep removes the voice's unused environments in uv's cache, never one
     home,
     log: quiet,
     scripts: [engine],
-    uvCache: cache,
     processes: async () => ps,
-    now: () => NOW,
   });
-  assert.deepEqual(removed.sort(), [stale, remote].sort());
-  for (const kept of [running, qvox, other, installing, server]) assert.ok(fs.existsSync(kept), kept);
+  assert.deepEqual(removed, []);
+  for (const kept of [stale, remote, running, qvox, other, installing, server]) {
+    assert.ok(fs.existsSync(kept), kept);
+  }
+  assert.equal(
+    fs.readFileSync(path.join(remote, "pyvenv.cfg"), "utf8"),
+    "home = /usr/bin\nversion_info = 3.12\nprompt = remote.py\n",
+    "another project's remote.py with all four matching packages is not APX provenance",
+  );
 });
 
 test("the sweep keeps APX's own environment and any one in use, and removes nothing when processes cannot be listed", async (t) => {
@@ -174,7 +185,9 @@ test("the sweep keeps APX's own environment and any one in use, and removes noth
   const current = voiceEnvDir(home, engine);
   const older = path.join(home, "voice-env", "engine-00000000000000aa");
   const busy = path.join(home, "voice-env", "engine-00000000000000bb");
-  for (const d of [current, older, busy]) fs.mkdirSync(path.join(d, "bin"), { recursive: true });
+  const installing = path.join(home, "voice-env", "remote-00000000000000cc");
+  for (const d of [current, older, busy, installing]) fs.mkdirSync(path.join(d, "bin"), { recursive: true });
+  fs.writeFileSync(`${installing}.lock`, String(process.pid));
   const cache = path.join(tmp.path, "uv-cache");
   const stale = uvEnv(cache, "engine-8267d458346e2c4a", "engine.py", VOICE);
 
@@ -182,7 +195,6 @@ test("the sweep keeps APX's own environment and any one in use, and removes noth
     home,
     log: quiet,
     scripts: [engine],
-    uvCache: cache,
     processes: async () => undefined,
   });
   assert.deepEqual(blind, []);
@@ -192,11 +204,11 @@ test("the sweep keeps APX's own environment and any one in use, and removes noth
     home,
     log: quiet,
     scripts: [engine],
-    uvCache: cache,
     processes: async () => [`${path.join(busy, "bin", "python")} ${engine} --port 5000`],
-    now: () => NOW,
   });
-  assert.deepEqual(removed.sort(), [older, stale].sort());
+  assert.deepEqual(removed, [older]);
+  assert.ok(fs.existsSync(stale), "legacy environments in the shared uv cache stay");
   assert.ok(fs.existsSync(current), "the environment this core runs the voice in stays");
   assert.ok(fs.existsSync(busy), "one another core still runs from stays");
+  assert.ok(fs.existsSync(installing), "one with an active installation lock stays");
 });
