@@ -55,7 +55,7 @@ export const esCar: Record<keyof typeof enCar, string> = {
   "car.phones": "Teléfonos",
   "car.phonesHint": "Cada teléfono activa los recados para sí mismo. Si apagás uno acá, deja de compartir sus viajes.",
   "car.phonesEmpty": "Activá los recados en APX en tu teléfono, en Ajustes › En el auto.",
-  "car.phonesEmptyTitle": "Todavía no hay teléfonos",
+  "car.phonesEmptyTitle": "Todavía no hay teléfonos que hayan usado Recados",
   "car.phoneDriving": "En un viaje ahora",
   "car.phoneEnabled": "Encendido",
   "car.phoneOffHere": "Lo apagaste desde acá. Volvé a encenderlo en el teléfono.",

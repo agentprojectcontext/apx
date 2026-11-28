@@ -47,6 +47,13 @@ for (const language of ["en", "es"] as const) {
           : "Enciende o apaga los recados en el camino en todos los teléfonos a la vez.",
       );
       await expect(dialog.getByText(language === "en" ? "Connected" : "Conectado", { exact: true })).toHaveCount(0);
+      await expect(
+        dialog.getByText(
+          language === "en" ? "No phones have used errands yet" : "Todavía no hay teléfonos que hayan usado Recados",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await page.screenshot({ path: info.outputPath("errands-empty.png") });
       await dialog
         .getByRole("button", { name: language === "en" ? "Manage trip location" : "Configurar ubicación de viajes" })
         .click();

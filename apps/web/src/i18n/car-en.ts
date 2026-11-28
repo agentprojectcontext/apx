@@ -54,7 +54,7 @@ export const enCar = {
   "car.phones": "Phones",
   "car.phonesHint": "Each phone turns errands on for itself. Turn one off here and it stops sharing its trips.",
   "car.phonesEmpty": "Turn on errands in APX on your phone, in Settings › In the car.",
-  "car.phonesEmptyTitle": "No phones yet",
+  "car.phonesEmptyTitle": "No phones have used errands yet",
   "car.phoneDriving": "On a trip now",
   "car.phoneEnabled": "On",
   "car.phoneOffHere": "Turned off from here. Turn it on again on the phone.",
