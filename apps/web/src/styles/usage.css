@@ -357,3 +357,14 @@
 .engine-usage-mini.is-danger .engine-usage-mini__bar > span {
   background: var(--apx-danger);
 }
+/* Removing old files: the age, what each kind frees, then one action. */
+.storage-old__choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0 12px;
+}
+.storage-old__action {
+  display: flex;
+  justify-content: flex-end;
+}

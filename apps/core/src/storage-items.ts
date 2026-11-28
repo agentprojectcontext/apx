@@ -1,9 +1,9 @@
 // The big things in Storage the owner deletes one by one: the agents' computers (the shared Lima VM, and test VMs
-// left under labs/) and the backup copies of the database. A delete names an id this module listed, never a path,
+// left under labs/), the backup copies of the database and downloaded models (DECISIONS.md#d-291). A delete names an id this module listed, never a path,
 // and is refused while a computer is on. See DECISIONS.md#d-185
 import fs from "node:fs";
 import path from "node:path";
-import type { StorageBackup, StorageComputer } from "@apx/protocol";
+import type { StorageBackup, StorageComputer, StorageModel } from "@apx/protocol";
 import { conflict, notFound } from "./errors.ts";
 import { insideReal, isInside } from "./paths.ts";
 import { sizeOf, type WalkLimits } from "./storage.ts";
@@ -28,6 +28,8 @@ export type StorageItemsOptions = {
   limits?: WalkLimits;
   /** Whether a process lives (a lab VM's host agent); tests pass one. */
   alive?: (pid: number) => boolean;
+  /** Model files a service uses now (absolute paths): those are not deleted here. */
+  modelsInUse?: () => string[];
 };
 
 const NAME = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}$/;
@@ -36,6 +38,9 @@ const ON = new Set(["running", "preparing", "stopping"]);
 const BACKUP = /^[^/\\]+\.(db|sqlite|sqlite3|bak)$/i;
 const COMPANIONS = ["-wal", "-shm", "-journal"];
 const LIMITS: WalkLimits = { maxEntries: 200_000, deadlineMs: 15_000 };
+/** whisper.cpp's model files, as local-whisper.ts names them. */
+const WHISPER = /^ggml-(.+)\.bin$/;
+const MODEL_FILE = /^[^/\\.][^/\\]{0,200}$/;
 
 function processAlive(pid: number): boolean {
   try {
@@ -162,7 +167,50 @@ export function createStorageItems(o: StorageItemsOptions) {
     return out.sort((a, b) => b.created_at.localeCompare(a.created_at));
   }
 
+  type ModelFile = StorageModel & { abs: string };
+  function models(): ModelFile[] {
+    const dir = path.join(o.home, "models");
+    if (!insideReal(o.home, "models")) return [];
+    let names: string[];
+    try {
+      names = fs.readdirSync(dir);
+    } catch {
+      return [];
+    }
+    const used = new Set((o.modelsInUse?.() ?? []).map((p) => path.resolve(p)));
+    const out: ModelFile[] = [];
+    for (const name of names) {
+      // A download still going (or cut) is the installer's.
+      if (!MODEL_FILE.test(name) || name.endsWith(".part")) continue;
+      const abs = path.join(dir, name);
+      const st = fs.lstatSync(abs, { throwIfNoEntry: false });
+      if (!st?.isFile()) continue;
+      const whisper = WHISPER.exec(name)?.[1];
+      out.push({
+        id: name,
+        purpose: whisper ? "transcription" : "other",
+        name: whisper ?? name,
+        bytes: st.size,
+        in_use: used.has(path.resolve(abs)),
+        created_at: new Date(st.mtimeMs).toISOString(),
+        abs,
+      });
+    }
+    return out.sort((a, b) => b.bytes - a.bytes);
+  }
+
   return {
+    listModels(): StorageModel[] {
+      return models().map(({ abs: _abs, ...m }) => m);
+    },
+    deleteModel(id: string): { freed_bytes: number } {
+      const m = models().find((x) => x.id === id);
+      if (!m) throw notFound("model");
+      if (m.in_use) throw conflict("voice notes use this model; choose another way to transcribe them first");
+      if (isInside(path.join(o.home, "models"), m.abs)) fs.rmSync(m.abs, { force: true });
+      o.changed?.();
+      return { freed_bytes: m.bytes };
+    },
     async listComputers(): Promise<StorageComputer[]> {
       return (await computers()).map(({ rel: _rel, ...c }) => c);
     },

@@ -47,7 +47,7 @@ export function areaOf(rel: string): StorageArea {
 /**
  * Whether clearing may remove this file: only what APX makes again by itself. Posters any time; a copy opened in an
  * app and image work after a day (it may still be open); rotated logs any time, other logs after 14 days but never
- * the live one; a command's output after 30 days.
+ * the live one. A command's output goes only by the owner's cleanup by age (storage-old.ts).
  */
 export function clearable(rel: string, mtimeMs: number, now: number): boolean {
   const parts = rel.split("/");
@@ -61,11 +61,10 @@ export function clearable(rel: string, mtimeMs: number, now: number): boolean {
     if (name === "core.log") return false;
     return /\.\d+$/.test(name) || age > 14 * DAY;
   }
-  if (parts.length === 2 && parts[0] === "jobs") return /\.log$/.test(parts[1] ?? "") && age > 30 * DAY;
   return false;
 }
 /** The folders clearing looks in: nothing outside them is ever read for removal. */
-const CLEAR_ROOTS = ["media/posters", "media/open", "codex-images", "logs", "jobs"];
+const CLEAR_ROOTS = ["media/posters", "media/open", "codex-images", "logs"];
 
 export type WalkLimits = {
   /** Entries read before the walk stops (marked partial). */
@@ -76,13 +75,13 @@ export type WalkLimits = {
 };
 const LIMITS: WalkLimits = { maxEntries: 400_000, deadlineMs: 30_000 };
 
-type FileSeen = { rel: string; abs: string; bytes: number; mtimeMs: number };
+export type FileSeen = { rel: string; abs: string; bytes: number; mtimeMs: number };
 
 /**
  * Every regular file under `root` (relative to `home`), with what it takes on disk (allocated blocks, so a sparse VM
  * image counts what it holds). Links are never followed or counted. Stops at the entry cap or the deadline.
  */
-async function walk(
+export async function walk(
   home: string,
   roots: string[],
   limits: WalkLimits,

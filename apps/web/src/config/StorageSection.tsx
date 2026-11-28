@@ -9,7 +9,8 @@ import { size } from "../data/usageModel.ts";
 import { usePack, useT } from "../i18n/index.ts";
 import { SectionHead } from "./SectionHead.tsx";
 import { StorageCompact } from "./StorageCompact.tsx";
-import { BackupItems, ComputerItems } from "./StorageItems.tsx";
+import { BackupItems, ComputerItems, ModelItems } from "./StorageItems.tsx";
+import { StorageOld } from "./StorageOld.tsx";
 
 const MB = 1048576;
 const human = (bytes: number) => (bytes > 0 && bytes < MB ? "< 1 MB" : size(bytes / MB));
@@ -144,7 +145,7 @@ function Storage() {
           {measured ? (
             <ul className="usage__list">
               {usage?.areas.map((a) => {
-                const each = a.id === "computers" || a.id === "backups" ? a.id : undefined;
+                const each = a.id === "computers" || a.id === "backups" || a.id === "models" ? a.id : undefined;
                 const name = t(`sysUsage.part.${a.id}`);
                 return (
                   <li key={a.id} className={each ? "usage__group" : undefined}>
@@ -169,6 +170,7 @@ function Storage() {
                     </div>
                     {each === "computers" && open.has(each) && <ComputerItems onFreed={freed} />}
                     {each === "backups" && open.has(each) && <BackupItems onFreed={freed} />}
+                    {each === "models" && open.has(each) && <ModelItems onFreed={freed} />}
                   </li>
                 );
               })}
@@ -195,6 +197,7 @@ function Storage() {
               : t("storage.nothing")}
         </Button>
       </SettingRow>
+      <StorageOld onDone={freed} />
       <StorageCompact onDone={freed} />
     </>
   );

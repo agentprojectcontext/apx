@@ -77,3 +77,33 @@ test("attachment placeholder text disappears only when real files are shown; nor
   );
   assert.equal(withoutFilesNote([], "[sticker: white bear]"), "[sticker: white bear]");
 });
+
+test("a picture or video whose file was removed leaves the grid and shows as a file chip in the bubble", () => {
+  const at = "2026-11-28T00:00:00.000Z";
+  const gonePhoto: Part = { type: "image", media_id: "i9", mime: "image/jpeg", alt: "storefront.jpg", removed_at: at };
+  const goneClip: Part = {
+    type: "file",
+    media_id: "v9",
+    name: "teaser.mp4",
+    mime: "video/mp4",
+    bytes: 9,
+    removed_at: at,
+  };
+  const blocks = mediaBlocks([image(1), gonePhoto, image(2), goneClip]);
+  assert.deepEqual(
+    blocks.map((b) => (b.kind === "part" ? b.part.type : `${b.kind}:${b.parts.length}`)),
+    ["images:1", "image", "images:1", "file"],
+  );
+  assert.deepEqual(
+    bubbleFiles([image(1), gonePhoto, goneClip]).map((p) => [
+      p.type,
+      p.media_id,
+      "name" in p ? p.name : "",
+      p.removed_at,
+    ]),
+    [
+      ["file", "i9", "storefront.jpg", at],
+      ["file", "v9", "teaser.mp4", at],
+    ],
+  );
+});

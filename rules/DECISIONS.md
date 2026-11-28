@@ -6873,3 +6873,36 @@ Rejected: `UV_PROJECT_ENVIRONMENT` (projects only, not scripts); one fixed folde
 another branch would replace packages under an engine that is running).
 
 Docs impact: updated office/calls in English and Spanish (where the packages live).
+
+<a id="d-291"></a>
+## D-291 — 2026-11-28 — Storage: removing old chat files and commands' output by an age the owner picks
+
+Amends [D-185](#d-185). On a full disk the owner's home held 4.6 GB of chat files (10,195, three quarters of them browser
+screenshots and tool output no message shows) and 52,000 commands' output files, and **Free up space** offered neither.
+The owner wants to free them by age while chats and tasks keep what matters.
+
+- **One choice, two kinds.** Settings › Storage › **Remove old files** takes 30, 90 or 180 days and two ticks: files in
+  chats (`media/uploads`, and `media/sent`, which are APX's copies of files an agent sent) and finished commands' output
+  (`jobs/<id>.log`). `storage.old` counts what each age frees and what stays, on request only (no periodic work,
+  D-171): media rows from the store, and the commands' folder by the same bounded walk as `storage.ts`, which never
+  follows a link. `storage.old.clear` is the owner's own (`settings-reach.ts`), with an idempotency key.
+- **Messages stay.** A removed file's row goes and every message part that showed it keeps its `media_id`, name and
+  type with `removed_at` set; the panel shows its name and "Removed to free up space". Files APX made (images, speech)
+  outside those folders are not offered.
+- **What stays.** A file a task holds (snapshot or draft), a sticker, a file in a pinned chat, a document a message
+  opens, and any file whose id or file name an artifact's HTML, a memory note, or a project's notes, context or
+  description quotes. The count shows how many stay and their size.
+- **Commands.** A running command's output is never removed; a finished one goes by when it ended (its row's
+  `ended_at`), an output whose row is gone by its file's time. The job row, and the tool result in the chat, stay.
+  **Free up space** no longer removes commands' output after 30 days: it would have made the 30-day choice empty and
+  removed output the owner did not choose to; it keeps to what APX rebuilds.
+- **Models.** `storage.models.list|delete` lists `models/` with what each file is for (whisper.cpp's `ggml-*.bin`:
+  voice transcription) and its size. The model a service uses now is not deleted (`conflict`); another one is, after
+  a confirmation that it is downloaded again if chosen. A `.part` download is the installer's. No bulk delete.
+- **Never a long block.** Counting and removing run in slices of 400 files (and pages of 1,000 commands) with a turn of
+  the event loop between them, each removal slice in its own transaction: on a copy of the owner's 2 GB store a warm
+  count blocks at most 19 ms. `media(created_at)` is indexed so the news fact and the count read only old rows.
+
+Rejected: keeping removed rows with a `removed_at` column (a migration, and every reader of media would have to skip
+them; the part already says it), the age on a timer (D-171), and counting by a walk of `media/uploads` (the rows know
+the time and what holds each file; a walk would not).

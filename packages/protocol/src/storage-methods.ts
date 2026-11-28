@@ -106,6 +106,44 @@ export const StoreCompaction = z.object(
 );
 export type StoreCompaction = z.infer<typeof StoreCompaction>;
 
+/** The ages the owner picks from for removing old things, in days. */
+export const OLD_AGES = [30, 90, 180] as const;
+export const OldAge = z.union([z.literal(30), z.literal(90), z.literal(180)]);
+export type OldAge = z.infer<typeof OldAge>;
+
+/** What removing things older than one age would free, as counted now. */
+export const OldAgeUsage = z.object(
+  schemaFields({
+    days: () => OldAge,
+    /** Files received or sent in chats: removed, their messages stay and say so. */
+    files: () => z.number(),
+    files_bytes: () => z.number(),
+    /** Old files that stay because a pinned chat, a task, a sticker, an artifact, a note or a project uses them. */
+    kept: () => z.number(),
+    kept_bytes: () => z.number(),
+    /** Output of finished commands; the job's row and the tool's result stay. */
+    jobs: () => z.number(),
+    jobs_bytes: () => z.number(),
+  }),
+);
+export type OldAgeUsage = z.infer<typeof OldAgeUsage>;
+
+/** A model file on this computer: what it is for, and whether something uses it now. */
+export const StorageModel = z.object(
+  schemaFields({
+    id: () => z.string(),
+    /** What it does, for the panel's words: transcribing voice notes. */
+    purpose: () => z.enum(["transcription", "other"]),
+    /** The model's own name (base, small, large-v3-turbo-q5_0) or the file's. */
+    name: () => z.string(),
+    bytes: () => z.number(),
+    /** Voice notes are transcribed with it now: it cannot be deleted here. */
+    in_use: () => z.boolean(),
+    created_at: () => z.string(),
+  }),
+);
+export type StorageModel = z.infer<typeof StorageModel>;
+
 const ItemId = z
   .object(
     schemaFields({
@@ -188,6 +226,59 @@ export const storageMethods = {
   }),
   /** Deletes a backup copy the list named. */
   "storage.backups.delete": deferMethod({
+    params: () => ItemId,
+    result: () => Freed,
+    effect: true,
+    access: "human",
+  }),
+  /** What removing received files and command output older than each age would free; counted on each call. */
+  "storage.old": deferMethod({
+    params: () => z.object({}).strict(),
+    result: () =>
+      z.object(
+        schemaFields({
+          ages: () => z.array(OldAgeUsage),
+          /** The count stopped at its cap: there may be more. */
+          partial: () => z.boolean().optional(),
+        }),
+      ),
+    effect: false,
+  }),
+  /**
+   * Removes received and sent files and finished commands' output older than `days`. Messages stay and show the file
+   * was removed; what a pinned chat, a task, a sticker, an artifact, a memory note or a project uses stays.
+   */
+  "storage.old.clear": deferMethod({
+    params: () =>
+      z
+        .object({
+          days: OldAge,
+          files: z.boolean(),
+          jobs: z.boolean(),
+        })
+        .strict(),
+    result: () =>
+      z.object(
+        schemaFields({
+          freed_bytes: () => z.number(),
+          files: () => z.number(),
+          jobs: () => z.number(),
+        }),
+      ),
+    effect: true,
+    access: "human",
+  }),
+  /** Model files APX downloaded (the voice transcription model), each with what it is for. */
+  "storage.models.list": deferMethod({
+    params: () => z.object({}).strict(),
+    result: () =>
+      z.object({
+        models: z.array(StorageModel),
+      }),
+    effect: false,
+  }),
+  /** Deletes a model the list named and nothing uses; it is downloaded again when it is set up again. */
+  "storage.models.delete": deferMethod({
     params: () => ItemId,
     result: () => Freed,
     effect: true,

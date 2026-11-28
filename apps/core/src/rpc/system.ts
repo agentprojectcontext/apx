@@ -5,6 +5,7 @@ import type { Identity } from "../identity.ts";
 import type { News } from "../news/news.ts";
 import type { Storage } from "../storage.ts";
 import type { StorageItems } from "../storage-items.ts";
+import type { OldFiles } from "../storage-old.ts";
 import type { Telemetry } from "../telemetry.ts";
 import { countUsage } from "../telemetry-counts.ts";
 import type { Updates } from "../updates.ts";
@@ -83,10 +84,11 @@ export function usageHandlers(usage: Usage) {
 export function storageHandlers(
   storage: Pick<Storage, "usage" | "disk" | "clear"> & {
     items: StorageItems;
+    old: OldFiles;
     compact: () => Promise<StoreCompaction>;
   },
 ) {
-  const { items } = storage;
+  const { items, old } = storage;
   return {
     "storage.usage": ({ refresh }) => storage.usage({ refresh }),
     "storage.status": () => storage.disk(),
@@ -96,5 +98,9 @@ export function storageHandlers(
     "storage.computers.delete": ({ id }) => items.deleteComputer(id),
     "storage.backups.list": () => ({ backups: items.listBackups() }),
     "storage.backups.delete": ({ id }) => items.deleteBackup(id),
+    "storage.old": () => old.preview(),
+    "storage.old.clear": (p) => old.clear(p),
+    "storage.models.list": () => ({ models: items.listModels() }),
+    "storage.models.delete": ({ id }) => items.deleteModel(id),
   } satisfies Partial<Handlers>;
 }

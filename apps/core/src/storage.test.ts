@@ -55,7 +55,7 @@ test("areas by path: caches inside the media folder, databases at the top, the r
   assert.equal(areaOf("projects/old.db"), "projects", "a database inside a folder is that folder's");
 });
 
-test("what clearing may remove: posters, old copies, rotated and old logs, old command output; never the live log", () => {
+test("what clearing may remove: posters, old copies, rotated and old logs; never the live log nor command output", () => {
   const age = (days: number) => NOW - days * DAY;
   assert.equal(clearable("media/posters/m1.jpg", age(0), NOW), true);
   assert.equal(clearable("media/open/m1/doc.md", age(0), NOW), false, "a copy just opened may still be open");
@@ -65,7 +65,7 @@ test("what clearing may remove: posters, old copies, rotated and old logs, old c
   assert.equal(clearable("logs/whisper.log", age(3), NOW), false);
   assert.equal(clearable("logs/whisper.log", age(15), NOW), true);
   assert.equal(clearable("jobs/job_1.log", age(10), NOW), false);
-  assert.equal(clearable("jobs/job_1.log", age(31), NOW), true);
+  assert.equal(clearable("jobs/job_1.log", age(400), NOW), false, "command output goes only by the owner's age");
   for (const kept of [
     "apx.db",
     "media/2026-01-01/a.jpg",
@@ -97,7 +97,7 @@ test("the measure sums each area, says what clearing frees, and lists the bigges
   assert.equal(by.data?.freeable_bytes, 0);
   assert.ok((by.caches?.bytes ?? 0) >= 8 * KB);
   assert.equal(by.caches?.freeable_bytes, by.caches?.bytes);
-  assert.ok((by.logs?.freeable_bytes ?? 0) >= 24 * KB, "the rotated log and the old command output");
+  assert.ok((by.logs?.freeable_bytes ?? 0) >= 16 * KB, "the rotated log");
   assert.ok((by.logs?.freeable_bytes ?? 0) < (by.logs?.bytes ?? 0), "not the live log nor recent output");
   assert.equal(m.freeable_bytes, (by.caches?.freeable_bytes ?? 0) + (by.logs?.freeable_bytes ?? 0));
   assert.equal(
@@ -165,6 +165,7 @@ test("clearing removes only what APX rebuilds, never chats, memory, secrets, pro
     write(h, "logs/core.log", 8 * KB, 400),
     write(h, "logs/whisper.log", 8 * KB, 2),
     write(h, "jobs/job_new.log", 8 * KB, 2),
+    write(h, "jobs/job_old.log", 8 * KB, 400),
     write(h, "media/open/m2/fresh.md", 8 * KB, 0),
   ];
   const gone = [
@@ -173,7 +174,6 @@ test("clearing removes only what APX rebuilds, never chats, memory, secrets, pro
     write(h, "codex-images/old.png", 8 * KB, 3),
     write(h, "logs/core.log.1", 8 * KB),
     write(h, "logs/whisper-old.log", 8 * KB, 20),
-    write(h, "jobs/job_old.log", 8 * KB, 40),
   ];
   const before = await measureStorage(h, LIMITS);
   const r = await clearStorage(h, LIMITS);

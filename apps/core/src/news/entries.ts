@@ -61,6 +61,7 @@ import { SIDE_QUESTION_NEWS } from "./side-question.ts";
 import { SIGN_IN_CARDS_NEWS } from "./sign-in-cards.ts";
 import { SIMPLE_PANEL_NEWS } from "./simple-panel.ts";
 import { STALLED_TASKS_NEWS } from "./stalled-tasks.ts";
+import { STORAGE_OLD_NEWS } from "./storage-old.ts";
 import { STORE_COMPACT_NEWS } from "./store-compact.ts";
 import { SUBPROJECTS_NEWS } from "./subprojects.ts";
 import { SUPER_AGENT_SETUP_NEWS } from "./super-agent-setup.ts";
@@ -127,6 +128,8 @@ export type NewsFacts = {
   promptedAgents?: number;
   /** The chats' database is over 500 MB and keeps its free space until it is rewritten once (compacted). */
   bigStore?: boolean;
+  /** Files in chats older than 90 days are kept on this computer (the cleanup by age can remove them). */
+  oldFiles?: boolean;
   /** APX moved (or tried to move) a project's files from .apc/ to .apx/. */
   agentFolder?: boolean;
   /** Projects the owner registered (the base project not counted). */
@@ -219,6 +222,7 @@ export const NEWS: readonly NewsEntry[] = [
   AGENT_FALLBACKS_NEWS,
   BROWSER_SIGN_IN_NEWS,
   STORE_COMPACT_NEWS,
+  STORAGE_OLD_NEWS,
   SIDE_QUESTION_NEWS,
   MEMORY_REVIEW_NEWS,
   GROUP_CHATS_NEWS,
