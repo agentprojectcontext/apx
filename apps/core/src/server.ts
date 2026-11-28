@@ -132,6 +132,7 @@ import {
   servedPanel,
 } from "./server-wiring.ts";
 import { createCallAudio } from "./services/call-audio.ts";
+import { callLineIndex, callName } from "./services/call-lines.ts";
 import { CODEX_IMAGES, createCodexImages } from "./services/codex-images.ts";
 import { createGreetings, wavPcm } from "./services/greetings.ts";
 import { createLocalEmbeddings } from "./services/local-embed.ts";
@@ -738,6 +739,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     bossName: () => store.agents.list().find((a) => a.kind === "secretary")?.name ?? "",
     greetings: createGreetings({
       dir: path.join(config.home, "voice", "greetings"),
+      index: (mode, locale) => callLineIndex(store, "hello", mode, locale),
       enabled: () => {
         const s = native.status();
         return s.calls && (s.call_engine === "services" || s.enabled);
@@ -748,7 +750,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
         return {
           locale: v.locale,
           gender: v.gender,
-          owner: ownerIdentity(store).name,
+          owner: callName(store),
           engine: s.call_engine === "services" ? "services" : "native",
           service: s.call_engine === "services" ? s.call_speech : undefined,
         };

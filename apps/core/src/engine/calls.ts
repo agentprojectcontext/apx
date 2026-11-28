@@ -7,13 +7,13 @@ import crypto from "node:crypto";
 import type { CallMode, CallVoice, Part, VoiceLocale } from "@apx/protocol";
 import type { Bus } from "../bus.ts";
 import type { AgentRecord } from "../domain/agents.ts";
-import { ownerIdentity } from "../domain/owner.ts";
 import { type RunRecord, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { conflict, notFound, unauthorized } from "../errors.ts";
 import type { Log } from "../log.ts";
 import type { Llm } from "../providers/llm.ts";
 import type { ChatItem } from "../providers/types.ts";
+import { callLine, callLineIndex, callName } from "../services/call-lines.ts";
 import { greetingLine } from "../services/greetings.ts";
 import type { AdmitFn, RunTimers } from "./engine.ts";
 import { createQuickEnding, QUICK_END_GRACE_MS, QUICK_LINES, type QuickEnding, wallTimers } from "./quick-request.ts";
@@ -325,6 +325,8 @@ export function createCalls(deps: {
         if (live !== l) return;
         log.info({ thread: l.thread, reason }, "quick request ending");
         for (const ac of l.thinking.values()) ac.abort();
+        if (reason === "goodbye")
+          line = callLine("bye", locale, callName(store), callLineIndex(store, "bye", "quick", locale, true));
         if (l.send) l.send({ type: "end", reason, text: line });
         else endLive(l.thread);
         timers.after(QUICK_END_GRACE_MS, () => {
@@ -427,7 +429,7 @@ export function createCalls(deps: {
       if (t.mode === "quick") l.quick = quickEnding(l, t.locale, agent.name);
       live = l;
       log.info({ thread: t.thread, agent: agent.id, mode: t.mode, device: t.device }, "call started");
-      const owner = ownerIdentity(store).name;
+      const owner = callName(store);
       const ownerName = owner || "the owner";
       const isBoss = agent.kind === "secretary";
       return {
@@ -437,7 +439,8 @@ export function createCalls(deps: {
           locale: t.locale,
           mode: t.mode,
           owner,
-          greeting: greetingLine(t.mode, t.locale, owner),
+          greeting: greetingLine(t.mode, t.locale, owner, callLineIndex(store, "hello", t.mode, t.locale, true)),
+          farewell: callLine("bye", t.locale, owner, callLineIndex(store, "bye", t.mode, t.locale, t.mode === "call")),
           confused: QUICK_LINES[t.locale].confused,
           greeted: t.greeted ? ("1" as const) : ("" as const),
           agent: agent.name,

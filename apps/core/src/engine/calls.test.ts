@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { ownerIdentity, saveOwnerIdentity } from "../domain/owner.ts";
 import { callHandlers } from "../rpc/calls.ts";
+import { callLineIndex, callName } from "../services/call-lines.ts";
+import { greetingLine } from "../services/greetings.ts";
 import { manualTimers, waitFor } from "../testkit/platform.ts";
 import { createCalls, type ToEngine } from "./calls.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
@@ -79,6 +82,49 @@ test("a call opens a thread of its own with the super-agent, and its ticket lets
     thread_id,
     "calling again goes on there",
   );
+});
+
+test("consecutive calls use the chosen nickname and persist separate localized greeting and closing rotations", () => {
+  const store = env.core.store;
+  const before = ownerIdentity(store);
+  try {
+    saveOwnerIdentity(store, { name: "Ana Pérez", call_me: "Little star" });
+    const hellos = new Set<string>();
+    const byes = new Set<string>();
+    for (let i = 0; i < 4; i++) {
+      // Recreating the coordinator must not reset the persisted cursors.
+      const calls = callsAt({ t: 0 });
+      const prepared = greetingLine("call", "es-AR", callName(store), callLineIndex(store, "hello", "call", "es-AR"));
+      const { ticket } = calls.start({ voice: "female", locale: "es-AR" });
+      const call = calls.redeem(ticket);
+      assert.equal(call.setup.owner, "Little star");
+      assert.equal(call.setup.greeting, prepared);
+      assert.match(call.setup.greeting, /Little star/);
+      assert.match(call.setup.farewell, /Little star/);
+      assert.doesNotMatch(JSON.stringify(call.setup), /Ana|Pérez/);
+      if (i < 3) {
+        assert.ok(!hellos.has(call.setup.greeting));
+        assert.ok(!byes.has(call.setup.farewell));
+        hellos.add(call.setup.greeting);
+        byes.add(call.setup.farewell);
+      } else {
+        assert.ok(hellos.has(call.setup.greeting));
+        assert.ok(byes.has(call.setup.farewell));
+      }
+      calls.end(call.thread);
+    }
+    saveOwnerIdentity(store, { call_me: "  " });
+    assert.equal(callName(store), "Ana");
+    saveOwnerIdentity(store, { name: "Owner" });
+    assert.equal(callName(store), "");
+    const calls = callsAt({ t: 0 });
+    const call = calls.redeem(calls.start({ voice: "male", locale: "en-US" }).ticket);
+    assert.doesNotMatch(call.setup.greeting + call.setup.farewell, /Owner|undefined|, ,/);
+    assert.match(call.setup.farewell, /Bye|bye/);
+    calls.end(call.thread);
+  } finally {
+    saveOwnerIdentity(store, before);
+  }
 });
 
 test("what the owner says and what the voice answers are written in the call, one message per turn", () => {
@@ -414,7 +460,7 @@ test("a quick request said by name is a short back-and-forth the core ends: the 
   bye.turn("¿Cuánto tarda?", "Una hora y media.");
   assert.deepEqual(bye.ends(), [], "three turns and it is still on");
   calls.hear(bye.thread_id, { type: "heard", text: "Listo, gracias" });
-  assert.deepEqual(bye.ends(), [{ type: "end", reason: "goodbye", text: "Dale, chau." }]);
+  assert.deepEqual(bye.ends(), [{ type: "end", reason: "goodbye", text: bye.setup.farewell }]);
   calls.hear(bye.thread_id, { type: "think", id: 9, messages: [] });
   assert.ok(!bye.told.some((f) => f.type === "thought"), "a request that is ending asks its model nothing more");
   timers.tick(10_000);

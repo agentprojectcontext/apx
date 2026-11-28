@@ -6,6 +6,7 @@ import path from "node:path";
 import type { CallMode, VoiceLocale } from "@apx/protocol";
 import { errorMessage } from "../errors.ts";
 import type { Log } from "../log.ts";
+import { callLine } from "./call-lines.ts";
 
 /** What a greeting is recorded with: a change in any of it records it again. */
 export type GreetingVoice = {
@@ -30,8 +31,14 @@ const LINES: Record<CallMode, Record<VoiceLocale, (owner: string) => string>> = 
 };
 
 /** What the voice says first: the same words whether a device played them ahead or the voice says them itself. */
-export const greetingLine = (mode: CallMode, locale: VoiceLocale, owner: string) =>
-  (LINES[mode][locale] ?? LINES[mode]["es-AR"])(owner.trim().split(/\s+/)[0] ?? "");
+export const greetingLine = (mode: CallMode, locale: VoiceLocale, owner: string, index = 0) => {
+  if (mode === "call") return callLine("hello", locale, owner, index);
+  const name = owner.trim();
+  if (index % 3 === 1) return locale === "en-US" ? `Hi${name ? `, ${name}` : ""}?` : `¿Hola${name ? `, ${name}` : ""}?`;
+  if (index % 3 === 2)
+    return locale === "en-US" ? `I'm listening${name ? `, ${name}` : ""}.` : `Te escucho${name ? `, ${name}` : ""}.`;
+  return (LINES[mode][locale] ?? LINES[mode]["es-AR"])(name);
+};
 
 const SAMPLE_RATE = 24_000;
 
@@ -74,6 +81,7 @@ export function createGreetings(deps: {
   dir: string;
   voice: () => GreetingVoice;
   enabled?: () => boolean;
+  index?: (mode: CallMode, locale: VoiceLocale) => number;
   /** The line spoken in the voice, as 24 kHz mono PCM16. */
   record: (text: string, v: GreetingVoice, signal: AbortSignal) => Promise<Buffer>;
   log: Log;
@@ -84,9 +92,9 @@ export function createGreetings(deps: {
   const busy = new Map<CallMode, { key: string; controller: AbortController }>();
   const failed = new Map<string, number>();
 
-  const describe = (mode: CallMode) => {
+  const describe = (mode: CallMode, index?: number) => {
     const v = deps.voice();
-    const text = greetingLine(mode, v.locale, v.owner);
+    const text = greetingLine(mode, v.locale, v.owner, index ?? deps.index?.(mode, v.locale));
     const key = crypto
       .createHash("sha256")
       .update(JSON.stringify([mode, text, v.locale, v.gender, v.engine, v.service ?? ""]))
@@ -125,9 +133,9 @@ export function createGreetings(deps: {
         fs.mkdirSync(deps.dir, { recursive: true });
         fs.writeFileSync(`${g.file}.tmp`, pcm);
         fs.renameSync(`${g.file}.tmp`, g.file);
+        const keep = new Set([0, 1, 2].map((index) => `${mode}-${describe(mode, index).key}.pcm`));
         for (const f of files())
-          if (f.startsWith(`${mode}-`) && path.join(deps.dir, f) !== g.file)
-            fs.rmSync(path.join(deps.dir, f), { force: true });
+          if (f.startsWith(`${mode}-`) && !keep.has(f)) fs.rmSync(path.join(deps.dir, f), { force: true });
         failed.delete(g.key);
       } catch (err) {
         if (busy.get(mode) === pending && !pending.controller.signal.aborted) {
