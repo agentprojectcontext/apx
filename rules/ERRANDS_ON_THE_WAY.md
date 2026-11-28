@@ -126,7 +126,10 @@ starts sharing that phone's location. The super-agent may turn a phone off throu
 
 - **Car**: the APX car app (androidx.car.app, category POI) shows the trip: waiting offers first, then open errands
   with their best place, and a "Hablar con Roby" row. An offer opens a screen with its answers; `navigate` and
-  `add_stop` hand Google Maps the link. While the car app is open an offer also shows as a car alert.
+  `add_stop` hand Google Maps the link. Open a pending offer in the car app to see its answers. The current
+  `PlaceListMapTemplate` does not support a transient car alert: Android Auto cancels alerts outside a compatible
+  navigation template ([`AppManager.showAlert`](https://developer.android.com/reference/androidx/car/app/AppManager#showAlert(androidx.car.app.model.Alert))).
+  Calling `showAlert` without an exception does not prove the host displayed it.
 - **Car without opening the app**: Android Auto only shows *messaging* notifications, with reply and mark-as-read
   (**v1**: a four-button card was discarded, `No semantic reply action found`). So the offer also goes out as a
   message in an "APX" conversation; Android Auto reads it aloud and the owner answers by voice ("voy", "después",

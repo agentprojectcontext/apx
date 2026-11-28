@@ -77,11 +77,17 @@ test("the three phone clips play on wide and narrow screens", async ({ page }, i
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
     await page.screenshot({ path: info.outputPath(`${key}-desktop.png`) });
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(dialog.getByRole("button", { name: "Siguiente" })).toBeVisible();
+    const forward = dialog.getByRole("button", {
+      name: index === keys.length - 1 ? "Vamos" : "Siguiente",
+      exact: true,
+    });
+    await expect(forward).toBeVisible();
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
     await page.screenshot({ path: info.outputPath(`${key}-phone.png`) });
     await page.setViewportSize({ width: 1280, height: 900 });
-    if (index < keys.length - 1) await dialog.getByRole("button", { name: "Siguiente" }).click();
+    await forward.click();
   }
+  await expect(dialog).toBeHidden();
 });
 
 const keep = (page: import("@playwright/test").Page, corner: object) =>

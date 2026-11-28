@@ -59,7 +59,12 @@ Cuando adelante tuyo, lo bastante cerca, hay un lugar para un recado, APX te lo 
 | **Ya lo hice** | El recado se cierra. |
 
 En el auto, la app de APX muestra un mapa con los avisos y tus recados abiertos al costado, cada uno con un pin, la distancia y el lugar, y un botón para hablar con tu superagente. Un recado que todavía no tiene lugar busca uno donde estás cuando lo abrís.
-Sin abrirla, los avisos también llegan como mensajes que Android Auto lee en voz alta; contestá con la voz: "voy",
+
+Para ver las respuestas de un aviso, abrí APX en la pantalla del auto y tocá el aviso pendiente. Fuera de APX,
+Android Auto decide cómo mostrar las notificaciones. Sus controles son los de lectura y respuesta de mensajes,
+no los botones del recado.
+
+Sin abrir APX, los avisos también llegan como mensajes que Android Auto puede leer en voz alta; contestá con la voz: "voy",
 "otro", "después", "no", "ya está", "no me avises más". Cualquier otra cosa que digas le llega a tu superagente, y su
 respuesta te la lee.
 
