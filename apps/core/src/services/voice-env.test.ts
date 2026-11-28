@@ -151,8 +151,8 @@ test("the sweep removes the voice's unused environments in uv's cache, never one
   const server = uvEnv(cache, "server-3799613e907a144c", "server.py", VOICE);
   const ps = [
     `/opt/homebrew/bin/uv run --script ${engine} --port 63717`,
-    `${running}/bin/python3 ${engine} --port 63717`,
-    `${qvox}/bin/python3 ~/work/qvox/engine_mlx.py`,
+    `${path.join(running, "bin", "python3")} ${engine} --port 63717`,
+    `${path.join(qvox, "bin", "python3")} ~/work/qvox/engine_mlx.py`,
   ];
   const removed = await sweepVoiceEnvs({
     home,
@@ -193,7 +193,7 @@ test("the sweep keeps APX's own environment and any one in use, and removes noth
     log: quiet,
     scripts: [engine],
     uvCache: cache,
-    processes: async () => [`${busy}/bin/python ${engine} --port 5000`],
+    processes: async () => [`${path.join(busy, "bin", "python")} ${engine} --port 5000`],
     now: () => NOW,
   });
   assert.deepEqual(removed.sort(), [older, stale].sort());

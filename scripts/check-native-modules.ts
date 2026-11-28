@@ -21,7 +21,7 @@ export function nativeProblems(mobile: string, git: Git): string[] {
     const config = path.join(root, "expo-module.config.json");
     if (!fs.existsSync(config)) continue;
     const declared: string[] = JSON.parse(fs.readFileSync(config, "utf8")).android?.modules ?? [];
-    const rel = path.relative(mobile, root);
+    const rel = path.relative(mobile, root).split(path.sep).join("/");
     const tracked = new Set(git(["ls-files", "--", rel]).split("\n").filter(Boolean));
     const outside = git(["ls-files", "--others", "--", rel])
       .split("\n")
