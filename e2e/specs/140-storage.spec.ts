@@ -39,11 +39,12 @@ test("the owner sees APX's storage by area and frees caches, never a chat's file
   await expect(dialog.getByRole("heading", { name: "Disco" })).toBeVisible();
 
   // The button says how much it frees before it is pressed.
-  const free = dialog.getByRole("button", { name: /^Liberar \d/ });
+  const caches = dialog.locator(".apx-setting").filter({ has: page.getByText("Liberar espacio", { exact: true }) });
+  const free = caches.getByRole("button", { name: /^Liberar \d/ });
   await expect(free).toBeVisible();
   await free.click();
   await expect(page.getByText(/^Se liberaron/)).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "No hay nada para liberar" })).toBeDisabled({ timeout: 15_000 });
+  await expect(caches.getByRole("button", { name: "No hay nada para liberar" })).toBeDisabled({ timeout: 15_000 });
   expect(fs.existsSync(poster)).toBe(false);
   expect(fs.existsSync(work)).toBe(false);
   expect(fs.existsSync(chatFile)).toBe(true);
