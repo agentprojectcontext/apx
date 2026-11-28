@@ -1,13 +1,32 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import { mcpConfig } from "../mcp/config.ts";
-import { tempDir, waitFor } from "../testkit/platform.ts";
+import { scaled, tempDir, waitFor } from "../testkit/platform.ts";
 
 const BRIDGE = path.join(import.meta.dirname, "session-bridge.test-support.mjs");
+const preload = `--import=${pathToFileURL(BRIDGE).href}`;
+
+test("the bridge fixture lets the npm prefix probe finish without starting a session", async () => {
+  await using source = tempDir("extension-session-prefix-");
+  const probe = path.join(source.path, "npm-prefix.js");
+  const cache = path.join(source.path, "session");
+  const callback = path.join(source.path, "callback");
+  fs.writeFileSync(probe, 'process.stdout.write("prefix probe completed\\n");\n');
+  const { stdout, stderr } = await promisify(execFile)(process.execPath, [probe], {
+    env: { ...process.env, NODE_OPTIONS: preload, MCP_REMOTE_CONFIG_DIR: cache, FIXTURE_CALLBACK_FILE: callback },
+    timeout: scaled(5_000),
+  });
+  assert.equal(stdout, "prefix probe completed\n");
+  assert.equal(stderr, "");
+  assert.equal(fs.existsSync(cache), false);
+  assert.equal(fs.existsSync(callback), false);
+});
 
 test("disconnect drains OAuth callbacks, isolates connectors and permits explicit reconnection", async () => {
   const source = tempDir("extension-sessions-");
@@ -44,7 +63,7 @@ test("disconnect drains OAuth callbacks, isolates connectors and permits explici
             shop: {
               command: "npx",
               args: ["-y", "mcp-remote", "https://mcp.example.com"],
-              env: { NODE_OPTIONS: `--import=${pathToFileURL(BRIDGE).href}`, FIXTURE_CALLBACK_FILE: callbackFile(id) },
+              env: { NODE_OPTIONS: preload, FIXTURE_CALLBACK_FILE: callbackFile(id) },
             },
             archive: { command: "mcp-remote", args: ["https://mcp.example.com"] },
           },

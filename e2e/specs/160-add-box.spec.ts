@@ -167,10 +167,22 @@ test("its settings keep each part apart: the keys, reading it again and trying i
   const parts = dialog.locator(".mkt-settings > section");
   await expect(parts).toHaveCount(3);
   await expect(parts.nth(0)).toContainText("Sus claves");
-  await expect(parts.nth(1)).toContainText(root);
-  await expect(parts.nth(2).getByRole("button", { name: "Probar" })).toBeVisible();
-  // The folder's path wraps: nothing in the dialog scrolls sideways.
-  const body = dialog.locator(".mkt-settings");
+  const testSection = parts.filter({
+    has: page.getByRole("button", { name: "Probar", exact: true, includeHidden: true }),
+  });
+  const folderSection = parts.filter({
+    has: page.getByRole("button", { name: "Volver a leer", exact: true, includeHidden: true }),
+  });
+  await expect(testSection).toHaveCount(1);
+  await expect(folderSection).toHaveCount(1);
+  await expect(testSection).toBeHidden();
+  await expect(folderSection).toBeHidden();
+  await dialog.getByText("Opciones avanzadas", { exact: true }).click();
+  await expect(folderSection).toBeVisible();
+  await expect(testSection.getByRole("button", { name: "Probar", exact: true })).toBeVisible();
+  await expect(dialog.getByText(root, { exact: false })).toHaveCount(0);
+  // Advanced actions stay separate without exposing the folder or overflowing on a phone.
+  const body = dialog.locator(".mkt-settings:not(.mkt-settings--advanced)");
   expect(await body.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await dialog.screenshot({ path: info.outputPath("extension-settings.png") });
   await page.setViewportSize({ width: 390, height: 844 });
