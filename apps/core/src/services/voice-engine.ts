@@ -1,7 +1,7 @@
 // APX's own voice (voice/engine.py), run by APX itself: it speaks the agents' voice notes, transcribes recordings and
 // carries calls. Started when one of those needs it, stopped after a while unused so its models leave memory, listening
-// on loopback only behind a secret. It needs uv, which brings its Python and packages, and Apple silicon (its models
-// run on MLX). See DECISIONS.md#d-227
+// on loopback only behind a secret. It needs uv, which makes the one environment with its Python and packages
+// (voice-env.ts), and Apple silicon (its models run on MLX). See DECISIONS.md#d-227
 import { type ChildProcess, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -14,12 +14,14 @@ import type { Log } from "../log.ts";
 import { isInside } from "../paths.ts";
 import { findProgram } from "../programs.ts";
 import type { Uv } from "./uv.ts";
+import { ensureVoiceEnv, withVoiceEnv } from "./voice-env.ts";
 import { voiceProcessEnv } from "./voice-process-env.ts";
 
-const START_TIMEOUT_MS = 5 * 60_000; // the first start after an update installs Python packages
+const START_TIMEOUT_MS = 5 * 60_000;
 const IDLE_MS = 10 * 60_000;
 const SPEAK_TIMEOUT_MS = 90_000;
-const ENGINE = path.join(import.meta.dirname, "../voice/engine.py");
+export const ENGINE = path.join(import.meta.dirname, "../voice/engine.py");
+export const REMOTE = path.join(import.meta.dirname, "../voice/remote.py");
 
 /**
  * Below MIN_GB the voice does not run. On its own it runs the larger models from AUTO_FULL_GB: with less, the 6 GB
@@ -123,6 +125,13 @@ export function createVoiceEngine(deps: {
     return bin;
   };
   const run = deps.spawn ?? spawn;
+  /** The Python of the script's environment, installed first when its packages changed or it was never made. */
+  const pythonFor = (script: string, bin: string) =>
+    ensureVoiceEnv(
+      { home: deps.home, log: deps.log, spawn: run, platform: deps.platform, onChild: logTo },
+      script,
+      bin,
+    );
 
   function machine(): VoiceMachine {
     const memory_gb = deps.memoryGb ?? Math.round(os.totalmem() / 2 ** 30);
@@ -142,8 +151,8 @@ export function createVoiceEngine(deps: {
   }
 
   // What the engine needs from the core's environment, and nothing else: never APX's token or any key.
-  const env = (extra: Record<string, string>, tier = machine().tier) => ({
-    ...voiceProcessEnv(process.env),
+  const env = (python: string, extra: Record<string, string>, tier = machine().tier) => ({
+    ...withVoiceEnv(voiceProcessEnv(process.env), path.dirname(path.dirname(python)), deps.platform),
     VOICE_TIER: tier,
     VOICE_PARENT_PID: String(process.pid),
     VOICE_OWNER: deps.owner?.() ?? "",
@@ -208,13 +217,13 @@ export function createVoiceEngine(deps: {
   }
 
   async function spawnEngine(): Promise<Running> {
-    const bin = await getUv();
+    const script = deps.services ? REMOTE : ENGINE;
+    const python = await pythonFor(script, await getUv());
     const port = await freePort();
     const secret = crypto.randomBytes(24).toString("base64url");
-    const script = deps.services ? path.join(import.meta.dirname, "../voice/remote.py") : ENGINE;
-    const child = run(bin, ["run", "--script", script, "--port", String(port)], {
+    const child = run(python, [script, "--port", String(port)], {
       stdio: ["ignore", "pipe", "pipe"],
-      env: env({ VOICE_SECRET: secret }),
+      env: env(python, { VOICE_SECRET: secret }),
     });
     const tail = logTo(child, true);
     const url = `http://127.0.0.1:${port}`;
@@ -345,24 +354,26 @@ export function createVoiceEngine(deps: {
       // The tier this download is for: the owner may pick another meanwhile, which is then downloaded after it.
       const tier = machine().tier;
       install = { state: "downloading", received: 0, total: 0, part };
-      // uv first, where this Mac has none: it is what downloads and runs the voice.
-      getUv().then(
-        (bin) => prefetch(bin, tier),
-        (err) => {
-          install = {
-            state: "failed",
-            received: 0,
-            total: 0,
-            error: err instanceof Error ? err.message : String(err),
-            part,
-          };
-          deps.log.warn({ err: install.error }, "voice install failed");
-        },
-      );
-      const prefetch = (bin: string, tier: VoiceMachine["tier"]) => {
-        const child = run(bin, ["run", "--script", ENGINE, "--prefetch", "--part", part], {
+      // uv first, where this Mac has none, then the voice's packages with it: they are what downloads the models.
+      getUv()
+        .then((bin) => pythonFor(ENGINE, bin))
+        .then(
+          (python) => prefetch(python, tier),
+          (err) => {
+            install = {
+              state: "failed",
+              received: 0,
+              total: 0,
+              error: err instanceof Error ? err.message : String(err),
+              part,
+            };
+            deps.log.warn({ err: install.error }, "voice install failed");
+          },
+        );
+      const prefetch = (python: string, tier: VoiceMachine["tier"]) => {
+        const child = run(python, [ENGINE, "--prefetch", "--part", part], {
           stdio: ["ignore", "pipe", "pipe"],
-          env: env({}, tier),
+          env: env(python, {}, tier),
         });
         const tail = logTo(child);
         let buf = "";

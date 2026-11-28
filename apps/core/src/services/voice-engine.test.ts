@@ -10,9 +10,13 @@ import { createVoiceEngine } from "./voice-engine.ts";
 const quiet = { info() {}, warn() {}, error() {} };
 type Spawn = typeof import("node:child_process").spawn;
 
-/** A stand-in for `uv run engine.py …`: prints the given lines, then exits with `code`. */
+const making = (args: string[]) => args[0] === "venv" || args[0] === "pip";
+
+/** A stand-in for uv making the voice's environment (always fine) and its Python running engine.py: prints the given
+ * lines, then exits with `code`. */
 function fakeUv(lines: string[], code: number, seen: string[][]) {
   return ((_bin: string, args: string[]) => {
+    if (making(args)) return fakeUv([], 0, [])(_bin, ["done"]);
     seen.push(args);
     const child = Object.assign(new EventEmitter(), {
       stdout: new PassThrough(),
@@ -205,7 +209,9 @@ test("a Mac without uv is not missing anything: installing downloads uv first, t
   t.after(() => engine.close());
   assert.equal(engine.machine().missing, undefined);
   await engine.whenInstalled(AbortSignal.timeout(5000));
-  assert.deepEqual(bins, ["/apx/bin/uv"]);
+  assert.equal(bins.length, 3);
+  assert.deepEqual(bins.slice(0, 2), ["/apx/bin/uv", "/apx/bin/uv"], "uv makes the environment");
+  assert.ok(bins[2]?.startsWith(path.join(tmp.path, "voice-env", "engine-")), "its Python downloads the models");
   assert.ok(seen[0]?.includes("--prefetch"));
 });
 
@@ -228,7 +234,7 @@ test("a voice still starting counts as loading, so a call shows its wait from th
     arch: "arm64",
     memoryGb: 24,
     uv: () => "/opt/homebrew/bin/uv",
-    spawn: (() => child) as unknown as Spawn,
+    spawn: ((bin: string, args: string[]) => (making(args) ? fakeUv([], 0, [])(bin, args) : child)) as unknown as Spawn,
   });
   t.after(() => engine.close());
   // Stopped however the test ends, so its start gives up at once.

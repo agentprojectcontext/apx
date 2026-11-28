@@ -6849,3 +6849,27 @@ Rejected:
 - Ending on a fixed number of turns: the owner decides when they are done.
 
 Docs impact: updated office/calls and devices/phone in English and Spanish; news entry voice-wake-conversation.
+
+<a id="d-290"></a>
+## D-290 — 2026-11-28 — The voice's Python packages live in one environment per machine
+`uv run --script` keeps a script's environment in uv's cache under a hash of the script's path. Every checkout of the
+code (each worktree, each copy of the app) made its own copy of the voice's packages, about 1.3 GB for `engine.py`
+and 0.2 GB for `remote.py`, and nothing ever removed them: one Mac had 27 of them and its disk filled up.
+
+- **One environment, under APX's home** (`services/voice-env.ts`): `<home>/voice-env/<script>-<hash>`, where the hash
+  is of the script's inline declaration (`# /// script`). uv makes it (`uv venv` with the declared Python, then
+  `uv pip install -r <script>`); a marker file written last says it is complete, so one left half made is made
+  again. The voice and its download run with `<env>/bin/python <script>`, from whichever checkout. A change of
+  declared packages gets a new environment; another core making the same one waits on its lock file.
+- **The core that looks after this machine's voice** (`voice.auto`, so no test or scratch core) sweeps at start:
+  APX's own environments other than the current ones, and the `engine-<hash>` / `remote-<hash>` environments
+  `uv run --script` left in uv's cache, but only those whose `pyvenv.cfg` names the voice's script and that hold its
+  packages, that no running process's command line uses, and that did not change in the last 30 minutes (one may
+  still be installing). Where processes cannot be listed nothing is removed. Never `uv cache clean`: other projects
+  run from that cache (qvox's `engine-mlx-*` among them).
+- uv still comes from D-236 when the Mac has none.
+
+Rejected: `UV_PROJECT_ENVIRONMENT` (projects only, not scripts); one fixed folder reinstalled in place (a core on
+another branch would replace packages under an engine that is running).
+
+Docs impact: updated office/calls in English and Spanish (where the packages live).
