@@ -1,5 +1,6 @@
 // The spend breaker: the owner writing over Telegram renews the agents' budget like writing in the app, and a
 // delegation it refuses shows the owner the pause in the chat, with the ways to let agents go on.
+import type { Part } from "../../packages/protocol/src/index.ts";
 import { expect, open, rpc, test, until, world } from "./kit.ts";
 
 /** Linked as the owner's Telegram account in 06-telegram. */
@@ -75,8 +76,22 @@ for (const mode of ["reset", "release"] as const) {
       await actionsReady;
       await route.continue();
     });
+    const history = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/rpc/threads.get") && response.request().postDataJSON()?.thread === chat.id,
+    );
     try {
       await page.reload({ waitUntil: "domcontentloaded" });
+      // Cold startup must fetch this chat before the notice's rendering budget starts.
+      const response = await history;
+      expect(response.ok()).toBe(true);
+      const body = (await response.json()) as { ok: boolean; result: { messages: { parts: Part[] }[] } };
+      expect(body.ok).toBe(true);
+      const held = body.result.messages
+        .flatMap((message) => message.parts)
+        .filter((part) => part.type === "notice" && part.code === "breaker.held");
+      expect(held).toHaveLength(1);
+      expect(held[0]).toMatchObject({ vars: { thread: chat.id, resolved: mode } });
       await expect(notice.getByText("Los agentes siguieron")).toBeVisible();
       await expect(notice.getByRole("button", { name: "Reiniciar presupuesto" })).toHaveCount(0);
     } finally {
