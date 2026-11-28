@@ -49,7 +49,8 @@ test("a failed first send restores files and retries on the created chat without
       buffer: Buffer.from("First attachment"),
     });
   await expect(page.locator(".attchips").getByText("first.txt")).toBeVisible();
-  await expect(page.locator(".attchip__spin")).toHaveCount(0);
+  await expect(page.locator(".attchip.is-loading")).toHaveCount(0);
+  await expect(page.locator(".attchip.is-error")).toHaveCount(0);
   const box = page.getByRole("textbox", { name: /^Escribile a/ });
   await box.fill("First draft survives");
   await box.press("Enter");

@@ -46,7 +46,8 @@ for (const host of ["127.0.0.1", "panel.test"]) {
         mimeType: "text/plain",
         buffer: Buffer.from("Keep this attachment"),
       });
-    await expect(page.locator(".attchip__spin")).toHaveCount(0);
+    await expect(page.locator(".attchip.is-loading")).toHaveCount(0);
+    await expect(page.locator(".attchip.is-error")).toHaveCount(0);
     await expect(page.locator(".attchips").getByText("draft.txt")).toBeVisible();
     await page.evaluate(() => {
       for (const key of ["randomUUID", "getRandomValues"]) {

@@ -4,7 +4,19 @@ import { connectExtension } from "../../apps/web/src/marketplace/connecting.ts";
 import type { ExtensionInfo } from "../../packages/protocol/src/extensions.ts";
 import { expect, rpc, test, world } from "./kit.ts";
 
-type Enabled = { id: string; enabled: boolean; activation_token?: string };
+type Enabled = { id: string; enabled: boolean; activation_token?: string; connection_generation: string };
+
+const claimActivation = async (id: string) => {
+  const { extensions } = await rpc<{ extensions: Enabled[] }>("extensions.list");
+  const snapshot = extensions.find((extension) => extension.id === id);
+  expect(snapshot?.connection_generation).toBeTruthy();
+  return rpc<Enabled>("extensions.enable", {
+    id,
+    enabled: true,
+    only_if_disabled: true,
+    connection_generation: snapshot?.connection_generation,
+  });
+};
 
 test("connection activation receipts cannot roll back another attempt or a later owner change", async () => {
   const { dir } = await world.info();
@@ -17,7 +29,7 @@ test("connection activation receipts cannot roll back another attempt or a later
   const seen = await rpc<{ hash: string }>("extensions.inspect", { path: root });
   const added = await rpc<Enabled>("extensions.install", { path: root, hash: seen.hash });
   expect(added.enabled).toBe(false);
-  const claim = () => rpc<Enabled>("extensions.enable", { id: added.id, enabled: true, only_if_disabled: true });
+  const claim = () => claimActivation(added.id);
   const attempts = await Promise.allSettled([claim(), claim()]);
   const completed = attempts.filter((result) => result.status === "fulfilled");
   expect(completed).toHaveLength(1);
@@ -46,7 +58,7 @@ test("installing another package or rejecting an install preserves a pending act
     return rpc<Enabled>("extensions.install", { path: root, hash: seen.hash });
   };
   const added = await install("acme-pending");
-  const claim = () => rpc<Enabled>("extensions.enable", { id: added.id, enabled: true, only_if_disabled: true });
+  const claim = () => claimActivation(added.id);
   const undo = (token: string | undefined) =>
     rpc<Enabled>("extensions.enable", { id: added.id, enabled: false, rollback_token: token });
   const first = await claim();
@@ -114,7 +126,7 @@ test("a failure after replacement invalidates the previous activation receipt", 
     }),
   );
   await rpc("extensions.install", { path: root });
-  const first = await rpc<Enabled>("extensions.enable", { id, enabled: true, only_if_disabled: true });
+  const first = await claimActivation(id);
   expect(first.activation_token).toBeTruthy();
   const file = path.join(home, "secrets.json");
   const before = fs.readFileSync(file);
