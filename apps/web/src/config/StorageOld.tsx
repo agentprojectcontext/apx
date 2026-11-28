@@ -1,6 +1,6 @@
 import type { OldAge, OldAgeUsage } from "@apx/protocol";
 import { Button, Checkbox, Dialog, Icons, SegmentedControl, SettingRow, Skeleton } from "@apx/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { client } from "../data/client.ts";
 import { notify } from "../data/notices.ts";
 import { size } from "../data/usageModel.ts";
@@ -16,10 +16,11 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * Settings › Storage: removes chat files and finished commands' output older than the age the owner picks, saying
  * first what each choice frees and what stays.
  */
-export function StorageOld({ onDone }: { onDone: () => void }) {
+export function StorageOld({ onDone, refresh = 0 }: { onDone: () => void; refresh?: number }) {
   const t = useT();
   const [ages, setAges] = useState<OldAgeUsage[]>();
   const [error, setError] = useState<string>();
+  const [partial, setPartial] = useState(false);
   const [days, setDays] = useState<OldAge>(90);
   const [files, setFiles] = useState(true);
   const [jobs, setJobs] = useState(true);
@@ -28,13 +29,20 @@ export function StorageOld({ onDone }: { onDone: () => void }) {
 
   const load = useCallback(async () => {
     try {
-      setAges((await client.call("storage.old", {})).ages);
+      const result = await client.call("storage.old", {});
+      setAges(result.ages);
+      setPartial(result.partial === true);
       setError(undefined);
     } catch (e) {
       setError(message(e));
     }
   }, []);
-  useEffect(() => void load(), [load]);
+  const lastRefresh = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (lastRefresh.current === refresh) return;
+    lastRefresh.current = refresh;
+    void load();
+  }, [load, refresh]);
 
   const age = ages?.find((a) => a.days === days);
   const bytes = age ? (files ? age.files_bytes : 0) + (jobs ? age.jobs_bytes : 0) : 0;
@@ -56,8 +64,8 @@ export function StorageOld({ onDone }: { onDone: () => void }) {
   };
 
   const body = [
-    what.files && t("storage.old.confirmFiles", { n: age?.files ?? 0, size: human(age?.files_bytes ?? 0) }),
-    what.jobs && t("storage.old.confirmJobs", { n: age?.jobs ?? 0, size: human(age?.jobs_bytes ?? 0) }),
+    what.files && t("storage.old.confirmFiles", { days, n: age?.files ?? 0, size: human(age?.files_bytes ?? 0) }),
+    what.jobs && t("storage.old.confirmJobs", { days, n: age?.jobs ?? 0, size: human(age?.jobs_bytes ?? 0) }),
   ]
     .filter(Boolean)
     .join(" ");
@@ -72,14 +80,21 @@ export function StorageOld({ onDone }: { onDone: () => void }) {
           options={AGES.map((d) => ({ value: String(d), label: t("storage.old.days", { n: d }) }))}
         />
       </SettingRow>
-      {error && !ages ? (
-        <p className="usage__error">{t("storage.unavailable", { error })}</p>
-      ) : !age ? (
-        <Skeleton height={88} shape="block" />
+      {error && (
+        <p className="usage__error" role="alert">
+          {t("storage.unavailable", { error })}
+        </p>
+      )}
+      {partial && <p role="status">{t("storage.old.partial")}</p>}
+      {!age ? (
+        error ? null : (
+          <Skeleton height={88} shape="block" />
+        )
       ) : (
         <div className="storage-old__choices">
           <Checkbox
             checked={files}
+            disabled={age.files === 0}
             onCheckedChange={setFiles}
             label={
               age.files
@@ -94,9 +109,12 @@ export function StorageOld({ onDone }: { onDone: () => void }) {
           />
           <Checkbox
             checked={jobs}
+            disabled={age.jobs === 0}
             onCheckedChange={setJobs}
             label={
-              age.jobs ? t("storage.old.jobs", { size: human(age.jobs_bytes), n: age.jobs }) : t("storage.old.jobsNone")
+              age.jobs
+                ? t("storage.old.jobs", { size: human(age.jobs_bytes), n: age.jobs })
+                : t(partial ? "storage.old.jobsNonePartial" : "storage.old.jobsNone")
             }
             description={t("storage.old.jobsHint")}
           />
@@ -105,11 +123,13 @@ export function StorageOld({ onDone }: { onDone: () => void }) {
               size="sm"
               variant="secondary"
               leadingIcon={<Icons.Trash2 size={14} />}
-              disabled={!what.files && !what.jobs}
+              disabled={!!error || (!what.files && !what.jobs)}
               loading={busy}
               onClick={() => setAsking(true)}
             >
-              {what.files || what.jobs ? t("storage.old.cta", { size: human(bytes) }) : t("storage.nothing")}
+              {what.files || what.jobs
+                ? t("storage.old.cta", { size: human(bytes) })
+                : t(partial ? "storage.old.noneFound" : "storage.nothing")}
             </Button>
           </div>
         </div>
@@ -118,7 +138,7 @@ export function StorageOld({ onDone }: { onDone: () => void }) {
         <Dialog
           open
           title={t("storage.old.confirmTitle", { n: days })}
-          description={`${body} ${t("storage.old.confirmStays")}`}
+          description={`${body} ${t(what.files ? "storage.old.confirmStays" : "storage.old.confirmJobsStays")}${partial ? ` ${t("storage.old.partial")}` : ""}`}
           onOpenChange={(open) => !open && !busy && setAsking(false)}
           footer={
             <>

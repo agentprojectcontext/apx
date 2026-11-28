@@ -29,6 +29,7 @@ function Storage() {
   const [usage, setUsage] = useState<StorageUsage>();
   const [error, setError] = useState<string>();
   const [clearing, setClearing] = useState(false);
+  const [oldRefresh, setOldRefresh] = useState(0);
   /** Areas opened to show each thing in them: the agents' computers, the backups. */
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string) =>
@@ -100,7 +101,10 @@ function Storage() {
             variant="secondary"
             leadingIcon={<Icons.RefreshCw size={14} />}
             loading={usage?.measuring === true && measured}
-            onClick={() => void load(true)}
+            onClick={() => {
+              setOldRefresh((n) => n + 1);
+              void load(true);
+            }}
           >
             {t("common.refresh")}
           </Button>
@@ -197,7 +201,7 @@ function Storage() {
               : t("storage.nothing")}
         </Button>
       </SettingRow>
-      <StorageOld onDone={freed} />
+      <StorageOld onDone={freed} refresh={oldRefresh} />
       <StorageCompact onDone={freed} />
     </>
   );

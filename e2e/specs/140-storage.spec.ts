@@ -83,6 +83,86 @@ test("the owner compacts the chats' file after confirming, and a copy is kept in
   expect(copies().length).toBe(before + 1);
 });
 
+test("refresh recounts old output and confirmation explains the age criterion rather than a fixed list", async ({
+  page,
+}) => {
+  await rpc("setup.finish");
+  const { home } = await world.info();
+  const first = write(home, "jobs/job_agefirst.log", MB, 100);
+  await open(page);
+  await openSettings(page);
+  const settings = page.getByRole("dialog", { name: "Configuración" });
+  await settings.getByRole("button", { name: "Almacenamiento" }).click();
+  const old = settings.getByTestId("storage-old");
+  await expect(old.getByText("Salida de comandos: 1 MB (1)", { exact: true })).toBeVisible();
+  const second = write(home, "jobs/job_agesecond.log", MB, 100);
+  await settings.getByRole("button", { name: "Actualizar", exact: true }).click();
+  await expect(old.getByText("Salida de comandos: 2 MB (2)", { exact: true })).toBeVisible();
+  await old.getByRole("button", { name: "Borrar 2 MB", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "¿Borrar lo que tiene más de 90 días?" });
+  await expect(confirm).toContainText("comandos terminados hace más de 90 días");
+  await expect(confirm).toContainText("Estimación: 2 comandos (2 MB)");
+  await expect(confirm).not.toContainText("cada mensaje dice que su archivo se borró");
+  const third = write(home, "jobs/job_agethird.log", MB, 100);
+  await confirm.getByRole("button", { name: "Cancelar", exact: true }).click();
+  for (const file of [first, second, third]) expect(fs.existsSync(file)).toBe(true);
+  await old.getByRole("button", { name: "Borrar 2 MB", exact: true }).click();
+  await confirm.getByRole("button", { name: "Borrar", exact: true }).click();
+  await expect(page.getByText("Se liberaron 3 MB.", { exact: true })).toBeVisible();
+  for (const file of [first, second, third]) expect(fs.existsSync(file)).toBe(false);
+  await expect(old.getByRole("button", { name: "No hay nada para liberar", exact: true })).toBeDisabled();
+});
+
+test("a partial old-output count is not presented as complete, and failed refresh disables stale deletion", async ({
+  page,
+}) => {
+  await rpc("setup.finish");
+  let state: "partial" | "files" | "error" = "partial";
+  await page.route("**/rpc/storage.old", async (route) => {
+    if (state === "error") {
+      await route.fulfill({
+        json: { ok: false, error: { code: "internal", message: "Storage count unavailable" } },
+      });
+      return;
+    }
+    await route.fulfill({
+      json: {
+        ok: true,
+        result: {
+          partial: state === "partial",
+          ages: [30, 90, 180].map((days) => ({
+            days,
+            files: state === "files" ? 1 : 0,
+            files_bytes: state === "files" ? MB : 0,
+            kept: 0,
+            kept_bytes: 0,
+            jobs: 0,
+            jobs_bytes: 0,
+          })),
+        },
+      },
+    });
+  });
+  await open(page);
+  await openSettings(page);
+  const settings = page.getByRole("dialog", { name: "Configuración" });
+  await settings.getByRole("button", { name: "Almacenamiento" }).click();
+  const old = settings.getByTestId("storage-old");
+  await expect(old.getByRole("status")).toContainText("Solo se contó parte");
+  await expect(
+    old.getByRole("button", { name: "No se encontró nada en los archivos contados", exact: true }),
+  ).toBeDisabled();
+  await expect(old.getByText("No hay nada para liberar", { exact: true })).toHaveCount(0);
+  state = "files";
+  await settings.getByRole("button", { name: "Actualizar", exact: true }).click();
+  await expect(old.getByRole("button", { name: "Borrar 1 MB", exact: true })).toBeEnabled();
+  await expect(old.getByRole("status")).toHaveCount(0);
+  state = "error";
+  await settings.getByRole("button", { name: "Actualizar", exact: true }).click();
+  await expect(old.getByRole("alert")).toBeVisible();
+  await expect(old.getByRole("button", { name: "Borrar 1 MB", exact: true })).toBeDisabled();
+});
+
 test.describe("a disk running out", () => {
   // The warning is a card in the deck of the compact sidebar (a strip under the top bar where the deck has no place).
   test.use({ diskWarning: true, compactSidebar: true });

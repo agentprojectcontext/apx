@@ -48,15 +48,22 @@ export const enStorage = {
     "Photos, voice notes and documents. What a pinned chat, a task, a note, an artifact or a project uses stays.",
   "storage.old.filesKept":
     "{n} stay ({size}) because a pinned chat, a task, a note, an artifact or a project uses them.",
-  "storage.old.filesNone": "Files in chats: none this old",
+  "storage.old.filesNone": "No chat files to remove at this age",
   "storage.old.jobsNone": "Commands' output: none this old",
   "storage.old.jobs": "Commands' output: {size} ({n})",
   "storage.old.jobsHint": "What finished commands printed. What each one did and how it ended stay in its chat.",
   "storage.old.cta": "Remove {size}",
   "storage.old.remove": "Remove",
   "storage.old.confirmTitle": "Remove what is older than {n} days?",
-  "storage.old.confirmFiles": "{n} files in chats ({size}) are deleted for good.",
-  "storage.old.confirmJobs": "The output of {n} finished commands ({size}) is deleted for good.",
+  "storage.old.confirmFiles":
+    "Unprotected chat files older than {days} days will be permanently removed. Estimate: {n} files ({size}).",
+  "storage.old.confirmJobs":
+    "Output from commands finished more than {days} days ago will be permanently removed. Estimate: {n} commands ({size}).",
+  "storage.old.confirmJobsStays": "Your chats and tasks stay.",
+  "storage.old.partial":
+    "Only part of the commands' output was counted. The estimate may be lower than what is removed. Refresh to count again.",
+  "storage.old.noneFound": "Nothing found in the counted files",
+  "storage.old.jobsNonePartial": "Commands' output: none found in the counted files",
   "storage.old.confirmStays": "Your chats and tasks stay, and each message says its file was removed.",
   "storage.models.transcription": "Voice transcription ({name})",
   "storage.models.inUse": "In use",

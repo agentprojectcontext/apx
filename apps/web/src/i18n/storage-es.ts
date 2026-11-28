@@ -49,7 +49,7 @@ export const esStorage: Record<keyof typeof enStorage, string> = {
     "Fotos, notas de voz y documentos. Lo que usa un chat fijado, una tarea, una nota, un artefacto o un proyecto queda.",
   "storage.old.filesKept":
     "Quedan {n} ({size}) porque los usa un chat fijado, una tarea, una nota, un artefacto o un proyecto.",
-  "storage.old.filesNone": "Archivos en chats: ninguno tan viejo",
+  "storage.old.filesNone": "No hay archivos de chats para borrar con esta antigüedad",
   "storage.old.jobsNone": "Salida de comandos: ninguna tan vieja",
   "storage.old.jobs": "Salida de comandos: {size} ({n})",
   "storage.old.jobsHint":
@@ -57,8 +57,15 @@ export const esStorage: Record<keyof typeof enStorage, string> = {
   "storage.old.cta": "Borrar {size}",
   "storage.old.remove": "Borrar",
   "storage.old.confirmTitle": "¿Borrar lo que tiene más de {n} días?",
-  "storage.old.confirmFiles": "Se borran para siempre {n} archivos de chats ({size}).",
-  "storage.old.confirmJobs": "Se borra para siempre la salida de {n} comandos terminados ({size}).",
+  "storage.old.confirmFiles":
+    "Se borrarán para siempre los archivos de chats de más de {days} días que no estén protegidos. Estimación: {n} archivos ({size}).",
+  "storage.old.confirmJobs":
+    "Se borrará para siempre la salida de comandos terminados hace más de {days} días. Estimación: {n} comandos ({size}).",
+  "storage.old.confirmJobsStays": "Tus chats y tareas quedan.",
+  "storage.old.partial":
+    "Solo se contó parte de la salida de comandos. La estimación puede ser menor que lo que se borre. Actualizá para volver a contar.",
+  "storage.old.noneFound": "No se encontró nada en los archivos contados",
+  "storage.old.jobsNonePartial": "Salida de comandos: no se encontró en los archivos contados",
   "storage.old.confirmStays": "Tus chats y tareas quedan, y cada mensaje dice que su archivo se borró.",
   "storage.models.transcription": "Transcripción de voz ({name})",
   "storage.models.inUse": "En uso",
