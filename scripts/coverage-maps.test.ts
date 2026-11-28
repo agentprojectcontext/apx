@@ -36,8 +36,11 @@ test("browser counters keep their temporary bundle mappings after the bundle has
 test("invalid coverage payloads fail instead of silently dropping counters", (t) => {
   const raw = tempDir("apx-coverage-invalid-").path;
   t.after(() => removeDir(raw));
-  fs.writeFileSync(path.join(raw, "broken.json"), "{");
-  assert.throws(() => readCoveragePayloads(raw), SyntaxError);
+  const counter = path.join(raw, "broken.json");
+  fs.writeFileSync(counter, "");
+  assert.throws(() => readCoveragePayloads(raw), { name: "SyntaxError", message: /broken\.json \(0 bytes\)/ });
+  fs.writeFileSync(counter, "{");
+  assert.throws(() => readCoveragePayloads(raw), { name: "SyntaxError", message: /broken\.json \(1 byte\)/ });
 });
 
 test("saved build mappings still report original execution after another build replaces dist", (t) => {

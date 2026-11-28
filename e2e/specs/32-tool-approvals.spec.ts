@@ -1,13 +1,18 @@
 import path from "node:path";
 import { expect, open, rpc, test, world } from "./kit.ts";
 
-const server = path.resolve("apps/core/src/mcp/fake-server.test-support.mjs");
+// This separately killed fixture is not in the product coverage inventory.
+const server = {
+  command: process.execPath,
+  args: [path.resolve("apps/core/src/mcp/fake-server.test-support.mjs")],
+  env: { NODE_V8_COVERAGE: "" },
+};
 
 test("Resources lists a server's tools, allows all or some for every agent, and revokes server trust", async ({
   page,
 }) => {
   await rpc("setup.finish", {});
-  await rpc("mcp.set", { name: "permissions", server: { command: process.execPath, args: [server] } });
+  await rpc("mcp.set", { name: "permissions", server });
   await open(page, "#view=resources&resourcesTab=mcp");
   await page.getByRole("radio", { name: /^MCP/ }).click();
   await page.getByRole("button", { name: /^permissions/ }).click();
@@ -29,8 +34,8 @@ test("Resources lists a server's tools, allows all or some for every agent, and 
 
 test("right-click permissions update the list indicator, persist and open the individual picker", async ({ page }) => {
   await rpc("setup.finish", {});
-  await rpc("mcp.set", { name: "context-permissions", server: { command: process.execPath, args: [server] } });
-  await rpc("mcp.set", { name: "context-other", server: { command: process.execPath, args: [server] } });
+  await rpc("mcp.set", { name: "context-permissions", server });
+  await rpc("mcp.set", { name: "context-other", server });
   try {
     await open(page, "#view=resources&resourcesTab=mcp");
     await page.getByRole("radio", { name: /^MCP/ }).click();
@@ -88,7 +93,7 @@ test("right-click permissions update the list indicator, persist and open the in
 test("chat offers once, session and always; session lets later calls proceed without asking", async ({ page }) => {
   const { repo } = await world.info();
   const project = (await rpc<{ project: { id: string } }>("projects.register", { path: repo })).project.id;
-  await rpc("mcp.set", { project, name: "notes", server: { command: process.execPath, args: [server] } });
+  await rpc("mcp.set", { project, name: "notes", server });
   // A new server allows every tool (DECISIONS.md#d-279): here the owner made it ask, so its card is what is tested.
   await rpc("mcp.toolMode", { scope: "project", project, server: "notes", mode: "ask" });
   const reader = await rpc<{ id: string }>("agents.create", { slug: "permission-reader", name: "Permission reader" });

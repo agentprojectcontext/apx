@@ -5,13 +5,13 @@ import { notify } from "../../data/notices.ts";
 import { usePack, useT } from "../../i18n/index.ts";
 
 /** A paused chain's way on: a fresh budget, or no limit until the owner writes there again (DECISIONS.md#d-081). */
-export function GoOn({ thread, resolved }: { thread: string; resolved: boolean }) {
+export function GoOn({ thread }: { thread: string }) {
   const t = useT();
   // Its words are in the notices pack, loaded once a chat shows one.
   usePack("notices");
   const [done, setDone] = useState(false);
   const [pending, setPending] = useState(false);
-  if (resolved || done) return <span className="noticeline__done">{t("notice.breaker.wentOn")}</span>;
+  if (done) return <span className="noticeline__done">{t("notice.breaker.wentOn")}</span>;
   const go = (mode: "reset" | "release") => {
     if (pending) return;
     setPending(true);

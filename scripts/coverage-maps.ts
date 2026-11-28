@@ -33,10 +33,16 @@ export function readCoveragePayloads(directory: string): { scripts: V8Script[]; 
   const sourceMaps = new Map<string, CoverageSourceMap>();
   for (const entry of fs.readdirSync(directory)) {
     if (!entry.endsWith(".json")) continue;
-    const data = JSON.parse(fs.readFileSync(path.join(directory, entry), "utf8")) as {
-      result: V8Script[];
-      sourceMaps?: CoverageSourceMap[];
-    };
+    const payload = fs.readFileSync(path.join(directory, entry));
+    let data: { result: V8Script[]; sourceMaps?: CoverageSourceMap[] };
+    try {
+      data = JSON.parse(payload.toString("utf8"));
+    } catch (cause) {
+      throw new SyntaxError(
+        `Invalid coverage payload ${entry} (${payload.length} ${payload.length === 1 ? "byte" : "bytes"})`,
+        { cause },
+      );
+    }
     foldScripts(merged, data.result);
     for (const map of data.sourceMaps ?? []) sourceMaps.set(map.url, map);
   }

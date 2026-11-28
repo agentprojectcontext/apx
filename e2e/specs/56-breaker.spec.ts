@@ -66,8 +66,21 @@ for (const mode of ["reset", "release"] as const) {
     await open(page, `#thread=${chat.id}`);
     await expect(notice.getByText("Los agentes siguieron")).toBeVisible();
     await expect(notice.getByRole("button", { name: "Liberar en esta ronda" })).toHaveCount(0);
-    await page.reload();
-    await expect(notice.getByText("Los agentes siguieron")).toBeVisible();
-    await expect(notice.getByRole("button", { name: "Reiniciar presupuesto" })).toHaveCount(0);
+    // A previously resolved notice is durable even before the optional action code loads again.
+    let allowActions = () => {};
+    const actionsReady = new Promise<void>((resolve) => {
+      allowActions = resolve;
+    });
+    await page.route("**/assets/GoOn-*.js", async (route) => {
+      await actionsReady;
+      await route.continue();
+    });
+    try {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(notice.getByText("Los agentes siguieron")).toBeVisible();
+      await expect(notice.getByRole("button", { name: "Reiniciar presupuesto" })).toHaveCount(0);
+    } finally {
+      allowActions();
+    }
   });
 }

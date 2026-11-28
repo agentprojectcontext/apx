@@ -55,16 +55,20 @@ export function NoticePart({ part, parts }: { part: NoticeData; parts?: readonly
   const linkLabel = isKey(linkKey) ? t(linkKey) : undefined;
   const open = typeof part.vars?.link === "string" && linkLabel ? appPlace(part.vars.link)?.open : undefined;
   const thread = part.code.startsWith("breaker.") && typeof part.vars?.thread === "string" ? part.vars.thread : "";
+  const resolved = part.vars?.resolved === "reset" || part.vars?.resolved === "release";
   // A delegated run that hit a limit: its session to open and, while APX keeps it going, to stop.
   const session =
     part.code === "delegation.limit" && typeof part.vars?.subthread === "string" ? part.vars.subthread : "";
   const link = (thread || open || session) && (
     <span className="noticeline__actions">
-      {thread && (
-        <Suspense fallback={null}>
-          <GoOn thread={thread} resolved={part.vars?.resolved === "reset" || part.vars?.resolved === "release"} />
-        </Suspense>
-      )}
+      {thread &&
+        (resolved ? (
+          <span className="noticeline__done">{t("notice.breaker.wentOn")}</span>
+        ) : (
+          <Suspense fallback={null}>
+            <GoOn thread={thread} />
+          </Suspense>
+        ))}
       {session && (
         <Suspense fallback={null}>
           <DelegationActions key={session} session={session} />
