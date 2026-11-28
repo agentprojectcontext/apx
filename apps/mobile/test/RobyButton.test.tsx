@@ -51,6 +51,29 @@ async function mount(mode: "call" | "record", target: Thread | null = home) {
   return { ui, call, make, client };
 }
 
+test("an interrupted recording is discarded without uploading, transcribing or sending", async () => {
+  const { ui, client } = await mount("record");
+  const button = await ui.findByRole("button", { name: t("robyHold", { name: "Roby" }) });
+  clock(1_000);
+  await act(async () => fireEvent(button, "responderGrant", at(0, 0)));
+  await waitFor(() => expect(ui.getByText(`0:03 · ${t("robySlideCancel")}`)).toBeVisible());
+  clock(4_000);
+  await act(async () => fireEvent(button, "responderTerminate", at(0, 0)));
+  await waitFor(() => expect(ui.queryByText(`0:03 · ${t("robySlideCancel")}`)).toBeNull());
+  expect(client.call).not.toHaveBeenCalled();
+});
+
+test("an interrupted call gesture never calls", async () => {
+  const { ui, call, client } = await mount("call");
+  const button = await ui.findByRole("button", { name: t("voiceCall", { name: "Roby" }) });
+  await act(async () => {
+    fireEvent(button, "responderGrant", at(0, 0));
+    fireEvent(button, "responderTerminate", at(0, 0));
+  });
+  expect(call).not.toHaveBeenCalled();
+  expect(client.call).not.toHaveBeenCalled();
+});
+
 const at = (x: number, y: number) => ({ nativeEvent: { pageX: x, pageY: y } });
 const clock = (ms: number) => jest.spyOn(Date, "now").mockReturnValue(ms);
 

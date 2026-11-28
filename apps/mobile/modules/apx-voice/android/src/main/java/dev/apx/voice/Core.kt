@@ -16,6 +16,8 @@ import java.util.concurrent.TimeUnit
 class Core(private val url: String, private val token: String) {
   class Failed(message: String) : Exception(message)
 
+  fun belongsTo(settings: Settings): Boolean = url == settings.url && token == settings.token && settings.paired()
+
   fun call(method: String, params: JSONObject, effect: Boolean = false, timeoutS: Long = 15): JSONObject {
     return request(method, params, effect, timeoutS).execute().use { read(it) }
   }

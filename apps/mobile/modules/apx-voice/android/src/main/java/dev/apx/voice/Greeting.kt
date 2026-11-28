@@ -14,53 +14,69 @@ import java.nio.ByteOrder
  */
 object Greeting {
   private const val PREF = "greeting.quick"
+  private val gate = GreetingGate()
 
   private fun file(context: Context) = File(context.filesDir, "apx-voice-greeting.pcm")
 
   /** The greeting as 24 kHz mono PCM16, when the phone holds one. */
-  fun load(context: Context): ByteArray? = try {
+  private fun load(context: Context): ByteArray? = try {
     file(context).takeIf { it.isFile && it.length() > 0 }?.readBytes()
   } catch (_: Exception) {
     null
   }
 
   /** Asks the core for the current greeting; only downloads it when it changed. Runs off the main thread. */
-  fun current(context: Context, core: Core): ByteArray? =
-    if (refresh(context, core, 3)) load(context) else null
+  fun current(context: Context, core: Core): ByteArray? {
+    val ticket = gate.ticket()
+    if (!refresh(context, core, 3)) return null
+    return gate.current(ticket) { if (core.belongsTo(Settings(context))) load(context) else null }
+  }
 
   fun refresh(context: Context, core: Core, timeoutS: Long = 20): Boolean {
+    val ticket = gate.ticket()
     val prefs = context.getSharedPreferences("apx.voice", Context.MODE_PRIVATE)
-    val have = prefs.getString(PREF, "") ?: ""
+    val have = gate.current(ticket) {
+      if (!core.belongsTo(Settings(context))) null else prefs.getString(PREF, "") ?: ""
+    } ?: return false
     try {
       val p = JSONObject().put("mode", "quick")
       if (have.isNotEmpty() && file(context).isFile) p.put("have", have)
       val r = core.call("voice.greeting", p, timeoutS = timeoutS)
-      val key = r.optString("key")
-      if (!r.optBoolean("ready") || key.isEmpty()) {
-        forget(context)
-        return false
-      }
-      if (key == have && file(context).isFile) return true
-      val data = r.optString("data")
-      // A new voice whose greeting is not recorded yet: the old one would greet in the wrong voice.
-      if (data.isEmpty()) {
-        forget(context)
-        return false
-      }
-      val pcm = samples(Base64.decode(data, Base64.DEFAULT)) ?: return false
-      val tmp = File(context.filesDir, "apx-voice-greeting.tmp")
-      tmp.writeBytes(pcm)
-      if (!tmp.renameTo(file(context))) return false
-      prefs.edit().putString(PREF, key).apply()
-      return true
+      return gate.current(ticket) {
+        if (!core.belongsTo(Settings(context))) return@current false
+        val key = r.optString("key")
+        if (!r.optBoolean("ready") || key.isEmpty()) {
+          clear(context)
+          return@current false
+        }
+        if (key == have && file(context).isFile) return@current true
+        val data = r.optString("data")
+        // An unavailable replacement must not leave the previous voice in use.
+        if (data.isEmpty()) {
+          clear(context)
+          return@current false
+        }
+        val pcm = samples(Base64.decode(data, Base64.DEFAULT)) ?: return@current false
+        val tmp = File(context.filesDir, "apx-voice-greeting.tmp")
+        tmp.writeBytes(pcm)
+        if (!tmp.renameTo(file(context))) return@current false
+        prefs.edit().putString(PREF, key).apply()
+        true
+      } ?: false
     } catch (e: Exception) {
       Log.d(CallSession.TAG, "greeting not refreshed: $e")
       return false
     }
   }
 
-  fun forget(context: Context) {
+  fun forget(context: Context, updateBinding: () -> Unit = {}) = gate.invalidate {
+    clear(context)
+    updateBinding()
+  }
+
+  private fun clear(context: Context) {
     file(context).delete()
+    File(context.filesDir, "apx-voice-greeting.tmp").delete()
     context.getSharedPreferences("apx.voice", Context.MODE_PRIVATE).edit().remove(PREF).apply()
   }
 

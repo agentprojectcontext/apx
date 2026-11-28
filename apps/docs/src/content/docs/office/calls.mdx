@@ -140,6 +140,8 @@ going as long as you need: "Roby, how is the dishwasher doing?" … "OK, then tu
 - **Stopping on Android.** Turning off listening cancels pending requests triggered by the name, but does not hang up
   a manual call. Hanging up or unpairing cancels pending call starts too; a late response cannot reopen the microphone.
   A request already sent may still reach the core, but the phone ignores its response after cancellation.
+  Unpairing also clears the saved greeting; a late download cannot restore it or replace the next pairing's greeting.
+  If Android interrupts a press on the center button, the gesture is canceled: it does not send a voice note or start a call.
 - **A greeting with your chosen service.** If calls use a remote speech service, preparing the greeting sends its text
   (including your first name, when set) to that service before a call. Turning calls off cancels pending preparation
   and stops new recordings. Reading voice settings alone never records a greeting.

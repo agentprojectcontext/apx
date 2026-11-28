@@ -28,8 +28,12 @@ class ApxVoiceModule : Module() {
     /** Where the core is, this phone's key, the agent who answers and the words the voice's screens show. */
     Function("configure") { url: String, token: String, agent: Map<String, Any?>, labels: Map<String, String> ->
       val s = Settings(context)
-      s.url = url
-      if (token.isNotEmpty() && token != s.token) s.token = token
+      if (s.url != url || (token.isNotEmpty() && token != s.token)) {
+        Greeting.forget(context) {
+          s.url = url
+          if (token.isNotEmpty()) s.token = token
+        }
+      }
       s.agentName = agent["name"] as? String ?: ""
       s.avatar = agent["avatar"] as? String ?: ""
       s.eyes = (agent["eyes"] as? String) ?: "[]"
@@ -78,8 +82,7 @@ class ApxVoiceModule : Module() {
       val s = Settings(context)
       s.wake = false
       VoiceService.current?.forget()
-      Greeting.forget(context)
-      s.clear()
+      Greeting.forget(context) { s.clear() }
     }
   }
 

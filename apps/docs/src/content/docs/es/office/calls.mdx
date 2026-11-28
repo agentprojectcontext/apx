@@ -141,6 +141,8 @@ hablando lo que necesites: "Roby, ¿cómo están los platos?" … "OK, entonces 
 - **Detener en Android.** Apagar la escucha cancela los pedidos pendientes activados por el nombre, pero no corta una
   llamada manual. Cortar o desvincular también cancela los inicios de llamada pendientes: una respuesta tardía no puede
   reabrir el micrófono. Un pedido ya enviado puede llegar al core, pero el teléfono ignora su respuesta tras cancelarlo.
+  Desvincular también borra el saludo guardado: una descarga tardía no puede restaurarlo ni reemplazar el del siguiente vínculo.
+  Si Android interrumpe una pulsación del botón central, el gesto se cancela: no envía una nota de voz ni inicia una llamada.
 - **El saludo con tu servicio elegido.** Si las llamadas usan un servicio remoto de voz, preparar el saludo le envía
   el texto (incluido tu primer nombre, si lo configuraste) antes de una llamada. Apagar las llamadas cancela la
   preparación pendiente e impide nuevas grabaciones. Consultar los ajustes de voz por sí solo no graba un saludo.

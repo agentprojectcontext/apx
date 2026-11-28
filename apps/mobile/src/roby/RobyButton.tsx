@@ -110,6 +110,14 @@ export function RobyButton({
     if (was !== "starting") setRecording("off");
     if (tap) flash(t("robyHold", { name: agent.name }), "Mic");
   };
+  const terminate = () => {
+    pressed.current.released = true;
+    const was = now.current;
+    if (was === "sending") return;
+    if (was === "on" || was === "cancelling") void voice.cancel();
+    // A pending recorder cancels itself when it sees released; do not allow another start yet.
+    if (was !== "starting") setRecording("off");
+  };
   const live = recording === "on" || recording === "cancelling";
   const clock = `${Math.floor(voice.seconds / 60)}:${String(voice.seconds % 60).padStart(2, "0")}`;
   return (
@@ -140,7 +148,7 @@ export function RobyButton({
         onResponderGrant={press}
         onResponderMove={move}
         onResponderRelease={release}
-        onResponderTerminate={release}
+        onResponderTerminate={terminate}
         style={[s.button, live && s.buttonLive, recording === "cancelling" && s.buttonCancel]}
       >
         <Icon name={mode === "call" ? "Phone" : "Mic"} size={24} color={theme.accentFg} />
