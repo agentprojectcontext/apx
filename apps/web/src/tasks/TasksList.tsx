@@ -419,8 +419,8 @@ function TaskRow(props: {
                 {task.proposed && task.state === "open" ? (
                   <span className="taskrow__commit">
                     <Icons.Sparkles size={11} />
-                    {agents[task.created_by]
-                      ? t("tasks.row.proposedBy", { name: agents[task.created_by]?.name ?? "" })
+                    {task.proposed_by && agents[task.proposed_by]
+                      ? t("tasks.row.proposedBy", { name: agents[task.proposed_by]?.name ?? "" })
                       : t("tasks.row.proposed")}
                   </span>
                 ) : task.awaits_owner && task.state === "open" ? (
