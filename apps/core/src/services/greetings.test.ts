@@ -8,12 +8,14 @@ import { createGreetings, type GreetingVoice, greetingLine, pcmWav, wavPcm } fro
 
 function setup() {
   const dir = tempDir("apx-greetings-");
-  let voice: GreetingVoice = { locale: "es-AR", gender: "female", owner: "Ana Pérez", engine: "native" };
+  let voice: GreetingVoice = { locale: "es-AR", gender: "female", owner: "Ana", engine: "native" };
   const said: string[] = [];
+  let index = 0;
   let hold: Promise<void> = Promise.resolve();
   const greetings = createGreetings({
     dir: path.join(dir.path, "greetings"),
     voice: () => voice,
+    index: () => index,
     record: async (text, v) => {
       said.push(`${text}|${v.gender}`);
       await hold;
@@ -25,6 +27,9 @@ function setup() {
     dir,
     greetings,
     said,
+    setIndex: (value: number) => {
+      index = value;
+    },
     setVoice: (v: Partial<GreetingVoice>) => {
       voice = { ...voice, ...v };
     },
@@ -38,10 +43,10 @@ function setup() {
   };
 }
 
-test("the greeting says the owner's first name in the voice's language", () => {
-  assert.equal(greetingLine("quick", "es-AR", "Ana Pérez"), "¿Sí, Ana?");
+test("the greeting preserves the chosen name in the voice's language", () => {
+  assert.equal(greetingLine("quick", "es-AR", "Little star"), "¿Sí, Little star?");
   assert.equal(greetingLine("quick", "en-US", ""), "Yes?");
-  assert.equal(greetingLine("call", "es", "Ana"), "Hola Ana, ¿en qué te puedo ayudar?");
+  assert.equal(greetingLine("call", "es", "Ana"), "Hola, Ana, ¿en qué te puedo ayudar?");
 });
 
 test("a WAV round trip keeps the samples", () => {
@@ -62,6 +67,27 @@ test("a greeting is recorded once, when a device first asks for it", async () =>
   t.greetings.get("quick");
   assert.deepEqual(t.said, ["¿Sí, Ana?|female"]);
   assert.equal(t.greetings.status(), "ready");
+});
+
+test("rotating prepared greetings keeps all three recordings without re-synthesizing or advancing on reads", async () => {
+  const t = setup();
+  await using _ = t.dir;
+  const keys = new Set<string>();
+  for (let index = 0; index < 3; index++) {
+    t.setIndex(index);
+    const ready = await waitFor(() => t.greetings.get("quick").pcm && t.greetings.get("quick"), "the next variant");
+    keys.add(ready.key);
+    assert.equal(t.greetings.get("quick").key, ready.key);
+  }
+  assert.equal(keys.size, 3);
+  assert.equal(t.said.length, 3);
+  t.setIndex(0);
+  assert.ok(t.greetings.get("quick").pcm);
+  assert.equal(t.said.length, 3);
+  t.setVoice({ owner: "Little star" });
+  await waitFor(() => t.greetings.get("quick").pcm, "the new name");
+  assert.match(t.greetings.get("quick").text, /Little star/);
+  assert.equal(fs.readdirSync(path.join(t.dir.path, "greetings")).length, 1);
 });
 
 test("a new voice records the greetings in use again, and says it is preparing meanwhile", async () => {

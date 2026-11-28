@@ -60,6 +60,8 @@ export type CallSetup = {
   owner: string;
   /** What the voice says first; `greeted` ("1"): the device already played it, so the voice listens at once. */
   greeting: string;
+  /** The localized closing selected for this call. */
+  farewell?: string;
   greeted: "1" | "";
   agent: string;
   /** How the voice presents itself ("Acme's personal assistant in APX"), and what its agent can reach. */

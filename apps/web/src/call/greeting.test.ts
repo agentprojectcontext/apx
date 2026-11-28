@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  confirmedGreeting,
   ECHO_TAIL_MS,
   echoUntil,
   type HeldGreeting,
@@ -56,6 +57,18 @@ test("another key without audio holds nothing; a failed ask keeps what was held"
   const mine = held("k1");
   assert.deepEqual(nextGreeting(mine, undefined), { held: mine, askIn: REFRESH_MS });
   assert.equal(nextGreeting(undefined, { ready: true, key: "k1", data: "not base64!" }).held, undefined);
+});
+
+test("consecutive wakes confirm the current variant instead of replaying a stale cached greeting", () => {
+  const first = confirmedGreeting(undefined, { ready: true, key: "a", data: base64(wav([100])) });
+  assert.equal(first?.key, "a");
+  const second = confirmedGreeting(first, { ready: true, key: "b", data: base64(wav([200])) });
+  assert.equal(second?.key, "b");
+  assert.notDeepEqual(second?.samples, first?.samples);
+  assert.equal(confirmedGreeting(first, undefined), undefined);
+  assert.equal(confirmedGreeting(first, { ready: false, key: "b" }), undefined);
+  assert.equal(confirmedGreeting(first, { ready: true, key: "b" }), undefined);
+  assert.equal(confirmedGreeting(second, { ready: true, key: "b" }), second);
 });
 
 test("the microphone is not sent while the greeting plays, and a moment after", () => {

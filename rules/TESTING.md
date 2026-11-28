@@ -41,6 +41,9 @@ command and static checks; they do not require rerunning application suites unle
 
 ### Evidence and run isolation
 
+- The core's speech-path regression wrapper runs Python's standard-library `unittest` suite with `python3`
+  (`python` on Windows). Python 3 must be on the test runner's PATH; these tests stub the model and audio boundaries
+  and do not install speech packages or download models. The wrapper is part of the normal core Node test suite.
 - Use the CI-supported Node version from `.nvmrc` and a frozen dependency install. Mobile has its own install,
   typecheck and mounted React suite; an Android export proves bundling, not camera, audio, notifications or phone UI.
 - Run against a stable checkout. Parallel edits, branch switches or app builds can change the code/assets being

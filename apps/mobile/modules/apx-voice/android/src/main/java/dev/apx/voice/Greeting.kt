@@ -25,28 +25,37 @@ object Greeting {
   }
 
   /** Asks the core for the current greeting; only downloads it when it changed. Runs off the main thread. */
-  fun refresh(context: Context, core: Core) {
+  fun current(context: Context, core: Core): ByteArray? =
+    if (refresh(context, core, 3)) load(context) else null
+
+  fun refresh(context: Context, core: Core, timeoutS: Long = 20): Boolean {
     val prefs = context.getSharedPreferences("apx.voice", Context.MODE_PRIVATE)
     val have = prefs.getString(PREF, "") ?: ""
     try {
       val p = JSONObject().put("mode", "quick")
       if (have.isNotEmpty() && file(context).isFile) p.put("have", have)
-      val r = core.call("voice.greeting", p, timeoutS = 20)
+      val r = core.call("voice.greeting", p, timeoutS = timeoutS)
       val key = r.optString("key")
-      if (key == have && file(context).isFile) return
+      if (!r.optBoolean("ready") || key.isEmpty()) {
+        forget(context)
+        return false
+      }
+      if (key == have && file(context).isFile) return true
       val data = r.optString("data")
       // A new voice whose greeting is not recorded yet: the old one would greet in the wrong voice.
-      if (!r.optBoolean("ready") || data.isEmpty()) {
-        if (key.isNotEmpty() && key != have) forget(context)
-        return
+      if (data.isEmpty()) {
+        forget(context)
+        return false
       }
-      val pcm = samples(Base64.decode(data, Base64.DEFAULT)) ?: return
+      val pcm = samples(Base64.decode(data, Base64.DEFAULT)) ?: return false
       val tmp = File(context.filesDir, "apx-voice-greeting.tmp")
       tmp.writeBytes(pcm)
-      tmp.renameTo(file(context))
+      if (!tmp.renameTo(file(context))) return false
       prefs.edit().putString(PREF, key).apply()
+      return true
     } catch (e: Exception) {
       Log.d(CallSession.TAG, "greeting not refreshed: $e")
+      return false
     }
   }
 

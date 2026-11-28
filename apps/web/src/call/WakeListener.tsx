@@ -3,7 +3,7 @@ import { callScene, calls, openCall, useCalls } from "../data/calls.ts";
 import { client } from "../data/client.ts";
 import { upWorklet } from "./callLine.ts";
 import { loadCallStatus } from "./callStatus.ts";
-import { echoUntil, type GreetingAnswer, type HeldGreeting, nextGreeting } from "./greeting.ts";
+import { confirmedGreeting, echoUntil, type GreetingAnswer, type HeldGreeting, nextGreeting } from "./greeting.ts";
 import { stopWake } from "./wakeSwitch.ts";
 import { base64, createSegmenter, encodeWav, FRAME_SAMPLES, worthChecking } from "./wakeVad.ts";
 
@@ -81,7 +81,14 @@ function listen(): () => void {
     try {
       const heard = await client.call("voice.wake", { data: base64(encodeWav(clip)), mime: "audio/wav" });
       if (heard.awake && !stopped && callScene(calls.get()) === "quiet") {
-        const greetedUntil = ctx && held ? playGreeting(ctx, held) : undefined;
+        const answer = await client
+          .withSignal(AbortSignal.timeout(3000))
+          .call("voice.greeting", { mode: "quick", ...(held ? { have: held.key } : {}) })
+          .catch(() => undefined);
+        const current = confirmedGreeting(held, answer);
+        if (stopped) return;
+        const greetedUntil = ctx && current ? playGreeting(ctx, current) : undefined;
+        held = undefined;
         stop(greetedUntil !== undefined);
         openCall({ mode: "quick", greetedUntil });
       }
