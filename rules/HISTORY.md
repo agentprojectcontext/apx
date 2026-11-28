@@ -637,9 +637,21 @@ after a restart each chat's view was measured again with up to 2,000 rows each. 
 the planner preferred `runs_memory_completed` to `runs_trimmed`.
 
 **Rule:** a background beat bounds what it reads, not only what it changes. Retention counts each run it looks at and
-each chat view by the log rows it read, keeps where it stopped for the next beat, and picks runs from one covering
-index (`runs_retention`). On the same copy a beat runs about 600 statements and reads 2,000–5,000 rows.
+each chat view by the log rows it read, and keeps where it stopped for the next beat. On the same copy the initial
+bounded beat ran about 600 statements and returned 2,000–5,000 rows; that did not measure SQLite's internal work.
+The first covering index still sorted all eligible candidates before applying `LIMIT`.
 
-**Where:** `engine/store-retention.ts` (`compactRuns`, `viewOf`), `domain/retention.ts` (`compactable`),
-`db/migrations.ts` (`runs_retention`); tests in `engine/store-retention.test.ts` and `db/hot-query-plans.test.ts`.
+Candidate selection now uses two ordered covering partial indexes: `runs_retention_due` orders finished runs by
+trim level and end time; `runs_retention_compactable` contains only finished runs below the final trim level and
+orders by end time and id. The reads explicitly select these indexes, so planner estimates cannot substitute a
+whole-range sort. The next page seeks the composite `(ended_at, id)` key, including when many runs share an end
+time. Each selection visits at most its page limit plus a boundary entry after the B-tree seek, without table
+lookups. This bounds candidate selection, not wall-clock latency: cold disk reads still take time, constructing
+the indexes at migration walks the store, and reading a selected run's logs or one chat view can exceed a beat's
+remaining row budget before the engine can check it again. An explicit unbounded retention pass still walks all
+pages.
+
+**Where:** `engine/store-retention.ts` (`compactRuns`, `viewOf`), `domain/retention.ts` (`due`, `compactable`),
+`db/migrations.ts` (`runs_retention_due`, `runs_retention_compactable`); tests in `engine/store-retention.test.ts`,
+`domain/retention.test.ts` and `db/hot-query-plans.test.ts` (ordered covering plans and two-column cursor seeks).
 

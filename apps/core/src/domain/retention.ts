@@ -1,5 +1,6 @@
 // What store retention reads and rewrites: finished runs by how far they were trimmed, their steps' kept outputs and
 // their model log rows. The rules of what may change live in engine/store-retention.ts. See DECISIONS.md#d-200
+import { sql } from "kysely";
 import { qb, type Sql } from "./sql.ts";
 
 /** How far a finished run's stored copies were trimmed. */
@@ -12,23 +13,22 @@ export type LogRow = { seq: number; run_id: string | undefined; item: string };
 export type RunMark = { id: string; ended_at: string };
 
 const REF = "read_output ref=";
-const FINISHED = ["completed", "failed", "canceled"] as const;
+// Literal predicates let SQLite prove these reads belong to the ordered partial indexes.
+const FINISHED = sql<boolean>`state IN ('completed', 'failed', 'canceled')`;
 
+// INDEXED BY keeps selection bounded even when planner estimates favor an unordered index.
 export function retentionRepo({ one, all, run }: Sql) {
   return {
     /** Finished runs below `level`, the least trimmed and oldest end first. */
     due(level: Trimmed, limit: number): Array<{ id: string; thread_id: string; trimmed: number }> {
-      return all(
-        qb
-          .selectFrom("runs")
-          .select(["id", "thread_id", "trimmed"])
-          .where("trimmed", "<", level)
-          .where("ended_at", "is not", null)
-          .where("state", "in", FINISHED)
-          .orderBy("trimmed")
-          .orderBy("ended_at")
-          .limit(limit),
-      );
+      return all({
+        compile: () =>
+          sql<{ id: string; thread_id: string; trimmed: number }>`
+          SELECT id, thread_id, trimmed FROM runs INDEXED BY runs_retention_due
+          WHERE trimmed < ${level} AND ended_at IS NOT NULL AND ${FINISHED}
+          ORDER BY trimmed, ended_at LIMIT ${limit}
+        `.compile(qb),
+      });
     },
     /**
      * Finished runs not yet fully compacted that ended before `endedBefore`, by end then id, starting after `after`:
@@ -39,26 +39,16 @@ export function retentionRepo({ one, all, run }: Sql) {
       limit: number,
       after?: RunMark,
     ): Array<RunMark & { thread_id: string; trimmed: number }> {
-      return all(
-        qb
-          .selectFrom("runs")
-          .select(["id", "thread_id", "trimmed", "ended_at"])
-          .where("trimmed", "<", TRIMMED.compacted)
-          .where("ended_at", "is not", null)
-          .where("ended_at", "<", endedBefore)
-          .where("state", "in", FINISHED)
-          .$if(after !== undefined, (q) =>
-            q.where((eb) =>
-              eb.or([
-                eb("ended_at", ">", (after as RunMark).ended_at),
-                eb.and([eb("ended_at", "=", (after as RunMark).ended_at), eb("id", ">", (after as RunMark).id)]),
-              ]),
-            ),
-          )
-          .orderBy("ended_at")
-          .orderBy("id")
-          .limit(limit),
-      ).map((r) => ({ id: r.id, thread_id: r.thread_id, trimmed: Number(r.trimmed), ended_at: r.ended_at as string }));
+      const cursor = after ? sql`AND (ended_at, id) > (${after.ended_at}, ${after.id})` : sql``;
+      return all({
+        compile: () =>
+          sql<RunMark & { thread_id: string; trimmed: number }>`
+          SELECT id, thread_id, trimmed, ended_at FROM runs INDEXED BY runs_retention_compactable
+          WHERE trimmed < 3 AND ended_at IS NOT NULL AND ended_at < ${endedBefore} AND ${FINISHED}
+          ${cursor}
+          ORDER BY ended_at, id LIMIT ${limit}
+        `.compile(qb),
+      }).map((r) => ({ ...r }));
     },
     mark(runId: string, level: Trimmed): void {
       run(qb.updateTable("runs").set({ trimmed: level }).where("id", "=", runId).where("trimmed", "<", level));

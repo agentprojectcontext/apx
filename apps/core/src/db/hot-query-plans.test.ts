@@ -46,9 +46,13 @@ test("hot reads use an index on every large table, and paged lists never sort th
       ["jobs.finished", () => store.jobs.finished(12), { paged: true }],
       ["channels.outbox.recent", () => store.channels.outbox.recent(20), { paged: true }],
       ["agents.active", () => store.agents.active("agent_a")],
-      ["retention.due", () => store.retention.due(1, 200)],
-      ["retention.compactable", () => store.retention.compactable(since, 500)],
-      ["retention.compactable after", () => store.retention.compactable(since, 500, { id: "run_a", ended_at: since })],
+      ["retention.due", () => store.retention.due(1, 200), { paged: true }],
+      ["retention.compactable", () => store.retention.compactable(since, 500), { paged: true }],
+      [
+        "retention.compactable after",
+        () => store.retention.compactable(since, 500, { id: "run_a", ended_at: since }),
+        { paged: true },
+      ],
       ["retention.spans", () => store.retention.spans("run_a")],
     ];
     const failures: string[] = [];
@@ -132,15 +136,41 @@ test("store retention picks finished runs from one index, without reading each r
   const db = openDb(home.path);
   try {
     const { store, take } = recordingStore(db);
-    const since = new Date().toISOString();
-    for (const read of [
-      () => store.retention.due(1, 200),
-      () => store.retention.compactable(since, 500),
-      () => store.retention.compactable(since, 500, { id: "run_a", ended_at: since }),
-    ]) {
-      take();
-      read();
-      for (const q of take()) assert.match(plan(db, q), /USING COVERING INDEX runs_retention/, q.sql);
+    const since = "2026-02-01T00:00:00.000Z";
+    const thread = store.threads.create({ kind: "loose", title: "Chat", agent_ids: ["superagent"] });
+    db.prepare(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i + 1 FROM n WHERE i < 2400)
+      INSERT INTO runs (id, thread_id, agent_id, trigger, state, input, started_at, deadline_at, ended_at, trimmed)
+      SELECT printf('run_%05d', i), ?, 'superagent', 'user',
+        CASE i % 4 WHEN 0 THEN 'working' WHEN 1 THEN 'completed' WHEN 2 THEN 'failed' ELSE 'canceled' END,
+        '{}', ?, ?, ?, i % 4 FROM n`).run(thread.id, since, since, "2026-01-01T00:00:00.000Z");
+    for (const analyzed of [false, true]) {
+      if (analyzed) db.exec("ANALYZE");
+      for (const [read, index, cursor] of [
+        [() => store.retention.due(1, 200), "due", false],
+        [() => store.retention.due(2, 200), "due", false],
+        [() => store.retention.due(3, 200), "due", false],
+        [() => store.retention.compactable(since, 500), "compactable", false],
+        [
+          () => store.retention.compactable(since, 500, { id: "run_a", ended_at: "2026-01-01T00:00:00.000Z" }),
+          "compactable",
+          true,
+        ],
+      ] as const) {
+        take();
+        read();
+        for (const q of take()) {
+          const p = plan(db, q);
+          assert.match(p, new RegExp(`SEARCH runs USING COVERING INDEX runs_retention_${index}`), q.sql);
+          assert.doesNotMatch(p, /TEMP B-TREE/, q.sql);
+          const ops = db.prepare(`EXPLAIN ${q.sql}`).all(...q.params);
+          assert.equal(ops.filter((op) => op.opcode === "OpenRead").length, 1, "only the covering index is opened");
+          if (cursor)
+            assert.ok(
+              ops.some((op) => /^SeekG[ET]$/.test(String(op.opcode)) && String(op.p4) === "2"),
+              "the next page seeks both ended_at and id, including a large equal-time prefix",
+            );
+        }
+      }
     }
   } finally {
     db.close();

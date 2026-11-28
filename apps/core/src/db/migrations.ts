@@ -1531,4 +1531,12 @@ export const MIGRATIONS: readonly string[] = [
   `,
   // The owner's cleanup by age reads chat files by when they arrived (DECISIONS.md#d-291).
   `CREATE INDEX media_created ON media(created_at);`,
+  // Match each retention walk's order so LIMIT bounds index entries, not just returned rows.
+  `
+  DROP INDEX runs_retention;
+  CREATE INDEX runs_retention_due ON runs(trimmed, ended_at, id, thread_id, state)
+    WHERE ended_at IS NOT NULL AND state IN ('completed', 'failed', 'canceled');
+  CREATE INDEX runs_retention_compactable ON runs(ended_at, id, thread_id, trimmed, state)
+    WHERE ended_at IS NOT NULL AND state IN ('completed', 'failed', 'canceled') AND trimmed < 3;
+  `,
 ];
