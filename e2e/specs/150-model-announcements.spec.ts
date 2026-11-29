@@ -48,6 +48,35 @@ async function addLaunchProvider(id: string) {
   });
 }
 
+for (const language of ["es", "en"] as const) {
+  test(`verified launch keeps its tested status: ${language}`, async ({ page }) => {
+    await rpc("setup.finish");
+    await addLaunchProvider("launch-verified-ui");
+    try {
+      await page.route("**/rpc/models.list", async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        body.result.announcements = body.result.announcements.map((launch: ModelAnnouncement) => ({
+          ...launch,
+          integration: "verified",
+        }));
+        await route.fulfill({ response, json: body });
+      });
+      await page.addInitScript((lang) => {
+        const prefs = JSON.parse(localStorage.getItem("apx.prefs") ?? "{}");
+        localStorage.setItem("apx.prefs", JSON.stringify({ ...prefs, language: lang }));
+      }, language);
+      await open(page);
+      const card = page.locator('[data-card="model:gemini-4-hydrogen-2026-11-12"]');
+      await expect(card).toContainText(
+        language === "es" ? "12 nov 2026 · Probado en APX." : "Nov 12, 2026 · Tested in APX.",
+      );
+    } finally {
+      await rpc("providers.set", { id: "launch-verified-ui", provider: null });
+    }
+  });
+}
+
 for (const compactSidebar of [true, false]) {
   test.describe(compactSidebar ? "Compact sidebar" : "Full sidebar", () => {
     test.use({ compactSidebar });
@@ -70,7 +99,9 @@ for (const compactSidebar of [true, false]) {
           await open(page);
           const card = page.locator('[data-card="model:gemini-4-hydrogen-2026-11-12"]');
           await expect(card.getByText("Gemini 4 Hydrogen", { exact: true })).toBeVisible();
-          await expect(card).toContainText(language === "es" ? "Todavía no se probó en APX" : "Not yet tested in APX");
+          await expect(card).not.toContainText(/Todavía no se probó en APX|Not yet tested in APX/);
+          await expect(card).not.toContainText(/Probado en APX|Tested in APX/);
+          await expect(card).toContainText(language === "es" ? "12 nov 2026" : "Nov 12, 2026");
           await expect(card.getByRole("link")).toHaveAttribute(
             "href",
             /blog.google\/.*introducing-gemini-4-hydrogen\//,
@@ -93,6 +124,8 @@ for (const compactSidebar of [true, false]) {
           await page.setViewportSize({ width: 390, height: 844 });
           const phoneCard = page.locator('[data-card="model:claude-fable-5-2-2026-11-09"]');
           await expect(phoneCard).toBeVisible();
+          await expect(phoneCard).not.toContainText(/Todavía no se probó en APX|Not yet tested in APX/);
+          await expect(phoneCard).not.toContainText(/Probado en APX|Tested in APX/);
           await expect(phoneCard.getByRole("link")).toBeVisible();
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
           await page.screenshot({ path: test.info().outputPath(`launch-${language}-phone.png`) });
