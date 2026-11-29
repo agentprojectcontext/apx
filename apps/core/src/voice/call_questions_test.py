@@ -45,6 +45,7 @@ class SpokenQuestions(unittest.IsolatedAsyncioTestCase):
         self.call.tasks = {1: ("Do the first step", 0)}
         self.call.news = deque()
         self.call.question = None
+        self.call.utterance_input = None
         self.call.playing_until = 0
         self.call.in_speech = False
         self.call.history = []
@@ -159,7 +160,89 @@ class SpokenQuestions(unittest.IsolatedAsyncioTestCase):
             await self.call.commit()
             await self.call.reply_task
             speech.ears.final_after.assert_called_once_with(residual, "en", "", [])
-        self.call.answer.assert_awaited_once_with([clean], False)
+        self.call.answer.assert_awaited_once_with([clean], False, None)
+
+    async def test_joining_words_keeps_the_earliest_capture_boundary(self):
+        first, last = concurrent.futures.Future(), concurrent.futures.Future()
+        first.set_result(("Earlier words",))
+        last.set_result(("and more",))
+        self.call.unheard, self.call.unheard_input = [first], None
+        self.call.utterance_input = "card-1"
+        self.call.answered = False
+        self.call.utt = [object()] * 30
+        self.call.seg = 0
+        self.call.seg_voiced = self.call.speech_frames = 30
+        self.call.pieces = []
+        self.call.barged = False
+        self.call.preroll = deque()
+        self.call.hearing = Mock()
+        self.call.speaking = Mock(return_value=False)
+        self.call.stt = last
+        self.call.answer = AsyncMock()
+        pending = asyncio.get_running_loop().create_future()
+        self.call.reply_task = pending
+        with patch.object(engine, "speech"):
+            await self.call.commit()
+        await self.call.reply_task
+        self.assertTrue(pending.cancelled())
+        self.call.answer.assert_awaited_once_with([first, last], True, None)
+
+    async def test_question_arming_between_vad_frames_cannot_relabel_started_audio(self):
+        self.call.run = 0
+        self.call.preroll = deque()
+        self.call.vad = Mock()
+        self.call.vad.prob.return_value = 1
+        self.call.speaking = Mock(return_value=False)
+        self.call.hearing = Mock(start=AsyncMock())
+        await self.call.frame(object())
+        self.call.question = (1, "card-1")
+        for _ in range(engine.START_FRAMES - 1):
+            await self.call.frame(object())
+        self.assertTrue(self.call.in_speech)
+        self.assertIsNone(self.call.utterance_input)
+        self.call.in_speech, self.call.run = False, 0
+        await self.call.frame(object())
+        self.assertEqual(self.call.utterance_input, "card-1")
+
+    async def test_pending_transcription_keeps_the_question_present_when_audio_started(self):
+        for captured in (None, "previous-card", "card-1"):
+            self.call.question = None
+            self.call.utterance_input = captured
+            self.call.utt = [object()] * 30
+            self.call.seg = 0
+            self.call.seg_voiced = self.call.speech_frames = 30
+            self.call.pieces = []
+            self.call.barged = False
+            self.call.preroll = deque()
+            self.call.hearing = Mock()
+            self.call.hint = ""
+            self.call.reply_task = None
+            self.call.speaking = Mock(return_value=True)
+            self.call.echo = self.call.hinted = Mock(return_value=False)
+            self.call.barge_in = Mock()
+            self.call.reply = AsyncMock()
+            self.call.said = deque()
+            self.call.carry = ""
+            final = concurrent.futures.Future()
+            self.call.stt = final
+            heard = asyncio.Event()
+            frames = []
+
+            async def send(frame):
+                frames.append(frame)
+                if frame["type"] == "heard":
+                    heard.set()
+
+            self.call.send = send
+            with patch.object(engine, "speech"):
+                await self.call.commit()
+            await self.call.tell(1, "question", "Which program first?", input_id="card-1")
+            final.set_result(("Prewash",))
+            await asyncio.wait_for(heard.wait(), 2)
+            await self.call.reply_task
+            transcript = next(f for f in frames if f["type"] == "heard")
+            self.assertEqual(transcript.get("input"), captured)
+            self.assertTrue(any(f["type"] == "question_read" for f in frames))
 
     async def test_overlapping_speech_cannot_arm_the_question(self):
         self.call.in_speech = True

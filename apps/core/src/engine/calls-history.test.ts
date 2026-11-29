@@ -72,10 +72,16 @@ test("a finalized voice request commits once; cancellation preserves a real turn
   calls.end(call.thread);
   assert.equal(store.messages.list(call.thread).filter((m) => m.author.kind === "user").length, 2);
   const saved = store.messages.list(call.thread);
-  const resumed = calls.redeem(
-    calls.start({ voice: "female", locale: "en-US", mode: "quick", thread: call.thread }).ticket,
+  const retry = calls.start({ voice: "female", locale: "en-US", mode: "call", thread: call.thread });
+  assert.equal(
+    store.threads.get(call.thread)?.call?.mode,
+    "quick",
+    "even an unredeemed manual retry keeps the original group",
   );
+  const resumed = calls.redeem(retry.ticket);
+  assert.equal(resumed.setup.mode, "call", "the active session is still a manual call");
   calls.end(resumed.thread);
+  assert.equal(store.threads.get(call.thread)?.call?.mode, "quick");
   assert.deepEqual(store.messages.list(call.thread), saved);
   assert.ok(store.threads.get(call.thread));
 });

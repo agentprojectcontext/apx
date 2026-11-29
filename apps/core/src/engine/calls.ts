@@ -39,7 +39,7 @@ export type EngineEvent =
   | Extract<CallFrame, { type: "state" }>
   | { type: "hearing"; active: boolean }
   /** `whole` replaces the pending words; `accepted: false` transcribes an acknowledgement without starting history. */
-  | { type: "heard"; text: string; whole?: boolean; accepted?: boolean }
+  | { type: "heard"; text: string; whole?: boolean; accepted?: boolean; input?: string }
   | { type: "said"; text: string }
   /** What the owner is saying right now (empty: what was heard is dropped, noise or the voice's own echo). */
   | { type: "partial"; text: string }
@@ -109,6 +109,8 @@ type Live = {
   thinking: Map<number, AbortController>;
   utterances: { text: string; at: number }[];
   lastLineWasQuestion?: boolean;
+  /** Only the question already audible when this utterance began can receive its words. */
+  answerInput?: string | undefined;
   speech: number;
   dispatchedAt?: number;
   lastAsk: number;
@@ -312,7 +314,14 @@ export function createCalls(deps: {
       return;
     }
     const words = l.utterances.at(-1);
-    if (input.spokenAt === undefined || l.speech <= input.spokenAt || !words || l.dispatchedAt === l.speech) return;
+    if (
+      l.answerInput !== input.id ||
+      input.spokenAt === undefined ||
+      l.speech <= input.spokenAt ||
+      !words ||
+      l.dispatchedAt === l.speech
+    )
+      return;
     if (now() - words.at > THINK_MS || typeof e.heard !== "string" || words.text.trim() !== e.heard.trim()) return;
     try {
       deps.respond(card.id, { text: words.text });
@@ -525,7 +534,10 @@ export function createCalls(deps: {
       }
       // Where the call talks through, shown in its chat: a voice channel on the owner's phone, or this panel.
       const threadId = thread?.id ?? newId("th");
-      if (thread) store.threads.mergeContext(threadId, { call: { mode, ...(p.device ? { device: p.device } : {}) } });
+      if (thread)
+        store.threads.mergeContext(threadId, {
+          call: { mode: thread.call?.mode ?? mode, ...(p.device ? { device: p.device } : {}) },
+        });
       for (const [k, t] of tickets) if (t.until < now()) tickets.delete(k);
       const ticket = crypto.randomBytes(24).toString("base64url");
       tickets.set(ticket, {
@@ -655,6 +667,7 @@ export function createCalls(deps: {
       } else if (e.type === "heard") {
         if (!e.text.trim()) return;
         hearWords(l, e.text, e.whole);
+        l.answerInput = e.input;
         l.speaking = undefined;
         l.spoken = "";
         const last = l.owner && store.messages.get(l.owner.id) ? l.owner : undefined;
@@ -672,11 +685,14 @@ export function createCalls(deps: {
         // The line being spoken grows word by word with its audio; "said" ends it.
         const fresh = !l.speaking || !store.messages.get(l.speaking);
         const id = voiceMessage(l);
-        if (fresh) l.spoken = "";
+        if (fresh) {
+          l.spoken = "";
+          l.lastLineWasQuestion = false;
+        }
         const text = `${l.spoken} ${e.text}`.trim();
         setText(id, text);
         if (e.type === "said") {
-          l.lastLineWasQuestion = e.text.trimEnd().endsWith("?");
+          l.lastLineWasQuestion ||= e.text.includes("?");
           l.spoken = text;
           preview(thread, e.text);
         }
@@ -706,6 +722,9 @@ export function createCalls(deps: {
       l.owner = undefined;
       l.hearing = undefined;
       hearWords(l, text);
+      l.answerInput = [...asks.values()].find(
+        (a) => a.from === l && a.input?.spokenAt !== undefined && store.inputs.get(a.input.id)?.state === "pending",
+      )?.input?.id;
       store.messages.add({ thread_id: thread, author: { kind: "user" }, parts: [{ type: "text", text }] });
       preview(thread, text);
       l.send({ type: "typed", text });

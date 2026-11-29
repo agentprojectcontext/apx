@@ -206,6 +206,7 @@ class Call:
         self.lines = []  # the lines still being shown, cut by an interruption
         self.history, self.tasks, self.news = [], {}, deque()
         self.question = None
+        self.utterance_input = self.unheard_input = None
         self.pending = np.zeros(0, dtype=np.float32)
         self.preroll, self.utt = deque(maxlen=8), []
         self.in_speech, self.run, self.silence, self.speech_frames = False, 0, 0, 0
@@ -519,6 +520,8 @@ class Call:
         now = time.monotonic()
         if not self.in_speech:
             self.preroll.append(frame)
+            if voiced and self.run == 0:
+                self.utterance_input = self.question[1] if self.question else None
             self.run = self.run + 1 if voiced else 0
             if self.run >= START_FRAMES:
                 self.in_speech, self.utt, self.silence = True, list(self.preroll), 0
@@ -615,16 +618,17 @@ class Call:
         self.hearing.finish([*raw, *heard])
         if over:
             # The voice keeps talking while these words are heard; only words that are not its echo stop it.
-            asyncio.create_task(self.overheard(heard))
+            asyncio.create_task(self.overheard(heard, self.utterance_input))
             return
         # The owner went on before the voice answered this request: what they said is one request, one message.
         going_on = bool(self.reply_task and not self.reply_task.done() and self.unheard and not self.answered)
+        self.unheard_input = self.unheard_input if going_on else self.utterance_input
         self.unheard = [*self.unheard, *heard] if going_on else heard
         if self.reply_task and not self.reply_task.done():
             self.reply_task.cancel()
-        self.reply_task = asyncio.create_task(self.answer(self.unheard, going_on))
+        self.reply_task = asyncio.create_task(self.answer(self.unheard, going_on, self.unheard_input))
 
-    async def overheard(self, heard):
+    async def overheard(self, heard, input_id=None):
         texts = []
         for f in heard:
             try:
@@ -639,10 +643,10 @@ class Call:
         await self.send({"type": "interrupted"})
         if self.reply_task and not self.reply_task.done():
             self.reply_task.cancel()
-        self.unheard = heard
-        self.reply_task = asyncio.create_task(self.answer(heard))
+        self.unheard, self.unheard_input = heard, input_id
+        self.reply_task = asyncio.create_task(self.answer(heard, input_id=input_id))
 
-    async def answer(self, stts, whole=False):
+    async def answer(self, stts, whole=False, input_id=None):
         """`whole`: the words heard again as one with what came before, which they replace."""
         self.answered = False
         await self.send({"type": "state", "state": "transcribing"})
@@ -672,7 +676,7 @@ class Call:
                    (self.tasks or last == self.greeting or not last.rstrip().endswith("?")))
         await self.send({"type": "partial", "text": new})
         await self.send({"type": "heard", "text": new, **({"whole": True} if whole else {}),
-                         **({"accepted": False} if ack else {})})
+                         **({"accepted": False} if ack else {}), **({"input": input_id} if input_id else {})})
         # A quick request's goodbye is the core's to hear: it answers "heard" with "end".
         if not self.quick and len(text.split()) <= 12 and closing_request(text, self.name):
             self.history.append({"role": "user", "content": text})

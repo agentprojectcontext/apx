@@ -45,6 +45,7 @@ test("a voice question uses the same run, while confirmations stay in the app", 
     calls.hear(id, { type: "said", text: "That earlier request is over." });
     calls.hear(id, { type: "heard", text: "It is loaded and the door is closed." });
     calls.hear(id, { type: "said", text: "Which appliance?" });
+    calls.hear(id, { type: "said", text: "Say only its name." });
     calls.hear(id, { type: "heard", text: "The dishwasher, both programs." });
     calls.hear(id, { type: "partial", text: "not final text" });
     calls.hear(id, { type: "partial", text: "" });
@@ -71,7 +72,15 @@ test("a voice question uses the same run, while confirmations stay in the app", 
     calls.hear(id, { type: "question_read", n: 1, input });
     calls.hear(id, { type: "answer", n: 1, input, heard: "The dishwasher, both programs." });
     assert.equal(store.inputs.get(input)?.state, "pending");
-    calls.hear(id, { type: "heard", text: "Done." });
+    calls.hear(id, { type: "heard", text: "Transcribed after playback but captured before the question." });
+    calls.hear(id, {
+      type: "answer",
+      n: 1,
+      input,
+      heard: "Transcribed after playback but captured before the question.",
+    });
+    assert.equal(store.inputs.get(input)?.state, "pending");
+    calls.hear(id, { type: "heard", text: "Done.", input });
     calls.hear(id, { type: "answer", n: 1, input: "different", heard: "Done." });
     calls.hear(id, { type: "answer", n: 1, input, heard: "The voice rewrote this" });
     assert.equal(store.inputs.get(input)?.state, "pending");
@@ -124,6 +133,23 @@ test("a voice question uses the same run, while confirmations stay in the app", 
     calls.hear(stranded.id, { type: "heard", text: "Automatic first." });
     calls.hear(stranded.id, { type: "answer", n: 1, input: strandedCard.input, heard: "Automatic first." });
     assert.equal(store.inputs.get(strandedCard.input)?.state, "pending");
+
+    const written = open("call");
+    calls.hear(written.id, { type: "heard", text: "Try the written answer." });
+    calls.hear(written.id, { type: "ask", n: 1, task: "Another request" });
+    const writtenCard = await waitFor(
+      () => written.told.find((f) => f.type === "result" && f.state === "question"),
+      "question for a written answer",
+    );
+    assert.ok(writtenCard.type === "result" && writtenCard.input);
+    assert.equal(calls.typed(written.id, "Earlier words"), true);
+    calls.hear(written.id, { type: "question_read", n: 1, input: writtenCard.input });
+    calls.hear(written.id, { type: "answer", n: 1, input: writtenCard.input, heard: "Earlier words" });
+    assert.equal(store.inputs.get(writtenCard.input)?.state, "pending");
+    assert.equal(calls.typed(written.id, "Done."), true);
+    calls.hear(written.id, { type: "answer", n: 1, input: writtenCard.input, heard: "Done." });
+    assert.equal(store.inputs.get(writtenCard.input)?.answer, "Done.");
+    calls.end(written.id);
   } finally {
     await box.core.close();
     await box.cleanup();
