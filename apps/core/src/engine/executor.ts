@@ -273,16 +273,17 @@ export function createExecutor(o: {
     raw: Record<string, unknown>,
     callId: string,
     run: RunRecord,
+    signal: AbortSignal,
   ): Promise<{ thread: ScopedThread; asked?: true } | { card: string; text: string }> => {
     // Asked per call: a folder granted for good mid-turn counts from the next call.
     const base = o.permissions.scope(agent, thread);
     if (base.reach === "all" || base.reach === "fenced") return { thread: base };
     // Reading anywhere, what a call may still need lent is a folder to change; asking to read, first one to read.
-    const toRead = base.reach === "card" ? (tool.outside?.(args, { agent, thread: base }) ?? []) : [];
+    const toRead = base.reach === "card" ? ((await tool.outside?.(args, { agent, thread: base, signal })) ?? []) : [];
     const write = !toRead.length;
     const folders = toRead.length
       ? toRead
-      : (tool.outside?.(args, { agent, thread: { ...base, lentWrite: true } }) ?? []);
+      : ((await tool.outside?.(args, { agent, thread: { ...base, lentWrite: true }, signal })) ?? []);
     if (!folders.length) return { thread: base };
     const lent: ScopedThread = { ...base, lent: folders, ...(write ? { lentWrite: true } : {}) };
     if (o.inputs.takeGrant(thread.id, agent.id, name, raw, folderBinding(folders, write))) return { thread: lent };
@@ -381,7 +382,10 @@ export function createExecutor(o: {
       };
     }
     // A path outside the agent's folders asks the owner to let it, instead of being refused (DECISIONS.md#d-099).
-    const lent = await lend(tool, name, args, raw, callId, run);
+    const lent = await lend(tool, name, args, raw, callId, run, signal).catch((error) => ({
+      card: failure(error).slice(0, CARD_DETAIL_CHARS),
+      text: `not run: ${failure(error)}`,
+    }));
     if ("card" in lent) {
       card("error", lent.card);
       return { ok: false, text: lent.text };

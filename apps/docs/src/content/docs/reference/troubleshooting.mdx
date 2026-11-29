@@ -38,6 +38,18 @@ APX installed with the install script; the desktop app is replaced by downloadin
 Otherwise start it with the desktop app, `apx service install` (or `apx service restart` if the service exists), or
 `pnpm dev` from a checkout. If it starts and dies, read its log.
 
+### A file read times out (unreleased development change)
+
+Isolated file reads stop after eight seconds if a disk or an operating-system permission prompt does not respond.
+That reader session fails without stopping the core. A complete tool call can include several sessions; audio
+transcription has a separate longer deadline. Check the file is on an available disk and that APX has permission to
+read the folder, then retry. APX does not grant that permission for you. If readers are busy, let the outstanding
+reads finish before retrying; repeatedly retrying does not make the disk or permission prompt respond faster.
+
+`file_read` accepts regular files of at most 20 MiB; pipes and device files are not readable this way. Images and
+audio use the same attachment snapshot checks; audio transcription has its own longer deadline. This change is
+not yet a guarantee for every file operation or a released fix for all causes of an unresponsive app.
+
 ### A migration prevents startup
 
 Run `apx doctor --fix` (or `apx doctor fix`) on the affected server with its `APX_HOME`, without `APX_URL`.

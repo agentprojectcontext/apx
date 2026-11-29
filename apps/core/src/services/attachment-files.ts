@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { DOCUMENT_MAX_BYTES } from "@apx/protocol/client";
 import type { Store } from "../domain/store.ts";
-import { insideReal, real } from "../paths.ts";
+import type { FileBinding } from "./file-binding.ts";
+import { readFileIsolated } from "./file-reader.ts";
 import { saveUpload } from "./uploads.ts";
 
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -59,47 +60,30 @@ export function readStoredAttachment(file: string): Buffer {
   }
 }
 
+/** Reads stored media without letting a stalled filesystem hold the core. */
+export const readStoredAttachmentAsync = (file: string) => readFileIsolated({ file, maxBytes: MAX_BYTES });
+
 /** Takes a bounded snapshot; subsequent edits or deletion cannot break the chat attachment. */
-export function saveLocalAttachment(
+export async function saveLocalAttachment(
   home: string,
   store: Store,
   base: string,
   thread: string,
   file: string,
   document = false,
+  beforeSave?: () => void,
+  binding?: FileBinding,
 ) {
-  const at = real(path.resolve(base, file));
-  const relative = path.relative(real(base), at);
-  const hidden = (p: string) => p.split(/[\\/]/).some((s) => s.toLowerCase() === ".git");
-  if (!insideReal(base, file) || hidden(file) || hidden(relative))
-    throw new Error("file is outside the work folder or inside .git");
   if (document && !/\.(md|markdown|txt)$/i.test(file))
     throw new Error("documents must be .md, .markdown or .txt files");
-  const fd = fs.openSync(at, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
-  try {
-    const stat = fs.fstatSync(fd);
-    if (!stat.isFile()) throw new Error("path is not a regular file");
-    if (stat.size > (document ? DOCUMENT_MAX_BYTES : MAX_BYTES))
-      throw new Error(document ? `document is over ${DOCUMENT_MAX_BYTES} bytes` : "file is over 20 MB");
-    const bytes = Buffer.alloc(stat.size);
-    let offset = 0;
-    while (offset < bytes.length) {
-      const read = fs.readSync(fd, bytes, offset, bytes.length - offset, offset);
-      if (!read) throw new Error("file changed while attaching; try again");
-      offset += read;
-    }
-    if (document) {
-      if (bytes.includes(0)) throw new Error("document is not a text file");
-      try {
-        new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      } catch {
-        throw new Error("document must contain valid UTF-8 text");
-      }
-    }
-    const name = path.basename(file);
-    const mime = mimeOf(name);
-    return saveUpload(home, store, { name, mime, bytes, thread }, MAX_BYTES);
-  } finally {
-    fs.closeSync(fd);
-  }
+  const bytes = await readFileIsolated({
+    file,
+    base,
+    maxBytes: document ? DOCUMENT_MAX_BYTES : MAX_BYTES,
+    document,
+    binding,
+  });
+  beforeSave?.();
+  const name = path.basename(file);
+  return saveUpload(home, store, { name, mime: mimeOf(name), bytes, thread }, MAX_BYTES);
 }

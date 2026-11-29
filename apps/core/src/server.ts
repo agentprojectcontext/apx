@@ -189,6 +189,7 @@ export type CoreOptions = {
   harnesses?: Partial<Record<HarnessId, Harness>>;
   /** Tests add tools of their own next to the built-in ones. */
   extraTools?: Tool[];
+  fileReader?: import("./services/file-reader.ts").FileReaderOptions;
   /** Channel adapters by type; tests use a fake one instead of Telegram. */
   channelAdapters?: Record<string, AdapterFactory>;
   /** The tailscale CLI and ngrok behind the public address for webhooks; tests pass fakes. */
@@ -500,6 +501,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     { profiles: profileRoots, templates: templateRoots, publications },
     vm,
     signIn,
+    opts.fileReader,
   );
   // Tools reach the core through the router like any client, as the agent (owner-only methods refuse them).
   // The router exists only after the engine, hence the late binding.

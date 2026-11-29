@@ -75,6 +75,16 @@ version to avoid review loops. Scan failures roll back, are logged without termi
 later team change or restart.
 Ordinary edits retain their existing behavior. Notifications are passive; no autonomous semantic review is scheduled.
 
+### Isolated file readers (unreleased)
+
+File reads and attachment snapshots can start a disposable Node child through `services/file-reader.ts`.
+`file_read` runs its folder policy, metadata checks and text reads there; `media.attach` uses the same isolated
+policy and reader for local snapshots. A session has an eight-second deadline and at most four children may be
+outstanding; cancellation/timeout kills only that reader, not the core. A slot is not reused until the child closes.
+Legacy consumers of the shared folder policy and other synchronous I/O still exist; this is not a daemon-wide
+asynchronous-filesystem guarantee. See [Request-time file reads](FILE_IO.md) for the covered paths, remaining
+inventory, privacy boundaries and regression evidence.
+
 ## 2. How a call flows
 
 ```

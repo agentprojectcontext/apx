@@ -242,6 +242,7 @@ export function builtinTools(
   roots?: Parameters<typeof settingsTools>[1],
   vm?: Computer,
   signIn?: SignIn,
+  fileReader?: import("./services/file-reader.ts").FileReaderOptions,
 ): Tool[] {
   const tools = [
     ...agentTools(store),
@@ -255,7 +256,7 @@ export function builtinTools(
     ...connectionTools(),
     ...shellTools(store, home, port, vm),
     ...vmTools(vm),
-    ...fileTools(store, home),
+    ...fileTools(store, home, fileReader),
     ...messageTools(store, home),
     ...directoryTools(store),
     ...routineTools(store),
@@ -565,7 +566,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
       store: d.store,
       home: d.app.home,
       scopeOf: (caller) => d.permissions.forCaller(caller),
-      locate: (thread, file) => d.permissions.path(thread, file),
+      locate: (thread, file) => d.permissions.pathAsync(thread, file),
       services: d.services,
       checkModel: (ref, session) => refProblem(ref, d.engines, session),
     }),

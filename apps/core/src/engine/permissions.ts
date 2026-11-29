@@ -5,6 +5,8 @@
 import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import type { Store } from "../domain/store.ts";
+import { withFileReader } from "../services/file-reader.ts";
+import { accessPolicy } from "../tools/folder-policy.ts";
 import {
   type Access,
   type FolderThread,
@@ -96,6 +98,8 @@ export function createPermissions(o: { store: Store; home: string }) {
     /** What the agent may do with a path it names (folders.ts folderAccess). */
     path: (thread: FolderThread, file: string, opts?: Parameters<typeof folderAccess>[4]): Access =>
       folderAccess(store, home, thread, file, opts),
+    pathAsync: (thread: FolderThread, file: string): Promise<Access> =>
+      withFileReader((reader) => reader.policy(accessPolicy(store, home, thread, file, { bind: true }))),
     roots: (thread: FolderThread): Root[] => rootsOf(store, home, thread),
     /** The same folders for an outside agent (Claude, Codex, ACP), which works in its side folder. */
     harnessRoots: (thread: FolderThread): Root[] => harnessRoots(store, home, thread),
