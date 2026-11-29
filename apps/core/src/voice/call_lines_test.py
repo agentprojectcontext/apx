@@ -95,6 +95,52 @@ class CallLines(unittest.IsolatedAsyncioTestCase):
                 call.hang_up.assert_not_awaited()
                 call.reply.assert_awaited_once()
 
+    async def test_subminimum_noise_does_not_wait_for_speculative_transcription(self):
+        call = self.call(mode="quick")
+        call.hearing.send = call.send
+        call.vad.prob.return_value = 1
+        for _ in range(self.engine.START_FRAMES):
+            await call.frame(Mock())
+        call.vad.prob.return_value = 0
+        self.engine.speech.turn.prob.return_value = 1
+        final = concurrent.futures.Future()
+        self.engine.speech.ears.final_after.reset_mock()
+        self.engine.speech.ears.final_after.return_value = final
+        while call.in_speech:
+            await call.frame(Mock())
+        self.engine.speech.ears.final_after.assert_not_called()
+        await asyncio.wait_for(asyncio.gather(*call.hearing.tasks), 5)
+        call.send.assert_any_await({"type": "hearing", "active": False})
+        self.assertFalse(final.done())
+
+    async def test_close_consumes_a_late_transcription_failure(self):
+        import gc
+        from hearing import Hearing
+        loop = asyncio.get_running_loop()
+        errors = []
+        previous = loop.get_exception_handler()
+        loop.set_exception_handler(lambda _loop, context: errors.append(context))
+        try:
+            hearing = Hearing(AsyncMock())
+            final = concurrent.futures.Future()
+            await hearing.start()
+            hearing.finish([final])
+            entered = asyncio.Event()
+            loop.call_soon(entered.set)
+            await asyncio.wait_for(entered.wait(), 5)
+            tasks = list(hearing.tasks)
+            hearing.close()
+            await asyncio.wait_for(asyncio.gather(*tasks), 5)
+            final.set_exception(RuntimeError("late transcription failure"))
+            with self.assertRaisesRegex(RuntimeError, "late transcription failure"):
+                await asyncio.wrap_future(final)
+            tasks.clear()
+            del hearing, final
+            gc.collect()
+            self.assertEqual(errors, [], "closing must observe errors from shielded transcription wrappers")
+        finally:
+            loop.set_exception_handler(previous)
+
     async def test_detected_speech_stays_active_until_the_final_transcription(self):
         call = self.call(mode="quick")
         # The helper is bound before the test replaces send.

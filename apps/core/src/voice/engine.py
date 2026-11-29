@@ -562,7 +562,7 @@ class Call:
             return
         self.silence += 1
         quiet = self.silence * FRAME_MS
-        if quiet >= EARLY_STT_MS and self.stt is None:
+        if quiet >= EARLY_STT_MS and self.stt is None and self.seg_voiced * FRAME_MS >= MIN_SPEECH_MS:
             self.stt = speech.ears.final_after(np.concatenate(self.utt[self.seg:]), self.lang, self.hint, self.before())
         if quiet >= TURN_CHECK_MS and not self.checked:
             self.checked = True
