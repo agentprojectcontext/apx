@@ -482,9 +482,23 @@ export function createConnector(opts: {
       openedRemote = false;
       forgetConnection(dataDir);
       conn = undefined;
-      tunnel?.stop();
-      tunnel = undefined;
-      await open();
+      const previous = tunnel;
+      if (!previous) return open();
+      const release = () => {
+        if (tunnel === previous) tunnel = undefined;
+        previous.stop();
+      };
+      // Until the chooser commits, cutting SSH can fail the old panel's lazy imports and its reload can cancel the chooser.
+      const navigated = (_event: Electron.Event, url: string) => {
+        if (url === FIRST_RUN_URL) release();
+      };
+      opts.panel.on("did-navigate", navigated);
+      try {
+        await open();
+      } finally {
+        opts.panel.off("did-navigate", navigated);
+        release();
+      }
     },
     stop(): void {
       connectionRevision++;

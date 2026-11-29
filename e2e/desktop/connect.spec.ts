@@ -588,8 +588,47 @@ test("Change connection back to the same SSH server shows its panel", async () =
     const app = await client.launch();
     const panel = await windowAt(app, (u) => u.startsWith(client.panelUrl));
     await expect(panel.locator("#root > *").first()).toBeVisible();
+    const receipt = path.join(client.state, "chooser-handoff.json");
+    await app.evaluate(
+      ({ webContents }, { origin, receipt }) => {
+        const { writeFileSync } = process.getBuiltinModule("node:fs");
+        const panel = webContents.getAllWebContents().find((wc) => wc.getURL() === `${origin}/`);
+        if (!panel) throw new Error("Missing main panel");
+        const requests = panel.session.webRequest;
+        requests.onBeforeRequest({ urls: ["apx-app://app/*"] }, (details, done) => {
+          if (details.resourceType !== "mainFrame") return done({});
+          requests.onBeforeRequest(null);
+          // A failed lazy import in the outgoing renderer can reload it before the chooser commits.
+          void panel.mainFrame
+            .executeJavaScript(`(async () => {
+          try {
+            if (!(await fetch('/health', { cache: 'no-store' })).ok) throw new Error('Panel is offline');
+            return true;
+          } catch {
+            window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }));
+            return false;
+          }
+        })()`)
+            .then(
+              (online) => writeFileSync(receipt, JSON.stringify({ online })),
+              (error: Error) => writeFileSync(receipt, JSON.stringify({ error: error.message })),
+            )
+            .finally(() => done({}));
+        });
+      },
+      { origin: client.panelUrl, receipt },
+    );
     await changeConnection(app);
     const chooser = await question(await windowAt(app, (u) => u.startsWith("apx-app://")));
+    expect(JSON.parse(fs.readFileSync(receipt, "utf8"))).toEqual({ online: true });
+    await expect
+      .poll(() =>
+        fetch(`${client.panelUrl}/health`).then(
+          () => true,
+          () => false,
+        ),
+      )
+      .toBe(false);
     await chooser.locator("#pick-client").click();
     await chooser.getByRole("radio", { name: "SSH" }).click();
     await chooser.locator("#ssh").fill("ops@box");
