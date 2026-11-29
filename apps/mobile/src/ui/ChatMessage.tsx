@@ -276,7 +276,7 @@ export function ChatMessage({
               {part.document?.title ?? part.name}
             </Text>
             {part.removed_at ? <Text style={s.lineText}>{t("mediaUnavailable")}</Text> : null}
-            {!part.removed_at ? <Icon name="ChevronRight" size={14} color={theme.fgMuted} /> : null}
+            {openDocument && !part.removed_at ? <Icon name="ChevronRight" size={14} color={theme.fgMuted} /> : null}
           </Pressable>
         );
       case "surface":

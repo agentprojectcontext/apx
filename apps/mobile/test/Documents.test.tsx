@@ -2,7 +2,7 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DocumentNavigation, type DocumentRef } from "../src/chat/documents";
 import { mediaFile } from "../src/chat/mediaFiles";
-import { t } from "../src/i18n";
+import { lang, t, translator } from "../src/i18n";
 import { DocumentPage } from "../src/pages/DocumentPage";
 import { type ApxClient, ApxError, DOCUMENT_MAX_BYTES, type Message } from "../src/protocol";
 import { ChatMessage } from "../src/ui/ChatMessage";
@@ -15,6 +15,11 @@ jest.mock("expo-file-system", () => ({
   File: jest.fn(() => ({ size: 50, text: async () => "# Résumé\n\nTexto **real** con ñ." })),
 }));
 jest.mock("../src/ui/media/VideoCarousel", () => ({ VideoCarousel: () => null }));
+jest.mock("../src/i18n", () => {
+  const actual = jest.requireActual("../src/i18n");
+  return { ...actual, t: jest.fn(actual.t) };
+});
+beforeEach(() => jest.mocked(t).mockImplementation(translator(lang)));
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, right: 0, bottom: 0, left: 0 } };
 const snapshot: DocumentRef = {
   kind: "snapshot",
@@ -104,6 +109,8 @@ test("changed text files open scoped to the chat, never the supplied cwd; unsupp
       />
     </DocumentNavigation.Provider>,
   );
+  expect(ui.getAllByRole("button")).toHaveLength(1);
+  expect(ui.getByRole("button", { name: /report.md/ })).toBeEnabled();
   await fireEvent.press(ui.getByText("report.md"));
   expect(open).toHaveBeenCalledWith({ ...file, title: "report.md" });
   await fireEvent.press(ui.getByText("removed.txt"));
@@ -188,6 +195,32 @@ test.each([
   await fireEvent.press(ui.getByRole("button", { name: t("back") }));
   expect(back).toHaveBeenCalledTimes(1);
 });
+
+test.each(["en", "es"] as const)(
+  "empty, permanent and temporary error states use %s wording and appropriate actions",
+  async (language) => {
+    const translate = translator(language);
+    jest.mocked(t).mockImplementation(translate);
+    const read = jest
+      .fn()
+      .mockResolvedValueOnce({ text: "", binary: false, truncated: false })
+      .mockResolvedValueOnce({ binary: true, truncated: false })
+      .mockRejectedValueOnce(new Error("offline"));
+    const client = api(read);
+    const back = jest.fn();
+    const ui = await render(wrap(<DocumentPage document={file} client={client} back={back} />));
+    expect(await ui.findByText(translate("documentEmpty"))).toBeVisible();
+    expect(ui.getByText(translate("documentEmptyBody"))).toBeVisible();
+    await ui.rerender(wrap(<DocumentPage document={{ ...file, path: "binary.md" }} client={client} back={back} />));
+    expect(await ui.findByText(translate("documentNotText"))).toBeVisible();
+    expect(ui.queryByRole("button", { name: translate("retry") })).toBeNull();
+    await ui.rerender(wrap(<DocumentPage document={{ ...file, path: "offline.md" }} client={client} back={back} />));
+    expect(await ui.findByText(translate("documentUnavailableBody"))).toBeVisible();
+    expect(ui.getByRole("button", { name: translate("retry") })).toBeEnabled();
+    await fireEvent.press(ui.getByRole("button", { name: translate("back") }));
+    expect(back).toHaveBeenCalledTimes(1);
+  },
+);
 
 test("snapshot size follows the shared protocol budget", async () => {
   const ui = await render(

@@ -38,47 +38,51 @@ export function ChangesCard({
         </Text>
       </View>
       <View style={s.list}>
-        {part.files.map((file) => (
-          <Pressable
-            key={file.path}
-            style={s.file}
-            accessibilityRole="button"
-            disabled={
-              !openDocument ||
-              !thread ||
-              !message ||
-              index === undefined ||
-              !documentFormat(file.path) ||
-              file.status.includes("D")
-            }
-            onPress={() => {
-              const format = documentFormat(file.path);
-              if (thread && message && index !== undefined && format && !file.status.includes("D"))
-                openDocument?.({
-                  kind: "file",
-                  thread,
-                  path: file.path,
-                  scratch: part.scratch === true,
-                  recorded: { message, part: index },
-                  title: file.path.split("/").at(-1) ?? file.path,
-                  format,
-                });
-            }}
-          >
-            <Text style={[s.status, { color: statusColor(file.status) }]}>
-              {file.status === "??" ? "+" : file.status}
-            </Text>
-            <Text numberOfLines={1} ellipsizeMode="middle" style={s.path}>
-              {file.path}
-            </Text>
-            {file.added !== undefined ? (
-              <Text style={s.stat}>
-                <Text style={{ color: theme.brand }}>+{file.added}</Text>{" "}
-                <Text style={{ color: theme.danger }}>−{file.removed ?? 0}</Text>
+        {part.files.map((file) => {
+          const canOpen =
+            !!openDocument &&
+            !!thread &&
+            !!message &&
+            index !== undefined &&
+            !!documentFormat(file.path) &&
+            !file.status.includes("D");
+          return (
+            <Pressable
+              key={file.path}
+              style={s.file}
+              accessible={canOpen}
+              accessibilityRole={canOpen ? "button" : undefined}
+              disabled={!canOpen}
+              onPress={() => {
+                const format = documentFormat(file.path);
+                if (thread && message && index !== undefined && format && !file.status.includes("D"))
+                  openDocument?.({
+                    kind: "file",
+                    thread,
+                    path: file.path,
+                    scratch: part.scratch === true,
+                    recorded: { message, part: index },
+                    title: file.path.split("/").at(-1) ?? file.path,
+                    format,
+                  });
+              }}
+            >
+              <Text style={[s.status, { color: statusColor(file.status) }]}>
+                {file.status === "??" ? "+" : file.status}
               </Text>
-            ) : null}
-          </Pressable>
-        ))}
+              <Text numberOfLines={1} ellipsizeMode="middle" style={s.path}>
+                {file.path}
+              </Text>
+              {file.added !== undefined ? (
+                <Text style={s.stat}>
+                  <Text style={{ color: theme.brand }}>+{file.added}</Text>{" "}
+                  <Text style={{ color: theme.danger }}>−{file.removed ?? 0}</Text>
+                </Text>
+              ) : null}
+              {canOpen ? <Icon name="ChevronRight" size={14} color={theme.fgMuted} /> : null}
+            </Pressable>
+          );
+        })}
         {part.more ? <Text style={s.more}>{t("changesMore", { n: part.more })}</Text> : null}
       </View>
     </View>
