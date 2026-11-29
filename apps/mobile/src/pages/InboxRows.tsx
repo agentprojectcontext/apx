@@ -165,7 +165,7 @@ export const InboxRow = memo(function InboxRow({
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={title}
+        accessibilityLabel={calls ? `${title}, ${members}` : title}
         {...(bundle ? { accessibilityState: { expanded: shown } } : {})}
         // A channel's row unfolds its chats; any other opens its chat.
         onPress={bundle ? toggle : () => open(node.thread)}
@@ -200,7 +200,16 @@ export const InboxRow = memo(function InboxRow({
             <Text numberOfLines={1} style={[s.title, nested && s.nestedTitle, unread > 0 && { fontWeight: "600" }]}>
               {title}
             </Text>
-            {folds ? (
+            {folds && calls ? (
+              <View
+                accessible={false}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                style={s.fold}
+              >
+                <Icon name={shown ? "ChevronDown" : "ChevronRight"} size={13} color={theme.fgMuted} />
+              </View>
+            ) : folds ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t(shown ? "collapseSessions" : "expandSessions", { name: title })}

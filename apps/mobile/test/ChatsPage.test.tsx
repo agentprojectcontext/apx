@@ -56,7 +56,7 @@ test("calls fold together without double-counting and distinguish manual calls f
       kind: "call",
       title: "Old call",
       call: { mode: "call" },
-      unread: 1,
+      unread: 4,
       parent_id: undefined,
       task_id: undefined,
     },
@@ -72,11 +72,17 @@ test("calls fold together without double-counting and distinguish manual calls f
     },
   );
   const ui = await mount({ data });
-  const bundle = ui.getByRole("button", { name: t("voiceCalls") });
+  const bundle = ui.getByRole("button", { name: new RegExp(`^${t("voiceCalls")}`) });
+  expect(bundle.props.accessibilityLabel).toBe(`${t("voiceCalls")}, 3`);
   expect(bundle.props.accessibilityState).toEqual({ expanded: false });
+  expect(within(bundle).getByText("3")).toBeVisible();
+  expect(within(bundle).getByText("6")).toBeVisible();
+  expect(ui.queryByRole("button", { name: t("expandSessions", { name: t("voiceCalls") }) })).toBeNull();
   expect(ui.queryByRole("button", { name: t("voiceRequest") })).toBeNull();
   await fireEvent.press(bundle);
   expect(ui.props.open).not.toHaveBeenCalled();
+  expect(bundle.props.accessibilityState).toEqual({ expanded: true });
+  expect(ui.queryByRole("button", { name: t("collapseSessions", { name: t("voiceCalls") }) })).toBeNull();
   expect(ui.getAllByRole("button", { name: t("voiceRequest") })).toHaveLength(2);
   expect(ui.getByRole("button", { name: t("voiceManualCall") })).toBeVisible();
   await fireEvent.press(ui.getByRole("button", { name: t("voiceManualCall") }));
