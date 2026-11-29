@@ -98,14 +98,15 @@ class PlaybackEcho:
         return None if residual is None else np.repeat(residual, rate // RATE).astype(np.float32)
 
 
-def has_residual_voice(audio, vad, frame_size, threshold):
-    """Require speech on the cleaned audio itself, not on the playback that opened the microphone."""
-    voiced = 0
+def residual_voice(audio, vad, frame_size, threshold):
+    """Send only the voiced region of the cleaned audio, with room for quiet consonants."""
+    voiced = []
     for start in range(0, len(audio), frame_size):
         frame = audio[start:start + frame_size]
         if len(frame) < frame_size:
             frame = np.pad(frame, (0, frame_size - len(frame)))
-        voiced += vad.prob(frame) >= threshold
-        if voiced >= 4:
-            return True
-    return False
+        if vad.prob(frame) >= threshold:
+            voiced.append(start)
+    if len(voiced) < 4:
+        return None
+    return audio[max(0, voiced[0] - 4 * frame_size):voiced[-1] + 6 * frame_size]

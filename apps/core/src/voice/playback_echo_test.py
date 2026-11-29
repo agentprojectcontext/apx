@@ -3,7 +3,7 @@ from unittest.mock import Mock
 
 import numpy as np
 
-from playback_echo import PlaybackEcho, RATE, has_residual_voice, speech_residual
+from playback_echo import PlaybackEcho, RATE, residual_voice, speech_residual
 
 
 class PlaybackEchoTest(unittest.TestCase):
@@ -53,7 +53,8 @@ class PlaybackEchoTest(unittest.TestCase):
     def test_residual_requires_voice_but_counts_the_partial_last_frame(self):
         vad = Mock()
         vad.prob.return_value = 0.1
-        self.assertFalse(has_residual_voice(np.ones(512 * 8), vad, 512, 0.8))
-        vad.prob.side_effect = [0.1, 0.9, 0.9, 0.9, 0.9]
-        self.assertTrue(has_residual_voice(np.ones(512 * 4 + 17), vad, 512, 0.8))
+        self.assertIsNone(residual_voice(np.ones(512 * 8), vad, 512, 0.5))
+        vad.prob.side_effect = [0.1] * 8 + [0.6] * 4
+        audio = np.arange(512 * 11 + 17)
+        np.testing.assert_array_equal(residual_voice(audio, vad, 512, 0.5), audio[512 * 4:])
         self.assertEqual(len(vad.prob.call_args.args[0]), 512)

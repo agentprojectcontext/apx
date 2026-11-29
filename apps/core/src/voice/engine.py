@@ -50,7 +50,7 @@ from fastapi.responses import JSONResponse, Response  # noqa: E402
 import speech as parts  # noqa: E402
 from speech import FRAME, SR_IN, SR_OUT, Speech  # noqa: E402
 from hearing import Hearing  # noqa: E402
-from playback_echo import PlaybackEcho, has_residual_voice  # noqa: E402
+from playback_echo import PlaybackEcho, residual_voice  # noqa: E402
 
 if os.environ.get("VOICE_SERVICES") == "1":
     from remote_speech import Speech
@@ -625,8 +625,8 @@ class Call:
         residual = (self.playback.residual(frames, SR_IN, time.monotonic(), ECHO_S)
                     if speech_ms >= MIN_SPEECH_MS and self.question else None)
         raw = [*(f for _, f in pieces), *([stt] if stt else [])] if residual is not None else []
-        if speech_ms < MIN_SPEECH_MS or (residual is not None and not has_residual_voice(
-                residual, speech.vad.stream(), FRAME, VAD_ON_SPEAKING)):
+        cleaned = residual_voice(residual, speech.vad.stream(), FRAME, VAD_ON) if residual is not None else None
+        if speech_ms < MIN_SPEECH_MS or (residual is not None and cleaned is None):
             self.hearing.finish(raw or ([stt] if stt else []))
             await self.send({"type": "partial", "text": ""})
             if residual is not None:
@@ -635,8 +635,8 @@ class Call:
         # Raw partials may include the question's own words. Only the residual can supply an answer.
         over = self.speaking() and not barged
         rest_s = len(rest) * FRAME / SR_IN
-        if residual is not None:
-            pieces, stt = [], speech.ears.final_after(residual, self.lang, self.hint, [])
+        if cleaned is not None:
+            pieces, stt = [], speech.ears.final_after(cleaned, self.lang, self.hint, [])
         elif rest_voiced_ms < MIN_SPEECH_MS:
             stt = None  # after the last piece only silence came: nothing more to hear
         elif pieces and rest_s < REST_ALONE_S:

@@ -109,7 +109,7 @@ class SpokenQuestions(unittest.IsolatedAsyncioTestCase):
         self.call.stt = concurrent.futures.Future()
         self.call.stt.set_result(("Ready",))
         self.call.answer = AsyncMock()
-        with patch.object(engine, "speech"), patch.object(engine, "has_residual_voice", return_value=False):
+        with patch.object(engine, "speech"), patch.object(engine, "residual_voice", return_value=None):
             await self.call.commit()
         self.call.hearing.finish.assert_called_once()
         self.call.send.assert_any_await({"type": "state", "state": "listening"})
@@ -137,7 +137,7 @@ class SpokenQuestions(unittest.IsolatedAsyncioTestCase):
         self.call.stt = raw
         self.call.pieces = [([], raw)]
         self.call.answer = AsyncMock()
-        with patch.object(engine, "speech") as speech, patch.object(engine, "has_residual_voice", return_value=True):
+        with patch.object(engine, "speech") as speech, patch.object(engine, "residual_voice", return_value=residual):
             speech.ears.final_after.return_value = clean
             await self.call.commit()
             await self.call.reply_task
