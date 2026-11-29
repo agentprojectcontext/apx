@@ -31,6 +31,15 @@ not agent chat models: see the [BGE M3 model card](https://huggingface.co/BAAI/b
 These discovery rules do not reinterpret configured or harness lists, or old cached classifications;
 a successful refresh applies them to a discovered provider list without changing saved selections.
 
+Discovered lists also honor explicit model `type` (only `chat` runs turns), `modalities.output` (text required),
+and `capabilities.tools.supported: false`. OpenCode's [model list API](https://opencode.ai/docs/console/api/models)
+exposes these fields on the existing inference `/models` route. Its documented System One IDs
+`gpt-6-luna-decision`, `jev-1.13`, `jev-1.13-free` and `jev-1.14` stay non-chat even when this metadata is absent
+(including namespaces and local tags). [Jev and GPT 6 Luna Decision](https://opencode.ai/docs/console/models/)
+return structured decisions, not chat completions. GPT-6 Luna and similar chat names remain eligible.
+As with other discovery heuristics, configured/harness lists and existing cached eligibility are not reinterpreted;
+refresh successfully to update a discovered list. Saved selections are never rewritten.
+
 The starter model a new router chain gets (`models/starter.ts`) is picked from the provider's list by name, never named.
 A provider's own router over its free models (an id ending in `/free`, such as OpenRouter's) is the starter and heads
 that provider's list: a new account may have no credit, and a paid model would fail its first turn.

@@ -59,6 +59,7 @@ export function cachedCatalog(store: Store, id: string): CatalogEngine | undefin
 const NOT_CHAT =
   /(embed|tts|audio|speech|transcri|whisper|image|imagen|veo|dall-e|moderation|aqa|realtime|lyria|nano-banana|omni|robotics|computer-use|deep-research|antigravity|guard|orpheus|translate|(^|[-/])live([-/]|$)|(^|[/])gemini-decision-\d+(?:[-:]|$)|(^|[/])flux2-klein(?:[-:]|$)|(^|[/])(?:bge-m3|voyage-(?:code-)?4)(?::[^/]+)?$)/i;
 
+const DECISION_MODEL = /(^|[/])(?:gpt-6-luna-decision|jev-1\.13(?:-free)?|jev-1\.14)(?::[^/]+)?$/i;
 const WORLD_MODEL = /(^|[/])genie-4$/i;
 
 /** Only world simulation is excluded across sources; discovery heuristics do not override a source's own policy. */
@@ -72,16 +73,20 @@ type Listed = {
   display_name?: string;
   name?: string;
   active?: boolean;
+  type?: string;
+  modalities?: { output?: string[] };
+  capabilities?: { tools?: { supported?: boolean } };
   supported_parameters?: string[];
   architecture?: { output_modalities?: string[] };
 };
 
 /** An agent's turn needs text out and, when the provider says what a model supports, tool calls. */
 function runsTurns(m: Listed, id: string): boolean {
-  if (NOT_CHAT.test(id) || WORLD_MODEL.test(id)) return false;
+  if (NOT_CHAT.test(id) || DECISION_MODEL.test(id) || WORLD_MODEL.test(id)) return false;
+  if (m.type && m.type !== "chat") return false;
+  if (m.capabilities?.tools?.supported === false) return false;
   if (m.supported_parameters && !m.supported_parameters.includes("tools")) return false;
-  const out = m.architecture?.output_modalities;
-  return !out || out.includes("text");
+  return [m.architecture?.output_modalities, m.modalities?.output].every((out) => !out || out.includes("text"));
 }
 
 /** A provider's list as the catalog keeps it: models it says are switched off are left out. */
