@@ -3,8 +3,7 @@ import { enMarketplace } from "./marketplace-en.ts";
 
 export const enResources = {
   "market.events.title": "Notices",
-  "market.events.help":
-    "Choose where your agent receives updates from this extension. Changes take effect when you save.",
+  "market.events.help": "Choose where your agent receives updates from this extension.",
   "market.events.connect": "Connect this extension before turning notices on.",
   "market.events.enable": "Send notices",
   "market.events.destination": "Receive in",
@@ -17,8 +16,6 @@ export const enResources = {
   "market.events.sourceError": "A check or delivery failed. APX will retry without assuming anything finished.",
   "market.events.error":
     "Couldn't load or save notices. Check the connection, destination and time zone, then try again.",
-  "market.events.saved": "Notice settings saved.",
-  "market.events.reload": "Reload settings",
   "market.events.loading": "Loading notice settings…",
   ...enMarketplace,
   "res.mcpAvailable": "Available in",
@@ -187,7 +184,9 @@ export const enResources = {
   "res.pairValuePlain": "Value",
   "int.keepSecret": "Stored · leave it empty to keep it",
   "ext.missingSecrets": "{n} key(s) missing: Edit to add them",
-  "ext.secrets": "Its keys",
+  "ext.secrets": "Keys",
+  "ext.clearsOnSave": "Cleared when you save",
+  "ext.keepKey": "Keep",
   "ext.reload": "Read its folder again",
   "ext.reloadHint": "Takes what changed in {folder}. If its files changed it stays off until you turn it on again.",
   "ext.reloadButton": "Read again",
@@ -635,6 +634,7 @@ export const enResources = {
   "extx.origin.folder": "From a folder · v{version}",
   "mkt.settings": "Settings",
   "mkt.settingsSaved": "Saved.",
+  "mkt.options": "Options",
   "mkt.revokeBeforeChanging": "Revoke the old credential before changing this setting.",
   "mkt.enterReplacementSecret": "Enter a new credential to save this change.",
   "mkt.openPage": "Open {title}",
