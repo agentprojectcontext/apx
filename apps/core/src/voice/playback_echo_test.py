@@ -36,6 +36,22 @@ class PlaybackEchoTest(unittest.TestCase):
         self.assertLess(np.std(residual[8:3992] - noise[8:3992]), 0.0005)
         np.testing.assert_allclose(residual[-1992:], noise[-1992:], atol=0.001)
 
+    def test_removes_a_quiet_word_after_a_drop_in_playback_gain(self):
+        rng = np.random.default_rng(22)
+        reference = rng.normal(0, 0.25, RATE * 3)
+        fragment = reference[4800:9600].copy()
+        fragment[3200:] *= 0.25
+        noise = rng.normal(0, 0.003, len(fragment))
+        residual = speech_residual(reference, fragment + noise)
+        self.assertIsNotNone(residual)
+        self.assertLess(np.std(residual[3200:] - noise[3200:]), 0.001)
+
+        voice = np.zeros(len(fragment))
+        voice[3200:] = 0.018 * np.sin(2 * np.pi * 173 * np.arange(1600) / RATE)
+        with_voice = speech_residual(reference, fragment + noise + voice)
+        np.testing.assert_allclose(with_voice[3200:], (noise + voice)[3200:], atol=0.011)
+        self.assertLess(np.std((with_voice - noise - voice)[3200:]), 0.002)
+
     def test_preserves_quiet_signal_overlapping_playback_and_in_a_short_tail(self):
         rng = np.random.default_rng(31)
         reference = rng.normal(0, 0.25, RATE * 3)

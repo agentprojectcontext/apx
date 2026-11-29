@@ -64,9 +64,13 @@ def speech_residual(reference, heard):
     for start in range(0, len(heard), RATE // 100):
         part = slice(start, start + RATE // 100)
         predicted = fitted[part]
-        # Silence before a clipped echo must not acquire a negative copy of the playback.
-        scale = np.dot(heard[part], predicted) / max(np.dot(predicted, predicted), 1e-8)
-        if scale >= 0.35:
+        observed = heard[part]
+        dot = np.dot(observed, predicted)
+        power = max(np.dot(predicted, predicted), 1e-8)
+        scale = dot / power
+        # A gain drop can leave a quiet but highly correlated echo; silence has no such evidence.
+        correlation = dot / np.sqrt(power * max(np.dot(observed, observed), 1e-8))
+        if scale >= 0.35 or correlation >= 0.6:
             residual[part] -= predicted * min(scale, 1.5)
     return residual
 
