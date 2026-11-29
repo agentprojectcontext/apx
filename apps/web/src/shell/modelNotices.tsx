@@ -14,12 +14,12 @@ export function modelNotices(launches: ModelAnnouncement[], closed: string[], la
       tone: "neutral",
       icon: (size) => <Icons.Sparkles size={size} />,
       title: launch.name,
-      detail: t("modelNotice.detail", {
+      detail: t(launch.integration === "verified" ? "modelNotice.detailVerified" : "modelNotice.detail", {
         date: new Intl.DateTimeFormat(language === "es" ? "es-AR" : "en-US", {
           dateStyle: "medium",
           timeZone: "UTC",
         }).format(new Date(`${launch.date}T00:00:00Z`)),
-        integration: t(launch.integration === "verified" ? "modelNotice.verified" : "modelNotice.pending"),
+        integration: t("modelNotice.verified"),
       }),
       description: t("modelNotice.description", { summary: launch.summary[words], access: launch.access[words] }),
       link: { label: t("modelNotice.source"), href: launch.source },
