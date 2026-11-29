@@ -26,6 +26,7 @@ with patch.dict("sys.modules", {
     "uvicorn": Mock(),
     "speech": Mock(FRAME=512, SR_IN=16000, SR_OUT=24000, Speech=object),
 }):
+    import engine
     from engine import Call
 
 
@@ -103,16 +104,45 @@ class SpokenQuestions(unittest.IsolatedAsyncioTestCase):
         self.call.barged = False
         self.call.preroll = deque()
         self.call.playback = Mock()
-        self.call.playback.matches.return_value = True
+        self.call.playback.residual.return_value = []  # playback aligned; no speech left to transcribe
         self.call.hearing = Mock()
         self.call.stt = concurrent.futures.Future()
         self.call.stt.set_result(("Ready",))
         self.call.answer = AsyncMock()
-        await self.call.commit()
+        with patch.object(engine, "speech"), patch.object(engine, "has_residual_voice", return_value=False):
+            await self.call.commit()
         self.call.hearing.finish.assert_called_once()
         self.call.send.assert_any_await({"type": "state", "state": "listening"})
         self.call.answer.assert_not_called()
         self.assertEqual(self.call.question, (1, "card-1"))
+
+    async def test_a_mixed_turn_transcribes_only_the_residual_not_the_raw_echo(self):
+        self.call.question = (1, "card-1")
+        self.call.utt = [object()] * 30
+        self.call.seg = 15
+        self.call.seg_voiced = 15
+        self.call.speech_frames = 30
+        self.call.barged = False
+        self.call.preroll = deque()
+        self.call.playback = Mock()
+        residual = object()
+        self.call.playback.residual.return_value = residual
+        self.call.hearing = Mock()
+        self.call.hint = ""
+        self.call.reply_task = None
+        self.call.speaking = Mock(return_value=False)
+        raw, clean = concurrent.futures.Future(), concurrent.futures.Future()
+        raw.set_result(("Ready",))
+        clean.set_result(("Not yet",))
+        self.call.stt = raw
+        self.call.pieces = [([], raw)]
+        self.call.answer = AsyncMock()
+        with patch.object(engine, "speech") as speech, patch.object(engine, "has_residual_voice", return_value=True):
+            speech.ears.final_after.return_value = clean
+            await self.call.commit()
+            await self.call.reply_task
+            speech.ears.final_after.assert_called_once_with(residual, "en", "", [])
+        self.call.answer.assert_awaited_once_with([clean], False)
 
     async def test_overlapping_speech_cannot_arm_the_question(self):
         self.call.in_speech = True

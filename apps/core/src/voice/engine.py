@@ -50,7 +50,7 @@ from fastapi.responses import JSONResponse, Response  # noqa: E402
 import speech as parts  # noqa: E402
 from speech import FRAME, SR_IN, SR_OUT, Speech  # noqa: E402
 from hearing import Hearing  # noqa: E402
-from playback_echo import PlaybackEcho  # noqa: E402
+from playback_echo import PlaybackEcho, has_residual_voice  # noqa: E402
 
 if os.environ.get("VOICE_SERVICES") == "1":
     from remote_speech import Speech
@@ -622,18 +622,22 @@ class Call:
         frames, rest, pieces, rest_voiced_ms = self.utt, self.utt[self.seg:], self.pieces, self.seg_voiced * FRAME_MS
         self.in_speech, self.utt, self.run, self.stt, self.pieces, self.seg = False, [], 0, None, [], 0
         self.preroll.clear()
-        echo = (speech_ms >= MIN_SPEECH_MS and self.question
-                and self.playback.matches(frames, SR_IN, time.monotonic(), ECHO_S))
-        if speech_ms < MIN_SPEECH_MS or echo:
-            self.hearing.finish([stt] if stt else [])
+        residual = (self.playback.residual(frames, SR_IN, time.monotonic(), ECHO_S)
+                    if speech_ms >= MIN_SPEECH_MS and self.question else None)
+        raw = [*(f for _, f in pieces), *([stt] if stt else [])] if residual is not None else []
+        if speech_ms < MIN_SPEECH_MS or (residual is not None and not has_residual_voice(
+                residual, speech.vad.stream(), FRAME, VAD_ON_SPEAKING)):
+            self.hearing.finish(raw or ([stt] if stt else []))
             await self.send({"type": "partial", "text": ""})
-            if echo:
+            if residual is not None:
                 await self.send({"type": "state", "state": "listening"})
             return
-        # Said over the voice without cutting it: the owner going on, or the voice's own echo. The words decide.
+        # Raw partials may include the question's own words. Only the residual can supply an answer.
         over = self.speaking() and not barged
         rest_s = len(rest) * FRAME / SR_IN
-        if rest_voiced_ms < MIN_SPEECH_MS:
+        if residual is not None:
+            pieces, stt = [], speech.ears.final_after(residual, self.lang, self.hint, [])
+        elif rest_voiced_ms < MIN_SPEECH_MS:
             stt = None  # after the last piece only silence came: nothing more to hear
         elif pieces and rest_s < REST_ALONE_S:
             # Heard alone, a short last bit comes out as nonsense: it goes with the piece before it.
@@ -644,7 +648,7 @@ class Call:
             stt = speech.ears.final_after(np.concatenate(rest), self.lang, self.hint,
                                           [*self.unheard, *(f for _, f in pieces)])
         heard = [*(f for _, f in pieces), *([stt] if stt else [])]
-        self.hearing.finish(heard)
+        self.hearing.finish([*raw, *heard])
         if over:
             # The voice keeps talking while these words are heard; only words that are not its echo stop it.
             asyncio.create_task(self.overheard(heard))
