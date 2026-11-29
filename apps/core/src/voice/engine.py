@@ -676,8 +676,8 @@ class Call:
             return
         if whole:
             self.carry = ""
+        await self.send({"type": "partial", "text": new})
         await self.send({"type": "heard", "text": new, **({"whole": True} if whole else {})})
-        await self.send({"type": "partial", "text": ""})
         text, self.carry = " ".join(t for t in (self.carry, new) if t), ""
         # A quick request's goodbye is the core's to hear: it answers "heard" with "end".
         if not self.quick and len(text.split()) <= 12 and closing_request(text, self.name):

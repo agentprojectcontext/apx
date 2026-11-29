@@ -45,6 +45,20 @@ class CallLines(unittest.IsolatedAsyncioTestCase):
         await task
         self.assertEqual(call.send.await_args_list[-1].args[0], {"type": "state", "state": "listening"})
 
+    async def test_final_words_reach_the_call_screen_even_without_a_partial_transcript(self):
+        call = self.call(mode="quick")
+        seen = []
+        async def reply(text, heard):
+            seen.extend(args.args[0] for args in call.send.await_args_list)
+            await call.send({"type": "state", "state": "thinking"})
+        call.reply = reply
+        words = concurrent.futures.Future()
+        words.set_result(("Revisá mis tareas de mañana", None))
+        await call.answer([words])
+        self.assertIn({"type": "partial", "text": "Revisá mis tareas de mañana"}, seen)
+        frames = [args.args[0] for args in call.send.await_args_list]
+        self.assertNotIn({"type": "partial", "text": ""}, frames)
+
     async def test_opening_and_direct_hangup_speak_the_core_lines(self):
         call = self.call()
         await call.greet([b"audio"])

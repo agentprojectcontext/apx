@@ -246,7 +246,12 @@ export const InboxRow = memo(function InboxRow({
               {routine
                 ? scheduleText(routine.schedule)
                 : !calls && node.thread.kind === "call"
-                  ? `${agentOf(node.thread.agent_ids[0], data.agents)?.name ?? ""} · ${t(node.thread.call?.mode === "quick" ? "voiceHandsFree" : "voiceManualCall")}`
+                  ? [
+                      agentOf(node.thread.agent_ids[0], data.agents)?.name,
+                      node.thread.call?.mode === "quick" ? t("voiceHandsFree") : undefined,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
                   : preview}
             </Text>
             {unread > 0 ? <CountBadge count={unread} small /> : null}
