@@ -1,7 +1,19 @@
 """Sentence streaming and spoken-call closing decisions."""
 import contextlib
+import threading
 
-from call_words import BYE_HEARD, LEAVING, SENTENCE_END
+from call_words import BYE_HEARD, LEAVING, SENTENCE_END, call_style
+
+
+def greeting_audio(q, speech):
+    """Prepare the greeting unless the device already played it."""
+    if q.get("greeted") == "1" or not q.get("greeting"):
+        return []
+    locale, lang, _ = call_style(q)
+    voice = speech.voice(f"{locale}-{'male' if q.get('voice') == 'male' else 'female'}")
+    out = []
+    speech.mouth.speak(q["greeting"], lang, voice, out.append, threading.Event()).result()
+    return out
 
 
 async def sentences(stream):

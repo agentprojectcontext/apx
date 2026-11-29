@@ -19,6 +19,7 @@ const coordinator = (timers = manualTimers()) =>
     store: env.core.store,
     bus: env.core.bus,
     admit: env.core.engine.admit,
+    respond: env.core.engine.respond,
     log: { info() {}, warn() {}, error() {} },
     llm,
     models: () => ["fake/fake-1"],

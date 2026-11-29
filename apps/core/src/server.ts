@@ -775,6 +775,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       store,
       bus,
       admit: engine.admit,
+      respond: engine.respond,
       log,
       llm,
       // The owner's pick for calls, else their main model; the agent called keeps its own for the work.

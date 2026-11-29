@@ -11,7 +11,17 @@ import type { Gate } from "./guard.ts";
 
 /** A call never outlives this: its deadline (AGENTS.md rule 9). */
 const CALL_MAX_MS = 2 * 60 * 60_000;
-const RECORDED = new Set(["heard", "said", "saying", "turn_end", "ask", "think", "think_stop"]);
+const RECORDED = new Set([
+  "heard",
+  "said",
+  "saying",
+  "turn_end",
+  "ask",
+  "question_read",
+  "answer",
+  "think",
+  "think_stop",
+]);
 /** Call timing and history observe these while the caller sees them live. */
 const BOTH = new Set(["partial", "state"]);
 
@@ -121,6 +131,7 @@ export function attachVoiceCall(
     }
     // Listened to from the moment the socket exists: the engine speaks as soon as it accepts the call.
     const fromEngine = (data: WebSocket.RawData, binary: boolean) => {
+      if (ended) return;
       if (binary) {
         if (panel.readyState !== panel.OPEN || panel.bufferedAmount > 4 * 1024 * 1024) return end("network");
         panel.send(data, { binary: true });

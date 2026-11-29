@@ -124,6 +124,7 @@ test("partial words cross the socket while transcribing but hanging up discards 
     store: env.core.store,
     bus: env.core.bus,
     admit: env.core.engine.admit,
+    respond: env.core.engine.respond,
     log: quiet,
     llm,
     models: () => ["fake/fake-1"],
@@ -147,6 +148,20 @@ test("partial words cross the socket while transcribing but hanging up discards 
   assert.equal(calls.status().live, undefined);
   assert.equal(env.core.store.threads.get(ticket.thread_id), undefined);
   assert.deepEqual(env.core.store.messages.list(ticket.thread_id), []);
+});
+
+test("spoken question routing stays on the private voice link", async (t) => {
+  const { events, frames, panel, toEngine } = await callWhileLoading(t, {});
+  const read = { type: "question_read", n: 1, input: "input-1" };
+  const answer = { type: "answer", n: 1, input: "input-1", heard: "Prewash first." };
+  panel.send(JSON.stringify(read));
+  panel.send(JSON.stringify(answer));
+  toEngine?.send(JSON.stringify(read));
+  toEngine?.send(JSON.stringify(answer));
+  toEngine?.send(JSON.stringify({ type: "state", state: "listening" }));
+  await waitFor(() => frames.some((f) => f.type === "state"), "private frames to cross the socket");
+  assert.deepEqual(events, [{ type: "ready" }, read, answer, { type: "state", state: "listening" }]);
+  assert.ok(frames.every((f) => f.type !== "question_read" && f.type !== "answer"));
 });
 
 test("what the owner says while the call loads is never heard: the call begins with its greeting", async (t) => {
