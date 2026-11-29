@@ -10,6 +10,10 @@ fit how you use it (see [Updates](/start/install/#updates)). This page keeps tha
 that explains each part. Fixes that only make something work as it already should are left out, and a release that
 only fixed things says so in one line. 2.13.0 was never published: its work shipped in 2.13.1.
 
+## 2.18.2
+
+- Fix: [Voice requests](/office/calls/#wake-by-voice) wait for speech that is still being transcribed instead of hanging up for silence; a stalled transcription still has a two-minute limit.
+
 ## 2.18.1
 
 - Choose requested phone location, trip location and anonymous usage statistics separately, from Android or the computer. Turning off errands stops the updated phone's trip service. During a lost connection, an active trip keeps GPS on locally; positions reach APX again after reconnection, when a pending remote stop also reaches the phone. Both the computer and APK need the update for remote GPS shutdown. See [Privacy and telemetry](/reference/privacy/#phone-location-is-a-separate-choice).
