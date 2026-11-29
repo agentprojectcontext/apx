@@ -5,10 +5,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Thread as StoredThread } from "@apx/protocol";
-import { worksForOwner } from "../domain/owner-work.ts";
 import type { Store } from "../domain/store.ts";
 import { expandHome, insideReal, isInside, real, realpath, samePath } from "../paths.ts";
+import { bindFile, type FileBinding } from "../services/file-binding.ts";
+import { DirectoryLimitError, directoryEntries, smallTextFile } from "../services/file-directory.ts";
+import { runFilePolicy } from "../services/file-metadata.ts";
 import { namedPaths } from "./command-paths.ts";
+import { accessPolicy, rootsPolicy } from "./folder-policy.ts";
 
 /**
  * APX's own folder for a project, so one project's files never land among another's: the project's folder when APX
@@ -253,61 +256,31 @@ export function readOnlyFolders(store: Store, thread: { project_id?: string | un
  * project (DECISIONS.md#d-106).
  */
 function projectWorktrees(store: Store, projectId: string | undefined): string[] {
-  if (!projectId) return [];
-  const p = store.projects.get(projectId);
+  return diskWorktrees(projectId ? store.projects.get(projectId) : undefined);
+}
+
+export function diskWorktrees(p: { path?: string | undefined; present?: boolean | undefined } | undefined): string[] {
   if (!p?.path || !p.present) return [];
   const dir = path.join(p.path, ".git", "worktrees");
   let names: string[];
   try {
-    names = fs.readdirSync(dir);
-  } catch {
+    names = directoryEntries(dir).map((entry) => entry.name);
+  } catch (err) {
+    if (err instanceof DirectoryLimitError) throw err;
     return [];
   }
   const out: string[] = [];
   for (const name of names) {
     let gitdir: string;
     try {
-      gitdir = fs.readFileSync(path.join(dir, name, "gitdir"), "utf8").trim();
-    } catch {
+      gitdir = smallTextFile(path.join(dir, name, "gitdir")).trim();
+    } catch (err) {
+      if (err instanceof DirectoryLimitError) throw err;
       continue;
     }
     const tree = path.dirname(path.resolve(dir, name, gitdir));
     // A worktree removed by hand leaves its entry behind until `git worktree prune`.
     if (fs.existsSync(path.join(tree, ".git")) && !isInside(p.path, tree)) out.push(tree);
-  }
-  return out;
-}
-
-/**
- * A thread kept to the one folder it works in: a code thread the owner made read-only, a fenced agent's or a consult's.
- * Any other code thread or worktree session reaches the owner's projects as other chats do (DECISIONS.md#d-271).
- */
-const keptToFolder = (thread: Thread) =>
-  Boolean(thread.cwd) && (thread.write === "read-only" || thread.reach === "fenced" || thread.confined === true);
-
-/** The thread's own project beside the folder it works in: its folder (for a code thread) and its worktrees. */
-function ownProject(store: Store, thread: Thread): Root[] {
-  if (keptToFolder(thread)) return [];
-  const p = thread.project_id ? store.projects.get(thread.project_id) : undefined;
-  const dirs = [...(thread.cwd && p?.path && p.present ? [p.path] : []), ...projectWorktrees(store, thread.project_id)];
-  return dirs.map((dir) => ({ dir, write: true, scratch: false }));
-}
-
-/**
- * The owner's other projects and their worktrees, to change as freely as the agent's own folder in Auto: the owner
- * registered them, so moving between them is not acting outside (DECISIONS.md#d-108). Never one holding APX's home
- * or inside it; a thread kept to one folder stays in it.
- */
-function ownerProjects(store: Store, home: string, thread: Thread): Root[] {
-  if (keptToFolder(thread)) return [];
-  const apx = real(home);
-  const out: Root[] = [];
-  for (const p of store.projects.list()) {
-    if (!p.path || !p.present || p.id === thread.project_id) continue;
-    const at = real(p.path);
-    if (isInside(at, apx) || isInside(apx, at)) continue;
-    out.push({ dir: p.path, write: true, scratch: false });
-    for (const tree of projectWorktrees(store, p.id)) out.push({ dir: tree, write: true, scratch: false });
   }
   return out;
 }
@@ -322,84 +295,9 @@ export function tempAreas(home: string): string[] {
   return out;
 }
 
-/** Whether a chat (and every chat above it) works for the owner; an unknown chat does not. */
-function ownersChat(store: Store, id: string): boolean {
-  const t = store.threads.get(id);
-  return !!t && worksForOwner(store, t);
-}
-
-/**
- * The owner's other chats' temp folders, readable and never changed, for an agent working for the owner that reads
- * outside on its own: what the owner dropped in another chat (DECISIONS.md#d-271). A contact's, a room's, an outside
- * app's or a chat of a project closed to this agent (`closed`) stays closed.
- */
-function ownerChatsTemp(store: Store, home: string, thread: Thread, closed: ReadonlySet<string>): Root[] {
-  if (thread.confined || (thread.reach !== "read" && thread.reach !== "all") || !ownersChat(store, thread.id))
-    return [];
-  const root = scratchRoot(home);
-  let names: string[];
-  try {
-    names = fs.readdirSync(root);
-  } catch {
-    return [];
-  }
-  return names.flatMap((name) => {
-    const project = store.threads.get(name)?.project_id;
-    if ((project && closed.has(project)) || !ownersChat(store, name)) return [];
-    return [{ dir: path.join(root, name), write: false, scratch: true }];
-  });
-}
-
-/**
- * After a thread's own folders: other chats' temp folders stay closed (but the owner's, read by the owner's agents),
- * then the system's temp folders are scratch, unless the thread is confined, where they hold other chats' files too.
- */
-function sharedRoots(store: Store, home: string, thread: Thread, closed: ReadonlySet<string>): Root[] {
-  return [
-    ...ownerChatsTemp(store, home, thread, closed),
-    { dir: scratchRoot(home), write: false, scratch: true, off: true },
-    ...(thread.confined ? [] : tempAreas(home).map((dir) => ({ dir, write: true, scratch: true }))),
-  ];
-}
-
-/**
- * The folders of a thread's agent: where it works and its temp folder, both writable, then its project's read-only
- * folders, then the system's temp folders. The first that holds a path decides, so a read-only parent of the work
- * folder leaves the work folder writable, and a read-only folder in /tmp stays read-only.
- */
+/** The canonical folder policy, also driven by the isolated reader for asynchronous callers. */
 export function rootsOf(store: Store, home: string, thread: Thread): Root[] {
-  const restricted = thread.principal?.owner
-    ? []
-    : store.projectProtection
-        .list()
-        .filter((p) => p.project !== (thread.principal ? thread.principal.project : thread.project_id));
-  const pending = thread.principal?.owner
-    ? []
-    : store.agentMigrationPending.list().flatMap((p) => [{ project: p.source }, { project: p.destination }]);
-  const denied = [...restricted, ...pending].flatMap((p) => {
-    const project = store.projects.get(p.project);
-    return project?.path ? [project.path, ...projectWorktrees(store, p.project)] : [];
-  });
-  return [
-    { dir: workDir(store, home, thread), write: true, scratch: false },
-    ...denied.map((dir) => ({ dir, write: false, scratch: false, off: true, protected: true })),
-    { dir: scratchDir(store, home, thread), write: true, scratch: true },
-    { dir: artifactSources(home, thread.project_id), write: true, scratch: false },
-    ...ownProject(store, thread),
-    ...readOnlyFolders(store, thread).map((dir) => ({ dir, write: false, scratch: false })),
-    ...sharedRoots(store, home, thread, new Set([...restricted, ...pending].map((p) => p.project))),
-    // After the read-only folders and other chats' temp folders, which keep their own rule inside these.
-    ...(thread.reach === "read"
-      ? ownerProjects(store, home, thread).filter((r) => !denied.some((d) => insideReal(d, r.dir)))
-      : []),
-    ...(thread.granted ?? []).map((dir) => ({ dir, write: true, scratch: false })),
-    // Last, so other chats' temp folders stay closed even inside a folder lent for one call.
-    ...(thread.lent ?? []).map((dir) => ({ dir, write: thread.lentWrite === true, scratch: false, lent: true })),
-    // Last of all: the project's read-only folders and other chats' temp folders keep their own rule.
-    ...(thread.reach === "all" || thread.reach === "read"
-      ? [{ dir: path.parse(home).root, write: thread.reach === "all", scratch: false, anywhere: { home } }]
-      : []),
-  ];
+  return runFilePolicy(rootsPolicy(store, home, thread));
 }
 
 /**
@@ -448,7 +346,7 @@ export function checkReadOnly(home: string, project: { path?: string | undefined
  * outside, in a project: the folder holding it, which the owner may let the agent read).
  */
 export type Access =
-  | { at: string; base: string; scratch: boolean; write: boolean }
+  | { at: string; base: string; scratch: boolean; write: boolean; binding?: FileBinding | undefined }
   | { refused: string; offer?: string };
 
 /** Every refusal says what to do next, the same from every tool: it lands in context each time, so it stays short. */
@@ -496,6 +394,8 @@ function physical(from: string, file: string): string {
 
 export type JudgeOptions = {
   write?: boolean;
+  /** Pin isolated reads to the resolved file identity before yielding back to the core. */
+  bind?: boolean;
   /** The path as the agent wrote it, for the refusal. */
   name?: string;
   /** APX's home, refused in its own words. */
@@ -528,6 +428,15 @@ export function judge(roots: Root[], file: string, from: string, o: JudgeOptions
     return root.anywhere
       ? { refused: refusal.unwritable(name), offer: holding(lands) }
       : { refused: refusal.readOnly(name) };
+  if (o.bind) {
+    const target = real(lands);
+    const pinned = judge(roots, target, from, { ...o, bind: false });
+    if ("refused" in pinned) return pinned;
+    const binding = bindFile(target);
+    if (!samePath(real(physical(from, expandHome(file))), target))
+      throw new Error("file resolution changed while authorizing; try again");
+    return { ...pinned, at, binding };
+  }
   return { at, base: root.anywhere ? path.parse(lands).root : root.dir, scratch: root.scratch, write: root.write };
 }
 
@@ -588,14 +497,5 @@ export function folderAccess(
   file: string,
   o: { cwd?: string | undefined; write?: boolean } = {},
 ): Access {
-  const roots = rootsOf(store, home, thread);
-  const where = { home, project: Boolean(thread.project_id) };
-  let from = roots[0]?.dir ?? home;
-  if (o.cwd !== undefined) {
-    const dir = judge(roots, o.cwd, from, where);
-    if ("refused" in dir) return dir;
-    from = dir.at;
-  }
-  const name = o.cwd === undefined || path.isAbsolute(file) ? file : path.join(o.cwd, file);
-  return judge(roots, file, from, { ...where, write: o.write ?? false, name });
+  return runFilePolicy(accessPolicy(store, home, thread, file, o));
 }

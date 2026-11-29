@@ -44,6 +44,7 @@ import type { RuntimeHomes } from "../skills/runtimes.ts";
 import { agentSkills, skillCatalog, skillsFor } from "../skills/skills.ts";
 import { contactHolder, contactToolNames } from "../tools/contact.ts";
 import { channelsOn } from "../tools/directory.ts";
+import { checkFolderPolicy, folderPolicyVersion } from "../tools/folder-policy.ts";
 import { harnessDir, readOnlyFolders, scratchDir, workDir } from "../tools/folders.ts";
 import { chatPlanBlock } from "../tools/plan.ts";
 import { modeOf } from "../tools/policy.ts";
@@ -453,14 +454,29 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
 }
 
 /** A picture the engine made on its own, kept as the chat's media; local files reach only the owner's chats. */
-function showImage(
+async function showImage(
   deps: TurnDeps,
   t: { thread: Thread; run: RunRecord; display: Display; owner: boolean },
   file: string,
-): void {
+): Promise<void> {
   if (!t.owner) return;
+  const version = folderPolicyVersion(deps.store, t.thread);
   try {
-    const m = saveLocalAttachment(deps.home, deps.store, path.dirname(file), t.thread.id, path.basename(file));
+    const m = await saveLocalAttachment(
+      deps.home,
+      deps.store,
+      path.dirname(file),
+      t.thread.id,
+      path.basename(file),
+      false,
+      () => {
+        const currentRun = deps.store.runs.get(t.run.id);
+        const currentThread = deps.store.threads.get(t.thread.id);
+        if (currentRun?.state !== "working" || !currentThread || audienceOf(deps.store, currentThread).kind !== "owner")
+          throw new Error("the chat can no longer receive this image");
+        checkFolderPolicy(deps.store, t.thread, version);
+      },
+    );
     if (m.kind !== "image") return;
     t.display.upsert((p) => p.type === "image" && p.media_id === m.id, {
       type: "image",

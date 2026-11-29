@@ -7,9 +7,10 @@ import type { Store } from "../domain/store.ts";
 import { audienceOf } from "../engine/audience.ts";
 import type { Caller } from "../engine/permissions.ts";
 import { badRequest, errorMessage, notFound, unauthorized, unavailable } from "../errors.ts";
-import { readStoredAttachment, saveLocalAttachment } from "../services/attachment-files.ts";
+import { readStoredAttachmentAsync, saveLocalAttachment } from "../services/attachment-files.ts";
 import type { Services } from "../services/registry.ts";
 import { pruneTaskUploads, saveUpload } from "../services/uploads.ts";
+import { checkFolderPolicy, folderPolicyVersion } from "../tools/folder-policy.ts";
 import type { Access, FolderThread } from "../tools/folders.ts";
 import type { CallContext } from "./context.ts";
 import { readableMedia } from "./media-access.ts";
@@ -22,7 +23,7 @@ export function composerHandlers(deps: {
   /** The thread the calling agent's tool call runs with (engine/permissions.ts forCaller): never the store's own. */
   scopeOf(caller: Caller): FolderThread | undefined;
   /** Where `file` is, by the folder rule every tool follows (folders.ts), or why it is refused. */
-  locate(thread: FolderThread, file: string): Access;
+  locate(thread: FolderThread, file: string): Access | Promise<Access>;
   /** `session`: the CLI whose own session the chat is (only that CLI runs there). */
   checkModel(ref: string, session: string | undefined): string | undefined;
 }) {
@@ -39,19 +40,28 @@ export function composerHandlers(deps: {
     }
   };
   return {
-    "media.attach": ({ path, document }, ctx) => {
+    "media.attach": async ({ path, document }, ctx) => {
       const caller = ctx.agent;
       const run = caller && store.runs.get(caller.run_id);
       const thread = caller && store.threads.get(caller.thread_id);
       if (!caller || !thread || run?.agent_id !== caller.id || run.thread_id !== thread.id || run.state !== "working")
         throw unauthorized("only the running agent can attach a file to its own chat");
-      if (audienceOf(store, thread).kind !== "owner")
-        throw unauthorized("local files can only be attached in the owner's chats");
+      const checkLive = () => {
+        const currentRun = store.runs.get(caller.run_id);
+        const currentThread = store.threads.get(thread.id);
+        if (currentRun?.agent_id !== caller.id || currentRun.thread_id !== thread.id || currentRun.state !== "working")
+          throw unauthorized("only the running agent can attach a file to its own chat");
+        if (!currentThread || audienceOf(store, currentThread).kind !== "owner")
+          throw unauthorized("local files can only be attached in the owner's chats");
+      };
+      checkLive();
       if (/^med_[0-9a-f]{16}$/.test(path)) {
         if (document) throw badRequest("use a file path for a document source");
         const source = readableMedia(store, path, ctx);
         try {
-          const bytes = readStoredAttachment(source.path);
+          const bytes = await readStoredAttachmentAsync(source.path);
+          checkLive();
+          readableMedia(store, path, ctx);
           if (source.thread_id === thread.id)
             return {
               media: {
@@ -81,10 +91,26 @@ export function composerHandlers(deps: {
       // Judged as the call itself was: the agent's mode, reach and the folders the owner lent it (DECISIONS.md#d-115).
       const scope = deps.scopeOf(caller);
       if (!scope) throw unauthorized("only the running agent can attach a file to its own chat");
+      const version = folderPolicyVersion(store, scope);
       try {
-        const where = deps.locate(scope, path);
+        const where = await deps.locate(scope, path);
+        checkLive();
+        checkFolderPolicy(store, scope, version);
         if ("refused" in where) throw new Error(`refused: ${where.refused}`);
-        const m = saveLocalAttachment(deps.home, store, where.base, thread.id, where.at, document);
+        if (!where.binding) throw new Error("file does not exist or changed while authorizing; try again");
+        const m = await saveLocalAttachment(
+          deps.home,
+          store,
+          where.base,
+          thread.id,
+          where.at,
+          document,
+          () => {
+            checkLive();
+            checkFolderPolicy(store, scope, version);
+          },
+          where.binding,
+        );
         const rel = nodePath.relative(where.base, where.at).split(nodePath.sep).join("/");
         return {
           media: { id: m.id, kind: m.kind, mime: m.mime, bytes: m.bytes, name: m.name },

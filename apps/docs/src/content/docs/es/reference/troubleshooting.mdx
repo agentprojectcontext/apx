@@ -38,6 +38,20 @@ instalado con el script de instalación; la app de escritorio se reemplaza bajan
 Si no, arrancalo con la app de escritorio, con `apx service install` (o `apx service restart` si el servicio ya
 existe), o con `pnpm dev` desde el código. Si arranca y se cae, leé su log.
 
+### Una lectura de archivos vence (cambio de desarrollo sin publicar)
+
+Las lecturas aisladas se cortan a los ocho segundos si un disco o una solicitud de permiso del sistema operativo
+no responde. Falla esa sesión de lectura sin detener el core. Una llamada completa puede incluir varias sesiones;
+la transcripción tiene su propio plazo más largo. Comprobá que el archivo esté en un disco disponible y que APX
+tenga permiso para leer la carpeta; después, reintentá. APX no concede ese permiso por vos. Si los lectores están
+ocupados, dejá que terminen las lecturas pendientes antes de reintentar: repetirlas no acelera la respuesta del
+disco ni de la solicitud de permiso.
+
+`file_read` admite archivos regulares de hasta 20 MiB; no lee tuberías ni archivos de dispositivos. Las imágenes
+y los audios pasan por las mismas comprobaciones de adjuntos; la transcripción tiene su propio plazo más largo.
+Este cambio todavía no garantiza lo mismo para todas las operaciones de archivos ni es una corrección publicada
+para todas las causas de una app que no responde.
+
 ### Una migración impide arrancar
 
 Ejecutá `apx doctor --fix` (o `apx doctor fix`) en el servidor afectado con su `APX_HOME`, sin `APX_URL`.

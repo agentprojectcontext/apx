@@ -129,7 +129,7 @@ export type ToolContext = {
 };
 
 /** What a tool's pre-check may look at: who calls, from which chat. */
-export type CheckContext = Pick<ToolContext, "agent" | "thread">;
+export type CheckContext = Pick<ToolContext, "agent" | "thread"> & { signal?: AbortSignal };
 
 export type Tool = {
   approval?: ApprovalTarget;
@@ -191,7 +191,7 @@ export type Tool = {
    * The folders outside the agent's own this call would read (tools/folders.ts outsideFolders): the owner is asked to
    * let it, and the call then runs with them lent (`thread.lent`) instead of being refused.
    */
-  outside?: ((args: Record<string, unknown>, ctx: CheckContext) => string[]) | undefined;
+  outside?: ((args: Record<string, unknown>, ctx: CheckContext) => string[] | Promise<string[]>) | undefined;
   /** What the call would change in a file, shown to the owner when they are asked to confirm it. */
   preview?: ((args: Record<string, unknown>, ctx: CheckContext) => Promise<FileChange | undefined>) | undefined;
   /** What the owner reads about the call when asked to confirm it, in place of arguments that say nothing (an id). */
@@ -240,7 +240,7 @@ export function defineTool<S extends Args>(def: {
   needsCap?: string;
   when?: (thread: Thread) => boolean;
   check?: (args: z.output<S>, ctx: CheckContext) => void | Promise<void>;
-  outside?: (args: z.output<S>, ctx: CheckContext) => string[];
+  outside?: (args: z.output<S>, ctx: CheckContext) => string[] | Promise<string[]>;
   preview?: (args: z.output<S>, ctx: CheckContext) => Promise<FileChange | undefined>;
   explain?: (args: z.output<S>) => string | undefined;
   deletes?: (args: z.output<S>, ctx: CheckContext) => Deletion | undefined;

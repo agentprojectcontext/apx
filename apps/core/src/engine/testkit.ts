@@ -106,6 +106,7 @@ type StartCoreOptions = {
   port?: number;
   harnesses?: Partial<Record<Harness["id"], Harness>>;
   extraTools?: Tool[];
+  fileReader?: import("../services/file-reader.ts").FileReaderOptions;
   /** Lets the scripted model also answer auxiliary calls (titles, summaries); off by default. */
   aux?: boolean;
   /** Enable background extraction and consolidation only in tests that exercise them. */
@@ -208,6 +209,7 @@ export async function startCore(opts: StartCoreOptions) {
       ffmpeg: opts.ffmpeg,
       ...(opts.harnesses ? { harnesses: opts.harnesses } : {}),
       ...(opts.extraTools ? { extraTools: opts.extraTools } : {}),
+      ...(opts.fileReader ? { fileReader: opts.fileReader } : {}),
       ...(opts.channelAdapters ? { channelAdapters: opts.channelAdapters } : {}),
       ...(opts.channelRetryMs ? { channelRetryMs: opts.channelRetryMs } : {}),
       ...(opts.roomBurstMs !== undefined ? { roomBurstMs: opts.roomBurstMs } : {}),

@@ -262,7 +262,7 @@ export function codexHarness(opts: {
           // Codex reports no event for what its image_gen made: its thread's folder says.
           const dir = codexImageDir(env, sessionId);
           const made = imagesIn(dir).filter((f) => !madeBefore.has(f));
-          for (const f of made.slice(0, MAX_IMAGES)) io.showImage(path.join(dir, f));
+          for (const f of made.slice(0, MAX_IMAGES)) await io.showImage(path.join(dir, f));
         }
         return { text, model: `codex/${chosen ?? "default"}`, effort, sessionId, sessionUsage };
       } finally {

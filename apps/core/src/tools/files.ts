@@ -8,8 +8,11 @@ import type { Store } from "../domain/store.ts";
 import { textDiff } from "../engine/changes.ts";
 import { guarded, inGitFolder, namesAgentFiles } from "../engine/paths.ts";
 import { insideReal, real, writeAtomic } from "../paths.ts";
+import { type FileReader, type FileReaderOptions, withFileReader } from "../services/file-reader.ts";
 import { chatMedia } from "../services/media-temp.ts";
 import { artifactOfFile, publishArtifactFile } from "./artifact-files.ts";
+import { filePage } from "./file-page.ts";
+import { accessPolicy, checkFolderPolicy, folderPolicyVersion } from "./folder-policy.ts";
 import { type FolderThread, folderAccess, outsideFolders, scratchRoot } from "./folders.ts";
 import { untrusted } from "./result.ts";
 import { defineTool, type Tool, type ToolContext } from "./types.ts";
@@ -71,7 +74,9 @@ async function proposed(r: { at: string; base: string }, status: string, before:
 const named = (a: { path: string; cwd?: string | undefined }) =>
   a.cwd === undefined || path.isAbsolute(a.path) ? a.path : path.join(a.cwd, a.path);
 
-export function fileTools(store: Store, home: string): Tool[] {
+export function fileTools(store: Store, home: string, options: FileReaderOptions = {}): Tool[] {
+  const readWith = <T>(use: (reader: FileReader) => Promise<T>, signal?: AbortSignal) =>
+    withFileReader(use, signal, options);
   const edited = new Map<string, Map<string, RecordedEdit>>();
   const recording = new Map<string, Promise<void>>();
   /** The turn's net edits from each file's first original, with bounded persisted patches. */
@@ -156,6 +161,23 @@ export function fileTools(store: Store, home: string): Tool[] {
       return { refused: "Agent files and AGENTS.md are written only by their path from the folder's root" };
     return r;
   };
+  const resolveRead = async (
+    reader: FileReader,
+    thread: FolderThread,
+    a: { path: string; cwd?: string | undefined },
+  ) => {
+    if (a.cwd !== undefined) {
+      const dir = await reader.policy(accessPolicy(store, home, thread, a.cwd));
+      if ("refused" in dir) return dir;
+      const stat = (await reader.metadata({ op: "stat", path: dir.at })) as { directory: boolean } | null;
+      if (!stat?.directory) return { missing: `${a.cwd} ${stat ? "is not a folder" : "does not exist"}` };
+    }
+    const r = await reader.policy(accessPolicy(store, home, thread, a.path, { cwd: a.cwd, bind: true }));
+    if ("refused" in r) return r;
+    if (inGitFolder(r.at) || (r.binding && inGitFolder(r.binding.path)))
+      return { refused: "the .git folder is off limits: use git through shell" };
+    return r;
+  };
   /**
    * Writing in the chat's temp folder changes nothing of the owner's: it never waits for them. Agent files and
    * AGENTS.md define agents and their modes: unless the agent works in total mode, the owner says yes first.
@@ -192,10 +214,16 @@ export function fileTools(store: Store, home: string): Tool[] {
       outside: (a, ctx) =>
         /^med_[0-9a-f]{16}$/.test(a.path)
           ? []
-          : outsideFolders((lent) => {
-              const r = resolve({ ...ctx.thread, lent }, a);
-              return "missing" in r ? { refused: r.missing } : { write: false, ...r };
-            }),
+          : readWith(async (reader) => {
+              const lent: string[] = [];
+              for (let i = 0; i < 5; i++) {
+                const r = await resolveRead(reader, { ...ctx.thread, lent }, a);
+                if (!("refused" in r)) return lent;
+                if (!r.offer || lent.includes(r.offer)) return [];
+                lent.push(r.offer);
+              }
+              return [];
+            }, ctx.signal),
       // Room for transcribing an audio file; a text file returns at once.
       deadlineMs: 200_000,
       title: (a) => `Read ${String(a.path ?? "a file")}`,
@@ -205,11 +233,29 @@ export function fileTools(store: Store, home: string): Tool[] {
           : undefined;
         const stored = attached && store.media.get(attached.id);
         const label = attached ? `${a.path} (media ${attached.id} in this chat)` : a.path;
-        const r = stored ? { at: stored.path } : resolve(ctx.thread, a);
+        const version = folderPolicyVersion(store, ctx.thread);
+        const snapshot = await readWith(async (reader) => {
+          const r = stored ? { at: stored.path } : await resolveRead(reader, ctx.thread, a);
+          if ("refused" in r || "missing" in r) return { r };
+          const stat = (await reader.metadata({ op: "stat", path: r.at })) as { file: boolean } | null;
+          if (!stat?.file) return { r: { missing: `${a.path} ${stat ? "is not a file" : "does not exist"}` } };
+          if (!stored && (!("binding" in r) || !r.binding))
+            throw new Error("file changed while authorizing; try again");
+          const media = (IMAGE.test(r.at) && ctx.see) || AUDIO.test(r.at);
+          const raw = media
+            ? undefined
+            : await reader.read({
+                file: r.at,
+                maxBytes: 20 * 1024 * 1024,
+                followLinks: !stored,
+                binding: "binding" in r ? r.binding : undefined,
+              });
+          return { r, raw };
+        }, ctx.signal);
+        checkFolderPolicy(store, ctx.thread, version);
+        const { r } = snapshot;
         if ("refused" in r) return `refused: ${r.refused}`;
         if ("missing" in r) return r.missing;
-        const stat = fs.statSync(r.at, { throwIfNoEntry: false });
-        if (!stat?.isFile()) return `${a.path} ${stat ? "is not a file" : "does not exist"}`;
         if (IMAGE.test(r.at) && ctx.see) {
           const media = attached ?? (await ctx.call("media.attach", { path: r.at })).media;
           ctx.see({ media_id: media.id, mime: media.mime });
@@ -220,15 +266,13 @@ export function fileTools(store: Store, home: string): Tool[] {
           const { text } = await ctx.call("media.transcribe", { media_id: media.id, thread: ctx.thread.id });
           return `${a.path}: audio (${media.mime}), transcribed:\n${untrusted("transcript", { path: a.path }, text)}`;
         }
-        const raw = fs.readFileSync(r.at);
+        const raw = snapshot.raw ?? Buffer.alloc(0);
         if (raw.subarray(0, 8000).includes(0))
           return `${label} is not a text file (${raw.length} bytes); use file_write with its media id to save a local copy`;
-        const lines = raw.toString("utf8").split("\n");
         const from = (a.offset ?? 1) - 1;
-        const page = lines.slice(from, from + (a.limit ?? 400));
-        const more = from + page.length < lines.length;
-        const body = page.map((l) => (l.length > 2000 ? `${l.slice(0, 2000)}…` : l)).join("\n");
-        return `${a.path}: lines ${from + 1}-${from + page.length} of ${lines.length}${more ? ` (more: offset=${from + page.length + 1})` : ""}\n${untrusted("file", { path: a.path }, body)}`;
+        const page = filePage(raw, from + 1, a.limit ?? 400);
+        const more = from + page.shown < page.total;
+        return `${a.path}: lines ${from + 1}-${from + page.shown} of ${page.total}${more ? ` (more: offset=${from + page.shown + 1})` : ""}\n${untrusted("file", { path: a.path }, page.text)}`;
       },
     }),
     defineTool({
