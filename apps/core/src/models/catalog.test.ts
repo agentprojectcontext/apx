@@ -85,6 +85,40 @@ test("the catalog asks each engine for its models, caches them and keeps the las
   }
 });
 
+test("Anthropic discovery keeps resource type model eligible for chat and starter", async () => {
+  const folder = tempDir("apx-catalog-anthropic-");
+  const home = folder.path;
+  const db = openDb(home);
+  try {
+    const catalog = createCatalog({
+      store: createStore(db, createBus()),
+      secrets: createSecrets(home, "file", {}),
+      providers: () => [
+        {
+          id: "anthropic",
+          transport: "anthropic-messages",
+          base_url: "https://api.example.com",
+          key: NO_KEY,
+          models: [],
+        },
+      ],
+      fetchImpl: (async (url: string) => {
+        assert.equal(url, "https://api.example.com/v1/models?limit=100");
+        return Response.json({ data: [{ id: "claude-opus-4-6", display_name: "Claude Opus", type: "model" }] });
+      }) as typeof fetch,
+      home: "/nonexistent",
+      harnessLists: { claude: async () => [], codex: async () => [] },
+    });
+    const engine = (await catalog.list(true)).find((entry) => entry.id === "anthropic");
+    assert.equal(engine?.available, true);
+    assert.deepEqual(engine.models, [{ id: "claude-opus-4-6", name: "Claude Opus", chat: true }]);
+    assert.equal(engine.starter, "claude-opus-4-6");
+  } finally {
+    db.close();
+    await folder.remove();
+  }
+});
+
 test("a signed-in plan's models are asked to the plan with its sign-in, never read from a CLI", async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "apx-catalog-plan-"));
   const db = openDb(home);

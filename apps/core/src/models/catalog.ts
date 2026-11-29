@@ -83,7 +83,7 @@ type Listed = {
 /** An agent's turn needs text out and, when the provider says what a model supports, tool calls. */
 function runsTurns(m: Listed, id: string): boolean {
   if (NOT_CHAT.test(id) || DECISION_MODEL.test(id) || WORLD_MODEL.test(id)) return false;
-  if (m.type && m.type !== "chat") return false;
+  if (m.type && /^(decision|embedding|image|audio|video|speech|rerank)$/i.test(m.type)) return false;
   if (m.capabilities?.tools?.supported === false) return false;
   if (m.supported_parameters && !m.supported_parameters.includes("tools")) return false;
   return [m.architecture?.output_modalities, m.modalities?.output].every((out) => !out || out.includes("text"));

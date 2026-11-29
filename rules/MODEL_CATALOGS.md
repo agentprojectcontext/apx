@@ -31,8 +31,10 @@ not agent chat models: see the [BGE M3 model card](https://huggingface.co/BAAI/b
 These discovery rules do not reinterpret configured or harness lists, or old cached classifications;
 a successful refresh applies them to a discovered provider list without changing saved selections.
 
-Discovered lists also honor explicit model `type` (only `chat` runs turns), `modalities.output` (text required),
-and `capabilities.tools.supported: false`. OpenCode's [model list API](https://opencode.ai/docs/console/api/models)
+Discovered lists also exclude known non-chat `type` values (`decision`, `embedding`, `image`, `audio`,
+`video`, `speech`, `rerank`), honor `modalities.output` (text required), and
+`capabilities.tools.supported: false`. Other type values do not establish modality: Anthropic's `type: "model"`
+is a resource discriminator and keeps chat eligibility and starter selection. OpenCode's [model list API](https://opencode.ai/docs/console/api/models)
 exposes these fields on the existing inference `/models` route. Its documented System One IDs
 `gpt-6-luna-decision`, `jev-1.13`, `jev-1.13-free` and `jev-1.14` stay non-chat even when this metadata is absent
 (including namespaces and local tags). [Jev and GPT 6 Luna Decision](https://opencode.ai/docs/console/models/)
