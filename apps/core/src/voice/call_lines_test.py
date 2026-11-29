@@ -59,6 +59,49 @@ class CallLines(unittest.IsolatedAsyncioTestCase):
         frames = [args.args[0] for args in call.send.await_args_list]
         self.assertNotIn({"type": "partial", "text": ""}, frames)
 
+    async def test_acknowledgement_after_a_greeting_is_not_an_accepted_request(self):
+        call = self.call(mode="quick")
+        await call.greet([b"audio"])
+        call.reply = AsyncMock()
+        words = concurrent.futures.Future()
+        words.set_result(("ok", None))
+        await call.answer([words])
+        frames = [args.args[0] for args in call.send.await_args_list]
+        self.assertIn({"type": "heard", "text": "ok", "accepted": False}, frames)
+        call.reply.assert_not_awaited()
+
+    async def test_greeting_and_task_results_return_to_listening(self):
+        call = self.call()
+        await call.greet([b"audio"])
+        self.assertEqual(call.send.await_args_list[-1].args[0], {"type": "state", "state": "listening"})
+        call.send.reset_mock()
+        await call.tell(1, "done", "Your tasks are ready.")
+        self.assertEqual(call.send.await_args_list[-1].args[0], {"type": "state", "state": "listening"})
+
+    async def test_an_interrupted_greeting_or_result_cannot_reset_a_new_turn(self):
+        for operation in ("greet", "tell"):
+            with self.subTest(operation=operation):
+                call = self.call()
+                async def interrupted(*_):
+                    call.reply_task = object()
+                    await call.send({"type": "state", "state": "transcribing"})
+                call.say = interrupted
+                if operation == "greet":
+                    await call.greet([b"audio"])
+                else:
+                    await call.tell(1, "done", "Your tasks are ready.")
+                self.assertEqual(call.send.await_args_list[-1].args[0], {"type": "state", "state": "transcribing"})
+
+    async def test_closing_while_transcribing_does_not_emit_a_final_turn(self):
+        call = self.call(mode="quick")
+        words = concurrent.futures.Future()
+        task = asyncio.create_task(call.answer([words]))
+        await asyncio.sleep(0)
+        call.closing = True
+        words.set_result(("Please check my tasks", None))
+        await task
+        self.assertFalse(any(args.args[0]["type"] == "heard" for args in call.send.await_args_list))
+
     async def test_opening_and_direct_hangup_speak_the_core_lines(self):
         call = self.call()
         await call.greet([b"audio"])

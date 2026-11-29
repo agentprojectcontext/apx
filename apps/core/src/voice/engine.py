@@ -51,6 +51,7 @@ from fastapi.responses import JSONResponse, Response  # noqa: E402
 import speech as parts  # noqa: E402
 from speech import FRAME, SR_IN, SR_OUT, Speech  # noqa: E402
 from hearing import Hearing  # noqa: E402
+from call_reply import ends_call, sentences  # noqa: E402
 
 if os.environ.get("VOICE_SERVICES") == "1":
     from remote_speech import Speech
@@ -71,8 +72,8 @@ TOLD_SENTENCES = 3
 
 from call_words import (  # noqa: E402
     call_style,
-    ACCENT, ACK, BYE_HEARD, DONE_BY, ECHO_S, END, FAILED, HISTORY,
-    HOLD_ON, HOLD_ON_S, LEAVING, MARKUP, NOISE, PROMPT, QUICK, QUICK_BYE,
+    ACCENT, ACK, DONE_BY, ECHO_S, END, FAILED, HISTORY,
+    HOLD_ON, HOLD_ON_S, MARKUP, NOISE, PROMPT, QUICK, QUICK_BYE,
     QUICK_CONFUSED, SENTENCE_END, SKIP, STT_HINT, TASK, TONGUE, WORD, closing_request,
 )
 
@@ -82,30 +83,6 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 def allowed(secret):
     return bool(SECRET) and hmac.compare_digest(secret or "", SECRET)
-
-
-async def sentences(stream):
-    """The reply sentence by sentence as it streams; a sentence holding an unclosed tag waits for its end."""
-    buf = ""
-    async with contextlib.aclosing(stream) as pieces:  # closing this closes the model's stream too
-        async for piece in pieces:
-            buf += piece
-            while True:
-                m = SENTENCE_END.search(buf)
-                if not m or ("[[" in buf[:m.end()] and "]]" not in buf[:m.end()]):
-                    break
-                out, buf = buf[:m.end()].strip(), buf[m.end():]
-                if out:
-                    yield out
-    if buf.strip():
-        yield buf.strip()
-
-
-def ends_call(heard, said):
-    """A short goodbye ends the call; a longer one, or "I have to go", once the voice said goodbye back."""
-    if BYE_HEARD.search(heard) and len(heard.split()) <= 8:
-        return True
-    return bool((BYE_HEARD.search(heard) or LEAVING.search(heard)) and BYE_HEARD.search(said))
 
 
 from loading import load_for_call  # noqa: E402
@@ -383,6 +360,7 @@ class Call:
             q.put_nowait(("end", f.get("error") or "") if f["type"] == "thought_end" else ("text", f.get("text", "")))
 
     async def greet(self, audio):
+        turn = self.reply_task
         line = self.greeting
         if line:
             self.history.append({"role": "assistant", "content": line})
@@ -392,6 +370,8 @@ class Call:
         await self.send({"type": "state", "state": "speaking"})
         await self.say(line, audio)  # made while the call loaded: it plays as soon as the call is answered
         self.turn_end()
+        if self.reply_task is turn and not self.closing and not self.ending:
+            await self.send({"type": "state", "state": "listening"})
 
     async def reply(self, text, heard):
         self.history.append({"role": "user", "content": f"{text}\n{self.note()}"})
@@ -485,6 +465,7 @@ class Call:
     async def tell(self, n, state, text, by=""):
         """A task's answer, read as it came: no model in between, so nothing waits and nothing is made up."""
         # "working": the agent handed it on and says so; the task stays running until its result comes.
+        turn = self.reply_task
         task = (self.tasks.get(n) if state == "working" else self.tasks.pop(n, None)) or ("", 0)
         task = task[0]
         answer = clean(text)
@@ -507,6 +488,8 @@ class Call:
                                                             f'{answer[:2000] or "none"})'})
             self.history.append({"role": "assistant", "content": " ".join(spoken) or "…"})
             self.turn_end()
+        if self.reply_task is turn and not self.closing and not self.ending:
+            await self.send({"type": "state", "state": "listening"})
 
     def maybe_tell(self):
         if not self.news or self.closing or self.in_speech or self.busy() or time.monotonic() - self.last_voice < QUIET_BEFORE_NEWS_S:
@@ -670,15 +653,20 @@ class Call:
         new = " ".join(t for t in texts if t)
         if self.hinted(new):
             new = ""
+        if self.closing or self.ending:
+            return
         if not new or NOISE.search(new) or self.echo(new):
             await self.send({"type": "partial", "text": ""})  # what showed as being said goes
             await self.send({"type": "state", "state": "listening"})
             return
         if whole:
             self.carry = ""
-        await self.send({"type": "partial", "text": new})
-        await self.send({"type": "heard", "text": new, **({"whole": True} if whole else {})})
         text, self.carry = " ".join(t for t in (self.carry, new) if t), ""
+        last = next((m["content"] for m in reversed(self.history) if m["role"] == "assistant"), "")
+        ack = bool(ACK.match(text) and (self.tasks or last == self.greeting or not last.rstrip().endswith("?")))
+        await self.send({"type": "partial", "text": new})
+        await self.send({"type": "heard", "text": new, **({"whole": True} if whole else {}),
+                         **({"accepted": False} if ack else {})})
         # A quick request's goodbye is the core's to hear: it answers "heard" with "end".
         if not self.quick and len(text.split()) <= 12 and closing_request(text, self.name):
             self.history.append({"role": "user", "content": text})
@@ -687,9 +675,8 @@ class Call:
             self.turn_end()
             await self.hang_up("goodbye")
             return
-        last = next((m["content"] for m in reversed(self.history) if m["role"] == "assistant"), "")
-        # An acknowledgement asks for nothing, unless it answers a question ("¿lo busco?" "dale").
-        if ACK.match(text) and (self.tasks or not last.rstrip().endswith("?")):
+        # A greeting's question is not a request that a bare acknowledgement can accept.
+        if ack:
             self.history += [{"role": "user", "content": f"{text}\n{self.note()}"}, {"role": "assistant", "content": "[[skip]]"}]
             await self.send({"type": "state", "state": "listening"})
             return

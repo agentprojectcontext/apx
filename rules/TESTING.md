@@ -281,6 +281,7 @@ pnpm exec playwright test e2e/specs/06-telegram.spec.ts --headed    # one spec, 
 E2E_KEEP=1 node e2e/env.ts         # the sandbox by hand (core :7460, control :7461 unless E2E_* ports say); its folder stays after
 E2E_CHROMIUM=/path/to/chrome pnpm e2e   # a Chromium other than the one Playwright pins (container, distro build)
 pnpm e2e:desktop                   # the Electron app (e2e/desktop) against the same sandbox; Linux: xvfb-run -a …
+pnpm exec playwright test --config e2e/calls-preview.config.ts  # local/remote call cards: reserved vs saved chats, no core or mic
 ```
 The desktop specs launch the real app with a temp `HOME` and `APX_DESKTOP_DATA` (its data folder, sessions and
 single-instance lock never touch the owner's running APX; macOS ignores `HOME` for that folder), the panel

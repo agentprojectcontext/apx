@@ -173,7 +173,9 @@ export function searchInbox(
   const words = query?.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean) ?? [];
   if (!words.length) return nodes;
   return nodes.flatMap((node) => {
-    const hay = `${title(node)} ${node.thread.title} ${node.thread.preview}`.toLocaleLowerCase();
+    const hay = (
+      node.kind === "calls" ? title(node) : `${title(node)} ${node.thread.title} ${node.thread.preview}`
+    ).toLocaleLowerCase();
     if (words.every((word) => hay.includes(word))) return [node];
     const children = searchInbox(node.children, query, title);
     return children.length ? [{ ...node, children }] : [];

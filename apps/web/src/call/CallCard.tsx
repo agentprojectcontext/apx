@@ -42,6 +42,13 @@ export function CallCard() {
   const agent = useData((s) => (called ? s.agents[called] : secretary(s.agents)));
   const name = agent?.name ?? "";
   const thread = useCalls((s) => s.card?.thread);
+  const saved = useData((s) => Boolean(thread && s.threads[thread]));
+  const opened = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!thread || !saved || opened.current === thread) return;
+    opened.current = thread;
+    go.inboxThread(thread);
+  }, [thread, saved]);
   // Said by name: it calls at once, and closes once the voice hangs up.
   const mode = useCalls((s) => s.card?.mode);
   const quick = useRef(false);
@@ -58,7 +65,7 @@ export function CallCard() {
   const [small, setSmall] = useState(false);
   const card = useRef<HTMLElement>(null);
   // Dragged by its head; a press on it opens the call's chat, wherever the owner went meanwhile.
-  const placed = useCardPlace(card, thread ? () => go.inboxThread(thread) : undefined);
+  const placed = useCardPlace(card, thread && saved ? () => go.inboxThread(thread) : undefined);
   const [talk, setTalk] = useState<Talk>("listening");
   const [partial, setPartial] = useState("");
   const [muted, setMuted] = useState(false);
@@ -191,7 +198,6 @@ export function CallCard() {
             pending.signal.throwIfAborted();
           }
           calls.set({ live: placed.thread_id, card: { thread: placed.thread_id } });
-          go.inboxThread(placed.thread_id);
           return placed.ticket;
         },
         {
@@ -255,7 +261,7 @@ export function CallCard() {
       data-small={small ? "" : undefined}
       data-talk={stage === "live" ? talk : undefined}
     >
-      <Tooltip content={thread ? t("callCard.openChat") : undefined}>
+      <Tooltip content={thread && saved ? t("callCard.openChat") : undefined}>
         <div className="callcard__head" onPointerDown={placed.onPointerDown}>
           <span className="callcard__face">
             {agent ? <AgentFace agent={agent} size={36} /> : <Icons.Phone size={16} aria-hidden="true" />}

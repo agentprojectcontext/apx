@@ -3,7 +3,8 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { type TestContext, test } from "node:test";
 import WebSocket, { WebSocketServer } from "ws";
-import type { Calls } from "../engine/calls.ts";
+import { type Calls, createCalls } from "../engine/calls.ts";
+import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import type { VoiceEngine } from "../services/voice-engine.ts";
 import { waitFor } from "../testkit/platform.ts";
 import { attachVoiceCall } from "./voice-call.ts";
@@ -11,7 +12,7 @@ import { attachVoiceCall } from "./voice-call.ts";
 const quiet = { info() {}, warn() {}, error() {} };
 const ORIGIN = "http://127.0.0.1:7440";
 
-async function callWhileLoading(t: TestContext, setup: object) {
+async function callWhileLoading(t: TestContext, setup: object, actual?: { calls: Calls; ticket: string }) {
   // A voice engine that loads, then answers when told to, keeping the audio it gets.
   const heard: string[] = [];
   let toEngine: WebSocket | undefined;
@@ -49,7 +50,7 @@ async function callWhileLoading(t: TestContext, setup: object) {
 
   const server = http.createServer();
   const relay = attachVoiceCall(server, {
-    calls,
+    calls: actual?.calls ?? calls,
     engine,
     gate: { allowedOrigins: new Set([ORIGIN]), token: undefined },
     log: quiet as never,
@@ -62,9 +63,12 @@ async function callWhileLoading(t: TestContext, setup: object) {
   });
 
   const frames: { type: string }[] = [];
-  const panel = new WebSocket(`ws://127.0.0.1:${(server.address() as AddressInfo).port}/voice-call?ticket=x`, {
-    origin: ORIGIN,
-  });
+  const panel = new WebSocket(
+    `ws://127.0.0.1:${(server.address() as AddressInfo).port}/voice-call?ticket=${actual?.ticket ?? "x"}`,
+    {
+      origin: ORIGIN,
+    },
+  );
   t.after(() => panel.close());
   panel.on("message", (d, binary) => {
     if (!binary) frames.push(JSON.parse(String(d)));
@@ -90,6 +94,42 @@ test("only the private engine can report valid speech activity, never exposed as
   await waitFor(() => frames.some((f) => f.type === "state"), "engine frames to cross the socket");
   assert.deepEqual(events, [{ type: "ready" }, { type: "hearing", active: true }, { type: "hearing", active: false }]);
   assert.ok(frames.every((f) => f.type !== "hearing"));
+});
+
+test("partial words cross the socket while transcribing but hanging up discards even a queued final", async (t) => {
+  const llm = scriptedLlm(() => say("Done."));
+  const env = await startCore({ llm });
+  t.after(async () => {
+    await env.core.close();
+    await env.cleanup();
+  });
+  const calls = createCalls({
+    store: env.core.store,
+    bus: env.core.bus,
+    admit: env.core.engine.admit,
+    log: quiet,
+    llm,
+    models: () => ["fake/fake-1"],
+  });
+  const ticket = calls.start({ voice: "female", locale: "en-US", mode: "quick" });
+  const { panel, toEngine, frames } = await callWhileLoading(t, {}, { calls, ticket: ticket.ticket });
+  toEngine?.send(JSON.stringify({ type: "partial", text: "Check my" }));
+  toEngine?.send(JSON.stringify({ type: "state", state: "transcribing" }));
+  await waitFor(() => frames.some((frame) => frame.type === "state"), "the transcription phase");
+  assert.deepEqual(
+    frames.filter((frame) => ["partial", "state"].includes(frame.type)),
+    [
+      { type: "partial", text: "Check my" },
+      { type: "state", state: "transcribing" },
+    ],
+  );
+  assert.equal(env.core.store.threads.get(ticket.thread_id), undefined);
+  panel.send(JSON.stringify({ type: "hangup" }));
+  await waitFor(() => panel.readyState === WebSocket.CLOSED, "the canceled call to close");
+  calls.hear(ticket.thread_id, { type: "heard", text: "Check my tasks" });
+  assert.equal(calls.status().live, undefined);
+  assert.equal(env.core.store.threads.get(ticket.thread_id), undefined);
+  assert.deepEqual(env.core.store.messages.list(ticket.thread_id), []);
 });
 
 test("what the owner says while the call loads is never heard: the call begins with its greeting", async (t) => {

@@ -44,8 +44,8 @@ const ASK_QUICK = {
 /** What the engine tells about the call (the rest of its frames go to the panel untouched). */
 export type EngineEvent =
   | { type: "hearing"; active: boolean }
-  /** `whole`: the owner's words since the voice last answered, heard again as one: they replace that message. */
-  | { type: "heard"; text: string; whole?: boolean }
+  /** `whole` replaces the pending words; `accepted: false` transcribes an acknowledgement without starting history. */
+  | { type: "heard"; text: string; whole?: boolean; accepted?: boolean }
   | { type: "said"; text: string }
   /** What the owner is saying right now (empty: what was heard is dropped, noise or the voice's own echo). */
   | { type: "partial"; text: string }
@@ -518,14 +518,11 @@ export function createCalls(deps: {
       const l = live;
       if (!l || l.thread !== thread) return;
       if (e.type === "said") rotateSpokenLine(l, e.text);
-      if (l.draft) {
-        if (e.type === "heard" && e.text.trim()) keepDraft(l);
-        else {
-          if (l.quick) follow(l.quick, e);
-          return;
-        }
-      }
       if (l.quick) follow(l.quick, e);
+      if (l.draft) {
+        if (e.type === "heard" && e.text.trim() && e.accepted !== false && !l.quick?.over) keepDraft(l);
+        else return;
+      }
       if (e.type === "ready") return;
       // A quick request that is ending asks its model nothing more.
       if (e.type === "think" && l.quick?.over) return;

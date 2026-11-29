@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { manualTimers } from "../testkit/platform.ts";
 import { createCalls } from "./calls.ts";
+import { QUICK_IDLE_MS } from "./quick-request.ts";
 import { say, scriptedLlm, startCore } from "./testkit.ts";
 
 const llm = scriptedLlm(() => say("Done."));
@@ -13,7 +14,7 @@ after(async () => {
   await env.core.close();
   await env.cleanup();
 });
-const coordinator = () =>
+const coordinator = (timers = manualTimers()) =>
   createCalls({
     store: env.core.store,
     bus: env.core.bus,
@@ -22,7 +23,7 @@ const coordinator = () =>
     llm,
     models: () => ["fake/fake-1"],
     now: () => 0,
-    timers: manualTimers(),
+    timers,
   });
 
 test("canceling an accidental wake before or after its greeting keeps no thread or messages, including late events", () => {
@@ -76,6 +77,53 @@ test("a finalized voice request commits once; cancellation preserves a real turn
   calls.end(resumed.thread);
   assert.deepEqual(store.messages.list(call.thread), saved);
   assert.ok(store.threads.get(call.thread));
+});
+
+test("closing words, unaccepted acknowledgements and late words during closing never commit a wake", () => {
+  for (const closing of ["cortá", "chau", "that's all"]) {
+    const calls = coordinator();
+    const call = calls.redeem(calls.start({ voice: "female", locale: "es-AR", mode: "quick" }).ticket);
+    calls.attach(
+      call.thread,
+      () => {},
+      () => {},
+    );
+    calls.hear(call.thread, { type: "ready" });
+    calls.hear(call.thread, { type: "heard", text: closing });
+    assert.equal(env.core.store.threads.get(call.thread), undefined, closing);
+    calls.hear(call.thread, { type: "heard", text: "late words during the closing line" });
+    assert.equal(env.core.store.threads.get(call.thread), undefined);
+    assert.deepEqual(env.core.store.messages.list(call.thread), []);
+    calls.end(call.thread);
+  }
+  const calls = coordinator();
+  const call = calls.redeem(calls.start({ voice: "female", locale: "es-AR", mode: "quick" }).ticket);
+  calls.hear(call.thread, { type: "heard", text: "ok", accepted: false });
+  assert.equal(env.core.store.threads.get(call.thread), undefined);
+  calls.hear(call.thread, { type: "heard", text: "Please check my tasks" });
+  assert.equal(env.core.store.threads.get(call.thread)?.kind, "call");
+  calls.end(call.thread);
+});
+
+test("an idle wake ignores a final transcription during its closing grace", () => {
+  const timers = manualTimers();
+  const calls = coordinator(timers);
+  const call = calls.redeem(calls.start({ voice: "female", locale: "en-US", mode: "quick" }).ticket);
+  const sent: unknown[] = [];
+  calls.attach(
+    call.thread,
+    (frame) => sent.push(frame),
+    () => {},
+  );
+  calls.hear(call.thread, { type: "ready" });
+  timers.tick(QUICK_IDLE_MS);
+  assert.ok(sent.some((frame) => (frame as { type: string }).type === "end"));
+  assert.equal(calls.status().live, call.thread, "the closing grace is still active");
+  calls.hear(call.thread, { type: "partial", text: "late provisional words" });
+  calls.hear(call.thread, { type: "heard", text: "late final words" });
+  assert.equal(env.core.store.threads.get(call.thread), undefined);
+  assert.deepEqual(env.core.store.messages.list(call.thread), []);
+  calls.end(call.thread);
 });
 
 test("an unredeemed wake and an empty final transcription do not create history", () => {

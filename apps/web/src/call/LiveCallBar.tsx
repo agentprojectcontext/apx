@@ -23,6 +23,7 @@ export function LiveCallBar() {
   const t = useT();
   const thread = useCalls((s) => (callScene(s) === "elsewhere" ? s.status?.live : undefined));
   const device = useCalls((s) => s.status?.live_device);
+  const saved = useData((s) => Boolean(thread && s.threads[thread]));
   const agent = useData((s) => {
     const id = thread ? s.threads[thread]?.agent_ids[0] : undefined;
     return (id ? s.agents[id] : undefined) ?? secretary(s.agents);
@@ -30,7 +31,7 @@ export function LiveCallBar() {
   const name = agent?.name ?? "";
   const [ending, setEnding] = useState(false);
   const card = useRef<HTMLElement>(null);
-  const placed = useCardPlace(card, thread ? () => go.inboxThread(thread) : undefined);
+  const placed = useCardPlace(card, thread && saved ? () => go.inboxThread(thread) : undefined);
 
   // Whether it still goes on: its chat's changes say so too, but an end on the phone may say nothing here.
   useEffect(() => {
@@ -68,7 +69,7 @@ export function LiveCallBar() {
       data-stage="live"
       aria-label={t("callCard.label", { name })}
     >
-      <Tooltip content={t("callCard.openChat")}>
+      <Tooltip content={saved ? t("callCard.openChat") : t("callCard.label", { name })}>
         <div className="callcard__head" onPointerDown={placed.onPointerDown}>
           <span className="callcard__face">
             {agent ? <AgentFace agent={agent} size={36} /> : <Icons.Phone size={16} aria-hidden="true" />}
@@ -81,7 +82,10 @@ export function LiveCallBar() {
             size="sm"
             label={t("callCard.openChat")}
             icon={<Icons.MessageSquare size={14} />}
-            onClick={() => go.inboxThread(thread)}
+            disabled={!saved}
+            onClick={() => {
+              if (saved) go.inboxThread(thread);
+            }}
           />
           <IconButton
             size="sm"

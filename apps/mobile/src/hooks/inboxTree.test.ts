@@ -50,6 +50,25 @@ test("calls of every mode and agent share a bundle after filtering, with every d
   ]);
 });
 
+test("a calls header matches only its label, not the latest call's borrowed title or preview", () => {
+  const nodes = inboxTree(
+    [
+      thread("latest", {
+        kind: "call",
+        title: "Unique calendar request",
+        preview: "Only tomorrow's appointment",
+        updated_at: "2026-10-20T10:00:00Z",
+      }),
+      thread("older", { kind: "call", title: "Other request", preview: "Weather" }),
+    ],
+    options,
+  );
+  const title = (node: (typeof nodes)[number]) => (node.kind === "calls" ? "Calls" : node.thread.title);
+  assert.deepEqual(ids(searchInbox(nodes, "tomorrow", title)), ["latest"]);
+  assert.deepEqual(ids(searchInbox(nodes, "calendar", title)), ["latest"]);
+  assert.deepEqual(ids(searchInbox(nodes, "calls", title)), ["latest", "older"]);
+});
+
 test("routine identity groups cross-day executions but never same-title routines or legacy runs", () => {
   const nodes = inboxTree(
     [
