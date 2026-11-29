@@ -22,7 +22,7 @@ The native adapter injects `expo-crypto` UUIDs: Hermes does not provide the brow
 
 Chat document cards open inside APX with a back arrow. Android Back also returns to the same mounted conversation, preserving its draft and reading position. A document card reads its shared snapshot, not the original file. Markdown and text files in the chat's change summary open through the core's scoped file access: they show the current file, which may differ from an earlier snapshot.
 
-Missing, inaccessible, binary or oversized documents show an error with Retry. File previews retain the core's 256 KB limit and show a truncation notice when needed; shared document snapshots use the protocol's 400,000-byte limit. Other attachments keep their existing preview or download behavior.
+Missing, inaccessible, binary or oversized documents show an explanation. Temporary read failures offer Retry. File previews retain the core's 256 KB limit and show a truncation notice when needed; shared document snapshots use the protocol's 400,000-byte limit. Other attachments keep their existing preview or download behavior.
 
 While paired it also:
 - **Lends the phone to the core as a node** (`location`, `camera`): agents get `phone_location` and `phone_photo`
