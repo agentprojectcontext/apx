@@ -622,7 +622,8 @@ class Call:
         frames, rest, pieces, rest_voiced_ms = self.utt, self.utt[self.seg:], self.pieces, self.seg_voiced * FRAME_MS
         self.in_speech, self.utt, self.run, self.stt, self.pieces, self.seg = False, [], 0, None, [], 0
         self.preroll.clear()
-        echo = self.question and self.playback.matches(frames, SR_IN, time.monotonic(), ECHO_S)
+        echo = (speech_ms >= MIN_SPEECH_MS and self.question
+                and self.playback.matches(frames, SR_IN, time.monotonic(), ECHO_S))
         if speech_ms < MIN_SPEECH_MS or echo:
             self.hearing.finish([stt] if stt else [])
             await self.send({"type": "partial", "text": ""})

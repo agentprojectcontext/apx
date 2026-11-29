@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from playback_echo import PlaybackEcho, RATE
+from playback_echo import PlaybackEcho, RATE, matches_playback
 
 
 class PlaybackEchoTest(unittest.TestCase):
@@ -22,3 +22,13 @@ class PlaybackEchoTest(unittest.TestCase):
         speaker = np.repeat(rng.uniform(-0.5, 0.5, 4800), 2)
         self.assertFalse(echo.matches([speaker], 16000, 11, 8))
         self.assertFalse(echo.matches([np.zeros(9000)], 16000, 11, 8))
+
+    def test_does_not_confuse_polarity_or_a_quieter_second_speaker(self):
+        rng = np.random.default_rng(17)
+        dry = rng.normal(0, 0.25, RATE * 3)
+        reference = np.convolve(dry, [0.5, 0.3, 0.2], mode="same")
+        fragment = -0.4 * np.convolve(reference[4831:8831], [0.15, 0.7, 0.15], mode="same")
+        noisy_echo = fragment + rng.normal(0, 0.003, len(fragment))
+        self.assertTrue(matches_playback(reference, noisy_echo))
+        speaker = rng.normal(0, 0.027, RATE // 4)
+        self.assertFalse(matches_playback(reference, np.concatenate([noisy_echo, speaker])))

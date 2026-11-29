@@ -38,7 +38,26 @@ def matches_playback(reference, heard):
         traces.reverse()
         shift = -shift
     a, b = traces
-    return shift < len(a) and bool(np.any((a[:len(a) - shift] > 0.72) & (b[shift:] > 0.72)))
+    if shift >= len(a):
+        return False
+    a, b = a[:-shift], b[shift:]
+    scores = np.minimum(np.abs(a), np.abs(b)) * (np.sign(a) == np.sign(b))
+    best = int(np.argmax(scores))
+    if scores[best] <= 0.72:
+        return False
+    anchor = min(starts[loud])
+    polarity = np.sign(a[best])
+    # Keep a mixed segment if another clearly audible window does not align with that playback.
+    for i, start in enumerate(starts):
+        if i in loud or rms[i] < max(0.025, 0.12 * max(rms[loud])):
+            continue
+        pos = best + start - anchor
+        if pos < 0 or pos >= len(norms):
+            return False
+        similarity = np.dot(heard[start:start + WINDOW], reference[pos:pos + WINDOW]) / (rms[i] * norms[pos])
+        if similarity * polarity < 0.45:
+            return False
+    return True
 
 
 class PlaybackEcho:
