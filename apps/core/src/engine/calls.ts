@@ -70,6 +70,7 @@ export type ToEngine =
   | { type: "thought_end"; id: number; error?: string }
   /** Words the owner typed in the call's chat, answered aloud as if said. */
   | { type: "typed"; text: string }
+  | { type: "answer_received"; input: string }
   /** A quick request is over: the voice says `text` (none: nothing) and hangs up. */
   | { type: "end"; reason: string; text: string };
 
@@ -277,8 +278,12 @@ export function createCalls(deps: {
       text: question
         ? [card.prompt, choices].filter(Boolean).join(" ")
         : live.lang === "es"
-          ? "Para seguir, revisá la tarjeta en el pedido de esta llamada."
-          : "To continue, open the card in this call's request.",
+          ? card.kind === "confirm"
+            ? "Para seguir, abrí el pedido en el chat de esta llamada y elegí si querés aprobar la acción."
+            : "Para seguir, abrí el pedido en el chat de esta llamada y revisá la tarjeta."
+          : card.kind === "confirm"
+            ? "To continue, open the request in this call’s chat and choose whether to approve the action."
+            : "To continue, open the request in this call’s chat and check the card.",
     });
   }
 
@@ -296,6 +301,7 @@ export function createCalls(deps: {
     if (now() - words.at > THINK_MS || typeof e.heard !== "string" || words.text.trim() !== e.heard.trim()) return;
     try {
       deps.respond(card.id, { text: words.text });
+      l.send?.({ type: "answer_received", input: card.id });
       l.dispatchedAt = l.speech;
       l.utterances = [];
     } catch (err) {
@@ -433,11 +439,11 @@ export function createCalls(deps: {
   }
 
   /** What the engine tells, as a quick request's clock reads it. */
-  function follow(q: QuickEnding, e: EngineEvent) {
+  function follow(q: QuickEnding, e: EngineEvent, awaitingAnswer: boolean) {
     if (e.type === "ready") q.ready();
     else if (e.type === "hearing") q.activity(e.active);
     else if (e.type === "partial") q.partial(e.text);
-    else if (e.type === "heard") q.heard(e.text);
+    else if (e.type === "heard") q.heard(e.text, awaitingAnswer);
     else if (e.type === "saying") q.saying();
     else if (e.type === "said") q.said(e.text);
     else if (e.type === "turn_end") q.turnEnd();
@@ -562,7 +568,14 @@ export function createCalls(deps: {
     hear(thread: string, e: EngineEvent) {
       const l = live;
       if (!l || l.thread !== thread) return;
-      if (l.quick) follow(l.quick, e);
+      if (l.quick)
+        follow(
+          l.quick,
+          e,
+          [...asks.values()].some(
+            (a) => a.from === l && a.input?.spokenAt !== undefined && store.inputs.get(a.input.id)?.state === "pending",
+          ),
+        );
       if (e.type === "ready") return;
       // A quick request that is ending asks its model nothing more.
       if ((e.type === "think" || e.type === "ask" || e.type === "answer") && l.quick?.over) return;

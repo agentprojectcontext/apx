@@ -341,6 +341,8 @@ class Call:
             return False
         now = time.monotonic()
         for said, until in self.said:
+            if self.question and time.monotonic() >= until and set(words) < said:
+                continue
             if now - until < ECHO_S and sum(w in said for w in words) >= max(1, round(len(words) * 0.75)):
                 return True
         return False
@@ -419,7 +421,6 @@ class Call:
                         if not routed and self.question and n == self.question[0]:
                             routed = True
                             await self.send({"type": "answer", "n": n, "input": self.question[1], "heard": heard})
-                            self.question = None
                         skipped = True
                         continue
                     task = TASK.search(raw)
@@ -698,7 +699,7 @@ class Call:
             await self.send({"type": "state", "state": "listening"})
             return
         try:
-            await self.reply(text, text)
+            await self.reply(text, new)
         except asyncio.CancelledError:
             raise
         except Exception as e:
@@ -757,6 +758,8 @@ async def call(ws: WebSocket):
                         c.news.append((int(f["n"]), f.get("state", "done"), f.get("text", ""), f.get("by") or "", f.get("input") or ""))
                     elif f.get("type") in ("thought", "thought_end"):
                         c.thought(f)
+                    elif f.get("type") == "answer_received" and c.question and c.question[1] == f.get("input"):
+                        c.question = None
                     elif f.get("type") == "typed" and str(f.get("text") or "").strip():
                         c.typed(str(f["text"]).strip())
                     elif f.get("type") == "end":

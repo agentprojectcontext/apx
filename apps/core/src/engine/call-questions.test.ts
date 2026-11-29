@@ -13,7 +13,7 @@ test("a voice question uses the same run, while confirmations stay in the app", 
     if (said.includes("card test"))
       return callTool("action", "ask_owner", { action: "Send the weekly report to the office" });
     if (afterTool) return say("The first step ran in the fixture. The second was not scheduled.");
-    return callTool("q1", "ask_owner", { question: "Which program should run first?" });
+    return callTool("q1", "ask_owner", { question: "Which program should run first?", options: ["Done", "Prewash"] });
   });
   const box = await startCore({ llm: safe });
   const store = box.core.store;
@@ -58,7 +58,9 @@ test("a voice question uses the same run, while confirmations stay in the app", 
     );
     assert.ok(question.type === "result" && question.input);
     const input = question.input;
-    assert.equal(question.text, "Which program should run first?");
+    assert.equal(question.text, "Which program should run first? Choices: Done, Prewash.");
+    calls.hear(id, { type: "said", text: question.text });
+    calls.hear(id, { type: "turn_end" });
     const body = String(safe.calls[0]?.messages.at(-1)?.content);
     assert.match(body, /\["It is loaded and the door is closed\.","The dishwasher, both programs\."\]/);
     assert.doesNotMatch(body, /remote control is definitely on/);
@@ -67,13 +69,14 @@ test("a voice question uses the same run, while confirmations stay in the app", 
     calls.hear(id, { type: "question_read", n: 1, input });
     calls.hear(id, { type: "answer", n: 1, input, heard: "The dishwasher, both programs." });
     assert.equal(store.inputs.get(input)?.state, "pending");
-    calls.hear(id, { type: "heard", text: "Prewash first." });
-    calls.hear(id, { type: "answer", n: 1, input: "different", heard: "Prewash first." });
+    calls.hear(id, { type: "heard", text: "Done." });
+    calls.hear(id, { type: "answer", n: 1, input: "different", heard: "Done." });
     calls.hear(id, { type: "answer", n: 1, input, heard: "The voice rewrote this" });
     assert.equal(store.inputs.get(input)?.state, "pending");
-    calls.hear(id, { type: "answer", n: 1, input, heard: "Prewash first." });
-    calls.hear(id, { type: "answer", n: 1, input, heard: "Prewash first." });
-    assert.equal(store.inputs.get(input)?.answer, "Prewash first.");
+    calls.hear(id, { type: "answer", n: 1, input, heard: "Done." });
+    calls.hear(id, { type: "answer", n: 1, input, heard: "Done." });
+    assert.equal(store.inputs.get(input)?.answer, "Done.");
+    assert.equal(told.filter((f) => f.type === "answer_received").length, 1);
     assert.equal(store.inputs.get(input)?.thread_id, sub);
     const result = await waitFor(() => told.find((f) => f.type === "result" && f.state === "done"), "spoken outcome");
     assert.deepEqual(result, {
@@ -96,7 +99,7 @@ test("a voice question uses the same run, while confirmations stay in the app", 
       type: "result",
       n: 1,
       state: "app",
-      text: "To continue, open the card in this call's request.",
+      text: "To continue, open the request in this call’s chat and choose whether to approve the action.",
     });
     const approval = store.inputs.pending(store.threads.children(next.id)[0])[0];
     assert.ok(approval && approval.kind === "confirm");

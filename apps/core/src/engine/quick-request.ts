@@ -208,9 +208,9 @@ export function createQuickEnding(o: {
       rearm();
     },
     /** The owner's words, heard as a whole. */
-    heard(text: string) {
+    heard(text: string, awaitingAnswer = false) {
       hearing = false;
-      if (isGoodbye(text, o.names, asked)) return finish("goodbye");
+      if (isGoodbye(text, o.names, asked || awaitingAnswer)) return finish("goodbye");
       rearm();
     },
     thinking(on: boolean) {

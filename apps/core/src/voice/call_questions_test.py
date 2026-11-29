@@ -64,7 +64,7 @@ class SpokenQuestions(unittest.IsolatedAsyncioTestCase):
         self.call.send.assert_any_await({"type": "question_read", "n": 1, "input": "card-1"})
         await self.call.reply("Prewash first.", "Prewash first.")
         self.call.send.assert_any_await({"type": "answer", "n": 1, "input": "card-1", "heard": "Prewash first."})
-        self.assertIsNone(self.call.question)
+        self.assertEqual(self.call.question, (1, "card-1"))
         self.call.say.assert_awaited_once()
 
     async def test_the_microphones_echo_is_not_an_owner_answer(self):
