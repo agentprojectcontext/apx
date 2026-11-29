@@ -94,6 +94,26 @@ class SpokenQuestions(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any(c.args[0]["type"] == "heard" for c in self.call.send.await_args_list))
         self.assertEqual(self.call.question, (1, "card-1"))
 
+    async def test_echo_pcm_closes_hearing_without_dispatching_a_spoken_choice(self):
+        self.call.question = (1, "card-1")
+        self.call.utt = [object()]
+        self.call.seg = 0
+        self.call.seg_voiced = self.call.speech_frames = 30
+        self.call.pieces = []
+        self.call.barged = False
+        self.call.preroll = deque()
+        self.call.playback = Mock()
+        self.call.playback.matches.return_value = True
+        self.call.hearing = Mock()
+        self.call.stt = concurrent.futures.Future()
+        self.call.stt.set_result(("Ready",))
+        self.call.answer = AsyncMock()
+        await self.call.commit()
+        self.call.hearing.finish.assert_called_once()
+        self.call.send.assert_any_await({"type": "state", "state": "listening"})
+        self.call.answer.assert_not_called()
+        self.assertEqual(self.call.question, (1, "card-1"))
+
     async def test_overlapping_speech_cannot_arm_the_question(self):
         self.call.in_speech = True
         await self.call.tell(1, "question", "Which program first?", input_id="card-1")

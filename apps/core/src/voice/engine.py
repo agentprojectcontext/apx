@@ -50,6 +50,7 @@ from fastapi.responses import JSONResponse, Response  # noqa: E402
 import speech as parts  # noqa: E402
 from speech import FRAME, SR_IN, SR_OUT, Speech  # noqa: E402
 from hearing import Hearing  # noqa: E402
+from playback_echo import PlaybackEcho  # noqa: E402
 
 if os.environ.get("VOICE_SERVICES") == "1":
     from remote_speech import Speech
@@ -231,6 +232,7 @@ class Call:
         self.answered = False  # the voice began answering what is in `unheard`
         self.pieces, self.seg, self.seg_voiced = [], 0, 0  # what is heard of the words being said, where the rest begins
         self.said = deque(maxlen=6)  # (words, when it finished) of the voice's last lines
+        self.playback = PlaybackEcho()
         self.shown = None  # the last step of the chain that shows lines' words as their audio plays
         self.lines = []  # the lines still being shown, cut by an interruption
         self.history, self.tasks, self.news = [], {}, deque()
@@ -317,6 +319,7 @@ class Call:
                     started = True
                     self.show(text, max(now, self.playing_until), line)
                 self.playing_until = max(now, self.playing_until) + len(b) / 2 / SR_OUT
+                self.playback.record(b, SR_OUT, self.playing_until)
                 await self.ws.send_bytes(b)
         finally:
             self.stop.set()
@@ -616,12 +619,15 @@ class Call:
 
     async def commit(self):
         stt, barged, speech_ms = self.stt, self.barged, self.speech_frames * FRAME_MS
-        rest, pieces, rest_voiced_ms = self.utt[self.seg:], self.pieces, self.seg_voiced * FRAME_MS
+        frames, rest, pieces, rest_voiced_ms = self.utt, self.utt[self.seg:], self.pieces, self.seg_voiced * FRAME_MS
         self.in_speech, self.utt, self.run, self.stt, self.pieces, self.seg = False, [], 0, None, [], 0
         self.preroll.clear()
-        if speech_ms < MIN_SPEECH_MS:
+        echo = self.question and self.playback.matches(frames, SR_IN, time.monotonic(), ECHO_S)
+        if speech_ms < MIN_SPEECH_MS or echo:
             self.hearing.finish([stt] if stt else [])
             await self.send({"type": "partial", "text": ""})
+            if echo:
+                await self.send({"type": "state", "state": "listening"})
             return
         # Said over the voice without cutting it: the owner going on, or the voice's own echo. The words decide.
         over = self.speaking() and not barged
