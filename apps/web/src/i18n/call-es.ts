@@ -17,6 +17,7 @@ export const esCall: Record<keyof typeof enCall, string> = {
   "callCard.almost": "Ya casi está…",
   "callCard.listening": "Escuchando",
   "callCard.thinking": "Pensando…",
+  "callCard.transcribing": "Transcribiendo…",
   "callCard.speaking": "Hablando…",
   "callCard.mute": "Silenciar",
   "callCard.unmute": "Activar micrófono",

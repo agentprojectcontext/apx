@@ -2,7 +2,15 @@
 // the owner's core. Native code in ./android; on iOS and in tests the module is absent and every call is a no-op.
 import { type EventSubscription, requireOptionalNativeModule } from "expo-modules-core";
 
-export type VoicePhase = "off" | "wake" | "connecting" | "preparing" | "listening" | "thinking" | "speaking";
+export type VoicePhase =
+  | "off"
+  | "wake"
+  | "connecting"
+  | "preparing"
+  | "listening"
+  | "transcribing"
+  | "thinking"
+  | "speaking";
 export type VoiceSnapshot = {
   phase: VoicePhase;
   live: boolean;

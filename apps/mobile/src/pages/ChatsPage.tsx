@@ -17,7 +17,7 @@ import { SessionsPage } from "./SessionsPage";
 /** As the panel's Inbox: chats, task chats and routine runs in a tab each, and the engines' sessions. */
 type Tab = "chats" | "tasks" | "routines" | "sessions";
 type ListTab = Exclude<Tab, "sessions">;
-const TAB_OF = { thread: "chats", channel: "chats", task: "tasks", routine: "routines" } as const;
+const TAB_OF = { thread: "chats", channel: "chats", calls: "chats", task: "tasks", routine: "routines" } as const;
 // A run from before routines had ids is still a routine's.
 const tabOf = (node: InboxNode): ListTab => (node.thread.kind === "routine" ? "routines" : TAB_OF[node.kind]);
 const TAB_TITLE = { chats: "navChats", tasks: "navTasks", routines: "routines" } as const;

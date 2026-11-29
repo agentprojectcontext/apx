@@ -326,7 +326,7 @@ export const CallFrame = z.discriminatedUnion("type", [
   z.object(
     schemaFields({
       type: () => z.literal("state"),
-      state: () => z.enum(["listening", "thinking", "speaking"]),
+      state: () => z.enum(["listening", "transcribing", "thinking", "speaking"]),
     }),
   ),
   z.object(

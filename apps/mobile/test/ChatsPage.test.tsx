@@ -36,6 +36,57 @@ const mount = async (patch: Partial<React.ComponentProps<typeof ChatsPage>> = {}
 const showTab = (ui: Awaited<ReturnType<typeof mount>>, name: string) =>
   act(async () => fireEvent.press(ui.getByRole("tab", { name })));
 
+test("calls fold together without double-counting and distinguish manual calls from voice requests", async () => {
+  const data = inboxFixtures();
+  const base = required(data.threads[0]);
+  data.threads.push(
+    {
+      ...base,
+      id: "voice_a",
+      kind: "call",
+      title: "Old request",
+      call: { mode: "quick" },
+      unread: 2,
+      parent_id: undefined,
+      task_id: undefined,
+    },
+    {
+      ...base,
+      id: "manual_b",
+      kind: "call",
+      title: "Old call",
+      call: { mode: "call" },
+      unread: 1,
+      parent_id: undefined,
+      task_id: undefined,
+    },
+    {
+      ...base,
+      id: "voice_c",
+      kind: "call",
+      title: "Older request",
+      call: { mode: "quick" },
+      unread: 0,
+      parent_id: undefined,
+      task_id: undefined,
+    },
+  );
+  const ui = await mount({ data });
+  const bundle = ui.getByRole("button", { name: t("voiceCalls") });
+  expect(bundle.props.accessibilityState).toEqual({ expanded: false });
+  expect(ui.queryByRole("button", { name: t("voiceRequest") })).toBeNull();
+  await fireEvent.press(bundle);
+  expect(ui.props.open).not.toHaveBeenCalled();
+  expect(ui.getAllByRole("button", { name: t("voiceRequest") })).toHaveLength(2);
+  expect(ui.getByRole("button", { name: t("voiceManualCall") })).toBeVisible();
+  await fireEvent.press(ui.getByRole("button", { name: t("voiceManualCall") }));
+  expect(ui.props.open).toHaveBeenLastCalledWith(expect.objectContaining({ id: "manual_b" }));
+  await fireEvent.press(bundle);
+  expect(ui.queryByRole("button", { name: t("voiceRequest") })).toBeNull();
+  expect(ui.getByRole("button", { name: "Launch planning" })).toBeVisible();
+  await ui.unmount();
+});
+
 test("a routine is one row that opens its latest run; same-name routines and legacy runs stay apart", async () => {
   const ui = await mount();
   await showTab(ui, t("routines"));

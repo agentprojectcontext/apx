@@ -21,6 +21,35 @@ const ids = (nodes: ReturnType<typeof inboxTree>) =>
     .map((item) => item.id)
     .sort();
 
+test("calls of every mode and agent share a bundle after filtering, with every descendant counted once", () => {
+  const threads = [
+    thread("quick", { kind: "call", call: { mode: "quick" }, updated_at: "2026-10-20T10:00:00Z" }),
+    thread("normal"),
+    thread("manual", { kind: "call", call: { mode: "call" }, agent_ids: ["agent_b"] }),
+    thread("legacy", { kind: "call", archived: true }),
+    thread("work", { kind: "a2a", parent_id: "quick" }),
+  ];
+  const nodes = inboxTree(threads, options);
+  assert.deepEqual(
+    nodes.map((n) => n.kind),
+    ["calls", "thread"],
+  );
+  assert.deepEqual(ids(nodes), ["manual", "normal", "quick", "work"]);
+  const calls = nodes[0];
+  assert.ok(calls);
+  assert.deepEqual(
+    nodeThreads(calls)
+      .map((t) => t.id)
+      .sort(),
+    ["manual", "quick", "work"],
+  );
+  assert.deepEqual(ids(inboxTree(threads, { ...options, archived: true })), ["legacy"]);
+  assert.deepEqual(ids(inboxTree(threads, { ...options, agents: ["agent_b"] })), ["manual"]);
+  assert.deepEqual(ids(searchInbox(nodes, "manual", (n) => (n.kind === "calls" ? "Calls" : n.thread.title))), [
+    "manual",
+  ]);
+});
+
 test("routine identity groups cross-day executions but never same-title routines or legacy runs", () => {
   const nodes = inboxTree(
     [

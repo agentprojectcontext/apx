@@ -34,6 +34,17 @@ class CallLines(unittest.IsolatedAsyncioTestCase):
         call.hinted = Mock(return_value=False)
         return call
 
+    async def test_transcribing_is_reported_while_final_words_are_pending(self):
+        call = self.call(mode="quick")
+        words = concurrent.futures.Future()
+        task = asyncio.create_task(call.answer([words]))
+        await asyncio.sleep(0)  # let answer reach its transcription await
+        call.send.assert_awaited_once_with({"type": "state", "state": "transcribing"})
+        self.assertFalse(task.done())
+        words.set_result(("", None))
+        await task
+        self.assertEqual(call.send.await_args_list[-1].args[0], {"type": "state", "state": "listening"})
+
     async def test_opening_and_direct_hangup_speak_the_core_lines(self):
         call = self.call()
         await call.greet([b"audio"])

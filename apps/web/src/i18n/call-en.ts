@@ -16,6 +16,7 @@ export const enCall = {
   "callCard.almost": "Almost ready…",
   "callCard.listening": "Listening",
   "callCard.thinking": "Thinking…",
+  "callCard.transcribing": "Transcribing…",
   "callCard.speaking": "Speaking…",
   "callCard.mute": "Mute",
   "callCard.unmute": "Unmute",

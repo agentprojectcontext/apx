@@ -60,6 +60,7 @@ export type Thread = {
   archived?: boolean;
   pinned?: boolean;
   engine?: string;
+  call?: { mode: "call" | "quick"; device?: string };
   /** A contact's chat on a channel: the channel instance and the person on the other side. */
   channel?: { id: string; conversation: string; person_id?: string };
   /** A chat a Flow's step opened. */

@@ -657,6 +657,7 @@ class Call:
     async def answer(self, stts, whole=False):
         """`whole`: the words heard again as one with what came before, which they replace."""
         self.answered = False
+        await self.send({"type": "state", "state": "transcribing"})
         texts = []
         for f in stts:
             try:  # shielded: a newer turn takes over these same transcriptions

@@ -42,7 +42,9 @@ function labels(name: string): Record<string, string> {
     preparing: t("voicePreparing"),
     listening: t("voiceListening"),
     thinking: t("voiceThinking"),
+    transcribing: t("voiceTranscribing"),
     speaking: t("voiceSpeaking"),
+    responding: t("voiceResponding"),
     failed: t("voiceFailed"),
     name,
   };

@@ -6,7 +6,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /** What the voice is doing now, shared by the service, the call screen and the app. Changed on the main thread. */
 object VoiceState {
-  /** off | wake (listening for its name) | connecting | preparing | listening | thinking | speaking */
+  /** off | wake (listening for its name) | connecting | preparing | listening | transcribing | thinking | speaking */
   @Volatile var phase: String = "off"
     private set
   /** What the owner is saying right now. */

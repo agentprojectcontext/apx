@@ -29,6 +29,8 @@ export function inboxTitle(node: InboxNode, data: Workspace): string {
   if (node.kind === "routine") return data.routines.find((r) => r.id === node.ref)?.name ?? routineName(node.thread);
   if (node.kind === "task") return data.tasks.find((task) => task.id === node.ref)?.title ?? node.thread.title;
   if (node.kind === "channel") return accountName(node.ref, data);
+  if (node.kind === "calls") return t("voiceCalls");
+  if (node.thread.kind === "call") return t(node.thread.call?.mode === "quick" ? "voiceRequest" : "voiceManualCall");
   return chatTitle(node.thread);
 }
 
@@ -135,7 +137,7 @@ export const InboxRow = memo(function InboxRow({
   const toggle = () => setExpanded((value) => !value);
   // How many chats the task has, or runs the routine has: not the sessions under them.
   const members =
-    node.kind === "channel"
+    node.kind === "channel" || node.kind === "calls"
       ? node.children.length
       : [node, ...node.children].filter((item) =>
           node.kind === "routine" ? item.thread.kind === "routine" : sameTask(item.thread),
@@ -143,6 +145,8 @@ export const InboxRow = memo(function InboxRow({
   const routine = node.kind === "routine" ? data.routines.find((r) => r.id === node.ref) : undefined;
   const task = node.kind === "task" ? data.tasks.find((item) => item.id === node.ref) : undefined;
   const channel = node.kind === "channel";
+  const calls = node.kind === "calls";
+  const bundle = channel || calls;
   const state =
     node.kind === "task" || node.kind === "routine" ? rowState(node.kind, { task, busy, waiting, failed }) : undefined;
   const last = chatPreview(node.thread);
@@ -150,7 +154,7 @@ export const InboxRow = memo(function InboxRow({
   // A channel's row says who wrote last before what they said.
   const preview = channel ? `${chatTitle(node.thread)}: ${said}` : said;
   const face = nested ? NESTED_FACE : LIST_FACE;
-  const longPress = channel
+  const longPress = bundle
     ? undefined
     : node.kind === "task" && taskMenu
       ? () => taskMenu(node.ref, threads)
@@ -162,15 +166,21 @@ export const InboxRow = memo(function InboxRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={title}
-        {...(channel ? { accessibilityState: { expanded: shown } } : {})}
+        {...(bundle ? { accessibilityState: { expanded: shown } } : {})}
         // A channel's row unfolds its chats; any other opens its chat.
-        onPress={channel ? toggle : () => open(node.thread)}
+        onPress={bundle ? toggle : () => open(node.thread)}
         onLongPress={longPress}
         delayLongPress={350}
         style={({ pressed }) => [s.row, nested && s.nestedRow, pressed && { backgroundColor: theme.fill }]}
       >
         <View style={[s.avatar, { width: face, height: face }]}>
-          {channel ? (
+          {calls || node.thread.kind === "call" ? (
+            <Icon
+              name={calls || node.thread.call?.mode !== "quick" ? "Phone" : "Mic"}
+              size={face - 6}
+              color={theme.fgMuted}
+            />
+          ) : channel ? (
             <ChannelMark type={data.channels.find((item) => item.id === node.ref)?.type} size={face - 4} />
           ) : (
             <ThreadAvatar
@@ -229,11 +239,15 @@ export const InboxRow = memo(function InboxRow({
                 <Text style={[s.stateText, { color: theme[state.color] }]}>{t(state.label)}</Text>
               </View>
             ) : null}
-            {channel || (node.kind !== "thread" && members > 1) ? (
-              <Count icon={node.kind === "routine" ? "RefreshCw" : "MessageCircle"} n={members} />
+            {bundle || (node.kind !== "thread" && members > 1) ? (
+              <Count icon={calls ? "Phone" : node.kind === "routine" ? "RefreshCw" : "MessageCircle"} n={members} />
             ) : null}
             <Text numberOfLines={1} style={[s.preview, unread > 0 && { color: theme.fg }]}>
-              {routine ? scheduleText(routine.schedule) : preview}
+              {routine
+                ? scheduleText(routine.schedule)
+                : !calls && node.thread.kind === "call"
+                  ? `${agentOf(node.thread.agent_ids[0], data.agents)?.name ?? ""} · ${t(node.thread.call?.mode === "quick" ? "voiceHandsFree" : "voiceManualCall")}`
+                  : preview}
             </Text>
             {unread > 0 ? <CountBadge count={unread} small /> : null}
           </View>
@@ -272,7 +286,7 @@ export const InboxRow = memo(function InboxRow({
 const sameTask = (thread: Thread) => Boolean(thread.task_id) || thread.kind === "task";
 
 /** How many chats a task has, or runs a routine has, before the second line's words. */
-function Count({ icon, n }: { icon: "MessageCircle" | "RefreshCw"; n: number }) {
+function Count({ icon, n }: { icon: "MessageCircle" | "RefreshCw" | "Phone"; n: number }) {
   const theme = useTheme();
   const s = useStyles();
   return (

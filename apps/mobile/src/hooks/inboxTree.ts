@@ -8,7 +8,7 @@ import type { Thread } from "./useWorkspace";
  */
 export type InboxNode = {
   key: string;
-  kind: "thread" | "task" | "routine" | "channel";
+  kind: "thread" | "task" | "routine" | "channel" | "calls";
   ref: string;
   thread: Thread;
   children: InboxNode[];
@@ -92,6 +92,16 @@ export function inboxTree(
   const bundles = new Map<string, InboxNode>();
   const result: InboxNode[] = [];
   for (const node of roots.sort(recent)) {
+    if (node.thread.kind === "call") {
+      const bundle = bundles.get("calls");
+      if (bundle) bundle.children.push(node);
+      else {
+        const head: InboxNode = { key: "calls", kind: "calls", ref: "calls", thread: node.thread, children: [node] };
+        bundles.set("calls", head);
+        result.push(head);
+      }
+      continue;
+    }
     const kind =
       node.thread.kind === "routine"
         ? node.thread.routine_id
@@ -138,7 +148,7 @@ export function inboxTree(
 /** Every chat a row holds; a channel's row is only its chats (its `thread` is one of them). */
 export function nodeThreads(node: InboxNode): Thread[] {
   const children = node.children.flatMap(nodeThreads);
-  return node.kind === "channel" ? children : [node.thread, ...children];
+  return node.kind === "channel" || node.kind === "calls" ? children : [node.thread, ...children];
 }
 
 /**

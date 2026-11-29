@@ -8,6 +8,7 @@ import type { CallMode, CallVoice, Part, VoiceLocale } from "@apx/protocol";
 import type { Bus } from "../bus.ts";
 import type { AgentRecord } from "../domain/agents.ts";
 import { type RunRecord, TERMINAL } from "../domain/runs.ts";
+import { newId } from "../domain/sql.ts";
 import type { Store } from "../domain/store.ts";
 import { conflict, notFound, unauthorized } from "../errors.ts";
 import type { Log } from "../log.ts";
@@ -91,6 +92,8 @@ type Live = {
   speaking?: string;
   /** The voice's message text before the line being spoken. */
   spoken: string;
+  /** A wake-up is only a preview until the owner has said a real turn. */
+  draft?: CallTicket | undefined;
   /** The owner's words in the chat while they still speak (and what the message said before), finished or dropped. */
   hearing?: { id: string; base: string };
   /** The owner's last message, while the voice has said nothing after it: what they say next joins it. */
@@ -113,6 +116,7 @@ export type CallTicket = {
   /** The device played the greeting itself before the call began. */
   greeted?: boolean | undefined;
   helloIndex?: number;
+  draft?: boolean;
   until: number;
 };
 
@@ -354,6 +358,34 @@ export function createCalls(deps: {
     hangUp?.();
   }
 
+  function rotateSpokenLine(l: Live, text: string) {
+    const lines = l.salutations;
+    if (!lines || !text.trim()) return;
+    for (const kind of ["hello", "bye"] as const) {
+      const spokenKey = kind === "hello" ? "helloSpoken" : "byeSpoken";
+      if (!lines[spokenKey] && lines[kind].replace(/\s+/g, " ").startsWith(text.trim().replace(/\s+/g, " "))) {
+        callLineIndex(store, kind, l.mode, lines.locale, true);
+        lines[spokenKey] = true;
+      }
+    }
+  }
+
+  function keepDraft(l: Live) {
+    const t = l.draft;
+    if (!t) return;
+    store.threads.create({
+      id: l.thread,
+      kind: "call",
+      title: t.locale === "en-US" ? "Voice request" : "Pedido por voz",
+      agent_ids: [l.agent],
+    });
+    store.threads.mergeContext(l.thread, {
+      titled: true,
+      call: { mode: l.mode, ...(l.device ? { device: l.device } : {}) },
+    });
+    l.draft = undefined;
+  }
+
   /** What the engine tells, as a quick request's clock reads it. */
   function follow(q: QuickEnding, e: EngineEvent) {
     if (e.type === "ready") q.ready();
@@ -387,7 +419,8 @@ export function createCalls(deps: {
       // Calling again from a call's chat calls the same agent.
       const agent = callable(thread?.agent_ids[0] ?? p.agent_id);
       const mode = p.mode ?? "call";
-      if (!thread) {
+      const draft = !thread && mode === "quick";
+      if (!thread && !draft) {
         thread = store.threads.create({
           kind: "call",
           title: mode === "quick" ? (p.locale === "en-US" ? "Voice request" : "Pedido por voz") : "Call",
@@ -396,11 +429,13 @@ export function createCalls(deps: {
         store.threads.mergeContext(thread.id, { titled: true });
       }
       // Where the call talks through, shown in its chat: a voice channel on the owner's phone, or this panel.
-      store.threads.mergeContext(thread.id, { call: { mode, ...(p.device ? { device: p.device } : {}) } });
+      const threadId = thread?.id ?? newId("th");
+      if (thread) store.threads.mergeContext(threadId, { call: { mode, ...(p.device ? { device: p.device } : {}) } });
       for (const [k, t] of tickets) if (t.until < now()) tickets.delete(k);
       const ticket = crypto.randomBytes(24).toString("base64url");
       tickets.set(ticket, {
-        thread: thread.id,
+        thread: threadId,
+        draft,
         agent: agent.id,
         voice: p.voice,
         locale: p.locale,
@@ -409,7 +444,7 @@ export function createCalls(deps: {
         ...(p.greeted ? { greeted: true, helloIndex: callLineIndex(store, "hello", mode, p.locale) } : {}),
         until: now() + TICKET_MS,
       });
-      return { thread_id: thread.id, ticket, expires_in: TICKET_MS / 1000 };
+      return { thread_id: threadId, ticket, expires_in: TICKET_MS / 1000 };
     },
 
     /** The socket's way in: a ticket used once, before it expires. What the engine needs to know about the call. */
@@ -428,6 +463,7 @@ export function createCalls(deps: {
         device: t.device,
         thinking: new Map(),
         spoken: "",
+        draft: t.draft ? t : undefined,
       };
       if (t.mode === "quick") l.quick = quickEnding(l, t.locale, agent.name);
       live = l;
@@ -481,6 +517,14 @@ export function createCalls(deps: {
     hear(thread: string, e: EngineEvent) {
       const l = live;
       if (!l || l.thread !== thread) return;
+      if (e.type === "said") rotateSpokenLine(l, e.text);
+      if (l.draft) {
+        if (e.type === "heard" && e.text.trim()) keepDraft(l);
+        else {
+          if (l.quick) follow(l.quick, e);
+          return;
+        }
+      }
       if (l.quick) follow(l.quick, e);
       if (e.type === "ready") return;
       // A quick request that is ending asks its model nothing more.
@@ -528,19 +572,6 @@ export function createCalls(deps: {
         const text = `${l.spoken} ${e.text}`.trim();
         setText(id, text);
         if (e.type === "said") {
-          const lines = l.salutations;
-          if (lines && e.text.trim()) {
-            for (const kind of ["hello", "bye"] as const) {
-              const spokenKey = kind === "hello" ? "helloSpoken" : "byeSpoken";
-              if (
-                !lines[spokenKey] &&
-                lines[kind].replace(/\s+/g, " ").startsWith(e.text.trim().replace(/\s+/g, " "))
-              ) {
-                callLineIndex(store, kind, l.mode, lines.locale, true);
-                lines[spokenKey] = true;
-              }
-            }
-          }
           l.spoken = text;
           preview(thread, e.text);
         }
@@ -561,6 +592,8 @@ export function createCalls(deps: {
     typed(thread: string, text: string): boolean {
       const l = live;
       if (!l || l.thread !== thread || !l.send) return false;
+      if (!text.trim()) return false;
+      keepDraft(l);
       l.speaking = undefined;
       l.spoken = "";
       l.owner = undefined;

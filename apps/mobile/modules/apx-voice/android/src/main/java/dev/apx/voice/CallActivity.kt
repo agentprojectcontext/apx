@@ -222,14 +222,16 @@ class CallActivity : Activity() {
       } else finish()
       return
     }
-    status.text = when {
-      p == "connecting" -> settings.label("connecting", "Connecting…")
-      p == "preparing" -> settings.label("preparing", "Getting the voice ready…")
-      VoiceState.audible() -> settings.label("speaking", "Speaking")
-      p == "thinking" -> settings.label("thinking", "Thinking…")
-      p == "speaking" || p == "listening" -> settings.label("listening", "Listening…")
-      else -> ""
-    }
+    val shown = callPhase(p, VoiceState.audible())
+    status.text = settings.label(shown, when (shown) {
+      "connecting" -> "Connecting…"
+      "speaking" -> "Speaking"
+      "responding" -> "Responding…"
+      "preparing" -> "Getting the voice ready…"
+      "transcribing" -> "Transcribing…"
+      "thinking" -> "Thinking…"
+      else -> "Listening…"
+    })
     heard.text = VoiceState.heard
     heard.visibility = if (VoiceState.heard.isEmpty()) View.GONE else View.VISIBLE
   }
