@@ -12,8 +12,8 @@ import type { Gate } from "./guard.ts";
 /** A call never outlives this: its deadline (AGENTS.md rule 9). */
 const CALL_MAX_MS = 2 * 60 * 60_000;
 const RECORDED = new Set(["heard", "said", "saying", "turn_end", "ask", "think", "think_stop"]);
-/** Written down and shown live too. */
-const BOTH = new Set(["partial"]);
+/** Call timing and history observe these while the caller sees them live. */
+const BOTH = new Set(["partial", "state"]);
 
 /**
  * A call's audio both ways between the panel and the voice engine, plus its live state as JSON text frames. The

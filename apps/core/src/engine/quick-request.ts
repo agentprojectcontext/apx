@@ -227,7 +227,6 @@ export function createQuickEnding(o: {
       cancel = undefined;
     },
     said(text: string) {
-      speaking = false;
       turn = `${turn} ${text}`.trim();
       rearm();
     },

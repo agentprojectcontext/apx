@@ -126,6 +126,35 @@ test("an idle wake ignores a final transcription during its closing grace", () =
   calls.end(call.thread);
 });
 
+test("speech preparation and gaps between sentences are not idle time", () => {
+  const timers = manualTimers();
+  const calls = coordinator(timers);
+  const call = calls.redeem(calls.start({ voice: "female", locale: "en-US", mode: "quick" }).ticket);
+  const sent: unknown[] = [];
+  calls.attach(
+    call.thread,
+    (frame) => sent.push(frame),
+    () => {},
+  );
+  calls.hear(call.thread, { type: "ready" });
+  calls.hear(call.thread, { type: "heard", text: "Please check my tasks" });
+  calls.hear(call.thread, { type: "state", state: "speaking" });
+  timers.tick(QUICK_IDLE_MS * 2);
+  assert.equal(calls.status().live, call.thread);
+  assert.deepEqual(sent, [], "synthesis before the first audio must not end the call");
+  calls.hear(call.thread, { type: "saying", text: "The first sentence." });
+  calls.hear(call.thread, { type: "said", text: "The first sentence." });
+  timers.tick(QUICK_IDLE_MS * 2);
+  assert.deepEqual(sent, [], "the next sentence is still being prepared");
+  calls.hear(call.thread, { type: "said", text: "The last sentence." });
+  calls.hear(call.thread, { type: "turn_end" });
+  timers.tick(QUICK_IDLE_MS - 1);
+  assert.deepEqual(sent, []);
+  timers.tick(1);
+  assert.ok(sent.some((frame) => (frame as { type: string }).type === "end"));
+  calls.end(call.thread);
+});
+
 test("an unredeemed wake and an empty final transcription do not create history", () => {
   const calls = coordinator();
   const abandoned = calls.start({ voice: "male", locale: "es-AR", mode: "quick" });

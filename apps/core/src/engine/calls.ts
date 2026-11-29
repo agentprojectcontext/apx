@@ -4,7 +4,7 @@
 // the call, worked with that agent's own model, shown in the call as a card that settles with the answer.
 // See DECISIONS.md#d-227
 import crypto from "node:crypto";
-import type { CallMode, CallVoice, Part, VoiceLocale } from "@apx/protocol";
+import type { CallFrame, CallMode, CallVoice, Part, VoiceLocale } from "@apx/protocol";
 import type { Bus } from "../bus.ts";
 import type { AgentRecord } from "../domain/agents.ts";
 import { type RunRecord, TERMINAL } from "../domain/runs.ts";
@@ -43,6 +43,7 @@ const ASK_QUICK = {
 
 /** What the engine tells about the call (the rest of its frames go to the panel untouched). */
 export type EngineEvent =
+  | Extract<CallFrame, { type: "state" }>
   | { type: "hearing"; active: boolean }
   /** `whole` replaces the pending words; `accepted: false` transcribes an acknowledgement without starting history. */
   | { type: "heard"; text: string; whole?: boolean; accepted?: boolean }
@@ -392,7 +393,7 @@ export function createCalls(deps: {
     else if (e.type === "hearing") q.activity(e.active);
     else if (e.type === "partial") q.partial(e.text);
     else if (e.type === "heard") q.heard(e.text);
-    else if (e.type === "saying") q.saying();
+    else if (e.type === "saying" || (e.type === "state" && e.state === "speaking")) q.saying();
     else if (e.type === "said") q.said(e.text);
     else if (e.type === "turn_end") q.turnEnd();
   }

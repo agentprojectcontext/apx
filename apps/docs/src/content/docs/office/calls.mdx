@@ -117,7 +117,8 @@ going as long as you need: "Roby, how is the dishwasher doing?" … "OK, then tu
 
 - **When it hangs up.** When you say you are done ("listo", "gracias", "listo, gracias", "eso es todo", "nada más",
   "cortá", or "that's all", "thanks", "hang up"), it says a short goodbye and hangs up. After about 9 seconds with
-  nobody speaking it hangs up on its own. Detected speech and its pending transcription do not count as silence,
+  nobody speaking it hangs up on its own. Preparing the voice's audio and gaps between sentences of the same answer
+  do not count as silence. Detected speech and its pending transcription do not count as silence,
   even when words have not appeared yet. If that stage stays busy for two minutes, the request ends with the
   “I didn't get that” message instead of waiting forever. While something you asked for is still being worked on, it waits up to 25
   seconds for the answer. If it can't make out what you want, it asks you to repeat once; the second time it says "I

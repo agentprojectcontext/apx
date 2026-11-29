@@ -87,13 +87,30 @@ async function callWhileLoading(t: TestContext, setup: object, actual?: { calls:
 test("only the private engine can report valid speech activity, never exposed as a panel frame", async (t) => {
   const { events, frames, panel, toEngine } = await callWhileLoading(t, {});
   panel.send(JSON.stringify({ type: "hearing", active: true }));
+  panel.send(JSON.stringify({ type: "state", state: "speaking" }));
   toEngine?.send(JSON.stringify({ type: "hearing", active: "yes" }));
   toEngine?.send(JSON.stringify({ type: "hearing", active: true }));
   toEngine?.send(JSON.stringify({ type: "hearing", active: false }));
   toEngine?.send(JSON.stringify({ type: "state", state: "listening" }));
   await waitFor(() => frames.some((f) => f.type === "state"), "engine frames to cross the socket");
-  assert.deepEqual(events, [{ type: "ready" }, { type: "hearing", active: true }, { type: "hearing", active: false }]);
+  assert.deepEqual(events, [
+    { type: "ready" },
+    { type: "hearing", active: true },
+    { type: "hearing", active: false },
+    { type: "state", state: "listening" },
+  ]);
   assert.ok(frames.every((f) => f.type !== "hearing"));
+});
+
+test("speech preparation reaches both the quick-call clock and the visible call state", async (t) => {
+  const { toEngine, frames, events } = await callWhileLoading(t, {});
+  toEngine?.send(JSON.stringify({ type: "state", state: "speaking" }));
+  await waitFor(() => frames.some((frame) => frame.type === "state"), "the speaking phase");
+  assert.deepEqual(
+    frames.filter((frame) => frame.type === "state"),
+    [{ type: "state", state: "speaking" }],
+  );
+  assert.deepEqual(events, [{ type: "ready" }, { type: "state", state: "speaking" }]);
 });
 
 test("partial words cross the socket while transcribing but hanging up discards even a queued final", async (t) => {
