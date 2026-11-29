@@ -465,7 +465,7 @@ export const es: Record<Key, string> = {
   voiceHandsFree: "Manos libres",
   voiceSpeaking: "Hablando",
   voiceResponding: "Respondiendo…",
-  voiceFailed: "No pude conectar con tu computadora",
+  voiceFailed: "No pude completar la llamada",
   quietNotices: "APX, en silencio",
   setLook: "Apariencia",
   setLookSystem: "Sistema",

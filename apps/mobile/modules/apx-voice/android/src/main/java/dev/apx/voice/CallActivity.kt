@@ -216,7 +216,7 @@ class CallActivity : Activity() {
     if (seen && !VoiceState.live()) {
       val problem = VoiceState.problem
       if (problem != null) {
-        status.text = settings.label("failed", "Could not reach your computer")
+        status.text = settings.label("failed", "Could not complete the call")
         heard.text = ""
         status.postDelayed({ finish() }, 2200)
       } else finish()

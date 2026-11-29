@@ -459,7 +459,7 @@ export const en = {
   voiceHandsFree: "Hands-free",
   voiceSpeaking: "Speaking",
   voiceResponding: "Responding…",
-  voiceFailed: "Could not reach your computer",
+  voiceFailed: "Could not complete the call",
   quietNotices: "APX, quiet",
   setLook: "Appearance",
   setLookSystem: "System",
