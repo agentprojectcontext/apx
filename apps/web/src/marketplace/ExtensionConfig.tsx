@@ -2,17 +2,16 @@ import type { ExtensionInfo } from "@apx/protocol";
 import { Button, Dialog, Field, Icons, Input, Select, Switch } from "@apx/ui";
 import { useEffect, useRef, useState } from "react";
 import { client } from "../data/client.ts";
-import { notify } from "../data/notices.ts";
 import { useLanguage, useT } from "../i18n/index.ts";
 import { attempt } from "../resources/InstalledExtension.tsx";
+import type { Value } from "./extensionDraft.ts";
 import { FileSetting } from "./FileSetting.tsx";
-import { fileProblem } from "./fileProblem.ts";
 import { settingCopyIn } from "./itemText.ts";
+import type { ExtensionDraft } from "./useExtensionDraft.ts";
 
 // An extension's own settings page (manifest 2): a form built from its settings, and its pages, each opened in a
 // sandboxed frame that may read and set only its own settings through a small bridge.
 
-type Value = string | number | boolean;
 type Setting = ExtensionInfo["settings"][number];
 
 /** One setting's field: a switch, a choice or text (a sensitive one as a password). */
@@ -138,75 +137,31 @@ function PageDialog({ e, page, onClose }: { e: ExtensionInfo; page: { id: string
   );
 }
 
-export function ExtensionConfig({ e, onChanged }: { e: ExtensionInfo; onChanged(): Promise<void> }) {
+/** Its options and pages; what is typed waits for the dialog's one Save. */
+export function ExtensionConfig({ e, draft }: { e: ExtensionInfo; draft: ExtensionDraft }) {
   const t = useT();
-  const [values, setValues] = useState<Record<string, Value>>({});
-  const [busy, setBusy] = useState(false);
-  const [fileError, setFileError] = useState<ReturnType<typeof fileProblem>>();
   const [page, setPage] = useState<{ id: string; title: string }>();
   if (!e.settings.length && !e.pages.length) return null;
-  const changed = new Set(
-    e.settings.filter((s) => values[s.name] !== undefined && values[s.name] !== s.value).map((s) => s.name),
-  );
-  const replacements = e.settings.filter((s) => s.sensitive && s.set && s.boundTo?.some((name) => changed.has(name)));
-  const replaceNames = new Set(replacements.map((s) => s.name));
-  const connectionChanges = new Set(replacements.flatMap((s) => (s.boundTo ?? []).filter((name) => changed.has(name))));
-  const needsReplacement = replacements.some((s) => !String(values[s.name] ?? "").trim());
-  const save = async () => {
-    if (needsReplacement || busy) return;
-    setBusy(true);
-    setFileError(undefined);
-    const ok = await attempt(async () => {
-      try {
-        return await client.call("extensions.settings", { id: e.id, values });
-      } catch (error) {
-        const problem = fileProblem(error);
-        if (!problem) throw error;
-        setFileError(problem);
-        return undefined;
-      }
-    }, t);
-    setBusy(false);
-    if (!ok) return;
-    setValues({});
-    notify(t("mkt.settingsSaved"), "info");
-    await onChanged();
-  };
   return (
-    <section className="extpage__sec mkt-config">
-      <h4>{t("mkt.settings")}</h4>
+    <section className="mkt-settings__sec">
+      <h3 className="mkt-settings__title">{t("mkt.options")}</h3>
       {e.settings.map((s) => (
         <SettingField
           key={s.name}
           s={s}
-          value={values[s.name] ?? (s.sensitive ? undefined : s.value)}
+          value={draft.values[s.name] ?? (s.sensitive ? undefined : s.value)}
           hint={
-            replaceNames.has(s.name)
+            draft.replaceNames.has(s.name)
               ? t("mkt.enterReplacementSecret")
-              : connectionChanges.has(s.name)
+              : draft.connectionChanges.has(s.name)
                 ? t("mkt.revokeBeforeChanging")
                 : undefined
           }
-          replaceSecret={replaceNames.has(s.name)}
-          error={fileError?.setting === s.name ? t(fileError.key) : undefined}
-          onChange={(v) => {
-            setFileError(undefined);
-            setValues((x) => ({ ...x, [s.name]: v }));
-          }}
+          replaceSecret={draft.replaceNames.has(s.name)}
+          error={draft.fileError?.setting === s.name ? t(draft.fileError.key) : undefined}
+          onChange={(v) => draft.setValue(s.name, v)}
         />
       ))}
-      {e.settings.length > 0 && (
-        <div>
-          <Button
-            size="sm"
-            disabled={!Object.keys(values).length || needsReplacement}
-            loading={busy}
-            onClick={() => void save()}
-          >
-            {t("common.save")}
-          </Button>
-        </div>
-      )}
       {e.pages.map((p) => (
         <div key={p.id}>
           <Button size="sm" variant="secondary" leadingIcon={<Icons.PanelRight size={14} />} onClick={() => setPage(p)}>

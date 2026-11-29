@@ -541,8 +541,31 @@
   padding-bottom: 0;
   border-bottom: 0;
 }
+/* The advanced row keeps its own border: no divider padding inside it. */
+.mkt-settings > .apx-disclosure {
+  padding-top: 0;
+}
+/* Every part's title looks the same, right above what it holds. */
+.mkt-settings__title {
+  margin: 0;
+  color: var(--apx-fg);
+  font-size: var(--apx-text-sm);
+  font-weight: var(--apx-weight-semibold);
+}
+/* Quiet hours side by side; on a narrow screen what does not fit takes the next line whole. */
+.mkt-settings__quiet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.mkt-settings__quiet > * {
+  flex: 1 1 140px;
+  min-width: 0;
+}
 .mkt-settings__hint {
   margin: 0;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
   overflow-wrap: anywhere;
 }
 

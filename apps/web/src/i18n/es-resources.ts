@@ -5,8 +5,7 @@ import { esMarketplace } from "./marketplace-es.ts";
 
 export const esResources: Partial<Record<MessageKey, string>> = {
   "market.events.title": "Avisos",
-  "market.events.help":
-    "Elegí dónde recibe tu agente las novedades de esta extensión. Los cambios se aplican al guardar.",
+  "market.events.help": "Elegí dónde recibe tu agente las novedades de esta extensión.",
   "market.events.connect": "Conectá esta extensión antes de activar los avisos.",
   "market.events.enable": "Enviar avisos",
   "market.events.destination": "Recibir en",
@@ -20,8 +19,6 @@ export const esResources: Partial<Record<MessageKey, string>> = {
     "Falló una consulta o una entrega. APX volverá a intentarlo sin suponer que algo terminó.",
   "market.events.error":
     "No se pudieron cargar o guardar los avisos. Revisá la conexión, el destino y la zona horaria e intentá de nuevo.",
-  "market.events.saved": "Configuración de avisos guardada.",
-  "market.events.reload": "Recargar configuración",
   "market.events.loading": "Cargando configuración de avisos…",
   ...esMarketplace,
   "res.mcpAvailable": "Disponible en",
@@ -192,7 +189,9 @@ export const esResources: Partial<Record<MessageKey, string>> = {
   "res.pairValuePlain": "Valor",
   "int.keepSecret": "Guardado · dejalo vacío para mantenerlo",
   "ext.missingSecrets": "Faltan {n} clave(s): tocá Editar para cargarlas",
-  "ext.secrets": "Sus claves",
+  "ext.secrets": "Claves",
+  "ext.clearsOnSave": "Se borra al guardar",
+  "ext.keepKey": "Conservar",
   "ext.reload": "Volver a leer su carpeta",
   "ext.reloadHint":
     "Toma lo que cambió en {folder}. Si cambiaron sus archivos, queda apagada hasta que la vuelvas a activar.",
@@ -646,6 +645,7 @@ export const esResources: Partial<Record<MessageKey, string>> = {
   "extx.origin.folder": "Desde una carpeta · v{version}",
   "mkt.settings": "Configuración",
   "mkt.settingsSaved": "Guardado.",
+  "mkt.options": "Opciones",
   "mkt.revokeBeforeChanging": "Revocá la credencial anterior antes de cambiar este dato.",
   "mkt.enterReplacementSecret": "Ingresá una credencial nueva para guardar este cambio.",
   "mkt.openPage": "Abrir {title}",

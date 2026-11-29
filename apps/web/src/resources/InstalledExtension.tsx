@@ -6,7 +6,9 @@ import { DEFAULT_PID, secretary } from "../data/identity.ts";
 import { notify } from "../data/notices.ts";
 import { loadRoutines, useRoutines } from "../data/routines.ts";
 import { useData } from "../data/state.ts";
-import { useT } from "../i18n/index.ts";
+import { useLanguage, useT } from "../i18n/index.ts";
+import { settingCopyIn } from "../marketplace/itemText.ts";
+import type { ExtensionDraft } from "../marketplace/useExtensionDraft.ts";
 import { scheduleText } from "../routines/scheduleText.ts";
 import { go } from "../shell/nav.ts";
 
@@ -35,22 +37,23 @@ const readAgain = (source: string) =>
 
 export const canReadExtensionAgain = (e: ExtensionInfo) => Boolean(readAgain(e.source));
 
-export function ExtensionKeys({ e, onChanged }: { e: ExtensionInfo; onChanged(): Promise<void> }) {
+/** Its keys: one typed in is written and Clear removes a saved one, both with the dialog's one Save. */
+export function ExtensionKeys({ e, draft }: { e: ExtensionInfo; draft: ExtensionDraft }) {
   const t = useT();
+  const lang = useLanguage();
   if (!e.secrets.length) return null;
   return (
     <section className="mkt-settings__sec">
-      <span className="pform__label">{t("ext.secrets")}</span>
+      <h3 className="mkt-settings__title">{t("ext.secrets")}</h3>
       {e.secrets.map((s) => (
         <SecretRow
           key={s.name}
-          label={s.label}
+          label={settingCopyIn({ label: s.label, locales: s.locales }, lang).label}
           set={s.set}
           url={s.url}
-          onSave={async (value) => {
-            await attempt(() => client.call("extensions.set_secret", { id: e.id, name: s.name, value }), t);
-            await onChanged();
-          }}
+          value={draft.secrets[s.name]}
+          disabled={draft.busy}
+          onChange={(v) => draft.setSecret(s.name, v)}
         />
       ))}
     </section>
@@ -113,10 +116,13 @@ function SecretRow(props: {
   label: string;
   set: boolean;
   url?: string | undefined;
-  onSave: (value: string | null) => Promise<void>;
+  /** What will be saved: typed text, `null` to clear it, nothing to keep it. */
+  value: string | null | undefined;
+  disabled: boolean;
+  onChange: (value: string | null | undefined) => void;
 }) {
   const t = useT();
-  const [value, setValue] = useState("");
+  const clearing = props.value === null;
   return (
     <div className="tgtoken">
       <Input
@@ -124,31 +130,29 @@ function SecretRow(props: {
         autoComplete="off"
         aria-label={props.label}
         placeholder={props.set ? t("ext.secretSet", { label: props.label }) : props.label}
-        value={value}
-        onChange={(e) => setValue(e.currentTarget.value)}
+        value={props.value ?? ""}
+        disabled={props.disabled || clearing}
+        onChange={(e) => props.onChange(e.currentTarget.value || undefined)}
       />
-      {props.set && !value ? (
-        <>
-          <Badge tone="brand" dot>
-            {t("ext.saved")}
-          </Badge>
-          <Button size="sm" variant="secondary" onClick={() => void props.onSave(null)}>
-            {t("ext.clear")}
-          </Button>
-        </>
-      ) : (
-        <Button
-          size="sm"
-          disabled={!value}
-          onClick={() =>
-            void props.onSave(value).then(() => {
-              setValue("");
-            })
-          }
-        >
-          {t("common.save")}
-        </Button>
-      )}
+      {props.set &&
+        !props.value &&
+        (clearing ? (
+          <>
+            <Badge tone="warning">{t("ext.clearsOnSave")}</Badge>
+            <Button size="sm" variant="secondary" disabled={props.disabled} onClick={() => props.onChange(undefined)}>
+              {t("ext.keepKey")}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Badge tone="brand" dot>
+              {t("ext.saved")}
+            </Badge>
+            <Button size="sm" variant="secondary" disabled={props.disabled} onClick={() => props.onChange(null)}>
+              {t("ext.clear")}
+            </Button>
+          </>
+        ))}
       {props.url && (
         <a className="pform__hint" href={props.url} target="_blank" rel="noreferrer">
           {t("ext.getIt")}
