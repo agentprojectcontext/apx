@@ -66,6 +66,9 @@ Without opening APX, offers also arrive as messages that Android Auto can read a
 "después", "no", "ya está", "no me avises más". Anything else you say goes to your super-agent, and its answer is
 read back to you.
 
+With Android Auto connected, each new offer uses that message notification, not a second phone notification.
+Without a connected car, the phone shows the offer with its action buttons. Pending offers stay available in APX.
+
 While you drive, your super-agent answers briefly, and with **Answer with voice while I drive** its replies in your
 chat start with a voice note.
 

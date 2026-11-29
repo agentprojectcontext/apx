@@ -68,6 +68,9 @@ Sin abrir APX, los avisos también llegan como mensajes que Android Auto puede l
 "otro", "después", "no", "ya está", "no me avises más". Cualquier otra cosa que digas le llega a tu superagente, y su
 respuesta te la lee.
 
+Con Android Auto conectado, cada aviso nuevo usa esa notificación de mensaje, sin otra notificación en el teléfono.
+Sin un auto conectado, el teléfono muestra el aviso con sus botones. Los avisos pendientes siguen disponibles en APX.
+
 Mientras manejás, tu superagente contesta corto, y con **Responder con voz mientras manejo** sus respuestas en tu chat
 empiezan con un audio.
 

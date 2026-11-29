@@ -17,14 +17,14 @@ import java.util.concurrent.TimeUnit
 object CarAnswers {
   private const val TAG = "ApxCar"
 
-  /** New offers from a position (or the next place after "another place"): store, phone, conversation, car. */
-  fun deliver(context: Context, alerts: List<CarAlert>) {
-    val added = CarAlertStore.put(alerts)
-    for (alert in added) {
-      CarNotifications.showAlert(context, alert)
-      CarConversation.postFromApx(context, alert.spoken, CarConversation.Topic.ALERT)
-    }
-  }
+  /** New offers from a position (or the next place after "another place"): store and announce once. */
+  fun deliver(context: Context, alerts: List<CarAlert>) = CarOfferDelivery.deliver(
+    alerts,
+    carConnected = TripController.sources().car,
+    phone = { CarNotifications.showAlert(context, it) },
+    conversation = { CarConversation.postFromApx(context, it.spoken, CarConversation.Topic.ALERT) },
+    cancelPhone = { CarNotifications.cancelAlert(context, it.id) },
+  )
 
   /**
    * Records the answer on the core, off the main thread; `done` gets whether it was recorded. The offer leaves every
