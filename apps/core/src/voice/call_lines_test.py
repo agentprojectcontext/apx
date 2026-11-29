@@ -95,6 +95,79 @@ class CallLines(unittest.IsolatedAsyncioTestCase):
                 call.hang_up.assert_not_awaited()
                 call.reply.assert_awaited_once()
 
+    async def test_detected_speech_stays_active_until_the_final_transcription(self):
+        call = self.call(mode="quick")
+        # The helper is bound before the test replaces send.
+        call.hearing.send = call.send
+        call.vad.prob.return_value = 1
+        call.reply = AsyncMock()
+        for _ in range(self.engine.START_FRAMES):
+            await call.frame(Mock())
+        call.send.assert_awaited_with({"type": "hearing", "active": True})
+        final = concurrent.futures.Future()
+        self.engine.speech.ears.final_after.return_value = final
+        call.speech_frames = 20
+        call.seg_voiced = 20
+        call.utt = [Mock()] * 20
+        await call.commit()
+        self.assertTrue(call.hearing.tasks)
+        self.assertNotIn(unittest.mock.call({"type": "hearing", "active": False}), call.send.await_args_list)
+        final.set_result(("¿Qué tengo hoy?", None))
+        await asyncio.wait_for(asyncio.gather(*call.hearing.tasks, call.reply_task), 5)
+        call.send.assert_any_await({"type": "heard", "text": "¿Qué tengo hoy?"})
+        call.send.assert_any_await({"type": "hearing", "active": False})
+        call.reply.assert_awaited_once()
+
+    async def test_overlapping_transcriptions_and_noise_only_clear_activity_when_all_settle(self):
+        from hearing import Hearing
+        send = AsyncMock()
+        hearing = Hearing(send)
+        first, second = concurrent.futures.Future(), concurrent.futures.Future()
+        await hearing.start()
+        hearing.finish([first])
+        first_tasks = list(hearing.tasks)
+        await hearing.start()
+        hearing.finish([second])
+        first.set_exception(RuntimeError("transcription failed"))
+        await asyncio.wait_for(asyncio.gather(*first_tasks), 5)
+        self.assertEqual(hearing.count, 1)
+        self.assertEqual(send.await_count, 1, "the other transcription is still active")
+        second.set_result(("", None))
+        await asyncio.wait_for(asyncio.gather(*hearing.tasks), 5)
+        self.assertEqual(send.await_args_list, [
+            unittest.mock.call({"type": "hearing", "active": True}),
+            unittest.mock.call({"type": "hearing", "active": False}),
+        ])
+        await hearing.start()
+        hearing.finish()
+        await asyncio.wait_for(asyncio.gather(*hearing.tasks), 5)
+        self.assertEqual(hearing.count, 0)
+
+    async def test_cancelled_answer_does_not_release_pending_transcription_and_close_stops_notifications(self):
+        from hearing import Hearing
+        send = AsyncMock()
+        hearing = Hearing(send)
+        final = concurrent.futures.Future()
+        await hearing.start()
+        hearing.finish([final])
+        entered = asyncio.Event()
+
+        async def answer():
+            entered.set()
+            await asyncio.shield(asyncio.wrap_future(final))
+
+        reply = asyncio.create_task(answer())
+        await asyncio.wait_for(entered.wait(), 5)
+        reply.cancel()
+        await asyncio.gather(reply, return_exceptions=True)
+        self.assertFalse(final.cancelled())
+        self.assertEqual(hearing.count, 1)
+        tasks = list(hearing.tasks)
+        hearing.close()
+        await asyncio.wait_for(asyncio.gather(*tasks), 5)
+        final.set_result(("Another turn needs these words", None))
+        self.assertEqual(send.await_args_list, [unittest.mock.call({"type": "hearing", "active": True})])
+
     async def test_preplayed_greeting_is_not_spoken_again(self):
         call = self.call(greeted="1")
         await call.greet([b"audio"])

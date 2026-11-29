@@ -8,6 +8,8 @@ import type { RunTimers } from "./engine.ts";
 export const QUICK_IDLE_MS = 9_000;
 /** While a task the owner asked for still runs, the call waits this long for its answer to be told. */
 export const QUICK_WAIT_MS = 25_000;
+/** Speech detection and transcription share a bounded wait, longer than the speech service's 90 s deadline. */
+export const QUICK_HEARING_MS = 120_000;
 /** The engine was told to hang up and did not: the core hangs up itself. */
 export const QUICK_END_GRACE_MS = 10_000;
 /** The voice said it did not understand this many turns in a row: it says so and hangs up. */
@@ -159,6 +161,8 @@ export function createQuickEnding(o: {
   let started = false;
   let over = false;
   let hearing = false;
+  let active = false;
+  let cancelHearing: (() => void) | undefined;
   let speaking = false;
   let thinking = 0;
   let misses = 0;
@@ -170,6 +174,8 @@ export function createQuickEnding(o: {
   const finish = (reason: QuickEndReason) => {
     if (over) return;
     over = true;
+    cancelHearing?.();
+    cancelHearing = undefined;
     cancel?.();
     cancel = undefined;
     o.end(reason, reason === "idle" ? "" : lines[reason]);
@@ -178,7 +184,7 @@ export function createQuickEnding(o: {
   const rearm = () => {
     cancel?.();
     cancel = undefined;
-    if (over || !started || hearing || speaking || thinking > 0) return;
+    if (over || !started || active || hearing || speaking || thinking > 0) return;
     cancel = o.timers.after(o.pending() > 0 ? QUICK_WAIT_MS : QUICK_IDLE_MS, () => finish("idle"));
   };
 
@@ -186,6 +192,14 @@ export function createQuickEnding(o: {
     /** The voice is up and listening: the clock starts. */
     ready() {
       started = true;
+      rearm();
+    },
+    /** Detected speech stays active until all its transcriptions settle, even without partial words. */
+    activity(on: boolean) {
+      if (over || active === on) return;
+      active = on;
+      cancelHearing?.();
+      cancelHearing = on ? o.timers.after(QUICK_HEARING_MS, () => finish("confused")) : undefined;
       rearm();
     },
     /** What the owner is saying right now; empty: it was dropped (noise, the voice's echo). */
@@ -237,6 +251,8 @@ export function createQuickEnding(o: {
     },
     stop() {
       over = true;
+      cancelHearing?.();
+      cancelHearing = undefined;
       cancel?.();
       cancel = undefined;
     },

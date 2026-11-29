@@ -22,6 +22,13 @@ CLOSING = re.compile(
     r"(?:\s+(?:gracias|thanks|chau|bye|dale|ok|okay))*", re.I)
 
 
+def call_style(q):
+    """The call's locale, language and greeting style from its query, as `Call` reads them."""
+    locale = q.get("locale") if q.get("locale") in ("es-AR", "es", "en-US") else "es-AR"
+    lang = "en" if locale == "en-US" else "es"
+    return locale, lang, ("en" if lang == "en" else locale)
+
+
 def closing_request(text, name):
     words = re.findall(r"\w+", text.lower())
     names = set(re.findall(r"\w+", name.lower()))

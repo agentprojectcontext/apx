@@ -133,6 +133,10 @@ export function attachVoiceCall(
         return;
       }
       if (serviceBridge?.receive(e)) return;
+      if (e.type === "hearing") {
+        if (typeof e.active === "boolean") deps.calls.hear(call.thread, { type: "hearing", active: e.active });
+        return;
+      }
       if (BOTH.has(e.type ?? "")) deps.calls.hear(call.thread, e as EngineEvent);
       if (RECORDED.has(e.type ?? "")) {
         deps.calls.hear(call.thread, e as EngineEvent);

@@ -42,6 +42,7 @@ const ASK_QUICK = {
 
 /** What the engine tells about the call (the rest of its frames go to the panel untouched). */
 export type EngineEvent =
+  | { type: "hearing"; active: boolean }
   /** `whole`: the owner's words since the voice last answered, heard again as one: they replace that message. */
   | { type: "heard"; text: string; whole?: boolean }
   | { type: "said"; text: string }
@@ -356,6 +357,7 @@ export function createCalls(deps: {
   /** What the engine tells, as a quick request's clock reads it. */
   function follow(q: QuickEnding, e: EngineEvent) {
     if (e.type === "ready") q.ready();
+    else if (e.type === "hearing") q.activity(e.active);
     else if (e.type === "partial") q.partial(e.text);
     else if (e.type === "heard") q.heard(e.text);
     else if (e.type === "saying") q.saying();

@@ -5,6 +5,7 @@ import {
   createQuickEnding,
   isGoodbye,
   isMissed,
+  QUICK_HEARING_MS,
   QUICK_IDLE_MS,
   QUICK_LINES,
   QUICK_WAIT_MS,
@@ -138,6 +139,64 @@ test("nobody speaking for a while ends it without a word; a task still running w
   stuck.exchange("¿Qué tengo hoy?", "Dale, dejame que lo veo.");
   stuck.timers.tick(QUICK_WAIT_MS);
   assert.deepEqual(stuck.ended, [["idle", ""]], "a task that never answers does not keep the call open");
+});
+
+test("detected speech and pending transcription are not silence, even without partial words", () => {
+  const { timers, ended, q } = clock();
+  q.ready();
+  timers.tick(QUICK_IDLE_MS - 1);
+  q.activity(true);
+  timers.tick(QUICK_IDLE_MS * 2);
+  q.partial("");
+  q.tasks();
+  assert.deepEqual(ended, [], "empty service partials do not erase speech activity");
+  q.heard("¿Qué tengo hoy?");
+  q.thinking(true);
+  q.activity(false);
+  timers.tick(QUICK_IDLE_MS * 2);
+  assert.deepEqual(ended, [], "the transcribed request can be answered");
+  q.thinking(false);
+  q.saying();
+  q.said("Nada pendiente.");
+  q.turnEnd();
+  timers.tick(QUICK_IDLE_MS);
+  assert.deepEqual(ended, [["idle", ""]]);
+});
+
+test("a stuck transcription has a fixed deadline, not extended by other call events", () => {
+  const { timers, ended, q } = clock();
+  q.ready();
+  q.activity(true);
+  timers.tick(QUICK_HEARING_MS - 1);
+  q.activity(true);
+  q.partial("Un pedido");
+  q.tasks();
+  q.saying();
+  assert.deepEqual(ended, []);
+  timers.tick(1);
+  assert.deepEqual(ended, [["confused", QUICK_LINES["es-AR"].confused]]);
+  q.activity(false);
+  timers.tick(QUICK_HEARING_MS);
+  assert.equal(ended.length, 1);
+});
+
+test("discarded noise resumes the silence clock and stopping cancels the hearing deadline", () => {
+  const noise = clock();
+  noise.q.ready();
+  noise.q.activity(true);
+  noise.timers.tick(500);
+  noise.q.partial("");
+  noise.q.activity(false);
+  noise.timers.tick(QUICK_IDLE_MS - 1);
+  assert.deepEqual(noise.ended, []);
+  noise.timers.tick(1);
+  assert.deepEqual(noise.ended, [["idle", ""]]);
+  const stopped = clock();
+  stopped.q.ready();
+  stopped.q.activity(true);
+  stopped.q.stop();
+  stopped.timers.tick(QUICK_HEARING_MS);
+  assert.deepEqual(stopped.ended, []);
 });
 
 test("the clock starts when the voice is up, so a voice still loading never hangs up", () => {

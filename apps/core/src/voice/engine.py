@@ -50,6 +50,7 @@ from fastapi.responses import JSONResponse, Response  # noqa: E402
 
 import speech as parts  # noqa: E402
 from speech import FRAME, SR_IN, SR_OUT, Speech  # noqa: E402
+from hearing import Hearing  # noqa: E402
 
 if os.environ.get("VOICE_SERVICES") == "1":
     from remote_speech import Speech
@@ -69,6 +70,7 @@ QUIET_BEFORE_NEWS_S = 0.8
 TOLD_SENTENCES = 3
 
 from call_words import (  # noqa: E402
+    call_style,
     ACCENT, ACK, BYE_HEARD, DONE_BY, ECHO_S, END, FAILED, HISTORY,
     HOLD_ON, HOLD_ON_S, LEAVING, MARKUP, NOISE, PROMPT, QUICK, QUICK_BYE,
     QUICK_CONFUSED, SENTENCE_END, SKIP, STT_HINT, TASK, TONGUE, WORD, closing_request,
@@ -200,13 +202,6 @@ async def transcribe(request: Request):
 
 # ---- one call ----
 
-def call_style(q):
-    """The call's locale, language and greeting style from its query, as `Call` reads them."""
-    locale = q.get("locale") if q.get("locale") in ("es-AR", "es", "en-US") else "es-AR"
-    lang = "en" if locale == "en-US" else "es"
-    return locale, lang, ("en" if lang == "en" else locale)
-
-
 def greeting_audio(q):
     """The greeting (its words come from the core), spoken in the call's voice before the call is answered. None when
     the device already played it: the call listens at once."""
@@ -252,6 +247,7 @@ class Call:
         self.reply_task, self.stop = None, threading.Event()
         self.playing_until, self.last_voice = 0.0, time.monotonic()
         self.n, self.unheard, self.carry = 0, [], ""
+        self.hearing = Hearing(self.send)
 
     async def send(self, frame):
         await self.ws.send_text(json.dumps(frame, ensure_ascii=False))
@@ -549,6 +545,7 @@ class Call:
                 self.speech_frames, self.checked, self.barged, self.stt, self.partial_at = self.run, False, False, None, 0
                 self.pieces, self.seg, self.seg_voiced = [], 0, self.run
                 self.last_voice = now
+                await self.hearing.start()
             return
         self.utt.append(frame)
         if voiced:
@@ -610,6 +607,7 @@ class Call:
         self.in_speech, self.utt, self.run, self.stt, self.pieces, self.seg = False, [], 0, None, [], 0
         self.preroll.clear()
         if speech_ms < MIN_SPEECH_MS:
+            self.hearing.finish([stt] if stt else [])
             await self.send({"type": "partial", "text": ""})
             return
         # Said over the voice without cutting it: the owner going on, or the voice's own echo. The words decide.
@@ -626,6 +624,7 @@ class Call:
             stt = speech.ears.final_after(np.concatenate(rest), self.lang, self.hint,
                                           [*self.unheard, *(f for _, f in pieces)])
         heard = [*(f for _, f in pieces), *([stt] if stt else [])]
+        self.hearing.finish(heard)
         if over:
             # The voice keeps talking while these words are heard; only words that are not its echo stop it.
             asyncio.create_task(self.overheard(heard))
@@ -778,6 +777,7 @@ async def call(ws: WebSocket):
         if watcher:
             watcher.cancel()
         if c:
+            c.hearing.close()
             c.barge_in()
         if bridge:
             bridge.close()

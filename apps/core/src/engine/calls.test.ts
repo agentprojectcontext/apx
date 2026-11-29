@@ -543,6 +543,24 @@ test("a quick request said by name is a short back-and-forth the core ends: the 
   assert.equal(said.length, 4, "every turn is written in the call");
   assert.deepEqual(env.core.store.threads.get(bye.thread_id)?.call, { mode: "quick", device: "phone-1" });
 
+  const slow = open();
+  const beforeSpeech = env.core.store.messages.list(slow.thread_id).length;
+  timers.tick(8_000);
+  calls.hear(slow.thread_id, { type: "hearing", active: true });
+  timers.tick(18_000);
+  assert.deepEqual(slow.ends(), [], "pending transcription without partial words is not idle");
+  assert.equal(
+    env.core.store.messages.list(slow.thread_id).length,
+    beforeSpeech,
+    "activity adds no transcript placeholder",
+  );
+  calls.hear(slow.thread_id, { type: "hearing", active: false });
+  slow.turn("¿Qué tengo hoy?", "Nada pendiente.");
+  assert.deepEqual(slow.ends(), []);
+  timers.tick(9_000);
+  assert.deepEqual(slow.ends(), [{ type: "end", reason: "idle", text: "" }]);
+  calls.end(slow.thread_id);
+
   const quiet9 = open("en-US");
   quiet9.turn("What time is it in Tokyo?", "It's ten at night there.");
   timers.tick(8_999);
@@ -558,4 +576,24 @@ test("a quick request said by name is a short back-and-forth the core ends: the 
     { type: "end", reason: "confused", text: "No te entendí; cualquier cosa me volvés a llamar." },
   ]);
   calls.end(lost.thread_id);
+
+  const manual = calls.start({ voice: "female", locale: "es-AR", mode: "call" });
+  calls.redeem(manual.ticket);
+  const manualFrames: ToEngine[] = [];
+  let manualHangups = 0;
+  calls.attach(
+    manual.thread_id,
+    (f) => manualFrames.push(f),
+    () => {
+      manualHangups++;
+    },
+  );
+  calls.hear(manual.thread_id, { type: "ready" });
+  calls.hear(manual.thread_id, { type: "hearing", active: true });
+  timers.tick(180_000);
+  calls.hear(manual.thread_id, { type: "hearing", active: false });
+  timers.tick(180_000);
+  assert.deepEqual(manualFrames, [], "manual calls have no quick-request silence or hearing timeout");
+  assert.equal(manualHangups, 0);
+  calls.end(manual.thread_id);
 });

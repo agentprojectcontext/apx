@@ -37,11 +37,14 @@ async function callWhileLoading(t: TestContext, setup: object) {
       return ws;
     },
   } as unknown as VoiceEngine;
+  const events: unknown[] = [];
   const calls = {
     redeem: () => ({ thread: "th_1", setup }),
     end() {},
     attach() {},
-    hear() {},
+    hear(_thread: string, event: unknown) {
+      events.push(event);
+    },
   } as unknown as Calls;
 
   const server = http.createServer();
@@ -74,17 +77,29 @@ async function callWhileLoading(t: TestContext, setup: object) {
   toEngine?.send(JSON.stringify({ type: "ready" }));
   await waitFor(() => frames.some((f) => f.type === "ready"), "the call to be answered");
   panel.send(Buffer.from("after the greeting"));
-  return heard;
+  return { heard, frames, events, panel, toEngine };
 }
 
+test("only the private engine can report valid speech activity, never exposed as a panel frame", async (t) => {
+  const { events, frames, panel, toEngine } = await callWhileLoading(t, {});
+  panel.send(JSON.stringify({ type: "hearing", active: true }));
+  toEngine?.send(JSON.stringify({ type: "hearing", active: "yes" }));
+  toEngine?.send(JSON.stringify({ type: "hearing", active: true }));
+  toEngine?.send(JSON.stringify({ type: "hearing", active: false }));
+  toEngine?.send(JSON.stringify({ type: "state", state: "listening" }));
+  await waitFor(() => frames.some((f) => f.type === "state"), "engine frames to cross the socket");
+  assert.deepEqual(events, [{ type: "ready" }, { type: "hearing", active: true }, { type: "hearing", active: false }]);
+  assert.ok(frames.every((f) => f.type !== "hearing"));
+});
+
 test("what the owner says while the call loads is never heard: the call begins with its greeting", async (t) => {
-  const heard = await callWhileLoading(t, {});
+  const { heard } = await callWhileLoading(t, {});
   await waitFor(() => heard.length > 0, "the voice to hear the owner");
   assert.deepEqual(heard, ["after the greeting"]);
 });
 
 test("a device that played the greeting itself is heard from the start, once the voice is up", async (t) => {
-  const heard = await callWhileLoading(t, { greeted: "1" });
+  const { heard } = await callWhileLoading(t, { greeted: "1" });
   await waitFor(() => heard.length > 1, "the voice to hear the owner");
   assert.deepEqual(heard, ["while it loads", "after the greeting"]);
 });
