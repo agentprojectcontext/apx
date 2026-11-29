@@ -101,6 +101,23 @@ class SpokenQuestions(unittest.IsolatedAsyncioTestCase):
         self.call.reply.assert_awaited_once_with("Done.", "Done.")
         self.assertEqual(self.call.question, (1, "card-1"))
 
+    async def test_short_answers_to_a_multi_sentence_clarification_are_not_acknowledgements(self):
+        self.call.tasks = {}
+        self.call.hinted = Mock(return_value=False)
+        self.call.said = deque()
+        self.call.carry = ""
+        self.call.history = [{"role": "assistant", "content": "Should I check it? Say yes or no."}]
+        self.call.reply = AsyncMock()
+        for text in ("Yes.", "Done.", "Sí.", "Listo."):
+            self.call.send.reset_mock()
+            self.call.reply.reset_mock()
+            choice = concurrent.futures.Future()
+            choice.set_result((text,))
+            await self.call.answer([choice])
+            self.call.send.assert_any_await({"type": "heard", "text": text})
+            self.call.reply.assert_awaited_once_with(text, text)
+        self.assertIsNone(self.call.question)
+
     async def test_the_microphones_echo_is_not_an_owner_answer(self):
         self.call.hinted = Mock(return_value=False)
         self.call.said = deque([(set("which program first".split()), time.monotonic())])

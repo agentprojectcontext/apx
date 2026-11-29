@@ -673,7 +673,7 @@ class Call:
         text, self.carry = " ".join(t for t in (self.carry, new) if t), ""
         last = next((m["content"] for m in reversed(self.history) if m["role"] == "assistant"), "")
         ack = bool(ACK.match(text) and not self.question and
-                   (self.tasks or last == self.greeting or not last.rstrip().endswith("?")))
+                   (self.tasks or last == self.greeting or "?" not in last))
         await self.send({"type": "partial", "text": new})
         await self.send({"type": "heard", "text": new, **({"whole": True} if whole else {}),
                          **({"accepted": False} if ack else {}), **({"input": input_id} if input_id else {})})

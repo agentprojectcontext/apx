@@ -169,7 +169,7 @@ export function createQuickEnding(o: {
   let thinking = 0;
   let misses = 0;
   let turn = "";
-  /** The voice's last turn ended with a question. */
+  /** The voice asked a question in its last turn, possibly followed by instructions. */
   let asked = false;
   let cancel: (() => void) | undefined;
 
@@ -237,7 +237,7 @@ export function createQuickEnding(o: {
       speaking = false;
       if (turn) {
         misses = isMissed(turn) ? misses + 1 : 0;
-        asked = turn.endsWith("?");
+        asked = turn.includes("?");
       }
       turn = "";
       if (misses >= QUICK_MISSES) return finish("confused");

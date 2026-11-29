@@ -62,6 +62,21 @@ test("right after the voice asked something, a plain thanks is a yes; only a cle
   assert.equal(isGoodbye("that's all", [], true), true);
 });
 
+for (const words of ["sí", "listo", "Done."])
+  test(`a multi-sentence clarification keeps '${words}' open without a pending task`, () => {
+    const { q, ended, timers } = clock();
+    q.ready();
+    q.saying();
+    q.said("¿Lo reviso?");
+    q.said("Respondé sí o no.");
+    q.turnEnd();
+    q.heard(words);
+    assert.deepEqual(ended, [], words);
+    timers.tick(QUICK_IDLE_MS - 1);
+    assert.deepEqual(ended, [], "a short answer does not close the normal listening window");
+    q.stop();
+  });
+
 test("the voice saying it did not catch the owner is told apart from an answer", () => {
   for (const said of [
     "No te entendí, ¿me repetís?",
