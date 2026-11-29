@@ -53,6 +53,10 @@ test("anything asked or told along with a closing word goes on", () => {
 test("right after the voice asked something, a plain thanks is a yes; only a clear goodbye ends it", () => {
   assert.equal(isGoodbye("Dale, gracias", [], true), false);
   assert.equal(isGoodbye("listo", [], true), false);
+  assert.equal(isGoodbye("Cortar."), true);
+  assert.equal(isGoodbye("Cortar.", [], true), false);
+  assert.equal(isGoodbye("Cortá.", [], true), true);
+  assert.equal(isGoodbye("Cortar la alarma."), false);
   assert.equal(isGoodbye("No, gracias", [], true), true);
   assert.equal(isGoodbye("no, nada más", [], true), true);
   assert.equal(isGoodbye("that's all", [], true), true);

@@ -113,6 +113,8 @@ export function isGoodbye(text: string, names: string[] = [], answering = false)
   const named = new Set(names.flatMap((n) => fold(n).split(" ")).filter(Boolean));
   const rest = words.filter((w) => !named.has(w));
   if (!rest.length || rest.length > MAX_WORDS) return false;
+  // STT can hear the standalone Spanish imperative «cortá» as an infinitive.
+  if (!answering && rest.length === 1 && rest[0] === "cortar") return true;
   const closing = answering ? ALWAYS : ANY;
   let closed = false;
   for (let i = 0; i < rest.length; ) {
