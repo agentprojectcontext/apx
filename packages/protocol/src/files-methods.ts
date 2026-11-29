@@ -143,6 +143,8 @@ export const filesMethods = {
         .object({
           ...Where,
           path: z.string().min(1).max(1000),
+          /** A historical change row: the core verifies the stored root before reading the current file. */
+          recorded: z.object({ message: Id, part: z.number().int().nonnegative() }).strict().optional(),
         })
         .strict(),
     result: () =>

@@ -9,13 +9,23 @@ import { makeStyles, useTheme } from "../theme";
 type ChangesPart = Extract<Message["parts"][number], { type: "changes" }>;
 
 /** What a code chat's folder has uncommitted after the turn, or the files the agent wrote in it. */
-export function ChangesCard({ part, thread }: { part: ChangesPart; thread?: string }) {
+export function ChangesCard({
+  part,
+  thread,
+  message,
+  index,
+}: {
+  part: ChangesPart;
+  thread?: string;
+  message?: string;
+  index?: number;
+}) {
   const openDocument = useContext(DocumentNavigation);
   const theme = useTheme();
   const s = useStyles();
   const n = part.files.length + (part.more ?? 0);
   const statusColor = (status: string) =>
-    status === "??" || status === "A" ? theme.brand : status === "D" ? theme.danger : theme.warning;
+    status === "??" || status === "A" ? theme.brand : status.includes("D") ? theme.danger : theme.warning;
   return (
     <View style={s.card}>
       <View style={s.head}>
@@ -33,15 +43,23 @@ export function ChangesCard({ part, thread }: { part: ChangesPart; thread?: stri
             key={file.path}
             style={s.file}
             accessibilityRole="button"
-            disabled={!openDocument || !thread || !documentFormat(file.path) || file.status === "D"}
+            disabled={
+              !openDocument ||
+              !thread ||
+              !message ||
+              index === undefined ||
+              !documentFormat(file.path) ||
+              file.status.includes("D")
+            }
             onPress={() => {
               const format = documentFormat(file.path);
-              if (thread && format)
+              if (thread && message && index !== undefined && format && !file.status.includes("D"))
                 openDocument?.({
                   kind: "file",
                   thread,
                   path: file.path,
                   scratch: part.scratch === true,
+                  recorded: { message, part: index },
                   title: file.path.split("/").at(-1) ?? file.path,
                   format,
                 });

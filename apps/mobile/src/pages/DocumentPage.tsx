@@ -30,6 +30,7 @@ async function readDocument(document: DocumentRef, client: ApxClient): Promise<C
     const result = await client.call("files.read", {
       thread: document.thread,
       scratch: document.scratch,
+      recorded: document.recorded,
       path: document.path,
     });
     if (result.binary || result.text === undefined) throw new DocumentReadError("documentNotText");
@@ -90,7 +91,7 @@ export function DocumentPage({
           {content.truncated ? <Text style={s.note}>{t("filesTruncated")}</Text> : null}
           {content.text ? (
             document.format === "markdown" ? (
-              <Markdown text={content.text} />
+              <Markdown text={content.text} rich={false} />
             ) : (
               <Text selectable style={s.text}>
                 {content.text}

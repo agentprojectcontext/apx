@@ -7,6 +7,7 @@ import { DocumentPage } from "../src/pages/DocumentPage";
 import { type ApxClient, ApxError, DOCUMENT_MAX_BYTES, type Message } from "../src/protocol";
 import { ChatMessage } from "../src/ui/ChatMessage";
 import { ChangesCard } from "../src/ui/chat/ChangesCard";
+import { Markdown } from "../src/ui/Markdown";
 import { deferred } from "./transport.test-support";
 
 jest.mock("../src/chat/mediaFiles", () => ({ mediaFile: jest.fn(async () => "file:///snapshot.md") }));
@@ -26,6 +27,7 @@ const snapshot: DocumentRef = {
 };
 const file: DocumentRef = {
   kind: "file",
+  recorded: { message: "msg_changes", part: 0 },
   thread: "chat_one",
   path: "report.md",
   scratch: true,
@@ -63,6 +65,21 @@ test("document cards open their snapshot rather than the source path", async () 
   );
   await fireEvent.press(ui.getByRole("button", { name: "Report" }));
   expect(open).toHaveBeenCalledWith(snapshot);
+  const removed: Message = {
+    ...message,
+    parts: message.parts.map((part) => (part.type === "file" ? { ...part, removed_at: "2026-01-02T12:00:00Z" } : part)),
+  };
+  await ui.rerender(
+    wrap(
+      <DocumentNavigation.Provider value={open}>
+        <ChatMessage message={removed} agents={[]} respond={jest.fn()} />
+      </DocumentNavigation.Provider>,
+    ),
+  );
+  expect(ui.getByText(t("mediaUnavailable"))).toBeVisible();
+  expect(ui.getByRole("button", { name: "Report" })).toBeDisabled();
+  await fireEvent.press(ui.getByRole("button", { name: "Report" }));
+  expect(open).toHaveBeenCalledTimes(1);
 });
 
 test("changed text files open scoped to the chat, never the supplied cwd; unsupported and deleted files stay disabled", async () => {
@@ -71,6 +88,8 @@ test("changed text files open scoped to the chat, never the supplied cwd; unsupp
     <DocumentNavigation.Provider value={open}>
       <ChangesCard
         thread="chat_one"
+        message="msg_changes"
+        index={0}
         part={{
           type: "changes",
           cwd: "/untrusted",
@@ -78,6 +97,7 @@ test("changed text files open scoped to the chat, never the supplied cwd; unsupp
           files: [
             { path: "report.md", status: "A" },
             { path: "removed.txt", status: "D" },
+            { path: "also-removed.txt", status: "MD" },
             { path: "image.png", status: "A" },
           ],
         }}
@@ -88,7 +108,26 @@ test("changed text files open scoped to the chat, never the supplied cwd; unsupp
   expect(open).toHaveBeenCalledWith({ ...file, title: "report.md" });
   await fireEvent.press(ui.getByText("removed.txt"));
   await fireEvent.press(ui.getByText("image.png"));
+  await fireEvent.press(ui.getByText("also-removed.txt"));
   expect(open).toHaveBeenCalledTimes(1);
+});
+
+test("document code fences remain literal and never mount remote images, including nested quotes", async () => {
+  const data = JSON.stringify({
+    items: [{ title: "Remote", image: "https://example.com/pixel.png" }],
+    fallback: "Remote",
+  });
+  const block = `\`\`\`apx-cards\n${data}\n\`\`\``;
+  const text = `${block}\n\n${block
+    .split("\n")
+    .map((line) => `> ${line}`)
+    .join("\n")}`;
+  const client = api(jest.fn().mockResolvedValue({ text, binary: false, truncated: false }));
+  const ui = await render(wrap(<DocumentPage document={file} client={client} back={jest.fn()} />));
+  expect(await ui.findAllByText(data)).toHaveLength(2);
+  expect(JSON.stringify(ui.toJSON())).not.toContain('"uri":"https://example.com/pixel.png"');
+  await ui.rerender(wrap(<Markdown text={block} />));
+  expect(JSON.stringify(ui.toJSON())).toContain('"uri":"https://example.com/pixel.png"');
 });
 
 test("snapshots render Unicode Markdown and the header returns without any external opener", async () => {
@@ -115,7 +154,12 @@ test("scoped file loading, failure, retry, truncation and empty content are expl
   await fireEvent.press(ui.getByRole("button", { name: t("retry") }));
   expect(await ui.findByText(t("documentEmpty"))).toBeVisible();
   expect(ui.getByText(t("filesTruncated"))).toBeVisible();
-  expect(call).toHaveBeenLastCalledWith("files.read", { thread: "chat_one", scratch: true, path: "report.md" });
+  expect(call).toHaveBeenLastCalledWith("files.read", {
+    thread: "chat_one",
+    scratch: true,
+    path: "report.md",
+    recorded: file.recorded,
+  });
 });
 
 test("a late response cannot overwrite a different document; binary files show an error", async () => {

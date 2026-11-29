@@ -53,6 +53,7 @@ function Harness({ reply }: { reply: string }) {
           back={stack.back}
           document={{
             kind: "file",
+            recorded: { message: "msg_changes", part: 0 },
             thread: "chat_one",
             path: "report.md",
             scratch: true,

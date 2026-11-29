@@ -2,7 +2,7 @@ import { createContext } from "react";
 
 export type DocumentRef = { title: string; format: "markdown" | "text" } & (
   | { kind: "snapshot"; id: string; name: string; bytes: number; mime: string }
-  | { kind: "file"; thread: string; path: string; scratch: boolean }
+  | { kind: "file"; thread: string; path: string; scratch: boolean; recorded: { message: string; part: number } }
 );
 
 /** Documents open over the mounted conversation, never by navigating a local path. */

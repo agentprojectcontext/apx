@@ -231,7 +231,15 @@ export function ChatMessage({
       case "subthread":
         return <SubthreadCard key={key} part={part} agents={agents} from={name} openThread={openThread} />;
       case "changes":
-        return <ChangesCard key={key} part={part} thread={message.thread_id} />;
+        return (
+          <ChangesCard
+            key={key}
+            part={part}
+            thread={message.thread_id}
+            message={message.id}
+            index={message.parts.indexOf(part)}
+          />
+        );
       case "browser":
         return <BrowserCard key={key} part={part} agentName={agent?.name ?? t("theAgent")} />;
       case "choices":
@@ -268,7 +276,7 @@ export function ChatMessage({
               {part.document?.title ?? part.name}
             </Text>
             {part.removed_at ? <Text style={s.lineText}>{t("mediaUnavailable")}</Text> : null}
-            <Icon name="ChevronRight" size={14} color={theme.fgMuted} />
+            {!part.removed_at ? <Icon name="ChevronRight" size={14} color={theme.fgMuted} /> : null}
           </Pressable>
         );
       case "surface":

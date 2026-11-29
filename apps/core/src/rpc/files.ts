@@ -11,6 +11,7 @@ import { insideReal, real, writeAtomic } from "../paths.ts";
 import { videoPosters } from "../services/video-poster.ts";
 import { scratchDir, workDir } from "../tools/folders.ts";
 import { reportedDiff } from "./reported-diff.ts";
+import { validateReportedRead } from "./reported-read.ts";
 import type { Handlers } from "./router.ts";
 
 /** What a document's snapshot is stored as (attachment-files.ts): only these open in their app. */
@@ -300,7 +301,8 @@ export function fileHandlers(
       await desktop.trash(abs);
       return { ok: true as const };
     },
-    "files.read": ({ path: rel, ...where }) => {
+    "files.read": ({ path: rel, recorded, ...where }) => {
+      if (recorded) validateReportedRead(store, where, recorded, rel, () => baseOf(where));
       const { abs, rel: clean } = locate(where, rel);
       let fd: number;
       try {
