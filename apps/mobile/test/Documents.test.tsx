@@ -1,0 +1,158 @@
+import { act, fireEvent, render } from "@testing-library/react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { DocumentNavigation, type DocumentRef } from "../src/chat/documents";
+import { mediaFile } from "../src/chat/mediaFiles";
+import { t } from "../src/i18n";
+import { DocumentPage } from "../src/pages/DocumentPage";
+import { type ApxClient, ApxError, DOCUMENT_MAX_BYTES, type Message } from "../src/protocol";
+import { ChatMessage } from "../src/ui/ChatMessage";
+import { ChangesCard } from "../src/ui/chat/ChangesCard";
+import { deferred } from "./transport.test-support";
+
+jest.mock("../src/chat/mediaFiles", () => ({ mediaFile: jest.fn(async () => "file:///snapshot.md") }));
+jest.mock("expo-file-system", () => ({
+  File: jest.fn(() => ({ size: 50, text: async () => "# Résumé\n\nTexto **real** con ñ." })),
+}));
+jest.mock("../src/ui/media/VideoCarousel", () => ({ VideoCarousel: () => null }));
+const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, right: 0, bottom: 0, left: 0 } };
+const snapshot: DocumentRef = {
+  kind: "snapshot",
+  id: "med_report",
+  name: "report.md",
+  bytes: 50,
+  mime: "text/markdown",
+  title: "Report",
+  format: "markdown",
+};
+const file: DocumentRef = {
+  kind: "file",
+  thread: "chat_one",
+  path: "report.md",
+  scratch: true,
+  title: "Report",
+  format: "markdown",
+};
+const api = (call = jest.fn(async () => ({ text: "# Live file", binary: false, truncated: false }))) =>
+  ({ call }) as unknown as ApxClient;
+const wrap = (children: React.ReactNode) => <SafeAreaProvider initialMetrics={metrics}>{children}</SafeAreaProvider>;
+
+test("document cards open their snapshot rather than the source path", async () => {
+  const open = jest.fn();
+  const message = {
+    id: "msg_one",
+    thread_id: "chat_one",
+    author: { kind: "agent", id: "agent_one" },
+    created_at: "2026-01-01T12:00:00Z",
+    parts: [
+      {
+        type: "file",
+        media_id: snapshot.id,
+        name: snapshot.name,
+        bytes: 50,
+        mime: snapshot.mime,
+        document: { title: "Report", format: "markdown", source: { path: "/untrusted/report.md" } },
+      },
+    ],
+  } as Message;
+  const ui = await render(
+    wrap(
+      <DocumentNavigation.Provider value={open}>
+        <ChatMessage message={message} agents={[]} respond={jest.fn()} />
+      </DocumentNavigation.Provider>,
+    ),
+  );
+  await fireEvent.press(ui.getByRole("button", { name: "Report" }));
+  expect(open).toHaveBeenCalledWith(snapshot);
+});
+
+test("changed text files open scoped to the chat, never the supplied cwd; unsupported and deleted files stay disabled", async () => {
+  const open = jest.fn();
+  const ui = await render(
+    <DocumentNavigation.Provider value={open}>
+      <ChangesCard
+        thread="chat_one"
+        part={{
+          type: "changes",
+          cwd: "/untrusted",
+          scratch: true,
+          files: [
+            { path: "report.md", status: "A" },
+            { path: "removed.txt", status: "D" },
+            { path: "image.png", status: "A" },
+          ],
+        }}
+      />
+    </DocumentNavigation.Provider>,
+  );
+  await fireEvent.press(ui.getByText("report.md"));
+  expect(open).toHaveBeenCalledWith({ ...file, title: "report.md" });
+  await fireEvent.press(ui.getByText("removed.txt"));
+  await fireEvent.press(ui.getByText("image.png"));
+  expect(open).toHaveBeenCalledTimes(1);
+});
+
+test("snapshots render Unicode Markdown and the header returns without any external opener", async () => {
+  const back = jest.fn();
+  const ui = await render(wrap(<DocumentPage document={snapshot} client={api()} back={back} />));
+  expect(await ui.findByText("Résumé")).toBeVisible();
+  expect(ui.getByText(/con ñ/)).toBeVisible();
+  expect(mediaFile).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ media_id: "med_report" }));
+  await fireEvent.press(ui.getByRole("button", { name: t("back") }));
+  expect(back).toHaveBeenCalledTimes(1);
+});
+
+test("scoped file loading, failure, retry, truncation and empty content are explicit", async () => {
+  const pending = deferred<{ text: string; binary: boolean; truncated: boolean }>();
+  const call = jest
+    .fn()
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValueOnce({ text: "", binary: false, truncated: true });
+  const client = api(call);
+  const ui = await render(wrap(<DocumentPage document={file} client={client} back={jest.fn()} />));
+  expect(ui.getByText(t("documentLoading"))).toBeVisible();
+  await act(async () => pending.reject(new Error("Denied")));
+  expect(ui.getByText(t("documentUnavailable"))).toBeVisible();
+  await fireEvent.press(ui.getByRole("button", { name: t("retry") }));
+  expect(await ui.findByText(t("documentEmpty"))).toBeVisible();
+  expect(ui.getByText(t("filesTruncated"))).toBeVisible();
+  expect(call).toHaveBeenLastCalledWith("files.read", { thread: "chat_one", scratch: true, path: "report.md" });
+});
+
+test("a late response cannot overwrite a different document; binary files show an error", async () => {
+  const pending = deferred<{ text: string; binary: boolean; truncated: boolean }>();
+  const call = jest.fn().mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ binary: true });
+  const client = api(call);
+  const ui = await render(wrap(<DocumentPage document={file} client={client} back={jest.fn()} />));
+  await ui.rerender(
+    wrap(<DocumentPage document={{ ...file, path: "second.txt", format: "text" }} client={client} back={jest.fn()} />),
+  );
+  expect(await ui.findByText(t("documentUnavailable"))).toBeVisible();
+  await act(async () => pending.resolve({ text: "Stale content", binary: false, truncated: false }));
+  expect(ui.queryByText("Stale content")).toBeNull();
+});
+
+test.each([
+  ["not_found", "documentNoAccess"],
+  ["unauthorized", "documentNoAccess"],
+] as const)("%s explains why and retains a working exit without a misleading retry", async (code, body) => {
+  const back = jest.fn();
+  const client = api(jest.fn().mockRejectedValue(new ApxError({ code, message: "Private error detail" })));
+  const ui = await render(wrap(<DocumentPage document={file} client={client} back={back} />));
+  expect(await ui.findByText(t(body))).toBeVisible();
+  expect(ui.queryByRole("button", { name: t("retry") })).toBeNull();
+  expect(ui.queryByText("Private error detail")).toBeNull();
+  await fireEvent.press(ui.getByRole("button", { name: t("back") }));
+  expect(back).toHaveBeenCalledTimes(1);
+});
+
+test("snapshot size follows the shared protocol budget", async () => {
+  const ui = await render(
+    wrap(<DocumentPage document={{ ...snapshot, bytes: DOCUMENT_MAX_BYTES }} client={api()} back={jest.fn()} />),
+  );
+  expect(await ui.findByText("Résumé")).toBeVisible();
+  await ui.rerender(
+    wrap(<DocumentPage document={{ ...snapshot, bytes: DOCUMENT_MAX_BYTES + 1 }} client={api()} back={jest.fn()} />),
+  );
+  expect(await ui.findByText(t("documentTooLarge"))).toBeVisible();
+  expect(ui.queryByRole("button", { name: t("retry") })).toBeNull();
+});

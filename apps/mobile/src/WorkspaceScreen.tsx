@@ -7,6 +7,7 @@ import { hasNativeVoice } from "../modules/apx-voice";
 import { ChatScreen } from "./ChatScreen";
 import { useCarNative, useCarSync, useCarTrip } from "./car/hooks";
 import { tripSummary } from "./car/model";
+import { DocumentNavigation, type DocumentRef } from "./chat/documents";
 import { isNewChat, newChatThread } from "./chat/newChat";
 import type { Creds } from "./creds";
 import { inboxThreads } from "./hooks/chatSelectors";
@@ -21,6 +22,7 @@ import { AboutPage } from "./pages/AboutPage";
 import { ArchivedChatsPage } from "./pages/ArchivedChatsPage";
 import { CarModePage } from "./pages/CarModePage";
 import { ChatsPage } from "./pages/ChatsPage";
+import { DocumentPage } from "./pages/DocumentPage";
 import { FilesPage } from "./pages/FilesPage";
 import { InboxPage } from "./pages/InboxPage";
 import { MemoryPage } from "./pages/MemoryPage";
@@ -67,6 +69,7 @@ type Page =
   | { kind: "chat"; thread: Thread; focus?: string }
   | { kind: "apps" }
   | { kind: "archived" }
+  | { kind: "document"; document: DocumentRef }
   | { kind: "routine" | "routineEdit"; routine: Routine }
   | { kind: "task"; id: string }
   | { kind: "newTask" }
@@ -290,6 +293,8 @@ export function WorkspaceScreen({
             onBack={back}
           />
         );
+      case "document":
+        return <DocumentPage document={item.document} client={workspace.client} back={back} />;
       case "archived":
         return <ArchivedChatsPage data={workspace.data} back={back} open={showChat} menu={setMenu} />;
       case "routine":
@@ -509,98 +514,107 @@ export function WorkspaceScreen({
   const taskUnread = taskThreads.filter((thread) => thread.unread > 0).map((thread) => thread.id);
   const unreadIds = workspace.data.threads.filter((thread) => thread.unread > 0).map((thread) => thread.id);
   return (
-    <MediaClient.Provider value={workspace.client}>
-      <View style={s.root}>
-        {tabs}
-        {connection.offline && !top ? (
-          <ConnectionBanner offline={connection.offline} checking={connection.checking} retry={retry} />
-        ) : null}
-        <BottomNav
-          items={TABS.map((item) =>
-            item.id === "inbox"
-              ? { ...item, badge: inbox.length }
-              : item.id === "chats"
-                ? { ...item, badge: unreadChats }
-                : item,
-          )}
-          value={tab}
-          onChange={setTab}
-          onLongPress={(id) => id === "chats" && unreadIds.length > 0 && setMenu("all")}
-          center={
-            lead ? (
-              <RobyButton
-                agent={lead}
-                mode={centerMode({ nativeVoice: hasNativeVoice, callsReady })}
-                client={workspace.client}
-                target={() => voiceNoteTarget(workspace.data.threads, lead.id, lastChat.current)}
-                make={() => workspace.makeChat(newChatThread({ agent: lead.id }, t("newChat")))}
-                call={() => void callAgent(lead.id)}
-              />
-            ) : undefined
-          }
-        />
-        {stack.pages.map((item) => (
-          <StackSlide key={item.key} leaving={item.leaving} onGone={() => gone(item.key)}>
-            <View style={[s.page, { paddingBottom: insets.bottom }]}>{page(item)}</View>
-          </StackSlide>
-        ))}
-        {picker ? (
-          <ChatPicker
-            data={workspace.data}
-            mode={picker}
-            onClose={() => setPicker(undefined)}
-            onOpen={(thread) => showChat(thread, top?.kind === "chat" ? "replace" : "push")}
-            // Made in the core with its first message (see chat/newChat.ts).
-            onCreate={async (agent, projectId) =>
-              showChat(
-                newChatThread({ agent: agent.id, ...(projectId ? { project: projectId } : {}) }, t("newChat")),
-                top?.kind === "chat" ? "replace" : "push",
-              )
+    <DocumentNavigation.Provider value={(document) => push({ kind: "document", document })}>
+      <MediaClient.Provider value={workspace.client}>
+        <View style={s.root}>
+          {tabs}
+          {connection.offline && !top ? (
+            <ConnectionBanner offline={connection.offline} checking={connection.checking} retry={retry} />
+          ) : null}
+          <BottomNav
+            items={TABS.map((item) =>
+              item.id === "inbox"
+                ? { ...item, badge: inbox.length }
+                : item.id === "chats"
+                  ? { ...item, badge: unreadChats }
+                  : item,
+            )}
+            value={tab}
+            onChange={setTab}
+            onLongPress={(id) => id === "chats" && unreadIds.length > 0 && setMenu("all")}
+            center={
+              lead ? (
+                <RobyButton
+                  agent={lead}
+                  mode={centerMode({ nativeVoice: hasNativeVoice, callsReady })}
+                  client={workspace.client}
+                  target={() => voiceNoteTarget(workspace.data.threads, lead.id, lastChat.current)}
+                  make={() => workspace.makeChat(newChatThread({ agent: lead.id }, t("newChat")))}
+                  call={() => void callAgent(lead.id)}
+                />
+              ) : undefined
             }
           />
-        ) : null}
-        {menuThread ? (
-          <ChatMenu
-            thread={menuThread}
-            onClose={() => setMenu(undefined)}
-            onRead={() => workspace.readThreads([menuThread.id])}
-            update={(patch) => workspace.updateThread(menuThread.id, patch)}
-            remove={() => workspace.deleteThread(menuThread.id)}
-          />
-        ) : null}
-        {taskMenuTask ? (
-          <TaskMenu
-            task={taskMenuTask}
-            data={workspace.data}
-            actions={taskActions}
-            onClose={() => setTaskMenu(undefined)}
-            onOpen={() => push({ kind: "task", id: taskMenuTask.id })}
-            openThread={openById}
-            {...(taskUnread.length ? { onRead: () => workspace.readThreads(taskUnread) } : {})}
-            {...(taskThreads.length
-              ? {
-                  onArchive: async () => {
-                    for (const thread of taskThreads) await workspace.updateThread(thread.id, { archived: true });
-                  },
-                }
-              : {})}
-          />
-        ) : null}
-        {menu === "all" ? (
-          <BottomSheet title={t("navChats")} onClose={() => setMenu(undefined)}>
-            {(dismiss) => (
-              <ListRow
-                label={t("markAllRead")}
-                sub={t("unreadChats", { n: unreadIds.length })}
-                leading={<Icon name="CheckCheck" size={18} color={theme.fgMuted} />}
-                chevron={false}
-                onPress={() => dismiss(() => void workspace.readThreads(unreadIds).catch(() => undefined))}
-              />
-            )}
-          </BottomSheet>
-        ) : null}
-      </View>
-    </MediaClient.Provider>
+          {stack.pages.map((item) => (
+            <StackSlide key={item.key} leaving={item.leaving} onGone={() => gone(item.key)}>
+              <View
+                style={[s.page, { paddingBottom: insets.bottom }]}
+                accessibilityElementsHidden={item.key !== top?.key}
+                importantForAccessibility={item.key === top?.key ? "auto" : "no-hide-descendants"}
+                pointerEvents={item.key === top?.key ? "auto" : "none"}
+              >
+                {page(item)}
+              </View>
+            </StackSlide>
+          ))}
+          {picker ? (
+            <ChatPicker
+              data={workspace.data}
+              mode={picker}
+              onClose={() => setPicker(undefined)}
+              onOpen={(thread) => showChat(thread, top?.kind === "chat" ? "replace" : "push")}
+              // Made in the core with its first message (see chat/newChat.ts).
+              onCreate={async (agent, projectId) =>
+                showChat(
+                  newChatThread({ agent: agent.id, ...(projectId ? { project: projectId } : {}) }, t("newChat")),
+                  top?.kind === "chat" ? "replace" : "push",
+                )
+              }
+            />
+          ) : null}
+          {menuThread ? (
+            <ChatMenu
+              thread={menuThread}
+              onClose={() => setMenu(undefined)}
+              onRead={() => workspace.readThreads([menuThread.id])}
+              update={(patch) => workspace.updateThread(menuThread.id, patch)}
+              remove={() => workspace.deleteThread(menuThread.id)}
+            />
+          ) : null}
+          {taskMenuTask ? (
+            <TaskMenu
+              task={taskMenuTask}
+              data={workspace.data}
+              actions={taskActions}
+              onClose={() => setTaskMenu(undefined)}
+              onOpen={() => push({ kind: "task", id: taskMenuTask.id })}
+              openThread={openById}
+              {...(taskUnread.length ? { onRead: () => workspace.readThreads(taskUnread) } : {})}
+              {...(taskThreads.length
+                ? {
+                    onArchive: async () => {
+                      for (const thread of taskThreads) await workspace.updateThread(thread.id, { archived: true });
+                    },
+                  }
+                : {})}
+            />
+          ) : null}
+          {menu === "all" ? (
+            <BottomSheet title={t("navChats")} onClose={() => setMenu(undefined)}>
+              {(dismiss) => (
+                <ListRow
+                  label={t("markAllRead")}
+                  sub={t("unreadChats", { n: unreadIds.length })}
+                  leading={<Icon name="CheckCheck" size={18} color={theme.fgMuted} />}
+                  chevron={false}
+                  onPress={() => dismiss(() => void workspace.readThreads(unreadIds).catch(() => undefined))}
+                />
+              )}
+            </BottomSheet>
+          ) : null}
+        </View>
+      </MediaClient.Provider>
+    </DocumentNavigation.Provider>
   );
 }
 const useStyles = makeStyles((theme) => ({

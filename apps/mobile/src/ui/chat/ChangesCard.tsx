@@ -1,4 +1,6 @@
-import { Text, View } from "react-native";
+import { useContext } from "react";
+import { Pressable, Text, View } from "react-native";
+import { DocumentNavigation, documentFormat } from "../../chat/documents";
 import { t } from "../../i18n";
 import type { Message } from "../../protocol";
 import { Icon } from "../Icon";
@@ -7,7 +9,8 @@ import { makeStyles, useTheme } from "../theme";
 type ChangesPart = Extract<Message["parts"][number], { type: "changes" }>;
 
 /** What a code chat's folder has uncommitted after the turn, or the files the agent wrote in it. */
-export function ChangesCard({ part }: { part: ChangesPart }) {
+export function ChangesCard({ part, thread }: { part: ChangesPart; thread?: string }) {
+  const openDocument = useContext(DocumentNavigation);
   const theme = useTheme();
   const s = useStyles();
   const n = part.files.length + (part.more ?? 0);
@@ -26,7 +29,24 @@ export function ChangesCard({ part }: { part: ChangesPart }) {
       </View>
       <View style={s.list}>
         {part.files.map((file) => (
-          <View key={file.path} style={s.file}>
+          <Pressable
+            key={file.path}
+            style={s.file}
+            accessibilityRole="button"
+            disabled={!openDocument || !thread || !documentFormat(file.path) || file.status === "D"}
+            onPress={() => {
+              const format = documentFormat(file.path);
+              if (thread && format)
+                openDocument?.({
+                  kind: "file",
+                  thread,
+                  path: file.path,
+                  scratch: part.scratch === true,
+                  title: file.path.split("/").at(-1) ?? file.path,
+                  format,
+                });
+            }}
+          >
             <Text style={[s.status, { color: statusColor(file.status) }]}>
               {file.status === "??" ? "+" : file.status}
             </Text>
@@ -39,7 +59,7 @@ export function ChangesCard({ part }: { part: ChangesPart }) {
                 <Text style={{ color: theme.danger }}>−{file.removed ?? 0}</Text>
               </Text>
             ) : null}
-          </View>
+          </Pressable>
         ))}
         {part.more ? <Text style={s.more}>{t("changesMore", { n: part.more })}</Text> : null}
       </View>
