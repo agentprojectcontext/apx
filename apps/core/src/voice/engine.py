@@ -68,7 +68,7 @@ FRAME_MS = FRAME / SR_IN * 1000
 QUIET_BEFORE_NEWS_S = 0.8
 
 from call_words import (  # noqa: E402
-    call_style, clean, result_note, result_words, without_loop,
+    call_style, clean, interrupted_question, result_note, result_words, without_loop,
     ACCENT, ACK, BYE_HEARD, ECHO_S, END, FAILED, HISTORY,
     HOLD_ON, HOLD_ON_S, LEAVING, NOISE, PROMPT, QUICK, QUICK_BYE,
     ANSWER, QUICK_CONFUSED, SENTENCE_END, SKIP, STT_HINT, TASK, TONGUE, WORD, closing_request,
@@ -510,6 +510,10 @@ class Call:
                 await asyncio.sleep(max(0, self.playing_until - time.monotonic()))
                 self.question = (n, input_id)
                 await self.send({"type": "question_read", "n": n, "input": input_id})
+        except asyncio.CancelledError:
+            if state == "question" and input_id:
+                self.news.appendleft((n, *interrupted_question(self.lang), "", ""))
+            raise
         finally:
             self.history.append({"role": "user", "content": result_note(self.owner, n, task, state, answer)})
             self.history.append({"role": "assistant", "content": " ".join(spoken) or "…"})

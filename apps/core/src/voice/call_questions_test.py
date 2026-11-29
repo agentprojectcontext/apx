@@ -39,6 +39,7 @@ class SpokenQuestions(unittest.IsolatedAsyncioTestCase):
         self.call.gender = "female"
         self.call.quick = True
         self.call.tasks = {1: ("Do the first step", 0)}
+        self.call.news = deque()
         self.call.question = None
         self.call.playing_until = 0
         self.call.history = []
@@ -94,6 +95,8 @@ class SpokenQuestions(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(asyncio.CancelledError):
             await playing
         self.assertIsNone(self.call.question)
+        self.assertEqual(self.call.news[0][:2], (1, "app"))
+        self.assertIn("cut off", self.call.news[0][2])
         self.assertFalse(any(c.args[0]["type"] == "question_read" for c in self.call.send.await_args_list))
 
     async def test_visual_notice_and_unspoken_question_do_not_arm_an_answer(self):

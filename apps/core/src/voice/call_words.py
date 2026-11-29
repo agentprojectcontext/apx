@@ -129,6 +129,13 @@ def result_words(lang, state, answer, by):
     return lines if state == "question" else lines[:3]
 
 
+def interrupted_question(lang):
+    return "app", {
+        "es": "La pregunta se cortó. Podés responderla abriendo el pedido en el chat de esta llamada.",
+        "en": "The question was cut off. You can answer it in the request inside this call's chat.",
+    }[lang]
+
+
 def result_note(owner, n, task, state, answer):
     how = {
         "working": "was handed on and is still running; it said",

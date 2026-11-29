@@ -572,9 +572,10 @@ export function createCalls(deps: {
         follow(
           l.quick,
           e,
-          [...asks.values()].some(
-            (a) => a.from === l && a.input?.spokenAt !== undefined && store.inputs.get(a.input.id)?.state === "pending",
-          ),
+          e.type === "heard" &&
+            [...asks.values()].some(
+              (a) => a.from === l && a.input && store.inputs.get(a.input.id)?.state === "pending",
+            ),
         );
       if (e.type === "ready") return;
       // A quick request that is ending asks its model nothing more.
