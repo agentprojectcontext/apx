@@ -263,8 +263,18 @@ export function createCalls(deps: {
     const card = pending[0];
     if (pending.length !== 1 || !card || a.lastInput === card.id) return;
     a.lastInput = card.id;
+    const anotherQuestion = [...asks.values()].some(
+      (other) =>
+        other !== a && other.from === a.from && other.input && store.inputs.get(other.input.id)?.state === "pending",
+    );
     const question =
-      !a.askedByVoice && card.kind === "question" && !card.app_only && !card.tool && !card.approval && !card.multi;
+      !anotherQuestion &&
+      !a.askedByVoice &&
+      card.kind === "question" &&
+      !card.app_only &&
+      !card.tool &&
+      !card.approval &&
+      !card.multi;
     if (question) a.askedByVoice = true;
     a.input = question ? { id: card.id } : undefined;
     const choices = card.options?.length

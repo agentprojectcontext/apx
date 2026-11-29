@@ -131,6 +131,7 @@ export function attachVoiceCall(
     }
     // Listened to from the moment the socket exists: the engine speaks as soon as it accepts the call.
     const fromEngine = (data: WebSocket.RawData, binary: boolean) => {
+      if (ended) return;
       if (binary) {
         if (panel.readyState !== panel.OPEN || panel.bufferedAmount > 4 * 1024 * 1024) return end("network");
         panel.send(data, { binary: true });

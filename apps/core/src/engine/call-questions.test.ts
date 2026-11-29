@@ -41,6 +41,8 @@ test("a voice question uses the same run, while confirmations stay in the app", 
     const { id, told } = open("quick");
     calls.hear(id, { type: "ask", n: 1, task: "No owner evidence" });
     assert.deepEqual(store.threads.children(id), []);
+    calls.hear(id, { type: "heard", text: "The earlier load was ready." });
+    calls.hear(id, { type: "said", text: "That earlier request is over." });
     calls.hear(id, { type: "heard", text: "It is loaded and the door is closed." });
     calls.hear(id, { type: "said", text: "Which appliance?" });
     calls.hear(id, { type: "heard", text: "The dishwasher, both programs." });
@@ -64,7 +66,7 @@ test("a voice question uses the same run, while confirmations stay in the app", 
     const body = String(safe.calls[0]?.messages.at(-1)?.content);
     assert.match(body, /\["It is loaded and the door is closed\.","The dishwasher, both programs\."\]/);
     assert.doesNotMatch(body, /remote control is definitely on/);
-    assert.doesNotMatch(body, /not final text/);
+    assert.doesNotMatch(body, /not final text|The earlier load/);
     calls.hear(id, { type: "answer", n: 1, input, heard: "The dishwasher, both programs." });
     calls.hear(id, { type: "question_read", n: 1, input });
     calls.hear(id, { type: "answer", n: 1, input, heard: "The dishwasher, both programs." });

@@ -506,10 +506,13 @@ class Call:
             for line in lines:
                 if await self.say(line):
                     spoken.append(line)
-            if state == "question" and input_id and answer and len(spoken) == len(lines):
+            if state == "question" and input_id:
                 await asyncio.sleep(max(0, self.playing_until - time.monotonic()))
-                self.question = (n, input_id)
-                await self.send({"type": "question_read", "n": n, "input": input_id})
+                if answer and len(spoken) == len(lines) and not self.in_speech:
+                    self.question = (n, input_id)
+                    await self.send({"type": "question_read", "n": n, "input": input_id})
+                else:
+                    self.news.appendleft((n, *interrupted_question(self.lang), "", ""))
         except asyncio.CancelledError:
             if state == "question" and input_id:
                 self.news.appendleft((n, *interrupted_question(self.lang), "", ""))

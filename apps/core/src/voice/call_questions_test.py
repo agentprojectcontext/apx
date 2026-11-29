@@ -42,6 +42,7 @@ class SpokenQuestions(unittest.IsolatedAsyncioTestCase):
         self.call.news = deque()
         self.call.question = None
         self.call.playing_until = 0
+        self.call.in_speech = False
         self.call.history = []
         self.call.send = AsyncMock()
         self.call.say = AsyncMock(return_value=True)
@@ -79,6 +80,13 @@ class SpokenQuestions(unittest.IsolatedAsyncioTestCase):
         self.call.reply.assert_not_called()
         self.assertFalse(any(c.args[0]["type"] == "heard" for c in self.call.send.await_args_list))
         self.assertEqual(self.call.question, (1, "card-1"))
+
+    async def test_overlapping_speech_cannot_arm_the_question(self):
+        self.call.in_speech = True
+        await self.call.tell(1, "question", "Which program first?", input_id="card-1")
+        self.assertIsNone(self.call.question)
+        self.assertFalse(any(c.args[0]["type"] == "question_read" for c in self.call.send.await_args_list))
+        self.assertEqual(self.call.news[0][:2], (1, "app"))
 
     async def test_interrupting_playback_does_not_arm_the_question(self):
         audio_sent = asyncio.Event()
