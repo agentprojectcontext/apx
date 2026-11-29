@@ -11,7 +11,17 @@ import type { Gate } from "./guard.ts";
 
 /** A call never outlives this: its deadline (AGENTS.md rule 9). */
 const CALL_MAX_MS = 2 * 60 * 60_000;
-const RECORDED = new Set(["heard", "said", "saying", "turn_end", "ask", "think", "think_stop"]);
+const RECORDED = new Set([
+  "heard",
+  "said",
+  "saying",
+  "turn_end",
+  "ask",
+  "question_read",
+  "answer",
+  "think",
+  "think_stop",
+]);
 /** Written down and shown live too. */
 const BOTH = new Set(["partial"]);
 

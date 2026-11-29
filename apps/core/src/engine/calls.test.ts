@@ -51,6 +51,7 @@ const callsAt = (clock: { t: number }, models = ["fake/fake-1"]) =>
     store: env.core.store,
     bus: env.core.bus,
     admit: env.core.engine.admit,
+    respond: env.core.engine.respond,
     log: quiet,
     llm,
     models: () => models,
@@ -271,7 +272,7 @@ test("what the voice asks runs as the super-agent in a chat under the call, show
   );
   calls.hear(thread_id, { type: "heard", text: "¿Qué tengo vencido?" });
   calls.hear(thread_id, { type: "said", text: "Dale, dejame que lo veo." });
-  calls.hear(thread_id, { type: "ask", n: 1, task: "listar las tareas vencidas", heard: "¿Qué tengo vencido?" });
+  calls.hear(thread_id, { type: "ask", n: 1, task: "listar las tareas vencidas" });
 
   const sub = env.core.store.threads.get(env.core.store.threads.children(thread_id)[0] ?? "");
   assert.equal(sub?.kind, "agent");
@@ -297,7 +298,7 @@ test("what the voice asks runs as the super-agent in a chat under the call, show
     "Tenés dos tareas vencidas. La más vieja es de septiembre.",
   );
   const asked = llm.calls.find((c) => String(c.messages.at(-1)?.content).includes("Pedido por voz"));
-  assert.match(String(asked?.messages.at(-1)?.content), /«¿Qué tengo vencido\?»/, "the owner's own words go along");
+  assert.match(String(asked?.messages.at(-1)?.content), /"¿Qué tengo vencido\?"/, "the owner's own words go along");
   calls.end(thread_id);
 });
 
@@ -311,12 +312,8 @@ test("an ask the agent hands to a teammate is told as handed on, and its result 
     (f) => told.push(f),
     () => {},
   );
-  calls.hear(thread_id, {
-    type: "ask",
-    n: 1,
-    task: "pedile a Scout que busque Agent UI",
-    heard: "que Scout busque Agent UI",
-  });
+  calls.hear(thread_id, { type: "heard", text: "que Scout busque Agent UI" });
+  calls.hear(thread_id, { type: "ask", n: 1, task: "pedile a Scout que busque Agent UI" });
   const sub = env.core.store.threads.children(thread_id)[0] ?? "";
   await waitFor(async () => told.length > 0, "what the agent says on handing it on");
   assert.deepEqual(told[0], {
@@ -379,8 +376,10 @@ test("any agent can be called: the call and what it asks are that agent's, worke
     (f) => told.push(f),
     () => {},
   );
-  calls.hear(thread_id, { type: "ask", n: 1, task: "check the invoices", heard: "check the invoices" });
-  calls.hear(thread_id, { type: "ask", n: 2, task: "list overdue payments", heard: "and overdue payments" });
+  calls.hear(thread_id, { type: "heard", text: "check the invoices" });
+  calls.hear(thread_id, { type: "ask", n: 1, task: "check the invoices" });
+  calls.hear(thread_id, { type: "heard", text: "and overdue payments" });
+  calls.hear(thread_id, { type: "ask", n: 2, task: "list overdue payments" });
   const subs = store.threads.children(thread_id).map((id) => store.threads.get(id));
   assert.equal(subs.length, 2, "two asks at once, each in its own chat under the call");
   for (const sub of subs) assert.deepEqual(sub?.agent_ids, [agent.id]);
@@ -471,7 +470,8 @@ test("a task only noted down settles the ask: nothing is coming back", async () 
     (f) => told.push(f),
     () => {},
   );
-  calls.hear(thread_id, { type: "ask", n: 1, task: "anotá llamar al dentista", heard: "anotá llamar al dentista" });
+  calls.hear(thread_id, { type: "heard", text: "anotá llamar al dentista" });
+  calls.hear(thread_id, { type: "ask", n: 1, task: "anotá llamar al dentista" });
   await waitFor(async () => told.length > 0, "the answer");
   assert.deepEqual(told[0], { type: "result", n: 1, state: "done", text: "Listo, lo anoté." });
   const card = env.core.store.messages
@@ -494,6 +494,7 @@ test("a quick request said by name is a short back-and-forth the core ends: the 
     store: env.core.store,
     bus: env.core.bus,
     admit: env.core.engine.admit,
+    respond: env.core.engine.respond,
     log: quiet,
     llm,
     models: () => ["fake/fake-1"],

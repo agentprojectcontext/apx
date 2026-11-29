@@ -27,17 +27,10 @@ const MAX_MESSAGES = 80;
 
 /** What the agent is told with every ask: the owner hears its answer read as is. */
 const ASK = {
-  es: (heard: string, task: string) =>
-    `Pedido por voz, en una llamada. Mis palabras, transcritas (pueden tener errores): «${heard}». La voz lo entendió como: ${task}. Respondé en una o dos frases cortas para decir en voz alta: sin listas, links ni formato.`,
-  en: (heard: string, task: string) =>
-    `Asked by voice, on a call. My words, transcribed (they may have errors): "${heard}". The voice took it as: ${task}. Answer in English in one or two short sentences to be said aloud: no lists, links or formatting.`,
-};
-/** A quick request said by name: the call may end before the answer, which then stays in this chat. */
-const ASK_QUICK = {
-  es: (heard: string, task: string) =>
-    `Pedido rápido por voz, manos libres (te llamé por tu nombre). Mis palabras, transcritas (pueden tener errores): «${heard}». La voz lo entendió como: ${task}. Hacelo y respondé en una o dos frases cortas para decir en voz alta.`,
-  en: (heard: string, task: string) =>
-    `A quick voice request, hands-free (I called you by name). My words, transcribed (they may have errors): "${heard}". The voice took it as: ${task}. Do it and answer in English in one or two short sentences to be said aloud.`,
+  es: (heard: string[]) =>
+    `Pedido por voz. Palabras recientes del dueño, en orden (transcripción, puede contener errores): ${JSON.stringify(heard)}. Usá sólo las palabras pertinentes a este pedido; no infieras preparación, permisos ni confirmaciones de una transcripción ambigua o del ruido. Si falta un dato necesario, preguntalo una vez con ask_owner (question, no action). Las aprobaciones obligatorias siguen en la app. Respondé en una o dos frases habladas: distinguí lo hecho, lo realmente programado y lo que no quedó programado; no prometas sin comprobar.`,
+  en: (heard: string[]) =>
+    `Voice request. Recent owner utterances, in order (transcribed and possibly inaccurate): ${JSON.stringify(heard)}. Use only words relevant to this request; do not infer readiness, permissions or confirmation from ambiguous transcription or noise. If a necessary fact is missing, ask once with ask_owner (question, not action). Required approvals remain in the app. Answer in one or two spoken sentences, distinguishing what happened, what was actually scheduled and what was not; do not promise unverified actions.`,
 };
 
 /** What the engine tells about the call (the rest of its frames go to the panel untouched). */
@@ -51,7 +44,9 @@ export type EngineEvent =
   /** The words of the line being spoken so far, as its audio plays. */
   | { type: "saying"; text: string }
   | { type: "turn_end" }
-  | { type: "ask"; n: number; task: string; heard?: string }
+  | { type: "ask"; n: number; task: string }
+  | { type: "question_read"; n: number; input: string }
+  | { type: "answer"; n: number; input: string; heard: string }
   | { type: "think"; id: number; messages: unknown }
   | { type: "think_stop"; id: number }
   /** The voice is up and listening. */
@@ -63,7 +58,14 @@ export type EngineEvent =
  */
 export type ToEngine =
   /** `working`: what the agent said on handing the ask on; its result comes later as another result. */
-  | { type: "result"; n: number; state: "done" | "failed" | "working"; text: string; by?: string }
+  | {
+      type: "result";
+      n: number;
+      state: "done" | "failed" | "working" | "question" | "app";
+      text: string;
+      by?: string;
+      input?: string;
+    }
   | { type: "thought"; id: number; text: string }
   | { type: "thought_end"; id: number; error?: string }
   /** Words the owner typed in the call's chat, answered aloud as if said. */
@@ -79,7 +81,9 @@ type Ask = {
   sub: string;
   message: string;
   started: number;
-  lang: "es" | "en";
+  input?: { id: string; spokenAt?: number };
+  askedByVoice?: boolean;
+  lastInput?: string;
 };
 type Live = {
   thread: string;
@@ -98,6 +102,11 @@ type Live = {
   send?: (f: ToEngine) => void;
   hangUp?: () => void;
   thinking: Map<number, AbortController>;
+  utterances: { text: string; at: number }[];
+  lastLineWasQuestion?: boolean;
+  speech: number;
+  dispatchedAt?: number;
+  lastAsk: number;
   /** A quick request's endings (DECISIONS.md#d-289). */
   quick?: QuickEnding;
   salutations?: { hello: string; bye: string; locale: VoiceLocale; helloSpoken: boolean; byeSpoken: boolean };
@@ -139,6 +148,7 @@ export function createCalls(deps: {
   store: Store;
   bus: Bus;
   admit: AdmitFn;
+  respond: (id: string, answer: { text: string }) => unknown;
   log: Log;
   llm: Llm;
   /** The models a call talks with, in order: the owner's pick, else their main model. */
@@ -191,26 +201,43 @@ export function createCalls(deps: {
     if (msg) store.messages.update({ ...msg, parts: add(msg.parts) });
   }
 
-  function ask(l: Live, n: number, task: string, heard: string | undefined) {
+  function hearWords(l: Live, text: string, whole = false) {
+    if (l.dispatchedAt === l.speech) l.utterances = [];
+    else if (whole) l.utterances.pop();
+    else if (!l.lastLineWasQuestion && !l.owner) l.utterances = [];
+    l.lastLineWasQuestion = false;
+    l.utterances.push({ text: text.slice(0, 4000), at: now() });
+    l.utterances = l.utterances.slice(-4);
+    l.speech++;
+  }
+
+  function ask(l: Live, n: number, task: string) {
+    if (!Number.isSafeInteger(n) || n <= l.lastAsk || typeof task !== "string" || !task.trim()) return;
+    if (l.dispatchedAt === l.speech) return;
+    const heard = l.utterances.filter((u) => now() - u.at <= THINK_MS * 1.5).map((u) => u.text);
+    const title = heard.at(-1)?.trim();
+    if (!title) return;
+    l.lastAsk = n;
+    l.dispatchedAt = l.speech;
     const agent = store.agents.get(l.agent);
     if (!agent) return;
     const sub = store.threads.create({
       kind: "agent",
-      title: task.slice(0, 80),
+      title: title.slice(0, 80),
       agent_ids: [agent.id],
       parent_id: l.thread,
     });
     store.threads.mergeContext(sub.id, { titled: true });
-    const text = (l.mode === "quick" ? ASK_QUICK : ASK)[l.lang](heard?.trim() || task, task);
+    const text = ASK[l.lang](heard);
     store.messages.add({ thread_id: sub.id, author: { kind: "user" }, parts: [{ type: "text", text }] });
     const message = voiceMessage(l);
     addPart(message, (parts) => [
       ...parts,
-      { type: "subthread", thread_id: sub.id, agent_id: agent.id, title: task.slice(0, 120), state: "working" },
+      { type: "subthread", thread_id: sub.id, agent_id: agent.id, title: title.slice(0, 120), state: "working" },
     ]);
     // The owner's own words, relayed by the voice: the agent's turn is the owner's, with its usual checks and model.
+    asks.set(sub.id, { n, call: l.thread, from: l, sub: sub.id, message, started: now() });
     deps.admit({ thread_id: sub.id, agent_id: agent.id, trigger: "user", origin: { kind: "user" }, text });
-    asks.set(sub.id, { n, call: l.thread, from: l, sub: sub.id, message, started: now(), lang: l.lang });
   }
 
   /**
@@ -229,9 +256,60 @@ export function createCalls(deps: {
     });
   }
 
+  function pendingInput(a: Ask, run: RunRecord) {
+    if (live !== a.from || run.agent_id !== live.agent || run.state !== "input-required") return;
+    const pending = store.inputs.pending(a.sub).filter((input) => input.run_id === run.id);
+    const card = pending[0];
+    if (pending.length !== 1 || !card || a.lastInput === card.id) return;
+    a.lastInput = card.id;
+    const question =
+      !a.askedByVoice && card.kind === "question" && !card.app_only && !card.tool && !card.approval && !card.multi;
+    if (question) a.askedByVoice = true;
+    a.input = question ? { id: card.id } : undefined;
+    const choices = card.options?.length
+      ? `${live.lang === "es" ? "Opciones" : "Choices"}: ${card.options.join(", ")}.`
+      : "";
+    live.send?.({
+      type: "result",
+      n: a.n,
+      state: question ? "question" : "app",
+      ...(question ? { input: card.id } : {}),
+      text: question
+        ? [card.prompt, choices].filter(Boolean).join(" ")
+        : live.lang === "es"
+          ? "Para seguir, revisá la tarjeta en el pedido de esta llamada."
+          : "To continue, open the card in this call's request.",
+    });
+  }
+
+  function voiceAnswer(l: Live, e: Extract<EngineEvent, { type: "question_read" | "answer" }>) {
+    const input = [...asks.values()].find((a) => a.from === l && a.n === e.n)?.input;
+    if (!input || e.input !== input.id) return;
+    const card = store.inputs.get(input.id);
+    if (card?.state !== "pending" || card.kind !== "question" || card.app_only || card.tool || card.approval) return;
+    if (e.type === "question_read") {
+      input.spokenAt ??= l.speech;
+      return;
+    }
+    const words = l.utterances.at(-1);
+    if (input.spokenAt === undefined || l.speech <= input.spokenAt || !words || l.dispatchedAt === l.speech) return;
+    if (now() - words.at > THINK_MS || typeof e.heard !== "string" || words.text.trim() !== e.heard.trim()) return;
+    try {
+      deps.respond(card.id, { text: words.text });
+      l.dispatchedAt = l.speech;
+      l.utterances = [];
+    } catch (err) {
+      log.warn({ err: err instanceof Error ? err.message : String(err) }, "voice question was not answered");
+    }
+  }
+
   function answered(run: RunRecord) {
     const a = asks.get(run.thread_id);
-    if (!a || !TERMINAL.has(run.state)) return;
+    if (!a) return;
+    if (!TERMINAL.has(run.state)) {
+      pendingInput(a, run);
+      return;
+    }
     const answer = answerOf(store, run)?.trim() ?? "";
     // The agent handed the work on (a task for a teammate, a delegation): what it says now is said, and the call keeps
     // listening to this chat, where the teammate's report wakes it with the result.
@@ -427,6 +505,9 @@ export function createCalls(deps: {
         mode: t.mode,
         device: t.device,
         thinking: new Map(),
+        utterances: [],
+        speech: 0,
+        lastAsk: 0,
         spoken: "",
       };
       if (t.mode === "quick") l.quick = quickEnding(l, t.locale, agent.name);
@@ -484,7 +565,7 @@ export function createCalls(deps: {
       if (l.quick) follow(l.quick, e);
       if (e.type === "ready") return;
       // A quick request that is ending asks its model nothing more.
-      if (e.type === "think" && l.quick?.over) return;
+      if ((e.type === "think" || e.type === "ask" || e.type === "answer") && l.quick?.over) return;
       const join = (a: string, b: string) => `${a} ${b}`.trim();
       if (e.type === "partial") {
         // The owner's words show in the chat as they speak, in their last message while the voice has not answered it;
@@ -507,6 +588,7 @@ export function createCalls(deps: {
         }
       } else if (e.type === "heard") {
         if (!e.text.trim()) return;
+        hearWords(l, e.text, e.whole);
         l.speaking = undefined;
         l.spoken = "";
         const last = l.owner && store.messages.get(l.owner.id) ? l.owner : undefined;
@@ -528,6 +610,7 @@ export function createCalls(deps: {
         const text = `${l.spoken} ${e.text}`.trim();
         setText(id, text);
         if (e.type === "said") {
+          l.lastLineWasQuestion = e.text.trimEnd().endsWith("?");
           const lines = l.salutations;
           if (lines && e.text.trim()) {
             for (const kind of ["hello", "bye"] as const) {
@@ -548,8 +631,10 @@ export function createCalls(deps: {
         l.speaking = undefined;
         l.spoken = "";
       } else if (e.type === "ask") {
-        ask(l, e.n, e.task, e.heard);
+        ask(l, e.n, e.task);
         l.quick?.tasks();
+      } else if (e.type === "question_read" || e.type === "answer") {
+        voiceAnswer(l, e);
       } else if (e.type === "think") {
         void think(l, e.id, e.messages);
       } else if (e.type === "think_stop") {
@@ -565,6 +650,7 @@ export function createCalls(deps: {
       l.spoken = "";
       l.owner = undefined;
       l.hearing = undefined;
+      hearWords(l, text);
       store.messages.add({ thread_id: thread, author: { kind: "user" }, parts: [{ type: "text", text }] });
       preview(thread, text);
       l.send({ type: "typed", text });

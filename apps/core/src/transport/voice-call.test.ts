@@ -92,6 +92,20 @@ test("only the private engine can report valid speech activity, never exposed as
   assert.ok(frames.every((f) => f.type !== "hearing"));
 });
 
+test("spoken question routing stays on the private voice link", async (t) => {
+  const { events, frames, panel, toEngine } = await callWhileLoading(t, {});
+  const read = { type: "question_read", n: 1, input: "input-1" };
+  const answer = { type: "answer", n: 1, input: "input-1", heard: "Prewash first." };
+  panel.send(JSON.stringify(read));
+  panel.send(JSON.stringify(answer));
+  toEngine?.send(JSON.stringify(read));
+  toEngine?.send(JSON.stringify(answer));
+  toEngine?.send(JSON.stringify({ type: "state", state: "listening" }));
+  await waitFor(() => frames.some((f) => f.type === "state"), "private frames to cross the socket");
+  assert.deepEqual(events, [{ type: "ready" }, read, answer]);
+  assert.ok(frames.every((f) => f.type !== "question_read" && f.type !== "answer"));
+});
+
 test("what the owner says while the call loads is never heard: the call begins with its greeting", async (t) => {
   const { heard } = await callWhileLoading(t, {});
   await waitFor(() => heard.length > 0, "the voice to hear the owner");
