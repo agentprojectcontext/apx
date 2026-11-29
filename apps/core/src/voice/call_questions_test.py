@@ -69,6 +69,19 @@ class SpokenQuestions(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.call.question, (1, "card-1"))
         self.call.say.assert_awaited_once()
 
+    async def test_a_spoken_choice_is_not_discarded_as_echo_of_the_question(self):
+        self.call.hinted = Mock(return_value=False)
+        self.call.said = deque([(set("prewash or automatic".split()), time.monotonic())])
+        self.call.question = (1, "card-1")
+        self.call.carry = ""
+        self.call.history = [{"role": "assistant", "content": "Prewash or Automatic?"}]
+        self.call.reply = AsyncMock()
+        choice = concurrent.futures.Future()
+        choice.set_result(("Prewash",))
+        await self.call.answer([choice])
+        self.call.send.assert_any_await({"type": "heard", "text": "Prewash"})
+        self.call.reply.assert_awaited_once_with("Prewash", "Prewash")
+
     async def test_the_microphones_echo_is_not_an_owner_answer(self):
         self.call.hinted = Mock(return_value=False)
         self.call.said = deque([(set("which program first".split()), time.monotonic())])
