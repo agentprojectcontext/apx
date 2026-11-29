@@ -4,7 +4,7 @@ import concurrent.futures
 import time
 import unittest
 from collections import deque
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 from call_words import without_loop
 
@@ -24,7 +24,7 @@ with patch.dict("sys.modules", {
     "fastapi.responses": Mock(),
     "numpy": Mock(),
     "uvicorn": Mock(),
-    "speech": Mock(FRAME=512, SR_IN=16000, SR_OUT=24000, Speech=object),
+    "speech": Mock(FRAME=512, SR_IN=16000, SR_OUT=24000, Speech=MagicMock()),
 }):
     from engine import Call
 
@@ -84,6 +84,20 @@ class SpokenQuestions(unittest.IsolatedAsyncioTestCase):
         await self.call.answer([choice])
         self.call.send.assert_any_await({"type": "heard", "text": "Prewash"})
         self.call.reply.assert_awaited_once_with("Prewash", "Prewash")
+
+    async def test_a_short_acknowledgement_answers_the_pending_question_without_becoming_a_cancel(self):
+        self.call.hinted = Mock(return_value=False)
+        self.call.said = deque()
+        self.call.question = (1, "card-1")
+        self.call.carry = ""
+        self.call.history = [{"role": "assistant", "content": "Is the fictitious step ready?"}]
+        self.call.reply = AsyncMock()
+        choice = concurrent.futures.Future()
+        choice.set_result(("Done.",))
+        await self.call.answer([choice])
+        self.call.send.assert_any_await({"type": "heard", "text": "Done."})
+        self.call.reply.assert_awaited_once_with("Done.", "Done.")
+        self.assertEqual(self.call.question, (1, "card-1"))
 
     async def test_the_microphones_echo_is_not_an_owner_answer(self):
         self.call.hinted = Mock(return_value=False)
