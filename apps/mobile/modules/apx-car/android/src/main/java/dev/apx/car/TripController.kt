@@ -30,8 +30,10 @@ object TripController {
     val prefs = CarPrefs(app)
     val next = change(sources)
     val changed = next != sources
+    val disconnected = sources.car && !next.car
     sources = next
     if (!prefs.active) {
+      CarGreeting.stop()
       if (prefs.tripActive) end(app)
       if (changed) publishStatus(app)
       return
@@ -46,6 +48,7 @@ object TripController {
         }
       }
     }
+    CarGreeting.update(app, disconnected)
     if (changed) publishStatus(app)
   }
 
@@ -63,6 +66,7 @@ object TripController {
     val prefs = CarPrefs(context)
     val id = prefs.tripId
     prefs.endTrip()
+    CarGreeting.stop()
     TripLocationService.stop(context)
     CarNotifications.cancelAll(context)
     CarAlertStore.clear()
@@ -119,6 +123,7 @@ object TripController {
     val app = context.applicationContext
     val prefs = CarPrefs(app)
     if (url.isBlank() || token.isBlank()) {
+      CarGreeting.stop()
       if (prefs.tripActive) {
         // The key is gone with the pairing: end locally only.
         prefs.endTrip()
@@ -134,6 +139,7 @@ object TripController {
     prefs.configure(url, token, enabled, lang, agentName)
     CarNotifications.ensureChannels(app)
     if (!enabled) {
+      CarGreeting.stop()
       sources = sources.copy(test = false)
       if (prefs.tripActive) end(app)
       publishStatus(app)
@@ -142,7 +148,7 @@ object TripController {
     // Sources are only known once the listener has read what is on screen; deciding before that would end a real
     // trip right after the app restarts. Without the listener's access nothing can end a trip but this.
     if (ApxCarListener.connected) ApxCarListener.refreshNow()
-    else if (!listenerGranted(app)) update(app, { it.copy(auto = false, maps = false) })
+    else if (!listenerGranted(app)) update(app, { it.withoutListener() })
     resume(app)
     publishStatus(app)
   }

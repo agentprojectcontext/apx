@@ -60,6 +60,17 @@ starts sharing that phone's location. The super-agent may turn a phone off throu
 
 ## Trips
 
+- Android Auto connection does not require a Maps route or an available errand. `TripController` starts the existing
+  location service immediately; its privacy validation still precedes the first location request. The 2.18.2 APK
+  adds an independent connection greeting through Android's installed offline TTS voice, not `calls.start` or a
+  model request. Playback waits until the location service has entered foreground, before requesting audio focus;
+  waiting does not consume the greeting. Voices marked as not installed are excluded, even if they need no network
+  after installation. Listener loss invalidates its notification/connection signals while preserving an independent
+  car-app session or manual trip. `CarGreetingFlow` claims the trip before asynchronous audio starts, persists that claim across
+  service/app reconstruction, and resets it on an observed disconnection so reconnecting during a Maps trip can
+  greet again. Disconnecting, disabling, unpairing or revoking stops playback. Missing offline speech or refused
+  audio focus skips the greeting; an independent twelve-second deadline releases speech/focus resources. The
+  greeting never claims that location sharing is already authorized or that the core has received a point.
 - A trip starts when the phone reports an Android Auto session or a Maps route (**v1**: the trip ends only when both
   are down; a route that ends while the car is connected keeps the trip). `car.trip_start` is idempotent per
   `trip_id` (a UUID made by the phone).

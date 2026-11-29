@@ -64,7 +64,7 @@ class ApxCarSession : Session(), DefaultLifecycleObserver {
     // also means the car is connected, even when the listener missed it (an update mid-drive).
     val app = carContext.applicationContext
     ApxCarListener.rebindIfNeeded(app)
-    if (CarPrefs(app).active) TripController.update(app, { it.copy(carLink = true) })
+    if (CarPrefs(app).active) TripController.update(app, { it.copy(carApp = true) })
     TripController.resume(app)
     return TripScreen(carContext)
   }
@@ -77,7 +77,7 @@ class ApxCarSession : Session(), DefaultLifecycleObserver {
     CarAlertStore.removeListener(onAlerts)
     CarNav.detach(carContext)
     val app = carContext.applicationContext
-    if (CarPrefs(app).active) TripController.update(app, { it.copy(carLink = false) })
+    if (CarPrefs(app).active) TripController.update(app, { it.copy(carApp = false) })
   }
 
   /** A new offer while the car app is open: a car alert with its two main answers (car API 5 and later). */

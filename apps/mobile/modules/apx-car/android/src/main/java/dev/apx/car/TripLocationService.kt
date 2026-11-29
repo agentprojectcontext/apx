@@ -111,6 +111,7 @@ class TripLocationService : Service() {
       prefs.setError(null)
     }
     running = true
+    CarGreeting.update(this)
     if (!listening) startTrip()
     TripController.publishStatus(this)
     // A low-memory kill does not end a drive; the listener does.
@@ -143,6 +144,7 @@ class TripLocationService : Service() {
     }
     listening = false
     running = false
+    CarGreeting.stop()
     super.onDestroy()
   }
 

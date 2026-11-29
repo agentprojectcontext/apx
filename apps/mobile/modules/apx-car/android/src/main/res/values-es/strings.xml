@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="apx_car_listener_label">Modo auto de APX</string>
+    <string name="apx_car_connection_greeting">¡Buen viaje! Yo pongo la compañía; vos, el volante.</string>
 
     <string name="apx_car_trip_channel">Viaje en curso</string>
     <string name="apx_car_trip_channel_description">Se muestra mientras APX sigue un viaje para avisarte de recados en el camino.</string>

@@ -38,6 +38,8 @@ class CarPrefs(context: Context) {
   val tripStartedAt: String get() = prefs.getString("trip_started_at", "").orEmpty()
   val tripDestination: String get() = prefs.getString("trip_destination", "").orEmpty()
   val tripActive: Boolean get() = tripId.isNotEmpty()
+  val greetedTrip: String get() = prefs.getString("greeted_trip", "").orEmpty()
+  fun setGreetedTrip(id: String) { prefs.edit().putString("greeted_trip", id).apply() }
 
   val lastSentAt: String get() = prefs.getString("last_sent_at", "").orEmpty()
   val lastError: String get() = prefs.getString("last_error", "").orEmpty()

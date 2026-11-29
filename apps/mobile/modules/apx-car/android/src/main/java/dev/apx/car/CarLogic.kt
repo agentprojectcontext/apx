@@ -129,9 +129,12 @@ data class TripSources(
   val carLink: Boolean = false,
   val maps: Boolean = false,
   val test: Boolean = false,
+  val carApp: Boolean = false,
 ) {
-  val any: Boolean get() = auto || carLink || maps || test
-  val car: Boolean get() = auto || carLink
+  val any: Boolean get() = car || maps || test
+  val car: Boolean get() = auto || carLink || carApp
+
+  fun withoutListener(): TripSources = copy(auto = false, carLink = false, maps = false)
 
   /** CarTripSource for a new trip. */
   val source: String get() = when {

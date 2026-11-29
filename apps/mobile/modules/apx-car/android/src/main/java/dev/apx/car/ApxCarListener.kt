@@ -24,7 +24,7 @@ class ApxCarListener : NotificationListenerService() {
   private var carConnection: CarConnection? = null
   private val carObserver = Observer<Int> { type ->
     val projecting = type == CarConnection.CONNECTION_TYPE_PROJECTION
-    if (CarPrefs(this).active) TripController.update(this, { it.copy(carLink = projecting) })
+    if (instance === this && CarPrefs(this).active) TripController.update(this, { it.copy(carLink = projecting) })
   }
 
   override fun onListenerConnected() {
@@ -50,7 +50,10 @@ class ApxCarListener : NotificationListenerService() {
   }
 
   private fun stopWatching() {
-    if (instance === this) instance = null
+    if (instance === this) {
+      instance = null
+      TripController.update(this, { it.withoutListener() })
+    }
     main.removeCallbacksAndMessages(null)
     carConnection?.type?.removeObserver(carObserver)
     carConnection = null

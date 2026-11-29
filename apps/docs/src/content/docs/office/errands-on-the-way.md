@@ -45,6 +45,12 @@ An item sold in several kinds of shop gets them all, best first: batteries are *
 
 ## While you drive
 
+With the updated 2.18.2 APK, connecting Android Auto starts the trip without a Maps route or a pending errand.
+APX also attempts a short greeting in your app language, using an installed offline Android speech voice. It does
+not open the microphone, start a call or save a chat. The greeting does not mean your location has reached APX:
+sharing starts only after the phone checks your current permission with APX. If speech is unavailable or another
+call has the audio, the greeting is skipped without stopping the trip. Check the car's audio volume while parked.
+
 When a place for an errand is ahead of you, close enough, APX offers it once for that errand and that trip:
 
 | Answer | What happens |
