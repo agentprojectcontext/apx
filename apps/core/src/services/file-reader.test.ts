@@ -229,6 +229,29 @@ test("deadline and cancellation cut stuck reads without releasing an unreaped re
   }
 });
 
+test("file_read refuses Git metadata, including aliases when links are available", async () => {
+  const source = process.platform === "win32" ? ".git/config" : "alias.txt";
+  const env = await startCore({
+    llm: scriptedLlm((req, { afterTool }) =>
+      afterTool ? say(String(req.messages.at(-1)?.content)) : callTool("read", "file_read", { path: source }),
+    ),
+  });
+  try {
+    const base = path.join(env.home, "work");
+    fs.mkdirSync(path.join(base, ".git"), { recursive: true });
+    fs.writeFileSync(path.join(base, ".git", "config"), "private repository configuration");
+    if (process.platform !== "win32") fs.symlinkSync(path.join(".git", "config"), path.join(base, "alias.txt"));
+    const thread = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
+    await env.client.call("threads.send", { thread: thread.id, text: "read" });
+    const result = JSON.stringify((await env.settle(thread.id)).messages);
+    assert.match(result, /git folder is off limits/);
+    assert.doesNotMatch(result, /private repository configuration/);
+  } finally {
+    await env.core.close();
+    await env.cleanup();
+  }
+});
+
 test("file_read discards a snapshot if its folder scope changes while the child is reading", async () => {
   const timers = manualTimers();
   const children: ChildProcess[] = [];

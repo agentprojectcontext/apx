@@ -174,7 +174,8 @@ export function fileTools(store: Store, home: string, options: FileReaderOptions
     }
     const r = await reader.policy(accessPolicy(store, home, thread, a.path, { cwd: a.cwd, bind: true }));
     if ("refused" in r) return r;
-    if (inGitFolder(r.at)) return { refused: "the .git folder is off limits: use git through shell" };
+    if (inGitFolder(r.at) || (r.binding && inGitFolder(r.binding.path)))
+      return { refused: "the .git folder is off limits: use git through shell" };
     return r;
   };
   /**
