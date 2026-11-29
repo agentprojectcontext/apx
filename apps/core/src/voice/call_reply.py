@@ -16,6 +16,23 @@ def greeting_audio(q, speech):
     return out
 
 
+async def play_greeting(call, audio):
+    """Balance the opening speaking turn even when the microphone interrupts it."""
+    turn, line = call.reply_task, call.greeting
+    if line:
+        call.history.append({"role": "assistant", "content": line})
+    if call.greeted or not line or not audio:
+        await call.send({"type": "state", "state": "listening"})
+        return
+    await call.send({"type": "state", "state": "speaking"})
+    try:
+        await call.say(line, audio)
+    finally:
+        call.turn_end()
+    if call.reply_task is turn and not call.closing and not call.ending:
+        await call.send({"type": "state", "state": "listening"})
+
+
 async def sentences(stream):
     """The reply sentence by sentence; a sentence holding an unclosed tag waits for its end."""
     buf = ""

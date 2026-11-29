@@ -50,7 +50,7 @@ from fastapi.responses import JSONResponse, Response  # noqa: E402
 import speech as parts  # noqa: E402
 from speech import FRAME, SR_IN, SR_OUT, Speech  # noqa: E402
 from hearing import Hearing  # noqa: E402
-from call_reply import ends_call, sentences, greeting_audio as prepare_greeting  # noqa: E402
+from call_reply import ends_call, sentences, play_greeting, greeting_audio as prepare_greeting  # noqa: E402
 from playback_echo import PlaybackEcho, residual_voice  # noqa: E402
 
 if os.environ.get("VOICE_SERVICES") == "1":
@@ -354,18 +354,7 @@ class Call:
             q.put_nowait(("end", f.get("error") or "") if f["type"] == "thought_end" else ("text", f.get("text", "")))
 
     async def greet(self, audio):
-        turn = self.reply_task
-        line = self.greeting
-        if line:
-            self.history.append({"role": "assistant", "content": line})
-        if self.greeted or not line or not audio:  # the device said it already: what was said meanwhile is heard next
-            await self.send({"type": "state", "state": "listening"})
-            return
-        await self.send({"type": "state", "state": "speaking"})
-        await self.say(line, audio)  # made while the call loaded: it plays as soon as the call is answered
-        self.turn_end()
-        if self.reply_task is turn and not self.closing and not self.ending:
-            await self.send({"type": "state", "state": "listening"})
+        await play_greeting(self, audio)
 
     async def reply(self, text, heard):
         self.history.append({"role": "user", "content": f"{text}\n{self.note()}"})

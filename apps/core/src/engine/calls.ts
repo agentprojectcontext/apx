@@ -698,7 +698,7 @@ export function createCalls(deps: {
     /** What the owner typed in the live call's chat: written as theirs and answered aloud. False when not live. */
     typed(thread: string, text: string): boolean {
       const l = live;
-      if (!l || l.thread !== thread || !l.send) return false;
+      if (!l || l.thread !== thread || !l.send || l.quick?.over) return false;
       if (!text.trim()) return false;
       keepDraft(l);
       l.speaking = undefined;

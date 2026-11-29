@@ -122,6 +122,9 @@ test("an idle wake ignores a final transcription during its closing grace", () =
   assert.equal(calls.status().live, call.thread, "the closing grace is still active");
   calls.hear(call.thread, { type: "partial", text: "late provisional words" });
   calls.hear(call.thread, { type: "heard", text: "late final words" });
+  const beforeTyped = [...sent];
+  assert.equal(calls.typed(call.thread, "late typed words"), false, "closing cannot accept a written request either");
+  assert.deepEqual(sent, beforeTyped, "nothing is sent to the closing speech socket");
   assert.equal(env.core.store.threads.get(call.thread), undefined);
   assert.deepEqual(env.core.store.messages.list(call.thread), []);
   calls.end(call.thread);
@@ -153,6 +156,33 @@ test("speech preparation and gaps between sentences are not idle time", () => {
   assert.deepEqual(sent, []);
   timers.tick(1);
   assert.ok(sent.some((frame) => (frame as { type: string }).type === "end"));
+  calls.end(call.thread);
+});
+
+test("an interrupted greeting followed by a discarded acknowledgement still closes on idle", () => {
+  const timers = manualTimers();
+  const calls = coordinator(timers);
+  const call = calls.redeem(calls.start({ voice: "female", locale: "en-US", mode: "quick" }).ticket);
+  const sent: unknown[] = [];
+  calls.attach(
+    call.thread,
+    (frame) => sent.push(frame),
+    () => {},
+  );
+  calls.hear(call.thread, { type: "ready" });
+  calls.hear(call.thread, { type: "state", state: "speaking" });
+  timers.tick(QUICK_IDLE_MS * 2);
+  assert.deepEqual(sent, [], "the greeting is still playing");
+  calls.hear(call.thread, { type: "state", state: "transcribing" });
+  calls.hear(call.thread, { type: "turn_end" });
+  calls.hear(call.thread, { type: "heard", text: "ok", accepted: false });
+  calls.hear(call.thread, { type: "state", state: "listening" });
+  timers.tick(QUICK_IDLE_MS - 1);
+  assert.deepEqual(sent, []);
+  timers.tick(1);
+  assert.ok(sent.some((frame) => (frame as { type: string }).type === "end"));
+  assert.equal(env.core.store.threads.get(call.thread), undefined);
+  assert.deepEqual(env.core.store.messages.list(call.thread), []);
   calls.end(call.thread);
 });
 

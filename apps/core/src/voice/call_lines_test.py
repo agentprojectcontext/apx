@@ -70,6 +70,27 @@ class CallLines(unittest.IsolatedAsyncioTestCase):
         self.assertIn({"type": "heard", "text": "ok", "accepted": False}, frames)
         call.reply.assert_not_awaited()
 
+    async def test_canceling_a_greeting_finishes_its_speaking_turn(self):
+        call = self.call(mode="quick")
+        started = asyncio.Event()
+        async def speaking(*_):
+            started.set()
+            await asyncio.Future()
+        call.say = speaking
+        task = asyncio.create_task(call.greet([b"audio"]))
+        await asyncio.wait_for(started.wait(), 5)
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        call.turn_end.assert_called_once_with()
+        self.assertEqual(call.send.await_args_list[-1].args[0], {"type": "state", "state": "speaking"})
+        call.reply = AsyncMock()
+        words = concurrent.futures.Future()
+        words.set_result(("ok", None))
+        await call.answer([words])
+        call.reply.assert_not_awaited()
+        self.assertEqual(call.send.await_args_list[-1].args[0], {"type": "state", "state": "listening"})
+
     async def test_greeting_and_task_results_return_to_listening(self):
         call = self.call()
         await call.greet([b"audio"])
