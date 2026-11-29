@@ -43,15 +43,18 @@ object CarAnswers {
   }
 
   /** Opens Google Maps on the phone (falls back to whatever opens the link). */
-  fun openMaps(context: Context, url: String) {
+  fun openMaps(context: Context, url: String): Boolean {
     val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    try {
+    return try {
       context.startActivity(Intent(view).setPackage(MapsDetector.PACKAGE))
+      true
     } catch (_: Exception) {
       try {
         context.startActivity(view)
+        true
       } catch (error: Exception) {
         Log.w(TAG, "could not open the route: ${error.javaClass.simpleName}")
+        false
       }
     }
   }

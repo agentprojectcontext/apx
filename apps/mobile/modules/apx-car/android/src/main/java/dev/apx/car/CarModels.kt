@@ -68,7 +68,7 @@ data class CarAlert(
 
   fun urlFor(action: String): String? = when (action) {
     CarActions.NAVIGATE -> navigateUrl.ifBlank { null }
-    CarActions.ADD_STOP -> addStopUrl ?: navigateUrl.ifBlank { null }
+    CarActions.ADD_STOP -> addStopUrl?.ifBlank { null }
     else -> null
   }
 }

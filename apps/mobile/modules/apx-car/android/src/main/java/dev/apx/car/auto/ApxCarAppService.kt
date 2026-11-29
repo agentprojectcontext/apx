@@ -26,6 +26,7 @@ import dev.apx.car.CarAlertStore
 import dev.apx.car.CarAnswers
 import dev.apx.car.CarNotifications
 import dev.apx.car.CarPlace
+import dev.apx.car.CarRoutes
 import dev.apx.car.R
 import dev.apx.car.TripController
 import dev.apx.car.carString
@@ -114,8 +115,16 @@ object CarNav {
   /** Answer first, then navigate: handing the screen away is where an answer gets lost. */
   fun answer(context: CarContext, alert: CarAlert, action: String) {
     CarAnswers.answer(context, alert, action)
-    if (CarActions.opensRoute(action)) navigate(context, alert.place, alert.errand)
-    else androidx.car.app.CarToast.makeText(context, CarNotifications.ackLabel(context, action), androidx.car.app.CarToast.LENGTH_SHORT).show()
+    if (CarActions.opensRoute(action)) {
+      val opened = CarRoutes.open(
+        action, alert.urlFor(action),
+        car = { navigate(context, alert.place, alert.errand, showError = false) },
+        maps = { CarAnswers.openMaps(context, it) },
+      )
+      if (!opened) androidx.car.app.CarToast.makeText(
+        context, context.carString(R.string.apx_car_navigate_failed), androidx.car.app.CarToast.LENGTH_SHORT,
+      ).show()
+    } else androidx.car.app.CarToast.makeText(context, CarNotifications.ackLabel(context, action), androidx.car.app.CarToast.LENGTH_SHORT).show()
   }
 
   /** From outside a car screen (a voice reply): navigates if a car session is open. */
@@ -125,7 +134,7 @@ object CarNav {
     return true
   }
 
-  fun navigate(context: CarContext, place: CarPlace?, label: String): Boolean {
+  fun navigate(context: CarContext, place: CarPlace?, label: String, showError: Boolean = true): Boolean {
     val uri = if (place != null) {
       val name = Uri.encode(place.name.ifBlank { label })
       Uri.parse("geo:${place.lat},${place.lon}?q=${place.lat},${place.lon}($name)")
@@ -137,7 +146,7 @@ object CarNav {
       true
     } catch (error: RuntimeException) {
       Log.w("ApxCar", "car navigation refused: ${error.javaClass.simpleName}")
-      androidx.car.app.CarToast.makeText(
+      if (showError) androidx.car.app.CarToast.makeText(
         context,
         context.carString(R.string.apx_car_navigate_failed),
         androidx.car.app.CarToast.LENGTH_SHORT,

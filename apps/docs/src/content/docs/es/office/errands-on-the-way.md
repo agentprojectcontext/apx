@@ -51,12 +51,16 @@ Cuando adelante tuyo, lo bastante cerca, hay un lugar para un recado, APX te lo 
 | Respuesta | Qué pasa |
 |---|---|
 | **Voy** | Google Maps te lleva. |
-| **Sumar parada** | Maps lo agrega en el camino a donde vas. |
+| **Sumar parada** | Abre la ruta completa de Maps, conservando tu destino y agregando el lugar en el camino. |
 | **Otro lugar** | APX busca el siguiente para el mismo recado y no te vuelve a ofrecer este en el viaje. |
 | **Más tarde** | Espera un rato (15 minutos o 3 km) y te lo vuelve a ofrecer. |
 | **No en este viaje** | Ese recado espera al próximo viaje. |
 | **No me avises más** | No hay más avisos hasta que el auto se vuelva a conectar. |
 | **Ya lo hice** | El recado se cierra. |
+
+Para sumar una parada, APX necesita conocer el destino. Le pasa esa ruta completa a Maps en el teléfono, en lugar de
+reemplazarla por una que termine en el recado. Si falta la ruta completa, APX no convierte esta acción en **Voy**.
+Maps y Android Auto controlan si la ruta aparece en la pantalla del auto; comprobala con el auto detenido.
 
 En el auto, la app de APX muestra un mapa con los avisos y tus recados abiertos al costado, cada uno con un pin, la distancia y el lugar, y un botón para hablar con tu superagente. Un recado que todavía no tiene lugar busca uno donde estás cuando lo abrís.
 

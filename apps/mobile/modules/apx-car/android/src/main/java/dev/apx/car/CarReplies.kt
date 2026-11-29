@@ -16,9 +16,11 @@ object CarReplies {
         CarConversation.postFromApx(context, words, CarConversation.Topic.ALERT)
       }
       if (CarActions.opensRoute(action)) {
-        // On the car, the car app hands the route to the car's navigation; without it, the phone opens Maps (Android
-        // may refuse that from the background: the answer is recorded either way).
-        if (!CarNav.navigateInCar(alert.place, alert.errand)) alert.urlFor(action)?.let { CarAnswers.openMaps(context, it) }
+        CarRoutes.open(
+          action, alert.urlFor(action),
+          car = { CarNav.navigateInCar(alert.place, alert.errand) },
+          maps = { CarAnswers.openMaps(context, it) },
+        )
       }
       return
     }
