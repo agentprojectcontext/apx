@@ -50,7 +50,7 @@ When a place for an errand is ahead of you, close enough, APX offers it once for
 | Answer | What happens |
 |---|---|
 | **Go** | Google Maps takes you there. |
-| **Add as a stop** | Opens the complete Maps route, keeping your destination and adding the place along the way. |
+| **Add as a stop** | Tries to open the complete Maps route, keeping your destination and adding the place along the way. |
 | **Another place** | APX looks for the next one for the same errand and never offers this one again on this trip. |
 | **Later** | It waits a while (15 minutes or 3 km) and offers it again. |
 | **Not this trip** | That errand waits until the next drive. |
@@ -58,7 +58,9 @@ When a place for an errand is ahead of you, close enough, APX offers it once for
 | **Done** | The errand is closed. |
 
 Adding a stop needs a known destination. APX hands that complete route to Maps on the phone, rather than replacing
-it with a route ending at the errand. If the complete route is missing, APX does not turn this action into **Go**.
+it with a route ending at the errand. It waits for APX to confirm the current route, so a pending offer does not
+restore an earlier destination. If that confirmation or the complete route is missing, APX does not open the old
+route or turn this action into **Go**. If no app accepts the route, APX tells you it could not open it.
 Maps and Android Auto control whether the route appears on the car's screen; check it while parked.
 
 On the car, the APX app shows a map with the offers and your open errands beside it, each with a pin, its distance and its place, and a button to talk to your super-agent. An errand with no place yet looks for one where you are when you open it.

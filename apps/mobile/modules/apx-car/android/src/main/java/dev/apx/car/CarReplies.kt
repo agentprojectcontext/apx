@@ -11,17 +11,18 @@ object CarReplies {
     val alert = CarAlertStore.latest()
     val action = VoiceReply.actionFor(text)
     if (CarConversation.topic == CarConversation.Topic.ALERT && alert != null && action != null && action in alert.actions) {
-      CarAnswers.answer(context, alert, action) { recorded ->
-        val words = if (recorded) CarNotifications.ackLabel(context, action) else context.carString(R.string.apx_car_ack_failed)
-        CarConversation.postFromApx(context, words, CarConversation.Topic.ALERT)
-      }
-      if (CarActions.opensRoute(action)) {
-        CarRoutes.open(
-          action, alert.urlFor(action),
-          car = { CarNav.navigateInCar(alert.place, alert.errand) },
+      CarAnswerFlow.answer(
+        alert, action,
+        record = { CarAnswers.answer(context, alert, action, it) },
+        open = { latest -> CarRoutes.open(
+          action, latest.urlFor(action),
+          car = { CarNav.navigateInCar(latest.place, latest.errand) },
           maps = { CarAnswers.openMaps(context, it) },
-        )
-      }
+        ) },
+        done = { outcome ->
+          CarConversation.postFromApx(context, CarNotifications.ackLabel(context, action, outcome), CarConversation.Topic.ALERT)
+        },
+      )
       return
     }
     AgentChat.ask(context, text)

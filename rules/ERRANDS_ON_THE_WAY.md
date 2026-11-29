@@ -128,8 +128,11 @@ starts sharing that phone's location. The super-agent may turn a phone off throu
   with their best place, and a "Hablar con Roby" row. An offer opens a screen with its answers. `navigate` uses the
   car host's single-place navigation intent, with the phone link as fallback. `add_stop` must bypass that single-place
   intent and open the complete Maps URL on the phone, preserving its final destination and waypoints. A missing stop
-  URL never falls back to `navigate`; an accepted open request does not prove visible guidance on the car. Open a
-  pending offer in the car app to see its answers. The current
+  URL never falls back to `navigate`; an accepted open request does not prove visible guidance on the car. Navigation
+  consumers use the refreshed `car.answer` offer, not the pending notification's snapshot. A failed or timed-out
+  `add_stop` answer cannot open that cached route. Spoken replies report a refused navigation handoff separately
+  from a failed recording; car-host navigation runs on the main thread and returns its actual acceptance result.
+  Open a pending offer in the car app to see its answers. The current
   `PlaceListMapTemplate` does not support a transient car alert: Android Auto cancels alerts outside a compatible
   navigation template ([`AppManager.showAlert`](https://developer.android.com/reference/androidx/car/app/AppManager#showAlert(androidx.car.app.model.Alert))).
   Calling `showAlert` without an exception does not prove the host displayed it.

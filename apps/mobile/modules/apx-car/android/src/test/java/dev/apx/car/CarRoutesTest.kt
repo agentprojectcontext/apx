@@ -60,6 +60,25 @@ class CarRoutesTest {
     ))
   }
 
+  @Test fun notificationNavigationUsesTheLatestDestination() {
+    val old = "https://www.google.com/maps/dir/?api=1&destination=30,40&waypoints=10,20"
+    val fresh = "https://www.google.com/maps/dir/?api=1&destination=50,60&waypoints=10,20"
+    assertEquals(fresh, CarRoutes.answeredUrl(CarActions.ADD_STOP, old, offer(fresh)))
+  }
+
+  @Test fun aTimedOutNotificationAnswerCannotOpenItsCachedStopRoute() {
+    assertNull(CarRoutes.answeredUrl(CarActions.ADD_STOP, offer("https://www.google.com/maps/dir/?api=1&destination=30,40").addStopUrl, null))
+  }
+
+  @Test fun aRemovedDestinationCannotRestoreTheNotificationSnapshot() {
+    assertNull(CarRoutes.answeredUrl(CarActions.ADD_STOP, offer("https://www.google.com/maps/dir/?api=1&destination=30,40").addStopUrl, offer(null)))
+  }
+
+  @Test fun goingNowStillWorksFromANotificationWithoutARecordedAnswer() {
+    val route = offer(null).navigateUrl
+    assertEquals(route, CarRoutes.answeredUrl(CarActions.NAVIGATE, route, null))
+  }
+
   @Test fun nonNavigationAnswersNeverOpenARoute() {
     assertFalse(CarRoutes.open(
       CarActions.SKIP, offer(null).navigateUrl,

@@ -111,14 +111,18 @@ object CarNotifications {
     },
   )
 
-  fun ackLabel(context: Context, action: String): String = context.carString(
-    when (action) {
-      CarActions.NAVIGATE, CarActions.ADD_STOP -> R.string.apx_car_ack_navigate
-      CarActions.NEXT -> R.string.apx_car_ack_next
-      CarActions.LATER -> R.string.apx_car_ack_later
-      CarActions.SKIP -> R.string.apx_car_ack_skip
-      CarActions.SILENCE -> R.string.apx_car_ack_silence
-      else -> R.string.apx_car_ack_done
+  fun ackLabel(context: Context, action: String, outcome: CarAnswerOutcome = CarAnswerOutcome.RECORDED): String = context.carString(
+    when {
+      outcome == CarAnswerOutcome.NOT_RECORDED -> R.string.apx_car_ack_failed
+      outcome == CarAnswerOutcome.ROUTE_FAILED -> R.string.apx_car_navigate_failed
+      else -> when (action) {
+        CarActions.NAVIGATE, CarActions.ADD_STOP -> R.string.apx_car_ack_navigate
+        CarActions.NEXT -> R.string.apx_car_ack_next
+        CarActions.LATER -> R.string.apx_car_ack_later
+        CarActions.SKIP -> R.string.apx_car_ack_skip
+        CarActions.SILENCE -> R.string.apx_car_ack_silence
+        else -> R.string.apx_car_ack_done
+      }
     },
   )
 

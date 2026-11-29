@@ -1,6 +1,12 @@
 package dev.apx.car
 
 object CarRoutes {
+  fun answeredUrl(action: String, original: String?, latest: CarAlert?): String? {
+    if (latest != null) return latest.urlFor(action)
+    if (action == CarActions.ADD_STOP) return null
+    return original?.takeIf { it.isNotBlank() }
+  }
+
   fun open(
     action: String,
     url: String?,

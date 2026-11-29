@@ -19,6 +19,8 @@ import androidx.car.app.versioning.CarAppApiLevels
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import dev.apx.car.CarActions
+import dev.apx.car.CarAnswerFlow
+import dev.apx.car.CarAnswerOutcome
 import dev.apx.car.CarAlert
 import dev.apx.car.CarPrefs
 import dev.apx.car.ApxCarListener
@@ -114,24 +116,28 @@ object CarNav {
 
   /** Answer first, then navigate: handing the screen away is where an answer gets lost. */
   fun answer(context: CarContext, alert: CarAlert, action: String) {
-    CarAnswers.answer(context, alert, action)
-    if (CarActions.opensRoute(action)) {
-      val opened = CarRoutes.open(
-        action, alert.urlFor(action),
-        car = { navigate(context, alert.place, alert.errand, showError = false) },
+    CarAnswerFlow.answer(
+      alert, action,
+      record = { CarAnswers.answer(context, alert, action, it) },
+      open = { latest -> CarRoutes.open(
+        action, latest.urlFor(action),
+        car = { navigate(context, latest.place, latest.errand, showError = false) },
         maps = { CarAnswers.openMaps(context, it) },
-      )
-      if (!opened) androidx.car.app.CarToast.makeText(
-        context, context.carString(R.string.apx_car_navigate_failed), androidx.car.app.CarToast.LENGTH_SHORT,
-      ).show()
-    } else androidx.car.app.CarToast.makeText(context, CarNotifications.ackLabel(context, action), androidx.car.app.CarToast.LENGTH_SHORT).show()
+      ) },
+      done = { outcome ->
+        if (!CarActions.opensRoute(action) || outcome != CarAnswerOutcome.RECORDED) {
+          androidx.car.app.CarToast.makeText(
+            context, CarNotifications.ackLabel(context, action, outcome), androidx.car.app.CarToast.LENGTH_SHORT,
+          ).show()
+        }
+      },
+    )
   }
 
-  /** From outside a car screen (a voice reply): navigates if a car session is open. */
+  /** Called on the main thread after a spoken reply: reports whether the host accepted navigation. */
   fun navigateInCar(place: CarPlace?, label: String): Boolean {
     val context = current?.get() ?: return false
-    Handler(Looper.getMainLooper()).post { navigate(context, place, label) }
-    return true
+    return navigate(context, place, label, showError = false)
   }
 
   fun navigate(context: CarContext, place: CarPlace?, label: String, showError: Boolean = true): Boolean {

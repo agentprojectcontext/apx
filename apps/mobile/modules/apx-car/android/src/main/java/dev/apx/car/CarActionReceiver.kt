@@ -7,11 +7,15 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import android.widget.Toast
 import androidx.core.app.RemoteInput
 import org.json.JSONObject
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /** Offers arriving, and the owner's answers to them from any surface: one place so they all land the same way. */
 object CarAnswers {
@@ -27,18 +31,25 @@ object CarAnswers {
   )
 
   /**
-   * Records the answer on the core, off the main thread; `done` gets whether it was recorded. The offer leaves every
+   * Records off the main thread; `done` receives the refreshed offer on the main thread. The offer leaves every
    * surface at once, so a second tap at the next red light does not answer it twice.
    */
-  fun answer(context: Context, alert: CarAlert, action: String, done: (Boolean) -> Unit = {}) {
+  fun answer(context: Context, alert: CarAlert, action: String, done: (CarAlert?) -> Unit = {}) {
     val app = context.applicationContext
     CarAlertStore.remove(alert.id)
     CarNotifications.cancelAlert(app, alert.id)
     CarCore.answer(app, alert.id, action) { result ->
       val next = result?.optJSONObject("next")?.let(CarAlert::from)
-      // The acknowledgement first, then the next place: read aloud in that order.
-      done(result != null)
-      if (next != null) deliver(app, listOf(next))
+      val refreshed = result?.optJSONObject("alert")?.let(CarAlert::from)
+      Handler(Looper.getMainLooper()).post {
+        // The acknowledgement first, then the next place: read aloud in that order.
+        try {
+          done(refreshed)
+          if (next != null) deliver(app, listOf(next))
+        } catch (error: RuntimeException) {
+          Log.w(TAG, "answer display failed: ${error.javaClass.simpleName}")
+        }
+      }
     }
   }
 
@@ -171,18 +182,25 @@ class CarAnswerActivity : Activity() {
     val taskId = intent.getStringExtra(CarActionReceiver.EXTRA_TASK).orEmpty()
     val app = applicationContext
     val recorded = CountDownLatch(1)
+    val refreshed = AtomicReference<CarAlert?>()
+    val accept: (CarAlert?) -> Unit = { latest ->
+      refreshed.set(latest?.takeIf { it.id == alertId })
+      recorded.countDown()
+    }
     val alert = CarAlertStore.get(alertId)
     if (taskId.isNotEmpty()) CarCore.errand(app, taskId, "navigate") { recorded.countDown() }
-    else if (alert != null) CarAnswers.answer(app, alert, action) { recorded.countDown() }
+    else if (alert != null) CarAnswers.answer(app, alert, action, accept)
     else {
       CarNotifications.cancelAlert(app, alertId)
-      CarCore.answer(app, alertId, action) { recorded.countDown() }
+      CarCore.answer(app, alertId, action) { result -> accept(result?.optJSONObject("alert")?.let(CarAlert::from)) }
     }
     Thread {
-      // Long enough for a phone on mobile data; Maps opens either way.
       recorded.await(3, TimeUnit.SECONDS)
       runOnUiThread {
-        if (url.isNotBlank()) CarAnswers.openMaps(this, url)
+        val route = CarRoutes.answeredUrl(action, url, refreshed.get())
+        if (route == null || !CarAnswers.openMaps(this, route)) {
+          Toast.makeText(this, carString(R.string.apx_car_navigate_failed), Toast.LENGTH_SHORT).show()
+        }
         finish()
       }
     }.start()
