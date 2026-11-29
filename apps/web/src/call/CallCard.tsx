@@ -146,7 +146,7 @@ export function CallCard() {
       setTalk(f.state);
       setStage("live");
       setSince((s) => s ?? Date.now());
-      if (f.state !== "listening" && f.state !== "transcribing") setPartial("");
+      if (f.state !== "transcribing") setPartial("");
     } else if (f.type === "end") finish(END_REASON[f.reason]);
   };
 
