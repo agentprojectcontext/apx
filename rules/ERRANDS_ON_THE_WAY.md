@@ -66,8 +66,9 @@ starts sharing that phone's location. The super-agent may turn a phone off throu
   until the core has allowed trip-location sharing and a provider is subscribed; waiting does not consume the
   notice. It uses the existing car message notification so Android Auto can display it. APX does not synthesize
   audio; Android Auto's own settings and controls govern reading notifications aloud. The notice has its own
-  notification ID and a mark-as-read action, but no reply action or conversation lines. Existing offers and their
-  replies remain unchanged. Trip teardown clears both notifications; neither writes chat history.
+  notification ID and the reply/mark-as-read actions Android Auto requires. A reply goes directly to the agent,
+  whose response updates only this notice; it cannot accept an unrelated pending offer or change its conversation
+  lines or topic. Existing offers and their replies remain unchanged. Trip teardown clears both notifications; neither writes chat history.
   Listener loss invalidates its connection signals while preserving an independent car-app session or manual trip.
   `CarGreetingFlow` claims the trip before posting, persists that claim across service/app reconstruction, and resets
   it on an observed disconnection so reconnecting during a Maps trip can notify again. Posting is serialized;

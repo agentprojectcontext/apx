@@ -55,8 +55,8 @@ Con el APK actualizado de 2.18.2, conectar Android Auto inicia el viaje sin nece
 pendiente. Después de comprobar con APX tu permiso actual de ubicación durante viajes y empezar el seguimiento,
 publica una notificación de texto: «Buen viaje, te sigo desde APX.». No habla el saludo, abre el micrófono, inicia
 una llamada ni guarda un chat. Android Auto decide cómo mostrar las notificaciones de mensajes; leerlas en voz
-alta depende de los ajustes y controles del auto. El saludo está separado de las ofertas de recados y no tiene
-acción para responder: descartarlo conserva la oferta existente y sus respuestas. Si las notificaciones están
+alta depende de los ajustes y controles del auto. El saludo está separado de las ofertas de recados: al responderle hablás
+con tu agente, no aceptás una oferta pendiente. Descartarlo conserva la oferta existente y sus respuestas. Si las notificaciones están
 bloqueadas, APX puede reintentar el aviso en otra actualización de la conexión después de que las permitas.
 
 Si Android impide iniciar el seguimiento, el teléfono muestra qué permiso falta o que el viaje no empezó, en

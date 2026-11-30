@@ -95,12 +95,19 @@ class CarActionReceiver : BroadcastReceiver() {
         if (alert != null) CarAnswers.answer(app, alert, action) { finish() }
         else CarCore.answer(app, alertId, action) { finish() }
       }
-      ACTION_REPLY -> {
+      ACTION_REPLY, ACTION_REPLY_NOTICE -> {
         val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(CarNotifications.KEY_REPLY)
           ?.toString()?.trim().orEmpty()
         if (text.isEmpty()) return
-        CarConversation.postFromOwner(app, text)
-        CarReplies.handle(app, text)
+        CarReplyDispatch.reply(
+          notice = intent.action == ACTION_REPLY_NOTICE,
+          text = text,
+          toAgent = { AgentChat.ask(app, it) { words -> CarConversation.postNotice(app, words) } },
+          toConversation = {
+            CarConversation.postFromOwner(app, it)
+            CarReplies.handle(app, it)
+          },
+        )
       }
       ACTION_READ -> CarConversation.clear(app)
       ACTION_READ_NOTICE -> androidx.core.app.NotificationManagerCompat.from(app).cancel(CarNotifications.CONNECTION_ID)
@@ -110,6 +117,7 @@ class CarActionReceiver : BroadcastReceiver() {
   companion object {
     const val ACTION_ANSWER = "dev.apx.car.ANSWER"
     const val ACTION_REPLY = "dev.apx.car.REPLY"
+    const val ACTION_REPLY_NOTICE = "dev.apx.car.REPLY_NOTICE"
     const val ACTION_READ = "dev.apx.car.READ"
     const val ACTION_READ_NOTICE = "dev.apx.car.READ_NOTICE"
     const val EXTRA_ALERT = "alert_id"
@@ -155,10 +163,10 @@ class CarActionReceiver : BroadcastReceiver() {
     }
 
     /** Mutable: the system fills in the spoken reply. */
-    fun replyIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+    fun replyIntent(context: Context, notice: Boolean = false): PendingIntent = PendingIntent.getBroadcast(
       context,
-      40,
-      Intent(context, CarActionReceiver::class.java).setAction(ACTION_REPLY),
+      if (notice) 43 else 40,
+      Intent(context, CarActionReceiver::class.java).setAction(if (notice) ACTION_REPLY_NOTICE else ACTION_REPLY),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
     )
 

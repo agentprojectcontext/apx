@@ -174,7 +174,7 @@ object CarConversation {
     show(context, onlyAlertOnce = false)
   }
 
-  /** The connection notice has no reply and cannot replace an offer's conversation. */
+  /** The connection notice has its own agent reply and cannot replace an offer's conversation. */
   fun postNotice(context: Context, text: String): Boolean {
     if (text.isBlank()) return false
     return show(context, onlyAlertOnce = false, notice = text)
@@ -212,7 +212,7 @@ object CarConversation {
     val reply = NotificationCompat.Action.Builder(
       R.drawable.ic_apx_car,
       context.carString(R.string.apx_car_reply),
-      CarActionReceiver.replyIntent(context),
+      CarActionReceiver.replyIntent(context, notice = notice != null),
     )
       .addRemoteInput(remoteInput)
       .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
@@ -235,7 +235,7 @@ object CarConversation {
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .setOnlyAlertOnce(onlyAlertOnce)
       .setContentIntent(CarNotifications.openApp(context, 44))
-      .apply { if (notice == null) addAction(reply) }
+      .addAction(reply)
       .addInvisibleAction(read)
       .build()
     val id = if (notice == null) CarNotifications.CONVERSATION_ID else CarNotifications.CONNECTION_ID

@@ -38,7 +38,11 @@ object AgentChat {
   private const val HOME = "home"
   private const val WAIT_S = 90
 
-  fun ask(context: Context, text: String) {
+  fun ask(
+    context: Context,
+    text: String,
+    announce: (String) -> Unit = { CarConversation.postFromApx(context.applicationContext, it, CarConversation.Topic.AGENT) },
+  ) {
     val app = context.applicationContext
     val name = CarPrefs(app).agentName
     CoreClient.chat.execute {
@@ -55,10 +59,10 @@ object AgentChat {
           run.optString("ended_at").isBlank() -> app.carString(R.string.apx_car_agent_waiting, name)
           else -> ""
         }
-        if (words.isNotBlank()) CarConversation.postFromApx(app, words, CarConversation.Topic.AGENT)
+        if (words.isNotBlank()) announce(words)
       } catch (error: CoreError) {
         Log.w(TAG, "message to the super-agent failed: ${error.code}")
-        CarConversation.postFromApx(app, app.carString(R.string.apx_car_agent_failed, name), CarConversation.Topic.AGENT)
+        announce(app.carString(R.string.apx_car_agent_failed, name))
       } catch (error: RuntimeException) {
         Log.w(TAG, "message to the super-agent failed: ${error.javaClass.simpleName}")
       }
