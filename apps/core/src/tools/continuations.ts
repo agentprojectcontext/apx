@@ -1,5 +1,6 @@
 import { ContinuationCondition } from "@apx/protocol";
 import { z } from "zod";
+import { FOLLOWUP_CHAT_KINDS } from "../domain/continuation-scope.ts";
 import { defineTool, type Tool } from "./types.ts";
 
 export function continuationTools(): Tool[] {
@@ -31,7 +32,7 @@ export function continuationTools(): Tool[] {
           : a.action === "cancel"
             ? "Canceled a follow-up"
             : "Looked at follow-ups",
-      when: (thread) => ["home", "agent", "loose", "code", "channel"].includes(thread.kind),
+      when: (thread) => FOLLOWUP_CHAT_KINDS.includes(thread.kind),
       run: async (args, ctx) => {
         const thread = ctx.thread.id;
         if (args.action === "list") return JSON.stringify(await ctx.call("continuations.list", { thread }));
