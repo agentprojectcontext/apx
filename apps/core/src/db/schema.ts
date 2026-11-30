@@ -768,6 +768,13 @@ export interface StepsTable {
   output: string | null;
 }
 
+export interface StepsNTable {
+  n: Generated<number>;
+  id: string;
+  run_id: string;
+  thread_id: string;
+}
+
 export interface StickersTable {
   id: string;
   platform: string;
@@ -994,6 +1001,7 @@ export interface Database {
   run_contexts: RunContextsTable;
   runs: RunsTable;
   steps: StepsTable;
+  steps_n: StepsNTable;
   stickers: StickersTable;
   suggestions: SuggestionsTable;
   surfaces: SurfacesTable;

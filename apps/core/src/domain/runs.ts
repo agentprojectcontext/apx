@@ -350,6 +350,9 @@ export type StepHit = {
   started_at: string;
 };
 
+/** How many of the newest indexed tool calls one search checks: a common word must not read the whole history. */
+const SEARCH_CANDIDATES = 200;
+
 const LIVE = ["queued", "submitted", "working", "input-required"] as const;
 /** What holds one of a thread's delegation slots: waiting for the owner does not (DECISIONS.md#d-096). */
 const AT_WORK = ["submitted", "working"] as const;
@@ -887,23 +890,36 @@ export function runsRepo({ one, all, run }: Sql, bus: Bus) {
     },
     /**
      * Tool calls in these threads whose tool or arguments hold every word, newest first. Results are outside text.
-     * `excludeRuns` (already in a model's view) are dropped before the limit.
+     * `excludeRuns` (already in a model's view) are dropped before the limit. The word index picks at most
+     * SEARCH_CANDIDATES of the newest calls, then their arguments are checked as they are written.
      */
     searchSteps(words: string[], threadIds: string[], limit = 10, excludeRuns: string[] = []): StepHit[] {
-      if (!words.length || !threadIds.length) return [];
-      const haystack = raw<string>`s.tool || ' ' || s.args`;
+      const phrases = words.map((w) => w.match(/[\p{L}\p{N}]+/gu) ?? []).filter((t) => t.length);
+      if (phrases.length < words.length || !words.length || !threadIds.length) return [];
+      const match = phrases.map((t) => `"${t.join(" ")}"*`).join(" ");
       const like = (w: string) => `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-      return all(
-        qb
-          .selectFrom("steps as s")
-          .innerJoin("runs as r", "r.id", "s.run_id")
-          .select(["s.run_id", "r.thread_id", "r.agent_id", "s.tool", "s.args", "s.state", "s.result", "s.started_at"])
-          .where("r.thread_id", "in", threadIds)
-          .$if(excludeRuns.length > 0, (q) => q.where("s.run_id", "not in", excludeRuns))
-          .where((eb) => eb.and(words.map((w) => raw<boolean>`${haystack} like ${like(w)} escape '\\'`)))
-          .orderBy("s.started_at", "desc")
-          .limit(limit),
-      ).map((r) => ({ ...r, state: r.state as StepState, result: r.result ?? undefined }));
+      const holds = raw.join(
+        words.map((w) => raw`(s.tool || ' ' || s.args) like ${like(w)} escape '\\'`),
+        raw` and `,
+      );
+      const visible = excludeRuns.length
+        ? raw`and x.run_id not in (select value from json_each(${JSON.stringify(excludeRuns)}))`
+        : raw``;
+      return all({
+        compile: () =>
+          raw<Omit<StepHit, "state" | "result"> & { state: string; result: string | null }>`
+          with c as (
+            select x.n, x.id from steps_fts f join steps_n x on x.n = f.rowid
+            where steps_fts match ${match} and x.thread_id in (select value from json_each(${JSON.stringify(threadIds)}))
+            ${visible}
+            order by f.rowid desc limit ${SEARCH_CANDIDATES}
+          )
+          select s.run_id, r.thread_id, r.agent_id, s.tool, s.args, s.state, s.result, s.started_at
+          from c join steps s on s.id = c.id join runs r on r.id = s.run_id
+          where ${holds}
+          order by c.n desc limit ${limit}
+        `.compile(qb),
+      }).map((r) => ({ ...r, state: r.state as StepState, result: r.result ?? undefined }));
     },
     steps(runId: string): Step[] {
       return all(qb.selectFrom("steps").selectAll().where("run_id", "=", runId).orderBy("seq")).map((r) => ({

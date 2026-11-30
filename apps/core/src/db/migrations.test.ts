@@ -701,3 +701,33 @@ test("research's one place becomes a list, and only an owner who had it on with 
     }
   }
 });
+
+test("tool calls made before the word index are indexed by their decoded arguments, each in its turn's chat", () => {
+  const { db, cleanup } = upgradeFrom("CREATE TABLE steps_n", (db) => {
+    db.prepare(
+      "INSERT INTO threads (id, kind, title, agent_ids, created_at, updated_at) VALUES ('th_a', 'loose', 'Chat', '[]', ?, ?)",
+    ).run("2026-10-01T10:00:00Z", "2026-10-01T10:00:00Z");
+    db.prepare(
+      "INSERT INTO runs (id, thread_id, agent_id, state, started_at, created_at) VALUES ('r1', 'th_a', 'superagent', 'completed', ?, ?)",
+    ).run("2026-10-01T10:00:00Z", "2026-10-01T10:00:00Z");
+    const step = db.prepare(
+      "INSERT INTO steps (id, run_id, seq, call_id, tool, args, effect, state, started_at) VALUES (?, 'r1', ?, ?, 'shell', ?, 'none', 'ok', ?)",
+    );
+    step.run("s1", 1, "c1", JSON.stringify({ command: "cd app\nnpm run build" }), "2026-10-01T10:00:01Z");
+    step.run("s2", 2, "c2", "not json", "2026-10-01T10:00:02Z");
+  });
+  try {
+    const hits = (match: string) =>
+      db
+        .prepare(
+          "SELECT x.id, x.thread_id FROM steps_fts f JOIN steps_n x ON x.n = f.rowid WHERE steps_fts MATCH ? ORDER BY x.n",
+        )
+        .all(match)
+        .map((r) => `${r.id} ${r.thread_id}`);
+    assert.deepEqual(hits('"npm" "build"'), ["s1 th_a"]);
+    assert.deepEqual(hits('"json"'), ["s2 th_a"]);
+  } finally {
+    db.close();
+    cleanup();
+  }
+});
