@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "registry": "apx-official",
-  "generated_at": "2026-11-27T20:26:39.872Z",
+  "generated_at": "2026-11-29T21:49:49.670Z",
   "publishers": [
     {
       "id": "apx",
@@ -8940,12 +8940,285 @@
       "tags": [
         "optional"
       ],
-      "icon": "https://marketplace.apxagent.app/listings/hon-readonly/0.3.6/743e72f9c3357e9413876166a6379c0ae4e9f5479f2225f2950d70869a714e7d/assets/icon.svg",
+      "icon": "https://marketplace.apxagent.app/listings/hon-readonly/0.3.9/4d5ef1f96bba0ae8f642f9acb41badfe92fe72beb5c102a6411dc76acb61d10a/assets/icon.svg",
       "license": "MIT",
       "tagline": "Check hOn appliance readings in your chat",
       "category": "devices-home",
-      "listing": "https://marketplace.apxagent.app/listings/hon-readonly/0.3.6/743e72f9c3357e9413876166a6379c0ae4e9f5479f2225f2950d70869a714e7d/apx-listing.json",
+      "listing": "https://marketplace.apxagent.app/listings/hon-readonly/0.3.9/4d5ef1f96bba0ae8f642f9acb41badfe92fe72beb5c102a6411dc76acb61d10a/apx-listing.json",
       "versions": [
+        {
+          "version": "0.3.9",
+          "source": {
+            "type": "archive",
+            "url": "https://marketplace.apxagent.app/packages/hon-readonly/0.3.9/4d5ef1f96bba0ae8f642f9acb41badfe92fe72beb5c102a6411dc76acb61d10a.apxext"
+          },
+          "integrity": "sha256-4d5ef1f96bba0ae8f642f9acb41badfe92fe72beb5c102a6411dc76acb61d10a",
+          "archive": {
+            "url": "https://marketplace.apxagent.app/packages/hon-readonly/0.3.9/4d5ef1f96bba0ae8f642f9acb41badfe92fe72beb5c102a6411dc76acb61d10a.apxext",
+            "sha256": "4d5ef1f96bba0ae8f642f9acb41badfe92fe72beb5c102a6411dc76acb61d10a"
+          },
+          "content_hash": "adc4cf5cfbef23bc",
+          "apx": "2.17.5",
+          "published_at": "2026-11-29T21:49:29.807Z",
+          "card": {
+            "summary": "Read hOn cloud status, choose completion notices and optionally enable explicit program starts.",
+            "features": [
+              "Read-only status and opt-in managed dishwasher program notices; explicit program starts stay off unless separately enabled",
+              "Known numeric telemetry with private identifiers omitted"
+            ],
+            "requirements": [
+              "uv on the computer running APX; internet for Python 3.13 and locked dependencies",
+              "A working hOn email/password login and paired appliances"
+            ],
+            "limits": [
+              "Physical pilot evidence only for Candy CF 6C4F1PS-12 (DW)",
+              "No interactive Google login; no stable appliance identities or generic code decoding",
+              "Depends on the hOn cloud; data may be stale or unavailable",
+              "Package runtime exercised on macOS ARM64 only",
+              "Requires APX extension events for opt-in notices; physical completion delivery verified only for Automatic on the supported model, not automatic door opening or every future cycle"
+            ],
+            "pricing": "No extension fee. Requires your own compatible appliance and hOn account; internet and upstream service terms apply.",
+            "privacy": "Your extension-owned email/password are injected at runtime. Credentials go to hOn authentication; only allowlisted status reaches the tool. Selected readings may enter chat and its model provider. No extra analytics.",
+            "id": "hon-readonly",
+            "authentication": "secret",
+            "billing": "free",
+            "docs": "README.md",
+            "schema": 2,
+            "tagline": "Check hOn appliance readings in your chat",
+            "description": "An unofficial community hOn connection using pyhOn. Status and completion observations never control an appliance. Experimental program starts are separately enabled, prepared and confirmed for the known dishwasher; physical execution through this package is verified only for Automatic on Candy CF 6C4F1PS-12 in the completed 2026-11-23 trial. Other program starts remain physically unverified. No door-opening, stop or pause is offered. The care program requires an empty appliance prepared according to its manual. This is not made or endorsed by Haier, Candy, Hoover or hOn.\n\nOnly the Candy CF 6C4F1PS-12 dishwasher has physical pilot evidence. Other models are unverified. The tool returns temporary appliance numbers, known type and connection codes, and allowlisted numeric readings; it omits names, MACs, serials and unknown fields. Numeric codes are model-specific and are not automatically decoded as running or finished. Cloud readings may be stale.\n\nInstall uv on the computer running APX first. The first launch can download Python 3.13 and locked dependencies. Enter your own hOn email and password in this extension's credential fields. Google sign-in alone is not supported: establish and verify a hOn password for that account first.",
+            "prompts": [
+              "Read the available hOn appliance telemetry.",
+              "Check whether the hOn cloud reports an appliance connection event.",
+              "Explain which returned readings are unknown instead of guessing their meaning."
+            ],
+            "category": "devices-home",
+            "icon": "assets/icon.svg",
+            "screenshots": [],
+            "connection": "key",
+            "links": {
+              "website": "https://hon-smarthome.com/",
+              "privacy": "https://apxagent.app/reference/privacy/",
+              "terms": "https://github.com/agentprojectcontext/apx-marketplace/blob/main/LICENSE",
+              "docs": "https://github.com/Andre0512/pyhOn"
+            },
+            "publisher": {
+              "name": "APX",
+              "verified": true
+            },
+            "locales": {
+              "es": {
+                "summary": "Consultá hOn, elegí avisos de final y habilitá arranques explícitos sólo si los necesitás.",
+                "features": [
+                  "Consulta de estado y avisos opcionales de programas del lavavajillas; los arranques explícitos vienen apagados y se habilitan por separado",
+                  "Telemetría numérica conocida sin identificadores privados"
+                ],
+                "requirements": [
+                  "uv en la computadora que ejecuta APX; internet para Python 3.13 y dependencias fijadas",
+                  "Login hOn con email y contraseña y aparatos emparejados"
+                ],
+                "limits": [
+                  "Evidencia física del piloto sólo para Candy CF 6C4F1PS-12 (DW)",
+                  "Sin login interactivo con Google, identidad estable de aparatos ni interpretación genérica de códigos",
+                  "Depende de la nube hOn; los datos pueden faltar o estar desactualizados",
+                  "Runtime del paquete probado sólo en macOS ARM64",
+                  "Los avisos opcionales requieren eventos de extensiones de APX; entrega física verificada sólo para Automático en el modelo compatible, no apertura automática ni todos los ciclos futuros"
+                ],
+                "pricing": "Sin cargo por la extensión. Requiere aparato compatible y cuenta hOn propios; aplican internet y condiciones del servicio.",
+                "privacy": "El email y la contraseña propios de esta extensión se inyectan al ejecutar. Las credenciales van a la autenticación hOn; sólo el estado permitido llega a la herramienta. Las lecturas elegidas pueden entrar al chat y su proveedor de IA. Sin analítica adicional.",
+                "tagline": "Consultá las lecturas de hOn en el chat",
+                "description": "Conexión comunitaria no oficial a hOn mediante pyhOn. La consulta de estado y los avisos nunca controlan el aparato. Los arranques experimentales se habilitan por separado, se preparan y se confirman para el lavavajillas conocido; la ejecución física mediante este paquete sólo está verificada para Automático en el Candy CF 6C4F1PS-12 en la prueba completada el 23/11/2026. Los arranques de los demás programas siguen sin validación física. No ofrece apertura de puerta, detención ni pausa. El ciclo de limpieza requiere el aparato vacío y preparado según su manual. No está hecha ni respaldada por Haier, Candy, Hoover ni hOn.\n\nSólo el lavavajillas Candy CF 6C4F1PS-12 tiene evidencia física del piloto. Los demás modelos no están verificados. Devuelve posiciones temporales, códigos conocidos de tipo y conexión y lecturas numéricas permitidas; omite nombres, MAC, seriales y campos desconocidos. Los códigos dependen del modelo: no se interpretan automáticamente como en marcha o terminado. Los datos pueden estar desactualizados.\n\nInstalá uv en la computadora que ejecuta APX. El primer inicio puede descargar Python 3.13 y dependencias fijadas. Cargá tu email y contraseña hOn en los campos privados de esta extensión. El inicio con Google solo no alcanza: primero definí y verificá una contraseña hOn para esa cuenta.",
+                "prompts": [
+                  "Consultá la telemetría disponible de mis aparatos hOn.",
+                  "Revisá si la nube hOn informa un evento de conexión del aparato.",
+                  "Explicá qué lecturas no conocemos, sin adivinar su significado."
+                ],
+                "screenshots": []
+              }
+            }
+          }
+        },
+        {
+          "version": "0.3.8",
+          "source": {
+            "type": "archive",
+            "url": "https://marketplace.apxagent.app/packages/hon-readonly/0.3.8/8f1ca775bd5d37de2b8d0193a1d467fe9e559746a981c07cb334d09625f99a25.apxext"
+          },
+          "integrity": "sha256-8f1ca775bd5d37de2b8d0193a1d467fe9e559746a981c07cb334d09625f99a25",
+          "archive": {
+            "url": "https://marketplace.apxagent.app/packages/hon-readonly/0.3.8/8f1ca775bd5d37de2b8d0193a1d467fe9e559746a981c07cb334d09625f99a25.apxext",
+            "sha256": "8f1ca775bd5d37de2b8d0193a1d467fe9e559746a981c07cb334d09625f99a25"
+          },
+          "content_hash": "d384c646af943b32",
+          "apx": "2.16.0",
+          "published_at": "2026-11-29T21:29:44.368Z",
+          "card": {
+            "summary": "Read hOn cloud status, choose completion notices and optionally enable explicit program starts.",
+            "features": [
+              "Read-only status and opt-in managed dishwasher program notices; explicit program starts stay off unless separately enabled",
+              "Known numeric telemetry with private identifiers omitted"
+            ],
+            "requirements": [
+              "uv on the computer running APX; internet for Python 3.13 and locked dependencies",
+              "A working hOn email/password login and paired appliances"
+            ],
+            "limits": [
+              "Physical pilot evidence only for Candy CF 6C4F1PS-12 (DW)",
+              "No interactive Google login; no stable appliance identities or generic code decoding",
+              "Depends on the hOn cloud; data may be stale or unavailable",
+              "Package runtime exercised on macOS ARM64 only",
+              "Requires APX extension events for opt-in notices; physical completion delivery verified only for Automatic on the supported model, not automatic door opening or every future cycle"
+            ],
+            "pricing": "No extension fee. Requires your own compatible appliance and hOn account; internet and upstream service terms apply.",
+            "privacy": "Your extension-owned email/password are injected at runtime. Credentials go to hOn authentication; only allowlisted status reaches the tool. Selected readings may enter chat and its model provider. No extra analytics.",
+            "id": "hon-readonly",
+            "authentication": "secret",
+            "billing": "free",
+            "docs": "README.md",
+            "schema": 2,
+            "tagline": "Check hOn appliance readings in your chat",
+            "description": "An unofficial community hOn connection using pyhOn. Status and completion observations never control an appliance. Experimental program starts are separately enabled, prepared and confirmed for the known dishwasher; physical execution through this package is verified only for Automatic on Candy CF 6C4F1PS-12 in the completed 2026-11-23 trial. Other program starts remain physically unverified. No door-opening, stop or pause is offered. The care program requires an empty appliance prepared according to its manual. This is not made or endorsed by Haier, Candy, Hoover or hOn.\n\nOnly the Candy CF 6C4F1PS-12 dishwasher has physical pilot evidence. Other models are unverified. The tool returns temporary appliance numbers, known type and connection codes, and allowlisted numeric readings; it omits names, MACs, serials and unknown fields. Numeric codes are model-specific and are not automatically decoded as running or finished. Cloud readings may be stale.\n\nInstall uv on the computer running APX first. The first launch can download Python 3.13 and locked dependencies. Enter your own hOn email and password in this extension's credential fields. Google sign-in alone is not supported: establish and verify a hOn password for that account first.",
+            "prompts": [
+              "Read the available hOn appliance telemetry.",
+              "Check whether the hOn cloud reports an appliance connection event.",
+              "Explain which returned readings are unknown instead of guessing their meaning."
+            ],
+            "category": "devices-home",
+            "icon": "assets/icon.svg",
+            "screenshots": [],
+            "connection": "key",
+            "links": {
+              "website": "https://hon-smarthome.com/",
+              "privacy": "https://apxagent.app/reference/privacy/",
+              "terms": "https://github.com/agentprojectcontext/apx-marketplace/blob/main/LICENSE",
+              "docs": "https://github.com/Andre0512/pyhOn"
+            },
+            "publisher": {
+              "name": "APX",
+              "verified": true
+            },
+            "locales": {
+              "es": {
+                "summary": "Consultá hOn, elegí avisos de final y habilitá arranques explícitos sólo si los necesitás.",
+                "features": [
+                  "Consulta de estado y avisos opcionales de programas del lavavajillas; los arranques explícitos vienen apagados y se habilitan por separado",
+                  "Telemetría numérica conocida sin identificadores privados"
+                ],
+                "requirements": [
+                  "uv en la computadora que ejecuta APX; internet para Python 3.13 y dependencias fijadas",
+                  "Login hOn con email y contraseña y aparatos emparejados"
+                ],
+                "limits": [
+                  "Evidencia física del piloto sólo para Candy CF 6C4F1PS-12 (DW)",
+                  "Sin login interactivo con Google, identidad estable de aparatos ni interpretación genérica de códigos",
+                  "Depende de la nube hOn; los datos pueden faltar o estar desactualizados",
+                  "Runtime del paquete probado sólo en macOS ARM64",
+                  "Los avisos opcionales requieren eventos de extensiones de APX; entrega física verificada sólo para Automático en el modelo compatible, no apertura automática ni todos los ciclos futuros"
+                ],
+                "pricing": "Sin cargo por la extensión. Requiere aparato compatible y cuenta hOn propios; aplican internet y condiciones del servicio.",
+                "privacy": "El email y la contraseña propios de esta extensión se inyectan al ejecutar. Las credenciales van a la autenticación hOn; sólo el estado permitido llega a la herramienta. Las lecturas elegidas pueden entrar al chat y su proveedor de IA. Sin analítica adicional.",
+                "tagline": "Consultá las lecturas de hOn en el chat",
+                "description": "Conexión comunitaria no oficial a hOn mediante pyhOn. La consulta de estado y los avisos nunca controlan el aparato. Los arranques experimentales se habilitan por separado, se preparan y se confirman para el lavavajillas conocido; la ejecución física mediante este paquete sólo está verificada para Automático en el Candy CF 6C4F1PS-12 en la prueba completada el 23/11/2026. Los arranques de los demás programas siguen sin validación física. No ofrece apertura de puerta, detención ni pausa. El ciclo de limpieza requiere el aparato vacío y preparado según su manual. No está hecha ni respaldada por Haier, Candy, Hoover ni hOn.\n\nSólo el lavavajillas Candy CF 6C4F1PS-12 tiene evidencia física del piloto. Los demás modelos no están verificados. Devuelve posiciones temporales, códigos conocidos de tipo y conexión y lecturas numéricas permitidas; omite nombres, MAC, seriales y campos desconocidos. Los códigos dependen del modelo: no se interpretan automáticamente como en marcha o terminado. Los datos pueden estar desactualizados.\n\nInstalá uv en la computadora que ejecuta APX. El primer inicio puede descargar Python 3.13 y dependencias fijadas. Cargá tu email y contraseña hOn en los campos privados de esta extensión. El inicio con Google solo no alcanza: primero definí y verificá una contraseña hOn para esa cuenta.",
+                "prompts": [
+                  "Consultá la telemetría disponible de mis aparatos hOn.",
+                  "Revisá si la nube hOn informa un evento de conexión del aparato.",
+                  "Explicá qué lecturas no conocemos, sin adivinar su significado."
+                ],
+                "screenshots": []
+              }
+            }
+          }
+        },
+        {
+          "version": "0.3.7",
+          "source": {
+            "type": "archive",
+            "url": "https://marketplace.apxagent.app/packages/hon-readonly/0.3.7/0d21bbf901b52dc59c8c4217f5d58872644adb5b0fe6cbacec35033f69f8f970.apxext"
+          },
+          "integrity": "sha256-0d21bbf901b52dc59c8c4217f5d58872644adb5b0fe6cbacec35033f69f8f970",
+          "archive": {
+            "url": "https://marketplace.apxagent.app/packages/hon-readonly/0.3.7/0d21bbf901b52dc59c8c4217f5d58872644adb5b0fe6cbacec35033f69f8f970.apxext",
+            "sha256": "0d21bbf901b52dc59c8c4217f5d58872644adb5b0fe6cbacec35033f69f8f970"
+          },
+          "content_hash": "76f18347e3c6a6e8",
+          "apx": "2.16.0",
+          "published_at": "2026-11-29T21:19:32.326Z",
+          "card": {
+            "summary": "Read hOn cloud status, choose completion notices and optionally enable explicit program starts.",
+            "features": [
+              "Read-only status and opt-in managed dishwasher program notices; explicit program starts stay off unless separately enabled",
+              "Known numeric telemetry with private identifiers omitted"
+            ],
+            "requirements": [
+              "uv on the computer running APX; internet for Python 3.13 and locked dependencies",
+              "A working hOn email/password login and paired appliances"
+            ],
+            "limits": [
+              "Physical pilot evidence only for Candy CF 6C4F1PS-12 (DW)",
+              "No interactive Google login; no stable appliance identities or generic code decoding",
+              "Depends on the hOn cloud; data may be stale or unavailable",
+              "Package runtime exercised on macOS ARM64 only",
+              "Requires APX extension events for opt-in notices; physical completion delivery verified only for Automatic on the supported model, not automatic door opening or every future cycle"
+            ],
+            "pricing": "No extension fee. Requires your own compatible appliance and hOn account; internet and upstream service terms apply.",
+            "privacy": "Your extension-owned email/password are injected at runtime. Credentials go to hOn authentication; only allowlisted status reaches the tool. Selected readings may enter chat and its model provider. No extra analytics.",
+            "id": "hon-readonly",
+            "authentication": "secret",
+            "billing": "free",
+            "docs": "README.md",
+            "schema": 2,
+            "tagline": "Check hOn appliance readings in your chat",
+            "description": "An unofficial community hOn connection using pyhOn. Status and completion observations never control an appliance. Experimental program starts are separately enabled, prepared and confirmed for the known dishwasher; physical execution through this package is verified only for Automatic on Candy CF 6C4F1PS-12 in the completed 2026-11-23 trial. Other program starts remain physically unverified. No door-opening, stop or pause is offered. The care program requires an empty appliance prepared according to its manual. This is not made or endorsed by Haier, Candy, Hoover or hOn.\n\nOnly the Candy CF 6C4F1PS-12 dishwasher has physical pilot evidence. Other models are unverified. The tool returns temporary appliance numbers, known type and connection codes, and allowlisted numeric readings; it omits names, MACs, serials and unknown fields. Numeric codes are model-specific and are not automatically decoded as running or finished. Cloud readings may be stale.\n\nInstall uv on the computer running APX first. The first launch can download Python 3.13 and locked dependencies. Enter your own hOn email and password in this extension's credential fields. Google sign-in alone is not supported: establish and verify a hOn password for that account first.",
+            "prompts": [
+              "Read the available hOn appliance telemetry.",
+              "Check whether the hOn cloud reports an appliance connection event.",
+              "Explain which returned readings are unknown instead of guessing their meaning."
+            ],
+            "category": "devices-home",
+            "icon": "assets/icon.svg",
+            "screenshots": [],
+            "connection": "key",
+            "links": {
+              "website": "https://hon-smarthome.com/",
+              "privacy": "https://apxagent.app/reference/privacy/",
+              "terms": "https://github.com/agentprojectcontext/apx-marketplace/blob/main/LICENSE",
+              "docs": "https://github.com/Andre0512/pyhOn"
+            },
+            "publisher": {
+              "name": "APX",
+              "verified": true
+            },
+            "locales": {
+              "es": {
+                "summary": "Consultá hOn, elegí avisos de final y habilitá arranques explícitos sólo si los necesitás.",
+                "features": [
+                  "Consulta de estado y avisos opcionales de programas del lavavajillas; los arranques explícitos vienen apagados y se habilitan por separado",
+                  "Telemetría numérica conocida sin identificadores privados"
+                ],
+                "requirements": [
+                  "uv en la computadora que ejecuta APX; internet para Python 3.13 y dependencias fijadas",
+                  "Login hOn con email y contraseña y aparatos emparejados"
+                ],
+                "limits": [
+                  "Evidencia física del piloto sólo para Candy CF 6C4F1PS-12 (DW)",
+                  "Sin login interactivo con Google, identidad estable de aparatos ni interpretación genérica de códigos",
+                  "Depende de la nube hOn; los datos pueden faltar o estar desactualizados",
+                  "Runtime del paquete probado sólo en macOS ARM64",
+                  "Los avisos opcionales requieren eventos de extensiones de APX; entrega física verificada sólo para Automático en el modelo compatible, no apertura automática ni todos los ciclos futuros"
+                ],
+                "pricing": "Sin cargo por la extensión. Requiere aparato compatible y cuenta hOn propios; aplican internet y condiciones del servicio.",
+                "privacy": "El email y la contraseña propios de esta extensión se inyectan al ejecutar. Las credenciales van a la autenticación hOn; sólo el estado permitido llega a la herramienta. Las lecturas elegidas pueden entrar al chat y su proveedor de IA. Sin analítica adicional.",
+                "tagline": "Consultá las lecturas de hOn en el chat",
+                "description": "Conexión comunitaria no oficial a hOn mediante pyhOn. La consulta de estado y los avisos nunca controlan el aparato. Los arranques experimentales se habilitan por separado, se preparan y se confirman para el lavavajillas conocido; la ejecución física mediante este paquete sólo está verificada para Automático en el Candy CF 6C4F1PS-12 en la prueba completada el 23/11/2026. Los arranques de los demás programas siguen sin validación física. No ofrece apertura de puerta, detención ni pausa. El ciclo de limpieza requiere el aparato vacío y preparado según su manual. No está hecha ni respaldada por Haier, Candy, Hoover ni hOn.\n\nSólo el lavavajillas Candy CF 6C4F1PS-12 tiene evidencia física del piloto. Los demás modelos no están verificados. Devuelve posiciones temporales, códigos conocidos de tipo y conexión y lecturas numéricas permitidas; omite nombres, MAC, seriales y campos desconocidos. Los códigos dependen del modelo: no se interpretan automáticamente como en marcha o terminado. Los datos pueden estar desactualizados.\n\nInstalá uv en la computadora que ejecuta APX. El primer inicio puede descargar Python 3.13 y dependencias fijadas. Cargá tu email y contraseña hOn en los campos privados de esta extensión. El inicio con Google solo no alcanza: primero definí y verificá una contraseña hOn para esa cuenta.",
+                "prompts": [
+                  "Consultá la telemetría disponible de mis aparatos hOn.",
+                  "Revisá si la nube hOn informa un evento de conexión del aparato.",
+                  "Explicá qué lecturas no conocemos, sin adivinar su significado."
+                ],
+                "screenshots": []
+              }
+            }
+          }
+        },
         {
           "version": "0.3.6",
           "source": {
