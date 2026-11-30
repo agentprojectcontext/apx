@@ -23,13 +23,21 @@ class PortableSpeech(unittest.TestCase):
         mouth.assert_called_once_with()
         report.assert_called_once_with(0, 0)
 
+    def test_speech_prefetch_works_without_any_hearing_or_call_packages(self):
+        with patch.dict("sys.modules", {name: None for name in (
+                "huggingface_hub", "faster_whisper", "ctranslate2", "onnxruntime", "transformers")}), \
+             patch("portable_speech.Mouth") as mouth:
+            prefetch(Mock(), "mouth")
+        mouth.assert_called_once_with()
+
     def test_full_call_after_speech_downloads_hearing_and_call_detection(self):
         from speech import SMALL
         download, mouth = Mock(), Mock()
         ears = SimpleNamespace(draft=object())
         with patch.dict("sys.modules", {"huggingface_hub": SimpleNamespace(hf_hub_download=download)}), \
              patch("portable_speech.Mouth", mouth), patch("portable_speech.whisper_dir") as whisper, \
-             patch("portable_speech.Ears", return_value=ears) as hearing_model:
+             patch("portable_speech.Ears", return_value=ears) as hearing_model, \
+             patch("speech.call_model") as call_model:
             prefetch(Mock(), "mouth")
             whisper.assert_not_called()
             hearing_model.assert_not_called()
@@ -37,9 +45,8 @@ class PortableSpeech(unittest.TestCase):
             prefetch(Mock(), "all")
         whisper.assert_called_once()
         hearing_model.assert_called_once_with()
-        download.assert_any_call("onnx-community/silero-vad", "onnx/model.onnx")
-        download.assert_any_call("pipecat-ai/smart-turn-v3", "smart-turn-v3.2-cpu.onnx")
-        self.assertEqual(download.call_args_list, [unittest.mock.call(repo, name) for repo, name in SMALL])
+        download.assert_not_called()
+        self.assertEqual(call_model.call_args_list, [unittest.mock.call(repo, name) for repo, name in SMALL])
         self.assertEqual(mouth.call_count, 2)
 
     def test_cached_model_is_verified_and_corruption_is_retried(self):

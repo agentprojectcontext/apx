@@ -36,7 +36,11 @@ sus modelos:
   del sistema. Sus paquetes de Python (unos 1,3 GB para MLX; menos para CPU) se guardan
   una sola vez, en `~/.apx/v2/voice-env`, y se instalan de nuevo solo cuando una versión nueva de APX necesita otros.
   APX elimina automáticamente los entornos anteriores que ya no se usan solo de esa carpeta, no del caché compartido
-  de uv. Los entornos que versiones anteriores de APX dejaron en ese caché siguen ahí.
+  de uv. Los entornos que versiones anteriores de APX dejaron en ese caché siguen ahí. La voz, la transcripción
+  y las llamadas completas en CPU tienen entornos de paquetes separados; comparten el Python gestionado y el
+  caché de descargas de uv. Solo hablar no instala Whisper ni paquetes de detección de llamadas. Transcribir no
+  instala eSpeak NG ni los paquetes de transformers de fin de turno, aunque Whisper sí depende de ONNX Runtime.
+  Las llamadas completas instalan las tres capacidades sin modificar un entorno activo.
 - Para transcribir sin que APX hable, **Instalar ahora** en la fila de APX debajo de **Escuchar** descarga solo
   lo que escucha (unos 0,6 GB para MLX liviano, 148 MB para Whisper en CPU), sin modelos de voz. La voz de CPU usa
   la biblioteca pequeña eSpeak NG, instalada con su entorno Python. Las llamadas además usan modelos de detección

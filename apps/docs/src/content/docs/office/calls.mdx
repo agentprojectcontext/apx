@@ -33,7 +33,10 @@ with its switch, the model it uses and the folder its models are kept in:
   Its Python packages (about 1.3 GB for MLX; less for CPU) are kept once, in
   `~/.apx/v2/voice-env`, and installed again only when a new version of APX needs others. APX automatically removes
   unused older environments only from that folder, not from uv's shared cache. Environments left in that cache by
-  older APX versions remain there.
+  older APX versions remain there. CPU speech, transcription and full calls have separate package environments;
+  they share uv's managed Python and download cache. Speech alone does not install Whisper or call detection
+  packages. Transcription does not install eSpeak NG or the end-of-turn transformer packages, although Whisper
+  itself depends on ONNX Runtime. Full calls install all three capabilities without changing an active environment.
 - To transcribe without APX speaking, **Install now** in APX's row under **Hear** downloads only what hears (about
   0.6 GB for MLX light, 148 MB for CPU Whisper), without speech models. CPU speech uses the small eSpeak NG library
   installed with its Python environment. Calls additionally use CPU voice-activity and end-of-turn models.

@@ -5,7 +5,7 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
 import { tempDir, waitFor } from "../testkit/platform.ts";
-import { createVoiceEngine, PORTABLE } from "./voice-engine.ts";
+import { createVoiceEngine, PORTABLE, PORTABLE_EARS, PORTABLE_MOUTH } from "./voice-engine.ts";
 
 const quiet = { info() {}, warn() {}, error() {} };
 type Spawn = typeof import("node:child_process").spawn;
@@ -139,10 +139,11 @@ test("CPU hearing installs independently, does not reuse MLX markers and upgrade
   engine.startInstall("ears");
   await waitFor(async () => engine.installed("ears"), "CPU hearing installed");
   assert.equal(engine.installed(), false, "speech is not advertised by a hearing-only install");
-  assert.ok(seen.some((args) => args[0] === PORTABLE && args.includes("ears")));
+  assert.ok(seen.some((args) => args[0] === PORTABLE_EARS && args.includes("ears")));
   engine.startInstall("all");
   await waitFor(async () => engine.installed(), "CPU speech installed");
-  assert.equal(seen.filter((args) => args[0] === PORTABLE).length, 2);
+  assert.equal(seen.filter((args) => args[0] === PORTABLE).length, 1);
+  assert.equal(seen.filter((args) => args[0] === PORTABLE_EARS).length, 1);
 });
 
 test("CPU speech installs without marking hearing or a complete call as installed", async (t) => {
@@ -163,7 +164,7 @@ test("CPU speech installs without marking hearing or a complete call as installe
   await waitFor(async () => engine.installed("mouth"), "CPU speech installed");
   assert.equal(engine.installed("ears"), false);
   assert.equal(engine.installed(), false);
-  assert.ok(seen.some((args) => args[0] === PORTABLE && args.includes("mouth")));
+  assert.ok(seen.some((args) => args[0] === PORTABLE_MOUTH && args.includes("mouth")));
 });
 
 test("a download that fails says why, and a call waiting for it gives up", async (t) => {

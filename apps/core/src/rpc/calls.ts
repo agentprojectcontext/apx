@@ -126,7 +126,7 @@ export function callHandlers(d: VoiceDeps | undefined) {
     "calls.start": (p, ctx?: Pick<CallContext, "device">) => {
       const s = callStatus();
       if (!d || s.missing) throw unavailable(NEEDS[s.missing ?? "platform"]);
-      if (d.native.status().call_engine !== "services" && !d.engine.installed()) d.native.install();
+      if (d.native.status().call_engine !== "services" && !d.engine.installed()) d.native.install("all");
       const v = d.native.voice();
       return d.calls.start({
         agent_id: p.agent_id,

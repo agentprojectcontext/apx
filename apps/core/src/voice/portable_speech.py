@@ -131,15 +131,15 @@ class Speech(BaseSpeech):
 
 
 def prefetch(report, part="all"):
-    from huggingface_hub import hf_hub_download
     from speech import SMALL
     if part != "mouth":
         whisper_dir(report)
         hearing.submit(lambda: Ears().draft).result()
     # Only calls need turn detection; speech and hearing can be installed independently.
     if part == "all":
+        from speech import call_model
         for repo, name in SMALL:
-            hf_hub_download(repo, name)
+            call_model(repo, name)
     if part != "ears":
         Mouth()
     if part == "mouth":

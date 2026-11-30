@@ -50,6 +50,7 @@ from fastapi.responses import JSONResponse, Response  # noqa: E402
 import speech as parts  # noqa: E402
 from speech import FRAME, SR_IN, SR_OUT, Speech  # noqa: E402
 from hearing import Hearing  # noqa: E402
+from parent_watch import follow_core  # noqa: E402
 from call_reply import ends_call, sentences, play_greeting, greeting_audio as prepare_greeting  # noqa: E402
 from playback_echo import PlaybackEcho, residual_voice  # noqa: E402
 
@@ -96,20 +97,6 @@ async def keep_speech_warm():
         await asyncio.sleep(10)
         if speech and time.monotonic() - speech.last_use > 30:
             await asyncio.to_thread(speech.warm)
-
-
-async def follow_core():
-    """The core that started this engine is gone (it crashed or was killed): leave too, freeing the GPU."""
-    pid = int(os.environ.get("VOICE_PARENT_PID") or 0)
-    while pid:
-        await asyncio.sleep(2)
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            print("[voice] the core is gone, stopping", flush=True)
-            os._exit(0)
-        except PermissionError:
-            pass
 
 
 @app.on_event("startup")

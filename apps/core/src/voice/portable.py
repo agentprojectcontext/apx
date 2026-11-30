@@ -22,14 +22,18 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ["VOICE_CPU"] = "1"
 
-if __name__ == "__main__":
+def main(default_part="all"):
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int)
     parser.add_argument("--prefetch", action="store_true")
-    parser.add_argument("--part", choices=("all", "ears", "mouth"), default="all")
+    parser.add_argument("--part", choices=("all", "ears", "mouth"), default=default_part)
     args = parser.parse_args()
     if args.prefetch:
         from portable_speech import prefetch
         prefetch(lambda got, total: print(json.dumps({"received": got, "total": total}), flush=True), args.part)
     else:
         runpy.run_path(os.path.join(os.path.dirname(__file__), "engine.py"), run_name="__main__")
+
+
+if __name__ == "__main__":
+    main()

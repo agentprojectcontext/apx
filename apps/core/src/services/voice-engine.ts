@@ -1,7 +1,5 @@
-// APX's own voice (voice/engine.py), run by APX itself: it speaks the agents' voice notes, transcribes recordings and
-// carries calls. Started when one of those needs it, stopped after a while unused so its models leave memory, listening
-// on loopback only behind a secret. It needs uv, which makes the one environment with its Python and packages
-// (voice-env.ts), and Apple silicon (its models run on MLX). See DECISIONS.md#d-227
+// Voice children are private loopback services, started on demand and stopped when idle.
+// uv environments are shared across checkouts, not rewritten under active children. See DECISIONS.md#d-290.
 import { type ChildProcess, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -23,6 +21,8 @@ const SPEAK_TIMEOUT_MS = 90_000;
 export const ENGINE = path.join(import.meta.dirname, "../voice/engine.py");
 export const REMOTE = path.join(import.meta.dirname, "../voice/remote.py");
 export const PORTABLE = path.join(import.meta.dirname, "../voice/portable.py");
+export const PORTABLE_MOUTH = path.join(import.meta.dirname, "../voice/portable_mouth.py");
+export const PORTABLE_EARS = path.join(import.meta.dirname, "../voice/portable_ears.py");
 
 /**
  * Below MIN_GB the voice does not run. On its own it runs the larger models from AUTO_FULL_GB: with less, the 6 GB
@@ -121,7 +121,8 @@ export function createVoiceEngine(deps: {
   /** uv APX downloads where this Mac has none (DECISIONS.md#d-236). */
   uvProgram?: Uv;
 }) {
-  let current: Running | undefined;
+  const current = new Map<VoicePart, Running>();
+  let closed = false;
   let install: Install | undefined;
   const installedListeners = new Set<() => void>();
   const platform = deps.platform ?? process.platform;
@@ -132,6 +133,9 @@ export function createVoiceEngine(deps: {
     ((platform === "linux" || platform === "darwin") && (arch === "x64" || arch === "arm64")) ||
     (platform === "win32" && arch === "x64");
   const script = deps.services ? REMOTE : mlx ? ENGINE : PORTABLE;
+  const profile = (part: VoicePart): VoicePart => (script === PORTABLE ? part : "all");
+  const scriptFor = (part: VoicePart) =>
+    script !== PORTABLE || part === "all" ? script : part === "mouth" ? PORTABLE_MOUTH : PORTABLE_EARS;
   const uv = () => (deps.uv ?? (() => (deps.uvProgram ? deps.uvProgram.now() : findProgram("uv"))))();
   /** uv now, or downloaded first where APX can get it. */
   const getUv = async () => {
@@ -222,30 +226,36 @@ export function createVoiceEngine(deps: {
     return done(marker(tier)) || (part !== "all" && done(marker(tier, part)));
   };
 
-  const stop = () => {
-    current?.child.kill();
-    current = undefined;
+  const stop = (part: VoicePart) => {
+    current.get(part)?.child.kill();
+    current.delete(part);
   };
   const idle = setInterval(() => {
-    if (current && current.calls === 0 && Date.now() - current.used > (deps.idleMs ?? IDLE_MS)) {
-      deps.log.info({}, "voice engine idle, stopped");
-      stop();
+    for (const [part, r] of current) {
+      if (r.calls === 0 && Date.now() - r.used > (deps.idleMs ?? IDLE_MS)) {
+        deps.log.info({}, "voice engine idle, stopped");
+        stop(part);
+      }
     }
   }, 30_000);
   idle.unref();
 
-  /** One engine at a time: requests that come while it starts share that start. */
-  let starting: Promise<Running> | undefined;
-  function start(): Promise<Running> {
-    starting ??= spawnEngine().finally(() => {
-      starting = undefined;
-    });
-    return starting;
+  // Separate CPU environments never install packages into an engine serving another capability.
+  const starting = new Map<VoicePart, Promise<Running>>();
+  function start(part: VoicePart): Promise<Running> {
+    let pending = starting.get(part);
+    if (!pending) {
+      pending = spawnEngine(part).finally(() => starting.delete(part));
+      starting.set(part, pending);
+    }
+    return pending;
   }
 
-  async function spawnEngine(): Promise<Running> {
+  async function spawnEngine(part: VoicePart): Promise<Running> {
+    const script = scriptFor(part);
     const python = await pythonFor(script, await getUv());
     const port = await freePort();
+    if (closed) throw new Error("the voice engine is closed");
     const secret = crypto.randomBytes(24).toString("base64url");
     const child = run(python, [script, "--port", String(port)], {
       stdio: ["ignore", "pipe", "pipe"],
@@ -283,19 +293,30 @@ export function createVoiceEngine(deps: {
       },
       () => {},
     );
-    current = r;
+    current.set(part, r);
     child.on("exit", (code) => {
       if (code) deps.log.warn({ code, stderr: tail().slice(-500) }, "voice engine stopped");
-      if (current?.child === child) current = undefined;
+      if (current.get(part)?.child === child) current.delete(part);
     });
     return r;
   }
 
   /** The running engine, started (and waited for) when it is not up. */
-  async function up(): Promise<Running> {
-    const r = current ?? (await start());
+  async function up(requested: VoicePart = "all"): Promise<Running> {
+    const capability = profile(requested);
+    // A full install already supplies both standalone capabilities; do not create another environment on first use.
+    const tier = machine().tier;
+    const part =
+      capability !== "all" &&
+      !current.has(capability) &&
+      !starting.has(capability) &&
+      done(marker(tier)) &&
+      !done(marker(tier, capability))
+        ? "all"
+        : capability;
+    const r = current.get(part) ?? (await start(part));
     await r.ready.catch((err) => {
-      if (current === r) stop();
+      if (current.get(part) === r) stop(part);
       throw err;
     });
     r.used = Date.now();
@@ -308,7 +329,7 @@ export function createVoiceEngine(deps: {
     type: string,
     signal: AbortSignal,
   ): Promise<Response> {
-    const r = await up();
+    const r = await up(p === "/speech" ? "mouth" : "ears");
     r.calls++;
     try {
       const res = await fetch(`${r.url}${p}`, {
@@ -331,10 +352,10 @@ export function createVoiceEngine(deps: {
       mlx && machine().tier !== "none" && (deps.memoryGb ?? Math.round(os.totalmem() / 2 ** 30)) >= FULL_GB,
     /** The models changed: the engine starts again with them, now or once the call going on ends. */
     restart(): void {
-      const r = current;
-      if (!r) return;
-      if (r.calls === 0) stop();
-      else r.stale = true;
+      for (const [part, r] of current) {
+        if (r.calls === 0) stop(part);
+        else r.stale = true;
+      }
     },
     /** Called synchronously after a successful download has been recorded on disk. */
     onInstalled(listener: () => void): () => void {
@@ -367,9 +388,9 @@ export function createVoiceEngine(deps: {
       };
     },
     install: (): Install | undefined => (install ? { ...install } : undefined),
-    running: () => Boolean(current),
+    running: () => current.size > 0,
     /** Whether a call would start at once (the engine is up) or first load it. */
-    loading: () => !current?.up,
+    loading: () => !current.get("all")?.up,
     /** About how many seconds a call waits for the engine to start and load, from its recent loads; unknown before one. */
     expectedWait(): number | undefined {
       let loads: unknown;
@@ -395,6 +416,7 @@ export function createVoiceEngine(deps: {
       if (install?.state === "downloading") return;
       // The tier this download is for: the owner may pick another meanwhile, which is then downloaded after it.
       const tier = machine().tier;
+      const script = scriptFor(part);
       install = { state: "downloading", received: 0, total: 0, part };
       // uv first, where this Mac has none, then the voice's packages with it: they are what downloads the models.
       getUv()
@@ -503,7 +525,7 @@ export function createVoiceEngine(deps: {
       ws.on("close", () => {
         r.calls = Math.max(0, r.calls - 1);
         r.used = Date.now();
-        if (r.stale && r.calls === 0 && current === r) stop();
+        if (r.stale && r.calls === 0 && current.get("all") === r) stop("all");
       });
       await new Promise<void>((resolve, reject) => {
         ws.once("open", () => resolve());
@@ -513,8 +535,9 @@ export function createVoiceEngine(deps: {
     },
 
     close(): void {
+      closed = true;
       clearInterval(idle);
-      stop();
+      for (const part of current.keys()) stop(part);
     },
   };
 }
