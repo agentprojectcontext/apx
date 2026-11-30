@@ -5,6 +5,7 @@ import type { Updateable } from "kysely";
 import { sql } from "kysely";
 import type { Bus } from "../bus.ts";
 import type { ThreadsTable } from "../db/schema.ts";
+import { OWNER_ID } from "./persons.ts";
 import { newId, now, qb, type Sql } from "./sql.ts";
 import { joinModelLogs, moveChatRows } from "./thread-join.ts";
 import { toThread as projectThread } from "./thread-projection.ts";
@@ -301,6 +302,24 @@ export function threadsRepo({ one, all, run }: Sql, bus: Bus, endSession: (threa
       const seen = new Set(rows.map((r) => r.id));
       const chats = all(base().where("kind", "=", "channel").orderBy("updated_at", "desc"));
       return [...rows, ...chats.filter((r) => !seen.has(r.id))].map(toThread);
+    },
+    /**
+     * The top-level chats of exactly one place (`projectId`, or none) that `agentId` is in and the owner or no contact
+     * speaks in, archived too: the only chats whose owner words a turn there may recall. A narrowing of the full list
+     * read in SQL, so each turn checks a few chats, not all of them. See HISTORY.md#store-read-audit
+     */
+    recallable(agentId: string, projectId: string | undefined): Thread[] {
+      return all(
+        qb
+          .selectFrom("threads")
+          .selectAll()
+          .where("project_id", "is", projectId ?? null)
+          .where("parent_id", "is", null)
+          .where("engine", "is", null)
+          .where((eb) => eb.or([eb("kind", "!=", "routine"), eb("archived", "=", 0)]))
+          .where((eb) => eb.or([eb("channel", "is", null), eb("person_id", "=", OWNER_ID)]))
+          .where(sql<boolean>`exists (select 1 from json_each(threads.agent_ids) where value = ${agentId})`),
+      ).map(toThread);
     },
     /** Every delegated descendant, independent of the global chat list's recency cap. */
     descendants(root: string, includeArchived = false): Thread[] {

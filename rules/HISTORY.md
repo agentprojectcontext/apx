@@ -726,6 +726,11 @@ the whole table, or through an index that still visited every row, to return a h
   evidence tool) started from `coalesce(t.task_id, task.id) = ?`, which no index can answer: every chat, 2,014 pages, for
   one. The start is now two halves, the chats that name the task and the task's own chat, each read through its index.
   The same 632 tasks of that store give the same chats.
+- Before each owner turn the chat recall listed every top-level chat (2,329) and checked each one in code, three
+  context reads apiece (5,400 statements), to keep the 633 the agent may recall from. `threads.recallable` reads in SQL
+  only the chats of the turn's place that the agent is in, with no engine, no parent and the owner or no contact
+  speaking, which are conditions the check requires anyway. The check still runs on what is left. The same chats for
+  73 agent/chat pairs of that store; with the message fix above, recall went from 372 ms cold to 65 ms.
 
 **Rule:** a read that runs on a beat, a panel refresh or a turn reaches a growing table through an index that
 matches its filter and order. The hot-plan test lists those reads and fails on a scan of a growing table.
