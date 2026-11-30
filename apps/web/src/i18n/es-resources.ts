@@ -331,8 +331,6 @@ export const esResources: Partial<Record<MessageKey, string>> = {
     "Encenderla aprueba exactamente los archivos que tenía: si cambia uno, se apaga hasta que la apruebes de nuevo.",
   "ext.guide.doc": "Llevar tu app a una extensión, paso a paso",
   "ext.guide.docUrl": "https://apxagent.app/es/extend/app-to-extension/",
-  "int.everywhere": "Todos los proyectos",
-  "int.inSome": "{n} de {total} proyectos",
   "int.connectedAs": "Conectada",
   "int.account": "Cuenta",
   "int.editConnection": "Editar conexión",

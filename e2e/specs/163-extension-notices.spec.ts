@@ -46,6 +46,8 @@ test("notices and keys save together, notices are opt-in and stay off after reco
     id: "northwind-events",
   });
   expect(beforeSave.config?.enabled ?? false).toBe(false);
+  // Keys are on the Connection tab; what was typed on General waits for the same Save.
+  await dialog.getByRole("tab", { name: "Conexión", exact: true }).click();
   await dialog.getByLabel("Token de acceso", { exact: true }).fill("fixture-only");
   await expect(dialog.getByRole("button", { name: "Cancelar", exact: true })).toBeVisible();
   await dialog.screenshot({ path: info.outputPath("extension-notices-desktop.png") });
@@ -80,9 +82,7 @@ test("notices and keys save together, notices are opt-in and stay off after reco
     .getByRole("button", { name: /^Northwind Events/ })
     .first()
     .click();
-  await page.getByRole("main").getByRole("button", { name: "Más opciones", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Configuración", exact: true }).click();
-  dialog = page.getByRole("dialog", { name: /^Configuración de / });
+  dialog = await openExtensionSettings(page);
   await expect(dialog.getByRole("checkbox", { name: "Enviar avisos", exact: true })).not.toBeChecked();
 });
 
@@ -132,13 +132,14 @@ test("options, keys and notices share one Save, and clearing a key waits for it"
   await expect(dialog.getByText("Allow explicit program starts")).toHaveCount(0);
   await expect(save).toHaveCount(1);
   await expect(save).toBeDisabled();
-  await dialog.getByText("Opciones avanzadas").click();
   await dialog.screenshot({ path: info.outputPath("extension-settings-desktop.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await dialog.screenshot({ path: info.outputPath("extension-settings-phone.png") });
   await page.setViewportSize({ width: 1280, height: 800 });
   await dialog.getByRole("switch", { name: "Permitir arrancar programas" }).click();
+  await dialog.getByRole("tab", { name: "Conexión", exact: true }).click();
+  await expect(dialog.getByText("Opciones avanzadas")).toBeVisible();
   const password = dialog.locator(".tgtoken").filter({ has: page.getByLabel("Contraseña de la cuenta") });
   await password.getByRole("button", { name: "Borrar", exact: true }).click();
   await expect(password).toContainText("Se borra al guardar");

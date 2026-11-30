@@ -117,7 +117,7 @@ export function stepLabel(i: Item, step: Step, t: T): string {
 }
 
 /** It connects to an account (keys, a sign-in): "Connected" fits it; otherwise it is just on. */
-const signsIn = (i: Item) =>
+export const signsIn = (i: Item) =>
   Boolean(
     i.integration ||
       i.channel ||

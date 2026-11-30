@@ -133,8 +133,7 @@ for (const [language, width] of [
     await page.reload();
     await expect(action).toBeVisible();
 
-    await more.click();
-    await page.getByRole("menuitem", { name: es ? "Configuración" : "Settings", exact: true }).click();
+    await card.getByRole("button", { name: es ? "Configuración" : "Settings", exact: true }).click();
     const settings = page.getByRole("dialog", { name: es ? `Configuración de ${name}` : `${name} settings` });
     await expect(settings).not.toContainText(/No tiene nada para configurar|Nothing to set up/);
     await expect(settings.getByText(es ? "Opciones avanzadas" : "Advanced options")).toBeVisible();

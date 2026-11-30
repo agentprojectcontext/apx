@@ -243,11 +243,8 @@
   .mkt-page__head {
     grid-template-columns: 48px minmax(0, 1fr);
   }
-  .mkt-page__act {
+  .mkt-control {
     grid-column: 1 / -1;
-  }
-  .mkt-page__act > :first-child {
-    flex: 1;
   }
   .mkt-facts {
     grid-template-columns: minmax(0, 1fr);
@@ -389,58 +386,37 @@
 .mkt-page__tagline {
   margin: 4px 0 0;
 }
-.mkt-page__act {
-  grid-column: 1 / -1;
+/* Status and actions sit under the name, aligned with it, never at the far end of the row. */
+.mkt-control {
+  grid-column: 2;
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
-.mkt-page__head--connection {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-.mkt-connection__row,
-.mkt-connection__state,
-.mkt-connection__actions {
+.mkt-control__state,
+.mkt-control__actions,
+.mkt-control__error {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px 8px;
 }
-.mkt-connection__row {
-  justify-content: space-between;
-  gap: 12px 20px;
-}
-.mkt-connection__copy {
-  min-width: 0;
-}
-.mkt-connection__copy h3,
-.mkt-connection__copy p {
-  margin: 0;
-}
-.mkt-connection__copy h3 {
+.mkt-control__title {
   font-size: var(--apx-text-sm);
+  font-weight: 600;
 }
-.mkt-connection__copy p {
-  margin-top: 6px;
+.mkt-control__hint {
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-sm);
   overflow-wrap: anywhere;
 }
-.mkt-connection__error {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  margin: 10px 0 0;
+.mkt-control__actions:empty {
+  display: none;
+}
+.mkt-control__error {
   color: var(--apx-danger);
   font-size: var(--apx-text-sm);
-}
-@container (max-width: 440px) {
-  .mkt-connection__actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
 }
 .mkt-page__sec {
   display: flex;

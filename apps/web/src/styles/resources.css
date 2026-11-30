@@ -765,6 +765,12 @@
   gap: 8px;
   align-items: center;
 }
+.int__configure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
 .int__usehead {
   display: flex;
   align-items: center;

@@ -322,8 +322,6 @@ export const enResources = {
     "Turning it on approves exactly the files it had: if one changes, it turns off until you approve it again.",
   "ext.guide.doc": "Bring your app to an extension, step by step",
   "ext.guide.docUrl": "https://apxagent.app/extend/app-to-extension/",
-  "int.everywhere": "Every project",
-  "int.inSome": "{n} of {total} projects",
   "int.connectedAs": "Connected",
   "int.account": "Account",
   "int.editConnection": "Edit connection",
