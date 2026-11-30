@@ -62,13 +62,15 @@ const llm = scriptedLlm((req, { system, said, afterTool }) => {
           start_at: "2200-01-01",
         });
   if (said === "hand the voice fix to the lead")
-    return callTool("brief", "task_create", {
-      title: "Voice works on every computer",
-      assignee: agents.Lead,
-      project,
-      goal: "Voice works on Windows and Linux too",
-      description: "- Need: voice is blocked outside the Mac\n- Lead coordinates: Quinn does QA, in three stages",
-    });
+    return afterTool
+      ? say("Handed on.")
+      : callTool("brief", "task_create", {
+          title: "Voice works on every computer",
+          assignee: agents.Lead,
+          project,
+          goal: "Voice works on Windows and Linux too",
+          description: "- Need: voice is blocked outside the Mac\n- Lead coordinates: Quinn does QA, in three stages",
+        });
   return afterTool ? say("Handed on.") : say("ok");
 });
 
