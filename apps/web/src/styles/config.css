@@ -726,8 +726,13 @@
     padding-left: 0;
   }
 }
+.voicerow .res__name,
+.voicerow .res__desc {
+  white-space: normal;
+}
 .voicerow__where {
-  margin-left: 6px;
+  margin-inline-start: 6px;
+  overflow-wrap: anywhere;
   font-size: var(--apx-text-xs);
   color: var(--apx-fg-subtle);
 }
@@ -1024,6 +1029,7 @@
   gap: 8px;
 }
 .localstt__title {
+  min-width: 0;
   flex: 1;
   font-weight: var(--apx-weight-semibold);
 }
@@ -1031,12 +1037,14 @@
   font-size: var(--apx-text-xs);
   color: var(--apx-brand-soft-fg);
 }
-.localstt__machine,
 .localstt__hint,
 .localstt__error {
   margin: 0;
   font-size: var(--apx-text-sm);
   color: var(--apx-fg-muted);
+}
+.localstt__hint {
+  overflow-wrap: anywhere;
 }
 .localstt__error {
   color: var(--apx-danger-soft-fg);
@@ -1046,19 +1054,40 @@
   align-items: center;
   gap: 8px;
 }
-.localstt__row > :first-child {
+.localstt__row > .localstt__model {
   flex: 1;
   min-width: 0;
 }
+@media (max-width: 560px) {
+  .localstt__head {
+    flex-wrap: wrap;
+  }
+  .localstt__active {
+    flex-basis: 100%;
+    padding-inline-start: 24px;
+  }
+  .localstt__row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .localstt__row > :last-child:not(:first-child) {
+    align-self: flex-start;
+  }
+}
 .localstt__progress {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-.localstt__progress > span {
-  display: block;
+.localstt__progress > [role="progressbar"] {
   height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--apx-border);
+}
+.localstt__progress span {
+  display: block;
+  height: 100%;
   border-radius: 2px;
   background: var(--apx-brand);
   transition: width 300ms ease;

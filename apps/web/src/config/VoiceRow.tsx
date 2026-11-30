@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { client } from "../data/client.ts";
 import { mediaUrl } from "../data/media.ts";
 import { notify } from "../data/notices.ts";
+import { useCoreHostName } from "../data/usage.ts";
 import { installVoice, loadVoice, setVoice, voiceId } from "../data/voice.ts";
 import { useLanguage, useT } from "../i18n/index.ts";
 import { GreetingNote } from "./GreetingNote.tsx";
 import { greetingNoteAt } from "./greetingNote.ts";
+import { downloadPercent, InstallProgress } from "./InstallProgress.tsx";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** Each language's accents, the neutral one first. */
@@ -36,7 +38,10 @@ const run = async (work: () => Promise<unknown>, t: T) => {
 export function VoiceRow({ kind, status: s }: { kind: "speech" | "transcription"; status: VoiceStatus }) {
   const t = useT();
   const lang = useLanguage();
+  const host = useCoreHostName();
   const speech = kind === "speech";
+  const [requesting, setRequesting] = useState(false);
+  const [requestError, setRequestError] = useState(false);
   // Hearing downloads alone or with the rest; this row shows the download that brings what it needs.
   const part = s.install?.part ?? "all";
   const mine = speech ? part === "all" : part === "ears";
@@ -49,35 +54,36 @@ export function VoiceRow({ kind, status: s }: { kind: "speech" | "transcription"
     return () => clearInterval(iv);
   }, [downloading, mine]);
   const d = mine ? s.install : undefined;
-  const pct = d?.total ? Math.floor((d.received / d.total) * 100) : 0;
-  const can = s.tier !== "none";
+  const pct = d && downloadPercent(d.received, d.total);
+  const failed = requestError || d?.state === "failed";
+  const can = s.tier !== "none" && !s.missing;
+  const portable = s.backend === "cpu";
+  const gb = (speech ? s.models?.size_gb : s.models?.hears_gb)?.toLocaleString(lang);
+  const install = async () => {
+    setRequesting(true);
+    setRequestError(false);
+    try {
+      await installVoice(speech ? undefined : "ears");
+    } catch {
+      setRequestError(true);
+    } finally {
+      setRequesting(false);
+    }
+  };
 
   return (
     <>
       <div className="res__main">
         <div className="res__name">
-          APX <span className="voicerow__where">{t("voice.here")}</span>
+          {t(speech ? "voice.speechName" : "voice.transcriptionName")}{" "}
+          <span className="voicerow__where">{host ? t("voice.onHost", { host }) : t("voice.here")}</span>
         </div>
         <div className="res__desc">{t(speech ? "voice.speaks" : "voice.hears")}</div>
-        {can && s.models && (
-          <div className="res__desc">
-            {speech
-              ? t("voice.models.speaks", { name: s.models.speaks, gb: s.models.size_gb, folder: s.models.folder })
-              : t("voice.models.hears", { name: s.models.hears })}
-          </div>
+        {!can && <div className="res__desc">{t(`voice.missing.${s.missing ?? "platform"}`)}</div>}
+        {can && speech && portable && <div className="res__desc">{t("voice.basic")}</div>}
+        {can && s.tier === "light" && speech && !s.can_full && !portable && (
+          <div className="res__desc">{t("voice.light")}</div>
         )}
-        {!can && (
-          <div className="res__desc">
-            {t(`voice.missing.${s.missing ?? "platform"}`)}
-            {s.missing === "uv" && (
-              <>
-                {" "}
-                <code>brew install uv</code>
-              </>
-            )}
-          </div>
-        )}
-        {can && s.tier === "light" && speech && !s.can_full && <div className="res__desc">{t("voice.light")}</div>}
         {can && speech && s.can_full && (
           <div className="voicerow__line">
             <SegmentedControl
@@ -101,33 +107,25 @@ export function VoiceRow({ kind, status: s }: { kind: "speech" | "transcription"
             <Button
               size="sm"
               leadingIcon={<Icons.Download size={14} />}
-              disabled={downloading}
-              onClick={() => void run(() => installVoice(speech ? undefined : "ears"), t)}
+              disabled={downloading || requesting}
+              loading={requesting}
+              onClick={() => void install()}
             >
-              {d?.state === "failed" ? t("voice.retry") : t("voice.install")}
+              {t(failed ? "voice.retry" : "voice.install")}
             </Button>
-            <span className="res__desc">
-              {speech
-                ? t(s.tier === "light" ? "voice.installLight" : "voice.installFull")
-                : t("voice.installHear", { gb: (s.models?.hears_gb ?? 1).toLocaleString(lang) })}
-            </span>
+            {gb && <span className="res__desc">{t("voice.installSize", { gb })}</span>}
           </div>
         )}
         {downloading && mine && (
-          <div
-            className="localstt__progress"
-            role="progressbar"
-            aria-valuenow={pct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          >
-            <span style={{ width: `${pct}%` }} />
-            <small>{t("voice.downloading", { pct })}</small>
-          </div>
+          <InstallProgress
+            label={pct === undefined ? t("local.installing") : t("voice.downloading", { pct })}
+            received={d?.received ?? 0}
+            total={d?.total ?? 0}
+          />
         )}
-        {d?.state === "failed" && (
+        {failed && !requesting && (
           <div className="res__desc svc__why" role="status">
-            {t("voice.failed", { error: d.error ?? "" })}
+            {t("local.failed")}
           </div>
         )}
       </div>
@@ -135,18 +133,18 @@ export function VoiceRow({ kind, status: s }: { kind: "speech" | "transcription"
         <Switch
           size="sm"
           checked={s.enabled}
-          aria-label={t("voice.on")}
+          aria-label={t(speech ? "voice.on" : "voice.onHear")}
           onCheckedChange={(on) => void run(() => setVoice({ enabled: on }), t)}
         />
       )}
-      {speech && s.installed && s.enabled && <VoicePicker voice={s.voice} />}
+      {speech && s.installed && s.enabled && <VoicePicker voice={s.voice} portable={portable} />}
       {speech && greetingNoteAt(s) === "voice" && <GreetingNote className="res__desc voicerow__note" />}
     </>
   );
 }
 
 /** Female or male, the language and then its accent, and Try to hear it. */
-function VoicePicker({ voice }: { voice: NativeVoice }) {
+function VoicePicker({ voice, portable }: { voice: NativeVoice; portable: boolean }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const pick = (next: NativeVoice) => void run(() => setVoice({ voice: next }), t);
@@ -190,7 +188,7 @@ function VoicePicker({ voice }: { voice: NativeVoice }) {
         ]}
       />
       {/* An accent to pick only where the language has more than one. */}
-      {accents.length > 1 && (
+      {!portable && accents.length > 1 && (
         <SegmentedControl
           size="sm"
           label={t("voice.accent")}

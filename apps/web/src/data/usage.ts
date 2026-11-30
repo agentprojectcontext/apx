@@ -37,4 +37,6 @@ export function useUsage(w: Watch | undefined): Snapshot {
   return useSlice(usage, (s) => s);
 }
 
+export const useCoreHostName = (): string | undefined => useSlice(usage, (s) => s.usage?.host.name);
+
 export const refreshUsage = () => poller.refresh();

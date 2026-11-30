@@ -1,7 +1,7 @@
 import type { ServiceInfo } from "@apx/protocol";
 import { Skeleton } from "@apx/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { loadVoice, useVoice } from "../data/voice.ts";
+import { loadVoice } from "../data/voice.ts";
 import { usePack, useT } from "../i18n/index.ts";
 import { CallsSettings } from "./CallsSection.tsx";
 import { LocalTranscription } from "./LocalTranscription.tsx";
@@ -18,7 +18,6 @@ export function VoiceSection({ focus }: { focus?: "calls" }) {
 
 function Voices({ focus }: { focus?: "calls" | undefined }) {
   const t = useT();
-  const voice = useVoice();
   const [speech, setSpeech] = useState<ServiceInfo[]>();
   const [hearing, setHearing] = useState<ServiceInfo[]>();
   const calls = useRef<HTMLHeadingElement>(null);
@@ -43,8 +42,7 @@ function Voices({ focus }: { focus?: "calls" | undefined }) {
       <ServicesSection kind="speech" bare onChange={setSpeech} />
       <SubHead>{t("voice.hear")}</SubHead>
       <p className="config__lead">{t("voice.hearLead")}</p>
-      {/* Transcription on this machine is offered only where APX's own voice can't hear for the owner. */}
-      {(!voice || voice.tier === "none" || !voice.enabled) && <LocalTranscription onInstalled={refreshHear} />}
+      <LocalTranscription onInstalled={refreshHear} />
       <ServicesSection key={hearKey} kind="transcription" embedded onChange={setHearing} />
       <SubHead ref={calls}>{t("config.calls")}</SubHead>
       <p className="config__lead">{t("calls.lead")}</p>

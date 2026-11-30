@@ -38,10 +38,9 @@ export const enCall = {
   "callCard.failed": "The call didn't start. Try again.",
   "callCard.busy": "There's a call going on already.",
   "callCard.mic": "APX can't hear you. Allow the microphone for APX and call again.",
-  "callCard.missing.platform":
-    "APX's local voice needs a Mac with Apple silicon. Choose your services in Settings › Voice and calls.",
+  "callCard.missing.platform": "APX’s voice isn’t available here. Choose your services in Settings › Voice and calls.",
   "callCard.missing.memory": "This computer doesn't have enough memory for calls.",
-  "callCard.missing.uv": "Calls need uv on this Mac. Install it with “brew install uv” in a terminal, then try again.",
+  "callCard.missing.uv": "The computer running APX couldn’t get calls ready. Check Settings › Voice and calls.",
   "callCard.missing.off": "APX's voice is turned off.",
   "callCard.missing.model": "Calls need a model APX can call directly.",
   "callCard.missing.disabled": "Calls are turned off. Turn them on in Settings › Voice and calls.",

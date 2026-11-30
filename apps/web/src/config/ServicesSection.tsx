@@ -35,10 +35,10 @@ export function ServicesSection({
   const t = useT();
   const [services, setServices] = useState<ServiceInfo[]>();
   const voice = useVoice();
-  const ours = kind === "speech" || kind === "transcription" ? voice : undefined;
+  const ours = kind === "speech" || (kind === "transcription" && voice?.tier !== "none") ? voice : undefined;
   // APX's voice is listed by the core only while it runs; until then its row stays on top.
   const oursListed = Boolean(services?.some((s) => s.dialect === "apx-voice"));
-  const oursOn = Boolean(ours?.installed && ours.enabled);
+  const oursOn = Boolean(ours?.enabled && (kind === "transcription" ? ours.hears_installed : ours.installed));
   // Why each one that does not answer does not (asked again with "Test connection").
   const [why, setWhy] = useState<Record<string, ServiceTest>>({});
   const [defaults, setDefaults] = useState<ImageDefaults>();

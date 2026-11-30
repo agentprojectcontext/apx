@@ -40,11 +40,9 @@ export const esCall: Record<keyof typeof enCall, string> = {
   "callCard.failed": "La llamada no empezó. Probá de nuevo.",
   "callCard.busy": "Ya hay una llamada en curso.",
   "callCard.mic": "APX no te escucha. Permití el micrófono para APX y volvé a llamar.",
-  "callCard.missing.platform":
-    "La voz local de APX necesita una Mac con Apple silicon. Elegí tus servicios en Ajustes › Voz y llamadas.",
+  "callCard.missing.platform": "La voz de APX no está disponible. Elegí tus servicios en Ajustes › Voz y llamadas.",
   "callCard.missing.memory": "Esta computadora no tiene memoria suficiente para las llamadas.",
-  "callCard.missing.uv":
-    "Las llamadas necesitan uv en esta Mac. Instalalo con “brew install uv” en una terminal y probá de nuevo.",
+  "callCard.missing.uv": "El equipo donde corre APX no pudo preparar las llamadas. Revisá Ajustes › Voz y llamadas.",
   "callCard.missing.off": "La voz de APX está apagada.",
   "callCard.missing.model": "Las llamadas necesitan un modelo al que APX pueda llamar directamente.",
   "callCard.missing.disabled": "Las llamadas están apagadas. Prendelas en Ajustes › Voz y llamadas.",

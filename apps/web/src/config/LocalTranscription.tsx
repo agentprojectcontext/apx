@@ -2,106 +2,143 @@ import type { LocalTranscription as Local } from "@apx/protocol";
 import { Button, Icons, Select } from "@apx/ui";
 import { useCallback, useEffect, useState } from "react";
 import { client } from "../data/client.ts";
-import { notify } from "../data/notices.ts";
+import { useCoreHostName } from "../data/usage.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
+import { downloadPercent, InstallProgress } from "./InstallProgress.tsx";
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const QUALITY: Record<Local["models"][number]["quality"], MessageKey> = {
   basic: "local.quality.basic",
   good: "local.quality.good",
   great: "local.quality.great",
 };
 
-/**
- * Transcription on this machine, installed from here: what it runs well (a Mac's GPU, or the CPU), the model that
- * fits, downloaded when the owner installs it. `onInstalled` refreshes the list of services below.
- */
 export function LocalTranscription({ onInstalled }: { onInstalled(): void }) {
   const t = useT();
-  const [s, setS] = useState<Local>();
+  const host = useCoreHostName();
+  const [s, setStatus] = useState<Local>();
   const [pick, setPick] = useState<string>();
+  const [requesting, setRequesting] = useState(false);
+  const [requestError, setRequestError] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const load = useCallback(async () => {
     try {
-      const next = await client.call("transcription.local", {});
-      setS((prev) => {
-        if (prev?.download && !next.download) onInstalled();
-        return next;
-      });
-      setPick((p) => p ?? next.active ?? next.recommended);
+      setStatus(await client.call("transcription.local", {}));
+      setLoadError(false);
     } catch {
-      setS(undefined);
+      setLoadError(true);
     }
-  }, [onInstalled]);
+  }, []);
   useEffect(() => {
     void load();
   }, [load]);
-  const busy = Boolean(s?.download && !s.download.error);
+  const active = s?.active;
   useEffect(() => {
-    if (!busy) return;
+    if (active) onInstalled();
+  }, [active, onInstalled]);
+  const d = s?.download;
+  const downloading = Boolean(d && !d.error);
+  useEffect(() => {
+    if (!downloading) return;
     const iv = setInterval(() => void load(), 1000);
     return () => clearInterval(iv);
-  }, [busy, load]);
-  if (!s) return null;
+  }, [downloading, load]);
+  const selected = pick ?? d?.model ?? active ?? s?.recommended;
+  const model = s?.models.find((m) => m.id === selected);
+  const activeModel = s?.models.find((m) => m.id === active);
+  const busy = requesting || downloading;
+  const failed = requestError || Boolean(d?.error && d.model === selected);
+  const current = Boolean(s?.machine.server && selected === active && !failed);
+  const pct = d && downloadPercent(d.received, d.total);
+  // Older cores expose another local engine only when its server is present.
+  if (s?.install_hint && !s.machine.server && !d) return null;
 
   const install = async () => {
-    if (!pick) return;
+    if (!selected || busy) return;
+    setRequesting(true);
+    setRequestError(false);
     try {
-      const next = await client.call("transcription.install", { model: pick });
-      setS(next);
-      if (!next.download) onInstalled();
-    } catch (e) {
-      notify(t("error.services", { error: errText(e) }));
+      const next = await client.call("transcription.install", { model: selected });
+      setStatus(next);
+      if (next.active && next.active === active && !next.download) onInstalled();
+    } catch {
+      setRequestError(true);
+    } finally {
+      setRequesting(false);
     }
   };
-  const m = s.machine;
-  const d = s.download;
-  const pct = d?.total ? Math.floor((d.received / d.total) * 100) : 0;
+
   return (
-    <div className="localstt">
+    <section className="localstt" aria-labelledby="local-transcription-title">
       <div className="localstt__head">
         <Icons.Mic size={16} />
-        <span className="localstt__title">{t("local.title")}</span>
-        {s.active && <span className="localstt__active">{t("local.active", { model: s.active })}</span>}
+        <span className="localstt__title" id="local-transcription-title">
+          {t("local.title")}
+        </span>
+        {s?.machine.server && activeModel && (
+          <span className="localstt__active">{t("local.active", { model: t(QUALITY[activeModel.quality]) })}</span>
+        )}
       </div>
-      <p className="localstt__machine">
-        {m.accel === "metal"
-          ? t("local.machine.metal")
-          : t("local.machine.cpu", { cores: m.cores, memory: m.memory_gb })}
-      </p>
-      {s.install_hint && (
-        <p className="localstt__hint">
-          {t("local.missing")} <code>{s.install_hint}</code>
-        </p>
+      {loadError && !s && (
+        <>
+          <p className="localstt__error" role="status">
+            {t("local.loadFailed")}
+          </p>
+          <div>
+            <Button size="sm" variant="secondary" onClick={() => void load()}>
+              {t("voice.retry")}
+            </Button>
+          </div>
+        </>
       )}
-      <div className="localstt__row">
-        <Select
-          label={t("local.model")}
-          value={pick ?? null}
-          onValueChange={(v) => setPick(v ?? undefined)}
-          options={s.models.map((x) => ({
-            value: x.id,
-            label: x.id,
-            hint: `${x.mb} MB${x.installed ? ` · ${t("local.onDisk")}` : ""}`,
-            description: `${t(QUALITY[x.quality])}${x.id === s.recommended ? ` · ${t("local.recommended")}` : ""}`,
-          }))}
-        />
-        <Button loading={busy} disabled={!pick || (pick === s.active && !d)} onClick={() => void install()}>
-          {pick === s.active ? t("local.inUse") : t("local.install")}
-        </Button>
-      </div>
-      {d && !d.error && (
-        <div
-          className="localstt__progress"
-          role="progressbar"
-          aria-valuenow={pct}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <span style={{ width: `${pct}%` }} />
-          <small>{t("local.downloading", { model: d.model, pct })}</small>
-        </div>
+      {s && (
+        <>
+          <p className="localstt__hint">{host ? t("local.onHost", { host }) : t("local.where")}</p>
+          <div className="localstt__row">
+            <Select
+              className="localstt__model"
+              label={t("local.model")}
+              disabled={busy}
+              value={selected ?? null}
+              onValueChange={(v) => {
+                setPick(v ?? undefined);
+                setRequestError(false);
+              }}
+              options={s.models.map((x) => ({
+                value: x.id,
+                label: t(QUALITY[x.quality]),
+                hint: x.installed ? t("local.onDisk") : `${x.mb} MB`,
+                ...(x.id === s.recommended ? { description: t("local.recommended") } : {}),
+              }))}
+            />
+            {!current && (
+              <Button
+                size="sm"
+                leadingIcon={<Icons.Download size={14} />}
+                loading={busy}
+                disabled={!selected || busy}
+                onClick={() => void install()}
+              >
+                {t(failed ? "voice.retry" : "local.install")}
+              </Button>
+            )}
+          </div>
+          {!current && !busy && model && !model.installed && (
+            <p className="localstt__hint">{t("local.modelSize", { mb: model.mb })}</p>
+          )}
+          {busy && (
+            <InstallProgress
+              label={pct === undefined ? t("local.installing") : t("voice.downloading", { pct })}
+              received={d?.received ?? 0}
+              total={d?.total ?? 0}
+            />
+          )}
+          {!busy && failed && (
+            <p className="localstt__error" role="status">
+              {t("local.failed")}
+            </p>
+          )}
+        </>
       )}
-      {d?.error && <p className="localstt__error">{t("local.failed", { error: d.error })}</p>}
-    </div>
+    </section>
   );
 }

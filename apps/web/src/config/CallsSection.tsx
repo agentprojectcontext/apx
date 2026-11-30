@@ -61,7 +61,16 @@ export function CallsSettings({
               ]}
             />
           </SettingRow>
-          {engine === "native" && s.tier === "none" && <p className="config__lead">{t("calls.nativeUnavailable")}</p>}
+          {engine === "native" && (s.tier === "none" || s.missing) && (
+            <p className="config__hint" role="status">
+              {t("calls.nativeUnavailable")}
+            </p>
+          )}
+          {engine === "native" && s.tier !== "none" && !s.missing && !s.enabled && (
+            <p className="config__hint" role="status">
+              {t("calls.nativeOff")}
+            </p>
+          )}
           {greetingNoteAt(s) === "calls" && <GreetingNote className="config__hint" />}
           {engine === "services" && (
             <>
