@@ -45,7 +45,11 @@ try {
       await expect(panel).toBeHidden();
       await page.reload({ waitUntil: "networkidle" });
       assert.equal(google.length, 0, "decline persists without Google requests");
-      await page.locator("[data-cookie-settings]").click();
+      const settings = page.locator("[data-cookie-settings]");
+      const settingsBounds = await settings.boundingBox();
+      const contentBounds = await page.locator("main").first().boundingBox();
+      assert.ok(settingsBounds.y >= contentBounds.y + contentBounds.height, "preferences must not cover page content");
+      await settings.click();
       await expect(page.locator("[data-cookie-reject]")).toBeFocused();
       if (output) await page.screenshot({ path: join(output, `${name}-preferences.png`) });
       await page.locator("[data-cookie-accept]").click();
