@@ -3994,11 +3994,14 @@ comes back only when the owner moves it out of the group and in again. A tab sho
 driven (checked on its live address by the host, and by the worker against the panel's origin), and the worker relays
 only the DevTools methods APX's page driver uses.
 
-Revised 2026-11-30 (extension 0.3.0): the worker also relays `Page.startScreencast` and `Page.stopScreencast`, so the
-chat can picture a tab without bringing it to the front. Chrome does not paint a tab behind others, and
-`Page.captureScreenshot` never answers there; the host starts a 16×16 screencast (a few pixels, frames dropped) to keep
-it painting and stops it 1.5 s after the last picture. It reads nothing more of the page than a screenshot does and
-needs no new permission; a tab the owner took back with Cancel is not pictured.
+Revised 2026-11-30 (extension 0.3.0): the worker also relays `Page.startScreencast`, `Page.screencastFrameAck`,
+`Page.stopScreencast` and the `Page.screencastFrame` event, so the chat can picture a tab without bringing it to the
+front. The picture is a screencast of the tab: Chrome scales the frames, the host acknowledges them (that paces
+Chrome) and stops the screencast 8 s after the last frame was asked for. A page that sends no frame gets one plain
+still, and an extension that refuses the screencast gets plain stills every 2 s. A `Page.captureScreenshot` with a
+scaled `clip` is never used on the owner's tabs: Chrome emulates a smaller viewport on the real tab until the capture
+completes, so a tab behind others stayed squashed and a visible one flickered. It reads nothing more of the page than
+a screenshot does and needs no new permission; a tab the owner took back with Cancel is not pictured.
 
 Revised the same day at the owner's request: in any turn of the owner's own (their words in the app, on the phone or
 as the owner on a channel, or their answer in such a turn), `browser_open` takes `chrome: true` to open the tab in

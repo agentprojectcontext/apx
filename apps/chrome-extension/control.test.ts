@@ -112,7 +112,7 @@ test("a turn written in the panel opens and reads a tab of Chrome's APX group, a
         // The chat's picture of a tab comes without bringing it to the front; Open Chrome brings it there.
         await expect(frame.locator(".apx-livebrowser img").first()).toBeVisible();
         await worker.evaluate(`chrome.tabs.create({ url: "about:blank", active: true }).then(() => null)`);
-        const picture = await client.call("browser.frame", { tab: `c${ordersTab}`, max_width: 400, wait_ms: 0 });
+        const picture = await client.call("browser.frame", { tab: `c${ordersTab}`, max_width: 400, wait_ms: 4_000 });
         assert.ok(picture.data, "a picture of a tab behind another");
         assert.equal(await worker.evaluate(`chrome.tabs.get(${ordersTab}).then((t) => t.active)`), false);
         await client.call("browser.show", { tab: `c${ordersTab}` });

@@ -17,7 +17,7 @@ function fakeChrome(start: Record<number, FakeTab> = {}) {
   const tabs = new Map(Object.entries(start).map(([id, t]) => [Number(id), t]));
   const sent: ChromeRequest[] = [];
   /** What the tabs show, and whether Chrome paints one that is not in front (it does once shown). */
-  const screen = { picture: "A", painting: true };
+  const screen = { picture: "A", painting: true, screencast: true };
   let next = 100;
   const link: ExtensionLink = new ExtensionLink((frame) => {
     const m = frame as ChromeRequest;
@@ -41,6 +41,7 @@ function fakeChrome(start: Record<number, FakeTab> = {}) {
       screen.painting = true;
       return ok(null);
     }
+    if (m.method === "Page.startScreencast" && !screen.screencast) return fail("not allowed: Page.startScreencast");
     if (m.method === "Page.captureScreenshot")
       return screen.painting ? ok({ data: screen.picture }) : fail("Unable to capture screenshot");
     if (m.method === "Page.getLayoutMetrics")
@@ -254,54 +255,140 @@ test("the host serves only APX's extension, lends the group as a node, and ends 
   await running;
 });
 
-test("the owner watches a tab of their Chrome without it being brought to the front", async () => {
+/** What the extension relays when Chrome paints a frame of a tab's screencast. */
+const paint = (chrome: ReturnType<typeof fakeChrome>, tab: number, data: string, sessionId = 1) =>
+  chrome.link.receive({
+    t: "event",
+    tab,
+    method: "Page.screencastFrame",
+    params: { data, sessionId, metadata: { deviceWidth: 900, deviceHeight: 500 } },
+  });
+const clipped = (chrome: ReturnType<typeof fakeChrome>) =>
+  chrome.sent.filter((m) => m.t === "cdp" && m.method === "Page.captureScreenshot" && "clip" in (m.params ?? {}));
+const count = (chrome: ReturnType<typeof fakeChrome>, method: string) =>
+  chrome.cdp().filter((m) => m === method).length;
+
+test("the owner watches a tab of their Chrome from its screencast, acknowledged, without it being brought to the front", async () => {
   const chrome = fakeChrome({ 7: { url: "https://northwind.example/orders", title: "Orders", group: true } });
   const timers = manualTimers();
   const tabs = driver(chrome, timers);
-  const first = (await tabs.handle("browser.frame", { tab: "c7", max_width: 720, wait_ms: 0 })) as Frame;
-  assert.deepEqual(first, { seq: 1, mime: "image/jpeg", data: "A", width: 1000, height: 600 });
-  const shot = chrome.sent.find((m) => m.t === "cdp" && m.method === "Page.captureScreenshot");
-  assert.equal(shot?.t === "cdp" && (shot.params as { clip?: { scale?: number } }).clip?.scale, 0.36);
-  assert.ok(chrome.cdp().includes("Page.startScreencast"), "a tab behind others is kept painting");
-  assert.ok(!chrome.sent.some((m) => m.t === "show"), "the owner keeps the tab they are in");
+  const first = tabs.handle("browser.frame", { tab: "c7", max_width: 720, wait_ms: 2000 }) as Promise<Frame>;
+  await answered();
+  const start = chrome.sent.find((m) => m.t === "cdp" && m.method === "Page.startScreencast");
+  assert.deepEqual(start?.t === "cdp" && start.params, {
+    format: "jpeg",
+    quality: 60,
+    maxWidth: 720,
+    maxHeight: 1440,
+    everyNthFrame: 1,
+  });
+  paint(chrome, 7, "F1", 11);
+  assert.deepEqual(await first, { seq: 1, mime: "image/jpeg", data: "F1", width: 900, height: 500 });
+  await answered();
+  const acks = () => chrome.sent.filter((m) => m.t === "cdp" && m.method === "Page.screencastFrameAck");
+  assert.equal(acks().length, 1);
+  const ack = acks()[0];
+  assert.deepEqual(ack?.t === "cdp" && ack.params, { sessionId: 11 });
 
   const same = (await tabs.handle("browser.frame", { tab: "c7", after: 1, max_width: 720, wait_ms: 0 })) as Frame;
-  assert.deepEqual(same, { seq: 1, mime: "image/jpeg", width: 1000, height: 600 });
+  assert.deepEqual(same, { seq: 1, mime: "image/jpeg", width: 900, height: 500 });
+  assert.equal(count(chrome, "Page.startScreencast"), 1, "started once, however many calls");
 
+  // A frame right after the last acknowledgement is acknowledged only once 80 ms have passed.
   const next = tabs.handle("browser.frame", { tab: "c7", after: 1, max_width: 720, wait_ms: 2000 }) as Promise<Frame>;
   await answered();
-  chrome.screen.picture = "B";
-  timers.tick(400);
+  paint(chrome, 7, "F2", 12);
   const changed = await next;
-  assert.equal(changed.seq, 2);
-  assert.equal(changed.data, "B");
+  assert.deepEqual([changed.seq, changed.data], [2, "F2"]);
+  await answered();
+  assert.equal(acks().length, 1);
+  timers.tick(80);
+  await answered();
+  assert.equal(acks().length, 2);
 
-  assert.ok(!chrome.cdp().includes("Page.stopScreencast"));
-  timers.tick(1500);
-  assert.ok(chrome.cdp().includes("Page.stopScreencast"), "it stops painting for APX once nobody watches");
+  assert.equal(clipped(chrome).length, 0, "a scaled clip would squash the owner's real tab");
+  assert.ok(!chrome.sent.some((m) => m.t === "show"), "the owner keeps the tab they are in");
+  assert.equal(count(chrome, "Page.stopScreencast"), 0);
+  timers.tick(8000);
+  assert.equal(count(chrome, "Page.stopScreencast"), 1, "it stops once nobody asks for a frame");
 });
 
-test("a Chrome tab the owner took back is not pictured", async () => {
+test("a very different width restarts the screencast; a similar one does not", async () => {
+  const chrome = fakeChrome({ 7: { url: "https://northwind.example/orders", title: "Orders", group: true } });
+  const tabs = driver(chrome, manualTimers());
+  await tabs.handle("browser.frame", { tab: "c7", max_width: 720, wait_ms: 0 });
+  await tabs.handle("browser.frame", { tab: "c7", max_width: 800, wait_ms: 0 });
+  assert.equal(count(chrome, "Page.startScreencast"), 1);
+  await tabs.handle("browser.frame", { tab: "c7", max_width: 1280, wait_ms: 0 });
+  await answered();
+  assert.equal(count(chrome, "Page.startScreencast"), 2);
+  assert.equal(count(chrome, "Page.stopScreencast"), 1);
+});
+
+test("a page that sends no frame is pictured by one still, with no clip", async () => {
+  const chrome = fakeChrome({ 7: { url: "https://northwind.example/orders", title: "Orders", group: true } });
+  const timers = manualTimers();
+  const tabs = driver(chrome, timers);
+  const waiting = tabs.handle("browser.frame", { tab: "c7", max_width: 720, wait_ms: 5000 }) as Promise<Frame>;
+  await answered();
+  assert.equal(count(chrome, "Page.captureScreenshot"), 0);
+  timers.tick(1500);
+  const frame = await waiting;
+  assert.equal(frame.data, "A");
+  const shot = chrome.sent.find((m) => m.t === "cdp" && m.method === "Page.captureScreenshot");
+  assert.deepEqual(shot?.t === "cdp" && shot.params, { format: "jpeg", quality: 60 });
+  assert.equal(count(chrome, "Page.captureScreenshot"), 1);
+  timers.tick(5000);
+  await answered();
+  assert.equal(count(chrome, "Page.captureScreenshot"), 1, "a screencast that works is not followed by more stills");
+});
+
+test("an extension that refuses the screencast gets plain stills, never a clip", async () => {
+  const chrome = fakeChrome({ 7: { url: "https://northwind.example/orders", title: "Orders", group: true } });
+  chrome.screen.screencast = false;
+  const timers = manualTimers();
+  const tabs = driver(chrome, timers);
+  const first = (await tabs.handle("browser.frame", { tab: "c7", max_width: 720, wait_ms: 2000 })) as Frame;
+  assert.equal(first.data, "A");
+  chrome.screen.picture = "B";
+  const next = tabs.handle("browser.frame", { tab: "c7", after: first.seq, max_width: 720, wait_ms: 5000 });
+  await answered();
+  assert.equal(count(chrome, "Page.captureScreenshot"), 1, "no more than one still every 2 s");
+  timers.tick(2000);
+  assert.equal(((await next) as Frame).data, "B");
+  assert.equal(clipped(chrome).length, 0);
+});
+
+test("a Chrome tab the owner took back, detached or closed is not pictured", async () => {
   const chrome = fakeChrome({ 7: { url: "https://northwind.example/orders", title: "Orders", group: true } });
   const tabs = driver(chrome, manualTimers());
   await tabs.handle("browser.tabs", {});
   await tabs.handle("browser.control", { tab: "c7", mode: "user" });
   const frame = (await tabs.handle("browser.frame", { tab: "c7", max_width: 720, wait_ms: 0 })) as Frame;
   assert.equal(frame.data, undefined);
+  assert.ok(!chrome.cdp().includes("Page.startScreencast"));
   assert.ok(!chrome.cdp().includes("Page.captureScreenshot"));
+
+  await tabs.handle("browser.control", { tab: "c7", mode: "idle" });
+  await tabs.handle("browser.frame", { tab: "c7", max_width: 720, wait_ms: 0 });
+  assert.equal(count(chrome, "Page.startScreencast"), 1);
+  chrome.link.receive({ t: "detached", tab: 7, reason: "replaced_with_devtools" });
+  await tabs.handle("browser.frame", { tab: "c7", max_width: 720, wait_ms: 0 });
+  assert.equal(count(chrome, "Page.startScreencast"), 2, "a detached tab starts its screencast afresh");
+  chrome.tabs.delete(7);
+  chrome.link.receive({ t: "detached", tab: 7, reason: "target_closed" });
+  await assert.rejects(tabs.handle("browser.frame", { tab: "c7", max_width: 720, wait_ms: 0 }), /no tab c7/);
 });
 
-test("an agent's screenshot of a Chrome tab brings it to the front only when Chrome would not paint it", async () => {
+test("an agent's screenshot of a Chrome tab brings it to the front first", async () => {
   const chrome = fakeChrome({ 7: { url: "https://northwind.example/orders", title: "Orders", group: true } });
   const tabs = driver(chrome, manualTimers());
-  const painted = (await tabs.handle("browser.screenshot", { tab: "c7" })) as { data: string };
-  assert.equal(painted.data, "A");
-  assert.ok(!chrome.sent.some((m) => m.t === "show"));
-  chrome.screen.painting = false;
-  chrome.screen.picture = "C";
-  const shown = (await tabs.handle("browser.screenshot", { tab: "c7" })) as { data: string };
-  assert.equal(shown.data, "C");
-  assert.equal(chrome.sent.filter((m) => m.t === "show").length, 1);
+  const shot = (await tabs.handle("browser.screenshot", { tab: "c7" })) as { data: string };
+  assert.equal(shot.data, "A");
+  const order = chrome.sent.flatMap((m) =>
+    m.t === "show" ? ["show"] : m.t === "cdp" && m.method === "Page.captureScreenshot" ? ["shot"] : [],
+  );
+  assert.deepEqual(order, ["show", "shot"]);
 });
 
 test("the owner opening a tab from its card brings it to the front with its window", async () => {

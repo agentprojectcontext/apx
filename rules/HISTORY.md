@@ -246,6 +246,20 @@ while the window is not painting; waiting for full `load` timed out on ad-heavy 
 **Where:** `apps/desktop/src/main/browser/host.ts` (`open`, `#load`), `apps/desktop/src/main/browser/cdp.ts` (`screenshot`).
 
 <a id="tab-user-agent"></a>
+### A scaled screenshot clip squashes the owner's real Chrome tab
+
+**Rule:** the chat's picture of a tab of the owner's Chrome comes from `Page.startScreencast` frames (acknowledged,
+stopped when nobody asks), plus at most a plain `Page.captureScreenshot` with no `clip` for a page that sends no
+frame. Never a `clip` with `scale` below 1 for that picture; only `browser.screenshot` uses one, after bringing the
+tab to the front.
+
+**Why:** Chrome implements a scaled clip by emulating a smaller viewport on the real tab and restores it when the
+capture completes. A tab behind others does not paint, so the capture never completed and the page stayed laid out
+squashed in a corner; on a visible tab, capturing every 400 ms made the page flicker. A 16×16 screencast kept to
+make background tabs paint was a workaround for the same clip and is gone: the real screencast keeps them painting.
+
+**Where:** `apps/terminal/src/chrome-host/tabs.ts`, `apps/chrome-extension/worker.js`, D-198.
+
 ### Tabs send Electron's own user agent
 **Rule:** the desktop's tab sessions keep Electron's default user agent (with its `Electron/x` token); nothing
 overrides it.

@@ -39,7 +39,9 @@ const METHODS = new Set([
   "Page.navigate",
   "Page.navigateToHistoryEntry",
   "Page.reload",
-  // A few-pixel screencast, never read: keeps a tab behind others painting so it can be pictured.
+  // The chat's picture of a tab is its screencast (Chrome scales the frames and keeps the tab painting); never a
+  // scaled captureScreenshot clip, which makes the owner's real tab emulate a smaller viewport until it completes.
+  "Page.screencastFrameAck",
   "Page.startScreencast",
   "Page.stopScreencast",
   "Runtime.callFunctionOn",
@@ -51,6 +53,7 @@ const EVENTS = new Set([
   "Page.loadEventFired",
   "Page.frameNavigated",
   "Page.navigatedWithinDocument",
+  "Page.screencastFrame",
   "Fetch.requestPaused",
 ]);
 const FIRST_WAIT_MS = 2000;
