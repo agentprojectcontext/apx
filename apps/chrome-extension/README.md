@@ -46,6 +46,7 @@ What you write in this side panel is a turn in your Chrome: the agent's browser 
 - The panel loads APX as `?quick=chrome`, so its messages carry `via: "chrome"`; the core routes that turn's `browser.*` calls to the `chrome` node.
 - The worker connects to the native host `dev.apx.chrome` when Chrome starts and when the panel opens. The APX core registers that host at every start for this extension's exact origin, in each Chrome-family browser with a data folder (`<home>/bin/apx-chrome-host` runs `apx chrome-host`). Not on Windows yet.
 - Only tabs of the **APX** group are listed, read or driven, through `chrome.debugger`. Drag a tab in to share it; moving it out detaches the debugger. **Cancel** on Chrome's debugging bar gives the tab back to you.
+- From 0.3.0 the chat shows a live picture of the tab the agent works in without bringing it to the front: the host serves `browser.frame` and keeps a background tab painting with a 16×16 screencast that stops 1.5 s after the last picture. The card also keeps the pages the agent looked at. A tab you took back with **Cancel** is not pictured. Older extensions still work, but a tab behind others may not be pictured.
 - Credential and card fields are refused, every document load passes the same address guard as APX's other browsers (never APX itself, link-local or metadata addresses), and page JavaScript, stored sign-ins, login import and hand-off stay in APX's own browser.
 
 Voice input, external sign-in popups and downloads inside the embedded panel have not been verified; use APX directly for those paths.

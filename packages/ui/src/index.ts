@@ -17,6 +17,7 @@ export { Card, type CardProps } from "./components/Card";
 export { CatalogRow, type CatalogRowProps } from "./components/CatalogRow";
 export { ChannelIcon, type ChannelIconProps } from "./components/ChannelIcon";
 export { Checkbox, type CheckboxProps } from "./components/Checkbox";
+export { ChromeMark } from "./components/ChromeMark";
 export {
   CODE_FRAME_LABELS,
   CodeFrame,

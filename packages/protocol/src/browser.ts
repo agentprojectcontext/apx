@@ -487,6 +487,13 @@ export const browserMethods = {
     effect: true,
     access: "human",
   }),
+  /** Brings a tab of the owner's Chrome to the front, in its window: the owner opening it from its card in the chat. */
+  "browser.show": deferMethod({
+    params: () => z.object({ tab: Tab }).strict(),
+    result: () => z.object({ ok: z.literal(true) }),
+    effect: true,
+    access: "human",
+  }),
   /** The agent hands the tab to the human (login, 2FA, captcha) and waits until they finish or the deadline passes. */
   "browser.handoff": deferMethod({
     params: () =>

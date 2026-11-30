@@ -368,10 +368,20 @@ export class CdpPage {
 
   /** A JPEG of what the page shows (base64), at most SHOT_WIDTH pixels wide, bounded in time. */
   async screenshot(timeoutMs = 4_000): Promise<string> {
+    return (await this.picture(SHOT_WIDTH, timeoutMs)).data;
+  }
+
+  /**
+   * What the page shows as a JPEG at most `maxWidth` device pixels wide, with the visible page's size in CSS pixels
+   * (0 when Chrome does not say). Stored secrets on the page stay masked in it, as in every screenshot.
+   */
+  async picture(maxWidth: number, timeoutMs = 4_000): Promise<{ data: string; width: number; height: number }> {
     this.assertReadable();
     this.assertNoDialog();
+    let size = { width: 0, height: 0 };
     const shoot = async () => {
-      const clip = await this.#viewportClip().catch(() => undefined);
+      const clip = await this.#viewportClip(maxWidth).catch(() => undefined);
+      if (clip) size = { width: clip.width, height: clip.height };
       return this.#send<{ data: string }>("Page.captureScreenshot", {
         format: "jpeg",
         quality: 70,
@@ -380,18 +390,18 @@ export class CdpPage {
       });
     };
     const { data } = await withTimeout(this.#secrets.holds ? this.#secrets.masked(shoot) : shoot(), timeoutMs);
-    return data;
+    return { data, ...size };
   }
 
-  /** The visible part of the page, scaled so the picture (in device pixels) fits SHOT_WIDTH. */
-  async #viewportClip() {
+  /** The visible part of the page, scaled so the picture (in device pixels) fits `maxWidth`. */
+  async #viewportClip(maxWidth: number) {
     type Viewport = { pageX: number; pageY: number; clientWidth: number; clientHeight: number };
     const m = await this.#send<{ cssVisualViewport?: Viewport; visualViewport?: Viewport }>("Page.getLayoutMetrics");
     const css = m.cssVisualViewport;
     if (!css?.clientWidth || !css.clientHeight) return undefined;
     // The device-pixel viewport over the CSS one: 2 on a retina screen, where the picture would be twice as wide.
     const ratio = m.visualViewport?.clientWidth ? m.visualViewport.clientWidth / css.clientWidth : 1;
-    const scale = Math.min(1, SHOT_WIDTH / (css.clientWidth * ratio));
+    const scale = Math.min(1, maxWidth / (css.clientWidth * ratio));
     return { x: css.pageX, y: css.pageY, width: css.clientWidth, height: css.clientHeight, scale };
   }
 

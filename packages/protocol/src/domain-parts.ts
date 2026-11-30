@@ -169,6 +169,12 @@ const KnownPart = z.discriminatedUnion("type", [
       title: () => z.string(),
       state: () => z.enum(["agent", "handoff", "user", "done"]),
       reason: () => z.string().optional(),
+      /** The pictures of the tab the agent looked at in this turn, oldest first, with the page's title then. */
+      shots: () =>
+        z
+          .array(z.object(schemaFields({ media_id: () => Id, title: () => z.string().max(300) })))
+          .max(8)
+          .optional(),
     }),
   ),
   /** An image: one from the web (`url`) or one APX made (`media_id`, its bytes from media.get). */
