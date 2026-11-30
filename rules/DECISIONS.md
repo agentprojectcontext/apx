@@ -2736,7 +2736,7 @@ new one must decide. Fixed template messages are untouched.
 
 <a id="d-165"></a>
 ## D-165 — 2026-10-27 — Arbitrary browser JavaScript is reviewed execution, not a credential sandbox
-*Amended by [D-283](#d-283) (2026-11-27): in Auto, a script in a browser without the owner's sessions goes to the judge; the shared profile keeps the card; and by [D-294](#d-294) (2026-11-30): in Auto every script goes to the judge, told when the page may be signed in.*
+*Amended by [D-283](#d-283) (2026-11-27): in Auto, a script in a browser without the owner's sessions goes to the judge; the shared profile keeps the card; and by [D-294](#d-294) (2026-11-30): in Auto and Total every script goes to the judge, told when the page may be signed in.*
 
 The owner explicitly accepted reviewed JavaScript execution in the existing APX tab after the security review explained
 that arbitrary page code cannot retain a mechanical guarantee against reading or filling sensitive fields, making
@@ -6625,7 +6625,7 @@ Docs impact: updated concepts/conversations and concepts/autonomy in English and
 
 <a id="d-283"></a>
 ## D-283 — 2026-11-27 — Auto's judge answers the cards a mode gives, not only deletions
-*Amended by [D-294](#d-294) (2026-11-30): `browser_evaluate` goes to the judge in every profile, the shared one included.*
+*Amended by [D-294](#d-294) (2026-11-30): `browser_evaluate` goes to the judge in every profile, the shared one included, and in Total too.*
 
 In a week the owner got 152 confirmation cards, approved 134, declined 2 and let 14 expire: reading a help page with
 outside content in the turn, a browser script, a project's own command, a run on the Linux box. The owner: «que pase
@@ -6953,7 +6953,7 @@ opening the phone app over whatever the owner is using.
 Docs impact: updated `ERRANDS_ON_THE_WAY.md` and the errands guide in English and Spanish.
 
 <a id="d-294"></a>
-## D-294 — 2026-11-30 — In Auto, every browser script goes to the judge
+## D-294 — 2026-11-30 — In Auto and Total, every browser script goes to the judge
 
 *Amends [D-165](#d-165) and [D-283](#d-283).*
 
@@ -6969,8 +6969,13 @@ should go through the judge like the rest, «y solo preguntarme si son cosas com
   settings, sharing or security, or reads cookies, storage, tokens or passwords. D-283's rules stand: what outside
   content asks for, data sent where the owner did not ask, a credential-shaped value in the call (a fixed card), a
   failure, the deadline or a doubt is the card.
-- Manual and Total are unchanged: D-165's card, its temporary tab and turn consents, its origin and document binding
-  and the owner's signed-in Chrome stay as they are. An agent's own rule to ask keeps its card.
+- Total showed D-165's card for every script, the one card left there, so a super-agent on Total (the default) asked
+  more for a script than one on Auto. In Total the script goes to the same judge with the reason `total`: it is only a
+  safeguard, lets sending, posting and publishing what the work asks for run, and asks only before a script that
+  deletes, empties or cancels, buys or pays, changes an account's security, reads credentials, or sends private data to
+  a site the work does not use. Total's other calls still run without it.
+- Manual is unchanged: D-165's card. In every mode its temporary tab and turn consents, its origin and document
+  binding and the owner's signed-in Chrome stay as they are. An agent's own rule to ask keeps its card.
 
 Rejected: keeping the shared profile's card (the case the owner hits every time), and a list of allowed script
 patterns (a script is read whole by the judge, as a command is).

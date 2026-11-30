@@ -56,6 +56,7 @@ export function judgeReasons(
   gate: Decision,
   args: Record<string, unknown>,
   agent: Pick<AgentRecord, "id" | "browser_profile">,
+  mode = "auto",
 ): DecisionReason[] | undefined {
   if (!JUDGED.has(tool.name) && tool.untrustedWhy !== "mcp_outside") return undefined;
   // The owner's signed-in Chrome is theirs, whatever the call.
@@ -66,12 +67,20 @@ export function judgeReasons(
   // A page that may be signed in to the owner's accounts goes too, and the judge is told so (DECISIONS.md#d-294).
   if (tool.name === "browser_evaluate") {
     if (gate.why !== "always" && gate.why !== "kept") return undefined;
-    return holdsOwnerSessions(store, profileOf(agent)) ? ["script", "signed_in"] : ["script"];
+    const why: DecisionReason[] = holdsOwnerSessions(store, profileOf(agent)) ? ["script", "signed_in"] : ["script"];
+    return mode === "total" ? [...why, "total"] : why;
   }
   const why = WHY[gate.why];
   if (!why) return undefined;
   return remote ? [why, "remote"] : [why];
 }
+
+/**
+ * Whether the judge weighs an APX tool's card in this mode: Auto's cards, and in Total a browser script, the one card
+ * Total still shows (DECISIONS.md#d-294).
+ */
+export const judgesIn = (mode: string, tool: string): boolean =>
+  mode === "auto" || (mode === "total" && tool === "browser_evaluate");
 
 /** Why an outside agent's request goes to the judge in Auto, or undefined when its card stays. */
 export function outsideReasons(
@@ -105,6 +114,8 @@ const REASON_TEXT: Partial<Record<DecisionReason, string>> = {
   remote: "it runs on another machine",
   script: "it runs JavaScript in a page",
   signed_in: "the page may be signed in to the owner's accounts: the script acts as them",
+  total:
+    "the owner chose Total for this agent, so you are only a safeguard: let sending, posting and publishing what the work asks for run; ask only when the script deletes, empties or cancels, buys or pays, changes an account's security, reads credentials, or sends private data to a site the work does not use",
 };
 
 export type ActionCall = JudgeCall & {

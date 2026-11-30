@@ -32,6 +32,8 @@ export const DecisionReason = z.enum([
   "script",
   // A browser script in a page that may be signed in to the owner's accounts.
   "signed_in",
+  // The agent works in Total: the judge is only a safeguard (a browser script).
+  "total",
   // A call carrying something shaped like a key, a token or a password: always the owner's card.
   "credential",
 ]);
