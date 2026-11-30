@@ -46,7 +46,7 @@ export function createNativeVoice(deps: {
    * The media services follow the voice: there while it is on here, gone while it is off. While new models download
    * they keep their place, and media go to the next service until it can answer.
    */
-  function sync(): void {
+  function sync(prefer = preferNativeFirst()): void {
     const has = services.has;
     if (!enabled() || engine.machine().missing) {
       for (const id of [NATIVE_SPEECH, NATIVE_EARS]) if (has(id)) services.set(id, null);
@@ -73,12 +73,12 @@ export function createNativeVoice(deps: {
     if (speaks) {
       const fresh = !has(NATIVE_SPEECH);
       services.set(NATIVE_SPEECH, speech);
-      if (fresh && preferNativeFirst()) services.order("speech", [NATIVE_SPEECH]);
+      if (fresh && prefer) services.order("speech", [NATIVE_SPEECH]);
     }
     if (hears) {
       const fresh = !has(NATIVE_EARS);
       services.set(NATIVE_EARS, ears);
-      if (fresh && preferNativeFirst()) services.order("transcription", [NATIVE_EARS]);
+      if (fresh && prefer) services.order("transcription", [NATIVE_EARS]);
     }
   }
 
@@ -129,16 +129,7 @@ export function createNativeVoice(deps: {
     sync();
   }
 
-  // An install that ends sets the services up; checked now and then rather than wired into the engine.
-  const watch = setInterval(() => {
-    if (!enabled()) return;
-    if (
-      (engine.installed("mouth") && !services.has(NATIVE_SPEECH)) ||
-      (engine.installed("ears") && !services.has(NATIVE_EARS))
-    )
-      sync();
-  }, 2000);
-  watch.unref();
+  const stopInstalled = engine.onInstalled?.(() => sync(false));
 
   return {
     boot,
@@ -187,7 +178,7 @@ export function createNativeVoice(deps: {
       sync();
       return status();
     },
-    close: () => clearInterval(watch),
+    close: () => stopInstalled?.(),
   };
 }
 

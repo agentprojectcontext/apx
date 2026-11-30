@@ -123,6 +123,7 @@ export function createVoiceEngine(deps: {
 }) {
   let current: Running | undefined;
   let install: Install | undefined;
+  const installedListeners = new Set<() => void>();
   const platform = deps.platform ?? process.platform;
   const arch = deps.arch ?? process.arch;
   const memoryGb = deps.memoryGb ?? Math.round(os.totalmem() / 2 ** 30);
@@ -335,6 +336,13 @@ export function createVoiceEngine(deps: {
       if (r.calls === 0) stop();
       else r.stale = true;
     },
+    /** Called synchronously after a successful download has been recorded on disk. */
+    onInstalled(listener: () => void): () => void {
+      installedListeners.add(listener);
+      return () => {
+        installedListeners.delete(listener);
+      };
+    },
     /** This machine's models are on disk. */
     installed,
     /** What this Mac's voice is made of and where its models are kept; none where it cannot run. */
@@ -443,6 +451,7 @@ export function createVoiceEngine(deps: {
             install = undefined;
             fs.mkdirSync(path.dirname(marker(tier, part)), { recursive: true });
             fs.writeFileSync(marker(tier, part), JSON.stringify({ at: new Date().toISOString(), rev: MODELS_REV }));
+            for (const listener of installedListeners) listener();
             deps.log.info({ tier, part }, "voice installed");
             if (!installed(part) && !machine().missing) this.startInstall(part);
           } else failed(tail().trim().split("\n").at(-1) || `exit ${code}`);
