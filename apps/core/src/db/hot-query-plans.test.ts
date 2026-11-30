@@ -8,7 +8,18 @@ import { plan, recordingStore } from "../testkit/recording-store.ts";
 import { openDb } from "./db.ts";
 
 /** Tables that grow with every turn or message. */
-const LARGE = ["threads", "messages", "runs", "steps", "model_log", "jobs", "outbox", "memory_episodes", "memory_work"];
+const LARGE = [
+  "threads",
+  "messages",
+  "runs",
+  "steps",
+  "steps_n",
+  "model_log",
+  "jobs",
+  "outbox",
+  "memory_episodes",
+  "memory_work",
+];
 
 /** Tables the plan reads row by row (`SCAN t`, not `SCAN t USING INDEX`), aliases resolved. */
 function scannedTables(text: string, p: string): string[] {
@@ -54,6 +65,7 @@ test("hot reads use an index on every large table, and paged lists never sort th
         { paged: true },
       ],
       ["retention.spans", () => store.retention.spans("run_a")],
+      ["runs.searchSteps", () => store.runs.searchSteps(["browser", "open"], ["th_a", "th_b"], 10, ["run_a"])],
     ];
     const failures: string[] = [];
     for (const [name, read, opts] of reads) {

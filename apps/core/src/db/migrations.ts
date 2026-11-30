@@ -1539,4 +1539,37 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX runs_retention_compactable ON runs(ended_at, id, thread_id, trimmed, state)
     WHERE ended_at IS NOT NULL AND state IN ('completed', 'failed', 'canceled') AND trimmed < 3;
   `,
+  // Words of every tool call, so search_chats finds them without reading steps. See HISTORY.md#search-chats-freeze
+  `
+  CREATE TABLE steps_n (n INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, run_id TEXT NOT NULL, thread_id TEXT NOT NULL);
+  CREATE VIRTUAL TABLE steps_fts USING fts5(
+    text, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 2'
+  );
+  INSERT INTO steps_n(id, run_id, thread_id)
+    SELECT s.id, s.run_id, r.thread_id FROM steps s JOIN runs r ON r.id = s.run_id ORDER BY s.started_at, s.seq;
+  INSERT INTO steps_fts(rowid, text)
+    SELECT x.n, substr(s.tool || ' ' || CASE WHEN json_valid(s.args) THEN coalesce((SELECT group_concat(
+      coalesce(j.key, '') || ' ' || j.atom, ' ') FROM json_tree(s.args) j WHERE j.atom IS NOT NULL), '') ELSE s.args END,
+      1, 4000)
+    FROM steps_n x JOIN steps s ON s.id = x.id;
+  CREATE TRIGGER steps_fts_bi BEFORE INSERT ON steps BEGIN
+    DELETE FROM steps_fts WHERE rowid IN (SELECT x.n FROM steps s JOIN steps_n x ON x.id = s.id
+      WHERE s.run_id = new.run_id AND s.call_id = new.call_id);
+    DELETE FROM steps_n WHERE id IN (SELECT id FROM steps WHERE run_id = new.run_id AND call_id = new.call_id);
+  END;
+  CREATE TRIGGER steps_fts_ai AFTER INSERT ON steps BEGIN
+    INSERT INTO steps_n(id, run_id, thread_id) VALUES (new.id, new.run_id, (SELECT thread_id FROM runs WHERE id = new.run_id));
+    INSERT INTO steps_fts(rowid, text) VALUES (last_insert_rowid(), substr(new.tool || ' ' || CASE WHEN json_valid(new.args)
+      THEN coalesce((SELECT group_concat(coalesce(j.key, '') || ' ' || j.atom, ' ') FROM json_tree(new.args) j
+        WHERE j.atom IS NOT NULL), '') ELSE new.args END, 1, 4000));
+  END;
+  CREATE TRIGGER steps_fts_ad AFTER DELETE ON steps BEGIN
+    DELETE FROM steps_fts WHERE rowid = (SELECT n FROM steps_n WHERE id = old.id);
+    DELETE FROM steps_n WHERE id = old.id;
+  END;
+  CREATE INDEX steps_n_run ON steps_n(run_id);
+  CREATE TRIGGER steps_n_moved AFTER UPDATE OF thread_id ON runs BEGIN
+    UPDATE steps_n SET thread_id = new.thread_id WHERE run_id = new.id;
+  END;
+  `,
 ];

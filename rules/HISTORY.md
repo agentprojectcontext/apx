@@ -655,3 +655,30 @@ pages.
 `db/migrations.ts` (`runs_retention_due`, `runs_retention_compactable`); tests in `engine/store-retention.test.ts`,
 `domain/retention.test.ts` and `db/hot-query-plans.test.ts` (ordered covering plans and two-column cursor seeks).
 
+
+<a id="search-chats-freeze"></a>
+### Every chat search froze the core for seconds
+
+After the retention fix the core still stalled every few minutes: the panel showed an empty chat until a reload,
+WhatsApp dropped its connection for missed keep-alives, and embeddings timed out all at the same millisecond. A CPU
+profile put most of the busy time in one statement: `search_chats` looking for tool calls. It matched each word with
+`LIKE '%word%'` over `steps.tool || steps.args` in every chat the agent could read, which since D-271 is every chat
+of the owner. On a store with 195,000 steps (590 MB, most of it kept outputs stored in the same rows) each search
+read every step of those chats: 0.2–1.8 s on a warm copy, 8–22 s on the owner's machine under memory pressure, about
+45 times an hour while agents worked. The tool's 5 s deadline could not stop it: the statement is synchronous. The
+hot-plan test did not see it, because the plan reached steps through the per-run index rather than a `SCAN`.
+
+**Rule:** a search over a growing table goes through an index of its words and reads the table only for a bounded
+set of candidates. Tool calls have a word index (`steps_fts`, contentless, like `messages_fts`) over the tool name
+and the decoded keys and values of its arguments (first 4,000 characters), so a command's escaped line break does
+not glue words together. `steps_n` numbers each call and keeps its run and chat, so the chat filter happens inside
+the index; triggers keep it on insert, on a call written again with the same `call_id`, on delete and when a turn
+moves to another chat (joined chats). The search takes the 200 newest matching calls in the reader's chats from the
+index, then checks each word against the stored text as before, so a hit is always an exact match; a word found
+only in the middle of another (`deploy` in `redeploy`), or past the indexed part of a long argument, is no longer
+found. On a copy of that store the search over all its chats takes 2–12 ms; building the index at migration takes
+about 13 s once.
+
+**Where:** `domain/runs.ts` (`searchSteps`), `db/migrations.ts` (`steps_n`, `steps_fts` and their triggers); tests
+in `domain/step-search.test.ts` (results, index upkeep, a plan driven from the index that reads steps only by id),
+`db/migrations.test.ts` and `db/hot-query-plans.test.ts`.

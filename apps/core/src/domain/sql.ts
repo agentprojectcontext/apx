@@ -15,6 +15,7 @@ interface FtsTables {
   memories_fts: { rowid: number; text: string };
   memory_episodes_fts: { rowid: number; text: string };
   messages_fts: { rowid: number; text: string };
+  steps_fts: { rowid: number; text: string };
 }
 
 /** The query builder. It never runs anything itself: queries are compiled and executed by `sql(db)`. */
