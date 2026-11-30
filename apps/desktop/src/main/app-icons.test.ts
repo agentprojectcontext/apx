@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { tempDir } from "../../../core/src/testkit/platform.ts";
+import { removeDir, tempDir } from "../../../core/src/testkit/platform.ts";
 import {
   appLink,
   artifactAppLink,
@@ -131,7 +131,7 @@ test("on macOS an icon is an app in Applications › APX Apps, made again in pla
 
   // The owner threw the app away by hand: it is no longer listed.
   icons.create("srf_2", "Recipes", Buffer.from("src"));
-  fs.rmSync(path.join(home, "Applications", FOLDER, "Recipes.app"), { recursive: true });
+  await removeDir(path.join(home, "Applications", FOLDER, "Recipes.app"));
   assert.deepEqual(icons.list(), [{ id: "srf_1", name: "Pantry" }]);
 
   assert.equal(icons.remove("srf_1"), true);
