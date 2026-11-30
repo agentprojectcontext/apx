@@ -12,7 +12,7 @@ export function initializeConsent(win, doc) {
   const root = doc.querySelector("[data-analytics-consent]");
   if (!root || root.dataset.ready) return;
   root.dataset.ready = "true";
-  // Keep the fixed controls outside Starlight's content stacking context.
+  // Keep the fixed consent panel outside Starlight's content stacking context.
   doc.body.append(root);
   const panel = root.querySelector("[data-cookie-panel]");
   const settings = root.querySelector("[data-cookie-settings]");
