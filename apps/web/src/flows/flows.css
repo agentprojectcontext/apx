@@ -1,7 +1,14 @@
-/* The list's page under the section header; the header's look is the shared section page's. */
+/* The list's page under the section header, in one centred column with the header, as Tasks and Channels. */
+.flows .secpage__head {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
 .flows__page {
   width: 100%;
   max-width: 1180px;
+  margin: 0 auto;
   padding: 18px 24px 48px;
   display: flex;
   flex-direction: column;
@@ -25,7 +32,7 @@
   align-items: center;
 }
 .flowlist__head {
-  padding: 0 104px 8px 12px;
+  padding: 0 142px 8px 12px;
   border-bottom: 1px solid var(--apx-border);
   font-size: 12px;
   color: var(--apx-fg-subtle);
@@ -267,6 +274,15 @@
   }
   .flowlist__spacer {
     display: none;
+  }
+  /* On a phone the name needs the room: editing stays one tap away, on the Flow's page. */
+  .flowrow__edit {
+    display: none;
+  }
+  .flowlist__legend > :last-child {
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
   }
 }
 

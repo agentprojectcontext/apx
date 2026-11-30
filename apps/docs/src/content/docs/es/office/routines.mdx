@@ -335,6 +335,12 @@ llega al flow. Retirar un flow quita su clave en el acto, aunque se haya cambiad
 borrar el secreto guardado, reintentá el retiro (el inicio del core también lo reintenta). Un flow nuevo que reuse la
 dirección necesita su propia clave.
 
+### Eliminar un flow
+
+En **Flows**, abrí el menú **⋯** del flow y elegí **Eliminar**. Se elimina para siempre, con su tabla y su historial de
+rondas; si está encendido, primero se apaga, y un borrador que no publicaste se descarta. Un flow con una ronda en curso
+no se puede eliminar hasta que termine. Para conservar su tabla, exportala antes (`apx flows export`).
+
 ## El silencio también es una respuesta: SKIP
 
 El prompt de una rutina de agente son tus propias palabras. Cuando esta vez no hay nada que valga contarte, el agente

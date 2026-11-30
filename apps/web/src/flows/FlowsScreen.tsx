@@ -3,10 +3,12 @@ import {
   AgentAvatar,
   Badge,
   Button,
+  ConfirmDialog,
   EmptyState,
   FlowStepTile,
   IconButton,
   Icons,
+  Menu,
   RunBars,
   SegmentedControl,
   Skeleton,
@@ -29,6 +31,8 @@ import {
   loadFlows,
   loadRuns,
   type Published,
+  removeFlow,
+  runFlowNow,
   type Schedules,
   setEnabled,
 } from "./data.ts";
@@ -249,6 +253,7 @@ function FlowList(props: {
                   // A draft not running yet is what the owner is building: it shows instead, marked.
                   kinds={props.drafts[f.id]?.kinds ?? props.published[f.id]?.kinds}
                   draft={Boolean(props.drafts[f.id])}
+                  published={Boolean(props.published[f.id])}
                   schedule={props.schedules[f.id]}
                   timeZone={props.timeZone}
                   revision={props.revision}
@@ -324,6 +329,8 @@ function FlowRow(props: {
   kinds: string[] | undefined;
   /** The kinds are a saved draft's, not what runs. */
   draft: boolean;
+  /** Something runs when it is on: a drawing was published, or it has an old definition. */
+  published: boolean;
   /** Its schedule and next time, when it starts on one. */
   schedule: Schedules[string] | undefined;
   timeZone: string;
@@ -339,6 +346,7 @@ function FlowRow(props: {
   const routines = useRoutines((s) => s.routines);
   const [runs, setRuns] = useState<FlowRun[]>();
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new revision reads the runs again
   useEffect(() => {
     let live = true;
@@ -368,6 +376,26 @@ function FlowRow(props: {
   const last = runs?.[0];
   const lastOutcome = last ? outcomeOf(last, flow.predicates.length) : undefined;
   const project = projects.find((p) => p.id === flow.projectId)?.name ?? flow.projectId;
+  // A schedule Flow starts at once; a webhook one opens its page, where its body is filled in.
+  const runNow = async () => {
+    if (!schedule) return props.onOpen();
+    try {
+      const r = await runFlowNow(flow);
+      notify(t(r.state === "ignored" ? "flow.now.empty" : "flow.now.startedList"), "info");
+      props.onChanged();
+    } catch {
+      notify(t("flow.now.failed"));
+    }
+  };
+  const remove = async () => {
+    try {
+      await removeFlow(flow);
+      notify(t("flow.removed", { name: flow.name }), "info");
+    } catch {
+      notify(t("flow.removeFailed"));
+    }
+    props.onChanged();
+  };
   const toggle = async (on: boolean) => {
     setBusy(true);
     try {
@@ -451,12 +479,41 @@ function FlowRow(props: {
           onCheckedChange={(on) => void toggle(on)}
         />
         <IconButton
+          className="flowrow__edit"
           label={t("flow.edit")}
           icon={<Icons.Pencil size={14} />}
           variant="secondary"
           onClick={props.onEdit}
         />
+        <Menu
+          align="end"
+          trigger={<IconButton label={t("common.more")} icon={<Icons.Ellipsis size={14} />} variant="ghost" />}
+          items={[
+            ...(flow.enabled && (props.published || !drawn)
+              ? [{ label: t("flow.now.run"), icon: <Icons.Play size={14} />, onSelect: () => void runNow() }]
+              : []),
+            { label: t("flow.edit"), icon: <Icons.Pencil size={14} />, onSelect: props.onEdit },
+            { type: "separator" as const },
+            {
+              label: t("flow.remove"),
+              icon: <Icons.Trash2 size={14} />,
+              danger: true,
+              onSelect: () => setRemoving(true),
+            },
+          ]}
+        />
       </span>
+      {removing && (
+        <ConfirmDialog
+          title={t("flow.removeTitle", { name: flow.name })}
+          description={t("flow.removeBody")}
+          confirmLabel={t("flow.remove")}
+          cancelLabel={t("common.cancel")}
+          closeLabel={t("common.close")}
+          onConfirm={remove}
+          onClose={() => setRemoving(false)}
+        />
+      )}
     </li>
   );
 }
