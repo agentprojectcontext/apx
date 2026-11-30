@@ -102,16 +102,38 @@ test("quiet hours retain receipts; disabling cancels pending and re-enabling nev
   }
 });
 
-test("update invalidates opt-in; undeclared monitors and duplicate event declarations cannot install", async () => {
+test("an approved update from the same source keeps notices on with what is still waiting", async () => {
   const env = await fixture();
   try {
-    await env.configure();
-    const event = await env.emit();
+    await env.configure(true, { quiet_start: 660, quiet_end: 840, time_zone: "UTC" });
+    const held = await env.emit();
     fs.writeFileSync(
       path.join(env.source.path, "apx-extension.json"),
       JSON.stringify({ ...declaration, version: "1.1.0" }),
     );
     await env.client.call("extensions.install", { path: env.source.path });
+    await env.client.call("extensions.enable", { id: "northwind", enabled: true });
+    const after = await env.client.call("extensions.events_get", { id: "northwind" });
+    assert.equal(after.config?.enabled, true);
+    assert.equal(env.core.store.extensionEvents.get(held.receipt)?.state, "pending");
+    assert.equal((await env.emit()).duplicate, true);
+    assert.equal((await env.emit("later")).duplicate, false);
+    env.advance(3 * 3600000);
+    env.tick();
+    await waitFor(() => env.core.store.extensionEvents.get(held.receipt)?.state === "admitted", "held notice told");
+  } finally {
+    await env.close();
+  }
+});
+
+test("an update from another source needs notices again; bad declarations cannot install", async () => {
+  const env = await fixture();
+  const other = tempDir();
+  try {
+    await env.configure();
+    const event = await env.emit();
+    fs.writeFileSync(path.join(other.path, "apx-extension.json"), JSON.stringify({ ...declaration, version: "1.1.0" }));
+    await env.client.call("extensions.install", { path: other.path });
     await env.client.call("extensions.enable", { id: "northwind", enabled: true });
     await assert.rejects(env.emit("later"), /off|approval/);
     env.tick();
@@ -128,6 +150,7 @@ test("update invalidates opt-in; undeclared monitors and duplicate event declara
     await assert.rejects(env.client.call("extensions.inspect", { path: env.source.path }), /own MCP server/);
   } finally {
     await env.close();
+    await other.remove();
   }
 });
 
@@ -356,7 +379,7 @@ test("bounded terminal history recovers capacity after its deduplication window 
   }
 });
 
-test("changing extension options or credentials revokes notices and cancels pending delivery", async () => {
+test("changing extension options or keys keeps notices on and drops what was observed before", async () => {
   const env = await fixture({
     manifest: 2,
     secrets: [{ name: "account_key", label: "Account key" }],
@@ -364,16 +387,21 @@ test("changing extension options or credentials revokes notices and cancels pend
   });
   try {
     await env.configure();
+    const before = env.core.store.extensionEvents.config("northwind")?.revision;
     const first = await env.emit();
     await env.client.call("extensions.settings", { id: "northwind", values: { account: "second" } });
     assert.equal(env.core.store.extensionEvents.get(first.receipt)?.state, "canceled");
-    await assert.rejects(env.emit("after-options"), /off|approval/);
-    await env.configure();
+    assert.notEqual(env.core.store.extensionEvents.config("northwind")?.revision, before);
+    assert.equal((await env.client.call("extensions.events_get", { id: "northwind" })).config?.enabled, true);
     const second = await env.emit("before-credentials");
     await env.client.call("extensions.set_secret", { id: "northwind", name: "account_key", value: "test-value" });
     assert.equal(env.core.store.extensionEvents.get(second.receipt)?.state, "canceled");
-    await assert.rejects(env.emit("after-credentials"), /off|approval/);
-    assert.equal(env.core.store.runs.list("home").length, 0);
+    const third = await env.emit("after-credentials");
+    env.tick();
+    await waitFor(
+      () => env.core.store.extensionEvents.get(third.receipt)?.state === "admitted",
+      "notice after new key",
+    );
   } finally {
     await env.close();
   }
