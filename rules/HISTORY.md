@@ -682,3 +682,23 @@ about 13 s once.
 **Where:** `domain/runs.ts` (`searchSteps`), `db/migrations.ts` (`steps_n`, `steps_fts` and their triggers); tests
 in `domain/step-search.test.ts` (results, index upkeep, a plan driven from the index that reads steps only by id),
 `db/migrations.test.ts` and `db/hot-query-plans.test.ts`.
+
+<a id="message-recall-reads"></a>
+### Each owner turn read thousands of messages to recall a few
+
+An audit of every read the core makes, run on a copy of a store of 2.3 GB, ranked the per-turn chat recall first.
+Before an owner turn, `recallChats` asks the message word index for the owner's earlier words in the agent's chats.
+The query matches any of up to 12 words, so a five-word message matched 3,224 messages. Each match read its whole
+message row to check the chat and the author, and then the query kept 47. That was 4,097 pages (16 MB) per turn and
+212 ms with the file already in memory. With the core's 2 MB page cache and the machine short of memory it went to
+disk, beside the other reads of the same turn. `search_chats`' message search had the same shape with fewer matches.
+
+**Rule:** the word index's numbering table (`messages_n`) keeps each message's chat, run and whether the owner wrote
+it. Recall and search filter and rank inside the index, take the best `limit`, and read only those messages. A trigger
+keeps the chat and the owner flag when joined chats move a message or a hand-over rewrites its author. Within one
+score, the index breaks ties by insertion order and the result by time, so the same messages come back. The same
+recall now reads 47 messages (867 pages), about 34 ms cold. Filling the columns at migration took 2.2 s on that copy.
+
+**Where:** `domain/messages.ts` (`ranked`, `search`, `recall`), `db/migrations.ts` (`messages_n` columns,
+`messages_fts_ai`, `messages_n_moved`); tests in `domain/message-search.test.ts` (results, upkeep on join and delete,
+a plan that reads messages only after the limit) and `db/migrations.test.ts`.

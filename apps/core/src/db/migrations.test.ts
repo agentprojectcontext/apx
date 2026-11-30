@@ -731,3 +731,29 @@ test("tool calls made before the word index are indexed by their decoded argumen
     cleanup();
   }
 });
+
+test("messages written before the word index carried chats keep their chat, run and owner beside their number", () => {
+  const { db, cleanup } = upgradeFrom("ALTER TABLE messages_n ADD COLUMN thread_id", (db) => {
+    db.prepare(
+      "INSERT INTO threads (id, kind, title, agent_ids, created_at, updated_at) VALUES ('th_a', 'loose', 'Chat', '[]', ?, ?)",
+    ).run("2026-10-01T10:00:00Z", "2026-10-01T10:00:00Z");
+    const message = db.prepare(
+      "INSERT INTO messages (id, thread_id, seq, author, parts, run_id, created_at) VALUES (?, 'th_a', ?, ?, ?, ?, ?)",
+    );
+    const parts = JSON.stringify([{ type: "text", text: "landing page" }]);
+    message.run("m1", 1, '{"kind":"user"}', parts, null, "2026-10-01T10:00:01Z");
+    message.run("m2", 2, '{"kind":"agent","id":"superagent"}', parts, "r1", "2026-10-01T10:00:02Z");
+  });
+  try {
+    const rows = db
+      .prepare(
+        "SELECT x.id, x.thread_id, x.run_id, x.owner FROM messages_fts f JOIN messages_n x ON x.n = f.rowid WHERE messages_fts MATCH '\"landing\"' ORDER BY x.n",
+      )
+      .all()
+      .map((r) => `${r.id} ${r.thread_id} ${r.run_id} ${r.owner}`);
+    assert.deepEqual(rows, ["m1 th_a null 1", "m2 th_a r1 0"]);
+  } finally {
+    db.close();
+    cleanup();
+  }
+});

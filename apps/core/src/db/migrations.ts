@@ -1572,4 +1572,24 @@ export const MIGRATIONS: readonly string[] = [
     UPDATE steps_n SET thread_id = new.thread_id WHERE run_id = new.id;
   END;
   `,
+  // Each message's chat, run and whether the owner wrote it, beside its word-index number, so recall and search filter
+  // inside the index and read only the messages they return. See HISTORY.md#message-recall-reads
+  `
+  ALTER TABLE messages_n ADD COLUMN thread_id TEXT NOT NULL DEFAULT '';
+  ALTER TABLE messages_n ADD COLUMN run_id TEXT;
+  ALTER TABLE messages_n ADD COLUMN owner INTEGER NOT NULL DEFAULT 0;
+  UPDATE messages_n SET thread_id = m.thread_id, run_id = m.run_id, owner = json_extract(m.author, '$.kind') IS 'user'
+    FROM messages m WHERE m.id = messages_n.id;
+  DROP TRIGGER messages_fts_ai;
+  CREATE TRIGGER messages_fts_ai AFTER INSERT ON messages BEGIN
+    INSERT INTO messages_n(id, thread_id, run_id, owner)
+      VALUES (new.id, new.thread_id, new.run_id, json_extract(new.author, '$.kind') IS 'user');
+    INSERT INTO messages_fts(rowid, text) VALUES (last_insert_rowid(), (SELECT group_concat(json_extract(p.value, '$.text'), ' ')
+      FROM json_each(new.parts) p WHERE json_extract(p.value, '$.type') = 'text'));
+  END;
+  CREATE TRIGGER messages_n_moved AFTER UPDATE OF thread_id, author ON messages BEGIN
+    UPDATE messages_n SET thread_id = new.thread_id, owner = json_extract(new.author, '$.kind') IS 'user'
+      WHERE id = new.id;
+  END;
+  `,
 ];

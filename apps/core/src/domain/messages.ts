@@ -1,6 +1,6 @@
 // Display messages and their search projection; model context lives separately.
 import type { Author, Message, MessageDelivery, MessageReaction, MessageWaiting, Part } from "@apx/protocol";
-import type { Selectable } from "kysely";
+import type { RawBuilder, Selectable } from "kysely";
 import { sql } from "kysely";
 import type { Bus } from "../bus.ts";
 import type { MessagesTable } from "../db/schema.ts";
@@ -63,6 +63,22 @@ export type DocumentPart = Extract<Part, { type: "file" }> & {
 };
 
 export function messagesRepo({ one, all, run }: Sql, bus: Bus) {
+  /**
+   * The best `limit` messages for a word match, best first and newest among equals. Chat, author and run are filtered
+   * in the word index (`messages_n`), so only the messages returned are read. See HISTORY.md#message-recall-reads
+   */
+  const ranked = (match: string, where: RawBuilder<boolean>[], limit: number): Message[] =>
+    all({
+      compile: () =>
+        sql<Selectable<MessagesTable>>`
+          with c as (
+            select x.id, x.n, bm25(messages_fts) as rank from messages_fts join messages_n x on x.n = messages_fts.rowid
+            where ${sql.join([sql`messages_fts match ${match}`, ...where], sql` and `)}
+            order by rank, x.n desc limit ${limit}
+          )
+          select m.* from c join messages m on m.id = c.id order by c.rank, m.created_at desc
+        `.compile(qb),
+    }).map(toMessage);
   const repo = {
     /**
      * Messages whose text has every word of `query`, best match first, newest among equals. `exclude` drops those
@@ -76,29 +92,24 @@ export function messagesRepo({ one, all, run }: Sql, bus: Bus) {
     ): MessageHit[] {
       const match = messageQuery(query);
       if (!match || threadIds?.length === 0) return [];
-      const rows = all(
-        qb
-          .selectFrom("messages_fts")
-          .innerJoin("messages_n", "messages_n.n", "messages_fts.rowid")
-          .innerJoin("messages", "messages.id", "messages_n.id")
-          .selectAll("messages")
-          .$if(threadIds !== undefined, (q) => q.where("messages.thread_id", "in", threadIds ?? []))
-          .$if(Boolean(exclude.messages?.length), (q) =>
-            q.where(
-              sql<boolean>`messages.id not in (select value from json_each(${JSON.stringify(exclude.messages)}))`,
-            ),
-          )
-          .$if(Boolean(exclude.runs?.length), (q) =>
-            q.where(
-              sql<boolean>`coalesce(messages.run_id, '') not in (select value from json_each(${JSON.stringify(exclude.runs)}))`,
-            ),
-          )
-          .where(sql<boolean>`messages_fts MATCH ${match}`)
-          .orderBy(sql`bm25(messages_fts)`)
-          .orderBy("messages.created_at", "desc")
-          .limit(limit),
+      const rows = ranked(
+        match,
+        [
+          ...(threadIds
+            ? [sql<boolean>`x.thread_id in (select value from json_each(${JSON.stringify(threadIds)}))`]
+            : []),
+          ...(exclude.messages?.length
+            ? [sql<boolean>`x.id not in (select value from json_each(${JSON.stringify(exclude.messages)}))`]
+            : []),
+          ...(exclude.runs?.length
+            ? [
+                sql<boolean>`coalesce(x.run_id, '') not in (select value from json_each(${JSON.stringify(exclude.runs)}))`,
+              ]
+            : []),
+        ],
+        limit,
       );
-      return rows.map(toMessage).map((message) => ({
+      return rows.map((message) => ({
         message,
         snippet: snippetOf(message.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join(" "), query),
       }));
@@ -106,20 +117,15 @@ export function messagesRepo({ one, all, run }: Sql, bus: Bus) {
     recall(query: string, threadIds: string[], limit = 20, excludeMessages: string[] = []): Message[] {
       const match = ftsQuery(query, 12);
       if (!match || !threadIds.length) return [];
-      return all(
-        qb
-          .selectFrom("messages_fts")
-          .innerJoin("messages_n", "messages_n.n", "messages_fts.rowid")
-          .innerJoin("messages", "messages.id", "messages_n.id")
-          .selectAll("messages")
-          .where(sql<boolean>`messages.thread_id in (select value from json_each(${JSON.stringify(threadIds)}))`)
-          .where(sql<string>`json_extract(messages.author, '$.kind')`, "=", "user")
-          .where(sql<boolean>`messages.id not in (select value from json_each(${JSON.stringify(excludeMessages)}))`)
-          .where(sql<boolean>`messages_fts MATCH ${match}`)
-          .orderBy(sql`bm25(messages_fts)`)
-          .orderBy("messages.created_at", "desc")
-          .limit(limit),
-      ).map(toMessage);
+      return ranked(
+        match,
+        [
+          sql<boolean>`x.owner = 1`,
+          sql<boolean>`x.thread_id in (select value from json_each(${JSON.stringify(threadIds)}))`,
+          sql<boolean>`x.id not in (select value from json_each(${JSON.stringify(excludeMessages)}))`,
+        ],
+        limit,
+      );
     },
     list(threadId: string, limit = 200): Message[] {
       const newest = qb
