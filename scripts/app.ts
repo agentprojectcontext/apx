@@ -8,6 +8,8 @@ import path from "node:path";
 import { compileCacheEnv } from "./compile-cache.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
+/** Apart from the installed APX (dev.apx.desktop), so each takes its own links. */
+const DEV_BUNDLE_ID = "dev.apx.desktop.dev";
 const step = (args: string[]) => {
   const r = spawnSync("pnpm", args, { cwd: root, stdio: "inherit" });
   if (r.status !== 0) process.exit(r.status ?? 1);
@@ -82,6 +84,11 @@ function devBundle(): string | undefined {
         JSON.stringify([{ CFBundleURLName: "APX", CFBundleURLSchemes: ["apx"] }]),
         plist,
       ]);
+    // Its own id, not Electron's: macOS sends apx:// (and artifacts' own icons) to this bundle, never to another copy
+    // of Electron on the disk. Permissions granted under Electron's id are asked for once more.
+    const id = spawnSync("plutil", ["-extract", "CFBundleIdentifier", "raw", "-o", "-", plist]).stdout?.toString();
+    if (id?.trim() !== DEV_BUNDLE_ID)
+      spawnSync("plutil", ["-replace", "CFBundleIdentifier", "-string", DEV_BUNDLE_ID, plist]);
     spawnSync(
       "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister",
       ["-f", app],
