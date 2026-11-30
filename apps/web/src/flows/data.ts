@@ -37,6 +37,21 @@ export async function setEnabled(flow: Flow, enabled: boolean) {
   return client.call("flows.set", { ...flow, enabled });
 }
 
+/** Starts a schedule Flow's run now, as its schedule would, with no data. */
+export const runFlowNow = (flow: Flow) => client.call("flows.run_now", { flow: flow.id, data: {} });
+
+/**
+ * Deletes a Flow for good with its table and runs, after the owner confirmed: it is turned off and an unpublished
+ * draft is discarded first, since the core only retires a Flow that is off and has no draft waiting.
+ */
+export async function removeFlow(flow: Flow) {
+  if (flow.enabled) await client.call("flows.set", { ...flow, enabled: false });
+  const doc = await client.call("flows.graph_get", { flow: flow.id });
+  if (doc.draft && doc.draftVersion !== null)
+    await client.call("flows.draft_discard", { flow: flow.id, expectedVersion: doc.draftVersion, confirm: true });
+  return client.call("flows.retire", { flow: flow.id, confirm: true, exported: true });
+}
+
 /**
  * Publishes the saved drawing when it differs from what runs; nothing when there is nothing new. False when it sends
  * or calls somewhere new and the owner said no, or when an agent drew it or a step is not finished: then its editor
