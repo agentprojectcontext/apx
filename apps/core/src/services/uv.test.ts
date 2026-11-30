@@ -85,6 +85,42 @@ test("a download that is not the published build is refused, leaves nothing, and
   assert.deepEqual(fs.readdirSync(tmp.path), []);
 });
 
+test("uv stops an oversized streamed download even without Content-Length, then allows a retry", async () => {
+  await using tmp = tempDir("apx-uv-");
+  const name = "uv-test";
+  const gz = zlib.gzipSync(tar({ [`${name}/uv`]: "uv program" }));
+  let downloads = 0;
+  let cancelled = false;
+  const uv = createUv({
+    dir: tmp.path,
+    log,
+    find: none,
+    platform: "linux",
+    arch: "x64",
+    build: { name, sha: sha(gz) },
+    fetchImpl: async () => {
+      if (++downloads > 1) return new Response(gz);
+      let sent = 0;
+      const chunk = new Uint8Array(1024 * 1024);
+      return new Response(
+        new ReadableStream({
+          pull(controller) {
+            if (++sent <= 67) controller.enqueue(chunk);
+            else controller.close();
+          },
+          cancel() {
+            cancelled = true;
+          },
+        }),
+      );
+    },
+  });
+  await assert.rejects(uv.path(), /archive exceeds the size limit/);
+  assert.equal(cancelled, true);
+  assert.deepEqual(fs.readdirSync(tmp.path), []);
+  assert.equal(fs.readFileSync(await uv.path(), "utf8"), "uv program");
+});
+
 test("Windows extracts only uv.exe from its verified release and shares concurrent installation", async () => {
   await using tmp = tempDir("apx-uv-");
   const archive = writeZip([

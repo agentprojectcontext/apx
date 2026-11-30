@@ -11,6 +11,30 @@ import { readZip } from "../skills/zip.ts";
 
 const RELEASE = "https://github.com/astral-sh/uv/releases/download/0.13.8";
 const DOWNLOAD_MS = 10 * 60_000;
+const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
+
+async function readArchive(res: Response): Promise<Buffer> {
+  const reader = res.body?.getReader();
+  if (!reader) throw new Error("uv download: empty response");
+  const limitError = () => new Error("uv download: archive exceeds the size limit");
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    if (Number(res.headers.get("content-length")) > MAX_ARCHIVE_BYTES) throw limitError();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return Buffer.concat(chunks, total);
+      total += value.byteLength;
+      if (total > MAX_ARCHIVE_BYTES) throw limitError();
+      chunks.push(value);
+    }
+  } catch (err) {
+    void reader.cancel().catch(() => {});
+    throw err;
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 /** The archive for each system the voice runs on, with the sha256 its release publishes. */
 const BUILDS: Record<string, { name: string; sha: string }> = {
@@ -79,7 +103,7 @@ export function createUv(deps: {
       signal: AbortSignal.timeout(DOWNLOAD_MS),
     });
     if (!res.ok) throw new Error(`uv download: HTTP ${res.status}`);
-    const gz = Buffer.from(await res.arrayBuffer());
+    const gz = await readArchive(res);
     if (crypto.createHash("sha256").update(gz).digest("hex") !== build.sha)
       throw new Error("uv download: the file is not the published build");
     const program = windows
