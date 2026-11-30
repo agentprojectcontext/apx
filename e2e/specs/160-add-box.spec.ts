@@ -166,7 +166,9 @@ test("its settings keep each part apart: the keys, reading it again and trying i
   const dialog = await openExtensionSettings(page);
   const parts = dialog.locator(".mkt-settings > section");
   await expect(parts).toHaveCount(3);
-  await expect(parts.nth(0)).toContainText("Sus claves");
+  await expect(parts.nth(0).getByRole("heading", { name: "Claves", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Guardar", exact: true })).toHaveCount(1);
+  await expect(parts.getByRole("button", { name: "Guardar", exact: true })).toHaveCount(0);
   const testSection = parts.filter({
     has: page.getByRole("button", { name: "Probar", exact: true, includeHidden: true }),
   });

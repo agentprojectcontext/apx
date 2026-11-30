@@ -4,7 +4,7 @@ package dev.apx.car
 class CarGreetingFlow(
   private val claimedTrip: () -> String,
   private val claim: (String) -> Unit,
-  private val play: () -> Unit,
+  private val play: () -> Boolean,
   private val stop: () -> Unit,
 ) {
   fun update(active: Boolean, tripId: String, connected: Boolean, disconnected: Boolean = false, trackingReady: Boolean = true) {
@@ -16,6 +16,11 @@ class CarGreetingFlow(
     if (claimedTrip() == tripId) return
     // Claim before posting, so repeated connection signals cannot duplicate the notice.
     claim(tripId)
-    play()
+    try {
+      if (!play() && claimedTrip() == tripId) claim("")
+    } catch (error: RuntimeException) {
+      if (claimedTrip() == tripId) claim("")
+      throw error
+    }
   }
 }

@@ -7,7 +7,7 @@ class GreetingReadinessTest {
   @Test fun waitsForAuthorizedTrackingWithoutConsumingConnectionNotice() {
     var claim = ""
     var plays = 0
-    val flow = CarGreetingFlow({ claim }, { claim = it }, { plays++ }, {})
+    val flow = CarGreetingFlow({ claim }, { claim = it }, { plays++; true }, {})
     repeat(3) { flow.update(true, "trip", true, trackingReady = false) }
     assertEquals("", claim)
     assertEquals(0, plays)
@@ -48,7 +48,7 @@ class GreetingReadinessTest {
   @Test fun disconnectBeforeForegroundCannotQueueAGreeting() {
     var claim = ""
     var plays = 0
-    val flow = CarGreetingFlow({ claim }, { claim = it }, { plays++ }, {})
+    val flow = CarGreetingFlow({ claim }, { claim = it }, { plays++; true }, {})
     flow.update(true, "trip", true, trackingReady = false)
     flow.update(true, "trip", false, disconnected = true, trackingReady = false)
     flow.update(true, "trip", false, trackingReady = true)

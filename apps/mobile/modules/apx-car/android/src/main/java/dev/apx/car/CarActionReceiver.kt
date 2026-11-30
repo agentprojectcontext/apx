@@ -103,6 +103,7 @@ class CarActionReceiver : BroadcastReceiver() {
         CarReplies.handle(app, text)
       }
       ACTION_READ -> CarConversation.clear(app)
+      ACTION_READ_NOTICE -> androidx.core.app.NotificationManagerCompat.from(app).cancel(CarNotifications.CONNECTION_ID)
     }
   }
 
@@ -110,6 +111,7 @@ class CarActionReceiver : BroadcastReceiver() {
     const val ACTION_ANSWER = "dev.apx.car.ANSWER"
     const val ACTION_REPLY = "dev.apx.car.REPLY"
     const val ACTION_READ = "dev.apx.car.READ"
+    const val ACTION_READ_NOTICE = "dev.apx.car.READ_NOTICE"
     const val EXTRA_ALERT = "alert_id"
     const val EXTRA_ACTION = "action"
     const val EXTRA_URL = "url"
@@ -160,10 +162,10 @@ class CarActionReceiver : BroadcastReceiver() {
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
     )
 
-    fun readIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+    fun readIntent(context: Context, notice: Boolean = false): PendingIntent = PendingIntent.getBroadcast(
       context,
-      41,
-      Intent(context, CarActionReceiver::class.java).setAction(ACTION_READ),
+      if (notice) 42 else 41,
+      Intent(context, CarActionReceiver::class.java).setAction(if (notice) ACTION_READ_NOTICE else ACTION_READ),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
   }

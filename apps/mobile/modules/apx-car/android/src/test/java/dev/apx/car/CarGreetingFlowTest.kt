@@ -10,6 +10,34 @@ class CarGreetingFlowTest {
     fun connect(trip: String = "trip-a") = flow.update(true, trip, true)
   }
 
+  @Test fun rejectedNotificationCanRetryAfterPermissionIsGranted() {
+    var saved = ""
+    var allowed = false
+    var attempts = 0
+    val flow = CarGreetingFlow({ saved }, { saved = it }, { attempts++; allowed }, {})
+    flow.update(true, "trip-a", true)
+    assertEquals("", saved)
+    allowed = true
+    flow.update(true, "trip-a", true)
+    flow.update(true, "trip-a", true)
+    assertEquals("trip-a", saved)
+    assertEquals(2, attempts)
+  }
+
+  @Test fun postingExceptionReleasesClaimForRetry() {
+    var saved = ""
+    val flow = CarGreetingFlow({ saved }, { saved = it }, { throw IllegalStateException("posting failed") }, {})
+    try {
+      flow.update(true, "trip-a", true)
+      fail("expected posting failure")
+    } catch (_: IllegalStateException) {
+      assertEquals("", saved)
+    }
+    val restored = CarGreetingFlow({ saved }, { saved = it }, { true }, {})
+    restored.update(true, "trip-a", true)
+    assertEquals("trip-a", saved)
+  }
+
   @Test fun carConnectionGreetsWithoutNavigationOrAnErrand() {
     val phone = Phone()
     phone.connect()
@@ -70,7 +98,7 @@ class CarGreetingFlowTest {
     var saved = ""
     var plays = 0
     lateinit var flow: CarGreetingFlow
-    flow = CarGreetingFlow({ saved }, { saved = it }, { plays++; flow.update(true, "trip-a", true) }, {})
+    flow = CarGreetingFlow({ saved }, { saved = it }, { plays++; flow.update(true, "trip-a", true); true }, {})
     flow.update(true, "trip-a", true)
     assertEquals(1, plays)
     assertEquals("trip-a", saved)

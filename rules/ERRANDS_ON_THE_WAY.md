@@ -65,11 +65,14 @@ starts sharing that phone's location. The super-agent may turn a phone off throu
   adds a text connection notice through `CarConversation`, not speech, `calls.start` or a model request. It waits
   until the core has allowed trip-location sharing and a provider is subscribed; waiting does not consume the
   notice. It uses the existing car message notification so Android Auto can display it. APX does not synthesize
-  audio; Android Auto's own settings and controls govern reading notifications aloud. The notice stays only in
-  the bounded in-memory notification lines, never chat history. Trip teardown clears those notifications.
+  audio; Android Auto's own settings and controls govern reading notifications aloud. The notice has its own
+  notification ID and a mark-as-read action, but no reply action or conversation lines. Existing offers and their
+  replies remain unchanged. Trip teardown clears both notifications; neither writes chat history.
   Listener loss invalidates its connection signals while preserving an independent car-app session or manual trip.
   `CarGreetingFlow` claims the trip before posting, persists that claim across service/app reconstruction, and resets
-  it on an observed disconnection so reconnecting during a Maps trip can notify again. Neither the notice nor its
+  it on an observed disconnection so reconnecting during a Maps trip can notify again. Posting is serialized;
+  a denied app/channel permission or a posting failure releases the claim for a later connection update to retry.
+  Neither the notice nor its
   Android permission bypasses the two errands opt-ins or the core's live privacy check.
 - A trip starts when the phone reports an Android Auto session or a Maps route (**v1**: the trip ends only when both
   are down; a route that ends while the car is connected keeps the trip). `car.trip_start` is idempotent per

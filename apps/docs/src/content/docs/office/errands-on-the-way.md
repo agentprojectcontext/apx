@@ -54,7 +54,9 @@ With the updated 2.18.2 APK, connecting Android Auto starts the trip without a M
 Once the phone checks your current trip-location permission with APX and starts following the trip, it posts a
 short text notification: “Have a good trip. I’m following along from APX.” It does not speak the greeting, open the
 microphone, start a call or save a chat. Android Auto controls how it displays message notifications; reading one
-aloud is up to your car's notification settings and controls.
+aloud is up to your car's notification settings and controls. The greeting is separate from errand offers and
+has no reply action; dismissing it leaves an existing offer and its answers intact. If notifications are blocked,
+APX can retry the notice on a later connection update after you allow them.
 
 If Android refuses to start tracking, the phone shows what still needs permission or that the trip has not
 started, rather than calling it a trip in progress. The car's map and place searches reuse only a point from

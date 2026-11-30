@@ -19,6 +19,7 @@ object CarNotifications {
   const val TRIP = "apx_car_trip"
   const val TRIP_ID = 7200
   const val CONVERSATION_ID = 7300
+  const val CONNECTION_ID = 7301
   const val KEY_REPLY = "apx_car_reply"
 
   fun ensureChannels(context: Context) {
@@ -126,17 +127,25 @@ object CarNotifications {
     },
   )
 
-  internal fun notify(context: Context, id: Int, notification: Notification) {
-    try {
-      NotificationManagerCompat.from(context).notify(id, notification)
+  internal fun notify(context: Context, id: Int, notification: Notification): Boolean {
+    val manager = NotificationManagerCompat.from(context)
+    if (!manager.areNotificationsEnabled()) return false
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val channel = manager.getNotificationChannel(notification.channelId)
+      if (channel?.importance == NotificationManager.IMPORTANCE_NONE) return false
+    }
+    return try {
+      manager.notify(id, notification)
+      true
     } catch (_: SecurityException) {
-      // Notifications not allowed: status() says so on the car mode screen.
+      false
     }
   }
 
   fun cancelAll(context: Context) {
     val manager = NotificationManagerCompat.from(context)
     for (alert in CarAlertStore.all()) manager.cancel(alertId(alert.id))
+    manager.cancel(CONNECTION_ID)
     CarConversation.clear(context)
   }
 }
@@ -165,11 +174,10 @@ object CarConversation {
     show(context, onlyAlertOnce = false)
   }
 
-  /** A connection notice does not change what an existing offer or agent reply answers. */
-  fun postNotice(context: Context, text: String) {
-    if (text.isBlank()) return
-    add(Line(text, true, System.currentTimeMillis()))
-    show(context, onlyAlertOnce = false)
+  /** The connection notice has no reply and cannot replace an offer's conversation. */
+  fun postNotice(context: Context, text: String): Boolean {
+    if (text.isBlank()) return false
+    return show(context, onlyAlertOnce = false, notice = text)
   }
 
   /** The owner's reply, shown so the conversation reads right; it does not ring again. */
@@ -189,12 +197,13 @@ object CarConversation {
     while (lines.size > 8) lines.removeFirst()
   }
 
-  private fun show(context: Context, onlyAlertOnce: Boolean) {
+  private fun show(context: Context, onlyAlertOnce: Boolean, notice: String? = null): Boolean {
     CarNotifications.ensureChannels(context)
     val me = Person.Builder().setName(context.carString(R.string.apx_car_me)).setKey("owner").build()
     val apx = Person.Builder().setName("APX").setKey("apx").setBot(true).build()
     val style = NotificationCompat.MessagingStyle(me).setGroupConversation(false)
-    val snapshot = synchronized(lines) { lines.toList() }
+    val snapshot = if (notice != null) listOf(Line(notice, true, System.currentTimeMillis()))
+      else synchronized(lines) { lines.toList() }
     for (line in snapshot) style.addMessage(line.text, line.at, if (line.fromApx) apx else null)
 
     val remoteInput = RemoteInput.Builder(CarNotifications.KEY_REPLY)
@@ -212,7 +221,7 @@ object CarConversation {
     val read = NotificationCompat.Action.Builder(
       R.drawable.ic_apx_car,
       context.carString(R.string.apx_car_mark_read),
-      CarActionReceiver.readIntent(context),
+      CarActionReceiver.readIntent(context, notice = notice != null),
     )
       .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
       .setShowsUserInterface(false)
@@ -226,9 +235,10 @@ object CarConversation {
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .setOnlyAlertOnce(onlyAlertOnce)
       .setContentIntent(CarNotifications.openApp(context, 44))
-      .addAction(reply)
+      .apply { if (notice == null) addAction(reply) }
       .addInvisibleAction(read)
       .build()
-    CarNotifications.notify(context, CarNotifications.CONVERSATION_ID, notification)
+    val id = if (notice == null) CarNotifications.CONVERSATION_ID else CarNotifications.CONNECTION_ID
+    return CarNotifications.notify(context, id, notification)
   }
 }
