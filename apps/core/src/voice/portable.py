@@ -29,6 +29,8 @@ def main(default_part="all"):
     parser.add_argument("--part", choices=("all", "ears", "mouth"), default=default_part)
     args = parser.parse_args()
     if args.prefetch:
+        from parent_watch import follow_core_during_prefetch
+        follow_core_during_prefetch()
         from portable_speech import prefetch
         prefetch(lambda got, total: print(json.dumps({"received": got, "total": total}), flush=True), args.part)
     else:

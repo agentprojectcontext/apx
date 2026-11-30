@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import Mock, patch
 
-from parent_watch import follow_core, parent_alive
+from parent_watch import follow_core, follow_core_during_prefetch, parent_alive
 
 
 class ParentShutdown(unittest.IsolatedAsyncioTestCase):
@@ -20,6 +20,24 @@ class ParentShutdown(unittest.IsolatedAsyncioTestCase):
 
 
 class ParentWatch(unittest.TestCase):
+    def test_prefetch_watches_the_core_while_the_download_is_blocked(self):
+        with (
+            patch.dict(os.environ, {"VOICE_PARENT_PID": "42"}),
+            patch("parent_watch.threading.Thread") as thread,
+            patch("parent_watch.time.sleep") as sleep,
+            patch("parent_watch.parent_alive", side_effect=[True, False]) as alive,
+            patch("builtins.print", side_effect=BrokenPipeError),
+            patch("parent_watch.os._exit", side_effect=SystemExit(0)) as leave,
+        ):
+            follow_core_during_prefetch()
+            thread.return_value.start.assert_called_once_with()
+            self.assertTrue(thread.call_args.kwargs["daemon"])
+            with self.assertRaises(SystemExit):
+                thread.call_args.kwargs["target"]()
+            self.assertEqual(alive.call_args_list, [unittest.mock.call(42), unittest.mock.call(42)])
+            sleep.assert_called_once_with(2)
+            leave.assert_called_once_with(0)
+
     def test_windows_checks_a_handle_without_sending_any_signal(self):
         kernel = Mock()
         kernel.OpenProcess.return_value = 123

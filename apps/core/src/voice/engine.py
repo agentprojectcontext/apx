@@ -50,7 +50,7 @@ from fastapi.responses import JSONResponse, Response  # noqa: E402
 import speech as parts  # noqa: E402
 from speech import FRAME, SR_IN, SR_OUT, Speech  # noqa: E402
 from hearing import Hearing  # noqa: E402
-from parent_watch import follow_core  # noqa: E402
+from parent_watch import follow_core, follow_core_during_prefetch  # noqa: E402
 from call_reply import ends_call, sentences, play_greeting, greeting_audio as prepare_greeting  # noqa: E402
 from playback_echo import PlaybackEcho, residual_voice  # noqa: E402
 
@@ -779,6 +779,7 @@ if __name__ == "__main__":
     ap.add_argument("--part", choices=("all", "ears", "mouth"), default="all")
     a = ap.parse_args()
     if a.prefetch:
+        follow_core_during_prefetch()
         parts.prefetch(lambda got, total: print(json.dumps({"received": got, "total": total}), flush=True), a.part)
         sys.exit(0)
     uvicorn.run(app, host="127.0.0.1", port=a.port, log_level="warning", ws_max_size=8 << 20)

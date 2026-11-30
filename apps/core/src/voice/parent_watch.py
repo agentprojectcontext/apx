@@ -2,6 +2,8 @@
 import asyncio
 import ctypes
 import os
+import threading
+import time
 
 
 def parent_alive(pid, platform=None, kernel=None):
@@ -32,13 +34,30 @@ def parent_alive(pid, platform=None, kernel=None):
         return True
 
 
+def _stop_if_core_gone(pid):
+    if not parent_alive(pid):
+        # The dead core owned the read end of stdout.
+        try:
+            print("[voice] the core is gone, stopping", flush=True)
+        finally:
+            os._exit(0)
+
+
 async def follow_core():
     pid = int(os.environ.get("VOICE_PARENT_PID") or 0)
     while pid:
         await asyncio.sleep(2)
-        if not parent_alive(pid):
-            # The dead core owned the read end of stdout.
-            try:
-                print("[voice] the core is gone, stopping", flush=True)
-            finally:
-                os._exit(0)
+        _stop_if_core_gone(pid)
+
+
+def follow_core_during_prefetch():
+    pid = int(os.environ.get("VOICE_PARENT_PID") or 0)
+    if not pid:
+        return
+
+    def watch():
+        while True:
+            _stop_if_core_gone(pid)
+            time.sleep(2)
+
+    threading.Thread(target=watch, name="voice-parent-watch", daemon=True).start()
