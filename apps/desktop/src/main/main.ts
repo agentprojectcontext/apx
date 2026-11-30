@@ -12,7 +12,6 @@ import {
   globalShortcut,
   ipcMain,
   Menu,
-  type MenuItemConstructorOptions,
   Notification,
   powerMonitor,
   shell,
@@ -21,6 +20,9 @@ import {
 } from "electron";
 import { showAbout } from "./about.ts";
 import { accountReturn } from "./account-return.ts";
+import { artifactAppLink } from "./app-icons.ts";
+import { createAppIconsHost } from "./app-icons-host.ts";
+import { appMenu } from "./app-menu.ts";
 import { registerAppScheme, serveAppScheme, webDist } from "./app-scheme.ts";
 import { createArtifactWindows } from "./artifact-windows.ts";
 import { runAskpass } from "./askpass.ts";
@@ -70,7 +72,16 @@ let pendingAccountReturn: boolean | undefined;
 let pendingPublicCopy: string | undefined;
 let publicCopyOpened = () => {};
 let accountReturned = () => {};
+// Artifacts asked for from their own icon (apx://app/<id>): each opens alone in its window once the core is reached.
+const pendingApps: string[] = [];
+let appAsked = () => {};
 const receiveAccountReturn = (value: string) => {
+  const appId = artifactAppLink(value);
+  if (appId) {
+    pendingApps.push(appId);
+    appAsked();
+    return;
+  }
   const code = publicArtifactLink(value);
   if (code) {
     pendingPublicCopy = code;
@@ -120,6 +131,8 @@ app.whenReady().then(() => {
   if (!single) return;
   // Run straight from Electron (not the APX bundle `pnpm app` makes), the Dock still shows APX's face.
   app.dock?.setIcon(path.join(DIST, "icon.png"));
+  // Started from an artifact's icon: only its window shows; APX's own stays in the Dock and the menu bar.
+  const startedForApp = pendingApps.length > 0;
   // One chrome bar: native window controls sit in the topbar (hidden title bar on every OS).
   const win = new BaseWindow({
     width: 1480,
@@ -127,6 +140,7 @@ app.whenReady().then(() => {
     minWidth: 980,
     minHeight: 600,
     title: "APX",
+    show: !startedForApp,
     autoHideMenuBar: true,
     ...(process.platform === "darwin"
       ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 14 } }
@@ -176,7 +190,7 @@ app.whenReady().then(() => {
     }
     opened.add(openedIn(argv.slice(1)));
     for (const value of argv.slice(1)) receiveAccountReturn(value);
-    openMain();
+    if (!argv.slice(1).some((value) => artifactAppLink(value))) openMain();
   });
   // Every page (the panel, the quick chat, browser tabs) gets the edit menu on a right click.
   app.on("web-contents-created", (_e, contents) => {
@@ -402,13 +416,24 @@ app.whenReady().then(() => {
     ownBrowserPanel(e.sender) ? openExternal(url, browser ?? undefined) : false,
   );
 
+  const appIcons = createAppIconsHost((sender) => sender === panel.webContents);
   const artifactWindows = createArtifactWindows({
     url: () => base,
     preload: path.join(DIST, "panel-preload.cjs"),
     partition: "persist:apx-ui",
     links: externalLinks,
     changed: (id, open) => panel.webContents.send("artifact:window", id, open),
+    icon: (id) => appIcons.windowIcon(id),
   });
+  let reached = false;
+  appAsked = () => {
+    if (reached) for (const id of pendingApps.splice(0)) artifactWindows.open(id, "APX");
+  };
+  // No core reached in a while (first run, a server away): APX's window says why.
+  if (startedForApp)
+    setTimeout(() => {
+      if (!reached) openMain();
+    }, 15_000);
   ipcMain.on("artifact:close-window", (e, id: unknown) => {
     if (e.sender === panel.webContents && typeof id === "string") artifactWindows.close(id);
   });
@@ -496,6 +521,7 @@ app.whenReady().then(() => {
     isOwnWindow: (sender) =>
       sender === panel.webContents || popout.isPanel(sender) || quick.isQuick(sender) || artifactWindows.owns(sender),
     disconnected: () => {
+      reached = false;
       quick.disconnect();
       hostFiles.connect(false);
       computer.cancelPointer();
@@ -516,6 +542,8 @@ app.whenReady().then(() => {
     opened: (url, node) => {
       computer.cancelPointer();
       base = url;
+      reached = true;
+      appAsked();
       quick.start();
       link?.stop();
       link = undefined;
@@ -729,69 +757,3 @@ function externalLinks(wc: WebContents): void {
 
 /** The app menu items the panel may run (by id), for platforms whose window shows no menu bar. */
 const MENU_ACTIONS = new Set(["about", "update", "change-connection"]);
-
-/** The system's own menus, plus "Quick chat" in Window: reachable from the keyboard and by name. */
-function appMenu(
-  openQuick: () => void,
-  changeConnection: () => void,
-  openAbout: () => void,
-  update: MenuItemConstructorOptions | undefined,
-): Menu {
-  const es = app.getLocale().startsWith("es");
-  const about = {
-    id: "about",
-    label: es ? "Acerca de APX" : "About APX",
-    click: openAbout,
-  };
-  const change = {
-    id: "change-connection",
-    label: es ? "Cambiar conexión…" : "Change connection…",
-    click: changeConnection,
-  };
-  return Menu.buildFromTemplate([
-    ...(process.platform === "darwin"
-      ? [
-          {
-            label: app.name,
-            submenu: [
-              about,
-              ...(update ? [update] : []),
-              { type: "separator" as const },
-              change,
-              { type: "separator" as const },
-              { role: "hide" as const },
-              { role: "hideOthers" as const },
-              { role: "unhide" as const },
-              { type: "separator" as const },
-              { role: "quit" as const },
-            ],
-          },
-        ]
-      : [
-          {
-            label: "APX",
-            submenu: [
-              about,
-              ...(update ? [update] : []),
-              change,
-              { type: "separator" as const },
-              { role: "quit" as const },
-            ],
-          },
-        ]),
-    { role: "fileMenu" },
-    { role: "editMenu" },
-    { role: "viewMenu" },
-    {
-      label: es ? "Ventana" : "Window",
-      role: "windowMenu",
-      submenu: [
-        { id: "quick", label: es ? "Chat rápido" : "Quick chat", click: openQuick },
-        { type: "separator" },
-        { role: "minimize" },
-        { role: "zoom" },
-        { role: "close" },
-      ],
-    },
-  ]);
-}

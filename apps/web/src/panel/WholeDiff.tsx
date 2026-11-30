@@ -3,6 +3,7 @@ import { Button, IconButton, Icons, Skeleton, Tooltip } from "@apx/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { client } from "../data/client.ts";
 import { relativeInside } from "../data/paths.ts";
+import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import type { ChangeRow } from "./change-records.ts";
@@ -11,13 +12,28 @@ import { type DiffRow, patchRows, wholeFileRows } from "./diff.ts";
 import { useFileDiff } from "./useFileDiff.ts";
 
 /** The file as it is now, when it is text the panel can read whole. */
-async function currentText(thread: string, row: ChangeRow): Promise<string | undefined> {
+async function currentText(
+  thread: string,
+  row: ChangeRow,
+  projects: readonly { id: string; path?: string | undefined }[],
+): Promise<string | undefined> {
   const where = row.scratch ? { thread, scratch: true } : { thread };
   const { root } = await client.call("files.tree", { ...where, dir: "" });
+  const full = `${row.cwd}/${row.file.path}`;
   // A temp file is named from the temp folder itself; another may be in a folder inside the chat's.
-  const rel = relativeInside(root, `${row.cwd}/${row.file.path}`) ?? (row.scratch ? row.file.path : undefined);
-  if (!rel) return undefined;
-  const f = await client.call("files.read", { ...where, path: rel });
+  const rel = relativeInside(root, full) ?? (row.scratch ? row.file.path : undefined);
+  // An agent working for the owner can edit outside its chat's folder (DECISIONS.md#d-271): read it from the project
+  // that holds it, a worktree in it included.
+  const project =
+    rel === undefined ? projects.find((p) => p.path && relativeInside(p.path, full) !== undefined) : undefined;
+  const at =
+    rel !== undefined
+      ? { ...where, path: rel }
+      : project?.path
+        ? { project: project.id, path: relativeInside(project.path, full) ?? "" }
+        : undefined;
+  if (!at) return undefined;
+  const f = await client.call("files.read", at);
   return f.binary || f.truncated || f.text == null ? undefined : f.text;
 }
 
@@ -29,11 +45,12 @@ export function WholeDiff({ thread, row }: { thread: string; row: ChangeRow }) {
   const { diff, loading, load } = useFileDiff(thread, row, true);
   // undefined while reading; null when the file cannot be read whole (gone, binary, too big, outside the folder).
   const [text, setText] = useState<string | null>();
+  const projects = useData((s) => s.projects);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the row is read again only when it is another change.
   useEffect(() => {
     if (deleted) return setText(null);
     let live = true;
-    currentText(thread, row).then(
+    currentText(thread, row, projects).then(
       (s) => live && setText(s ?? null),
       () => live && setText(null),
     );

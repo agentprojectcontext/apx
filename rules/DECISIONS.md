@@ -258,6 +258,11 @@ approves each start on a card even in Auto; only Total or the agent's own rule f
 Plan mode refuses it. *Amended by [D-266](#d-266) (2026-11-23): `untrusted`, so Auto starts it without a card unless
 outside content is in the turn; Manual still asks.* Inside the session, the engine's commands and edits follow the same policy as any session's.
 
+Amended 2026-11-30: `continue_session` (same file) sends a later message to an engine session the chat opened (by its
+id or name from `list_sessions`), so it keeps its conversation and folder instead of a new session starting from nothing.
+It is offered only once the chat has opened one, passes the same policy as `start_session` (D-266) and is a caller's
+tool like it (`SESSION_TOOLS`). `apx chat` stays refused inside an agent's command: it speaks as the owner.
+
 <a id="d-024"></a>
 ## D-024 — 2026-10-02 — v2 lives in ~/.apx/v2, beside v1's files
 v2 will be "APX" in the same folder v1 uses, so its state moved from `~/.apx2` to `~/.apx/v2`: one product folder,
@@ -3989,6 +3994,15 @@ comes back only when the owner moves it out of the group and in again. A tab sho
 driven (checked on its live address by the host, and by the worker against the panel's origin), and the worker relays
 only the DevTools methods APX's page driver uses.
 
+Revised 2026-11-30 (extension 0.3.0): the worker also relays `Page.startScreencast`, `Page.screencastFrameAck`,
+`Page.stopScreencast` and the `Page.screencastFrame` event, so the chat can picture a tab without bringing it to the
+front. The picture is a screencast of the tab: Chrome scales the frames, the host acknowledges them (that paces
+Chrome) and stops the screencast 8 s after the last frame was asked for. A page that sends no frame gets one plain
+still, and an extension that refuses the screencast gets plain stills every 2 s. A `Page.captureScreenshot` with a
+scaled `clip` is never used on the owner's tabs: Chrome emulates a smaller viewport on the real tab until the capture
+completes, so a tab behind others stayed squashed and a visible one flickered. It reads nothing more of the page than
+a screenshot does and needs no new permission; a tab the owner took back with Cancel is not pictured.
+
 Revised the same day at the owner's request: in any turn of the owner's own (their words in the app, on the phone or
 as the owner on a channel, or their answer in such a turn), `browser_open` takes `chrome: true` to open the tab in
 their Chrome, and every call naming a Chrome tab (`c<n>`) goes there; that turn also lists the APX group's tabs
@@ -7010,3 +7024,26 @@ verdict stopped work that its owner should have fixed and delivered.
 
 Rejected: forbidding delegation outright (independent research in parallel is a real gain), and blocking every
 reassignment (the owner's own words and the review path still move a task).
+
+<a id="d-296"></a>
+## D-296 — 2026-11-30 — An artifact gets its own icon through a launcher, not an app shim
+
+Claude desktop gives an artifact a real `.app` with a native app shim, connected through a patched Electron
+(`app.startAppShimServer`), so its window gets its own Dock tile. Stock Electron has no such API. The owner wanted an
+icon of its own for an app, widget or web page, outside APX.
+
+- APX writes a launcher that opens `apx://app/<id>`: on macOS a `.app` with a shell launcher in `~/Applications/APX
+  Apps` (`LSUIElement`, its own ICNS); on Windows a `.lnk` on the desktop and in Start with an `.ico`; on Linux a
+  `.desktop` entry. The window shows the artifact's icon on Windows and Linux; on macOS it sits under APX's Dock icon.
+- The desktop process writes it, because the entry lives on the desktop's machine, which can differ from the core's.
+  No protocol method: no core state changes. The panel draws the face (first letter or emoji on a rounded square) from
+  design tokens.
+- A name never matches an installed app (`Safari` becomes `Safari (APX)`; a taken one gets ` 2`). Only files APX made
+  in its own folders are removed.
+- Started from the link, APX shows only the artifact's window.
+
+Rejected: patching Electron for app shims (a fork to carry for one Dock tile); a stay-open AppleScript applet to fake a
+Dock tile (focus jumps between two apps); adding to the Dock by editing `com.apple.dock` (rewrites the owner's Dock and
+restarts it).
+
+Docs impact: updated office/artifacts in English and Spanish.

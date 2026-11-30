@@ -39,6 +39,11 @@ const METHODS = new Set([
   "Page.navigate",
   "Page.navigateToHistoryEntry",
   "Page.reload",
+  // The chat's picture of a tab is its screencast (Chrome scales the frames and keeps the tab painting); never a
+  // scaled captureScreenshot clip, which makes the owner's real tab emulate a smaller viewport until it completes.
+  "Page.screencastFrameAck",
+  "Page.startScreencast",
+  "Page.stopScreencast",
   "Runtime.callFunctionOn",
   "Runtime.evaluate",
   "Runtime.releaseObjectGroup",
@@ -48,6 +53,7 @@ const EVENTS = new Set([
   "Page.loadEventFired",
   "Page.frameNavigated",
   "Page.navigatedWithinDocument",
+  "Page.screencastFrame",
   "Fetch.requestPaused",
 ]);
 const FIRST_WAIT_MS = 2000;
@@ -148,10 +154,12 @@ async function run(message) {
       await inGroup(message.tab);
       await chrome.tabs.remove(message.tab);
       return null;
-    case "show":
-      await inGroup(message.tab);
+    case "show": {
+      const tab = await inGroup(message.tab);
       await chrome.tabs.update(message.tab, { active: true });
+      if (message.focus === true) await chrome.windows.update(tab.windowId, { focused: true });
       return null;
+    }
     case "cdp": {
       if (!METHODS.has(message.method)) throw new Error(`${message.method} is not sent to tabs`);
       await inGroup(message.tab);

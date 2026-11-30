@@ -95,6 +95,11 @@ declare global {
       closeArtifactWindow?(id: string): void;
       /** An artifact's window opened or closed (by any means). */
       onArtifactWindow?(listener: (id: string, open: boolean) => void): () => void;
+      /** Artifacts with an icon of their own outside APX (Applications, the desktop and Start, the app menu). */
+      appIcons?(): Promise<{ id: string; name: string }[]>;
+      /** Makes the artifact's icon from a PNG data URL; its name as shown, or null when it could not. */
+      addAppIcon?(id: string, title: string, image: string): Promise<{ name: string } | null>;
+      removeAppIcon?(id: string): Promise<boolean>;
       /** From the quick window: bring the main window up, on this chat. */
       openMain?(threadId?: string): void;
       /** The main window is told to open a chat (asked from the quick window). */

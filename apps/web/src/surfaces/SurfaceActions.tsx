@@ -6,7 +6,8 @@ import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { ArtifactMemoryDialog } from "./ArtifactMemory.tsx";
 import { ArtifactPropertiesDialog } from "./ArtifactProperties.tsx";
-import { downloadEntry, placeEntries } from "./artifactMenu.tsx";
+import { useAppIcons } from "./appIcons.ts";
+import { appIconEntries, downloadEntry, placeEntries } from "./artifactMenu.tsx";
 import { popOut } from "./artifactWindows.ts";
 import { pageMenu } from "./pageActions.tsx";
 import { ShareMenu } from "./ShareMenu.tsx";
@@ -19,6 +20,7 @@ import { openWidgetChat } from "./widgetChatActions.ts";
 export function SurfaceActions({ surface, inChat = false }: { surface: SurfaceSummary; inChat?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState<"memory" | "properties" | "delete">();
+  useAppIcons();
   const more: MenuEntry[] = surface.page
     ? pageMenu(surface, t, { share: false })
     : [
@@ -30,6 +32,7 @@ export function SurfaceActions({ surface, inChat = false }: { surface: SurfaceSu
         ...placeEntries(surface, t),
         { type: "separator" },
         { label: t("artifact.openWindow"), icon: <Icons.ExternalLink size={16} />, onSelect: () => popOut(surface) },
+        ...appIconEntries(surface, t),
         { label: `${t("artifact.memory")}…`, icon: <Icons.Database size={16} />, onSelect: () => setOpen("memory") },
         downloadEntry(surface, t),
         {

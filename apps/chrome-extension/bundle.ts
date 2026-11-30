@@ -63,7 +63,7 @@ export function extensionBundle(
         ...(opts.store ? {} : { key: EXTENSION_PUBLIC_KEY }),
         minimum_chrome_version: "116",
         name: "APX",
-        version: "0.2.0",
+        version: "0.3.0",
         default_locale: "en",
         description: "__MSG_description__",
         permissions: ["sidePanel", "nativeMessaging", "debugger", "tabs", "tabGroups"],

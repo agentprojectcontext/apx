@@ -1,0 +1,160 @@
+/* ── LiveBrowserCard ───────────────────────────────────────────────────────── */
+/* The floating frame code blocks use: on the page, a soft outline, the page's picture over a line saying what it is. */
+.apx-livebrowser {
+  display: flex;
+  flex-direction: column;
+  width: min(440px, 100%);
+  border: 1px solid color-mix(in oklch, var(--apx-border) 75%, transparent);
+  border-radius: 12px;
+  background: transparent;
+  overflow: hidden;
+}
+.apx-livebrowser__preview {
+  position: relative;
+  display: block;
+  height: 170px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+}
+.apx-livebrowser__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+.apx-livebrowser__placeholder {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--apx-fg-subtle);
+}
+.apx-livebrowser__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: var(--apx-radius-pill);
+  background: var(--apx-surface);
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-2xs);
+  box-shadow: var(--apx-shadow-sm);
+}
+.apx-livebrowser__badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+}
+.apx-livebrowser__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--apx-danger);
+  animation: apx-live 1.6s ease-in-out infinite;
+}
+@keyframes apx-live {
+  50% {
+    opacity: 0.35;
+  }
+}
+.apx-livebrowser__foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-top: 1px solid color-mix(in oklch, var(--apx-border) 75%, transparent);
+}
+.apx-livebrowser__globe {
+  display: inline-flex;
+  color: var(--apx-fg-muted);
+}
+.apx-livebrowser__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.apx-livebrowser__title {
+  font-size: var(--apx-text-sm);
+  font-weight: var(--apx-weight-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.apx-livebrowser__status {
+  font-size: var(--apx-text-xs);
+  color: var(--apx-fg-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.apx-livebrowser__status.is-warning {
+  color: var(--apx-warning-soft-fg);
+}
+
+.apx-livebrowser__skeleton {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  height: 100%;
+  padding: 16px;
+  background: var(--apx-fill-strong);
+}
+.apx-livebrowser__skeleton span {
+  height: 10px;
+  width: 70%;
+  border-radius: var(--apx-radius-pill);
+  background: var(--apx-fill-hover);
+}
+.apx-livebrowser__skeleton span:first-child {
+  width: 35%;
+}
+.apx-livebrowser__mark {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--apx-surface);
+  box-shadow: var(--apx-shadow-sm);
+}
+.apx-livebrowser.is-compact {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+}
+.apx-livebrowser.is-compact .apx-livebrowser__preview {
+  flex: none;
+  width: 96px;
+  height: 60px;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklch, var(--apx-border) 75%, transparent);
+  border-radius: 8px;
+}
+.apx-livebrowser.is-compact .apx-livebrowser__mark {
+  right: 4px;
+  bottom: 4px;
+  width: 20px;
+  height: 20px;
+}
+.apx-livebrowser.is-compact .apx-livebrowser__foot {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  gap: 4px;
+}
+.apx-livebrowser.is-compact .apx-livebrowser__skeleton {
+  gap: 6px;
+  padding: 10px;
+}
+.apx-livebrowser.is-compact .apx-livebrowser__skeleton span {
+  height: 6px;
+}

@@ -20,6 +20,11 @@ test("a turn written in the panel opens and reads a tab of Chrome's APX group, a
   const orders = `http://127.0.0.1:${(site.address() as AddressInfo).port}/orders`;
   /** The tab the next scripted read goes to (the test sets it). */
   let target = "";
+  /** The first turn waits after its read, so the chat can be seen while the agent is still in the tab. */
+  let goOn: () => void = () => {};
+  const looked = new Promise<void>((resolve) => {
+    goOn = resolve;
+  });
   try {
     await withPanel(
       "en",
@@ -38,13 +43,21 @@ test("a turn written in the panel opens and reads a tab of Chrome's APX group, a
 
         await frame.locator("textarea").fill("Open the orders page");
         await frame.locator("textarea").press("Enter");
+        // While the agent is in the tab, the chat shows it live.
+        const card = frame.locator(".apx-livebrowser");
+        await expect(card.locator(".apx-livebrowser__badge")).toBeVisible({ timeout: 30_000 });
+        await expect(card.locator("img").first()).toBeVisible();
+        await capture(page, frame, "en", "chrome-live");
+        goOn();
         await expect(frame.getByText(/Seen: .*Ship order 42/)).toBeVisible({ timeout: 30_000 });
+        // Once the turn is over the card is small and no longer live.
+        await expect(card.locator(".apx-livebrowser__badge")).toHaveCount(0);
         assert.deepEqual(await groupTabs(), [orders]);
         const ordersTab = Number(
           await worker.evaluate(`chrome.tabs.query({ url: ${JSON.stringify(orders)} }).then((t) => t[0].id)`),
         );
         // The chat says the tab is in Chrome instead of offering APX's browser for it.
-        await expect(frame.locator(".browserpart__chrome")).toContainText("Northwind orders");
+        await expect(frame.locator(".apx-livebrowser")).toContainText("Northwind orders");
         // Like a channel's, the owner's words and the answer show they were written and answered in Chrome.
         await expect(frame.locator('.chan__via[data-via="chrome"]')).toHaveCount(2);
         await capture(page, frame, "en", "chrome-turn");
@@ -95,10 +108,19 @@ test("a turn written in the panel opens and reads a tab of Chrome's APX group, a
           })
           .toBe(true);
         assert.deepEqual(await groupTabs(), before);
+
+        // The chat's picture of a tab comes without bringing it to the front; Open Chrome brings it there.
+        await expect(frame.locator(".apx-livebrowser img").first()).toBeVisible();
+        await worker.evaluate(`chrome.tabs.create({ url: "about:blank", active: true }).then(() => null)`);
+        const picture = await client.call("browser.frame", { tab: `c${ordersTab}`, max_width: 400, wait_ms: 4_000 });
+        assert.ok(picture.data, "a picture of a tab behind another");
+        assert.equal(await worker.evaluate(`chrome.tabs.get(${ordersTab}).then((t) => t.active)`), false);
+        await client.call("browser.show", { tab: `c${ordersTab}` });
+        assert.equal(await worker.evaluate(`chrome.tabs.get(${ordersTab}).then((t) => t.active)`), true);
       },
       {
         nativeHost: true,
-        script: (req, { said }) => {
+        script: async (req, { said }) => {
           const results = req.messages.filter((m) => m.role === "tool").map((m) => String(m.content));
           if (said.includes("tab again"))
             return results.length && req.messages.at(-1)?.role === "tool"
@@ -112,6 +134,7 @@ test("a turn written in the panel opens and reads a tab of Chrome's APX group, a
           if (!results.length) return callTool("o1", "browser_open", { url: orders });
           const tab = /tab (c\d+)/.exec(results[0] ?? "")?.[1];
           if (results.length === 1) return callTool("s1", "browser_snapshot", { tab });
+          await looked;
           return say(`Seen: ${results.at(-1)?.replace(/\s+/g, " ").slice(0, 600)}`);
         },
       },

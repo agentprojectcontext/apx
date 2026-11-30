@@ -135,6 +135,15 @@ test("panel requests return native replies without exposing a general invoke cap
     ["updateStatus", ["true"], "desktop:update-status", [false]],
     ["installUpdate", [], "desktop:update-install", []],
     ["restartToUpdate", [], "desktop:update-restart", []],
+    ["appIcons", [], "artifact:app-icons", []],
+    [
+      "addAppIcon",
+      ["srf_1", "Pantry", "data:image/png;base64,AA"],
+      "artifact:add-app-icon",
+      ["srf_1", "Pantry", "data:image/png;base64,AA"],
+    ],
+    ["addAppIcon", [1, 2, 3], "artifact:add-app-icon", ["1", "2", "3"]],
+    ["removeAppIcon", ["srf_1"], "artifact:remove-app-icon", ["srf_1"]],
   ];
   for (const [method, args, channel, forwarded] of cases) {
     assert.deepEqual(await call("apxDesktop", method, ...args), { channel, args: forwarded }, method);

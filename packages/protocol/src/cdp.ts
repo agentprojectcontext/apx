@@ -371,7 +371,7 @@ export class CdpPage {
     this.assertReadable();
     this.assertNoDialog();
     const shoot = async () => {
-      const clip = await this.#viewportClip().catch(() => undefined);
+      const clip = await this.#viewportClip(SHOT_WIDTH).catch(() => undefined);
       return this.#send<{ data: string }>("Page.captureScreenshot", {
         format: "jpeg",
         quality: 70,
@@ -383,15 +383,27 @@ export class CdpPage {
     return data;
   }
 
-  /** The visible part of the page, scaled so the picture (in device pixels) fits SHOT_WIDTH. */
-  async #viewportClip() {
+  /**
+   * The visible page as it is, with no clip: it emulates nothing on the tab, so it is safe on one the owner is using.
+   * Stored secrets on the page stay masked in it.
+   */
+  async still(quality: number, timeoutMs = 4_000): Promise<string> {
+    this.assertReadable();
+    this.assertNoDialog();
+    const shoot = () => this.#send<{ data: string }>("Page.captureScreenshot", { format: "jpeg", quality });
+    const { data } = await withTimeout(this.#secrets.holds ? this.#secrets.masked(shoot) : shoot(), timeoutMs);
+    return data;
+  }
+
+  /** The visible part of the page, scaled so the picture (in device pixels) fits `maxWidth`. */
+  async #viewportClip(maxWidth: number) {
     type Viewport = { pageX: number; pageY: number; clientWidth: number; clientHeight: number };
     const m = await this.#send<{ cssVisualViewport?: Viewport; visualViewport?: Viewport }>("Page.getLayoutMetrics");
     const css = m.cssVisualViewport;
     if (!css?.clientWidth || !css.clientHeight) return undefined;
     // The device-pixel viewport over the CSS one: 2 on a retina screen, where the picture would be twice as wide.
     const ratio = m.visualViewport?.clientWidth ? m.visualViewport.clientWidth / css.clientWidth : 1;
-    const scale = Math.min(1, SHOT_WIDTH / (css.clientWidth * ratio));
+    const scale = Math.min(1, maxWidth / (css.clientWidth * ratio));
     return { x: css.pageX, y: css.pageY, width: css.clientWidth, height: css.clientHeight, scale };
   }
 

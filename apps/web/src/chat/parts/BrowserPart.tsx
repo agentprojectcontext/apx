@@ -1,13 +1,18 @@
+import "@apx/ui/live-browser.css";
 import "../../styles/chat-cards.css";
 import type { Agent, Part } from "@apx/protocol";
-import { Button, Icons, LiveBrowserCard, Tooltip } from "@apx/ui";
+import { Button, ChromeMark, Icons, LiveBrowserCard } from "@apx/ui";
+import { useState } from "react";
 import { hostPath } from "../../common/format.ts";
 import { useInView } from "../../common/useInView.ts";
 import { useScreenshot } from "../../common/useScreenshot.ts";
-import { browserOpen } from "../../data/actions.ts";
+import { browserOpen, browserShow } from "../../data/actions.ts";
 import { useData } from "../../data/state.ts";
 import { useT } from "../../i18n/index.ts";
 import { go, useNav } from "../../shell/nav.ts";
+import { shownShot } from "./chromeCard.ts";
+import { useLiveFrame } from "./useLiveFrame.ts";
+import { useMediaUrl } from "./useMediaUrl.ts";
 
 const REFRESH_MS = 2000;
 
@@ -16,17 +21,19 @@ export function BrowserPart({
   part,
   agent,
   threadId,
+  ended = false,
 }: {
   part: Extract<Part, { type: "browser" }>;
   agent?: Agent;
   threadId: string;
+  /** The turn that drove the tab is over: a tab in the owner's Chrome is no longer pictured. */
+  ended?: boolean;
 }) {
   const t = useT();
   const onComputer = useData((s) => s.vmThreads.includes(threadId));
   const guest = part.environment === "vm" || onComputer;
-  const tab = useData((s) =>
-    guest || part.environment === "chrome" ? undefined : s.tabs.find((t) => t.tab === part.tab),
-  );
+  const chrome = part.environment === "chrome";
+  const tab = useData((s) => (guest || chrome ? undefined : s.tabs.find((t) => t.tab === part.tab)));
   const panel = useNav((s) => s.panel);
   const currentThread = useNav((s) => s.threadId);
   const wantedTab = useNav((s) => s.browserTab);
@@ -36,7 +43,9 @@ export function BrowserPart({
     : panel === "browser" && activeTab === part.tab;
   const [ref, inView] = useInView<HTMLDivElement>();
   const live = !guest && !beside && part.state !== "done" && tab != null;
-  const shot = useScreenshot(part.tab, REFRESH_MS, inView && live);
+  const picture = !guest && tab?.live === true;
+  const shot = useScreenshot(part.tab, REFRESH_MS, inView && live && !picture);
+  const frame = useLiveFrame(part.tab, inView && live && picture, ref);
   const url = tab?.url ?? part.url;
   const name = agent?.name ?? t("chat.theAgent");
   const host = hostPath(url);
@@ -53,18 +62,7 @@ export function BrowserPart({
           : part.state === "agent"
             ? t("browser.agentBrowsing", { name, host })
             : t("browser.finished", { host });
-  if (part.environment === "chrome")
-    return (
-      <Tooltip content={part.url}>
-        <p className="browserpart__chrome">
-          <Icons.Globe size={14} aria-hidden />
-          <span>
-            {part.title || hostPath(part.url)} ·{" "}
-            {part.state === "agent" ? t("browser.inChrome", { name }) : t("browser.finished", { host })}
-          </span>
-        </p>
-      </Tooltip>
-    );
+  if (chrome) return <ChromeCard part={part} name={name} ended={ended} />;
   const open = () => (guest ? go.panel("computer") : go.browser(part.tab));
   // A closed tab opens again on the same page.
   const reopen = async () => {
@@ -95,11 +93,47 @@ export function BrowserPart({
         title={title}
         status={status}
         statusTone={tab && part.state === "handoff" ? "warning" : "neutral"}
-        thumbnail={shot.src}
+        thumbnail={frame ?? shot.src}
         liveLabel={t("browser.live")}
         actionLabel={guest ? t("panel.computer") : tab ? t("browser.openLive") : t("browser.reopen")}
         onOpen={guest || tab ? open : () => void reopen()}
         onAction={guest || tab ? open : () => void reopen()}
+      />
+    </div>
+  );
+}
+
+/** A tab in the owner's Chrome: its picture while the agent works, the last page it looked at once it is done. */
+function ChromeCard({ part, name, ended }: { part: Extract<Part, { type: "browser" }>; name: string; ended: boolean }) {
+  const t = useT();
+  const [ref, inView] = useInView<HTMLDivElement>();
+  const [large, setLarge] = useState<boolean>();
+  const working = part.state !== "done" && !ended;
+  const compact = !(large ?? working);
+  const frame = useLiveFrame(part.tab, inView && working, ref);
+  const lastUrl = useMediaUrl(part.shot?.media_id);
+  const shot = shownShot({ last: lastUrl ? part.shot : undefined, live: frame != null, working });
+  const src = shot ? lastUrl : frame;
+  const host = hostPath(part.url);
+  const title = shot?.title || part.title || host || t("browser.browsing");
+  const status = working && host ? t("browser.chromeBrowsing", { name, host }) : t("browser.chromeComputer");
+  return (
+    <div ref={ref}>
+      <LiveBrowserCard
+        url={part.url}
+        title={title}
+        status={status}
+        thumbnail={src}
+        pending={!src}
+        live={working && frame != null}
+        liveLabel={t("browser.live")}
+        actionLabel={t("browser.openChrome")}
+        onAction={() => void browserShow(part.tab)}
+        onOpen={() => void browserShow(part.tab)}
+        badge={<ChromeMark size={compact ? 12 : 16} />}
+        compact={compact}
+        toggleLabel={compact ? t("browser.enlarge") : t("browser.shrink")}
+        onToggleSize={() => setLarge(compact)}
       />
     </div>
   );
