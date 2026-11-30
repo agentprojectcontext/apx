@@ -176,8 +176,8 @@ Casi todo lo que los agentes pedían hacer con JavaScript, el navegador lo hace 
 - **Archivos**: escribir en un campo de archivo la ruta completa de un archivo de su carpeta o su carpeta temporal lo
   adjunta. Solo puede adjuntar un archivo que puede leer; nunca de la carpeta de APX.
 
-JavaScript queda para lo que nada de esto cubre. Pregunta, salvo en Auto, donde un juez deja correr los scripts
-inofensivos ([Autonomía](/es/concepts/autonomy/)).
+JavaScript queda para lo que nada de esto cubre. Pregunta, salvo en Auto y Total, donde un juez deja correr los
+scripts inofensivos ([Autonomía](/es/concepts/autonomy/)).
 
 ## Ejecución de JavaScript aprobada
 
@@ -187,8 +187,9 @@ Se respetan los permisos habituales de carpetas; no se cargan scripts desde URLs
 inline, nunca archivos del host. Para sentencias, usá una IIFE async
 que devuelva un valor: `(async () => ({ title: document.title }))()`.
 
-La ejecución requiere confirmación en la app (panel, Desktop o teléfono), incluso en Total (en Auto, el juez puede dejar
-correr sin ella un script que solo lee, hace clic o completa para el trabajo); un mensaje recortado en un
+La ejecución requiere confirmación en la app (panel, Desktop o teléfono), salvo cuando el juez de Auto la deja correr:
+en Auto un script que solo lee, hace clic o completa para el trabajo, en Total cualquiera menos uno que borra, paga,
+cambia la seguridad de una cuenta o lee credenciales. Un mensaje recortado en un
 canal no permite aprobarla. Podés elegir **Aceptar una vez**, **Permitir en esta pestaña** o **Durante este turno**.
 El consentimiento temporal permite código nuevo sin otra confirmación: no queda limitado al código de la primera tarjeta.
 Las dos opciones temporales se limitan al mismo agente, conversación y origen exacto aprobado y se pierden al reiniciar

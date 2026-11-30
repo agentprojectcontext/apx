@@ -170,8 +170,8 @@ Most of what agents used to ask JavaScript for, the browser does on its own, wit
 - **Files**: typing the full path of a file in its folder or temp folder into a file field attaches it. It can only
   attach a file it may read; APX's own folder never.
 
-JavaScript stays for what none of these covers. It asks, except in Auto, where a judge lets harmless scripts run
-([Autonomy](/concepts/autonomy/)).
+JavaScript stays for what none of these covers. It asks, except in Auto and Total, where a judge lets harmless scripts
+run ([Autonomy](/concepts/autonomy/)).
 
 ## Approved JavaScript execution
 
@@ -181,8 +181,9 @@ agent's normal folder permissions; URLs are not script sources. VM chats accept 
 Use an async IIFE for statements and return a value:
 `(async () => ({ title: document.title }))()`.
 
-Execution requires confirmation in the app (panel, Desktop or phone), even in Total (in Auto, the judge may let a
-script that only reads, clicks or fills for the work run without it); a shortened channel message
+Execution requires confirmation in the app (panel, Desktop or phone), except when Auto's judge lets it run: in Auto a
+script that only reads, clicks or fills for the work, in Total any script but one that deletes, pays, changes an
+account's security or reads credentials. A shortened channel message
 cannot approve it. Choose **Approve once**, **Allow in this tab**, or **During this turn**. Temporary consent allows new
 scripts without another confirmation: it is not limited to the source shown on the first card. Both temporary options
 are limited to the same agent, conversation and exact approved origin and are lost when the core restarts.

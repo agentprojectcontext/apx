@@ -19,7 +19,7 @@ import { authorize, type Decision, decide, keepsCard, modeOf, sessionGate } from
 import { cap, UNTRUSTED_MARK } from "../tools/result.ts";
 import { commandRisk, deletionRoot, onlyDeletes } from "../tools/shell.ts";
 import type { CheckContext, Confirm, ScopedThread, Tool, ToolContext } from "../tools/types.ts";
-import { actionRuns, judgeReasons, outsideReasons } from "./action-judge.ts";
+import { actionRuns, judgeReasons, judgesIn, outsideReasons } from "./action-judge.ts";
 import { prepareBrowserConsent } from "./browser-consent.ts";
 import { type AuxJudge, deletionRuns } from "./deletion-judge.ts";
 import type { Display } from "./display.ts";
@@ -464,9 +464,12 @@ export function createExecutor(o: {
             command: String(args.command ?? ""),
           })
         : undefined;
-    // Other calls Auto would card, and a command on another machine, are the judge's too (DECISIONS.md#d-283).
+    // Other calls Auto would card, a command on another machine and a browser script in Total are the judge's too
+    // (DECISIONS.md#d-283, DECISIONS.md#d-294).
     const asJudged =
-      !decided && !granted && modeOf(agent) === "auto" ? judgeReasons(store, tool, gated, args, agent) : undefined;
+      !decided && !granted && judgesIn(modeOf(agent), name)
+        ? judgeReasons(store, tool, gated, args, agent, modeOf(agent))
+        : undefined;
     const acted = asJudged
       ? await actionRuns({
           store,

@@ -7,7 +7,7 @@ import { markOwnerSessions } from "../domain/browser-sessions.ts";
 import { createStore } from "../domain/store.ts";
 import { tempDir } from "../testkit/platform.ts";
 import type { Decision } from "../tools/policy.ts";
-import { type ActionCall, actionRuns, judgeReasons, outsideReasons } from "./action-judge.ts";
+import { type ActionCall, actionRuns, judgeReasons, judgesIn, outsideReasons } from "./action-judge.ts";
 import type { AuxJudge } from "./auto-judge.ts";
 
 async function setup() {
@@ -82,7 +82,7 @@ test("only the approved tools and cards reach the judge; what acts as the owner 
   assert.equal(outsideReasons("execute", confirm("always"), "sudo reboot"), undefined);
 });
 
-test("in Auto every browser script goes to the judge, told when the page may be signed in (DECISIONS.md#d-294)", async () => {
+test("in Auto and Total every browser script goes to the judge, told when the page may be signed in (DECISIONS.md#d-294)", async () => {
   const { dir, store, call } = await setup();
   await using _ = dir;
   const script = (profile: AgentRecord["browser_profile"], why = "always") =>
@@ -96,6 +96,14 @@ test("in Auto every browser script goes to the judge, told when the page may be 
   assert.deepEqual(script("isolated"), ["script", "signed_in"]);
   // The agent's own rule to ask stays its card.
   assert.equal(script("shared", "rule"), undefined);
+  // Total shows D-165's card for a script whatever else runs: the judge weighs it there too; Manual keeps the card.
+  assert.equal(judgesIn("total", "browser_evaluate"), true);
+  assert.equal(judgesIn("auto", "browser_evaluate"), true);
+  assert.equal(judgesIn("manual", "browser_evaluate"), false);
+  assert.equal(judgesIn("total", "shell"), false, "Total runs commands unasked: no judge to add");
+  // In Total the judge is told it is only a safeguard.
+  const total = judgeReasons(store, { name: "browser_evaluate" }, confirm("kept"), {}, agent("shared"), "total");
+  assert.deepEqual(total, ["script", "signed_in", "total"]);
 
   const seen: Array<{ system: string; user: string }> = [];
   const judge: AuxJudge = async (system, user) => {
