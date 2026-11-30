@@ -90,7 +90,7 @@ The process environment always wins over the file. The core reads it when it sta
 | `APX_WEB_DIST` | the workspace build | The built panel to serve. |
 | `APX_MARKETPLACE_INDEX` | APX's official catalog | The catalog an extension's fingerprint is checked against ([Official or third party](/extend/extensions/#official-or-third-party)): an `https` address, an `http` one on this computer, or `off` (everything shows as third party). |
 | `APX_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama on this machine, used for the embedding models behind memory search. |
-| `APX_VOICE_AUTO` | on for the default home | `on` or `off`: download APX's own voice on its own where this Mac runs it ([Calls and APX's voice](/office/calls/)). |
+| `APX_VOICE_AUTO` | on for the default home | `on` or `off`: clean up unused local voice environments at startup. It does not download voice models ([Calls and APX's voice](/office/calls/)). |
 | `APX_LOCAL_MODELS` | `ollama:11434,lmstudio:1234` | Model apps whose chat models are offered when they run on this computer (always `127.0.0.1`). `off` looks for none; `ollama:11500` changes a port and leaves out the app not named. |
 | `APX_V1_URL` | `http://127.0.0.1:7430` | APX v1's daemon, only for the read-only import. |
 | `APX_V1_HOME` | `~/.apx` | APX v1's folder, only for the read-only import. |

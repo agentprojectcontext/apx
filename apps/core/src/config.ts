@@ -117,7 +117,7 @@ export type CoreConfig = {
   chromeHost: string[];
   /** Ollama on this machine, for memory's embedding models (APX_OLLAMA_URL; a test points it elsewhere). */
   ollamaUrl: string;
-  /** APX's own voice (services/native-voice.ts): download it on its own where it runs (APX_VOICE_AUTO on|off). */
+  /** Sweep unused local voice environments at startup (APX_VOICE_AUTO on|off). */
   voice: { auto: boolean };
   /**
    * Model apps looked for on this computer, their chat models offered with no setup (APX_LOCAL_MODELS: "off", or
