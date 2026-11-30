@@ -10,6 +10,7 @@ import { browserOpen, browserShow } from "../../data/actions.ts";
 import { useData } from "../../data/state.ts";
 import { useT } from "../../i18n/index.ts";
 import { go, useNav } from "../../shell/nav.ts";
+import { shownShot } from "./chromeCard.ts";
 import { useLiveFrame, useMediaUrls } from "./useLiveFrame.ts";
 
 const REFRESH_MS = 2000;
@@ -116,9 +117,10 @@ function ChromeCard({ part, name, ended }: { part: Extract<Part, { type: "browse
   const shown = shots.filter((s) => urls[s.media_id]);
   const selected = shown.find((s) => s.media_id === picked);
   const last = shown[shown.length - 1];
-  const src = selected ? urls[selected.media_id] : (frame ?? (working || !last ? undefined : urls[last.media_id]));
+  const shot = shownShot({ picked: selected, last, live: frame != null, working });
+  const src = shot ? urls[shot.media_id] : frame;
   const host = hostPath(part.url);
-  const title = selected?.title || part.title || host || t("browser.browsing");
+  const title = shot?.title || part.title || host || t("browser.browsing");
   const status = working && host ? t("browser.chromeBrowsing", { name, host }) : t("browser.chromeComputer");
   return (
     <div ref={ref}>
