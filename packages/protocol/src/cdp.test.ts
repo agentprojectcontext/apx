@@ -51,17 +51,10 @@ test("a retina tab's picture is scaled down to 1280 pixels wide, of what the vie
   assert.equal(Math.round(clip.width * clip.scale * 2), 1280);
 });
 
-test("a picture at a given width scales to it and reports the page's CSS size", async () => {
+test("a still is the visible page as it is: no clip, no scale", async () => {
   const { cdp, shots } = page(viewport(1440, 900, 2));
-  const pic = await cdp.picture(320);
-  assert.deepEqual(pic, { data: "AAAA", width: 1440, height: 900 });
-  const clip = shots[0]?.clip as { scale: number };
-  assert.equal(clip.scale, 320 / (1440 * 2));
-});
-
-test("a picture of a page that cannot tell its layout has no size", async () => {
-  const { cdp } = page(new Error("not supported"));
-  assert.deepEqual(await cdp.picture(320), { data: "AAAA", width: 0, height: 0 });
+  assert.equal(await cdp.still(60), "AAAA");
+  assert.deepEqual(shots, [{ format: "jpeg", quality: 60 }]);
 });
 
 test("a tab already narrower than the cap keeps its size", async () => {

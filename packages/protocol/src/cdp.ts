@@ -368,20 +368,10 @@ export class CdpPage {
 
   /** A JPEG of what the page shows (base64), at most SHOT_WIDTH pixels wide, bounded in time. */
   async screenshot(timeoutMs = 4_000): Promise<string> {
-    return (await this.picture(SHOT_WIDTH, timeoutMs)).data;
-  }
-
-  /**
-   * What the page shows as a JPEG at most `maxWidth` device pixels wide, with the visible page's size in CSS pixels
-   * (0 when Chrome does not say). Stored secrets on the page stay masked in it, as in every screenshot.
-   */
-  async picture(maxWidth: number, timeoutMs = 4_000): Promise<{ data: string; width: number; height: number }> {
     this.assertReadable();
     this.assertNoDialog();
-    let size = { width: 0, height: 0 };
     const shoot = async () => {
-      const clip = await this.#viewportClip(maxWidth).catch(() => undefined);
-      if (clip) size = { width: clip.width, height: clip.height };
+      const clip = await this.#viewportClip(SHOT_WIDTH).catch(() => undefined);
       return this.#send<{ data: string }>("Page.captureScreenshot", {
         format: "jpeg",
         quality: 70,
@@ -390,7 +380,19 @@ export class CdpPage {
       });
     };
     const { data } = await withTimeout(this.#secrets.holds ? this.#secrets.masked(shoot) : shoot(), timeoutMs);
-    return { data, ...size };
+    return data;
+  }
+
+  /**
+   * The visible page as it is, with no clip: it emulates nothing on the tab, so it is safe on one the owner is using.
+   * Stored secrets on the page stay masked in it.
+   */
+  async still(quality: number, timeoutMs = 4_000): Promise<string> {
+    this.assertReadable();
+    this.assertNoDialog();
+    const shoot = () => this.#send<{ data: string }>("Page.captureScreenshot", { format: "jpeg", quality });
+    const { data } = await withTimeout(this.#secrets.holds ? this.#secrets.masked(shoot) : shoot(), timeoutMs);
+    return data;
   }
 
   /** The visible part of the page, scaled so the picture (in device pixels) fits `maxWidth`. */

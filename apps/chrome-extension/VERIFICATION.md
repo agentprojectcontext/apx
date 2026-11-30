@@ -70,7 +70,7 @@ The desktop quick-chat agent picker has an owner-news entry and English/Spanish 
 
 ## Live tab pictures (0.3.0)
 
-- `apps/terminal/src/chrome-host/host.test.ts` covers the host against a fake Chrome: `browser.frame` returns a picture at the width asked and a new one only when the page changed, a background tab gets a 16×16 screencast that stops 1.5 s after the last picture, a tab the owner took back is not pictured, and `browser.screenshot` brings a tab to the front only when Chrome would not paint it. `apps/core/src/tools/browser.test.ts` covers the card's pictures (kept, capped, only those still stored) and `packages/protocol/src/cdp.test.ts` the picture's scale and size.
+- `apps/terminal/src/chrome-host/host.test.ts` covers the host against a fake Chrome: `browser.frame` comes from the tab's acknowledged screencast (never a scaled clip), a page that sends no frame gets one plain still, the screencast stops 8 s after the last request, an extension that refuses it gets plain stills, a tab the owner took back is not pictured, and `browser.screenshot` brings the tab to the front first. `apps/core/src/tools/browser.test.ts` covers the card's pictures (kept, capped, only those still stored) and `packages/protocol/src/cdp.test.ts` the screenshot's scale and the clip-free still.
 - By hand, in the owner's Chrome with extension 0.3.0 loaded:
   - Put an APX tab behind another one and ask an agent to work in it: the chat shows its live picture and Chrome never switches to the tab.
   - Stop watching (close the card or the chat): the debugging bar stays, but the screencast stops after a couple of seconds (no further frames in the extension's service worker console).
