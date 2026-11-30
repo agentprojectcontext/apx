@@ -56,6 +56,10 @@ short text notification: “Have a good trip. I’m following along from APX.”
 microphone, start a call or save a chat. Android Auto controls how it displays message notifications; reading one
 aloud is up to your car's notification settings and controls.
 
+If Android refuses to start tracking, the phone shows what still needs permission or that the trip has not
+started, rather than calling it a trip in progress. The car's map and place searches reuse only a point from
+your authorized trip; opening an errand does not read location separately when no trip is following you.
+
 When a place for an errand is ahead of you, close enough, APX offers it once for that errand and that trip:
 
 | Answer | What happens |

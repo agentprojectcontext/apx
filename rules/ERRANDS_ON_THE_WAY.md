@@ -184,8 +184,14 @@ starts sharing that phone's location. The super-agent may turn a phone off throu
   span or is browsable, a tinted pin image (a row takes an image or a marker, not both), and "Talk to <agent>" is
   in the action strip. Answer screens are plain lists. A screen that fails to build shows a message: the car app
   shares the phone app's process, so a thrown template stops both. An errand with no place runs `car.preview` at the
-  phone's last fix when opened. The phone's offers follow `car.trip` (`CarAlertStore.sync`), so one answered
-  elsewhere or deleted leaves.
+  authorized trip's cached point when opened. Map centering shares that cache: neither path reads Android's
+  last-known location separately. The cache is tied to the current trip and consent revision, cleared when tracking
+  stops, and unavailable until the privacy-checked listener supplies a fix. A device-authenticated `car.preview`
+  requires that device's active, positioned, consent-current trip and reuses its core position, ignoring supplied
+  coordinates; revocation during a search also rejects its result. Explicit owner-picked point previews remain
+  available without a phone trip. Native status reports actual `tracking` independently of a requested `trip`;
+  a refused start must not show a trip in progress. The phone's offers follow `car.trip` (`CarAlertStore.sync`),
+  so one answered elsewhere or deleted leaves.
 - An app update can leave the notification listener unbound; opening the app or the car app asks Android to rebind
   it, and the car app open counts as the car connected.
 - Testing: the Desktop Head Unit (DHU) over `adb forward tcp:5277 tcp:5277`. Use DHU 2.1 (`sdkmanager --channel=1

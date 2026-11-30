@@ -206,7 +206,7 @@ class ErrandScreen(carContext: CarContext, private val errand: CarErrand) : Scre
       return
     }
     CoreClient.io.execute {
-      val match = NearbySearch.preview(app, here, errand.taskId)
+      val match = NearbySearch.preview(app, errand.taskId)
       main.post {
         found = match
         search = if (match?.best == null) R.string.apx_car_errand_none_near else 0

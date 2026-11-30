@@ -907,6 +907,8 @@ export const es: Record<Key, string> = {
   carNeedNotificationsHelp: "Para ofrecerte un recado con sus respuestas.",
   carAllow: "Permitir",
   carReady: "Listo",
+  carTripStarting: "Iniciando el viaje",
+  carTripNotStarted: "El viaje no empezó",
   carTripOn: "Viaje en curso",
   carTestTripOn: "Viaje de prueba en curso",
   carConnected: "Auto conectado",

@@ -24,6 +24,7 @@ const mockNative = {
     background_location: true,
     notifications: true,
     car_connected: false,
+    tracking: false,
   } as CarNativeStatus,
   openListenerSettings: jest.fn(async () => undefined),
   startTestTrip: jest.fn(async () => undefined),
@@ -155,6 +156,39 @@ test("the phone holds only its own switch: it tells the core, waits for APX to b
   expect(mockNative.startTestTrip).toHaveBeenCalledTimes(1);
   await ui.unmount();
 });
+
+test.each([
+  [false, true, undefined, "carTripStarting"],
+  [false, true, "Location service refused", "carTripNotStarted"],
+  [false, false, "Location service refused", "carNeedsSetup"],
+  [true, false, undefined, "carTripOn"],
+] as const)(
+  "the trip heading reflects tracking=%s, background=%s and error=%s",
+  async (tracking, background, error, key) => {
+    const before = mockNative.status;
+    mockNative.status = {
+      ...before,
+      listener: true,
+      car_connected: true,
+      background_location: background,
+      tracking,
+      last_error: error,
+      trip: { id: "trip-0001", source: "android_auto", started_at: "2026-11-27T10:00:00Z" },
+    };
+    jest.spyOn(SecureStore, "getItemAsync").mockResolvedValue("on");
+    const ui = await mount(
+      <CarModePage creds={credentials} call={jest.fn(async () => coreStatus(true))} back={jest.fn()} />,
+    );
+    try {
+      await act(async () => undefined);
+      expect(ui.getByText(t(key))).toBeVisible();
+      if (!tracking) expect(ui.queryByText(t("carTripOn"))).toBeNull();
+    } finally {
+      await ui.unmount();
+      mockNative.status = before;
+    }
+  },
+);
 
 test("background location explains the choice before asking, respects cancel and does not reopen settings after denial", async () => {
   const before = mockNative.status;

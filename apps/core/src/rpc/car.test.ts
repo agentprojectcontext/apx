@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ApxClient } from "@apx/protocol/client";
 import type { PlaceProvider } from "../car/provider.ts";
 import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import { waitFor } from "../testkit/platform.ts";
@@ -26,6 +27,29 @@ const places: PlaceProvider = {
       : [];
   },
 };
+
+test("a paired phone cannot preview places before an authorized trip or after revocation", async () => {
+  const env = await startCore({ llm: scriptedLlm(() => say("ok")), carPlaces: async () => places });
+  try {
+    const { token, device } = env.core.store.devices.create("Acme phone", "android");
+    const phone = new ApxClient({ url: env.core.url, token });
+    await env.client.call("car.configure", { enabled: true });
+    await env.client.call("tasks.create", {
+      title: "Buy milk",
+      kind: "errand",
+      place: { categories: ["supermarket"] },
+    });
+    await assert.rejects(phone.call("car.preview", HERE), /authorized trip/i);
+    await phone.call("car.trip_start", { trip_id: TRIP, source: "android_auto", at: START });
+    await phone.call("car.position", { ...HERE, trip_id: TRIP, at: START });
+    assert.equal((await phone.call("car.preview", HERE)).errands[0]?.best?.name, "Acme Market");
+    await env.client.call("car.phone", { device_id: device.id, enabled: false });
+    await assert.rejects(phone.call("car.preview", HERE), /authorized trip/i);
+  } finally {
+    await env.core.close();
+    await env.cleanup();
+  }
+});
 
 test("car mode through the router: settings, an errand's place, a trip and its offer, answered once", async () => {
   let at = new Date(START);

@@ -16,15 +16,24 @@ const TRIP = "trip-0001-acme";
 function fakePlaces(places: FoundPlace[]) {
   const calls: ErrandCategory[][] = [];
   let failing = false;
+  let beforeSearch: (() => Promise<void>) | undefined;
   const provider: PlaceProvider = {
     id: "osm",
     async search(_area, categories) {
       calls.push([...categories]);
+      await beforeSearch?.();
       if (failing) throw new Error("Overpass is down");
       return places.filter((p) => p.categories.some((c) => categories.includes(c)));
     },
   };
-  return { provider, calls, fail: (v: boolean) => (failing = v) };
+  return {
+    provider,
+    calls,
+    fail: (v: boolean) => (failing = v),
+    hold: (check: () => Promise<void>) => {
+      beforeSearch = check;
+    },
+  };
 }
 
 const shop = (key: string, metres: number, category: ErrandCategory): FoundPlace => ({
@@ -268,6 +277,48 @@ test("a position never waits for a search: the offer comes on the panel when it 
   const [delivered] = car.position(point(clock, 50)).alerts;
   assert.equal(delivered?.place.name, "Acme Market", "the background offer reaches the phone");
   assert.deepEqual(car.position(point(clock, 60)).alerts, [], "given once");
+});
+
+test("phone place previews require that phone's authorized positioned trip", async () => {
+  await using env = await setup();
+  const { car, store, clock, fake } = env;
+  const { device } = store.devices.create("Acme phone", "android");
+  const other = store.devices.create("Northwind phone", "android").device;
+  errand(store, "Buy milk", { categories: ["supermarket"] });
+  await assert.rejects(car.preview(HERE, device.id), /authorized trip/i);
+  assert.equal(fake.calls.length, 0, "no search before consent and a trip");
+  car.tripStart({ trip_id: TRIP, source: "android_auto", at: clock.now().toISOString(), device_id: device.id });
+  await assert.rejects(car.preview(HERE, device.id), /authorized trip/i);
+  car.position(point(clock));
+  await car.idle();
+  assert.equal((await car.preview(north(50_000), device.id))[0]?.best?.name, "Acme Market");
+  const calls = fake.calls.length;
+  await assert.rejects(car.preview(HERE, other.id), /authorized trip/i);
+  car.phone({ enabled: false, device_id: device.id }, undefined);
+  await assert.rejects(car.preview(HERE, device.id), /authorized trip/i);
+  assert.equal(fake.calls.length, calls, "a different or revoked phone cannot start another search");
+});
+
+test("a phone preview cannot deliver a search after its trip permission is revoked", async () => {
+  await using env = await setup();
+  const { car, store, clock, fake } = env;
+  const { device } = store.devices.create("Acme phone", "android");
+  errand(store, "Buy milk", { categories: ["supermarket"] });
+  car.tripStart({ trip_id: TRIP, source: "android_auto", at: clock.now().toISOString(), device_id: device.id });
+  car.position(point(clock));
+  await car.idle();
+  const began = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  fake.hold(async () => {
+    began.resolve();
+    await release.promise;
+  });
+  const pending = car.preview(HERE, device.id);
+  const rejected = assert.rejects(pending, /authorized trip/i);
+  await began.promise;
+  car.phone({ enabled: false, device_id: device.id }, undefined);
+  release.resolve();
+  await rejected;
 });
 
 test("a preview waits for the search and says when it did not answer", async () => {

@@ -100,9 +100,10 @@ export type StatusLine = { key: Key; sent?: string; tone: "brand" | "neutral" | 
 export function statusLine(status: CarNativeStatus): StatusLine | undefined {
   if (!status.enabled) return undefined;
   const sent = status.last_sent_at ? { sent: status.last_sent_at } : {};
-  if (status.trip)
+  if (status.trip && status.tracking)
     return { key: status.trip.source === "manual" ? "carTestTripOn" : "carTripOn", tone: "brand", ...sent };
   if (checklist(status).some((item) => !item.done)) return { key: "carNeedsSetup", tone: "warning" };
+  if (status.trip) return { key: status.last_error ? "carTripNotStarted" : "carTripStarting", tone: "warning" };
   if (status.car_connected) return { key: "carConnected", tone: "brand", ...sent };
   return { key: "carWaiting", tone: "neutral", ...sent };
 }
@@ -126,7 +127,7 @@ export function tripSummary(
   view: CarTripView | undefined,
   native: CarNativeStatus | undefined,
 ): { active: boolean; waiting: number } {
-  const active = Boolean((view?.trip && !view.trip.ended_at) || native?.trip);
+  const active = Boolean((view?.trip && !view.trip.ended_at) || (native?.trip && native.tracking));
   const waiting = active ? (view?.alerts ?? []).filter((alert) => !alert.answer).length : 0;
   return { active, waiting };
 }

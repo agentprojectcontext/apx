@@ -23,6 +23,6 @@ export function carHandlers(car: Car) {
     "car.phone": (p, ctx) => car.phone(p, ctx.device?.id),
     "car.places": ({ limit }) => ({ places: car.places(limit) }),
     "car.place_choice": ({ key, choice }) => car.placeChoice(key, choice),
-    "car.preview": async (p) => ({ errands: await car.preview(p) }),
+    "car.preview": async (p, ctx) => ({ errands: await car.preview(p, ctx.device?.id) }),
   } satisfies Partial<Handlers>;
 }

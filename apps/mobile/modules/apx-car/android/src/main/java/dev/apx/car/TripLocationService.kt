@@ -60,6 +60,8 @@ class TripLocationService : Service() {
     override fun onLocationChanged(location: Location) {
       if (!running || location.elapsedRealtimeNanos < acceptedAfterNanos) return
       lastFix = location
+      val prefs = CarPrefs(this@TripLocationService)
+      point = TripPoint(prefs.tripId, prefs.tripPrivacyRevision, Location(location))
       publish(location)
     }
 
@@ -125,6 +127,7 @@ class TripLocationService : Service() {
       acceptedAfterNanos = SystemClock.elapsedRealtimeNanos()
       requestUpdates()
       tracking = listening
+      TripController.publishStatus(this)
       CarGreeting.update(this)
       beat.removeCallbacks(heartbeat)
       beat.postDelayed(heartbeat, HEARTBEAT_MS)
@@ -146,6 +149,7 @@ class TripLocationService : Service() {
     listening = false
     running = false
     tracking = false
+    point = null
     super.onDestroy()
   }
 
@@ -221,6 +225,17 @@ class TripLocationService : Service() {
     var tracking = false
       private set
 
+    @Volatile
+    private var point: TripPoint<Location>? = null
+
+    fun authorizedPoint(context: Context): Location? {
+      val prefs = CarPrefs(context)
+      if (!TripController.granted(context, Manifest.permission.ACCESS_FINE_LOCATION) &&
+        !TripController.granted(context, Manifest.permission.ACCESS_COARSE_LOCATION)) return null
+      val current = point?.read(prefs.active && prefs.tripActive, tracking, prefs.tripId, prefs.tripPrivacyRevision)
+      return current?.let { Location(it) }
+    }
+
     /** Starts it unless it already runs: a repeated start from the background would be refused for nothing. */
     fun start(context: Context) {
       val prefs = CarPrefs(context)
@@ -241,6 +256,7 @@ class TripLocationService : Service() {
     }
 
     fun stop(context: Context) {
+      point = null
       tracking = false
       running = false
       try {

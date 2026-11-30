@@ -57,6 +57,10 @@ publica una notificación de texto: «Buen viaje, te sigo desde APX.». No habla
 una llamada ni guarda un chat. Android Auto decide cómo mostrar las notificaciones de mensajes; leerlas en voz
 alta depende de los ajustes y controles del auto.
 
+Si Android impide iniciar el seguimiento, el teléfono muestra qué permiso falta o que el viaje no empezó, en
+vez de decir que está en curso. El mapa y la búsqueda de lugares del auto usan solamente una posición del viaje
+autorizado: abrir un recado no lee ubicación por separado si no hay un viaje que te esté siguiendo.
+
 Cuando adelante tuyo, lo bastante cerca, hay un lugar para un recado, APX te lo ofrece una vez por recado y por viaje:
 
 | Respuesta | Qué pasa |

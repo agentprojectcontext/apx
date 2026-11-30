@@ -900,6 +900,8 @@ export const en = {
   carNeedNotificationsHelp: "To offer you an errand with its answers.",
   carAllow: "Allow",
   carReady: "Ready",
+  carTripStarting: "Starting the trip",
+  carTripNotStarted: "The trip hasn’t started",
   carTripOn: "Trip in course",
   carTestTripOn: "Test trip in course",
   carConnected: "Car connected",

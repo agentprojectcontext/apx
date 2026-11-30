@@ -166,6 +166,7 @@ object TripController {
           (Build.VERSION.SDK_INT < 33 || granted(app, Manifest.permission.POST_NOTIFICATIONS))
         ),
       "car_connected" to sources.car,
+      "tracking" to TripLocationService.tracking,
     )
     if (prefs.tripActive) {
       out["trip"] = mapOf(

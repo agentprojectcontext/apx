@@ -18,7 +18,7 @@ import type { TripRow } from "../domain/car-trips.ts";
 import { phonePrivacy, revokeTripConsent, tripPrivacyRevision } from "../domain/phone-privacy.ts";
 import type { Store } from "../domain/store.ts";
 import type { BackgroundCheck } from "../engine/background.ts";
-import { badRequest, unavailable } from "../errors.ts";
+import { badRequest, unauthorized, unavailable } from "../errors.ts";
 import type { Secrets } from "../secrets.ts";
 import { type AnswerEnv, answerAlert, errandAction } from "./answers.ts";
 import { placeOfTask } from "./errands.ts";
@@ -350,14 +350,31 @@ export function createCar(d: CarDeps) {
       const place = store.carPrefs.choose(key, choice === "none" ? null : choice);
       return place ? { place } : {};
     },
-    /** What each open errand would be offered at a point, without a trip and without offering. */
-    async preview(p: { lat: number; lon: number; heading_deg?: number | undefined }): Promise<CarErrand[]> {
+    /** Owner-picked points need no trip; a phone can only reuse its authorized trip's position. */
+    async preview(
+      p: { lat: number; lon: number; heading_deg?: number | undefined },
+      deviceId?: string,
+    ): Promise<CarErrand[]> {
+      const trip = deviceId ? store.carTrips.active() : undefined;
+      const permitted = () =>
+        !deviceId ||
+        (settings().enabled &&
+          phonePrivacy(store).trips &&
+          trip?.device_id === deviceId &&
+          store.carTrips.active()?.id === trip.id &&
+          trip.position &&
+          phones.allows(deviceId) &&
+          (store.settings.get(`car_consent:${trip.id}`) ?? "initial") === tripPrivacyRevision(store) &&
+          (store.settings.get(`car_trip_phone_consent:${trip.id}`) ?? "initial") === phones.revision(deviceId));
+      if (!permitted()) throw unauthorized("A phone place search needs its authorized trip and position");
+      if (deviceId && trip?.position) p = trip.position;
       const errands = openErrands();
       const key = `preview:${p.lat.toFixed(3)},${p.lon.toFixed(3)}`;
       // The owner waits for this one, so it may take as long as a search does, and says so when it fails.
       const result = await plans.warm(key, p, errands, settings().reach);
       const matched = plans.cached(key, errands);
       plans.drop(key);
+      if (!permitted()) throw unauthorized("A phone place search needs its authorized trip and position");
       if (result.searched && result.failed === result.searched)
         throw unavailable("The place search did not answer in time. Try again in a minute.");
       const ctx: MatchContext = {

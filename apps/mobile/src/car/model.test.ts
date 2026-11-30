@@ -27,6 +27,7 @@ const off: CarNativeStatus = {
   background_location: false,
   notifications: false,
   car_connected: false,
+  tracking: false,
 };
 const ready: CarNativeStatus = {
   ...off,
@@ -35,6 +36,7 @@ const ready: CarNativeStatus = {
   location: true,
   background_location: true,
   notifications: true,
+  tracking: true,
 };
 
 test("the checklist marks what the phone still has to allow, in setup order", () => {
@@ -55,6 +57,19 @@ test("while-in-use location alone is not ready to start a trip with the phone lo
   assert.deepEqual(statusLine(foregroundOnly), { key: "carNeedsSetup", tone: "warning" });
   assert.deepEqual(statusLine({ ...foregroundOnly, car_connected: true }), { key: "carNeedsSetup", tone: "warning" });
   assert.equal(statusLine({ ...foregroundOnly, background_location: true })?.key, "carWaiting");
+});
+
+test("a requested trip is not following when Android refused its location service", () => {
+  const trip = { id: "trip-0001", source: "android_auto" as const, started_at: "2026-11-27T10:00:00Z" };
+  const pending = { ...ready, trip, tracking: false, car_connected: true };
+  assert.deepEqual(statusLine(pending), { key: "carTripStarting", tone: "warning" });
+  assert.deepEqual(tripSummary(undefined, pending), { active: false, waiting: 0 });
+  assert.deepEqual(statusLine({ ...pending, last_error: "Location service refused" }), {
+    key: "carTripNotStarted",
+    tone: "warning",
+  });
+  assert.deepEqual(statusLine({ ...pending, background_location: false }), { key: "carNeedsSetup", tone: "warning" });
+  assert.equal(statusLine({ ...pending, tracking: true, background_location: false })?.key, "carTripOn");
 });
 
 test("the status line says the trip first, then the car, then what is missing", () => {

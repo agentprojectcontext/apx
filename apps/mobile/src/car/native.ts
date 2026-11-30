@@ -19,7 +19,9 @@ export type CarNativeStatus = {
   notifications: boolean;
   /** Android Auto is connected now. */
   car_connected: boolean;
-  /** The trip in course, as this phone sees it. */
+  /** A provider is following a trip whose privacy the core confirmed. */
+  tracking: boolean;
+  /** The trip requested by this phone; tracking can still be waiting or refused. */
   trip?: { id: string; source: "android_auto" | "maps" | "manual"; started_at: string } | undefined;
   /** When the last position reached the core. */
   last_sent_at?: string | undefined;
@@ -57,6 +59,7 @@ const OFF: CarNativeStatus = {
   background_location: false,
   notifications: false,
   car_connected: false,
+  tracking: false,
 };
 
 function load(): NativeModule | undefined {
