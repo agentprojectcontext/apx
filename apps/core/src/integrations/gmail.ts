@@ -4,6 +4,7 @@ import { emailMimeBody } from "../domain/email-body.ts";
 import { renderEmailDraft, withEmailSignature } from "../domain/email-signature.ts";
 import { pageText } from "../tools/web.ts";
 import type { Google } from "./google.ts";
+import { GoogleApiError } from "./google-errors.ts";
 
 const ID = "gmail" as const;
 const BODY_CAP = 8_000;
@@ -149,7 +150,7 @@ export function gmailApi(g: Google) {
           query: { startHistoryId: from, historyTypes: "messageAdded", labelId: "INBOX", maxResults: 100 },
         });
       } catch (e) {
-        if (/not found|404/i.test(e instanceof Error ? e.message : "")) return undefined;
+        if (e instanceof GoogleApiError && e.status === 404) return undefined;
         throw e;
       }
       const ids = [
@@ -161,11 +162,17 @@ export function gmailApi(g: Google) {
       ].slice(-max);
       const mail = await Promise.all(
         ids.map(async (id) => {
-          const m = await meta(id, ["From", "To", "Subject", "Date"]);
-          return { ...summary(m), labels: m.labelIds ?? [] };
+          try {
+            const m = await meta(id, ["From", "To", "Subject", "Date"]);
+            return [{ ...summary(m), labels: m.labelIds ?? [] }];
+          } catch (e) {
+            // History can outlive a deleted message; other failures must keep the cursor for a retry.
+            if (e instanceof GoogleApiError && e.status === 404) return [];
+            throw e;
+          }
         }),
       );
-      return { next: data.historyId ?? from, mail };
+      return { next: data.historyId ?? from, mail: mail.flat() };
     },
 
     async search(o: { q: string; max: number }): Promise<MailSummary[]> {

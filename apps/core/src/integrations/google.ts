@@ -9,7 +9,7 @@ import type { Log } from "../log.ts";
 import { GOOGLE_CLIENT_SECRET, googleRefreshSecret } from "../secret-names.ts";
 import type { Secrets } from "../secrets.ts";
 import { GOOGLE_INTEGRATIONS, type GoogleId } from "./catalog.ts";
-import { disabledApi, GoogleAccessError } from "./google-errors.ts";
+import { disabledApi, GoogleAccessError, GoogleApiError } from "./google-errors.ts";
 import {
   authUrl,
   type ClientCreds,
@@ -258,7 +258,7 @@ export function createGoogle(deps: {
           throw new GoogleAccessError("api_disabled", labelOf(id), { ...off, client: kindOf(id) });
         }
         deps.log?.warn({ integration: id, status: res.status }, "Google call failed");
-        throw new Error(`${labelOf(id)}: ${data.error?.message ?? `HTTP ${res.status}`}`);
+        throw new GoogleApiError(res.status, `${labelOf(id)}: ${data.error?.message ?? `HTTP ${res.status}`}`);
       }
       return data as T;
     },

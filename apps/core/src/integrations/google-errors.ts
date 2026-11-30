@@ -1,3 +1,12 @@
+/** A remote API failure with its HTTP status, independent of Google's message wording. */
+export class GoogleApiError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export type GoogleAccessCode = "not_connected" | "sign_in_required" | "response_too_large" | "api_disabled";
 
 /** A Google API turned off in the OAuth client's Cloud project, and whose project that is. */
