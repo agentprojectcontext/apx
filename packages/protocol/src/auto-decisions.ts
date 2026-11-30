@@ -30,6 +30,8 @@ export const DecisionReason = z.enum([
   "needs_ok",
   "remote",
   "script",
+  // A browser script in a page that may be signed in to the owner's accounts.
+  "signed_in",
   // A call carrying something shaped like a key, a token or a password: always the owner's card.
   "credential",
 ]);

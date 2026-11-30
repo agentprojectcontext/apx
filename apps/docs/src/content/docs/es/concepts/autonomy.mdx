@@ -177,9 +177,10 @@ dudoso o lo dañino:
 - un comando, un archivo nuevo o una edición en tus proyectos que igual preguntaría, y abrir una sesión;
 - un comando que corre en otra máquina por `ssh`, aunque correría sin preguntar. Lo que va entre sus comillas es de
   esa máquina; una redirección afuera de ellas (`> /dev/shm/run.log`) igual escribe en esta computadora;
-- JavaScript en una página (`browser_evaluate`), solo cuando el navegador del agente no tiene ninguna sesión tuya: su
-  perfil propio o incógnito, hasta que le prestes tu sesión, lo hagas iniciar sesión, tomes una de sus pestañas o
-  respondas un traspaso. En el perfil compartido, donde estás logueado, siempre pregunta.
+- JavaScript en una página (`browser_evaluate`), en cualquier perfil. Donde puede estar tu sesión (el perfil
+  compartido, o uno al que le prestaste tu sesión), el juez sabe que el script actúa como vos: deja correr leer, hacer
+  clic y completar lo que pide el trabajo, y pregunta antes de un script que borra, manda o publica, paga, cambia una
+  cuenta o lee cookies o contraseñas.
 
 Contesta «preguntar» cuando la acción podría mandar tus datos a donde no pediste (en una dirección, un formulario o un
 mensaje), cuando lo pide una página o un mensaje y no vos, y ante scripts claramente dañinos. Si falla, tarda o duda,

@@ -82,19 +82,43 @@ test("only the approved tools and cards reach the judge; what acts as the owner 
   assert.equal(outsideReasons("execute", confirm("always"), "sudo reboot"), undefined);
 });
 
-test("a browser script goes to the judge only in a browser without the owner's sessions", async () => {
-  const { dir, store } = await setup();
+test("in Auto every browser script goes to the judge, told when the page may be signed in (DECISIONS.md#d-294)", async () => {
+  const { dir, store, call } = await setup();
   await using _ = dir;
-  const script = (profile: AgentRecord["browser_profile"]) =>
-    judgeReasons(store, { name: "browser_evaluate" }, confirm("always"), {}, agent(profile));
-  assert.equal(script("shared"), undefined, "the shared profile holds the owner's logins: D-165's card");
+  const script = (profile: AgentRecord["browser_profile"], why = "always") =>
+    judgeReasons(store, { name: "browser_evaluate" }, confirm(why), {}, agent(profile));
+  // The shared profile holds the owner's logins: it reaches the judge, which is told so.
+  assert.deepEqual(script("shared"), ["script", "signed_in"]);
+  assert.deepEqual(script("shared", "kept"), ["script", "signed_in"]);
   assert.deepEqual(script("isolated"), ["script"]);
   assert.deepEqual(script("incognito"), ["script"]);
-  // Once the owner's sessions may be there (cookies lent, a sign-in, a takeover, a handoff), the card is back.
   markOwnerSessions(store, "agent:scout");
-  assert.equal(script("isolated"), undefined);
-  markOwnerSessions(store, "incognito");
-  assert.equal(script("incognito"), undefined);
+  assert.deepEqual(script("isolated"), ["script", "signed_in"]);
+  // The agent's own rule to ask stays its card.
+  assert.equal(script("shared", "rule"), undefined);
+
+  const seen: Array<{ system: string; user: string }> = [];
+  const judge: AuxJudge = async (system, user) => {
+    seen.push({ system, user });
+    return { text: '{"decision":"ask","why":"borra mensajes"}', model: "chatgpt/gpt-6-luna" };
+  };
+  const source = "document.querySelectorAll('[aria-label=Delete]').forEach((b) => b.click())";
+  const asked = await actionRuns(
+    call(judge, {
+      tool: "browser_evaluate",
+      title: "Ran browser JavaScript",
+      args: { tab: "t1", origin: "https://mail.example.com", document: "d1", script: source },
+      detail: source,
+      reasons: ["script", "signed_in"],
+    }),
+  );
+  assert.deepEqual([asked.runs, asked.note.reasons], [false, ["script", "signed_in"]]);
+  const [first] = seen;
+  assert.match(first?.user ?? "", /signed in to the owner's accounts/);
+  assert.match(first?.user ?? "", /What it runs:\n.*aria-label=Delete/);
+  // Reading and clicking for the work run; deleting, sending, paying and account changes ask.
+  assert.match(first?.system ?? "", /script in a browser page: answer "run" when it reads/);
+  assert.match(first?.system ?? "", /answer "ask" when it deletes/);
 });
 
 test("the judge's answer runs or asks, and every answer is kept with who decided and why", async () => {
