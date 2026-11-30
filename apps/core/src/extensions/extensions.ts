@@ -12,7 +12,7 @@ import {
   type ExtensionRefusal,
 } from "@apx/protocol";
 import { parseFrontmatter, textField } from "../apc/frontmatter.ts";
-import type { ExtensionRecord, PreviousVersion } from "../domain/extensions.ts";
+import { type ExtensionRecord, extensionGeneration, type PreviousVersion } from "../domain/extensions.ts";
 import type { Store } from "../domain/store.ts";
 import { badRequest, CallError, errorMessage, notFound } from "../errors.ts";
 import { isMcpRemote } from "../mcp/bridge.ts";
@@ -663,6 +663,8 @@ export function createExtensions(deps: {
           previous,
           keepOn: keepsOn(cur, manifest, hash, check) && !contextTaken(id, manifest),
         });
+        if (cur && (same || officialUpdate) && manifest.events?.length)
+          store.extensionEvents.follow(id, extensionGeneration(cur), extensionGeneration(e));
         v2.generate(e);
         if (e.enabled) startPlugin(e);
         return shown(e, check);
@@ -717,6 +719,11 @@ export function createExtensions(deps: {
           installed_at: e.installed_at,
         },
       });
+      if (
+        (sameSavedOrigin || (e.provenance === "official" && prev.provenance === "official")) &&
+        prev.manifest.events?.length
+      )
+        store.extensionEvents.follow(id, extensionGeneration(e), extensionGeneration(restored));
       if (restored.enabled) startPlugin(restored);
       return shown(restored);
     },
@@ -763,7 +770,7 @@ export function createExtensions(deps: {
     /** Its settings (manifest 2); a running plugin starts again with them. */
     setSettings(id: string, values: Record<string, string | number | boolean | null>): ExtensionInfo {
       v2.set(get(id), values);
-      store.extensionEvents.revoke(id);
+      store.extensionEvents.restart(id);
       const e = get(id);
       if (e.enabled && e.manifest.plugin) {
         plugins.stop(id);
@@ -777,7 +784,7 @@ export function createExtensions(deps: {
     setSecret(id: string, name: string, value: string | null): ExtensionInfo {
       const e = get(id);
       if (!e.manifest.secrets.some((s) => s.name === name)) throw notFound(`secret ${name} of ${id}`);
-      store.extensionEvents.revoke(id);
+      store.extensionEvents.restart(id);
       secrets.set(extSecret(id, name), value);
       // A running plugin got its secrets at start.
       if (e.enabled && e.manifest.plugin) {

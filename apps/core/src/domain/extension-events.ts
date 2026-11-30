@@ -1,5 +1,4 @@
 import { ExtensionEventConfig, type ExtensionEventInput } from "@apx/protocol";
-import { sql } from "kysely";
 import { newId, qb, type Sql } from "./sql.ts";
 
 export function extensionEventsRepo({ one, all, run, tx }: Sql) {
@@ -86,12 +85,13 @@ export function extensionEventsRepo({ one, all, run, tx }: Sql) {
         )?.n ?? 0,
       );
     },
-    revoke(extension: string) {
+    /** New options or keys: notices stay on, but what was observed before them is dropped. See DECISIONS.md#d-292 */
+    restart(extension: string) {
       tx(() => {
         run(
           qb
             .updateTable("extension_event_configs")
-            .set({ config: sql<string>`json_set(config, '$.enabled', json('false'))`, revision: newId("ec") })
+            .set({ revision: newId("ec") })
             .where("extension", "=", extension),
         );
         run(
@@ -99,6 +99,23 @@ export function extensionEventsRepo({ one, all, run, tx }: Sql) {
             .updateTable("extension_events")
             .set({ state: "canceled" })
             .where("extension", "=", extension)
+            .where("state", "=", "pending"),
+        );
+      });
+    },
+    /** An approved update from the same source keeps notices that were on, with what is still waiting to be told. */
+    follow(extension: string, from: string, to: string) {
+      tx(() => {
+        const saved = one(qb.selectFrom("extension_event_configs").selectAll().where("extension", "=", extension));
+        if (!saved || saved.generation !== from || !ExtensionEventConfig.parse(JSON.parse(saved.config)).enabled)
+          return;
+        run(qb.updateTable("extension_event_configs").set({ generation: to }).where("extension", "=", extension));
+        run(
+          qb
+            .updateTable("extension_events")
+            .set({ generation: to })
+            .where("extension", "=", extension)
+            .where("generation", "=", from)
             .where("state", "=", "pending"),
         );
       });

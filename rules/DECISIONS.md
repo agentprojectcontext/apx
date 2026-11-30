@@ -6910,14 +6910,33 @@ them; the part already says it), the age on a timer (D-171), and counting by a w
 the time and what holds each file; a walk would not).
 
 <a id="d-292"></a>
-## D-292 — 2026-11-30 — Starting a car trip off screen requires explicit Android background location
+## D-292 — 2026-11-29 — Extension notices stay on across an approved update and new options or keys
+
+Amends [D-261](#d-261). Notices were tied to the exact package, so every update of hOn turned them off without telling
+the owner, and with one Save for options, keys and notices, changing an option did the same. Now:
+
+- An update keeps the saved configuration when it comes from the same source, or is an official update of an official
+  extension, and still declares events. The configuration and its pending receipts move to the new generation with
+  the same revision, so the source session and its acknowledgments carry over and nothing waiting is lost. They are
+  told only while the new version is on (approved); an update that waits for the owner keeps them quiet until then.
+  The same holds for going back to the kept version.
+- An update from another source, or files changed on disk, still needs notices configured again.
+- Changing options or keys keeps notices on with a new revision; pending receipts are cancelled and in-flight results
+  discarded, so nothing observed with the old account is told.
+
+Turning the extension off still revokes notices; turning it back on alone still does not resume them.
+
+Docs impact: updated extend/extensions (English and Spanish) and EXTENSION_EVENTS.md.
+
+<a id="d-293"></a>
+## D-293 — 2026-11-30 — Starting a car trip off screen requires explicit Android background location
 
 A physical Android Auto check showed that while-in-use location permits a trip started with APX open, but Android
 rejects creating its location foreground service after connecting with APX in the background and the phone locked.
 An ongoing notification alone does not confer the while-in-use permission at background service creation.
 
 - Declare `ACCESS_BACKGROUND_LOCATION` for Android car mode and report the actual permission independently from
-  precise while-in-use location (Android versions before29 need no separate background grant).
+  precise while-in-use location (Android versions before 29 need no separate background grant).
 - The car setup checklist explains the purpose and keeps this permission incomplete until granted. Only tapping
   its Allow button and confirming the explanation opens Android's request/settings; Cancel, dismissal, leaving
   the page and a denied request never cause an automatic request or a second settings opening.

@@ -175,7 +175,7 @@ starts sharing that phone's location. The super-agent may turn a phone off throu
   on Android29+. Car mode lists this separately, explains why, and opens the permission request/settings only
   after the owner's confirmation. Declining never reopens settings automatically. This Android permission does
   not alter either errands switch or core trip-location privacy; location still stops with the trip. A refused
-  start is logged and retried when the app is opened. See [D-292](DECISIONS.md#d-292).
+  start is logged and retried when the app is opened. See [D-293](DECISIONS.md#d-293).
 - The service and the car app call the core over HTTP `/rpc/<method>` with the phone's own key; the JS app hands
   the address and key to the native side when car mode is turned on and clears them when unpaired.
 - Sideloaded builds: Android Auto shows a car app that is not from Play only with *Unknown sources* on in Android
