@@ -4,6 +4,7 @@ import { downloadPage } from "../data/artifacts.ts";
 import type { t as tr } from "../i18n/index.ts";
 import { startEditing, stopEditing } from "../panel/browserEdit.ts";
 import { go } from "../shell/nav.ts";
+import { appIconEntries } from "./artifactMenu.tsx";
 import { popOut } from "./artifactWindows.ts";
 import { shareEntries } from "./ShareMenu.tsx";
 
@@ -23,6 +24,7 @@ export function pageMenu(s: SurfaceSummary, t: typeof tr, o: { share?: boolean }
           { type: "submenu", label: t("share.share"), icon: <Icons.Share size={16} />, items: shareEntries(s, t) },
         ] satisfies MenuEntry[])),
     { label: t("artifact.openWindow"), icon: <Icons.ExternalLink size={16} />, onSelect: () => popOut(s) },
+    ...appIconEntries(s, t),
     { label: t("page.download"), icon: <Icons.Download size={16} />, onSelect: () => void downloadPage(s.id) },
   ];
 }

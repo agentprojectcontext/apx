@@ -7,6 +7,7 @@ import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { ArtifactMemoryDialog } from "../surfaces/ArtifactMemory.tsx";
 import { ArtifactPropertiesDialog } from "../surfaces/ArtifactProperties.tsx";
+import { useAppIcons } from "../surfaces/appIcons.ts";
 import { artifactMenu } from "../surfaces/artifactMenu.tsx";
 import { openInstall } from "../surfaces/installRequest.ts";
 import { dropLive, useRunningApps } from "../surfaces/livePool.ts";
@@ -27,6 +28,7 @@ export function AppsDock({ rail: folded, compact = false }: { rail: boolean; com
   // Inside the compact flyout the rows show their names even when the sidebar is a rail.
   const rail = folded && !compact;
   const t = useT();
+  useAppIcons();
   const surfaces = useData((s) => s.surfaces);
   const view = useNav((s) => s.view);
   const appId = useNav((s) => s.appId);
