@@ -46,6 +46,53 @@ test("Groq Qwen 3.8 dispatches images above 128K and rejects chats above 131,072
   }
 });
 
+for (const name of ["gpt-5.6-luna", "gpt-5.6-terra"]) {
+  test(`${name} dispatches above 400K only on OpenAI and refuses above 1,050,000`, async () => {
+    const home = tempDir("apx-context-");
+    try {
+      const seen: string[] = [];
+      const llm = createLlm({
+        firstByteMs: 1_000,
+        providers: () =>
+          ["openai", "chatgpt", "codex", "acme"].map((id) => ({
+            id,
+            transport: "openai-chat" as const,
+            base_url: "https://example.com",
+            key: "none",
+            models: [name],
+          })),
+        secrets: createSecrets(home.path, "file", {}),
+        fetchImpl: async (_url, init) => {
+          seen.push((JSON.parse(String(init?.body)) as { model: string }).model);
+          return new Response(JSON.stringify({ choices: [{ message: { content: "Fits" }, finish_reason: "stop" }] }));
+        },
+      });
+      const request = {
+        models: [`openai/${name}#high`],
+        messages: [{ role: "user" as const, content: "x".repeat(2_000_000) }],
+        tools: [],
+        signal: new AbortController().signal,
+      };
+      const out = await llm.complete(request);
+      assert.equal(out.model, `openai/${name}`);
+      assert.equal(out.message.content, "Fits");
+      for (const provider of ["chatgpt", "codex", "acme"]) {
+        await assert.rejects(
+          llm.complete({ ...request, models: [`${provider}/${name}`] }),
+          (error: unknown) => error instanceof ProviderError && error.kind === "context",
+        );
+      }
+      await assert.rejects(
+        llm.complete({ ...request, messages: [{ role: "user", content: "x".repeat(4_300_000) }] }),
+        (error: unknown) => error instanceof ProviderError && error.kind === "context",
+      );
+      assert.deepEqual(seen, [name], "rejected requests never reach the provider");
+    } finally {
+      await home.remove();
+    }
+  });
+}
+
 for (const model of [
   "gpt-5.6-sol",
   "gpt-6-astra",
