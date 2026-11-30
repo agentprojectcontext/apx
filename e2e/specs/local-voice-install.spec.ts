@@ -2,12 +2,15 @@ import type { VoiceStatus } from "@apx/protocol";
 import { say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
 import { expect, test } from "./kit.ts";
 
-for (const scenario of [
+const locales = [
   {
     language: "en",
-    width: 1280,
     settings: "Voice and calls",
-    title: "APX transcription",
+    call: "Call Roby",
+    speak: "APX voice",
+    hear: "APX transcription",
+    whisperSize: "0.15 GB",
+    basicVoice: "Basic voice for Spanish and English.",
     install: "Install now",
     retry: "Retry",
     failure: "Couldn't complete installation.",
@@ -15,18 +18,23 @@ for (const scenario of [
   },
   {
     language: "es",
-    width: 390,
     settings: "Voz y llamadas",
-    title: "Transcripción de APX",
+    call: "Llamar a Roby",
+    speak: "Voz de APX",
+    hear: "Transcripción de APX",
+    whisperSize: "0,15 GB",
+    basicVoice: "Voz básica para español e inglés.",
     install: "Instalar ahora",
     retry: "Reintentar",
     failure: "No se pudo completar la instalación.",
     host: "En Northwind",
   },
-]) {
-  test(`installs and retries just APX transcription at ${scenario.width}px in ${scenario.language}`, async ({
+];
+
+for (const scenario of locales.flatMap((locale) => [1280, 390].map((width) => ({ ...locale, width })))) {
+  test(`installs each voice capability independently at ${scenario.width}px in ${scenario.language}`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     const env = await startCore({ llm: scriptedLlm(() => say("Hello")) });
     try {
       await env.client.call("setup.finish", {});
@@ -41,8 +49,10 @@ for (const scenario of [
         installed: false,
         hears_installed: false,
         can_full: false,
+        models: { speaks: "CPU voice", hears: "Whisper base", size_gb: 0.2, hears_gb: 0.15, folder: "~/.cache" },
       };
-      let attempts = 0;
+      let requested: "mouth" | "ears" = "mouth";
+      const attempts: string[] = [];
       await page.addInitScript((language) => {
         if (!/^https?:$/.test(location.protocol)) return;
         localStorage.setItem("apx.prefs", JSON.stringify({ language }));
@@ -56,36 +66,69 @@ for (const scenario of [
       });
       await page.route("**/rpc/voice.status", (route) => route.fulfill({ json: { ok: true, result: status } }));
       await page.route("**/rpc/voice.install", (route) => {
-        expect(route.request().postDataJSON()).toEqual({ part: "ears" });
-        attempts++;
-        status = { ...status, install: { part: "ears", state: "downloading", received: 0, total: 0 } };
+        expect(route.request().postDataJSON()).toEqual({ part: requested });
+        attempts.push(requested);
+        status = { ...status, install: { part: requested, state: "downloading", received: 0, total: 0 } };
         return route.fulfill({ json: { ok: true, result: status } });
       });
       await page.setViewportSize({ width: scenario.width, height: 900 });
       await page.goto(env.core.url);
+      await expect(page.getByRole("button", { name: scenario.call, exact: true }).first()).toBeVisible();
       await page.keyboard.press("ControlOrMeta+,");
       await page.getByRole("button", { name: scenario.settings, exact: true }).click();
-      const card = page.getByRole("listitem").filter({ hasText: scenario.title });
-      await expect(card).toContainText(scenario.host);
-      await card.getByRole("button", { name: scenario.install }).click();
-      const progress = card.getByRole("progressbar");
-      await expect(progress).toBeVisible();
-      await expect(progress).not.toHaveAttribute("aria-valuenow", /.+/);
-      status = { ...status, install: { part: "ears", state: "downloading", received: 55, total: 100 } };
-      await expect(progress).toHaveAttribute("aria-valuenow", "55");
-      status = {
-        ...status,
-        install: { part: "ears", state: "failed", received: 55, total: 100, error: "Raw installer detail" },
+      const speak = page.getByRole("listitem").filter({ hasText: scenario.speak });
+      const hear = page.getByRole("listitem").filter({ hasText: scenario.hear });
+      await expect(speak).toContainText(scenario.host);
+      await expect(hear).toContainText(scenario.host);
+      await expect(hear).toContainText(scenario.whisperSize);
+      await expect(speak).toContainText(scenario.basicVoice);
+      await expect(speak).not.toContainText(/GB/);
+      const capture = async (card: typeof speak, name: string) => {
+        if (!process.env.E2E_SCREENSHOTS) return;
+        await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
+        const path = testInfo.outputPath(`${scenario.language}-${scenario.width}-${name}.png`);
+        await page.screenshot({ path, animations: "disabled" });
+        await testInfo.attach(name, { path, contentType: "image/png" });
       };
-      await expect(card.getByRole("status")).toHaveText(scenario.failure);
-      await expect(card).not.toContainText("Raw installer detail");
-      await card.getByRole("button", { name: scenario.retry }).click();
-      await expect(progress).toBeVisible();
-      expect(attempts).toBe(2);
-      const { install: _install, ...installed } = status;
-      status = { ...installed, hears_installed: true };
-      await expect(card.getByRole("switch")).toBeChecked();
-      await expect(card.getByRole("button", { name: scenario.install })).toHaveCount(0);
+      await capture(speak, "speak-empty");
+      await capture(hear, "hear-empty");
+      for (const part of ["mouth", "ears"] as const) {
+        requested = part;
+        const [card, other] = part === "mouth" ? [speak, hear] : [hear, speak];
+        await card.getByRole("button", { name: scenario.install }).click();
+        const progress = card.getByRole("progressbar");
+        await expect(progress).toBeVisible();
+        await expect(progress).not.toHaveAttribute("aria-valuenow", /.+/);
+        await expect(other.getByRole("progressbar")).toHaveCount(0);
+        status = { ...status, install: { part, state: "downloading", received: 55, total: 100 } };
+        await expect(progress).toHaveAttribute("aria-valuenow", "55");
+        await capture(card, `${part}-progress`);
+        status = {
+          ...status,
+          install: { part, state: "failed", received: 55, total: 100, error: "Raw installer detail" },
+        };
+        await expect(card.getByRole("status")).toHaveText(scenario.failure);
+        await expect(other.getByRole("status")).toHaveCount(0);
+        await expect(card).not.toContainText("Raw installer detail");
+        await capture(card, `${part}-error`);
+        await card.getByRole("button", { name: scenario.retry }).click();
+        await expect(progress).toBeVisible();
+        const { install: _install, ...installed } = status;
+        status = { ...installed, installed: true, hears_installed: part === "ears" };
+        await expect(card.getByRole("switch")).toBeChecked();
+        await expect(card.getByRole("button", { name: scenario.install })).toHaveCount(0);
+        await capture(card, `${part}-ready`);
+      }
+      expect(attempts).toEqual(["mouth", "mouth", "ears", "ears"]);
+      status = { ...status, install: { part: "all", state: "downloading", received: 70, total: 100 } };
+      await page.reload();
+      await expect(page.getByRole("button", { name: scenario.call, exact: true }).first()).toBeVisible();
+      await page.keyboard.press("ControlOrMeta+,");
+      await page.getByRole("button", { name: scenario.settings, exact: true }).click();
+      for (const card of [speak, hear])
+        await expect(card.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "70");
+      status = { ...status, install: { part: "all", state: "failed", received: 70, total: 100 } };
+      for (const card of [speak, hear]) await expect(card.getByRole("status")).toHaveText(scenario.failure);
     } finally {
       await env.core.close();
       await env.cleanup();

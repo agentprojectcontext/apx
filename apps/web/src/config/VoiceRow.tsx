@@ -42,28 +42,30 @@ export function VoiceRow({ kind, status: s }: { kind: "speech" | "transcription"
   const speech = kind === "speech";
   const [requesting, setRequesting] = useState(false);
   const [requestError, setRequestError] = useState(false);
-  // Hearing downloads alone or with the rest; this row shows the download that brings what it needs.
+  const requestedPart = speech ? "mouth" : "ears";
   const part = s.install?.part ?? "all";
-  const mine = speech ? part === "all" : part === "ears";
+  const mine = part === requestedPart || part === "all";
   const downloading = s.install?.state === "downloading";
   const here = speech ? s.installed : s.hears_installed;
-  // The row of the download asks the core once a second, not both rows.
+  // A shared download is visible in both rows but only one polls it.
+  const polls = part === "all" ? speech : mine;
   useEffect(() => {
-    if (!downloading || !mine) return;
+    if (!downloading || !polls) return;
     const iv = setInterval(() => void loadVoice(), 1000);
     return () => clearInterval(iv);
-  }, [downloading, mine]);
+  }, [downloading, polls]);
   const d = mine ? s.install : undefined;
   const pct = d && downloadPercent(d.received, d.total);
   const failed = requestError || d?.state === "failed";
   const can = s.tier !== "none" && !s.missing;
   const portable = s.backend === "cpu";
-  const gb = (speech ? s.models?.size_gb : s.models?.hears_gb)?.toLocaleString(lang);
+  // The voice total is not a separate estimate for speaking only.
+  const gb = !speech ? s.models?.hears_gb.toLocaleString(lang) : undefined;
   const install = async () => {
     setRequesting(true);
     setRequestError(false);
     try {
-      await installVoice(speech ? undefined : "ears");
+      await installVoice(requestedPart);
     } catch {
       setRequestError(true);
     } finally {
@@ -99,10 +101,7 @@ export function VoiceRow({ kind, status: s }: { kind: "speech" | "transcription"
             <span className="res__desc">{t("voice.qualityHint")}</span>
           </div>
         )}
-        {can && !here && !speech && downloading && part === "all" && (
-          <div className="res__desc">{t("voice.installsAbove")}</div>
-        )}
-        {can && !here && !(downloading && (mine || (!speech && part === "all"))) && (
+        {can && !here && !(downloading && mine) && (
           <div className="voicerow__line">
             <Button
               size="sm"
