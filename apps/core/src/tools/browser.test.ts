@@ -37,6 +37,16 @@ const llm = scriptedLlm((req, { said, afterTool }) => {
     return { ...callTool(`l${looks}`, "browser_snapshot", { tab: "t1" }), model };
   if (said.includes("delete and confirm") && looks < 2)
     return { ...callTool(`c${looks}`, "browser_click", { tab: "t1", ref: looks ? "dialog-ok" : "e1" }), model };
+  if (said.includes("card shots") && looks < 8) {
+    // Open the tab, look at it six times, then click: the click rewrites the card.
+    const call =
+      looks === 0
+        ? callTool("cs0", "browser_open", { url: "https://example.com/", tab: "t1" })
+        : looks < 7
+          ? callTool(`cs${looks}`, "browser_snapshot", { tab: "t1" })
+          : callTool("cs7", "browser_click", { tab: "t1", ref: "e1" });
+    return { ...call, model };
+  }
   const browse = BROWSE.find(([cue]) => said.includes(cue))?.[1][looks];
   if (browse) return { ...callTool(`b${looks}`, "browser_open", browse), model };
   if (said.includes("read then send") && looks < 2)
@@ -313,6 +323,24 @@ test("a chat keeps only its newest few tab pictures on disk", async () => {
   const kept = shown.map((i) => Boolean(env.core.store.media.get(i.media_id)));
   assert.deepEqual(kept, [false, false, true, true, true, true], "the newest 4 are kept");
   assert.equal(files().length, before + 4, "the older pictures' files are gone too");
+});
+
+test("a tab's card keeps the pictures the agent looked at that still exist, and a later update does not lose them", async () => {
+  const thread = (await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" })).id;
+  await env.client.call("threads.send", { thread, text: "card shots" });
+  await env.settle(thread);
+  const cards = (await env.client.call("threads.get", { thread })).messages
+    .flatMap((m) => m.parts)
+    .filter((p) => p.type === "browser" && p.tab === "t1");
+  assert.equal(cards.length, 1, "one card per tab, rewritten in place");
+  const card = cards[0];
+  assert.ok(card?.type === "browser");
+  // Six pictures were taken; the chat keeps its newest 4, and the card shows only those.
+  assert.equal(card.shots?.length, 4);
+  for (const s of card.shots ?? []) {
+    assert.ok(env.core.store.media.get(s.media_id), "the card never points at a deleted picture");
+    assert.equal(s.title, "Example");
+  }
 });
 
 test("a picture that cannot be kept leaves browser_snapshot with the page's tree", async () => {
