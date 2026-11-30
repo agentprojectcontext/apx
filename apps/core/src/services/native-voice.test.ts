@@ -45,12 +45,56 @@ test("APX's voice keeps the place the owner gave it while new models download, a
 
     onDisk = false; // an update brought a model this machine does not have yet
     native.boot();
-    assert.equal(installs, 1, "the new model downloads on its own");
+    assert.equal(installs, 0, "opening APX does not download models before activation");
+    native.set({ enabled: true });
+    assert.equal(installs, 1, "activation installs the required model");
     assert.deepEqual(order(), ["local-whisper", "apx-voice-ears"], "the owner's order stands meanwhile");
 
     onDisk = true;
     native.set({ enabled: false });
     assert.deepEqual(order(), ["local-whisper"]);
+  } finally {
+    native.close();
+    services.close();
+    await env.core.close();
+    await env.cleanup();
+  }
+});
+
+test("installing the CPU alternative preserves existing speech and transcription choices", async () => {
+  const env = await startCore({ llm: scriptedLlm(() => say("ok")) });
+  const log = createLog("test", true);
+  const engine = {
+    machine: () => ({ tier: "light", backend: "cpu", memory_gb: 4 }),
+    installed: () => true,
+    install: () => undefined,
+    running: () => false,
+    canFull: () => false,
+    models: () => undefined,
+  } as unknown as VoiceEngine;
+  const services = createServices({ store: env.core.store, secrets: env.core.secrets, home: env.home, log });
+  const native = createNativeVoice({ store: env.core.store, services, engine, log, auto: false });
+  try {
+    for (const kind of ["speech", "transcription"] as const) {
+      services.set(`existing-${kind}`, {
+        kind,
+        dialect: "openai-speech",
+        label: "Existing service",
+        base_url: "http://localhost",
+        enabled: true,
+        needs_key: false,
+      });
+    }
+    native.boot();
+    for (const kind of ["speech", "transcription"] as const) {
+      const ids = env.core.store.settings
+        .read("services")
+        .filter((s) => s.kind === kind)
+        .map((s) => s.id);
+      assert.equal(ids[0], `existing-${kind}`);
+      assert.equal(ids.length, 2);
+    }
+    assert.equal(native.status().backend, "cpu");
   } finally {
     native.close();
     services.close();
@@ -100,7 +144,9 @@ test("APX can hear without speaking: with only what hears on disk, it transcribe
     await native.install("ears");
     assert.deepEqual(parts, [], "what hears is already here: nothing downloads");
     await native.install();
-    assert.deepEqual(parts, ["all"], "the speaking voice downloads when asked for");
+    assert.deepEqual(parts, ["mouth"], "speaking alone must not install call detection");
+    await native.install("all");
+    assert.deepEqual(parts, ["mouth", "all"], "a later full call still requests its missing models");
   } finally {
     native.close();
     services.close();

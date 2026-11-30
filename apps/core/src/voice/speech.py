@@ -271,14 +271,14 @@ class Speech:
 
 
 def prefetch(report, part="all"):
-    """Downloads this machine's tier, reporting bytes as they arrive (voice.install): every model, or ("ears") only
-    what hears, for an owner who wants APX to transcribe without speaking."""
+    """Download only the requested speech/hearing models; calls additionally need turn detection."""
     from huggingface_hub import HfApi, constants, hf_hub_download
     api, files = HfApi(), []
-    repos = ("stt", "draft") if part == "ears" else ("tts", "stt", "draft")
+    repos = ("tts",) if part == "mouth" else ("stt", "draft") if part == "ears" else ("tts", "stt", "draft")
     for repo in (tier()[k] for k in repos):
         files += [(repo, f.rfilename, f.size or 0) for f in api.model_info(repo, files_metadata=True).siblings]
-    files += [(repo, name, 0) for repo, name in SMALL]
+    if part == "all":
+        files += [(repo, name, 0) for repo, name in SMALL]
     total, state = sum(size for *_, size in files), {"done": 0, "repo": None, "stop": False}
 
     def partial():  # a big file says nothing until it is done: count what reached its .incomplete file

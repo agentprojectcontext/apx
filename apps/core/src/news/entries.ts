@@ -48,6 +48,7 @@ import { OLDER_NEWS } from "./older-entries.ts";
 import { PHONE_CENTER_BUTTON_NEWS } from "./phone-center-button.ts";
 import { PHONE_NODE_NEWS } from "./phone-node.ts";
 import { PHONE_PRIVACY_NEWS } from "./phone-privacy.ts";
+import { PORTABLE_VOICE_NEWS } from "./portable-voice.ts";
 import { PUBLIC_ARTIFACTS_NEWS } from "./public-artifacts.ts";
 import { QUEUED_MESSAGES_NEWS } from "./queued-messages.ts";
 import { QUICK_CHAT_NEWS } from "./quick-chat.ts";
@@ -103,6 +104,8 @@ export type NewsFacts = {
   computer: boolean;
   /** This core runs on a Mac and the owner has work there (a project). */
   mac: boolean;
+  /** The core host supports local CPU speech instead of MLX. */
+  cpuVoice?: boolean;
   /** The owner has Codex sessions whose account limits the panel can query. */
   codex: boolean;
   claude?: boolean;
@@ -169,6 +172,7 @@ export type NewsEntry = {
 };
 
 export const NEWS: readonly NewsEntry[] = [
+  PORTABLE_VOICE_NEWS,
   PHONE_CENTER_BUTTON_NEWS,
   PHONE_PRIVACY_NEWS,
   CAR_WIDGET_NEWS,

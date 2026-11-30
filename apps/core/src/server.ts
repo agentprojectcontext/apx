@@ -142,7 +142,7 @@ import { createPush } from "./services/push.ts";
 import { createServices } from "./services/registry.ts";
 import { mediaData } from "./services/uploads.ts";
 import { createUv } from "./services/uv.ts";
-import { createVoiceEngine, ENGINE, REMOTE } from "./services/voice-engine.ts";
+import { createVoiceEngine, ENGINE, PORTABLE, REMOTE } from "./services/voice-engine.ts";
 import { sweepVoiceEnvs } from "./services/voice-env.ts";
 import { createSignIn } from "./sign-in.ts";
 import { syncRuntimeSkills } from "./skills/runtimes.ts";
@@ -1106,7 +1106,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     void sweepVoiceEnvs({
       home: config.home,
       log,
-      scripts: [ENGINE, REMOTE],
+      scripts: [ENGINE, REMOTE, PORTABLE],
     }).catch((err) => log.warn({ err: errorMessage(err) }, "voice environments not swept"));
   }
   const idleTrim = createIdleTrim();

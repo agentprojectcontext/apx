@@ -39,7 +39,8 @@ export function createNativeVoice(deps: {
   }
 
   const enabled = () => settings().enabled ?? engine.machine().tier !== "none";
-  const usable = () => enabled() && !engine.machine().missing && engine.installed();
+  const usable = () => enabled() && !engine.machine().missing && engine.installed("mouth");
+  const preferNativeFirst = () => engine.machine().backend !== "cpu";
 
   /**
    * The media services follow the voice: there while it is on here, gone while it is off. While new models download
@@ -52,7 +53,7 @@ export function createNativeVoice(deps: {
       return;
     }
     // Each joins when its models are on disk (hearing can come alone), and keeps its place while new ones download.
-    const speaks = engine.installed() || has(NATIVE_SPEECH);
+    const speaks = engine.installed("mouth") || has(NATIVE_SPEECH);
     const hears = engine.installed("ears") || has(NATIVE_EARS);
     if (!speaks && !hears) return;
     const lang = voice().locale.slice(0, 2);
@@ -72,12 +73,12 @@ export function createNativeVoice(deps: {
     if (speaks) {
       const fresh = !has(NATIVE_SPEECH);
       services.set(NATIVE_SPEECH, speech);
-      if (fresh) services.order("speech", [NATIVE_SPEECH]);
+      if (fresh && preferNativeFirst()) services.order("speech", [NATIVE_SPEECH]);
     }
     if (hears) {
       const fresh = !has(NATIVE_EARS);
       services.set(NATIVE_EARS, ears);
-      if (fresh) services.order("transcription", [NATIVE_EARS]);
+      if (fresh && preferNativeFirst()) services.order("transcription", [NATIVE_EARS]);
     }
   }
 
@@ -88,10 +89,11 @@ export function createNativeVoice(deps: {
     const models = engine.models();
     return {
       tier: m.tier,
+      ...(m.tier !== "none" ? { backend: m.backend ?? "mlx" } : {}),
       memory_gb: m.memory_gb,
       ...(m.missing ? { missing: m.missing } : {}),
       enabled: enabled(),
-      installed: engine.installed(),
+      installed: engine.installed("mouth"),
       hears_installed: engine.installed("ears"),
       ...(install ? { install } : {}),
       running: engine.running(),
@@ -100,7 +102,7 @@ export function createNativeVoice(deps: {
       quality: settings().quality ?? "auto",
       can_full: engine.canFull(),
       ...(call_model ? { call_model } : {}),
-      call_engine: settings().call_engine ?? (m.tier === "none" ? "services" : "native"),
+      call_engine: settings().call_engine ?? (m.tier === "none" || m.backend === "cpu" ? "services" : "native"),
       ...(settings().call_speech ? { call_speech: settings().call_speech } : {}),
       ...(settings().call_transcription ? { call_transcription: settings().call_transcription } : {}),
       ...(models ? { models } : {}),
@@ -108,7 +110,7 @@ export function createNativeVoice(deps: {
     };
   }
 
-  function install(part: VoicePart = "all"): void {
+  function install(part: VoicePart = "mouth"): void {
     if (!engine.installed(part)) engine.startInstall(part);
   }
 
@@ -120,7 +122,7 @@ export function createNativeVoice(deps: {
       return;
     }
     // Models already in the shared download cache make this quick: it only checks them.
-    if (!engine.installed() && deps.auto && enabled()) {
+    if (!engine.installed("mouth") && deps.auto && settings().enabled === true) {
       deps.log.info({ tier: m.tier }, "downloading APX's voice");
       install();
     }
@@ -131,7 +133,7 @@ export function createNativeVoice(deps: {
   const watch = setInterval(() => {
     if (!enabled()) return;
     if (
-      (engine.installed() && !services.has(NATIVE_SPEECH)) ||
+      (engine.installed("mouth") && !services.has(NATIVE_SPEECH)) ||
       (engine.installed("ears") && !services.has(NATIVE_EARS))
     )
       sync();
@@ -148,8 +150,8 @@ export function createNativeVoice(deps: {
     callModel: (): ModelRef | undefined => settings().call_model,
     /** The phrases the owner set to wake the voice by name (empty: the usual ones). */
     wakeWords: (): string[] => settings().wake_words ?? [],
-    /** Downloads the voice, or (`ears`) only what hears. */
-    async install(part: VoicePart = "all"): Promise<VoiceStatus> {
+    /** Downloads speech, hearing, or everything needed by a local call. */
+    async install(part: VoicePart = "mouth"): Promise<VoiceStatus> {
       install(part);
       return status();
     },
@@ -179,9 +181,9 @@ export function createNativeVoice(deps: {
       if (engine.machine().tier !== tier) {
         // Other models: the engine starts again with them, and gets them first where it is on.
         engine.restart();
-        if (enabled() && !engine.installed() && !engine.machine().missing) install();
+        if (enabled() && !engine.installed("mouth") && !engine.machine().missing) install();
       }
-      if (p.enabled && !engine.installed() && !engine.machine().missing) install();
+      if (p.enabled && !engine.installed("mouth") && !engine.machine().missing) install();
       sync();
       return status();
     },

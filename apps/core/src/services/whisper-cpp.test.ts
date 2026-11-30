@@ -46,7 +46,7 @@ test("without the program it says how to get it", async () => {
   const w = createWhisperCpp({ log: createLog("test", true), command: "/nowhere/whisper-server" });
   await assert.rejects(
     w.transcribe({ bytes: Buffer.alloc(10), mime: "audio/ogg", model: "/tmp/x.bin" }, AbortSignal.timeout(2000)),
-    /not installed \(brew install whisper-cpp\)/,
+    /not installed; install whisper\.cpp or enable APX's local transcription/,
   );
   w.close();
 });

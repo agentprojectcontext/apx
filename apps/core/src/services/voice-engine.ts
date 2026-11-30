@@ -22,6 +22,7 @@ const IDLE_MS = 10 * 60_000;
 const SPEAK_TIMEOUT_MS = 90_000;
 export const ENGINE = path.join(import.meta.dirname, "../voice/engine.py");
 export const REMOTE = path.join(import.meta.dirname, "../voice/remote.py");
+export const PORTABLE = path.join(import.meta.dirname, "../voice/portable.py");
 
 /**
  * Below MIN_GB the voice does not run. On its own it runs the larger models from AUTO_FULL_GB: with less, the 6 GB
@@ -39,10 +40,15 @@ const MODEL_NAMES = {
 const FULL_GB = 16;
 const AUTO_FULL_GB = 32;
 
-export type VoiceMachine = { tier: VoiceTier; memory_gb: number; missing?: VoiceMissing | undefined };
+export type VoiceMachine = {
+  tier: VoiceTier;
+  memory_gb: number;
+  missing?: VoiceMissing | undefined;
+  backend?: "cpu" | undefined;
+};
 
-/** What a download brings: every model, or (`ears`) only what hears, for transcription without APX speaking. */
-export type VoicePart = "all" | "ears";
+/** Speech and hearing install independently; a call also needs turn detection (`all`). */
+export type VoicePart = "all" | "ears" | "mouth";
 export type Install = {
   state: "downloading" | "failed";
   received: number;
@@ -117,6 +123,14 @@ export function createVoiceEngine(deps: {
 }) {
   let current: Running | undefined;
   let install: Install | undefined;
+  const platform = deps.platform ?? process.platform;
+  const arch = deps.arch ?? process.arch;
+  const memoryGb = deps.memoryGb ?? Math.round(os.totalmem() / 2 ** 30);
+  const mlx = platform === "darwin" && arch === "arm64" && memoryGb >= MIN_GB;
+  const portable =
+    ((platform === "linux" || platform === "darwin") && (arch === "x64" || arch === "arm64")) ||
+    (platform === "win32" && arch === "x64");
+  const script = deps.services ? REMOTE : mlx ? ENGINE : PORTABLE;
   const uv = () => (deps.uv ?? (() => (deps.uvProgram ? deps.uvProgram.now() : findProgram("uv"))))();
   /** uv now, or downloaded first where APX can get it. */
   const getUv = async () => {
@@ -141,9 +155,15 @@ export function createVoiceEngine(deps: {
         memory_gb,
         ...(!uv() && !deps.uvProgram?.downloadable ? { missing: "uv" as const } : {}),
       };
-    if ((deps.platform ?? process.platform) !== "darwin" || (deps.arch ?? process.arch) !== "arm64")
-      return { tier: "none", memory_gb, missing: "platform" };
-    if (memory_gb < MIN_GB) return { tier: "none", memory_gb, missing: "memory" };
+    if (!mlx) {
+      if (!portable) return { tier: "none", memory_gb, missing: "platform" };
+      return {
+        tier: "light",
+        backend: "cpu",
+        memory_gb,
+        ...(!uv() && !deps.uvProgram?.downloadable ? { missing: "uv" as const } : {}),
+      };
+    }
     const q = deps.quality?.() ?? "auto";
     const full = q === "full" ? memory_gb >= FULL_GB : q === "auto" && memory_gb >= AUTO_FULL_GB;
     const noUv = !uv() && !deps.uvProgram?.downloadable;
@@ -179,7 +199,13 @@ export function createVoiceEngine(deps: {
 
   /** Written once a download of this tier's models finished: they are on disk, unless the models changed since. */
   const marker = (tier = machine().tier, part: VoicePart = "all") =>
-    path.join(deps.home, "voice", part === "all" ? `installed-${tier}.json` : `installed-${tier}-${part}.json`);
+    path.join(
+      deps.home,
+      "voice",
+      part === "all"
+        ? `installed-${mlx ? "" : "cpu-"}${tier}.json`
+        : `installed-${mlx ? "" : "cpu-"}${tier}-${part}.json`,
+    );
   const done = (file: string) => {
     try {
       return JSON.parse(fs.readFileSync(file, "utf8")).rev === MODELS_REV;
@@ -192,7 +218,7 @@ export function createVoiceEngine(deps: {
     if (deps.services) return true;
     const tier = machine().tier;
     if (tier === "none") return false;
-    return done(marker(tier)) || (part === "ears" && done(marker(tier, "ears")));
+    return done(marker(tier)) || (part !== "all" && done(marker(tier, part)));
   };
 
   const stop = () => {
@@ -217,13 +243,13 @@ export function createVoiceEngine(deps: {
   }
 
   async function spawnEngine(): Promise<Running> {
-    const script = deps.services ? REMOTE : ENGINE;
     const python = await pythonFor(script, await getUv());
     const port = await freePort();
     const secret = crypto.randomBytes(24).toString("base64url");
     const child = run(python, [script, "--port", String(port)], {
       stdio: ["ignore", "pipe", "pipe"],
       env: env(python, { VOICE_SECRET: secret }),
+      cwd: path.dirname(path.dirname(python)),
     });
     const tail = logTo(child, true);
     const url = `http://127.0.0.1:${port}`;
@@ -300,7 +326,8 @@ export function createVoiceEngine(deps: {
 
   return {
     machine,
-    canFull: () => machine().tier !== "none" && (deps.memoryGb ?? Math.round(os.totalmem() / 2 ** 30)) >= FULL_GB,
+    canFull: () =>
+      mlx && machine().tier !== "none" && (deps.memoryGb ?? Math.round(os.totalmem() / 2 ** 30)) >= FULL_GB,
     /** The models changed: the engine starts again with them, now or once the call going on ends. */
     restart(): void {
       const r = current;
@@ -320,7 +347,14 @@ export function createVoiceEngine(deps: {
         env.HF_HUB_CACHE || path.join(env.HF_HOME || path.join(os.homedir(), ".cache", "huggingface"), "hub");
       const home = os.homedir();
       return {
-        ...MODEL_NAMES[tier],
+        ...(mlx
+          ? MODEL_NAMES[tier]
+          : {
+              speaks: "eSpeak NG (basic CPU voice)",
+              hears: "Whisper base (CPU)",
+              size_gb: 0.2,
+              hears_gb: 0.15,
+            }),
         folder: isInside(home, folder) ? path.join("~", path.relative(home, folder)) : folder,
       };
     },
@@ -356,7 +390,7 @@ export function createVoiceEngine(deps: {
       install = { state: "downloading", received: 0, total: 0, part };
       // uv first, where this Mac has none, then the voice's packages with it: they are what downloads the models.
       getUv()
-        .then((bin) => pythonFor(ENGINE, bin))
+        .then((bin) => pythonFor(script, bin))
         .then(
           (python) => prefetch(python, tier),
           (err) => {
@@ -371,9 +405,10 @@ export function createVoiceEngine(deps: {
           },
         );
       const prefetch = (python: string, tier: VoiceMachine["tier"]) => {
-        const child = run(python, [ENGINE, "--prefetch", "--part", part], {
+        const child = run(python, [script, "--prefetch", "--part", part], {
           stdio: ["ignore", "pipe", "pipe"],
           env: env(python, {}, tier),
+          cwd: path.dirname(path.dirname(python)),
         });
         const tail = logTo(child);
         let buf = "";
@@ -393,8 +428,17 @@ export function createVoiceEngine(deps: {
           install = { state: "failed", received: install?.received ?? 0, total: install?.total ?? 0, error: why, part };
           deps.log.warn({ err: why }, "voice install failed");
         };
+        let timedOut = false;
+        const deadline = setTimeout(() => {
+          timedOut = true;
+          child.kill();
+          failed("The local voice download timed out; try installing again");
+        }, 15 * 60_000);
+        deadline.unref();
+        child.on("close", () => clearTimeout(deadline));
         child.on("error", (err) => failed(err.message));
         child.on("exit", (code) => {
+          if (timedOut) return;
           if (code === 0) {
             install = undefined;
             fs.mkdirSync(path.dirname(marker(tier, part)), { recursive: true });

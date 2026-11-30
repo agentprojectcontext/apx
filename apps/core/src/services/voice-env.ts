@@ -12,7 +12,7 @@ const INSTALL_MS = 20 * 60_000;
 /** Bumped to remake every environment even when no script changed what it declares. */
 const FORMAT = 1;
 const MARKER = "apx-env.json";
-const NAMED = /^(engine|remote)-[0-9a-f]{16}$/;
+const NAMED = /^(engine|remote|portable)-[0-9a-f]{16}$/;
 
 type Run = typeof spawn;
 

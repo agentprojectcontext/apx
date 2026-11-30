@@ -77,6 +77,20 @@ const entry = (id: string, since = "2.7.3"): NewsEntry => ({
   ],
 });
 
+test("portable voice is offered only to hosts with the CPU alternative", () => {
+  const entry = NEWS.find((item) => item.id === "portable-local-voice");
+  assert.ok(entry);
+  const { store, done } = setup();
+  try {
+    const facts = newsFacts(store);
+    assert.equal(entry.applies({ ...facts, cpuVoice: false }), false);
+    assert.equal(entry.applies({ ...facts, cpuVoice: true }), true);
+    assert.equal(entry.since, "2.18.4");
+  } finally {
+    done();
+  }
+});
+
 test("the phone news reaches only owners with a paired phone, not a browser or a desktop", () => {
   const entry = NEWS.find((item) => item.id === "phone-node");
   assert.ok(entry);

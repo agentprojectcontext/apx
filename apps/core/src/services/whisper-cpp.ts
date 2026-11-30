@@ -62,7 +62,7 @@ export function createWhisperCpp(deps: {
 
   async function start(model: string): Promise<string> {
     const bin = binary(command);
-    if (!bin) throw new Error(`${command} is not installed (brew install whisper-cpp)`);
+    if (!bin) throw new Error(`${command} is not installed; install whisper.cpp or enable APX's local transcription`);
     if (!fs.existsSync(model)) throw new Error(`no model file at ${model}`);
     const port = await freePort();
     const url = `http://127.0.0.1:${port}`;

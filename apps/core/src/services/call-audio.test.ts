@@ -27,7 +27,9 @@ test("calls with configured services work on Linux without enabling or installin
   const handlers = callHandlers({ ...audio, native, engine, calls: env.core.voice.calls });
   const withoutAudio = callHandlers({ ...audio, remote: undefined, native, engine, calls: env.core.voice.calls });
   try {
-    assert.equal(native.status().tier, "none");
+    assert.equal(native.status().tier, "light");
+    assert.equal(native.status().backend, "cpu");
+    native.set({ enabled: false });
     assert.equal(native.status().enabled, false);
     assert.equal(native.status().call_engine, "services");
     assert.equal(handlers["calls.status"]().missing, "speech");

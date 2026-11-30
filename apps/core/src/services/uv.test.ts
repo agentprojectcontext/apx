@@ -5,6 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import zlib from "node:zlib";
 import { createLog } from "../log.ts";
+import { writeZip } from "../skills/zip.ts";
 import { tempDir } from "../testkit/platform.ts";
 import { createUv, fromTar } from "./uv.ts";
 
@@ -84,7 +85,43 @@ test("a download that is not the published build is refused, leaves nothing, and
   assert.deepEqual(fs.readdirSync(tmp.path), []);
 });
 
-test("where the voice cannot run there is no uv to download", () => {
-  const uv = createUv({ dir: "unused", log, find: none, platform: "linux", arch: "x64" });
+test("Windows extracts only uv.exe from its verified release and shares concurrent installation", async () => {
+  await using tmp = tempDir("apx-uv-");
+  const archive = writeZip([
+    { path: "uv.exe", data: Buffer.from("uv program") },
+    { path: "uvx.exe", data: Buffer.from("not needed") },
+  ]);
+  let downloads = 0;
+  const uv = createUv({
+    dir: tmp.path,
+    log,
+    find: none,
+    platform: "win32",
+    arch: "x64",
+    build: { name: "uv-x86_64-pc-windows-msvc", sha: sha(archive) },
+    fetchImpl: async (url) => {
+      assert.match(String(url), /uv-x86_64-pc-windows-msvc\.zip$/);
+      downloads++;
+      return new Response(archive);
+    },
+  });
+  const [first, second] = await Promise.all([uv.path(), uv.path()]);
+  assert.equal(first, second);
+  assert.equal(path.basename(first), "uv.exe");
+  assert.equal(fs.readFileSync(first, "utf8"), "uv program");
+  assert.deepEqual(fs.readdirSync(tmp.path), ["uv.exe"]);
+  assert.equal(downloads, 1);
+});
+
+test("every supported desktop host has a verified uv build", () => {
+  for (const platform of ["darwin", "linux", "win32"] as const) {
+    for (const arch of ["x64", "arm64"]) {
+      assert.equal(createUv({ dir: "unused", log, find: none, platform, arch }).downloadable, true);
+    }
+  }
+});
+
+test("unsupported systems do not advertise a uv download", () => {
+  const uv = createUv({ dir: "unused", log, find: none, platform: "freebsd", arch: "x64" });
   assert.equal(uv.downloadable, false);
 });

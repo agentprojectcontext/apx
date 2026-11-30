@@ -5,7 +5,7 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
 import { tempDir, waitFor } from "../testkit/platform.ts";
-import { createVoiceEngine } from "./voice-engine.ts";
+import { createVoiceEngine, PORTABLE } from "./voice-engine.ts";
 
 const quiet = { info() {}, warn() {}, error() {} };
 type Spawn = typeof import("node:child_process").spawn;
@@ -57,9 +57,12 @@ test("the voice runs on Apple silicon with enough memory, the larger models from
       quality: () => quality,
     });
   const cases = [
-    [at("linux", "x64", 64), { tier: "none", memory_gb: 64, missing: "platform" }],
-    [at("darwin", "x64", 32), { tier: "none", memory_gb: 32, missing: "platform" }],
-    [at("darwin", "arm64", 6), { tier: "none", memory_gb: 6, missing: "memory" }],
+    [at("linux", "x64", 64), { tier: "light", backend: "cpu", memory_gb: 64 }],
+    [at("darwin", "x64", 32), { tier: "light", backend: "cpu", memory_gb: 32 }],
+    [at("linux", "arm64", 4), { tier: "light", backend: "cpu", memory_gb: 4 }],
+    [at("win32", "x64", 8), { tier: "light", backend: "cpu", memory_gb: 8 }],
+    [at("win32", "arm64", 32), { tier: "none", memory_gb: 32, missing: "platform" }],
+    [at("darwin", "arm64", 6), { tier: "light", backend: "cpu", memory_gb: 6 }],
     [at("darwin", "arm64", 8), { tier: "light", memory_gb: 8 }],
     [at("darwin", "arm64", 24), { tier: "light", memory_gb: 24 }],
     [at("darwin", "arm64", 32), { tier: "full", memory_gb: 32 }],
@@ -114,6 +117,55 @@ test("installing downloads the models with their progress, and a call waits for 
   again.close();
 });
 
+test("CPU hearing installs independently, does not reuse MLX markers and upgrades only when speech is requested", async (t) => {
+  const tmp = tempDir();
+  t.after(() => tmp.remove());
+  fs.mkdirSync(path.join(tmp.path, "voice"));
+  fs.writeFileSync(path.join(tmp.path, "voice", "installed-light.json"), JSON.stringify({ rev: 2 }));
+  const seen: string[][] = [];
+  const engine = createVoiceEngine({
+    log: quiet,
+    home: tmp.path,
+    platform: "linux",
+    arch: "x64",
+    memoryGb: 4,
+    uv: () => "uv",
+    spawn: fakeUv(['{"received":100,"total":100}'], 0, seen),
+  });
+  t.after(() => engine.close());
+  assert.equal(engine.installed("ears"), false);
+  assert.equal(engine.canFull(), false);
+  assert.match(engine.models()?.hears ?? "", /Whisper base/);
+  engine.startInstall("ears");
+  await waitFor(async () => engine.installed("ears"), "CPU hearing installed");
+  assert.equal(engine.installed(), false, "speech is not advertised by a hearing-only install");
+  assert.ok(seen.some((args) => args[0] === PORTABLE && args.includes("ears")));
+  engine.startInstall("all");
+  await waitFor(async () => engine.installed(), "CPU speech installed");
+  assert.equal(seen.filter((args) => args[0] === PORTABLE).length, 2);
+});
+
+test("CPU speech installs without marking hearing or a complete call as installed", async (t) => {
+  const tmp = tempDir();
+  t.after(() => tmp.remove());
+  const seen: string[][] = [];
+  const engine = createVoiceEngine({
+    log: quiet,
+    home: tmp.path,
+    platform: "linux",
+    arch: "x64",
+    memoryGb: 4,
+    uv: () => "uv",
+    spawn: fakeUv([], 0, seen),
+  });
+  t.after(() => engine.close());
+  engine.startInstall("mouth");
+  await waitFor(async () => engine.installed("mouth"), "CPU speech installed");
+  assert.equal(engine.installed("ears"), false);
+  assert.equal(engine.installed(), false);
+  assert.ok(seen.some((args) => args[0] === PORTABLE && args.includes("mouth")));
+});
+
 test("a download that fails says why, and a call waiting for it gives up", async (t) => {
   const tmp = tempDir();
   t.after(() => tmp.remove());
@@ -143,7 +195,7 @@ test("a download that fails says why, and a call waiting for it gives up", async
 test("a machine that cannot run the voice refuses to install it", (t) => {
   const tmp = tempDir();
   t.after(() => tmp.remove());
-  const engine = createVoiceEngine({ log: quiet, home: tmp.path, platform: "linux", arch: "x64", memoryGb: 64 });
+  const engine = createVoiceEngine({ log: quiet, home: tmp.path, platform: "win32", arch: "arm64", memoryGb: 64 });
   t.after(() => engine.close());
   assert.throws(() => engine.startInstall(), /cannot run on this computer/);
 });

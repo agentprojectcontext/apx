@@ -7,6 +7,7 @@ import zlib from "node:zlib";
 import { errorMessage } from "../errors.ts";
 import type { Log } from "../log.ts";
 import { findProgram } from "../programs.ts";
+import { readZip } from "../skills/zip.ts";
 
 const RELEASE = "https://github.com/astral-sh/uv/releases/download/0.13.8";
 const DOWNLOAD_MS = 10 * 60_000;
@@ -16,6 +17,26 @@ const BUILDS: Record<string, { name: string; sha: string }> = {
   "darwin-arm64": {
     name: "uv-aarch64-apple-darwin",
     sha: "6b71028a6b904f2ae3340ef52e595512de807d06c0a20eaef2f692581b246558",
+  },
+  "darwin-x64": {
+    name: "uv-x86_64-apple-darwin",
+    sha: "a04c2ffeac28b2003a2c13caf538ab425fcd7def3e4a41571f4a8fb370a66af3",
+  },
+  "linux-x64": {
+    name: "uv-x86_64-unknown-linux-gnu",
+    sha: "5acfd9177cfecf0bf87578f059728215ccc884388988f55f7a65041b57387d91",
+  },
+  "linux-arm64": {
+    name: "uv-aarch64-unknown-linux-gnu",
+    sha: "74f2f5c6024d397481db228db8fc25eed420db192243f88438c118e7e013e585",
+  },
+  "win32-x64": {
+    name: "uv-x86_64-pc-windows-msvc",
+    sha: "529e78a9cec6cd7e3e014f7ecd8bda0c113969d4ed0f2efeedb85c30943325b8",
+  },
+  "win32-arm64": {
+    name: "uv-aarch64-pc-windows-msvc",
+    sha: "59e6d919bed1f72035e622a7c930058f08a8931c4c78ceaf9f56e7fb74dd2c48",
   },
 };
 
@@ -43,7 +64,9 @@ export function createUv(deps: {
 }): Uv {
   const system = `${deps.platform ?? process.platform}-${deps.arch ?? process.arch}`;
   const build = deps.build ?? BUILDS[system];
-  const file = path.join(deps.dir, "uv");
+  const windows = (deps.platform ?? process.platform) === "win32";
+  const executable = windows ? "uv.exe" : "uv";
+  const file = path.join(deps.dir, executable);
   let pending: Promise<string> | undefined;
 
   const now = () => (deps.find ?? findProgram)("uv") ?? (fs.existsSync(file) ? file : undefined);
@@ -51,7 +74,7 @@ export function createUv(deps: {
   async function download(): Promise<string> {
     if (!build) throw new Error(`no uv build for ${system}`);
     deps.log.info({ system }, "downloading uv");
-    const res = await (deps.fetchImpl ?? fetch)(`${deps.base ?? RELEASE}/${build.name}.tar.gz`, {
+    const res = await (deps.fetchImpl ?? fetch)(`${deps.base ?? RELEASE}/${build.name}.${windows ? "zip" : "tar.gz"}`, {
       redirect: "follow",
       signal: AbortSignal.timeout(DOWNLOAD_MS),
     });
@@ -59,7 +82,11 @@ export function createUv(deps: {
     const gz = Buffer.from(await res.arrayBuffer());
     if (crypto.createHash("sha256").update(gz).digest("hex") !== build.sha)
       throw new Error("uv download: the file is not the published build");
-    const program = fromTar(zlib.gunzipSync(gz), `${build.name}/uv`);
+    const program = windows
+      ? readZip(gz, { entries: 20, bytes: 200 * 1024 * 1024, strict: true }).files.find(
+          (entry) => entry.path === executable || entry.path === `${build.name}/${executable}`,
+        )?.data
+      : fromTar(zlib.gunzipSync(gz, { maxOutputLength: 200 * 1024 * 1024 }), `${build.name}/uv`);
     if (!program) throw new Error("uv download: the archive has no uv");
     fs.mkdirSync(deps.dir, { recursive: true });
     const part = `${file}.part`;

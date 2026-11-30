@@ -55,6 +55,8 @@ from playback_echo import PlaybackEcho, residual_voice  # noqa: E402
 
 if os.environ.get("VOICE_SERVICES") == "1":
     from remote_speech import Speech
+elif os.environ.get("VOICE_CPU") == "1":
+    from portable_speech import Speech
 
 SECRET = os.environ.get("VOICE_SECRET", "")
 OWNER = os.environ.get("VOICE_OWNER", "")
@@ -787,7 +789,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int)
     ap.add_argument("--prefetch", action="store_true")
-    ap.add_argument("--part", choices=("all", "ears"), default="all")
+    ap.add_argument("--part", choices=("all", "ears", "mouth"), default="all")
     a = ap.parse_args()
     if a.prefetch:
         parts.prefetch(lambda got, total: print(json.dumps({"received": got, "total": total}), flush=True), a.part)

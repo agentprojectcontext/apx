@@ -42,6 +42,8 @@ export type VoiceMissing = z.infer<typeof VoiceMissing>;
 
 export const VoiceStatus = z.object(
   schemaFields({
+    /** Local voice implementation on the core host, independent of the operator's platform. */
+    backend: () => z.enum(["mlx", "cpu"]).optional(),
     tier: () => VoiceTier,
     memory_gb: () => z.number(),
     missing: () => VoiceMissing.optional(),
@@ -61,7 +63,7 @@ export const VoiceStatus = z.object(
             total: () => z.number(),
             error: () => z.string().optional(),
             /** What it downloads: every model, or (`ears`) only what hears. */
-            part: () => z.enum(["all", "ears"]).optional(),
+            part: () => z.enum(["all", "ears", "mouth"]).optional(),
           }),
         )
         .optional(),
@@ -154,8 +156,8 @@ export const callMethods = {
   }),
   /** Downloads the voice's models (done on its own where the machine can run it well). */
   "voice.install": deferMethod({
-    /** `ears`: only what hears (transcription), without APX's speaking voice. */
-    params: () => z.object({ part: z.enum(["all", "ears"]).optional() }).strict(),
+    /** `mouth` (default): speech only; `ears`: transcription only; `all`: also prepare local call detection. */
+    params: () => z.object({ part: z.enum(["all", "ears", "mouth"]).optional() }).strict(),
     result: () => VoiceStatus,
     effect: true,
     access: "human",

@@ -58,6 +58,9 @@ export const newsFacts = (store: Store, o: { hermes?: boolean; storeSize?: Store
   extensionSessions: store.extensions.list().some((e) => hasManagedSession(e.manifest)),
   computer: computerHost() !== undefined && store.projects.list().length > 0,
   mac: process.platform === "darwin" && store.projects.list().length > 0,
+  cpuVoice:
+    (process.platform === "linux" && (process.arch === "x64" || process.arch === "arm64")) ||
+    ((process.platform === "win32" || process.platform === "darwin") && process.arch === "x64"),
   tasks: store.tasks.list({ state: "open", limit: 500 }).filter((t) => t.assignee).length,
   noisyTasks: store.tasks.noisy(NOISY_COMMENTS).length,
   localModels: store.settings.read("local_models_seen").length > 0,

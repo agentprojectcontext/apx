@@ -61,7 +61,7 @@ export function recommend(m: Machine): string {
 export function installHint(platform: NodeJS.Platform): string {
   if (platform === "darwin") return "brew install whisper-cpp";
   if (platform === "win32") return "whisper-server.exe from github.com/ggml-org/whisper.cpp/releases (in your PATH)";
-  return "brew install whisper-cpp (Linuxbrew), or build whisper.cpp; or use a cloud service instead";
+  return "Install whisper-server from github.com/ggml-org/whisper.cpp, or use APX's local transcription";
 }
 
 export const modelFile = (dir: string, id: string) => path.join(dir, `ggml-${id}.bin`);

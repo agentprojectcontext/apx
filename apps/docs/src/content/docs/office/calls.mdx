@@ -8,8 +8,10 @@ sidebar:
 import { Aside } from "@astrojs/starlight/components";
 
 You can **call** any of your agents using speech and transcription services on Windows, Linux or macOS. Choose the
-services separately, including remote servers. APX also has its own local voice on supported Apple silicon Macs;
-that option's hardware requirements do not apply to calls using other services.
+services separately, including remote servers. APX also provides local Whisper transcription and speech on Windows
+x64, Linux x64/ARM64 and macOS Intel/Apple silicon. Apple silicon uses MLX; other supported hosts use Whisper base
+on the CPU and a basic eSpeak NG synthetic voice. The CPU voice does not clone recordings or reproduce an Argentine
+accent. Windows ARM64 can use configured services for calls; native local Whisper is not available there.
 
 ## APX's voice
 
@@ -22,27 +24,30 @@ with its switch, the model it uses and the folder its models are kept in:
   neutral (Latin America) or Argentine. Press **Try** to hear it. The voice you pick is the one your agents speak
   with, and the one a call starts with. Under the list, **Try** says any text with the first voice that answers, or
   with another one you pick.
-- On a Mac with Apple silicon it downloads on its own the first time, from the installer's app too. A Mac with less than 32 GB of memory gets the
+- Activating APX's voice or choosing **Install now** downloads what it needs on the computer running the core,
+  not necessarily the device displaying the panel. Opening APX alone does not download voice models. On Apple silicon, A Mac with less than 32 GB of memory gets the
   light voice (about 3 GB), which keeps it quick with everything else open; from 16 GB you can pick **Full** under
   **Quality** (about 6 GB), which sounds more natural. You can follow the download there, or turn the voice off.
-- It runs with [uv](https://docs.astral.sh/uv/). When this Mac has none, APX downloads it into its own folder, so an
-  install from the app's installer needs no terminal. Its Python packages (about 1.3 GB) are kept once, in
+- It runs with [uv](https://docs.astral.sh/uv/). When the core's computer has none, APX downloads a checksum-verified
+  build into its own folder on Windows, Linux or macOS; no administrator or system package manager is needed.
+  Its Python packages (about 1.3 GB for MLX; less for CPU) are kept once, in
   `~/.apx/v2/voice-env`, and installed again only when a new version of APX needs others. APX automatically removes
   unused older environments only from that folder, not from uv's shared cache. Environments left in that cache by
   older APX versions remain there.
-- To transcribe without APX speaking, **Install** in APX's row under **Hear** downloads only what hears (about 0.6 GB
-  for the light voice), without the speaking voice.
-- With less than 8 GB of memory, or on another computer, APX's voice does not run: use a voice service of your own
-  in the same list (OpenAI, Gemini, QVox or any compatible server), and a transcription service for your voice notes.
-  The row says why it can't run.
+- To transcribe without APX speaking, **Install now** in APX's row under **Hear** downloads only what hears (about
+  0.6 GB for MLX light, 148 MB for CPU Whisper), without speech models. CPU speech uses the small eSpeak NG library
+  installed with its Python environment. Calls additionally use CPU voice-activity and end-of-turn models.
+- The MLX voice needs at least 8 GB of memory. On other supported hosts APX uses the lighter CPU option;
+  speed depends on the processor. You can still choose OpenAI, Gemini, QVox or another compatible service instead.
 
 Below it are your own voice services; **Add** sets up another one, and the arrows change the order. **Transcription**,
-further down, works the same way: APX first, then your own. Once it is ready APX's voice is first in both, so your
-agents use it unless you move another service above it. The voices are APX's own, made for it: no real person's voice.
+further down, works the same way. The CPU alternative joins without changing the order of services you already
+configured. On Apple silicon the MLX voice is added first initially; later changes preserve your order.
+The MLX voices are APX's own recordings; the CPU voices are synthetic.
 
 ### A voice of your own
 
-To use a recording of your own instead of one of APX's voices, put it in the `voices` folder of APX's home with that
+On Apple silicon, to use a recording of your own instead of one of APX's MLX voices, put it in the `voices` folder of APX's home with that
 voice's name: `es-AR-female.wav`, `es-AR-male.wav`, `es-female.wav`, `es-male.wav`, `en-US-female.wav` or
 `en-US-male.wav`. Add a `.json` with the same name and what the recording says (`{"refText": "…"}`): the voice copies
 it more faithfully. A clean recording of 10 to 30 seconds works best. Use only a voice you have the right to use.
@@ -70,8 +75,8 @@ to another provider.
 - For listening, use an OpenAI-compatible transcription service, a local Whisper server, or whisper.cpp. A speech-only
   provider does not transcribe. Configure whisper.cpp's model through **Hear** if you want local CPU transcription.
 
-On Windows and Linux, install [uv](https://docs.astral.sh/uv/getting-started/installation/) on the core's computer first;
-APX currently downloads uv automatically only on supported Macs. Turn taking runs on the core's computer using CPU
+APX downloads [uv](https://docs.astral.sh/uv/) automatically when the core's computer needs it.
+Turn taking runs on the core's computer using CPU
 models. The first call downloads its Python dependencies and small
 voice-activity and end-of-turn models with uv; it does not download MLX or Qwen speech models. Calls need an available
 microphone and browser audio permission. Audio sent to a remote speech or transcription service is handled by that
@@ -79,7 +84,8 @@ service. Responses are played after each sentence's synthesis completes; provide
 partial transcription is unavailable in service mode. Interruption stops playback and cancels pending requests, but a
 provider may continue processing or billing a request it has already accepted.
 
-Select **APX's voice** instead to use the local Apple silicon option and its voice/accent controls.
+Select **APX's voice** instead to use the local option for the core's platform. The CPU voice supports Spanish
+and English with female/male variants, but not voice cloning or the MLX accent controls.
 
 ## Make a call
 
