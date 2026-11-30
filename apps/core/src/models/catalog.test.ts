@@ -85,6 +85,40 @@ test("the catalog asks each engine for its models, caches them and keeps the las
   }
 });
 
+test("Anthropic discovery keeps resource type model eligible for chat and starter", async () => {
+  const folder = tempDir("apx-catalog-anthropic-");
+  const home = folder.path;
+  const db = openDb(home);
+  try {
+    const catalog = createCatalog({
+      store: createStore(db, createBus()),
+      secrets: createSecrets(home, "file", {}),
+      providers: () => [
+        {
+          id: "anthropic",
+          transport: "anthropic-messages",
+          base_url: "https://api.example.com",
+          key: NO_KEY,
+          models: [],
+        },
+      ],
+      fetchImpl: (async (url: string) => {
+        assert.equal(url, "https://api.example.com/v1/models?limit=100");
+        return Response.json({ data: [{ id: "claude-opus-4-6", display_name: "Claude Opus", type: "model" }] });
+      }) as typeof fetch,
+      home: "/nonexistent",
+      harnessLists: { claude: async () => [], codex: async () => [] },
+    });
+    const engine = (await catalog.list(true)).find((entry) => entry.id === "anthropic");
+    assert.equal(engine?.available, true);
+    assert.deepEqual(engine.models, [{ id: "claude-opus-4-6", name: "Claude Opus", chat: true }]);
+    assert.equal(engine.starter, "claude-opus-4-6");
+  } finally {
+    db.close();
+    await folder.remove();
+  }
+});
+
 test("a signed-in plan's models are asked to the plan with its sign-in, never read from a CLI", async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "apx-catalog-plan-"));
   const db = openDb(home);
@@ -330,6 +364,72 @@ test("discovered BGE M3 and Voyage 4 embeddings stay listed without being offere
     list.filter((m) => m.chat).map((m) => m.id),
     chat,
   );
+});
+
+test("provider modality metadata excludes non-chat models without requiring a recognized name", () => {
+  const list = fromProviderList([
+    { id: "acme/typed", type: "decision" },
+    { id: "acme/render", modalities: { output: ["image"] } },
+    { id: "acme/plain", capabilities: { tools: { supported: false } } },
+    { id: "gpt-6-luna", type: "chat", modalities: { output: ["text"] }, capabilities: { tools: { supported: true } } },
+    { id: "acme/legacy" },
+    { id: "acme/conflicting", architecture: { output_modalities: ["image"] }, modalities: { output: ["text"] } },
+  ]);
+  assert.deepEqual(
+    list.map((m) => [m.id, m.chat]),
+    [
+      ["acme/typed", false],
+      ["acme/render", false],
+      ["acme/plain", false],
+      ["gpt-6-luna", true],
+      ["acme/legacy", true],
+      ["acme/conflicting", false],
+    ],
+  );
+});
+
+test("Zen decision models stay listed but are not offered for agents, without excluding neighboring chat IDs", async () => {
+  const decisions = ["gpt-6-luna-decision", "jev-1.13", "jev-1.13-free", "jev-1.14"];
+  const excluded = decisions.flatMap((id) => [id, `models/${id}`, `acme/${id}`, `${id}:latest`]);
+  const chat = [
+    "gpt-6-luna",
+    "acme/decision-assistant",
+    "jev-1.15",
+    "jev-1.14-chat",
+    "my-jev-1.14",
+    "gpt-6-luna-decision-chat",
+  ];
+  const ids = [...excluded, ...chat];
+  const home = tempDir("apx-catalog-decisions-");
+  const db = openDb(home.path);
+  try {
+    const store = createStore(db, createBus());
+    let online = true;
+    const catalog = createCatalog({
+      store,
+      secrets: createSecrets(home.path, "file", {}),
+      home: home.path,
+      providers: () => [{ id: "zen", transport: "openai-chat", base_url: "http://zen.test", key: NO_KEY, models: [] }],
+      fetchImpl: (async () => {
+        if (!online) throw new Error("offline");
+        return Response.json({ data: ids.map((id) => ({ id })) });
+      }) as typeof fetch,
+      harnessLists: { claude: async () => [], codex: async () => [] },
+      acpList: async () => [],
+    });
+    for (const refresh of [true, false, true]) {
+      const engine = (await catalog.list(refresh)).find((e) => e.id === "zen");
+      assert.deepEqual(
+        engine?.models.map((m) => [m.id, m.chat]),
+        ids.map((id) => [id.replace(/^models\//, ""), chat.includes(id)]),
+      );
+      assert.ok(engine?.starter && chat.includes(engine.starter));
+      online = false;
+    }
+  } finally {
+    db.close();
+    await home.remove();
+  }
 });
 
 test("only models an agent's turn can run on are offered for agents; switched-off ones are left out", () => {
