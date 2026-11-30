@@ -4,18 +4,6 @@ import { cx } from "../cx";
 import { Button } from "./Button";
 import { IconButton } from "./IconButton";
 
-interface LiveBrowserStep {
-  id: string;
-  /** Picture URL. */
-  src: string;
-  /** What the step shows (the page title then). */
-  label: string;
-  selected?: boolean;
-  onSelect: () => void;
-  /** The picture could not load: the step is hidden. */
-  onError?: () => void;
-}
-
 export interface LiveBrowserCardProps {
   /** Page URL shown in the footer. */
   url: string;
@@ -40,10 +28,6 @@ export interface LiveBrowserCardProps {
   onToggleSize?: () => void;
   /** Name of the shrink / enlarge button. */
   toggleLabel?: string;
-  /** Pictures of earlier steps, shown as a row under the large picture. */
-  steps?: LiveBrowserStep[];
-  /** Clicked on the "Live" chip that shows while a step is selected. */
-  onLive?: () => void;
   /** Primary action label ("Open live"). */
   actionLabel?: ReactNode;
   /** Click on the preview area. */
@@ -67,8 +51,6 @@ export function LiveBrowserCard({
   compact = false,
   onToggleSize,
   toggleLabel,
-  steps,
-  onLive,
   actionLabel,
   onOpen,
   onAction,
@@ -151,28 +133,6 @@ export function LiveBrowserCard({
         {action}
         {toggle}
       </div>
-      {!compact && steps && steps.length > 0 && (
-        <div className="apx-livebrowser__strip">
-          {steps.some((s) => s.selected) && onLive && (
-            <button type="button" className="apx-livebrowser__chip" onClick={onLive}>
-              <span className="apx-livebrowser__dot" aria-hidden="true" />
-              {liveLabel}
-            </button>
-          )}
-          {steps.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className={cx("apx-livebrowser__step", s.selected && "is-selected")}
-              aria-label={s.label}
-              aria-pressed={s.selected ?? false}
-              onClick={s.onSelect}
-            >
-              <img src={s.src} alt="" draggable={false} onError={s.onError} />
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

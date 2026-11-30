@@ -23,9 +23,7 @@ const HANDOFF_S = 300;
 const SNAPSHOT_NAME = "browser-snapshot.jpg";
 /** Tab pictures a chat keeps: a model call carries the newest 4 images (providers/llm.ts), older ones are dropped. */
 const SNAPSHOTS_KEPT = 4;
-/** Pictures a browser card shows of what the agent looked at; older ones leave it. */
-const CARD_SHOTS = 8;
-/** Cards remembered for their pictures: one per turn and tab, the oldest forgotten first. */
+/** Cards remembered for their last picture: one per turn and tab, the oldest forgotten first. */
 const CARDS_KEPT = 64;
 /** Messages back a chat's own tab is looked for: past them a new tab opens. */
 const CHAT_TAB_LOOKBACK = 40;
@@ -70,13 +68,13 @@ export function browserTools(
   signIn?: SignIn,
 ): Tool[] {
   type BrowserPart = Extract<Part, { type: "browser" }>;
-  /** Each turn's card per tab, with the pictures the agent took: a card is rewritten whole, they stay on it. */
-  const cards = new Map<string, { part?: BrowserPart; shots: NonNullable<BrowserPart["shots"]> }>();
+  /** Each turn's card per tab, with the last picture the agent took: a card is rewritten whole, it stays on it. */
+  const cards = new Map<string, { part?: BrowserPart; shot?: BrowserPart["shot"] }>();
   const cardOf = (ctx: ToolContext, tab: string) => {
     const key = `${ctx.run.id}:${tab}`;
     let c = cards.get(key);
     if (!c) {
-      c = { shots: [] };
+      c = {};
       cards.set(key, c);
       for (const old of cards.keys()) if (cards.size > CARDS_KEPT) cards.delete(old);
     }
@@ -85,7 +83,7 @@ export function browserTools(
   const show = (ctx: ToolContext, tab: string, part: BrowserPart) => {
     const c = cardOf(ctx, tab);
     c.part = part;
-    ctx.upsertPart((p) => p.type === "browser" && p.tab === tab, c.shots.length ? { ...part, shots: c.shots } : part);
+    ctx.upsertPart((p) => p.type === "browser" && p.tab === tab, c.shot ? { ...part, shot: c.shot } : part);
   };
 
   /** The model looks at the tab itself: the tree alone misses images, charts and slides. */
@@ -109,10 +107,9 @@ export function browserTools(
     ctx.see({ media_id: m.id, mime: m.mime });
     // The owner sees on the tab's card what the agent looked at.
     const c = cardOf(ctx, tab);
-    // The chat keeps only its newest pictures (pruned above): the card shows those still there.
-    c.shots = [...c.shots, { media_id: m.id, title: title.slice(0, 300) }]
-      .filter((shot) => store.media.get(shot.media_id))
-      .slice(-CARD_SHOTS);
+    // The chat keeps only its newest pictures (pruned above): the card shows its last one while it is still there.
+    const last = { media_id: m.id, title: title.slice(0, 300) };
+    c.shot = store.media.get(last.media_id) ? last : undefined;
     if (c.part) show(ctx, tab, c.part);
   };
   const card = async (ctx: ToolContext, tab: string, state: "agent" | "handoff" | "user" | "done", reason?: string) => {

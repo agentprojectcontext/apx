@@ -11,7 +11,8 @@ import { useData } from "../../data/state.ts";
 import { useT } from "../../i18n/index.ts";
 import { go, useNav } from "../../shell/nav.ts";
 import { shownShot } from "./chromeCard.ts";
-import { useLiveFrame, useMediaUrls } from "./useLiveFrame.ts";
+import { useLiveFrame } from "./useLiveFrame.ts";
+import { useMediaUrl } from "./useMediaUrl.ts";
 
 const REFRESH_MS = 2000;
 
@@ -102,23 +103,17 @@ export function BrowserPart({
   );
 }
 
-/** A tab in the owner's Chrome: its picture while the agent works, the pictures it looked at under it. */
+/** A tab in the owner's Chrome: its picture while the agent works, the last page it looked at once it is done. */
 function ChromeCard({ part, name, ended }: { part: Extract<Part, { type: "browser" }>; name: string; ended: boolean }) {
   const t = useT();
   const [ref, inView] = useInView<HTMLDivElement>();
   const [large, setLarge] = useState<boolean>();
-  const [picked, setPicked] = useState<string>();
-  const [broken, setBroken] = useState<string[]>([]);
   const working = part.state !== "done" && !ended;
   const compact = !(large ?? working);
   const frame = useLiveFrame(part.tab, inView && working, ref);
-  const shots = (part.shots ?? []).filter((s) => !broken.includes(s.media_id));
-  const urls = useMediaUrls(shots.map((s) => s.media_id));
-  const shown = shots.filter((s) => urls[s.media_id]);
-  const selected = shown.find((s) => s.media_id === picked);
-  const last = shown[shown.length - 1];
-  const shot = shownShot({ picked: selected, last, live: frame != null, working });
-  const src = shot ? urls[shot.media_id] : frame;
+  const lastUrl = useMediaUrl(part.shot?.media_id);
+  const shot = shownShot({ last: lastUrl ? part.shot : undefined, live: frame != null, working });
+  const src = shot ? lastUrl : frame;
   const host = hostPath(part.url);
   const title = shot?.title || part.title || host || t("browser.browsing");
   const status = working && host ? t("browser.chromeBrowsing", { name, host }) : t("browser.chromeComputer");
@@ -130,7 +125,7 @@ function ChromeCard({ part, name, ended }: { part: Extract<Part, { type: "browse
         status={status}
         thumbnail={src}
         pending={!src}
-        live={working && !selected && frame != null}
+        live={working && frame != null}
         liveLabel={t("browser.live")}
         actionLabel={t("browser.openChrome")}
         onAction={() => void browserShow(part.tab)}
@@ -139,15 +134,6 @@ function ChromeCard({ part, name, ended }: { part: Extract<Part, { type: "browse
         compact={compact}
         toggleLabel={compact ? t("browser.enlarge") : t("browser.shrink")}
         onToggleSize={() => setLarge(compact)}
-        onLive={() => setPicked(undefined)}
-        steps={shown.map((s) => ({
-          id: s.media_id,
-          src: urls[s.media_id] ?? "",
-          label: s.title || host,
-          selected: s.media_id === picked,
-          onSelect: () => setPicked(s.media_id === picked ? undefined : s.media_id),
-          onError: () => setBroken((b) => [...b, s.media_id]),
-        }))}
       />
     </div>
   );

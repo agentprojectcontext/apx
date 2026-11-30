@@ -325,7 +325,7 @@ test("a chat keeps only its newest few tab pictures on disk", async () => {
   assert.equal(files().length, before + 4, "the older pictures' files are gone too");
 });
 
-test("a tab's card keeps the pictures the agent looked at that still exist, and a later update does not lose them", async () => {
+test("a tab's card keeps only the last picture the agent looked at, and a later update does not lose it", async () => {
   const thread = (await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" })).id;
   await env.client.call("threads.send", { thread, text: "card shots" });
   await env.settle(thread);
@@ -335,12 +335,14 @@ test("a tab's card keeps the pictures the agent looked at that still exist, and 
   assert.equal(cards.length, 1, "one card per tab, rewritten in place");
   const card = cards[0];
   assert.ok(card?.type === "browser");
-  // Six pictures were taken; the chat keeps its newest 4, and the card shows only those.
-  assert.equal(card.shots?.length, 4);
-  for (const s of card.shots ?? []) {
-    assert.ok(env.core.store.media.get(s.media_id), "the card never points at a deleted picture");
-    assert.equal(s.title, "Example");
-  }
+  const lastShot = (llm.calls.at(-1)?.messages ?? [])
+    .flatMap((m) => (m.role === "user" ? (m.images ?? []) : []))
+    .at(-1);
+  // Six pictures were taken, then a click rewrote the card: it still carries the last picture, and that file exists.
+  assert.ok(card.shot, "the card keeps a picture");
+  assert.ok(env.core.store.media.get(card.shot.media_id), "the card never points at a deleted picture");
+  assert.equal(card.shot.media_id, lastShot?.media_id, "it is the last one the agent looked at");
+  assert.equal(card.shot.title, "Example");
 });
 
 test("a picture that cannot be kept leaves browser_snapshot with the page's tree", async () => {
