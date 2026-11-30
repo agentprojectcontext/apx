@@ -83,8 +83,11 @@ the emission method. The owner CLI uses normal authenticated protocol access; no
 the extension. There is no public webhook, anonymous emission method or new transport exemption.
 
 Turning the extension off disables its notice configuration and cancels pending receipts atomically. Turning it
-back on alone does not resume notices. Updating/changing its files invalidates the approved generation; the owner
-must configure notices again. Editing notice settings cancels old pending delivery and invalidates in-flight results.
+back on alone does not resume notices. An update keeps notices on when it comes from the same source (or is an
+official update of an official extension) and still declares events: the saved configuration and its pending
+receipts move to the new generation, keeping the revision so the source session and acknowledgments carry over. They
+are told only once the new version is on. An update from another source, or files changed on disk, needs
+configuration again ([D-292](DECISIONS.md#d-292)). Editing notice settings cancels old pending delivery and invalidates in-flight results.
 No such cancellation retracts a run that was already admitted. Disabling notice settings interrupts its active MCP
 poll; that may also interrupt a simultaneous manual call to that same server. Shutdown waits for monitor teardown
 before closing storage.
@@ -95,7 +98,8 @@ pending receipts are never evicted by that compaction and expire after seven day
 while the bounded window is full, then recovers capacity when terminal history ages out. A replay outside the
 24-hour terminal deduplication window can become a new receipt; sources should acknowledge and remove delivered
 outbox entries, not replay their entire history forever. Quiet receipts from one extension cannot starve another.
-Errors are sanitized and exposed by `extensions.events_get`. Changing extension credentials also revokes opt-in.
+Errors are sanitized and exposed by `extensions.events_get`. Changing extension options or credentials keeps opt-in, starts a new revision and cancels pending receipts, so
+nothing observed with the old account or options is told ([D-292](DECISIONS.md#d-292)).
 
 ## Current limits
 
