@@ -1,0 +1,46 @@
+name: Portable voice runtime smoke
+
+on:
+  push:
+    branches: [chore/portable-voice-runtime-smoke]
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Voice runtime (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Prepare the exact candidate (parent of workflow commit)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $qa = Join-Path $env:RUNNER_TEMP 'voice-qa'
+          New-Item -ItemType Directory $qa | Out-Null
+          Copy-Item .github/voice-qa/* $qa
+          $candidate = git rev-parse 'HEAD^'
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate SHA not found' }
+          git checkout --detach $candidate
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate checkout failed' }
+          "VOICE_QA_SHA=$candidate" >> $env:GITHUB_ENV
+          "VOICE_QA_DIR=$qa" >> $env:GITHUB_ENV
+      - uses: ./.github/actions/setup
+      - name: Synthesize, transcribe, restart and close workers
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((node -p 'process.arch') -ne 'x64') { throw 'Expected a native x64 runtime' }
+          $wav = Join-Path $env:VOICE_QA_DIR 'known-en.wav'
+          [IO.File]::WriteAllBytes($wav, [Convert]::FromBase64String((Get-Content -Raw "$wav.b64")))
+          node (Join-Path $env:VOICE_QA_DIR 'voice-qa.mjs') $env:VOICE_QA_SHA manual $wav cpu .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
