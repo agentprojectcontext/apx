@@ -6985,6 +6985,7 @@ patterns (a script is read whole by the judge, as a command is).
 
 Docs impact: updated concepts/autonomy and office/browser in English and Spanish, and SUPER_AGENT_POWERS.md.
 
+<a id="d-295"></a>
 ## D-295 — 2026-11-30 — The agent on a task delivers it; a brief says what, not how or who
 
 *Builds on [D-208](#d-208), [D-202](#d-202) and [D-271](#d-271).*
