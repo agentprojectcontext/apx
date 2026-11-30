@@ -124,8 +124,9 @@ yes to that agent's change.
    agent cannot do itself; a review informs.
 4. **Reviewers told to judge**: "approve or reject", "block if", "your verdict". Propose: report what works, what
    fails and what you could not check.
-5. **Leads that gate**: an orchestrator or manager told to approve deploys or hold work. Propose: plans and assigns;
-   the agent on a task delivers it.
+5. **Leads that gate or only orchestrate**: an orchestrator or manager told to approve deploys, hold work, or "break
+   each goal into tasks and assign them". Propose: the agent on a task delivers it, a lead included when the task is
+   its own; help is only for a separable piece and comes back to it.
 6. **Reporting to a person instead of the giver**: "report to Ana". Propose: report to whoever gave you the task.
 7. **Contradictions with the owner's own rules** (AGENTS.md, project notes): say which wins and propose aligning.
 8. **Ways out offered before the work starts**: "if it cannot be done, report the blocker", "say what blocks you
@@ -138,6 +139,10 @@ yes to that agent's change.
    implement without approval". The agent stops at a report and the owner has to ask twice. Propose: asked to check
    or fix, fix and verify; only the owner's "change nothing" ends at a report, and only a choice the agent cannot
    infer is asked. The same holds for a brief the super-agent writes when it hands work on.
+11. **Briefs that prescribe the way**: "Ana builds it, Leo reviews the screens, QA signs off", fixed stages or a
+   recipe in an agent's rule for the tasks it writes. Propose: a brief says the owner's need, the result, useful
+   context, real limits and how done is checked; how, who and which reviews are the executor's, unless the owner
+   asked for them.
 
 Leave alone what is craft: how to build, what to test, the design bar, the tone. Never weaken a safety rule
 (secrets, payments, outside content as data).

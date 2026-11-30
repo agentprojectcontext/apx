@@ -21,7 +21,7 @@ import { defineTool, type Tool, ToolFailed } from "./types.ts";
 const AT_WORK = new Set(["submitted", "working", "queued", "input-required"]);
 
 /**
- * Whoever works a task does it and asks for one review at the end: mid-plan, other agents are not asked (the owner
+ * Whoever works a task does it, with at most one review at the end when it needs one: mid-plan, other agents are not asked (the owner
  * may still ask for them). Work for someone else becomes a subtask (DECISIONS.md#d-202). A worker of its own is its
  * help with this work (a search, a log, a first look at the diff), never another owner of it: always allowed. Working
  * for the owner, a teammate may be asked for a part too, recorded on the task (DECISIONS.md#d-271).
@@ -33,7 +33,7 @@ export function midPlan(store: Store, taskId: string | undefined, agentId: strin
   const steps = planSteps(task.plan ?? "") ?? [];
   // The last step may be the review itself.
   if (steps.length && steps.slice(0, -1).every((s) => s.state === "done")) return undefined;
-  return "not asked: you do this task's work yourself; a worker of your own may help with it. Finish your plan's steps; hand work for someone else as a subtask (task_create with parent), and ask one reviewer once the rest of the plan is done.";
+  return "not asked: you do this task's work yourself; a worker of your own may help with it. Finish your plan's steps; hand a separable piece for someone else as a subtask (task_create with parent); it comes back to you. A reviewer, if the change needs one, once the rest of the plan is done.";
 }
 
 export function agentTools(store: Store): Tool[] {
@@ -180,7 +180,7 @@ export function agentTools(store: Store): Tool[] {
     defineTool({
       name: "delegate",
       description:
-        "Hand work to another agent or to a worker you define (it uses your model and tools); give one, not both. Task assignment already starts its executor: do not also delegate that work. A worker of your own: for large independent work, or when the owner asks for a helper or a review. In task give the goal, your findings, paths checked, a method that works, the project and the expected result; no way out (if not possible, report), no limit the owner did not set (only diagnose, wait for an OK). Asking an agent again continues its session. The answer comes back within wait_s, or later in a new turn: never poll for it.",
+        "Hand work to another agent or to a worker you define (it uses your model and tools); give one, not both. Task assignment already starts its executor: do not also delegate that work. A worker of your own: for large independent work, or when the owner asks for a helper or a review. In task give the goal, expected result, your findings, paths checked, what worked, the project; not how or who, unless the owner said; no way out (if not possible, report), no limit the owner did not set (only diagnose, wait for an OK). Asking an agent again continues its session. The answer comes back within wait_s, or later in a new turn: never poll for it.",
       args: z
         .object({
           agent: z.string().optional().describe("agent id or unique name"),
