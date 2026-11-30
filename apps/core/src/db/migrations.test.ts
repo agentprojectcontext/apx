@@ -743,6 +743,8 @@ test("messages written before the word index carried chats keep their chat, run 
     const parts = JSON.stringify([{ type: "text", text: "landing page" }]);
     message.run("m1", 1, '{"kind":"user"}', parts, null, "2026-10-01T10:00:01Z");
     message.run("m2", 2, '{"kind":"agent","id":"superagent"}', parts, "r1", "2026-10-01T10:00:02Z");
+    // An author an old import stored as plain text is no owner's, and must not stop the upgrade.
+    message.run("m3", 3, "imported", parts, null, "2026-10-01T10:00:03Z");
   });
   try {
     const rows = db
@@ -751,7 +753,7 @@ test("messages written before the word index carried chats keep their chat, run 
       )
       .all()
       .map((r) => `${r.id} ${r.thread_id} ${r.run_id} ${r.owner}`);
-    assert.deepEqual(rows, ["m1 th_a null 1", "m2 th_a r1 0"]);
+    assert.deepEqual(rows, ["m1 th_a null 1", "m2 th_a r1 0", "m3 th_a null 0"]);
   } finally {
     db.close();
     cleanup();

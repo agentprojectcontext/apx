@@ -1578,17 +1578,17 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE messages_n ADD COLUMN thread_id TEXT NOT NULL DEFAULT '';
   ALTER TABLE messages_n ADD COLUMN run_id TEXT;
   ALTER TABLE messages_n ADD COLUMN owner INTEGER NOT NULL DEFAULT 0;
-  UPDATE messages_n SET thread_id = m.thread_id, run_id = m.run_id, owner = json_extract(m.author, '$.kind') IS 'user'
+  UPDATE messages_n SET thread_id = m.thread_id, run_id = m.run_id, owner = (CASE WHEN json_valid(m.author) THEN json_extract(m.author, '$.kind') END IS 'user')
     FROM messages m WHERE m.id = messages_n.id;
   DROP TRIGGER messages_fts_ai;
   CREATE TRIGGER messages_fts_ai AFTER INSERT ON messages BEGIN
     INSERT INTO messages_n(id, thread_id, run_id, owner)
-      VALUES (new.id, new.thread_id, new.run_id, json_extract(new.author, '$.kind') IS 'user');
+      VALUES (new.id, new.thread_id, new.run_id, (CASE WHEN json_valid(new.author) THEN json_extract(new.author, '$.kind') END IS 'user'));
     INSERT INTO messages_fts(rowid, text) VALUES (last_insert_rowid(), (SELECT group_concat(json_extract(p.value, '$.text'), ' ')
       FROM json_each(new.parts) p WHERE json_extract(p.value, '$.type') = 'text'));
   END;
   CREATE TRIGGER messages_n_moved AFTER UPDATE OF thread_id, author ON messages BEGIN
-    UPDATE messages_n SET thread_id = new.thread_id, owner = json_extract(new.author, '$.kind') IS 'user'
+    UPDATE messages_n SET thread_id = new.thread_id, owner = (CASE WHEN json_valid(new.author) THEN json_extract(new.author, '$.kind') END IS 'user')
       WHERE id = new.id;
   END;
   `,
