@@ -7021,3 +7021,26 @@ verdict stopped work that its owner should have fixed and delivered.
 
 Rejected: forbidding delegation outright (independent research in parallel is a real gain), and blocking every
 reassignment (the owner's own words and the review path still move a task).
+
+<a id="d-296"></a>
+## D-296 — 2026-11-30 — An artifact gets its own icon through a launcher, not an app shim
+
+Claude desktop gives an artifact a real `.app` with a native app shim, connected through a patched Electron
+(`app.startAppShimServer`), so its window gets its own Dock tile. Stock Electron has no such API. The owner wanted an
+icon of its own for an app, widget or web page, outside APX.
+
+- APX writes a launcher that opens `apx://app/<id>`: on macOS a `.app` with a shell launcher in `~/Applications/APX
+  Apps` (`LSUIElement`, its own ICNS); on Windows a `.lnk` on the desktop and in Start with an `.ico`; on Linux a
+  `.desktop` entry. The window shows the artifact's icon on Windows and Linux; on macOS it sits under APX's Dock icon.
+- The desktop process writes it, because the entry lives on the desktop's machine, which can differ from the core's.
+  No protocol method: no core state changes. The panel draws the face (first letter or emoji on a rounded square) from
+  design tokens.
+- A name never matches an installed app (`Safari` becomes `Safari (APX)`; a taken one gets ` 2`). Only files APX made
+  in its own folders are removed.
+- Started from the link, APX shows only the artifact's window.
+
+Rejected: patching Electron for app shims (a fork to carry for one Dock tile); a stay-open AppleScript applet to fake a
+Dock tile (focus jumps between two apps); adding to the Dock by editing `com.apple.dock` (rewrites the owner's Dock and
+restarts it).
+
+Docs impact: updated office/artifacts in English and Spanish.

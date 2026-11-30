@@ -11,6 +11,8 @@ export function createArtifactWindows(opts: {
   links: (wc: WebContents) => void;
   /** The panel hears when one opens or closes, so it shows a note where the app was. */
   changed: (id: string, open: boolean) => void;
+  /** The artifact's own icon for its window (Windows, Linux), when it has one. */
+  icon?: (id: string) => string | undefined;
 }) {
   const open = new Map<string, BrowserWindow>();
   return {
@@ -22,7 +24,9 @@ export function createArtifactWindows(opts: {
         cur.focus();
         return;
       }
+      const icon = opts.icon?.(id);
       const win = new BrowserWindow({
+        ...(icon ? { icon } : {}),
         width: 1200,
         height: 820,
         minWidth: 360,
