@@ -619,6 +619,24 @@ source.
 
 **Where:** `scripts/check-native-modules.ts`; tests in `scripts/check-native-modules.test.ts`.
 
+<a id="store-page-cache"></a>
+### The store read nearly every page from the disk
+
+The core opened the store with SQLite's default page cache, 2 MiB, over a file of more than 2 GB. Each read the
+panel, the phone, a turn or a chat search made fetched almost all of its pages again from the operating system, and
+on a machine short of memory that meant the disk: a 30-second sample of a busy core spent 8.8 s in `pread`. An hour of
+reads recorded on a copy of that store (30 turns, 45 chat searches, 120 chat-list reloads from the phone, 60
+process-panel opens; 1,110 statements) missed the page cache 438,000 times at 2 MiB, 168,000 at 8 MiB, 35,000 at
+32 MiB, 25,000 at 64 MiB and 17,600 at 128 MiB or more, which is every page that hour touches once. The process
+footprint was 13 MiB at 2 MiB and about 105 MiB at both 32 and 64 MiB.
+
+**Rule:** the store keeps 64 MiB of pages in memory (`PRAGMA cache_size = -65536` in `openDb`), about one hour's
+working set. A bigger cache barely reads less; a smaller store never fills it. The cache only fills with pages that
+were read, so a new install's memory does not change. Memory-mapped reads (`mmap_size`) were not measured: the
+platform `sqlite3` used for the replay ignored the setting.
+
+**Where:** `db/db.ts` (`openDb`, `STORE_CACHE_KIB`); test in `db/db.test.ts`.
+
 <a id="retention-beat-freeze"></a>
 ### The core froze for minutes in store retention's beat
 

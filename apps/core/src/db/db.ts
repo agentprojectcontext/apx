@@ -8,6 +8,9 @@ import { MIGRATIONS } from "./migrations.ts";
 
 export type Db = DatabaseSync;
 
+/** SQLite's page cache for the store, in KiB (its default is 2 MiB). */
+const STORE_CACHE_KIB = 65_536;
+
 export function openDb(home: string, env: NodeJS.ProcessEnv = process.env): Db {
   const at = path.resolve(home);
   if (env.NODE_TEST_CONTEXT && (at === defaultHome() || at === legacyHome())) {
@@ -16,9 +19,10 @@ export function openDb(home: string, env: NodeJS.ProcessEnv = process.env): Db {
   const db = new DatabaseSync(path.join(home, "apx.db"));
   // A new store hands freed pages back to the disk bit by bit; an older one needs one rebuild first (storeRebuild).
   // Commits reach the disk at checkpoints, not each with an fsync on the event loop (DECISIONS.md#d-251).
+  // Reads run on the event loop: an hour's working set stays in memory, not on disk (HISTORY.md#store-page-cache).
   try {
     db.exec(
-      "PRAGMA auto_vacuum = INCREMENTAL; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;",
+      `PRAGMA auto_vacuum = INCREMENTAL; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA cache_size = -${STORE_CACHE_KIB};`,
     );
     migrate(db, home);
     return db;

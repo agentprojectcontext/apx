@@ -16,3 +16,15 @@ test("the store opens with a write-ahead log whose commits are synced at checkpo
     db.close();
   }
 });
+
+// See HISTORY.md#store-page-cache: with SQLite's 2 MiB default nearly every read of a large store went to the disk.
+test("the store keeps 64 MiB of pages in memory", async () => {
+  await using home = tempDir("apx-db-cache-");
+  const db = openDb(home.path);
+  try {
+    // A negative cache_size is KiB, not pages.
+    assert.equal(Object.values(db.prepare("PRAGMA cache_size").get() ?? {})[0], -64 * 1024);
+  } finally {
+    db.close();
+  }
+});
