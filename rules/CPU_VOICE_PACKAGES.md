@@ -57,7 +57,9 @@ separate locks for macOS arm64/x64, glibc Linux arm64/x64 and Windows x64. Revie
 then install each reachable profile from a clean environment and verify reuse. Resolution failure is reported,
 not replaced by an unpinned runtime fallback. The generator does not update Python's download table.
 
-Windows ARM64 is not covered by these CPU locks: CTranslate2 4.6.0 has no `win_arm64` wheel, and the pinned
+Windows x64 uses CTranslate2 4.7.1: its Windows loader no longer imports `pkg_resources`, which the locked
+setuptools no longer provides. Other platforms keep 4.6.0 so merged Linux locks retain the glibc 2.17 wheels.
+Windows ARM64 is not covered by these CPU locks: the Windows CTranslate2 release has no `win_arm64` wheel, and the pinned
 CPython 3.12.12 standalone table has no native Windows ARM64 build. eSpeak's own ARM64 wheel does not solve
 those two missing prerequisites. Configured remote speech services remain available; using APX's x64 core under
 Windows emulation is a possible alternative, not a verified native ARM64 runtime. Linux musl is not covered by

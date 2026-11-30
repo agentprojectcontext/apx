@@ -8,7 +8,8 @@
 #   "huggingface_hub>=0.26",
 #   "transformers>=5.0.0rc1",
 #   "faster-whisper==1.2.1",
-#   "ctranslate2==4.6.0",
+#   "ctranslate2==4.6.0; sys_platform != 'win32'",
+#   "ctranslate2==4.7.1; sys_platform == 'win32'",
 #   "espeakng-loader==0.2.4",
 # ]
 # ///
