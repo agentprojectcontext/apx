@@ -286,7 +286,11 @@ export function agentTools(store: Store): Tool[] {
 }
 
 /** Working for the owner, a session of another of the owner's chats, by its id, when this agent may read it. */
-function readableSession(store: Store, ctx: { agent: AgentRecord; thread: Thread }, id: string): Thread | undefined {
+export function readableSession(
+  store: Store,
+  ctx: { agent: AgentRecord; thread: Thread },
+  id: string,
+): Thread | undefined {
   const sub = store.threads.get(id);
   if (!sub?.parent_id || sub.id === ctx.thread.id || !worksForOwner(store, ctx.thread)) return undefined;
   return canReadChat(store, ctx.agent, sub) ? sub : undefined;

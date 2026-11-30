@@ -258,6 +258,11 @@ approves each start on a card even in Auto; only Total or the agent's own rule f
 Plan mode refuses it. *Amended by [D-266](#d-266) (2026-11-23): `untrusted`, so Auto starts it without a card unless
 outside content is in the turn; Manual still asks.* Inside the session, the engine's commands and edits follow the same policy as any session's.
 
+Amended 2026-11-30: `continue_session` (same file) sends a later message to an engine session the chat opened (by its
+id or name from `list_sessions`), so it keeps its conversation and folder instead of a new session starting from nothing.
+It is offered only once the chat has opened one, passes the same policy as `start_session` (D-266) and is a caller's
+tool like it (`SESSION_TOOLS`). `apx chat` stays refused inside an agent's command: it speaks as the owner.
+
 <a id="d-024"></a>
 ## D-024 — 2026-10-02 — v2 lives in ~/.apx/v2, beside v1's files
 v2 will be "APX" in the same folder v1 uses, so its state moved from `~/.apx2` to `~/.apx/v2`: one product folder,

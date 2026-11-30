@@ -121,6 +121,7 @@ export const SPANISH_TITLES: Record<string, (a: Args) => string> = {
   workflow: (a) =>
     a.resume ? `Retomó el flujo de trabajo ${str(a.resume)}` : `Lanzó el flujo de trabajo ${str(a.name ?? "")}`,
   stop_session: (a) => `Detuvo la sesión ${str(a.session)}`,
+  continue_session: (a) => `Siguió la sesión ${str(a.session)}`,
   browser_open: (a) => `Abrió ${host(a.url)}`,
   browser_snapshot: () => "Leyó la página",
   browser_evaluate: () => "Ejecutó JavaScript en el navegador",
