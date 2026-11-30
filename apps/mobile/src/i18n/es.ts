@@ -113,8 +113,7 @@ export const es: Record<Key, string> = {
   documentTooLarge: "Este documento es demasiado grande para mostrarlo.",
   documentLoading: "Abriendo documento…",
   documentUnavailable: "No se pudo abrir este documento",
-  documentUnavailableBody:
-    "Puede que se haya eliminado, sea demasiado grande o ya no esté disponible. Probá de nuevo cuando tengas conexión.",
+  documentUnavailableBody: "Probá abrirlo de nuevo en un momento.",
   documentEmpty: "Este documento está vacío",
   documentEmptyBody: "No hay texto para mostrar.",
   retry: "Reintentar",

@@ -200,6 +200,9 @@ test.each(["en", "es"] as const)(
   "empty, permanent and temporary error states use %s wording and appropriate actions",
   async (language) => {
     const translate = translator(language);
+    expect(translate("documentUnavailableBody")).toBe(
+      language === "en" ? "Try opening it again in a moment." : "Probá abrirlo de nuevo en un momento.",
+    );
     jest.mocked(t).mockImplementation(translate);
     const read = jest
       .fn()

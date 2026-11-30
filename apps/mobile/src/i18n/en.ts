@@ -111,8 +111,7 @@ export const en = {
   documentTooLarge: "This document is too large to preview.",
   documentLoading: "Opening document…",
   documentUnavailable: "Could not open this document",
-  documentUnavailableBody:
-    "It may have been removed, be too large, or no longer be accessible. Try again when connected.",
+  documentUnavailableBody: "Try opening it again in a moment.",
   documentEmpty: "This document is empty",
   documentEmptyBody: "There is no text to show.",
   retry: "Retry",
