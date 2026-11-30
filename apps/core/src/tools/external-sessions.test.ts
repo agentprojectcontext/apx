@@ -27,10 +27,13 @@ const harness = (id: "claude" | "codex"): Harness => ({
   },
 });
 let args: Record<string, unknown> = {};
+let continued: Record<string, unknown> = {};
 const llm = scriptedLlm((req, { said, afterTool }) =>
   said === "start it" && !afterTool
     ? callTool("session", "start_session", args)
-    : say(String(req.messages.at(-1)?.content)),
+    : said === "continue it" && !afterTool
+      ? callTool("again", "continue_session", continued)
+      : say(String(req.messages.at(-1)?.content)),
 );
 let env: Awaited<ReturnType<typeof startCore>>;
 const repo = tempDir("apx-external-");
@@ -280,4 +283,32 @@ test("the protocol rejects a model on an ordinary chat or one from another exter
     }),
     /external engine/,
   );
+});
+
+test("continue_session sends to the external chat this chat opened, never a new one; others are refused", async () => {
+  const { caller, result } = await start({ task: "first step" });
+  const started = JSON.parse(result) as { thread: string };
+  await env.settle(started.thread);
+  const chats = () => env.core.store.threads.list({ include_subthreads: true, engine: "claude", limit: null }).length;
+  const count = chats();
+  const runs = () => seen.filter((io) => io.thread.id === started.thread).length;
+  const asked = new Set<string>();
+  const ask = async (session: string) => {
+    continued = { session, task: "second step" };
+    await env.client.call("threads.send", { thread: caller.id, text: "continue it" });
+    const done = await env.settle(caller.id);
+    const step = done.runs
+      .flatMap((r) => env.core.store.runs.steps(r.id).map((st) => ({ ...st, key: `${r.id}:${st.call_id}` })))
+      .find((st) => st.tool === "continue_session" && !asked.has(st.key));
+    if (step) asked.add(step.key);
+    return step?.result ?? "";
+  };
+  const again = JSON.parse(await ask(started.thread)) as { thread: string };
+  await env.settle(started.thread);
+  assert.equal(again.thread, started.thread, "the same chat, with its conversation");
+  assert.equal(runs(), 2);
+  assert.equal(chats(), count, "no new external chat");
+  assert.match(String(seen.filter((io) => io.thread.id === started.thread).at(-1)?.input.content), /second step/);
+  assert.match(await ask("th_missing"), /no session/);
+  assert.equal(chats(), count);
 });

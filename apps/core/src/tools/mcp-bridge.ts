@@ -39,7 +39,7 @@ const OWN_GROUPS: Record<string, string[]> = {
   "Settings and team": ["apx_settings", "apx_flow", "agent_set", "agent_limits", "grant_tool", "voice_replies"],
   "Owner and attention": ["notify_owner", "attention_hours", "suggest_connection", "commitment_settle"],
   "Tasks and memory": ["task_tidy", "forget"],
-  "Coding sessions": ["list_sessions", "start_session", "stop_session"],
+  "Coding sessions": ["list_sessions", "start_session", "continue_session", "stop_session"],
   "Many agents at once, by a plan": ["workflow"],
   "Documents and widgets": ["open_document", "show_widget", "edit_widget", "read_widget"],
   Media: ["make_image", "video_transcript"],
