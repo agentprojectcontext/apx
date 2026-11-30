@@ -2,7 +2,21 @@ import os
 import unittest
 from unittest.mock import Mock, patch
 
-from parent_watch import parent_alive
+from parent_watch import follow_core, parent_alive
+
+
+class ParentShutdown(unittest.IsolatedAsyncioTestCase):
+    async def test_worker_exits_even_when_the_dead_cores_stdout_pipe_is_closed(self):
+        with (
+            patch.dict(os.environ, {"VOICE_PARENT_PID": "42"}),
+            patch("parent_watch.asyncio.sleep"),
+            patch("parent_watch.parent_alive", return_value=False),
+            patch("builtins.print", side_effect=BrokenPipeError),
+            patch("parent_watch.os._exit", side_effect=SystemExit(0)) as leave,
+        ):
+            with self.assertRaises(SystemExit):
+                await follow_core()
+        leave.assert_called_once_with(0)
 
 
 class ParentWatch(unittest.TestCase):

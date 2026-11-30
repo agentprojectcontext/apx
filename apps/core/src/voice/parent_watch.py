@@ -37,5 +37,8 @@ async def follow_core():
     while pid:
         await asyncio.sleep(2)
         if not parent_alive(pid):
-            print("[voice] the core is gone, stopping", flush=True)
-            os._exit(0)
+            # The dead core owned the read end of stdout.
+            try:
+                print("[voice] the core is gone, stopping", flush=True)
+            finally:
+                os._exit(0)
