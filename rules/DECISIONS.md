@@ -6984,3 +6984,29 @@ Rejected: keeping the shared profile's card (the case the owner hits every time)
 patterns (a script is read whole by the judge, as a command is).
 
 Docs impact: updated concepts/autonomy and office/browser in English and Spanish, and SUPER_AGENT_POWERS.md.
+
+<a id="d-295"></a>
+## D-295 — 2026-11-30 — The agent on a task delivers it; a brief says what, not how or who
+
+*Builds on [D-208](#d-208), [D-202](#d-202) and [D-271](#d-271).*
+
+Orchestrators told to "break each goal into tasks and assign them" passed whole tasks on and only coordinated, briefs
+written by agents fixed roles, stages and reviews the owner never asked for, and a QA "Blocked" or a reviewer's
+verdict stopped work that its owner should have fixed and delivered.
+
+- The agent on an open task does its work, a lead included: implement, test, fix and deliver it. `task_update` refuses
+  to move the assignee to another agent when the caller is the assignee, unless the owner wrote the task, the owner's
+  own words are in the turn, or it is the review path (`status: review` and the reviewer's return).
+- Help is only for an atomic, separable piece (a worker of its own, a subtask, a teammate on the task); it comes back
+  to the owner of the task.
+- A brief (`task_create`, `delegate`) says the owner's need, the result, useful context, real limits and how done is
+  checked. How, who does which part, stages and reviews are the executor's unless the owner asked for them; the task
+  block reads a brief's method or split of roles as the creator's suggestion.
+- No review is required: one at the end only when the change needs a check the agent cannot do itself. Teammates,
+  reviewers and QA bring findings and evidence, never permission or a stop. A failing check, a permission card and the
+  owner's approval still hold.
+- The apx-agents skill flags leads that only orchestrate and briefs that prescribe the way; the product-team example
+  follows the rule.
+
+Rejected: forbidding delegation outright (independent research in parallel is a real gain), and blocking every
+reassignment (the owner's own words and the review path still move a task).

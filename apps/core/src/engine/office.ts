@@ -133,10 +133,18 @@ export function taskBlock(
       ? ""
       : "This task has no goal yet: before working on it, set one with task_update goal, from the owner's words.";
   const asked = t.asked?.length ? `The owner's own words about it, oldest first:\n${askedText(store, t.asked)}` : "";
-  const brief =
+  const writer = asWritten(store, t).created_by;
+  const brief = [
     asked && t.created_by !== "owner"
       ? `The brief is ${creator}'s reading of those words. Where it asks for more or less than the owner said (a limit they never set, as only diagnosing) or goes against them, follow the owner and say so on the task; when you cannot tell, ask the owner before building on it.`
-      : "";
+      : "",
+    // A creator says what to solve; how is the executor's (DECISIONS.md#d-295).
+    writer !== "owner" && !parent
+      ? `A method, a split of roles, stages or reviews the brief sets are ${name(writer)}'s suggestion unless the owner's own words ask for them: what to reach is the goal; how you get there is yours.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
   const others = store.threads
     .byTask(t.id)
     .filter((c) => c.id !== thread.id)
@@ -172,11 +180,11 @@ export function taskBlock(
     ...head,
     others.length ? `Worked on before by: ${[...new Set(others)].join(", ")}. ${lookup}` : "",
     "This is your chat for this task; what you say here stays here. Progress goes in the plan, never in comments. Comment on the task with task_comment only when the whole plan is done or to ask someone (@owner for a decision or a change of direction, a teammate), in short Markdown lines.",
-    "Before working, keep its plan with the plan tool: the steps that reach the goal, as a checklist (- [x] done, - [~] doing, - [ ] next). Your first plan moves the task to doing. Mark steps as you go in the same response as the call that starts the next step, never in a call of its own, and rewrite the plan when the way changes: it is what the next turn reads, whatever this chat forgets. When the way stops leading to the goal, change the plan and try another; tell the owner only what only they can give or decide. Ask for one review when a whole change is done, not one for each part.",
+    "Before working, keep its plan with the plan tool: the steps that reach the goal, as a checklist (- [x] done, - [~] doing, - [ ] next). Your first plan moves the task to doing. Mark steps as you go in the same response as the call that starts the next step, never in a call of its own, and rewrite the plan when the way changes: it is what the next turn reads, whatever this chat forgets. When the way stops leading to the goal, change the plan and try another; tell the owner only what only they can give or decide. No review is required: ask for one only when the change needs a check you cannot do yourself, once the whole change is done.",
     "When it is done, close it with task_close, with no plan or status update first (closing marks the step you were on done): the answer of the turn that closes it is posted as your report to whoever created the task. Put it in review with task_update only when it must be checked before it is done: the owner checks it unless you name a reviewer agent.",
     "Use ask_owner for a blocking question or action in this task: the core tracks the card's wait and its answer. Do not also set awaits_owner for that card. task_update awaits_owner=true is a separate manual blocker; a card's answer cannot clear it. A partial answer needs another question, not a completed task.",
-    "Do the work yourself. Mention @owner in a task_comment or in your answer when you need the owner; an @teammate in a task_comment asks them on the task, and the answer comes back to you.",
-    "You own this task until it is delivered (DECISIONS.md#d-208). Publishing or deploying it, when it asks for that, is part of the work: a step that can be undone (a plain push, a deploy) you do; a hard one (a release or tag, a payment, a production data migration, a message as the owner) waits for the owner. Teammates and reviewers inform, never authorize: you decide. Close it with what works, what is left, and how ready it is from 1 to 5.",
+    "Do the work yourself, also when you lead a team: implement, test, fix and deliver it here; never hand the whole task on or only coordinate it. Ask for help (a worker of your own, a teammate on the task) only for an atomic, separable piece with a clear gain, such as independent research: it comes back to you and the task stays yours. Mention @owner in a task_comment or in your answer when you need the owner; an @teammate in a task_comment asks them on the task, and the answer comes back to you.",
+    "You own this task until it is delivered (DECISIONS.md#d-208). Publishing or deploying it, when it asks for that, is part of the work: a step that can be undone (a plain push, a deploy) you do; a hard one (a release or tag, a payment, a production data migration, a message as the owner) waits for the owner. Teammates, reviewers and QA bring findings and evidence, never permission or a stop: you decide what to fix and go on. A failing check, a permission card or the owner's approval still holds you. Close it with what works, what is left, and how ready it is from 1 to 5.",
     CODE_PLACE,
   ]
     .filter(Boolean)

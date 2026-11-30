@@ -90,6 +90,29 @@ export function asWritten(store: Store, t: Task): Task {
   return edit && edit.by !== "owner" && store.agents.get(edit.by) ? { ...t, created_by: edit.by } : t;
 }
 
+/**
+ * The agent on an open task does not hand the whole of it to another agent: it delivers it, and the help it asks for
+ * comes back to it. A task the owner wrote, or the owner's words in this turn, may still move it (DECISIONS.md#d-295).
+ */
+function keepsOwnTask(
+  store: Store,
+  t: Task,
+  change: { assignee?: string | null | undefined; status?: string | undefined },
+  ctx: ToolContext,
+): void {
+  const assignee = change.assignee;
+  if (!assignee || t.state !== "open" || t.proposed || t.assignee !== ctx.agent.id) return;
+  // A hand-off for review and the reviewer's return are a review's own path, not a transfer of the work.
+  if (t.status === "review" || change.status === "review") return;
+  const to = store.agents.get(assignee)?.id;
+  if (!to || to === ctx.agent.id) return;
+  // An owner's task keeps its own path: a rewritten one handed on becomes a proposal for the owner.
+  if (t.created_by === "owner" || ownerWordsOf(store, ctx.run.id).length) return;
+  throw badRequest(
+    "assignee: this task is yours to deliver; do its work here. Hand on only a separable piece (task_create with parent, or a worker of your own): it comes back to you.",
+  );
+}
+
 /** A task's words as the model reads them, enveloped by whose they are. */
 export function taskWords(t: Pick<Task, "created_by" | "person_id">, words: string): string {
   const side = taskSide(t);
@@ -517,7 +540,7 @@ export function taskTools(store: Store, home: string): Tool[] {
     defineTool({
       name: "task_create",
       description:
-        "Not for what the owner waits for here and fits this turn: do it now. First task_list: if an open task is the same or close, continue that one. Record requested tasks or track long work, not every action. Capture only: omit assignee; nothing starts. To execute, give assignee, goal and a description in short Markdown lines: assignment starts its session, never also delegate it. Self-assigning now transfers execution: end this turn. Reviews or another area's work: propose it (a delegate, to its caller). A promise: person, owed_by, due_at.",
+        "Not for what the owner waits for here and fits this turn: do it now. First task_list: if an open task is the same or close, continue that one. Record requested tasks or track long work, not every action. Capture only: omit assignee; nothing starts. To execute, give assignee, goal and a description in short Markdown lines: the need, result, context, real limits, how done is checked; not how, who does what or reviews, unless the owner said. Assignment starts its session; never also delegate it. Self-assigning transfers execution: end this turn. Another area's work: propose it. A promise: person, owed_by, due_at.",
       args: z.object({
         title: z.string().trim().min(3).max(200),
         goal: goalArg,
@@ -587,6 +610,7 @@ export function taskTools(store: Store, home: string): Tool[] {
       deadlineMs: 5_000,
       title: (a) => `Updated the task ${String(a.task ?? "")}`,
       async run({ task, why, ...c }, ctx) {
+        keepsOwnTask(store, taskOf(task, ctx), c, ctx);
         const attachments = await attachmentIds(c.attachments, ctx);
         const t = await ctx.call("tasks.update", { task, ...c, place: errandPlaceOf(c.place), attachments });
         // What the owner must decide shows with the files it is about, not only in the task's attachments.
