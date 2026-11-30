@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { comparisonIndexTitle, comparisonTitles } from "../src/data/compare/seo.ts";
 import {
   apxRowSources,
   apxRows,
@@ -9,6 +10,20 @@ import {
   sourceSnapshots,
   topics,
 } from "../src/data/comparisons.ts";
+
+test("comparison search titles are distinct and cover every product in both languages", () => {
+  assert.deepEqual(Object.keys(comparisonTitles).sort(), comparisons.map(({ slug }) => slug).sort());
+  for (const lang of ["en", "es"]) {
+    const titles = new Set([comparisonIndexTitle[lang]]);
+    for (const { name, slug } of comparisons) {
+      const title = comparisonTitles[slug][lang];
+      assert.ok(title.includes(name), `${slug}: missing product name in ${lang} title`);
+      assert.match(title, /\bAPX\b/);
+      titles.add(title);
+    }
+    assert.equal(titles.size, comparisons.length + 1);
+  }
+});
 
 test("each comparison supplies bilingual evidence-backed rows for every topic", () => {
   assert.equal(new Set(comparisons.map((item) => item.slug)).size, comparisons.length);

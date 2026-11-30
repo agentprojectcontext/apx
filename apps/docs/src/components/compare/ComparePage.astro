@@ -22,6 +22,7 @@ import BlobEyes from "../BlobEyes.astro";
 import BrandMark from "../BrandMark.astro";
 import UiIcon from "../UiIcon.astro";
 import PageMeta from "../web/PageMeta.astro";
+import { comparisonIndexTitle, comparisonTitles } from "../../data/compare/seo.ts";
 import WebFooter from "../web/WebFooter.astro";
 import WebHeader from "../web/WebHeader.astro";
 import "./compare.css";
@@ -41,9 +42,7 @@ const pre = lang === "es" ? "/es" : "";
 const href = (p: string) => sitePath(p, import.meta.env.BASE_URL);
 const route = `/compare/${item ? `${item.slug}/` : ""}`;
 const title = item ? `APX vs ${item.name}` : t.title;
-const pageTitle = item
-  ? `${title}: ${lang === "es" ? "agentes de IA comparados, con fuentes" : "AI agents compared, with sources"}`
-  : `${title} — APX`;
+const pageTitle = item ? comparisonTitles[item.slug][lang] : comparisonIndexTitle[lang];
 const description = item ? item.intro[lang] : t.intro;
 const sections = [
   { id: "answer", label: t.short },
