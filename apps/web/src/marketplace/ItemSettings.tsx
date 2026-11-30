@@ -1,4 +1,4 @@
-import { Button, Dialog, Disclosure, Icons, Tabs } from "@apx/ui";
+import { Button, Dialog, Tabs } from "@apx/ui";
 import { type ReactNode, useState } from "react";
 import { client } from "../data/client.ts";
 import { notify } from "../data/notices.ts";
@@ -12,8 +12,9 @@ import { ExtensionConfig } from "./ExtensionConfig.tsx";
 import { ExtensionNotices } from "./ExtensionNotices.tsx";
 import { useExtensionDraft } from "./useExtensionDraft.ts";
 
-// The same settings for every kind, opened from its page: General (its options, notices, where it is used) and
-// Connection (its keys or account, and advanced options), as tabs when both have something.
+// The same settings for every kind, opened from its page: General (its options, notices, where it is used),
+// Connection (its sign-in, account or keys) and Advanced (trying it, reading it again), as tabs when more than one has
+// something.
 
 const canTest = (e: NonNullable<Item["ext"]>) => e.enabled && Boolean(e.plugin?.context || e.mcp.length);
 
@@ -33,10 +34,13 @@ export function hasExtensionSettings(e: NonNullable<Item["ext"]>): boolean {
 
 export function ItemSettings({
   item,
+  connection,
   onClose,
   onChanged,
 }: {
   item: Item;
+  /** Its sign-in, when it has one: where it stands, with signing in or disconnecting right there. */
+  connection?: ReactNode;
   onClose(): void;
   onChanged(): Promise<void>;
 }) {
@@ -99,20 +103,22 @@ export function ItemSettings({
           )
         }
         connection={
-          (i || (e && (e.secrets.length || testable || recoverable))) && (
+          (i || connection || e?.secrets.length) && (
             <div className="mkt-settings">
               {i && (
                 <IntegrationDetail i={i} projects={projects} onToggle={toggle} onChanged={onChanged} part="account" />
               )}
+              {connection}
               {e && <ExtensionKeys e={e} draft={draft} />}
-              {e && (testable || recoverable) && (
-                <Disclosure title={t("mkt.optionsAdvanced")} icon={<Icons.Settings size={16} />}>
-                  <div className="mkt-settings mkt-settings--advanced">
-                    {testable && <ExtensionTest e={e} />}
-                    {recoverable && <ExtensionRecovery e={e} onChanged={onChanged} />}
-                  </div>
-                </Disclosure>
-              )}
+            </div>
+          )
+        }
+        advanced={
+          e &&
+          (testable || recoverable) && (
+            <div className="mkt-settings">
+              {testable && <ExtensionTest e={e} />}
+              {recoverable && <ExtensionRecovery e={e} onChanged={onChanged} />}
             </div>
           )
         }
@@ -121,18 +127,14 @@ export function ItemSettings({
   );
 }
 
-/** Two tabs when both parts have something; the one part alone otherwise. */
-function SettingsTabs({ general, connection }: { general: ReactNode; connection: ReactNode }) {
+/** Tabs for the parts that have something, always in the same order; the one part alone, without tabs. */
+function SettingsTabs(parts: { general: ReactNode; connection: ReactNode; advanced: ReactNode }) {
   const t = useT();
-  if (!general || !connection) return general || connection || null;
-  return (
-    <Tabs
-      variant="underline"
-      className="mkt-settings__tabs"
-      items={[
-        { value: "general", label: t("mkt.tabGeneral"), content: general },
-        { value: "connection", label: t("mkt.connection.title"), content: connection },
-      ]}
-    />
-  );
+  const items = [
+    { value: "general", label: t("mkt.tabGeneral"), content: parts.general },
+    { value: "connection", label: t("mkt.connection.title"), content: parts.connection },
+    { value: "advanced", label: t("mkt.tabAdvanced"), content: parts.advanced },
+  ].filter((p) => Boolean(p.content));
+  if (items.length < 2) return items[0]?.content ?? null;
+  return <Tabs variant="underline" className="mkt-settings__tabs" items={items} />;
 }

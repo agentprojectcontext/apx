@@ -138,8 +138,8 @@ test("options, keys and notices share one Save, and clearing a key waits for it"
   await dialog.screenshot({ path: info.outputPath("extension-settings-phone.png") });
   await page.setViewportSize({ width: 1280, height: 800 });
   await dialog.getByRole("switch", { name: "Permitir arrancar programas" }).click();
+  await expect(dialog.getByRole("tab", { name: "Avanzado", exact: true })).toBeVisible();
   await dialog.getByRole("tab", { name: "Conexión", exact: true }).click();
-  await expect(dialog.getByText("Opciones avanzadas")).toBeVisible();
   const password = dialog.locator(".tgtoken").filter({ has: page.getByLabel("Contraseña de la cuenta") });
   await password.getByRole("button", { name: "Borrar", exact: true }).click();
   await expect(password).toContainText("Se borra al guardar");

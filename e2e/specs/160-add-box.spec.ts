@@ -164,31 +164,24 @@ test("its settings keep each part apart: the keys, reading it again and trying i
   await open(page);
   await openExtension(page, "Northwind Desk");
   const dialog = await openExtensionSettings(page);
-  const parts = dialog.locator(".mkt-settings > section");
-  await expect(parts).toHaveCount(3);
-  await expect(parts.nth(0).getByRole("heading", { name: "Claves", exact: true })).toBeVisible();
+  // Its keys on Connection; trying it and reading it again on Advanced, each part on its own tab.
+  await expect(dialog.getByRole("tab", { name: "General", exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("tabpanel").getByRole("heading", { name: "Claves", exact: true })).toBeVisible();
+  // One Save for the whole dialog, never one per part.
   await expect(dialog.getByRole("button", { name: "Guardar", exact: true })).toHaveCount(1);
-  await expect(parts.getByRole("button", { name: "Guardar", exact: true })).toHaveCount(0);
-  const testSection = parts.filter({
-    has: page.getByRole("button", { name: "Probar", exact: true, includeHidden: true }),
-  });
-  const folderSection = parts.filter({
-    has: page.getByRole("button", { name: "Volver a leer", exact: true, includeHidden: true }),
-  });
-  await expect(testSection).toHaveCount(1);
-  await expect(folderSection).toHaveCount(1);
-  await expect(testSection).toBeHidden();
-  await expect(folderSection).toBeHidden();
-  await dialog.getByText("Opciones avanzadas", { exact: true }).click();
-  await expect(folderSection).toBeVisible();
-  await expect(testSection.getByRole("button", { name: "Probar", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("tabpanel").getByRole("button", { name: "Guardar", exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Probar", exact: true })).toHaveCount(0);
+  await dialog.getByRole("tab", { name: "Avanzado", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Volver a leer", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Probar", exact: true })).toBeVisible();
   await expect(dialog.getByText(root, { exact: false })).toHaveCount(0);
   // Advanced actions stay separate without exposing the folder or overflowing on a phone.
-  const body = dialog.locator(".mkt-settings:not(.mkt-settings--advanced)");
+  const body = dialog.getByRole("tabpanel");
   expect(await body.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await dialog.screenshot({ path: info.outputPath("extension-settings.png") });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(parts.nth(0).getByRole("button", { name: "Borrar" })).toBeInViewport({ ratio: 1 });
+  await dialog.getByRole("tab", { name: "Conexión", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Borrar" })).toBeInViewport({ ratio: 1 });
   await dialog.screenshot({ path: info.outputPath("extension-settings-phone.png") });
 });
 

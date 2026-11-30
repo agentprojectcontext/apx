@@ -83,6 +83,7 @@ export const enMarketplace = {
   "mkt.connection.title": "Connection",
   "mkt.status": "Status",
   "mkt.tabGeneral": "General",
+  "mkt.tabAdvanced": "Advanced",
   "mkt.account": "Account",
   "mkt.connection.off": "Off",
   "mkt.connection.disconnected": "Not connected",

@@ -768,8 +768,12 @@
 .int__configure {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+  gap: 16px;
+}
+/* Its own options read like every other part of the settings: a small title right above them. */
+.int__configure .config__sub {
+  margin: 0 0 4px;
+  font-size: var(--apx-text-sm);
 }
 .int__usehead {
   display: flex;

@@ -17,11 +17,11 @@ import { addItem, addSource, type Problem } from "./adding.ts";
 import { ItemIcon } from "./ConnectHead.tsx";
 import { connectionOf } from "./connectionState.ts";
 import { ItemBrings } from "./ItemBrings.tsx";
-import { ItemControl, type ItemStatus, TONES } from "./ItemControl.tsx";
 import { ItemFacts } from "./ItemFacts.tsx";
 import { ItemLabel } from "./ItemLabel.tsx";
 import { ItemRow } from "./ItemRow.tsx";
 import { hasExtensionSettings, ItemSettings } from "./ItemSettings.tsx";
+import { type ItemStatus, ItemStatusLine, TONES } from "./ItemStatus.tsx";
 import { fromText, listingIn, nextStep, type Step, signsIn, stepLabel } from "./itemText.ts";
 import { useAsset } from "./useAsset.ts";
 
@@ -408,18 +408,19 @@ export function ItemPage({
           </div>
           {by && <span className="mkt-page__by">{by}</span>}
           {tagline && <p className="mkt-page__tagline">{tagline}</p>}
+          <ItemStatusLine
+            status={status}
+            error={disconnectFailed ? t("mkt.connection.disconnectError") : undefined}
+            onRetry={askDisconnect}
+          />
         </div>
-        <ItemControl
-          status={status}
-          error={disconnectFailed ? t("mkt.connection.disconnectError") : undefined}
-          onRetry={askDisconnect}
-        >
+        <div className="mkt-page__act">
           {connectionState ? connectionAction : primary}
           {settingsButton}
           {(connectionState === "connected" || connectionState === "saved") && !needsSetup && disconnectButton}
           {integrationDisconnect}
           {menuButton}
-        </ItemControl>
+        </div>
       </header>
       {notice}
       {problem && (
@@ -517,7 +518,29 @@ export function ItemPage({
           onClose={() => setAsking(undefined)}
         />
       )}
-      {open === "settings" && <ItemSettings item={item} onClose={() => setOpen(undefined)} onChanged={onChanged} />}
+      {open === "settings" && (
+        <ItemSettings
+          item={item}
+          connection={
+            connectionState &&
+            status && (
+              <div className="mkt-settings__signin">
+                <ItemStatusLine
+                  status={{ ...status, title: t("mkt.account") }}
+                  error={disconnectFailed ? t("mkt.connection.disconnectError") : undefined}
+                  onRetry={askDisconnect}
+                />
+                <div className="mkt-page__act">
+                  {!needsSetup && connectionAction}
+                  {disconnectButton}
+                </div>
+              </div>
+            )
+          }
+          onClose={() => setOpen(undefined)}
+          onChanged={onChanged}
+        />
+      )}
       {open === "edit" && server && (
         <McpDialog
           server={server}

@@ -334,7 +334,6 @@ export const esResources: Partial<Record<MessageKey, string>> = {
   "int.connectedAs": "Conectada",
   "int.account": "Cuenta",
   "int.editConnection": "Editar conexión",
-  "int.configure": "Configurar integración",
   "int.cal.remind": "Avisarme de mis eventos",
   "int.cal.remindHint": "Antes de que empiece un evento te digo qué es, a qué hora y dónde.",
   "int.cal.lead": "Con cuánta anticipación",

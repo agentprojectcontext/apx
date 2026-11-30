@@ -341,7 +341,10 @@ export async function openExtension(page: Page, name: string) {
 
 /** An extension's settings, from the button under its name. */
 export async function openExtensionSettings(page: Page) {
-  await page.locator(".mkt-control").getByRole("button", { name: "Configuración", exact: true }).click();
+  await page
+    .locator(".mkt-page__head .mkt-page__act")
+    .getByRole("button", { name: "Configuración", exact: true })
+    .click();
   return page.getByRole("dialog", { name: /^Configuración de / });
 }
 

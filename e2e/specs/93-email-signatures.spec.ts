@@ -58,12 +58,10 @@ test("Gmail connection editing is separate from integration preferences", async 
   await openExtension(page, "Gmail");
   const gmail = await openExtensionSettings(page);
   await expect(gmail.getByRole("radiogroup", { name: "Dónde se usa" })).toBeVisible();
-  await gmail.getByRole("button", { name: "Configurar integración", exact: true }).click();
-  const preferences = page.getByRole("dialog", { name: "Configurar integración", exact: true });
+  // Its signature shows right there, on General; the account is on Connection.
+  const preferences = gmail;
   await expect(preferences.getByLabel("Firma en texto plano", { exact: true })).toBeVisible();
-  await expect(preferences.getByText("Dónde se usa")).toHaveCount(0);
   await expect(preferences.getByRole("combobox", { name: "Cuenta de email" })).toHaveCount(0);
-  await page.keyboard.press("Escape");
   await gmail.getByRole("tab", { name: "Conexión", exact: true }).click();
   await gmail.getByRole("button", { name: "Editar conexión", exact: true }).click();
   await expect(page.getByRole("dialog").getByLabel("Firma en texto plano", { exact: true })).toHaveCount(0);

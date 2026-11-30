@@ -1,5 +1,4 @@
 import { Badge, Button } from "@apx/ui";
-import type { ReactNode } from "react";
 import { useT } from "../i18n/index.ts";
 
 export const TONES = {
@@ -22,33 +21,31 @@ export type ItemStatus = {
   hint?: string | undefined;
 };
 
-/** Where it stands and what to do with it, right under its name: the same for every kind of extension. */
-export function ItemControl({
+/** Where it stands, with the facts about it: "Connection · Connected", what that means, and a failure to retry. */
+export function ItemStatusLine({
   status,
   error,
   onRetry,
-  children,
 }: {
   status?: ItemStatus | undefined;
   error?: string | undefined;
   onRetry?(): void;
-  children: ReactNode;
 }) {
   const t = useT();
+  if (!status && !error) return null;
   return (
-    <div className="mkt-control" {...(status ? { role: "region", "aria-label": status.title } : {})}>
+    <div className="mkt-status">
       {status && (
-        <div className="mkt-control__state" role="status">
-          <span className="mkt-control__title">{status.title}</span>
+        <div className="mkt-status__state" role="status">
+          <span className="mkt-status__title">{status.title}</span>
           <Badge tone={status.tone} dot>
             {status.label}
           </Badge>
-          {status.hint && <span className="mkt-control__hint">{status.hint}</span>}
+          {status.hint && <span className="mkt-status__hint">{status.hint}</span>}
         </div>
       )}
-      <div className="mkt-control__actions">{children}</div>
       {error && (
-        <div className="mkt-control__error">
+        <div className="mkt-status__error">
           <span role="alert">{error}</span>
           {onRetry && (
             <Button variant="secondary" size="sm" onClick={onRetry}>

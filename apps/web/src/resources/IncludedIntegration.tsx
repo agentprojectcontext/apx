@@ -67,7 +67,6 @@ export function IntegrationDetail({
   const t = useT();
   const [mode, setMode] = useState<"all" | "chosen">(i.off_in.length ? "chosen" : "all");
   const [account, setAccount] = useState(editing);
-  const [preferences, setPreferences] = useState(false);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   useEffect(() => setMode(i.off_in.length ? "chosen" : "all"), [i.off_in.length]);
@@ -135,15 +134,21 @@ export function IntegrationDetail({
     <div className="int__detail">
       {configurable(i) && (
         <div className="int__configure">
-          <h3 className="mkt-settings__title">{t("mkt.options")}</h3>
-          <Button
-            size="sm"
-            variant="secondary"
-            leadingIcon={<Icons.Settings size={14} />}
-            onClick={() => setPreferences(true)}
-          >
-            {t("int.configure")}
-          </Button>
+          {i.settings?.includes("mail") && i.oauth?.account && (
+            <MailCheck id={i.id} readable={i.oauth.client === "own"} />
+          )}
+          {i.settings?.includes("signature") && i.oauth?.account && (
+            <EmailSignatures
+              target={{
+                transport: "gmail",
+                account: i.oauth.account,
+                sender: i.oauth.account,
+                label: i.label,
+                importable: i.oauth.client === "own",
+              }}
+            />
+          )}
+          {i.settings?.includes("reminders") && <CalendarReminders id={i.id} />}
         </div>
       )}
       <div className="int__usehead">
@@ -188,26 +193,6 @@ export function IntegrationDetail({
           );
         })}
       </div>
-
-      {preferences && (
-        <Dialog open size="lg" title={t("int.configure")} onOpenChange={(open) => !open && setPreferences(false)}>
-          {i.settings?.includes("mail") && i.oauth?.account && (
-            <MailCheck id={i.id} readable={i.oauth.client === "own"} />
-          )}
-          {i.settings?.includes("signature") && i.oauth?.account && (
-            <EmailSignatures
-              target={{
-                transport: "gmail",
-                account: i.oauth.account,
-                sender: i.oauth.account,
-                label: i.label,
-                importable: i.oauth.client === "own",
-              }}
-            />
-          )}
-          {i.settings?.includes("reminders") && <CalendarReminders id={i.id} />}
-        </Dialog>
-      )}
     </div>
   );
 }

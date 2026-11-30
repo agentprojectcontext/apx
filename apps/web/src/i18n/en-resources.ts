@@ -325,7 +325,6 @@ export const enResources = {
   "int.connectedAs": "Connected",
   "int.account": "Account",
   "int.editConnection": "Edit connection",
-  "int.configure": "Configure integration",
   "int.cal.remind": "Remind me of my events",
   "int.cal.remindHint": "Before an event starts, you get what it is, when and where.",
   "int.cal.lead": "How long before",

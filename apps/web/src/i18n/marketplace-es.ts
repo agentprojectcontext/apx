@@ -85,6 +85,7 @@ export const esMarketplace = {
   "mkt.connection.title": "Conexión",
   "mkt.status": "Estado",
   "mkt.tabGeneral": "General",
+  "mkt.tabAdvanced": "Avanzado",
   "mkt.account": "Cuenta",
   "mkt.connection.off": "Apagada",
   "mkt.connection.disconnected": "Sin conectar",

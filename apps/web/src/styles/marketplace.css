@@ -243,8 +243,9 @@
   .mkt-page__head {
     grid-template-columns: 48px minmax(0, 1fr);
   }
-  .mkt-control {
+  .mkt-page__head .mkt-page__act {
     grid-column: 1 / -1;
+    justify-content: flex-start;
   }
   .mkt-facts {
     grid-template-columns: minmax(0, 1fr);
@@ -357,7 +358,7 @@
 }
 .mkt-page__head {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-columns: 56px minmax(0, 1fr) auto;
   gap: 16px;
   align-items: start;
   padding-bottom: 18px;
@@ -386,35 +387,40 @@
 .mkt-page__tagline {
   margin: 4px 0 0;
 }
-/* Status and actions sit under the name, aligned with it, never at the far end of the row. */
-.mkt-control {
-  grid-column: 2;
+/* Two columns: what it is and where it stands on the left; what to do with it on the right. */
+.mkt-page__act {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mkt-page__act:empty {
+  display: none;
+}
+.mkt-status {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-width: 0;
+  gap: 6px;
+  margin-top: 8px;
 }
-.mkt-control__state,
-.mkt-control__actions,
-.mkt-control__error {
+.mkt-status__state,
+.mkt-status__error {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 8px;
 }
-.mkt-control__title {
+.mkt-status__title {
   font-size: var(--apx-text-sm);
-  font-weight: 600;
+  font-weight: var(--apx-weight-semibold);
 }
-.mkt-control__hint {
+.mkt-status__hint {
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-sm);
   overflow-wrap: anywhere;
 }
-.mkt-control__actions:empty {
-  display: none;
-}
-.mkt-control__error {
+.mkt-status__error {
   color: var(--apx-danger);
   font-size: var(--apx-text-sm);
 }
@@ -715,4 +721,15 @@
 .mkt-file__handoff {
   margin: 0;
   color: var(--apx-fg-muted);
+}
+/* A sign-in inside Settings: where it stands on the left, signing in or disconnecting on the right. */
+.mkt-settings__signin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.mkt-settings__signin .mkt-status {
+  margin-top: 0;
 }

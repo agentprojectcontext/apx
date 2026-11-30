@@ -144,7 +144,7 @@ for (const language of ["en", "es"] as const) {
     });
     await open(page, `#view=marketplace&item=ext%3A${id}`);
     await page
-      .locator(".mkt-control")
+      .locator(".mkt-page__head .mkt-page__act")
       .getByRole("button", { name: spanish ? "Configuración" : "Settings", exact: true })
       .click();
     const settings = page.getByRole("dialog", {
