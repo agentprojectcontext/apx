@@ -6,6 +6,7 @@ Each MLX model (whisper, Qwen3-TTS) always runs on its own thread: MLX keeps per
 means hearing the owner never waits for a line being spoken. The small ONNX models and the CPU whisper for live
 captions run on threads of their own.
 """
+import hashlib
 import json
 import os
 import threading
@@ -34,7 +35,14 @@ MODELS = {
     "light": {"tts": "Qwen/Qwen3-TTS-12Hz-0.6B-Base", "stt": "mlx-community/whisper-large-v3-turbo-q4",
               "draft": "Systran/faster-whisper-base"},
 }
-SMALL = [("onnx-community/silero-vad", "onnx/model.onnx"), ("pipecat-ai/smart-turn-v3", "smart-turn-v3.2-cpu.onnx")]
+SMALL = {
+    ("onnx-community/silero-vad", "onnx/model.onnx"): (
+        "e71cae966052b992a7eca6b17738916ce0eca4ec", 2243022,
+        "a4a068cd6cf1ea8355b84327595838ca748ec29a25bc91fc82e6c299ccdc5808"),
+    ("pipecat-ai/smart-turn-v3", "smart-turn-v3.2-cpu.onnx"): (
+        "f766f81d3cfdf7737ac64aad813d91bbfd56bf93", 8679182,
+        "2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f"),
+}
 
 
 def tier():
@@ -45,9 +53,20 @@ speaking = ThreadPoolExecutor(max_workers=1, thread_name_prefix="mlx-tts")
 cpu = ThreadPoolExecutor(max_workers=2, thread_name_prefix="cpu")
 
 
-def _hf(repo, file):
+def call_model(repo, name):
     from huggingface_hub import hf_hub_download
-    return hf_hub_download(repo, file)
+    revision, size, checksum = SMALL[repo, name]
+
+    def valid(file):
+        with open(file, "rb") as stream:
+            return os.fstat(stream.fileno()).st_size == size and hashlib.file_digest(stream, "sha256").hexdigest() == checksum
+
+    file = hf_hub_download(repo, name, revision=revision)
+    if not valid(file):
+        file = hf_hub_download(repo, name, revision=revision, force_download=True)
+        if not valid(file):
+            raise RuntimeError(f"The downloaded call model {name} failed checksum or size verification")
+    return file
 
 
 class Vad:
@@ -57,7 +76,7 @@ class Vad:
         import onnxruntime as ort
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = opts.inter_op_num_threads = 1
-        self.session = ort.InferenceSession(_hf("onnx-community/silero-vad", "onnx/model.onnx"), opts,
+        self.session = ort.InferenceSession(call_model("onnx-community/silero-vad", "onnx/model.onnx"), opts,
                                             providers=["CPUExecutionProvider"])
         self.inputs = {i.name for i in self.session.get_inputs()}
 
@@ -88,7 +107,7 @@ class EndOfTurn:
     def __init__(self):
         import onnxruntime as ort
         from transformers import WhisperFeatureExtractor
-        self.session = ort.InferenceSession(_hf("pipecat-ai/smart-turn-v3", "smart-turn-v3.2-cpu.onnx"),
+        self.session = ort.InferenceSession(call_model("pipecat-ai/smart-turn-v3", "smart-turn-v3.2-cpu.onnx"),
                                             providers=["CPUExecutionProvider"])
         self.input = self.session.get_inputs()[0].name
         self.features = WhisperFeatureExtractor(chunk_length=self.SECONDS)
@@ -278,7 +297,7 @@ def prefetch(report, part="all"):
     for repo in (tier()[k] for k in repos):
         files += [(repo, f.rfilename, f.size or 0) for f in api.model_info(repo, files_metadata=True).siblings]
     if part == "all":
-        files += [(repo, name, 0) for repo, name in SMALL]
+        files += [(repo, name, size) for (repo, name), (_, size, _) in SMALL]
     total, state = sum(size for *_, size in files), {"done": 0, "repo": None, "stop": False}
 
     def partial():  # a big file says nothing until it is done: count what reached its .incomplete file
@@ -297,7 +316,10 @@ def prefetch(report, part="all"):
     try:
         for repo, name, size in files:
             state["repo"] = repo
-            hf_hub_download(repo, name)
+            if (repo, name) in SMALL:
+                call_model(repo, name)
+            else:
+                hf_hub_download(repo, name)
             state["done"] += size
     finally:
         state["stop"] = True
