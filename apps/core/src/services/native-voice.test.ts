@@ -141,6 +141,7 @@ test("APX can hear without speaking: with only what hears on disk, it transcribe
     const s = native.status();
     assert.equal(s.installed, false);
     assert.equal(s.hears_installed, true);
+    assert.equal(s.calls_installed, false);
     await native.install("ears");
     assert.deepEqual(parts, [], "what hears is already here: nothing downloads");
     await native.install();

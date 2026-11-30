@@ -53,6 +53,8 @@ export const VoiceStatus = z.object(
     installed: () => z.boolean(),
     /** What hears is downloaded (alone, or with the rest): APX transcribes even where it does not speak. */
     hears_installed: () => z.boolean(),
+    /** The local voice, transcription and turn detection required for a complete call are ready. */
+    calls_installed: () => z.boolean().optional(),
     /** A download in progress, or the one that failed. */
     install: () =>
       z

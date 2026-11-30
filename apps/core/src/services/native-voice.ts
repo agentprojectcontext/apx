@@ -95,6 +95,7 @@ export function createNativeVoice(deps: {
       enabled: enabled(),
       installed: engine.installed("mouth"),
       hears_installed: engine.installed("ears"),
+      calls_installed: engine.installed("all"),
       ...(install ? { install } : {}),
       running: engine.running(),
       voice: voice(),
