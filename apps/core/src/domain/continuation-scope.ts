@@ -3,6 +3,9 @@ import type { ChatContinuation } from "@apx/protocol";
 import { worksForOwner } from "./owner-work.ts";
 import type { Store } from "./store.ts";
 
+/** Chats an agent can return to later; a voice request stays open as a chat the owner reads and types in. */
+export const FOLLOWUP_CHAT_KINDS: readonly string[] = ["home", "agent", "loose", "code", "channel", "call"];
+
 export function continuationAuthority(store: Store, threadId: string, agentId: string): string | undefined {
   const thread = store.threads.get(threadId);
   const agent = store.agents.get(agentId);
@@ -10,7 +13,7 @@ export function continuationAuthority(store: Store, threadId: string, agentId: s
     !thread ||
     !agent ||
     thread.archived ||
-    !["home", "agent", "loose", "code", "channel"].includes(thread.kind) ||
+    !FOLLOWUP_CHAT_KINDS.includes(thread.kind) ||
     !worksForOwner(store, thread)
   )
     return;

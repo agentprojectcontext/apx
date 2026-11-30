@@ -87,6 +87,34 @@ test("a chat tool saves the follow-up; no waiting model, same-chat result even w
   }
 });
 
+test("a voice request's chat can schedule a follow-up and gets its result there", async () => {
+  const f = await fixture();
+  try {
+    await f.client.call("agents.update", { agent: "superagent", autonomy: "total" });
+    const call = f.core.store.threads.create({ kind: "call", title: "Voice request", agent_ids: ["superagent"] });
+    await f.client.call("threads.send", {
+      thread: call.id,
+      text: "Return in ten minutes to check the simulated cycle",
+    });
+    await f.settle(call.id);
+    const list = async () => (await f.client.call("continuations.list", { thread: call.id })).continuations;
+    assert.equal((await list())[0]?.state, "pending", "the follow-up tool is offered in a voice request");
+    f.tick(10 * minute);
+    await waitFor(async () => (await list())[0]?.run_id !== undefined, "admitted");
+    await f.settle(call.id);
+    f.tick(11 * minute);
+    assert.equal((await list())[0]?.state, "completed");
+    const snapshot = await f.client.call("threads.get", { thread: call.id });
+    assert.ok(
+      snapshot.messages.some((m) =>
+        m.parts.some((p) => p.type === "text" && p.text.includes("no independent cycle evidence")),
+      ),
+    );
+  } finally {
+    await f.close();
+  }
+});
+
 test("a pending time request survives restart, catches up once and keeps its destination", async () => {
   const f = await fixture();
   let reopened: Awaited<ReturnType<typeof startCore>> | undefined;
