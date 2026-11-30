@@ -7,6 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { errorMessage } from "../errors.ts";
 import type { Log } from "../log.ts";
+import { lockedUvCommands } from "./uv.ts";
 import { voiceProcessEnv } from "./voice-process-env.ts";
 
 const INSTALL_MS = 20 * 60_000;
@@ -94,7 +95,11 @@ export type VoiceEnvDeps = {
 const making = new Map<string, Promise<void>>();
 
 /** The Python of the script's environment, made first (uv venv, then its packages) when missing or out of date. */
-export function ensureVoiceEnv(deps: VoiceEnvDeps, script: string, uv: string): Promise<string> {
+export function ensureVoiceEnv(
+  deps: VoiceEnvDeps,
+  script: string,
+  uv: string | ((locked: boolean) => Promise<string>),
+): Promise<string> {
   const { hash, python, lock } = scriptMetadata(script, deps.platform, deps.arch);
   const dir = path.join(voiceEnvRoot(deps.home), `${nameOf(script)}-${hash}`);
   const py = pythonIn(dir, deps.platform);
@@ -109,7 +114,14 @@ export function ensureVoiceEnv(deps: VoiceEnvDeps, script: string, uv: string): 
 
 async function make(
   deps: VoiceEnvDeps,
-  o: { dir: string; hash: string; python: string | undefined; script: string; uv: string; lock?: string },
+  o: {
+    dir: string;
+    hash: string;
+    python: string | undefined;
+    script: string;
+    uv: string | ((locked: boolean) => Promise<string>);
+    lock?: string;
+  },
 ): Promise<void> {
   const lock = `${o.dir}.lock`;
   const until = Date.now() + INSTALL_MS;
@@ -131,51 +143,25 @@ async function make(
   }
   try {
     if (ready(o.dir, o.hash)) return;
+    const uv = typeof o.uv === "string" ? o.uv : await o.uv(Boolean(o.lock));
     deps.log.info({ env: o.dir }, "installing the voice's packages");
     // An environment without its marker was left half made: started again from nothing.
     fs.rmSync(o.dir, { recursive: true, force: true });
     const cwd = path.dirname(o.dir);
-    if (o.lock) {
-      await uvRun(
-        deps,
-        o.uv,
-        [
-          "python",
-          "install",
-          "--no-config",
-          "--no-bin",
-          "--no-registry",
-          "--python-downloads-json-url",
-          pathToFileURL(path.join(path.dirname(o.lock), "python.json")).href,
-          o.python ?? "cpython-3.12.12",
-        ],
-        cwd,
-        until,
-      );
-    }
-    await uvRun(
-      deps,
-      o.uv,
-      [
-        "venv",
-        "--no-project",
-        ...(o.lock ? ["--no-config", "--managed-python", "--no-python-downloads"] : []),
-        ...(o.python ? ["--python", o.python] : []),
-        o.dir,
-      ],
-      cwd,
-      until,
-    );
-    const policy = o.lock
-      ? ["--no-config", "--default-index", "https://pypi.org/simple", "--require-hashes", "--only-binary", ":all:"]
-      : [];
-    await uvRun(
-      deps,
-      o.uv,
-      ["pip", "install", ...policy, "--python", pythonIn(o.dir, deps.platform), "-r", o.lock ?? o.script],
-      cwd,
-      until,
-    );
+    const executable = pythonIn(o.dir, deps.platform);
+    const commands = o.lock
+      ? lockedUvCommands({
+          python: o.python ?? "cpython-3.12.12",
+          downloadsUrl: pathToFileURL(path.join(path.dirname(o.lock), "python.json")).href,
+          dir: o.dir,
+          executable,
+          lock: o.lock,
+        })
+      : [
+          ["venv", "--no-project", ...(o.python ? ["--python", o.python] : []), o.dir],
+          ["pip", "install", "--python", executable, "-r", o.script],
+        ];
+    for (const args of commands) await uvRun(deps, uv, args, cwd, until);
     fs.mkdirSync(o.dir, { recursive: true });
     fs.writeFileSync(path.join(o.dir, MARKER), JSON.stringify({ hash: o.hash, at: new Date().toISOString() }));
     deps.log.info({ env: o.dir }, "voice packages installed");

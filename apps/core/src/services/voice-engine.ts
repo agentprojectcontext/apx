@@ -137,19 +137,22 @@ export function createVoiceEngine(deps: {
   const scriptFor = (part: VoicePart) =>
     script !== PORTABLE || part === "all" ? script : part === "mouth" ? PORTABLE_MOUTH : PORTABLE_EARS;
   const uv = () => (deps.uv ?? (() => (deps.uvProgram ? deps.uvProgram.now() : findProgram("uv"))))();
-  /** uv now, or downloaded first where APX can get it. */
-  const getUv = async () => {
-    const bin = uv() ?? (await deps.uvProgram?.path());
-    if (!bin) throw new Error("uv is not installed (brew install uv)");
+  /** Locked environments need a uv that accepts the managed Python manifest. */
+  const getUv = async (locked: boolean) => {
+    const bin =
+      locked && deps.uvProgram && !deps.uv
+        ? await deps.uvProgram.path("locked")
+        : (uv() ?? (await deps.uvProgram?.path()));
+    if (!bin) throw new Error("uv is not installed and APX cannot download it for this system");
     return bin;
   };
   const run = deps.spawn ?? spawn;
   /** The Python of the script's environment, installed first when its packages changed or it was never made. */
-  const pythonFor = (script: string, bin: string) =>
+  const pythonFor = (script: string) =>
     ensureVoiceEnv(
       { home: deps.home, log: deps.log, spawn: run, platform: deps.platform, arch: deps.arch, onChild: logTo },
       script,
-      bin,
+      getUv,
     );
 
   function machine(): VoiceMachine {
@@ -253,7 +256,7 @@ export function createVoiceEngine(deps: {
 
   async function spawnEngine(part: VoicePart): Promise<Running> {
     const script = scriptFor(part);
-    const python = await pythonFor(script, await getUv());
+    const python = await pythonFor(script);
     const port = await freePort();
     if (closed) throw new Error("the voice engine is closed");
     const secret = crypto.randomBytes(24).toString("base64url");
@@ -351,7 +354,7 @@ export function createVoiceEngine(deps: {
     installed,
     marker,
     scriptFor,
-    pythonFor: async (script) => pythonFor(script, await getUv()),
+    pythonFor,
     spawn: run,
     env: (python, tier) => env(python, {}, tier),
     logTo,

@@ -1,5 +1,6 @@
 // uv runs APX's own voice: the one on this computer, or else the build APX downloads into its own folder, so a Mac
 // that got APX from its installer has a voice without a terminal. See DECISIONS.md#d-236.
+import { execFile } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -8,6 +9,7 @@ import { errorMessage } from "../errors.ts";
 import type { Log } from "../log.ts";
 import { findProgram } from "../programs.ts";
 import { readZip } from "../skills/zip.ts";
+import { voiceProcessEnv } from "./voice-process-env.ts";
 
 const RELEASE = "https://github.com/astral-sh/uv/releases/download/0.13.8";
 const DOWNLOAD_MS = 10 * 60_000;
@@ -64,13 +66,68 @@ const BUILDS: Record<string, { name: string; sha: string }> = {
   },
 };
 
+export function lockedUvCommands(o: {
+  python: string;
+  downloadsUrl: string;
+  dir: string;
+  executable: string;
+  lock: string;
+}): string[][] {
+  return [
+    [
+      "python",
+      "install",
+      "--no-config",
+      "--no-bin",
+      "--no-registry",
+      "--python-downloads-json-url",
+      o.downloadsUrl,
+      o.python,
+    ],
+    ["venv", "--no-project", "--no-config", "--managed-python", "--no-python-downloads", "--python", o.python, o.dir],
+    [
+      "pip",
+      "install",
+      "--no-config",
+      "--default-index",
+      "https://pypi.org/simple",
+      "--require-hashes",
+      "--only-binary",
+      ":all:",
+      "--python",
+      o.executable,
+      "-r",
+      o.lock,
+    ],
+  ];
+}
+
+function uvHelp(bin: string, args: string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile(
+      bin,
+      args,
+      { env: voiceProcessEnv(process.env), timeout: 5000, killSignal: "SIGKILL", windowsHide: true },
+      (err, stdout) => (err ? reject(err) : resolve(stdout)),
+    );
+  });
+}
+
+const lockedProbes = lockedUvCommands({
+  python: "cpython-3.12.12",
+  downloadsUrl: "file:///unused.json",
+  dir: "unused",
+  executable: "unused",
+  lock: "unused.txt",
+});
+
 export type Uv = {
   /** uv already here (on this computer or downloaded before), without downloading. */
   now(): string | undefined;
   /** Whether this computer can get uv by downloading it. */
   downloadable: boolean;
-  /** uv, downloading it first when this computer has none. */
-  path(): Promise<string>;
+  /** uv, downloading it when no suitable copy exists. Locked CPU installs need the full pinned-install CLI. */
+  path(mode?: "locked"): Promise<string>;
 };
 
 export function createUv(deps: {
@@ -82,6 +139,7 @@ export function createUv(deps: {
   arch?: string;
   /** The program already on this computer (PATH and where package managers put it). */
   find?: (name: string) => string | undefined;
+  execHelp?: typeof uvHelp;
   base?: string;
   /** The archive and its sha256, instead of this system's published one. */
   build?: { name: string; sha: string };
@@ -93,7 +151,37 @@ export function createUv(deps: {
   const file = path.join(deps.dir, executable);
   let pending: Promise<string> | undefined;
 
-  const now = () => (deps.find ?? findProgram)("uv") ?? (fs.existsSync(file) ? file : undefined);
+  const systemUv = () => (deps.find ?? findProgram)("uv");
+  const managed = () => (fs.existsSync(file) ? file : undefined);
+  const now = () => systemUv() ?? managed();
+  const probes = new Map<string, { identity: string; compatible: Promise<boolean> }>();
+
+  async function acceptsLockedInstall(bin: string): Promise<boolean> {
+    let identity: string;
+    try {
+      const stat = fs.statSync(bin);
+      if (!stat.isFile()) return false;
+      identity = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+    } catch {
+      return false;
+    }
+    const previous = probes.get(bin);
+    if (previous?.identity === identity) return previous.compatible;
+    // uv parses these arguments before showing help, without installing anything.
+    const compatible = (async () => {
+      try {
+        for (const args of lockedProbes) {
+          const output = await (deps.execHelp ?? uvHelp)(bin, [...args, "--help"]);
+          if (!/^Usage: uv /m.test(output)) return false;
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+    probes.set(bin, { identity, compatible });
+    return compatible;
+  }
 
   async function download(): Promise<string> {
     if (!build) throw new Error(`no uv build for ${system}`);
@@ -123,16 +211,30 @@ export function createUv(deps: {
   return {
     now,
     downloadable: Boolean(build),
-    path() {
-      const found = now();
-      if (found) return Promise.resolve(found);
+    async path(mode) {
+      if (mode === "locked") {
+        const installed = systemUv();
+        if (installed && (await acceptsLockedInstall(installed))) return installed;
+        const cached = managed();
+        if (cached && (await acceptsLockedInstall(cached))) return cached;
+      } else {
+        const found = now();
+        if (found) return found;
+      }
       // One download at a time; a failed one is tried again the next time the voice is asked for.
-      pending ??= download().catch((err) => {
-        pending = undefined;
-        deps.log.warn({ err: errorMessage(err, 200) }, "uv not downloaded");
-        throw err;
-      });
-      return pending;
+      pending ??= download()
+        .catch((err) => {
+          deps.log.warn({ err: errorMessage(err, 200) }, "uv not downloaded");
+          throw err;
+        })
+        .finally(() => {
+          pending = undefined;
+        });
+      const downloaded = await pending;
+      if (mode === "locked" && !(await acceptsLockedInstall(downloaded))) {
+        throw new Error("APX's downloaded uv cannot run the pinned CPU voice installer");
+      }
+      return downloaded;
     },
   };
 }

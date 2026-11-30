@@ -5,6 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import zlib from "node:zlib";
 import { createLog } from "../log.ts";
+import { samePath } from "../paths.ts";
 import { writeZip } from "../skills/zip.ts";
 import { tempDir } from "../testkit/platform.ts";
 import { createUv, fromTar } from "./uv.ts";
@@ -146,6 +147,44 @@ test("Windows extracts only uv.exe from its verified release and shares concurre
   assert.equal(path.basename(first), "uv.exe");
   assert.equal(fs.readFileSync(first, "utf8"), "uv program");
   assert.deepEqual(fs.readdirSync(tmp.path), ["uv.exe"]);
+  assert.equal(downloads, 1);
+});
+
+test("locked installs skip an unusable host and replace an outdated cached uv with the verified build", async () => {
+  await using tmp = tempDir("apx-uv-");
+  const host = path.join(tmp.path, "host-uv");
+  const file = path.join(tmp.path, "uv.exe");
+  fs.writeFileSync(host, "unusable");
+  fs.writeFileSync(file, "old");
+  const archive = writeZip([{ path: "uv.exe", data: Buffer.from("published") }]);
+  let downloads = 0;
+  const uv = createUv({
+    dir: tmp.path,
+    log,
+    find: () => host,
+    platform: "win32",
+    arch: "x64",
+    build: { name: "uv-test", sha: sha(archive) },
+    fetchImpl: async () => {
+      downloads++;
+      return new Response(archive);
+    },
+    execHelp: async (bin, args) => {
+      const build = fs.readFileSync(bin, "utf8");
+      if (build === "unusable") throw new Error("cannot execute binary");
+      if (build === "old" && args.includes("--no-bin")) throw new Error("unsupported flag");
+      return `Usage: uv ${args[0]} [OPTIONS]`;
+    },
+  });
+  assert.ok(samePath(await uv.path(), host), "unlocked callers are unchanged");
+  const [first, second] = await Promise.all([uv.path("locked"), uv.path("locked")]);
+  assert.ok(samePath(first, file));
+  assert.ok(samePath(second, file));
+  assert.ok(samePath(await uv.path("locked"), file));
+  assert.equal(downloads, 1);
+  assert.equal(fs.readFileSync(file, "utf8"), "published");
+  fs.writeFileSync(host, "updated host uv");
+  assert.ok(samePath(await uv.path("locked"), host), "retests a host binary replaced at the same path");
   assert.equal(downloads, 1);
 });
 

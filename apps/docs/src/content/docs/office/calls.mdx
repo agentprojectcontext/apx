@@ -35,6 +35,7 @@ with its switch, the model it uses and the folder its models are kept in:
   **Quality** (about 6 GB), which sounds more natural. You can follow the download there, or turn the voice off.
 - It runs with [uv](https://docs.astral.sh/uv/). When the core's computer has none, APX downloads a checksum-verified
   build into its own folder on Windows, Linux or macOS; no administrator or system package manager is needed.
+  The CPU setup also uses APX's copy if the installed uv is incompatible, without changing the system copy.
   Its Python packages (about 1.3 GB for MLX; less for CPU) are kept once, in
   `~/.apx/v2/voice-env`, and installed again only when a new version of APX needs others. APX automatically removes
   unused older environments only from that folder, not from uv's shared cache. Environments left in that cache by

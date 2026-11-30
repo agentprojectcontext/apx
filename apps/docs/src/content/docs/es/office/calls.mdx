@@ -37,7 +37,8 @@ sus modelos:
   **Calidad** (unos 6 GB), que suena más natural. Ahí podés seguir la descarga, o apagar la voz.
 - Corre con [uv](https://docs.astral.sh/uv/). Si la computadora del core no lo tiene, APX descarga una versión
   verificada por checksum en su propia carpeta en Windows, Linux o macOS, sin administrador ni gestor de paquetes
-  del sistema. Sus paquetes de Python (unos 1,3 GB para MLX; menos para CPU) se guardan
+  del sistema. La instalación en CPU también usa la copia de APX si el uv instalado es incompatible, sin modificar
+  la copia del sistema. Sus paquetes de Python (unos 1,3 GB para MLX; menos para CPU) se guardan
   una sola vez, en `~/.apx/v2/voice-env`, y se instalan de nuevo solo cuando una versión nueva de APX necesita otros.
   APX elimina automáticamente los entornos anteriores que ya no se usan solo de esa carpeta, no del caché compartido
   de uv. Los entornos que versiones anteriores de APX dejaron en ese caché siguen ahí. La voz, la transcripción

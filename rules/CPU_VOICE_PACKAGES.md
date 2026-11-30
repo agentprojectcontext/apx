@@ -19,8 +19,10 @@ Updating inline dependencies requires regenerating and reviewing these locks in 
   version is reused: this is not a fresh integrity audit of executables already trusted on the host.
 - Both invocations ignore uv config files. The existing environment allowlist excludes index, Python mirror,
   alternate download-table and pip/uv resolution overrides. Proxy, certificate, offline and cache settings
-  remain intentional host controls. An existing uv executable remains a trusted host prerequisite; when absent,
-  APX's uv downloader applies its own pinned build/checksum policy.
+  remain intentional host controls. An existing uv executable remains trusted to enforce the policy. Before a new
+  CPU environment is made, APX checks that the executable accepts all three installer commands with their required
+  options. If neither the host nor the cached APX copy passes, it downloads the pinned, checksum-verified build
+  into APX's own folder without changing the host executable.
 - Script metadata, package lock and Python table contribute to environment identity. Changed locks cannot reuse
   an old readiness marker. Ready environments are reused without running an installer.
 - Packaging copies these text locks with the core source. It does not bundle Python, wheels or voice environments.
