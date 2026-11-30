@@ -465,11 +465,19 @@ export function threadsRepo({ one, all, run }: Sql, bus: Bus, endSession: (threa
       return all(
         qb
           .withRecursive("task_threads", (db) =>
+            // The chats of the task, by their own task or as the task's own chat: each half reads one index.
             db
               .selectFrom("threads as t")
-              .leftJoin("tasks as task", "task.thread_id", "t.id")
               .select("t.id")
-              .where((eb) => eb(eb.fn.coalesce("t.task_id", "task.id"), "=", taskId))
+              .where("t.task_id", "=", taskId)
+              .union((db) =>
+                db
+                  .selectFrom("tasks as task")
+                  .innerJoin("threads as t", "t.id", "task.thread_id")
+                  .select("t.id")
+                  .where("task.id", "=", taskId)
+                  .where("t.task_id", "is", null),
+              )
               .union((db) =>
                 db
                   .selectFrom("threads as t")

@@ -722,6 +722,10 @@ the whole table, or through an index that still visited every row, to return a h
 - Each channel delivery asks which send is a message's last (`outbox.latestFor`). With no index on the message it
   walked every send by time: 3,845 rows and 555 pages for one. `outbox_message (message_id, created_at, id)`, partial
   on sends that have a message, makes it one lookup, 20 pages.
+- A task's chats (`threads.byTask`: the stall check for each working task every 10 minutes, opening a task, the task
+  evidence tool) started from `coalesce(t.task_id, task.id) = ?`, which no index can answer: every chat, 2,014 pages, for
+  one. The start is now two halves, the chats that name the task and the task's own chat, each read through its index.
+  The same 632 tasks of that store give the same chats.
 
 **Rule:** a read that runs on a beat, a panel refresh or a turn reaches a growing table through an index that
 matches its filter and order. The hot-plan test lists those reads and fails on a scan of a growing table.

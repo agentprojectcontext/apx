@@ -43,6 +43,7 @@ test("hot reads use an index on every large table, and paged lists never sort th
       ["threads.children", () => store.threads.children("th_a")],
       ["threads.sessions", () => store.threads.sessions("th_a")],
       ["threads.descendants", () => store.threads.descendants("th_a")],
+      ["threads.byTask", () => store.threads.byTask("task_a")],
       ["threads.delegatedCounts", () => store.threads.delegatedCounts(["th_a", "th_b"])],
       ["threads.askedFrom", () => store.threads.askedFrom("th_a")],
       ["threads.consultsFrom", () => store.threads.consultsFrom("th_a")],
