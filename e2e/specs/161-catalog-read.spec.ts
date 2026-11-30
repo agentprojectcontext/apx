@@ -24,6 +24,20 @@ async function catalogFolder() {
   return root;
 }
 
+async function expectCatalogAction(page: import("@playwright/test").Page, add: import("@playwright/test").Locator) {
+  await expect
+    .poll(async () => {
+      const description = await page.locator(".mkt-page__tagline").boundingBox();
+      const action = await add.boundingBox();
+      const width = page.viewportSize()?.width;
+      if (!description || !action || !width) return false;
+      const separate =
+        width <= 760 ? action.y >= description.y + description.height : action.x >= description.x + description.width;
+      return separate && action.x >= 0 && action.x + action.width <= width;
+    })
+    .toBe(true);
+}
+
 async function addCatalog(page: import("@playwright/test").Page, source: string) {
   await page.getByRole("button", { name: "Agregar catálogo" }).click();
   const dialog = page.getByRole("dialog");
@@ -67,13 +81,7 @@ test("a catalog is read in the background: its row lists it once read, or says i
   await expect(add).toBeVisible();
   const scope = page.locator(".mkt-page__tagline");
   await expect(scope).toHaveText("Notes for agents.");
-  await expect
-    .poll(async () => {
-      const description = await scope.boundingBox();
-      const action = await add.boundingBox();
-      return !!description && !!action && action.y >= description.y + description.height;
-    })
-    .toBe(true);
+  await expectCatalogAction(page, add);
   expect(await rpc("extensions.list")).toEqual(before);
   expect(await rpc("mcp.list")).toEqual(servers);
   expect(await rpc("channels.list")).toEqual(channels);
@@ -123,13 +131,7 @@ for (const language of ["en", "es"] as const) {
       ).toBeVisible();
       const scope = page.locator(".mkt-page__tagline");
       await expect(scope).toHaveText("Read-only access to notes.");
-      await expect
-        .poll(async () => {
-          const description = await scope.boundingBox();
-          const action = await add.boundingBox();
-          return !!description && !!action && action.y >= description.y + description.height;
-        })
-        .toBe(true);
+      await expectCatalogAction(page, add);
       await expect(page.getByText(/before adding anything|antes de sumar nada/)).toHaveCount(0);
       const installed = await rpc<{ extensions: Array<{ id: string }> }>("extensions.list");
       expect(installed.extensions.some((entry) => entry.id === "acme-unread")).toBe(false);

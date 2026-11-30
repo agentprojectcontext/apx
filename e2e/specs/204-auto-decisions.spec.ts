@@ -1,6 +1,7 @@
 // What Auto decided about each deletion or other call shows on the chat's step and in Settings › Agents
 // (DECISIONS.md#d-281, DECISIONS.md#d-283).
 import { mkdir, stat, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
 import path from "node:path";
 import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
 import { workDir } from "../../apps/core/src/tools/folders.ts";
@@ -9,8 +10,14 @@ import { expect, test } from "./kit.ts";
 const JUDGE = "You decide whether an AI agent may run a deletion";
 const ACTION_JUDGE = "You decide whether an AI agent working for its owner";
 
-const auto = test.extend<{ autoCore: Awaited<ReturnType<typeof startCore>> }>({
+const auto = test.extend<{ autoCore: Awaited<ReturnType<typeof startCore>> & { runnerCommand: string } }>({
   autoCore: async ({ baseURL: _baseURL }, use) => {
+    // A local peer closes SSH immediately: the test needs the remote policy, not DNS or an outside runner.
+    await using runner = createServer((socket) => socket.destroy());
+    await new Promise<void>((resolve) => runner.listen(0, "127.0.0.1", resolve));
+    const address = runner.address();
+    if (!address || typeof address === "string") throw new Error("Missing runner address");
+    const runnerCommand = `ssh -o BatchMode=yes -o ConnectTimeout=1 -p ${address.port} 127.0.0.1 'docker ps'`;
     const env = await startCore({
       port: 0,
       llm: scriptedLlm((req, { said, afterTool }) => {
@@ -20,17 +27,14 @@ const auto = test.extend<{ autoCore: Awaited<ReturnType<typeof startCore>> }>({
           return say('{"decision":"run","why":"Para revisar el runner."}');
         if (afterTool) return say("Listo.");
         if (said.includes("coverage")) return callTool("c1", "shell", { command: "rm -rf coverage" });
-        if (said.includes("runner"))
-          return callTool("r1", "shell", {
-            command: "ssh -o BatchMode=yes -o ConnectTimeout=1 runner.host.invalid 'docker ps'",
-          });
+        if (said.includes("runner")) return callTool("r1", "shell", { command: runnerCommand });
         if (said.includes("registros"))
           return callTool("j1", "shell", { command: "find tmp-logs -name '*.log' -exec rm -f {} +" });
         return callTool("g1", "shell", { command: "rm -rf logs/*" });
       }),
     });
     try {
-      await use(env);
+      await use({ ...env, runnerCommand });
     } finally {
       await env.core.close();
       await env.cleanup();
@@ -53,7 +57,19 @@ auto("the step says what Auto decided and the settings list every decision", asy
     const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "Limpieza" });
     for (const text of ["borrá coverage", "borrá los registros", "mirá el runner"]) {
       await env.client.call("threads.send", { thread: chat.id, text });
-      await env.settle(chat.id);
+      try {
+        await env.settle(chat.id);
+      } catch (error) {
+        await info.attach("auto-run-state", {
+          body: JSON.stringify({
+            text,
+            chat: await env.client.call("threads.get", { thread: chat.id }),
+            pending: await env.client.call("runs.pending", { thread: chat.id }),
+          }),
+          contentType: "application/json",
+        });
+        throw error;
+      }
     }
     await env.client.call("threads.send", { thread: chat.id, text: "vaciá logs" });
     await expect.poll(async () => (await env.client.call("runs.pending", { thread: chat.id })).inputs.length).toBe(1);
@@ -89,7 +105,7 @@ auto("the step says what Auto decided and the settings list every decision", asy
       const judged = list.locator(".autodels__row").nth(1);
       await expect(judged).toContainText("Auto lo aprobó");
       await expect(judged.locator(".autodels__who")).toHaveText(
-        "Roby · Ejecutó ssh -o BatchMode=yes -o ConnectTimeout=1 runner.host.invalid",
+        `Roby · Ejecutó ${env.runnerCommand.replace(" 'docker ps'", "")}`,
       );
       await judged.getByRole("button").first().click();
       await expect(judged).toContainText("fake-1 · para revisar el runner");

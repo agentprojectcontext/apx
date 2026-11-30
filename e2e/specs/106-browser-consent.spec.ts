@@ -82,6 +82,12 @@ for (const [width, scope, language] of [
       const card = page.locator(".inputcard.is-pending");
       const once = card.getByRole("button", { name: spanish ? "Aceptar una vez" : "Approve once", exact: true });
       try {
+        // Wait for the turn to request consent before measuring the card's rendering.
+        await until(async () => {
+          const pending = await rpc<{ inputs: Array<{ tool?: string }> }>("runs.pending", { thread });
+          return pending.inputs.some((input) => input.tool === "browser_evaluate");
+        });
+        expect(evaluations).toBe(0);
         await expect(once).toBeVisible();
       } catch (error) {
         try {

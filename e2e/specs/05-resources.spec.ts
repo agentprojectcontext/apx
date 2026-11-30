@@ -135,21 +135,21 @@ test("a new MCP server takes a variable for its token from the + list, or a new 
     .not.toContain("northwind");
 });
 
-test("integrations: GitHub is connected with a token from its page, then disconnected from ⋯", async ({ page }) => {
+test("integrations: GitHub is connected with a token from its page, then disconnected", async ({ page }) => {
   await open(page);
   await openExtension(page, "GitHub");
   await page.getByRole("button", { name: "Conectar", exact: true }).click();
   await page.getByRole("dialog").getByLabel(/token/i).fill("ghp_e2e000000000");
   await page.getByRole("dialog").getByRole("button", { name: "Conectar" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
-  // One button that follows its state: connected now, the rest in ⋯.
-  await expect(page.getByRole("button", { name: "Conectada" })).toBeDisabled();
+  // Connection is a status; disconnect is an explicit action beside it.
+  await expect(page.locator(".mkt-status__state")).toContainText("Conectada");
+  await expect(page.getByRole("button", { name: "Conectar", exact: true })).toHaveCount(0);
   const servers = (await rpc<{ servers: Array<{ name: string }> }>("mcp.list")).servers;
   expect(servers.some((s) => s.name === "github")).toBe(true);
   expect(JSON.stringify(servers)).not.toContain("ghp_e2e000000000");
 
-  await page.getByRole("button", { name: "Más opciones" }).click();
-  await page.getByRole("menuitem", { name: "Desconectar" }).click();
+  await page.getByRole("button", { name: "Desconectar", exact: true }).click();
   // It asks first.
   await page.getByRole("dialog").getByRole("button", { name: "Desconectar" }).click();
   await expect.poll(async () => (await rpc<{ servers: Array<{ name: string }> }>("mcp.list")).servers.length).toBe(0);
@@ -161,8 +161,10 @@ test("integrations: the Marketplace is searched; Home Assistant connects with it
   await open(page);
   await page.getByRole("button", { name: "Marketplace", exact: true }).first().click();
   await page.getByRole("searchbox", { name: "Buscar en el Marketplace" }).fill("home");
-  await expect(page.getByRole("button", { name: /^GitHub/ })).toBeHidden();
-  await page
+  const results = page.locator(".mkt-browse");
+  await expect(results.getByRole("button", { name: /^GitHub/ })).toHaveCount(0);
+  await expect(results.getByRole("button", { name: /^Home Assistant/ }).first()).toBeVisible();
+  await results
     .getByRole("button", { name: /^Home Assistant/ })
     .first()
     .click();
@@ -175,8 +177,7 @@ test("integrations: the Marketplace is searched; Home Assistant connects with it
   const servers = (await rpc<{ servers: Array<{ name: string; target: string }> }>("mcp.list")).servers;
   expect(servers.find((s) => s.name === "home-assistant")?.target).toBe("http://homeassistant.local:8123/api/mcp");
   expect(JSON.stringify(servers)).not.toContain("ha-e2e-token-000");
-  await page.getByRole("button", { name: "Más opciones" }).click();
-  await page.getByRole("menuitem", { name: "Desconectar" }).click();
+  await page.getByRole("button", { name: "Desconectar", exact: true }).click();
   // It asks first.
   await page.getByRole("dialog").getByRole("button", { name: "Desconectar" }).click();
   await expect.poll(async () => (await rpc<{ servers: Array<{ name: string }> }>("mcp.list")).servers.length).toBe(0);
