@@ -144,10 +144,9 @@ for (const language of ["en", "es"] as const) {
     });
     await open(page, `#view=marketplace&item=ext%3A${id}`);
     await page
-      .locator(".mkt-page__act")
-      .getByRole("button", { name: spanish ? "Más opciones" : "More options" })
+      .locator(".mkt-page__head .mkt-page__act")
+      .getByRole("button", { name: spanish ? "Configuración" : "Settings", exact: true })
       .click();
-    await page.getByRole("menuitem", { name: spanish ? "Configuración" : "Settings", exact: true }).click();
     const settings = page.getByRole("dialog", {
       name: spanish ? "Configuración de Northwind Store" : "Northwind Store settings",
     });

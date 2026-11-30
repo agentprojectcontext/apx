@@ -39,8 +39,7 @@ test("Gmail's settings turn the mail check on, choose how often, and bring the s
   await open(page);
   await openExtension(page, "Gmail");
   const gmail = await openExtensionSettings(page);
-  await gmail.getByRole("button", { name: "Configurar integración", exact: true }).click();
-  const settings = page.getByRole("dialog", { name: "Configurar integración", exact: true });
+  const settings = gmail;
 
   const every = settings.getByRole("spinbutton", { name: "Cada cuánto revisar" });
   await expect(every).toHaveValue("5");

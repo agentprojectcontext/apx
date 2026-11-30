@@ -47,31 +47,26 @@ function Tile({ i, size = 32 }: { i: Pick<Integration, "id" | "label">; size?: n
   return <IntegrationIcon id={i.id} name={i.label} size={size} />;
 }
 
-function where(i: Integration, total: number, t: ReturnType<typeof useT>): string {
-  if (!i.off_in.length) return t("int.everywhere");
-  return t("int.inSome", { n: total - i.off_in.length, total });
-}
-
-/** A connected one: its account, where it is used and its settings. `bare`: without its name (a page shows it). */
+/** A connected one, in two parts: the account it signs in with, and where it is used with its settings. */
 export function IntegrationDetail({
   i,
   projects,
   onToggle,
   onChanged,
   editing = false,
-  bare = false,
+  part,
 }: {
   i: Integration;
   projects: Array<{ id: string; name: string }>;
   onToggle(id: string, project: string, on: boolean): Promise<void>;
   onChanged(): Promise<void>;
   editing?: boolean;
-  bare?: boolean;
+  /** Its settings come in two tabs: the account it is signed in with, and where it is used. */
+  part: "account" | "usage";
 }) {
   const t = useT();
   const [mode, setMode] = useState<"all" | "chosen">(i.off_in.length ? "chosen" : "all");
   const [account, setAccount] = useState(editing);
-  const [preferences, setPreferences] = useState(false);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   useEffect(() => setMode(i.off_in.length ? "chosen" : "all"), [i.off_in.length]);
@@ -90,49 +85,74 @@ export function IntegrationDetail({
       setBusy(false);
     }
   };
-  return (
-    <div className="int__detail">
-      <header className={bare ? "int__head int__head--bare" : "int__head"}>
-        {!bare && <Tile i={i} size={44} />}
-        <span className="int__titles">
-          {!bare && <b>{i.label}</b>}
-          <span>
-            {i.oauth?.account ? t("int.signedInAs", { account: i.oauth.account }) : t("int.connectedAs")} ·{" "}
-            {where(i, projects.length, t)}
+  if (part === "account")
+    return (
+      <div className="int__detail">
+        <h3 className="mkt-settings__title">{t("mkt.account")}</h3>
+        <header className="int__head int__head--bare">
+          <span className="int__titles">
+            <span>{i.oauth?.account ? t("int.signedInAs", { account: i.oauth.account }) : t("int.connectedAs")}</span>
           </span>
-        </span>
-        <Button size="sm" variant="secondary" leadingIcon={<Icons.Pencil size={14} />} onClick={() => setAccount(true)}>
-          {t("int.editConnection")}
-        </Button>
-        {configurable(i) && (
           <Button
             size="sm"
             variant="secondary"
-            leadingIcon={<Icons.Settings size={14} />}
-            onClick={() => setPreferences(true)}
+            leadingIcon={<Icons.Pencil size={14} />}
+            onClick={() => setAccount(true)}
           >
-            {t("int.configure")}
+            {t("int.editConnection")}
           </Button>
+          <Button size="sm" variant="ghost" loading={busy} onClick={() => setAsking(true)}>
+            {t("int.disconnect")}
+          </Button>
+        </header>
+        {asking && (
+          <ConfirmDialog
+            title={t("mkt.disconnectTitle", { name: i.label })}
+            description={t("mkt.disconnectBody")}
+            confirmLabel={t("int.disconnect")}
+            cancelLabel={t("common.cancel")}
+            closeLabel={t("common.close")}
+            onConfirm={disconnect}
+            onClose={() => setAsking(false)}
+          />
         )}
-        <Button size="sm" variant="ghost" loading={busy} onClick={() => setAsking(true)}>
-          {t("int.disconnect")}
-        </Button>
-      </header>
-      {asking && (
-        <ConfirmDialog
-          title={t("mkt.disconnectTitle", { name: i.label })}
-          description={t("mkt.disconnectBody")}
-          confirmLabel={t("int.disconnect")}
-          cancelLabel={t("common.cancel")}
-          closeLabel={t("common.close")}
-          onConfirm={disconnect}
-          onClose={() => setAsking(false)}
-        />
+        {viaBrowser(i) && <BrowserSignIn id={i.id} />}
+        {account && (
+          <ConnectForm
+            i={i}
+            title={t("res.editMcp", { name: i.label })}
+            onClose={() => setAccount(false)}
+            onDone={async () => {
+              setAccount(false);
+              await onChanged();
+            }}
+          />
+        )}
+      </div>
+    );
+  return (
+    <div className="int__detail">
+      {configurable(i) && (
+        <div className="int__configure">
+          {i.settings?.includes("mail") && i.oauth?.account && (
+            <MailCheck id={i.id} readable={i.oauth.client === "own"} />
+          )}
+          {i.settings?.includes("signature") && i.oauth?.account && (
+            <EmailSignatures
+              target={{
+                transport: "gmail",
+                account: i.oauth.account,
+                sender: i.oauth.account,
+                label: i.label,
+                importable: i.oauth.client === "own",
+              }}
+            />
+          )}
+          {i.settings?.includes("reminders") && <CalendarReminders id={i.id} />}
+        </div>
       )}
-      {!bare && <p className="int__desc">{describe(i, t)}</p>}
-      {viaBrowser(i) && <BrowserSignIn id={i.id} />}
       <div className="int__usehead">
-        <b>{t("int.usedIn")}</b>
+        <h3 className="mkt-settings__title">{t("int.usedIn")}</h3>
         <SegmentedControl
           size="sm"
           label={t("int.usedIn")}
@@ -173,37 +193,6 @@ export function IntegrationDetail({
           );
         })}
       </div>
-
-      {preferences && (
-        <Dialog open size="lg" title={t("int.configure")} onOpenChange={(open) => !open && setPreferences(false)}>
-          {i.settings?.includes("mail") && i.oauth?.account && (
-            <MailCheck id={i.id} readable={i.oauth.client === "own"} />
-          )}
-          {i.settings?.includes("signature") && i.oauth?.account && (
-            <EmailSignatures
-              target={{
-                transport: "gmail",
-                account: i.oauth.account,
-                sender: i.oauth.account,
-                label: i.label,
-                importable: i.oauth.client === "own",
-              }}
-            />
-          )}
-          {i.settings?.includes("reminders") && <CalendarReminders id={i.id} />}
-        </Dialog>
-      )}
-      {account && (
-        <ConnectForm
-          i={i}
-          title={t("res.editMcp", { name: i.label })}
-          onClose={() => setAccount(false)}
-          onDone={async () => {
-            setAccount(false);
-            await onChanged();
-          }}
-        />
-      )}
     </div>
   );
 }

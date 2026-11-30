@@ -243,11 +243,9 @@
   .mkt-page__head {
     grid-template-columns: 48px minmax(0, 1fr);
   }
-  .mkt-page__act {
+  .mkt-page__head .mkt-page__act {
     grid-column: 1 / -1;
-  }
-  .mkt-page__act > :first-child {
-    flex: 1;
+    justify-content: flex-start;
   }
   .mkt-facts {
     grid-template-columns: minmax(0, 1fr);
@@ -360,7 +358,7 @@
 }
 .mkt-page__head {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-columns: 56px minmax(0, 1fr) auto;
   gap: 16px;
   align-items: start;
   padding-bottom: 18px;
@@ -389,58 +387,42 @@
 .mkt-page__tagline {
   margin: 4px 0 0;
 }
+/* Two columns: what it is and where it stands on the left; what to do with it on the right. */
 .mkt-page__act {
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 6px;
 }
-.mkt-page__head--connection {
-  padding-bottom: 0;
-  border-bottom: 0;
+.mkt-page__act:empty {
+  display: none;
 }
-.mkt-connection__row,
-.mkt-connection__state,
-.mkt-connection__actions {
+.mkt-status {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.mkt-status__state,
+.mkt-status__error {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px 8px;
 }
-.mkt-connection__row {
-  justify-content: space-between;
-  gap: 12px 20px;
-}
-.mkt-connection__copy {
-  min-width: 0;
-}
-.mkt-connection__copy h3,
-.mkt-connection__copy p {
-  margin: 0;
-}
-.mkt-connection__copy h3 {
+.mkt-status__title {
   font-size: var(--apx-text-sm);
+  font-weight: var(--apx-weight-semibold);
 }
-.mkt-connection__copy p {
-  margin-top: 6px;
+.mkt-status__hint {
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-sm);
   overflow-wrap: anywhere;
 }
-.mkt-connection__error {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  margin: 10px 0 0;
+.mkt-status__error {
   color: var(--apx-danger);
   font-size: var(--apx-text-sm);
-}
-@container (max-width: 440px) {
-  .mkt-connection__actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
 }
 .mkt-page__sec {
   display: flex;
@@ -739,4 +721,15 @@
 .mkt-file__handoff {
   margin: 0;
   color: var(--apx-fg-muted);
+}
+/* A sign-in inside Settings: where it stands on the left, signing in or disconnecting on the right. */
+.mkt-settings__signin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.mkt-settings__signin .mkt-status {
+  margin-top: 0;
 }

@@ -23,8 +23,11 @@ test("Google Calendar connects by signing in with Google, shows the account, and
   await back.close();
 
   await expect(dialog).toBeHidden({ timeout: 10_000 });
-  await expect(page.getByRole("button", { name: "Conectada" })).toBeDisabled();
+  // The status under its name says it, with the account; no disabled "Connected" button.
+  await expect(page.locator(".mkt-page__head")).toContainText(/Conectada.*owner@example\.com/);
+  await expect(page.getByRole("button", { name: "Conectada" })).toHaveCount(0);
   const settings = await openExtensionSettings(page);
+  await settings.getByRole("tab", { name: "Conexión", exact: true }).click();
   await expect(settings.getByText(/Sesión iniciada como owner@example\.com/)).toBeVisible();
   const cal = (await rpc<{ integrations: Array<{ id: string; connected: boolean }> }>("integrations.list"))
     .integrations;

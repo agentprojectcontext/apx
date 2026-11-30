@@ -1,5 +1,5 @@
 import type { ExtensionInfo, McpServerStatus } from "@apx/protocol";
-import type { ConnectionState } from "./ConnectionCard.tsx";
+import type { ConnectionState } from "./ItemStatus.tsx";
 
 export function extensionServers(e: ExtensionInfo, servers: McpServerStatus[]) {
   return servers.filter(

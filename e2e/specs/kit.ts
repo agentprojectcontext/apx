@@ -339,10 +339,12 @@ export async function openExtension(page: Page, name: string) {
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 }
 
-/** An extension's settings, from ⋯ on its page. */
+/** An extension's settings, from the button under its name. */
 export async function openExtensionSettings(page: Page) {
-  await page.getByRole("button", { name: "Más opciones" }).click();
-  await page.getByRole("menuitem", { name: "Configuración", exact: true }).click();
+  await page
+    .locator(".mkt-page__head .mkt-page__act")
+    .getByRole("button", { name: "Configuración", exact: true })
+    .click();
   return page.getByRole("dialog", { name: /^Configuración de / });
 }
 

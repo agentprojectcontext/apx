@@ -25,15 +25,14 @@ test("Google Calendar's settings turn event reminders on and choose how long bef
   await openExtension(page, "GitHub");
   const github = await openExtensionSettings(page);
   await expect(github.getByRole("radiogroup", { name: "Dónde se usa" })).toBeVisible();
-  await expect(github.getByRole("button", { name: "Configurar integración", exact: true })).toHaveCount(0);
+  await expect(github.locator(".int__configure")).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   await openExtension(page, "Google Calendar");
   const calendar = await openExtensionSettings(page);
   await expect(calendar.getByRole("radiogroup", { name: "Dónde se usa" })).toBeVisible();
-  await calendar.getByRole("button", { name: "Configurar integración", exact: true }).click();
-  const settings = page.getByRole("dialog", { name: "Configurar integración", exact: true });
-  await expect(settings.getByText("Dónde se usa")).toHaveCount(0);
+  // Its reminders show right there, on General, beside where it is used: no second dialog.
+  const settings = calendar;
   const lead = settings.getByRole("spinbutton", { name: "Con cuánta anticipación" });
   await expect(lead).toHaveValue("30");
   await expect(lead).toBeDisabled();

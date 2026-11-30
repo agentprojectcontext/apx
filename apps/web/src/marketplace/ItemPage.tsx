@@ -15,19 +15,19 @@ import { go } from "../shell/nav.ts";
 import { listText } from "./about.ts";
 import { addItem, addSource, type Problem } from "./adding.ts";
 import { ItemIcon } from "./ConnectHead.tsx";
-import { ConnectionCard } from "./ConnectionCard.tsx";
 import { connectionOf } from "./connectionState.ts";
 import { ItemBrings } from "./ItemBrings.tsx";
 import { ItemFacts } from "./ItemFacts.tsx";
 import { ItemLabel } from "./ItemLabel.tsx";
 import { ItemRow } from "./ItemRow.tsx";
 import { hasExtensionSettings, ItemSettings } from "./ItemSettings.tsx";
-import { fromText, listingIn, nextStep, type Step, stepLabel } from "./itemText.ts";
+import { type ItemStatus, ItemStatusLine, TONES } from "./ItemStatus.tsx";
+import { fromText, listingIn, nextStep, type Step, signsIn, stepLabel } from "./itemText.ts";
 import { useAsset } from "./useAsset.ts";
 
-// An extension's page: its icon, name, label and who makes it, with one button that follows its state (Add → Connect,
-// or Pair for a device → Connected ✓) and everything else in ⋯; what to ask it, about it, what it brings (the same
-// before and after adding it) and the facts beside it. Add happens here and the page stays, now with Connect.
+// An extension's page: its icon, name, label and who makes it; under them, the same for every kind, where it stands
+// (Connection · Connected) with what to do next, Settings, Disconnect and ⋯; then what to ask it, about it, what it
+// brings and the facts beside it. Add happens here and the page stays, now with Connect.
 
 type Dialog = "connect" | "settings" | "edit" | undefined;
 
@@ -119,6 +119,7 @@ export function ItemPage({
   const missingDetails = step === "keys" || step === "settings";
   const needsSetup = missingDetails || step === "review";
   const disconnectLabel = t("int.disconnect");
+  const integrationOn = Boolean(i && item.state !== "available" && item.state !== "coming");
   const askDisconnect = () => {
     if (!e) return;
     setAsking({
@@ -173,8 +174,8 @@ export function ItemPage({
     browser: () => go.config("browser"),
   };
   const primary: ReactNode =
-    step === "done" || step === "coming" || step === "starting" ? (
-      <Button variant="secondary" disabled leadingIcon={step === "done" ? <Icons.Check size={14} /> : undefined}>
+    step === "done" || step === "starting" ? null : step === "coming" ? (
+      <Button variant="secondary" disabled>
         {stepLabel(item, step, t)}
       </Button>
     ) : (
@@ -191,8 +192,6 @@ export function ItemPage({
 
   const menu: MenuEntry[] = [];
   if (e) {
-    if (step !== "settings" && hasExtensionSettings(e))
-      menu.push({ label: t("mkt.settings"), icon: <Icons.Settings size={14} />, onSelect: () => setOpen("settings") });
     if (item.update && item.url) {
       const url = item.url;
       menu.push({
@@ -250,21 +249,6 @@ export function ItemPage({
           }),
       },
     );
-  } else if (i && item.state !== "available" && item.state !== "coming") {
-    menu.push(
-      { label: t("mkt.settings"), icon: <Icons.Settings size={14} />, onSelect: () => setOpen("settings") },
-      {
-        label: t("int.disconnect"),
-        icon: <Icons.Power size={14} />,
-        onSelect: () =>
-          setAsking({
-            title: t("mkt.disconnectTitle", { name: item.name }),
-            body: t("mkt.disconnectBody"),
-            label: t("int.disconnect"),
-            run: () => run(() => client.call("integrations.disconnect", { id: i.id })),
-          }),
-      },
-    );
   } else if (item.channel && item.state !== "available") {
     menu.push({
       label: t("mkt.openChannels"),
@@ -304,6 +288,11 @@ export function ItemPage({
       trigger={<IconButton label={t("mkt.more")} variant="outline" icon={<Icons.Ellipsis size={16} />} />}
     />
   );
+  const disconnectButton = canDisconnect && (
+    <Button variant="secondary" onClick={askDisconnect}>
+      {disconnectLabel}
+    </Button>
+  );
   const connectionAction = needsSetup ? (
     primary
   ) : connectionState === "off" && e ? (
@@ -315,13 +304,9 @@ export function ItemPage({
     >
       {t(hasSession ? "mkt.connection.turnOn" : "mkt.step.connect")}
     </Button>
-  ) : connectionState === "connected" || connectionState === "saved" ? (
-    canDisconnect && (
-      <Button variant="secondary" onClick={askDisconnect}>
-        {disconnectLabel}
-      </Button>
-    )
-  ) : connectionState === "error" || connectionState === "reconnect" || connectionState === "disconnected" ? (
+  ) : connectionState === "connected" || connectionState === "saved" ? null : connectionState === "error" ||
+    connectionState === "reconnect" ||
+    connectionState === "disconnected" ? (
     <Button loading={busy} onClick={connectBox}>
       {t(
         connectionState === "error"
@@ -339,6 +324,44 @@ export function ItemPage({
     )
   ) : (
     primary
+  );
+
+  const title = t(signsIn(item) ? "mkt.connection.title" : "mkt.status");
+  const shownState = connectionState ? (missingDetails ? "setup" : connectionState) : plainState(item);
+  const status: ItemStatus | undefined = shownState && {
+    title,
+    tone: TONES[shownState],
+    label:
+      shownState === "connected" && !connectionState ? stepLabel(item, "done", t) : t(`mkt.connection.${shownState}`),
+    hint: connectionState
+      ? missingDetails
+        ? hasSession
+          ? t("mkt.connection.paused")
+          : undefined
+        : connectionHint
+      : i?.oauth?.account && shownState === "connected"
+        ? t("int.signedInAs", { account: i.oauth.account })
+        : undefined,
+  };
+  const settingsButton = (e ? hasExtensionSettings(e) : integrationOn) && step !== "settings" && step !== "fix" && (
+    <Button variant="secondary" leadingIcon={<Icons.Settings size={14} />} onClick={() => setOpen("settings")}>
+      {t("mkt.settings")}
+    </Button>
+  );
+  const integrationDisconnect = i && integrationOn && (
+    <Button
+      variant="secondary"
+      onClick={() =>
+        setAsking({
+          title: t("mkt.disconnectTitle", { name: item.name }),
+          body: t("mkt.disconnectBody"),
+          label: disconnectLabel,
+          run: () => run(() => client.call("integrations.disconnect", { id: i.id })),
+        })
+      }
+    >
+      {disconnectLabel}
+    </Button>
   );
 
   // What waits on the owner, in one quiet panel: why it is not working yet, and a newer version.
@@ -376,7 +399,7 @@ export function ItemPage({
       >
         {backLabel}
       </Button>
-      <header className={connectionState ? "mkt-page__head mkt-page__head--connection" : "mkt-page__head"}>
+      <header className="mkt-page__head">
         <ItemIcon item={item} size={56} />
         <div className="mkt-page__titles">
           <div className="mkt-page__name">
@@ -385,25 +408,20 @@ export function ItemPage({
           </div>
           {by && <span className="mkt-page__by">{by}</span>}
           {tagline && <p className="mkt-page__tagline">{tagline}</p>}
+          <ItemStatusLine
+            status={status}
+            error={disconnectFailed ? t("mkt.connection.disconnectError") : undefined}
+            onRetry={askDisconnect}
+          />
         </div>
-        {!connectionState && (
-          <div className="mkt-page__act">
-            {primary}
-            {menuButton}
-          </div>
-        )}
-      </header>
-      {connectionState && (
-        <ConnectionCard
-          state={missingDetails ? "setup" : connectionState}
-          hint={missingDetails ? (hasSession ? t("mkt.connection.paused") : undefined) : connectionHint}
-          error={disconnectFailed ? t("mkt.connection.disconnectError") : undefined}
-          onRetry={askDisconnect}
-        >
-          {connectionAction}
+        <div className="mkt-page__act">
+          {connectionState ? connectionAction : primary}
+          {settingsButton}
+          {(connectionState === "connected" || connectionState === "saved") && !needsSetup && disconnectButton}
+          {integrationDisconnect}
           {menuButton}
-        </ConnectionCard>
-      )}
+        </div>
+      </header>
       {notice}
       {problem && (
         <div className="mkt-notice is-problem" role="alert">
@@ -500,7 +518,29 @@ export function ItemPage({
           onClose={() => setAsking(undefined)}
         />
       )}
-      {open === "settings" && <ItemSettings item={item} onClose={() => setOpen(undefined)} onChanged={onChanged} />}
+      {open === "settings" && (
+        <ItemSettings
+          item={item}
+          connection={
+            connectionState &&
+            status && (
+              <div className="mkt-settings__signin">
+                <ItemStatusLine
+                  status={{ ...status, title: t("mkt.account") }}
+                  error={disconnectFailed ? t("mkt.connection.disconnectError") : undefined}
+                  onRetry={askDisconnect}
+                />
+                <div className="mkt-page__act">
+                  {!needsSetup && connectionAction}
+                  {disconnectButton}
+                </div>
+              </div>
+            )
+          }
+          onClose={() => setOpen(undefined)}
+          onChanged={onChanged}
+        />
+      )}
       {open === "edit" && server && (
         <McpDialog
           server={server}
@@ -513,4 +553,13 @@ export function ItemPage({
       )}
     </div>
   );
+}
+
+/** Where one without a sign-in of its own stands, in the words of a connection; nothing before it is added. */
+function plainState(item: Item): keyof typeof TONES | undefined {
+  if (item.state === "on") return "connected";
+  if (item.state === "off") return "off";
+  if (item.state === "starting") return "connecting";
+  if (item.state === "attention") return item.attention === "sign-in" ? "disconnected" : "setup";
+  return undefined;
 }

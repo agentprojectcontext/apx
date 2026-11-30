@@ -75,7 +75,8 @@ for (const [language, width] of [
       localStorage.setItem("apx.prefs", JSON.stringify({ ...prefs, language }));
     }, language);
     await open(page, `#view=marketplace&item=ext%3A${id}`);
-    const card = page.getByRole("region", { name: es ? "Conexión" : "Connection", exact: true });
+    // Its status and what to do with it, in the page's header.
+    const card = page.locator(".mkt-page__head");
     const disconnect = es ? "Desconectar" : "Disconnect";
     const action = card.getByRole("button", { name: disconnect, exact: true });
     const confirm = () => page.getByRole("dialog", { name: es ? `¿Desconectar ${name}?` : `Disconnect ${name}?` });
@@ -133,11 +134,17 @@ for (const [language, width] of [
     await page.reload();
     await expect(action).toBeVisible();
 
-    await more.click();
-    await page.getByRole("menuitem", { name: es ? "Configuración" : "Settings", exact: true }).click();
+    await card.getByRole("button", { name: es ? "Configuración" : "Settings", exact: true }).click();
     const settings = page.getByRole("dialog", { name: es ? `Configuración de ${name}` : `${name} settings` });
     await expect(settings).not.toContainText(/No tiene nada para configurar|Nothing to set up/);
-    await expect(settings.getByText(es ? "Opciones avanzadas" : "Advanced options")).toBeVisible();
+    // Signing in sits on Connection, beside where it stands; trying it is on Advanced.
+    await expect(settings.getByRole("button", { name: disconnect, exact: true })).toBeVisible();
+    await shot("settings");
+    await settings.getByRole("tab", { name: es ? "Avanzado" : "Advanced", exact: true }).click();
+    await expect(settings.getByRole("tab", { name: es ? "Avanzado" : "Advanced", exact: true })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await page.keyboard.press("Escape");
     await expect(settings).toBeHidden();
 
