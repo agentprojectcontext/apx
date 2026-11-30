@@ -101,7 +101,7 @@ export function createServices(deps: {
   const ofKind = (kind: ServiceKind) => all().filter((s) => s.kind === kind);
 
   /** APX's own voice where it is installed; otherwise a service of that dialect cannot answer. */
-  const part = (s: { kind: ServiceKind }) => (s.kind === "transcription" ? "ears" : "all");
+  const part = (s: { kind: ServiceKind }) => (s.kind === "transcription" ? "ears" : "mouth");
   const native = (s: ServiceConfig) => {
     if (!deps.voice?.installed(part(s))) throw new Error(`${s.label}: APX's voice is not installed`);
     return deps.voice;
@@ -156,6 +156,11 @@ export function createServices(deps: {
   /** The services to try for one request: the one asked for, or every enabled one of the kind in order. */
   function candidates(kind: ServiceKind, only?: string): ServiceConfig[] {
     const list = ofKind(kind).filter((s) => (only ? s.id === only : s.enabled));
+    if (!list.length && kind === "speech" && (!only || only === "apx-voice")) {
+      throw new Error(
+        "To use APX's local voice, turn it on in Settings › Voice and calls and install speaking, or choose another speech service.",
+      );
+    }
     if (only && !list.length) throw new Error(`no ${kind} service "${only}"`);
     if (!list.length) throw new Error(`no ${kind} service is set up: add one in Settings`);
     return list;

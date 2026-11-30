@@ -91,6 +91,47 @@ test("calls with configured services work on Linux without enabling or installin
   }
 });
 
+test("installed speech serves media and service calls without native call models", async () => {
+  const env = await startCore({ llm: scriptedLlm(() => say("ok")) });
+  const log = createLog("test", true);
+  const engine = createVoiceEngine({ log, home: env.home, platform: "linux", arch: "x64", uv: () => "uv" });
+  engine.installed = (part) => part === "mouth" || part === "ears";
+  const spoken = Buffer.from("test audio");
+  engine.speak = async () => ({ bytes: spoken, mime: "audio/wav" });
+  const services = createServices({
+    store: env.core.store,
+    secrets: env.core.secrets,
+    home: env.home,
+    log,
+    voice: engine,
+  });
+  const native = createNativeVoice({ store: env.core.store, services, engine, log, auto: false });
+  const audio = createCallAudio({
+    store: env.core.store,
+    home: env.home,
+    log,
+    native,
+    engine,
+    services,
+    uv: () => "uv",
+  });
+  try {
+    native.boot();
+    const result = await services.speak({ text: "Voice test", service: "apx-voice" }, AbortSignal.timeout(2000));
+    assert.equal(result.service.id, "apx-voice");
+    assert.equal(audio.callServices()?.speech, "apx-voice");
+    assert.equal(audio.callServices()?.transcription, "apx-voice-ears");
+    assert.equal(engine.installed(), false, "service calls do not mark the native call engine installed");
+  } finally {
+    audio.remote.close();
+    native.close();
+    services.close();
+    engine.close();
+    await env.core.close();
+    await env.cleanup();
+  }
+});
+
 test("CPU service engines are available on Windows and Linux independent of native voice hardware", (t) => {
   const dir = tempDir();
   t.after(() => dir.remove());

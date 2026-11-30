@@ -32,7 +32,7 @@ export function createCallAudio(deps: {
           s.enabled &&
           (!id || s.id === id) &&
           (!s.needs_key || services.hasKey(s.id)) &&
-          (s.dialect !== "apx-voice" || engine.installed(kind === "speech" ? "all" : "ears")),
+          (s.dialect !== "apx-voice" || engine.installed(kind === "speech" ? "mouth" : "ears")),
       );
   return {
     remote,
