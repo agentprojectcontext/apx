@@ -130,3 +130,27 @@ test("an escaped pipe stays inside its cell", () => {
   assert.ok(table?.kind === "table");
   assert.deepEqual(table.rows[0]?.[0], [{ kind: "code", text: "a | b" }]);
 });
+
+const literal = (text: string) => [{ kind: "paragraph", inline: [{ kind: "text", text }] }];
+
+test("deep document quotes fall back to complete literal text before exhausting the stack", () => {
+  const source = `${"> ".repeat(3000)}Keep every word`;
+  assert.deepEqual(parseMarkdown(source), literal(source));
+});
+
+test("sparse wide tables have a shared node budget, including empty cells", () => {
+  const source = [
+    `|${"Heading|".repeat(100)}`,
+    `|${"---|".repeat(100)}`,
+    ...Array.from({ length: 100 }, () => "|a|"),
+  ].join("\n");
+  assert.deepEqual(parseMarkdown(source), literal(source));
+});
+
+test("many short blocks and pathological unmatched inline marks stay literal", () => {
+  const source = "# h\n".repeat(5000);
+  assert.deepEqual(parseMarkdown(source), literal(source));
+  const line = "[".repeat(30000);
+  assert.deepEqual(parseInline(line), [{ kind: "text", text: line }]);
+  assert.deepEqual(parseMarkdown(line), literal(line));
+});

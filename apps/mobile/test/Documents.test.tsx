@@ -222,6 +222,18 @@ test.each(["en", "es"] as const)(
   },
 );
 
+test.each([
+  `${"> ".repeat(3000)}Complete document`,
+  [`|${"Heading|".repeat(100)}`, `|${"---|".repeat(100)}`, ...Array.from({ length: 100 }, () => "|a|")].join("\n"),
+])("complex Markdown remains fully readable and the document exit still works: %#", async (text) => {
+  const back = jest.fn();
+  const client = api(jest.fn().mockResolvedValue({ text, binary: false, truncated: false }));
+  const ui = await render(wrap(<DocumentPage document={file} client={client} back={back} />));
+  expect(await ui.findByText(text, { exact: true })).toBeVisible();
+  await fireEvent.press(ui.getByRole("button", { name: t("back") }));
+  expect(back).toHaveBeenCalledTimes(1);
+});
+
 test("snapshot size follows the shared protocol budget", async () => {
   const ui = await render(
     wrap(<DocumentPage document={{ ...snapshot, bytes: DOCUMENT_MAX_BYTES }} client={api()} back={jest.fn()} />),

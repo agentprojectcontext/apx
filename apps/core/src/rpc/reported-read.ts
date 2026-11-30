@@ -1,7 +1,7 @@
 import type { Params } from "@apx/protocol";
 import type { Store } from "../domain/store.ts";
 import { notFound } from "../errors.ts";
-import { real, samePath } from "../paths.ts";
+import { samePath } from "../paths.ts";
 
 /** A change row identifies the recorded file, not a homonym in a chat's replacement folder. */
 export function validateReportedRead(
@@ -25,7 +25,7 @@ export function validateReportedRead(
     part?.type !== "changes" ||
     Boolean(part.scratch) !== Boolean(where.scratch) ||
     !part.files.some((file) => samePath(file.path, path) && !file.status.includes("D")) ||
-    !samePath(real(part.cwd), real(currentFolder()))
+    !samePath(part.cwd, currentFolder())
   )
     throw notFound("recorded file in this chat's current folder");
 }

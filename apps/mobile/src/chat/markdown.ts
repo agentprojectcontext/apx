@@ -18,6 +18,18 @@ export type Block =
 
 export type Align = "left" | "center" | "right";
 
+// One budget across nested quotes, inline runs and padded table cells bounds native view creation.
+class MarkdownBudgetExceeded extends Error {}
+class MarkdownBudget {
+  remaining = 4096;
+  take(nodes = 1, depth = 0): void {
+    this.remaining -= nodes;
+    if (this.remaining < 0 || depth > 16) throw new MarkdownBudgetExceeded();
+  }
+}
+const literalRuns = (text: string): Inline[] => [{ kind: "text", text }];
+const literalBlocks = (text: string): Block[] => [{ kind: "paragraph", inline: literalRuns(text) }];
+
 const BULLET = /^\s*[-*•]\s+(.*)$/;
 const NUMBERED = /^\s*(\d+)[.)]\s+(.*)$/;
 const HEADING = /^(#{1,6})\s+(.*)$/;
@@ -30,9 +42,10 @@ function tableCells(line: string): string[] {
   return row.split("|").map((cell) => cell.trim().replace(/\uE000/g, "|"));
 }
 
-function tableRow(line: string, align: Align[]): Inline[][] {
+function tableRow(line: string, align: Align[], budget: MarkdownBudget): Inline[][] {
+  budget.take(align.length + 1);
   const cells = tableCells(line);
-  return align.map((_, column) => parseInline(cells[column] ?? ""));
+  return align.map((_, column) => inline(cells[column] ?? "", budget));
 }
 
 /** A GFM table starts with a header row whose cells match the delimiter row under it. */
@@ -51,14 +64,30 @@ const APP_LINK = /\[([^\]\n]+)\]\(apx:[^)\s]*\)/gi;
 
 /** The common markdown agents write, as blocks; anything else stays plain text. */
 export function parseMarkdown(source: string): Block[] {
-  const lines = source.replace(/\r\n/g, "\n").replace(APP_LINK, "$1").split("\n");
+  try {
+    if (source.length > 400_000) throw new MarkdownBudgetExceeded();
+    const lines = source.replace(/\r\n/g, "\n").split("\n");
+    const budget = new MarkdownBudget();
+    budget.take(lines.length);
+    if (lines.some((line) => line.length > 8192)) throw new MarkdownBudgetExceeded();
+    return parseBlocks(lines.map((line) => line.replace(APP_LINK, "$1")).join("\n"), budget);
+  } catch (error) {
+    if (!(error instanceof MarkdownBudgetExceeded)) throw error;
+    return literalBlocks(source);
+  }
+}
+
+function parseBlocks(source: string, budget: MarkdownBudget, depth = 0): Block[] {
+  budget.take(1, depth);
+  const lines = source.split("\n");
   const blocks: Block[] = [];
   let paragraph: string[] = [];
   const flush = () => {
-    if (paragraph.length) blocks.push({ kind: "paragraph", inline: parseInline(paragraph.join("\n")) });
+    if (paragraph.length) blocks.push({ kind: "paragraph", inline: inline(paragraph.join("\n"), budget) });
     paragraph = [];
   };
   for (let i = 0; i < lines.length; i++) {
+    budget.take();
     const line = lines[i] ?? "";
     if (line.trimStart().startsWith("```")) {
       flush();
@@ -73,17 +102,17 @@ export function parseMarkdown(source: string): Block[] {
       const quoted: string[] = [];
       for (; i < lines.length && QUOTE.test(lines[i] ?? ""); i++) quoted.push(QUOTE.exec(lines[i] ?? "")?.[1] ?? "");
       i--;
-      blocks.push({ kind: "quote", blocks: parseMarkdown(quoted.join("\n")) });
+      blocks.push({ kind: "quote", blocks: parseBlocks(quoted.join("\n"), budget, depth + 1) });
       continue;
     }
     const align = tableAt(lines, i);
     if (align) {
       flush();
       // GFM: a row with fewer cells is padded, one with more is cut to the header's width.
-      const header = tableRow(line, align);
+      const header = tableRow(line, align, budget);
       const rows: Inline[][][] = [];
       for (i += 2; i < lines.length && (lines[i] ?? "").includes("|") && (lines[i] ?? "").trim(); i++)
-        rows.push(tableRow(lines[i] ?? "", align));
+        rows.push(tableRow(lines[i] ?? "", align, budget));
       i--;
       blocks.push({ kind: "table", align, header, rows });
       continue;
@@ -91,7 +120,7 @@ export function parseMarkdown(source: string): Block[] {
     const heading = HEADING.exec(line);
     if (heading) {
       flush();
-      blocks.push({ kind: "heading", level: heading[1]?.length ?? 1, inline: parseInline(heading[2] ?? "") });
+      blocks.push({ kind: "heading", level: heading[1]?.length ?? 1, inline: inline(heading[2] ?? "", budget) });
       continue;
     }
     const bullet = BULLET.exec(line);
@@ -101,7 +130,7 @@ export function parseMarkdown(source: string): Block[] {
       const ordered = Boolean(numbered);
       const item = {
         marker: numbered ? `${numbered[1]}.` : "•",
-        inline: parseInline((numbered?.[2] ?? bullet?.[1]) || ""),
+        inline: inline((numbered?.[2] ?? bullet?.[1]) || "", budget),
       };
       const last = blocks.at(-1);
       if (last?.kind === "list" && last.ordered === ordered) last.items.push(item);
@@ -122,9 +151,21 @@ const INLINE = /(\*\*([^*]+?)\*\*|__([^_]+?)__|`([^`]+)`|\[([^\]]+)\]\((https?:\
 
 /** Bold, *italic*, inline code and links inside one block; unmatched marks (and snake_case) stay as they are. */
 export function parseInline(text: string): Inline[] {
+  try {
+    return inline(text, new MarkdownBudget());
+  } catch (error) {
+    if (!(error instanceof MarkdownBudgetExceeded)) throw error;
+    return literalRuns(text);
+  }
+}
+
+function inline(text: string, budget: MarkdownBudget, depth = 0): Inline[] {
+  budget.take(1, depth);
+  if (text.length > 8192) throw new MarkdownBudgetExceeded();
   const out: Inline[] = [];
   let rest = text;
   while (rest) {
+    budget.take(2);
     const m = INLINE.exec(rest);
     if (!m) {
       out.push({ kind: "text", text: rest });
@@ -132,10 +173,10 @@ export function parseInline(text: string): Inline[] {
     }
     if (m.index > 0) out.push({ kind: "text", text: rest.slice(0, m.index) });
     const [whole, , bold, bold2, code, linkText, url, italic] = m;
-    if (bold ?? bold2) out.push({ kind: "bold", children: parseInline(bold ?? bold2 ?? "") });
+    if (bold ?? bold2) out.push({ kind: "bold", children: inline(bold ?? bold2 ?? "", budget, depth + 1) });
     else if (code !== undefined) out.push({ kind: "code", text: code });
     else if (linkText && url) out.push({ kind: "link", text: linkText, url });
-    else out.push({ kind: "italic", children: parseInline(italic ?? "") });
+    else out.push({ kind: "italic", children: inline(italic ?? "", budget, depth + 1) });
     rest = rest.slice(m.index + whole.length);
   }
   return out;
