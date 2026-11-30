@@ -117,6 +117,34 @@ test("installing downloads the models with their progress, and a call waits for 
   again.close();
 });
 
+test("requests for different CPU capabilities during installation are preserved and a call waits for its own models", async (t) => {
+  const tmp = tempDir();
+  t.after(() => tmp.remove());
+  const seen: string[][] = [];
+  const engine = createVoiceEngine({
+    log: quiet,
+    home: tmp.path,
+    platform: "linux",
+    arch: "x64",
+    memoryGb: 4,
+    uv: () => "uv",
+    spawn: fakeUv([], 0, seen),
+  });
+  t.after(() => engine.close());
+  engine.startInstall("ears");
+  engine.startInstall("mouth");
+  engine.startInstall("ears");
+  await engine.whenInstalled(new AbortController().signal);
+  assert.deepEqual(
+    seen.filter((args) => args.includes("--prefetch")).map((args) => args[0]),
+    [PORTABLE_EARS, PORTABLE_MOUTH, PORTABLE],
+  );
+  assert.equal(engine.installed("ears"), true);
+  assert.equal(engine.installed("mouth"), true);
+  assert.equal(engine.installed(), true);
+  assert.equal(engine.install(), undefined);
+});
+
 test("CPU hearing installs independently, does not reuse MLX markers and upgrades only when speech is requested", async (t) => {
   const tmp = tempDir();
   t.after(() => tmp.remove());

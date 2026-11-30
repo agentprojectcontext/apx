@@ -25,6 +25,24 @@ Updating inline dependencies requires regenerating and reviewing these locks in 
   an old readiness marker. Ready environments are reused without running an installer.
 - Packaging copies these text locks with the core source. It does not bundle Python, wheels or voice environments.
 
+## Installation lifecycle
+
+Speech, transcription and full-call requests share one installer queue. Repeated requests for the same capability
+coalesce; a different capability waits rather than being dropped. A capability already made ready by an earlier
+full installation is skipped. A model-tier change finishes the original marker and then queues the newly needed
+models. Queue entries use the tier selected when they start.
+
+The readiness marker is written to a unique sibling file and renamed only after the prefetch process closes
+successfully. A directory, write or rename failure is reported as a failed install, does not notify readiness
+listeners and can be retried with an explicit installation request. Temporary marker files are removed on failure.
+No subsequent download starts before the preceding child closes.
+
+`whenInstalled` requests full-call capability even if speech or transcription is already downloading. It waits on
+installer transitions, not polling. A failed full-call install rejects its waiters until explicitly retried; a failed
+speech-only or transcription-only request does not block a queued full-call attempt. Aborting one waiter leaves
+shared installation work and other waiters intact. Closing the engine cancels queued work and kills its active
+prefetch child. The download deadline remains 15 minutes and can be driven by an injected clock in tests.
+
 ## Updating locks
 
 Run `node scripts/lock-cpu-voice.ts` with a reviewed uv installation. The generator queries PyPI and produces

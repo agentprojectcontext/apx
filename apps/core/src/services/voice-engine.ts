@@ -13,6 +13,7 @@ import { isInside } from "../paths.ts";
 import { findProgram } from "../programs.ts";
 import type { Uv } from "./uv.ts";
 import { ensureVoiceEnv, withVoiceEnv } from "./voice-env.ts";
+import { createVoiceInstaller } from "./voice-install.ts";
 import { voiceProcessEnv } from "./voice-process-env.ts";
 
 const START_TIMEOUT_MS = 5 * 60_000;
@@ -123,7 +124,6 @@ export function createVoiceEngine(deps: {
 }) {
   const current = new Map<VoicePart, Running>();
   let closed = false;
-  let install: Install | undefined;
   const installedListeners = new Set<() => void>();
   const platform = deps.platform ?? process.platform;
   const arch = deps.arch ?? process.arch;
@@ -346,6 +346,22 @@ export function createVoiceEngine(deps: {
     }
   }
 
+  const installer = createVoiceInstaller({
+    machine,
+    installed,
+    marker,
+    scriptFor,
+    pythonFor: async (script) => pythonFor(script, await getUv()),
+    spawn: run,
+    env: (python, tier) => env(python, {}, tier),
+    logTo,
+    onInstalled: () => {
+      for (const listener of installedListeners) listener();
+    },
+    revision: MODELS_REV,
+    log: deps.log,
+  });
+
   return {
     machine,
     canFull: () =>
@@ -387,7 +403,7 @@ export function createVoiceEngine(deps: {
         folder: isInside(home, folder) ? path.join("~", path.relative(home, folder)) : folder,
       };
     },
-    install: (): Install | undefined => (install ? { ...install } : undefined),
+    install: installer.state,
     running: () => current.size > 0,
     /** Whether a call would start at once (the engine is up) or first load it. */
     loading: () => !current.get("all")?.up,
@@ -410,86 +426,10 @@ export function createVoiceEngine(deps: {
       return total > 0 ? Math.round(total) : undefined;
     },
 
-    /** Downloads this machine's models (and the engine's packages), reporting progress; one at a time. */
-    startInstall(part: VoicePart = "all"): void {
-      if (machine().missing) throw new Error("APX's voice cannot run on this computer");
-      if (install?.state === "downloading") return;
-      // The tier this download is for: the owner may pick another meanwhile, which is then downloaded after it.
-      const tier = machine().tier;
-      const script = scriptFor(part);
-      install = { state: "downloading", received: 0, total: 0, part };
-      // uv first, where this Mac has none, then the voice's packages with it: they are what downloads the models.
-      getUv()
-        .then((bin) => pythonFor(script, bin))
-        .then(
-          (python) => prefetch(python, tier),
-          (err) => {
-            install = {
-              state: "failed",
-              received: 0,
-              total: 0,
-              error: err instanceof Error ? err.message : String(err),
-              part,
-            };
-            deps.log.warn({ err: install.error }, "voice install failed");
-          },
-        );
-      const prefetch = (python: string, tier: VoiceMachine["tier"]) => {
-        const child = run(python, [script, "--prefetch", "--part", part], {
-          stdio: ["ignore", "pipe", "pipe"],
-          env: env(python, {}, tier),
-          cwd: path.dirname(path.dirname(python)),
-        });
-        const tail = logTo(child);
-        let buf = "";
-        child.stdout?.on("data", (d) => {
-          buf += String(d);
-          const lines = buf.split("\n");
-          buf = lines.pop() ?? "";
-          for (const line of lines) {
-            try {
-              const p = JSON.parse(line) as { received?: number; total?: number };
-              if (install && typeof p.received === "number" && typeof p.total === "number")
-                install = { ...install, received: p.received, total: p.total };
-            } catch {}
-          }
-        });
-        const failed = (why: string) => {
-          install = { state: "failed", received: install?.received ?? 0, total: install?.total ?? 0, error: why, part };
-          deps.log.warn({ err: why }, "voice install failed");
-        };
-        let timedOut = false;
-        const deadline = setTimeout(() => {
-          timedOut = true;
-          child.kill();
-          failed("The local voice download timed out; try installing again");
-        }, 15 * 60_000);
-        deadline.unref();
-        child.on("close", () => clearTimeout(deadline));
-        child.on("error", (err) => failed(err.message));
-        child.on("exit", (code) => {
-          if (timedOut) return;
-          if (code === 0) {
-            install = undefined;
-            fs.mkdirSync(path.dirname(marker(tier, part)), { recursive: true });
-            fs.writeFileSync(marker(tier, part), JSON.stringify({ at: new Date().toISOString(), rev: MODELS_REV }));
-            for (const listener of installedListeners) listener();
-            deps.log.info({ tier, part }, "voice installed");
-            if (!installed(part) && !machine().missing) this.startInstall(part);
-          } else failed(tail().trim().split("\n").at(-1) || `exit ${code}`);
-        });
-      };
-    },
-
-    /** Resolves once the models are on disk, downloading them when nobody has yet; a failed download throws. */
-    async whenInstalled(signal: AbortSignal): Promise<void> {
-      while (!installed()) {
-        signal.throwIfAborted();
-        if (install?.state === "failed") throw new Error(install.error ?? "the voice could not be downloaded");
-        if (!install) this.startInstall();
-        await new Promise((r) => setTimeout(r, 1000));
-      }
-    },
+    /** Downloads capabilities in order, coalescing duplicate requests. */
+    startInstall: installer.start,
+    /** Waits for full call readiness, not just a speech or transcription download. */
+    whenInstalled: installer.whenInstalled,
 
     /** Starts the engine (if it is not up) and has it load what a call uses, without waiting for it. */
     prepare(): void {
@@ -535,6 +475,7 @@ export function createVoiceEngine(deps: {
     },
 
     close(): void {
+      installer.close();
       closed = true;
       clearInterval(idle);
       for (const part of current.keys()) stop(part);
