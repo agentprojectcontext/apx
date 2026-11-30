@@ -93,39 +93,44 @@ export function CallsSettings({
 function LocalCallsSetup({ status }: { status: VoiceStatus }) {
   const t = useT();
   const host = useCoreHostName();
-  const [retrying, setRetrying] = useState(false);
+  const [requesting, setRequesting] = useState(false);
   const [requestError, setRequestError] = useState(false);
   const download = status.install && (status.install.part ?? "all") === "all" ? status.install : undefined;
   const progress = download?.state === "downloading";
-  const failed = !progress && (requestError || download?.state === "failed");
-  const retry = async () => {
-    setRetrying(true);
+  const failed = !requesting && !progress && (requestError || download?.state === "failed");
+  const busy = status.install?.state === "downloading";
+  const install = async () => {
+    setRequesting(true);
     setRequestError(false);
     try {
       await installVoice("all");
     } catch {
       setRequestError(true);
     } finally {
-      setRetrying(false);
+      setRequesting(false);
     }
   };
-  if (!progress && !failed) return <p className="config__hint">{t("calls.firstLocalCall")}</p>;
-  const pct = download && downloadPercent(download.received, download.total);
+  if (status.calls_installed === true) return null;
+  if (status.calls_installed === undefined && !progress && !failed)
+    return <p className="config__hint">{t("calls.firstLocalCall")}</p>;
+  const pct = progress && download ? downloadPercent(download.received, download.total) : undefined;
   return (
     <SettingRow title={t("calls.localSetup")} description={host ? t("voice.onHost", { host }) : t("voice.here")}>
-      {progress && download ? (
+      {progress || requesting ? (
         <InstallProgress
           label={pct === undefined ? t("calls.localSetupProgress") : t("voice.downloading", { pct })}
-          received={download.received}
-          total={download.total}
+          received={progress && download ? download.received : 0}
+          total={progress && download ? download.total : 0}
         />
       ) : (
         <div className="config__row">
-          <p className="config__hint is-error" role="status">
-            {t("calls.localSetupFailed")}
-          </p>
-          <Button size="sm" onClick={() => void retry()} disabled={retrying}>
-            {t("voice.retry")}
+          {failed && (
+            <p className="config__hint is-error" role="status">
+              {t("calls.localSetupFailed")}
+            </p>
+          )}
+          <Button size="sm" onClick={() => void install()} disabled={busy}>
+            {t(failed ? "voice.retry" : "voice.install")}
           </Button>
         </div>
       )}

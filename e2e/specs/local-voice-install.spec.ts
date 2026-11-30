@@ -1,5 +1,5 @@
-import type { VoiceStatus } from "@apx/protocol";
 import { say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
+import type { VoiceStatus } from "../../packages/protocol/src/index.ts";
 import { expect, test } from "./kit.ts";
 
 const locales = [
@@ -12,6 +12,7 @@ const locales = [
     whisperSize: "0.15 GB",
     basicVoice: "Basic voice for Spanish and English.",
     localSetup: "Local call setup",
+    callModel: "Model for calls",
     firstCall: "The first call may take a little longer while APX gets ready.",
     callFailure: "Couldn’t get local calls ready.",
     install: "Install now",
@@ -28,6 +29,7 @@ const locales = [
     whisperSize: "0,15 GB",
     basicVoice: "Voz básica para español e inglés.",
     localSetup: "Preparación de llamadas locales",
+    callModel: "Modelo para llamadas",
     firstCall: "La primera llamada puede tardar un poco más mientras APX se prepara.",
     callFailure: "No se pudieron preparar las llamadas locales.",
     install: "Instalar ahora",
@@ -54,6 +56,7 @@ for (const scenario of locales.flatMap((locale) => [1280, 390].map((width) => ({
         enabled: true,
         installed: false,
         hears_installed: false,
+        calls_installed: false,
         can_full: false,
         models: { speaks: "CPU voice", hears: "Whisper base", size_gb: 0.2, hears_gb: 0.15, folder: "~/.cache" },
       };
@@ -96,6 +99,8 @@ for (const scenario of locales.flatMap((locale) => [1280, 390].map((width) => ({
         await page.screenshot({ path, animations: "disabled" });
         await testInfo.attach(name, { path, contentType: "image/png" });
       };
+      const setup = page.getByText(scenario.localSetup, { exact: true }).locator("../..");
+      await expect(setup).toHaveCount(0);
       await capture(speak, "speak-empty");
       await capture(hear, "hear-empty");
       for (const part of ["mouth", "ears"] as const) {
@@ -127,20 +132,23 @@ for (const scenario of locales.flatMap((locale) => [1280, 390].map((width) => ({
       }
       expect(attempts).toEqual(["mouth", "mouth", "ears", "ears"]);
       requested = "all";
-      status = {
-        ...status,
-        call_engine: "native",
-        install: { part: "all", state: "downloading", received: 70, total: 100 },
-      };
+      status = { ...status, call_engine: "native" };
       await page.reload();
       await expect(page.getByRole("button", { name: scenario.call, exact: true }).first()).toBeVisible();
       await page.keyboard.press("ControlOrMeta+,");
       await page.getByRole("button", { name: scenario.settings, exact: true }).click();
-      const setup = page.getByText(scenario.localSetup, { exact: true }).locator("..", { hasText: scenario.host });
-      await expect(setup).toBeVisible();
-      const bar = page.getByRole("progressbar");
+      await expect(setup).toContainText(scenario.host);
+      const install = setup.getByRole("button", { name: scenario.install, exact: true });
+      await expect(install).toBeEnabled();
+      await capture(setup, "calls-available-to-install");
+      await install.click();
+      const bar = setup.getByRole("progressbar");
+      await expect(bar).toBeVisible();
+      await expect(bar).not.toHaveAttribute("aria-valuenow", /.+/);
+      await expect(install).toHaveCount(0);
+      status = { ...status, install: { part: "all", state: "downloading", received: 70, total: 100 } };
       await expect(bar).toHaveAttribute("aria-valuenow", "70");
-      await capture(bar, "calls-progress");
+      await capture(setup, "calls-progress");
       status = { ...status, install: { part: "all", state: "failed", received: 70, total: 100 } };
       const error = page.getByRole("status").filter({ hasText: scenario.callFailure });
       await expect(error).toBeVisible();
@@ -153,11 +161,19 @@ for (const scenario of locales.flatMap((locale) => [1280, 390].map((width) => ({
       await page.getByRole("button", { name: scenario.retry, exact: true }).click();
       await expect(bar).toBeVisible();
       const { install: _install, ...ready } = status;
-      status = ready;
-      const first = page.getByText(scenario.firstCall, { exact: true });
-      await expect(first).toBeVisible();
-      await capture(first, "calls-idle");
-      expect(attempts).toEqual(["mouth", "mouth", "ears", "ears", "all"]);
+      status = { ...ready, calls_installed: true };
+      await expect(setup).toHaveCount(0);
+      const model = page.getByText(scenario.callModel, { exact: true });
+      await capture(model, "calls-ready");
+      const { calls_installed: _callsInstalled, ...legacy } = status;
+      status = legacy;
+      await page.reload();
+      await expect(page.getByRole("button", { name: scenario.call, exact: true }).first()).toBeVisible();
+      await page.keyboard.press("ControlOrMeta+,");
+      await page.getByRole("button", { name: scenario.settings, exact: true }).click();
+      await expect(page.getByText(scenario.firstCall, { exact: true })).toBeVisible();
+      await expect(setup).toHaveCount(0);
+      expect(attempts).toEqual(["mouth", "mouth", "ears", "ears", "all", "all"]);
     } finally {
       await env.core.close();
       await env.cleanup();
