@@ -1592,4 +1592,6 @@ export const MIGRATIONS: readonly string[] = [
       WHERE id = new.id;
   END;
   `,
+  // A chat's commands, newest first, for its processes view and its delete. See HISTORY.md#store-read-audit
+  `CREATE INDEX jobs_thread ON jobs(thread_id, started_at);`,
 ];

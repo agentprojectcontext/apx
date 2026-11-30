@@ -702,3 +702,20 @@ recall now reads 47 messages (867 pages), about 34 ms cold. Filling the columns 
 **Where:** `domain/messages.ts` (`ranked`, `search`, `recall`), `db/migrations.ts` (`messages_n` columns,
 `messages_fts_ai`, `messages_n_moved`); tests in `domain/message-search.test.ts` (results, upkeep on join and delete,
 a plan that reads messages only after the limit) and `db/migrations.test.ts`.
+
+<a id="store-read-audit"></a>
+### Reads that walked a whole table for a few rows
+
+The same audit drove every store method with real ids on a copy of a 2.3 GB store (8,300 chats, 52,000 messages,
+57,000 commands, 390,000 model-log rows). It also drove the office beat, the panel's and phone's list calls and a turn's
+context, with the sqlite3 CLI's per-loop row counts and page-cache misses for each statement. These reads went through
+the whole table, or through an index that still visited every row, to return a handful:
+
+- A chat's commands for its processes view (`jobs.ofThread`, on every command update while the view is open) had no
+  index on the chat: 57,474 rows and 8,802 pages for 50, 532 ms cold. `jobs_thread (thread_id, started_at)` makes it
+  a search of 70 rows, about 1 ms; deleting a chat finds its commands the same way.
+
+**Rule:** a read that runs on a beat, a panel refresh or a turn reaches a growing table through an index that
+matches its filter and order. The hot-plan test lists those reads and fails on a scan of a growing table.
+
+**Where:** `db/migrations.ts`; `db/hot-query-plans.test.ts`.
