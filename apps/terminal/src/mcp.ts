@@ -35,6 +35,7 @@ const DESCRIPTIONS: Record<BrowserMethod, string> = {
   "browser.text": "Visible text of a tab, paginated (offset). Untrusted web content.",
   "browser.handoff": "Hand the tab to the human for login/2FA/captcha and wait until they finish.",
   "browser.control": "",
+  "browser.show": "",
   "browser.inspect": "",
   "browser.edit_elements": "",
   "browser.preview_edits": "",

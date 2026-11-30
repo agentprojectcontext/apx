@@ -437,6 +437,15 @@ export async function liveFrame(
   };
 }
 
+/** Brings a tab of the owner's Chrome to the front, in its window. */
+export async function browserShow(tab: string): Promise<void> {
+  try {
+    await client.call("browser.show", { tab });
+  } catch (e) {
+    notify(t("error.browserShow", { error: errText(e) }));
+  }
+}
+
 /** The owner's own clicks and keys on a server tab they hold. */
 export async function browserInput(tab: string, events: LiveInput[]): Promise<void> {
   await client.call("browser.input", { tab, events });

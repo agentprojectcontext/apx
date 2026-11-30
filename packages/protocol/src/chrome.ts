@@ -54,12 +54,13 @@ export const ChromeRequest = z.discriminatedUnion("t", [
       id: () => Id,
     }),
   ),
-  /** Brings a tab to the front (a picture of a hidden tab comes out blank). */
+  /** Brings a tab to the front (a picture of a hidden tab comes out blank); `focus` also raises its window. */
   z.object(
     schemaFields({
       t: () => z.literal("show"),
       id: () => Id,
       tab: () => TabId,
+      focus: () => z.boolean().optional(),
     }),
   ),
 ]);

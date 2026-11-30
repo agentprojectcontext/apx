@@ -303,3 +303,14 @@ test("an agent's screenshot of a Chrome tab brings it to the front only when Chr
   assert.equal(shown.data, "C");
   assert.equal(chrome.sent.filter((m) => m.t === "show").length, 1);
 });
+
+test("the owner opening a tab from its card brings it to the front with its window", async () => {
+  const chrome = fakeChrome({ 7: { url: "https://northwind.example/orders", title: "Orders", group: true } });
+  const tabs = driver(chrome, manualTimers());
+  assert.deepEqual(await tabs.handle("browser.show", { tab: "c7" }), { ok: true });
+  assert.deepEqual(
+    chrome.sent.filter((m) => m.t === "show").map((m) => m.t === "show" && [m.tab, m.focus]),
+    [[7, true]],
+  );
+  await assert.rejects(tabs.handle("browser.show", { tab: "c9" }), /no tab c9/);
+});

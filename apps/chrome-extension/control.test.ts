@@ -44,7 +44,7 @@ test("a turn written in the panel opens and reads a tab of Chrome's APX group, a
           await worker.evaluate(`chrome.tabs.query({ url: ${JSON.stringify(orders)} }).then((t) => t[0].id)`),
         );
         // The chat says the tab is in Chrome instead of offering APX's browser for it.
-        await expect(frame.locator(".browserpart__chrome")).toContainText("Northwind orders");
+        await expect(frame.locator(".apx-livebrowser")).toContainText("Northwind orders");
         // Like a channel's, the owner's words and the answer show they were written and answered in Chrome.
         await expect(frame.locator('.chan__via[data-via="chrome"]')).toHaveCount(2);
         await capture(page, frame, "en", "chrome-turn");

@@ -151,10 +151,12 @@ async function run(message) {
       await inGroup(message.tab);
       await chrome.tabs.remove(message.tab);
       return null;
-    case "show":
-      await inGroup(message.tab);
+    case "show": {
+      const tab = await inGroup(message.tab);
       await chrome.tabs.update(message.tab, { active: true });
+      if (message.focus === true) await chrome.windows.update(tab.windowId, { focused: true });
       return null;
+    }
     case "cdp": {
       if (!METHODS.has(message.method)) throw new Error(`${message.method} is not sent to tabs`);
       await inGroup(message.tab);

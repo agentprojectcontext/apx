@@ -368,7 +368,12 @@ export function createChromeTabs(deps: {
       case "browser.frame": {
         const p = browserMethods["browser.frame"].params.parse(raw);
         const t = await get(p.tab);
-        const last = () => ({ seq: t.frame.seq, mime: "image/jpeg" as const, width: t.frame.width, height: t.frame.height });
+        const last = () => ({
+          seq: t.frame.seq,
+          mime: "image/jpeg" as const,
+          width: t.frame.width,
+          height: t.frame.height,
+        });
         // The owner took the tab back from APX: it is not looked at.
         if (t.control.kind === "user") return last();
         await prepare(t);
@@ -416,6 +421,12 @@ export function createChromeTabs(deps: {
         tabs.delete(t.chrome);
         return { ok: true };
       }
+      case "browser.show": {
+        const p = browserMethods["browser.show"].params.parse(raw);
+        const t = await get(p.tab);
+        await deps.link.request({ t: "show", tab: t.chrome, focus: true });
+        return { ok: true };
+      }
       case "browser.handoff":
         throw refuse("the owner is in their Chrome: ask them in the chat to do it in the tab, and go on when they say");
       case "browser.evaluate":
@@ -436,7 +447,9 @@ export function createChromeTabs(deps: {
       const out = await serve(method, raw);
       const n = chromeTabId(String((raw as { tab?: unknown } | null)?.tab ?? ""));
       const t = n === undefined ? undefined : tabs.get(n);
-      return t && method !== "browser.screenshot" && method !== "browser.frame" ? scrubDeep(out, (x) => t.page.scrub(x)) : out;
+      return t && method !== "browser.screenshot" && method !== "browser.frame"
+        ? scrubDeep(out, (x) => t.page.scrub(x))
+        : out;
     },
     list: () => [...tabs.values()].map(info),
   };
