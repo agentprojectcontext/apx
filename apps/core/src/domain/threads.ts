@@ -318,9 +318,11 @@ export function threadsRepo({ one, all, run }: Sql, bus: Bus, endSession: (threa
                   .select("threads.id"),
               ),
           )
-          .selectFrom("threads")
+          // The few descendants drive the join; ordered by time alone, SQLite would walk every chat to find them.
+          .selectFrom("descendants")
+          .crossJoin("threads")
           .selectAll("threads")
-          .innerJoin("descendants", "threads.id", "descendants.id")
+          .whereRef("threads.id", "=", "descendants.id")
           .where("threads.id", "!=", root)
           .$if(!includeArchived, (q) => q.where("archived", "=", 0))
           .orderBy("updated_at", "desc"),

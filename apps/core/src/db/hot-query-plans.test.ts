@@ -21,11 +21,15 @@ const LARGE = [
   "memory_work",
 ];
 
-/** Tables the plan reads row by row (`SCAN t`, not `SCAN t USING INDEX`), aliases resolved. */
-function scannedTables(text: string, p: string): string[] {
+/**
+ * Tables the plan reads whole, aliases resolved: row by row (`SCAN t`), or through every entry of a full index (`SCAN t
+ * USING INDEX i`), which visits as many rows. A paged read's ordered walk stops at its limit, and a partial index
+ * holds only the rows it is for: neither counts.
+ */
+function scannedTables(text: string, p: string, paged: boolean, partial: Set<string>): string[] {
   const alias = new Map([...text.matchAll(/"(\w+)" as "(\w+)"/g)].map((m) => [m[2], m[1]] as [string, string]));
-  return [...p.matchAll(/^SCAN (\w+)(.*)$/gm)]
-    .filter((m) => !m[2]?.startsWith(" USING"))
+  return [...p.matchAll(/^SCAN (\w+)(?: USING (?:COVERING )?INDEX (\w+))?(.*)$/gm)]
+    .filter((m) => !m[3] && (!m[2] || (!paged && !partial.has(m[2]))))
     .map((m) => alias.get(m[1] as string) ?? (m[1] as string));
 }
 
@@ -68,6 +72,12 @@ test("hot reads use an index on every large table, and paged lists never sort th
       ["retention.spans", () => store.retention.spans("run_a")],
       ["runs.searchSteps", () => store.runs.searchSteps(["browser", "open"], ["th_a", "th_b"], 10, ["run_a"])],
     ];
+    const partial = new Set(
+      db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND sql LIKE '% WHERE %'")
+        .all()
+        .map((r) => String(r.name)),
+    );
     const failures: string[] = [];
     for (const [name, read, opts] of reads) {
       take();
@@ -76,7 +86,9 @@ test("hot reads use an index on every large table, and paged lists never sort th
       assert.ok(ran.length, `${name} ran no statement`);
       for (const q of ran) {
         const p = plan(db, q);
-        const scans = scannedTables(q.sql, p).filter((t) => LARGE.includes(t));
+        const scans = scannedTables(q.sql, p, !!opts?.paged && / limit /i.test(q.sql), partial).filter((t) =>
+          LARGE.includes(t),
+        );
         if (scans.length) failures.push(`${name} scans ${scans.join(", ")}:\n${p}`);
         if (opts?.paged && / limit /i.test(q.sql) && /USE TEMP B-TREE FOR ORDER BY/.test(p))
           failures.push(`${name} sorts before its limit:\n${p}`);

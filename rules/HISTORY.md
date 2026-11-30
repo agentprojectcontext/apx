@@ -714,6 +714,11 @@ the whole table, or through an index that still visited every row, to return a h
 - A chat's commands for its processes view (`jobs.ofThread`, on every command update while the view is open) had no
   index on the chat: 57,474 rows and 8,802 pages for 50, 532 ms cold. `jobs_thread (thread_id, started_at)` makes it
   a search of 70 rows, about 1 ms; deleting a chat finds its commands the same way.
+- A chat's delegated chats (`threads.descendants`, eight times when the panel opens a chat with sub-chats) were found,
+  then joined back to `threads` ordered by time, and SQLite chose to walk `threads_updated`, every chat, to meet
+  them: 8,300 rows and 1,674 pages for 13. The descendants now drive the join (`CROSS JOIN`): 11 lookups, 50 pages.
+  The hot-plan test missed it because it counted only `SCAN t`, not a walk of a whole index (`SCAN t USING INDEX
+  i`). It now counts both, except a paged read's ordered walk, which stops at its limit, and a partial index.
 
 **Rule:** a read that runs on a beat, a panel refresh or a turn reaches a growing table through an index that
 matches its filter and order. The hot-plan test lists those reads and fails on a scan of a growing table.
