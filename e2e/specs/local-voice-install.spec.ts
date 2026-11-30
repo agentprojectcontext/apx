@@ -11,6 +11,9 @@ const locales = [
     hear: "APX transcription",
     whisperSize: "0.15 GB",
     basicVoice: "Basic voice for Spanish and English.",
+    localSetup: "Local call setup",
+    firstCall: "The first call may take a little longer while APX gets ready.",
+    callFailure: "Couldn’t get local calls ready.",
     install: "Install now",
     retry: "Retry",
     failure: "Couldn't complete installation.",
@@ -24,6 +27,9 @@ const locales = [
     hear: "Transcripción de APX",
     whisperSize: "0,15 GB",
     basicVoice: "Voz básica para español e inglés.",
+    localSetup: "Preparación de llamadas locales",
+    firstCall: "La primera llamada puede tardar un poco más mientras APX se prepara.",
+    callFailure: "No se pudieron preparar las llamadas locales.",
     install: "Instalar ahora",
     retry: "Reintentar",
     failure: "No se pudo completar la instalación.",
@@ -51,7 +57,7 @@ for (const scenario of locales.flatMap((locale) => [1280, 390].map((width) => ({
         can_full: false,
         models: { speaks: "CPU voice", hears: "Whisper base", size_gb: 0.2, hears_gb: 0.15, folder: "~/.cache" },
       };
-      let requested: "mouth" | "ears" = "mouth";
+      let requested: "mouth" | "ears" | "all" = "mouth";
       const attempts: string[] = [];
       await page.addInitScript((language) => {
         if (!/^https?:$/.test(location.protocol)) return;
@@ -69,7 +75,7 @@ for (const scenario of locales.flatMap((locale) => [1280, 390].map((width) => ({
         expect(route.request().postDataJSON()).toEqual({ part: requested });
         attempts.push(requested);
         status = { ...status, install: { part: requested, state: "downloading", received: 0, total: 0 } };
-        return route.fulfill({ json: { ok: true, result: status } });
+        return route.fulfill({ json: { ok: true } });
       });
       await page.setViewportSize({ width: scenario.width, height: 900 });
       await page.goto(env.core.url);
@@ -120,15 +126,38 @@ for (const scenario of locales.flatMap((locale) => [1280, 390].map((width) => ({
         await capture(card, `${part}-ready`);
       }
       expect(attempts).toEqual(["mouth", "mouth", "ears", "ears"]);
-      status = { ...status, install: { part: "all", state: "downloading", received: 70, total: 100 } };
+      requested = "all";
+      status = {
+        ...status,
+        call_engine: "native",
+        install: { part: "all", state: "downloading", received: 70, total: 100 },
+      };
       await page.reload();
       await expect(page.getByRole("button", { name: scenario.call, exact: true }).first()).toBeVisible();
       await page.keyboard.press("ControlOrMeta+,");
       await page.getByRole("button", { name: scenario.settings, exact: true }).click();
-      for (const card of [speak, hear])
-        await expect(card.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "70");
+      const setup = page.getByText(scenario.localSetup, { exact: true }).locator("..", { hasText: scenario.host });
+      await expect(setup).toBeVisible();
+      const bar = page.getByRole("progressbar");
+      await expect(bar).toHaveAttribute("aria-valuenow", "70");
+      await capture(bar, "calls-progress");
       status = { ...status, install: { part: "all", state: "failed", received: 70, total: 100 } };
-      for (const card of [speak, hear]) await expect(card.getByRole("status")).toHaveText(scenario.failure);
+      const error = page.getByRole("status").filter({ hasText: scenario.callFailure });
+      await expect(error).toBeVisible();
+      for (const card of [speak, hear]) {
+        await expect(card.getByRole("progressbar")).toHaveCount(0);
+        await expect(card.getByRole("status")).toHaveCount(0);
+        await expect(card.getByRole("switch")).toBeChecked();
+      }
+      await capture(error, "calls-error");
+      await page.getByRole("button", { name: scenario.retry, exact: true }).click();
+      await expect(bar).toBeVisible();
+      const { install: _install, ...ready } = status;
+      status = ready;
+      const first = page.getByText(scenario.firstCall, { exact: true });
+      await expect(first).toBeVisible();
+      await capture(first, "calls-idle");
+      expect(attempts).toEqual(["mouth", "mouth", "ears", "ears", "all"]);
     } finally {
       await env.core.close();
       await env.cleanup();

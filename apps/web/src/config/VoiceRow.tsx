@@ -1,11 +1,11 @@
 import type { NativeVoice, VoiceLocale, VoiceStatus } from "@apx/protocol";
 import { Button, Icons, SegmentedControl, Switch } from "@apx/ui";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { client } from "../data/client.ts";
 import { mediaUrl } from "../data/media.ts";
 import { notify } from "../data/notices.ts";
 import { useCoreHostName } from "../data/usage.ts";
-import { installVoice, loadVoice, setVoice, voiceId } from "../data/voice.ts";
+import { installVoice, setVoice, voiceId } from "../data/voice.ts";
 import { useLanguage, useT } from "../i18n/index.ts";
 import { GreetingNote } from "./GreetingNote.tsx";
 import { greetingNoteAt } from "./greetingNote.ts";
@@ -47,16 +47,9 @@ export function VoiceRow({ kind, status: s }: { kind: "speech" | "transcription"
   const mine = part === requestedPart || part === "all";
   const downloading = s.install?.state === "downloading";
   const here = speech ? s.installed : s.hears_installed;
-  // A shared download is visible in both rows but only one polls it.
-  const polls = part === "all" ? speech : mine;
-  useEffect(() => {
-    if (!downloading || !polls) return;
-    const iv = setInterval(() => void loadVoice(), 1000);
-    return () => clearInterval(iv);
-  }, [downloading, polls]);
-  const d = mine ? s.install : undefined;
+  const d = mine && !here ? s.install : undefined;
   const pct = d && downloadPercent(d.received, d.total);
-  const failed = requestError || d?.state === "failed";
+  const failed = !here && (requestError || d?.state === "failed");
   const can = s.tier !== "none" && !s.missing;
   const portable = s.backend === "cpu";
   // The voice total is not a separate estimate for speaking only.
@@ -115,11 +108,11 @@ export function VoiceRow({ kind, status: s }: { kind: "speech" | "transcription"
             {gb && <span className="res__desc">{t("voice.installSize", { gb })}</span>}
           </div>
         )}
-        {downloading && mine && (
+        {d?.state === "downloading" && (
           <InstallProgress
             label={pct === undefined ? t("local.installing") : t("voice.downloading", { pct })}
-            received={d?.received ?? 0}
-            total={d?.total ?? 0}
+            received={d.received}
+            total={d.total}
           />
         )}
         {failed && !requesting && (

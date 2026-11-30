@@ -27,7 +27,8 @@ export async function loadVoice(): Promise<void> {
 
 /** Starts the requested download; its progress comes with `loadVoice`. */
 export async function installVoice(part: NonNullable<Params<"voice.install">["part"]>): Promise<void> {
-  voice.set({ status: await client.call("voice.install", { part }) });
+  await client.call("voice.install", { part });
+  await loadVoice();
 }
 
 /** On or off, its voice, whether calls are offered, or the model calls talk with (`null`: the owner's main model). */

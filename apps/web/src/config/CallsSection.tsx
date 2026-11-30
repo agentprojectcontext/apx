@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { loadCallStatus } from "../call/callStatus.ts";
 import { loadCatalog, models } from "../data/models.ts";
 import { notify } from "../data/notices.ts";
-import { loadVoice, setVoice, useVoice } from "../data/voice.ts";
+import { useCoreHostName } from "../data/usage.ts";
+import { installVoice, setVoice, useVoice } from "../data/voice.ts";
 import { useT } from "../i18n/index.ts";
 import { GreetingNote } from "./GreetingNote.tsx";
 import { callEngine, greetingNoteAt } from "./greetingNote.ts";
+import { downloadPercent, InstallProgress } from "./InstallProgress.tsx";
 import { ModelRefPicker } from "./models/ModelRefPicker.tsx";
 import { WakeSettings } from "./WakeSettings.tsx";
 
@@ -25,9 +27,6 @@ export function CallsSettings({
 }) {
   const t = useT();
   const s = useVoice();
-  useEffect(() => {
-    void loadVoice();
-  }, []);
   const save = async (patch: Parameters<typeof setVoice>[0]) => {
     try {
       await setVoice(patch);
@@ -71,6 +70,7 @@ export function CallsSettings({
               {t("calls.nativeOff")}
             </p>
           )}
+          {engine === "native" && s.tier !== "none" && !s.missing && s.enabled && <LocalCallsSetup status={s} />}
           {greetingNoteAt(s) === "calls" && <GreetingNote className="config__hint" />}
           {engine === "services" && (
             <>
@@ -87,6 +87,49 @@ export function CallsSettings({
         </>
       )}
     </>
+  );
+}
+
+function LocalCallsSetup({ status }: { status: VoiceStatus }) {
+  const t = useT();
+  const host = useCoreHostName();
+  const [retrying, setRetrying] = useState(false);
+  const [requestError, setRequestError] = useState(false);
+  const download = status.install && (status.install.part ?? "all") === "all" ? status.install : undefined;
+  const progress = download?.state === "downloading";
+  const failed = !progress && (requestError || download?.state === "failed");
+  const retry = async () => {
+    setRetrying(true);
+    setRequestError(false);
+    try {
+      await installVoice("all");
+    } catch {
+      setRequestError(true);
+    } finally {
+      setRetrying(false);
+    }
+  };
+  if (!progress && !failed) return <p className="config__hint">{t("calls.firstLocalCall")}</p>;
+  const pct = download && downloadPercent(download.received, download.total);
+  return (
+    <SettingRow title={t("calls.localSetup")} description={host ? t("voice.onHost", { host }) : t("voice.here")}>
+      {progress && download ? (
+        <InstallProgress
+          label={pct === undefined ? t("calls.localSetupProgress") : t("voice.downloading", { pct })}
+          received={download.received}
+          total={download.total}
+        />
+      ) : (
+        <div className="config__row">
+          <p className="config__hint is-error" role="status">
+            {t("calls.localSetupFailed")}
+          </p>
+          <Button size="sm" onClick={() => void retry()} disabled={retrying}>
+            {t("voice.retry")}
+          </Button>
+        </div>
+      )}
+    </SettingRow>
   );
 }
 

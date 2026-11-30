@@ -1,7 +1,7 @@
 import type { ServiceInfo } from "@apx/protocol";
 import { Skeleton } from "@apx/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { loadVoice } from "../data/voice.ts";
+import { loadVoice, useVoice } from "../data/voice.ts";
 import { usePack, useT } from "../i18n/index.ts";
 import { CallsSettings } from "./CallsSection.tsx";
 import { LocalTranscription } from "./LocalTranscription.tsx";
@@ -28,9 +28,15 @@ function Voices({ focus }: { focus?: "calls" | undefined }) {
   };
   const [hearKey, setHearKey] = useState(0);
   const refreshHear = useCallback(() => setHearKey((k) => k + 1), []);
+  const installing = useVoice()?.install?.state === "downloading";
   useEffect(() => {
     void loadVoice();
   }, []);
+  useEffect(() => {
+    if (!installing) return;
+    const interval = setInterval(() => void loadVoice(), 1000);
+    return () => clearInterval(interval);
+  }, [installing]);
   useEffect(() => {
     if (focus === "calls") calls.current?.scrollIntoView({ block: "start" });
   }, [focus]);
