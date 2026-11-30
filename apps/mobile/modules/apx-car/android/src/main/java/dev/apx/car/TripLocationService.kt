@@ -19,9 +19,8 @@ import androidx.core.content.ContextCompat
 import org.json.JSONObject
 
 /**
- * Sends the phone's position to the core while a trip runs: a foreground service typed `location`, which gives
- * while-in-use access off screen without ACCESS_BACKGROUND_LOCATION (the ongoing notification is the permission
- * model). One point at a time, never a track. The core's answer carries the new offers.
+ * Sends one position at a time during an authorized trip. Off-screen creation of the location foreground service
+ * also requires explicit Android background location; the live core privacy check still precedes every subscription.
  */
 class TripLocationService : Service() {
   private lateinit var locations: LocationManager
@@ -125,6 +124,8 @@ class TripLocationService : Service() {
       if (!running || !CarPrefs(this).tripActive) return@validate
       acceptedAfterNanos = SystemClock.elapsedRealtimeNanos()
       requestUpdates()
+      tracking = listening
+      CarGreeting.update(this)
       beat.removeCallbacks(heartbeat)
       beat.postDelayed(heartbeat, HEARTBEAT_MS)
       beat.removeCallbacks(privacyCheck)
@@ -144,7 +145,7 @@ class TripLocationService : Service() {
     }
     listening = false
     running = false
-    CarGreeting.stop()
+    tracking = false
     super.onDestroy()
   }
 
@@ -215,6 +216,11 @@ class TripLocationService : Service() {
     var running = false
       private set
 
+    /** The core allowed sharing and a location provider is subscribed. */
+    @Volatile
+    var tracking = false
+      private set
+
     /** Starts it unless it already runs: a repeated start from the background would be refused for nothing. */
     fun start(context: Context) {
       val prefs = CarPrefs(context)
@@ -235,6 +241,7 @@ class TripLocationService : Service() {
     }
 
     fun stop(context: Context) {
+      tracking = false
       running = false
       try {
         context.stopService(Intent(context, TripLocationService::class.java))

@@ -2,7 +2,7 @@
 <!-- Car mode. Read aloud by the car's assistant: no emoji, plain words. -->
 <resources>
     <string name="apx_car_listener_label">APX car mode</string>
-    <string name="apx_car_connection_greeting">Have a good trip! I bring the company; you bring the driving.</string>
+    <string name="apx_car_connection_greeting">Have a good trip. I’m following along from APX.</string>
 
     <string name="apx_car_trip_channel">Trip in progress</string>
     <string name="apx_car_trip_channel_description">Shown while APX follows a trip to tell you about errands on the way.</string>

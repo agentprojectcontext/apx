@@ -33,7 +33,6 @@ object TripController {
     val disconnected = sources.car && !next.car
     sources = next
     if (!prefs.active) {
-      CarGreeting.stop()
       if (prefs.tripActive) end(app)
       if (changed) publishStatus(app)
       return
@@ -66,7 +65,6 @@ object TripController {
     val prefs = CarPrefs(context)
     val id = prefs.tripId
     prefs.endTrip()
-    CarGreeting.stop()
     TripLocationService.stop(context)
     CarNotifications.cancelAll(context)
     CarAlertStore.clear()
@@ -123,7 +121,6 @@ object TripController {
     val app = context.applicationContext
     val prefs = CarPrefs(app)
     if (url.isBlank() || token.isBlank()) {
-      CarGreeting.stop()
       if (prefs.tripActive) {
         // The key is gone with the pairing: end locally only.
         prefs.endTrip()
@@ -139,7 +136,6 @@ object TripController {
     prefs.configure(url, token, enabled, lang, agentName)
     CarNotifications.ensureChannels(app)
     if (!enabled) {
-      CarGreeting.stop()
       sources = sources.copy(test = false)
       if (prefs.tripActive) end(app)
       publishStatus(app)

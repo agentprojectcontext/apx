@@ -52,11 +52,10 @@ Algo que se vende en varios tipos de negocio lleva todos, el mejor primero: las 
 ## Mientras manejás
 
 Con el APK actualizado de 2.18.2, conectar Android Auto inicia el viaje sin necesitar una ruta en Maps ni un recado
-pendiente. APX también intenta un saludo corto en el idioma de la app, con una voz de Android instalada que no
-necesite internet. No abre el micrófono, inicia una llamada ni guarda un chat. El saludo no significa que tu
-ubicación haya llegado a APX: se empieza a compartir solo después de que el teléfono compruebe con APX tu permiso
-actual. Si la voz no está disponible u otra llamada ocupa el audio, se omite el saludo sin detener el viaje.
-Revisá el volumen del auto mientras estás estacionado.
+pendiente. Después de comprobar con APX tu permiso actual de ubicación durante viajes y empezar el seguimiento,
+publica una notificación de texto: «Buen viaje, te sigo desde APX.». No habla el saludo, abre el micrófono, inicia
+una llamada ni guarda un chat. Android Auto decide cómo mostrar las notificaciones de mensajes; leerlas en voz
+alta depende de los ajustes y controles del auto.
 
 Cuando adelante tuyo, lo bastante cerca, hay un lugar para un recado, APX te lo ofrece una vez por recado y por viaje:
 

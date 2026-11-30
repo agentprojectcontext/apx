@@ -4,24 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GreetingReadinessTest {
-  @Test fun skipsDownloadableAndNetworkVoicesInFavorOfInstalledLocalVoice() {
-    assertEquals(3, selectGreetingVoice("es", listOf(
-      GreetingVoice("es", false, false), GreetingVoice("es", true, true),
-      GreetingVoice("en", false, true), GreetingVoice("es", false, true),
-    )))
-    assertNull(selectGreetingVoice("es", listOf(GreetingVoice("es", false, false))))
-    assertNull(selectGreetingVoice("es", emptyList()))
-  }
-
-  @Test fun waitsForForegroundWithoutConsumingConnectionGreeting() {
+  @Test fun waitsForAuthorizedTrackingWithoutConsumingConnectionNotice() {
     var claim = ""
     var plays = 0
     val flow = CarGreetingFlow({ claim }, { claim = it }, { plays++ }, {})
-    repeat(3) { flow.update(true, "trip", true, audioReady = false) }
+    repeat(3) { flow.update(true, "trip", true, trackingReady = false) }
     assertEquals("", claim)
     assertEquals(0, plays)
-    flow.update(true, "trip", true, audioReady = true)
-    flow.update(true, "trip", true, audioReady = true)
+    flow.update(true, "trip", true, trackingReady = true)
+    flow.update(true, "trip", true, trackingReady = true)
     assertEquals("trip", claim)
     assertEquals(1, plays)
   }
@@ -58,9 +49,9 @@ class GreetingReadinessTest {
     var claim = ""
     var plays = 0
     val flow = CarGreetingFlow({ claim }, { claim = it }, { plays++ }, {})
-    flow.update(true, "trip", true, audioReady = false)
-    flow.update(true, "trip", false, disconnected = true, audioReady = false)
-    flow.update(true, "trip", false, audioReady = true)
+    flow.update(true, "trip", true, trackingReady = false)
+    flow.update(true, "trip", false, disconnected = true, trackingReady = false)
+    flow.update(true, "trip", false, trackingReady = true)
     assertEquals("", claim)
     assertEquals(0, plays)
   }

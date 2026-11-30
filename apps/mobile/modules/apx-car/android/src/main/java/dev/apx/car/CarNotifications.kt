@@ -165,6 +165,13 @@ object CarConversation {
     show(context, onlyAlertOnce = false)
   }
 
+  /** A connection notice does not change what an existing offer or agent reply answers. */
+  fun postNotice(context: Context, text: String) {
+    if (text.isBlank()) return
+    add(Line(text, true, System.currentTimeMillis()))
+    show(context, onlyAlertOnce = false)
+  }
+
   /** The owner's reply, shown so the conversation reads right; it does not ring again. */
   fun postFromOwner(context: Context, text: String) {
     add(Line(text, false, System.currentTimeMillis()))

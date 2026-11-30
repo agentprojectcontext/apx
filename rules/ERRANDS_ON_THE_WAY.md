@@ -62,15 +62,15 @@ starts sharing that phone's location. The super-agent may turn a phone off throu
 
 - Android Auto connection does not require a Maps route or an available errand. `TripController` starts the existing
   location service immediately; its privacy validation still precedes the first location request. The 2.18.2 APK
-  adds an independent connection greeting through Android's installed offline TTS voice, not `calls.start` or a
-  model request. Playback waits until the location service has entered foreground, before requesting audio focus;
-  waiting does not consume the greeting. Voices marked as not installed are excluded, even if they need no network
-  after installation. Listener loss invalidates its notification/connection signals while preserving an independent
-  car-app session or manual trip. `CarGreetingFlow` claims the trip before asynchronous audio starts, persists that claim across
-  service/app reconstruction, and resets it on an observed disconnection so reconnecting during a Maps trip can
-  greet again. Disconnecting, disabling, unpairing or revoking stops playback. Missing offline speech or refused
-  audio focus skips the greeting; an independent twelve-second deadline releases speech/focus resources. The
-  greeting never claims that location sharing is already authorized or that the core has received a point.
+  adds a text connection notice through `CarConversation`, not speech, `calls.start` or a model request. It waits
+  until the core has allowed trip-location sharing and a provider is subscribed; waiting does not consume the
+  notice. It uses the existing car message notification so Android Auto can display it. APX does not synthesize
+  audio; Android Auto's own settings and controls govern reading notifications aloud. The notice stays only in
+  the bounded in-memory notification lines, never chat history. Trip teardown clears those notifications.
+  Listener loss invalidates its connection signals while preserving an independent car-app session or manual trip.
+  `CarGreetingFlow` claims the trip before posting, persists that claim across service/app reconstruction, and resets
+  it on an observed disconnection so reconnecting during a Maps trip can notify again. Neither the notice nor its
+  Android permission bypasses the two errands opt-ins or the core's live privacy check.
 - A trip starts when the phone reports an Android Auto session or a Maps route (**v1**: the trip ends only when both
   are down; a route that ends while the car is connected keeps the trip). `car.trip_start` is idempotent per
   `trip_id` (a UUID made by the phone).
