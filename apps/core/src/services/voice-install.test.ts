@@ -103,6 +103,25 @@ test("distinct capability requests queue in order and duplicates do not spawn tw
   assert.deepEqual(fs.readdirSync(path.join(f.root, "light")).sort(), ["all.json", "ears.json", "mouth.json"]);
 });
 
+test("part-specific waiters coalesce without requesting full-call dependencies", async (t) => {
+  const f = fixture(t);
+  const signal = new AbortController().signal;
+  const speech = f.installer.whenInstalled(signal, "mouth");
+  const duplicate = f.installer.whenInstalled(signal, "mouth");
+  const hearing = f.installer.whenInstalled(signal, "ears");
+  await waitFor(() => f.children.length === 1, "speech child");
+  assert.equal(f.children[0]?.part, "mouth");
+  f.children[0]?.finish();
+  await Promise.all([speech, duplicate]);
+  await waitFor(() => f.children.length === 2, "hearing child");
+  assert.equal(f.children[1]?.part, "ears");
+  f.children[1]?.finish();
+  await hearing;
+  assert.equal(f.installed("mouth"), true);
+  assert.equal(f.installed("ears"), true);
+  assert.equal(f.installed("all"), false);
+});
+
 test("marker rename failure is caught, leaves no temporary marker and can be retried", async (t) => {
   const f = fixture(t);
   fs.mkdirSync(f.marker("light", "all"), { recursive: true });

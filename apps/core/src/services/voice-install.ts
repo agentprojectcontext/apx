@@ -200,15 +200,17 @@ export function createVoiceInstaller(o: Options) {
   return {
     start,
     state: (): Install | undefined => (state ? { ...state } : undefined),
-    async whenInstalled(signal: AbortSignal): Promise<void> {
-      while (!o.installed()) {
+    async whenInstalled(signal: AbortSignal, part: VoicePart = "all"): Promise<void> {
+      signal.throwIfAborted();
+      while (!o.installed(part)) {
         signal.throwIfAborted();
         if (closed) throw new Error("The local voice installer is closed");
-        const failure = failures.get("all");
+        const failure = failures.get(part);
         if (failure) throw new Error(failure.error ?? "The local voice could not be installed");
-        if (active !== "all" && !queue.has("all")) start();
+        if (active !== part && !queue.has(part)) start(part);
         await wait(signal);
       }
+      signal.throwIfAborted();
     },
     close(): void {
       closed = true;

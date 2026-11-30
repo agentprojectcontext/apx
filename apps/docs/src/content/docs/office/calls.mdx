@@ -25,7 +25,12 @@ with its switch, the model it uses and the folder its models are kept in:
   with, and the one a call starts with. Under the list, **Try** says any text with the first voice that answers, or
   with another one you pick.
 - Activating APX's voice or choosing **Install now** downloads what it needs on the computer running the core,
-  not necessarily the device displaying the panel. Opening APX alone does not download voice models. On Apple silicon, A Mac with less than 32 GB of memory gets the
+  not necessarily the device displaying the panel. Choose **Install now** in the hearing row to install only
+  transcription. Progress, errors and retry are in **Voice and calls**. Opening APX, including after a restart
+  with voice enabled, or requesting speech without choosing the local voice does not download voice models.
+  A request explicitly addressed to APX's local voice can prepare speaking only; it does not use a remote fallback.
+  If you turned local voice off, it stays off. Existing remote services and their order stay unchanged.
+  On Apple silicon, a Mac with less than 32 GB of memory gets the
   light voice (about 3 GB), which keeps it quick with everything else open; from 16 GB you can pick **Full** under
   **Quality** (about 6 GB), which sounds more natural. You can follow the download there, or turn the voice off.
 - It runs with [uv](https://docs.astral.sh/uv/). When the core's computer has none, APX downloads a checksum-verified
@@ -199,4 +204,4 @@ provider. A small, fast model makes the conversation feel quicker. The agent you
 
 | Variable | Default | What it sets |
 |---|---|---|
-| `APX_VOICE_AUTO` | `on` for the default home | `on` or `off`: download APX's voice on its own where this Mac runs it. A core with its own `APX_HOME` doesn't, unless this says `on`. |
+| `APX_VOICE_AUTO` | `on` for the default home | `on` or `off`: clean up unused local voice environments at startup. It does not download voice models. |

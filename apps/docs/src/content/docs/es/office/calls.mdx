@@ -27,7 +27,11 @@ sus modelos:
   tus agentes y con la que empieza una llamada. Debajo de la lista, **Probar** dice cualquier texto con la primera voz
   que responde, o con otra que elijas.
 - Activar la voz de APX o elegir **Instalar ahora** descarga lo necesario en la computadora del core, no
-  necesariamente en el dispositivo que muestra el panel. Abrir APX no descarga modelos de voz por sí solo.
+  necesariamente en el dispositivo que muestra el panel. Elegí **Instalar ahora** en la fila de escucha para
+  instalar solo la transcripción. El progreso, los errores y el reintento están en **Voz y llamadas**. Abrir APX,
+  incluso después de reiniciar con la voz habilitada, o pedir que hable sin elegir la voz local no descarga modelos.
+  Un pedido dirigido explícitamente a la voz local de APX puede preparar solo lo necesario para hablar, sin pasar
+  a un servicio remoto. Si apagaste la voz local, sigue apagada. Tus servicios remotos conservan su orden.
   En Apple silicon, una Mac con menos de 32 GB de memoria usa la voz
   liviana (unos 3 GB), que la deja ágil con todo lo demás abierto; desde 16 GB podés elegir **Completa** en
   **Calidad** (unos 6 GB), que suena más natural. Ahí podés seguir la descarga, o apagar la voz.
@@ -206,4 +210,4 @@ trabaja con su propio modelo.
 
 | Variable | Por defecto | Qué ajusta |
 |---|---|---|
-| `APX_VOICE_AUTO` | `on` en el home por defecto | `on` u `off`: descargar la voz de APX sola donde esta Mac la corre. Un core con su propio `APX_HOME` no lo hace, salvo que diga `on`. |
+| `APX_VOICE_AUTO` | `on` en el home por defecto | `on` u `off`: limpiar los entornos de voz local que ya no se usan al arrancar. No descarga modelos de voz. |

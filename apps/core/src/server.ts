@@ -741,7 +741,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       groups.afterRun(run);
     },
   });
-  const native = createNativeVoice({ store, services, engine: voiceEngine, log, auto: config.voice.auto });
+  const native = createNativeVoice({ store, services, engine: voiceEngine });
   const voice = {
     ...createCallAudio({ store, home: config.home, log, native, engine: voiceEngine, services }),
     listen: (bytes: Buffer, mime: string, signal: AbortSignal) =>

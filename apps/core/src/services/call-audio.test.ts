@@ -14,7 +14,7 @@ test("calls with configured services work on Linux without enabling or installin
   const log = createLog("test", true);
   const engine = createVoiceEngine({ log, home: env.home, platform: "linux", arch: "x64", uv: () => "uv" });
   const services = createServices({ store: env.core.store, secrets: env.core.secrets, home: env.home, log });
-  const native = createNativeVoice({ store: env.core.store, services, engine, log, auto: false });
+  const native = createNativeVoice({ store: env.core.store, services, engine });
   const audio = createCallAudio({
     store: env.core.store,
     home: env.home,
@@ -105,7 +105,7 @@ test("installed speech serves media and service calls without native call models
     log,
     voice: engine,
   });
-  const native = createNativeVoice({ store: env.core.store, services, engine, log, auto: false });
+  const native = createNativeVoice({ store: env.core.store, services, engine });
   const audio = createCallAudio({
     store: env.core.store,
     home: env.home,

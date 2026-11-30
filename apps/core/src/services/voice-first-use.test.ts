@@ -20,10 +20,11 @@ test("a clean home explains how to use local speech without changing remote pref
     startInstall: (part: VoicePart) => installs.push(part),
   } as unknown as VoiceEngine;
   const services = createServices({ store: env.core.store, secrets: env.core.secrets, home: env.home, log });
-  const native = createNativeVoice({ store: env.core.store, services, engine, log, auto: true });
+  const native = createNativeVoice({ store: env.core.store, services, engine });
   try {
+    env.core.store.settings.write("voice", { enabled: true });
     native.boot();
-    assert.deepEqual(installs, [], "opening APX must not install speech");
+    assert.deepEqual(installs, [], "opening APX must not install speech, even when enabled before restart");
     await assert.rejects(
       services.speak({ text: "Hello", service: "apx-voice" }, AbortSignal.timeout(1000)),
       /turn it on in Settings.*install speaking/,
@@ -63,9 +64,9 @@ test("media.speak in a running clean core explains local activation through the 
   try {
     const health = await env.client.call("system.health", {});
     t.diagnostic(`Running core: ${health.code_sha}`);
-    for (const params of [{ text: "Hello" }, { text: "Hello", service: "apx-voice" }]) {
-      await assert.rejects(env.client.call("media.speak", params), /turn it on in Settings.*install speaking/);
-    }
+    await assert.rejects(env.client.call("media.speak", { text: "Hello" }), /turn it on in Settings.*install speaking/);
+    await env.client.call("voice.set", { enabled: false });
+    await assert.rejects(env.client.call("media.speak", { text: "Hello", service: "apx-voice" }), /turned off/);
     assert.deepEqual(
       env.core.store.settings.read("services").filter((s) => s.kind === "speech"),
       [],

@@ -27,6 +27,12 @@ Updating inline dependencies requires regenerating and reviewing these locks in 
 
 ## Installation lifecycle
 
+`services.test` only reports local readiness; it never starts or retries a download. Local activation uses
+`voice.set`, and an explicit install or retry uses `voice.install` with the requested capability. Both are effect
+methods requiring an idempotency key. `voice.install` returns the current progress without awaiting a cold download;
+clients observe `voice.status` and retry explicitly after failure. The settings voice preview uses `media.speak`
+(an effect method) and is offered only after speech is installed. Provider test deadlines are not download budgets.
+
 Speech, transcription and full-call requests share one installer queue. Repeated requests for the same capability
 coalesce; a different capability waits rather than being dropped. A capability already made ready by an earlier
 full installation is skipped. A model-tier change finishes the original marker and then queues the newly needed
@@ -37,9 +43,10 @@ successfully. A directory, write or rename failure is reported as a failed insta
 listeners and can be retried with an explicit installation request. Temporary marker files are removed on failure.
 No subsequent download starts before the preceding child closes.
 
-`whenInstalled` requests full-call capability even if speech or transcription is already downloading. It waits on
-installer transitions, not polling. A failed full-call install rejects its waiters until explicitly retried; a failed
-speech-only or transcription-only request does not block a queued full-call attempt. Aborting one waiter leaves
+`whenInstalled` defaults to full-call capability for native calls. Explicit `media.speak` requests aimed at
+`apx-voice` wait for speech only and never fall back to a remote service. Generic speech and transcription do
+not provision local voice. The waiter observes installer transitions without polling. A failure rejects waiters
+for that capability until `voice.install` explicitly retries it; it does not block a different queued capability. Aborting one waiter leaves
 shared installation work and other waiters intact. Closing the engine cancels queued work and kills its active
 prefetch child. The download deadline remains 15 minutes and can be driven by an injected clock in tests.
 

@@ -52,7 +52,7 @@ for (const platform of ["linux", "darwin"] as const) {
           log,
           voice: engine,
         });
-        const native = createNativeVoice({ store: env.core.store, services, engine, log, auto: false });
+        const native = createNativeVoice({ store: env.core.store, services, engine });
         try {
           for (const kind of ["speech", "transcription"] as const) {
             for (const id of ["first", "second"])

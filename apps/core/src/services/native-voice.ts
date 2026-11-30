@@ -4,7 +4,6 @@
 // owner's own services. See DECISIONS.md#d-227
 import type { ModelRef, NativeVoice, ServiceSettings, VoiceQuality, VoiceStatus } from "@apx/protocol";
 import type { Store } from "../domain/store.ts";
-import type { Log } from "../log.ts";
 import type { Services } from "./registry.ts";
 import type { VoiceEngine, VoicePart } from "./voice-engine.ts";
 
@@ -15,14 +14,7 @@ const BASE = "http://127.0.0.1";
 
 const voiceId = (v: NativeVoice) => `${v.locale}-${v.gender}`;
 
-export function createNativeVoice(deps: {
-  store: Store;
-  services: Services;
-  engine: VoiceEngine;
-  log: Log;
-  /** Download on its own where the machine runs it well (off for a scratch core). */
-  auto: boolean;
-}) {
+export function createNativeVoice(deps: { store: Store; services: Services; engine: VoiceEngine }) {
   const { store, services, engine } = deps;
   const settings = () => store.settings.read("voice");
   const save = (patch: Partial<ReturnType<typeof settings>>) => {
@@ -115,18 +107,8 @@ export function createNativeVoice(deps: {
     if (!engine.installed(part)) engine.startInstall(part);
   }
 
-  /** At start: learn whether it is on disk, download it where it runs and is on, and set the services. */
+  /** Opening APX discovers installed capabilities; only activation or explicit use downloads them. */
   function boot(): void {
-    const m = engine.machine();
-    if (m.tier === "none" || m.missing) {
-      sync();
-      return;
-    }
-    // Models already in the shared download cache make this quick: it only checks them.
-    if (!engine.installed("mouth") && deps.auto && settings().enabled === true) {
-      deps.log.info({ tier: m.tier }, "downloading APX's voice");
-      install();
-    }
     sync();
   }
 

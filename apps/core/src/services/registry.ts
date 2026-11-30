@@ -80,7 +80,7 @@ export function createServices(deps: {
   /** The owner's Codex drawing on their ChatGPT plan, when this core can run it. */
   codexImages?: CodexImages;
   /** APX's own voice on this machine (dialect "apx-voice"). */
-  voice?: Pick<VoiceEngine, "installed" | "speak" | "transcribe">;
+  voice?: Pick<VoiceEngine, "installed" | "speak" | "transcribe"> & Partial<Pick<VoiceEngine, "whenInstalled">>;
   /** Any recording as 16 kHz mono PCM16, what APX's voice hears (ffmpeg by default). */
   toPcm?: (audio: Buffer) => Promise<Buffer>;
   /** The ffmpeg recordings and voice replies are converted with (downloaded into home/bin when missing). */
@@ -100,8 +100,41 @@ export function createServices(deps: {
   const save = (list: ServiceConfig[]) => store.settings.write("services", list);
   const ofKind = (kind: ServiceKind) => all().filter((s) => s.kind === kind);
 
-  /** APX's own voice where it is installed; otherwise a service of that dialect cannot answer. */
   const part = (s: { kind: ServiceKind }) => (s.kind === "transcription" ? "ears" : "mouth");
+  const localVoiceId = () => {
+    const voice = store.settings.read("voice").voice;
+    return voice
+      ? `${voice.locale}-${voice.gender}`
+      : `${store.settings.get("owner_language") === "en" ? "en-US" : "es"}-female`;
+  };
+  const localEnabled = () => {
+    if (store.settings.read("voice").enabled === false) throw new Error("APX's local voice is turned off in Settings");
+  };
+  const prepareLocal = async (kind: ServiceKind, signal: AbortSignal): Promise<void> => {
+    localEnabled();
+    const needed = part({ kind });
+    if (!deps.voice?.installed(needed) && deps.voice?.whenInstalled) await deps.voice.whenInstalled(signal, needed);
+    localEnabled();
+    signal.throwIfAborted();
+  };
+
+  const testLocal = (kind: ServiceKind): ServiceTest => {
+    try {
+      localEnabled();
+      const needed = part({ kind });
+      return deps.voice?.installed(needed)
+        ? { ok: true }
+        : {
+            ok: false,
+            problem: "other",
+            detail: "APX's local voice is not ready. Install it or check the download in Settings, then try again.",
+          };
+    } catch (error) {
+      return { ok: false, problem: "other", detail: errorMessage(error) };
+    }
+  };
+
+  /** Generic requests never provision a local capability just because it appears in the fallback order. */
   const native = (s: ServiceConfig) => {
     if (!deps.voice?.installed(part(s))) throw new Error(`${s.label}: APX's voice is not installed`);
     return deps.voice;
@@ -153,14 +186,13 @@ export function createServices(deps: {
 
   const imageDefaults = () => imageDefaultsOf(store);
 
+  const localSpeechHint =
+    "To use APX's local voice, turn it on in Settings › Voice and calls and install speaking, or choose another speech service.";
+
   /** The services to try for one request: the one asked for, or every enabled one of the kind in order. */
   function candidates(kind: ServiceKind, only?: string): ServiceConfig[] {
     const list = ofKind(kind).filter((s) => (only ? s.id === only : s.enabled));
-    if (!list.length && kind === "speech" && (!only || only === "apx-voice")) {
-      throw new Error(
-        "To use APX's local voice, turn it on in Settings › Voice and calls and install speaking, or choose another speech service.",
-      );
-    }
+    if (!list.length && kind === "speech" && (!only || only === "apx-voice")) throw new Error(localSpeechHint);
     if (only && !list.length) throw new Error(`no ${kind} service "${only}"`);
     if (!list.length) throw new Error(`no ${kind} service is set up: add one in Settings`);
     return list;
@@ -277,8 +309,27 @@ export function createServices(deps: {
       c: { text: string; voice?: string | undefined; service?: string | undefined; thread?: string | undefined },
       signal: AbortSignal,
     ) {
-      const { out, service, skipped } = await firstThatWorks(candidates("speech", c.service), (s) =>
-        speakWith(s, { text: c.text, voice: c.voice }, signal),
+      let list: ServiceConfig[];
+      if (c.service === "apx-voice") {
+        await prepareLocal("speech", signal);
+        if (!deps.voice?.installed("mouth")) throw new Error(localSpeechHint);
+        list = [
+          ofKind("speech").find((s) => s.id === c.service && s.dialect === "apx-voice") ?? {
+            id: "apx-voice",
+            kind: "speech",
+            dialect: "apx-voice",
+            label: "APX",
+            enabled: true,
+            needs_key: false,
+            base_url: "http://127.0.0.1",
+            voice: localVoiceId(),
+          },
+        ];
+      } else list = candidates("speech", c.service);
+      const { out, service, skipped } = await firstThatWorks(
+        list,
+        (s) => speakWith(s, { text: c.text, voice: c.voice }, signal),
+        signal,
       );
       const media = saveFile(out.bytes, out.mime, {
         kind: "audio",
@@ -358,9 +409,7 @@ export function createServices(deps: {
             ? { ok: true }
             : { ok: false, problem: "other" as const, detail: "whisper-server or the model file is missing" }
           : s.dialect === "apx-voice"
-            ? deps.voice?.installed(part(s))
-              ? { ok: true }
-              : { ok: false, problem: "other" as const, detail: "APX's voice is not installed on this computer" }
+            ? testLocal(s.kind)
             : s.dialect === "codex-images"
               ? (await deps.codexImages?.available())
                 ? { ok: true }

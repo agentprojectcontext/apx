@@ -24,7 +24,7 @@ test("APX's voice keeps the place the owner gave it while new models download, a
     },
   } as unknown as VoiceEngine;
   const services = createServices({ store: env.core.store, secrets: env.core.secrets, home: env.home, log });
-  const native = createNativeVoice({ store: env.core.store, services, engine, log, auto: true });
+  const native = createNativeVoice({ store: env.core.store, services, engine });
   const order = () =>
     env.core.store.settings
       .read("services")
@@ -73,7 +73,7 @@ test("installing the CPU alternative preserves existing speech and transcription
     models: () => undefined,
   } as unknown as VoiceEngine;
   const services = createServices({ store: env.core.store, secrets: env.core.secrets, home: env.home, log });
-  const native = createNativeVoice({ store: env.core.store, services, engine, log, auto: false });
+  const native = createNativeVoice({ store: env.core.store, services, engine });
   try {
     for (const kind of ["speech", "transcription"] as const) {
       services.set(`existing-${kind}`, {
@@ -120,7 +120,7 @@ test("APX can hear without speaking: with only what hears on disk, it transcribe
     },
   } as unknown as VoiceEngine;
   const services = createServices({ store: env.core.store, secrets: env.core.secrets, home: env.home, log });
-  const native = createNativeVoice({ store: env.core.store, services, engine, log, auto: false });
+  const native = createNativeVoice({ store: env.core.store, services, engine });
   const ids = (kind: string) =>
     env.core.store.settings
       .read("services")
