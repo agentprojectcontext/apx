@@ -54,6 +54,7 @@ function CarModeSettings({ creds, call, back }: { creds: Creds; call: Call; back
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const gate = useRef({ request: 0, busy: false, live: true });
+  const permissionPending = useRef(false);
   const readCore = useCallback(() => {
     if (gate.current.busy) return;
     const request = ++gate.current.request;
@@ -120,13 +121,43 @@ function CarModeSettings({ creds, call, back }: { creds: Creds; call: Call; back
     }
   };
   const allow = async (item: CheckItem["id"]) => {
-    if (item === "listener") await carNative.openListenerSettings().catch(() => undefined);
-    if (item === "location") {
-      const perm = await Location.requestForegroundPermissionsAsync().catch(() => undefined);
-      if (perm && !perm.granted && !perm.canAskAgain) await Linking.openSettings().catch(() => undefined);
+    if (permissionPending.current) return;
+    permissionPending.current = true;
+    try {
+      if (item === "listener") await carNative.openListenerSettings().catch(() => undefined);
+      if (item === "location") {
+        const perm = await Location.requestForegroundPermissionsAsync().catch(() => undefined);
+        if (perm && !perm.granted && !perm.canAskAgain) await Linking.openSettings().catch(() => undefined);
+      }
+      if (item === "background_location") {
+        if (!status?.location) {
+          const foreground = await Location.requestForegroundPermissionsAsync().catch(() => undefined);
+          if (!foreground?.granted || !gate.current.live) return;
+        }
+        const accepted = await new Promise<boolean>((resolve) => {
+          Alert.alert(
+            t("carNeedBackgroundLocation"),
+            t("carBackgroundLocationExplain"),
+            [
+              { text: t("cancel"), style: "cancel", onPress: () => resolve(false) },
+              { text: t("carAllow"), onPress: () => resolve(true) },
+            ],
+            { cancelable: true, onDismiss: () => resolve(false) },
+          );
+        });
+        if (!accepted || !gate.current.live) return;
+        const current = await Location.getBackgroundPermissionsAsync().catch(() => undefined);
+        if (!current || !gate.current.live) return;
+        if (!current.granted) {
+          if (current.canAskAgain) await Location.requestBackgroundPermissionsAsync().catch(() => undefined);
+          else await Linking.openSettings().catch(() => undefined);
+        }
+      }
+      if (item === "notifications") await notifications.enable().catch(() => undefined);
+    } finally {
+      permissionPending.current = false;
+      if (gate.current.live) refresh();
     }
-    if (item === "notifications") await notifications.enable().catch(() => undefined);
-    refresh();
   };
   const line = status ? statusLine(status) : undefined;
   const testing = status?.trip?.source === "manual";
@@ -163,9 +194,10 @@ function CarModeSettings({ creds, call, back }: { creds: Creds; call: Call; back
                   key={item.id}
                   label={t(item.label)}
                   sub={t(item.help)}
+                  wrap
                   leading={
                     <IconTile
-                      icon={item.id === "listener" ? "Bell" : item.id === "location" ? "MapPin" : "MessageSquare"}
+                      icon={item.id === "listener" ? "Bell" : item.id === "notifications" ? "MessageSquare" : "MapPin"}
                       tone={item.done ? "brand" : "neutral"}
                     />
                   }

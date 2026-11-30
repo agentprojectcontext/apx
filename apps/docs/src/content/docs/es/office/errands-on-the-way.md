@@ -20,7 +20,12 @@ Empieza apagado. Hasta que lo prendas, el celular no corre nada en segundo plano
 1. Abrí **Ajustes › En el auto** en APX en tu computadora y activá **Recados en todos los teléfonos**.
 2. En cada Android que deba participar, activá **Usar este teléfono para recados**. Los dos interruptores son independientes y empiezan apagados. **Ajustes › Privacidad › Ubicación durante viajes** también debe permitir compartirla.
 3. Permití lo que pide la lista, un toque cada uno: **Leer notificaciones** (así APX ve que se conectó Android Auto o
-   que Maps empezó una ruta), **Ubicación** y **Notificaciones**.
+   que Maps empezó una ruta), **Ubicación**, **Ubicación con APX cerrada** y **Notificaciones**.
+   La ubicación en segundo plano tiene su propia explicación y confirmación antes de abrir los permisos de Android.
+   Permití la ubicación siempre para que conectar el auto inicie un viaje con APX en segundo plano o el teléfono
+   bloqueado. Si no lo permitís, ese punto sigue pendiente; abrir APX todavía puede iniciar el viaje. Este permiso
+   de Android no prende ninguno de los interruptores de recados ni **Ubicación durante viajes**, ni comparte tu
+   posición fuera de un viaje autorizado para recados. Podés revocarlo en los permisos de la app en Android.
 4. Probalo sin manejar: **Probar sin auto** empieza un viaje de prueba desde donde estás.
 
 Apagá **Recados en todos los teléfonos** en la computadora para detenerlos en todas partes, o **Usar este teléfono para recados** en un teléfono para detener solo ese. La computadora también lista tus teléfonos en **Teléfonos**: **Apagar** detiene uno desde ahí, y se apaga en su próxima posición. Solo el teléfono vuelve a encenderse. Si pierde conexión, el teléfono mantiene el viaje y sigue cuando vuelve la conexión; solo apagar los recados o la ubicación durante viajes lo detiene. El corte remoto de GPS necesita el core y el APK en 2.18.1 o posterior; un APK anterior puede seguir usando GPS aunque el core actualizado descarte las posiciones. Mirá [Privacidad y telemetría](/es/reference/privacy/#la-ubicación-del-teléfono-se-elige-por-separado) para los límites de tiempo y compatibilidad.

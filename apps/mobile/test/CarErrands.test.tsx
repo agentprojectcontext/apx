@@ -1,6 +1,7 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
+import * as Location from "expo-location";
 import * as SecureStore from "expo-secure-store";
-import { Alert } from "react-native";
+import { Alert, Linking } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { CarAlert, CarStatus, CarTripView } from "../../../packages/protocol/src/car";
 import type { CarNativeStatus } from "../src/car/native";
@@ -20,6 +21,7 @@ const mockNative = {
     enabled: true,
     listener: false,
     location: true,
+    background_location: true,
     notifications: true,
     car_connected: false,
   } as CarNativeStatus,
@@ -46,6 +48,28 @@ jest.mock("expo-notifications", () => ({
   ...jest.requireActual("expo-notifications"),
   getPermissionsAsync: jest.fn(async () => ({ status: "granted", granted: true, canAskAgain: true, expires: "never" })),
   getPresentedNotificationsAsync: jest.fn(async () => []),
+}));
+
+jest.mock("expo-location", () => ({
+  ...jest.requireActual("expo-location"),
+  getBackgroundPermissionsAsync: jest.fn(async () => ({
+    status: "denied",
+    granted: false,
+    canAskAgain: true,
+    expires: "never",
+  })),
+  requestBackgroundPermissionsAsync: jest.fn(async () => ({
+    status: "denied",
+    granted: false,
+    canAskAgain: true,
+    expires: "never",
+  })),
+  requestForegroundPermissionsAsync: jest.fn(async () => ({
+    status: "granted",
+    granted: true,
+    canAskAgain: true,
+    expires: "never",
+  })),
 }));
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
@@ -130,6 +154,91 @@ test("the phone holds only its own switch: it tells the core, waits for APX to b
   await fireEvent.press(ui.getByRole("button", { name: t("carTest") }));
   expect(mockNative.startTestTrip).toHaveBeenCalledTimes(1);
   await ui.unmount();
+});
+
+test("background location explains the choice before asking, respects cancel and does not reopen settings after denial", async () => {
+  const before = mockNative.status;
+  mockNative.status = { ...before, listener: true, background_location: false };
+  jest.spyOn(SecureStore, "getItemAsync").mockResolvedValue("on");
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+  const settings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+  const call = jest.fn(async () => coreStatus(true));
+  const ui = await mount(<CarModePage creds={credentials} call={call} back={jest.fn()} />);
+  try {
+    await act(async () => undefined);
+    expect(ui.getByText(t("carNeedBackgroundLocation"))).toBeVisible();
+    expect(Location.requestBackgroundPermissionsAsync).not.toHaveBeenCalled();
+    await fireEvent.press(ui.getByRole("button", { name: t("carAllow") }));
+    expect(alert).toHaveBeenCalledWith(
+      t("carNeedBackgroundLocation"),
+      t("carBackgroundLocationExplain"),
+      expect.arrayContaining([expect.objectContaining({ text: t("cancel"), onPress: expect.any(Function) })]),
+      expect.objectContaining({ cancelable: true }),
+    );
+    await fireEvent.press(ui.getByRole("button", { name: t("carAllow") }));
+    expect(alert).toHaveBeenCalledTimes(1);
+    const cancel = alert.mock.calls[0]?.[2]?.find((button) => button.text === t("cancel"))?.onPress;
+    expect(cancel).toEqual(expect.any(Function));
+    await act(async () => cancel?.());
+    expect(Location.getBackgroundPermissionsAsync).not.toHaveBeenCalled();
+    await fireEvent.press(ui.getByRole("button", { name: t("carAllow") }));
+    const allow = alert.mock.calls[1]?.[2]?.find((button) => button.text === t("carAllow"))?.onPress;
+    expect(allow).toEqual(expect.any(Function));
+    await act(async () => allow?.());
+    expect(Location.getBackgroundPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(Location.requestBackgroundPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(settings).not.toHaveBeenCalled();
+    expect(ui.getByRole("button", { name: t("carAllow") })).toBeVisible();
+    expect(call).not.toHaveBeenCalledWith("phone.configure_privacy", expect.anything());
+  } finally {
+    await ui.unmount();
+    mockNative.status = before;
+  }
+});
+
+test("background location opens app settings after confirmation when Android cannot ask again", async () => {
+  const before = mockNative.status;
+  mockNative.status = { ...before, listener: true, background_location: false };
+  jest.spyOn(SecureStore, "getItemAsync").mockResolvedValue("on");
+  jest.spyOn(Location, "getBackgroundPermissionsAsync").mockResolvedValue({
+    status: Location.PermissionStatus.DENIED,
+    granted: false,
+    canAskAgain: false,
+    expires: "never",
+  });
+  const settings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+  const ui = await mount(<CarModePage creds={credentials} call={async () => coreStatus(true)} back={jest.fn()} />);
+  try {
+    await act(async () => undefined);
+    await fireEvent.press(ui.getByRole("button", { name: t("carAllow") }));
+    expect(settings).not.toHaveBeenCalled();
+    const allow = alert.mock.calls[0]?.[2]?.find((button) => button.text === t("carAllow"))?.onPress;
+    expect(allow).toEqual(expect.any(Function));
+    await act(async () => allow?.());
+    expect(settings).toHaveBeenCalledTimes(1);
+    expect(Location.requestBackgroundPermissionsAsync).not.toHaveBeenCalled();
+  } finally {
+    await ui.unmount();
+    mockNative.status = before;
+  }
+});
+
+test("leaving background location setup before confirming cannot request permission later", async () => {
+  const before = mockNative.status;
+  mockNative.status = { ...before, listener: true, background_location: false };
+  jest.spyOn(SecureStore, "getItemAsync").mockResolvedValue("on");
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+  const ui = await mount(<CarModePage creds={credentials} call={async () => coreStatus(true)} back={jest.fn()} />);
+  await act(async () => undefined);
+  await fireEvent.press(ui.getByRole("button", { name: t("carAllow") }));
+  const allow = alert.mock.calls[0]?.[2]?.find((button) => button.text === t("carAllow"))?.onPress;
+  expect(allow).toEqual(expect.any(Function));
+  await ui.unmount();
+  await act(async () => allow?.());
+  expect(Location.getBackgroundPermissionsAsync).not.toHaveBeenCalled();
+  expect(Location.requestBackgroundPermissionsAsync).not.toHaveBeenCalled();
+  mockNative.status = before;
 });
 
 test("a phone turned off from APX on the computer switches itself off, and only the phone turns it on again", async () => {

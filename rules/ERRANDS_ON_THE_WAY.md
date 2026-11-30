@@ -170,9 +170,12 @@ starts sharing that phone's location. The super-agent may turn a phone off throu
   notification (`com.google.android.projection.gearhead`, persistent by `FLAG_ONGOING_EVENT` **or**
   `FLAG_FOREGROUND_SERVICE` — **v1**: an A55 posts the latter only) and Google Maps' navigation notification.
   Unrecognised wording from Android Auto still counts (locale independence, **v1**).
-- Location: a foreground service of type `location`, started by the trip and stopped with it; no
-  `ACCESS_BACKGROUND_LOCATION` (the ongoing notification is the permission model, **v1**). A refused start from the
-  background is logged and retried when the app is opened.
+- Location: a foreground service of type `location`, started by the trip and stopped with it. Starting it from
+  Android Auto while APX is in the background or the phone is locked also needs `ACCESS_BACKGROUND_LOCATION`
+  on Android29+. Car mode lists this separately, explains why, and opens the permission request/settings only
+  after the owner's confirmation. Declining never reopens settings automatically. This Android permission does
+  not alter either errands switch or core trip-location privacy; location still stops with the trip. A refused
+  start is logged and retried when the app is opened. See [D-292](DECISIONS.md#d-292).
 - The service and the car app call the core over HTTP `/rpc/<method>` with the phone's own key; the JS app hands
   the address and key to the native side when car mode is turned on and clears them when unpaired.
 - Sideloaded builds: Android Auto shows a car app that is not from Play only with *Unknown sources* on in Android

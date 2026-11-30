@@ -898,6 +898,10 @@ export const es: Record<Key, string> = {
   carNeedListener: "Leer notificaciones",
   carNeedListenerHelp: "Así APX sabe que el auto se conectó o que Maps empezó una ruta.",
   carNeedLocation: "Ubicación",
+  carNeedBackgroundLocation: "Ubicación con APX cerrada",
+  carNeedBackgroundLocationHelp: "Para empezar el viaje al conectar el auto, incluso con el teléfono bloqueado.",
+  carBackgroundLocationExplain:
+    "Permití la ubicación siempre en los ajustes que se abren a continuación. Para recados, APX solo envía tu posición durante un viaje que hayas autorizado. Podés desactivarlo cuando quieras.",
   carNeedLocationHelp: "Dónde estás durante el viaje, para buscar lugares en tu camino.",
   carNeedNotifications: "Notificaciones",
   carNeedNotificationsHelp: "Para ofrecerte un recado con sus respuestas.",

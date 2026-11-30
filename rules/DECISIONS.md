@@ -6908,3 +6908,26 @@ The owner wants to free them by age while chats and tasks keep what matters.
 Rejected: keeping removed rows with a `removed_at` column (a migration, and every reader of media would have to skip
 them; the part already says it), the age on a timer (D-171), and counting by a walk of `media/uploads` (the rows know
 the time and what holds each file; a walk would not).
+
+<a id="d-292"></a>
+## D-292 — 2026-11-30 — Starting a car trip off screen requires explicit Android background location
+
+A physical Android Auto check showed that while-in-use location permits a trip started with APX open, but Android
+rejects creating its location foreground service after connecting with APX in the background and the phone locked.
+An ongoing notification alone does not confer the while-in-use permission at background service creation.
+
+- Declare `ACCESS_BACKGROUND_LOCATION` for Android car mode and report the actual permission independently from
+  precise while-in-use location (Android versions before29 need no separate background grant).
+- The car setup checklist explains the purpose and keeps this permission incomplete until granted. Only tapping
+  its Allow button and confirming the explanation opens Android's request/settings; Cancel, dismissal, leaving
+  the page and a denied request never cause an automatic request or a second settings opening.
+- Keep both errands opt-ins, the live core trip-location privacy check, visible foreground-service notification,
+  and trip-end/revocation cleanup. Background permission does not itself enable errands, open a microphone,
+  start a call, persist a greeting or authorize collecting positions outside an active trip.
+- Preserve the foreground fallback when Android refuses startup. Never call a connected car fully configured
+  while a required permission is missing.
+
+Rejected: relying on the ongoing notification alone, silently granting background access, or starting a trip by
+opening the phone app over whatever the owner is using.
+
+Docs impact: updated `ERRANDS_ON_THE_WAY.md` and the errands guide in English and Spanish.

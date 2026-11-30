@@ -13,6 +13,8 @@ export type CarNativeStatus = {
   listener: boolean;
   /** Precise location while in use is allowed. */
   location: boolean;
+  /** Android allows starting the trip's location service while APX is not open. */
+  background_location: boolean;
   /** APX may show notifications. */
   notifications: boolean;
   /** Android Auto is connected now. */
@@ -52,6 +54,7 @@ const OFF: CarNativeStatus = {
   enabled: false,
   listener: false,
   location: false,
+  background_location: false,
   notifications: false,
   car_connected: false,
 };

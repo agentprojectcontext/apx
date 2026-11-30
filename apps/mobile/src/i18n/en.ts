@@ -891,6 +891,10 @@ export const en = {
   carNeedListener: "Read notifications",
   carNeedListenerHelp: "How APX knows the car connected or Maps started a route.",
   carNeedLocation: "Location",
+  carNeedBackgroundLocation: "Location while APX is closed",
+  carNeedBackgroundLocationHelp: "To start your trip when the car connects, even with your phone locked.",
+  carBackgroundLocationExplain:
+    "Allow location all the time in the settings that open next. For errands, APX only sends your position during a trip you have allowed. You can turn this off at any time.",
   carNeedLocationHelp: "Where you are during a trip, to find places on your way.",
   carNeedNotifications: "Notifications",
   carNeedNotificationsHelp: "To offer you an errand with its answers.",

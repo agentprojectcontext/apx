@@ -5,8 +5,9 @@ const { AndroidConfig, withAndroidManifest } = require("expo/config-plugins");
 const PKG = "dev.apx.car";
 const PERMISSIONS = [
   "android.permission.FOREGROUND_SERVICE",
-  // The trip's location service: while-in-use location off screen, without ACCESS_BACKGROUND_LOCATION.
+  // Starting a location service from a car connection off screen also needs explicit background access.
   "android.permission.FOREGROUND_SERVICE_LOCATION",
+  "android.permission.ACCESS_BACKGROUND_LOCATION",
   "android.permission.POST_NOTIFICATIONS",
   "android.permission.ACCESS_FINE_LOCATION",
   "android.permission.ACCESS_COARSE_LOCATION",

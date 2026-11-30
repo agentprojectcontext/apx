@@ -20,7 +20,12 @@ It starts off. Until you turn it on, the phone runs nothing in the background an
 1. Open **Settings › In the car** in APX on your computer and enable **Errands on all phones**.
 2. On each participating Android phone, enable **Use this phone for errands**. The two switches are independent and initially off. **Settings › Privacy › Location during trips** must also allow sharing.
 3. Allow what the list asks for, one tap each: **Read notifications** (how APX sees that Android Auto connected or
-   that Maps started a route), **Location** and **Notifications**.
+   that Maps started a route), **Location**, **Location while APX is closed** and **Notifications**.
+   Background location has its own explanation and confirmation before Android opens its permission settings.
+   Choose **Allow all the time** to let connecting the car start a trip while APX is in the background or the phone
+   is locked. Declining keeps that setup item incomplete; opening APX can still start the trip. This Android
+   permission does not turn on either errands switch or **Location during trips**, and does not share location
+   outside an authorized trip for errands. Revoke it in Android's app permissions whenever you want.
 4. Try it without driving: **Try without a car** starts a test trip from where you are.
 
 Turn off **Errands on all phones** on the computer to stop errands everywhere, or **Use this phone for errands** on a phone to stop only that one. The computer also lists your phones under **Phones**: **Turn off** stops one of them from there, and it switches off on its next point. Only the phone turns itself back on. A phone that loses its connection keeps the trip and picks up again when the connection returns; only turning errands or trip location off stops it. Remote GPS shutdown needs both the core and APK on 2.18.1 or later; older APKs may keep their GPS running while the updated core discards positions. See [Privacy and telemetry](/reference/privacy/#phone-location-is-a-separate-choice) for timing and compatibility limits.

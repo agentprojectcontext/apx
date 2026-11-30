@@ -68,12 +68,23 @@ export function samePlace(a: ErrandPlace | null | undefined, b: ErrandPlace | nu
 }
 
 /** What car mode needs on this phone, in the order the owner sets it up, each with whether it is done. */
-export type CheckItem = { id: "listener" | "location" | "notifications"; label: Key; help: Key; done: boolean };
+export type CheckItem = {
+  id: "listener" | "location" | "background_location" | "notifications";
+  label: Key;
+  help: Key;
+  done: boolean;
+};
 
 export function checklist(status: CarNativeStatus): CheckItem[] {
   return [
     { id: "listener", label: "carNeedListener", help: "carNeedListenerHelp", done: status.listener },
     { id: "location", label: "carNeedLocation", help: "carNeedLocationHelp", done: status.location },
+    {
+      id: "background_location",
+      label: "carNeedBackgroundLocation",
+      help: "carNeedBackgroundLocationHelp",
+      done: status.background_location,
+    },
     {
       id: "notifications",
       label: "carNeedNotifications",
@@ -91,8 +102,8 @@ export function statusLine(status: CarNativeStatus): StatusLine | undefined {
   const sent = status.last_sent_at ? { sent: status.last_sent_at } : {};
   if (status.trip)
     return { key: status.trip.source === "manual" ? "carTestTripOn" : "carTripOn", tone: "brand", ...sent };
-  if (status.car_connected) return { key: "carConnected", tone: "brand", ...sent };
   if (checklist(status).some((item) => !item.done)) return { key: "carNeedsSetup", tone: "warning" };
+  if (status.car_connected) return { key: "carConnected", tone: "brand", ...sent };
   return { key: "carWaiting", tone: "neutral", ...sent };
 }
 

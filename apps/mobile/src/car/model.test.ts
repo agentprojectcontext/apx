@@ -24,10 +24,18 @@ const off: CarNativeStatus = {
   enabled: false,
   listener: false,
   location: false,
+  background_location: false,
   notifications: false,
   car_connected: false,
 };
-const ready: CarNativeStatus = { ...off, enabled: true, listener: true, location: true, notifications: true };
+const ready: CarNativeStatus = {
+  ...off,
+  enabled: true,
+  listener: true,
+  location: true,
+  background_location: true,
+  notifications: true,
+};
 
 test("the checklist marks what the phone still has to allow, in setup order", () => {
   assert.deepEqual(
@@ -35,9 +43,18 @@ test("the checklist marks what the phone still has to allow, in setup order", ()
     [
       ["listener", true],
       ["location", false],
+      ["background_location", true],
       ["notifications", true],
     ],
   );
+});
+
+test("while-in-use location alone is not ready to start a trip with the phone locked", () => {
+  const foregroundOnly = { ...ready, background_location: false };
+  assert.equal(checklist(foregroundOnly).find((item) => item.id === "background_location")?.done, false);
+  assert.deepEqual(statusLine(foregroundOnly), { key: "carNeedsSetup", tone: "warning" });
+  assert.deepEqual(statusLine({ ...foregroundOnly, car_connected: true }), { key: "carNeedsSetup", tone: "warning" });
+  assert.equal(statusLine({ ...foregroundOnly, background_location: true })?.key, "carWaiting");
 });
 
 test("the status line says the trip first, then the car, then what is missing", () => {

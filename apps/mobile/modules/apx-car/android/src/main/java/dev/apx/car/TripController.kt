@@ -162,6 +162,9 @@ object TripController {
       "privacy_blocked" to prefs.blocked,
       "listener" to listenerGranted(app),
       "location" to granted(app, Manifest.permission.ACCESS_FINE_LOCATION),
+      "background_location" to (
+        Build.VERSION.SDK_INT < 29 || granted(app, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        ),
       "notifications" to (
         NotificationManagerCompat.from(app).areNotificationsEnabled() &&
           (Build.VERSION.SDK_INT < 33 || granted(app, Manifest.permission.POST_NOTIFICATIONS))
