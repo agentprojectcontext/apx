@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
+import { manualTimers } from "../testkit/platform.ts";
 import type { VoicePart } from "./voice-engine.ts";
 
 test("explicit local speech reaches its installer through the running core without changing remote choices", async (t) => {
@@ -8,10 +9,21 @@ test("explicit local speech reaches its installer through the running core witho
   const engine = env.core.voice.engine;
   const requested: VoicePart[] = [];
   let ready = false;
+  const timers = manualTimers();
+  const deadlines: number[] = [];
+  const timeout = AbortSignal.timeout;
+  t.mock.method(AbortSignal, "timeout", (ms: number) => {
+    if (ms < 120_000) return timeout(ms);
+    deadlines.push(ms);
+    const controller = new AbortController();
+    timers.after(ms, () => controller.abort(new DOMException("Speech deadline elapsed", "TimeoutError")));
+    return controller.signal;
+  });
   engine.installed = () => ready;
   engine.whenInstalled = async (signal: AbortSignal, part: VoicePart = "all") => {
-    signal.throwIfAborted();
     requested.push(part);
+    timers.tick(6 * 60_000);
+    signal.throwIfAborted();
     ready = true;
   };
   engine.speak = async () => ({ bytes: Buffer.from("speech"), mime: "audio/wav" });
@@ -21,6 +33,7 @@ test("explicit local speech reaches its installer through the running core witho
     const before = env.core.store.settings.read("services");
     const result = await env.client.call("media.speak", { text: "Hello", service: "apx-voice" });
     assert.equal(result.service, "APX");
+    assert.deepEqual(deadlines, [55 * 60_000 + 30_000, 55 * 60_000], "the client gives the core time to answer");
     assert.deepEqual(requested, ["mouth"]);
     await env.client.call("media.speak", { text: "Hello again", service: "apx-voice" });
     assert.deepEqual(requested, ["mouth"], "second use reuses the installation");

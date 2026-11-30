@@ -1,6 +1,7 @@
 // Image and voice services (owner-only settings) and what they make. An agent draws or speaks only into its own
 // thread, through the same methods.
 
+import { isLocalSpeechRequest, LOCAL_SPEECH_DEADLINE_MS } from "@apx/protocol";
 import type { Store } from "../domain/store.ts";
 import { badRequest, errorMessage, notFound, unavailable } from "../errors.ts";
 import type { Services } from "../services/registry.ts";
@@ -51,7 +52,8 @@ export function mediaHandlers(services: Services, store: Store) {
     },
     "media.speak": async (p, ctx) => {
       try {
-        const r = await services.speak({ ...p, thread: threadOf(ctx, p.thread) }, AbortSignal.timeout(2 * 60_000));
+        const deadline = isLocalSpeechRequest(p) ? LOCAL_SPEECH_DEADLINE_MS : 2 * 60_000;
+        const r = await services.speak({ ...p, thread: threadOf(ctx, p.thread) }, AbortSignal.timeout(deadline));
         return { media: { id: r.media.id, mime: r.media.mime }, service: r.service.label, skipped: r.skipped };
       } catch (err) {
         throw failed(err);

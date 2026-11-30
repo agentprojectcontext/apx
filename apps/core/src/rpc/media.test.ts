@@ -106,6 +106,11 @@ test("service mutations refuse agents before writing settings or exposing a key"
 
 test("speech routes bind agent output to its own chat and turn service failures into unavailable errors", async (t) => {
   const calls: unknown[] = [];
+  const deadlines: number[] = [];
+  t.mock.method(AbortSignal, "timeout", (ms: number) => {
+    deadlines.push(ms);
+    return new AbortController().signal;
+  });
   t.mock.method(services, "speak", async (input: Parameters<typeof services.speak>[0]) => {
     calls.push(input);
     return { media: { id: "med_1", mime: "audio/ogg" }, service: { label: "Acme voice" }, skipped: ["Offline voice"] };
@@ -127,9 +132,10 @@ test("speech routes bind agent output to its own chat and turn service failures 
   t.mock.method(services, "speak", async () => {
     throw new Error("voice offline");
   });
-  const failed = await dispatch("media.speak", { text: "Hello" }, ctx, "failed");
+  const failed = await dispatch("media.speak", { text: "Hello", service: "remote-voice" }, ctx, "failed");
   assert.equal(!failed.ok && failed.error.code, "unavailable");
   assert.equal(!failed.ok && failed.error.message, "voice offline");
+  assert.deepEqual(deadlines, [120_000, 120_000]);
 });
 
 test("media reads preserve exact binary bytes and missing ids fail typed", async (t) => {

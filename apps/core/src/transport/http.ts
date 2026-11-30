@@ -1,7 +1,14 @@
 import fs from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
-import { type ClientScope, FILE_PAYLOAD_BYTES, INSTANCE_MAX_BYTES, methodOpen } from "@apx/protocol";
+import {
+  type ClientScope,
+  FILE_PAYLOAD_BYTES,
+  INSTANCE_MAX_BYTES,
+  isLocalSpeechRequest,
+  methodOpen,
+} from "@apx/protocol";
+import type { RunTimers } from "../engine/engine.ts";
 import { type PublicPages, surfacePage } from "../surface-pages.ts";
 
 export type { PublicPages } from "../surface-pages.ts";
@@ -10,6 +17,28 @@ import type { Log } from "../log.ts";
 import { isInside } from "../paths.ts";
 import type { Dispatch } from "../rpc/router.ts";
 import { type Gate, localRequest, refuse } from "./guard.ts";
+
+const HTTP_PROGRESS_MS = 60_000;
+const schedule: RunTimers["after"] = (ms, callback) => {
+  const timer = setTimeout(callback, ms);
+  timer.unref();
+  return () => clearTimeout(timer);
+};
+
+/** Keep clients waiting for response headers alive while local speech provisions its model. */
+function speechProgress(res: ServerResponse, after: RunTimers["after"]) {
+  const tick = () => {
+    res.writeProcessing();
+    timer = after(HTTP_PROGRESS_MS, tick);
+  };
+  let timer = after(HTTP_PROGRESS_MS, tick);
+  const stop = () => {
+    timer();
+    res.off("close", stop);
+  };
+  res.once("close", stop);
+  return stop;
+}
 
 const MAX_BODY = 1024 * 1024;
 /** Methods that carry a file (base64): their own params cap the size, this only bounds the read. */
@@ -82,6 +111,7 @@ export function httpHandler(
   pages?: PublicPages,
   clientOf?: ClientLookup,
   deviceOf?: DeviceLookup,
+  after: RunTimers["after"] = schedule,
 ) {
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? "/", "http://core");
@@ -122,23 +152,29 @@ export function httpHandler(
           ok: false,
           error: { code: "unauthorized", message: "unknown or revoked client token" },
         });
-      const out = await dispatch(
-        url.pathname.slice(5),
-        body,
-        {
-          transport: "http",
-          local: localRequest(req),
-          role: "operator",
-          // An outside app is a model, whatever it says it is.
-          actor: client || header(req, "x-apx-actor") === "agent" ? "agent" : "human",
-          ...(client ? { client } : {}),
-          ...(device ? { device } : {}),
-          session: undefined,
-          log,
-        },
-        idem,
-      );
-      return send(res, out.ok ? 200 : statusFor(out.error.code), out);
+      const method = url.pathname.slice(5);
+      const stop = method === "media.speak" && isLocalSpeechRequest(body) ? speechProgress(res, after) : undefined;
+      try {
+        const out = await dispatch(
+          method,
+          body,
+          {
+            transport: "http",
+            local: localRequest(req),
+            role: "operator",
+            // An outside app is a model, whatever it says it is.
+            actor: client || header(req, "x-apx-actor") === "agent" ? "agent" : "human",
+            ...(client ? { client } : {}),
+            ...(device ? { device } : {}),
+            session: undefined,
+            log,
+          },
+          idem,
+        );
+        return send(res, out.ok ? 200 : statusFor(out.error.code), out);
+      } finally {
+        stop?.();
+      }
     }
     if (req.method === "GET" && pages) {
       const page = surfacePage(url.pathname, pages);

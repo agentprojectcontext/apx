@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { createServer } from "node:http";
+import { createServer, request } from "node:http";
 import { test } from "node:test";
+import { unavailable } from "../errors.ts";
 import { createLog } from "../log.ts";
 import { createRouter, type Handlers } from "../rpc/router.ts";
+import { manualTimers } from "../testkit/platform.ts";
 import { httpHandler } from "./http.ts";
 
 test("RPC rejects malicious arrays with bounded errors and continues serving ping", async () => {
@@ -68,4 +70,54 @@ test("RPC rejects malicious arrays with bounded errors and continues serving pin
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
   }
+});
+
+test("explicit local speech sends interim HTTP responses without changing the final status", async (t) => {
+  const timers = manualTimers();
+  const entered = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const dispatch = createRouter({
+    "media.speak": async () => {
+      entered.resolve();
+      await finish.promise;
+      throw unavailable("Voice setup failed");
+    },
+  } as Handlers);
+  const server = createServer(
+    httpHandler(
+      dispatch,
+      createLog("test", true),
+      { allowedOrigins: new Set(), token: undefined },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      timers.after,
+    ),
+  );
+  t.after(async () => {
+    finish.resolve();
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const req = request(`http://127.0.0.1:${address.port}/rpc/media.speak`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "idempotency-key": "speak-local" },
+  });
+  const interim: number[] = [];
+  req.on("information", ({ statusCode }) => interim.push(statusCode));
+  const response = once(req, "response");
+  req.end(JSON.stringify({ service: "apx-voice", text: "Hello" }));
+  await Promise.race([entered.promise, response.then(() => assert.fail("RPC completed before speech setup"))]);
+  timers.tick(120_000);
+  finish.resolve();
+  const [res] = await response;
+  res.resume();
+  await once(res, "end");
+  assert.equal(res.statusCode, 503);
+  assert.deepEqual(interim, [102, 102]);
 });

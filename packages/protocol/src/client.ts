@@ -2,7 +2,7 @@
 // fetch/WebSocket so the same file runs in Node 24, browsers, Electron and React Native.
 // It holds no zod: the core validates params and results, so a browser never downloads the schema registry.
 
-import { PROTOCOL_VERSION } from "./constants.ts";
+import { isLocalSpeechRequest, LOCAL_SPEECH_DEADLINE_MS, PROTOCOL_VERSION } from "./constants.ts";
 import type { Actor, ApxErrorShape, ClientRole, EventFrame, ServerFrame, WelcomeFrame } from "./frames.ts";
 import type { MethodName, Params, Result } from "./methods.ts";
 import { secureRequestKey } from "./request-key.ts";
@@ -76,7 +76,7 @@ function clientDeadline(method: string, params: unknown, fallback: number): numb
   if (method === "threads.aside") return 75_000;
   // A homelab GPU may queue an image for minutes (the server gives up at 11); speech at 2.
   if (method === "media.image") return 12 * 60_000;
-  if (method === "media.speak") return 150_000;
+  if (method === "media.speak") return isLocalSpeechRequest(params) ? LOCAL_SPEECH_DEADLINE_MS + 30_000 : 150_000;
   if (method === "media.transcribe") return 190_000;
   // Base64 uploads need time to cross a slow connection to a remote core.
   if (method === "media.upload") return 120_000;

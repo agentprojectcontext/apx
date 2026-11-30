@@ -1,6 +1,16 @@
 // Plain values every client may need, with no zod: the browser imports these through `@apx/protocol/client`
 // and never loads the schema registry (the core validates; see client.ts).
 
+export const LOCAL_SPEECH_SERVICE = "apx-voice";
+// Allow for uv, environment setup, model prefetch, worker startup and synthesis on first use.
+export const LOCAL_SPEECH_DEADLINE_MS = 55 * 60_000;
+
+export function isLocalSpeechRequest(params: unknown): boolean {
+  return (
+    typeof params === "object" && params !== null && "service" in params && params.service === LOCAL_SPEECH_SERVICE
+  );
+}
+
 export const PROTOCOL_VERSION = 1;
 
 export const ErrorCode = {
