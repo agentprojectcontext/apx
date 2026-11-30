@@ -15,7 +15,26 @@ import { ApxError } from "@apx/protocol/client";
 import type { ExtensionLink } from "./wire.ts";
 
 const NAV_TIMEOUT_MS = 10_000;
+/** How often a watched tab is pictured while nothing new shows (the owner's view of it in the chat). */
+const FRAME_EVERY_MS = 400;
+/** A picture Chrome does not take in this long is skipped: the tab is not painting. */
+const CAPTURE_MS = 2_500;
+/** The tab stops being kept painting this long after its last picture. */
+const DRAWING_MS = 1_500;
+const SHOT_WIDTH = 1280;
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]", "0.0.0.0"]);
+
+type Frame = { seq: number; data?: string; width: number; height: number };
+type Shot = { data: string; width: number; height: number };
+/** The clock pictures are paced by; tests pass a manual one. `after` returns what cancels it. */
+type Timers = { now(): number; after(ms: number, callback: () => void): () => void };
+const realTimers: Timers = {
+  now: Date.now,
+  after(ms, callback) {
+    const t = setTimeout(callback, ms);
+    return () => clearTimeout(t);
+  },
+};
 
 type Tab = {
   chrome: number;
@@ -25,6 +44,11 @@ type Tab = {
   title: string;
   /** The tab's DevTools domains turned on (after the debugger attached); dropped when it detaches. */
   ready: Promise<void> | undefined;
+  /** The last picture shown to the owner; `seq` grows each time it changes. */
+  frame: Frame;
+  shooting: Promise<Shot> | undefined;
+  /** Stops keeping the tab painting; set while it is pictured. */
+  drawing: (() => void) | undefined;
 };
 
 export function createChromeTabs(deps: {
@@ -32,7 +56,9 @@ export function createChromeTabs(deps: {
   /** APX's own ports: a tab never loads APX itself (it would hold the owner's controls). */
   blockedPorts: ReadonlySet<string>;
   selectAllModifiers: number;
+  timers?: Timers;
 }) {
+  const timers = deps.timers ?? realTimers;
   const tabs = new Map<number, Tab>();
   const loads = new Map<number, () => void>();
   const sendTo =
@@ -48,6 +74,9 @@ export function createChromeTabs(deps: {
       url: row.url,
       title: row.title,
       ready: undefined,
+      frame: { seq: 0, width: 0, height: 0 },
+      shooting: undefined,
+      drawing: undefined,
     };
     tabs.set(row.tab, t);
     return t;
@@ -173,6 +202,42 @@ export function createChromeTabs(deps: {
     await waiting;
   }
 
+  /**
+   * Chrome stops painting a tab behind others, and a picture of it never comes. A screencast of a few pixels, never
+   * read, keeps it painting without bringing it to the front, so the owner keeps the tab they are in.
+   */
+  function keepDrawing(t: Tab): void {
+    const send = sendTo(t.chrome);
+    if (t.drawing) t.drawing();
+    else
+      void send("Page.startScreencast", {
+        format: "jpeg",
+        quality: 1,
+        maxWidth: 16,
+        maxHeight: 16,
+        everyNthFrame: 30,
+      }).catch(() => {});
+    t.drawing = timers.after(DRAWING_MS, () => {
+      t.drawing = undefined;
+      void send("Page.stopScreencast").catch(() => {});
+    });
+  }
+
+  /** One picture of the tab at a time, however many watch it. */
+  function capture(t: Tab, maxWidth: number): Promise<Shot> {
+    t.shooting ??= (async () => {
+      keepDrawing(t);
+      try {
+        return await t.page.picture(maxWidth, CAPTURE_MS);
+      } finally {
+        t.shooting = undefined;
+      }
+    })();
+    return t.shooting;
+  }
+
+  const wait = (ms: number) => new Promise<void>((resolve) => timers.after(ms, resolve));
+
   deps.link.onEvent = (tab, method, params) => {
     const t = tabs.get(tab);
     if (method === "Fetch.requestPaused") {
@@ -292,10 +357,30 @@ export function createChromeTabs(deps: {
       case "browser.screenshot": {
         const p = browserMethods["browser.screenshot"].params.parse(raw);
         const t = await read(p.tab);
-        // A tab behind others has no picture to take.
-        await deps.link.request({ t: "show", tab: t.chrome });
-        const data = await t.page.screenshot();
+        let data = (await capture(t, SHOT_WIDTH).catch(() => undefined))?.data;
+        if (!data) {
+          // Chrome would not paint it where it is: brought to the front, it does.
+          await deps.link.request({ t: "show", tab: t.chrome });
+          data = await t.page.screenshot();
+        }
         return { mime: "image/jpeg", data, bytes: Buffer.byteLength(data, "base64") };
+      }
+      case "browser.frame": {
+        const p = browserMethods["browser.frame"].params.parse(raw);
+        const t = await get(p.tab);
+        const last = () => ({ seq: t.frame.seq, mime: "image/jpeg" as const, width: t.frame.width, height: t.frame.height });
+        // The owner took the tab back from APX: it is not looked at.
+        if (t.control.kind === "user") return last();
+        await prepare(t);
+        await assertNotApx(t);
+        const until = timers.now() + p.wait_ms;
+        for (;;) {
+          const shot = await capture(t, p.max_width).catch(() => undefined);
+          if (shot && shot.data !== t.frame.data) t.frame = { seq: t.frame.seq + 1, ...shot };
+          if (t.frame.seq > p.after && t.frame.data) return { ...last(), data: t.frame.data };
+          if (timers.now() + FRAME_EVERY_MS > until) return last();
+          await wait(FRAME_EVERY_MS);
+        }
       }
       case "browser.text": {
         const p = browserMethods["browser.text"].params.parse(raw);
@@ -351,7 +436,7 @@ export function createChromeTabs(deps: {
       const out = await serve(method, raw);
       const n = chromeTabId(String((raw as { tab?: unknown } | null)?.tab ?? ""));
       const t = n === undefined ? undefined : tabs.get(n);
-      return t && method !== "browser.screenshot" ? scrubDeep(out, (x) => t.page.scrub(x)) : out;
+      return t && method !== "browser.screenshot" && method !== "browser.frame" ? scrubDeep(out, (x) => t.page.scrub(x)) : out;
     },
     list: () => [...tabs.values()].map(info),
   };

@@ -39,6 +39,9 @@ const METHODS = new Set([
   "Page.navigate",
   "Page.navigateToHistoryEntry",
   "Page.reload",
+  // A few-pixel screencast, never read: keeps a tab behind others painting so it can be pictured.
+  "Page.startScreencast",
+  "Page.stopScreencast",
   "Runtime.callFunctionOn",
   "Runtime.evaluate",
   "Runtime.releaseObjectGroup",
