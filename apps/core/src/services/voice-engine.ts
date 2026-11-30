@@ -147,7 +147,7 @@ export function createVoiceEngine(deps: {
   /** The Python of the script's environment, installed first when its packages changed or it was never made. */
   const pythonFor = (script: string, bin: string) =>
     ensureVoiceEnv(
-      { home: deps.home, log: deps.log, spawn: run, platform: deps.platform, onChild: logTo },
+      { home: deps.home, log: deps.log, spawn: run, platform: deps.platform, arch: deps.arch, onChild: logTo },
       script,
       bin,
     );

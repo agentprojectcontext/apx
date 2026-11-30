@@ -1,0 +1,72 @@
+{
+  "cpython-3.12.12-darwin-aarch64-none": {
+    "name": "cpython",
+    "arch": { "family": "aarch64", "variant": null },
+    "os": "darwin",
+    "libc": "none",
+    "major": 3,
+    "minor": 12,
+    "patch": 12,
+    "prerelease": "",
+    "variant": null,
+    "build": "20260211",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260211/cpython-3.12.12%2B20260211-aarch64-apple-darwin-install_only_stripped.tar.gz",
+    "sha256": "22625deaf5757e7c266cf1a096c9151a06b598b1e14632a2ec9993d58ec5fe84"
+  },
+  "cpython-3.12.12-darwin-x86_64-none": {
+    "name": "cpython",
+    "arch": { "family": "x86_64", "variant": null },
+    "os": "darwin",
+    "libc": "none",
+    "major": 3,
+    "minor": 12,
+    "patch": 12,
+    "prerelease": "",
+    "variant": null,
+    "build": "20260211",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260211/cpython-3.12.12%2B20260211-x86_64-apple-darwin-install_only_stripped.tar.gz",
+    "sha256": "a84ac7a36d465bc6eb68db84540fdb5da04333900e2c3cb34b5d454f2022048c"
+  },
+  "cpython-3.12.12-linux-aarch64-gnu": {
+    "name": "cpython",
+    "arch": { "family": "aarch64", "variant": null },
+    "os": "linux",
+    "libc": "gnu",
+    "major": 3,
+    "minor": 12,
+    "patch": 12,
+    "prerelease": "",
+    "variant": null,
+    "build": "20260211",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260211/cpython-3.12.12%2B20260211-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+    "sha256": "85fdc64fe672de7337198a63d89918037bf93bdb03480404d90f8f601abef1dd"
+  },
+  "cpython-3.12.12-linux-x86_64-gnu": {
+    "name": "cpython",
+    "arch": { "family": "x86_64", "variant": null },
+    "os": "linux",
+    "libc": "gnu",
+    "major": 3,
+    "minor": 12,
+    "patch": 12,
+    "prerelease": "",
+    "variant": null,
+    "build": "20260211",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260211/cpython-3.12.12%2B20260211-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+    "sha256": "1dbaa624a09e15afe7efbdac08d42993135a68db8d34f986ef6977a6d77bdc3c"
+  },
+  "cpython-3.12.12-windows-x86_64-none": {
+    "name": "cpython",
+    "arch": { "family": "x86_64", "variant": null },
+    "os": "windows",
+    "libc": "none",
+    "major": 3,
+    "minor": 12,
+    "patch": 12,
+    "prerelease": "",
+    "variant": null,
+    "build": "20260211",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260211/cpython-3.12.12%2B20260211-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+    "sha256": "93bf8e8c05ede0077b197a29c99ebdaf253497f27190097494265150b4e70ba8"
+  }
+}

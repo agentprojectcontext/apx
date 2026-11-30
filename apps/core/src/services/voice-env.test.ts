@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
+import { samePath } from "../paths.ts";
 import { tempDir } from "../testkit/platform.ts";
 import { ensureVoiceEnv, sweepVoiceEnvs, voiceEnvDir } from "./voice-env.ts";
 
@@ -97,6 +98,37 @@ test("a change of the voice's packages installs them again, in an environment of
   const removed = await sweepVoiceEnvs({ home, log: quiet, scripts: [engine], processes: async () => [] });
   assert.deepEqual(removed, [path.dirname(path.dirname(before))]);
   assert.ok(fs.existsSync(path.dirname(path.dirname(after))));
+});
+
+test("CPU capability environments are shared across checkouts and their current profiles survive sweeping", async (t) => {
+  const tmp = tempDir();
+  t.after(() => tmp.remove());
+  const home = path.join(tmp.path, "home");
+  const scripts: string[] = [];
+  const calls: string[][] = [];
+  const deps = { home, log: quiet, spawn: fakeUv(calls) };
+  for (const name of ["portable_mouth", "portable_ears", "portable"]) {
+    const first = path.join(tmp.path, "first", `${name}.py`);
+    const second = path.join(tmp.path, "second", `${name}.py`);
+    for (const file of [first, second]) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, script(["numpy>=1.26"]));
+      fs.mkdirSync(path.join(path.dirname(file), "locks"), { recursive: true });
+      fs.writeFileSync(path.join(path.dirname(file), "locks", "python.json"), "{}");
+      fs.writeFileSync(
+        path.join(path.dirname(file), "locks", `${name}-${process.platform}-${process.arch}.txt`),
+        `numpy==2.2.6 --hash=sha256:${"a".repeat(64)}`,
+      );
+    }
+    assert.ok(samePath(await ensureVoiceEnv(deps, first, "uv"), await ensureVoiceEnv(deps, second, "uv")));
+    scripts.push(first);
+  }
+  assert.equal(calls.length, 9, "one make per capability, not per checkout");
+  const old = path.join(home, "voice-env", "portable_mouth-0000000000000000");
+  fs.mkdirSync(old);
+  const removed = await sweepVoiceEnvs({ home, log: quiet, scripts, processes: async () => [] });
+  assert.deepEqual(removed, [old]);
+  for (const file of scripts) assert.ok(fs.existsSync(voiceEnvDir(home, file)));
 });
 
 test("an environment left half made is made again, and a failed install says why", async (t) => {

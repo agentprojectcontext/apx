@@ -27,6 +27,8 @@ for (const backend of ["cpu", "cpu-full", "mlx", "services"] as const) {
     const first =
       backend === "cpu" ? PORTABLE_MOUTH : backend === "cpu-full" ? PORTABLE : backend === "mlx" ? ENGINE : REMOTE;
     const expected = backend === "cpu" ? [PORTABLE_MOUTH, PORTABLE_EARS, PORTABLE] : [first];
+    const requirement = (script: string) =>
+      cpu ? path.join(path.dirname(script), "locks", `${path.basename(script, ".py")}-linux-x64.txt`) : script;
     const tmp = tempDir();
     const children: ReturnType<typeof spawn>[] = [];
     const packages: string[][] = [];
@@ -41,7 +43,7 @@ for (const backend of ["cpu", "cpu-full", "mlx", "services"] as const) {
       uv: () => "uv",
       spawn: ((bin: string, args: string[], options: Parameters<typeof spawn>[2]) => {
         let child: ReturnType<typeof spawn>;
-        if (args[0] === "venv" || args[0] === "pip") {
+        if (args[0] === "python" || args[0] === "venv" || args[0] === "pip") {
           packages.push(args);
           child = spawn(process.execPath, ["-e", ""], options);
         } else if (args.includes("--prefetch")) {
@@ -79,7 +81,7 @@ for (const backend of ["cpu", "cpu-full", "mlx", "services"] as const) {
     );
     assert.deepEqual(
       packages.filter((a) => a[0] === "pip").map((a) => a.at(-1)),
-      [first],
+      [requirement(first)],
     );
     assert.equal(engine.loading(), backend === "cpu", "only full environments can make calls ready");
     assert.equal(await engine.transcribe(Buffer.alloc(320), "en", signal), "Hello");
@@ -91,10 +93,19 @@ for (const backend of ["cpu", "cpu-full", "mlx", "services"] as const) {
     );
     assert.deepEqual(
       packages.filter((a) => a[0] === "pip").map((a) => a.at(-1)),
-      expected,
+      expected.map(requirement),
     );
     for (const { bin, script } of engines) {
-      assert.ok(samePath(bin, path.join(voiceEnvDir(tmp.path, script ?? ""), "bin", "python")));
+      assert.ok(
+        samePath(
+          bin,
+          path.join(
+            voiceEnvDir(tmp.path, script ?? "", cpu ? "linux" : "darwin", cpu ? "x64" : "arm64"),
+            "bin",
+            "python",
+          ),
+        ),
+      );
     }
     await engine.speak("Still available", "en", signal);
     assert.equal(engines.length, expected.length, "installing another capability does not replace the speech process");

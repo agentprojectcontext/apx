@@ -4,6 +4,7 @@ import { type ChildProcess, execFile, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { errorMessage } from "../errors.ts";
 import type { Log } from "../log.ts";
 import { voiceProcessEnv } from "./voice-process-env.ts";
@@ -12,28 +13,37 @@ const INSTALL_MS = 20 * 60_000;
 /** Bumped to remake every environment even when no script changed what it declares. */
 const FORMAT = 1;
 const MARKER = "apx-env.json";
-const NAMED = /^(engine|remote|portable)-[0-9a-f]{16}$/;
+const NAMED = /^(engine|remote|portable(?:_mouth|_ears)?)-[0-9a-f]{16}$/;
 
 type Run = typeof spawn;
 
 /** What the script declares inline (PEP 723): the environment is made from it and remade when it changes. */
-function scriptMetadata(script: string): { hash: string; python: string | undefined } {
+function scriptMetadata(
+  script: string,
+  platform = process.platform,
+  arch: string = process.arch,
+): { hash: string; python: string | undefined; lock?: string } {
   const text = fs.readFileSync(script, "utf8");
   const block = /^# \/\/\/ script\r?\n([\s\S]*?)^# \/\/\/\r?$/m.exec(text)?.[1];
   if (block === undefined) throw new Error(`${path.basename(script)} declares no packages`);
+  const cpu = /^portable(?:_mouth|_ears)?\.py$/.test(path.basename(script));
+  const lock = cpu ? path.join(path.dirname(script), "locks", `${nameOf(script)}-${platform}-${arch}.txt`) : undefined;
+  if (lock && !fs.existsSync(lock)) throw new Error(`CPU voice packages are not available for ${platform}-${arch}`);
   const hash = crypto
     .createHash("sha256")
-    .update(`${FORMAT}\n${block.replace(/\r/g, "")}`)
+    .update(
+      `${FORMAT}\n${block.replace(/\r/g, "")}${lock ? `\n${fs.readFileSync(lock, "utf8")}${fs.readFileSync(path.join(path.dirname(lock), "python.json"), "utf8")}` : ""}`,
+    )
     .digest("hex")
     .slice(0, 16);
-  return { hash, python: /requires-python\s*=\s*"([^"]+)"/.exec(block)?.[1] };
+  return { hash, python: cpu ? "cpython-3.12.12" : /requires-python\s*=\s*"([^"]+)"/.exec(block)?.[1], lock };
 }
 
 const nameOf = (script: string) => path.basename(script, ".py");
 const voiceEnvRoot = (home: string) => path.join(home, "voice-env");
 /** Where the environment for this script as it is now lives. */
-export const voiceEnvDir = (home: string, script: string) =>
-  path.join(voiceEnvRoot(home), `${nameOf(script)}-${scriptMetadata(script).hash}`);
+export const voiceEnvDir = (home: string, script: string, platform = process.platform, arch = process.arch) =>
+  path.join(voiceEnvRoot(home), `${nameOf(script)}-${scriptMetadata(script, platform, arch).hash}`);
 const pythonIn = (dir: string, platform = process.platform) =>
   platform === "win32" ? path.join(dir, "Scripts", "python.exe") : path.join(dir, "bin", "python");
 
@@ -75,6 +85,7 @@ export type VoiceEnvDeps = {
   log: Log;
   spawn?: Run;
   platform?: NodeJS.Platform;
+  arch?: string;
   /** Called with each uv process, so its output reaches the voice's log. */
   onChild?: (child: ChildProcess) => void;
 };
@@ -84,13 +95,13 @@ const making = new Map<string, Promise<void>>();
 
 /** The Python of the script's environment, made first (uv venv, then its packages) when missing or out of date. */
 export function ensureVoiceEnv(deps: VoiceEnvDeps, script: string, uv: string): Promise<string> {
-  const { hash, python } = scriptMetadata(script);
+  const { hash, python, lock } = scriptMetadata(script, deps.platform, deps.arch);
   const dir = path.join(voiceEnvRoot(deps.home), `${nameOf(script)}-${hash}`);
   const py = pythonIn(dir, deps.platform);
   if (ready(dir, hash)) return Promise.resolve(py);
   let pending = making.get(dir);
   if (!pending) {
-    pending = make(deps, { dir, hash, python, script, uv }).finally(() => making.delete(dir));
+    pending = make(deps, { dir, hash, python, script, uv, lock }).finally(() => making.delete(dir));
     making.set(dir, pending);
   }
   return pending.then(() => py);
@@ -98,7 +109,7 @@ export function ensureVoiceEnv(deps: VoiceEnvDeps, script: string, uv: string): 
 
 async function make(
   deps: VoiceEnvDeps,
-  o: { dir: string; hash: string; python: string | undefined; script: string; uv: string },
+  o: { dir: string; hash: string; python: string | undefined; script: string; uv: string; lock?: string },
 ): Promise<void> {
   const lock = `${o.dir}.lock`;
   const until = Date.now() + INSTALL_MS;
@@ -124,8 +135,47 @@ async function make(
     // An environment without its marker was left half made: started again from nothing.
     fs.rmSync(o.dir, { recursive: true, force: true });
     const cwd = path.dirname(o.dir);
-    await uvRun(deps, o.uv, ["venv", "--no-project", ...(o.python ? ["--python", o.python] : []), o.dir], cwd, until);
-    await uvRun(deps, o.uv, ["pip", "install", "--python", pythonIn(o.dir, deps.platform), "-r", o.script], cwd, until);
+    if (o.lock) {
+      await uvRun(
+        deps,
+        o.uv,
+        [
+          "python",
+          "install",
+          "--no-config",
+          "--no-bin",
+          "--no-registry",
+          "--python-downloads-json-url",
+          pathToFileURL(path.join(path.dirname(o.lock), "python.json")).href,
+          o.python ?? "cpython-3.12.12",
+        ],
+        cwd,
+        until,
+      );
+    }
+    await uvRun(
+      deps,
+      o.uv,
+      [
+        "venv",
+        "--no-project",
+        ...(o.lock ? ["--no-config", "--managed-python", "--no-python-downloads"] : []),
+        ...(o.python ? ["--python", o.python] : []),
+        o.dir,
+      ],
+      cwd,
+      until,
+    );
+    const policy = o.lock
+      ? ["--no-config", "--default-index", "https://pypi.org/simple", "--require-hashes", "--only-binary", ":all:"]
+      : [];
+    await uvRun(
+      deps,
+      o.uv,
+      ["pip", "install", ...policy, "--python", pythonIn(o.dir, deps.platform), "-r", o.lock ?? o.script],
+      cwd,
+      until,
+    );
     fs.mkdirSync(o.dir, { recursive: true });
     fs.writeFileSync(path.join(o.dir, MARKER), JSON.stringify({ hash: o.hash, at: new Date().toISOString() }));
     deps.log.info({ env: o.dir }, "voice packages installed");
