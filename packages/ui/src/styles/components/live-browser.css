@@ -168,6 +168,15 @@
   flex: none;
   width: 96px;
   height: 60px;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklch, var(--apx-border) 75%, transparent);
+  border-radius: 8px;
+}
+.apx-livebrowser.is-compact .apx-livebrowser__mark {
+  right: 4px;
+  bottom: 4px;
+  width: 20px;
+  height: 20px;
 }
 .apx-livebrowser.is-compact .apx-livebrowser__foot {
   flex: 1;
@@ -175,4 +184,11 @@
   padding: 0;
   border: 0;
   gap: 4px;
+}
+.apx-livebrowser.is-compact .apx-livebrowser__skeleton {
+  gap: 6px;
+  padding: 10px;
+}
+.apx-livebrowser.is-compact .apx-livebrowser__skeleton span {
+  height: 6px;
 }

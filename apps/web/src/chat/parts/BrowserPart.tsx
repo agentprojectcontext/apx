@@ -19,10 +19,13 @@ export function BrowserPart({
   part,
   agent,
   threadId,
+  ended = false,
 }: {
   part: Extract<Part, { type: "browser" }>;
   agent?: Agent;
   threadId: string;
+  /** The turn that drove the tab is over: a tab in the owner's Chrome is no longer pictured. */
+  ended?: boolean;
 }) {
   const t = useT();
   const onComputer = useData((s) => s.vmThreads.includes(threadId));
@@ -57,7 +60,7 @@ export function BrowserPart({
           : part.state === "agent"
             ? t("browser.agentBrowsing", { name, host })
             : t("browser.finished", { host });
-  if (chrome) return <ChromeCard part={part} name={name} />;
+  if (chrome) return <ChromeCard part={part} name={name} ended={ended} />;
   const open = () => (guest ? go.panel("computer") : go.browser(part.tab));
   // A closed tab opens again on the same page.
   const reopen = async () => {
@@ -99,13 +102,13 @@ export function BrowserPart({
 }
 
 /** A tab in the owner's Chrome: its picture while the agent works, the pictures it looked at under it. */
-function ChromeCard({ part, name }: { part: Extract<Part, { type: "browser" }>; name: string }) {
+function ChromeCard({ part, name, ended }: { part: Extract<Part, { type: "browser" }>; name: string; ended: boolean }) {
   const t = useT();
   const [ref, inView] = useInView<HTMLDivElement>();
   const [large, setLarge] = useState<boolean>();
   const [picked, setPicked] = useState<string>();
   const [broken, setBroken] = useState<string[]>([]);
-  const working = part.state !== "done";
+  const working = part.state !== "done" && !ended;
   const compact = !(large ?? working);
   const frame = useLiveFrame(part.tab, inView && working, ref);
   const shots = (part.shots ?? []).filter((s) => !broken.includes(s.media_id));
