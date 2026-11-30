@@ -61,6 +61,7 @@ test("hot reads use an index on every large table, and paged lists never sort th
       ["jobs.finished", () => store.jobs.finished(12), { paged: true }],
       ["jobs.ofThread", () => store.jobs.ofThread("th_a", 70), { paged: true }],
       ["channels.outbox.recent", () => store.channels.outbox.recent(20), { paged: true }],
+      ["channels.outbox.latestFor", () => store.channels.outbox.latestFor("msg_a")],
       ["agents.active", () => store.agents.active("agent_a")],
       ["retention.due", () => store.retention.due(1, 200), { paged: true }],
       ["retention.compactable", () => store.retention.compactable(since, 500), { paged: true }],

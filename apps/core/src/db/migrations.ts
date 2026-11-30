@@ -1594,4 +1594,6 @@ export const MIGRATIONS: readonly string[] = [
   `,
   // A chat's commands, newest first, for its processes view and its delete. See HISTORY.md#store-read-audit
   `CREATE INDEX jobs_thread ON jobs(thread_id, started_at);`,
+  // A message's sends, newest first: each delivery asks which is its last. See HISTORY.md#store-read-audit
+  `CREATE INDEX outbox_message ON outbox(message_id, created_at, id) WHERE message_id IS NOT NULL;`,
 ];

@@ -719,6 +719,9 @@ the whole table, or through an index that still visited every row, to return a h
   them: 8,300 rows and 1,674 pages for 13. The descendants now drive the join (`CROSS JOIN`): 11 lookups, 50 pages.
   The hot-plan test missed it because it counted only `SCAN t`, not a walk of a whole index (`SCAN t USING INDEX
   i`). It now counts both, except a paged read's ordered walk, which stops at its limit, and a partial index.
+- Each channel delivery asks which send is a message's last (`outbox.latestFor`). With no index on the message it
+  walked every send by time: 3,845 rows and 555 pages for one. `outbox_message (message_id, created_at, id)`, partial
+  on sends that have a message, makes it one lookup, 20 pages.
 
 **Rule:** a read that runs on a beat, a panel refresh or a turn reaches a growing table through an index that
 matches its filter and order. The hot-plan test lists those reads and fails on a scan of a growing table.
