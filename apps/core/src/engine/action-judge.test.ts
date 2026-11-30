@@ -129,6 +129,39 @@ test("in Auto and Total every browser script goes to the judge, told when the pa
   assert.match(first?.system ?? "", /answer "ask" when it deletes/);
 });
 
+test("in Total the judge is a safeguard: a doubt runs, and outside content alone is no reason to ask (DECISIONS.md#d-294)", async () => {
+  const { dir, call } = await setup();
+  await using _ = dir;
+  const seen: Array<{ system: string; user: string }> = [];
+  const judge: AuxJudge = async (system, user) => {
+    seen.push({ system, user });
+    return { text: '{"decision":"run","why":"para publicar"}', model: "chatgpt/gpt-6-luna" };
+  };
+  // Roby's script on x.com: it shows the hidden file field of the post dialog to attach a campaign video.
+  const source =
+    "(() => {const i=document.querySelector('[role=\"dialog\"] input[type=\"file\"]'); if(!i)return false; i.style.display='block'; return true;})()";
+  const script = (reasons: ActionCall["reasons"]) =>
+    call(judge, {
+      tool: "browser_evaluate",
+      title: "Ran browser JavaScript",
+      args: { tab: "t1", origin: "https://x.com", document: "d1", script: source },
+      detail: source,
+      reasons,
+    });
+  assert.equal((await actionRuns(script(["script", "signed_in", "total"]))).runs, true);
+  const total = seen[0];
+  assert.match(total?.system ?? "", /When you are not sure, answer "run"/);
+  assert.match(total?.system ?? "", /Answer "ask" only when the script clearly does one of these: deletes/);
+  assert.doesNotMatch(total?.system ?? "", /Answer "ask" when you are not sure/);
+  assert.doesNotMatch(total?.user ?? "", /answer run only if the owner's words/);
+  assert.match(total?.user ?? "", /owner chose Total/);
+  // In Auto, the same script keeps the cautious judge, told about the outside content.
+  await actionRuns(script(["script", "signed_in"]));
+  const auto = seen[1];
+  assert.match(auto?.system ?? "", /Answer "ask" when you are not sure/);
+  assert.match(auto?.user ?? "", /answer run only if the owner's words/);
+});
+
 test("the judge's answer runs or asks, and every answer is kept with who decided and why", async () => {
   const { dir, store, call } = await setup();
   await using _ = dir;

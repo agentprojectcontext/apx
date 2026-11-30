@@ -6973,7 +6973,10 @@ should go through the judge like the rest, «y solo preguntarme si son cosas com
   more for a script than one on Auto. In Total the script goes to the same judge with the reason `total`: it is only a
   safeguard, lets sending, posting and publishing what the work asks for run, and asks only before a script that
   deletes, empties or cancels, buys or pays, changes an account's security, reads credentials, or sends private data to
-  a site the work does not use. Total's other calls still run without it.
+  a site the work does not use. It has its own instructions: a doubt runs, and outside content in the turn is weighed
+  in the script itself rather than being a reason to ask (Auto's "ask when unsure" and "run only on the owner's words"
+  sent Roby's script that shows X's file field to the card). A failure or the deadline is still the card. Total's
+  other calls still run without it.
 - Manual is unchanged: D-165's card. In every mode its temporary tab and turn consents, its origin and document
   binding and the owner's signed-in Chrome stay as they are. An agent's own rule to ask keeps its card.
 
