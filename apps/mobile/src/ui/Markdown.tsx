@@ -12,6 +12,7 @@ import { makeStyles, useTheme } from "./theme";
 
 /** Whether the words can be selected in place (not in the chat, where a long press opens the message's menu). */
 const Selectable = createContext(true);
+const RichBlocks = createContext(true);
 
 function Runs({ runs }: { runs: Inline[] }) {
   const s = useStyles();
@@ -53,6 +54,7 @@ function Blocks({ blocks, color }: { blocks: Block[]; color: string }) {
   const theme = useTheme();
   const s = useStyles();
   const selectable = useContext(Selectable);
+  const rich = useContext(RichBlocks);
   return blocks.map((block, i) => {
     const key = `${block.kind}:${i}`;
     switch (block.kind) {
@@ -77,9 +79,9 @@ function Blocks({ blocks, color }: { blocks: Block[]; color: string }) {
           </View>
         );
       case "code": {
-        const mail = block.lang === EMAIL_LANG ? parseEmailBlock(block.text) : undefined;
+        const mail = rich && block.lang === EMAIL_LANG ? parseEmailBlock(block.text) : undefined;
         if (mail) return <EmailCard key={key} mail={mail} />;
-        const inline = parseInlineBlock(block.lang ?? "", block.text);
+        const inline = rich ? parseInlineBlock(block.lang ?? "", block.text) : undefined;
         if (inline?.kind === "view") return <InlineView key={key} view={inline.view} />;
         if (inline)
           return (
@@ -192,11 +194,14 @@ export function Markdown({
   text,
   color: tint,
   selectable = true,
+  rich = true,
   onAsk,
 }: {
   text: string;
   color?: string;
   selectable?: boolean;
+  /** Chat-only cards and actions stay literal when reading an untrusted document. */
+  rich?: boolean;
   /** Writes to the chat as the owner, for the cards' buttons that ask the agent something. */
   onAsk?: (text: string) => Promise<unknown>;
 }) {
@@ -205,13 +210,15 @@ export function Markdown({
   const s = useStyles();
   const blocks = useMemo(() => parseMarkdown(text), [text]);
   return (
-    <Selectable.Provider value={selectable}>
-      <InlineAsk.Provider value={onAsk}>
-        <View style={s.root}>
-          <Blocks blocks={blocks} color={color} />
-        </View>
-      </InlineAsk.Provider>
-    </Selectable.Provider>
+    <RichBlocks.Provider value={rich}>
+      <Selectable.Provider value={selectable}>
+        <InlineAsk.Provider value={onAsk}>
+          <View style={s.root}>
+            <Blocks blocks={blocks} color={color} />
+          </View>
+        </InlineAsk.Provider>
+      </Selectable.Provider>
+    </RichBlocks.Provider>
   );
 }
 

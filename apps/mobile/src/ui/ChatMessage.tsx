@@ -1,5 +1,6 @@
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useContext, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { DocumentNavigation } from "../chat/documents";
 import { parseMarkdown, plainText } from "../chat/markdown";
 import { type MediaItem, mediaRows } from "../chat/media";
 import { isSkipAnswer } from "../chat/signals";
@@ -109,6 +110,7 @@ export function ChatMessage({
   // A newer turn must not make the history look active again.
   const runState = message.run_id && runStates ? runStates[message.run_id] : chatRunState;
   const waiting = message.run_id && runStates ? runState === "input-required" : chatWaiting;
+  const openDocument = useContext(DocumentNavigation);
   const theme = useTheme();
   const s = useStyles();
   const mailContext = useMemo(() => ({ client, messageId: message.id }), [client, message.id]);
@@ -229,7 +231,15 @@ export function ChatMessage({
       case "subthread":
         return <SubthreadCard key={key} part={part} agents={agents} from={name} openThread={openThread} />;
       case "changes":
-        return <ChangesCard key={key} part={part} />;
+        return (
+          <ChangesCard
+            key={key}
+            part={part}
+            thread={message.thread_id}
+            message={message.id}
+            index={message.parts.indexOf(part)}
+          />
+        );
       case "browser":
         return <BrowserCard key={key} part={part} agentName={agent?.name ?? t("theAgent")} />;
       case "choices":
@@ -243,12 +253,31 @@ export function ChatMessage({
       case "file":
         // Only a document snapshot gets here; other files are media rows.
         return (
-          <View key={key} style={s.line}>
+          <Pressable
+            key={key}
+            style={s.line}
+            accessibilityRole="button"
+            disabled={!openDocument || !!part.removed_at}
+            accessibilityLabel={part.document?.title ?? part.name}
+            onPress={() =>
+              openDocument?.({
+                kind: "snapshot",
+                id: part.media_id,
+                name: part.name,
+                bytes: part.bytes,
+                mime: part.mime,
+                title: part.document?.title ?? part.name,
+                format: part.document?.format ?? "text",
+              })
+            }
+          >
             <Icon name="FileText" size={14} color={theme.fgMuted} />
             <Text numberOfLines={1} style={s.lineText}>
               {part.document?.title ?? part.name}
             </Text>
-          </View>
+            {part.removed_at ? <Text style={s.lineText}>{t("mediaUnavailable")}</Text> : null}
+            {openDocument && !part.removed_at ? <Icon name="ChevronRight" size={14} color={theme.fgMuted} /> : null}
+          </Pressable>
         );
       case "surface":
         return <SurfaceCard key={key} part={part} client={client} />;

@@ -317,6 +317,7 @@ export function ChatScreen({
               <FlatList
                 ref={list}
                 inverted
+                maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 24 }}
                 data={rows}
                 keyExtractor={(row) => (row.kind === "day" ? row.key : row.message.id)}
                 // Rows not drawn yet have no size: jump near by the average, then aim again.
