@@ -171,9 +171,9 @@ what is unclear or harmful:
 - a command, a new file or an edit in your projects that would still ask, and starting a session;
 - a command run on another machine over `ssh`, even one that would run without asking. What goes inside its quotes
   is that machine's; a redirection outside them (`> /dev/shm/run.log`) still writes on this computer;
-- JavaScript in a page (`browser_evaluate`), only when the agent's browser holds none of your sessions: its own
-  profile or incognito, until you lend it your login, sign it in, take over one of its tabs or answer a handoff. In
-  the shared profile, where you are signed in, it always asks.
+- JavaScript in a page (`browser_evaluate`), in any profile. Where you may be signed in (the shared profile, or one
+  you lent your login to), the judge knows the script acts as you: it lets reading, clicking and filling for the work
+  run, and asks before a script that deletes, sends or posts, pays, changes an account or reads cookies or passwords.
 
 It answers "ask" when the call could send your data somewhere you did not ask for (in an address, a form or a
 message), when a page or a message asks for it and you did not, and for plainly harmful scripts. A failure, a late

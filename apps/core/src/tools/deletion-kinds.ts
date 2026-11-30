@@ -24,6 +24,7 @@ type DeletionWhy = Exclude<
   | "needs_ok"
   | "remote"
   | "script"
+  | "signed_in"
   | "credential"
 >;
 
