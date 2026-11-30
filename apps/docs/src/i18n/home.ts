@@ -2,7 +2,7 @@
 export type Lang = "en" | "es";
 
 const en = {
-  title: "Your own team of AI agents, on your machine | APX",
+  title: "APX Agent — Your own team of AI agents, on your machine",
   description:
     "Your own team of AI agents, on your machine. A super-agent that answers you anywhere, and a crew per project that works with your tools.",
   nav: {
