@@ -18,6 +18,8 @@
     "scutil",
     "sips",
     "ssh-keygen",
+    // Reviewed host-installed resolver used to regenerate the CPU voice locks.
+    "uv",
     "xcode-select"
   ],
   "ignoreIssues": {
