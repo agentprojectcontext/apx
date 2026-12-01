@@ -2,11 +2,7 @@
 
 #include <utility>
 
-#include "base/allocator/partition_allocator/src/partition_alloc/buildflags.h"
 #include "base/apple/bundle_locations.h"
-#if PA_BUILDFLAG(USE_ALLOCATOR_SHIM)
-#include "base/allocator/early_zone_registration_apple.h"
-#endif
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
@@ -35,6 +31,7 @@
 #include "shell/browser/feature_list.h"
 #include "shell/common/app_shim.mojom.h"
 #include "ui/accelerated_widget_mac/window_resize_helper_mac.h"
+#include "ui/display/screen.h"
 
 // Remote Cocoa's event dispatch needs the same event-sending contract as
 // Chrome.
@@ -186,6 +183,7 @@ class ShimDelegate final : public ElectronMainDelegate {
     APXShimDelegate* delegate = [[APXShimDelegate alloc] init];
     NSApp.delegate = delegate;
     base::SingleThreadTaskExecutor executor(base::MessagePumpType::UI, true);
+    display::ScopedNativeScreen screen;
     ui::WindowResizeHelperMac::Get()->Init(executor.task_runner());
     base::ThreadPoolInstance::Get()->StartWithDefaultParams();
     mojo::NamedPlatformChannel channel(mojo::NamedPlatformChannel::Options{});
@@ -267,9 +265,6 @@ extern "C" __attribute__((visibility("default"))) int ElectronAppShimMain(
     char** argv,
     const char* host_bundle,
     const char* framework_bundle) {
-#if PA_BUILDFLAG(USE_ALLOCATOR_SHIM)
-  partition_alloc::EarlyMallocZoneRegistration();
-#endif
   base::apple::SetOverrideOuterBundlePath(base::FilePath(host_bundle));
   base::apple::SetOverrideFrameworkBundlePath(base::FilePath(framework_bundle));
   base::CommandLine::Init(argc, argv);

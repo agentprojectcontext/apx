@@ -16,7 +16,7 @@ test("the shim is a regular app with its own identity and a shared host referenc
   assert.equal(info.CFBundleName, "Acme Notes");
   assert.equal(info.CFBundleIdentifier, "org.apx.shim.prototype.notes");
   assert.equal(info.CFBundlePackageType, "APPL");
-  assert.equal(info.CFBundleExecutable, "app-shim");
+  assert.equal(info.CFBundleExecutable, "Acme Notes");
   assertPath(info.APXHostBundle, host);
   assertPath(info.APXHostProfile, profile);
   assert.equal(info.LSUIElement, undefined);
@@ -26,6 +26,7 @@ test("the shim is a regular app with its own identity and a shared host referenc
 test("app names preserve Unicode and punctuation", () => {
   const info = bundleInfo({ ...entry, title: "Notas rápidas (Acme)" }, host, hostEntry, profile, notification);
   assert.equal(info.CFBundleDisplayName, "Notas rápidas (Acme)");
+  assert.equal(info.CFBundleExecutable, "Notas rápidas (Acme)");
 });
 
 test("two apps have independent bundle identities but reuse the same host", () => {

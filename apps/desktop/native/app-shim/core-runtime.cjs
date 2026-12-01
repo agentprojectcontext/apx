@@ -1,6 +1,7 @@
 const { spawn } = require("node:child_process");
 const { closeSync, openSync } = require("node:fs");
 const { setTimeout: pause } = require("node:timers/promises");
+const { dirname } = require("node:path");
 
 function validateOrigin(origin) {
   const url = new URL(origin);
@@ -51,7 +52,12 @@ function launch(config) {
   const fd = openSync(config.coreLog, "a", 0o600);
   let child;
   try {
-    child = spawn(process.execPath, [config.coreEntry], { env, stdio: ["ignore", fd, fd], detached: true });
+    child = spawn(process.execPath, [config.coreEntry], {
+      cwd: dirname(config.coreEntry),
+      env,
+      stdio: ["ignore", fd, fd],
+      detached: true,
+    });
   } finally {
     closeSync(fd);
   }

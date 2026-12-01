@@ -63,8 +63,7 @@ Create a private JSON configuration outside version control containing:
 - `log`: a private absolute JSONL log path inside `scratch`.
 - `origin`: the isolated core's `http://127.0.0.1:PORT` origin.
 - `token`: a private token for the isolated core, not an active installation's token. The cold-start child receives it through its environment.
-- `coreEntry`: the absolute path to this worktree's `apps/core/src/main.ts`.
-- `webDist`: the absolute path to this worktree's built `apps/web/dist`.
+- `coreBundle`: the absolute path to the staged daemon bundle, created with `node apps/desktop/scripts/stage.ts` after building the panel. The installer copies this complete bundle into its private scratch directory, along with the preload, so installed apps do not load source files or workspace dependency links.
 - `seedCoreHome`: the stopped isolated fixture core's home, copied into the new installation.
 - `coreHome`: a new child path inside `scratch`, used only by the prototype's core.
 - `seedCoreHomeId`: the identity from the stopped seed's `home-id` file, checked before copying. The installer assigns a fresh identity to the copied home and stores it as `coreHomeId` in the private runtime configuration; a running core with any other identity is refused.
