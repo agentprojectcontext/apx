@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   AUDIENCE_CONSULT,
+  asksForThisReplyUsage,
   checkPublicDraft,
   consultAudience,
   consultStep,
@@ -40,7 +41,7 @@ export function audienceConsultTool(store: Store, consult: Consult) {
       const audience = run && consultAudience(store, run);
       if (!run?.input || !audience || !ctx.callId || consultStep(store, run.id)?.call_id !== ctx.callId)
         return NO_REPLY;
-      if (kind === "usage") return audience.room ? "usage" : NO_REPLY;
+      if (kind === "usage") return audience.room && asksForThisReplyUsage(audience.question) ? "usage" : NO_REPLY;
       const boss = store.agents.list().find((a) => a.kind === "secretary");
       const question = audience.question.trim();
       if (!boss || !checkPublicDraft(question, 1800) || run.input.attachments?.length) return NO_REPLY;

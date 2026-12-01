@@ -22,7 +22,7 @@ export function worksForOwner(store: Store, thread: Thread): boolean {
 
 function chatForOwner(store: Store, thread: Thread): boolean {
   const c = store.threads.context(thread.id);
-  if (c.client || c.room || c.flow_step?.bot || isConsult(thread)) return false;
+  if (c.client || c.room || c.flow_step?.bot || c.audience_consult_record || isConsult(thread)) return false;
   return !thread.channel || thread.channel.person_id === OWNER_ID;
 }
 

@@ -10,7 +10,7 @@ import type { Store } from "./store.ts";
  */
 export function canReadOwnScope(store: Store, agent: AgentRecord, thread: Thread): boolean {
   const context = store.threads.context(thread.id);
-  if (context.client) return false;
+  if (context.client || context.audience_consult_record) return false;
   if (agent.kind !== "secretary" && store.agentMigrationPending.blocked(agent.id, thread.id)) return false;
   if (agent.kind === "secretary" || thread.agent_ids.includes(agent.id)) return true;
   if (agent.project_id) return thread.project_id === agent.project_id;

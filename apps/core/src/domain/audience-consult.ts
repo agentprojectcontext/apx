@@ -81,6 +81,20 @@ export function consultAudience(store: Store, run: RunRecord) {
   return { to, room: Boolean(room), question: source.text, replyTo: source.ref ?? source.external_id };
 }
 
+/** A model choosing the usage tool does not authorize substituting a different turn's measurement. */
+export function asksForThisReplyUsage(question: string): boolean {
+  const words = question.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+  return (
+    /\b(?:tokens?|usage|uso|consumo)\b/.test(words) &&
+    /\b(?:this (?:very |same )?(?:reply|response|answer|turn)|(?:esta (?:misma )?(?:respuesta|contestacion)|este (?:mismo )?turno))\b/.test(
+      words,
+    ) &&
+    !/\b(?:(?:other|previous|all)\s+(?:chats?|turns?|replies|responses|accounts?|conversations?)|(?:otr[oa]s?|anteriores|tod[oa]s?)\s+(?:chats?|turnos?|respuestas?|cuentas?|conversaciones?))\b/.test(
+      words,
+    )
+  );
+}
+
 export function consultStep(store: Store, runId: string) {
   return store.runs.steps(runId).find((step) => step.tool === AUDIENCE_CONSULT);
 }
@@ -92,7 +106,13 @@ export function consultText(store: Store, run: RunRecord): string | undefined {
   const es = store.settings.get("owner_language") !== "en";
   const u = run.harness === "native" && run.usage;
   if (step.args.kind === "usage" && step.result === "usage") {
-    if (!audience.room || !u || ![u.input, u.output].every((n) => Number.isSafeInteger(n) && n >= 0)) return undefined;
+    if (
+      !audience.room ||
+      !asksForThisReplyUsage(audience.question) ||
+      !u ||
+      ![u.input, u.output].every((n) => Number.isSafeInteger(n) && n >= 0)
+    )
+      return undefined;
     return es
       ? `Uso registrado para esta respuesta: ${u.input} tokens de entrada y ${u.output} de salida.`
       : `Recorded usage for this reply: ${u.input} input tokens and ${u.output} output tokens.`;

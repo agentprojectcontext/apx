@@ -20,8 +20,9 @@ test("Discord returns only an approved consultation to its original message", as
   const dc = await fakeDiscord(TOKEN);
   const timers = manualTimers();
   const llm = scriptedLlm((req, { system, said, afterTool }) => {
-    const unavailable = /Usage unavailable\?\n<\/room_message>\s*Answer this last message/.test(said);
-    const measured = /What was the usage\?\n<\/room_message>\s*Answer this last message/.test(said);
+    const unavailable = /Usage unavailable for this reply\?\n<\/room_message>\s*Answer this last message/.test(said);
+    const measured = /What was the usage for this reply\?\n<\/room_message>\s*Answer this last message/.test(said);
+    const otherChats = /Usage from other chats\?\n<\/room_message>\s*Answer this last message/.test(said);
     if (system.includes("tool-free consultation")) {
       assert.equal(req.tools.length, 0);
       assert.equal(req.messages.length, 2);
@@ -40,7 +41,7 @@ test("Discord returns only an approved consultation to its original message", as
     if (!req.tools.some((tool) => tool.function.name === AUDIENCE_CONSULT)) return say("No consultation offered.");
     return {
       ...callTool("consult", AUDIENCE_CONSULT, {
-        kind: unavailable || measured ? "usage" : "public_answer",
+        kind: unavailable || measured || otherChats ? "usage" : "public_answer",
       }),
       usage: { input: 23, output: 3 },
     };
@@ -123,7 +124,7 @@ test("Discord returns only an approved consultation to its original message", as
   await waitFor(() => dc.messagesTo(ROOM).some((m) => m.body.content === ANSWER), "approved Discord answer");
   const post = dc.messagesTo(ROOM).find((m) => m.body.content === ANSWER);
   assert.deepEqual(post?.body.message_reference, { message_id: external, fail_if_not_exists: true });
-  const { thread, external: usageMessage } = await send("What was the usage?");
+  const { thread, external: usageMessage } = await send("What was the usage for this reply?");
   await waitFor(() => dc.messagesTo(ROOM).length === 2, "usage reply delivered");
   const runId = env.core.store.runs.latestId(thread);
   assert.ok(runId);
@@ -136,7 +137,11 @@ test("Discord returns only an approved consultation to its original message", as
   });
   await send("unsafe question");
   await send("decline this question");
-  await send("Usage unavailable?");
+  await send("Usage unavailable for this reply?");
+  const other = await send("Usage from other chats?");
+  const rejected = env.core.store.runs.list(other.thread)[0];
+  assert.ok(rejected);
+  assert.match(env.core.store.runs.steps(rejected.id)[0]?.result ?? "", /No reply approved/);
   assert.deepEqual(
     dc
       .messagesTo(ROOM)
