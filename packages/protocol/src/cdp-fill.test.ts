@@ -25,6 +25,7 @@ function fakePage(o: {
   body: Node[];
   frames?: Array<{ id: string; url: string }>;
   leaks?: number;
+  capture?: () => Promise<{ data: string }>;
   /** The field does not take the value (gone, or the page's own setter refuses it). */
   refuses?: boolean;
   /** The document as DOM.getDocument shows it, when it differs (a frame in another process is not in it). */
@@ -102,7 +103,7 @@ function fakePage(o: {
         throw new Error("not supported");
       case "Page.captureScreenshot":
         shots.push({ masked: masked > 0 });
-        return { data: "AAAA" };
+        return o.capture ? o.capture() : { data: "AAAA" };
       default:
         throw new Error(`unexpected ${method}`);
     }
@@ -129,7 +130,8 @@ test("a marked site's password field is filled, and nothing the agent reads of t
   assert.match(snap.tree, /Field 3" \[e2\] \(filled by APX\)/);
   assert.equal(page.scrub(`welcome ${SECRET}!`), "welcome [secret]!");
   await page.screenshot();
-  assert.deepEqual(shots, [{ masked: true }]);
+  await page.still(85);
+  assert.deepEqual(shots, [{ masked: true }, { masked: true }]);
   assert.equal(masked(), 0, "the field shows as before once the picture is taken");
   assert.throws(() => page.evaluate("1", "https://app.acme.com", "doc1"), /secret was filled/);
   await assert.rejects(page.approvalContext("https://app.acme.com", "doc1"), /secret was filled/);
@@ -143,6 +145,36 @@ test("a marked site's password field is filled, and nothing the agent reads of t
   // no page JavaScript runs in this tab again.
   assert.equal(page.scrub(`https://app.acme.com/?pw=${SECRET}`), "https://app.acme.com/?pw=[secret]");
   assert.throws(() => page.evaluate("1", "https://app.acme.com", "doc1"), /secret was filled in this tab/);
+});
+
+test("overlapping previews cannot unmask a secret while an earlier capture is pending", async (t) => {
+  const capture = Promise.withResolvers<{ data: string }>();
+  const started = Promise.withResolvers<void>();
+  const { page, masked, shots } = fakePage({
+    url: "https://app.acme.com/login",
+    body: LOGIN,
+    capture: () => {
+      started.resolve();
+      return capture.promise;
+    },
+  });
+  await page.snapshot(10_000);
+  await page.fillSecret("e2", req("password"));
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const pending = assert.rejects(page.still(85), { code: "timeout" });
+  await started.promise;
+  t.mock.timers.tick(4_000);
+  await pending;
+  const refused = assert.rejects(page.still(85), { code: "unavailable" });
+  t.mock.timers.tick(4_000);
+  await refused;
+  await assert.rejects(page.screenshot(), { code: "unavailable" });
+  assert.equal(masked(), 1);
+  assert.deepEqual(shots, [{ masked: true }]);
+  capture.resolve({ data: "AAAA" });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(masked(), 0);
+  assert.equal(await page.still(85), "AAAA");
 });
 
 test("every string of a tab's answer is scrubbed, nested or not", () => {

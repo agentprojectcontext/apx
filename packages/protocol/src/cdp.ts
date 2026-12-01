@@ -68,6 +68,7 @@ export class CdpPage {
   #review: { document: string; epoch: string } | undefined;
   readonly #edits: PageEdits;
   readonly #secrets: SecretFields;
+  #capturing = false;
   readonly #dialog: PageDialog;
   readonly #ownersBrowser: boolean;
 
@@ -379,8 +380,7 @@ export class CdpPage {
         ...(clip ? { clip, captureBeyondViewport: false } : {}),
       });
     };
-    const { data } = await withTimeout(this.#secrets.holds ? this.#secrets.masked(shoot) : shoot(), timeoutMs);
-    return data;
+    return this.#capture(shoot, timeoutMs);
   }
 
   /**
@@ -391,8 +391,22 @@ export class CdpPage {
     this.assertReadable();
     this.assertNoDialog();
     const shoot = () => this.#send<{ data: string }>("Page.captureScreenshot", { format: "jpeg", quality });
-    const { data } = await withTimeout(this.#secrets.holds ? this.#secrets.masked(shoot) : shoot(), timeoutMs);
-    return data;
+    return this.#capture(shoot, timeoutMs);
+  }
+
+  async #capture(shoot: () => Promise<{ data: string }>, timeoutMs: number): Promise<string> {
+    if (this.#capturing) throw new ApxError({ code: "unavailable", message: "a tab capture is still pending" });
+    this.#capturing = true;
+    const capture = async () => {
+      try {
+        const { data } = await (this.#secrets.holds ? this.#secrets.masked(shoot) : shoot());
+        return data;
+      } finally {
+        // Retain the slot through masking cleanup, even after the caller times out.
+        this.#capturing = false;
+      }
+    };
+    return withTimeout(capture(), timeoutMs);
   }
 
   /** The visible part of the page, scaled so the picture (in device pixels) fits `maxWidth`. */

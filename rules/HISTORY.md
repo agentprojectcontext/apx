@@ -239,11 +239,27 @@ start with `ERR_MODULE_NOT_FOUND`, in the desktop app and the service alike.
 
 <a id="cdp-attach-after-load"></a>
 ### CDP attaches after the first load, and every capture is bounded
-**Rule:** `cdp.attach()` runs after the tab's first `loadURL`; screenshots time out and fall back to `capturePage`;
-navigation resolves at `dom-ready`.
+**Rule:** `cdp.attach()` runs after the tab's first `loadURL`; screenshots time out without native capture fallback
+(see [Desktop native capture](#desktop-native-capture)); navigation resolves at `dom-ready`.
 **Why:** enabling CDP domains on a tab without a renderer never answers; `Page.captureScreenshot` never answers
 while the window is not painting; waiting for full `load` timed out on ad-heavy sites. Each hung a tool call.
 **Where:** `apps/desktop/src/main/browser/host.ts` (`open`, `#load`), `apps/desktop/src/main/browser/cdp.ts` (`screenshot`).
+
+<a id="desktop-native-capture"></a>
+### Desktop captures avoid Electron's native CapturePage path
+
+**Rule:** tab previews use the shared CDP still with no clip, preserving the visible layout and secret masking.
+Agent screenshots keep the bounded, scaled CDP capture but never fall back to `webContents.capturePage`.
+A tab admits only one outstanding Chromium capture, even after the caller's four-second deadline; further calls
+fail recoverably until that command settles. A hung command can require closing and reopening the tab.
+Preview results are discarded after tab replacement, closure or document invalidation. Diagnostic SIGUSR2 captures
+also use CDP and contain their errors.
+
+**Why:** macOS native crash reports locate a SIGSEGV in Electron's `WebContents::CapturePage`, before surface copy.
+JavaScript exception handling cannot contain that fault. The precise triggering lifecycle transition is unproven;
+removing every desktop caller avoids this native entry point without disabling normal CDP captures.
+
+**Where:** `apps/desktop/src/main/browser/cdp.ts`, `browser/host.ts`, `browser/frame.ts`, `main.ts`.
 
 <a id="tab-user-agent"></a>
 ### A scaled screenshot clip squashes the owner's real Chrome tab

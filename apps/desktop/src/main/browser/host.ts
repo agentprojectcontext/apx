@@ -75,6 +75,20 @@ export class BrowserHost extends EventEmitter<{ changed: [] }> {
     return this.#active;
   }
 
+  async frame(id: string): Promise<string | null> {
+    const tab = this.#tabs.get(id);
+    if (!tab || tab.wc.isDestroyed()) return null;
+    const epoch = tab.cdp.consentEpoch;
+    try {
+      const data = await tab.cdp.still();
+      return this.#tabs.get(id) !== tab || tab.wc.isDestroyed() || tab.cdp.consentEpoch !== epoch || !data
+        ? null
+        : `data:image/jpeg;base64,${data}`;
+    } catch {
+      return null;
+    }
+  }
+
   info(tab: Tab): TabInfo {
     const wc = tab.wc;
     return {
