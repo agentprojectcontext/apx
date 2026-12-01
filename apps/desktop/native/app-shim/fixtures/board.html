@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apx-surface" content="app">
+<title>Acme Board</title>
+<script src="/_apx/kit@1.js"></script>
+</head>
+<body>
+<div class="ax-app">
+  <aside class="ax-sidebar" id="sb" style="--w:232px">
+    <div class="ax-sidebar__head"><b>Acme Board</b></div>
+    <div class="ax-sidebar__body"><div class="ax-nav">
+      <div class="ax-nav__item" aria-current="page"><ax-icon name="layers"></ax-icon><span>My tasks</span><em id="count"></em></div>
+    </div></div>
+    <div class="ax-sidebar__foot"><span class="ax-avatar ax-avatar--sm">A</span><span>Made with APX</span></div>
+  </aside>
+  <div class="ax-shell">
+    <header class="ax-topbar">
+      <button class="ax-iconbtn" data-ax-toggle="#sb" aria-pressed="true" data-ax-tip="Sidebar"><ax-icon name="panelL"></ax-icon></button>
+      <div class="ax-topbar__title">My tasks<small>One small step at a time</small></div>
+    </header>
+    <main class="ax-main"><div class="ax-main__inner" style="--max:720px">
+      <header class="ax-header"><h1 class="ax-title">What is next?</h1><p class="ax-lede">A short list you can finish at your own pace.</p></header>
+      <form id="add" class="ax-card ax-stack">
+        <label class="ax-field"><span>New task</span><input class="ax-input" id="task" placeholder="Write the next step" maxlength="160" required></label>
+        <button class="ax-btn ax-btn--primary" type="submit">Add task</button>
+      </form>
+      <section class="ax-list" id="tasks" aria-label="Your tasks"></section>
+      <div class="ax-empty" id="empty">Your list is clear. Add a task to get started.</div>
+    </div></main>
+    <footer class="ax-statusbar"><span class="ax-live" id="status" role="status">Ready</span><span class="ax-grow"></span><span>Acme Board</span></footer>
+  </div>
+</div>
+<script>
+const list = document.getElementById("tasks");
+function render() {
+  const tasks = APX.state.get("tasks", []);
+  list.replaceChildren();
+  tasks.forEach((task, index) => {
+    const row = document.createElement("label");
+    row.className = "ax-item";
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.checked = task.done;
+    check.addEventListener("change", () => {
+      tasks[index].done = check.checked;
+      APX.state.set("tasks", tasks);
+      render();
+    });
+    const title = document.createElement("span");
+    title.className = "ax-item__title";
+    title.textContent = task.text;
+    row.append(check, title);
+    list.append(row);
+  });
+  document.getElementById("empty").hidden = tasks.length > 0;
+  document.getElementById("count").textContent = tasks.filter((task) => !task.done).length || "";
+  document.getElementById("status").textContent = tasks.length
+    ? `${tasks.filter((task) => task.done).length} of ${tasks.length} complete` : "Ready";
+}
+document.getElementById("add").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const field = document.getElementById("task");
+  const text = field.value.trim();
+  if (!text) return;
+  APX.state.set("tasks", [...APX.state.get("tasks", []), { text, done: false }]);
+  field.value = "";
+  render();
+  field.focus();
+});
+render();
+</script>
+</body>
+</html>

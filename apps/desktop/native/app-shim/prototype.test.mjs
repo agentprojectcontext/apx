@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { test } from "node:test";
+import { assertPath } from "../../../core/src/testkit/platform.ts";
+import { bundleInfo } from "./install.mjs";
+import { patchFiles, replaceOnce } from "./prepare-fork.mjs";
+
+const host = resolve("fixture-host.app");
+const hostEntry = resolve("fixture-host.cjs");
+const profile = resolve("fixture-profile");
+const entry = { title: "Acme Notes", bundleId: "org.apx.shim.prototype.notes" };
+
+test("the shim is a regular app with its own identity and a shared host reference", () => {
+  const info = bundleInfo(entry, host, hostEntry, profile);
+  assert.equal(info.CFBundleName, "Acme Notes");
+  assert.equal(info.CFBundleIdentifier, "org.apx.shim.prototype.notes");
+  assert.equal(info.CFBundlePackageType, "APPL");
+  assert.equal(info.CFBundleExecutable, "app-shim");
+  assertPath(info.APXHostBundle, host);
+  assertPath(info.APXHostProfile, profile);
+  assert.equal(info.LSUIElement, undefined);
+});
+
+test("app names preserve Unicode and punctuation", () => {
+  const info = bundleInfo({ ...entry, title: "Notas rápidas (Acme)" }, host, hostEntry, profile);
+  assert.equal(info.CFBundleDisplayName, "Notas rápidas (Acme)");
+});
+
+test("two apps have independent bundle identities but reuse the same host", () => {
+  const notes = bundleInfo(entry, host, hostEntry, profile);
+  const board = bundleInfo({ title: "Acme Board", bundleId: "org.apx.shim.prototype.board" }, host, hostEntry, profile);
+  assert.notEqual(notes.CFBundleIdentifier, board.CFBundleIdentifier);
+  assert.notEqual(notes.CFBundleName, board.CFBundleName);
+  assertPath(notes.APXHostBundle, board.APXHostBundle);
+  assertPath(notes.APXHostEntry, board.APXHostEntry);
+});
+
+test("installation rejects path traversal, foreign identities and relative host paths", () => {
+  for (const title of ["../APX", "Acme/Notes", "", "Acme\u0000Notes", "APX Shim Host"]) {
+    assert.throws(() => bundleInfo({ ...entry, title }, host, hostEntry, profile));
+  }
+  assert.throws(() => bundleInfo({ ...entry, bundleId: "org.apx.desktop" }, host, hostEntry, profile));
+  assert.throws(() => bundleInfo(entry, "relative.app", hostEntry, profile));
+});
+
+test("fork replacements fail closed on missing or ambiguous upstream context", () => {
+  assert.equal(replaceOnce("before target after", "target", "patch"), "before patch after");
+  assert.throws(() => replaceOnce("before after", "target", "patch"));
+  assert.throws(() => replaceOnce("target target", "target", "patch"));
+  assert.throws(() => patchFiles({}, "44.5.0"), /Expected Electron 44\.5\.1/);
+});

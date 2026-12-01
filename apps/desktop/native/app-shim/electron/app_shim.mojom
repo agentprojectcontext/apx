@@ -1,0 +1,12 @@
+module electron.mojom;
+
+import "components/remote_cocoa/common/application.mojom";
+
+// The shim owns Cocoa; Chromium and the renderer remain in the browser host.
+interface AppShim {
+  CreateApplication(pending_associated_receiver<remote_cocoa.mojom.Application> application,
+                    string enabled_features, string disabled_features);
+  SetTitle(string title);
+  Focus();
+  Terminate();
+};

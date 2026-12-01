@@ -1,0 +1,135 @@
+import { execFile as execFileCallback } from "node:child_process";
+import { access, cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, isAbsolute, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { promisify } from "node:util";
+import { isInside, samePath } from "../../../core/src/paths.ts";
+
+const execFile = promisify(execFileCallback);
+const here = dirname(fileURLToPath(import.meta.url));
+
+export function bundleInfo(entry, host, hostEntry, profile) {
+  if (
+    entry.title === "APX Shim Host" ||
+    typeof entry.title !== "string" ||
+    !entry.title.trim() ||
+    entry.title !== entry.title.trim() ||
+    entry.title.length > 64 ||
+    entry.title.startsWith(".") ||
+    /[\p{Cc}/\\:]/u.test(entry.title) ||
+    !/^org\.apx\.shim\.prototype\.[a-z0-9-]+$/.test(entry.bundleId) ||
+    ![host, hostEntry, profile].every(isAbsolute)
+  ) {
+    throw new Error("Invalid isolated app configuration");
+  }
+  return {
+    CFBundleIdentifier: entry.bundleId,
+    CFBundleName: entry.title,
+    CFBundleDisplayName: entry.title,
+    CFBundleExecutable: "app-shim",
+    CFBundleIconFile: "app.icns",
+    CFBundlePackageType: "APPL",
+    CFBundleVersion: "1",
+    CFBundleShortVersionString: "0.1.0",
+    NSHighResolutionCapable: true,
+    APXHostBundle: host,
+    APXHostEntry: hostEntry,
+    APXHostProfile: profile,
+  };
+}
+
+async function plist(path, value) {
+  await writeFile(path, JSON.stringify(value));
+  await execFile("plutil", ["-convert", "xml1", path]);
+}
+
+export async function install(config) {
+  if (process.platform !== "darwin") throw new Error("The shim prototype requires macOS");
+  for (const name of ["electron", "destination", "scratch", "preload", "profile", "log"]) {
+    if (!isAbsolute(config[name] || "")) throw new Error(`Expected an absolute ${name} path`);
+  }
+  if (
+    !isInside(config.scratch, config.log) ||
+    !isInside(config.scratch, config.profile) ||
+    samePath(config.scratch, config.profile)
+  ) {
+    throw new Error("The test log and a fresh profile must stay inside the private scratch folder");
+  }
+  if (
+    !Array.isArray(config.apps) ||
+    !config.apps.length ||
+    config.apps.some(
+      (entry) => !/^srf_[a-zA-Z0-9_-]+$/.test(entry.artifact) || !["notes", "board"].includes(entry.icon),
+    )
+  ) {
+    throw new Error("Expected known artifacts with notes or board icons");
+  }
+  const origin = new URL(config.origin);
+  if (origin.protocol !== "http:" || origin.hostname !== "127.0.0.1") {
+    throw new Error("The prototype only connects to an isolated loopback core");
+  }
+  const framework = join(config.electron, "Contents/Frameworks/Electron Framework.framework/Electron Framework");
+  const { stdout } = await execFile("nm", ["-gU", framework], { maxBuffer: 16 * 1024 * 1024 });
+  if (!stdout.includes("_ElectronAppShimMain")) throw new Error("The selected Electron has no app-shim entry point");
+  await access(config.preload);
+  const host = join(config.destination, "APX Shim Host.app");
+  const hostEntry = join(config.scratch, "host.cjs");
+  for (const entry of config.apps) bundleInfo(entry, host, hostEntry, config.profile);
+  if (
+    new Set(config.apps.map((entry) => entry.bundleId)).size !== config.apps.length ||
+    new Set(config.apps.map((entry) => entry.title)).size !== config.apps.length
+  ) {
+    throw new Error("Each prototype app must have a unique identity");
+  }
+  // A separate destination prevents replacing any existing installation.
+  await mkdir(config.destination, { recursive: false });
+  await mkdir(config.scratch, { recursive: false, mode: 0o700 });
+  await mkdir(config.profile, { recursive: false, mode: 0o700 });
+  await execFile("clang", [
+    "-fobjc-arc",
+    "-fmodules",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-framework",
+    "AppKit",
+    join(here, "loader.m"),
+    "-o",
+    join(config.scratch, "app-shim"),
+  ]);
+  await execFile("swiftc", [join(here, "icons.swift"), "-o", join(config.scratch, "make-icons")]);
+  await cp(config.electron, host, { recursive: true, errorOnExist: true, force: false });
+  const infoPath = join(host, "Contents/Info.plist");
+  const { stdout: infoJSON } = await execFile("plutil", ["-convert", "json", "-o", "-", infoPath]);
+  await plist(infoPath, {
+    ...JSON.parse(infoJSON),
+    CFBundleIdentifier: "org.apx.shim.prototype.host",
+    CFBundleName: "APX Shim Host",
+    CFBundleDisplayName: "APX Shim Host",
+  });
+  await cp(join(here, "host.cjs"), hostEntry);
+  await writeFile(join(config.scratch, "prototype.json"), JSON.stringify(config), { mode: 0o600 });
+  await execFile("codesign", ["--force", "--deep", "--sign", "-", "--preserve-metadata=entitlements", host]);
+  const installed = [];
+  for (const entry of config.apps) {
+    const bundle = join(config.destination, `${entry.title}.app`);
+    await mkdir(join(bundle, "Contents/MacOS"), { recursive: true });
+    await mkdir(join(bundle, "Contents/Resources"));
+    await cp(join(config.scratch, "app-shim"), join(bundle, "Contents/MacOS/app-shim"));
+    await plist(join(bundle, "Contents/Info.plist"), bundleInfo(entry, host, hostEntry, config.profile));
+    const iconset = join(config.scratch, `${entry.bundleId}.iconset`);
+    await mkdir(iconset);
+    await execFile(join(config.scratch, "make-icons"), [iconset, entry.icon]);
+    await execFile("iconutil", ["-c", "icns", iconset, "-o", join(bundle, "Contents/Resources/app.icns")]);
+    await execFile("codesign", ["--force", "--sign", "-", bundle]);
+    await execFile("codesign", ["--verify", "--strict", bundle]);
+    installed.push(bundle);
+  }
+  return installed;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (!process.argv[2]) throw new Error("Usage: node install.mjs <isolated-config.json>");
+  const config = JSON.parse(await readFile(process.argv[2], "utf8"));
+  process.stdout.write(`${JSON.stringify(await install(config), null, 2)}\n`);
+}

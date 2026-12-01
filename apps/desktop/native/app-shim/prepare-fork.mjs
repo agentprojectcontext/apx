@@ -1,0 +1,70 @@
+import { copyFile, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+export const electronVersion = "44.5.1";
+const here = dirname(fileURLToPath(import.meta.url));
+
+export function replaceOnce(source, expected, replacement) {
+  const index = source.indexOf(expected);
+  if (index < 0 || source.indexOf(expected, index + expected.length) >= 0) {
+    throw new Error("The pinned Electron source has changed; refusing a partial patch");
+  }
+  return source.slice(0, index) + replacement + source.slice(index + expected.length);
+}
+
+export function patchFiles(files, version) {
+  if (version !== electronVersion) throw new Error(`Expected Electron ${electronVersion}, got ${version}`);
+  const patched = { ...files };
+  patched["filenames.gni"] = replaceOnce(
+    files["filenames.gni"],
+    '    "shell/browser/native_window_mac.mm",',
+    '    "shell/browser/native_window_mac.mm",\n    "shell/browser/mac/app_shim_host.h",\n    "shell/browser/mac/app_shim_host.mm",\n    "shell/browser/mac/app_shim_main.mm",',
+  );
+  patched["BUILD.gn"] = replaceOnce(
+    files["BUILD.gn"],
+    '      "//components/remote_cocoa/browser",',
+    '      "//components/remote_cocoa/browser",\n      "shell/common:app_shim",',
+  );
+  patched["shell/common/BUILD.gn"] += `
+if (is_mac) {
+  mojom("app_shim") {
+    sources = [ "app_shim.mojom" ]
+    public_deps = [ "//components/remote_cocoa/common:mojo" ]
+  }
+}
+`;
+  const app = "shell/browser/api/electron_api_app.cc";
+  patched[app] = replaceOnce(
+    files[app],
+    '#include "shell/browser/api/electron_api_app.h"',
+    '#include "shell/browser/api/electron_api_app.h"\n#if BUILDFLAG(IS_MAC)\n#include "shell/browser/mac/app_shim_host.h"\n#include "shell/browser/api/electron_api_view.h"\n#endif',
+  );
+  patched[app] = replaceOnce(
+    patched[app],
+    '      .SetMethod("isActive", base::BindRepeating(&Browser::IsActive, browser))',
+    '      .SetMethod("connectAppShim", &electron::ConnectAppShim)\n      .SetMethod("attachAppShimView", &electron::AttachAppShimView)\n      .SetMethod("focusAppShim", &electron::FocusAppShim)\n      .SetMethod("closeAppShim", &electron::CloseAppShim)\n      .SetMethod("isActive", base::BindRepeating(&Browser::IsActive, browser))',
+  );
+  return patched;
+}
+
+export async function prepareFork(root) {
+  const source = join(root, "src/electron");
+  const { version } = JSON.parse(await readFile(join(source, "package.json"), "utf8"));
+  const paths = ["BUILD.gn", "filenames.gni", "shell/common/BUILD.gn", "shell/browser/api/electron_api_app.cc"];
+  const original = Object.fromEntries(
+    await Promise.all(paths.map(async (path) => [path, await readFile(join(source, path), "utf8")])),
+  );
+  const patched = patchFiles(original, version);
+  // Validate every replacement before touching any checkout file.
+  for (const path of paths) await writeFile(join(source, path), patched[path]);
+  for (const file of ["app_shim_host.h", "app_shim_host.mm", "app_shim_main.mm"]) {
+    await copyFile(join(here, "electron", file), join(source, "shell/browser/mac", file));
+  }
+  await copyFile(join(here, "electron/app_shim.mojom"), join(source, "shell/common/app_shim.mojom"));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (!process.argv[2]) throw new Error("Usage: node prepare-fork.mjs <gclient-root>");
+  await prepareFork(process.argv[2]);
+}

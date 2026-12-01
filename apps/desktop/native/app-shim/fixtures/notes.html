@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apx-surface" content="app">
+<title>Acme Notes</title>
+<script src="/_apx/kit@1.js"></script>
+</head>
+<body>
+<div class="ax-app">
+  <aside class="ax-sidebar" id="sb" style="--w:232px">
+    <div class="ax-sidebar__head"><b>Acme Notes</b></div>
+    <div class="ax-sidebar__body"><div class="ax-nav">
+      <div class="ax-nav__item" aria-current="page"><ax-icon name="file"></ax-icon><span>My note</span></div>
+    </div></div>
+    <div class="ax-sidebar__foot"><span class="ax-avatar ax-avatar--sm">A</span><span>Made with APX</span></div>
+  </aside>
+  <div class="ax-shell">
+    <header class="ax-topbar">
+      <button class="ax-iconbtn" data-ax-toggle="#sb" aria-pressed="true" data-ax-tip="Sidebar"><ax-icon name="panelL"></ax-icon></button>
+      <div class="ax-topbar__title">My note<small>A little room for your next idea</small></div>
+      <button class="ax-btn ax-btn--primary ax-btn--sm" id="save">Save note</button>
+    </header>
+    <main class="ax-main"><div class="ax-main__inner" style="--max:720px">
+      <header class="ax-header"><h1 class="ax-title">Make space for an idea</h1><p class="ax-lede">Keep a note here and pick it up when you come back.</p></header>
+      <section class="ax-card"><label class="ax-field"><span>Your note</span>
+        <textarea class="ax-input" id="note" rows="12" placeholder="What are you thinking about?"></textarea>
+      </label></section>
+    </div></main>
+    <footer class="ax-statusbar"><span class="ax-live" id="status" role="status">Ready</span><span class="ax-grow"></span><span>Acme Notes</span></footer>
+  </div>
+</div>
+<script>
+const note = document.getElementById("note");
+const status = document.getElementById("status");
+note.value = APX.state.get("note", "");
+note.addEventListener("input", () => { status.textContent = "Unsaved changes"; });
+document.getElementById("save").addEventListener("click", () => {
+  APX.state.set("note", note.value);
+  status.textContent = APX.state.persistent ? "Saved in APX" : "Saved for this page";
+  APX.toast("Note saved");
+});
+</script>
+</body>
+</html>
