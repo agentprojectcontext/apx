@@ -31,7 +31,10 @@ test("Discord returns only an approved consultation to its original message", as
       return say(JSON.stringify({ decision: "reply", text: ANSWER }));
     }
     if (afterTool) {
-      const text = measured ? "10 input tokens, 7 output tokens." : PUBLISH_CONSULT;
+      const parrotsApproved = /Which structure fits a key lookup\?\n<\/room_message>\s*Answer this last message/.test(
+        said,
+      );
+      const text = measured ? "10 input tokens, 7 output tokens." : parrotsApproved ? ANSWER : PUBLISH_CONSULT;
       return unavailable ? say(text) : { ...say(text), usage: { input: 57, output: 9 } };
     }
     if (!req.tools.some((tool) => tool.function.name === AUDIENCE_CONSULT)) return say("No consultation offered.");

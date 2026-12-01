@@ -1004,11 +1004,13 @@ function endRun(
   });
   const proposed = outcome.text.trim();
   const consult = run.trigger === "channel" ? consultStep(store, run.id) : undefined;
-  // Measured usage is rendered by the core, never by the model's follow-up.
-  const publishConsult = consult?.args.kind === "usage" ? outcome.usageComplete : proposed === PUBLISH_CONSULT;
+  const approved = consult && !outcome.outOfSteps ? consultText(store, run) : undefined;
+  // An exact echo approves delivery, but the registered answer remains the only source of public text.
+  const publishConsult =
+    consult?.args.kind === "usage" ? outcome.usageComplete : proposed === PUBLISH_CONSULT || proposed === approved;
   const text = consult
-    ? publishConsult && !outcome.outOfSteps
-      ? (consultText(store, run) ?? "")
+    ? publishConsult
+      ? (approved ?? "")
       : ""
     : run.trigger === "channel" && proposed === PUBLISH_CONSULT
       ? ""
