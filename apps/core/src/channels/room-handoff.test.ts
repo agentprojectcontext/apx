@@ -3,10 +3,11 @@
 // Home and answered in private.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { AUDIENCE_CONSULT, PUBLISH_CONSULT } from "../domain/audience-consult.ts";
 import { OWNER_ID } from "../domain/persons.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import { handoffAnswer } from "../engine/room-handoff.ts";
-import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
+import { callTool, say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import { manualTimers, waitFor } from "../testkit/platform.ts";
 import { discordAdapter } from "./discord.ts";
 import { fakeDiscord } from "./fake-discord.test-support.ts";
@@ -18,15 +19,25 @@ const DC_TOKEN = "MTIzNDU2.fake.discord-handoff";
 const OWNER_TG = { id: 4004, name: "Owner", username: "owner_acme" };
 const ANA_TG = { id: 5005, name: "Ana", username: "ana_acme" };
 const OWNER_DC = { id: "444", name: "Owner" };
+const PUBLIC_QUESTION = "Ask the super-agent here: what is a webhook?";
+const PUBLIC_ANSWER = "A webhook sends an HTTP request when an event happens.";
 const GROUP = -1001234500077;
 const ROOM = "8101";
 
 const roomSaid = (content: unknown) =>
   [...String(content).matchAll(/<room_message(?:\s[^>]*)?>([\s\S]*?)<\/room_message>/g)].at(-1)?.[1]?.trim() ?? "";
 
-const llm = scriptedLlm((req, { system, said }) => {
+const llm = scriptedLlm((req, { system, said, afterTool }) => {
+  if (system.includes("tool-free consultation")) return say(JSON.stringify({ decision: "reply", text: PUBLIC_ANSWER }));
   if (system.includes(", answering in #")) {
+    if (afterTool) return say(PUBLISH_CONSULT);
     const last = roomSaid(req.messages.at(-1)?.content);
+    if (last === PUBLIC_QUESTION) {
+      if (!system.includes(AUDIENCE_CONSULT)) return say("I will get back to you in private.\nHANDOFF");
+      assert.doesNotMatch(system, /This turn has no tools/);
+      assert.ok(req.tools.some((tool) => tool.function.name === AUDIENCE_CONSULT));
+      return callTool("public", AUDIENCE_CONSULT, { kind: "public_answer" });
+    }
     if (last.includes("file the report")) return say("On it, you will hear back in private.\n**HANDOFF**");
     if (last.includes("check the deploy")) return say("HANDOFF");
     return say("Room answer");
@@ -60,6 +71,7 @@ before(async () => {
   dc = await fakeDiscord(DC_TOKEN);
   env = await startCore({
     llm,
+    aux: true,
     roomBurstMs: BURST,
     roomTimers: timers,
     channelAdapters: {
@@ -85,7 +97,7 @@ before(async () => {
     channel: {
       type: "discord",
       agent_id: "superagent",
-      rooms: { rooms: [{ id: ROOM, name: "help", mode: "always" }], names: [], limits },
+      rooms: { rooms: [{ id: ROOM, name: "help", mode: "always", audience_consult: true }], names: [], limits },
     },
     token: DC_TOKEN,
   });
@@ -165,6 +177,14 @@ test("on Discord the owner's words from a room go through the super-agent's chec
   const check = llm.calls.find((c) => String(c.messages.at(-1)?.content).includes("Judge first"));
   assert.match(String(check?.messages.at(-1)?.content), /in #help \(a public room on/);
   assert.match(String(check?.messages.at(-1)?.content), /trust="untrusted"/);
+});
+
+test("an owner asking for an in-room consultation gets the public answer, not a private handoff", async () => {
+  const before = env.core.store.runs.latestId(HOME_THREAD_ID);
+  await settled(() => dc.message(OWNER_DC, PUBLIC_QUESTION, { room: ROOM, mention: true }));
+  await waitFor(() => dc.messagesTo(ROOM).length === 2, "the public answer");
+  assert.equal(dc.messagesTo(ROOM)[1]?.body.content, PUBLIC_ANSWER);
+  assert.equal(env.core.store.runs.latestId(HOME_THREAD_ID), before);
 });
 
 test("the owner's quick messages before the one answered go to Home with it, in order", async () => {

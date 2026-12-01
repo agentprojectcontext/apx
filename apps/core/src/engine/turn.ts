@@ -377,6 +377,7 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
         }
       : {}),
   });
+  const sealedConsultDraft = tools.some((tool) => tool.name === AUDIENCE_CONSULT);
   const system = () =>
     thread.engine
       ? { text: DIRECT_NOTE, parts: systemParts(DIRECT_NOTE, []) }
@@ -389,8 +390,8 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
           deps.vm?.hasThread(thread.id) ? AGENT_WORKSPACE : scratchDir(store, deps.home, thread),
           Boolean(deps.desktopLinked?.()) && !deps.hasCap?.(COMPUTER_CAP),
           prepared.told,
+          sealedConsultDraft,
         );
-  const sealedConsultDraft = tools.some((tool) => tool.name === AUDIENCE_CONSULT);
   const io = (): TurnIO => ({
     agent: policy.agent,
     thread,
@@ -786,13 +787,14 @@ function systemFor(
   scratch = "",
   computerOff = false,
   told: Sections = {},
+  canConsult = false,
 ): { text: string; parts: PromptPart[] } {
   const lang = store.settings.get("owner_language") || "es";
   const plain = (text: string) => ({ text, parts: systemParts(text, []) });
   if (turn.audience.kind === "contact")
     return plain(
       turn.audience.room
-        ? roomPrompt(turn.agent, turn.audience.room, lang, turn.web, turn.audience.account)
+        ? roomPrompt(turn.agent, turn.audience.room, lang, turn.web, turn.audience.account, canConsult)
         : contactPrompt(turn.agent, turn.audience, lang, turn.web, sectionLines(told)),
     );
   // The thread's project when it has one (a global agent working there needs its AGENTS.md too).
