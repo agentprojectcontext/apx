@@ -27,7 +27,9 @@ test("account and room consultation settings can be changed without admitting mo
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: /Comportamiento/ }).click();
     const choice = dialog.getByRole("combobox", { name: "Consultar al super-agente" });
-    const purpose = dialog.getByText("Si lo permitís, el bot puede consultar a tu super-agente", { exact: false });
+    const purpose = dialog.getByText("El bot puede pedir ayuda para responder en salas y chats con contactos.", {
+      exact: false,
+    });
     await expect(purpose).toBeVisible();
     await expect(choice).toContainText("Solo donde lo permitas");
     await choice.click();
@@ -40,8 +42,13 @@ test("account and room consultation settings can be changed without admitting mo
     await page.screenshot({ path: info.outputPath("consult-account-phone.png") });
     await dialog.getByRole("button", { name: /^Salas/ }).click();
     const roomChoice = dialog.getByRole("combobox", { name: "Consultar al super-agente en #general" });
-    await expect(roomChoice).toContainText("Consulta: según la cuenta");
+    await expect(roomChoice).toContainText("Consulta: usar el ajuste general");
+    await expect(roomChoice).toBeVisible();
+    await page.screenshot({ path: info.outputPath("consult-room-default-phone.png") });
+    await page.setViewportSize({ width: 1280, height: 800 });
     await roomChoice.click();
+    await expect(page.getByRole("option", { name: "Consulta: usar el ajuste general" })).toBeVisible();
+    await page.screenshot({ path: info.outputPath("consult-room-default-desktop.png") });
     await page.getByRole("option", { name: "Consulta: bloqueada", exact: true }).click();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(roomChoice).toContainText("Consulta: bloqueada");
