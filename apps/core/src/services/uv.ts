@@ -38,31 +38,39 @@ async function readArchive(res: Response): Promise<Buffer> {
   }
 }
 
-/** The archive for each system the voice runs on, with the sha256 its release publishes. */
-const BUILDS: Record<string, { name: string; sha: string }> = {
+type UvBuild = { name: string; sha: string; programSha?: string };
+
+/** Published archive hashes and executable hashes derived from those verified archives. */
+const BUILDS: Record<string, Required<UvBuild>> = {
   "darwin-arm64": {
     name: "uv-aarch64-apple-darwin",
     sha: "6b71028a6b904f2ae3340ef52e595512de807d06c0a20eaef2f692581b246558",
+    programSha: "f98066c132dc37b83a8861f9b538d732b5aad41d3b3a69e47abf27cdaef842a9",
   },
   "darwin-x64": {
     name: "uv-x86_64-apple-darwin",
     sha: "a04c2ffeac28b2003a2c13caf538ab425fcd7def3e4a41571f4a8fb370a66af3",
+    programSha: "afdbf4b93ab474668f8ad99da2fb7fb6562c020a4bbd860e9b1909181498b1b6",
   },
   "linux-x64": {
     name: "uv-x86_64-unknown-linux-gnu",
     sha: "5acfd9177cfecf0bf87578f059728215ccc884388988f55f7a65041b57387d91",
+    programSha: "4a7607589912d9c20e86b860b032f7c7f2913c9a3e76f46aef136885387452b8",
   },
   "linux-arm64": {
     name: "uv-aarch64-unknown-linux-gnu",
     sha: "74f2f5c6024d397481db228db8fc25eed420db192243f88438c118e7e013e585",
+    programSha: "71a9af4238e9e139a3c185e0a010edd293e9ced3fc158bb544725b3d28d58b29",
   },
   "win32-x64": {
     name: "uv-x86_64-pc-windows-msvc",
     sha: "529e78a9cec6cd7e3e014f7ecd8bda0c113969d4ed0f2efeedb85c30943325b8",
+    programSha: "03fa174894b9d0cbe08762d40d1c2c64d10e875bd56f1a1e334ee1e00d60cdbe",
   },
   "win32-arm64": {
     name: "uv-aarch64-pc-windows-msvc",
     sha: "59e6d919bed1f72035e622a7c930058f08a8931c4c78ceaf9f56e7fb74dd2c48",
+    programSha: "e13da7988d96dd1133d9bd24cd9cc7c92a3a969311ff577d9e86b3a958409041",
   },
 };
 
@@ -142,7 +150,7 @@ export function createUv(deps: {
   execHelp?: typeof uvHelp;
   base?: string;
   /** The archive and its sha256, instead of this system's published one. */
-  build?: { name: string; sha: string };
+  build?: UvBuild;
 }): Uv {
   const system = `${deps.platform ?? process.platform}-${deps.arch ?? process.arch}`;
   const build = deps.build ?? BUILDS[system];
@@ -186,6 +194,29 @@ export function createUv(deps: {
     return compatible;
   }
 
+  let verified: { identity: string; matches: Promise<boolean> } | undefined;
+
+  async function acceptsManagedInstall(): Promise<boolean> {
+    const expected = build?.programSha;
+    if (!expected) return acceptsLockedInstall(file);
+    const identity = programIdentity(file);
+    if (!identity) return false;
+    if (verified?.identity === identity) return verified.matches;
+    // The pinned binary can be recognized without running a potentially slow first process after restart.
+    const matches = (async () => {
+      try {
+        await fs.promises.access(file, fs.constants.X_OK);
+        const hash = crypto.createHash("sha256");
+        for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
+        return hash.digest("hex") === expected && programIdentity(file) === identity;
+      } catch {
+        return false;
+      }
+    })();
+    verified = { identity, matches };
+    return matches;
+  }
+
   async function download(): Promise<string> {
     if (!build) throw new Error(`no uv build for ${system}`);
     deps.log.info({ system }, "downloading uv");
@@ -203,13 +234,19 @@ export function createUv(deps: {
         )?.data
       : fromTar(zlib.gunzipSync(gz, { maxOutputLength: 200 * 1024 * 1024 }), `${build.name}/uv`);
     if (!program) throw new Error("uv download: the archive has no uv");
+    if (build.programSha && crypto.createHash("sha256").update(program).digest("hex") !== build.programSha) {
+      throw new Error("uv download: the executable hash does not match APX's pinned build");
+    }
     fs.mkdirSync(deps.dir, { recursive: true });
     const part = `${file}.part`;
     fs.writeFileSync(part, program, { mode: 0o755 });
     fs.renameSync(part, file);
     // The verified release already supports the locked CLI; a first launch can outlast the help probe.
     const identity = programIdentity(file);
-    if (identity) probes.set(file, { identity, compatible: Promise.resolve(true) });
+    if (identity) {
+      if (build.programSha) verified = { identity, matches: Promise.resolve(true) };
+      else probes.set(file, { identity, compatible: Promise.resolve(true) });
+    }
     deps.log.info({ system }, "uv ready");
     return file;
   }
@@ -221,8 +258,7 @@ export function createUv(deps: {
       if (mode === "locked") {
         const installed = systemUv();
         if (installed && (await acceptsLockedInstall(installed))) return installed;
-        const cached = managed();
-        if (cached && (await acceptsLockedInstall(cached))) return cached;
+        if (await acceptsManagedInstall()) return file;
       } else {
         const found = now();
         if (found) return found;
@@ -237,7 +273,7 @@ export function createUv(deps: {
           pending = undefined;
         });
       const downloaded = await pending;
-      if (mode === "locked" && !(await acceptsLockedInstall(downloaded))) {
+      if (mode === "locked" && !(await acceptsManagedInstall())) {
         throw new Error("APX's downloaded uv cannot run the pinned CPU voice installer");
       }
       return downloaded;

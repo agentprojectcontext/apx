@@ -189,6 +189,37 @@ test("locked installs skip an unusable host and replace an outdated cached uv wi
   assert.equal(downloads, 1);
 });
 
+test("locked installs reuse the verified uv after restart without probing it or reaching GitHub", async () => {
+  await using tmp = tempDir("apx-uv-");
+  const published = Buffer.from("published");
+  const archive = writeZip([{ path: "uv.exe", data: published }]);
+  const deps = {
+    dir: tmp.path,
+    log,
+    find: none,
+    platform: "win32" as const,
+    arch: "x64",
+    build: { name: "uv-test", sha: sha(archive), programSha: sha(published) },
+    execHelp: async () => {
+      throw new Error("help probe timed out");
+    },
+  };
+  const file = await createUv({ ...deps, fetchImpl: async () => new Response(archive) }).path("locked");
+  let downloads = 0;
+  const restarted = createUv({
+    ...deps,
+    fetchImpl: async () => {
+      downloads++;
+      throw new Error("GitHub unavailable");
+    },
+  });
+  assert.ok(samePath(await restarted.path("locked"), file));
+  assert.equal(downloads, 0);
+  fs.writeFileSync(file, "modified!");
+  await assert.rejects(restarted.path("locked"), /GitHub unavailable/);
+  assert.equal(downloads, 1, "changed bytes must be checked again");
+});
+
 test("every supported desktop host has a verified uv build", () => {
   for (const platform of ["darwin", "linux", "win32"] as const) {
     for (const arch of ["x64", "arm64"]) {

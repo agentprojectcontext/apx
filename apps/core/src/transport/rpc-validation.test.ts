@@ -76,13 +76,14 @@ test("explicit local speech sends interim HTTP responses without changing the fi
   const timers = manualTimers();
   const entered = Promise.withResolvers<void>();
   const finish = Promise.withResolvers<void>();
-  const dispatch = createRouter({
+  const handlers: Partial<Handlers> = {
     "media.speak": async () => {
       entered.resolve();
       await finish.promise;
       throw unavailable("Voice setup failed");
     },
-  } as Handlers);
+  };
+  const dispatch = createRouter(handlers as Handlers);
   const server = createServer(
     httpHandler(
       dispatch,
