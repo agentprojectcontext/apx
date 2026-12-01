@@ -238,7 +238,7 @@ export function createInbound(deps: {
         channel: {
           id: cfg.id,
           conversation: m.conversation,
-          sender: m.sender.id,
+          source_message: m.external_id,
           person_id: person.id,
           name: person.name,
           role: owner ? "owner" : "contact",

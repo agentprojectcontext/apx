@@ -38,8 +38,8 @@ export type Origin =
       person_id: string;
       name: string;
       role: "owner" | "contact";
-      /** Authenticated platform sender for a channel consultation. */
-      sender?: string;
+      /** The original inbound platform event, not a reference in the message. */
+      source_message?: string;
       /** The message it came in as; stamped for the owner's, which memory may quote. */
       message_id?: string;
     }

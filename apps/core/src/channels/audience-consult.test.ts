@@ -5,7 +5,9 @@ import { callTool, say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import { manualTimers, waitFor } from "../testkit/platform.ts";
 import { discordAdapter } from "./discord.ts";
 import { fakeDiscord } from "./fake-discord.test-support.ts";
+import { fakeTelegram } from "./fake-telegram.test-support.ts";
 import { fakeWhatsApp } from "./fake-whatsapp.test-support.ts";
+import { telegramAdapter } from "./telegram.ts";
 import { whatsappAdapter } from "./whatsapp.ts";
 
 const TOKEN = "MTIzNDU2.fake.discord-token";
@@ -55,15 +57,16 @@ test("Discord returns only an approved consultation to its original message", as
   const health = await env.client.call("system.health", {});
   assert.equal(health.code_sha, env.core.identity.code_sha);
   t.diagnostic(`Running core: ${health.code_sha}`);
-  const set = async (account?: boolean, room?: boolean, mode: "mention" | "read" = "mention") => {
+  const set = async (account?: boolean, room?: boolean, mode: "mention" | "read" = "mention", owner_only = false) => {
     await env.client.call("channels.set", {
       id: "dc",
-      token: TOKEN,
+      ...((await env.client.call("channels.list", {})).channels.length ? {} : { token: TOKEN }),
       channel: {
         type: "discord",
         agent_id: "superagent",
         ...(account !== undefined ? { audience_consult: account } : {}),
         knowledge: "private fixture",
+        owner_only,
         rooms: {
           rooms: [{ id: ROOM, name: "help", mode, ...(room !== undefined ? { audience_consult: room } : {}) }],
           limits: { user_cooldown_s: 0 },
@@ -101,7 +104,7 @@ test("Discord returns only an approved consultation to its original message", as
   env.core.channels.afterRun(first);
   await waitFor(() => dc.messagesTo(ROOM).some((m) => m.body.content === ANSWER), "approved Discord answer");
   const post = dc.messagesTo(ROOM).find((m) => m.body.content === ANSWER);
-  assert.deepEqual(post?.body.message_reference, { message_id: external, fail_if_not_exists: false });
+  assert.deepEqual(post?.body.message_reference, { message_id: external, fail_if_not_exists: true });
   const { thread } = await send("What was the usage?");
   await waitFor(() => dc.messagesTo(ROOM).length === 2, "usage reply delivered");
   const runId = env.core.store.runs.latestId(thread);
@@ -137,6 +140,36 @@ test("Discord returns only an approved consultation to its original message", as
       .slice(2)
       .every((m) => m.body.content === "No consultation offered."),
   );
+  async function failedReply(threadId: string, reason: RegExp) {
+    const run = env.core.store.runs.list(threadId)[0];
+    assert.ok(run?.message_id);
+    const messageId = run.message_id;
+    const row = await waitFor(() => {
+      const row = env.core.store.channels.outbox.latestFor(messageId);
+      return row?.state === "failed" ? row : undefined;
+    }, "consultation permanently refused");
+    assert.match(row.error ?? "", reason);
+    assert.equal(dc.messagesTo(ROOM).length, 4);
+  }
+  await set(true, true);
+  dc.failures.set(`POST /channels/${ROOM}/messages`, [{ status: 400, body: { message: "Unknown Message" } }]);
+  await failedReply((await send("Question whose message is gone")).thread, /Unknown Message/);
+
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  dc.beforeReply.set(`GET /channels/${ROOM}`, async () => {
+    entered.resolve();
+    await release.promise;
+  });
+  const pending = await send("Question before revocation");
+  try {
+    await waitFor(() => !dc.beforeReply.has(`GET /channels/${ROOM}`), "Discord lookup in flight");
+    await entered.promise;
+    await set(true, true, "mention", true);
+  } finally {
+    release.resolve();
+  }
+  await failedReply(pending.thread, /no longer approved/);
   await set(true, true, "read");
   assert.equal(consultReply(env.core.store, first), undefined, "read-only rooms cannot publish even after opt-in");
 });
@@ -250,4 +283,49 @@ test("a WhatsApp group on the owner's line cannot consult until it can speak", a
     wa.sent.filter((s) => s.jid === group).map((s) => s.content.text),
     [ANSWER],
   );
+  const contact = await env.client.call("contacts.set", { name: who.name, role: "contact" });
+  env.core.store.persons.link(contact.id, { channel: "wa", external_id: who.phone });
+  wa.message(who, "", {
+    content: {
+      buttonsMessage: {
+        contentText: "Which answer explains the structure?",
+        buttons: [{ buttonId: "action", buttonText: { displayText: ANSWER } }],
+      },
+    },
+  });
+  await waitFor(() => wa.sent.some((s) => s.jid === who.phone), "consultation returned as text");
+  assert.deepEqual(
+    wa.sent.filter((s) => s.jid === who.phone).map((s) => s.content),
+    [{ text: ANSWER }],
+  );
+});
+
+test("a Telegram consultation requires the original message and uses the same chat", async (t) => {
+  const token = "123456:TEST-consult-token";
+  const tg = await fakeTelegram(token);
+  const llm = scriptedLlm((_req, { system, afterTool }) => {
+    if (system.includes("tool-free consultation")) return say(JSON.stringify({ decision: "reply", text: ANSWER }));
+    return afterTool ? say(PUBLISH_CONSULT) : callTool("consult", AUDIENCE_CONSULT, { kind: "public_answer" });
+  });
+  const env = await startCore({
+    llm,
+    aux: true,
+    channelAdapters: { telegram: (c, token) => telegramAdapter(c, token, tg.url) },
+  });
+  t.after(async () => {
+    await env.core.close();
+    await tg.close();
+    await env.cleanup();
+  });
+  const who = { id: 2002, name: PERSON.name };
+  await env.client.call("channels.set", {
+    id: "tg",
+    token,
+    channel: { type: "telegram", agent_id: "superagent", audience_consult: true },
+  });
+  const contact = await env.client.call("contacts.set", { name: who.name, role: "contact" });
+  env.core.store.persons.link(contact.id, { channel: "tg", external_id: String(who.id) });
+  const source = tg.message(who, "Which data structure finds a value by key?");
+  const post = await waitFor(() => tg.messagesTo(who.id).find((p) => p.body.text === ANSWER), "consultation received");
+  assert.deepEqual(post.body.reply_parameters, { message_id: source, allow_sending_without_reply: false });
 });

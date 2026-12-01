@@ -276,7 +276,7 @@ export function createRooms(deps: {
           id: cfg.id,
           conversation: room.id,
           message: p.m.ref ?? p.m.external_id,
-          sender: p.m.sender.id,
+          source_message: p.m.external_id,
           person_id: who.id,
           name: who.name,
           role: who.owner ? "owner" : "contact",

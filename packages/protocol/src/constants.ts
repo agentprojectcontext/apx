@@ -97,6 +97,9 @@ const KIND_RULES: Readonly<Record<string, ChannelKindRules>> = {
     reports: "important",
   },
 };
+export const supportsAudienceConsult = (type: string): boolean =>
+  type === "discord" || type === "telegram" || type === "whatsapp";
+
 export const channelKindRules = (type: string): ChannelKindRules => KIND_RULES[type] ?? CHAT_RULES;
 
 /** Minutes a tab of the desktop's browser stays open off screen with no agent or owner using it. */

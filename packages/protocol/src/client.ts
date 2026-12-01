@@ -28,6 +28,7 @@ export {
   randomAgentName,
   SUPER_AGENT_ID,
   SURFACE_STATE_MAX,
+  supportsAudienceConsult,
   TURN_STEPS,
   UPLOAD_LIMITS,
 } from "./constants.ts";

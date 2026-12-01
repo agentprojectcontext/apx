@@ -1,3 +1,4 @@
+import { supportsAudienceConsult } from "@apx/protocol";
 import type { Presentation } from "./channels.ts";
 import type { RunRecord } from "./runs.ts";
 import type { Store } from "./store.ts";
@@ -26,12 +27,23 @@ export function consultAudience(store: Store, run: RunRecord) {
   )
     return undefined;
   const cfg = store.settings.read("channels").find((c) => c.id === o.channel);
-  if (!cfg?.enabled || cfg.audience_consult === false) return undefined;
-  if (!o.sender) return undefined;
-  const person = store.persons.byAddress(o.channel, o.sender);
+  if (!cfg?.enabled || cfg.audience_consult === false || !supportsAudienceConsult(cfg.type)) return undefined;
+  if (!o.source_message) return undefined;
+  const source = store.channels.inbox.get(o.channel, o.source_message)?.payload;
+  if (
+    !source ||
+    source.conversation !== o.conversation ||
+    !source.text ||
+    source.files?.length ||
+    source.voice ||
+    source.action
+  )
+    return undefined;
+  const person = store.persons.byAddress(o.channel, source.sender.id);
   if (
     person?.role === "blocked" ||
-    (person?.id ?? `${cfg.type}:${o.sender}`) !== o.person_id ||
+    person?.perms.audience_consult === false ||
+    (person?.id ?? `${cfg.type}:${source.sender.id}`) !== o.person_id ||
     (o.role === "owner" && person?.role !== "owner")
   )
     return undefined;
@@ -40,30 +52,33 @@ export function consultAudience(store: Store, run: RunRecord) {
     const entry = cfg.rooms?.rooms.find((r) => r.id === o.conversation);
     if (
       !entry ||
-      !to.message ||
+      source.private ||
+      !source.room ||
+      to.message !== (source.ref ?? source.external_id) ||
       cfg.rooms?.off ||
       entry.mode === "read" ||
       (!entry.agent_id ? false : entry.agent_id !== run.agent_id) ||
       (cfg.self_owner && cfg.rooms?.as_owner !== true) ||
-      (cfg.rooms?.owner_only && o.role !== "owner") ||
+      ((cfg.owner_only || cfg.rooms?.owner_only) && o.role !== "owner") ||
       entry.audience_consult === false ||
       (entry.audience_consult !== true && cfg.audience_consult !== true)
     )
       return undefined;
   } else {
     if (
+      !source.private ||
+      source.room ||
       o.role !== "contact" ||
       thread.channel.person_id !== o.person_id ||
       person?.role !== "contact" ||
       person.muted ||
       person.supervised ||
       cfg.owner_only ||
-      person.perms.audience_consult === false ||
       (person.perms.audience_consult !== true && cfg.audience_consult !== true)
     )
       return undefined;
   }
-  return { to, room: Boolean(room) };
+  return { to, room: Boolean(room), question: source.text, replyTo: source.ref ?? source.external_id };
 }
 
 export function consultStep(store: Store, runId: string) {
@@ -101,7 +116,7 @@ export function consultReply(
     conversation: audience.to.conversation,
     body: {
       text,
-      ...(audience.room && audience.to.message ? { reply_to: audience.to.message } : {}),
+      reply_to: audience.replyTo,
       audience_consult: run.id,
     },
   };

@@ -1,5 +1,5 @@
 import type { ChannelHours, ChannelResearch } from "@apx/protocol";
-import { CHANNEL_DEFAULTS, channelKindRules } from "@apx/protocol/client";
+import { CHANNEL_DEFAULTS, channelKindRules, supportsAudienceConsult } from "@apx/protocol/client";
 import { Input, SegmentedControl, SettingRow, Switch, Textarea } from "@apx/ui";
 import { WeekDays } from "../../common/pickers/WeekDays.tsx";
 import type { ChannelDraft } from "../../data/channels.ts";
@@ -53,9 +53,11 @@ export function BehaviorPane({ channel, draft, set }: Pick<PaneProps, "channel" 
           ]}
         />
       </SettingRow>
-      <SettingRow title={t("ch.audienceConsult")} description={t("ch.audienceConsultHint")}>
-        <ConsultChoice account value={draft.audience_consult} change={(value) => set({ audience_consult: value })} />
-      </SettingRow>
+      {supportsAudienceConsult(channel.type) && (
+        <SettingRow title={t("ch.audienceConsult")} description={t("ch.audienceConsultHint")}>
+          <ConsultChoice account value={draft.audience_consult} change={(value) => set({ audience_consult: value })} />
+        </SettingRow>
+      )}
       <Hours hours={draft.hours} set={set} />
       <SettingRow title={t("acct.ownerOnly")} description={t("acct.ownerOnlyHint")}>
         <Switch

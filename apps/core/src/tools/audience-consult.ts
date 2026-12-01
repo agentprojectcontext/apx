@@ -42,7 +42,7 @@ export function audienceConsultTool(store: Store, consult: Consult) {
         return NO_REPLY;
       if (kind === "usage") return audience.room ? "usage" : NO_REPLY;
       const boss = store.agents.list().find((a) => a.kind === "secretary");
-      const question = run.input.text.trim();
+      const question = audience.question.trim();
       if (!boss || !checkPublicDraft(question, 1800) || run.input.attachments?.length) return NO_REPLY;
       try {
         const raw = await consult(

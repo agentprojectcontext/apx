@@ -492,6 +492,21 @@ export const telegramAdapter = ((config, token, apiBase = "https://api.telegram.
       ac.abort();
       await loop?.catch(() => {});
     },
+    async sendConsult(conversation, text, replyTo, authorize) {
+      try {
+        if (!replyTo || !/^\d+$/.test(replyTo)) throw new SendError("fatal", "missing original Telegram message");
+        authorize();
+        const r = await api<{ message_id: number }>("sendMessage", {
+          chat_id: conversation,
+          text,
+          link_preview_options: { is_disabled: true },
+          reply_parameters: { message_id: Number(replyTo), allow_sending_without_reply: false },
+        });
+        return { external_id: String(r.message_id) };
+      } catch (err) {
+        throw err instanceof SendError ? err : toSendError(err, 0);
+      }
+    },
     async send(conversation, p, files = []) {
       // In a group, only the people the core named are pinged: any other @handle is written so it pings nobody.
       const named = new Set((p.mentions ?? []).map((x) => x.handle.toLowerCase()));

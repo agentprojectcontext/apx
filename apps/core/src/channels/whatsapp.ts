@@ -665,6 +665,14 @@ export function whatsappAdapter(opts: {
       await stop();
       fs.rmSync(dir, { recursive: true, force: true });
     },
+    async sendConsult(conversation, text, replyTo, authorize) {
+      const original = replyTo ? quotable.get(replyTo) : undefined;
+      const quoted = original && normalJid(original.key.remoteJid) === conversation ? original : undefined;
+      if (conversation.endsWith("@g.us") && !quoted) throw new SendError("fatal", "missing original WhatsApp message");
+      authorize();
+      const id = await sendOne(conversation, { text: toWhatsApp(text) }, quoted ? { quoted } : undefined);
+      return id ? { external_id: id } : {};
+    },
     async send(stored, p: Presentation, files = []) {
       const conversation = await addressOf(stored);
       // Told back when it differs, so the contact's address (and their answer) is the one WhatsApp uses.

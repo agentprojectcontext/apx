@@ -11,6 +11,7 @@ export async function fakeDiscord(token: string) {
   const identified: Array<{ intents: number }> = [];
   /** Answers to force on the next calls of a route (method + path), in order. */
   const failures = new Map<string, Array<{ status: number; body: object }>>();
+  const beforeReply = new Map<string, () => Promise<void>>();
   let nextId = 900;
   let seq = 0;
   let nextDm = 5000;
@@ -36,7 +37,7 @@ export async function fakeDiscord(token: string) {
     req.on("data", (c) => {
       raw += c;
     });
-    req.on("end", () => {
+    req.on("end", async () => {
       const route = (req.url ?? "").replace(/^\/api\/v10/, "");
       const reply = (status: number, j?: object) => {
         res.writeHead(status, { "content-type": "application/json" });
@@ -48,6 +49,12 @@ export async function fakeDiscord(token: string) {
         return reply(204);
       }
       if (req.headers.authorization !== `Bot ${token}`) return reply(401, { message: "401: Unauthorized", code: 0 });
+      const key = `${req.method} ${route}`;
+      const hold = beforeReply.get(key);
+      if (hold) {
+        beforeReply.delete(key);
+        await hold();
+      }
       const forced = failures.get(`${req.method} ${route}`)?.shift();
       if (forced) return reply(forced.status, forced.body);
       if (req.method === "GET" && route === "/users/@me") return reply(200, { id: "1", username: "apx_test_bot" });
@@ -118,6 +125,7 @@ export async function fakeDiscord(token: string) {
     urls: { api, gateway: gatewayUrl, cdn: api },
     sent,
     failures,
+    beforeReply,
     identified,
     guild,
     dm,

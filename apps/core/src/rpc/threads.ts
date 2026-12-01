@@ -273,7 +273,7 @@ export function threadHandlers(
           kind: "channel",
           channel: ch.id,
           conversation: ch.conversation,
-          ...(ch.sender ? { sender: ch.sender } : {}),
+          ...(ch.source_message ? { source_message: ch.source_message } : {}),
           person_id: ch.person_id,
           name: ch.name,
           role: ch.role,

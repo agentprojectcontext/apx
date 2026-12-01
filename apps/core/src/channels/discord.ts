@@ -282,6 +282,7 @@ export const discordAdapter = ((
     buttons: Presentation["buttons"],
     replyTo?: string,
     users: string[] = [],
+    strictReply = false,
   ): Promise<string> {
     const components = buttons?.length
       ? [
@@ -297,7 +298,7 @@ export const discordAdapter = ((
       content,
       allowed_mentions: { parse: [], ...(users.length ? { users: users.slice(0, 100) } : {}) },
       ...(components ? { components } : {}),
-      ...(replyTo ? { message_reference: { message_id: replyTo, fail_if_not_exists: false } } : {}),
+      ...(replyTo ? { message_reference: { message_id: replyTo, fail_if_not_exists: strictReply } } : {}),
     });
     return r.id;
   }
@@ -334,6 +335,18 @@ export const discordAdapter = ((
       clearInterval(heartbeat);
       socket?.close(1000, "stopped");
       await loop?.catch(() => {});
+    },
+    async sendConsult(conversation, text, replyTo, authorize) {
+      try {
+        if (!replyTo || !/^\d+$/.test(replyTo)) throw new SendError("fatal", "missing original Discord message");
+        const room = config.rooms?.rooms.some((r) => r.id === conversation);
+        if (room && (await api<DcChannel>("GET", `/channels/${conversation}`)).type === 15)
+          throw new SendError("fatal", "cannot reply inside a Discord forum parent");
+        authorize();
+        return { external_id: await sendText(conversation, text, undefined, replyTo, [], true) };
+      } catch (err) {
+        throw err instanceof SendError ? err : toSendError(err, 0);
+      }
     },
     async send(conversation, p, files = []) {
       const { text, users } = pings(p.text, p.mentions ?? []);

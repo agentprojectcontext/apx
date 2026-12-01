@@ -1,4 +1,5 @@
 import type { ChannelInfo, Person } from "@apx/protocol";
+import { supportsAudienceConsult } from "@apx/protocol/client";
 import { Button, Icons, Input, SegmentedControl, Select, Switch, Textarea, Tooltip } from "@apx/ui";
 import { useEffect, useRef, useState } from "react";
 import { AgentSelect } from "../common/pickers/AgentSelect.tsx";
@@ -270,21 +271,23 @@ export function ContactPanel({
             />
           </li>
           {right("any_hour")}
-          <li className="chan__right">
-            <span className="chan__rightlabel">{t("ch.audienceConsult")}</span>
-            <ConsultChoice
-              value={d.perms.audience_consult}
-              disabled={channel.audience_consult === false}
-              change={(value) =>
-                setD((x) => {
-                  const perms = { ...x.perms };
-                  if (value === undefined) delete perms.audience_consult;
-                  else perms.audience_consult = value;
-                  return { ...x, perms };
-                })
-              }
-            />
-          </li>
+          {supportsAudienceConsult(channel.type) && (
+            <li className="chan__right">
+              <span className="chan__rightlabel">{t("ch.audienceConsult")}</span>
+              <ConsultChoice
+                value={d.perms.audience_consult}
+                disabled={channel.audience_consult === false}
+                change={(value) =>
+                  setD((x) => {
+                    const perms = { ...x.perms };
+                    if (value === undefined) delete perms.audience_consult;
+                    else perms.audience_consult = value;
+                    return { ...x, perms };
+                  })
+                }
+              />
+            </li>
+          )}
         </ul>
       </CardField>
       <ItsMine person={person} onDone={onClose} />
