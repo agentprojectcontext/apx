@@ -2,7 +2,7 @@ import { Skeleton } from "@apx/ui";
 import { type ReactNode, Suspense } from "react";
 import { InboxList } from "../inbox/InboxList.tsx";
 import { soleFilter, useInboxFilter } from "../inbox/inboxFilter.ts";
-import { ContactPick, RoutineChat } from "../lazy.ts";
+import { ContactPick } from "../lazy.ts";
 import { SidePanel } from "../panel/SidePanel.tsx";
 import { ChatPanes } from "./ChatPanes.tsx";
 import { ListColumn } from "./ListColumn.tsx";
@@ -27,10 +27,6 @@ export function ChatWorkspace({ layout, list = <InboxList /> }: { layout: Layout
     contact ? (
       <Suspense fallback={<ChatLoading />}>
         <ContactPick personId={contact.personId} channelId={contact.channelId} />
-      </Suspense>
-    ) : routineId ? (
-      <Suspense fallback={<ChatLoading />}>
-        <RoutineChat routineId={routineId} wideHeader={wideHeader} compact={compact} />
       </Suspense>
     ) : (
       <ChatPanes wideHeader={wideHeader} compact={compact} />
