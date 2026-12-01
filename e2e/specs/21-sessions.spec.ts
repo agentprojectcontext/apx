@@ -68,11 +68,14 @@ test("right-click a session: pin it to the top, rename it, archive and unarchive
   await rpc("threads.delete", { thread: alfa.id });
 });
 
-test("the chat header's menu starts with Pin; the main chat cannot be archived or deleted", async ({ page }) => {
+test("the chat header's menu starts with Split and Pin; the main chat cannot be archived or deleted", async ({
+  page,
+}) => {
   await open(page, "#thread=home");
   await page.locator(".chat__header").getByRole("button", { name: "Más" }).click();
   const items = page.getByRole("menuitem");
-  await expect(items.first()).toHaveText(/Fijar arriba|Desfijar/);
+  await expect(items.first()).toHaveText("Abrir en vista dividida");
+  await expect(items.nth(1)).toHaveText(/Fijar arriba|Desfijar/);
   await expect(page.getByRole("menuitem", { name: "Resumir turnos anteriores" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Borrar" })).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByRole("menuitem", { name: "Archivar" })).toHaveAttribute("aria-disabled", "true");
