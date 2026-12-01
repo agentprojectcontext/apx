@@ -7,6 +7,10 @@
   padding: clamp(100px, 11vw, 128px) 0 20px;
   text-align: center;
 }
+/* The open menu crosses the hero boundary and must clear the stage bubbles (z-index: 3). */
+.hero:has(.getapx__more[aria-expanded="true"]) {
+  z-index: 4;
+}
 .hero__aura {
   position: absolute;
   top: -80px;
