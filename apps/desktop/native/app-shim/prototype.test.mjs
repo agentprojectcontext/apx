@@ -73,12 +73,20 @@ test("the fork routes remote-window shortcuts before the shared host menu", () =
   assert.equal(
     patched[keyboard],
     `#include "ui/events/keycodes/keyboard_codes.h"
-#include "ui/gfx/native_ui_types.h"
+#include "shell/browser/ui/inspectable_web_contents.h"
+#include "shell/browser/ui/inspectable_web_contents_view.h"
 #include "ui/views/cocoa/native_widget_mac_ns_window_host.h"
+#include "ui/views/widget/widget.h"
   NSEvent* ns_event = event.os_event.Get();
   // Remote app shortcuts belong to the shim's menu, not the host's.
-  auto* shim_window = views::NativeWidgetMacNSWindowHost::GetFromNativeWindow(
-      gfx::NativeWindow(ns_event.window));
+  auto* shim_view = inspectable_web_contents_
+                        ? inspectable_web_contents_->GetView()
+                        : nullptr;
+  auto* shim_widget = shim_view ? shim_view->GetWidget() : nullptr;
+  auto* shim_window = shim_widget
+                          ? views::NativeWidgetMacNSWindowHost::GetFromNativeWindow(
+                                shim_widget->GetNativeWindow())
+                          : nullptr;
   if (shim_window && shim_window->application_host())
     return shim_window->RedispatchKeyEvent(ns_event);
   if ([[NSApp mainMenu] performKeyEquivalent:ns_event])

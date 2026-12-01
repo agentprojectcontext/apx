@@ -58,15 +58,21 @@ if (is_mac) {
   patched[keyboard] = replaceOnce(
     files[keyboard],
     '#include "ui/events/keycodes/keyboard_codes.h"',
-    '#include "ui/events/keycodes/keyboard_codes.h"\n#include "ui/gfx/native_ui_types.h"\n#include "ui/views/cocoa/native_widget_mac_ns_window_host.h"',
+    '#include "ui/events/keycodes/keyboard_codes.h"\n#include "shell/browser/ui/inspectable_web_contents.h"\n#include "shell/browser/ui/inspectable_web_contents_view.h"\n#include "ui/views/cocoa/native_widget_mac_ns_window_host.h"\n#include "ui/views/widget/widget.h"',
   );
   patched[keyboard] = replaceOnce(
     patched[keyboard],
     "  NSEvent* ns_event = event.os_event.Get();",
     `  NSEvent* ns_event = event.os_event.Get();
   // Remote app shortcuts belong to the shim's menu, not the host's.
-  auto* shim_window = views::NativeWidgetMacNSWindowHost::GetFromNativeWindow(
-      gfx::NativeWindow(ns_event.window));
+  auto* shim_view = inspectable_web_contents_
+                        ? inspectable_web_contents_->GetView()
+                        : nullptr;
+  auto* shim_widget = shim_view ? shim_view->GetWidget() : nullptr;
+  auto* shim_window = shim_widget
+                          ? views::NativeWidgetMacNSWindowHost::GetFromNativeWindow(
+                                shim_widget->GetNativeWindow())
+                          : nullptr;
   if (shim_window && shim_window->application_host())
     return shim_window->RedispatchKeyEvent(ns_event);`,
   );

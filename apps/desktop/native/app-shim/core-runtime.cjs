@@ -1,7 +1,7 @@
 const { spawn } = require("node:child_process");
 const { closeSync, openSync } = require("node:fs");
 const { setTimeout: pause } = require("node:timers/promises");
-const { dirname } = require("node:path");
+const { dirname, join } = require("node:path");
 
 function validateOrigin(origin) {
   const url = new URL(origin);
@@ -35,11 +35,12 @@ async function probe(origin) {
   return response.json();
 }
 
-function launch(config) {
+function coreEnvironment(config, inherited = process.env) {
+  const appsHome = join(config.coreHome, "apps");
   const env = Object.fromEntries(
     ["HOME", "PATH", "TMPDIR", "LANG", "LC_ALL", "SHELL"]
-      .filter((name) => process.env[name])
-      .map((name) => [name, process.env[name]]),
+      .filter((name) => inherited[name])
+      .map((name) => [name, inherited[name]]),
   );
   Object.assign(env, {
     ELECTRON_RUN_AS_NODE: "1",
@@ -48,7 +49,20 @@ function launch(config) {
     APX_HOST: "127.0.0.1",
     APX_TOKEN: config.token,
     APX_WEB_DIST: config.webDist,
+    APX_APPS_HOME: appsHome,
+    CLAUDE_CONFIG_DIR: join(appsHome, ".claude"),
+    CODEX_HOME: join(appsHome, ".codex"),
+    HERMES_HOME: join(appsHome, ".hermes"),
+    APX_V1_HOME: join(appsHome, ".apx"),
+    APX_RUNTIME_SKILLS: "off",
+    APX_SECRETS: "file",
+    APX_IMESSAGE: "off",
   });
+  return env;
+}
+
+function launch(config) {
+  const env = coreEnvironment(config);
   const fd = openSync(config.coreLog, "a", 0o600);
   let child;
   try {
@@ -110,4 +124,4 @@ async function ensureCore(config, dependencies = {}) {
   }
 }
 
-module.exports = { ensureCore, validateHealth, validateOrigin };
+module.exports = { coreEnvironment, ensureCore, validateHealth, validateOrigin };

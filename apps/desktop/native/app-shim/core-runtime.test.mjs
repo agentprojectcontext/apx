@@ -1,9 +1,45 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
+import { samePath } from "../../../core/src/paths.ts";
 import { test } from "node:test";
-import { ensureCore, validateHealth } from "./core-runtime.cjs";
+import { coreEnvironment, ensureCore, validateHealth } from "./core-runtime.cjs";
 
 const config = { origin: "http://127.0.0.1:7496", coreHomeId: "fixture-home" };
 const health = { ok: true, result: { name: "apx-core", home_id: "fixture-home", code_sha: "fixture-revision" } };
+
+test("the isolated core never inherits the owner's app homes or credentials", () => {
+  const env = coreEnvironment(
+    { ...config, coreHome: join("fixture", "core"), token: "test-token", webDist: "panel" },
+    {
+      HOME: "user-home",
+      PATH: "bin",
+      APX_HOME: "owner-core",
+      APX_TOKEN: "owner-token",
+      CLAUDE_CONFIG_DIR: "owner-skills",
+      CODEX_HOME: "owner-codex",
+      OPENAI_API_KEY: "not-inherited",
+      NODE_OPTIONS: "not-inherited",
+    },
+  );
+  const apps = join("fixture", "core", "apps");
+  for (const [actual, expected] of [
+    [env.HOME, "user-home"],
+    [env.APX_HOME, join("fixture", "core")],
+    [env.CLAUDE_CONFIG_DIR, join(apps, ".claude")],
+    [env.CODEX_HOME, join(apps, ".codex")],
+    [env.HERMES_HOME, join(apps, ".hermes")],
+    [env.APX_V1_HOME, join(apps, ".apx")],
+    [env.APX_APPS_HOME, apps],
+  ]) {
+    assert.ok(samePath(actual, expected));
+  }
+  assert.equal(env.APX_RUNTIME_SKILLS, "off");
+  assert.equal(env.APX_SECRETS, "file");
+  assert.equal(env.APX_IMESSAGE, "off");
+  assert.equal(env.APX_TOKEN, "test-token");
+  assert.equal(env.OPENAI_API_KEY, undefined);
+  assert.equal(env.NODE_OPTIONS, undefined);
+});
 
 function harness(probe) {
   let time = 0;

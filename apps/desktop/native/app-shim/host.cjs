@@ -38,6 +38,7 @@ if (!app.requestSingleInstanceLock()) {
     .whenReady()
     .then(async () => {
       if (typeof app.connectAppShim !== "function") throw new Error("A patched Electron host is required");
+      app.setAccessibilitySupportEnabled(true);
       app.dock.hide();
       session.defaultSession.setPermissionRequestHandler((_page, _permission, respond) => respond(false));
       session.defaultSession.setPermissionCheckHandler(() => false);
