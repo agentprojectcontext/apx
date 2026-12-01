@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { samePath } from "../../../core/src/paths.ts";
 import { test } from "node:test";
+import { samePath } from "../../../core/src/paths.ts";
 import { coreEnvironment, ensureCore, validateHealth } from "./core-runtime.cjs";
 
 const config = { origin: "http://127.0.0.1:7496", coreHomeId: "fixture-home" };
