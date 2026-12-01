@@ -58,6 +58,17 @@ export const OAuthReturn = lazy(
 export const AttachChips = lazy(() =>
   import("./chat/composer/AttachChips.tsx").then((m) => ({ default: m.AttachChips })),
 );
+export const RoomPill = lazy(() => import("./chat/RoomPill.tsx").then((m) => ({ default: m.RoomPill })));
+export const StartedBy = lazy(() => import("./common/StartedBy.tsx").then((m) => ({ default: m.StartedBy })));
+export const EngineModelRequest = lazy(() =>
+  import("./chat/EngineModelRequest.tsx").then((m) => ({ default: m.EngineModelRequest })),
+);
+export const loadThreadMenu = () => import("./inbox/threadActions.tsx").then((m) => m.threadMenu);
+export const preloadSplitChats = () => import("./shell/SplitTools.tsx");
+export function openChatBeside(id: string) {
+  void preloadSplitChats().then((m) => m.openSplitChat(id));
+}
+
 // The composer's microphone while it records: what it hears and for how long.
 export const VoiceRecording = lazy(() =>
   import("./chat/composer/VoiceRecording.tsx").then((m) => ({ default: m.VoiceRecording })),

@@ -1,10 +1,10 @@
 import { Skeleton } from "@apx/ui";
 import { type ReactNode, Suspense } from "react";
-import { ChatView } from "../chat/ChatView.tsx";
 import { InboxList } from "../inbox/InboxList.tsx";
 import { soleFilter, useInboxFilter } from "../inbox/inboxFilter.ts";
 import { ContactPick, RoutineChat } from "../lazy.ts";
 import { SidePanel } from "../panel/SidePanel.tsx";
+import { ChatPanes } from "./ChatPanes.tsx";
 import { ListColumn } from "./ListColumn.tsx";
 import type { Layout } from "./layout.ts";
 import { useNav } from "./nav.ts";
@@ -33,7 +33,7 @@ export function ChatWorkspace({ layout, list = <InboxList /> }: { layout: Layout
         <RoutineChat routineId={routineId} wideHeader={wideHeader} compact={compact} />
       </Suspense>
     ) : (
-      <ChatView wideHeader={wideHeader} compact={compact} />
+      <ChatPanes wideHeader={wideHeader} compact={compact} />
     );
   if (layout.compact)
     return (

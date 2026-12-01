@@ -14,8 +14,8 @@ import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { ThreadAvatar } from "./ThreadAvatar.tsx";
 import { PinMark } from "./ThreadRow.tsx";
-import { threadMenu } from "./threadActions.tsx";
 import { useThreadChannel } from "./useThreadChannel.ts";
+import { useThreadMenu } from "./useThreadMenu.ts";
 
 /**
  * A chat's name for a list: its title, or what was said last when the title only repeats the agent's name. A routine
@@ -55,13 +55,17 @@ export function SessionRow({
   onOpen?: (() => void) | undefined;
 }) {
   const t = useT();
+  const actions = useThreadMenu(thread, { t, agent });
   const preview = useThreadPreview(thread);
   const engine = useEngineLabel(thread.engine);
   const channel = useThreadChannel(thread);
   return (
-    <ContextMenu items={threadMenu(thread, { t, agent })}>
+    <ContextMenu items={actions.items}>
       <button
         type="button"
+        onPointerEnter={actions.load}
+        onFocus={actions.load}
+        onContextMenu={actions.load}
         className={cx("tree__session", selected && "is-selected", thread.unread > 0 && "is-unread")}
         onClick={onOpen ?? (() => go.thread(thread.id))}
       >

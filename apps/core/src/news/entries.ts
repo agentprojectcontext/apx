@@ -62,6 +62,7 @@ import { SERVER_BROWSER_CONTROL_NEWS } from "./server-browser-control.ts";
 import { SIDE_QUESTION_NEWS } from "./side-question.ts";
 import { SIGN_IN_CARDS_NEWS } from "./sign-in-cards.ts";
 import { SIMPLE_PANEL_NEWS } from "./simple-panel.ts";
+import { SPLIT_CHATS_NEWS } from "./split-chats.ts";
 import { STALLED_TASKS_NEWS } from "./stalled-tasks.ts";
 import { STORAGE_OLD_NEWS } from "./storage-old.ts";
 import { STORE_COMPACT_NEWS } from "./store-compact.ts";
@@ -222,6 +223,7 @@ export const NEWS: readonly NewsEntry[] = [
   BROWSER_EDIT_NEWS,
   BROWSER_JAVASCRIPT_NEWS,
   QUICK_CHAT_NEWS,
+  SPLIT_CHATS_NEWS,
   CHROME_TABS_NEWS,
   LOCAL_MODELS_NEWS,
   MOVE_BACKUP_NEWS,

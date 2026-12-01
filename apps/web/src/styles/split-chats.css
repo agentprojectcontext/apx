@@ -1,0 +1,78 @@
+.chatpanes__dropzone {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.chatpanes.is-split .chatpane__body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.chatpane[hidden] {
+  display: none;
+}
+.chatpanes.is-split > .chatpane {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-inline-end: 1px solid var(--apx-border);
+}
+.chatpanes.is-split > .chatpane:last-of-type {
+  border-inline-end: none;
+}
+.chatpanes.is-split .chatpane__body > .chat {
+  min-width: 0;
+  min-height: 0;
+}
+.chatpane__bar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 2px 6px 2px 12px;
+  border-bottom: 1px solid var(--apx-border);
+  background: var(--apx-surface);
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.chatpane.is-active > .chatpane__bar {
+  box-shadow: inset 0 2px var(--apx-brand);
+  color: var(--apx-fg);
+}
+.chatpanes__drop {
+  position: absolute;
+  inset: 4px 4px 4px 65%;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  border: 2px dashed var(--apx-brand);
+  border-radius: var(--apx-radius-lg);
+  background: color-mix(in srgb, var(--apx-bg) 90%, transparent);
+  color: var(--apx-brand);
+  text-align: center;
+  pointer-events: none;
+}
+.chatpanes__dropzone.is-over .chatpanes__drop {
+  border-style: solid;
+  background: color-mix(in srgb, var(--apx-brand) 12%, var(--apx-bg));
+}
+.chatpanes__drop.is-full {
+  color: var(--apx-fg-muted);
+  border-color: var(--apx-border);
+}
+.chatpanes.is-split .chat__titles {
+  min-width: 0;
+}
