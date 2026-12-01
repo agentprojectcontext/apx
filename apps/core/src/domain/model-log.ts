@@ -10,6 +10,19 @@ export type MemorySnapshot = {
 };
 export type LogEntry = { seq: number; run_id: string | undefined; item: unknown; memory?: MemorySnapshot | undefined };
 
+// JSON serializes sparse tool-call arrays with null slots. Ignore those slots when closing an interrupted turn
+// and when replaying its history, without rewriting the stored transcript or dropping valid calls.
+function readItem(json: string): unknown {
+  const item: unknown = JSON.parse(json);
+  if (!item || typeof item !== "object" || !("role" in item) || item.role !== "assistant") return item;
+  if (!("tool_calls" in item) || !Array.isArray(item.tool_calls) || !item.tool_calls.includes(null)) return item;
+  const { tool_calls: calls, ...rest } = item;
+  const kept = calls.filter((call: unknown) => call !== null);
+  return kept.length
+    ? { ...rest, tool_calls: kept }
+    : { ...rest, content: "content" in rest ? (rest.content ?? "") : "" };
+}
+
 export function modelLogRepo({ one, all, run }: Sql) {
   const log = {
     /** The thread's log, oldest first; `limit` keeps the newest entries. */
@@ -25,14 +38,14 @@ export function modelLogRepo({ one, all, run }: Sql) {
         (r) => ({
           seq: Number(r.seq),
           run_id: r.run_id ? r.run_id : undefined,
-          item: JSON.parse(r.item),
+          item: readItem(r.item),
           ...(r.memory_snapshot ? { memory: JSON.parse(r.memory_snapshot) as MemorySnapshot } : {}),
         }),
       );
     },
     forRun(runId: string): unknown[] {
       return all(qb.selectFrom("model_log").select("item").where("run_id", "=", runId).orderBy("seq")).map((r) =>
-        JSON.parse(r.item),
+        readItem(r.item),
       );
     },
     /** Forgets what these runs logged and everything logged after them, so the model never sees it again. */
