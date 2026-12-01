@@ -348,6 +348,8 @@ export function createEngine(deps: {
   });
 
   function admit(a: Admit): RunRecord {
+    if (store.threads.context(a.thread_id).audience_consult_record)
+      throw conflict("This consultation is a read-only record");
     if (store.agentMigrationPending.blocked(a.agent_id, a.thread_id))
       throw conflict("Finish recovering this agent's project move before continuing its work");
     if (

@@ -383,6 +383,8 @@ export function threadHandlers(
     },
     "threads.send": ({ thread, text, mode, attachments, continue_run, via }, ctx) => {
       ownClientThread(thread, ctx);
+      if (store.threads.context(thread).audience_consult_record)
+        throw conflict("This consultation is a read-only record");
       const { agent, thread: target } = threadAgent(thread);
       if (continue_run) {
         if (ctx.actor !== "human" || ctx.client || ctx.channel)

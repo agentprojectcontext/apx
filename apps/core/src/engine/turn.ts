@@ -16,7 +16,7 @@ import {
 import { readOrganization } from "../apc/org.ts";
 import { ownerDriving, voiceWhileDriving } from "../car/driving.ts";
 import type { AgentRecord } from "../domain/agents.ts";
-import { consultStep, consultText, PUBLISH_CONSULT } from "../domain/audience-consult.ts";
+import { AUDIENCE_CONSULT, consultStep, consultText, PUBLISH_CONSULT } from "../domain/audience-consult.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import type { InputRecord } from "../domain/inputs.ts";
 import { memorySettings } from "../domain/memory-settings.ts";
@@ -62,6 +62,7 @@ import {
   roomPrompt,
   sealedWeb,
 } from "./audience.ts";
+import { consultationRecord } from "./audience-consult-record.ts";
 import { gitChanges, gitSnapshot, turnChanges } from "./changes.ts";
 import { memoryQuery, recallChats } from "./chat-recall.ts";
 import {
@@ -389,6 +390,7 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
           Boolean(deps.desktopLinked?.()) && !deps.hasCap?.(COMPUTER_CAP),
           prepared.told,
         );
+  const sealedConsultDraft = tools.some((tool) => tool.name === AUDIENCE_CONSULT);
   const io = (): TurnIO => ({
     agent: policy.agent,
     thread,
@@ -402,8 +404,13 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
     signal,
     sessionId: undefined,
     outside: () => exec.untrusted,
-    onText: display.text,
-    onThinking: display.thinking,
+    // A consultation can replace the draft at completion; only validated text may enter the panel.
+    onText: (draft) => {
+      if (!sealedConsultDraft) display.text(draft);
+    },
+    onThinking: (thinking) => {
+      if (!sealedConsultDraft) display.thinking(thinking);
+    },
     onModel: (model) => display.setModel(model, model !== undefined),
     // Kept as it grows: a turn that fails or is canceled still shows what it spent.
     onUsage: (u) => {
@@ -1016,6 +1023,10 @@ function endRun(
       ? ""
       : proposed;
   const empty = t.exec.toolsRan ? "Finished without a message." : "The model gave no answer.";
+  if (consult) {
+    const record = consultationRecord(store, run, text);
+    if (record) display.upsert(() => false, record);
+  }
   if (consult || text !== proposed || text) display.finalText(text);
   if (!text) display.notice("info", "run.empty", empty);
   // Out of steps is not finished: the owner and any caller see it, never a plain completion.

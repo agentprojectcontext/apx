@@ -101,6 +101,21 @@ test("Discord returns only an approved consultation to its original message", as
   const { external, thread: firstThread } = await send("Which structure fits a key lookup?");
   const first = env.core.store.runs.list(firstThread)[0];
   assert.ok(first);
+  const parent = await env.client.call("threads.get", { thread: firstThread });
+  const record = parent.messages.flatMap((message) => message.parts).find((part) => part.type === "subthread");
+  assert.ok(record);
+  const child = await env.client.call("threads.get", { thread: record.thread_id });
+  assert.equal(child.thread.parent_id, firstThread);
+  assert.equal(child.thread.channel, undefined);
+  assert.deepEqual(child.runs, []);
+  assert.deepEqual(
+    child.messages.flatMap((message) => message.parts),
+    [
+      { type: "text", text: "Which structure fits a key lookup?" },
+      { type: "text", text: ANSWER },
+    ],
+  );
+  await assert.rejects(env.client.call("threads.send", { thread: record.thread_id, text: "Continue" }), /read-only/);
   const approved = consultReply(env.core.store, first);
   assert.equal(approved?.body.text, ANSWER);
   assert.equal(consultReply(env.core.store, { ...first, thread_id: "home" }), undefined);
