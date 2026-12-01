@@ -9,7 +9,7 @@
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
-#include "base/files/file_util.h"
+#include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "base/strings/sys_string_conversions.h"
@@ -145,9 +145,11 @@ namespace {
 struct PendingLaunch { uint64_t generation; std::string file; };
 using Pending = std::map<std::string, PendingLaunch>;
 bool SameKeyFile(const std::string& a, const std::string& b) {
-  auto left = base::MakeAbsoluteFilePath(base::FilePath(a));
-  auto right = base::MakeAbsoluteFilePath(base::FilePath(b));
-  return !left.empty() && !right.empty() && left == right;
+  // The desktop supplies canonical installation paths; no filesystem resolution belongs on the UI thread.
+  auto left = base::FilePath(a).StripTrailingSeparators();
+  auto right = base::FilePath(b).StripTrailingSeparators();
+  return left.IsAbsolute() && right.IsAbsolute() &&
+         !left.ReferencesParent() && !right.ReferencesParent() && left == right;
 }
 struct VerifiedLaunch {
   std::string endpoint, file, key;
