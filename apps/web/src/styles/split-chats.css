@@ -39,6 +39,23 @@
 .chatpanes__divider > .apx-resize {
   right: 0;
 }
+.chatpanes__divider::after {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  z-index: 6;
+  width: 5px;
+  height: 30px;
+  transform: translateY(-50%);
+  border-radius: var(--apx-radius-lg);
+  background: var(--apx-fg-muted);
+  pointer-events: none;
+  content: "";
+}
+.chatpanes__divider:hover::after,
+.chatpanes__divider:focus-within::after {
+  background: var(--apx-brand);
+}
 .chatpanes.is-split .chatpane__body > .chat {
   min-width: 0;
   min-height: 0;
