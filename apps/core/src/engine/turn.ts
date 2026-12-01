@@ -1004,8 +1004,10 @@ function endRun(
   });
   const proposed = outcome.text.trim();
   const consult = run.trigger === "channel" ? consultStep(store, run.id) : undefined;
+  // Measured usage is rendered by the core, never by the model's follow-up.
+  const publishConsult = consult?.args.kind === "usage" ? outcome.usageComplete : proposed === PUBLISH_CONSULT;
   const text = consult
-    ? proposed === PUBLISH_CONSULT && !outcome.outOfSteps && (consult.args.kind !== "usage" || outcome.usageComplete)
+    ? publishConsult && !outcome.outOfSteps
       ? (consultText(store, run) ?? "")
       : ""
     : run.trigger === "channel" && proposed === PUBLISH_CONSULT

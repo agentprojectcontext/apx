@@ -21,6 +21,7 @@ test("Discord returns only an approved consultation to its original message", as
   const timers = manualTimers();
   const llm = scriptedLlm((req, { system, said, afterTool }) => {
     const unavailable = /Usage unavailable\?\n<\/room_message>\s*Answer this last message/.test(said);
+    const measured = /What was the usage\?\n<\/room_message>\s*Answer this last message/.test(said);
     if (system.includes("tool-free consultation")) {
       assert.equal(req.tools.length, 0);
       assert.equal(req.messages.length, 2);
@@ -29,15 +30,14 @@ test("Discord returns only an approved consultation to its original message", as
       if (said.includes("decline")) return say('{"decision":"silence","text":"do not pass this through"}');
       return say(JSON.stringify({ decision: "reply", text: ANSWER }));
     }
-    if (afterTool)
-      return unavailable ? say(PUBLISH_CONSULT) : { ...say(PUBLISH_CONSULT), usage: { input: 57, output: 9 } };
+    if (afterTool) {
+      const text = measured ? "10 input tokens, 7 output tokens." : PUBLISH_CONSULT;
+      return unavailable ? say(text) : { ...say(text), usage: { input: 57, output: 9 } };
+    }
     if (!req.tools.some((tool) => tool.function.name === AUDIENCE_CONSULT)) return say("No consultation offered.");
     return {
       ...callTool("consult", AUDIENCE_CONSULT, {
-        kind:
-          unavailable || /What was the usage\?\n<\/room_message>\s*Answer this last message/.test(said)
-            ? "usage"
-            : "public_answer",
+        kind: unavailable || measured ? "usage" : "public_answer",
       }),
       usage: { input: 23, output: 3 },
     };
@@ -105,13 +105,17 @@ test("Discord returns only an approved consultation to its original message", as
   await waitFor(() => dc.messagesTo(ROOM).some((m) => m.body.content === ANSWER), "approved Discord answer");
   const post = dc.messagesTo(ROOM).find((m) => m.body.content === ANSWER);
   assert.deepEqual(post?.body.message_reference, { message_id: external, fail_if_not_exists: true });
-  const { thread } = await send("What was the usage?");
+  const { thread, external: usageMessage } = await send("What was the usage?");
   await waitFor(() => dc.messagesTo(ROOM).length === 2, "usage reply delivered");
   const runId = env.core.store.runs.latestId(thread);
   assert.ok(runId);
   const u = env.core.store.runs.get(runId)?.usage;
   assert.deepEqual([u?.input, u?.output], [80, 12]);
   assert.match(String(dc.messagesTo(ROOM)[1]?.body.content), /80\D+12/);
+  assert.deepEqual(dc.messagesTo(ROOM)[1]?.body.message_reference, {
+    message_id: usageMessage,
+    fail_if_not_exists: true,
+  });
   await send("unsafe question");
   await send("decline this question");
   await send("Usage unavailable?");
