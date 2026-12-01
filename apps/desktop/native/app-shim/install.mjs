@@ -10,7 +10,7 @@ import { validateOrigin } from "./core-runtime.cjs";
 const execFile = promisify(execFileCallback);
 const here = dirname(fileURLToPath(import.meta.url));
 
-export function bundleInfo(entry, host, hostEntry, profile) {
+export function bundleInfo(entry, host, hostEntry, profile, notificationName) {
   if (
     entry.title === "APX Shim Host" ||
     typeof entry.title !== "string" ||
@@ -20,7 +20,8 @@ export function bundleInfo(entry, host, hostEntry, profile) {
     entry.title.startsWith(".") ||
     /[\p{Cc}/\\:]/u.test(entry.title) ||
     !/^org\.apx\.shim\.prototype\.[a-z0-9-]+$/.test(entry.bundleId) ||
-    ![host, hostEntry, profile].every(isAbsolute)
+    ![host, hostEntry, profile].every(isAbsolute) ||
+    !/^org\.apx\.shim\.prototype\.launch\.[a-z0-9-]{1,80}$/.test(notificationName)
   ) {
     throw new Error("Invalid isolated app configuration");
   }
@@ -37,6 +38,7 @@ export function bundleInfo(entry, host, hostEntry, profile) {
     APXHostBundle: host,
     APXHostEntry: hostEntry,
     APXHostProfile: profile,
+    APXShimNotification: notificationName,
   };
 }
 
@@ -93,10 +95,14 @@ export async function install(config) {
   await access(config.webDist);
   const seedHomeId = (await readFile(join(config.seedCoreHome, "home-id"), "utf8")).trim();
   if (!seedHomeId || seedHomeId !== config.seedCoreHomeId) throw new Error("The seed core identity does not match");
-  const runtimeConfig = { ...config, coreHomeId: randomUUID() };
-  const host = join(config.destination, "APX Shim Host.app");
+  const runtimeConfig = {
+    ...config,
+    coreHomeId: randomUUID(),
+    notificationName: `org.apx.shim.prototype.launch.${randomUUID()}`,
+  };
+  const host = join(config.scratch, "APX Shim Host.app");
   const hostEntry = join(config.scratch, "host.cjs");
-  for (const entry of config.apps) bundleInfo(entry, host, hostEntry, config.profile);
+  for (const entry of config.apps) bundleInfo(entry, host, hostEntry, config.profile, runtimeConfig.notificationName);
   if (
     new Set(config.apps.map((entry) => entry.bundleId)).size !== config.apps.length ||
     new Set(config.apps.map((entry) => entry.title)).size !== config.apps.length
@@ -143,7 +149,10 @@ export async function install(config) {
     await mkdir(join(bundle, "Contents/MacOS"), { recursive: true });
     await mkdir(join(bundle, "Contents/Resources"));
     await cp(join(config.scratch, "app-shim"), join(bundle, "Contents/MacOS/app-shim"));
-    await plist(join(bundle, "Contents/Info.plist"), bundleInfo(entry, host, hostEntry, config.profile));
+    await plist(
+      join(bundle, "Contents/Info.plist"),
+      bundleInfo(entry, host, hostEntry, config.profile, runtimeConfig.notificationName),
+    );
     const iconset = join(config.scratch, `${entry.bundleId}.iconset`);
     await mkdir(iconset);
     await execFile(join(config.scratch, "make-icons"), [iconset, entry.icon]);

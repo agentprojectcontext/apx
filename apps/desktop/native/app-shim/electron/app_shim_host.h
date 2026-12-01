@@ -13,6 +13,7 @@ bool ConnectAppShim(const std::string& endpoint, const std::string& bundle_id);
 bool AttachAppShimView(const std::string& bundle_id,
                        api::View* view,
                        const std::string& title);
+void ListenAppShimLaunches(const std::string& notification);
 void FocusAppShim(const std::string& bundle_id);
 void CloseAppShim(const std::string& bundle_id);
 }  // namespace electron

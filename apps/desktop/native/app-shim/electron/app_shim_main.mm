@@ -20,6 +20,7 @@
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/threading/thread.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "components/remote_cocoa/app_shim/application_bridge.h"
 #include "content/public/app/content_main.h"
 #include "content/public/browser/remote_cocoa.h"
@@ -205,6 +206,25 @@ class ShimDelegate final : public ElectronMainDelegate {
                                    },
                                    &shim))));
     NSDictionary* info = NSBundle.mainBundle.infoDictionary;
+    base::RepeatingTimer announce;
+    auto post_launch = [&] {
+      if (shim) {
+        announce.Stop();
+        return;
+      }
+      [NSDistributedNotificationCenter.defaultCenter
+          postNotificationName:info[@"APXShimNotification"]
+                        object:nil
+                      userInfo:@{
+                        @"id" : info[@"CFBundleIdentifier"],
+                        @"channel" :
+                            base::SysUTF8ToNSString(channel.GetServerName())
+                      }
+            deliverImmediately:YES];
+    };
+    announce.Start(FROM_HERE, base::Milliseconds(200),
+                   base::BindRepeating(post_launch));
+    post_launch();
     NSWorkspaceOpenConfiguration* configuration =
         NSWorkspaceOpenConfiguration.configuration;
     configuration.activates = NO;

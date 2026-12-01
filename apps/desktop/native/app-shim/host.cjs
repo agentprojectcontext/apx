@@ -5,7 +5,7 @@ const { join } = require("node:path");
 const { ensureCore } = require("./core-runtime.cjs");
 const { trustedPanel, parseLaunch } = require("./host-policy.cjs");
 let hostReady = false;
-const pendingLaunches = [process.argv];
+const pendingLaunches = new Map();
 const config = JSON.parse(readFileSync(join(__dirname, "prototype.json"), "utf8"));
 const pages = new Map();
 const log = (event, data = {}) =>
@@ -14,10 +14,13 @@ const log = (event, data = {}) =>
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", (_event, args) => {
-    if (hostReady) connect(args);
-    else pendingLaunches.push(args);
-  });
+  queueLaunch(process.argv);
+  app.on("second-instance", (_event, args) => queueLaunch(args));
+  app.on("app-shim-launch", (_event, id, channel) =>
+    queueLaunch([`--app-shim-id=${id}`, `--app-shim-channel=${channel}`]),
+  );
+  app.listenAppShimLaunches(config.notificationName);
+  app.on("will-quit", () => app.listenAppShimLaunches(""));
   app.on("window-all-closed", () => {});
   app.on("app-shim-window-closed", (_event, id) =>
     setImmediate(() => {
@@ -60,12 +63,20 @@ if (!app.requestSingleInstanceLock()) {
       const core = await ensureCore(config);
       log("core-ready", { codeSha: core.code_sha, started: core.started, pid: core.pid });
       hostReady = true;
-      for (const args of pendingLaunches.splice(0)) connect(args);
+      for (const args of pendingLaunches.values()) connect(args);
+      pendingLaunches.clear();
     })
     .catch((error) => {
       log("error", { message: error.message });
       app.quit();
     });
+}
+
+function queueLaunch(args) {
+  const launch = parseLaunch(args, config.apps);
+  if (!launch) return;
+  if (hostReady) connect(args);
+  else pendingLaunches.set(launch.id, args);
 }
 
 function connect(args) {

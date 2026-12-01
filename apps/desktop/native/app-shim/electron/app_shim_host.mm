@@ -1,5 +1,8 @@
 #include "shell/browser/mac/app_shim_host.h"
 
+#import <Cocoa/Cocoa.h>
+#import <objc/runtime.h>
+
 #include <map>
 #include <memory>
 #include <utility>
@@ -8,6 +11,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
+#include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "components/remote_cocoa/browser/application_host.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -24,6 +28,8 @@
 
 namespace electron {
 namespace {
+const char kLaunchObserver = 0;
+
 class ShimNativeWidget final : public views::NativeWidgetMac {
  public:
   ShimNativeWidget(views::Widget* widget, remote_cocoa::ApplicationHost* host)
@@ -38,11 +44,6 @@ class ShimNativeWidget final : public views::NativeWidgetMac {
   raw_ptr<remote_cocoa::ApplicationHost> host_;
 };
 
-class ShimRoot final : public views::View {
- public:
-  ShimRoot() { set_owned_by_client(OwnedByClientPassKey{}); }
-};
-
 class ShimWindow final : public views::WidgetDelegate,
                          public views::WidgetObserver {
  public:
@@ -50,9 +51,9 @@ class ShimWindow final : public views::WidgetDelegate,
              views::View* content,
              const std::string& title,
              const std::string& id)
-      : title_(base::UTF8ToUTF16(title)), id_(id) {
-    root_.SetLayoutManager(std::make_unique<views::FillLayout>());
-    root_.AddChildViewRaw(content);
+      : title_(base::UTF8ToUTF16(title)), id_(id), content_(content) {
+    GetContentsView()->SetLayoutManager(std::make_unique<views::FillLayout>());
+    GetContentsView()->AddChildViewRaw(content);
     widget_.AddObserver(this);
     views::Widget::InitParams params(
         views::Widget::InitParams::WIDGET_OWNS_NATIVE_WIDGET,
@@ -65,23 +66,29 @@ class ShimWindow final : public views::WidgetDelegate,
   }
   ~ShimWindow() override {
     widget_.RemoveObserver(this);
-    // The JavaScript WebContentsView owns the content, not this widget.
-    root_.RemoveAllChildViewsWithoutDeleting();
-    widget_.CloseNow();
+    DetachContent();
+    if (!widget_.IsClosed())
+      widget_.CloseNow();
   }
-  views::View* GetContentsView() override { return &root_; }
   std::u16string GetWindowTitle() const override { return title_; }
   bool CanResize() const override { return true; }
   bool CanMaximize() const override { return true; }
   bool CanMinimize() const override { return true; }
   void OnWidgetClosing(views::Widget*) override {
+    DetachContent();
     api::App::Get()->Emit("app-shim-window-closed", id_);
   }
 
  private:
+  void DetachContent() {
+    // The JavaScript WebContentsView owns the content, not this widget.
+    if (content_ && content_->parent())
+      content_->parent()->RemoveChildView(content_.get());
+    content_ = nullptr;
+  }
   std::u16string title_;
   std::string id_;
-  ShimRoot root_;
+  raw_ptr<views::View> content_;
   views::Widget widget_;
 };
 
@@ -97,6 +104,34 @@ Hosts& GetHosts() {
   return *hosts;
 }
 }  // namespace
+
+void ListenAppShimLaunches(const std::string& notification) {
+  auto* center = NSDistributedNotificationCenter.defaultCenter;
+  id previous = objc_getAssociatedObject(NSApp, &kLaunchObserver);
+  if (previous)
+    [center removeObserver:previous];
+  objc_setAssociatedObject(NSApp, &kLaunchObserver, nil,
+                           OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  if (notification.empty())
+    return;
+  id observer = [center
+      addObserverForName:base::SysUTF8ToNSString(notification)
+                  object:nil
+                   queue:NSOperationQueue.mainQueue
+              usingBlock:^(NSNotification* note) {
+                id bundle_id = note.userInfo[@"id"];
+                id channel = note.userInfo[@"channel"];
+                if (![bundle_id isKindOfClass:NSString.class] ||
+                    ![channel isKindOfClass:NSString.class] ||
+                    [bundle_id length] > 128 || [channel length] > 200)
+                  return;
+                api::App::Get()->Emit("app-shim-launch",
+                                      base::SysNSStringToUTF8(bundle_id),
+                                      base::SysNSStringToUTF8(channel));
+              }];
+  objc_setAssociatedObject(NSApp, &kLaunchObserver, observer,
+                           OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 
 bool ConnectAppShim(const std::string& endpoint, const std::string& bundle_id) {
   if (endpoint.empty() || bundle_id.empty() || GetHosts().contains(bundle_id))

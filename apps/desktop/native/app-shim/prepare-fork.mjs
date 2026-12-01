@@ -52,7 +52,7 @@ if (is_mac) {
   patched[app] = replaceOnce(
     patched[app],
     '      .SetMethod("isActive", base::BindRepeating(&Browser::IsActive, browser))',
-    '      .SetMethod("connectAppShim", &electron::ConnectAppShim)\n      .SetMethod("attachAppShimView", &electron::AttachAppShimView)\n      .SetMethod("focusAppShim", &electron::FocusAppShim)\n      .SetMethod("closeAppShim", &electron::CloseAppShim)\n      .SetMethod("isActive", base::BindRepeating(&Browser::IsActive, browser))',
+    '      .SetMethod("connectAppShim", &electron::ConnectAppShim)\n      .SetMethod("listenAppShimLaunches", &electron::ListenAppShimLaunches)\n      .SetMethod("attachAppShimView", &electron::AttachAppShimView)\n      .SetMethod("focusAppShim", &electron::FocusAppShim)\n      .SetMethod("closeAppShim", &electron::CloseAppShim)\n      .SetMethod("isActive", base::BindRepeating(&Browser::IsActive, browser))',
   );
   return patched;
 }

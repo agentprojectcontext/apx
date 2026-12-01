@@ -7,13 +7,13 @@ The Electron version is pinned to **44.5.1** (the desktop dependency on this bra
 ## Layout
 
 - `electron/app_shim.mojom`: the native-only bridge to a shim.
-- `electron/app_shim_host.*`: one `ApplicationHost` per shim, hosting the existing Electron `WebContentsView` in a remote `views::Widget`.
+- `electron/app_shim_host.*`: one `ApplicationHost` per shim, hosting the existing Electron `WebContentsView` in a remote `views::Widget`. An installation-scoped native notification announces warm launches; it does not rely on LaunchServices forwarding new command-line arguments to an already-running host.
 - `electron/app_shim_main.mm`: framework entry point, native event loop, menus, Remote Cocoa callbacks and cold-start handoff.
 - `loader.m`: small executable in each installed `.app`; dynamically loads the single host framework.
 - `prepare-fork.mjs`: version-checked changes to the fork build and main-process bindings. Refuses changed or ambiguous patch contexts.
 - `host.cjs`: isolated test host; no panel window, existing sandboxed panel preload, exact known artifact IDs only.
 - `core-runtime.cjs`: starts the isolated core when it is stopped, verifies its home identity before use, and cleans up a child whose startup fails. Never falls back to an installed core.
-- `install.mjs`: creates a separate host and two ad-hoc-signed bundles in a **new** destination; refuses a stock Electron and existing destinations.
+- `install.mjs`: keeps the separate host inside private scratch and creates two ad-hoc-signed app bundles in a **new** Applications destination; refuses a stock Electron and existing destinations. Only the two app identities appear in that folder.
 - `fixtures/`: two APX Kit apps with independent persistent state, served by the isolated core.
 
 ## Build the fork
@@ -29,9 +29,11 @@ gclient sync --revision src/electron@v44.5.1 --revision src@2c592105bbcd9490a989
 node apps/desktop/native/app-shim/prepare-fork.mjs "$BUILD_ROOT"
 
 cd "$BUILD_ROOT/src"
-gn gen out/AppShim --args='import("//electron/build/args/release.gn") is_official_build=false is_debug=false is_component_build=false symbol_level=0 blink_symbol_level=0 v8_symbol_level=0 use_remoteexec=false use_thin_lto=false chrome_pgo_phase=0 v8_builtins_profiling_log_file=""'
+gn gen out/AppShim --args='import("//electron/build/args/release.gn") is_official_build=false is_debug=false is_component_build=false symbol_level=0 blink_symbol_level=0 v8_symbol_level=0 use_remoteexec=false use_thin_lto=false use_lld=false chrome_pgo_phase=0 v8_builtins_profiling_log_file=""'
 autoninja -C out/AppShim electron -j 4
 ```
+
+This uses the Apple linker because the pinned LLVM linker cannot read the Xcode 27 SDK's `arm64e.x1` TAPI targets. No SDK files are edited. It is an optimized development build without PGO/LTO, not a release performance baseline.
 
 Do not re-run `gclient sync` over patched sources without accounting for its upstream patch hooks. Use a fresh synchronized checkout for a reproducibility check.
 
@@ -68,7 +70,7 @@ Open the installed app bundles from Applications, not the host. Begin with **bot
 
 The renderer retains `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, the production preload and main-frame/origin-checked token delivery. Native transport handles are never exposed through the preload. The native APIs exist only in the prototype fork. The shim uses Electron's feature initialization and rejects a host whose effective feature overrides differ; custom feature/field-trial switching is not supported. No extra core protocol or HTTP route is introduced.
 
-The prototype's local Mach transport and main-process bindings are **not a distribution-ready shim authentication/update mechanism**. Production needs authenticated peer/version validation, safe bundle migration/removal, matching Chromium feature state, supported menu/dialog/accessibility behavior, and coverage across Electron updates. Do not enable these bindings in the production host before that boundary is reviewed.
+The bootstrap announcement is local to macOS and carries only a known app identity and a bounded native channel name. The host validates those values before connecting and queues duplicate launches by identity while its core starts. It does not register another URL scheme, public endpoint or renderer capability. This announcement and the local Mach transport are **not a distribution-ready shim authentication/update mechanism**. Production needs authenticated peer/version validation, safe bundle migration/removal, matching Chromium feature state, supported menu/dialog/accessibility behavior, and coverage across Electron updates. Do not enable these bindings in the production host before that boundary is reviewed.
 
 Ad-hoc signing proves local execution only. It is not Developer ID, a hardened-runtime distribution entitlement design, notarization, or a Gatekeeper test for a downloaded app on another Mac. The host's signature is not inherited by the shim. No signing certificate, commercial distribution, publishing, production installation or existing app-icon migration is part of this prototype.
 

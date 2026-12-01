@@ -9,9 +9,10 @@ const host = resolve("fixture-host.app");
 const hostEntry = resolve("fixture-host.cjs");
 const profile = resolve("fixture-profile");
 const entry = { title: "Acme Notes", bundleId: "org.apx.shim.prototype.notes" };
+const notification = "org.apx.shim.prototype.launch.fixture";
 
 test("the shim is a regular app with its own identity and a shared host reference", () => {
-  const info = bundleInfo(entry, host, hostEntry, profile);
+  const info = bundleInfo(entry, host, hostEntry, profile, notification);
   assert.equal(info.CFBundleName, "Acme Notes");
   assert.equal(info.CFBundleIdentifier, "org.apx.shim.prototype.notes");
   assert.equal(info.CFBundlePackageType, "APPL");
@@ -19,16 +20,23 @@ test("the shim is a regular app with its own identity and a shared host referenc
   assertPath(info.APXHostBundle, host);
   assertPath(info.APXHostProfile, profile);
   assert.equal(info.LSUIElement, undefined);
+  assert.equal(info.APXShimNotification, notification);
 });
 
 test("app names preserve Unicode and punctuation", () => {
-  const info = bundleInfo({ ...entry, title: "Notas rápidas (Acme)" }, host, hostEntry, profile);
+  const info = bundleInfo({ ...entry, title: "Notas rápidas (Acme)" }, host, hostEntry, profile, notification);
   assert.equal(info.CFBundleDisplayName, "Notas rápidas (Acme)");
 });
 
 test("two apps have independent bundle identities but reuse the same host", () => {
-  const notes = bundleInfo(entry, host, hostEntry, profile);
-  const board = bundleInfo({ title: "Acme Board", bundleId: "org.apx.shim.prototype.board" }, host, hostEntry, profile);
+  const notes = bundleInfo(entry, host, hostEntry, profile, notification);
+  const board = bundleInfo(
+    { title: "Acme Board", bundleId: "org.apx.shim.prototype.board" },
+    host,
+    hostEntry,
+    profile,
+    notification,
+  );
   assert.notEqual(notes.CFBundleIdentifier, board.CFBundleIdentifier);
   assert.notEqual(notes.CFBundleName, board.CFBundleName);
   assertPath(notes.APXHostBundle, board.APXHostBundle);
@@ -37,10 +45,11 @@ test("two apps have independent bundle identities but reuse the same host", () =
 
 test("installation rejects path traversal, foreign identities and relative host paths", () => {
   for (const title of ["../APX", "Acme/Notes", "", "Acme\u0000Notes", "APX Shim Host"]) {
-    assert.throws(() => bundleInfo({ ...entry, title }, host, hostEntry, profile));
+    assert.throws(() => bundleInfo({ ...entry, title }, host, hostEntry, profile, notification));
   }
-  assert.throws(() => bundleInfo({ ...entry, bundleId: "org.apx.desktop" }, host, hostEntry, profile));
-  assert.throws(() => bundleInfo(entry, "relative.app", hostEntry, profile));
+  assert.throws(() => bundleInfo({ ...entry, bundleId: "org.apx.desktop" }, host, hostEntry, profile, notification));
+  assert.throws(() => bundleInfo(entry, "relative.app", hostEntry, profile, notification));
+  assert.throws(() => bundleInfo(entry, host, hostEntry, profile, "foreign-notification"));
 });
 
 test("the fork requires the exact source commit rather than the development package version", () => {
