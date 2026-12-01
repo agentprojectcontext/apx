@@ -30,12 +30,17 @@ const roomSaid = (content: unknown) =>
 const llm = scriptedLlm((req, { system, said, afterTool }) => {
   if (system.includes("tool-free consultation")) return say(JSON.stringify({ decision: "reply", text: PUBLIC_ANSWER }));
   if (system.includes(", answering in #")) {
-    if (afterTool) return say(PUBLISH_CONSULT);
+    if (afterTool) {
+      assert.match(String(req.messages.at(-1)?.content), /write only PUBLISH_CONSULT/);
+      return say(PUBLISH_CONSULT);
+    }
     const last = roomSaid(req.messages.at(-1)?.content);
     if (last === PUBLIC_QUESTION) {
       if (!system.includes(AUDIENCE_CONSULT)) return say("I will get back to you in private.\nHANDOFF");
       assert.doesNotMatch(system, /This turn has no tools/);
-      assert.ok(req.tools.some((tool) => tool.function.name === AUDIENCE_CONSULT));
+      const tool = req.tools.find((tool) => tool.function.name === AUDIENCE_CONSULT);
+      assert.ok(tool);
+      assert.doesNotMatch(tool.function.description, /PUBLISH_CONSULT/);
       return callTool("public", AUDIENCE_CONSULT, { kind: "public_answer" });
     }
     if (last.includes("file the report")) return say("On it, you will hear back in private.\n**HANDOFF**");

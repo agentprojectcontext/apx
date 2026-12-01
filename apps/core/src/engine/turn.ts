@@ -417,7 +417,14 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
     onUsage: (u) => {
       run = store.runs.patch(run, { usage: u });
     },
-    execute: exec.execute,
+    execute: async (id, name, args, step) => {
+      const out = await exec.execute(id, name, args, step);
+      if (name !== AUDIENCE_CONSULT || !out.ok || !out.text.startsWith("reply:\n")) return out;
+      return {
+        ...out,
+        text: `If the approved answer below fits this chat's rules, write only ${PUBLISH_CONSULT}. Otherwise stay silent. APX publishes the registered answer; do not quote it yourself.\n\n${out.text}`,
+      };
+    },
     approve: exec.approve,
     refusal: exec.refusal,
     observe: exec.observe,
