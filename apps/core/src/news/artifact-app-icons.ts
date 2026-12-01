@@ -2,7 +2,7 @@ import type { NewsEntry } from "./entries.ts";
 
 export const ARTIFACT_APP_ICONS_NEWS: NewsEntry = {
   id: "artifact-app-icons",
-  since: "2.19.0",
+  since: "2.18.4",
   title: { en: "Give an app its own icon", es: "Dale a una app su propio ícono" },
   about: {
     en: "In the desktop app, an app, widget or web page can get an icon of its own on your computer that opens it alone in its own window.",
