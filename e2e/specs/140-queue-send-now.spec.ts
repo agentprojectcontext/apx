@@ -236,6 +236,8 @@ dispatchTest(
       await expect(sendNow("Queue bravo")).toBeVisible();
       await expect(bolt("Queue charlie")).toBeVisible();
       await page.screenshot({ path: test.info().outputPath("queue-dispatch-mobile.png") });
+      const row = page.locator(".transcript__row").filter({ has: page.getByText("Queue alpha", { exact: true }) });
+      await row.evaluate((node) => node.setAttribute("data-dispatch-probe", "same"));
       await sendNow("Queue bravo").click();
       await expect(page.getByText("Got it: Queue bravo")).toBeVisible();
       const response = page.waitForResponse("**/rpc/runs.dispatch_queued");
@@ -244,6 +246,7 @@ dispatchTest(
       await expect(bubble("Queue bravo")).toHaveCount(1);
       await expect(sendNow("Queue bravo")).toHaveCount(0);
       await expect(page.getByText("Got it: Queue alpha")).toBeVisible();
+      await expect(row).toHaveAttribute("data-dispatch-probe", "same");
       await expect(page.getByText("Got it: Queue charlie")).toBeVisible();
     } finally {
       sendFirst.resolve();
