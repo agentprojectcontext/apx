@@ -180,6 +180,36 @@ test("tool calls stream in fragments and keep provider extras", async () => {
   assert.equal(out.finish, "tool_calls");
 });
 
+test("streamed tool calls with missing indexes are dense and preserve their original order", async () => {
+  const llm = createLlm({
+    providers: () => providers.slice(0, 1),
+    secrets,
+    firstByteMs: 1000,
+    fetchImpl: (async () =>
+      sse([
+        { choices: [{ delta: { tool_calls: [{ index: 3, id: "later", function: { name: "second_tool" } }] } }] },
+        { choices: [{ delta: { tool_calls: [{ index: 1, function: { name: "first_tool", arguments: "{}" } }] } }] },
+        {
+          choices: [
+            { delta: { tool_calls: [{ index: 3, function: { arguments: "{}" } }] }, finish_reason: "tool_calls" },
+          ],
+        },
+      ])) as unknown as typeof fetch,
+  });
+  const out = await llm.complete({
+    models: ["pa"],
+    messages: [],
+    tools: [],
+    signal: new AbortController().signal,
+    onText: () => {},
+  });
+  assert.deepEqual(out.message.tool_calls, [
+    { id: "call_1", type: "function", function: { name: "first_tool", arguments: "{}" } },
+    { id: "later", type: "function", function: { name: "second_tool", arguments: "{}" } },
+  ]);
+  assert.equal(out.finish, "tool_calls");
+});
+
 test("anthropic conversion: leading system, later notes as user text, tool calls and results as blocks", () => {
   const { system, messages } = toAnthropic([
     { role: "system", content: "S" },
