@@ -5,9 +5,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { tempDir } from "../../../core/src/testkit/platform.ts";
 
-test("partial Mach body errors release received send rights and out-of-line memory", {
-  skip: process.platform !== "darwin",
-}, async () => {
+async function checkMachCleanup() {
   await using dir = tempDir("apx-shim-receive-");
   const probe = path.join(dir.path, "probe");
   execFileSync(
@@ -28,4 +26,10 @@ test("partial Mach body errors release received send rights and out-of-line memo
   );
   const result = JSON.parse(execFileSync(probe, ["--cleanup"], { encoding: "utf8", timeout: 10000 }));
   assert.deepEqual(result, { partialReceiveResourcesReleased: true });
-});
+}
+
+if (process.platform === "darwin") {
+  test("partial Mach body errors release received send rights and out-of-line memory", checkMachCleanup);
+} else {
+  process.stdout.write("Mach receive probe: unsupported (requires the macOS kernel and Xcode tools)\n");
+}

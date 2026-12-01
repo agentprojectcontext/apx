@@ -34,9 +34,11 @@ export function plans(shards: number): Record<string, string[]> {
       coverage,
       "node --no-warnings scripts/perf.ts",
     ],
-    // What only a Mac proves when preflight and verify run on Linux (`pnpm remote`): the native pointer helper and the
-    // desktop app's macOS paths (tray, focus, window placement).
-    mac: ["node --test apps/desktop/scripts/native-pointer.test.ts", "pnpm e2e:desktop"],
+    // What only a Mac proves when verify runs on Linux: native helpers and Desktop's macOS window paths.
+    mac: [
+      "node --test apps/desktop/scripts/native-pointer.test.ts apps/desktop/native/app-shim/receive.test.mjs",
+      "pnpm e2e:desktop",
+    ],
   };
 }
 export const PLANS = plans(shards);
