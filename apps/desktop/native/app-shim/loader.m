@@ -25,10 +25,13 @@ int main(int argc, char** argv) {
       ShowUnavailable();
       return EX_CONFIG;
     }
-    NSString* framework = [host stringByAppendingPathComponent:
-        @"Contents/Frameworks/Electron Framework.framework"];
-    NSString* library = [framework stringByAppendingPathComponent:@"Electron Framework"];
-    void* handle = dlopen(library.fileSystemRepresentation, RTLD_NOW | RTLD_LOCAL);
+    NSString* framework =
+        [host stringByAppendingPathComponent:
+                  @"Contents/Frameworks/Electron Framework.framework"];
+    NSString* library =
+        [framework stringByAppendingPathComponent:@"Electron Framework"];
+    void* handle =
+        dlopen(library.fileSystemRepresentation, RTLD_NOW | RTLD_LOCAL);
     if (!handle) {
       fprintf(stderr, "Could not load the APX host: %s\n", dlerror());
       ShowUnavailable();
@@ -36,10 +39,13 @@ int main(int argc, char** argv) {
     }
     ShimEntry entry = (ShimEntry)dlsym(handle, "ElectronAppShimMain");
     if (!entry) {
-      fputs("This APX host does not support app shims. Rebuild the prototype host.\n", stderr);
+      fputs("This APX host does not support app shims. Rebuild the prototype "
+            "host.\n",
+            stderr);
       ShowUnavailable();
       return EX_UNAVAILABLE;
     }
-    return entry(argc, argv, host.fileSystemRepresentation, framework.fileSystemRepresentation);
+    return entry(argc, argv, host.fileSystemRepresentation,
+                 framework.fileSystemRepresentation);
   }
 }

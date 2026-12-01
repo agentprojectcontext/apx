@@ -3,14 +3,17 @@
 
 #include <string>
 
-namespace electron::api { class View; }
+namespace electron::api {
+class View;
+}
 
 namespace electron {
 // Main-process-only prototype API. No renderer receives a transport endpoint.
 bool ConnectAppShim(const std::string& endpoint, const std::string& bundle_id);
-bool AttachAppShimView(const std::string& bundle_id, api::View* view,
+bool AttachAppShimView(const std::string& bundle_id,
+                       api::View* view,
                        const std::string& title);
 void FocusAppShim(const std::string& bundle_id);
 void CloseAppShim(const std::string& bundle_id);
-}
+}  // namespace electron
 #endif

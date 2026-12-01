@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { test } from "node:test";
 import { assertPath } from "../../../core/src/testkit/platform.ts";
 import { bundleInfo } from "./install.mjs";
-import { patchFiles, replaceOnce } from "./prepare-fork.mjs";
+import { patchFiles, replaceOnce, versionForRevision } from "./prepare-fork.mjs";
 
 const host = resolve("fixture-host.app");
 const hostEntry = resolve("fixture-host.cjs");
@@ -41,6 +41,11 @@ test("installation rejects path traversal, foreign identities and relative host 
   }
   assert.throws(() => bundleInfo({ ...entry, bundleId: "org.apx.desktop" }, host, hostEntry, profile));
   assert.throws(() => bundleInfo(entry, "relative.app", hostEntry, profile));
+});
+
+test("the fork requires the exact source commit rather than the development package version", () => {
+  assert.equal(versionForRevision("19c601167d4ae75989938416c18ed81eb21c6020\n"), "44.5.1");
+  assert.throws(() => versionForRevision("0000000000000000000000000000000000000000"), /pinned Electron commit/);
 });
 
 test("fork replacements fail closed on missing or ambiguous upstream context", () => {

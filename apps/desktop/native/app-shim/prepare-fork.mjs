@@ -1,9 +1,18 @@
+import { execFile as execFileCallback } from "node:child_process";
 import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 
+const execFile = promisify(execFileCallback);
+const electronRevision = "19c601167d4ae75989938416c18ed81eb21c6020";
 export const electronVersion = "44.5.1";
 const here = dirname(fileURLToPath(import.meta.url));
+
+export function versionForRevision(revision) {
+  if (revision.trim() !== electronRevision) throw new Error("The checkout is not the pinned Electron commit");
+  return electronVersion;
+}
 
 export function replaceOnce(source, expected, replacement) {
   const index = source.indexOf(expected);
@@ -24,7 +33,7 @@ export function patchFiles(files, version) {
   patched["BUILD.gn"] = replaceOnce(
     files["BUILD.gn"],
     '      "//components/remote_cocoa/browser",',
-    '      "//components/remote_cocoa/browser",\n      "shell/common:app_shim",',
+    '      "//components/remote_cocoa/browser",\n      "//mojo/public/cpp/platform",\n      "shell/common:app_shim",',
   );
   patched["shell/common/BUILD.gn"] += `
 if (is_mac) {
@@ -48,14 +57,16 @@ if (is_mac) {
   return patched;
 }
 
-export async function prepareFork(root) {
+export async function prepareFork(root, { checkOnly = false } = {}) {
   const source = join(root, "src/electron");
-  const { version } = JSON.parse(await readFile(join(source, "package.json"), "utf8"));
+  const { stdout: revision } = await execFile("git", ["rev-parse", "HEAD"], { cwd: source });
+  const version = versionForRevision(revision);
   const paths = ["BUILD.gn", "filenames.gni", "shell/common/BUILD.gn", "shell/browser/api/electron_api_app.cc"];
   const original = Object.fromEntries(
     await Promise.all(paths.map(async (path) => [path, await readFile(join(source, path), "utf8")])),
   );
   const patched = patchFiles(original, version);
+  if (checkOnly) return;
   // Validate every replacement before touching any checkout file.
   for (const path of paths) await writeFile(join(source, path), patched[path]);
   for (const file of ["app_shim_host.h", "app_shim_host.mm", "app_shim_main.mm"]) {
@@ -66,5 +77,5 @@ export async function prepareFork(root) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!process.argv[2]) throw new Error("Usage: node prepare-fork.mjs <gclient-root>");
-  await prepareFork(process.argv[2]);
+  await prepareFork(process.argv[2], { checkOnly: process.argv.includes("--check") });
 }

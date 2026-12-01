@@ -12,6 +12,7 @@ The Electron version is pinned to **44.5.1** (the desktop dependency on this bra
 - `loader.m`: small executable in each installed `.app`; dynamically loads the single host framework.
 - `prepare-fork.mjs`: version-checked changes to the fork build and main-process bindings. Refuses changed or ambiguous patch contexts.
 - `host.cjs`: isolated test host; no panel window, existing sandboxed panel preload, exact known artifact IDs only.
+- `core-runtime.cjs`: starts the isolated core when it is stopped, verifies its home identity before use, and cleans up a child whose startup fails. Never falls back to an installed core.
 - `install.mjs`: creates a separate host and two ad-hoc-signed bundles in a **new** destination; refuses a stock Electron and existing destinations.
 - `fixtures/`: two APX Kit apps with independent persistent state, served by the isolated core.
 
@@ -28,7 +29,7 @@ gclient sync --revision src/electron@v44.5.1 --revision src@2c592105bbcd9490a989
 node apps/desktop/native/app-shim/prepare-fork.mjs "$BUILD_ROOT"
 
 cd "$BUILD_ROOT/src"
-gn gen out/AppShim --args='import("//electron/build/args/release.gn") is_official_build=false is_component_build=false symbol_level=0 blink_symbol_level=0 v8_symbol_level=0 use_remoteexec=false'
+gn gen out/AppShim --args='import("//electron/build/args/release.gn") is_official_build=false is_debug=false is_component_build=false symbol_level=0 blink_symbol_level=0 v8_symbol_level=0 use_remoteexec=false use_thin_lto=false chrome_pgo_phase=0 v8_builtins_profiling_log_file=""'
 autoninja -C out/AppShim electron -j 4
 ```
 
@@ -36,7 +37,7 @@ Do not re-run `gclient sync` over patched sources without accounting for its ups
 
 ## Isolated verification
 
-Start an independent core with its own `APX_HOME`, token and unused loopback port. Verify its `code_sha` using the CLI against that port. Build this worktree's panel and sandboxed preload. Push the fixture HTML through `apx artifacts push ... --app` against **that core only**, then obtain their IDs through `artifacts list --json`.
+Start an independent core with its own `APX_HOME`, token and unused loopback port. Verify its `code_sha` using the CLI against that port. Build this worktree's panel and sandboxed preload. Push the fixture HTML through `apx artifacts push ... --app` against **that core only**, then obtain their IDs through `artifacts list --json`. Stop that test core cleanly before copying its home as the installation seed. Do not copy a running SQLite home.
 
 Create a private JSON configuration outside version control containing:
 
@@ -46,7 +47,13 @@ Create a private JSON configuration outside version control containing:
 - `profile`: a new direct child of `scratch` for the Electron profile, never an existing desktop profile.
 - `log`: a private absolute JSONL log path inside `scratch`.
 - `origin`: the isolated core's `http://127.0.0.1:PORT` origin.
-- `token`: that isolated core's token, not an active installation's token.
+- `token`: a private token for the isolated core, not an active installation's token. The cold-start child receives it through its environment.
+- `coreEntry`: the absolute path to this worktree's `apps/core/src/main.ts`.
+- `webDist`: the absolute path to this worktree's built `apps/web/dist`.
+- `seedCoreHome`: the stopped isolated fixture core's home, copied into the new installation.
+- `coreHome`: a new child path inside `scratch`, used only by the prototype's core.
+- `seedCoreHomeId`: the identity from the stopped seed's `home-id` file, checked before copying. The installer assigns a fresh identity to the copied home and stores it as `coreHomeId` in the private runtime configuration; a running core with any other identity is refused.
+- `coreLog`: a private log path inside `scratch`.
 - `preload`: absolute path to this branch's built `panel-preload.cjs`.
 - `apps`: two entries with `title`, `artifact`, `icon` (`notes` or `board`) and a unique `bundleId` in `org.apx.shim.prototype.*`.
 
@@ -55,7 +62,7 @@ node apps/desktop/native/app-shim/install.mjs "$PRIVATE_CONFIG"
 node --test apps/desktop/native/app-shim/prototype.test.mjs
 ```
 
-Open the installed app bundles from Applications, not the host. Begin with the **isolated test host** stopped. Do not terminate or restart the owner's running APX. Verify Finder, Dock, app switcher and menu identity; both apps alive at once; text input, clicks, resizing, focus and reopening; quitting one without quitting the other; persistent state after reopening; a single browser/GPU host; and failure when the host/framework is missing. Record process IDs and memory measurements rather than estimating RAM from the architecture.
+Open the installed app bundles from Applications, not the host. Begin with **both the isolated test host and its core stopped**. The shim starts the host, and the host starts that exact core home when needed. Do not terminate or restart the owner's running APX. Verify Finder, Dock, app switcher and menu identity; both apps alive at once; text input, clicks, resizing, focus and reopening; quitting one without quitting the other; persistent state after reopening; a single browser/GPU host; and failure when the host/framework is missing. Record process IDs and memory measurements rather than estimating RAM from the architecture.
 
 ## Security and distribution boundaries
 

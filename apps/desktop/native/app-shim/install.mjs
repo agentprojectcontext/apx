@@ -1,9 +1,11 @@
 import { execFile as execFileCallback } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { access, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { isInside, samePath } from "../../../core/src/paths.ts";
+import { validateOrigin } from "./core-runtime.cjs";
 
 const execFile = promisify(execFileCallback);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -45,13 +47,28 @@ async function plist(path, value) {
 
 export async function install(config) {
   if (process.platform !== "darwin") throw new Error("The shim prototype requires macOS");
-  for (const name of ["electron", "destination", "scratch", "preload", "profile", "log"]) {
+  for (const name of [
+    "electron",
+    "destination",
+    "scratch",
+    "preload",
+    "profile",
+    "log",
+    "coreEntry",
+    "coreHome",
+    "seedCoreHome",
+    "coreLog",
+    "webDist",
+  ]) {
     if (!isAbsolute(config[name] || "")) throw new Error(`Expected an absolute ${name} path`);
   }
   if (
     !isInside(config.scratch, config.log) ||
     !isInside(config.scratch, config.profile) ||
-    samePath(config.scratch, config.profile)
+    samePath(config.scratch, config.profile) ||
+    !isInside(config.scratch, config.coreHome) ||
+    samePath(config.scratch, config.coreHome) ||
+    !isInside(config.scratch, config.coreLog)
   ) {
     throw new Error("The test log and a fresh profile must stay inside the private scratch folder");
   }
@@ -64,14 +81,19 @@ export async function install(config) {
   ) {
     throw new Error("Expected known artifacts with notes or board icons");
   }
-  const origin = new URL(config.origin);
-  if (origin.protocol !== "http:" || origin.hostname !== "127.0.0.1") {
-    throw new Error("The prototype only connects to an isolated loopback core");
+  validateOrigin(config.origin);
+  if (typeof config.token !== "string" || config.token.length < 32 || /\s/.test(config.token)) {
+    throw new Error("The isolated core requires a private token");
   }
   const framework = join(config.electron, "Contents/Frameworks/Electron Framework.framework/Electron Framework");
   const { stdout } = await execFile("nm", ["-gU", framework], { maxBuffer: 16 * 1024 * 1024 });
   if (!stdout.includes("_ElectronAppShimMain")) throw new Error("The selected Electron has no app-shim entry point");
   await access(config.preload);
+  await access(config.coreEntry);
+  await access(config.webDist);
+  const seedHomeId = (await readFile(join(config.seedCoreHome, "home-id"), "utf8")).trim();
+  if (!seedHomeId || seedHomeId !== config.seedCoreHomeId) throw new Error("The seed core identity does not match");
+  const runtimeConfig = { ...config, coreHomeId: randomUUID() };
   const host = join(config.destination, "APX Shim Host.app");
   const hostEntry = join(config.scratch, "host.cjs");
   for (const entry of config.apps) bundleInfo(entry, host, hostEntry, config.profile);
@@ -85,6 +107,8 @@ export async function install(config) {
   await mkdir(config.destination, { recursive: false });
   await mkdir(config.scratch, { recursive: false, mode: 0o700 });
   await mkdir(config.profile, { recursive: false, mode: 0o700 });
+  await cp(config.seedCoreHome, config.coreHome, { recursive: true, errorOnExist: true, force: false });
+  await writeFile(join(config.coreHome, "home-id"), `${runtimeConfig.coreHomeId}\n`, { mode: 0o600 });
   await execFile("clang", [
     "-fobjc-arc",
     "-fmodules",
@@ -106,9 +130,12 @@ export async function install(config) {
     CFBundleIdentifier: "org.apx.shim.prototype.host",
     CFBundleName: "APX Shim Host",
     CFBundleDisplayName: "APX Shim Host",
+    LSUIElement: true,
   });
   await cp(join(here, "host.cjs"), hostEntry);
-  await writeFile(join(config.scratch, "prototype.json"), JSON.stringify(config), { mode: 0o600 });
+  await cp(join(here, "core-runtime.cjs"), join(config.scratch, "core-runtime.cjs"));
+  await cp(join(here, "host-policy.cjs"), join(config.scratch, "host-policy.cjs"));
+  await writeFile(join(config.scratch, "prototype.json"), JSON.stringify(runtimeConfig), { mode: 0o600 });
   await execFile("codesign", ["--force", "--deep", "--sign", "-", "--preserve-metadata=entitlements", host]);
   const installed = [];
   for (const entry of config.apps) {

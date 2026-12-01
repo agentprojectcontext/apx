@@ -2,18 +2,21 @@
 const { app, ipcMain, session, WebContentsView } = require("electron");
 const { readFileSync, appendFileSync } = require("node:fs");
 const { join } = require("node:path");
+const { ensureCore } = require("./core-runtime.cjs");
+const { trustedPanel, parseLaunch } = require("./host-policy.cjs");
+let hostReady = false;
+const pendingLaunches = [process.argv];
 const config = JSON.parse(readFileSync(join(__dirname, "prototype.json"), "utf8"));
 const pages = new Map();
 const log = (event, data = {}) =>
   appendFileSync(config.log, `${JSON.stringify({ event, pid: process.pid, at: new Date().toISOString(), ...data })}\n`);
-const argument = (args, name) => args.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", (_event, args) => {
-    if (app.isReady()) connect(args);
-    else app.once("ready", () => connect(args));
+    if (hostReady) connect(args);
+    else pendingLaunches.push(args);
   });
   app.on("window-all-closed", () => {});
   app.on("app-shim-window-closed", (_event, id) =>
@@ -37,19 +40,13 @@ if (!app.requestSingleInstanceLock()) {
   });
   app
     .whenReady()
-    .then(() => {
+    .then(async () => {
       if (typeof app.connectAppShim !== "function") throw new Error("A patched Electron host is required");
       app.dock.hide();
       session.defaultSession.setPermissionRequestHandler((_page, _permission, respond) => respond(false));
       session.defaultSession.setPermissionCheckHandler(() => false);
       session.defaultSession.on("will-download", (event) => event.preventDefault());
-      const trusted = (event) =>
-        [...pages.values()].some(
-          (page) =>
-            event.sender === page.webContents &&
-            event.senderFrame === page.webContents.mainFrame &&
-            new URL(event.senderFrame.url).origin === new URL(config.origin).origin,
-        );
+      const trusted = (event) => trustedPanel(event, pages, config.origin);
       ipcMain.on("desktop:core-token", (event) => {
         event.returnValue = trusted(event) ? config.token : undefined;
       });
@@ -60,7 +57,10 @@ if (!app.requestSingleInstanceLock()) {
         event.returnValue = false;
       });
       log("ready", { electron: process.versions.electron, chromium: process.versions.chrome });
-      connect(process.argv);
+      const core = await ensureCore(config);
+      log("core-ready", { codeSha: core.code_sha, started: core.started, pid: core.pid });
+      hostReady = true;
+      for (const args of pendingLaunches.splice(0)) connect(args);
     })
     .catch((error) => {
       log("error", { message: error.message });
@@ -69,13 +69,12 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 function connect(args) {
-  const id = argument(args, "--app-shim-id");
-  const channel = argument(args, "--app-shim-channel");
-  const entry = config.apps.find((entry) => entry.bundleId === id);
-  if (!entry || !channel || !/^[a-zA-Z0-9.-]{1,200}$/.test(channel)) {
-    log("rejected", { id });
+  const launch = parseLaunch(args, config.apps);
+  if (!launch) {
+    log("rejected");
     return;
   }
+  const { id, channel, entry } = launch;
   if (pages.has(id)) {
     app.focusAppShim(id);
     return;
