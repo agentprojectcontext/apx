@@ -156,15 +156,18 @@ export function createUv(deps: {
   const now = () => systemUv() ?? managed();
   const probes = new Map<string, { identity: string; compatible: Promise<boolean> }>();
 
-  async function acceptsLockedInstall(bin: string): Promise<boolean> {
-    let identity: string;
+  function programIdentity(bin: string): string | undefined {
     try {
       const stat = fs.statSync(bin);
-      if (!stat.isFile()) return false;
-      identity = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+      if (stat.isFile()) return `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
     } catch {
-      return false;
+      return undefined;
     }
+  }
+
+  async function acceptsLockedInstall(bin: string): Promise<boolean> {
+    const identity = programIdentity(bin);
+    if (!identity) return false;
     const previous = probes.get(bin);
     if (previous?.identity === identity) return previous.compatible;
     // uv parses these arguments before showing help, without installing anything.
@@ -204,6 +207,9 @@ export function createUv(deps: {
     const part = `${file}.part`;
     fs.writeFileSync(part, program, { mode: 0o755 });
     fs.renameSync(part, file);
+    // The verified release already supports the locked CLI; a first launch can outlast the help probe.
+    const identity = programIdentity(file);
+    if (identity) probes.set(file, { identity, compatible: Promise.resolve(true) });
     deps.log.info({ system }, "uv ready");
     return file;
   }

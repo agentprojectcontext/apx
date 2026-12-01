@@ -173,6 +173,7 @@ test("locked installs skip an unusable host and replace an outdated cached uv wi
       const build = fs.readFileSync(bin, "utf8");
       if (build === "unusable") throw new Error("cannot execute binary");
       if (build === "old" && args.includes("--no-bin")) throw new Error("unsupported flag");
+      if (build === "published") throw new Error("first launch exceeded the short help timeout");
       return `Usage: uv ${args[0]} [OPTIONS]`;
     },
   });

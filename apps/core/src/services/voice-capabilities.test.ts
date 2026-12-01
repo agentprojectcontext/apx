@@ -152,7 +152,7 @@ for (const backend of ["cpu", "cpu-full", "mlx", "services"] as const) {
     assert.equal(packages.length, expected.length * (cpu ? 3 : 2));
     assert.ok(provisioners.every((bin) => samePath(bin, old ? ownUv : hostUv)));
     assert.equal(downloads, old ? 1 : 0);
-    assert.equal(probes, old ? 4 : cpu ? 3 : 0);
+    assert.equal(probes, old ? 1 : cpu ? 3 : 0);
     assert.equal(fs.readFileSync(hostUv, "utf8"), old ? "old uv" : "compatible uv");
   });
 }
