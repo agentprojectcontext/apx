@@ -54,6 +54,22 @@ if (is_mac) {
     '      .SetMethod("isActive", base::BindRepeating(&Browser::IsActive, browser))',
     '      .SetMethod("connectAppShim", &electron::ConnectAppShim)\n      .SetMethod("listenAppShimLaunches", &electron::ListenAppShimLaunches)\n      .SetMethod("attachAppShimView", &electron::AttachAppShimView)\n      .SetMethod("focusAppShim", &electron::FocusAppShim)\n      .SetMethod("closeAppShim", &electron::CloseAppShim)\n      .SetMethod("isActive", base::BindRepeating(&Browser::IsActive, browser))',
   );
+  const keyboard = "shell/browser/api/electron_api_web_contents_mac.mm";
+  patched[keyboard] = replaceOnce(
+    files[keyboard],
+    '#include "ui/events/keycodes/keyboard_codes.h"',
+    '#include "ui/events/keycodes/keyboard_codes.h"\n#include "ui/gfx/native_ui_types.h"\n#include "ui/views/cocoa/native_widget_mac_ns_window_host.h"',
+  );
+  patched[keyboard] = replaceOnce(
+    patched[keyboard],
+    "  NSEvent* ns_event = event.os_event.Get();",
+    `  NSEvent* ns_event = event.os_event.Get();
+  // Remote app shortcuts belong to the shim's menu, not the host's.
+  auto* shim_window = views::NativeWidgetMacNSWindowHost::GetFromNativeWindow(
+      gfx::NativeWindow(ns_event.window));
+  if (shim_window && shim_window->application_host())
+    return shim_window->RedispatchKeyEvent(ns_event);`,
+  );
   return patched;
 }
 
@@ -61,7 +77,13 @@ export async function prepareFork(root, { checkOnly = false } = {}) {
   const source = join(root, "src/electron");
   const { stdout: revision } = await execFile("git", ["rev-parse", "HEAD"], { cwd: source });
   const version = versionForRevision(revision);
-  const paths = ["BUILD.gn", "filenames.gni", "shell/common/BUILD.gn", "shell/browser/api/electron_api_app.cc"];
+  const paths = [
+    "BUILD.gn",
+    "filenames.gni",
+    "shell/common/BUILD.gn",
+    "shell/browser/api/electron_api_app.cc",
+    "shell/browser/api/electron_api_web_contents_mac.mm",
+  ];
   const original = Object.fromEntries(
     await Promise.all(paths.map(async (path) => [path, await readFile(join(source, path), "utf8")])),
   );

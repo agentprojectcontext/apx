@@ -58,6 +58,35 @@ test("the fork requires the exact source commit rather than the development pack
   assert.throws(() => versionForRevision("0000000000000000000000000000000000000000"), /pinned Electron commit/);
 });
 
+test("the fork routes remote-window shortcuts before the shared host menu", () => {
+  const keyboard = "shell/browser/api/electron_api_web_contents_mac.mm";
+  const original = {
+    "filenames.gni": '    "shell/browser/native_window_mac.mm",',
+    "BUILD.gn": '      "//components/remote_cocoa/browser",',
+    "shell/common/BUILD.gn": "",
+    "shell/browser/api/electron_api_app.cc":
+      '#include "shell/browser/api/electron_api_app.h"\n      .SetMethod("isActive", base::BindRepeating(&Browser::IsActive, browser))',
+    [keyboard]:
+      '#include "ui/events/keycodes/keyboard_codes.h"\n  NSEvent* ns_event = event.os_event.Get();\n  if ([[NSApp mainMenu] performKeyEquivalent:ns_event])\n    return true;',
+  };
+  const patched = patchFiles(original, "44.5.1");
+  assert.equal(
+    patched[keyboard],
+    `#include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/gfx/native_ui_types.h"
+#include "ui/views/cocoa/native_widget_mac_ns_window_host.h"
+  NSEvent* ns_event = event.os_event.Get();
+  // Remote app shortcuts belong to the shim's menu, not the host's.
+  auto* shim_window = views::NativeWidgetMacNSWindowHost::GetFromNativeWindow(
+      gfx::NativeWindow(ns_event.window));
+  if (shim_window && shim_window->application_host())
+    return shim_window->RedispatchKeyEvent(ns_event);
+  if ([[NSApp mainMenu] performKeyEquivalent:ns_event])
+    return true;`,
+  );
+  assert.notEqual(patched[keyboard], original[keyboard]);
+});
+
 test("fork replacements fail closed on missing or ambiguous upstream context", () => {
   assert.equal(replaceOnce("before target after", "target", "patch"), "before patch after");
   assert.throws(() => replaceOnce("before after", "target", "patch"));

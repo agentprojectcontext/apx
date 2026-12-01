@@ -3,6 +3,7 @@ const { app, ipcMain, session, WebContentsView } = require("electron");
 const { readFileSync, appendFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { ensureCore } = require("./core-runtime.cjs");
+const { closePage, closeAllPages } = require("./host-lifecycle.cjs");
 const { trustedPanel, parseLaunch, samePanelDocument } = require("./host-policy.cjs");
 let hostReady = false;
 const pendingLaunches = new Map();
@@ -20,26 +21,18 @@ if (!app.requestSingleInstanceLock()) {
     queueLaunch([`--app-shim-id=${id}`, `--app-shim-channel=${channel}`]),
   );
   app.listenAppShimLaunches(config.notificationName);
+  app.on("before-quit", () => closeAllPages(pages, (id) => app.closeAppShim(id)));
   app.on("will-quit", () => app.listenAppShimLaunches(""));
   app.on("window-all-closed", () => {});
   app.on("app-shim-window-closed", (_event, id) =>
     setImmediate(() => {
-      app.closeAppShim(id);
-      const page = pages.get(id);
-      pages.delete(id);
-      if (page && !page.webContents.isDestroyed()) page.webContents.close();
+      closePage(id, pages, (appId) => app.closeAppShim(appId));
       log("closed", { id, remaining: pages.size });
     }),
   );
   app.on("app-shim-disconnected", (_event, id) => {
-    const page = pages.get(id);
-    if (page) {
-      pages.delete(id);
-      setImmediate(() => {
-        if (!page.webContents.isDestroyed()) page.webContents.close();
-        log("disconnected", { id, remaining: pages.size });
-      });
-    }
+    closePage(id, pages, undefined, setImmediate);
+    log("disconnected", { id, remaining: pages.size });
   });
   app
     .whenReady()

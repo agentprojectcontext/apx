@@ -157,6 +157,7 @@ export async function install(config) {
   await cp(join(here, "host.cjs"), hostEntry);
   await cp(join(here, "core-runtime.cjs"), join(config.scratch, "core-runtime.cjs"));
   await cp(join(here, "host-policy.cjs"), join(config.scratch, "host-policy.cjs"));
+  await cp(join(here, "host-lifecycle.cjs"), join(config.scratch, "host-lifecycle.cjs"));
   await writeFile(join(config.scratch, "prototype.json"), JSON.stringify(runtimeConfig), { mode: 0o600 });
   await execFile("codesign", ["--force", "--deep", "--sign", "-", "--preserve-metadata=entitlements", host]);
   const installed = [];
