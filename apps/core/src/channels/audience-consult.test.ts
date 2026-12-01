@@ -5,6 +5,8 @@ import { callTool, say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import { manualTimers, waitFor } from "../testkit/platform.ts";
 import { discordAdapter } from "./discord.ts";
 import { fakeDiscord } from "./fake-discord.test-support.ts";
+import { fakeWhatsApp } from "./fake-whatsapp.test-support.ts";
+import { whatsappAdapter } from "./whatsapp.ts";
 
 const TOKEN = "MTIzNDU2.fake.discord-token";
 const PERSON = { id: "555", name: "Visitor" };
@@ -182,5 +184,70 @@ test("a contact's Discord DM inherits the account and an explicit denial removes
   assert.deepEqual(
     dc.messagesTo(dm).map((m) => m.body.content),
     [ANSWER, "No consultation offered."],
+  );
+});
+
+test("a WhatsApp group on the owner's line cannot consult until it can speak", async (t) => {
+  const wa = fakeWhatsApp();
+  const group = "120363000000000001@g.us";
+  const who = { phone: "5491100000002@s.whatsapp.net", name: PERSON.name };
+  wa.joinGroup(group, "Acme help");
+  const timers = manualTimers();
+  const llm = scriptedLlm((req, { system, afterTool }) => {
+    if (system.includes("tool-free consultation")) return say(JSON.stringify({ decision: "reply", text: ANSWER }));
+    if (afterTool) return say(PUBLISH_CONSULT);
+    return req.tools.some((tool) => tool.function.name === AUDIENCE_CONSULT)
+      ? callTool("consult", AUDIENCE_CONSULT, { kind: "public_answer" })
+      : say("No consultation offered.");
+  });
+  const env = await startCore({
+    llm,
+    aux: true,
+    roomBurstMs: BURST,
+    roomTimers: timers,
+    channelAdapters: {
+      whatsapp: (c) =>
+        whatsappAdapter({
+          dir: `${env.home}/wa`,
+          selfOwner: c.self_owner === true,
+          rooms: [group],
+          lib: async () => wa.lib,
+        }),
+    },
+  });
+  t.after(async () => {
+    await env.core.close();
+    await env.cleanup();
+  });
+  const get = async () => (await env.client.call("channels.list", {})).channels[0];
+  const set = (as_owner: boolean) =>
+    env.client.call("channels.set", {
+      id: "wa",
+      channel: {
+        type: "whatsapp",
+        agent_id: "superagent",
+        self_owner: true,
+        audience_consult: true,
+        rooms: { as_owner, rooms: [{ id: group, name: "Acme help", mode: "always" }] },
+      },
+    });
+  await set(false);
+  await waitFor(async () => Boolean((await get())?.qr), "QR for fixture");
+  wa.scan();
+  await waitFor(async () => (await get())?.status === "running", "WhatsApp linked");
+  wa.message(who, "What is a map?", { group });
+  const thread = await waitFor(() => env.core.store.threads.byConversation("wa", group), "read-only group retained");
+  assert.equal(env.core.store.runs.latestId(thread.id), undefined);
+  assert.equal(wa.sent.filter((s) => s.jid === group).length, 0);
+  await set(true);
+  await waitFor(async () => (await get())?.status === "running", "WhatsApp ready again");
+  const armed = timers.armed();
+  wa.message(who, "What would you use for lookup?", { group });
+  await waitFor(() => timers.armed() > armed, "group burst armed");
+  timers.tick(BURST);
+  await waitFor(() => wa.sent.some((s) => s.jid === group && s.content.text === ANSWER), "approved WhatsApp answer");
+  assert.deepEqual(
+    wa.sent.filter((s) => s.jid === group).map((s) => s.content.text),
+    [ANSWER],
   );
 });
