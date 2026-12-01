@@ -231,6 +231,7 @@ dispatchTest(
       await expect(sendNow("Queue bravo")).toBeEnabled();
       await bolt("Queue alpha").click();
       await expect(sendNow("Queue alpha")).toBeEnabled();
+      await bubble("Queue alpha").evaluate((node) => node.setAttribute("data-dispatch-probe", "same"));
       await page.screenshot({ path: test.info().outputPath("queue-dispatch-desktop.png") });
       await page.setViewportSize({ width: 390, height: 800 });
       await expect(sendNow("Queue bravo")).toBeVisible();
@@ -244,6 +245,7 @@ dispatchTest(
       await expect(bubble("Queue bravo")).toHaveCount(1);
       await expect(sendNow("Queue bravo")).toHaveCount(0);
       await expect(page.getByText("Got it: Queue alpha")).toBeVisible();
+      await expect(bubble("Queue alpha")).toHaveAttribute("data-dispatch-probe", "same");
       await expect(page.getByText("Got it: Queue charlie")).toBeVisible();
     } finally {
       sendFirst.resolve();

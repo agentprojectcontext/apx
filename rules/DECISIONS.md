@@ -3561,7 +3561,8 @@ memory and files; projects; agents' computers; browser; local models; logs; cach
 *Amendment (2.19):* Enter no longer steers or interrupts in the panel and mobile app. `threads.send` in `send`
 mode gives a waiting message a turn of its own, visible in the chat (`waiting.place: "chat"`). The tray bolt uses
 `runs.dispatch_queued`: it moves the existing message and run ahead of the remaining tray, in click order, without
-stopping the active turn. Its final position and waiting state are published together. Only **Send now** in the chat
+stopping the active turn. Position and waiting state are published together, with the same message id. On turn start
+it moves below the previous answer so rewind still follows execution order. Only **Send now** in the chat
 interrupts for that message. The explicit `steer` and `interrupt` protocol modes retain their previous behavior;
 this supersedes the Enter behavior below and in D-189 and D-196, not their harness behavior.
 

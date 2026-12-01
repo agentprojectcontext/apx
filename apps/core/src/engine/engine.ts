@@ -425,10 +425,9 @@ export function createEngine(deps: {
       deps.afterRun?.(done);
       return;
     }
-    // Before any await: from here its message is no longer in line, and edits to it are refused.
+    // Rewind follows execution order. Reposition and clear waiting in one event without removing the bubble.
     const asked = askedIn(run);
-    const waiting = asked ? store.messages.get(asked)?.waiting : undefined;
-    if (asked && waiting) store.messages.setWaiting(asked, undefined, waiting.place !== "chat");
+    if (asked && store.messages.get(asked)?.waiting) store.messages.setWaiting(asked, undefined, true);
     const ac = new AbortController();
     // A restart re-runs queued work with a fresh deadline: the clock starts when the run can actually work.
     const limit = runLimit(deps.store, run.thread_id, run.trigger, deps);
@@ -553,11 +552,7 @@ export function createEngine(deps: {
         ...(steered.get(into.id) ?? []),
         { text: queued.input?.text ?? "", message_id: messageId, task_assignment },
       ]);
-      store.messages.setWaiting(
-        messageId,
-        { until: "step", ...(task_assignment ? { task_assignment } : {}) },
-        message.waiting?.place !== "chat",
-      );
+      store.messages.setWaiting(messageId, { until: "step", ...(task_assignment ? { task_assignment } : {}) }, true);
     });
     running[1].cut.abort();
     return { now: true };
