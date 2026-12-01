@@ -129,7 +129,8 @@ export const enChannels = {
   "ch.reaction.them": "Their reaction",
   "ch.research": "Search the web",
   "ch.audienceConsult": "Ask the super-agent",
-  "ch.audienceConsultHint": "Get a second opinion on general questions without sharing your private chats or files.",
+  "ch.audienceConsultHint":
+    "If allowed, the bot can ask your super-agent before replying in rooms or to contacts. It doesn’t share your private chats or files.",
   "ch.consult.default": "Only where allowed",
   "ch.consult.inherit": "Follow the account",
   "ch.consult.allow": "Allow",
