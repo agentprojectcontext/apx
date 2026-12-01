@@ -4,6 +4,7 @@ import { publicRun } from "../domain/runs.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
 import type { Engine } from "../engine/engine.ts";
+import { dispatchQueued } from "../engine/waiting.ts";
 import { notFound, unauthorized } from "../errors.ts";
 import type { createPublicationService } from "../public-artifacts/service.ts";
 import type { Handlers } from "./router.ts";
@@ -42,6 +43,7 @@ export function runHandlers(
       return { messages: engine.reorderQueued(thread, runs) };
     },
     "runs.send_now": ({ message }) => engine.sendNow(message),
+    "runs.dispatch_queued": ({ message }) => ({ message: dispatchQueued(store, message) }),
     "runs.unsend": ({ message }) => {
       engine.unsend(message);
       return { removed: true as const };

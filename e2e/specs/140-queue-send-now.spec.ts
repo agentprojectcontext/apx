@@ -1,5 +1,5 @@
 // Writing while the agent works (DECISIONS.md#d-186): Ctrl/⌘+Enter puts a message in line, above the composer, where
-// it is edited, dragged or moved with the keyboard, and removed before its turn; Enter sends it into the running turn, and "Send now" stops the step it is on so the
+// it is edited, dragged or moved with the keyboard, and removed before its turn; Enter sends it into the chat, and "Send now" stops the step it is on so the
 // agent reads it at once. What is in line then runs in its order, each above its answer.
 import { expect, open, rpc, test } from "./kit.ts";
 
@@ -57,7 +57,7 @@ test("messages in line are edited, moved and removed, and Send now has the agent
   await scratched.getByRole("button", { name: "Quitar" }).click();
   await expect(scratched).toHaveCount(0);
 
-  // Sent with Enter: it waits for the next step, with "Send now" in sight.
+  // Sent with Enter: it waits for the turn to finish, with "Send now" in sight.
   await box.fill("use metric units");
   await page.keyboard.press("Enter");
   const sent = page.locator(".apx-msg", { hasText: "use metric units" });
@@ -66,7 +66,7 @@ test("messages in line are edited, moved and removed, and Send now has the agent
   await expect(sent.getByText("En espera")).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("queue-desktop.png") });
   await page.setViewportSize({ width: 375, height: 760 });
-  await expect(queued.first().getByRole("button", { name: "Enviar ahora" })).toBeVisible();
+  await expect(queued.first().getByRole("button", { name: "Enviar", exact: true })).toBeVisible();
   await expect(now).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("queue-mobile.png") });
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -172,3 +172,82 @@ for (const width of [1280, 375]) {
     await expect(rows.nth(2)).toContainText("second queued");
   });
 }
+
+const dispatchTest = test.extend({
+  expectedConsoleErrors: [
+    {
+      path: "/rpc/runs.dispatch_queued",
+      text: "Failed to load resource: the server responded with a status of 409 (Conflict)",
+    },
+  ],
+});
+
+dispatchTest(
+  "the queue bolt moves immediately, withstands a late acknowledgment, and can be retried after failure",
+  async ({ page }) => {
+    await rpc("setup.finish", {});
+    const chat = await rpc<{ id: string }>("threads.create", { kind: "loose", agent_id: "scout", title: "Dispatch" });
+    await open(page, `#thread=${chat.id}`);
+    const box = page.getByRole("textbox", { name: /Escribile/ });
+    await box.fill("work for a long while");
+    await box.press("Enter");
+    await expect(page.locator(".turn__tools")).toContainText("Trabajando · paso 1");
+    for (const words of ["Queue alpha", "Queue bravo", "Queue charlie"]) {
+      await box.fill(words);
+      await box.press("ControlOrMeta+Enter");
+    }
+    const queue = page.getByRole("region", { name: "En cola para cuando Scout termine" });
+    await expect(queue.locator(".queue__row")).toHaveCount(3);
+    const bolt = (text: string) =>
+      queue.locator(".queue__row", { hasText: text }).getByRole("button", { name: "Enviar", exact: true });
+    const bubble = (text: string) =>
+      page.locator(".transcript .apx-msg", { hasText: text }).filter({ has: page.getByText(text, { exact: true }) });
+    const sendNow = (text: string) => bubble(text).getByRole("button", { name: "Enviar ahora", exact: true });
+    const sendFirst = Promise.withResolvers<void>();
+    const lateAck = Promise.withResolvers<void>();
+    let calls = 0;
+    await page.route("**/rpc/runs.dispatch_queued", async (route) => {
+      const call = ++calls;
+      if (call === 2) {
+        await route.fulfill({ status: 409, json: { ok: false, error: { code: "conflict", message: "Try again" } } });
+        return;
+      }
+      if (call === 1) await sendFirst.promise;
+      const response = await route.fetch();
+      if (call === 1) await lateAck.promise;
+      await route.fulfill({ response });
+    });
+    try {
+      await bolt("Queue bravo").click();
+      await expect(bubble("Queue bravo")).toHaveCount(1);
+      await expect(sendNow("Queue bravo")).toBeDisabled();
+      await expect(bolt("Queue bravo")).toHaveCount(0);
+      await bolt("Queue alpha").click();
+      await expect(bolt("Queue alpha")).toBeVisible();
+      await expect(bubble("Queue alpha")).toHaveCount(0);
+      await expect(bolt("Queue charlie")).toBeVisible();
+      await expect(page.locator(".turn__tools")).toContainText("Trabajando · paso 1");
+      sendFirst.resolve();
+      await expect(sendNow("Queue bravo")).toBeEnabled();
+      await bolt("Queue alpha").click();
+      await expect(sendNow("Queue alpha")).toBeEnabled();
+      await page.screenshot({ path: test.info().outputPath("queue-dispatch-desktop.png") });
+      await page.setViewportSize({ width: 390, height: 800 });
+      await expect(sendNow("Queue bravo")).toBeVisible();
+      await expect(bolt("Queue charlie")).toBeVisible();
+      await page.screenshot({ path: test.info().outputPath("queue-dispatch-mobile.png") });
+      await sendNow("Queue bravo").click();
+      await expect(page.getByText("Got it: Queue bravo")).toBeVisible();
+      const response = page.waitForResponse("**/rpc/runs.dispatch_queued");
+      lateAck.resolve();
+      await response;
+      await expect(bubble("Queue bravo")).toHaveCount(1);
+      await expect(sendNow("Queue bravo")).toHaveCount(0);
+      await expect(page.getByText("Got it: Queue alpha")).toBeVisible();
+      await expect(page.getByText("Got it: Queue charlie")).toBeVisible();
+    } finally {
+      sendFirst.resolve();
+      lateAck.resolve();
+    }
+  },
+);

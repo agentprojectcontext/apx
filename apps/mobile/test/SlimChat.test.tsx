@@ -27,19 +27,22 @@ const queued = (id: string, seq: number): Message => ({
 });
 const waitingActions = () => ({
   sendNow: jest.fn(async () => {}),
+  dispatchQueued: jest.fn(async () => {}),
+  dispatching: new Set<string>(),
   unsend: jest.fn(async () => {}),
   editQueued: jest.fn(async () => true),
   moveQueued: jest.fn(async () => {}),
 });
 
-test("the queue tray lists what waits in order, sends one now in a tap and gives the rest from its sheet", async () => {
+test("the queue tray lists what waits in order, sends one to the chat in a tap and gives the rest from its sheet", async () => {
   const actions = waitingActions();
   const line = [queued("first", 1), queued("second", 2)];
   const ui = await mount(<QueueTray line={line} name="Lucía" actions={actions} />);
   expect(ui.getByText(t("waitingLineFor", { name: "Lucía" }))).toBeVisible();
   expect(ui.getByText("2")).toBeVisible();
-  await fireEvent.press(ui.getAllByRole("button", { name: t("waitingSendNow") })[1] as never);
-  expect(actions.sendNow).toHaveBeenCalledWith(line[1]);
+  await fireEvent.press(ui.getAllByRole("button", { name: t("waitingDispatch") })[1] as never);
+  expect(actions.dispatchQueued).toHaveBeenCalledWith(line[1]);
+  expect(actions.sendNow).not.toHaveBeenCalled();
   await fireEvent.press(ui.getByText("Words of second"));
   expect(ui.getByText(t("waitingUp"))).toBeVisible();
   expect(ui.queryByText(t("waitingDown"))).toBeNull();

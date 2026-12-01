@@ -1,15 +1,14 @@
 // The owner's messages their agent has not taken yet (Message.waiting), as the panel's data/waiting.ts reads them.
+import { isInMessageQueue } from "../../../../packages/protocol/src/message-queue.ts";
 import type { Message } from "../protocol";
 
 /** The chat's messages in line for the agent's next turn, in the order they will run. */
 export const inLine = (messages: readonly Message[]): Message[] =>
-  messages.filter((m) => m.waiting?.until === "turn").sort((a, b) => a.seq - b.seq);
+  messages.filter(isInMessageQueue).sort((a, b) => a.seq - b.seq);
 
 /** What the transcript shows: the line sits below it, in the order it will run, not where it was written. */
 export const outOfLine = (messages: readonly Message[]): Message[] =>
-  messages.some((m) => m.waiting?.until === "turn")
-    ? messages.filter((m) => m.waiting?.until !== "turn")
-    : [...messages];
+  messages.some(isInMessageQueue) ? messages.filter((m) => !isInMessageQueue(m)) : [...messages];
 
 /** The line's runs with one message moved a place up (-1) or down (+1); undefined when it cannot move. */
 export function movedRuns(line: readonly Message[], id: string, by: -1 | 1): string[] | undefined {

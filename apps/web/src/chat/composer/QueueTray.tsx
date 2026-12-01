@@ -5,9 +5,8 @@ import type { Message as Msg } from "@apx/protocol";
 import { Button, IconButton, Icons, Textarea, Tooltip } from "@apx/ui";
 import { type KeyboardEvent, type PointerEvent, useMemo, useRef, useState } from "react";
 import { useData } from "../../data/state.ts";
-import { editInLine, inLine, moveInLine, unsend } from "../../data/waiting.ts";
+import { dispatchQueued, editInLine, inLine, moveInLine, unsend } from "../../data/waiting.ts";
 import { useT } from "../../i18n/index.ts";
-import { SendNowButton } from "../WaitingMessage.tsx";
 
 const EMPTY: Msg[] = [];
 const textOf = (m: Msg) => m.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n\n");
@@ -19,7 +18,8 @@ type Drag = { id: string; from: number; dy: number; to: number; step: number };
 export function QueueTray({ thread, agent }: { thread: string; agent: string }) {
   const t = useT();
   const all = useData((s) => s.messages[thread] ?? EMPTY);
-  const line = useMemo(() => inLine(all), [all]);
+  const dispatching = useData((s) => s.dispatching);
+  const line = useMemo(() => inLine(all).filter((m) => dispatching[m.id] === undefined), [all, dispatching]);
   const [open, setOpen] = useState(true);
   const [drag, setDrag] = useState<Drag>();
   // The order just asked for, shown until the core's answer replaces it.
@@ -195,7 +195,13 @@ function QueueRow({
         </span>
       </Tooltip>
       <span className="queue__acts">
-        <SendNowButton message={message} iconOnly />
+        <IconButton
+          size="sm"
+          className="waiting__act"
+          label={t("waiting.dispatch")}
+          icon={<Icons.Zap size={13} />}
+          onClick={() => void dispatchQueued(message)}
+        />
         <IconButton
           size="sm"
           className="waiting__act"

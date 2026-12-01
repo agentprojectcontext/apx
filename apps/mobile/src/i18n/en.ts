@@ -850,6 +850,7 @@ export const en = {
   mailOutlookWeb: "Outlook on the web",
   mailMore: "Show all",
   mailLess: "Show less",
+  waitingDispatch: "Send",
   waitingSendNow: "Send now",
   waitingTaken: "Now",
   waitingEdit: "Edit",

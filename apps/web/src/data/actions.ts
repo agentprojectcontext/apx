@@ -7,7 +7,7 @@ import { client } from "./client.ts";
 import { type Attached, setThreadModel } from "./composer.ts";
 import { refetchDelegations } from "./delegationWatch.ts";
 import { loadEngines } from "./engines.ts";
-import { DELEGATED_SHOWN, isDelegated } from "./identity.ts";
+import { DELEGATED_SHOWN, isDelegated, isWorking } from "./identity.ts";
 import { loadJobs } from "./jobs.ts";
 import { loadCatalog, loadModelsConfig } from "./models.ts";
 import { parseNewChat, takeNewChatModel } from "./newChat.ts";
@@ -128,17 +128,30 @@ export function pendingCopies(held: readonly Message[], read: readonly Message[]
   );
 }
 
+/** Keep live changes that beat a transcript snapshot back from the core. */
+function mergeTranscript(read: Message[], before: Message[], current: Message[]): Message[] {
+  const prior = new Map(before.map((m) => [m.id, m]));
+  const merged = new Map(read.map((m) => [m.id, m]));
+  for (const m of current) {
+    if (!m.id.startsWith("local_") && m !== prior.get(m.id)) merged.set(m.id, m);
+    prior.delete(m.id);
+  }
+  for (const id of prior.keys()) merged.delete(id);
+  const real = [...merged.values()];
+  return [...real, ...pendingCopies(current, real)].sort((a, b) => a.seq - b.seq);
+}
+
 export async function loadThread(id: string): Promise<void> {
   const load = data.get().threadLoad[id];
   if (load === "loading") return;
   data.set((s) => ({ threadLoad: { ...s.threadLoad, [id]: s.messages[id] ? "ready" : "loading" } }));
   try {
+    const before = data.get().messages[id] ?? [];
     const r = await client.call("threads.get", { thread: id });
     data.set((s) => {
-      const local = pendingCopies(s.messages[id] ?? [], r.messages);
       return {
         threads: { ...s.threads, [id]: r.thread },
-        messages: { ...s.messages, [id]: [...r.messages, ...local].sort((a, b) => a.seq - b.seq) },
+        messages: { ...s.messages, [id]: mergeTranscript(r.messages, before, s.messages[id] ?? []) },
         runs: { ...s.runs, ...Object.fromEntries(r.runs.map((run) => [run.id, run])) },
         threadLoad: { ...s.threadLoad, [id]: "ready" },
       };
@@ -160,8 +173,7 @@ const inChrome = () =>
   typeof location !== "undefined" && new URLSearchParams(location.search).get("quick") === "chrome";
 
 /**
- * Sends the owner's text, with any attached files. While the agent works it stops the running turn and answers
- * this (`interrupt`), or waits for that turn to end (`queue`).
+ * Sends the owner's text without interrupting, either in the chat or in the composer queue.
  */
 export async function send(
   threadId: string,
@@ -170,7 +182,8 @@ export async function send(
 ): Promise<void> {
   const files = opts.attachments ?? [];
   const list = data.get().messages[threadId] ?? [];
-  const busy = data.get().threads[threadId]?.state === "working";
+  const state = data.get().threads[threadId]?.state;
+  const busy = state !== undefined && isWorking(state);
   let localId: string | undefined;
   try {
     const local: Message = {
@@ -180,25 +193,29 @@ export async function send(
       author: { kind: "user" },
       parts: [{ type: "text", text }, ...files.map(attachedPart)],
       created_at: new Date().toISOString(),
+      ...(busy && !opts.queue ? { waiting: { until: "turn", place: "chat" } as const } : {}),
     };
     data.set((s) => ({
-      messages: { ...s.messages, [threadId]: upsertMessage(s.messages[threadId], local) },
+      messages:
+        busy && opts.queue ? s.messages : { ...s.messages, [threadId]: upsertMessage(s.messages[threadId], local) },
       threads: busy ? s.threads : patchThread(s.threads, threadId, { state: "submitted" }),
     }));
     localId = local.id;
     const r = await client.call("threads.send", {
       thread: threadId,
       text,
-      // Written while the agent works, it joins that turn instead of cutting it (the core queues it when it can't).
-      mode: busy && !opts.queue ? "steer" : "queue",
+      mode: opts.queue ? "queue" : "send",
       ...(files.length ? { attachments: files.map((f) => f.id) } : {}),
       ...(inChrome() ? { via: "chrome" as const } : {}),
     });
     data.set((s) => {
       const without = (s.messages[threadId] ?? []).filter((m) => m.id !== local.id);
       return {
-        messages: { ...s.messages, [threadId]: upsertMessage(without, r.message) },
-        runs: r.run ? { ...s.runs, [r.run.id]: r.run } : s.runs,
+        messages: {
+          ...s.messages,
+          [threadId]: without.some((m) => m.id === r.message.id) ? without : upsertMessage(without, r.message),
+        },
+        runs: r.run && !s.runs[r.run.id] ? { ...s.runs, [r.run.id]: r.run } : s.runs,
       };
     });
   } catch (e) {

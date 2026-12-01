@@ -17,6 +17,7 @@ const chat = [
   msg("hello", 1),
   msg("later_b", 5, { until: "turn", run: "run_b" }),
   msg("steer", 3, { until: "step" }),
+  msg("sent", 6, { until: "turn", run: "run_sent", place: "chat" }),
   msg("later_a", 4, { until: "turn", run: "run_a" }),
 ];
 
@@ -27,7 +28,7 @@ test("messages in line leave the transcript and run in their order; one sent int
   );
   assert.deepEqual(
     outOfLine(chat).map((m) => m.id),
-    ["hello", "steer"],
+    ["hello", "steer", "sent"],
   );
   assert.equal(outOfLine([msg("a", 1)]).length, 1);
 });

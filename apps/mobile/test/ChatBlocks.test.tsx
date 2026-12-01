@@ -217,6 +217,8 @@ test("a table the agent wrote shows as a grid that scrolls sideways, not as pipe
 test("the owner's words waiting for the agent can be sent now, taken back, edited and moved", async () => {
   const actions = {
     sendNow: jest.fn(async () => {}),
+    dispatchQueued: jest.fn(async () => {}),
+    dispatching: new Set<string>(),
     unsend: jest.fn(async () => {}),
     editQueued: jest.fn(async () => true),
     moveQueued: jest.fn(async () => {}),

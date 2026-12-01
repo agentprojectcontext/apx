@@ -388,7 +388,7 @@ test("sending inserts an optimistic message, forwards attachments and preserves 
   expect(hook.result.current.messages[0]?.id).toMatch(/^local_/);
   expect(net.calls.at(-1)).toEqual({
     method: "threads.send",
-    params: { thread: thread.id, text: "Review", mode: "queue", attachments: ["att_one"] },
+    params: { thread: thread.id, text: "Review", mode: "send", attachments: ["att_one"] },
   });
   await act(async () => {
     net.sockets[0]?.event({ type: "thread.updated", thread: { ...thread, state: "working" } });
@@ -397,6 +397,34 @@ test("sending inserts an optimistic message, forwards attachments and preserves 
   });
   expect(hook.result.current.messages).toEqual([message("msg_saved", 1, "Review", "user")]);
   expect(hook.result.current.state).toBe("working");
+  await hook.unmount();
+});
+
+test("a queue dispatch projects once immediately and a late acknowledgment cannot put it back", async () => {
+  const pending = deferred<{ message: Message }>();
+  net.responses["runs.dispatch_queued"] = () => pending.promise;
+  const queued: Message = { ...message("msg_alpha", 1, "Alpha", "user"), waiting: { until: "turn", run: "run_alpha" } };
+  const another: Message = {
+    ...message("msg_bravo", 2, "Bravo", "user"),
+    waiting: { until: "turn", run: "run_bravo" },
+  };
+  net.responses["threads.get"] = snapshot([queued, another]);
+  const hook = await mount();
+  let moving: Promise<void> | undefined;
+  await act(async () => {
+    moving = hook.result.current.waiting.dispatchQueued(queued);
+    await hook.result.current.waiting.dispatchQueued(queued);
+  });
+  const sent: Message = { ...queued, seq: 3, waiting: { until: "turn", run: "run_alpha", place: "chat" } };
+  expect(hook.result.current.messages).toEqual([another, sent]);
+  expect(net.calls.filter((call) => call.method === "runs.dispatch_queued")).toHaveLength(1);
+  const taken = message("msg_alpha", 3, "Alpha", "user");
+  await act(async () => {
+    net.sockets[0]?.event({ type: "message.updated", message: taken });
+    pending.resolve({ message: sent });
+    await moving;
+  });
+  expect(hook.result.current.messages).toEqual([another, taken]);
   await hook.unmount();
 });
 
@@ -446,16 +474,16 @@ test("two concurrent sends with identical text retain both messages until their 
   await hook.unmount();
 });
 
-test("working chats steer the current turn and stopping twice sends only one cancellation", async () => {
+test("working chats send into the chat without steering and stopping twice sends only one cancellation", async () => {
   net.responses["threads.get"] = { ...snapshot(), thread: { ...thread, state: "working" } };
-  net.responses["threads.send"] = { message: message("msg_one", 1, "Steer", "user") };
+  net.responses["threads.send"] = { message: message("msg_one", 1, "Direct", "user") };
   const cancellation = deferred<unknown>();
   net.responses["threads.cancel"] = () => cancellation.promise;
   const hook = await mount();
-  await act(() => hook.result.current.send("Steer"));
+  await act(() => hook.result.current.send("Direct"));
   expect(net.calls).toContainEqual({
     method: "threads.send",
-    params: { thread: thread.id, text: "Steer", mode: "steer" },
+    params: { thread: thread.id, text: "Direct", mode: "send" },
   });
   let stopping: Promise<void> | undefined;
   await act(async () => {

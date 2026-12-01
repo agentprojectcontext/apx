@@ -7,27 +7,29 @@ test("the owner's words mid-turn stay in order, and the folded steps say how man
   const chat = await rpc<{ id: string }>("threads.create", { kind: "loose", agent_id: "scout", title: "Pasos" });
   await open(page, `#thread=${chat.id}`);
   const box = page.getByRole("textbox", { name: /Escribile/ });
-  await box.fill("work for a moment");
+  await box.fill("work for a long while");
   await page.keyboard.press("Enter");
   await expect(page.locator(".turn__tools")).toContainText("Trabajando · paso 1");
 
-  // Written while the agent works: it reaches the running turn.
+  // Enter shows the message immediately; only Send now passes it to the running turn.
   await box.fill("use metric units");
   await page.keyboard.press("Enter");
+  const pending = page.locator(".apx-msg", { hasText: "use metric units" });
+  await pending.getByRole("button", { name: "Enviar ahora" }).click();
   await expect(page.getByText("Got it: use metric units")).toBeVisible({ timeout: 15_000 });
 
   const order = await page
     .locator(".apx-msg")
     .evaluateAll((els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
   const at = (text: string) => order.findIndex((t) => t.includes(text));
-  expect(at("use metric units")).toBeGreaterThan(at("work for a moment"));
+  expect(at("use metric units")).toBeGreaterThan(at("work for a long while"));
   expect(at("Got it: use metric units")).toBeGreaterThan(at("use metric units"));
   const steps = page.locator(".turn__tools");
   await expect(steps).toHaveText(/1 paso · [0-9]+ s/);
   // Opened: the command in words, never the tool's id, with an icon and no check mark; it hangs from the line.
   await steps.getByRole("button", { name: /1 paso/ }).click();
   const row = steps.locator(".apx-actions__item");
-  await expect(row).toContainText("sleep 3");
+  await expect(row).toContainText("sleep 25");
   await expect(row).not.toContainText("shell");
   await expect(row.locator(".apx-actions__itemicon svg")).toHaveCount(1);
   await expect(steps.locator(".apx-actions__list")).toHaveClass(/apx-tree/);
