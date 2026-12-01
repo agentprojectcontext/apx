@@ -293,6 +293,10 @@ They launch it only through `launchSandboxApp` (`e2e/desktop/app-shell.test-supp
 `APX_DESKTOP_DATA` outside the temp folder or on the APX app's own folder, and first checks that the core answering on
 `E2E_PORT` is this run's own (its home's `home-id`, the control API's run id); `e2e/env.ts` refuses to start on a port
 already in use. See [HISTORY.md](HISTORY.md#e2e-foreign-core).
+Each sandbox is a whole APX home in the temp folder (over a gigabyte). Playwright stops it with SIGTERM
+(`gracefulShutdown` in `playwright.config.ts`) so it removes its folder; a run killed before that leaves the folder
+marked with its owner's pid (`e2e-owner.pid`), and the next run removes every marked folder whose owner is gone. A
+folder kept with `E2E_KEEP` has no mark and stays until removed by hand.
 `e2e/env.ts` is a whole APX apart from the owner's: a temp home and port, `APX_SECRETS=file`, a fake
 OpenAI-compatible model (`e2e/fake-llm.ts`, answers "Got it: <what you wrote>"), an emulated Telegram Bot API
 (`APX_TELEGRAM_API`), an APX v1 and Claude Code / Codex sessions to import (`e2e/fixtures.ts`), and its own "installed"

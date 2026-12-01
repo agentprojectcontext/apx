@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -7,7 +8,14 @@ import path from "node:path";
 import { test } from "node:test";
 import { tempDir } from "../apps/core/src/testkit/platform.ts";
 import { startFakePhone } from "../e2e/fake-baileys.ts";
-import { assertSandboxDesktopData, coreOwnsHome, portTaken } from "../e2e/sandbox.ts";
+import {
+  assertSandboxDesktopData,
+  coreOwnsHome,
+  makeSandboxDir,
+  portTaken,
+  processAlive,
+  sweepLeftSandboxes,
+} from "../e2e/sandbox.ts";
 import { desktopDataDir } from "../packages/install/src/paths.ts";
 
 test("a desktop test refuses the APX app's own data folder and anything outside the temp folder", async () => {
@@ -79,4 +87,30 @@ test("WhatsApp binds its own port while another fixture is listening, and reject
   } finally {
     await new Promise<void>((resolve) => service.close(() => resolve()));
   }
+});
+
+test("a run removes the sandboxes killed runs left, never a running, kept or foreign one", async () => {
+  await using tmp = tempDir("apx-sandbox-sweep-");
+  const dead = 900_001;
+  const running = 900_002;
+  const left = makeSandboxDir(false, tmp.path, dead);
+  fs.mkdirSync(path.join(left, "apx-home"));
+  fs.writeFileSync(path.join(left, "apx-home", "apx.db"), "x");
+  const live = makeSandboxDir(false, tmp.path, running);
+  const kept = makeSandboxDir(true, tmp.path, dead);
+  const foreign = fs.mkdtempSync(path.join(tmp.path, "apx-scratch-"));
+  fs.writeFileSync(path.join(foreign, "e2e-owner.pid"), `${dead}\n`);
+  const removed = await sweepLeftSandboxes(tmp.path, (pid) => pid === running);
+  assert.equal(removed.length, 1);
+  assert.equal(fs.existsSync(left), false);
+  for (const dir of [live, kept, foreign]) assert.equal(fs.existsSync(dir), true, dir);
+});
+
+test("a sandbox's owner counts as gone once its process has exited", async () => {
+  assert.equal(processAlive(process.pid), true);
+  const child = spawn(process.execPath, ["-e", ""], { stdio: "ignore" });
+  const pid = child.pid;
+  assert.ok(pid);
+  await new Promise((resolve) => child.once("exit", resolve));
+  assert.equal(processAlive(pid), false);
 });

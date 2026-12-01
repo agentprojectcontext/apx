@@ -13,12 +13,13 @@ import { fakeDiscord } from "../apps/core/src/channels/fake-discord.test-support
 import { fakeSlack } from "../apps/core/src/channels/fake-slack.test-support.ts";
 import { fakeTelegram } from "../apps/core/src/channels/fake-telegram.test-support.ts";
 import { fakeGoogle } from "../apps/core/src/integrations/fake-google.test-support.ts";
+import { removeDir } from "../apps/core/src/testkit/platform.ts";
 import { compileCacheEnv } from "../scripts/compile-cache.ts";
 import { desktopAppRecord } from "./fake-desktop-app.ts";
 import { fakeLlm } from "./fake-llm.ts";
 import { fakeLocalModels } from "./fake-local-models.ts";
 import { writeFixtures } from "./fixtures.ts";
-import { coreOwnsHome, portTaken } from "./sandbox.ts";
+import { coreOwnsHome, makeSandboxDir, portTaken, sweepLeftSandboxes } from "./sandbox.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 export const E2E = {
@@ -37,7 +38,11 @@ for (const port of [E2E.port, E2E.control])
     process.exit(1);
   }
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "apx-e2e-"));
+const keep = Boolean(process.env.E2E_KEEP);
+// Runs killed before they stopped (a crash, a forced quit) left their sandbox; each holds a whole APX home.
+const left = await sweepLeftSandboxes();
+if (left.length) console.log(`apx e2e: removed ${left.length} sandbox(es) earlier runs left behind`);
+const dir = makeSandboxDir(keep);
 const llm = await fakeLlm();
 // v1's embedding engine is the fake model's server (Ollama-style), never one running on this machine.
 const fx = writeFixtures(dir, { embedUrl: llm.url.replace(/\/v1$/, "") });
@@ -278,17 +283,29 @@ console.log(
   `apx e2e: core ${coreUrl} · control :${(control.address() as AddressInfo).port} · WhatsApp :${whatsappPort} · ${dir}`,
 );
 
+const coreGone = new Promise<void>((resolve) => {
+  if (core.exitCode !== null || core.signalCode !== null) resolve();
+  else core.once("exit", () => resolve());
+});
+// Only once the core has exited: it writes in the sandbox until then.
+const removeSandbox = async () => {
+  if (keep) return;
+  await removeDir(dir, 3_000).catch((err: Error) => console.error(`apx e2e: could not remove ${dir}: ${err.message}`));
+};
 let stopping = false;
 const stop = async () => {
   if (stopping) return;
   stopping = true;
-  // A server that will not close (a connection held open) never keeps the sandbox's ports past this.
+  // A server that will not close (a connection held open) never keeps the sandbox's ports, nor its folder, past this.
   setTimeout(() => {
     core.kill("SIGKILL");
-    process.exit(1);
+    void Promise.race([coreGone, new Promise((r) => setTimeout(r, 2_000))])
+      .then(removeSandbox)
+      .finally(() => process.exit(1));
   }, 5_000).unref();
   core.kill("SIGTERM");
   await Promise.all([
+    coreGone,
     llm.close(),
     tg.close(),
     google.close(),
@@ -296,7 +313,7 @@ const stop = async () => {
     new Promise((r) => control.close(r)),
     new Promise((r) => service.close(r)),
   ]);
-  if (!process.env.E2E_KEEP) fs.rmSync(dir, { recursive: true, force: true });
+  await removeSandbox();
   process.exit(0);
 };
 process.on("SIGINT", stop);

@@ -6,6 +6,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { isInside, realpath } from "../apps/core/src/paths.ts";
+import { removeDir } from "../apps/core/src/testkit/platform.ts";
 import { desktopDataDir } from "../packages/install/src/paths.ts";
 
 const SANDBOX_PORTS = ["E2E_PORT", "E2E_CONTROL_PORT", "E2E_PAIR_PORT"] as const;
@@ -41,6 +42,52 @@ export async function sandboxPorts(env: NodeJS.ProcessEnv = process.env): Promis
 export async function claimSandbox(env: NodeJS.ProcessEnv = process.env): Promise<void> {
   Object.assign(env, await sandboxPorts(env));
   env.E2E_RUN ||= randomUUID();
+}
+
+const SANDBOX_PREFIX = "apx-e2e-";
+const OWNER_FILE = "e2e-owner.pid";
+
+/**
+ * A new sandbox folder marked with the process that owns it, so a later run can remove it if this one is killed before
+ * it stops. A kept sandbox (`E2E_KEEP`) gets no mark: no run ever removes it.
+ */
+export function makeSandboxDir(keep: boolean, tmp = os.tmpdir(), owner = process.pid): string {
+  const dir = fs.mkdtempSync(path.join(tmp, SANDBOX_PREFIX));
+  if (!keep) fs.writeFileSync(path.join(dir, OWNER_FILE), `${owner}\n`);
+  return dir;
+}
+
+/** Removes the sandboxes earlier runs left behind: marked by an owner that no longer runs. Returns what it removed. */
+export async function sweepLeftSandboxes(tmp = os.tmpdir(), alive = processAlive): Promise<string[]> {
+  const removed: string[] = [];
+  for (const entry of await fs.promises.readdir(tmp, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !entry.name.startsWith(SANDBOX_PREFIX)) continue;
+    const dir = path.join(tmp, entry.name);
+    let owner: number;
+    try {
+      owner = Number.parseInt(await fs.promises.readFile(path.join(dir, OWNER_FILE), "utf8"), 10);
+    } catch {
+      continue;
+    }
+    if (!Number.isInteger(owner) || owner <= 0 || alive(owner)) continue;
+    try {
+      await removeDir(dir, 3_000);
+      removed.push(dir);
+    } catch (err) {
+      console.error(`apx e2e: could not remove a left sandbox ${dir}: ${(err as Error).message}`);
+    }
+  }
+  return removed;
+}
+
+/** Whether a process with this id runs (one of another user's counts as running). */
+export function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "EPERM";
+  }
 }
 
 /** Whether something already listens on `port` (loopback). */

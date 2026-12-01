@@ -48,5 +48,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 60_000,
     stdout: "pipe",
+    // Without it the sandbox is SIGKILLed at the end of every run and never removes its folder (a whole APX home).
+    gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
   },
 });
