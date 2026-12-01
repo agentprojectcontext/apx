@@ -253,7 +253,8 @@ Agent screenshots keep the bounded, scaled CDP capture but never fall back to `w
 A tab admits only one outstanding Chromium capture, even after the caller's four-second deadline; further calls
 fail recoverably until that command settles. A hung command can require closing and reopening the tab.
 Preview results are discarded after tab replacement, closure or document invalidation. Diagnostic SIGUSR2 captures
-also use CDP and contain their errors.
+also use CDP and contain their errors. A completed diagnostic snapshot retires an earlier tab image when no
+current tab was captured, and records `tabCaptured` in its manifest.
 
 **Why:** macOS native crash reports locate a SIGSEGV in Electron's `WebContents::CapturePage`, before surface copy.
 JavaScript exception handling cannot contain that fault. The precise triggering lifecycle transition is unproven;

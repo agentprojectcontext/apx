@@ -41,6 +41,7 @@ import { createPointerQuitBarrier } from "./computer-quit.ts";
 import { applySavedLocalTarget, loadConnection, localCoreUrl } from "./connection.ts";
 import { createConnector } from "./connector.ts";
 import { createCursor } from "./cursor.ts";
+import { writeDiagnosticCapture } from "./diagnostic-capture.ts";
 import { editMenu } from "./edit-menu.ts";
 import { createHostFilePicker } from "./host-file-picker.ts";
 import { artifactOwners, itemName, memoryReport, memoryText, memoryWatch, size } from "./memory.ts";
@@ -728,18 +729,13 @@ app.whenReady().then(() => {
       if (capturing) return;
       capturing = true;
       try {
-        fs.mkdirSync(captureDir, { recursive: true });
         const data = await panelCapture.still();
-        fs.writeFileSync(
-          path.join(captureDir, "panel.png"),
-          nativeImage.createFromBuffer(Buffer.from(data, "base64")).toPNG(),
-        );
+        const panelPng = nativeImage.createFromBuffer(Buffer.from(data, "base64")).toPNG();
         const id = slotTab();
         const view = selectedView();
         const frame = id && view && !stage().slot?.behind ? await host.frame(id) : null;
-        if (frame && selectedView() === view)
-          fs.writeFileSync(path.join(captureDir, "tab.png"), nativeImage.createFromDataURL(frame).toPNG());
-        fs.writeFileSync(path.join(captureDir, "slot.json"), JSON.stringify({ slot, at: Date.now() }));
+        const tabPng = frame && selectedView() === view ? nativeImage.createFromDataURL(frame).toPNG() : undefined;
+        writeDiagnosticCapture(captureDir, panelPng, tabPng, slot, Date.now());
       } catch {
         // Diagnostic capture must not take down the app when a page stops painting.
       } finally {
