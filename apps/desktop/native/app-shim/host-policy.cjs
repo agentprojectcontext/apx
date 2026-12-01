@@ -1,10 +1,23 @@
+function samePanelDocument(candidate, expected) {
+  try {
+    const url = new URL(candidate);
+    const panel = new URL(expected);
+    url.hash = "";
+    panel.hash = "";
+    return url.href === panel.href;
+  } catch {
+    return false;
+  }
+}
+
 function trustedPanel(event, pages, origin) {
   try {
     return [...pages.values()].some(
       (page) =>
         event.sender === page.webContents &&
         event.senderFrame === page.webContents.mainFrame &&
-        new URL(event.senderFrame.url).origin === new URL(origin).origin,
+        new URL(event.senderFrame.url).origin === new URL(origin).origin &&
+        samePanelDocument(event.senderFrame.url, page.panelURL),
     );
   } catch {
     return false;
@@ -20,4 +33,4 @@ function parseLaunch(args, apps) {
   return { id, channel, entry };
 }
 
-module.exports = { trustedPanel, parseLaunch };
+module.exports = { trustedPanel, parseLaunch, samePanelDocument };

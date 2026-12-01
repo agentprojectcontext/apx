@@ -33,6 +33,15 @@ gn gen out/AppShim --args='import("//electron/build/args/release.gn") is_officia
 autoninja -C out/AppShim electron -j 4
 ```
 
+Xcode installations that omit the Metal compiler need its official optional component before building ANGLE:
+
+```bash
+xcodebuild -downloadComponent MetalToolchain
+xcrun --find metal
+```
+
+Keep ANGLE's Metal backend enabled; this prototype uses the normal graphics stack.
+
 This uses the Apple linker because the pinned LLVM linker cannot read the Xcode 27 SDK's `arm64e.x1` TAPI targets. No SDK files are edited. It is an optimized development build without PGO/LTO, not a release performance baseline.
 
 Do not re-run `gclient sync` over patched sources without accounting for its upstream patch hooks. Use a fresh synchronized checkout for a reproducibility check.
@@ -68,7 +77,7 @@ Open the installed app bundles from Applications, not the host. Begin with **bot
 
 ## Security and distribution boundaries
 
-The renderer retains `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, the production preload and main-frame/origin-checked token delivery. Native transport handles are never exposed through the preload. The native APIs exist only in the prototype fork. The shim uses Electron's feature initialization and rejects a host whose effective feature overrides differ; custom feature/field-trial switching is not supported. No extra core protocol or HTTP route is introduced.
+The renderer retains `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, the production preload and token delivery restricted to the known view's main frame at its exact panel document URL. Same-origin replacement documents cannot obtain the token; main-frame navigation and redirects cannot replace the panel. Same-document fragments remain allowed. Native transport handles are never exposed through the preload. The native APIs exist only in the prototype fork. The shim uses Electron's feature initialization and rejects a host whose effective feature overrides differ; custom feature/field-trial switching is not supported. No extra core protocol or HTTP route is introduced.
 
 The bootstrap announcement is local to macOS and carries only a known app identity and a bounded native channel name. The host validates those values before connecting and queues duplicate launches by identity while its core starts. It does not register another URL scheme, public endpoint or renderer capability. This announcement and the local Mach transport are **not a distribution-ready shim authentication/update mechanism**. Production needs authenticated peer/version validation, safe bundle migration/removal, matching Chromium feature state, supported menu/dialog/accessibility behavior, and coverage across Electron updates. Do not enable these bindings in the production host before that boundary is reviewed.
 

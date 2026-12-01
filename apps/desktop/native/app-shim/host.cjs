@@ -3,7 +3,7 @@ const { app, ipcMain, session, WebContentsView } = require("electron");
 const { readFileSync, appendFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { ensureCore } = require("./core-runtime.cjs");
-const { trustedPanel, parseLaunch } = require("./host-policy.cjs");
+const { trustedPanel, parseLaunch, samePanelDocument } = require("./host-policy.cjs");
 let hostReady = false;
 const pendingLaunches = new Map();
 const config = JSON.parse(readFileSync(join(__dirname, "prototype.json"), "utf8"));
@@ -102,10 +102,16 @@ function connect(args) {
       nodeIntegration: false,
     },
   });
+  const url = new URL(config.origin);
+  url.search = new URLSearchParams({ artifact: entry.artifact }).toString();
+  view.panelURL = url.href;
   pages.set(id, view);
   view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  view.webContents.on("will-navigate", (event, url) => {
-    if (new URL(url).origin !== new URL(config.origin).origin) event.preventDefault();
+  view.webContents.on("will-navigate", (details) => {
+    if (!samePanelDocument(details.url, view.panelURL)) details.preventDefault();
+  });
+  view.webContents.on("will-redirect", (details) => {
+    if (details.isMainFrame && !samePanelDocument(details.url, view.panelURL)) details.preventDefault();
   });
   view.webContents.on("render-process-gone", (_event, details) => log("renderer-gone", { id, reason: details.reason }));
   view.webContents.on("did-fail-load", (_event, code, description) => log("load-failed", { id, code, description }));
@@ -117,8 +123,6 @@ function connect(args) {
     log("attach-failed", { id });
     return;
   }
-  const url = new URL(config.origin);
-  url.search = new URLSearchParams({ artifact: entry.artifact }).toString();
-  view.webContents.loadURL(url.href).catch((error) => log("load-error", { id, message: error.message }));
+  view.webContents.loadURL(view.panelURL).catch((error) => log("load-error", { id, message: error.message }));
   log("attached", { id, count: pages.size });
 }
