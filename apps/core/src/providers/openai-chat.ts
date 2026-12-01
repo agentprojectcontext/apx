@@ -156,15 +156,17 @@ export const openaiChat: Transport = async (req) => {
       }
       for (const [k, v] of Object.entries(delta)) if (!["content", "tool_calls", "role"].includes(k)) extra[k] = v;
     }
+    // A stream can skip indexes. Compact the list while keeping the original index for fallback IDs.
+    const toolCalls = calls.flatMap((c, i) => [{ ...c, id: c.id || `call_${i}` }]);
     // An empty answer (filtered, cut, provider hiccup) is a failure to retry, never a silent "done".
-    if (!text && !calls.length) throw new ProviderError("empty", "empty stream");
+    if (!text && !toolCalls.length) throw new ProviderError("empty", "empty stream");
     const message: AssistantItem = {
       role: "assistant",
       content: text || null,
       ...extra,
-      ...(calls.length ? { tool_calls: calls.map((c, i) => ({ ...c, id: c.id || `call_${i}` })) } : {}),
+      ...(toolCalls.length ? { tool_calls: toolCalls } : {}),
     };
-    if (calls.length && finish === "other") finish = "tool_calls";
+    if (toolCalls.length && finish === "other") finish = "tool_calls";
     return { message, model: req.model, finish, ...(usage ? { usage } : {}) } satisfies Completion;
   } finally {
     done();
