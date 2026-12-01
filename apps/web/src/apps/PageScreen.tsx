@@ -9,6 +9,7 @@ import { useT } from "../i18n/index.ts";
 import { CodeView } from "../lazy.ts";
 import { browserEdit, startEditing, stopEditing } from "../panel/browserEdit.ts";
 import { go, nav } from "../shell/nav.ts";
+import { useAppIcons } from "../surfaces/appIcons.ts";
 import { KindTile } from "../surfaces/artifactKind.tsx";
 import { PageFrame } from "../surfaces/PageFrame.tsx";
 import { pageMenu } from "../surfaces/pageActions.tsx";
@@ -37,6 +38,7 @@ function savedWidth(): Width {
  */
 export function PageScreen({ page }: { page: SurfaceSummary }) {
   const t = useT();
+  useAppIcons();
   const author = useData((s) => s.agents[page.created_by]);
   const project = useData((s) => projectName(s.projects, page.project_id));
   const html = useData((s) => s.surfaceDocs[page.id]?.html);

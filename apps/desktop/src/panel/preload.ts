@@ -46,6 +46,11 @@ contextBridge.exposeInMainWorld("apxDesktop", {
     ipcRenderer.on("artifact:window", on);
     return () => ipcRenderer.removeListener("artifact:window", on);
   },
+  /** Artifacts with an icon of their own outside APX. */
+  appIcons: (): Promise<unknown> => ipcRenderer.invoke("artifact:app-icons"),
+  addAppIcon: (id: string, title: string, image: string): Promise<unknown> =>
+    ipcRenderer.invoke("artifact:add-app-icon", String(id), String(title), String(image)),
+  removeAppIcon: (id: string): Promise<unknown> => ipcRenderer.invoke("artifact:remove-app-icon", String(id)),
   openMain: (threadId?: string) =>
     ipcRenderer.send("quick:open-main", typeof threadId === "string" ? threadId : undefined),
   /** Files the owner opened with APX, each with its text or why it has none; taken once. */

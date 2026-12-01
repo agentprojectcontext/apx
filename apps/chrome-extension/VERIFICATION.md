@@ -67,3 +67,14 @@ The desktop quick-chat agent picker has an owner-news entry and English/Spanish 
 - `control.test.ts` runs the whole path in a disposable Chromium profile: the core registers `apx chrome-host` in that profile, the real worker connects over native messaging, a message written in the panel opens a fixture page in the "APX" group and reads it back through the debugger. It also moves the tab out of the group and back in (a regression for a stale debugger attachment, which fails without the fix), refuses an APX tab dragged into the group, and checks that the same words sent from outside the panel touch no tab.
 - `apps/terminal/src/chrome-host/host.test.ts` covers the host against a fake Chrome: group-only listing, the address guard before any tab opens and on every document request, the owner's Cancel, refusals, framing and origin checks. `apps/core/src/rpc/browser-chrome.test.ts` covers routing (Chrome turn → Chrome node; other turns → APX's browser; Chrome missing → the agent is told) and `apps/core/src/nodes/chrome-host.test.ts` the registration.
 - UNVERIFIED: the owner's own Google Chrome profile and a store-installed build; Brave, Edge, Arc and Linux; screenshots of a tab behind others in a visible window; the host's reconnect loop against a core that restarts; Windows (not supported: it needs the registry).
+
+## Live tab pictures (0.3.0)
+
+- `apps/terminal/src/chrome-host/host.test.ts` covers the host against a fake Chrome: `browser.frame` comes from the tab's acknowledged screencast (never a scaled clip), a page that sends no frame gets one plain still, the screencast stops 8 s after the last request, an extension that refuses it gets plain stills, a tab the owner took back is not pictured, and `browser.screenshot` brings the tab to the front first. `apps/core/src/tools/browser.test.ts` covers the card's pictures (kept, capped, only those still stored) and `packages/protocol/src/cdp.test.ts` the screenshot's scale and the clip-free still.
+- By hand, in the owner's Chrome with extension 0.3.0 loaded:
+  - Put an APX tab behind another one and ask an agent to work in it: the chat shows its live picture and Chrome never switches to the tab.
+  - Stop watching (close the card or the chat): the debugging bar stays, but the screencast stops after a couple of seconds (no further frames in the extension's service worker console).
+  - Press **Cancel** on Chrome's debugging bar: pictures of that tab stop and the card does not show it as live.
+  - Ask the agent to look at the page: the card keeps the pictures of the pages it looked at, newest last, never more than eight.
+  - With the previous extension (0.2.x): work goes on; a tab behind others may show no picture.
+- UNVERIFIED: the owner's own Chrome profile and a store-installed 0.3.0; Brave, Edge, Arc and Linux; the picture's frame rate under load.

@@ -5,6 +5,8 @@ import { worksIn } from "../domain/projects.ts";
 import { engineOf } from "../domain/refs.ts";
 import type { Store } from "../domain/store.ts";
 import { strictestWrite } from "../domain/threads.ts";
+import { sessionOf } from "../engine/delegation.ts";
+import { readableSession } from "./agents.ts";
 import { modeOf, withProjectAutonomy } from "./policy.ts";
 import { defineTool, type Tool } from "./types.ts";
 
@@ -103,6 +105,37 @@ export function externalSessionTools(store: Store): Tool[] {
         } catch (err) {
           return `session ${thread.id} was created but not started: ${err instanceof Error ? err.message : String(err)}; do not create a duplicate`;
         }
+      },
+    }),
+    defineTool({
+      name: "continue_session",
+      description:
+        "Send a message to an external-engine chat this chat opened (list_sessions), keeping its conversation and folder. Never start a new one to continue.",
+      args: z.object({
+        session: z.string().min(1).max(60).describe("its id or name (list_sessions)"),
+        task: z.string().min(1).max(50_000),
+      }),
+      effect: "external",
+      // The same policy as starting one (DECISIONS.md#d-266); the chat keeps the folder and write it was given.
+      confirm: "untrusted",
+      deadlineMs: 15_000,
+      // Offered only once this chat opened an external chat: a tool every turn would carry for nothing.
+      when: (thread) => store.threads.sessions(thread.id).some((t) => t.kind === "code" && Boolean(t.engine)),
+      title: (a) => `Continued session ${String(a.session ?? "").slice(0, 60)}`,
+      async run(a, ctx) {
+        const sub = sessionOf(store, ctx.thread.id, a.session) ?? readableSession(store, ctx, a.session);
+        if (!sub) return `refused: no session "${a.session}" opened from this chat (see list_sessions)`;
+        if (sub.kind !== "code" || !sub.engine) return `refused: "${a.session}" is not an external-engine chat`;
+        const sent = await ctx.call("threads.send", { thread: sub.id, text: a.task });
+        ctx.upsertPart((p) => p.type === "subthread" && p.thread_id === sub.id, {
+          type: "subthread",
+          thread_id: sub.id,
+          agent_id: ctx.agent.id,
+          engine: sub.engine,
+          title: sub.title,
+          state: sent.run.state === "queued" ? "queued" : "working",
+        });
+        return JSON.stringify({ thread: sub.id, run: sent.run.id, engine: sub.engine, state: sent.run.state });
       },
     }),
   ];

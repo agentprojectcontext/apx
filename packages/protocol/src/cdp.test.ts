@@ -51,6 +51,12 @@ test("a retina tab's picture is scaled down to 1280 pixels wide, of what the vie
   assert.equal(Math.round(clip.width * clip.scale * 2), 1280);
 });
 
+test("a still is the visible page as it is: no clip, no scale", async () => {
+  const { cdp, shots } = page(viewport(1440, 900, 2));
+  assert.equal(await cdp.still(60), "AAAA");
+  assert.deepEqual(shots, [{ format: "jpeg", quality: 60 }]);
+});
+
 test("a tab already narrower than the cap keeps its size", async () => {
   const { cdp, shots } = page(viewport(1024, 768, 1));
   await cdp.screenshot();

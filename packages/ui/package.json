@@ -22,7 +22,8 @@
     "./disclosure.css": "./dist/disclosure.css",
     "./catalog-row.css": "./dist/catalog-row.css",
     "./summary.css": "./dist/summary.css",
-    "./unsaved-bar.css": "./dist/unsaved-bar.css"
+    "./unsaved-bar.css": "./dist/unsaved-bar.css",
+    "./live-browser.css": "./dist/live-browser.css"
   },
   "sideEffects": [
     "*.css"

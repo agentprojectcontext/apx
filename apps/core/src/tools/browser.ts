@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
-import { BROWSER_CAP, BROWSER_REF, type BrowserDialog, chromeTabId, type TabInfo } from "@apx/protocol";
+import { BROWSER_CAP, BROWSER_REF, type BrowserDialog, chromeTabId, type Part, type TabInfo } from "@apx/protocol";
 import { servedHere } from "@apx/protocol/browser-urls";
 import { z } from "zod";
 import { markOwnerSessions, profileOf } from "../domain/browser-sessions.ts";
@@ -23,6 +23,8 @@ const HANDOFF_S = 300;
 const SNAPSHOT_NAME = "browser-snapshot.jpg";
 /** Tab pictures a chat keeps: a model call carries the newest 4 images (providers/llm.ts), older ones are dropped. */
 const SNAPSHOTS_KEPT = 4;
+/** Cards remembered for their last picture: one per turn and tab, the oldest forgotten first. */
+const CARDS_KEPT = 64;
 /** Messages back a chat's own tab is looked for: past them a new tab opens. */
 const CHAT_TAB_LOOKBACK = 40;
 
@@ -65,8 +67,27 @@ export function browserTools(
   vm?: { hasThread(id: string): boolean },
   signIn?: SignIn,
 ): Tool[] {
+  type BrowserPart = Extract<Part, { type: "browser" }>;
+  /** Each turn's card per tab, with the last picture the agent took: a card is rewritten whole, it stays on it. */
+  const cards = new Map<string, { part?: BrowserPart; shot?: BrowserPart["shot"] }>();
+  const cardOf = (ctx: ToolContext, tab: string) => {
+    const key = `${ctx.run.id}:${tab}`;
+    let c = cards.get(key);
+    if (!c) {
+      c = {};
+      cards.set(key, c);
+      for (const old of cards.keys()) if (cards.size > CARDS_KEPT) cards.delete(old);
+    }
+    return c;
+  };
+  const show = (ctx: ToolContext, tab: string, part: BrowserPart) => {
+    const c = cardOf(ctx, tab);
+    c.part = part;
+    ctx.upsertPart((p) => p.type === "browser" && p.tab === tab, c.shot ? { ...part, shot: c.shot } : part);
+  };
+
   /** The model looks at the tab itself: the tree alone misses images, charts and slides. */
-  const look = async (ctx: ToolContext, tab: string) => {
+  const look = async (ctx: ToolContext, tab: string, title: string) => {
     if (!ctx.see) return;
     const shot = await ctx.call("browser.screenshot", { tab }).catch(() => undefined);
     if (!shot) return;
@@ -84,11 +105,17 @@ export function browserTools(
     }
     pruneUploads(store, ctx.thread.id, SNAPSHOT_NAME, SNAPSHOTS_KEPT);
     ctx.see({ media_id: m.id, mime: m.mime });
+    // The owner sees on the tab's card what the agent looked at.
+    const c = cardOf(ctx, tab);
+    // The chat keeps only its newest pictures (pruned above): the card shows its last one while it is still there.
+    const last = { media_id: m.id, title: title.slice(0, 300) };
+    c.shot = store.media.get(last.media_id) ? last : undefined;
+    if (c.part) show(ctx, tab, c.part);
   };
   const card = async (ctx: ToolContext, tab: string, state: "agent" | "handoff" | "user" | "done", reason?: string) => {
     const tabs = (await ctx.call("browser.tabs", {}).catch(() => ({ tabs: [] as TabInfo[] }))).tabs;
     const t = tabs.find((x) => x.tab === tab);
-    ctx.upsertPart((p) => p.type === "browser" && p.tab === tab, {
+    show(ctx, tab, {
       type: "browser",
       ...(vm?.hasThread(ctx.thread.id)
         ? { environment: "vm" as const }
@@ -194,7 +221,7 @@ export function browserTools(
         const tab = await own(ctx, a.tab);
         if (a.wait_s) await setTimeout(a.wait_s * 1000, undefined, { signal: ctx.signal });
         const r = await ctx.call("browser.snapshot", { tab, max_chars: 12_000 });
-        await look(ctx, tab);
+        await look(ctx, tab, r.title);
         return untrusted("web_snapshot", { tab, ...(r.document ? { document: r.document } : {}) }, cap(r.tree));
       },
     }),

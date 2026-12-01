@@ -31,6 +31,7 @@ const JUDGED = new Set([
   "file_write",
   "file_edit",
   "start_session",
+  "continue_session",
   "browser_evaluate",
 ]);
 

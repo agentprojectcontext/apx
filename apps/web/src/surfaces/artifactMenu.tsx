@@ -6,6 +6,7 @@ import { projectName } from "../data/identity.ts";
 import { data } from "../data/state.ts";
 import type { t as tr } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
+import { addAppIcon, appIconPlatform, hasAppIcon, removeAppIcon } from "./appIcons.ts";
 import { popOut } from "./artifactWindows.ts";
 import { dropLive } from "./livePool.ts";
 import { shareEntries } from "./ShareMenu.tsx";
@@ -30,6 +31,26 @@ export function downloadEntry(s: SurfaceSummary, t: typeof tr): MenuEntry {
       },
     ],
   };
+}
+
+const ADD_ICON = {
+  darwin: "artifact.appIconAddMac",
+  win32: "artifact.appIconAddWin",
+  linux: "artifact.appIconAddLinux",
+} as const;
+const REMOVE_ICON = {
+  darwin: "artifact.appIconRemoveMac",
+  win32: "artifact.appIconRemoveWin",
+  linux: "artifact.appIconRemoveLinux",
+} as const;
+
+/** In the desktop app: the artifact with an icon of its own outside APX, that opens it alone in its window. */
+export function appIconEntries(s: SurfaceSummary, t: typeof tr): MenuEntry[] {
+  const platform = appIconPlatform();
+  if (!platform) return [];
+  return hasAppIcon(s.id)
+    ? [{ label: t(REMOVE_ICON[platform]), icon: <Icons.X size={16} />, onSelect: () => void removeAppIcon(s) }]
+    : [{ label: t(ADD_ICON[platform]), icon: <Icons.Monitor size={16} />, onSelect: () => void addAppIcon(s) }];
 }
 
 /** Where an artifact is listed, named by place: its project's board and the Apps list are two different things. */
@@ -62,6 +83,7 @@ export function artifactMenu(
   return [
     { label: t("widget.openApp"), icon: <Icons.AppWindow size={16} />, onSelect: () => go.app(s.id) },
     { label: t("artifact.openWindow"), icon: <Icons.ExternalLink size={16} />, onSelect: () => popOut(s) },
+    ...appIconEntries(s, t),
     { label: t("widget.chatShort"), icon: <Icons.MessageSquare size={16} />, onSelect: () => void openWidgetChat(s) },
     { type: "submenu", label: t("share.share"), icon: <Icons.Share size={16} />, items: shareEntries(s, t) },
     { label: `${t("artifact.properties")}…`, icon: <Icons.Info size={16} />, onSelect: o.onProperties },

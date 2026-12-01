@@ -350,7 +350,7 @@ function renderCard(p: Part, agent: Agent | undefined, message: Msg, ended: bool
     case "browser":
       return (
         <Suspense fallback={null}>
-          <BrowserPart part={p} agent={agent} threadId={message.thread_id} />
+          <BrowserPart part={p} agent={agent} threadId={message.thread_id} ended={ended} />
         </Suspense>
       );
     case "image": {
