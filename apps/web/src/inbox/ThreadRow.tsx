@@ -79,10 +79,10 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
         }
         event.dataTransfer.setData(CHAT_DRAG_TYPE, thread.id);
         event.dataTransfer.effectAllowed = "copy";
-        splitChats.set({ dragging: thread.id });
+        splitChats.set({ dragging: thread.id, replaceTarget: undefined });
         preloadSplitChats();
       }}
-      onDragEnd={() => splitChats.set({ dragging: undefined })}
+      onDragEnd={() => splitChats.set({ dragging: undefined, replaceTarget: undefined })}
     >
       <ContextMenu items={actions.items}>
         <ConversationRow

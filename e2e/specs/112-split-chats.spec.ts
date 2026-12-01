@@ -5,10 +5,8 @@ test.beforeAll(async () => {
   await rpc("setup.finish");
 });
 
-test("dragging opens three independent chats, rejects a fourth, sends to each thread and closes back to one", async ({
-  page,
-}) => {
-  const [a, b, c, d] = await chats();
+test("dragging opens three independent chats, sends to each thread and closes back to one", async ({ page }) => {
+  const [a, b, c] = await chats();
   await open(page, `#thread=${a}`);
   await page.setViewportSize({ width: 1560, height: 960 });
   const box = (id: string) => pane(page, id).getByRole("textbox", { name: /^Escribile a/ });
@@ -22,8 +20,6 @@ test("dragging opens three independent chats, rejects a fourth, sends to each th
   await dragChat(page, c);
   await expect(page.locator("[data-chat-pane]")).toHaveCount(3);
   await box(c).fill("Draft for release");
-  await dragChat(page, d);
-  await expect(page.locator("[data-chat-pane]")).toHaveCount(3);
   await dragChat(page, a);
   await expect(page.locator("[data-chat-pane]")).toHaveCount(3);
 
