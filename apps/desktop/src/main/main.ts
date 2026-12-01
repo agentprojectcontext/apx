@@ -24,6 +24,8 @@ import { artifactAppLink } from "./app-icons.ts";
 import { createAppIconsHost } from "./app-icons-host.ts";
 import { appMenu } from "./app-menu.ts";
 import { registerAppScheme, serveAppScheme, webDist } from "./app-scheme.ts";
+import { authenticateShimStart, shimStartVerifier } from "./app-shim-start.ts";
+import { createMacAppShims } from "./app-shims.ts";
 import { createArtifactWindows } from "./artifact-windows.ts";
 import { runAskpass } from "./askpass.ts";
 import { installedBrowsers, isWebUrl, openExternal } from "./browser/external.ts";
@@ -60,7 +62,17 @@ const MEMORY_LIMIT_MB = 4096;
 // The app is APX (menus, notifications, About), keeping the data folder it always had (its browser sessions and
 // imported cookies live there). APX_DESKTOP_DATA gives a copy its own (a test run): its own sessions and its own
 // single-instance lock, so it never meets the owner's running APX.
-app.setPath("userData", process.env.APX_DESKTOP_DATA ?? path.join(app.getPath("appData"), "@apx", "desktop"));
+const prepareShim = shimStartVerifier(app);
+const verifiedShimStart = authenticateShimStart(
+  process.argv,
+  process.env.APX_DESKTOP_DATA ?? app.getPath("userData"),
+  prepareShim,
+);
+app.setPath(
+  "userData",
+  process.env.APX_DESKTOP_DATA ??
+    (verifiedShimStart ? app.getPath("userData") : path.join(app.getPath("appData"), "@apx", "desktop")),
+);
 app.setName("APX");
 applySavedLocalTarget(app.getPath("userData"), process.env);
 const CORE_URL = localCoreUrl();
@@ -132,7 +144,7 @@ app.whenReady().then(() => {
   // Run straight from Electron (not the APX bundle `pnpm app` makes), the Dock still shows APX's face.
   app.dock?.setIcon(path.join(DIST, "icon.png"));
   // Started from an artifact's icon: only its window shows; APX's own stays in the Dock and the menu bar.
-  const startedForApp = pendingApps.length > 0;
+  const startedForApp = pendingApps.length > 0 || verifiedShimStart;
   // One chrome bar: native window controls sit in the topbar (hidden title bar on every OS).
   const win = new BaseWindow({
     width: 1480,
@@ -190,7 +202,12 @@ app.whenReady().then(() => {
     }
     opened.add(openedIn(argv.slice(1)));
     for (const value of argv.slice(1)) receiveAccountReturn(value);
-    if (!argv.slice(1).some((value) => artifactAppLink(value))) openMain();
+    appShims.arguments(argv);
+    if (
+      !argv.slice(1).some((value) => artifactAppLink(value)) &&
+      !authenticateShimStart(argv, app.getPath("userData"), prepareShim)
+    )
+      openMain();
   });
   // Every page (the panel, the quick chat, browser tabs) gets the edit menu on a right click.
   app.on("web-contents-created", (_e, contents) => {
@@ -416,7 +433,14 @@ app.whenReady().then(() => {
     ownBrowserPanel(e.sender) ? openExternal(url, browser ?? undefined) : false,
   );
 
-  const appIcons = createAppIconsHost((sender) => sender === panel.webContents);
+  const appShims = createMacAppShims({
+    dist: DIST,
+    icons: () => appIcons,
+    url: () => base,
+    changed: (id, open) => panel.webContents.send("artifact:window", id, open),
+  });
+  const appIcons = createAppIconsHost((sender) => sender === panel.webContents, appShims.installer);
+  appShims.arguments(process.argv);
   const artifactWindows = createArtifactWindows({
     url: () => base,
     preload: path.join(DIST, "panel-preload.cjs"),
@@ -435,7 +459,10 @@ app.whenReady().then(() => {
       if (!reached) openMain();
     }, 15_000);
   ipcMain.on("artifact:close-window", (e, id: unknown) => {
-    if (e.sender === panel.webContents && typeof id === "string") artifactWindows.close(id);
+    if (e.sender === panel.webContents && typeof id === "string") {
+      appShims.close(id);
+      artifactWindows.close(id);
+    }
   });
   ipcMain.on("artifact:open-window", (e, id: unknown, title: unknown) => {
     if (e.sender !== panel.webContents || typeof id !== "string") return;
@@ -519,9 +546,14 @@ app.whenReady().then(() => {
     webUrl: WEB_URL,
     dist: DIST,
     isOwnWindow: (sender) =>
-      sender === panel.webContents || popout.isPanel(sender) || quick.isQuick(sender) || artifactWindows.owns(sender),
+      sender === panel.webContents ||
+      popout.isPanel(sender) ||
+      quick.isQuick(sender) ||
+      artifactWindows.owns(sender) ||
+      appShims.owns(sender),
     disconnected: () => {
       reached = false;
+      appShims.connected(false);
       quick.disconnect();
       hostFiles.connect(false);
       computer.cancelPointer();
@@ -543,6 +575,7 @@ app.whenReady().then(() => {
       computer.cancelPointer();
       base = url;
       reached = true;
+      appShims.connected(true);
       appAsked();
       quick.start();
       link?.stop();

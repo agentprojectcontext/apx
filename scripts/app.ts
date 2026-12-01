@@ -59,10 +59,14 @@ function devBundle(): string | undefined {
   if (process.platform !== "darwin") return undefined;
   try {
     const desktop = path.join(root, "apps/desktop");
-    const source = path.join(path.dirname(electronPackage(desktop)), "dist", "Electron.app");
+    const source =
+      process.env.APX_ELECTRON_APP ?? path.join(path.dirname(electronPackage(desktop)), "dist", "Electron.app");
     const app = path.join(desktop, ".dev", "APX.app");
     const stamp = path.join(desktop, ".dev", "electron-version");
-    const version = fs.readFileSync(path.join(source, "Contents", "Info.plist"), "utf8");
+    const framework = fs.statSync(
+      path.join(source, "Contents/Frameworks/Electron Framework.framework/Electron Framework"),
+    );
+    const version = `${fs.realpathSync(source)}\n${framework.size}:${framework.mtimeMs}\n${fs.readFileSync(path.join(source, "Contents", "Info.plist"), "utf8")}`;
     if (!fs.existsSync(app) || fs.readFileSync(stamp, "utf8") !== version) {
       fs.rmSync(path.dirname(app), { recursive: true, force: true });
       fs.mkdirSync(path.dirname(app), { recursive: true });
@@ -108,7 +112,8 @@ function devBundle(): string | undefined {
     if (spawnSync("codesign", ["--verify", "--deep", "--strict", app]).status !== 0)
       spawnSync("codesign", ["--force", "--deep", "--sign", "-", app]);
     return path.join(app, "Contents", "MacOS", "Electron");
-  } catch {
+  } catch (error) {
+    if (process.env.APX_ELECTRON_APP) throw error;
     return undefined;
   }
 }

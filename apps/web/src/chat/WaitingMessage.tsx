@@ -2,8 +2,10 @@
 // "Send now" and "Remove" in one short line; once taken, two ticks and "Now". Those in line for its next turn sit
 // above the composer instead (composer/QueueTray.tsx).
 import type { Message as Msg } from "@apx/protocol";
+import { isInMessageQueue } from "@apx/protocol/message-queue";
 import { Button, IconButton, Icons } from "@apx/ui";
 import { useState } from "react";
+import { useData } from "../data/state.ts";
 import { sendNow, unsend } from "../data/waiting.ts";
 import { useT } from "../i18n/index.ts";
 
@@ -29,20 +31,25 @@ export function TakenMark() {
 /** Under a message the agent reads at its next step: that it waits, and how to have it read now or take it back. */
 export function WaitingMarks({ message, sending }: { message: Msg; sending: boolean }) {
   const t = useT();
+  const moving = useData(
+    (s) =>
+      s.dispatching[message.id] !== undefined &&
+      (s.messages[message.thread_id] ?? []).some((m) => m.id === message.id && isInMessageQueue(m)),
+  );
   return (
     <span className="waiting__marks">
       <span className="waiting__taken">
         <Icons.Clock size={12} />
         {t("waiting.pending")}
       </span>
-      <SendNowButton message={message} />
-      {!sending && <UnsendButton message={message} />}
+      <SendNowButton message={message} disabled={sending || moving} />
+      {!sending && !moving && <UnsendButton message={message} />}
     </span>
   );
 }
 
 /** The agent takes this message at once: the step it is on stops. */
-export function SendNowButton({ message, iconOnly = false }: { message: Msg; iconOnly?: boolean }) {
+function SendNowButton({ message, disabled }: { message: Msg; disabled: boolean }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const go = async () => {
@@ -50,23 +57,13 @@ export function SendNowButton({ message, iconOnly = false }: { message: Msg; ico
     await sendNow(message);
     setBusy(false);
   };
-  if (iconOnly)
-    return (
-      <IconButton
-        size="sm"
-        className="waiting__act"
-        label={t("waiting.sendNow")}
-        icon={<Icons.Zap size={13} />}
-        disabled={busy}
-        onClick={() => void go()}
-      />
-    );
   return (
     <Button
       size="sm"
       variant="ghost"
       className="waiting__now"
       leadingIcon={<Icons.Zap size={12} />}
+      disabled={disabled}
       loading={busy}
       onClick={() => void go()}
     >

@@ -248,7 +248,7 @@ pnpm remote attach [branch]        # follow a run again (exit code is the run's)
 pnpm remote screen [branch]        # the run's virtual screen in the browser (noVNC through an ssh tunnel)
 pnpm remote stop [branch]
 pnpm remote clean [--days N] [--dry-run]   # what every run removes first; --days 0 frees every idle slot
-pnpm verify:mac                    # on the Mac: what Linux cannot prove (native pointer, desktop app's macOS paths)
+pnpm verify:mac                    # on the Mac: native pointer, Mach app-shim cleanup, and macOS Desktop paths
 ```
 Each branch has one run at a time; several branches run side by side, each capped at `APX_REMOTE_CPUS` (24) and
 `APX_REMOTE_MEMORY` (40g). In the box the unit tests run in `APX_REMOTE_SHARDS` (8) parts at once

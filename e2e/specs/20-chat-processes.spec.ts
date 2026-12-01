@@ -9,7 +9,7 @@ test("chat processes open A2A beside its parent, maximize and stay scoped to eac
   const root = await rpc<Thread>("threads.create", { kind: "loose", agent_id: agent.id, title: "Source review" });
   await page.setViewportSize({ width: 1920, height: 1080 });
   await open(page, `#thread=${root.id}`);
-  const mainChat = page.locator(".workspace > .chat");
+  const mainChat = page.locator(".workspace .chatpane .chat");
   const composer = mainChat.getByRole("textbox").last();
   await composer.fill("start a worker to check the sources");
   await composer.press("Enter");

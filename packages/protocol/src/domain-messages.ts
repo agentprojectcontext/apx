@@ -19,6 +19,8 @@ export const MessageWaiting = z.object(
   schemaFields({
     until: () => z.enum(["step", "turn"]),
     run: () => Id.optional(),
+    /** A sent message stays in the transcript even if the agent can only read it next turn. */
+    place: () => z.literal("chat").optional(),
     /** Captured when the owner's words arrive; null means they had no task authorization. */
     task_assignment: () =>
       z

@@ -23,8 +23,9 @@ import { archiveTaskChats } from "../data/taskChats.ts";
 import { ensureTask, useTasks } from "../data/tasks.ts";
 import { updateThread } from "../data/threadAdmin.ts";
 import { useT } from "../i18n/index.ts";
-import { TaskStatusHint } from "../lazy.ts";
+import { openChatBeside, TaskStatusHint } from "../lazy.ts";
 import { go } from "../shell/nav.ts";
+import { chatDrag } from "./chatDrag.ts";
 import { ListedChat } from "./Delegated.tsx";
 import { taskTeammates, tookPart } from "./groupThreads.ts";
 import { SessionRow } from "./InboxViews.tsx";
@@ -48,9 +49,13 @@ export function TaskBundle({ taskId, threads, selected }: { taskId: string; thre
   useEffect(() => ensureTask(taskId), [taskId]);
   const sorted = [...threads].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const latest = sorted[0];
+  const first = [...threads].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))[0];
   const archived = threads.every((th) => th.archived);
   const items: MenuEntry[] = [
     { label: t("tasks.menu.open"), icon: <Icons.PanelRight />, onSelect: () => go.task(taskId) },
+    ...(first
+      ? [{ label: t("chat.split.open"), icon: <Icons.Columns2 />, onSelect: () => openChatBeside(first.id) }]
+      : []),
     ...(latest
       ? [
           {
@@ -103,6 +108,7 @@ export function TaskBundle({ taskId, threads, selected }: { taskId: string; thre
         <TaskRow
           taskId={taskId}
           thread={latest}
+          dragId={first?.id ?? latest.id}
           items={items}
           title={task?.title ?? latest.title}
           selected={latest?.id === selected}
@@ -210,6 +216,7 @@ function lastSaid(thread: Thread): string | undefined {
 function TaskRow(props: {
   taskId: string;
   thread: Thread;
+  dragId: string;
   items: MenuEntry[];
   title: string;
   selected: boolean;
@@ -222,7 +229,7 @@ function TaskRow(props: {
   const fold = useRowFold();
   const { thread } = props;
   return (
-    <div className="threadrow-wrap" ref={fold.wrap}>
+    <div className="threadrow-wrap" ref={fold.wrap} {...chatDrag(props.dragId)}>
       <ContextMenu items={props.items}>
         <ConversationRow
           className="threadrow inboxtask"

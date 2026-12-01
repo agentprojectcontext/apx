@@ -86,6 +86,62 @@ test("a message put in line waits for the turn to end, then runs below its answe
   ]);
 });
 
+test("dispatch moves selected messages out of the tray and waits for the whole turn", async () => {
+  const { thread, run } = await working("work first");
+  const queue = (text: string) => env.client.call("threads.send", { thread, text, mode: "queue" });
+  const a = await queue("alpha");
+  const b = await queue("bravo");
+  const c = await queue("charlie");
+  const dispatch = (id: string) => env.client.call("runs.dispatch_queued", { message: id });
+  const third = await dispatch(c.message.id);
+  assert.deepEqual(third.message.waiting, { until: "turn", run: c.run.id, place: "chat" });
+  assert.deepEqual(await dispatch(c.message.id), third);
+  const first = await dispatch(a.message.id);
+  assert.equal(first.message.id, a.message.id);
+  const direct = await env.client.call("threads.send", { thread, text: "delta", mode: "send" });
+  assert.deepEqual(direct.message.waiting, { until: "turn", run: direct.run.id, place: "chat" });
+  assert.equal(message(b.message.id)?.waiting?.place, undefined);
+  assert.equal((await env.client.call("runs.get", { run })).state, "working");
+  assert.equal(env.core.store.runs.steps(run)[0]?.state, "running");
+  await assert.rejects(env.client.call("runs.update_queued", { run: a.run.id, text: "late" }), /already left/);
+  release();
+  const { messages, runs } = await env.settle(thread);
+  assert.equal(runs.length, 5);
+  assert.equal(runs.find((r) => r.id === run)?.state, "completed");
+  assert.deepEqual(messages.filter((m) => m.author.kind === "agent").map(said), [
+    "[hold] Finished.",
+    "Plain: charlie",
+    "Plain: alpha",
+    "Plain: delta",
+    "Plain: bravo",
+  ]);
+  assert.equal(messages.filter((m) => m.id === first.message.id).length, 1);
+  assert.ok(
+    (message(first.message.id)?.seq ?? 0) > first.message.seq,
+    "the same bubble joins its answer at turn start",
+  );
+  const late = await dispatch(b.message.id);
+  assert.equal(late.message.waiting, undefined);
+  assert.equal(late.message.id, b.message.id);
+});
+
+test("regenerating an answer to the first sent message in line rewinds to the right question", async () => {
+  const { thread } = await working("work first");
+  const first = await env.client.call("threads.send", { thread, text: "first question", mode: "queue" });
+  await env.client.call("runs.dispatch_queued", { message: first.message.id });
+  const second = await env.client.call("threads.send", { thread, text: "second question", mode: "send" });
+  release();
+  const { messages } = await env.settle(thread);
+  const answer = messages.find((m) => m.run_id === first.run.id && said(m) === "Plain: first question");
+  assert.ok(answer);
+  const again = await env.client.call("threads.rewind", { thread, message: answer.id });
+  assert.equal(said(again.message), "first question");
+  const after = (await env.settle(thread)).messages;
+  assert.ok(after.some((m) => said(m) === "[hold] Finished."));
+  assert.ok(after.some((m) => said(m) === "Plain: first question"));
+  assert.ok(after.every((m) => m.id !== second.message.id && m.run_id !== second.run.id));
+});
+
 test("messages in line are edited, moved and removed before they start, and refused once started", async () => {
   const { thread } = await working("work first");
   const send = (text: string) => env.client.call("threads.send", { thread, text, mode: "queue" });

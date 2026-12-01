@@ -53,7 +53,10 @@
     }
   ],
   "mac": {
-    "extraResources": [{ "from": "dist/native/computer-observer", "to": "computer/observer" }],
+    "extraResources": [
+      { "from": "dist/native/computer-observer", "to": "computer/observer" },
+      { "from": "dist/app-shim-loader", "to": "app-shim/loader" }
+    ],
     "target": ["dmg", "zip"],
     "icon": "assets/icon.png",
     "category": "public.app-category.productivity",

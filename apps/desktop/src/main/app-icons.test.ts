@@ -140,6 +140,47 @@ test("on macOS an icon is an app in Applications › APX Apps, made again in pla
   assert.throws(() => icons.create("../x", "Bad", Buffer.from("src")));
 });
 
+test("native app installation upgrades an existing launcher and preserves it if signing fails", async () => {
+  await using dir = tempDir("apx-native-app-");
+  let fail = false;
+  const host = {
+    platform: "darwin" as const,
+    home: dir.path,
+    dataDir: path.join(dir.path, "data"),
+    launch: { exe: "/x", args: [] },
+    bundleId: "dev.apx.desktop",
+    png,
+    macShim: undefined as import("./app-icons.ts").AppIconHost["macShim"],
+  };
+  const icons = createAppIcons(host);
+  const first = icons.create("srf_1", "Notes", Buffer.from("src"));
+  const executable = path.join(first.place, "Contents", "MacOS", "launcher");
+  const original = fs.readFileSync(executable);
+  host.macShim = {
+    info: () => ({ APXShimIdentity: "dev.apx.app.notes", APXHostBundle: "/work/APX & Apps.app" }),
+    prepare: (stage) => {
+      if (fail) throw new Error("Signing failed");
+      fs.writeFileSync(path.join(stage, "Contents", "MacOS", "launcher"), "native loader");
+    },
+  };
+  fail = true;
+  assert.throws(() => icons.create("srf_1", "Notes", Buffer.from("src")), /Signing failed/);
+  assert.deepEqual(fs.readFileSync(executable), original);
+  assert.deepEqual(icons.list(), [{ id: "srf_1", name: "Notes" }]);
+  assert.deepEqual(fs.readdirSync(path.dirname(first.place)), ["Notes.app"]);
+  fail = false;
+  const upgraded = icons.create("srf_1", "Notes", Buffer.from("src"));
+  assert.equal(upgraded.place, first.place);
+  assert.equal(fs.readFileSync(executable, "utf8"), "native loader");
+  const plist = fs.readFileSync(path.join(first.place, "Contents", "Info.plist"), "utf8");
+  assert.doesNotMatch(plist, /LSUIElement/);
+  assert.match(plist, /dev.apx.app.notes/);
+  assert.match(plist, /APX &amp; Apps.app/);
+  assert.deepEqual(fs.readdirSync(path.dirname(first.place)), ["Notes.app"]);
+  assert.equal(icons.remove("srf_1"), true);
+  assert.deepEqual(icons.list(), []);
+});
+
 test("on Windows an icon is two shortcuts to APX with the link, and its window gets the image", async () => {
   await using dir = tempDir("apx-app-icons-");
   const desktop = path.join(dir.path, "Desktop");

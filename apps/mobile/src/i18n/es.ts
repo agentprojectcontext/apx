@@ -855,6 +855,7 @@ export const es: Record<Key, string> = {
   mailOutlookWeb: "Outlook en la web",
   mailMore: "Ver todo",
   mailLess: "Ver menos",
+  waitingDispatch: "Enviar",
   waitingSendNow: "Enviar ahora",
   waitingTaken: "Ahora",
   waitingEdit: "Editar",

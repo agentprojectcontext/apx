@@ -63,6 +63,16 @@ export type DocumentPart = Extract<Part, { type: "file" }> & {
 };
 
 export function messagesRepo({ one, all, run }: Sql, bus: Bus) {
+  function seqAtEnd(was: Message): number {
+    const last = one(
+      qb
+        .selectFrom("messages")
+        .select((eb) => eb.fn.max("seq").as("seq"))
+        .where("thread_id", "=", was.thread_id),
+    );
+    const seq = Number(last?.seq ?? 0);
+    return seq === was.seq ? seq : seq + 1;
+  }
   const repo = {
     /**
      * Messages whose text has every word of `query`, best match first, newest among equals. `exclude` drops those
@@ -344,6 +354,9 @@ export function messagesRepo({ one, all, run }: Sql, bus: Bus) {
       if (!m.quiet) bus.emit({ type: "message.created", message });
       return message;
     },
+    publishCreated(message: Message): void {
+      bus.emit({ type: "message.created", message });
+    },
     /** Replaces the whole message (model change, recovery). */
     update(message: Message): Message {
       run(
@@ -444,17 +457,18 @@ export function messagesRepo({ one, all, run }: Sql, bus: Bus) {
       bus.emit({ type: "message.updated", message: reactions.length ? { ...rest, reactions } : rest });
     },
     /** Whether the owner's words still wait for their agent, and how; undefined once it took them. */
-    setWaiting(id: string, waiting: MessageWaiting | undefined): Message | undefined {
+    setWaiting(id: string, waiting: MessageWaiting | undefined, atEnd = false): Message | undefined {
       const was = repo.get(id);
       if (!was) return undefined;
+      const seq = atEnd ? seqAtEnd(was) : was.seq;
       run(
         qb
           .updateTable("messages")
-          .set({ waiting: waiting ? JSON.stringify(waiting) : null })
+          .set({ waiting: waiting ? JSON.stringify(waiting) : null, seq })
           .where("id", "=", id),
       );
       const { waiting: _old, ...rest } = was;
-      const out = waiting ? { ...rest, waiting } : rest;
+      const out = waiting ? { ...rest, seq, waiting } : { ...rest, seq };
       bus.emit({ type: "message.updated", message: out });
       return out;
     },
@@ -473,14 +487,8 @@ export function messagesRepo({ one, all, run }: Sql, bus: Bus) {
     toEnd(id: string): Message | undefined {
       const was = repo.get(id);
       if (!was) return undefined;
-      const last = one(
-        qb
-          .selectFrom("messages")
-          .select((eb) => eb.fn.max("seq").as("seq"))
-          .where("thread_id", "=", was.thread_id),
-      );
-      if (Number(last?.seq ?? 0) === was.seq) return was;
-      const seq = Number(last?.seq ?? 0) + 1;
+      const seq = seqAtEnd(was);
+      if (seq === was.seq) return was;
       run(qb.updateTable("messages").set({ seq }).where("id", "=", id));
       const out = { ...was, seq };
       bus.emit({ type: "message.updated", message: out });

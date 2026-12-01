@@ -167,12 +167,11 @@ function apply(ev: CoreEvent): void {
         if (!list) return {};
         // The real user message replaces its optimistic copy.
         const text = m.author.kind === "user" && m.parts[0]?.type === "text" ? m.parts[0].text : undefined;
-        const base =
-          text == null
-            ? list
-            : list.filter(
-                (x) => !(x.id.startsWith("local_") && x.parts[0]?.type === "text" && x.parts[0].text === text),
-              );
+        const optimistic =
+          text !== undefined && !list.some((x) => x.id === m.id)
+            ? list.find((x) => x.id.startsWith("local_") && x.parts[0]?.type === "text" && x.parts[0].text === text)
+            : undefined;
+        const base = optimistic ? list.filter((x) => x.id !== optimistic.id) : list;
         return { messages: { ...s.messages, [m.thread_id]: upsertMessage(base, m) } };
       });
       return;

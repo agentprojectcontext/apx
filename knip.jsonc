@@ -52,7 +52,9 @@
     "apps/desktop": {
       // esbuild entries (scripts/build.ts) and the native helper's smoke script.
       "entry": ["src/main/main.ts", "src/panel/preload.ts", "scripts/*.ts", "native/**/*.mjs"],
-      "project": ["src/**/*.ts", "scripts/**/*.ts"]
+      "project": ["src/**/*.ts", "scripts/**/*.ts"],
+      // The macOS-only Mach regression compiles its probe with the system Xcode toolchain.
+      "ignoreBinaries": ["clang"]
     },
     "apps/terminal": {
       "project": ["src/**/*.ts"]

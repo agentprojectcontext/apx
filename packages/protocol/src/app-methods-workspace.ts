@@ -440,7 +440,7 @@ export const appWorkspaceMethods = {
            * queue: after what is running. interrupt: stop the running turn, then this. steer: into the running turn
            * at its next step (APX's own loop); when nothing can take it, it queues.
            */
-          mode: z.enum(["queue", "interrupt", "steer"]).default("queue"),
+          mode: z.enum(["queue", "interrupt", "steer", "send"]).default("queue"),
           /** Owner-only: continue this stopped delegated run, only if it is still the session's latest run. */
           continue_run: Id.optional(),
           /** Files and images uploaded with media.upload, shown with the message and read by the agent. */
@@ -571,6 +571,13 @@ export const appWorkspaceMethods = {
       z.object({
         now: z.boolean(),
       }),
+    effect: true,
+    access: "human",
+  }),
+  /** Moves a queued message to the transcript without interrupting the active turn. */
+  "runs.dispatch_queued": deferMethod({
+    params: () => z.object({ message: Id }).strict(),
+    result: () => z.object({ message: Message }),
     effect: true,
     access: "human",
   }),

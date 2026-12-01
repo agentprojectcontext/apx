@@ -90,22 +90,14 @@ it as the plan; Claude Code is asked to keep it with APX's plan, since its own t
 
 You don't have to wait for the agent to finish, and you don't have to stop it:
 
-- **Enter** sends. The agent reads your message at its next step (after the tool or the answer it is on) and goes on
-  with it in mind. The message stays where you wrote it, and what the agent says after reading it comes below. Until it
-  reads it, the message says **Waiting**, with **Send now** beside it: the agent stops the step it is on and reads your message at once,
-  keeping what it did so far. A teammate it was waiting for keeps working, and its answer comes in when it is ready.
-  **Remove** takes the message back before the agent reads it. Once it has read it, two ticks and **Now** show under the message.
-- **Ctrl/⌘+Enter** puts the message **in line** for when the agent finishes what it is doing. Messages in line wait
-  in a list above the box you write in, one per line, in the order they will run. Until their turn starts you can
-  drag one by its handle to another place (or focus the handle and use ↑ and ↓), **Edit** it, **Remove** it, or
-  **Send now**. Hover over a message for a short preview, or choose **Edit** to see the full text.
-  The arrow at the list's top folds it away.
-- **In a Claude Code session** it works the same way: Claude reads your message once the command or edit it is on
-  finishes, in the same turn. If it is writing its answer, your message runs right after it.
-  **Send now** stops what Claude is doing and it reads your message at once.
-- **In a Codex session** the agent only reads new messages between turns, so Enter does what **Send now** does: it
-  stops the turn at work, as **Stop** does, and runs your message right away, ahead of the rest of the line (what the
-  agent had handed to others keeps going). Ctrl/⌘+Enter still leaves the message in line until the turn ends.
+- **Enter** sends. The message appears in the chat right away. If the agent is working, it says **Waiting** and the
+  agent reads it when the current turn ends. **Remove** takes it back while it waits.
+- **Ctrl/⌘+Enter** puts the message **in line**, above the composer. Move it by dragging its handle (or focusing
+  it and using ↑ and ↓), **Edit** it, or **Remove** it. The lightning bolt (**Send**) moves just that message into
+  the chat, ahead of messages still in line, without interrupting the active turn.
+- **Send now**, under a waiting message in the chat, is the way to interrupt for that message. When the agent can
+  read it mid-turn, it stops its current step; when it can only read between turns (such as Codex), it stops the
+  turn and starts that message next. Teammates already working keep going.
 - **Stop** (the square that replaces send) stops everything: the turn at work and the messages in line.
 
 What is in line survives a restart of APX, in its order. Messages that come on a channel (WhatsApp, Telegram) keep
@@ -166,9 +158,8 @@ The box at the bottom ("Message Lucía…") is where you write. A few things it 
   Settings › Voice and calls, it all stays on your machine and you see the words as you speak. The final words are
   worked out while you talk, a few seconds at a time at each pause, so stopping only waits for the last stretch,
   however long you spoke; the live words are a quick draft that the final ones replace.
-- **Keys.** Enter sends (if the agent is working, it reads it at its next step; in a Codex session it stops the turn
-  and runs the message at once). Ctrl/⌘+Enter puts it in line for when
-  it finishes; while the agent works, a line under the composer reminds you. Shift+Enter adds a line.
+- **Keys.** Enter sends into the chat without interrupting the agent. Ctrl/⌘+Enter puts the message in line
+  while it works. Shift+Enter adds a line.
 
 Attachment drafts, including uploads in progress, survive switching chats within the page. Select a thumbnail to
 preview its file. Unlike saved draft text, attachment drafts do not survive reloading or closing the page; they are

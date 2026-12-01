@@ -3558,6 +3558,14 @@ memory and files; projects; agents' computers; browser; local models; logs; cach
 
 <a id="d-186"></a>
 ## D-186 — 2026-11-02 — Writing while the agent works: sent, sent now, or in line
+*Amendment (2.19):* Enter no longer steers or interrupts in the panel and mobile app. `threads.send` in `send`
+mode gives a waiting message a turn of its own, visible in the chat (`waiting.place: "chat"`). The tray bolt uses
+`runs.dispatch_queued`: it moves the existing message and run ahead of the remaining tray, in click order, without
+stopping the active turn. Position and waiting state are published together, with the same message id. On turn start
+it moves below the previous answer so rewind still follows execution order. Only **Send now** in the chat
+interrupts for that message. The explicit `steer` and `interrupt` protocol modes retain their previous behavior;
+this supersedes the Enter behavior below and in D-189 and D-196, not their harness behavior.
+
 The owner's words written while an agent works either went into its running turn at the next step (Enter) or waited
 for the turn to end (Ctrl/⌘+Enter), with nothing in the chat to tell them apart, no way to make a sent one land sooner,
 and no way to fix one that waited. Now each is the owner's choice and shows as such:
@@ -7042,8 +7050,17 @@ icon of its own for an app, widget or web page, outside APX.
   in its own folders are removed.
 - Started from the link, APX shows only the artifact's window.
 
-Rejected: patching Electron for app shims (a fork to carry for one Dock tile); a stay-open AppleScript applet to fake a
-Dock tile (focus jumps between two apps); adding to the Dock by editing `com.apple.dock` (rewrites the owner's Dock and
-restarts it).
+Initially rejected: patching Electron for app shims (a fork to carry for one Dock tile); a stay-open AppleScript applet
+to fake a Dock tile (focus jumps between two apps); adding to the Dock by editing `com.apple.dock` (rewrites the owner's
+Dock and restarts it).
+
+Staging follow-up: the owner chose to prototype and then connect real macOS app shims to the existing panel action.
+The authenticated native path is capability-gated on the pinned Electron fork; stock builds retain the launcher.
+Each shim owns its menu and system identity while sharing one Electron browser/GPU host. Discovery is not authority:
+profile selection, panel suppression and window focus require native peer authentication. Installation-scoped keys,
+revocable pending generations and a signed loader anchor bind the shim to its installation and exact host build.
+Reinstalling explicitly upgrades an existing launcher and rotates its key; failed preparation preserves the prior app.
+Ad-hoc local signing is not a distribution, Gatekeeper or notarization guarantee. See
+`apps/desktop/native/app-shim/README.md` for build selection and verification boundaries.
 
 Docs impact: updated office/artifacts in English and Spanish.

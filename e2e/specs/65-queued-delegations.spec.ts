@@ -19,7 +19,7 @@ test("delegations past the cap show as queued, then run as the others end", asyn
   const root = await rpc<Thread>("threads.create", { kind: "loose", agent_id: agent.id, title: "Four parts" });
   await page.setViewportSize({ width: 1920, height: 1080 });
   await open(page, `#thread=${root.id}&panel=agents`);
-  const mainChat = page.locator(".workspace > .chat");
+  const mainChat = page.locator(`[data-chat-pane="${root.id}"] .chat`);
   const composer = mainChat.getByRole("textbox").last();
   await world.workerGate(true);
   await composer.fill("start four slow workers");

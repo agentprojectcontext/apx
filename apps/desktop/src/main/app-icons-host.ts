@@ -30,7 +30,10 @@ function macApps(home: string): Set<string> {
   return names;
 }
 
-export function createAppIconsHost(isPanel: (sender: WebContents) => boolean): AppIcons {
+export function createAppIconsHost(
+  isPanel: (sender: WebContents) => boolean,
+  macShim?: import("./app-icons.ts").AppIconHost["macShim"],
+): AppIcons {
   // The account's home as the shell sees it (HOME), so a test run keeps its icons in its own folder.
   const home = os.homedir();
   const icons = createAppIcons({
@@ -45,6 +48,7 @@ export function createAppIconsHost(isPanel: (sender: WebContents) => boolean): A
       args: process.defaultApp ? [app.getAppPath()] : [],
     },
     bundleId: "dev.apx.desktop",
+    macShim,
     png: (source, size) =>
       nativeImage.createFromBuffer(source).resize({ width: size, height: size, quality: "best" }).toPNG(),
     shortcut: (file, o) =>

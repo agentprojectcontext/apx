@@ -22,7 +22,7 @@ export function replaceOnce(source, expected, replacement) {
   return source.slice(0, index) + replacement + source.slice(index + expected.length);
 }
 
-export function patchFiles(files, version) {
+export function patchFiles(files, version, { prototype = false } = {}) {
   if (version !== electronVersion) throw new Error(`Expected Electron ${electronVersion}, got ${version}`);
   const patched = { ...files };
   patched["filenames.gni"] = replaceOnce(
@@ -52,8 +52,14 @@ if (is_mac) {
   patched[app] = replaceOnce(
     patched[app],
     '      .SetMethod("isActive", base::BindRepeating(&Browser::IsActive, browser))',
-    '      .SetMethod("connectAppShim", &electron::ConnectAppShim)\n      .SetMethod("listenAppShimLaunches", &electron::ListenAppShimLaunches)\n      .SetMethod("attachAppShimView", &electron::AttachAppShimView)\n      .SetMethod("focusAppShim", &electron::FocusAppShim)\n      .SetMethod("closeAppShim", &electron::CloseAppShim)\n      .SetMethod("isActive", base::BindRepeating(&Browser::IsActive, browser))',
+    '      .SetMethod("getVerifiedAppShimABI", base::BindRepeating([] { return 2; }))\n      .SetMethod("createAppShimKey", &electron::CreateAppShimKey)\n      .SetMethod("prepareVerifiedAppShim", &electron::PrepareVerifiedAppShim)\n      .SetMethod("revokeAppShimKey", &electron::RevokeAppShimKey)\n      .SetMethod("validateAppShimLaunch", &electron::ValidateAppShimLaunch)\n      .SetMethod("connectVerifiedAppShim", &electron::ConnectVerifiedAppShim)\n      .SetMethod("listenAppShimLaunches", &electron::ListenAppShimLaunches)\n      .SetMethod("attachAppShimView", &electron::AttachAppShimView)\n      .SetMethod("focusAppShim", &electron::FocusAppShim)\n      .SetMethod("closeAppShim", &electron::CloseAppShim)\n      .SetMethod("isActive", base::BindRepeating(&Browser::IsActive, browser))',
   );
+  if (prototype)
+    patched[app] = replaceOnce(
+      patched[app],
+      '.SetMethod("getVerifiedAppShimABI", base::BindRepeating([] { return 2; }))',
+      '.SetMethod("connectAppShim", &electron::ConnectAppShim)\n      .SetMethod("getVerifiedAppShimABI", base::BindRepeating([] { return 0; }))',
+    );
   const keyboard = "shell/browser/api/electron_api_web_contents_mac.mm";
   patched[keyboard] = replaceOnce(
     files[keyboard],
@@ -79,7 +85,7 @@ if (is_mac) {
   return patched;
 }
 
-export async function prepareFork(root, { checkOnly = false } = {}) {
+export async function prepareFork(root, { checkOnly = false, prototype = false } = {}) {
   const source = join(root, "src/electron");
   const { stdout: revision } = await execFile("git", ["rev-parse", "HEAD"], { cwd: source });
   const version = versionForRevision(revision);
@@ -93,11 +99,17 @@ export async function prepareFork(root, { checkOnly = false } = {}) {
   const original = Object.fromEntries(
     await Promise.all(paths.map(async (path) => [path, await readFile(join(source, path), "utf8")])),
   );
-  const patched = patchFiles(original, version);
+  const patched = patchFiles(original, version, { prototype });
   if (checkOnly) return;
   // Validate every replacement before touching any checkout file.
   for (const path of paths) await writeFile(join(source, path), patched[path]);
-  for (const file of ["app_shim_host.h", "app_shim_host.mm", "app_shim_main.mm"]) {
+  for (const file of [
+    "app_shim_host.h",
+    "app_shim_host.mm",
+    "app_shim_main.mm",
+    "app_shim_auth.h",
+    "app_shim_receive.h",
+  ]) {
     await copyFile(join(here, "electron", file), join(source, "shell/browser/mac", file));
   }
   await copyFile(join(here, "electron/app_shim.mojom"), join(source, "shell/common/app_shim.mojom"));
@@ -105,5 +117,8 @@ export async function prepareFork(root, { checkOnly = false } = {}) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!process.argv[2]) throw new Error("Usage: node prepare-fork.mjs <gclient-root>");
-  await prepareFork(process.argv[2], { checkOnly: process.argv.includes("--check") });
+  await prepareFork(process.argv[2], {
+    checkOnly: process.argv.includes("--check"),
+    prototype: process.argv.includes("--prototype"),
+  });
 }

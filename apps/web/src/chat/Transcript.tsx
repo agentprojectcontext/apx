@@ -1,5 +1,6 @@
 import type { Message as Msg, Thread } from "@apx/protocol";
 import { receivedMail } from "@apx/protocol/email-block";
+import { isInMessageQueue } from "@apx/protocol/message-queue";
 import { supersededRestarts } from "@apx/protocol/restart-notice";
 import {
   ActivityPill,
@@ -22,6 +23,7 @@ import { useEngineLabel } from "../common/useEngineLabel.ts";
 import { useChannels } from "../data/channels.ts";
 import { blobOf, isWorking, routineName, threadAgent } from "../data/identity.ts";
 import { useData, useShownAgents } from "../data/state.ts";
+import { projectDispatches } from "../data/waiting.ts";
 import { isKey, type MessageKey, useLanguage, useT } from "../i18n/index.ts";
 import { AgentEvent, EmailCard, GroupPart, MediaGroup, NoticePart, TaskDescription } from "../lazy.ts";
 import { nav, useNav } from "../shell/nav.ts";
@@ -51,7 +53,11 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
   const all = useData((s) => s.messages[thread.id] ?? EMPTY);
   const shown = useMemo(() => (via ? all.filter((m) => m.via === via) : all), [all, via]);
   // What waits for the agent's next turn sits above the composer (QueueTray), not where it was written.
-  const messages = useMemo(() => shown.filter((m) => m.waiting?.until !== "turn"), [shown]);
+  const dispatching = useData((s) => s.dispatching);
+  const messages = useMemo(
+    () => projectDispatches(shown, dispatching).filter((m) => !isInMessageQueue(m)),
+    [shown, dispatching],
+  );
   const generationRuns = useMemo(() => imageGenerationRuns(messages), [messages]);
   const agents = useShownAgents();
   const engineLabel = useEngineLabel(thread.engine);

@@ -104,10 +104,13 @@ export function ico(png: (size: number) => Buffer, sizes = [16, 24, 32, 48, 64, 
 const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** The launcher app's Info.plist: no Dock tile of its own (it only hands the link to APX and ends). */
-export function macInfoPlist(o: { id: string; name: string; bundleId: string }): string {
+export function macInfoPlist(o: { id: string; name: string; bundleId: string; shim?: Record<string, string> }): string {
   const entries: [string, string][] = [
     ["CFBundleExecutable", "<string>launcher</string>"],
-    ["CFBundleIdentifier", `<string>${xml(`${o.bundleId}.app.${o.id.replace(/_/g, "-")}`)}</string>`],
+    [
+      "CFBundleIdentifier",
+      `<string>${xml(o.shim?.APXShimIdentity ?? `${o.bundleId}.app.${o.id.replace(/_/g, "-")}`)}</string>`,
+    ],
     ["CFBundleName", `<string>${xml(o.name)}</string>`],
     ["CFBundleDisplayName", `<string>${xml(o.name)}</string>`],
     ["CFBundleIconFile", "<string>app</string>"],
@@ -116,7 +119,8 @@ export function macInfoPlist(o: { id: string; name: string; bundleId: string }):
     ["CFBundleShortVersionString", "<string>1.0</string>"],
     ["CFBundleVersion", "<string>1</string>"],
     ["LSMinimumSystemVersion", "<string>11.0</string>"],
-    ["LSUIElement", "<true/>"],
+    ...(o.shim ? [] : ([["LSUIElement", "<true/>"]] as [string, string][])),
+    ...Object.entries(o.shim ?? {}).map(([key, value]): [string, string] => [key, `<string>${xml(value)}</string>`]),
     ["NSHighResolutionCapable", "<true/>"],
     ["APXArtifact", `<string>${xml(o.id)}</string>`],
   ];
@@ -178,9 +182,16 @@ export type AppIconHost = {
   registered?: (bundle: string) => void;
   /** Lower-case names of the apps installed on this computer. */
   systemApps?: () => Set<string>;
+  /** A capable macOS host supplies the native executable and its installation-bound configuration. */
+  macShim?: {
+    info: (id: string) => Record<string, string>;
+    prepare: (stage: string, artifact: string) => void;
+    revoke?: (key: string) => void;
+    discard?: (artifact: string) => void;
+  };
 };
 
-type Entry = { name: string; files: string[] };
+type Entry = { name: string; files: string[]; shimKey?: string };
 type Registry = { icons: Record<string, Entry> };
 
 export type Made = { name: string /** The file to show the owner (the app, the shortcut). */; place: string };
@@ -230,17 +241,22 @@ export function createAppIcons(host: AppIconHost) {
     try {
       fs.mkdirSync(path.join(stage, "Contents", "MacOS"), { recursive: true });
       fs.mkdirSync(path.join(stage, "Contents", "Resources"), { recursive: true });
-      fs.writeFileSync(path.join(stage, "Contents", "Info.plist"), macInfoPlist({ id, name, bundleId: host.bundleId }));
+      const shim = host.macShim?.info(id);
+      fs.writeFileSync(
+        path.join(stage, "Contents", "Info.plist"),
+        macInfoPlist({ id, name, bundleId: host.bundleId, shim }),
+      );
       fs.writeFileSync(path.join(stage, "Contents", "PkgInfo"), "APPL????");
       fs.writeFileSync(path.join(stage, "Contents", "MacOS", "launcher"), macLauncher(id), { mode: 0o755 });
       fs.writeFileSync(
         path.join(stage, "Contents", "Resources", "app.icns"),
         icns((s) => host.png(source, s)),
       );
+      host.macShim?.prepare(stage, id);
       const bundle = path.join(macDir, `${name}.app`);
       fs.renameSync(stage, bundle);
       host.registered?.(bundle);
-      return { entry: { name, files: [bundle] }, place: bundle };
+      return { entry: { name, files: [bundle], shimKey: shim?.APXShimKeyFile }, place: bundle };
     } catch (e) {
       fs.rmSync(stage, { recursive: true, force: true });
       throw e;
@@ -291,6 +307,7 @@ export function createAppIcons(host: AppIconHost) {
       for (const [id, entry] of Object.entries(r.icons)) {
         if (entry.files[0] && fs.existsSync(entry.files[0])) continue;
         removeFiles(entry);
+        if (entry.shimKey) host.macShim?.revoke?.(entry.shimKey);
         delete r.icons[id];
         changed = true;
       }
@@ -302,18 +319,36 @@ export function createAppIcons(host: AppIconHost) {
       if (!ID.test(id)) throw new Error("bad artifact id");
       const r = read();
       const old = r.icons[id];
-      if (old) {
-        removeFiles(old);
-        delete r.icons[id];
+      const backups: [string, string][] = [];
+      let made: { entry: Entry; place: string } | undefined;
+      try {
+        if (old && host.platform === "darwin") {
+          for (const file of old.files) {
+            if (!inside(file) || !fs.existsSync(file)) continue;
+            const backup = path.join(path.dirname(file), `.${randomBytes(12).toString("hex")}.previous`);
+            fs.renameSync(file, backup);
+            backups.push([file, backup]);
+          }
+        } else if (old) removeFiles(old);
+        made =
+          host.platform === "darwin"
+            ? makeMac(id, title, source)
+            : host.platform === "win32"
+              ? makeWindows(id, title, source)
+              : makeLinux(id, title, source);
+        r.icons[id] = made.entry;
+        write(r);
+      } catch (error) {
+        if (made) {
+          removeFiles(made.entry);
+          if (made.entry.shimKey) host.macShim?.revoke?.(made.entry.shimKey);
+        }
+        host.macShim?.discard?.(id);
+        for (const [file, backup] of backups) fs.renameSync(backup, file);
+        throw error;
       }
-      const made =
-        host.platform === "darwin"
-          ? makeMac(id, title, source)
-          : host.platform === "win32"
-            ? makeWindows(id, title, source)
-            : makeLinux(id, title, source);
-      r.icons[id] = made.entry;
-      write(r);
+      if (old?.shimKey) host.macShim?.revoke?.(old.shimKey);
+      for (const [, backup] of backups) fs.rmSync(backup, { recursive: true, force: true });
       return { name: made.entry.name, place: made.place };
     },
     remove(id: string): boolean {
@@ -323,7 +358,12 @@ export function createAppIcons(host: AppIconHost) {
       removeFiles(entry);
       delete r.icons[id];
       write(r);
+      if (entry.shimKey) host.macShim?.revoke?.(entry.shimKey);
       return true;
+    },
+    shimKey(id: string): string | undefined {
+      if (!ID.test(id)) return undefined;
+      return read().icons[id]?.shimKey;
     },
     /** The image an artifact window shows as its own (Windows, Linux), when it has an icon. */
     windowIcon(id: string): string | undefined {

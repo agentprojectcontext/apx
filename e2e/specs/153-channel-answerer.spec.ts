@@ -107,15 +107,20 @@ for (const width of [1440, 412]) {
     await page.getByRole("option", { name: new RegExp(superagent.name) }).click();
     await card.getByRole("button", { name: "Guardar" }).click();
     await expect.poll(() => saved.length).toBe(1);
+    await expect(page.getByText("Guardado.", { exact: true })).toBeVisible();
     const sent = saved[0] as { rooms: { rooms: Array<{ id: string; agent_id?: string }> } };
     expect(sent.rooms.rooms).toEqual([expect.objectContaining({ id: "room-general", agent_id: superagent.id })]);
 
     // Beside the chat the pill hides it; over it (a phone), its own close does.
     if (width >= 1280) {
       // Its header gives way: every tool stays inside the chat, none under the card.
-      const tools = await page.locator(".chat__header .chat__tools").boundingBox();
-      const k = await card.boundingBox();
-      expect(tools && k && tools.x + tools.width <= k.x + 1).toBe(true);
+      const tools = chat.locator(".chat__header .chat__tools");
+      await expect
+        .poll(async () => {
+          const [header, roomCard] = await Promise.all([tools.boundingBox(), card.boundingBox()]);
+          return header && roomCard && header.x + header.width <= roomCard.x + 1;
+        })
+        .toBe(true);
       await pill.click();
     } else await card.getByRole("button", { name: "Cerrar" }).click();
     await expect(card).toHaveCount(0);

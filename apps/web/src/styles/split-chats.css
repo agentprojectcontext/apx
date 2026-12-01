@@ -3,6 +3,7 @@
   inset: 0;
   z-index: 8;
   min-width: 0;
+  pointer-events: none;
   margin: 0;
   padding: 0;
   border: 0;
@@ -17,16 +18,43 @@
   display: none;
 }
 .chatpanes.is-split > .chatpane {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-inline-end: 1px solid var(--apx-border);
 }
-.chatpanes.is-split > .chatpane:last-of-type {
-  border-inline-end: none;
+.chatpanes__divider {
+  position: relative;
+  flex: 0 0 9px;
+}
+.chatpanes__divider::before {
+  position: absolute;
+  inset: 0 4px;
+  background: var(--apx-border);
+  content: "";
+}
+.chatpanes__divider > .apx-resize {
+  right: 0;
+}
+.chatpanes__divider::after {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  z-index: 6;
+  width: 5px;
+  height: 30px;
+  transform: translateY(-50%);
+  border-radius: var(--apx-radius-lg);
+  background: var(--apx-fg-muted);
+  pointer-events: none;
+  content: "";
+}
+.chatpanes__divider:hover::after,
+.chatpanes__divider:focus-within::after {
+  background: var(--apx-brand);
 }
 .chatpanes.is-split .chatpane__body > .chat {
   min-width: 0;
@@ -69,9 +97,8 @@
   border-style: solid;
   background: color-mix(in srgb, var(--apx-brand) 12%, var(--apx-bg));
 }
-.chatpanes__drop.is-full {
-  color: var(--apx-fg-muted);
-  border-color: var(--apx-border);
+.chatpanes__drop--replace {
+  inset: 4px;
 }
 .chatpanes.is-split .chat__titles {
   min-width: 0;

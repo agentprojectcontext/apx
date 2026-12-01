@@ -12,6 +12,7 @@ import { isWorking, routineName } from "../data/identity.ts";
 import { useThreadPreview } from "../data/threadPreview.ts";
 import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
+import { chatDrag } from "./chatDrag.ts";
 import { ThreadAvatar } from "./ThreadAvatar.tsx";
 import { PinMark } from "./ThreadRow.tsx";
 import { useThreadChannel } from "./useThreadChannel.ts";
@@ -63,6 +64,7 @@ export function SessionRow({
     <ContextMenu items={actions.items}>
       <button
         type="button"
+        {...chatDrag(thread.id)}
         onPointerEnter={actions.load}
         onFocus={actions.load}
         onContextMenu={actions.load}

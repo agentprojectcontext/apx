@@ -13,9 +13,9 @@ import { DEFAULT_PID, isWorking, projectName, routineName } from "../data/identi
 import { useData } from "../data/state.ts";
 import { useThreadPreview } from "../data/threadPreview.ts";
 import { type T, useT } from "../i18n/index.ts";
-import { AccountLine, preloadSplitChats } from "../lazy.ts";
+import { AccountLine } from "../lazy.ts";
 import { useNav } from "../shell/nav.ts";
-import { CHAT_DRAG_TYPE, splitChats } from "../shell/splitChats.ts";
+import { chatDrag } from "./chatDrag.ts";
 import { chatTitle } from "./chatTitle.ts";
 import { ProjectBadge } from "./ProjectBadge.tsx";
 import { useRowFold } from "./RowFold.tsx";
@@ -70,19 +70,7 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
       onPointerEnter={actions.load}
       onFocusCapture={actions.load}
       onContextMenuCapture={actions.load}
-      draggable
-      data-chat-drag={thread.id}
-      onDragStart={(event) => {
-        if ((event.target as HTMLElement).closest(".threadrow__more, .rowfold, a, input")) {
-          event.preventDefault();
-          return;
-        }
-        event.dataTransfer.setData(CHAT_DRAG_TYPE, thread.id);
-        event.dataTransfer.effectAllowed = "copy";
-        splitChats.set({ dragging: thread.id });
-        preloadSplitChats();
-      }}
-      onDragEnd={() => splitChats.set({ dragging: undefined })}
+      {...chatDrag(thread.id)}
     >
       <ContextMenu items={actions.items}>
         <ConversationRow

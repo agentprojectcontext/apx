@@ -11,6 +11,8 @@ import { makeStyles, useTheme } from "../theme";
 
 export type WaitingActions = {
   sendNow: (message: Message) => Promise<void>;
+  dispatchQueued: (message: Message) => Promise<void>;
+  dispatching: ReadonlySet<string>;
   unsend: (message: Message) => Promise<void>;
   editQueued: (message: Message, text: string) => Promise<boolean>;
   moveQueued: (line: Message[], message: Message, by: -1 | 1) => Promise<void>;
@@ -49,6 +51,7 @@ export function WaitingControls({
   const s = useStyles();
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<string>();
+  const pending = actions.dispatching.has(message.id) || message.id.startsWith("local_");
   const at = line?.findIndex((one) => one.id === message.id) ?? -1;
   const run = (job: () => Promise<unknown>) => {
     setBusy(true);
@@ -62,6 +65,7 @@ export function WaitingControls({
         size="sm"
         variant="secondary"
         busy={busy}
+        disabled={pending}
         onPress={() => run(() => actions.sendNow(message))}
       />
       {line ? (
@@ -87,13 +91,15 @@ export function WaitingControls({
           ) : null}
         </>
       ) : null}
-      <IconButton
-        icon="Trash2"
-        size={16}
-        color={theme.fgMuted}
-        label={t("waitingRemove")}
-        onPress={() => run(() => actions.unsend(message))}
-      />
+      {!pending && (
+        <IconButton
+          icon="Trash2"
+          size={16}
+          color={theme.fgMuted}
+          label={t("waitingRemove")}
+          onPress={() => run(() => actions.unsend(message))}
+        />
+      )}
       {draft !== undefined ? (
         <EditWaitingSheet message={message} actions={actions} initial={draft} onClose={() => setDraft(undefined)} />
       ) : null}

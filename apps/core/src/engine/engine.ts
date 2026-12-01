@@ -33,7 +33,7 @@ import { droppedResult } from "./run-outcome.ts";
 import type { SkillPicker } from "./skill-pick.ts";
 import { ownerTaskAssignment } from "./task-assignment.ts";
 import { OWNER_ADDS, runTurn, type ToolCall, type TurnDeps } from "./turn.ts";
-import { askedIn, editInLine, lineOf, removeFromLine, reorderLine } from "./waiting.ts";
+import { askedIn, beforeTray, editInLine, removeFromLine, reorderLine } from "./waiting.ts";
 import { createWorkflows } from "./workflows.ts";
 
 /**
@@ -177,6 +177,8 @@ export type Admit = {
   text: string;
   /** Files and images the owner attached (the run's input keeps them). */
   attachments?: Attachment[];
+  /** Sent from the composer, not explicitly put in its queue. */
+  waitInChat?: boolean;
   reply_to?: RunInput["reply_to"];
   depth?: number;
   /** A delegated continuation waits for a free slot like any other delegation. */
@@ -389,7 +391,10 @@ export function createEngine(deps: {
     });
     if (store.threads.get(a.thread_id)?.state !== "working")
       store.threads.patch(a.thread_id, { state: a.queued ? "queued" : "submitted" });
-    if (asked && behind) store.messages.setWaiting(asked, { until: "turn", run: run.id });
+    if (asked && behind) {
+      if (a.waitInChat) beforeTray(store, a.thread_id, run.id);
+      store.messages.setWaiting(asked, { until: "turn", run: run.id, ...(a.waitInChat ? { place: "chat" } : {}) });
+    }
     // After the caller's transaction commits: the turn must never run on a row that could still roll back.
     queueMicrotask(() => {
       kick(a.thread_id);
@@ -422,12 +427,9 @@ export function createEngine(deps: {
       deps.afterRun?.(done);
       return;
     }
-    // Before any await: from here its message is no longer in line, and edits to it are refused.
+    // Rewind follows execution order. Reposition and clear waiting in one event without removing the bubble.
     const asked = askedIn(run);
-    if (asked && store.messages.get(asked)?.waiting) {
-      store.messages.toEnd(asked);
-      store.messages.setWaiting(asked, undefined);
-    }
+    if (asked && store.messages.get(asked)?.waiting) store.messages.setWaiting(asked, undefined, true);
     const ac = new AbortController();
     // A restart re-runs queued work with a fresh deadline: the clock starts when the run can actually work.
     const limit = runLimit(deps.store, run.thread_id, run.trigger, deps);
@@ -542,19 +544,17 @@ export function createEngine(deps: {
     const sameAssignment =
       task_assignment?.task === targetAssignment?.task && task_assignment?.id === targetAssignment?.id;
     if (!into || !running || queued.input?.attachments?.length || !sameAssignment) {
-      const rest = lineOf(store, message.thread_id).flatMap((l) => (l.run.id === queued.id ? [] : [l.run.id]));
-      reorderLine(store, message.thread_id, [queued.id, ...rest]);
+      store.runs.toFront(queued.id);
       return { now: Boolean(running) && stopRunning(message.thread_id, new Superseded()) > 0 };
     }
     store.tx(() => {
       ended(store.runs.setState(queued, "canceled", "sent into the turn that was running", { reason: "canceled" }));
       store.runs.setReplyTo(into.id, queued.input?.reply_to ?? null);
-      store.messages.toEnd(messageId);
       steered.set(into.id, [
         ...(steered.get(into.id) ?? []),
         { text: queued.input?.text ?? "", message_id: messageId, task_assignment },
       ]);
-      store.messages.setWaiting(messageId, { until: "step", ...(task_assignment ? { task_assignment } : {}) });
+      store.messages.setWaiting(messageId, { until: "step", ...(task_assignment ? { task_assignment } : {}) }, true);
     });
     running[1].cut.abort();
     return { now: true };

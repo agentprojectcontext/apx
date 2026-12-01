@@ -175,8 +175,12 @@ for (const scenario of locales.flatMap((locale) => [1280, 390].map((width) => ({
       await expect(setup).toHaveCount(0);
       expect(attempts).toEqual(["mouth", "mouth", "ears", "ears", "all", "all"]);
     } finally {
-      await env.core.close();
-      await env.cleanup();
+      try {
+        if (!page.isClosed()) await page.goto("about:blank");
+      } finally {
+        await env.core.close();
+        await env.cleanup();
+      }
     }
   });
 }

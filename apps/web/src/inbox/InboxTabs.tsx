@@ -1,20 +1,15 @@
 import type { Thread } from "@apx/protocol";
-import { ConversationRow, Icons, Spinner } from "@apx/ui";
-import { type ReactNode, Suspense, useEffect, useMemo } from "react";
-import { shortWhen } from "../common/format.ts";
-import { DEFAULT_PID, isWorking, projectName, routineName, threadAgent } from "../data/identity.ts";
-import { loadRoutines, useRoutines } from "../data/routines.ts";
+import { ConversationRow, Icons } from "@apx/ui";
+import { type ReactNode, Suspense, useMemo } from "react";
+import { threadAgent } from "../data/identity.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
-import { CallBundle, ChannelBundle, InboxTasks } from "../lazy.ts";
-import { scheduleText } from "../routines/scheduleText.ts";
+import { CallBundle, ChannelBundle, InboxRoutines, InboxTasks } from "../lazy.ts";
 import { go, useNav } from "../shell/nav.ts";
 import { ListedChat } from "./Delegated.tsx";
 import { bundleChats, type ListEntry } from "./groupThreads.ts";
 import { TasksSkeleton } from "./InboxSkeleton.tsx";
-import { ProjectBadge } from "./ProjectBadge.tsx";
 import { selectionPath } from "./selectionPath.ts";
-import { ThreadAvatar } from "./ThreadAvatar.tsx";
 import { ThreadRow } from "./ThreadRow.tsx";
 import { useOpenRow } from "./useOpenRow.ts";
 
@@ -166,57 +161,9 @@ export function TasksTab({ entries }: { entries: Tasks[] }) {
 
 /** Routines: one row each; it opens the routine's runs as one chat. */
 export function RoutinesTab({ entries }: { entries: Routines[] }) {
-  useEffect(() => {
-    void loadRoutines();
-  }, []);
   return (
-    <>
-      {entries.map((e) => (
-        <RoutineChatRow key={e.routineId} routineId={e.routineId} runs={e.threads} />
-      ))}
-    </>
-  );
-}
-
-function RoutineChatRow({ routineId, runs }: { routineId: string; runs: Thread[] }) {
-  const t = useT();
-  const agents = useShownAgents();
-  const current = useNav((s) => s.routineId);
-  const openThread = useNav((s) => s.threadId);
-  const routine = useRoutines((s) => s.routines.find((r) => r.id === routineId));
-  const projects = useData((s) => s.projects);
-  const latest = useMemo(() => runs.reduce((a, b) => (a.updated_at >= b.updated_at ? a : b)), [runs]);
-  const unread = runs.reduce((n, th) => n + th.unread, 0);
-  const working = runs.some((th) => isWorking(th.state));
-  const failed = latest.state === "failed";
-  // What its runs did, not whether it is on: the latest run's outcome, or running now.
-  const state = working ? "is-running" : failed ? "is-failed" : "";
-  return (
-    <ConversationRow
-      className="threadrow routinerow"
-      // One of its runs opened on its own (a notice, a link) is this row too.
-      selected={current === routineId || runs.some((th) => th.id === openThread)}
-      onClick={() => go.routine(routineId)}
-      avatar={<ThreadAvatar thread={latest} agent={threadAgent(latest, agents)} size={24} slot={28} />}
-      title={routine?.name ?? routineName(latest)}
-      time={shortWhen(latest.updated_at)}
-      unread={unread}
-      preview={
-        <span className="threadrow__line">
-          <span className="threadrow__who">
-            <span className={`routinerow__state ${state}`}>
-              <span className="routinerow__dot" />
-              {working ? t("routines.state.running") : failed ? t("routines.state.failed") : t("routines.state.done")}
-            </span>
-            {" · "}
-            <Icons.RefreshCw size={12} className="routinerow__runs" /> {runs.length}
-            {routine && ` · ${scheduleText(routine.schedule, t)}`}
-          </span>
-          <span className="threadrow__dot">·</span>
-          <ProjectBadge id={latest.project_id ?? DEFAULT_PID} name={projectName(projects, latest.project_id)} />
-        </span>
-      }
-      titleTag={working && <Spinner size={12} className="threadrow__spin" />}
-    />
+    <Suspense fallback={null}>
+      <InboxRoutines entries={entries} />
+    </Suspense>
   );
 }
