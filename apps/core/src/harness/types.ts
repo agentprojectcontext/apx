@@ -15,6 +15,8 @@ export type TurnIO = {
   history: ChatItem[];
   /** This turn's user item, already framed (preamble + origin envelope) and logged. */
   input: ChatItem & { role: "user" };
+  /** A runtime note recorded after this input, before the first native model call. */
+  initialNote?: ChatItem;
   tools: ToolSpec[];
   /** Model calls our own loop may make before it must answer (it raises it for the browser or the computer). */
   steps?: number | undefined;

@@ -7,7 +7,7 @@ import { AUDIENCE_CONSULT, PUBLISH_CONSULT } from "../domain/audience-consult.ts
 import { OWNER_ID } from "../domain/persons.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import { handoffAnswer } from "../engine/room-handoff.ts";
-import { callTool, say, scriptedLlm, startCore } from "../engine/testkit.ts";
+import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import { manualTimers, waitFor } from "../testkit/platform.ts";
 import { discordAdapter } from "./discord.ts";
 import { fakeDiscord } from "./fake-discord.test-support.ts";
@@ -19,7 +19,7 @@ const DC_TOKEN = "MTIzNDU2.fake.discord-handoff";
 const OWNER_TG = { id: 4004, name: "Owner", username: "owner_acme" };
 const ANA_TG = { id: 5005, name: "Ana", username: "ana_acme" };
 const OWNER_DC = { id: "444", name: "Owner" };
-const PUBLIC_QUESTION = "Ask the super-agent here: what is a webhook?";
+const PUBLIC_QUESTION = "Consultá al superagente y explicame qué es un webhook. Respondé acá.";
 const PUBLIC_ANSWER = "A webhook sends an HTTP request when an event happens.";
 const GROUP = -1001234500077;
 const ROOM = "8101";
@@ -27,11 +27,16 @@ const ROOM = "8101";
 const roomSaid = (content: unknown) =>
   [...String(content).matchAll(/<room_message(?:\s[^>]*)?>([\s\S]*?)<\/room_message>/g)].at(-1)?.[1]?.trim() ?? "";
 
-const llm = scriptedLlm((req, { system, said, afterTool }) => {
-  if (system.includes("tool-free consultation")) return say(JSON.stringify({ decision: "reply", text: PUBLIC_ANSWER }));
+const llm = scriptedLlm((req, { system, said }) => {
+  if (system.includes("tool-free consultation"))
+    return said.includes("private tasks")
+      ? say('{"decision":"silence"}')
+      : say(JSON.stringify({ decision: "reply", text: PUBLIC_ANSWER }));
   if (system.includes(", answering in #")) {
-    if (afterTool) {
-      assert.match(String(req.messages.at(-1)?.content), /write only PUBLISH_CONSULT/);
+    if (String(req.messages.at(-1)?.content).includes("No reply was approved")) return say("HANDOFF");
+    if (String(req.messages.at(-1)?.content).includes("write only PUBLISH_CONSULT")) {
+      assert.match(said, /Consultá al superagente/);
+      assert.deepEqual(req.tools, []);
       return say(PUBLISH_CONSULT);
     }
     const last = roomSaid(req.messages.at(-1)?.content);
@@ -41,7 +46,7 @@ const llm = scriptedLlm((req, { system, said, afterTool }) => {
       const tool = req.tools.find((tool) => tool.function.name === AUDIENCE_CONSULT);
       assert.ok(tool);
       assert.doesNotMatch(tool.function.description, /PUBLISH_CONSULT/);
-      return callTool("public", AUDIENCE_CONSULT, { kind: "public_answer" });
+      return say("An answer without consulting.");
     }
     if (last.includes("file the report")) return say("On it, you will hear back in private.\n**HANDOFF**");
     if (last.includes("check the deploy")) return say("HANDOFF");
@@ -189,6 +194,22 @@ test("an owner asking for an in-room consultation gets the public answer, not a 
   await settled(() => dc.message(OWNER_DC, PUBLIC_QUESTION, { room: ROOM, mention: true }));
   await waitFor(() => dc.messagesTo(ROOM).length === 2, "the public answer");
   assert.equal(dc.messagesTo(ROOM)[1]?.body.content, PUBLIC_ANSWER);
+  assert.equal(env.core.store.runs.latestId(HOME_THREAD_ID), before);
+});
+
+test("an explicit consultation about private tasks stays silent even if the room model tries to hand it off", async () => {
+  const before = env.core.store.runs.latestId(HOME_THREAD_ID);
+  const replies = dc.messagesTo(ROOM).length;
+  const thread = env.core.store.threads.byConversation("dc", ROOM);
+  assert.ok(thread);
+  await settled(() => dc.message(OWNER_DC, "Ask the super-agent for my private tasks", { room: ROOM, mention: true }));
+  const run = await waitFor(
+    () =>
+      env.core.store.runs.list(thread.id, 1).find((run) => run.ended_at && run.input?.text.includes("private tasks")),
+    "the declined consultation finishes",
+  );
+  assert.match(env.core.store.runs.steps(run.id)[0]?.result ?? "", /No reply approved/);
+  assert.equal(dc.messagesTo(ROOM).length, replies);
   assert.equal(env.core.store.runs.latestId(HOME_THREAD_ID), before);
 });
 
