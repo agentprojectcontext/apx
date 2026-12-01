@@ -49,8 +49,10 @@ its own window. Right-click it in the **Apps** list of the sidebar, or open its 
 - **Add to desktop and Start** on Windows: a shortcut on the desktop and in Start › APX Apps.
 - **Add to app menu** on Linux.
 
-Opening the icon shows only that artifact, and APX starts by itself if it was closed. On a Mac its window sits under
-APX's own icon in the Dock. The same menu then offers **Remove from Applications** (or **Remove from desktop and
+Opening the icon shows only that artifact, and APX starts by itself if it was closed. A Mac desktop build with native
+app support gives each installed app its own Dock and app-switcher entry and menu. Quitting one leaves the others
+open; they share the APX host. Other Mac builds keep its window under APX's Dock icon. After changing to a build with
+native app support, remove and add an existing icon again to upgrade it. The same menu then offers **Remove from Applications** (or **Remove from desktop and
 Start**, **Remove from app menu**). The icon belongs to the computer where the desktop app runs, even when APX itself
 runs on another machine. Renaming the artifact does not rename its icon: remove it and add it again. If you delete the
 artifact, its icon opens a notice that it is gone; remove the icon by hand (drag the app to the Trash, or delete the

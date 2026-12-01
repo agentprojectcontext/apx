@@ -1,4 +1,5 @@
 // Bundles main (ESM) and the panel preload (CJS: sandboxed preloads cannot be ESM) into dist/.
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { type BuildOptions, build } from "esbuild";
@@ -9,6 +10,27 @@ const root = path.resolve(import.meta.dirname, "..");
 const out = path.join(root, "dist");
 prepareDesktopObserver({ output: out, platform: process.platform, arch: process.arch, target: process.env.APX_TARGET });
 fs.mkdirSync(out, { recursive: true });
+if (process.platform === "darwin" && (!process.env.APX_TARGET || process.env.APX_TARGET.startsWith("mac-"))) {
+  const arch = process.env.APX_TARGET?.endsWith("x64") ? "x86_64" : process.arch === "arm64" ? "arm64" : "x86_64";
+  execFileSync(
+    "/usr/bin/clang",
+    [
+      "-arch",
+      arch,
+      "-fobjc-arc",
+      "-fmodules",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-framework",
+      "AppKit",
+      path.join(root, "native/app-shim/loader.m"),
+      "-o",
+      path.join(out, "app-shim-loader"),
+    ],
+    { stdio: "inherit" },
+  );
+}
 
 const common: BuildOptions = {
   bundle: true,

@@ -67,6 +67,9 @@ step(
     `--${arch}`,
     `-c.directories.output=${out}`,
     `-c.extraMetadata.version=${version}`,
+    ...(os === "mac" && process.env.APX_ELECTRON_APP
+      ? [`-c.electronDist=${path.dirname(process.env.APX_ELECTRON_APP)}`]
+      : []),
   ],
   desktop,
 );

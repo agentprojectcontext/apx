@@ -1,4 +1,11 @@
 #import <Cocoa/Cocoa.h>
+#import <CommonCrypto/CommonHMAC.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+
+#include "base/files/file_util.h"
+#include "base/strings/string_number_conversions.h"
 
 #include <utility>
 
@@ -30,6 +37,7 @@
 #include "shell/app/electron_main_delegate.h"
 #include "shell/browser/feature_list.h"
 #include "shell/common/app_shim.mojom.h"
+#include "shell/browser/mac/app_shim_auth.h"
 #include "ui/accelerated_widget_mac/window_resize_helper_mac.h"
 #include "ui/display/screen.h"
 
@@ -68,18 +76,38 @@
 
 namespace electron {
 namespace {
+NSDictionary* gVerifiedInfo = nil;
 class Shim final : public mojom::AppShim {
  public:
-  explicit Shim(mojo::PlatformChannelEndpoint endpoint) {
+  explicit Shim(mojo::PlatformChannelEndpoint endpoint,
+                std::string expected_proof)
+      : expected_proof_(std::move(expected_proof)),
+        authenticated_(expected_proof_.empty()) {
     receiver_.Bind(mojo::PendingReceiver<mojom::AppShim>(
         connection_.Connect(std::move(endpoint))));
     receiver_.set_disconnect_handler(
         base::BindOnce([] { [NSApp terminate:nil]; }));
   }
+  void Authenticate(const std::string& proof, AuthenticateCallback callback) override {
+    bool accepted = !expected_proof_.empty() && proof.size() == expected_proof_.size();
+    unsigned char difference = 0;
+    if (accepted) {
+      for (size_t i = 0; i < proof.size(); ++i)
+        difference |= proof[i] ^ expected_proof_[i];
+      accepted = difference == 0;
+    }
+    authenticated_ = accepted;
+    std::move(callback).Run(accepted);
+  }
+  bool ready() const { return ready_; }
   void CreateApplication(mojo::PendingAssociatedReceiver<
                              remote_cocoa::mojom::Application> receiver,
                          const std::string& enabled,
                          const std::string& disabled) override {
+    if (!authenticated_) {
+      [NSApp terminate:nil];
+      return;
+    }
     std::string own_enabled, own_disabled;
     base::FeatureList::GetInstance()->GetFeatureOverrides(&own_enabled,
                                                           &own_disabled);
@@ -90,6 +118,7 @@ class Shim final : public mojom::AppShim {
     }
     auto* application = remote_cocoa::ApplicationBridge::Get();
     application->BindReceiver(std::move(receiver));
+    ready_ = true;
     application->SetContentNSViewCreateCallbacks(
         base::BindRepeating([](uint64_t id,
                                mojo::ScopedInterfaceEndpointHandle host,
@@ -147,6 +176,9 @@ class Shim final : public mojom::AppShim {
   void Terminate() override { [NSApp terminate:nil]; }
 
  private:
+  std::string expected_proof_;
+  bool authenticated_;
+  bool ready_ = false;
   mojo::IsolatedConnection connection_;
   mojo::Receiver<mojom::AppShim> receiver_{this};
 };
@@ -187,28 +219,45 @@ class ShimDelegate final : public ElectronMainDelegate {
     ui::WindowResizeHelperMac::Get()->Init(executor.task_runner());
     base::ThreadPoolInstance::Get()->StartWithDefaultParams();
     mojo::NamedPlatformChannel channel(mojo::NamedPlatformChannel::Options{});
+    NSDictionary* info = gVerifiedInfo ?: NSBundle.mainBundle.infoDictionary;
+    std::string key = gVerifiedInfo ? shim_auth::ReadKey(base::SysNSStringToUTF8(info[@"APXShimKeyFile"])) : "";
+    if (gVerifiedInfo && key.empty()) return 1;
+    int64_t expires = shim_auth::Now() + 60;
+    std::string announcement = key.empty() ? "" : shim_auth::Announcement(
+        key, base::SysNSStringToUTF8(info[@"CFBundleIdentifier"]), channel.GetServerName(), expires);
     std::unique_ptr<Shim> shim;
     io.task_runner()->PostTask(
         FROM_HERE,
         base::BindOnce(
-            &mojo::PlatformChannelServer::WaitForConnection,
-            channel.TakeServerEndpoint(),
+            [](mojo::PlatformChannelServerEndpoint server, std::string key,
+               std::string id, std::string endpoint, int64_t expires,
+               base::OnceCallback<void(mojo::PlatformChannelEndpoint)> callback) {
+              if (key.empty()) {
+                mojo::PlatformChannelServer::WaitForConnection(std::move(server), std::move(callback));
+              } else {
+                mojo::PlatformChannelEndpoint raw(server.TakePlatformHandle());
+                auto verified = shim_auth::Accept(std::move(raw), key, id, endpoint, expires);
+                std::move(callback).Run(std::move(verified));
+              }
+            }, channel.TakeServerEndpoint(), key,
+            base::SysNSStringToUTF8(info[@"CFBundleIdentifier"]), channel.GetServerName(), expires,
             base::BindPostTask(executor.task_runner(),
                                base::BindOnce(
                                    [](std::unique_ptr<Shim>* shim,
+                                      std::string expected,
                                       mojo::PlatformChannelEndpoint endpoint) {
                                      if (endpoint.is_valid())
                                        *shim = std::make_unique<Shim>(
-                                           std::move(endpoint));
+                                           std::move(endpoint), std::move(expected));
                                      else
                                        [NSApp terminate:nil];
                                    },
-                                   &shim))));
-    NSDictionary* info = NSBundle.mainBundle.infoDictionary;
+                                   &shim, std::string()))));
     base::RepeatingTimer announce;
     auto post_launch = base::BindRepeating(
         [](std::unique_ptr<Shim>* shim, base::RepeatingTimer* announce,
-           NSDictionary* info, const std::string& server_name) {
+           NSDictionary* info, const std::string& server_name,
+           const std::string& announcement) {
           if (*shim) {
             announce->Stop();
             return;
@@ -218,24 +267,29 @@ class ShimDelegate final : public ElectronMainDelegate {
                             object:nil
                           userInfo:@{
                             @"id" : info[@"CFBundleIdentifier"],
-                            @"channel" : base::SysUTF8ToNSString(server_name)
+                            @"channel" : base::SysUTF8ToNSString(server_name),
+                            @"proof" : base::SysUTF8ToNSString(announcement)
                           }
                 deliverImmediately:YES];
         },
-        &shim, &announce, info, channel.GetServerName());
+        &shim, &announce, info, channel.GetServerName(), announcement);
     announce.Start(FROM_HERE, base::Milliseconds(200), post_launch);
     post_launch.Run();
     NSWorkspaceOpenConfiguration* configuration =
         NSWorkspaceOpenConfiguration.configuration;
     configuration.activates = NO;
-    configuration.arguments = @[
-      info[@"APXHostEntry"],
+    NSMutableArray<NSString*>* arguments = [NSMutableArray array];
+    if ([info[@"APXHostEntry"] length])
+      [arguments addObject:info[@"APXHostEntry"]];
+    [arguments addObjectsFromArray:@[
       [@"--app-shim-channel="
           stringByAppendingString:base::SysUTF8ToNSString(
                                       channel.GetServerName())],
       [@"--app-shim-id=" stringByAppendingString:info[@"CFBundleIdentifier"]],
+      [@"--app-shim-proof=" stringByAppendingString:base::SysUTF8ToNSString(announcement)],
       [@"--user-data-dir=" stringByAppendingString:info[@"APXHostProfile"]]
-    ];
+    ]];
+    configuration.arguments = arguments;
     [NSWorkspace.sharedWorkspace
         openApplicationAtURL:[NSURL fileURLWithPath:info[@"APXHostBundle"]]
                configuration:configuration
@@ -248,7 +302,7 @@ class ShimDelegate final : public ElectronMainDelegate {
         FROM_HERE,
         base::BindOnce(
             [](std::unique_ptr<Shim>* shim) {
-              if (!*shim)
+              if (!*shim || !(*shim)->ready())
                 [NSApp terminate:nil];
             },
             &shim),
@@ -272,10 +326,21 @@ extern "C" __attribute__((visibility("default"))) int ElectronAppShimMain(
   base::CommandLine::ForCurrentProcess()->AppendSwitchPath(
       "user-data-dir",
       base::FilePath(base::SysNSStringToUTF8(
-          NSBundle.mainBundle.infoDictionary[@"APXHostProfile"])));
+          (electron::gVerifiedInfo ?: NSBundle.mainBundle.infoDictionary)[@"APXHostProfile"])));
   electron::ShimDelegate delegate;
   content::ContentMainParams params(&delegate);
   params.argc = argc;
   params.argv = const_cast<const char**>(argv);
   return content::ContentMain(std::move(params));
+}
+
+extern "C" __attribute__((visibility("default"))) int ElectronVerifiedAppShimMain(
+    int argc, char** argv, const char* host_bundle, const char* framework_bundle,
+    const char* trusted_config) {
+  NSData* data = [[NSString stringWithUTF8String:trusted_config] dataUsingEncoding:NSUTF8StringEncoding];
+  NSDictionary* info = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+  if (![info isKindOfClass:NSDictionary.class] || ![info[@"APXShimABI"] isEqualToString:@"2"])
+    return 1;
+  electron::gVerifiedInfo = info;
+  return ElectronAppShimMain(argc, argv, host_bundle, framework_bundle);
 }

@@ -93,6 +93,12 @@ test("the fork routes remote-window shortcuts before the shared host menu", () =
     return true;`,
   );
   assert.notEqual(patched[keyboard], original[keyboard]);
+  const app = "shell/browser/api/electron_api_app.cc";
+  assert.doesNotMatch(patched[app], /\.SetMethod\("connectAppShim"/);
+  assert.match(patched[app], /getVerifiedAppShimABI.*return 2/);
+  const prototype = patchFiles(original, "44.5.1", { prototype: true });
+  assert.match(prototype[app], /\.SetMethod\("connectAppShim"/);
+  assert.match(prototype[app], /getVerifiedAppShimABI.*return 0/);
 });
 
 test("fork replacements fail closed on missing or ambiguous upstream context", () => {

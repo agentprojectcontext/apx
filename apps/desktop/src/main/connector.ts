@@ -80,11 +80,14 @@ export function createConnector(opts: {
     sender === opts.panel && sender.getURL().startsWith(`${APP_SCHEME}://app/`);
 
   ipcMain.on("desktop:core-token", (e) => {
-    e.returnValue = conn?.mode === "local" && opts.isOwnWindow(e.sender) ? localCoreToken() : undefined;
+    e.returnValue =
+      conn?.mode === "local" && e.senderFrame === e.sender.mainFrame && opts.isOwnWindow(e.sender)
+        ? localCoreToken()
+        : undefined;
   });
 
   ipcMain.on("desktop:core-local", (e) => {
-    e.returnValue = conn?.mode === "local" && opts.isOwnWindow(e.sender);
+    e.returnValue = conn?.mode === "local" && e.senderFrame === e.sender.mainFrame && opts.isOwnWindow(e.sender);
   });
 
   // The top bar's server list: the servers this app used, which one is in use and whether each answers now.

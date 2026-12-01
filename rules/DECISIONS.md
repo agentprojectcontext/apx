@@ -7050,8 +7050,17 @@ icon of its own for an app, widget or web page, outside APX.
   in its own folders are removed.
 - Started from the link, APX shows only the artifact's window.
 
-Rejected: patching Electron for app shims (a fork to carry for one Dock tile); a stay-open AppleScript applet to fake a
-Dock tile (focus jumps between two apps); adding to the Dock by editing `com.apple.dock` (rewrites the owner's Dock and
-restarts it).
+Initially rejected: patching Electron for app shims (a fork to carry for one Dock tile); a stay-open AppleScript applet
+to fake a Dock tile (focus jumps between two apps); adding to the Dock by editing `com.apple.dock` (rewrites the owner's
+Dock and restarts it).
+
+Staging follow-up: the owner chose to prototype and then connect real macOS app shims to the existing panel action.
+The authenticated native path is capability-gated on the pinned Electron fork; stock builds retain the launcher.
+Each shim owns its menu and system identity while sharing one Electron browser/GPU host. Discovery is not authority:
+profile selection, panel suppression and window focus require native peer authentication. Installation-scoped keys,
+revocable pending generations and a signed loader anchor bind the shim to its installation and exact host build.
+Reinstalling explicitly upgrades an existing launcher and rotates its key; failed preparation preserves the prior app.
+Ad-hoc local signing is not a distribution, Gatekeeper or notarization guarantee. See
+`apps/desktop/native/app-shim/README.md` for build selection and verification boundaries.
 
 Docs impact: updated office/artifacts in English and Spanish.
