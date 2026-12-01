@@ -12,14 +12,14 @@ type At = { left: number; top: number };
  * The chevron that folds a row's nested sessions, right after its title. The row is one button, so the chevron is not
  * inside it: the row leaves `slot` in its title line and `button` (beside the row, inside `wrap`) sits over it.
  */
-export function useRowFold(): {
+export function useRowFold<Element extends HTMLElement = HTMLDivElement>(): {
   fold: Fold | undefined;
-  wrap: RefObject<HTMLDivElement | null>;
+  wrap: RefObject<Element | null>;
   slot: ReactNode;
   button: ReactNode;
 } {
   const fold = useContext(FoldContext);
-  const wrap = useRef<HTMLDivElement>(null);
+  const wrap = useRef<Element>(null);
   const mark = useRef<HTMLSpanElement>(null);
   const [at, setAt] = useState<At>();
   const on = Boolean(fold);

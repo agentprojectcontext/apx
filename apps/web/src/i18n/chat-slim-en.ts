@@ -1,5 +1,9 @@
 // The chat's transcript: the files a turn changed.
 export const enChatSlim = {
+  "chat.split.drop": "Split view",
+  "chat.split.open": "Open in split view",
+  "chat.split.close": "Close pane: {name}",
+  "chat.split.full": "Up to three chats. Close a pane to add another.",
   "chat.inline.details": "Show details",
   "chat.inline.example": "Example data",
   "chat.inline.loading": "Preparing the cards…",

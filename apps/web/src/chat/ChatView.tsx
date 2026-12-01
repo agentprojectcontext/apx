@@ -27,9 +27,11 @@ export function ChatView({
   compact = false,
   via,
   threadId: shownThread,
+  onNew,
 }: {
   /** The chat to show, where the nav's is not the one (a side chat beside another view). */
   threadId?: string;
+  onNew?: (id: string) => void;
   wideHeader: boolean;
   compact?: boolean;
   via?: { channel: string; label: string };
@@ -163,7 +165,7 @@ export function ChatView({
                 <ComputerProgress stage={computerStage} thread={thread.id} />
               </Suspense>
             )}
-            <ChatComposer key={thread.id} thread={thread} agent={agent} />
+            <ChatComposer key={thread.id} thread={thread} agent={agent} {...(onNew ? { onNew, onMade: onNew } : {})} />
           </>
         )}
         {COMPUTER && (

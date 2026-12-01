@@ -1,10 +1,15 @@
 // What can be done to a chat from its right-click menu (any Inbox view) or the chat header's "…" menu.
-import type { Agent, Thread } from "@apx/protocol";
+import type { Thread, WritePolicy } from "@apx/protocol";
 import { Icons, type MenuEntry } from "@apx/ui";
-import { markRead } from "../data/actions.ts";
+import { compactThread, markRead } from "../data/actions.ts";
 import { openThreadDialog, updateThread } from "../data/threadAdmin.ts";
 import type { T } from "../i18n/index.ts";
-import { go } from "../shell/nav.ts";
+import { openChatBeside } from "../lazy.ts";
+import { BREAKPOINTS } from "../shell/layout.ts";
+import { go, nav, showsChat } from "../shell/nav.ts";
+import { splitChats } from "../shell/splitChats.ts";
+import { MAX_CHAT_PANES } from "../shell/splitLayout.ts";
+import type { ThreadMenuOptions } from "./useThreadMenu.ts";
 
 /** Why a chat cannot be archived or deleted (Home, a task's chat), or undefined when it can. */
 function lockedBy(thread: Thread, t: T): string | undefined {
@@ -13,11 +18,66 @@ function lockedBy(thread: Thread, t: T): string | undefined {
   return undefined;
 }
 
-/** Pin, rename, archive, mark read, view its agent, then `extra` (header-only actions) and delete last. */
-export function threadMenu(thread: Thread, o: { t: T; agent: Agent | undefined; extra?: MenuEntry[] }): MenuEntry[] {
+const POLICIES: WritePolicy[] = ["ask", "auto", "read-only"];
+
+function headerActions(thread: Thread, t: T, header: NonNullable<ThreadMenuOptions["header"]>): MenuEntry[] {
+  return [
+    ...(header.folder && ["loose", "agent", "code"].includes(thread.kind)
+      ? [
+          {
+            type: "submenu" as const,
+            label: t("chat.folder"),
+            icon: <Icons.FolderCode size={14} />,
+            items: [
+              ...(thread.kind === "code"
+                ? []
+                : [
+                    {
+                      label: t("chat.folderOff"),
+                      checked: !thread.write,
+                      onSelect: () => void updateThread(thread.id, { write: null }),
+                    },
+                    { type: "separator" as const },
+                  ]),
+              ...POLICIES.map((write) => ({
+                label: t(`write.${write}`),
+                checked: thread.write === write,
+                onSelect: () => void updateThread(thread.id, { write }),
+              })),
+            ],
+          },
+        ]
+      : []),
+    {
+      label: t("chat.showTools"),
+      icon: <Icons.Wrench size={14} />,
+      checked: header.tools,
+      keepOpen: true,
+      onSelect: go.toggleTools,
+    },
+    ...(thread.kind === "group"
+      ? []
+      : [
+          { label: t("chat.compact"), icon: <Icons.Layers size={14} />, onSelect: () => void compactThread(thread.id) },
+        ]),
+  ];
+}
+
+/** Pin, rename, archive, mark read, view its agent, then header-only actions and delete last. */
+export function threadMenu(thread: Thread, o: ThreadMenuOptions): MenuEntry[] {
   const { t, agent } = o;
   const locked = lockedBy(thread, t);
   return [
+    ...(showsChat(nav.get()) && nav.get().threadId && window.innerWidth >= BREAKPOINTS.compact
+      ? [
+          {
+            label: t("chat.split.open"),
+            icon: <Icons.Columns2 />,
+            disabled: splitChats.get().panes.length >= MAX_CHAT_PANES && !splitChats.get().panes.includes(thread.id),
+            onSelect: () => openChatBeside(thread.id),
+          },
+        ]
+      : []),
     thread.pinned
       ? {
           label: t("thread.menu.unpin"),
@@ -60,6 +120,7 @@ export function threadMenu(thread: Thread, o: { t: T; agent: Agent | undefined; 
           },
         ]
       : []),
+    ...(o.header ? headerActions(thread, t, o.header) : []),
     ...(o.extra ?? []),
     { type: "separator" },
     {

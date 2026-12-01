@@ -13,14 +13,15 @@ import { DEFAULT_PID, isWorking, projectName, routineName } from "../data/identi
 import { useData } from "../data/state.ts";
 import { useThreadPreview } from "../data/threadPreview.ts";
 import { type T, useT } from "../i18n/index.ts";
-import { AccountLine } from "../lazy.ts";
+import { AccountLine, preloadSplitChats } from "../lazy.ts";
 import { useNav } from "../shell/nav.ts";
+import { CHAT_DRAG_TYPE, splitChats } from "../shell/splitChats.ts";
 import { chatTitle } from "./chatTitle.ts";
 import { ProjectBadge } from "./ProjectBadge.tsx";
 import { useRowFold } from "./RowFold.tsx";
 import { ThreadAvatar } from "./ThreadAvatar.tsx";
-import { threadMenu } from "./threadActions.tsx";
 import { useThreadChannel } from "./useThreadChannel.ts";
+import { useThreadMenu } from "./useThreadMenu.ts";
 
 export type ThreadRowProps = {
   thread: Thread;
@@ -39,6 +40,7 @@ export type ThreadRowProps = {
  */
 export function ThreadRow({ thread, agent, selected, account = false, bundled = false, onOpen }: ThreadRowProps) {
   const t = useT();
+  const actions = useThreadMenu(thread, { t, agent });
   const channel = useThreadChannel(thread);
   const channelAccount = useChannels((s) =>
     thread.channel ? s.channels.find((c) => c.id === thread.channel?.id) : undefined,
@@ -46,7 +48,7 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
   const engine = useEngineLabel(thread.engine);
   const projects = useData((s) => s.projects);
   const inProject = useNav((s) => s.view === "project");
-  const fold = useRowFold();
+  const fold = useRowFold<HTMLFieldSetElement>();
   const working = isWorking(thread.state);
   const waiting = thread.state === "input-required";
   // A group's line names its members; its own name is the row's title.
@@ -61,8 +63,28 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
   const who = members || (engine ?? agent?.name ?? thread.title);
   const own = account && Boolean(thread.channel);
   return (
-    <div className="threadrow-wrap" ref={fold.wrap}>
-      <ContextMenu items={threadMenu(thread, { t, agent })}>
+    <fieldset
+      className="threadrow-wrap"
+      aria-label={thread.title}
+      ref={fold.wrap}
+      onPointerEnter={actions.load}
+      onFocusCapture={actions.load}
+      onContextMenuCapture={actions.load}
+      draggable
+      data-chat-drag={thread.id}
+      onDragStart={(event) => {
+        if ((event.target as HTMLElement).closest(".threadrow__more, .rowfold, a, input")) {
+          event.preventDefault();
+          return;
+        }
+        event.dataTransfer.setData(CHAT_DRAG_TYPE, thread.id);
+        event.dataTransfer.effectAllowed = "copy";
+        splitChats.set({ dragging: thread.id });
+        preloadSplitChats();
+      }}
+      onDragEnd={() => splitChats.set({ dragging: undefined })}
+    >
+      <ContextMenu items={actions.items}>
         <ConversationRow
           className={`threadrow${own ? " threadrow--account" : ""}${own && channel === "email" ? " threadrow--mail" : ""}`}
           selected={selected}
@@ -133,10 +155,10 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
         <Menu
           align="end"
           trigger={<IconButton size="sm" label={t("chat.more")} icon={<Icons.Ellipsis size={14} />} />}
-          items={threadMenu(thread, { t, agent })}
+          items={actions.items}
         />
       </span>
-    </div>
+    </fieldset>
   );
 }
 

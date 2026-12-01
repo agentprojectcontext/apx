@@ -1,60 +1,33 @@
-import type { Agent, Thread, WritePolicy } from "@apx/protocol";
-import { Button, EngineIcon, IconButton, Icons, Menu, type MenuEntry, Tag, Tooltip } from "@apx/ui";
+import type { Agent, Thread } from "@apx/protocol";
+import { EngineIcon, IconButton, Icons, Menu, Tag, Tooltip } from "@apx/ui";
 import { Suspense } from "react";
-import { roomWord } from "../channels/kinds.ts";
 import { useAgentHint } from "../common/AgentFace.tsx";
 import { ChatProcesses } from "../common/ChatProcesses.tsx";
 import { namedTitle } from "../common/mentionNames.ts";
-import { StartedBy } from "../common/StartedBy.tsx";
 import { useEngineLabel } from "../common/useEngineLabel.ts";
-import { compactThread } from "../data/actions.ts";
-import { useChannels } from "../data/channels.ts";
-import { effortLabel, modelOf, splitRef, useModels } from "../data/models.ts";
 import { isNewChat } from "../data/newChat.ts";
 import { useData } from "../data/state.ts";
-import { updateThread } from "../data/threadAdmin.ts";
 import { useT } from "../i18n/index.ts";
 import { chatTitle } from "../inbox/chatTitle.ts";
 import { ProjectBadge } from "../inbox/ProjectBadge.tsx";
 import { ThreadAvatar } from "../inbox/ThreadAvatar.tsx";
 import { PinMark } from "../inbox/ThreadRow.tsx";
-import { threadMenu } from "../inbox/threadActions.tsx";
 import { useThreadChannel } from "../inbox/useThreadChannel.ts";
-import { CallAgain, CallButton, CallVoiceTag, ChannelFace, GroupPart, TaskCrumb, TaskStateButton } from "../lazy.ts";
+import { useThreadMenu } from "../inbox/useThreadMenu.ts";
+import {
+  CallAgain,
+  CallButton,
+  CallVoiceTag,
+  ChannelFace,
+  EngineModelRequest,
+  GroupPart,
+  RoomPill,
+  StartedBy,
+  TaskCrumb,
+  TaskStateButton,
+} from "../lazy.ts";
 import { PanelSwitcher } from "../panel/PanelSwitcher.tsx";
 import { go, useNav } from "../shell/nav.ts";
-import { toggleGroupCard, toggleRoomCard, useGroupCard, useRoomCard } from "./roomCard.ts";
-
-const POLICIES: WritePolicy[] = ["ask", "auto", "read-only"];
-
-/**
- * Whether the chat works in its project's folder and how freely: the same switch a code session has. Off, its agent
- * still runs commands there, asking as usual; on, its tools and outside engines follow the chosen policy.
- */
-function folderMenu(thread: Thread, t: ReturnType<typeof useT>): MenuEntry {
-  return {
-    type: "submenu",
-    label: t("chat.folder"),
-    icon: <Icons.FolderCode size={14} />,
-    items: [
-      ...(thread.kind === "code"
-        ? []
-        : [
-            {
-              label: t("chat.folderOff"),
-              checked: !thread.write,
-              onSelect: () => void updateThread(thread.id, { write: null }),
-            },
-            { type: "separator" as const },
-          ]),
-      ...POLICIES.map((w) => ({
-        label: t(`write.${w}`),
-        checked: thread.write === w,
-        onSelect: () => void updateThread(thread.id, { write: w }),
-      })),
-    ],
-  };
-}
 
 export function ChatHeader({
   thread,
@@ -90,12 +63,8 @@ export function ChatHeader({
       : sub
         ? namedTitle(thread.title, agents, thread.agent_ids[0])
         : (agent?.name ?? thread.title);
-  const catalog = useModels((s) => s.catalog);
   // A group's or room's chat (a channel chat with nobody behind it) opens its card from here.
   const room = Boolean(thread.channel && !thread.channel.person_id);
-  const roomChannel = useChannels((s) => s.channels.find((c) => c.id === thread.channel?.id));
-  const roomCardOpen = useRoomCard();
-  const groupCardOpen = useGroupCard();
   const channelKind = useThreadChannel(thread);
   const group = thread.kind === "group";
   // A call to the agent of a one-agent chat, as long as it is still on the team (the top bar has the super-agent's).
@@ -104,12 +73,11 @@ export function ChatHeader({
       ? Boolean(s.agents[agent.id])
       : false,
   );
-  const roomOpen = group ? groupCardOpen : roomCardOpen;
-  const toggleCard = group ? toggleGroupCard : toggleRoomCard;
-  const pillWord = group ? "ch.card.group" : roomChannel ? roomWord(roomChannel) : "ch.card.room";
-  const requestedRef = thread.model_choice?.model;
-  const requested = requestedRef ? splitRef(requestedRef) : undefined;
-  const requestedName = requestedRef && modelOf(requestedRef, catalog)?.name;
+  const actions = useThreadMenu(thread, {
+    t,
+    agent,
+    header: { folder: Boolean(project?.path && project.present), tools },
+  });
 
   return (
     <header className={compact ? "chat__header chat__header--compact" : "chat__header"}>
@@ -166,7 +134,11 @@ export function ChatHeader({
             </Suspense>
           )}
           {engine && <span>{t("chat.headerEngine", { engine })}</span>}
-          {engine && agent && thread.parent_id && <StartedBy agent={agent} from={thread.parent_id} />}
+          {engine && agent && thread.parent_id && (
+            <Suspense fallback={null}>
+              <StartedBy agent={agent} from={thread.parent_id} />
+            </Suspense>
+          )}
           {sub && !engine && <Tag>{t(fromCall ? "call.from" : "thread.a2a")}</Tag>}
           {thread.flow && (
             <Tooltip content={t("flows.fromFlowHint")}>
@@ -196,19 +168,9 @@ export function ChatHeader({
           )}
         </div>
         {engine && (
-          <div className="chat__crumb chat__modelrequest">
-            <span>{t("chat.modelRequested")}</span>
-            {requested?.model ? (
-              requestedName ? (
-                <span>{requestedName}</span>
-              ) : (
-                <code>{requested.model}</code>
-              )
-            ) : (
-              <span>{t("chat.modelEngineDefault", { engine })}</span>
-            )}
-            {requested?.effort && <span>· {effortLabel(requested.effort)}</span>}
-          </div>
+          <Suspense fallback={null}>
+            <EngineModelRequest thread={thread} engine={engine} />
+          </Suspense>
         )}
       </div>
       <div className="chat__tools">
@@ -221,62 +183,18 @@ export function ChatHeader({
             <TaskStateButton taskId={thread.task_id} />
           </Suspense>
         )}
-        {((room && roomChannel) || group) &&
-          // On a phone the pill is its icon alone: the chat's name needs the room.
-          (compact ? (
-            <IconButton
-              size="sm"
-              variant="secondary"
-              className={roomOpen ? "chat__roompill is-on" : "chat__roompill"}
-              icon={<Icons.Users size={14} />}
-              label={t(pillWord)}
-              tooltip={t(roomOpen ? "chat.roomCardClose" : group ? "group.cardOpen" : "chat.roomCardOpen")}
-              active={roomOpen}
-              onClick={toggleCard}
-            />
-          ) : (
-            <Button
-              size="sm"
-              variant="secondary"
-              className={roomOpen ? "chat__roompill is-on" : "chat__roompill"}
-              leadingIcon={<Icons.Users size={14} />}
-              aria-pressed={roomOpen}
-              title={t(roomOpen ? "chat.roomCardClose" : group ? "group.cardOpen" : "chat.roomCardOpen")}
-              onClick={toggleCard}
-            >
-              {t(pillWord)}
-            </Button>
-          ))}
+        {(room || group) && (
+          <Suspense fallback={null}>
+            <RoomPill thread={thread} compact={compact} />
+          </Suspense>
+        )}
         {/* A new chat has nothing to rename, archive or compact until its first message makes it. */}
         {!sub && !isNewChat(thread.id) && (
           <Menu
             align="end"
             trigger={<IconButton size="sm" label={t("chat.more")} icon={<Icons.Ellipsis size={14} />} />}
-            items={threadMenu(thread, {
-              t,
-              agent,
-              extra: [
-                ...(project?.path && project.present && ["loose", "agent", "code"].includes(thread.kind)
-                  ? [folderMenu(thread, t)]
-                  : []),
-                {
-                  label: t("chat.showTools"),
-                  icon: <Icons.Wrench size={14} />,
-                  checked: tools,
-                  keepOpen: true,
-                  onSelect: go.toggleTools,
-                },
-                ...(group
-                  ? []
-                  : [
-                      {
-                        label: t("chat.compact"),
-                        icon: <Icons.Layers size={14} />,
-                        onSelect: () => void compactThread(thread.id),
-                      },
-                    ]),
-              ],
-            })}
+            items={actions.items}
+            onOpenChange={actions.load}
           />
         )}
         <span className="chat__toolsdiv" />
