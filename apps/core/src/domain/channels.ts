@@ -108,6 +108,8 @@ export type Presentation = {
   refused_by?: string[];
   /** Internal correlation for free-form replies to an input; adapters ignore it. */
   input_id?: string;
+  /** A consultation's run, rechecked by the outbox before sending. */
+  audience_consult?: string;
 };
 
 /** A contact's chat waiting for its channel's hours: where to answer, and since when it waits. */

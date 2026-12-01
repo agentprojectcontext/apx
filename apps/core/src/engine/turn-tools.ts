@@ -1,9 +1,11 @@
 // The tools a turn may use: the agent's, narrowed by its callers' modes and rules, its chat (a contact's, the computer,
 // a phone chat) and what is turned on; MCP's join behind the bridge on first use, and never in a contact's turn.
 import { BROWSER_CAP, CHROME_CAP } from "@apx/protocol";
+import { AUDIENCE_CONSULT, consultAudience } from "../domain/audience-consult.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import { memorySettings } from "../domain/memory-settings.ts";
 import { worksForOwner } from "../domain/owner-work.ts";
+import type { RunRecord } from "../domain/runs.ts";
 import { answersChecked, chromeReach, type Origin, reachIn, taskOrigin } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { CONTACT_TOOLS, contactHolder, contactToolNames } from "../tools/contact.ts";
@@ -134,7 +136,7 @@ const VM_HOST_TOOLS = new Set([
 ]);
 
 /** The tools this turn may use: the agent's, under its callers' rules up the chain; a contact's, by their flags. */
-export async function turnTools(deps: TurnDeps, turn: Turn) {
+export async function turnTools(deps: TurnDeps, turn: Turn, run: RunRecord) {
   const inVm = deps.vm?.hasThread(turn.thread.id);
   // Browser tools are offered with no other browser in a turn from APX's panel in Chrome, and in the owner's own work
   // (their turn, routine or task, and what their agents do for it) while their Chrome is connected: those browse there.
@@ -185,7 +187,12 @@ export async function turnTools(deps: TurnDeps, turn: Turn) {
   // see the contact-only tools.
   const forContact =
     turn.audience.kind === "contact"
-      ? new Set([...contactToolNames(contactHolder(turn.audience)), ...(turn.web ? WEB_TOOLS : []), STICKER_TOOL])
+      ? new Set([
+          ...contactToolNames(contactHolder(turn.audience)),
+          ...(turn.web ? WEB_TOOLS : []),
+          ...(consultAudience(deps.store, run) ? [AUDIENCE_CONSULT] : []),
+          STICKER_TOOL,
+        ])
       : new Set<string>();
   // Working for the owner, its `tools:` list is focus; for anyone else it stays a wall (DECISIONS.md#d-271).
   const walled = sealed || consult || Boolean(step?.bot) || !worksForOwner(deps.store, turn.thread);

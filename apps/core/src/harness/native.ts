@@ -99,6 +99,7 @@ export function nativeHarness(
         io.log(items);
       };
       const usage: Usage = { input: 0, output: 0 };
+      let usageComplete = true;
       // The last call and how many times in a row it came (DECISIONS.md#d-162).
       let lastCall = "";
       let streak = 0;
@@ -151,6 +152,7 @@ export function nativeHarness(
         // The turn is named by the effort it was asked for, not a screen step's lighter one.
         if (!onScreen) effort = c.effort;
         for (const f of c.failed ?? []) if (!failed.has(f.model)) failed.set(f.model, f);
+        if (!c.usage || c.failed?.length) usageComplete = false;
         usage.input += c.usage?.input ?? 0;
         usage.output += c.usage?.output ?? 0;
         if (c.usage?.cached) usage.cached = (usage.cached ?? 0) + c.usage.cached;
@@ -199,7 +201,7 @@ export function nativeHarness(
             );
             continue;
           }
-          return { text, model, effort, finish: c.finish, usage, failed: [...failed.values()] };
+          return { text, model, effort, finish: c.finish, usage, usageComplete, failed: [...failed.values()] };
         }
         prefix = "";
         let stuck: string | undefined;

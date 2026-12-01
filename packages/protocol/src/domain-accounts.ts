@@ -109,6 +109,7 @@ export const ChannelInfo = z.object(
     reactions: () => z.boolean().optional(),
     /** Web search and reading in its sealed chats (none set: only when the owner asks). See DECISIONS.md#d-059 */
     research: () => ChannelResearch.optional(),
+    audience_consult: () => z.boolean().optional(),
     /** When it answers contacts; none: at any hour. The owner is always answered. */
     hours: () => ChannelHours.optional(),
     /**

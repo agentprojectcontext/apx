@@ -8,13 +8,14 @@ import { useData } from "../data/state.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
 import { APPOINTMENT_LABEL, APPOINTMENT_MODES } from "./appointments.ts";
 import { CardField, ChatCard } from "./ChatCard.tsx";
+import { ConsultChoice } from "./ConsultChoice.tsx";
 import { PersonAvatar } from "./PersonAvatar.tsx";
 import { initials, RELATION_KEY, RELATIONS } from "./people.ts";
 import { ownerOn } from "./StartRows.tsx";
 
 /** The rights a contact's card sets, in the order it shows them. */
 const RIGHTS = ["appointments", "requests", "notes", "any_hour"] as const;
-const SAVED_RIGHTS = [...RIGHTS, "project_reading"] as const;
+const SAVED_RIGHTS = [...RIGHTS, "project_reading", "audience_consult"] as const;
 type Right = (typeof RIGHTS)[number];
 const RIGHT_LABEL: Record<Right, MessageKey> = {
   appointments: "ch.perm.appointments",
@@ -269,6 +270,21 @@ export function ContactPanel({
             />
           </li>
           {right("any_hour")}
+          <li className="chan__right">
+            <span className="chan__rightlabel">{t("ch.audienceConsult")}</span>
+            <ConsultChoice
+              value={d.perms.audience_consult}
+              disabled={channel.audience_consult === false}
+              change={(value) =>
+                setD((x) => {
+                  const perms = { ...x.perms };
+                  if (value === undefined) delete perms.audience_consult;
+                  else perms.audience_consult = value;
+                  return { ...x, perms };
+                })
+              }
+            />
+          </li>
         </ul>
       </CardField>
       <ItsMine person={person} onDone={onClose} />

@@ -5,6 +5,7 @@ import { SubHead } from "../../config/SectionHead.tsx";
 import { client } from "../../data/client.ts";
 import { useData } from "../../data/state.ts";
 import { type MessageKey, useT } from "../../i18n/index.ts";
+import { ConsultChoice } from "../ConsultChoice.tsx";
 import { type RoomsKind, roomsWord } from "../kinds.ts";
 import { Limit } from "./parts.tsx";
 
@@ -214,6 +215,22 @@ export function RoomsSection({
                 label: t(`rooms.mode.${m}`),
                 description: t(`rooms.modeHint.${m}`),
               }))}
+            />
+            <ConsultChoice
+              room={shown(r)}
+              value={r.audience_consult}
+              disabled={readOnly || r.mode === "read" || channel.audience_consult === false}
+              change={(value) =>
+                set({
+                  rooms: cur.rooms.map((x) => {
+                    if (x.id !== r.id) return x;
+                    const updated = { ...x };
+                    if (value === undefined) delete updated.audience_consult;
+                    else updated.audience_consult = value;
+                    return updated;
+                  }),
+                })
+              }
             />
             <Button
               size="sm"

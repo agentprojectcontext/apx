@@ -1,7 +1,8 @@
-// A room's turn has no tools (D-041). When the owner asks there for something that needs them, the room's agent says it
+// A room's turn has no owner tools (D-041). When the owner asks there for something that needs them, the room's agent says it
 // is on its way and ends its answer with HANDOFF: APX takes that line out of what is posted and hands the owner's own
 // message (never the model's words, never a member's) to Home, where it gets done and answered in private; the words
 // stay in the room's chat. See DECISIONS.md#d-213, #d-224
+import { consultStep } from "../domain/audience-consult.ts";
 import { ownerActsOn } from "../domain/channels.ts";
 import type { RunRecord } from "../domain/runs.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
@@ -30,7 +31,7 @@ export function roomHandoff(store: Store, admit: AdmitFn, log: Log, run: RunReco
   if (run.state !== "completed" || !run.message_id) return;
   const room = store.threads.context(run.thread_id).room;
   const msg = store.messages.get(run.message_id);
-  if (!room || !msg) return;
+  if (!room || !msg || (run.trigger === "channel" && consultStep(store, run.id))) return;
   const said = msg.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");
   const rest = handoffAnswer(said);
   if (rest === undefined) return;

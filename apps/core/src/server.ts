@@ -155,6 +155,7 @@ import { countUsage } from "./telemetry-counts.ts";
 import { type TelemetrySink, telemetrySink } from "./telemetry-sink.ts";
 import { createTerminals } from "./terminal/terminals.ts";
 import { asanaTools } from "./tools/asana.ts";
+import { audienceConsultTool } from "./tools/audience-consult.ts";
 import { bookingTools } from "./tools/contact-booking.ts";
 import { projectReadingTools } from "./tools/contact-project-reading.ts";
 import { scratchRoot } from "./tools/folders.ts";
@@ -485,6 +486,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     { source: "apx", dir: path.resolve(import.meta.dirname, "../../../examples/agents") },
     { source: "v1", dir: path.join(config.v1.home, "agents") },
   ];
+  const upkeep = createUpkeep({ store, llm, log });
   const tools = builtinTools(
     store,
     config.home,
@@ -494,6 +496,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       ...googleTools(google),
       ...bookingTools(store, google),
       ...projectReadingTools(store, google),
+      audienceConsultTool(store, upkeep.publicConsult),
       ...asanaTools(asana, store),
       ...(opts.extraTools ?? []),
     ],
@@ -537,7 +540,6 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     // The release this is (a dev checkout's package says 0.0.0: no version, nothing refused for it).
     ...versionOf(releases, identity),
   });
-  const upkeep = createUpkeep({ store, llm, log });
   const aside = createAside({ store, llm });
   const uvProgram = createUv({ dir: path.join(config.home, "bin"), log });
   const voiceEngine = createVoiceEngine({

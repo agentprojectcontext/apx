@@ -48,12 +48,13 @@ const RIGHTS = {
    * referenced in them. Set per person only, never by an account (DECISIONS.md#d-263).
    */
   project_reading: z.boolean(),
+  audience_consult: z.boolean(),
 };
 /** The rights set somewhere (an account, a person): one not set follows the next place, and in the end is off. */
 export const PersonPerms = z.object(RIGHTS).partial();
 export type PersonPerms = z.infer<typeof PersonPerms>;
 /** What an account sets for every contact: project reading is never among them. */
-export const AccountContactPerms = PersonPerms.omit({ project_reading: true });
+export const AccountContactPerms = PersonPerms.omit({ project_reading: true, audience_consult: true });
 export const ContactRights = z.object(
   schemaFields({
     appointments: () => AppointmentMode.default("off"),

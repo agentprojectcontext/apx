@@ -11,6 +11,7 @@ import { AGENT_REVIEW_NEWS } from "./agent-review.ts";
 import { AGENTS_REACH_NEWS } from "./agents-reach.ts";
 import { APX_ACCOUNT_NEWS } from "./apx-account.ts";
 import { ARTIFACT_APP_ICONS_NEWS } from "./artifact-app-icons.ts";
+import { AUDIENCE_CONSULT_NEWS } from "./audience-consult.ts";
 import { AUTO_JUDGE_NEWS } from "./auto-judge.ts";
 import { BROWSER_EDIT_NEWS } from "./browser-edit.ts";
 import { BROWSER_JAVASCRIPT_NEWS } from "./browser-javascript.ts";
@@ -174,6 +175,7 @@ export type NewsEntry = {
 };
 
 export const NEWS: readonly NewsEntry[] = [
+  AUDIENCE_CONSULT_NEWS,
   PORTABLE_VOICE_NEWS,
   ARTIFACT_APP_ICONS_NEWS,
   PHONE_CENTER_BUTTON_NEWS,

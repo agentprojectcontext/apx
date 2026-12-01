@@ -548,6 +548,7 @@ export const appAccountMethods = {
               notes: z.boolean().nullable(),
               any_hour: z.boolean().nullable(),
               project_reading: z.boolean().nullable(),
+              audience_consult: z.boolean().nullable(),
             })
             .partial()
             .strict()

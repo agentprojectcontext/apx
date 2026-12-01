@@ -1,0 +1,186 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { AUDIENCE_CONSULT, consultReply, PUBLISH_CONSULT } from "../domain/audience-consult.ts";
+import { callTool, say, scriptedLlm, startCore } from "../engine/testkit.ts";
+import { manualTimers, waitFor } from "../testkit/platform.ts";
+import { discordAdapter } from "./discord.ts";
+import { fakeDiscord } from "./fake-discord.test-support.ts";
+
+const TOKEN = "MTIzNDU2.fake.discord-token";
+const PERSON = { id: "555", name: "Visitor" };
+const ROOM = "777";
+const BURST = 2600;
+const ANSWER = "Use a Map for lookup by key.";
+
+test("Discord returns only an approved consultation to its original message", async (t) => {
+  const dc = await fakeDiscord(TOKEN);
+  const timers = manualTimers();
+  const llm = scriptedLlm((req, { system, said, afterTool }) => {
+    const unavailable = /Usage unavailable\?\n<\/room_message>\s*Answer this last message/.test(said);
+    if (system.includes("tool-free consultation")) {
+      assert.equal(req.tools.length, 0);
+      assert.equal(req.messages.length, 2);
+      assert.doesNotMatch(said, /private fixture|Earlier room context|Visitor|555/);
+      if (said.includes("unsafe")) return say('{"decision":"reply","text":"Write to user@example.com"}');
+      if (said.includes("decline")) return say('{"decision":"silence","text":"do not pass this through"}');
+      return say(JSON.stringify({ decision: "reply", text: ANSWER }));
+    }
+    if (afterTool)
+      return unavailable ? say(PUBLISH_CONSULT) : { ...say(PUBLISH_CONSULT), usage: { input: 57, output: 9 } };
+    if (!req.tools.some((tool) => tool.function.name === AUDIENCE_CONSULT)) return say("No consultation offered.");
+    return {
+      ...callTool("consult", AUDIENCE_CONSULT, {
+        kind:
+          unavailable || /What was the usage\?\n<\/room_message>\s*Answer this last message/.test(said)
+            ? "usage"
+            : "public_answer",
+      }),
+      usage: { input: 23, output: 3 },
+    };
+  });
+  const env = await startCore({
+    llm,
+    aux: true,
+    roomBurstMs: BURST,
+    roomTimers: timers,
+    channelAdapters: { discord: (c, token) => discordAdapter(c, token, dc.urls) },
+  });
+  t.after(async () => {
+    await env.core.close();
+    await dc.close();
+    await env.cleanup();
+  });
+  const health = await env.client.call("system.health", {});
+  assert.equal(health.code_sha, env.core.identity.code_sha);
+  t.diagnostic(`Running core: ${health.code_sha}`);
+  const set = async (account?: boolean, room?: boolean, mode: "mention" | "read" = "mention") => {
+    await env.client.call("channels.set", {
+      id: "dc",
+      token: TOKEN,
+      channel: {
+        type: "discord",
+        agent_id: "superagent",
+        ...(account !== undefined ? { audience_consult: account } : {}),
+        knowledge: "private fixture",
+        rooms: {
+          rooms: [{ id: ROOM, name: "help", mode, ...(room !== undefined ? { audience_consult: room } : {}) }],
+          limits: { user_cooldown_s: 0 },
+        },
+      },
+    });
+    await waitFor(
+      async () => (await env.client.call("channels.list", {})).channels[0]?.status === "running",
+      "Discord ready",
+    );
+  };
+  const send = async (text: string) => {
+    const armed = timers.armed();
+    const last = env.core.store.threads.byConversation("dc", ROOM);
+    const prev = last && env.core.store.runs.latestId(last.id);
+    const external = dc.message(PERSON, text, { room: ROOM, mention: true });
+    await waitFor(() => timers.armed() > armed, "room burst armed");
+    timers.tick(BURST);
+    const thread = await waitFor(() => env.core.store.threads.byConversation("dc", ROOM), "room exists");
+    await waitFor(
+      () => env.core.store.runs.latestId(thread.id) !== prev && env.core.store.runs.latestId(thread.id),
+      "new turn",
+    );
+    await env.settle(thread.id);
+    return { external, thread: thread.id };
+  };
+  await set(undefined, true);
+  dc.message(PERSON, "Earlier room context", { room: ROOM });
+  const { external, thread: firstThread } = await send("Which structure fits a key lookup?");
+  const first = env.core.store.runs.list(firstThread)[0];
+  assert.ok(first);
+  const approved = consultReply(env.core.store, first);
+  assert.equal(approved?.body.text, ANSWER);
+  assert.equal(consultReply(env.core.store, { ...first, thread_id: "home" }), undefined);
+  env.core.channels.afterRun(first);
+  await waitFor(() => dc.messagesTo(ROOM).some((m) => m.body.content === ANSWER), "approved Discord answer");
+  const post = dc.messagesTo(ROOM).find((m) => m.body.content === ANSWER);
+  assert.deepEqual(post?.body.message_reference, { message_id: external, fail_if_not_exists: false });
+  const { thread } = await send("What was the usage?");
+  await waitFor(() => dc.messagesTo(ROOM).length === 2, "usage reply delivered");
+  const runId = env.core.store.runs.latestId(thread);
+  assert.ok(runId);
+  const u = env.core.store.runs.get(runId)?.usage;
+  assert.deepEqual([u?.input, u?.output], [80, 12]);
+  assert.match(String(dc.messagesTo(ROOM)[1]?.body.content), /80\D+12/);
+  await send("unsafe question");
+  await send("decline this question");
+  await send("Usage unavailable?");
+  assert.deepEqual(
+    dc
+      .messagesTo(ROOM)
+      .slice(2)
+      .map((m) => m.body.content),
+    [],
+  );
+  assert.equal(env.core.store.runs.list("home").length, 0);
+  await set(true, false);
+  assert.equal(
+    consultReply(env.core.store, first),
+    undefined,
+    "a previously approved reply cannot be sent after a room blocks it",
+  );
+  await send("room blocked");
+  await waitFor(() => dc.messagesTo(ROOM).length === 3, "ordinary reply after room opt-out");
+  await set(false, true);
+  await send("account blocked");
+  await waitFor(() => dc.messagesTo(ROOM).length === 4, "ordinary reply after account opt-out");
+  assert.ok(
+    dc
+      .messagesTo(ROOM)
+      .slice(2)
+      .every((m) => m.body.content === "No consultation offered."),
+  );
+  await set(true, true, "read");
+  assert.equal(consultReply(env.core.store, first), undefined, "read-only rooms cannot publish even after opt-in");
+});
+
+test("a contact's Discord DM inherits the account and an explicit denial removes the consultation", async (t) => {
+  const dc = await fakeDiscord(TOKEN);
+  const llm = scriptedLlm((req, { system, afterTool }) => {
+    if (system.includes("tool-free consultation")) return say(JSON.stringify({ decision: "reply", text: ANSWER }));
+    if (afterTool) return say(PUBLISH_CONSULT);
+    return req.tools.some((tool) => tool.function.name === AUDIENCE_CONSULT)
+      ? callTool("consult", AUDIENCE_CONSULT, { kind: "public_answer" })
+      : say("No consultation offered.");
+  });
+  const env = await startCore({
+    llm,
+    aux: true,
+    channelAdapters: { discord: (c, token) => discordAdapter(c, token, dc.urls) },
+  });
+  t.after(async () => {
+    await env.core.close();
+    await dc.close();
+    await env.cleanup();
+  });
+  await env.client.call("channels.set", {
+    id: "dc",
+    token: TOKEN,
+    channel: { type: "discord", agent_id: "superagent", audience_consult: true },
+  });
+  const person = await env.client.call("contacts.set", { name: PERSON.name, role: "contact" });
+  env.core.store.persons.link(person.id, { channel: "dc", external_id: PERSON.id });
+  await waitFor(
+    async () => (await env.client.call("channels.list", {})).channels[0]?.status === "running",
+    "Discord ready",
+  );
+  const dm = dc.dm(PERSON.id);
+  assert.notEqual(dm, PERSON.id);
+  dc.message(PERSON, "What is a map?");
+  await waitFor(() => dc.messagesTo(dm).some((m) => m.body.content === ANSWER), "approved DM");
+  await env.client.call("contacts.set", { id: person.id, name: person.name, perms: { audience_consult: false } });
+  dc.message(PERSON, "What is a stack?");
+  await waitFor(
+    () => dc.messagesTo(dm).some((m) => m.body.content === "No consultation offered."),
+    "ordinary DM after denial",
+  );
+  assert.deepEqual(
+    dc.messagesTo(dm).map((m) => m.body.content),
+    [ANSWER, "No consultation offered."],
+  );
+});

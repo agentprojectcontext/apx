@@ -50,6 +50,7 @@ export const ChannelRooms = z.object(
               id: () => z.string().min(1).max(120),
               name: () => z.string().max(80).default(""),
               mode: () => RoomMode,
+              audience_consult: () => z.boolean().optional(),
               /** The agent that answers this room, when it is not the account's contacts agent. */
               agent_id: () => z.string().min(1).max(120).optional(),
             }),

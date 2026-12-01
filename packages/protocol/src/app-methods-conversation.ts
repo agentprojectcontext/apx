@@ -474,6 +474,7 @@ export const appConversationMethods = {
               rooms: ChannelRooms.optional(),
               reactions: z.boolean().optional(),
               research: ChannelResearch.default(CHANNEL_DEFAULTS.research),
+              audience_consult: z.boolean().optional(),
               hours: ChannelHours.optional(),
               quiet: z.boolean().optional(),
               email: ChannelEmail.optional(),

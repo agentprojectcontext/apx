@@ -10,6 +10,7 @@ export const AuxPurpose = z.enum([
   "title",
   "summary",
   "room",
+  "audience_consult",
   "commit",
   "suggestion",
   "memory_capture",

@@ -2,6 +2,7 @@
 // backoff (from the part where it stopped, for long replies); one that may have gone out is marked uncertain and
 // never repeated.
 import { withoutAppLinks } from "@apx/protocol";
+import { consultReply } from "../domain/audience-consult.ts";
 import type { OutboxRow, Presentation } from "../domain/channels.ts";
 import type { Store } from "../domain/store.ts";
 import { errorMessage } from "../errors.ts";
@@ -74,6 +75,25 @@ export function createDelivery(deps: {
       return;
     }
     if (!store.channels.outbox.claim(o.id)) return;
+    const consultId = o.body.audience_consult;
+    if (consultId) {
+      const r = store.runs.get(consultId);
+      const approved = r && consultReply(store, r);
+      if (
+        !r ||
+        !approved ||
+        r.thread_id !== o.thread_id ||
+        r.message_id !== o.message_id ||
+        approved.channel !== o.channel ||
+        approved.conversation !== o.conversation ||
+        approved.body.reply_to !== o.body.reply_to ||
+        approved.body.text !== o.body.text
+      ) {
+        store.channels.outbox.fail(o.id, "failed", "consultation no longer approved");
+        if (latest(o)) store.messages.resetDelivery(o.message_id, "failed");
+        return;
+      }
+    }
     // Answered elsewhere while it waited to go out: its buttons would ask nothing.
     const input = o.kind === "input" && o.body.input_id ? store.inputs.get(o.body.input_id) : undefined;
     if (input && input.state !== "pending") {

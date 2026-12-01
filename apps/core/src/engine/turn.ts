@@ -16,6 +16,7 @@ import {
 import { readOrganization } from "../apc/org.ts";
 import { ownerDriving, voiceWhileDriving } from "../car/driving.ts";
 import type { AgentRecord } from "../domain/agents.ts";
+import { consultStep, consultText, PUBLISH_CONSULT } from "../domain/audience-consult.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import type { InputRecord } from "../domain/inputs.ts";
 import { memorySettings } from "../domain/memory-settings.ts";
@@ -335,7 +336,7 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
         );
       turn.input = { ...turn.input, text: pre.prompt(turn.input.text) };
     }
-    const tooling = await turnTools(deps, turn);
+    const tooling = await turnTools(deps, turn, run);
     prepared = { ...(await buildContext(deps, turn, run, modeOf(tooling.policy.agent))), ...tooling };
   } catch (err) {
     return end(failRun(deps, { run, turn, display, signal, err }));
@@ -995,18 +996,26 @@ function endRun(
   }
   if (changes && !display.message.parts.some((p) => p.type === "changes" && p.edits && !p.scratch))
     display.upsert((p) => p.type === "changes" && !p.scratch, changes);
-  const text = outcome.text.trim();
-  const empty = t.exec.toolsRan ? "Finished without a message." : "The model gave no answer.";
-  if (text) display.finalText(text);
-  else display.notice("info", "run.empty", empty);
-  // Out of steps is not finished: the owner and any caller see it, never a plain completion.
-  if (outcome.outOfSteps) display.notice("warn", "run.stepLimit", STEP_LIMIT, { vars: {} });
   const window = outcome.usage?.window ?? (outcome.usage?.context ? contextWindow(outcome.model) : undefined);
   const usage = outcome.usage && { ...outcome.usage, ...(window ? { window } : {}) };
   let run = store.runs.patch(t.run, {
     ...(outcome.modelConfirmed !== false ? { model: outcome.model } : {}),
     ...(usage ? { usage } : {}),
   });
+  const proposed = outcome.text.trim();
+  const consult = run.trigger === "channel" ? consultStep(store, run.id) : undefined;
+  const text = consult
+    ? proposed === PUBLISH_CONSULT && !outcome.outOfSteps && (consult.args.kind !== "usage" || outcome.usageComplete)
+      ? (consultText(store, run) ?? "")
+      : ""
+    : run.trigger === "channel" && proposed === PUBLISH_CONSULT
+      ? ""
+      : proposed;
+  const empty = t.exec.toolsRan ? "Finished without a message." : "The model gave no answer.";
+  if (consult || text !== proposed || text) display.finalText(text);
+  if (!text) display.notice("info", "run.empty", empty);
+  // Out of steps is not finished: the owner and any caller see it, never a plain completion.
+  if (outcome.outOfSteps) display.notice("warn", "run.stepLimit", STEP_LIMIT, { vars: {} });
   // Only our own loop can tell; an outside engine's completed turn keeps no reason.
   const end = outcome.outOfSteps ? "step_limit" : (run.harness ?? "native") === "native" ? "normal" : undefined;
   run = store.runs.setState(run, "completed", undefined, end && { reason: end });

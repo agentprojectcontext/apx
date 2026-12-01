@@ -98,6 +98,8 @@ export type TurnOutcome = {
   outOfSteps?: boolean | undefined;
   sessionId?: string | undefined;
   usage?: Usage | undefined;
+  /** The native provider reported usage for every completed model call. */
+  usageComplete?: boolean | undefined;
   /** The outside session's running total, from an engine that reports only that (Codex): the engine takes the delta. */
   sessionUsage?: Usage | undefined;
 };

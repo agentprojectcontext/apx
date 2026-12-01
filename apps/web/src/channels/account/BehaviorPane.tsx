@@ -5,6 +5,7 @@ import { WeekDays } from "../../common/pickers/WeekDays.tsx";
 import type { ChannelDraft } from "../../data/channels.ts";
 import { useOwnerTimeZone } from "../../data/owner.ts";
 import { useT } from "../../i18n/index.ts";
+import { ConsultChoice } from "../ConsultChoice.tsx";
 import { AnswerPane } from "./AnswerPane.tsx";
 import { Limit } from "./parts.tsx";
 import type { PaneProps } from "./types.ts";
@@ -51,6 +52,9 @@ export function BehaviorPane({ channel, draft, set }: Pick<PaneProps, "channel" 
             { value: "everyone", label: t("ch.research.everyone") },
           ]}
         />
+      </SettingRow>
+      <SettingRow title={t("ch.audienceConsult")} description={t("ch.audienceConsultHint")}>
+        <ConsultChoice account value={draft.audience_consult} change={(value) => set({ audience_consult: value })} />
       </SettingRow>
       <Hours hours={draft.hours} set={set} />
       <SettingRow title={t("acct.ownerOnly")} description={t("acct.ownerOnlyHint")}>

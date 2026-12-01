@@ -213,7 +213,13 @@ export function createUpkeep(deps: { store: Store; llm: Llm; log: Log }) {
   });
 
   /** One call to the auxiliary model; its tokens are kept with what it was for. */
-  type AskOptions = { models?: string[]; timeoutMs?: number; images?: Array<{ media_id: string; mime: string }> };
+  type AskOptions = {
+    models?: string[];
+    timeoutMs?: number;
+    images?: Array<{ media_id: string; mime: string }>;
+    signal?: AbortSignal;
+    maxOutputTokens?: number;
+  };
   async function ask(
     about: AuxAbout,
     agentId: string | undefined,
@@ -241,8 +247,16 @@ export function createUpkeep(deps: { store: Store; llm: Llm; log: Log }) {
         o.images?.length ? { role: "user", content: user, images: o.images } : { role: "user", content: user },
       ],
       tools: [],
-      ...(about.purpose === "memory_capture" || about.purpose === "memory_dream" ? { maxOutputTokens: 1800 } : {}),
-      signal: AbortSignal.any([ac.signal, AbortSignal.timeout(o.timeoutMs ?? AUX_TIMEOUT_MS)]),
+      ...(o.maxOutputTokens !== undefined
+        ? { maxOutputTokens: o.maxOutputTokens }
+        : about.purpose === "memory_capture" || about.purpose === "memory_dream"
+          ? { maxOutputTokens: 1800 }
+          : {}),
+      signal: AbortSignal.any([
+        ac.signal,
+        AbortSignal.timeout(o.timeoutMs ?? AUX_TIMEOUT_MS),
+        ...(o.signal ? [o.signal] : []),
+      ]),
     });
     if (r.usage) store.auxCalls.add(about, r.model, r.usage);
     return typeof r.message.content === "string" ? { text: r.message.content, model: r.model } : undefined;
@@ -397,10 +411,17 @@ export function createUpkeep(deps: { store: Store; llm: Llm; log: Log }) {
         ...(models?.length ? { models } : {}),
         ...(timeoutMs ? { timeoutMs } : {}),
       }),
-    /**
-     * A one-shot decision with the model that made it (a deletion in Auto, D-281): only the helper list's first model,
-     * never a fallback, which may be a small local one; none answering is the owner's card.
-     */
+    /** No turn, history, tools, profile instructions or project enter this consultation. */
+    publicConsult: (system: string, user: string, thread_id: string, agentId: string, signal: AbortSignal) => {
+      const [model] = auxModels(agentId);
+      if (!model) return Promise.resolve(undefined);
+      return ask({ purpose: "audience_consult", thread_id }, agentId, system, user, {
+        models: [model],
+        timeoutMs: 8_000,
+        maxOutputTokens: 400,
+        signal,
+      });
+    },
     decide: (system: string, user: string, about: AuxAbout, timeoutMs?: number) => {
       const [first] = auxModels();
       if (!first) return Promise.resolve(undefined);

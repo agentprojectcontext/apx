@@ -32,6 +32,7 @@ export type CallContext = {
         id: string;
         conversation: string;
         message?: string | undefined;
+        sender?: string | undefined;
         person_id: string;
         name: string;
         role: "owner" | "contact";

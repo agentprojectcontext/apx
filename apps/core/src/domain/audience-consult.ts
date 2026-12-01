@@ -1,0 +1,123 @@
+import type { Presentation } from "./channels.ts";
+import type { RunRecord } from "./runs.ts";
+import type { Store } from "./store.ts";
+
+export const AUDIENCE_CONSULT = "consult_for_this_chat";
+export const PUBLISH_CONSULT = "PUBLISH_CONSULT";
+
+/** Only the original admitted, sealed channel turn can consult. The model supplies no identity or destination. */
+export function consultAudience(store: Store, run: RunRecord) {
+  const o = run.input?.origin;
+  const to = run.input?.reply_to;
+  const thread = store.threads.get(run.thread_id);
+  if (
+    run.trigger !== "channel" ||
+    o?.kind !== "channel" ||
+    !to ||
+    !thread ||
+    thread.kind !== "channel" ||
+    run.input?.resume_of ||
+    run.input?.retry_of ||
+    thread.agent_ids[0] !== run.agent_id ||
+    to.channel !== o.channel ||
+    to.conversation !== o.conversation ||
+    thread.channel?.id !== o.channel ||
+    thread.channel?.conversation !== o.conversation
+  )
+    return undefined;
+  const cfg = store.settings.read("channels").find((c) => c.id === o.channel);
+  if (!cfg?.enabled || cfg.audience_consult === false) return undefined;
+  if (!o.sender) return undefined;
+  const person = store.persons.byAddress(o.channel, o.sender);
+  if (
+    person?.role === "blocked" ||
+    (person?.id ?? `${cfg.type}:${o.sender}`) !== o.person_id ||
+    (o.role === "owner" && person?.role !== "owner")
+  )
+    return undefined;
+  const room = store.threads.context(thread.id).room;
+  if (room) {
+    const entry = cfg.rooms?.rooms.find((r) => r.id === o.conversation);
+    if (
+      !entry ||
+      !to.message ||
+      cfg.rooms?.off ||
+      entry.mode === "read" ||
+      (!entry.agent_id ? false : entry.agent_id !== run.agent_id) ||
+      (cfg.self_owner && cfg.rooms?.as_owner !== true) ||
+      (cfg.rooms?.owner_only && o.role !== "owner") ||
+      entry.audience_consult === false ||
+      (entry.audience_consult !== true && cfg.audience_consult !== true)
+    )
+      return undefined;
+  } else {
+    if (
+      o.role !== "contact" ||
+      thread.channel.person_id !== o.person_id ||
+      person?.role !== "contact" ||
+      person.muted ||
+      person.supervised ||
+      cfg.owner_only ||
+      person.perms.audience_consult === false ||
+      (person.perms.audience_consult !== true && cfg.audience_consult !== true)
+    )
+      return undefined;
+  }
+  return { to, room: Boolean(room) };
+}
+
+export function consultStep(store: Store, runId: string) {
+  return store.runs.steps(runId).find((step) => step.tool === AUDIENCE_CONSULT);
+}
+
+export function consultText(store: Store, run: RunRecord): string | undefined {
+  const audience = consultAudience(store, run);
+  const step = audience && consultStep(store, run.id);
+  if (!audience || step?.state !== "ok" || !step.result) return undefined;
+  const es = store.settings.get("owner_language") !== "en";
+  const u = run.harness === "native" && run.usage;
+  if (step.args.kind === "usage" && step.result === "usage") {
+    if (!audience.room || !u || ![u.input, u.output].every((n) => Number.isSafeInteger(n) && n >= 0)) return undefined;
+    return es
+      ? `Uso registrado para esta respuesta: ${u.input} tokens de entrada y ${u.output} de salida.`
+      : `Recorded usage for this reply: ${u.input} input tokens and ${u.output} output tokens.`;
+  }
+  if (step.args.kind === "public_answer" && step.result.startsWith("reply:\n"))
+    return checkPublicDraft(step.result.slice(7));
+  return undefined;
+}
+
+export function consultReply(
+  store: Store,
+  run: RunRecord,
+): { channel: string; conversation: string; body: Presentation } | undefined {
+  const audience = consultAudience(store, run);
+  if (run.state !== "completed" || run.end_reason !== "normal" || !audience || !run.message_id) return undefined;
+  const text = consultText(store, run);
+  const final = store.messages.get(run.message_id)?.parts.findLast((p) => p.type === "text");
+  if (!text || final?.text !== text) return undefined;
+  return {
+    channel: audience.to.channel,
+    conversation: audience.to.conversation,
+    body: {
+      text,
+      ...(audience.room && audience.to.message ? { reply_to: audience.to.message } : {}),
+      audience_consult: run.id,
+    },
+  };
+}
+
+/** Reject contact details, mentions, links and credentials rather than publishing a changed draft. */
+export function checkPublicDraft(draft: string, max = 1200): string | undefined {
+  const text = draft.trim();
+  if (
+    !text ||
+    text.length > max ||
+    /[\p{C}]/u.test(text.replace(/[\n\t]/g, "")) ||
+    /@|https?:|www\.|(?:\d[ .()+-]*){7}|PRIVATE KEY|(?:sk|pk|rk)[-_][\w-]{12,}|\b(?:ghp|gho|ghs|github_pat|xox[abprs]|glpat|AKIA)[-_\w]{10,}|[\w+=]{32,}|(?:~|\/(?:Users|home|Volumes|private))\//i.test(
+      text,
+    )
+  )
+    return undefined;
+  return text;
+}

@@ -30,6 +30,7 @@ const AUX_LABEL: Record<AuxPurpose, MessageKey> = {
   contextual_discovery: "config.discovery",
   summary: "usage.aux.summary",
   room: "usage.aux.room",
+  audience_consult: "ch.audienceConsult",
   commit: "usage.aux.commit",
   suggestion: "usage.aux.suggestion",
   news: "usage.aux.news",

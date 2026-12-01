@@ -1,0 +1,51 @@
+import type { ChannelInfo } from "../../packages/protocol/src/index.ts";
+import { expect, open, rpc, test, until, world } from "./kit.ts";
+
+const ACCOUNT = "consult-community";
+const ROOM = "100000000000000001";
+const get = async () =>
+  (await rpc<{ channels: ChannelInfo[] }>("channels.list")).channels.find((c) => c.id === ACCOUNT);
+
+test("account and room consultation settings can be changed without admitting more rooms", async ({ page }, info) => {
+  const { discord } = await world.info();
+  await rpc("channels.set", {
+    id: ACCOUNT,
+    channel: {
+      type: "discord",
+      label: "Acme Consult",
+      agent_id: "superagent",
+      rooms: {
+        rooms: [{ id: ROOM, name: "general", mode: "mention" }],
+      },
+    },
+    token: discord,
+  });
+  try {
+    await until(async () => (await get())?.status === "running");
+    await open(page, "#view=channels");
+    await page.getByRole("button", { name: "Configuración de Acme Consult" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: /Comportamiento/ }).click();
+    const choice = dialog.getByRole("combobox", { name: "Consultar al superagente" });
+    await expect(choice).toContainText("Solo donde lo permitas");
+    await choice.click();
+    await page.getByRole("option", { name: "Permitir", exact: true }).click();
+    await page.screenshot({ path: info.outputPath("consult-desktop.png") });
+    await dialog.getByRole("button", { name: /^Salas/ }).click();
+    const roomChoice = dialog.getByRole("combobox", { name: "Consultar al superagente en #general" });
+    await expect(roomChoice).toContainText("Consulta: según la cuenta");
+    await roomChoice.click();
+    await page.getByRole("option", { name: "Consulta: bloqueada", exact: true }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(roomChoice).toContainText("Consulta: bloqueada");
+    await expect(roomChoice).toBeVisible();
+    await page.screenshot({ path: info.outputPath("consult-phone.png") });
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+    await until(async () => (await get())?.rooms?.rooms[0]?.audience_consult === false);
+    const c = await get();
+    expect(c?.audience_consult).toBe(true);
+    expect(c?.rooms?.rooms.map((r) => [r.id, r.mode, r.audience_consult])).toEqual([[ROOM, "mention", false]]);
+  } finally {
+    await rpc("channels.set", { id: ACCOUNT, channel: null });
+  }
+});
