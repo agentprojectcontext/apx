@@ -49,10 +49,29 @@ test("GPT-5.6 Sol has its documented API window without changing other GPT-5 mod
   for (const model of ["openai/gpt-5.6-sol", "openrouter/openai/gpt-5.6-sol", "openai/gpt-5.6-sol#high"]) {
     assert.equal(contextWindow(model), 1_050_000, model);
   }
-  assert.equal(contextWindow("openai/gpt-5.6-luna"), 400_000);
+  assert.equal(contextWindow("openai/gpt-5.6-solstice"), 400_000);
   assert.equal(contextWindow("openai/gpt-5.4"), 400_000);
   for (const model of ["openai/gpt-6-terra", "openai/gpt-6.1-astra", "openai/gpt-6.1-luna"]) {
     assert.equal(contextWindow(model), undefined, model);
+  }
+});
+
+test("GPT-5.6 Luna and Terra windows apply only to exact OpenAI API refs", () => {
+  for (const name of ["gpt-5.6-luna", "gpt-5.6-terra"]) {
+    for (const model of [`openai/${name}`, `openai/${name}#high`, `OPENAI/${name.toUpperCase()}`])
+      assert.equal(contextWindow(model), 1_050_000, model);
+    for (const model of [
+      `chatgpt/${name}`,
+      `codex/${name}#high`,
+      `openrouter/openai/${name}`,
+      `acme/${name}`,
+      name,
+      `openai/acme/${name}`,
+      `openai/${name}-preview`,
+      `openai/${name}:latest`,
+      `openai/${name}2`,
+    ])
+      assert.equal(contextWindow(model), 400_000, model);
   }
 });
 

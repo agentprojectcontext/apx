@@ -146,6 +146,36 @@ test("the usage reported while a turn runs names the window of the model that an
   assert.deepEqual(seen.at(-1), { input: 5000, output: 3, context: 5000, window: 200_000 });
 });
 
+for (const name of ["gpt-5.6-luna", "gpt-5.6-terra"]) {
+  for (const reported of [undefined, 262_144]) {
+    test(`${name} usage prefers the reported window over the API fallback (${reported})`, async () => {
+      const model = `openai/${name}`;
+      const llm = scriptedLlm(() => ({
+        ...say("done"),
+        model,
+        usage: { input: 5000, output: 3, window: reported },
+      }));
+      const seen: unknown[] = [];
+      const io = {
+        system: "system",
+        history: [],
+        input: { role: "user", content: "go" },
+        tools: [],
+        models: [model],
+        signal: new AbortController().signal,
+        thread: { id: "t1" },
+        onText() {},
+        onUsage: (u: unknown) => seen.push(u),
+        log() {},
+      } as unknown as TurnIO;
+      const result = await nativeHarness(llm).run(io);
+      const expected = { input: 5000, output: 3, context: 5000, window: reported ?? 1_050_000 };
+      assert.deepEqual(seen.at(-1), expected);
+      assert.deepEqual(result.usage, expected);
+    });
+  }
+}
+
 test("older output is cleared once kept results fill the budget: calls stay paired, the newest stay whole", () => {
   const items: ChatItem[] = [{ role: "user", content: "go" }];
   for (let i = 0; i < 6; i++)

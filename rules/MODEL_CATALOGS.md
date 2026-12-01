@@ -89,6 +89,14 @@ Context windows distinguish API models from subscription defaults: GPT-5.6 Sol, 
 Sol/Terra and GPT-6.2 Astra/Sol have a 1,050,000-token API window; GPT-6 `codex/` and `chatgpt/` refs use a 500,000-token fallback.
 A window reported by the running provider takes precedence.
 
+The exact `openai/gpt-5.6-luna` and `openai/gpt-5.6-terra` refs (including an effort suffix) also use
+1,050,000 tokens, per the official [Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) and
+[Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) API cards. These two overrides do not extend to
+ChatGPT, external Codex, gateways using another provider ID, nested namespaces or unverified variants: their
+existing 400,000-token GPT-5 fallback remains. Window lookup uses the provider/model ref, not the endpoint URL;
+a custom endpoint configured under the `openai` provider ID therefore shares these API fallbacks. Both models already inherit image-input support; these fallback corrections neither
+change catalog eligibility or saved selections nor establish account access or successful inference.
+
 The exact `groq/allam-2-7b` ref (including an effort suffix) has a 4,096-token context fallback and is text-only,
 per the [Groq model card](https://console.groq.com/docs/model/allam-2-7b). Neighboring IDs and other providers do
 not inherit these fallbacks. JSON Object Mode is not evidence of tool calling: these metadata do not change
