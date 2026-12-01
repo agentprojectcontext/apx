@@ -2,7 +2,7 @@ import type { NewsEntry } from "./entries.ts";
 
 export const SPLIT_CHATS_NEWS: NewsEntry = {
   id: "split-chats",
-  since: "2.18.4",
+  since: "2.19.0",
   title: { en: "Chats side by side", es: "Chats lado a lado" },
   about: {
     en: "Drag chats from the list to keep two or three conversations open in one window, each with its own draft.",

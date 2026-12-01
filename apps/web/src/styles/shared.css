@@ -11,9 +11,15 @@
   padding: 0;
   border: 0;
 }
-.chatpane,
-.chatpane__body {
+.chatpane {
   display: contents;
+}
+/* A real flex box keeps Chromium from dropping the chat's layout when the room card changes. */
+.chatpane__body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
 }
 fieldset.threadrow-wrap {
   min-width: 0;
