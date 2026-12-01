@@ -30,8 +30,12 @@ node apps/desktop/native/app-shim/prepare-fork.mjs "$BUILD_ROOT"
 
 cd "$BUILD_ROOT/src"
 gn gen out/AppShim --args='import("//electron/build/args/release.gn") is_official_build=false is_debug=false is_component_build=false symbol_level=0 blink_symbol_level=0 v8_symbol_level=0 use_remoteexec=false use_thin_lto=false use_lld=false chrome_pgo_phase=0 v8_builtins_profiling_log_file=""'
+# Optional early native compile check (still builds required upstream dependencies):
+autoninja -C out/AppShim obj/electron/electron_lib/app_shim_host.o obj/electron/electron_lib/app_shim_main.o obj/electron/electron_lib/electron_api_app.o -j 4
 autoninja -C out/AppShim electron -j 4
 ```
+
+The native compile check uses the pinned Chromium compiler and warning gates. It checks the shim entry point, host bridge and Electron API bindings, but does not link an application or prove runtime behavior. JavaScript tests do not replace this check.
 
 Xcode installations that omit the Metal compiler need its official optional component before building ANGLE:
 

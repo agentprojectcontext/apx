@@ -43,6 +43,7 @@
 @property(nonatomic) BOOL handlingSendEvent;
 @end
 @implementation APXShimApplication
+@synthesize handlingSendEvent = _handlingSendEvent;
 - (BOOL)isHandlingSendEvent {
   return self.handlingSendEvent;
 }
@@ -207,24 +208,25 @@ class ShimDelegate final : public ElectronMainDelegate {
                                    &shim))));
     NSDictionary* info = NSBundle.mainBundle.infoDictionary;
     base::RepeatingTimer announce;
-    auto post_launch = [&] {
-      if (shim) {
-        announce.Stop();
-        return;
-      }
-      [NSDistributedNotificationCenter.defaultCenter
-          postNotificationName:info[@"APXShimNotification"]
-                        object:nil
-                      userInfo:@{
-                        @"id" : info[@"CFBundleIdentifier"],
-                        @"channel" :
-                            base::SysUTF8ToNSString(channel.GetServerName())
-                      }
-            deliverImmediately:YES];
-    };
-    announce.Start(FROM_HERE, base::Milliseconds(200),
-                   base::BindRepeating(post_launch));
-    post_launch();
+    auto post_launch = base::BindRepeating(
+        [](std::unique_ptr<Shim>* shim, base::RepeatingTimer* announce,
+           NSDictionary* info, const std::string& server_name) {
+          if (*shim) {
+            announce->Stop();
+            return;
+          }
+          [NSDistributedNotificationCenter.defaultCenter
+              postNotificationName:info[@"APXShimNotification"]
+                            object:nil
+                          userInfo:@{
+                            @"id" : info[@"CFBundleIdentifier"],
+                            @"channel" : base::SysUTF8ToNSString(server_name)
+                          }
+                deliverImmediately:YES];
+        },
+        &shim, &announce, info, channel.GetServerName());
+    announce.Start(FROM_HERE, base::Milliseconds(200), post_launch);
+    post_launch.Run();
     NSWorkspaceOpenConfiguration* configuration =
         NSWorkspaceOpenConfiguration.configuration;
     configuration.activates = NO;
@@ -244,11 +246,15 @@ class ShimDelegate final : public ElectronMainDelegate {
                [NSApp terminate:nil];
            }];
     // A failed host must not leave a headless shim running indefinitely.
-    executor.task_runner()->PostDelayedTask(FROM_HERE, base::BindOnce([&shim] {
-                                              if (!shim)
-                                                [NSApp terminate:nil];
-                                            }),
-                                            base::Seconds(45));
+    executor.task_runner()->PostDelayedTask(
+        FROM_HERE,
+        base::BindOnce(
+            [](std::unique_ptr<Shim>* shim) {
+              if (!*shim)
+                [NSApp terminate:nil];
+            },
+            &shim),
+        base::Seconds(45));
     base::RunLoop().Run();
     return 0;
   }
