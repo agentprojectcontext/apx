@@ -391,6 +391,9 @@ export const RoutinesScreen = lazy(() =>
   import("./routines/RoutinesScreen.tsx").then((m) => ({ default: m.RoutinesScreen })),
 );
 // A routine's runs as one chat, opened from the Inbox's routines.
+export const InboxRoutines = lazy(() =>
+  import("./inbox/InboxRoutines.tsx").then((m) => ({ default: m.InboxRoutines })),
+);
 export const RoutineChat = lazy(() => import("./routines/RoutineChat.tsx").then((m) => ({ default: m.RoutineChat })));
 export const FlowDetail = lazy(() => import("./flows/FlowDetail.tsx").then((m) => ({ default: m.FlowDetail })));
 export const FlowEditor = lazy(
