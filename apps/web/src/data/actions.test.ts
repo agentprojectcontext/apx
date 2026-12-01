@@ -126,7 +126,7 @@ test("sending renders an optimistic attachment once, then replaces it with the p
   pending.resolve({ message: saved, run: { id: "run_1", state: "submitted" } });
   await sent;
   assert.deepEqual(calls, [
-    ["threads.send", { thread: "thr_1", text: "Hello", mode: "queue", attachments: ["img_1", "audio_1", "file_1"] }],
+    ["threads.send", { thread: "thr_1", text: "Hello", mode: "send", attachments: ["img_1", "audio_1", "file_1"] }],
   ]);
   assert.deepEqual(data.get().messages.thr_1, [message("first", 1), saved]);
   assert.equal(data.get().runs.run_1?.state, "submitted");
@@ -159,16 +159,16 @@ test("sending works without randomUUID and rejects missing randomness before sen
   assert.equal(calls.length, 1);
 });
 
-test("busy chats steer by default and queue only when explicitly chosen; failed sends remove placeholders", async (t) => {
+test("busy chats send to the transcript by default and queue only when explicitly chosen; failed sends remove placeholders", async (t) => {
   const replies: Record<string, unknown> = { "threads.send": { message: message("saved", 1) } };
   const calls = rpc(t, replies);
   data.set({ threads: { thr_1: thread("thr_1", "working") } });
-  await actions.send("thr_1", "Steer");
+  await actions.send("thr_1", "Direct");
   await actions.send("thr_1", "Later", { queue: true });
   assert.deepEqual(
     calls.map(([, p]) => p),
     [
-      { thread: "thr_1", text: "Steer", mode: "steer" },
+      { thread: "thr_1", text: "Direct", mode: "send" },
       { thread: "thr_1", text: "Later", mode: "queue" },
     ],
   );
@@ -184,11 +184,11 @@ test("busy chats steer by default and queue only when explicitly chosen; failed 
   assert.equal(data.get().threads.thr_1?.state, "idle");
 });
 
-test("a failed steer or late send failure cannot erase a turn that is still working", async (t) => {
+test("a failed send or late send failure cannot erase a turn that is still working", async (t) => {
   const replies: Record<string, unknown> = { "threads.send": new Error("offline") };
   rpc(t, replies);
   data.set({ threads: { thr_1: thread("thr_1", "working") } });
-  await assert.rejects(actions.send("thr_1", "Steer"), /offline/);
+  await assert.rejects(actions.send("thr_1", "Direct"), /offline/);
   assert.equal(data.get().threads.thr_1?.state, "working");
   const pending = Promise.withResolvers<unknown>();
   replies["threads.send"] = () => pending.promise;
@@ -217,6 +217,19 @@ test("thread loading deduplicates pending reads and keeps locally optimistic mes
   data.set({ threadLoad: { thr_1: "loading" } });
   await actions.loadThread("thr_1");
   assert.equal(calls.length, 1);
+});
+
+test("a late transcript snapshot cannot put a dispatched message back in the tray", async (t) => {
+  const pending = Promise.withResolvers<unknown>();
+  rpc(t, { "threads.get": () => pending.promise });
+  const queued: Message = { ...message("queued", 1), waiting: { until: "turn", run: "run_1" } };
+  const visible: Message = { ...queued, seq: 3, waiting: { until: "turn", run: "run_1", place: "chat" } };
+  data.set({ messages: { thr_1: [queued] } });
+  const loading = actions.loadThread("thr_1");
+  data.set({ messages: { thr_1: [visible] } });
+  pending.resolve({ thread: thread(), messages: [queued], runs: [] });
+  await loading;
+  assert.deepEqual(data.get().messages.thr_1, [visible]);
 });
 
 test("failed transcript reads distinguish empty errors from cached transcripts, and reconnect refetches loaded chats", async (t) => {

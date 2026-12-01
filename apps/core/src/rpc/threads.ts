@@ -26,7 +26,7 @@ import { folderInProject } from "../tools/folders.ts";
 import type { CallContext } from "./context.ts";
 import { checkExtensionReceipt } from "./extension-event-admission.ts";
 
-type SendMode = "queue" | "interrupt" | "steer";
+type SendMode = "queue" | "interrupt" | "steer" | "send";
 type ChannelSender = NonNullable<CallContext["channel"]>;
 type CreateParams = Parameters<Handlers["threads.create"]>[0];
 
@@ -150,10 +150,12 @@ export function threadHandlers(
     attachmentNotes?: string[],
   ) {
     const files = admit.attachments ?? [];
+    const quiet = admit.origin.kind === "user";
     return store.tx(() => {
       const message = store.messages.add({
         thread_id: threadId,
         author,
+        quiet,
         via:
           admit.origin?.kind === "channel"
             ? admit.origin.channel
@@ -185,7 +187,11 @@ export function threadHandlers(
           ? engine.steer(threadId, text, admit.origin?.kind === "user" ? message.id : undefined)
           : undefined;
       // As stored now: the engine may have marked it as waiting for the agent.
-      const now = () => store.messages.get(message.id) ?? message;
+      const now = () => {
+        const saved = store.messages.get(message.id) ?? message;
+        if (quiet) store.messages.publishCreated(saved);
+        return saved;
+      };
       if (into) {
         store.runs.setReplyTo(into.id, store.threads.context(threadId).reply_to);
         return { message: now(), run: publicRun(into), steered: true };
@@ -210,7 +216,8 @@ export function threadHandlers(
       if (mode === "interrupt") engine.interrupt(work.id);
       const message = addComment(store, task, { kind: "user" }, text, "owner");
       // The owner does not see that chat's state from here: whatever its turn is doing, the words join it.
-      const sent = post(work.id, text, { kind: "user" }, mode !== "interrupt", {
+      const sent = post(work.id, text, { kind: "user" }, mode !== "interrupt" && mode !== "send", {
+        ...(mode === "send" ? { waitInChat: true } : {}),
         agent_id: task.assignee,
         trigger: "user",
         origin: { kind: "user" },
@@ -426,7 +433,7 @@ export function threadHandlers(
         const files = attachedFiles(store, thread, attachments ?? []);
         if (files.some((f) => store.media.get(f.media_id)?.thread_id !== thread))
           throw badRequest("channel attachments must belong to this chat");
-        return channelSend(thread, agent.id, text, mode, ctx.channel, files);
+        return channelSend(thread, agent.id, text, mode === "send" ? "queue" : mode, ctx.channel, files);
       }
       const task = ctx.actor === "agent" ? undefined : assignedTaskOf(store, thread);
       if (task) return toTaskWork(task, text, mode, attachments ?? []);
@@ -494,6 +501,7 @@ export function threadHandlers(
         });
         // There the words need their own turn to be framed as what to answer: they never steer.
         return post(thread, text, { kind: "user" }, mode === "steer" && !contact, {
+          ...(mode === "send" ? { waitInChat: true } : {}),
           agent_id: agent.id,
           trigger: "user",
           origin: { kind: "user", ...(chrome ? { via: "chrome" as const } : {}) },

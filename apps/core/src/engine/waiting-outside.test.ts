@@ -143,3 +143,27 @@ test("Enter with no turn at work just runs, and a native agent's turn still take
   assert.equal(env.core.store.runs.get(first.run.id)?.state, "working");
   await env.client.call("threads.cancel", { thread });
 });
+
+test("neither direct send nor dispatch stops an outside turn; only Send now does", async () => {
+  const thread = await outsideThread();
+  const before = started;
+  const active = await env.client.call("threads.send", { thread, text: "work for long", mode: "send" });
+  assert.equal(active.message.waiting, undefined);
+  await waitFor(() => started === before + 1, "the outside turn at work");
+  const direct = await env.client.call("threads.send", { thread, text: "direct", mode: "send" });
+  const item = await env.client.call("threads.send", { thread, text: "from tray", mode: "queue" });
+  const { message } = await env.client.call("runs.dispatch_queued", { message: item.message.id });
+  assert.equal(message.waiting?.place, "chat");
+  assert.equal(direct.message.waiting?.place, "chat");
+  assert.equal((await env.client.call("runs.get", { run: active.run.id })).state, "working");
+  assert.deepEqual(await env.client.call("runs.send_now", { message: item.message.id }), { now: true });
+  const done = await env.settle(thread);
+  assert.equal(done.runs.find((r) => r.id === active.run.id)?.state, "canceled");
+  assert.deepEqual(
+    done.messages
+      .filter((m) => m.author.kind === "agent")
+      .map(said)
+      .filter(Boolean),
+    ["Heard: from tray", "Heard: direct"],
+  );
+});

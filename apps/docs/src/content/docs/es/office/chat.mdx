@@ -95,23 +95,14 @@ propia lista de tareas.
 
 No hace falta esperar a que el agente termine, ni cortarlo:
 
-- **Enter** envía. El agente lee tu mensaje en su próximo paso (después de la herramienta o la respuesta en la que
-  está) y sigue teniéndolo en cuenta. El mensaje queda donde lo escribiste y lo que el agente dice después de leerlo
-  aparece debajo. Hasta que lo lea, debajo del mensaje dice **En espera**, con **Enviar ahora** al lado: el agente corta el paso en el que
-  está y lee tu mensaje en el momento, sin perder lo que ya hizo. Si estaba esperando a un compañero, ese sigue
-  trabajando y su respuesta llega cuando esté lista. **Quitar** lo retira antes de que el agente lo lea. Cuando lo leyó, debajo del mensaje aparecen dos tildes y **Ahora**.
-- **Ctrl/⌘+Enter** deja el mensaje **en cola** para cuando el agente termine lo que está haciendo. Los mensajes en
-  cola esperan en una lista arriba del cuadro donde escribís, uno por línea, en el orden en que van a correr. Hasta
-  que empiece su turno podés arrastrar uno por su manija a otro lugar (o enfocar la manija y usar ↑ y ↓),
-  o usar **Editar**, **Quitar** o **Enviar ahora**. Pasá el cursor sobre un mensaje para ver una vista previa breve,
-  o elegí **Editar** para ver el texto completo. La flecha arriba de la lista la pliega.
-- **En una sesión de Claude Code** funciona igual: Claude lee tu mensaje cuando termina el comando o la edición en la
-  que está, en el mismo turno. Si está escribiendo su respuesta, tu mensaje corre justo después.
-  **Enviar ahora** corta lo que Claude está haciendo y lee tu mensaje en el momento.
-- **En una sesión de Codex** el agente solo lee mensajes nuevos entre turnos, así que Enter hace lo que **Enviar
-  ahora**: corta el turno en curso, como **Detener**, y corre tu mensaje en el momento, antes que el resto de la cola
-  (lo que el agente había encargado a otros sigue). Ctrl/⌘+Enter sigue dejando el mensaje en cola hasta que termine el
-  turno.
+- **Enter** envía. El mensaje aparece enseguida en el chat. Si el agente está trabajando, dice **En espera** y lo
+  lee al terminar el turno en curso. **Quitar** lo retira mientras espera.
+- **Ctrl/⌘+Enter** deja el mensaje **en cola**, arriba del compositor. Podés moverlo con la manija (o enfocarla
+  y usar ↑ y ↓), **Editar** o **Quitar**. El rayo (**Enviar**) mueve solo ese mensaje al chat, antes que los que
+  siguen en cola, sin interrumpir el turno en curso.
+- **Enviar ahora**, debajo de un mensaje en espera en el chat, es la forma de interrumpir para ese mensaje.
+  Si el agente puede leerlo durante el turno, corta el paso actual. Si solo puede leer entre turnos (como Codex),
+  corta el turno y arranca con ese mensaje. Los compañeros que ya estaban trabajando siguen.
 - **Detener** (el cuadrado que reemplaza a enviar) corta todo: el turno en curso y los mensajes en cola.
 
 Lo que está en cola sobrevive a un reinicio de APX, en su orden. Los mensajes que llegan por un canal (WhatsApp,
@@ -177,9 +168,8 @@ La caja de abajo ("Escribile a Lucía…") es donde escribís. Algunas cosas que
   Configuración › Voz y llamadas, todo queda en tu máquina y ves las palabras mientras hablás. El texto final se va
   armando mientras hablás, de a unos segundos en cada pausa, así que al parar solo espera el último tramo, por más
   largo que hayas hablado; lo que ves en vivo es un borrador rápido que el texto final reemplaza.
-- **Teclas.** Enter envía (si el agente está trabajando, lo lee en su próximo paso; en una sesión de Codex corta el
-  turno y corre el mensaje en el momento). Ctrl/⌘+Enter lo deja en cola para
-  cuando termine; mientras el agente trabaja, una línea debajo del compositor te lo recuerda. Shift+Enter agrega una línea.
+- **Teclas.** Enter envía al chat sin interrumpir al agente. Ctrl/⌘+Enter deja el mensaje en cola mientras
+  trabaja. Shift+Enter agrega una línea.
 
 Los borradores de adjuntos, incluidas las cargas en curso, sobreviven a cambiar de chat dentro de la página.
 Seleccioná una miniatura para previsualizar su archivo. A diferencia del texto del borrador guardado, los adjuntos

@@ -67,10 +67,10 @@ export function QueueTray({ line, name, actions }: { line: Message[]; name: stri
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={t("waitingSendNow")}
+                  accessibilityLabel={t("waitingDispatch")}
                   hitSlop={6}
                   disabled={busy === item.id}
-                  onPress={() => run(item.id, () => actions.sendNow(item))}
+                  onPress={() => run(item.id, () => actions.dispatchQueued(item))}
                   style={({ pressed }) => [s.act, pressed && { backgroundColor: theme.fillHover }]}
                 >
                   {busy === item.id ? <Spinner size={12} /> : <Icon name="Zap" size={14} color={theme.fg} />}
@@ -84,10 +84,10 @@ export function QueueTray({ line, name, actions }: { line: Message[]; name: stri
           {(dismiss) => (
             <>
               <ListRow
-                label={t("waitingSendNow")}
+                label={t("waitingDispatch")}
                 leading={<Icon name="Zap" size={18} color={theme.fgMuted} />}
                 chevron={false}
-                onPress={() => dismiss(() => run(message.id, () => actions.sendNow(message)))}
+                onPress={() => dismiss(() => run(message.id, () => actions.dispatchQueued(message)))}
               />
               <ListRow
                 label={t("waitingEdit")}

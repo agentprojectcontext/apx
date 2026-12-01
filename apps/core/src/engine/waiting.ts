@@ -2,6 +2,7 @@
 // next step, and the ones they put in line, which wait for that turn to end and can be edited, removed or moved first.
 
 import type { Message } from "@apx/protocol";
+import { isInMessageQueue } from "@apx/protocol/message-queue";
 import type { RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { badRequest, conflict, notFound } from "../errors.ts";
@@ -23,12 +24,12 @@ function inLine(store: Store, runId: string): { run: RunRecord; message: Message
 }
 
 /** The thread's messages in line, in the order their turns will start. */
-export function lineOf(store: Store, threadId: string): Array<{ run: RunRecord; message: Message }> {
+function lineOf(store: Store, threadId: string): Array<{ run: RunRecord; message: Message }> {
   return store.messages
     .waitingIn(threadId)
     .flatMap((message) => {
       const run = message.waiting?.until === "turn" ? store.runs.get(message.waiting.run ?? "") : undefined;
-      return run?.state === "submitted" ? [{ run, message }] : [];
+      return isInMessageQueue(message) && run?.state === "submitted" ? [{ run, message }] : [];
     })
     .sort((a, b) => a.message.seq - b.message.seq);
 }
@@ -36,6 +37,7 @@ export function lineOf(store: Store, threadId: string): Array<{ run: RunRecord; 
 export function editInLine(store: Store, runId: string, text: string): Message {
   return store.tx(() => {
     const { run, message } = inLine(store, runId);
+    if (!isInMessageQueue(message)) throw conflict("this message has already left the line");
     store.runs.setText(run.id, text);
     const first = message.parts.findIndex((p) => p.type === "text");
     const parts = message.parts.map((p, i) => (i === first ? { type: "text" as const, text } : p));
@@ -49,6 +51,26 @@ export function removeFromLine(store: Store, runId: string, ended: (run: RunReco
     const { run, message } = inLine(store, runId);
     ended(store.runs.setState(run, "canceled", "removed before it started", { reason: "canceled" }));
     store.messages.drop(message.thread_id, [message.id]);
+  });
+}
+
+/** Sent messages go before the tray, without overtaking messages already sent. */
+export function beforeTray(store: Store, threadId: string, runId: string): void {
+  const rest = lineOf(store, threadId).flatMap(({ run }) => (run.id === runId ? [] : [run.id]));
+  if (rest.length) store.runs.reorder([runId, ...rest]);
+}
+
+/** Dispatch never creates a second run, and is harmless if the existing run just started. */
+export function dispatchQueued(store: Store, id: string): Message {
+  return store.tx(() => {
+    const message = store.messages.get(id);
+    if (!message) throw notFound(`message ${id}`);
+    if (message.author.kind !== "user") throw badRequest("only your own messages in line can be sent");
+    if (!isInMessageQueue(message)) return message;
+    const { run } = inLine(store, message.waiting?.run ?? "");
+    if (askedIn(run) !== id) throw conflict("the message in line changed");
+    beforeTray(store, message.thread_id, run.id);
+    return store.messages.setWaiting(id, { until: "turn", run: run.id, place: "chat" }, true) ?? message;
   });
 }
 

@@ -44,6 +44,7 @@ export {
   parseInlineBlock,
 } from "../../../packages/protocol/src/inline-ui.ts";
 export type { MailRoute, SentDraft } from "../../../packages/protocol/src/mail-methods.ts";
+export { isInMessageQueue } from "../../../packages/protocol/src/message-queue.ts";
 export { noticeChannelChoice, noticeText } from "../../../packages/protocol/src/notices.ts";
 export { isRestartNotice, supersededRestarts } from "../../../packages/protocol/src/restart-notice.ts";
 export { type PlanStep, planSteps } from "../../../packages/protocol/src/task-plan.ts";

@@ -3558,6 +3558,13 @@ memory and files; projects; agents' computers; browser; local models; logs; cach
 
 <a id="d-186"></a>
 ## D-186 — 2026-11-02 — Writing while the agent works: sent, sent now, or in line
+*Amendment (2.19):* Enter no longer steers or interrupts in the panel and mobile app. `threads.send` in `send`
+mode gives a waiting message a turn of its own, visible in the chat (`waiting.place: "chat"`). The tray bolt uses
+`runs.dispatch_queued`: it moves the existing message and run ahead of the remaining tray, in click order, without
+stopping the active turn. Its final position and waiting state are published together. Only **Send now** in the chat
+interrupts for that message. The explicit `steer` and `interrupt` protocol modes retain their previous behavior;
+this supersedes the Enter behavior below and in D-189 and D-196, not their harness behavior.
+
 The owner's words written while an agent works either went into its running turn at the next step (Enter) or waited
 for the turn to end (Ctrl/⌘+Enter), with nothing in the chat to tell them apart, no way to make a sent one land sooner,
 and no way to fix one that waited. Now each is the owner's choice and shows as such:

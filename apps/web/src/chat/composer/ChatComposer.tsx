@@ -1,4 +1,5 @@
 import type { Agent, CatalogEngine, Run, Thread } from "@apx/protocol";
+import { isInMessageQueue } from "@apx/protocol/message-queue";
 import { Composer, EngineIcon, IconButton, Icons, SegmentedControl, Tooltip } from "@apx/ui";
 import { type KeyboardEvent, Suspense, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { MOD } from "../../common/modKey.ts";
@@ -63,7 +64,9 @@ export function ChatComposer({
 }) {
   const t = useT();
   const offline = useData((s) => s.connection === "offline");
-  const queued = useData((s) => (s.messages[thread.id] ?? []).some((m) => m.waiting?.until === "turn"));
+  const queued = useData((s) =>
+    (s.messages[thread.id] ?? []).some((m) => isInMessageQueue(m) && s.dispatching[m.id] === undefined),
+  );
   const engine = useEngineLabel(thread.engine);
   const runsById = useData((s) => s.runs);
   const text = useSyncExternalStore(subscribeDrafts, () => draftOf(thread.id));
@@ -258,14 +261,7 @@ export function ChatComposer({
                 : (placeholder ?? t("composer.placeholder", { name: engine ?? agentName }))
         }
         labels={{ stop: t("composer.stop"), send: t("composer.send") }}
-        // Claude Code takes words mid-turn as our own loop does; other engines stop and read them (DECISIONS.md#d-196).
-        sendHint={t(
-          group
-            ? "group.sendHint"
-            : thread.engine && thread.engine !== "claude"
-              ? "composer.sendHintStop"
-              : "composer.sendHint",
-        )}
+        sendHint={t(group ? "group.sendHint" : "composer.sendHint")}
         value={text}
         onValueChange={setText}
         // Files or context alone can go: the agent reads them.

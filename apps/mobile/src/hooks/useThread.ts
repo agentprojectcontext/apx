@@ -8,6 +8,7 @@ import {
   ApxError,
   type ApxSocket,
   type CoreEvent,
+  isInMessageQueue,
   type Message,
   type Thread,
 } from "../protocol";
@@ -45,6 +46,10 @@ function upsert(messages: Message[], message: Message, matchOptimistic = true): 
   return [...messages.filter((item) => item.id !== message.id && item.id !== optimistic?.id), message].sort(
     (a, b) => a.seq - b.seq,
   );
+}
+
+function settleQueued(current: Message[], message: Message): Message[] {
+  return current.some((m) => m.id === message.id && isInMessageQueue(m)) ? upsert(current, message, false) : current;
 }
 
 /** What each chat showed when it was last left, so opening it again draws at once while the core is asked. */
@@ -287,6 +292,19 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
     runStates,
     computer,
   } = useThreadFeed(client, threadId, onUnpair);
+  const dispatching = useRef(new Set<string>());
+  const [dispatches, setDispatches] = useState<string[]>([]);
+  const projected = useMemo(() => {
+    let seq = messages.at(-1)?.seq ?? 0;
+    const moving = dispatches.flatMap((id) => {
+      const m = messages.find((one) => one.id === id);
+      return m?.waiting && isInMessageQueue(m)
+        ? [{ ...m, seq: ++seq, waiting: { ...m.waiting, place: "chat" as const } }]
+        : [];
+    });
+    const ids = new Set(moving.map((m) => m.id));
+    return { messages: moving.length ? [...messages.filter((m) => !ids.has(m.id)), ...moving] : messages, ids };
+  }, [dispatches, messages]);
   const send = useCallback(
     async (text: string, attachments: string[] = []) => {
       const local: Message = {
@@ -296,23 +314,20 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
         author: { kind: "user" },
         parts: [{ type: "text", text }],
         created_at: new Date().toISOString(),
+        ...(isWorking(state) ? { waiting: { until: "turn", place: "chat" } as const } : {}),
       };
       setMessages((current) => upsert(current, local));
       try {
         const result = await client.call("threads.send", {
           thread: threadId,
           text,
-          // Written while the agent works, it joins that turn instead of cutting it (the core queues it when it can't).
-          mode: isWorking(state) ? "steer" : "queue",
+          mode: "send",
           ...(attachments.length ? { attachments } : {}),
         });
-        setMessages((current) =>
-          upsert(
-            current.filter((message) => message.id !== local.id),
-            result.message,
-            false,
-          ),
-        );
+        setMessages((current) => {
+          const without = current.filter((message) => message.id !== local.id);
+          return without.some((m) => m.id === result.message.id) ? without : upsert(without, result.message, false);
+        });
         setState((current) => (isWorking(current) ? current : "submitted"));
         setError("");
       } catch (err) {
@@ -347,6 +362,24 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
     [client, reload, refreshInputs],
   );
   const failed = useCallback((err: unknown) => setError(err instanceof Error ? err.message : String(err)), [setError]);
+  const dispatchQueued = useCallback(
+    async (message: Message) => {
+      if (dispatching.current.has(message.id)) return;
+      dispatching.current.add(message.id);
+      setDispatches([...dispatching.current]);
+      try {
+        const result = await client.call("runs.dispatch_queued", { message: message.id });
+        setMessages((current) => settleQueued(current, result.message));
+        setError("");
+      } catch (err) {
+        failed(err);
+      } finally {
+        dispatching.current.delete(message.id);
+        setDispatches([...dispatching.current]);
+      }
+    },
+    [client, setError, setMessages, failed],
+  );
   /** The agent takes a waiting message at once: the step it is on stops, or it goes first in line. */
   const sendNow = useCallback(
     async (message: Message) => {
@@ -379,7 +412,7 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
       if (!run) return false;
       try {
         const result = await client.call("runs.update_queued", { run, text });
-        setMessages((current) => upsert(current, result.message, false));
+        setMessages((current) => settleQueued(current, result.message));
         setError("");
         return true;
       } catch (err) {
@@ -396,7 +429,7 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
       if (!runs?.length) return;
       try {
         const result = await client.call("runs.reorder", { thread: threadId, runs });
-        setMessages((current) => result.messages.reduce((all, one) => upsert(all, one, false), current));
+        setMessages((current) => result.messages.reduce(settleQueued, current));
         setError("");
       } catch (err) {
         failed(err);
@@ -405,8 +438,8 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
     [client, threadId, setMessages, setError, failed],
   );
   const waiting = useMemo(
-    () => ({ sendNow, unsend, editQueued, moveQueued }),
-    [sendNow, unsend, editQueued, moveQueued],
+    () => ({ sendNow, dispatchQueued, dispatching: projected.ids, unsend, editQueued, moveQueued }),
+    [sendNow, dispatchQueued, projected.ids, unsend, editQueued, moveQueued],
   );
   /** The chat's own model; null goes back to the agent's. */
   const setModel = useCallback(
@@ -417,7 +450,7 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
     [client, threadId, setThread],
   );
   return {
-    messages,
+    messages: projected.messages,
     online,
     state,
     error,

@@ -39,6 +39,8 @@ export type DataState = {
   delegated: Record<string, number>;
   /** Messages per thread, ordered by seq. Only threads opened in this session are present. */
   messages: Record<string, Message[]>;
+  /** IDs moving from the composer queue to the transcript, with their optimistic sequence. */
+  dispatching: Record<string, number>;
   threadLoad: Record<string, LoadState>;
   runs: Record<string, Run>;
   surfaces: Record<string, SurfaceSummary>;
@@ -75,6 +77,7 @@ export const data = createStore<DataState>({
   threads: {},
   delegated: {},
   messages: {},
+  dispatching: {},
   threadLoad: {},
   runs: {},
   surfaces: {},
