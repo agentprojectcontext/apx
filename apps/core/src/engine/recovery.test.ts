@@ -78,7 +78,7 @@ test("a restart closes a cut turn (effect unknown for a started tool), resumes i
   assert.ok(roby);
   const deadline = new Date(Date.now() + 60_000).toISOString();
 
-  // 1. A turn that died while a browser click was in flight.
+  // 1. A turn that died while a browser click was in flight, with a null entry in its persisted call list.
   const cut = store.threads.create({ kind: "loose", title: "cut", agent_ids: ["superagent"] });
   let run = store.runs.create({
     thread_id: cut.id,
@@ -97,15 +97,17 @@ test("a restart closes a cut turn (effect unknown for a started tool), resumes i
   run = store.runs.patch(run, { message_id: msg.id });
   store.modelLog.append(cut.id, run.id, [
     { role: "user", content: "click it" },
+    { role: "assistant", content: null, tool_calls: [null] },
     {
       role: "assistant",
       content: null,
       tool_calls: [
         { id: "k1", type: "function", function: { name: "browser_click", arguments: "{}" } },
+        null,
         { id: "k2", type: "function", function: { name: "browser_snapshot", arguments: "{}" } },
       ],
     },
-  ] satisfies ChatItem[]);
+  ]);
   store.runs.beginStep(run.id, { call_id: "k1", tool: "browser_click", args: {}, effect: "external" });
 
   // 2. A message admitted but never started.
@@ -178,6 +180,17 @@ test("a restart closes a cut turn (effect unknown for a started tool), resumes i
     assert.ok(!resumedLog.includes("click it"));
     // The model will see the click as "effect unknown" and the snapshot that never started as "not run".
     const log = second.core.store.modelLog.forRun(run.id) as ChatItem[];
+    assert.deepEqual(
+      log.find((m) => m.role === "assistant"),
+      { role: "assistant", content: "" },
+    );
+    const resumedContext = llm.calls.find((req) =>
+      req.messages.some((m) => m.role === "user" && m.content.includes(RESUME_NOTE)),
+    );
+    assert.deepEqual(
+      resumedContext?.messages.flatMap((m) => (m.role === "assistant" ? (m.tool_calls?.map((c) => c.id) ?? []) : [])),
+      ["k1", "k2"],
+    );
     const result = (id: string) => log.find((m) => m.role === "tool" && m.tool_call_id === id)?.content;
     assert.match(String(result("k1")), /^effect UNKNOWN: browser_click/);
     assert.equal(result("k2"), "not run: the turn was interrupted");
@@ -193,6 +206,9 @@ test("a restart closes a cut turn (effect unknown for a started tool), resumes i
     const woken = parentNow.runs.find((r) => r.trigger === "a2a_result");
     assert.equal(woken?.state, "completed");
     assert.ok(texts(parentNow.messages).includes("Scout came back after the restart."));
+
+    assert.deepEqual((await second.client.call("threads.delete", { thread: cut.id })).deleted, [cut.id]);
+    await assert.rejects(second.client.call("threads.get", { thread: cut.id }), /not found/i);
   } finally {
     await second.core.close();
     await second.cleanup();
