@@ -7,4 +7,6 @@ export const enThreadDialogs = {
   "thread.delete.body": "This action can't be undone.",
   "thread.delete.what": "“{title}” and all its messages will be deleted.",
   "thread.delete.confirm": "Delete",
+  "thread.delete.running": "Something is still running in this chat. Stop it to delete the chat.",
+  "thread.delete.stopAndDelete": "Stop and delete",
 } as const;

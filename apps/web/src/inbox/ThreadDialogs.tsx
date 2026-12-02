@@ -1,9 +1,9 @@
 import type { Thread } from "@apx/protocol";
 import { Button, Dialog, Field, Input } from "@apx/ui";
 import { useState } from "react";
-import { markRead } from "../data/actions.ts";
+import { cancel, markRead } from "../data/actions.ts";
 import { useData } from "../data/state.ts";
-import { closeThreadDialog, deleteThread, updateThread, useThreadDialog } from "../data/threadAdmin.ts";
+import { closeThreadDialog, removeThread, updateThread, useThreadDialog } from "../data/threadAdmin.ts";
 import { usePack, useT } from "../i18n/index.ts";
 import { go, nav } from "../shell/nav.ts";
 
@@ -98,12 +98,16 @@ function RenameDialog({ thread }: { thread: Thread }) {
 function DeleteDialog({ thread }: { thread: Thread }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
+  // The core refused because something still runs in the chat: the dialog says so and stops it first.
+  const [running, setRunning] = useState(false);
   const remove = async () => {
     if (busy) return;
     setBusy(true);
-    const ok = await deleteThread(thread.id);
+    if (running) await cancel(thread.id);
+    const r = await removeThread(thread.id, true);
     setBusy(false);
-    if (!ok) return;
+    if (r === "busy") setRunning(true);
+    if (r !== "deleted") return;
     closeThreadDialog();
     if (nav.get().threadId === thread.id) go.thread("home");
   };
@@ -121,12 +125,12 @@ function DeleteDialog({ thread }: { thread: Thread }) {
             {t("common.cancel")}
           </Button>
           <Button variant="danger" loading={busy} onClick={() => void remove()}>
-            {t("thread.delete.confirm")}
+            {running ? t("thread.delete.stopAndDelete") : t("thread.delete.confirm")}
           </Button>
         </>
       }
     >
-      {t("thread.delete.what", { title: thread.title })}
+      {running ? <span role="alert">{t("thread.delete.running")}</span> : t("thread.delete.what", { title: thread.title })}
     </Dialog>
   );
 }
