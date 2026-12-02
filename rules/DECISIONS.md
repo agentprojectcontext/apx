@@ -6627,14 +6627,17 @@ cards, nothing new to act on.
 
 <a id="d-282"></a>
 ## D-282 — 2026-11-27 — A card left open stops asking once the chat moves on; the agent asks again below
+*Amended by [D-299](#d-299) (2026-12-02): only a turn someone else started withdraws them; one the agent set up itself
+leaves them open.*
 
 D-045 kept an unanswered card answerable for 30 days after its turn ended. When the chat went on without it (the owner
 wrote something else, another agent wrote in), the card stayed above the newer messages with live buttons, and the
 agent did not know it was still there. The owner: "que la borre siempre que se escribe después y que la vuelva a
 mandar".
 
-- When a new turn of an agent starts in a chat, that agent's cards still open from turns that already ended are
-  withdrawn: they fold into one line ("Withdrawn"), lose their buttons on channels, and release a task's wait.
+- When someone moves the chat on (the owner or a contact writes, another agent writes in, the owner answers another card,
+  uses a widget or connects what a card offered), the turn of an agent that starts from it withdraws that agent's cards
+  still open from turns that already ended: they fold into one line ("Withdrawn"), lose their buttons on channels, and release a task's wait.
 - The new turn is told what they asked (a `[withdrawn cards]` block, only when there are some) and to ask again if it
   still needs it, so the new card shows below and the agent does not point to the old one.
 - A card does not retire at the end of its own turn: the agent's closing words come right after it, and a late answer
@@ -7110,3 +7113,29 @@ And `chat_followup`, which Total already lets run (D-143), kept Auto's fixed hig
 - Unchanged: lending the owner's login (`browser_use_my_login`) and the rest of D-283's fixed cards.
 
 Docs impact: updated concepts/autonomy in English and Spanish.
+
+<a id="d-299"></a>
+## D-299 — 2026-12-02 — Follow-ups and open cards survive the agent's own changes and turns
+
+*Amends [D-282](#d-282).*
+
+The owner's home agent dropped the next step of a chore. Two things in the core did it silently. A saved follow-up
+(`chat_followup`) was checked against a fingerprint of the whole agent row, so editing the agent's model, prompt or
+personality blocked every pending one: 3 of 19 in the owner's store, an explicit «recordame revisar la heladera» among
+them, and the only trace was the original receipt changing state far up the chat. And D-282 withdrew the agent's open
+cards on any new turn of it, so a follow-up or the next part of a task it set up itself took away the «Listo / Todavía
+no» the owner was about to press.
+
+- The fingerprint keeps only what changes what the agent may do: its id, kind, project, harness, autonomy, rules, tools
+  and browser profile; the project's id, folder, autonomy, read-only folders, parent and registration; and the chat's
+  fields it already had (channel, reply route, project, write policy, folder, flow step, routine autonomy). A new
+  model on the same harness, instructions or personality leave a saved follow-up as it was.
+- When one is blocked at its time, besides its receipt changing in place, a warning line is added at the bottom of the
+  chat (`continuation.notRun`): the request, that it did not run because access changed, and to ask again.
+- A follow-up saved before this matches the old whole-row fingerprint and is stamped anew the first time it is checked
+  (HISTORY.md#followup-fingerprint). Follow-ups wait at most 7 days, so that path goes in a later release.
+- Only a turn started by someone moving the chat on withdraws earlier cards (D-282's list). Self-scheduled turns
+  (`continuation`, `task_continue`, `plan_continue`), results arriving (delegations, jobs, workflows, tasks), routines
+  and APX's own nudges leave them open.
+
+Docs impact: updated office/routines, concepts/conversations and concepts/autonomy in English and Spanish.

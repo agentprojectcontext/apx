@@ -58,3 +58,24 @@ test("a card stays open through its own turn's last words, and an answer still w
   assert.equal(runs.length, 2);
   assert.equal(env.core.store.inputs.get(input?.id ?? "")?.state, "answered");
 });
+
+for (const origin of [
+  { kind: "plan_continue", from_run: "run_x" },
+  { kind: "task_continue", task_id: "task_x", title: "Dishwasher", part: 2 },
+] as const) {
+  test(`a ${origin.kind} turn the agent set up itself leaves its open card asking`, async () => {
+    const t = await env.client.call("threads.create", { kind: "agent", agent_id: "superagent" });
+    await env.client.call("threads.send", { thread: t.id, text: "ask me later" });
+    await env.settle(t.id);
+    const [card] = (await env.client.call("runs.pending", { thread: t.id })).inputs;
+    assert.ok(card);
+
+    env.core.engine.admit({ thread_id: t.id, agent_id: "superagent", trigger: "system", origin, text: "Go on." });
+    const { runs } = await env.settle(t.id);
+    assert.equal(runs.length, 2, "the self-scheduled turn ran");
+    assert.equal(env.core.store.inputs.get(card.id)?.state, "pending", "the owner can still answer it");
+    await env.client.call("runs.respond", { input: card.id, text: "blue" });
+    await env.settle(t.id);
+    assert.equal(env.core.store.inputs.get(card.id)?.state, "answered");
+  });
+}

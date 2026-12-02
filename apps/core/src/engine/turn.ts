@@ -101,7 +101,7 @@ import { type Display, openDisplay } from "./display.ts";
 import { createExecutor, type Executor } from "./executor.ts";
 import { flowEditorBlock } from "./flow-editor.ts";
 import type { Hooks } from "./hooks.ts";
-import { type Inputs, retiredBlock } from "./inputs.ts";
+import { type Inputs, movesChatOn, retiredBlock } from "./inputs.ts";
 import type { Jobs } from "./jobs.ts";
 import { lastTalk, unasked } from "./last-talk.ts";
 import type { MemoryIndex } from "./memory-index.ts";
@@ -263,8 +263,11 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
       return preflightFailure(error instanceof Error ? error.message : String(error));
     }
   }
-  // The chat moved on: what this agent still asked from earlier turns stops asking, and this turn is told.
-  const retired = start.input.resume_of ? [] : deps.inputs.retireEarlier(thread.id, agent.id, start.id);
+  // Someone moved the chat on: what this agent still asked from earlier turns stops asking, and this turn is told.
+  const retired =
+    start.input.resume_of || !movesChatOn(start.input.origin)
+      ? []
+      : deps.inputs.retireEarlier(thread.id, agent.id, start.id);
   const turn: Turn = {
     agent,
     thread,

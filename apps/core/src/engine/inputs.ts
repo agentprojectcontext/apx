@@ -5,7 +5,7 @@ import type { ApprovalScope, DeletionCard, FileChange, InputKind, Part } from "@
 import type { AgentRecord } from "../domain/agents.ts";
 import { type ApprovalTarget, writeFolderApproval } from "../domain/approvals.ts";
 import { type Asked, type InputRecord, publicInput } from "../domain/inputs.ts";
-import type { RunRecord } from "../domain/runs.ts";
+import type { Origin, RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import {
   awaitTaskInput,
@@ -32,6 +32,18 @@ const OPEN_INPUT_MS = 30 * 24 * 60 * 60_000;
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
 export type InputWaits = { turn: number; external: number };
+
+/** Someone wrote or acted in the chat. A turn the agent set up itself leaves its open cards alone (DECISIONS.md#d-282). */
+const MOVES_CHAT_ON: ReadonlySet<Origin["kind"]> = new Set([
+  "user",
+  "agent",
+  "channel",
+  "hours_began",
+  "surface",
+  "input_answer",
+  "connected",
+]);
+export const movesChatOn = (origin: Origin): boolean => MOVES_CHAT_ON.has(origin.kind);
 
 /** Approvals requiring the complete app card cannot be answered on a channel. */
 const APP_ONLY = "this approval is answered in the app (panel, desktop or phone), never on a channel";
