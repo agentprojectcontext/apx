@@ -7230,3 +7230,32 @@ Rejected: downloading at start again (the cost the change avoided, on every new 
 Voice and calls page already shows what is missing).
 
 Docs impact: updated office/calls in English and Spanish, and rules/CPU_VOICE_PACKAGES.md.
+
+<a id="d-304-memory-conflicts"></a>
+## D-304 — 2026-12-02 — A note that disagrees with the owner is said and asked about, and a save shows its neighbours
+
+An agent kept a note ("don't chain cycles") that went against what the owner asks every week ("the two usual washes":
+prewash, then automatic, scheduled with `chat_followup`), and silently refused. Its notebook also held four notes on
+the same subject that partly repeated and partly contradicted each other. Nobody had told agents that what the owner
+asks now beats an old note, nor shown them the notes they already had when they saved a new one.
+
+- **On a turn where the owner speaks** (the app, an answer to a question, the owner on their channel) and notes are
+  shown, the `[memory]` block ends with one line (`CONFLICT_NOTE` in `engine/recall.ts`, 263 chars): if a note says
+  otherwise than the owner asks now, do as asked if allowed, name the note in one line and ask whether it is just this
+  time or always; only the owner's own "always" changes it (`remember` with its id), and a note by the owner is theirs
+  to edit. It is the agent's own sentence, never a card or chip; a later step that needs an answer asks it normally.
+- **It rides with the notes, not the system prompt**, because Codex and ACP agents get only the turn's input, never
+  APX's system prompt, and the line must reach every harness. It is part of the memory block, so a stale block is
+  removed whole (`memoryHistory`), the line with it. It is not sent with chat fragments alone, on a delegated, routine
+  or contact turn, or when there are no notes: nothing to disagree with, or nobody there whose "always" counts.
+- **A save shows the closest notes**: `remember` returns, after `saved as …`, up to three notes the agent can see that
+  share a distinctive word with the new text (`sharedWords`, the rule delegated recall already used, moved to
+  `domain/memories.ts`; "owner" or "project" alone do not count), and asks it to keep one note per fact, keeping what
+  the owner said last. Its description says to pass the id to correct, extend or reverse a note.
+- **Untrusted content decides nothing.** In a turn with outside content the save shows no neighbours, and the line
+  speaks only of the owner's own "always": a page, a contact or another agent never turns a one-off into a rule.
+
+Rejected: a mechanical contradiction check (needs a model call per turn for a rare case), and an extra line in the
+system prompt (no room in the realistic owner's budget, and Codex and ACP would never see it).
+
+Docs impact: updated concepts/memory in English and Spanish, rules/PROMPT_SIZE.md.

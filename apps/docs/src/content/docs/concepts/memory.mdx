@@ -32,7 +32,9 @@ Three ways, all visible:
 - **An agent**, with its `remember` tool, when it learns something worth keeping: a correction, something you repeat,
   or an approach you confirmed. It writes the note in its own words; for a correction or a way of working, the rule
   first; a `Why:` line only when you gave the reason, and `How to apply:` only when supported. Inside a project it saves to the project by default, otherwise
-  to the global notes. It can correct its own notes and remove one with `forget`. A log of work done (a dated entry,
+  to the global notes. It can correct its own notes and remove one with `forget`. When it saves a note it is shown
+  the closest ones it already has, so it merges a repeat or replaces what you changed instead of adding a second note
+  that disagrees. A log of work done (a dated entry,
   commits, CI runs) is refused in the project's and the global notes: progress goes in the task or its plan, and an
   agent may still keep such a diary in its own notebook.
 
@@ -104,6 +106,15 @@ Historical retrieval builds its index independently of capture and its daily quo
 Meaning-based matches keep their relevance ahead of newer word matches, using the current question rather than
 unrelated recent topics. Long messages are indexed in overlapping fragments so one topic does not hide another.
 Original owner messages are retrieved automatically; `read_chat` can expand their replies.
+
+## When a note disagrees with you
+
+What you ask now wins over an old note. When your request goes against a note the agent has (say, "don't chain
+dishwasher cycles" while you ask for the two usual washes back to back), the agent does what you asked, if it is
+allowed, names the note that disagrees and asks whether this is just this time or always. Answer "always" and it
+rewrites or forgets that note itself; answer "just this time" and the note stays. Only your own answer makes it the
+rule: what a web page, someone else's message or another app's output says is never taken as your "always". A note
+you wrote yourself is not the agent's to change: it tells you, and you edit it in the **Memory** tab.
 
 ## Words or meaning
 

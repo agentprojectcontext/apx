@@ -44,6 +44,7 @@ import { MARKETPLACE_NEWS } from "./marketplace.ts";
 import { MCP_CONTEXT_NEWS } from "./mcp-context.ts";
 import { MCP_OPEN_NEWS } from "./mcp-open.ts";
 import { MCP_REACH_NEWS } from "./mcp-reach.ts";
+import { MEMORY_CONFLICTS_NEWS } from "./memory-conflicts.ts";
 import { MEMORY_REVIEW_NEWS } from "./memory-review.ts";
 import { MOVE_BACKUP_NEWS } from "./move-backup.ts";
 import { OLDER_NEWS } from "./older-entries.ts";
@@ -178,6 +179,7 @@ export type NewsEntry = {
 };
 
 export const NEWS: readonly NewsEntry[] = [
+  MEMORY_CONFLICTS_NEWS,
   AUDIENCE_CONSULT_NEWS,
   PORTABLE_VOICE_NEWS,
   ARTIFACT_APP_ICONS_NEWS,

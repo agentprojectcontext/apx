@@ -36,6 +36,8 @@ Tres caminos, todos a la vista:
   que repetís o una forma de hacer algo que confirmaste. Escribe la nota con sus propias palabras; para una corrección
   o una forma de trabajar, primero la regla; `Why:` solo si diste motivo y `How to apply:` solo cuando existe respaldo. Dentro de un proyecto la
   guarda en el proyecto; si no, en las notas globales. Puede corregir sus propias notas y sacar una con `forget`.
+  Cuando guarda una nota ve las más parecidas que ya tiene, así une una repetida o reemplaza lo que cambiaste en vez
+  de sumar otra nota que la contradiga.
   Un registro de trabajo hecho (una entrada con fecha, commits, corridas de CI) se rechaza en las notas del proyecto y
   en las globales: el avance va en la tarea o su plan, y un agente igual puede llevar ese diario en su propio cuaderno.
 
@@ -104,6 +106,15 @@ compactación, evitando que reaparezca desde un resumen viejo. Los registros ori
 
 Dejar las notas fuera del prompt de sistema mantiene idéntico el comienzo de cada pedido, así el proveedor lo puede
 cachear y cada turno sale más barato.
+
+## Cuando una nota no coincide con vos
+
+Lo que pedís ahora gana sobre una nota vieja. Si tu pedido choca con una nota del agente (por ejemplo, "no encadenar
+ciclos del lavavajillas" cuando pedís los dos lavados de siempre seguidos), el agente hace lo que pediste, si está
+permitido, te dice qué nota no coincide y te pregunta si es solo esta vez o siempre. Si contestás "siempre", corrige u
+olvida esa nota él mismo; si contestás "solo esta vez", la nota queda. Solo tu respuesta la vuelve regla: lo que diga
+una página web, un mensaje de otra persona o lo que devuelve otra app nunca cuenta como tu "siempre". Una nota que
+escribiste vos no la cambia el agente: te avisa y la editás en la pestaña **Memoria**.
 
 ## Palabras o significado
 

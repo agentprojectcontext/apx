@@ -112,7 +112,7 @@ import type { Permissions } from "./permissions.ts";
 import { POST_AFTER_DEADLINE_MS, routinePipeline, routineWithCommands, stepsFor } from "./pipeline.ts";
 import { type ProfileRoot, profileBlock } from "./profiles.ts";
 import { LIMIT_RESUME_NOTE, resetLabel } from "./provider-limit.ts";
-import { recallFor } from "./recall.ts";
+import { memoryText, recallFor } from "./recall.ts";
 import { keepContext } from "./received.ts";
 import { closeTurnLog, RESUME_NOTE } from "./recovery.ts";
 import { askedPick, type SkillPicker } from "./skill-pick.ts";
@@ -666,8 +666,9 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
   const liveThread = store.threads.get(thread.id);
   if (!liveThread || liveThread.project_id !== thread.project_id || !liveThread.agent_ids.includes(agent.id))
     throw new Error("chat access changed while preparing its context");
+  const ownerSpeaks = o.kind === "user" || o.kind === "input_answer" || (o.kind === "channel" && o.role === "owner");
   const memoryBlock =
-    memorySettings(store).mode !== "off" ? [recalled.text, chats?.render()].filter(Boolean).join("\n") : "";
+    memorySettings(store).mode !== "off" ? memoryText(recalled.text, chats?.render(), ownerSpeaks) : "";
   const images = (turn.input.attachments ?? []).filter((a) => a.kind === "image");
   const message = (text: string): InputBlock[] => [{ name: "message", text }];
   // A resumed turn already has its message in the history: it only learns why it stopped.

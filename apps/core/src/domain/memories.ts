@@ -84,6 +84,24 @@ export function ftsQuery(text: string, max = 16): string | undefined {
   return words.map((w) => (w.length >= 5 ? `"${w}"*` : `"${w}"`)).join(" OR ");
 }
 
+/** Words every task and every owner note use; sharing them says nothing about the subject. */
+const GENERIC = new Set(
+  "owner owners dueno project projects proyecto proyectos user usuario agent agents agente task tasks tarea repo check revisar".split(
+    " ",
+  ),
+);
+
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** How many distinctive words of `query` (same prefix rule as the search, generic words aside) `text` also has. */
+export function sharedWords(text: string, query: string): number {
+  const words = [...(ftsQuery(query, 40) ?? "").matchAll(/"([^"]+)"(\*)?/g)]
+    .map((m) => ({ w: m[1] as string, prefix: !!m[2] }))
+    .filter(({ w }) => !GENERIC.has(w));
+  const have = plain(text).match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+  return words.filter(({ w, prefix }) => have.some((h) => (prefix ? h.startsWith(w) : h === w))).length;
+}
+
 const SECRET_SHAPES = [
   /\b(sk|pk|rk)[-_][A-Za-z0-9_-]{16,}/,
   /\b(ghp|gho|ghs|github_pat|xox[abprs]|glpat|AKIA)[-_A-Za-z0-9]{12,}/,
