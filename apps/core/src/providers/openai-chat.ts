@@ -4,6 +4,7 @@ import { grammarSchema } from "./tool-schema.ts";
 // OpenAI-compatible chat completions: OpenAI, Gemini (OpenAI endpoint), OpenRouter, Groq, Ollama, LM Studio…
 import {
   type AssistantItem,
+  affordableTokens,
   type Completion,
   type Finish,
   ProviderError,
@@ -47,13 +48,29 @@ const usageOf = (u: Chunk["usage"]): Usage | undefined => {
  */
 const FOREIGN_SIGNATURE = { google: { thought_signature: "skip_thought_signature_validator" } };
 
+/**
+ * A function name as Gemini takes it: a letter or underscore first, then letters, digits, `_ . : -`, at most 64.
+ * A call another model made up ("web search") stays in the history and would make Gemini refuse the whole chat.
+ */
+export function geminiName(name: string): string {
+  const safe = name.replace(/[^a-zA-Z0-9_.:-]/g, "_");
+  return (/^[a-zA-Z_]/.test(safe) ? safe : `_${safe}`).slice(0, 64);
+}
+
 function signed(m: AssistantItem): AssistantItem {
-  if (!m.tool_calls?.some((c) => !c.extra_content)) return m;
+  if (!m.tool_calls?.some((c) => !c.extra_content || geminiName(c.function.name) !== c.function.name)) return m;
   return {
     ...m,
-    tool_calls: m.tool_calls.map((c) => (c.extra_content ? c : { ...c, extra_content: FOREIGN_SIGNATURE })),
+    tool_calls: m.tool_calls.map((c) => ({
+      ...c,
+      function: { ...c.function, name: geminiName(c.function.name) },
+      ...(c.extra_content ? {} : { extra_content: FOREIGN_SIGNATURE }),
+    })),
   };
 }
+
+/** Below this an answer would be cut short anyway: the owner hears the credit is out instead. */
+const MIN_AFFORDABLE = 1024;
 
 const isGemini = (baseUrl: string) => /generativelanguage\.googleapis\.com/.test(baseUrl);
 
@@ -81,26 +98,49 @@ function wire(items: TransportRequest["messages"], gemini: boolean): unknown[] {
 export const openaiChat: Transport = async (req) => {
   if (officialGpt62(req.baseUrl, req.model)) return chatgptResponses(req);
   const stream = Boolean(req.onText);
-  const { res, touch, done } = await post(
-    req,
-    `${req.baseUrl.replace(/\/$/, "")}/chat/completions`,
-    { authorization: `Bearer ${req.key}` },
-    {
-      model: req.model,
-      ...(req.maxOutputTokens ? { max_tokens: req.maxOutputTokens } : {}),
-      messages: wire(req.messages, isGemini(req.baseUrl)),
-      ...(req.tools.length
-        ? {
-            tools: req.tools.map((tool) => ({
-              ...tool,
-              function: { ...tool.function, parameters: grammarSchema(tool.function.parameters) },
-            })),
-            tool_choice: "auto",
-          }
-        : {}),
-      ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}),
-    },
+  const gemini = isGemini(req.baseUrl);
+  // Gemini gets names it accepts; what it calls by one is named back as APX knows the tool.
+  const named = new Map(
+    req.tools.map((t) => [gemini ? geminiName(t.function.name) : t.function.name, t.function.name]),
   );
+  const known = (calls: ToolCall[]) =>
+    calls.map((c) => {
+      const name = named.get(c.function.name);
+      return name && name !== c.function.name ? { ...c, function: { ...c.function, name } } : c;
+    });
+  const send = (maxTokens: number | undefined) =>
+    post(
+      req,
+      `${req.baseUrl.replace(/\/$/, "")}/chat/completions`,
+      { authorization: `Bearer ${req.key}` },
+      {
+        model: req.model,
+        ...(maxTokens ? { max_tokens: maxTokens } : {}),
+        messages: wire(req.messages, gemini),
+        ...(req.tools.length
+          ? {
+              tools: req.tools.map((tool) => ({
+                ...tool,
+                function: {
+                  ...tool.function,
+                  ...(gemini ? { name: geminiName(tool.function.name) } : {}),
+                  parameters: grammarSchema(tool.function.parameters),
+                },
+              })),
+              tool_choice: "auto",
+            }
+          : {}),
+        ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}),
+      },
+    );
+  const { res, touch, done } = await send(req.maxOutputTokens).catch((err: unknown) => {
+    // OpenRouter holds the request's whole possible output against the credit (the model's own cap when none is
+    // asked): when the credit covers less, one more try asks for only what it covers.
+    const affordable = err instanceof ProviderError && err.kind === "quota" ? affordableTokens(err.message) : undefined;
+    if (affordable === undefined || affordable < MIN_AFFORDABLE || affordable >= (req.maxOutputTokens ?? Infinity))
+      throw err;
+    return send(affordable);
+  });
   try {
     if (!stream) {
       const body = (await res.json()) as Chunk;
@@ -108,7 +148,7 @@ export const openaiChat: Transport = async (req) => {
       if (!choice?.message) throw new ProviderError("empty", "empty response");
       const usage = usageOf(body.usage);
       const { tool_calls: raw, ...said } = choice.message as AssistantItem;
-      const toolCalls = toolCallsOf(raw);
+      const toolCalls = known(toolCallsOf(raw));
       return {
         message: { ...said, role: "assistant", ...(toolCalls.length ? { tool_calls: toolCalls } : {}) },
         model: req.model,
@@ -164,7 +204,7 @@ export const openaiChat: Transport = async (req) => {
       for (const [k, v] of Object.entries(delta)) if (!["content", "tool_calls", "role"].includes(k)) extra[k] = v;
     }
     // A stream can skip indexes: the list is compacted, keeping the original index for fallback ids.
-    const toolCalls = toolCallsOf(calls);
+    const toolCalls = known(toolCallsOf(calls));
     // An empty answer (filtered, cut, provider hiccup) is a failure to retry, never a silent "done".
     if (!text && !toolCalls.length) throw new ProviderError("empty", "empty stream");
     const message: AssistantItem = {

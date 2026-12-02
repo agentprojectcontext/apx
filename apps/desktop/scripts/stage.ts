@@ -11,6 +11,7 @@ import { nodeOs, targetOf } from "@apx/protocol";
 import { ACCOUNT_CLIENT_FILE, accountClient } from "../../core/src/account/client.ts";
 import { CLIENT_FILE, clientFromJson, clientFromPair } from "../../core/src/integrations/google-client.ts";
 import { stageProtocol } from "./stage-protocol.ts";
+import { installerNsh, writeWindowsCommand } from "./windows-command.ts";
 
 const repo = path.resolve(import.meta.dirname, "../../..");
 const target = targetOf(process.env.APX_TARGET, process.platform, process.arch);
@@ -121,6 +122,12 @@ const cloudClient = accountClient(process.env.APX_ACCOUNT_CLIENT, repo);
 if (process.env.APX_ACCOUNT_CLIENT && !cloudClient) throw new Error("APX_ACCOUNT_CLIENT is not a Firebase client JSON");
 if (cloudClient) fs.writeFileSync(path.join(out, ACCOUNT_CLIENT_FILE), JSON.stringify(cloudClient));
 console.log(cloudClient ? "APX account: configured" : "APX account: not configured in this build");
+// Windows: the `apx` command beside the core, and the installer lines that put it on the PATH (nsis.include).
+const builder = JSON.parse(fs.readFileSync(path.join(repo, "apps/desktop/electron-builder.json"), "utf8")) as {
+  productName: string;
+};
+fs.writeFileSync(path.join(out, "../installer.nsh"), installerNsh());
+if (target.os === "win") writeWindowsCommand(out, `${builder.productName}.exe`);
 // What each release changed, read from this checkout's tags now: the installed core has no git (DECISIONS.md#d-100).
 execFileSync(
   process.execPath,

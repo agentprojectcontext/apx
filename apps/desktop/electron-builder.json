@@ -104,7 +104,8 @@
   "nsis": {
     "oneClick": true,
     "perMachine": false,
-    "runAfterFinish": true
+    "runAfterFinish": true,
+    "include": ".stage/installer.nsh"
   },
   "linux": {
     "target": ["AppImage", "zip"],

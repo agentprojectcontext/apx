@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { BUNDLE, coreBundleName, nodeOs, type Platform, platformOf } from "@apx/protocol";
+import { WINDOWS_BIN } from "./windows-command.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const stage = path.join(root, ".stage/apx");
@@ -56,7 +57,9 @@ async function nodeFor(p: Platform, dest: string): Promise<void> {
 const work = path.join(root, ".bundle");
 const top = path.join(work, "apx");
 fs.rmSync(work, { recursive: true, force: true });
-fs.cpSync(stage, top, { recursive: true, verbatimSymlinks: true });
+// The desktop app's own `apx` (bin/, run by the app's executable) has no place here: install.ps1 writes the server's.
+const desktopBin = path.join(stage, WINDOWS_BIN);
+fs.cpSync(stage, top, { recursive: true, verbatimSymlinks: true, filter: (src) => src !== desktopBin });
 const node = path.join(top, ...BUNDLE.node(target.os === "win"));
 fs.mkdirSync(path.dirname(node), { recursive: true });
 if (host && host.os === target.os && host.arch === target.arch) fs.copyFileSync(process.execPath, node);
