@@ -38,6 +38,14 @@ export const enStorage = {
   "storage.backups.confirmBody":
     "This copy of your chats, memory and tasks is deleted for good, and {size} are freed. What APX has now stays as it is.",
   "storage.backups.deleted": "Backup deleted. Freed {size}.",
+  "storage.uploads.title": "Received files nothing uses, older than {n} days",
+  "storage.uploads.hint":
+    "Photos, voice notes and documents people sent in chats. Each message stays and says its file was removed.",
+  "storage.uploads.kept":
+    "Another {n} as old ({size}) stay because a pinned chat, a task, a note, an artifact, a routine, a flow or an open chat uses them.",
+  "storage.uploads.auto": "Remove them every day",
+  "storage.uploads.autoHint": "APX does it by itself once a day.",
+  "storage.uploads.autoFailed": "Could not change it: {error}",
   "storage.old.title": "Remove old files",
   "storage.old.hint":
     "Files received or sent in chats, and what finished commands printed. Chats and tasks stay, and their messages say the file was removed.",
@@ -45,9 +53,9 @@ export const enStorage = {
   "storage.old.days": "{n} days",
   "storage.old.files": "Files in chats: {size} ({n})",
   "storage.old.filesHint":
-    "Photos, voice notes and documents. What a pinned chat, a task, a note, an artifact or a project uses stays.",
+    "Photos, voice notes and documents. What a pinned chat, a task, a note, an artifact, a project, a routine, a flow or an open chat uses stays.",
   "storage.old.filesKept":
-    "{n} stay ({size}) because a pinned chat, a task, a note, an artifact or a project uses them.",
+    "{n} stay ({size}) because a pinned chat, a task, a note, an artifact, a project, a routine, a flow or an open chat uses them.",
   "storage.old.filesNone": "No chat files to remove at this age",
   "storage.old.jobsNone": "Commands' output: none this old",
   "storage.old.jobs": "Commands' output: {size} ({n})",

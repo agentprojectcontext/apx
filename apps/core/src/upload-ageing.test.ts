@@ -83,21 +83,39 @@ test("received files past 90 days that nothing holds go; young, held and other f
 
     const { log, lines } = recordingLog();
     let told = 0;
+    let auto = true;
     const at = (days: number) =>
       createOldFiles({
         home: home.path,
         store: store.mediaAging,
         log,
         changed: () => told++,
+        auto: { on: () => auto, set: (on) => (auto = on) },
         limits: { maxEntries: 10_000, deadlineMs: 60_000, now: () => Date.now() + days * DAY },
       });
 
-    assert.deepEqual(await at(89).ageUploads(), { files: 0, freed_bytes: 0 }, "89 days old: everything stays");
+    assert.equal((await at(89).uploads()).files, 0, "89 days old: nothing is offered");
+    assert.deepEqual(await at(89).clearUploads(), { files: 0, freed_bytes: 0 }, "and nothing goes");
     assert.equal(lines.length, 0, "nothing freed, nothing logged");
 
-    const r = await at(91).ageUploads();
-    assert.equal(r.files, 2, "the unused one and the one only a message in an unpinned chat shows");
-    assert.ok(r.freed_bytes >= 8 * KB);
+    // What the cleaner offers is what goes, whether the owner clicks it or the daily check runs.
+    const offered = await at(91).uploads();
+    assert.deepEqual(
+      { files: offered.files, kept: offered.kept, auto: offered.auto, days: offered.days },
+      { files: 2, kept: 4, auto: true, days: UPLOAD_AGEING.days },
+      "the unused one and the one only a message in an unpinned chat shows; four are still used",
+    );
+    assert.equal(offered.files_bytes, 8 * KB);
+    assert.equal((await at(91).preview()).uploads.files, 2, "the Storage screen gets the same count");
+
+    assert.deepEqual(at(91).setAuto(false), { on: false });
+    await at(91).check.run();
+    assert.ok(fs.existsSync(unused.path), "turned off, the daily check removes nothing");
+    assert.equal(lines.length, 0);
+    assert.equal((await at(91).uploads()).auto, false);
+    at(91).setAuto(true);
+
+    await at(91).check.run();
     assert.ok(!fs.existsSync(unused.path) && !fs.existsSync(shown.path));
     assert.equal(store.media.get(unused.id), undefined);
     for (const m of [inRoutine, inFlow, inExtension, continued, sent, made, elsewhere]) {
@@ -107,11 +125,12 @@ test("received files past 90 days that nothing holds go; young, held and other f
     const part = store.messages.list(chat.id)[0]?.parts[0];
     assert.ok(part && "removed_at" in part && part.removed_at, "the message still says what was there");
     assert.equal(lines.length, 1, "one line per run");
-    assert.deepEqual(lines[0]?.fields, { files: 2, freed_bytes: r.freed_bytes, days: UPLOAD_AGEING.days });
+    assert.equal(lines[0]?.fields.files, 2);
+    assert.ok(Number(lines[0]?.fields.freed_bytes) >= 8 * KB);
     assert.equal(told, 1);
 
-    // The check runs the same pass, and a second run finds nothing left to do.
-    await at(91).check.run();
+    // The owner's click finds nothing left, and the check runs once a day.
+    assert.deepEqual(await at(91).clearUploads(), { files: 0, freed_bytes: 0 });
     assert.equal(lines.length, 1);
     assert.equal(at(91).check.everyMs, UPLOAD_AGEING.everyMs);
   } finally {

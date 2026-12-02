@@ -39,6 +39,14 @@ export const esStorage: Record<keyof typeof enStorage, string> = {
   "storage.backups.confirmBody":
     "Esta copia de tus chats, memoria y tareas se borra para siempre, y se liberan {size}. Lo que APX tiene ahora queda como está.",
   "storage.backups.deleted": "Copia borrada. Se liberaron {size}.",
+  "storage.uploads.title": "Archivos recibidos que nada usa, de más de {n} días",
+  "storage.uploads.hint":
+    "Fotos, notas de voz y documentos que te mandaron en chats. Cada mensaje queda y dice que su archivo se borró.",
+  "storage.uploads.kept":
+    "Otros {n} igual de viejos ({size}) quedan porque los usa un chat fijado, una tarea, una nota, un artefacto, una rutina, un flujo o un chat abierto.",
+  "storage.uploads.auto": "Borrarlos todos los días",
+  "storage.uploads.autoHint": "APX lo hace solo una vez por día.",
+  "storage.uploads.autoFailed": "No se pudo cambiar: {error}",
   "storage.old.title": "Borrar archivos viejos",
   "storage.old.hint":
     "Archivos recibidos o enviados en chats, y lo que imprimieron los comandos terminados. Los chats y las tareas quedan, y sus mensajes dicen que el archivo se borró.",
@@ -46,9 +54,9 @@ export const esStorage: Record<keyof typeof enStorage, string> = {
   "storage.old.days": "{n} días",
   "storage.old.files": "Archivos en chats: {size} ({n})",
   "storage.old.filesHint":
-    "Fotos, notas de voz y documentos. Lo que usa un chat fijado, una tarea, una nota, un artefacto o un proyecto queda.",
+    "Fotos, notas de voz y documentos. Lo que usa un chat fijado, una tarea, una nota, un artefacto, un proyecto, una rutina, un flujo o un chat abierto queda.",
   "storage.old.filesKept":
-    "Quedan {n} ({size}) porque los usa un chat fijado, una tarea, una nota, un artefacto o un proyecto.",
+    "Quedan {n} ({size}) porque los usa un chat fijado, una tarea, una nota, un artefacto, un proyecto, una rutina, un flujo o un chat abierto.",
   "storage.old.filesNone": "No hay archivos de chats para borrar con esta antigüedad",
   "storage.old.jobsNone": "Salida de comandos: ninguna tan vieja",
   "storage.old.jobs": "Salida de comandos: {size} ({n})",

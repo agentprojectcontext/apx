@@ -4,7 +4,7 @@
 // says so. See DECISIONS.md#d-291 and DECISIONS.md#d-304
 import fs from "node:fs";
 import path from "node:path";
-import { OLD_AGES, type OldAge, type OldAgeUsage } from "@apx/protocol";
+import { OLD_AGES, type OldAge, type OldAgeUsage, type OldUploads } from "@apx/protocol";
 import type { AgedMedia, MediaAgingRepo } from "./domain/media-aging.ts";
 import type { BackgroundCheck } from "./engine/background.ts";
 import type { Log } from "./log.ts";
@@ -17,6 +17,8 @@ const FILE_ROOTS = ["media/uploads", "media/sent"];
 /** What the background check ages out by itself: only what people sent, never APX's own copies. */
 const UPLOADS = ["media/uploads"];
 export const UPLOAD_AGEING = { days: 90, everyMs: 24 * 3600_000 };
+/** The setting that turns the daily ageing off ("1"); unset means on. */
+export const UPLOAD_AGEING_OFF = "storage_upload_ageing_off";
 const JOB_LOG = /^(job_[0-9a-z]+)\.log$/i;
 const LIMITS: WalkLimits = { maxEntries: 400_000, deadlineMs: 30_000 };
 /** Rows or files handled between two turns of the event loop: the core keeps answering through a big sweep. */
@@ -37,6 +39,8 @@ export type OldFilesOptions = {
   changed?: () => void;
   /** Where the background check says what it freed. */
   log?: Log;
+  /** Whether the daily ageing runs (the owner can turn it off); on when not given. */
+  auto?: { on: () => boolean; set: (on: boolean) => void };
 };
 
 type Candidate = AgedMedia & { held: boolean };
@@ -164,8 +168,26 @@ export function createOldFiles(o: OldFilesOptions) {
     return { files: count, bytes };
   }
 
-  /** Received files past the age the background check keeps them, when nothing holds them. */
-  async function ageUploads(days = UPLOAD_AGEING.days): Promise<{ files: number; freed_bytes: number }> {
+  const autoOn = () => o.auto?.on() ?? true;
+
+  /** Received files past 90 days, split into what would go and what something holds: the cleaner and the check agree. */
+  async function uploads(): Promise<OldUploads> {
+    const all = await files(cutoff(UPLOAD_AGEING.days, clock()), UPLOADS);
+    const free = all.filter((m) => !m.held);
+    const kept = all.filter((m) => m.held);
+    return {
+      days: UPLOAD_AGEING.days,
+      files: free.length,
+      files_bytes: free.reduce((n, m) => n + m.bytes, 0),
+      kept: kept.length,
+      kept_bytes: kept.reduce((n, m) => n + m.bytes, 0),
+      auto: autoOn(),
+    };
+  }
+
+  /** Received files past 90 days that nothing holds go: the owner's one-click choice and the daily check. */
+  async function clearUploads(): Promise<{ files: number; freed_bytes: number }> {
+    const days = UPLOAD_AGEING.days;
     const now = clock();
     const r = await removeFiles(cutoff(days, now), now, UPLOADS);
     if (r.files) {
@@ -177,7 +199,7 @@ export function createOldFiles(o: OldFilesOptions) {
 
   return {
     /** What each age would free now. */
-    async preview(): Promise<{ ages: OldAgeUsage[]; partial?: boolean }> {
+    async preview(): Promise<{ ages: OldAgeUsage[]; uploads: OldUploads; partial?: boolean }> {
       const now = clock();
       const oldest = Math.max(...OLD_AGES.map((d) => cutoff(d, now)));
       const media = await files(oldest);
@@ -198,7 +220,7 @@ export function createOldFiles(o: OldFilesOptions) {
           jobs_bytes: jobs.reduce((n, l) => n + l.bytes, 0),
         };
       });
-      return { ages, ...(partial ? { partial } : {}) };
+      return { ages, uploads: await uploads(), ...(partial ? { partial } : {}) };
     },
     /** Removes what the chosen age covers; what something holds stays. */
     async clear(p: { days: OldAge; files: boolean; jobs: boolean }) {
@@ -226,12 +248,19 @@ export function createOldFiles(o: OldFilesOptions) {
       if (fileCount || jobCount) o.changed?.();
       return { freed_bytes: freed, files: fileCount, jobs: jobCount };
     },
-    ageUploads,
-    /** Once a day: received files older than 90 days that nothing holds go, like the owner's cleanup would. */
+    uploads,
+    clearUploads,
+    setAuto(on: boolean): { on: boolean } {
+      o.auto?.set(on);
+      return { on: autoOn() };
+    },
+    /** Once a day, unless the owner turned it off: the same removal as `clearUploads`. */
     check: {
       id: "upload-ageing",
       everyMs: UPLOAD_AGEING.everyMs,
-      run: async () => void (await ageUploads()),
+      run: async () => {
+        if (autoOn()) await clearUploads();
+      },
     } satisfies BackgroundCheck,
   };
 }

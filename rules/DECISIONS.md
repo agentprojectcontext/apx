@@ -7260,9 +7260,16 @@ days). Both only shrank when the owner pressed a button or waited two weeks.
   tables), an extension's settings, a running workflow, a message not yet delivered, an artifact's state, and every
   file of a chat with a turn running, a question pending or a follow-up planned. A message in another chat does not
   hold its file (as D-291): it stays and says the file was removed.
+- **Offered, and the owner's to turn off.** Settings › Storage shows **Received files nothing uses** above the cleanup
+  by age: how much they take (`storage.old` returns `uploads`, counted by the same `files()` selection the check
+  removes with), a one-click **Remove** (`storage.uploads.clear`, the owner's, like every storage removal) and **Remove
+  them every day** (`storage.uploads.auto`, setting `storage_upload_ageing_off`, on by default). The super-agent turns
+  it off or on through `apx_settings`, and the news entry `storage-uploads` has it offer the cleanup and the switch
+  where old files are kept.
 
-Rejected: a setting to turn the ageing off now (no screen for it yet, and the manual cleanup already removes the same
-files at 30 days when the owner picks it); keeping every file a message shows (it would free almost nothing, since
-nearly every received file is shown in some chat).
+Rejected: keeping every file a message shows (it would free almost nothing, since nearly every received file is shown
+in some chat); a confirmation before the one-click removal (the owner asked for one click; each message keeps saying
+what was there).
 
-Docs impact: updated reference/troubleshooting in English and Spanish (one week, the daily ageing, what holds a file).
+Docs impact: updated reference/troubleshooting in English and Spanish (one week, the cleaner's new choice, the daily
+ageing and its switch, what holds a file) and rules/SUPER_AGENT_POWERS.md.

@@ -151,7 +151,7 @@ import { syncRuntimeSkills } from "./skills/runtimes.ts";
 import { skillsFor } from "./skills/skills.ts";
 import { createStorage, type StorageOptions } from "./storage.ts";
 import { createStorageItems } from "./storage-items.ts";
-import { createOldFiles } from "./storage-old.ts";
+import { createOldFiles, UPLOAD_AGEING_OFF } from "./storage-old.ts";
 import { createTelemetry } from "./telemetry.ts";
 import { countUsage } from "./telemetry-counts.ts";
 import { type TelemetrySink, telemetrySink } from "./telemetry-sink.ts";
@@ -288,6 +288,10 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     store: store.mediaAging,
     log,
     changed: () => storage.changed(),
+    auto: {
+      on: () => store.settings.get(UPLOAD_AGEING_OFF) !== "1",
+      set: (on) => store.settings.set(UPLOAD_AGEING_OFF, on ? "0" : "1"),
+    },
   });
   // The chats' temp folders are emptied on the office clock, and a deleted chat's at once.
   const scratch = createScratchSweep({ root: scratchRoot(config.home), state: storeScratchState(store), log });
