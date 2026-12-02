@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { coreLogFile, coreLogSink, OUTPUT_SCOPE, parseLine, readCoreLog } from "./core-log.ts";
+import { coreLogFile, coreLogSink, OUTPUT_SCOPE, parseLine, readCoreLog, rotateLog } from "./core-log.ts";
 import { createLog } from "./log.ts";
 import { waitFor } from "./testkit/platform.ts";
 
@@ -93,4 +94,32 @@ test("the core's logger writes its home's log file", async () => {
   assert.equal(line?.msg, "hello");
   assert.equal(line?.level, "warn");
   assert.equal(line?.detail, JSON.stringify({ api_key: "[redacted]" }));
+});
+
+test("a log over the limit is moved to .1 and emptied, a smaller one is left", () => {
+  const file = logFile(["a".repeat(100)]);
+  assert.equal(rotateLog(file, 1000), false);
+  assert.equal(rotateLog(file, 50), true);
+  assert.equal(fs.statSync(file).size, 0);
+  assert.match(fs.readFileSync(`${file}.1`, "utf8"), /^a{100}/);
+});
+
+test("a core whose stderr is the log file keeps it under the limit while it runs", () => {
+  const home = fs.mkdtempSync(path.join(tmp, "service-"));
+  const file = coreLogFile(home);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const fd = fs.openSync(file, "a");
+  const here = new URL("./core-log.ts", import.meta.url).href;
+  const script = `import { coreLogSink } from ${JSON.stringify(here)};
+    const sink = coreLogSink(${JSON.stringify(home)}, 300_000);
+    for (let i = 0; i < 40; i++) sink("x".repeat(99_999) + "\\n");`;
+  try {
+    const r = spawnSync(process.execPath, ["--input-type=module", "-e", script], { stdio: ["ignore", "ignore", fd] });
+    assert.equal(r.status, 0);
+  } finally {
+    fs.closeSync(fd);
+  }
+  // 4 MB were written; the live file never holds more than the limit plus one check interval.
+  assert.ok(fs.statSync(file).size < 300_000 + 400_000, `core.log is ${fs.statSync(file).size} bytes`);
+  assert.ok(fs.existsSync(`${file}.1`));
 });

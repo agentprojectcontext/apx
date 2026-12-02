@@ -9,30 +9,58 @@ type LogLevel = (typeof LOG_LEVELS)[number];
 /** Where a core on this home writes its log. */
 export const coreLogFile = (home: string) => path.join(home, "logs", "core.log");
 
-/** A log this big is moved to core.log.1 when the core starts, so the file never grows without end. */
-const ROTATE_BYTES = 20 * 1024 * 1024;
+/** A log this big is moved to core.log.1: when the core starts, and again while it runs. */
+export const ROTATE_BYTES = 20 * 1024 * 1024;
+/** While running, the size is looked at after this many bytes were written. */
+const CHECK_EVERY_BYTES = 256 * 1024;
+
+/**
+ * Moves a log over the limit to `<file>.1` and empties it. The file is copied and cut, not renamed, because the
+ * launchd/Windows service and the desktop app keep it open as the core's stderr: a renamed file would go on growing.
+ */
+export function rotateLog(file: string, limit: number = ROTATE_BYTES): boolean {
+  try {
+    if ((fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0) <= limit) return false;
+    fs.copyFileSync(file, `${file}.1`);
+    fs.truncateSync(file, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Where the logger writes: stderr, and the log file too unless stderr already is that file (the desktop app and the
  * launchd/Windows service send the core's output there, so writing it again would double every line).
  */
-export function coreLogSink(home: string): (line: string) => void {
+export function coreLogSink(home: string, limit: number = ROTATE_BYTES): (line: string) => void {
   const file = coreLogFile(home);
   const toStderr = (line: string) => void process.stderr.write(line);
-  if (stderrIs(file)) return toStderr;
+  let pending = 0;
+  const counted = (write: (line: string) => void) => (line: string) => {
+    write(line);
+    pending += line.length;
+    if (pending < CHECK_EVERY_BYTES) return;
+    pending = 0;
+    rotateLog(file, limit);
+  };
+  if (stderrIs(file)) {
+    rotateLog(file, limit);
+    return counted(toStderr);
+  }
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    if ((fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0) > ROTATE_BYTES) fs.renameSync(file, `${file}.1`);
+    rotateLog(file, limit);
   } catch {
     return toStderr;
   }
   const out = fs.createWriteStream(file, { flags: "a" });
   // A full disk or a removed folder must not take the core down: stderr still gets every line.
   out.on("error", () => {});
-  return (line) => {
+  return counted((line) => {
     toStderr(line);
     if (out.writable) out.write(line);
-  };
+  });
 }
 
 function stderrIs(file: string): boolean {
