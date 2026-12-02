@@ -55,7 +55,7 @@ export function mediaTools(store: Store, home: string, vm?: { hasThread(id: stri
     defineTool({
       name: "make_image",
       description:
-        "Draw an image, shown in this chat; prompt in English. references: up to 4 images to work from (paths, e.g. an attachment or screenshot, or med_ ids of earlier drawings).",
+        "Draw a new image or edit a photo (cut out, remove or change the background, retouch, restyle, combine), shown in this chat; use it instead of image scripts. prompt in English, for an edit the change to make. references: up to 4 images to work from, the photo to edit first (paths, e.g. an attachment or screenshot, or med_ ids of earlier drawings).",
       args: z.object({
         prompt: z.string().trim().min(3).max(2000),
         negative_prompt: z.string().max(NEGATIVE_PROMPT_MAX).optional(),

@@ -36,7 +36,8 @@ async function turn() {
   await env.client.call("threads.send", { thread: t.id, text: "hola" });
   await env.settle(t.id);
   const call = llm.calls.at(-1);
-  return { tools: offeredIn(call), system: String(call?.messages[0]?.content) };
+  const direct = (call?.tools ?? []).map((x) => x.function.name);
+  return { tools: offeredIn(call), direct, system: String(call?.messages[0]?.content) };
 }
 
 test("with no channel on, the channel and contact tools and their rule stay out; suggest_connection stays in", async () => {
@@ -63,10 +64,12 @@ test("a channel on brings them, and one turned off takes them away again", async
   for (const name of CHANNEL_TOOLS) assert.ok(!off.tools.includes(name), name);
 });
 
-test("make_image is offered only with an image service on", async () => {
+test("make_image is offered only with an image service on, in the turn's own list rather than behind tool_search", async () => {
   assert.ok(!(await turn()).tools.includes("make_image"));
   env.core.store.settings.write("services", [{ ...CODEX_IMAGE_SERVICE, id: "codex" }]);
-  assert.ok((await turn()).tools.includes("make_image"));
+  const on = await turn();
+  // Found only by search, agents edited photos with scripts instead (DECISIONS.md#d-299).
+  assert.ok(on.direct.includes("make_image"), on.direct.join(", "));
   env.core.store.settings.write("services", [{ ...CODEX_IMAGE_SERVICE, id: "codex", enabled: false }]);
   assert.ok(!(await turn()).tools.includes("make_image"));
 });
