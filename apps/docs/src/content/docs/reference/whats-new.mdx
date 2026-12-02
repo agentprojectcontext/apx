@@ -10,6 +10,16 @@ fit how you use it (see [Updates](/start/install/#updates)). This page keeps tha
 that explains each part. Fixes that only make something work as it already should are left out, and a release that
 only fixed things says so in one line. 2.13.0 was never published: its work shipped in 2.13.1.
 
+## 2.19.0
+
+- When a [memory note](/concepts/memory/#when-a-note-disagrees-with-you) conflicts with your request, the agent tells you, follows what you asked and checks whether it's a one-time exception or a lasting change. Your request alone doesn't rewrite the note.
+- In [Settings › Storage](/reference/troubleshooting/#the-disk-is-almost-full), see and remove received attachments more than 90 days old that nothing still needs. Daily removal is on by default; you can turn it off or use the manual cleaner. APX also [clears stale chat temp files](/reference/troubleshooting/#the-disk-is-almost-full) without touching chats that are still working. [Old model history](/reference/troubleshooting/#apxs-database-is-big-or-the-panel-is-slow) starts compacting after seven days instead of fourteen, without changing what an active chat sends to its model.
+- [Chats](/office/chat/#talking-to-an-agent) open faster with the newest messages first. Scroll up to load older messages. Keep two or three chats open side by side with [split chats](/concepts/conversations/#chats-side-by-side).
+- APX gives agents its [image and video transcript tools](/extend/mcp/#why-agents-see-only-two-mcp-tools) directly. When a meaning-search model is set, `tool_search` can also find tools from what you want to do, even if you don't know their names.
+- On supported channels, you can [allow a chat to ask the super-agent](/channels/overview/#ask-the-super-agent-from-a-chat) for a second opinion without sharing private chats or files. This is off by default.
+- Look for [update notices](/start/install/#updates) beside your other notices. If [APX's voice](/office/calls/#apxs-voice) is on but its local models aren't installed, APX tells you and offers setup instead of downloading them at startup.
+- Fixes: a damaged turn no longer prevents APX from starting. On Windows, the desktop installer puts [`apx` on your PATH](/reference/troubleshooting/#the-apx-command-is-not-found). [Model errors](/reference/troubleshooting/#model-errors) explain low OpenRouter credit, and APX sends Gemini tool names it accepts when you switch models mid-chat.
+
 ## 2.18.4
 
 - Install local [voice and transcription](/office/calls/) separately from **Settings → Voice and calls**. APX offers basic synthetic speech on compatible Windows, Linux and Intel Macs, and keeps its richer voice on Apple silicon. You can still choose your own services for calls.

@@ -325,6 +325,9 @@ apx models config     # the install default, the router chain and its rules
 - **HTTP 402 from OpenRouter**: the account's credit is low. OpenRouter holds the longest answer the model could give
   against your credit; when it says how much the credit still covers, APX asks once more for an answer that size. If
   even that is too little, the error says the account is out of credit: add credit on OpenRouter or pick another model.
+- **Gemini refused a tool name when I switched models**: another model may have left a name that Gemini does not accept
+  in the chat history. APX now adapts tool names for Gemini, including calls already in that chat. If you see this on an
+  older APX version, update it before retrying the chat.
 
 More in [Models](/concepts/models/).
 

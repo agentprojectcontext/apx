@@ -214,11 +214,15 @@ La misma respuesta de una línea pasa a costar **11.838 tokens**, y la lista de 
 lo que mantiene caliente la caché de prompt del proveedor del modelo. Las aprobaciones, confirmaciones y tarjetas de
 tools en el chat funcionan igual que si el agente hubiera llamado la tool directamente.
 
-Las tools propias de APX que los agentes casi no usan (rutinas, ajustes, Flows, widgets, documentos, la pantalla de la
-computadora, pedidos de contactos, imágenes, transcripciones de video y algunas más) viajan igual: `tool_search` las
-nombra agrupadas por para qué sirven y el agente llama a cualquiera por su nombre cuando la necesita, sin buscar antes. Si se equivoca en los
-argumentos, la respuesta se los trae, así el siguiente intento funciona. Así una llamada común pesa más o menos un
-tercio menos.
+Si configuraste un [modelo de búsqueda por significado](/es/concepts/memory/#palabras-o-significado), `tool_search`
+también puede ordenar los resultados según lo que quiere hacer el agente. Con un modelo multilingüe puede encontrar
+una tool a partir de una descripción en otro idioma. Si no hay un modelo o no responde a tiempo, sigue buscando por
+palabras.
+
+APX carga bajo demanda las tools menos frecuentes (rutinas, ajustes, Flows, widgets, documentos, la pantalla de la
+computadora y pedidos de contactos). El agente puede encontrarlas por descripción o llamarlas por su nombre exacto.
+La generación y edición de imágenes (`make_image`) y la transcripción de videos (`video_transcript`) están disponibles
+sin tener que buscarlas primero.
 
 ## Archivos e imágenes en las tools de MCP
 

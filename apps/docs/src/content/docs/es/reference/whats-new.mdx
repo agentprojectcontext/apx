@@ -11,6 +11,16 @@ después, con un enlace a la página que explica cada parte. Quedan afuera los a
 como ya debía, y una versión que solo trajo arreglos lo dice en una línea. La 2.13.0 nunca se publicó: lo suyo salió en
 la 2.13.1.
 
+## 2.19.0
+
+- Si una [nota de memoria](/es/concepts/memory/#cuando-una-nota-no-coincide-con-vos) contradice tu pedido, el agente te avisa, hace lo que pediste y te pregunta si es una excepción o un cambio para siempre. Tu pedido por sí solo no reescribe la nota.
+- En [Configuración › Almacenamiento](/es/reference/troubleshooting/#el-disco-está-casi-lleno), podés ver y borrar los adjuntos recibidos hace más de 90 días que nada sigue usando. La limpieza diaria viene encendida: podés apagarla o usar el limpiador manual. APX también [limpia los archivos temporales viejos](/es/reference/troubleshooting/#el-disco-está-casi-lleno) sin tocar los chats que siguen trabajando. El [historial viejo de los modelos](/es/reference/troubleshooting/#la-base-de-datos-de-apx-es-grande-o-el-panel-está-lento) empieza a compactarse a los siete días en vez de catorce, sin cambiar lo que un chat activo le manda a su modelo.
+- Los [chats](/es/office/chat/#hablar-con-un-agente) abren más rápido con los mensajes más recientes. Subí para cargar los anteriores. Tené dos o tres chats abiertos uno al lado del otro con la [vista dividida](/es/concepts/conversations/#chats-lado-a-lado).
+- Los agentes tienen a mano las [herramientas de imagen y transcripción de video](/es/extend/mcp/#por-qué-los-agentes-ven-solo-dos-tools-de-mcp) de APX. Si configuraste un modelo de búsqueda por significado, `tool_search` también encuentra herramientas a partir de lo que querés hacer, aunque no sepas sus nombres.
+- En los canales compatibles, podés [permitir que un chat consulte al super-agente](/es/channels/overview/#consultá-al-superagente-desde-un-chat) para pedir una segunda opinión sin compartir chats privados ni archivos. Viene apagado.
+- Encontrá los [avisos de actualización](/es/start/install/#actualizaciones) junto a los demás avisos. Si la [voz de APX](/es/office/calls/#la-voz-de-apx) está prendida pero faltan sus modelos locales, APX te avisa y te ofrece instalarlos en vez de descargarlos al arrancar.
+- Correcciones: un turno dañado ya no impide que APX arranque. En Windows, el instalador de escritorio agrega [`apx` a tu PATH](/es/reference/troubleshooting/#no-se-encuentra-el-comando-apx). Los [errores de modelos](/es/reference/troubleshooting/#errores-de-modelos) explican cuándo queda poco crédito en OpenRouter, y APX le manda a Gemini nombres de herramientas que acepta si cambiás de modelo en medio del chat.
+
 ## 2.18.4
 
 - Instalá la [voz y la transcripción](/es/office/calls/) locales por separado desde **Configuración → Voz y llamadas**. APX ofrece una voz sintética básica en Windows, Linux y Mac Intel compatibles, y conserva su voz más natural en Apple silicon. Podés seguir usando tus propios servicios para las llamadas.

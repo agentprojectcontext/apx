@@ -209,10 +209,14 @@ The same one-line answer then costs **11,838 tokens**, and the list of tools sta
 keeps the model provider's prompt cache warm. Approvals, confirmations and the tool cards in the chat work exactly as
 if the agent had called the tool directly.
 
-APX's own tools that agents rarely need (routines, settings, Flows, widgets, documents, the computer's screen, contact
-requests, images, video transcripts and a few more) travel the same way: `tool_search` names them grouped by what they are for, and
-the agent calls one by its name whenever it needs it, with nothing to search first. If it gets the arguments wrong, the answer brings
-them, so the next try works. This keeps a default call about a third lighter.
+With a [model for search by meaning](/concepts/memory/#words-or-meaning) set, `tool_search` can also rank matches by
+what the agent wants to do. A multilingual search model can find a tool from a description in another language.
+Without that model, or if it doesn't answer in time, search still works by words.
+
+APX loads less frequently used tools (routines, settings, Flows, widgets, documents, the computer's screen and contact
+requests) on demand. The agent can find them by description or call one by its exact name. Image generation and
+editing (`make_image`) and video transcripts (`video_transcript`) are offered directly, so the agent doesn't have to
+look them up first.
 
 ## Files and images in MCP tools
 
