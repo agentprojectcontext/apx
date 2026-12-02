@@ -43,8 +43,10 @@ to it and `release/v2` was deleted. v1's last `main` stays as branch `v1`, with 
 `pages.yml`) and its own semantic-release, which publishes v1 to npm from that branch. `verify` leaves the commits
 `origin/v1` holds out of its commit check.
 
-Day-to-day work goes to `staging` (verify runs on every push there); `main` is the last release. Cutting a version
-fast-forwards `main` to a `staging` commit whose verify passed, waits for verify on `main`, then tags it (below).
+Day-to-day work goes to `staging` (verify runs on every push there; locally, `pnpm check` covers what a branch
+changed); `main` is the last release. Cutting a version runs `pnpm preflight` and `pnpm verify` whole on the candidate
+(on the remote runner when one is set), fast-forwards `main` to a `staging` commit whose verify passed, waits for
+verify on `main`, then tags it (below).
 An owner-authorized urgent hotfix may go from its task branch directly to `main`, without passing through
 `staging` first. Preserve changes already on `main`, verify the candidate locally before pushing, and wait for
 `verify` on that exact `main` commit before tagging. Bring the released fix back into `staging` afterward; the

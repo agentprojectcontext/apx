@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Runs preflight, verify or any command on a Linux machine of the owner's over ssh + Docker, so the laptop stays free
 // (rules/TESTING.md#remote-runner). What runs is what is on disk here, uncommitted edits included.
-//   pnpm remote preflight | verify      the plan, with the same live bar as locally; Ctrl-C leaves it running
+//   pnpm remote check | preflight | verify   the plan, with the same live bar as locally; Ctrl-C leaves it running
 //   pnpm remote run -- pnpm perf        any command in the same box
 //   pnpm remote status | attach | stop | screen [branch]
 //   pnpm remote clean [--days N] [--dry-run]   what each run removes first (merged or unused slots, finished boxes)
@@ -12,6 +12,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveBase } from "./affected.ts";
 import {
   cleanedLine,
   cleanScript,
@@ -264,6 +265,9 @@ function main(argv: string[]): number {
       return clean({ days, dryRun: rest.includes("--dry-run") });
     }
     default:
+      // The box has no staging of its own to compare with: the commit the branch left goes with the run.
+      if (cmd === "check" && !rest.includes("--base"))
+        return start("plan", [cmd, ...rest, "--base", resolveBase(root)]);
       return start("plan", [cmd, ...rest]);
   }
 }

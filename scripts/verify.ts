@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// `pnpm verify` and `pnpm preflight`, one step at a time, saying where they are:
+// `pnpm check`, `pnpm preflight` and `pnpm verify`, one step at a time, saying where they are:
 //   node scripts/verify.ts verify            # in a terminal: one status line (step k of N, bar, timers, time left)
 //   node scripts/verify.ts preflight --stream   # every step's output as it runs, one plain line per step
+//   node scripts/verify.ts check [--base <ref>] [--wide] [--e2e]   # only what the branch's changes reach (affected.ts)
 // The steps are the root scripts the plan names, expanded through package.json, so the chain lives there. In a
 // terminal the steps' output goes to a log file and only a failing step's is shown; elsewhere (CI, a log file, --stream)
 // it streams and the status is one line per step start and end. The estimate is each step's last passing duration.
@@ -25,6 +26,14 @@ export function plans(shards: number): Record<string, string[]> {
   const coverage = shards > 1 ? "node scripts/coverage-parallel.ts" : "pnpm test:coverage:all";
   const preflight = ["pnpm preflight:static", ...tests];
   return {
+    // The everyday one: the gates (seconds), then only the projects, tests, specs and budgets the changes reach.
+    check: [
+      "pnpm check:static",
+      "node scripts/affected.ts typecheck",
+      "node scripts/affected.ts test",
+      "node scripts/affected.ts e2e",
+      "node scripts/affected.ts perf",
+    ],
     preflight,
     // Coverage's unit part runs every unit test preflight runs (and the phone app's), so verify runs them once, there.
     verify: [
@@ -50,6 +59,10 @@ const LABELS: Record<string, string> = {
   "pnpm test:coverage:all": "test:coverage:all (every suite + e2e)",
   "node scripts/coverage-parallel.ts": "test:coverage:all (every suite + e2e, parts side by side)",
   "node --no-warnings scripts/perf.ts": "perf budgets",
+  "node scripts/affected.ts typecheck": "typecheck (projects the changes reach)",
+  "node scripts/affected.ts test": "unit tests (files the changes reach)",
+  "node scripts/affected.ts e2e": "e2e (specs the changes reach)",
+  "node scripts/affected.ts perf": "perf budgets (when the panel changed)",
   [`node scripts/test-shard.ts all/${shards}`]: `test › unit tests (every package, ${shards} parts at once)`,
 };
 
@@ -246,7 +259,7 @@ export async function runSteps(o: RunOptions): Promise<number> {
 }
 
 async function main(argv: string[]) {
-  const name = argv.find((a) => !a.startsWith("-")) ?? "verify";
+  const name = argv.find((a, i) => !a.startsWith("-") && argv[i - 1] !== "--base") ?? "verify";
   const plan = PLANS[name];
   if (!plan) throw new Error(`unknown plan "${name}" (${Object.keys(PLANS).join(", ")})`);
   const root = path.dirname(import.meta.dirname);
@@ -255,6 +268,11 @@ async function main(argv: string[]) {
       scripts: Record<string, string>;
     }
   ).scripts;
+  // Read by affected.ts in the check plan's steps.
+  const at = argv.indexOf("--base");
+  if (at >= 0 && argv[at + 1]) process.env.APX_CHECK_BASE = argv[at + 1];
+  if (argv.includes("--wide")) process.env.APX_CHECK_WIDE = "1";
+  if (argv.includes("--e2e")) process.env.APX_CHECK_E2E = "1";
   const out = process.stderr;
   // A Ctrl-C reaches the running step too; the run ends when it does, with the line cleared and 130.
   const stop = new AbortController();

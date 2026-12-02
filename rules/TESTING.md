@@ -219,6 +219,7 @@ While developing against a scratch state, set `APX_HOME` to a temp dir so `~/.ap
 
 ## 5. All at once
 ```bash
+pnpm check                         # the gates, then only what the branch's changes reach (below)
 pnpm preflight                     # check:private, check:decisions, check:since, check:schema, check:design-sync, lint, check:ui, check:dead, typecheck, unit tests
 pnpm verify                        # static checks, all-suite execution coverage (unit tests run there), then lightness budgets
 pnpm verify --stream               # the same, with every step's output as it runs
@@ -232,6 +233,47 @@ duration (`node_modules/.cache/apx-verify/history.json`; none on the first run).
 `node_modules/.cache/apx-verify/logs/`, and only a failing step's is shown. Outside a terminal (CI, a log file) or with
 `--stream`, the output streams and the status is one plain line per step start and end.
 
+### Only what changed
+
+`pnpm check` is what runs before a push. CI still runs every check on every push to `staging` and every pull request,
+and a release cut runs `pnpm preflight` and `pnpm verify` whole ([RELEASE.md](RELEASE.md)), so the local run only has
+to catch what the change itself breaks ([D-304](DECISIONS.md#d-304)).
+```bash
+pnpm check                         # the gates (check:static, seconds), then typecheck, tests, specs, budgets for what changed
+pnpm check --wide                  # the tests through the hubs too (below): a broad change
+pnpm check --e2e                   # every panel spec, not only those that load a changed e2e file
+pnpm check --base origin/main      # compare with another ref (default: where the branch left origin/staging)
+pnpm check:affected                # what changed and what each step would run; --files a,b asks for given files
+node scripts/affected.ts test --files apps/core/src/tools/folders.ts   # one step by hand
+```
+`scripts/affected.ts` takes the files changed since the branch left `origin/staging` (its commits, edits and new
+files), reads the import graph backwards from them and runs:
+- **typecheck**: the projects (each package, `e2e`, `prototypes/vm-desktop`, `apps/chrome-extension`, `firebase`) with a
+  file that reaches a change, type-only imports included.
+- **unit tests**: the test files that load a change when they run (`import type` does not count), each package's own
+  flags kept, in up to four processes at once (`APX_TEST_SHARDS`). A test that starts a file in a child process (a
+  path in a string) counts; product code that does is not followed. A data file (a skill, fixture, voice line) runs
+  the package's tests that name it, its folder or its top folder, or the whole package's when none does; a stylesheet
+  no test names is left to `check:ui` and the budgets. The phone app's Jest runs whole when `apps/mobile` changed.
+- **e2e**: the panel specs that load a changed file under `e2e/`; every spec when the sandbox changed (`e2e/env.ts` and
+  what it starts), with `--e2e`, or when the lockfile or `playwright.config.ts` changed, in CI's eight parts one after
+  another, each with a core of its own (one core through every spec gathers state no part has, and specs that pass in
+  CI fail). A change to the panel or the core runs no spec here: CI runs them all.
+- **perf**: the lightness budgets when `apps/web`, `packages/ui` or `packages/surfaces` changed.
+
+Hubs: nearly every core test loads `server.ts`, `engine/testkit.ts`, `engine/engine.ts`, `domain/store.ts` or
+`rpc/router.ts`, so following them would run most of the suite for any change. By default a change reaches the tests
+that load it without going through a hub; a change to a hub itself, and `--wide`, go through them. A change to what
+every check stands on (the lockfile, a `package.json` or `tsconfig`, `biome.json`, `packages/config`, these scripts)
+runs each layer whole.
+A test that reaches its module only through a hub's harness still runs when it is named after the module
+(`inputs-retire.test.ts` for `inputs.ts`, `turn-lifecycle.test.ts` for `turn.ts`) or says so on a line of its own
+(`// covers: recovery.ts`, relative to the test). Give a regression test one of the two when it imports only `testkit.ts`.
+
+`pnpm check` is for iterating on one branch. Before pushing a merge that brings several branches into `staging` at once,
+and before cutting a version, run `pnpm preflight` whole (`pnpm remote preflight` when a remote runner is set), and
+`pnpm verify` for a release candidate.
+
 ### Remote runner
 
 When a Linux machine with Docker is set as `APX_REMOTE_HOST` or `git config apx.remoteHost` (an ssh host alias), preflight and verify run there and the
@@ -240,6 +282,7 @@ working tree without touching any ref or the index, pushes it to a bare repo on 
 out in a folder per branch (installs are kept between runs) and starts a container from `scripts/remote/Dockerfile`.
 ```bash
 pnpm remote setup                  # once per machine, and after scripts/remote/ changes: folders, bare repo, image
+pnpm remote check                  # only what changed; the commit the branch left staging goes with the run
 pnpm remote preflight              # the plan with the same live bar; Ctrl-C leaves it running there
 pnpm remote verify
 pnpm remote run -- pnpm perf       # any command in the same box

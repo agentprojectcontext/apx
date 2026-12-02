@@ -23,6 +23,12 @@ sources:
 
 Translate the title, description and body; change `lang` to `es` in the Spanish file. Optional `updated` must not predate `published`. Set `draft: false` in both files only after editorial approval. The detail page renders the Markdown and a linked sources list. Canonical URLs, language alternatives, article metadata and sitemap use the configured `DOCS_SITE` and `DOCS_BASE`.
 
+## Feed for new article announcements
+
+`GET /blog/feed.json` (under `DOCS_BASE`, with no trailing slash) returns a compact JSON object with `version: 1` and `articles`. Each item has `id` (the shared slug), `title` (English), `published` (the English publication date, `YYYY-MM-DD`) and `urls.en` / `urls.es` (absolute canonical links). It lists at most 20 published bilingual pairs, newest first, with slug ascending for ties. The build rejects responses above 12 KiB uncompressed. Drafts are omitted and an incomplete public pair fails the build, just as it does for article pages.
+
+This is a recent window, not an archive or a delivery queue. Poll regularly, deduplicate persistently by `id` rather than date or array position, and seed already announced or intentionally skipped IDs before enabling delivery. Edits keep the same ID; do not change published slugs. The feed itself never sends notices.
+
 ## Images and one shared layout
 
 All listings and articles use `src/components/blog/BlogPage.astro` and `blog.css`. Redesign these once, not each Markdown file. The marketing site uses shared Astro CSS; this feature does not introduce Tailwind or another styling stack.
