@@ -72,6 +72,7 @@ caps of their own instead, so a big notebook cannot grow every call:
 | Notes matching the message | 1,800 chars |
 | Standing notes (first turn in a thread) | 600 chars beside matches, else 2,400 |
 | Index of the agent's own notes (owner turns) | 2,000 chars, untrusted envelope included (`INDEX_CHARS` in `engine/recall.ts`) |
+| What to do when a note disagrees with the owner (owner turns with notes) | one line, 263 chars (`CONFLICT_NOTE`, [D-304](DECISIONS.md#d-304)) |
 
 The index is listed once per thread and then only for notes saved since, so a later turn usually adds nothing.
 `engine/memory-notes.test.ts` holds a 70-note notebook to the index cap.

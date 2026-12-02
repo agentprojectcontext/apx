@@ -1,10 +1,11 @@
 // remember / recall / forget: an agent's notes between threads, through the memory.* methods like any client.
 import type { Memory } from "@apx/protocol";
 import { z } from "zod";
+import { sharedWords } from "../domain/memories.ts";
 import { stepKey, stepPairs } from "../domain/procedure-steps.ts";
 import type { Store } from "../domain/store.ts";
 import { untrusted } from "./result.ts";
-import { defineTool, type Tool } from "./types.ts";
+import { defineTool, type Tool, type ToolContext } from "./types.ts";
 
 const SCOPE = z
   .enum(["global", "project", "agent"])
@@ -78,13 +79,32 @@ export function notesText(
 }
 
 const MEMORY_CHIP = "memory.saved";
+/** How many of the closest notes a save shows back, and within how many characters. */
+const RELATED = 3;
+const RELATED_CHARS = 900;
+
+/**
+ * The notes closest to what was just saved, so the agent merges them or drops the one it contradicts instead of piling
+ * up notes that disagree (DECISIONS.md#d-304). Not with outside content in the turn: it decides no note.
+ */
+async function relatedNotes(ctx: ToolContext, text: string, saved: string): Promise<string | undefined> {
+  if (ctx.untrusted()) return undefined;
+  // The note is saved either way: a failed look-up only leaves out the hint.
+  const found = await ctx.call("memory.list", { query: text, limit: RELATED * 3 }).catch(() => undefined);
+  // The search matches any one word: a note that shares only "owner" or "project" is not about the same thing.
+  const near = (found?.memories ?? []).filter((m) => m.id !== saved && sharedWords(m.text, text) > 0);
+  const close = notesText(near.slice(0, RELATED), RELATED_CHARS).text;
+  return close
+    ? `Closest notes you already have:\n${close}\nKeep one note per fact: if one says the same or the opposite, keep what the owner said last in one note (remember with its id) and forget the rest. A note by the owner you cannot change: ask them.`
+    : undefined;
+}
 
 export function memoryTools(store: Store): Tool[] {
   return [
     defineTool({
       name: "remember",
       description:
-        "Save one durable fact for later threads, in your own words: a preference, decision, name, how something works. Keep its scope and exceptions; a Why only if stated, a How to apply only if supported. Never passwords, keys or codes, nor what is only true in this conversation (that goes in tasks or plans). To correct a note, pass its id.",
+        "Save one durable fact for later threads, in your own words: a preference, decision, name, how something works. Keep its scope and exceptions; a Why only if stated, a How to apply only if supported. Never passwords, keys or codes, nor what is only true in this conversation (that goes in tasks or plans). To correct, extend or reverse a note, pass its id: one note per fact.",
       args: z.object({
         text: z.string().trim().min(3).max(600),
         scope: SCOPE.optional(),
@@ -111,7 +131,8 @@ export function memoryTools(store: Store): Tool[] {
           detail: a.text,
           ...(ctx.callId ? { vars: { call: ctx.callId } } : {}),
         });
-        return `saved as ${m.id} (${m.scope}).`;
+        const related = await relatedNotes(ctx, a.text, m.id);
+        return [`saved as ${m.id} (${m.scope}).`, related].filter(Boolean).join("\n");
       },
     }),
     defineTool({

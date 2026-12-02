@@ -4,7 +4,7 @@
 // out of the model's view (history budget), they are offered again.
 import type { Memory, Thread } from "@apx/protocol";
 import { canUseChatMemory } from "../domain/chat-access.ts";
-import { canSee, ftsQuery, NOTEBOOK_TARGET } from "../domain/memories.ts";
+import { canSee, NOTEBOOK_TARGET, sharedWords } from "../domain/memories.ts";
 import type { Store } from "../domain/store.ts";
 import type { ThreadContext } from "../domain/threads.ts";
 import { hookLine, notesText, TAINTED_WRAP } from "../tools/memory.ts";
@@ -19,24 +19,21 @@ const INDEX_HEADER = "[your notes index: one line each; recall its words for the
 const SHOWN_CAP = 200;
 /** A global note comes into a delegated turn only when it shares this many distinctive words with the task. */
 const GLOBAL_SHARED_WORDS = 2;
-/** Words every task and every owner note use; sharing them says nothing about the subject. */
-const GENERIC = new Set(
-  "owner owners dueno project projects proyecto proyectos user usuario agent agents agente task tasks tarea repo check revisar".split(
-    " ",
-  ),
-);
+/**
+ * Closes the notes on a turn where the owner is speaking: a note that disagrees with them is said and asked about, never
+ * obeyed in silence. It rides with the notes because Codex and ACP agents get no APX system prompt
+ * (DECISIONS.md#d-304).
+ */
+export const CONFLICT_NOTE =
+  'If a note here says otherwise than the owner asks now: do as asked if allowed, name that note in one line and ask if it is just this time or always. Only their own "always" changes it: rewrite it with remember and its id; a note by the owner they edit themselves.';
 
-const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
-/** True when the note shares enough distinctive words (same prefix rule as the search, generic words aside) with the task. */
-function relatedToTask(note: Memory, task: string): boolean {
-  const words = [...(ftsQuery(task, 40) ?? "").matchAll(/"([^"]+)"(\*)?/g)]
-    .map((m) => ({ w: m[1] as string, prefix: !!m[2] }))
-    .filter(({ w }) => !GENERIC.has(w));
-  const have = plain(note.text).match(/[\p{L}\p{N}]{3,}/gu) ?? [];
-  const shared = words.filter(({ w, prefix }) => have.some((h) => (prefix ? h.startsWith(w) : h === w)));
-  return shared.length >= GLOBAL_SHARED_WORDS;
+/** The turn's memory block: notes, then chat fragments, then CONFLICT_NOTE when there are notes and the owner speaks. */
+export function memoryText(notes: string | undefined, chats: string | undefined, ownerSpeaks: boolean): string {
+  return [notes, chats, notes && ownerSpeaks ? CONFLICT_NOTE : ""].filter(Boolean).join("\n");
 }
+
+/** True when the note shares enough distinctive words with the task. */
+const relatedToTask = (note: Memory, task: string) => sharedWords(note.text, task) >= GLOBAL_SHARED_WORDS;
 
 /**
  * `from`: the oldest model log seq still in the model's view. `delegated`: a helper's turn or a task's chat, about its task:

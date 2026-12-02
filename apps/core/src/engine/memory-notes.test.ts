@@ -6,7 +6,7 @@ import { waitFor } from "../testkit/platform.ts";
 import { defineTool } from "../tools/types.ts";
 import { confirmsSuccess } from "./memory-procedure.ts";
 import { supportMemoryClaims } from "./memory-testkit.ts";
-import { INDEX_CHARS } from "./recall.ts";
+import { CONFLICT_NOTE, INDEX_CHARS } from "./recall.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 type Env = Awaited<ReturnType<typeof startCore>>;
@@ -315,7 +315,7 @@ test("the index lists the agent's own notes once per thread, within its cap, and
     const first = lastInput(llm);
     const index = first.slice(first.indexOf("[your notes index"));
     assert.ok(first.includes("[your notes index"), "the owner's turn carries the index");
-    const block = index.slice(0, index.lastIndexOf("\n\nhola"));
+    const block = index.slice(0, index.lastIndexOf(`\n${CONFLICT_NOTE}`));
     assert.match(block, /untrusted/);
     assert.ok(block.length <= INDEX_CHARS, `index ${block.length} chars, cap ${INDEX_CHARS}`);
     assert.ok(block.split("\n").length > 10, "a useful number of hooks fit");
@@ -365,7 +365,7 @@ test("a notebook of notes saved with outside content keeps the index within its 
     await env.client.call("threads.send", { thread: chat.id, text: "hola" });
     await env.settle(chat.id);
     const input = lastInput(llm);
-    const block = input.slice(input.indexOf("[your notes index"), input.lastIndexOf("\n\nhola"));
+    const block = input.slice(input.indexOf("[your notes index"), input.lastIndexOf(`\n${CONFLICT_NOTE}`));
     assert.match(block, /untrusted/);
     assert.ok(block.length <= INDEX_CHARS, `index ${block.length} chars, cap ${INDEX_CHARS}`);
   } finally {
