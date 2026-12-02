@@ -7084,7 +7084,8 @@ checkout to build and test in (about 650 MB each) and emulator images.
 
 A background check (`engine/scratch-sweep.ts`, [D-171](#d-171)), upkeep the owner never sets, runs every hour:
 
-- An archived chat's folder goes whole; a deleted chat's goes at once, on the deletion event.
+- A deleted chat's folder goes at once, on the deletion event. An archived chat's goes whole once nothing in it
+  changed for three days: archiving alone removes nothing, since the owner may unarchive it or want a file back.
 - In any other chat's folder, each entry nothing changed in for three days goes, as macOS does with its own temp
   folder. "Changed" is the later of the modification and status-change times of anything under it, so a copy that
   kept old times (`cp -a`) counts as new. A walk past 500,000 entries keeps what it was looking at.

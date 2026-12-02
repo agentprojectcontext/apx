@@ -92,20 +92,25 @@ test("nothing is removed from a folder while a turn of its chat, or of a sub-cha
   assert.equal(fs.existsSync(path.join(root, top.id)), false, "the emptied folder goes too");
 });
 
-test("an archived chat's folder goes whole, however new; a deleted chat's at once", async (t) => {
+test("an archived chat's folder goes whole once nothing in it changed for the window; a deleted chat's at once", async (t) => {
   const { home, db, store, root, sweep } = setup();
   t.after(async () => {
     db.close();
     await home.remove();
   });
   const archived = chat(store);
+  const justArchived = chat(store);
   const deleted = chat(store);
   const kept = chat(store);
-  for (const c of [archived, deleted, kept]) put(path.join(root, c.id), "today.txt", 0);
+  put(path.join(root, archived.id), "old.txt", 10);
+  for (const c of [justArchived, deleted, kept]) put(path.join(root, c.id), "today.txt", 0);
   store.threads.arrange(archived.id, { archived: true });
+  store.threads.arrange(justArchived.id, { archived: true });
 
   await sweep.sweep(new Date());
-  assert.deepEqual(fs.readdirSync(root).sort(), [deleted.id, kept.id].sort());
+  // Archiving alone takes nothing: the owner may unarchive it or want a file back.
+  assert.deepEqual(fs.readdirSync(root).sort(), [justArchived.id, deleted.id, kept.id].sort());
+  fs.rmSync(path.join(root, justArchived.id), { recursive: true });
 
   store.threads.remove([deleted.id]);
   await sweep.deleted([deleted.id]);

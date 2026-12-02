@@ -1,5 +1,5 @@
-// Empties the chats' temp folders (tools/folders.ts scratchDir) of what nobody uses any more: an archived or deleted
-// chat's whole folder, and anything in a chat's folder nothing changed in for a few days. Never while a turn or a
+// Empties the chats' temp folders (tools/folders.ts scratchDir) of what nobody uses any more: a deleted chat's whole
+// folder, an archived chat's once nothing in it changed for a few days, and anything in a chat's folder as old. Never while a turn or a
 // command of that chat runs. See DECISIONS.md#d-297
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
@@ -43,7 +43,7 @@ function isSameDirectory(p: string, expected: Directory): boolean {
 
 export type ScratchRemoval = {
   path: string;
-  /** `archived`: its chat was archived; `idle`: nothing in it changed within the window. */
+  /** `archived`: its chat was archived and nothing in it changed within the window; `idle`: the same, any other. */
   why: "archived" | "idle";
   /** What it takes on disk, when the walk that judged it read it all. */
   bytes?: number;
@@ -105,9 +105,9 @@ async function entries(dir: string): Promise<fs.Dirent[]> {
 }
 
 /**
- * What a sweep at `at` would remove from `root`: an archived chat's folder whole; in a chat's folder each entry
- * nothing changed in since `keepMs`; anything else in the root (a deleted chat's, one no chat is named after) whole,
- * by the same age. A folder in use is left alone.
+ * What a sweep at `at` would remove from `root`: in a chat's folder each entry nothing changed in since `keepMs`;
+ * an archived chat's folder, and anything else in the root (a deleted chat's, one no chat is named after), whole by
+ * the same age. A folder in use is left alone.
  */
 export async function planSweep(
   root: string,
@@ -123,15 +123,15 @@ export async function planSweep(
   if (!directoryAt(root)) return [];
   const busy = state.busy();
   const out: ScratchRemoval[] = [];
-  const idle = async (p: string, parent?: Directory) => {
+  const idle = async (p: string, parent?: Directory, why: ScratchRemoval["why"] = "idle") => {
     const r = await changedSince(p, walk);
-    if (!r.changed) out.push({ path: p, why: "idle", bytes: r.bytes, ...(parent ? { parent } : {}) });
+    if (!r.changed) out.push({ path: p, why, bytes: r.bytes, ...(parent ? { parent } : {}) });
   };
   for (const d of await entries(root)) {
     if (KEEP.has(d.name) || d.name.startsWith(GOING) || busy.has(d.name)) continue;
     const dir = path.join(root, d.name);
     const owner = d.isDirectory() ? state.owner(d.name) : undefined;
-    if (owner?.archived) out.push({ path: dir, why: "archived" });
+    if (owner?.archived) await idle(dir, undefined, "archived");
     else if (owner) {
       const parent = directoryAt(dir);
       if (parent) for (const e of await entries(dir)) await idle(path.join(dir, e.name), parent);
