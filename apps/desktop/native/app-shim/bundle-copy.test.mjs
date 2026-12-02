@@ -5,27 +5,49 @@ import { test } from "node:test";
 import { assertPath, tempDir } from "../../../core/src/testkit/platform.ts";
 import { copyHostBundle } from "./install.mjs";
 
-test("framework copying preserves symlink targets and never overwrites a host", async () => {
+const framework = "Contents/Frameworks/Acme.framework";
+const fixture = "Versions/A/Resources/fixture";
+
+async function writeBundle(source) {
+  await mkdir(join(source, framework, "Versions/A/Resources"), { recursive: true });
+  await writeFile(join(source, framework, fixture), "fixture framework");
+}
+
+test("framework copying makes an independent copy and never overwrites a host", async () => {
   const temp = tempDir();
   try {
     const source = join(temp.path, "source.app");
     const destination = join(temp.path, "host.app");
-    const framework = "Contents/Frameworks/Acme.framework";
-    await mkdir(join(source, framework, "Versions/A/Resources"), { recursive: true });
-    await writeFile(join(source, framework, "Versions/A/Resources/fixture"), "fixture framework");
-    await symlink("A", join(source, framework, "Versions/Current"), "junction");
-    await symlink("Versions/Current/Resources", join(source, framework, "Resources"), "junction");
+    await writeBundle(source);
     await copyHostBundle(source, destination);
-    for (const link of ["Versions/Current", "Resources"]) {
-      assertPath(await readlink(join(destination, framework, link)), await readlink(join(source, framework, link)));
-    }
-    await writeFile(join(source, framework, "Versions/A/Resources/fixture"), "changed source");
-    assert.equal(
-      await readFile(join(destination, framework, "Versions/A/Resources/fixture"), "utf8"),
-      "fixture framework",
-    );
+    await writeFile(join(source, framework, fixture), "changed source");
+    assert.equal(await readFile(join(destination, framework, fixture), "utf8"), "fixture framework");
     await assert.rejects(copyHostBundle(source, destination), { code: "ERR_FS_CP_EEXIST" });
+    assert.equal(await readFile(join(destination, framework, fixture), "utf8"), "fixture framework");
   } finally {
     await temp.remove();
   }
 });
+
+// A macOS framework uses relative POSIX symlinks, not Windows junctions with absolute targets.
+if (process.platform !== "win32") {
+  test("framework copying preserves relative symlink targets and their contents", async () => {
+    const temp = tempDir();
+    try {
+      const source = join(temp.path, "source.app");
+      const destination = join(temp.path, "host.app");
+      await writeBundle(source);
+      const links = { "Versions/Current": "A", Resources: "Versions/Current/Resources" };
+      for (const [link, target] of Object.entries(links)) {
+        await symlink(target, join(source, framework, link));
+      }
+      await copyHostBundle(source, destination);
+      for (const [link, target] of Object.entries(links)) {
+        assertPath(await readlink(join(destination, framework, link)), target);
+      }
+      assert.equal(await readFile(join(destination, framework, "Resources/fixture"), "utf8"), "fixture framework");
+    } finally {
+      await temp.remove();
+    }
+  });
+}
