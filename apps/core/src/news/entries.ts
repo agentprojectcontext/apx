@@ -67,6 +67,7 @@ import { SIMPLE_PANEL_NEWS } from "./simple-panel.ts";
 import { SPLIT_CHATS_NEWS } from "./split-chats.ts";
 import { STALLED_TASKS_NEWS } from "./stalled-tasks.ts";
 import { STORAGE_OLD_NEWS } from "./storage-old.ts";
+import { STORAGE_UPLOADS_NEWS } from "./storage-uploads.ts";
 import { STORE_COMPACT_NEWS } from "./store-compact.ts";
 import { SUBPROJECTS_NEWS } from "./subprojects.ts";
 import { SUPER_AGENT_SETUP_NEWS } from "./super-agent-setup.ts";
@@ -238,6 +239,7 @@ export const NEWS: readonly NewsEntry[] = [
   AGENT_FALLBACKS_NEWS,
   BROWSER_SIGN_IN_NEWS,
   STORE_COMPACT_NEWS,
+  STORAGE_UPLOADS_NEWS,
   STORAGE_OLD_NEWS,
   SIDE_QUESTION_NEWS,
   MEMORY_REVIEW_NEWS,

@@ -100,6 +100,8 @@ export function storageHandlers(
     "storage.backups.delete": ({ id }) => items.deleteBackup(id),
     "storage.old": () => old.preview(),
     "storage.old.clear": (p) => old.clear(p),
+    "storage.uploads.clear": () => old.clearUploads(),
+    "storage.uploads.auto": ({ on }) => old.setAuto(on),
     "storage.models.list": () => ({ models: items.listModels() }),
     "storage.models.delete": ({ id }) => items.deleteModel(id),
   } satisfies Partial<Handlers>;

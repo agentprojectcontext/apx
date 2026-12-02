@@ -128,6 +128,21 @@ export const OldAgeUsage = z.object(
 );
 export type OldAgeUsage = z.infer<typeof OldAgeUsage>;
 
+/** Received files past 90 days that nothing uses: what removing them frees, and whether APX does it every day. */
+export const OldUploads = z.object(
+  schemaFields({
+    days: () => z.number(),
+    files: () => z.number(),
+    files_bytes: () => z.number(),
+    /** As old, but something still uses them: they stay. */
+    kept: () => z.number(),
+    kept_bytes: () => z.number(),
+    /** Removed by themselves once a day (on unless the owner turned it off). */
+    auto: () => z.boolean(),
+  }),
+);
+export type OldUploads = z.infer<typeof OldUploads>;
+
 /** A model file on this computer: what it is for, and whether something uses it now. */
 export const StorageModel = z.object(
   schemaFields({
@@ -238,6 +253,7 @@ export const storageMethods = {
       z.object(
         schemaFields({
           ages: () => z.array(OldAgeUsage),
+          uploads: () => OldUploads.optional(),
           /** The count stopped at its cap: there may be more. */
           partial: () => z.boolean().optional(),
         }),
@@ -265,6 +281,26 @@ export const storageMethods = {
           jobs: () => z.number(),
         }),
       ),
+    effect: true,
+    access: "human",
+  }),
+  /** Removes received files past 90 days that nothing uses: the same choice the daily ageing makes. */
+  "storage.uploads.clear": deferMethod({
+    params: () => z.object({}).strict(),
+    result: () =>
+      z.object(
+        schemaFields({
+          freed_bytes: () => z.number(),
+          files: () => z.number(),
+        }),
+      ),
+    effect: true,
+    access: "human",
+  }),
+  /** Turns the daily ageing of received files nothing uses on or off. */
+  "storage.uploads.auto": deferMethod({
+    params: () => z.object({ on: z.boolean() }).strict(),
+    result: () => z.object({ on: z.boolean() }),
     effect: true,
     access: "human",
   }),

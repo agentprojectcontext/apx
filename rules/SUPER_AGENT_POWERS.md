@@ -44,6 +44,7 @@ Opened by the owner afterwards ([D-268](DECISIONS.md#d-268), reversing D-060 for
 | The router's models and the default | `models.set_config` was `POWER` (D-060) | `apx_settings` `models.config` / `models.set_config`; engines must be on with a key (`providers.list`), an empty chain is refused (`tools/settings-models.ts`) |
 | One chat's model | `threads.model` was `POWER` | `apx_settings` `threads.model`, same check |
 | APX's voice and calls | `voice.set` was `POWER` | `apx_settings` `voice.status` / `voice.set`; a call model is checked, call services must exist |
+| The daily removal of old unused received files ([D-305](DECISIONS.md#d-305)) | new | `apx_settings` `storage.uploads.auto` (on or off); removing them now (`storage.uploads.clear`) stays the owner's, in Settings › Storage |
 | Local transcription | `transcription.install` was `MACHINE` | `apx_settings` `transcription.local` / `transcription.install`, APX's whisper.cpp list only |
 | An added MCP server's tools | `mcp.approveTool`, `mcp.toolMode` were `POWER` | `apx_settings`, in Auto; `mcp.trust` (start a project's server) keeps the card when it trusts |
 | Review what each MCP tool may do ([D-279](DECISIONS.md#d-279)) | `mcp.list` showed definitions only; `mcp.toolMode` was all or nothing | `mcp.list` (read) lists each server's tools, allowed or asking first; `mcp.toolMode` `mode: all` with `ask: [tools]` allows all but those, in Auto (`tools/settings-mcp.ts`) |

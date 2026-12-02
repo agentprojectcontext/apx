@@ -106,7 +106,7 @@ macOS, `%APPDATA%\APX\logs` on Windows, `~/.config/APX/logs` on Linux); older li
 ## APX's database is big or the panel is slow
 
 Everything your chats hold lives in one file, `apx.db` in APX's folder. APX keeps it small by itself: every few
-minutes it drops copies of tool results it holds twice and, for turns that ended more than two weeks ago and have newer
+minutes it drops copies of tool results it holds twice and, for turns that ended more than a week ago and have newer
 turns after them, keeps a long tool output the way the agent already reads it in that chat (a short note that it was
 omitted). What a chat sends to its model does not change. A new install hands the freed space back to the disk by
 itself.
@@ -126,7 +126,7 @@ until you delete it from **Settings › Storage › Backups**. While it runs, ch
 the disk for that copy plus about twice the file's size to rewrite it; with less, it changes nothing and says so, so
 free some space and run it again.
 
-One thing changes: if you go back to (or copy a chat from) a message more than two weeks and a few turns old, the
+One thing changes: if you go back to (or copy a chat from) a message more than a week and a few turns old, the
 agent sees those old tool results as the note and calls the tool again if it needs them.
 
 ## The disk is almost full
@@ -151,11 +151,18 @@ commands' output could be counted, the screen warns you that its estimate may be
 
 - **Files in chats**: photos, voice notes, documents and browser screenshots received or sent in chats before then.
   Each message stays and shows the file's name with "Removed to free up space". What a pinned chat, a task, a sticker,
-  an artifact, a memory note or a project uses stays, and the screen says how many stay.
+  an artifact, a memory note, a project, a routine, a flow or an extension's settings uses stays, as does what a chat
+  with a turn running, a question waiting or a follow-up planned shows; the screen says how many stay.
 - **Commands' output**: what finished commands printed. What each one did and how it ended stay in its chat; a
   command still running keeps its output.
 
 Untick either one to keep it. Only you can run it, from that screen.
+
+**Received files nothing uses** sits above it: photos, voice notes, documents and screenshots that came into chats
+more than 90 days ago and that nothing above still uses. It says how much they take, and its button removes them in
+one click, with the same rules (each message says the file was removed). Files APX or its agents sent, made or keep
+elsewhere are not touched. **Remove them every day** (on unless you turn it off) has APX do the same by itself once a
+day; your super-agent can turn it off or on too if you ask.
 
 The APX app on your phone says it too, at the top of **More**, with a **Free up space** button that does the same and
 says how much it freed.

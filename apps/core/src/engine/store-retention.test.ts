@@ -139,8 +139,8 @@ test("turns that ended recently and a chat with a turn running stay as they are"
     for (let i = 0; i < 200; i++) turn(store, busy, i, { output: "z".repeat(20_000) });
     turn(store, busy, 99, { output: "now", finish: false });
     const bytes = logBytes(db);
-    // Ended less than two weeks ago: nothing is compacted, whatever its place in the chat.
-    assert.equal(createRetention({ store, db, now: later(7) }).pass().runs_compacted, 0);
+    // Ended less than a week ago: nothing is compacted, whatever its place in the chat.
+    assert.equal(createRetention({ store, db, now: later(6) }).pass().runs_compacted, 0);
     assert.equal(logBytes(db), bytes);
     const counts = createRetention({ store, db, now: later(30) }).pass();
     assert.ok(counts.runs_compacted > 0);
@@ -155,6 +155,30 @@ test("turns that ended recently and a chat with a turn running stay as they are"
       }
     ).n;
     assert.equal(left, 0);
+  } finally {
+    db.close();
+    home.remove();
+  }
+});
+
+test("runs are compacted from seven days after they ended, and a chat with a continuation waiting is not", () => {
+  const { home, db, store, thread } = setup();
+  try {
+    for (let i = 0; i < 40; i++) turn(store, thread, i, { output: "z".repeat(20_000) });
+    const waiting = store.threads.create({ kind: "loose", title: "Waiting", agent_ids: ["superagent"] }).id;
+    for (let i = 0; i < 40; i++) turn(store, waiting, i, { output: "z".repeat(20_000) });
+    db.prepare(`INSERT INTO chat_continuations
+      (id, thread_id, agent_id, purpose, condition, expires_at, created_at, state, authority)
+      VALUES ('cont_1', ?, 'superagent', 'check the build', '{}', '2099-01-01T00:00:00.000Z', ?, 'pending', 'owner')`).run(
+      waiting,
+      new Date().toISOString(),
+    );
+    const level = (t: string) =>
+      (db.prepare("SELECT max(trimmed) AS n FROM runs WHERE thread_id = ?").get(t) as { n: number }).n;
+    assert.equal(createRetention({ store, db, now: later(6.9) }).pass().runs_compacted, 0, "not yet a week");
+    assert.ok(createRetention({ store, db, now: later(7.1) }).pass().runs_compacted > 0, "a week and a bit");
+    assert.ok(level(thread) >= 2);
+    assert.equal(level(waiting), 1, "a continuation will read this chat: only duplicate outputs went");
   } finally {
     db.close();
     home.remove();

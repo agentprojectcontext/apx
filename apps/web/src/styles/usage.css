@@ -368,3 +368,12 @@
   display: flex;
   justify-content: flex-end;
 }
+/* Received files nothing uses: one action, then the daily removal's switch, apart from the age picker below. */
+.storage-uploads {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--apx-border);
+}

@@ -1,10 +1,11 @@
-import type { OldAge, OldAgeUsage } from "@apx/protocol";
+import type { OldAge, OldAgeUsage, OldUploads } from "@apx/protocol";
 import { Button, Checkbox, Dialog, Icons, SegmentedControl, SettingRow, Skeleton } from "@apx/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { client } from "../data/client.ts";
 import { notify } from "../data/notices.ts";
 import { size } from "../data/usageModel.ts";
 import { useT } from "../i18n/index.ts";
+import { StorageUploads } from "./StorageUploads.tsx";
 
 const MB = 1048576;
 const human = (bytes: number) => (bytes > 0 && bytes < MB ? "< 1 MB" : size(bytes / MB));
@@ -19,6 +20,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function StorageOld({ onDone, refresh = 0 }: { onDone: () => void; refresh?: number }) {
   const t = useT();
   const [ages, setAges] = useState<OldAgeUsage[]>();
+  const [uploads, setUploads] = useState<OldUploads>();
   const [error, setError] = useState<string>();
   const [partial, setPartial] = useState(false);
   const [days, setDays] = useState<OldAge>(90);
@@ -31,6 +33,7 @@ export function StorageOld({ onDone, refresh = 0 }: { onDone: () => void; refres
     try {
       const result = await client.call("storage.old", {});
       setAges(result.ages);
+      setUploads(result.uploads);
       setPartial(result.partial === true);
       setError(undefined);
     } catch (e) {
@@ -72,6 +75,13 @@ export function StorageOld({ onDone, refresh = 0 }: { onDone: () => void; refres
 
   return (
     <section className="storage-old" data-testid="storage-old">
+      <StorageUploads
+        uploads={uploads}
+        onDone={async () => {
+          onDone();
+          await load();
+        }}
+      />
       <SettingRow title={t("storage.old.title")} description={t("storage.old.hint")}>
         <SegmentedControl
           label={t("storage.old.age")}

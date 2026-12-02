@@ -6,6 +6,7 @@ import { memorySettings } from "../domain/memory-settings.ts";
 import { keyLike } from "../log.ts";
 import { EMBED_MODELS, recommendEmbedder } from "../services/local-embed.ts";
 import { imageDefaultsOf } from "../services/registry.ts";
+import { UPLOAD_AGEING_OFF } from "../storage-old.ts";
 import { inlineName } from "./result.ts";
 import { merged, type Params, type Setting, str } from "./settings-kit.ts";
 
@@ -26,6 +27,11 @@ const movesKey = (p: Params, now: Saved | undefined): boolean => {
 };
 
 export const MEDIA: Readonly<Record<string, Setting>> = {
+  "storage.uploads.auto": {
+    does: "whether APX removes, once a day, files received in chats over 90 days old that nothing uses (on: true or false)",
+    says: (p) => (p.on ? "Remove old unused received files every day" : "Stop removing old received files by itself"),
+    now: (_p, { store }) => ({ on: store.settings.get(UPLOAD_AGEING_OFF) !== "1" }),
+  },
   "services.list": {
     does: "the media services (image, speech, embedding, transcription), in the order they are tried, and the image defaults",
     read: (_p, { store }) =>
