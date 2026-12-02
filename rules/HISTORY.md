@@ -785,3 +785,13 @@ the whole table, or through an index that still visited every row, to return a h
 matches its filter and order. The hot-plan test lists those reads and fails on a scan of a growing table.
 
 **Where:** `db/migrations.ts`; `db/hot-query-plans.test.ts`.
+
+<a id="followup-fingerprint"></a>
+### Follow-ups blocked by an edit to the agent
+
+Until D-299 a saved follow-up's fingerprint hashed the whole agent and project rows. In the owner's store 3 of 19
+follow-ups ended blocked this way after edits to the agent's model or instructions, among them a reminder to check the
+fridge; the only sign was the receipt far up the chat changing to "Couldn't continue". The fingerprint now covers only
+what the agent may do. `legacyContinuationAuthority` keeps the old hash so follow-ups saved before the change are stamped
+anew instead of blocked; follow-ups wait at most 7 days, so it can go once 2.20 ships.
+

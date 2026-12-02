@@ -31,8 +31,10 @@ expiry and within 15 minutes of its requested time; expiry can be at most seven 
 canceling cannot undo its actions. An interrupted execution is not retried automatically.
 
 The result or blocker remains in the same chat even when push notifications are muted. **View run** points to
-the actual execution. Changes to the chat, agent or project settings can block a saved request; ask again to
-confirm that you still want it. Changing a code chat's working folder also blocks its saved requests. Once admitted,
+the actual execution. A change to what the agent may do blocks a saved request: its autonomy, rules or tools, its
+project's autonomy or folders, or what the chat may write. A line at the bottom of the chat says it didn't run; ask
+again to confirm that you still want it. A new model, instructions or personality leave it as it was. Changing a code
+chat's working folder also blocks its saved requests. Once admitted,
 a follow-up keeps its destination even if you move Home or send another message during the turn. A provider limit
 leaves a failed result, not an automatic retry. The agent uses its current permissions and still asks for effects that need approval.
 

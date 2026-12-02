@@ -14,6 +14,8 @@ export const noticeEn = {
   "notice.continuation.expiredDetail": "It didn't start before the deadline.",
   "notice.continuation.expiredEvent": "“{when}” didn't finish before the deadline.",
   "notice.continuation.expiredEventUnknown": "The task didn't finish before the deadline.",
+  "notice.continuation.notRun":
+    "“{purpose}” didn't run: this chat's or agent's access changed. Ask again if you still want it.",
   "notice.continuation.accessDetail": "Access changed. Ask again if you still want this check.",
   "notice.continuation.blockedDetail": "I couldn't start this check. Ask again if you still want it.",
   "notice.continuation.unavailableDetail": "The agent couldn't start this check. Ask again when it is available.",

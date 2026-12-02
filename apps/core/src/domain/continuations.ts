@@ -49,6 +49,9 @@ export function continuationsRepo({ all, one, run }: Sql) {
       );
       return { ...value, id, state: "pending" };
     },
+    restamp(id: string, authority: string): void {
+      run(qb.updateTable("chat_continuations").set({ authority }).where("id", "=", id));
+    },
     change(
       id: string,
       from: ChatContinuation["state"],

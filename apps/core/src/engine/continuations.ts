@@ -1,5 +1,5 @@
 import type { ChatContinuation } from "@apx/protocol";
-import { continuationAuthority, continuationNotice } from "../domain/continuation-scope.ts";
+import { continuationAuthorized, continuationNotice, continuationNotRun } from "../domain/continuation-scope.ts";
 import { type RunRecord, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import type { AdmitFn } from "./engine.ts";
@@ -35,13 +35,14 @@ export function tickContinuations(store: Store, admit: AdmitFn, at: Date): void 
       continue;
     }
     const saved = store.continuations.get(item.id);
-    if (!saved || continuationAuthority(store, item.thread_id, item.agent_id) !== saved.authority) {
+    if (!continuationAuthorized(store, item, saved?.authority)) {
       finish(
         item,
         "blocked",
         "The chat, agent or project settings changed. Ask again if you still want this check.",
         "access",
       );
+      continuationNotRun(store, item);
       continue;
     }
     const condition = item.condition;
@@ -127,7 +128,7 @@ export function continuationCanStart(store: Store, run: RunRecord, at: Date): bo
     item?.state === "admitted" &&
     item.run_id === run.id &&
     Date.parse(item.expires_at) > at.getTime() &&
-    continuationAuthority(store, run.thread_id, run.agent_id) === saved?.authority
+    continuationAuthorized(store, item, saved?.authority)
   )
     return true;
   if (item?.state === "admitted" && item.run_id === run.id) {
@@ -145,6 +146,7 @@ export function continuationCanStart(store: Store, run: RunRecord, at: Date): bo
       code,
       "This check expired or its access changed before it could start. Nothing was started.",
     );
+    if (code === "access") continuationNotRun(store, item);
   }
   store.threads.patch(run.thread_id, { state: "idle" });
   return false;
