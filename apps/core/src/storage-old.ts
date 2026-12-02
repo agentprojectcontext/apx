@@ -1,7 +1,7 @@
 // The owner's cleanup by age in Settings › Storage: files received or sent in chats and finished commands' output,
 // older than 30, 90 or 180 days, counted on request with the same bounded walk as storage.ts. A background check does
 // the same for received files past 90 days. A file something still holds stays, and a removed file's message stays and
-// says so. See DECISIONS.md#d-291 and DECISIONS.md#d-305
+// says so. See DECISIONS.md#d-291 and DECISIONS.md#d-306
 import fs from "node:fs";
 import path from "node:path";
 import { OLD_AGES, type OldAge, type OldAgeUsage, type OldUploads } from "@apx/protocol";

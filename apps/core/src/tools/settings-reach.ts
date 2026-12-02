@@ -116,7 +116,7 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "storage.old.clear":
     "received files and command output go only when the owner picks an age and sees what it frees (DECISIONS.md#d-291)",
   "storage.uploads.clear":
-    "received files go only when the owner sees in Settings › Storage what nothing uses and how much it frees (DECISIONS.md#d-305)",
+    "received files go only when the owner sees in Settings › Storage what nothing uses and how much it frees (DECISIONS.md#d-306)",
   "storage.models.delete":
     "a downloaded model goes only when the owner deletes it in Settings › Storage (DECISIONS.md#d-291)",
   "instance.import":

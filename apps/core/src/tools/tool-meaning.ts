@@ -1,6 +1,6 @@
 // tool_search ranks by meaning as well as by words, with the owner's embedding engine: a query in any language the
 // engine knows finds a tool described in English. Vectors are kept in memory per engine and description; a slow or
-// missing engine never holds the search, which goes on by words alone. See DECISIONS.md#d-306
+// missing engine never holds the search, which goes on by words alone. See DECISIONS.md#d-307
 import { createHash } from "node:crypto";
 import { errorMessage } from "../errors.ts";
 import type { Log } from "../log.ts";

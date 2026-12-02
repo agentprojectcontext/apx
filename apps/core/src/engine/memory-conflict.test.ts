@@ -1,4 +1,4 @@
-// A note that disagrees with the owner is said and asked about; a save shows the closest notes to merge (D-304).
+// A note that disagrees with the owner is said and asked about; a save shows the closest notes to merge (D-305).
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { ChatItem } from "../providers/types.ts";

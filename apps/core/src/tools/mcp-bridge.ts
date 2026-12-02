@@ -1,6 +1,6 @@
 // Tools a turn does not send reach the model through two tools instead of one schema each: an MCP server's tools can
 // weigh more than the whole prompt, and the list a turn sends stays the same whatever servers start. See
-// DECISIONS.md#d-053 and #d-234. A search ranks by words and, with an embedding engine, by meaning (#d-306).
+// DECISIONS.md#d-053 and #d-234. A search ranks by words and, with an embedding engine, by meaning (#d-307).
 import { z } from "zod";
 import { cap } from "./result.ts";
 import { blend, type ToolMeaning } from "./tool-meaning.ts";

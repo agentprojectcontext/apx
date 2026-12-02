@@ -4084,7 +4084,7 @@ The rule: **stored copies shrink only to what every view of the chat already rea
   the model those old tool outputs as the stub ("call it again if you need it"), and, further back, without its own
   encrypted reasoning. The newest turns of every chat, including finished delegations that may be continued, stay whole.
 
-Changed 2026-12-02 ([D-304](#d-304)): compaction starts 7 days after a run ended, not 14.
+Changed 2026-12-02 ([D-305](#d-305)): compaction starts 7 days after a run ended, not 14.
 
 **A copy first, and the owner can find it.** `storage.compact` writes a compact copy of the store
 (`VACUUM INTO`, `backups/apx-before-compact-<date>.db`) before it trims anything, and changes nothing when the disk has
@@ -5092,7 +5092,7 @@ tools and connected apps' too, and listed them flat, with nothing saying what ea
 Rejected: adding the found tools' schemas to the turn's tool list (the cached prefix would change mid-chat); a
 deferred-names line in the system prompt (the budget is spent; the tool's description carries the same).
 
-Amended by [D-299](#d-299) and [D-304](#d-304): the search also ranks by meaning, so a query in the owner's language
+Amended by [D-299](#d-299) and [D-305](#d-305): the search also ranks by meaning, so a query in the owner's language
 finds a tool described in English.
 
 <a id="d-235"></a>
@@ -7138,7 +7138,7 @@ The "under 1% of turns" measure counted calls, not the need the scripts showed.
   video with no captions still needs.
 - **Search reads owners' words**: `rank()` folds accents and also matches a short list of words per tool (Spanish
   among them: "editar imagen", "sacale el fondo", "transcribir video"), read only by the search and never sent.
-  *Replaced by [D-304](#d-304): no per-language word lists; the search ranks by meaning.*
+  *Replaced by [D-305](#d-305): no per-language word lists; the search ranks by meaning.*
 - The other tools behind the bridge showed no such fallback in the same weeks: the screen tools ran 40–330 times a
   week with few shell captures beside them, `browser_evaluate` 16–60, and the HTML files written were project work.
 
@@ -7235,8 +7235,8 @@ Voice and calls page already shows what is missing).
 
 Docs impact: updated office/calls in English and Spanish, and rules/CPU_VOICE_PACKAGES.md.
 
-<a id="d-304"></a>
-## D-304 — 2026-12-02 — A note that disagrees with the owner is said and asked about, and a save shows its neighbours
+<a id="d-305"></a>
+## D-305 — 2026-12-02 — A note that disagrees with the owner is said and asked about, and a save shows its neighbours
 
 An agent kept a note ("don't chain cycles") that went against what the owner asks every week ("the two usual washes":
 prewash, then automatic, scheduled with `chat_followup`), and silently refused. Its notebook also held four notes on
@@ -7264,8 +7264,8 @@ system prompt (no room in the realistic owner's budget, and Codex and ACP would 
 
 Docs impact: updated concepts/memory in English and Spanish, rules/PROMPT_SIZE.md.
 
-<a id="d-305"></a>
-## D-305 — 2026-12-02 — Old turns compact after a week, and received files nothing uses age out by themselves
+<a id="d-306"></a>
+## D-306 — 2026-12-02 — Old turns compact after a week, and received files nothing uses age out by themselves
 
 *Amends [D-200](#d-200) and [D-291](#d-291).*
 
@@ -7305,8 +7305,8 @@ what was there).
 Docs impact: updated reference/troubleshooting in English and Spanish (one week, the cleaner's new choice, the daily
 ageing and its switch, what holds a file) and rules/SUPER_AGENT_POWERS.md.
 
-<a id="d-306"></a>
-## D-306 — 2026-12-02 — tool_search ranks by meaning, not by word lists in other languages
+<a id="d-307"></a>
+## D-307 — 2026-12-02 — tool_search ranks by meaning, not by word lists in other languages
 
 *Replaces the word list of [D-299](#d-299).*
 

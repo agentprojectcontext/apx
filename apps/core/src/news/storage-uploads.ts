@@ -1,6 +1,6 @@
 import type { NewsEntry } from "./entries.ts";
 
-// Received files nothing uses, offered in Settings › Storage and aged out daily (DECISIONS.md#d-305): told only where
+// Received files nothing uses, offered in Settings › Storage and aged out daily (DECISIONS.md#d-306): told only where
 // chat files older than 90 days are kept.
 export const STORAGE_UPLOADS_NEWS: NewsEntry = {
   id: "storage-uploads",

@@ -22,7 +22,7 @@ const GLOBAL_SHARED_WORDS = 2;
 /**
  * Closes the notes on a turn where the owner is speaking: a note that disagrees with them is said and asked about, never
  * obeyed in silence. It rides with the notes because Codex and ACP agents get no APX system prompt
- * (DECISIONS.md#d-304).
+ * (DECISIONS.md#d-305).
  */
 export const CONFLICT_NOTE =
   'If a note here says otherwise than the owner asks now: do as asked if allowed, name that note in one line and ask if it is just this time or always. Only their own "always" changes it: rewrite it with remember and its id; a note by the owner they edit themselves.';

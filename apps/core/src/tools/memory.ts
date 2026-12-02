@@ -85,7 +85,7 @@ const RELATED_CHARS = 900;
 
 /**
  * The notes closest to what was just saved, so the agent merges them or drops the one it contradicts instead of piling
- * up notes that disagree (DECISIONS.md#d-304). Not with outside content in the turn: it decides no note.
+ * up notes that disagree (DECISIONS.md#d-305). Not with outside content in the turn: it decides no note.
  */
 async function relatedNotes(ctx: ToolContext, text: string, saved: string): Promise<string | undefined> {
   if (ctx.untrusted()) return undefined;
