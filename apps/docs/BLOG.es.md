@@ -23,6 +23,12 @@ sources:
 
 Traducí título, descripción y cuerpo; usá `lang: en` en el archivo inglés. El campo opcional `updated` no puede ser anterior a `published`. Cambiá ambos archivos a `draft: false` solo después de la aprobación editorial. El detalle muestra Markdown y fuentes enlazadas. Canonical, alternativas de idioma, metadatos de artículo y sitemap usan `DOCS_SITE` y `DOCS_BASE`.
 
+## Fuente para avisos de artículos nuevos
+
+`GET /blog/feed.json` (bajo `DOCS_BASE`, sin barra final) devuelve un JSON compacto con `version: 1` y `articles`. Cada elemento trae `id` (el slug compartido), `title` (en inglés), `published` (fecha de publicación inglesa, `YYYY-MM-DD`) y `urls.en` / `urls.es` (enlaces canónicos absolutos). Lista hasta 20 pares bilingües publicados, del más reciente al más antiguo, con desempate por slug ascendente. El build rechaza respuestas de más de 12 KiB sin comprimir. Los borradores se omiten y un par público incompleto hace fallar el build, igual que en las páginas de artículos.
+
+Es una ventana de artículos recientes, no un archivo ni una cola de entrega. Consultala regularmente, deduplicá de forma persistente por `id` en vez de fecha o posición, y cargá los IDs ya anunciados u omitidos a propósito antes de activar los avisos. Las ediciones conservan el ID; no cambies slugs publicados. La fuente no envía avisos por sí sola.
+
 ## Imágenes y layout compartido
 
 Todos los listados y artículos usan `src/components/blog/BlogPage.astro` y `blog.css`. Un rediseño ahí se aplica a todas las páginas, sin editar cada Markdown. El sitio utiliza CSS Astro compartido; no agregamos Tailwind ni otro stack de estilos.
