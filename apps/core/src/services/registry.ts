@@ -9,6 +9,7 @@ import type { MediaRecord } from "../domain/media.ts";
 import type { Store } from "../domain/store.ts";
 import { errorMessage } from "../errors.ts";
 import type { Log } from "../log.ts";
+import { createLogGate } from "../log-gate.ts";
 import { serviceSecret } from "../secret-names.ts";
 import type { Secrets } from "../secrets.ts";
 import { toOggOpus, toPcm16k, toPcm24k, toWav16k, wav16k } from "./audio.ts";
@@ -47,8 +48,10 @@ const PROBES: Record<ServiceKind, Record<string, string>> = {
   transcription: TRANSCRIBE_PROBE,
 };
 
-/** How long a check (or a failure) is trusted before asking the service again. */
+/** How long a check is trusted before asking the service again. */
 const STATUS_TTL_MS = 30_000;
+/** After a failure a service is left alone this long, growing with each failure in a row, up to the cap. */
+const FAILURE_BACKOFF_MS = [30_000, 2 * 60_000, 8 * 60_000, 30 * 60_000];
 
 const EXT: Record<string, string> = {
   "image/png": "png",
@@ -77,6 +80,8 @@ export function createServices(deps: {
   log: Log;
   fetch?: typeof fetch;
   whisperCpp?: WhisperCpp;
+  /** The clock of status checks, failure backoff and repeated-failure logging (tests drive it). */
+  now?: () => number;
   /** The owner's Codex drawing on their ChatGPT plan, when this core can run it. */
   codexImages?: CodexImages;
   /** APX's own voice on this machine (dialect "apx-voice"). */
@@ -92,7 +97,9 @@ export function createServices(deps: {
   const toPcm = deps.toPcm ?? (async (audio: Buffer) => toPcm16k(audio, await ffmpeg.path()));
   const whisperCpp =
     deps.whisperCpp ?? createWhisperCpp({ log, toWav: async (audio) => toWav16k(audio, await ffmpeg.path()) });
-  const status = new Map<string, { ok: boolean; at: number }>();
+  const now = deps.now ?? Date.now;
+  const status = new Map<string, { ok: boolean; at: number; fails?: number }>();
+  const failedGate = createLogGate(60_000, now);
   const keyName = serviceSecret;
   const keyOf = (s: ServiceConfig) => (s.needs_key ? secrets.resolve(`secret://${keyName(s.id)}`) : undefined);
 
@@ -153,9 +160,13 @@ export function createServices(deps: {
       ? native(s).transcribe(await toPcm(a.bytes), s.language, signal, draft)
       : transcribe(s, a, keyOf(s), signal, f, whisperCpp);
 
+  /** How long a failed service is skipped: longer for each failure in a row. */
+  const backoffOf = (st: { fails?: number }) =>
+    FAILURE_BACKOFF_MS[Math.min((st.fails ?? 1) - 1, FAILURE_BACKOFF_MS.length - 1)] ?? STATUS_TTL_MS;
+
   async function check(s: ServiceConfig): Promise<boolean> {
     const cached = status.get(s.id);
-    if (cached && Date.now() - cached.at < STATUS_TTL_MS) return cached.ok;
+    if (cached && now() - cached.at < STATUS_TTL_MS) return cached.ok;
     const path = PROBES[s.kind][s.dialect] ?? "/";
     // APX's own whisper.cpp is not started just to be checked; Codex is there when it is signed in.
     const ok =
@@ -166,7 +177,7 @@ export function createServices(deps: {
           : s.dialect === "codex-images"
             ? Boolean(await deps.codexImages?.available())
             : (await reach(s, path, keyOf(s), f, PROBE_TIMEOUT_MS)).ok;
-    status.set(s.id, { ok, at: Date.now() });
+    status.set(s.id, ok ? { ok, at: now() } : { ok, at: now(), fails: (cached?.fails ?? 0) + 1 });
     return ok;
   }
 
@@ -220,19 +231,26 @@ export function createServices(deps: {
     for (const s of list) {
       signal?.throwIfAborted();
       const cached = status.get(s.id);
-      if (list.length > 1 && cached && !cached.ok && Date.now() - cached.at < STATUS_TTL_MS) {
+      // Another one to try, or work that runs by itself (recall), is not made to wait out the full timeout again.
+      const skippable = list.length > 1 || s.kind === "embedding";
+      if (skippable && cached && !cached.ok && now() - cached.at < backoffOf(cached)) {
         skipped.push(`${s.label}: not reachable`);
         continue;
       }
       try {
         const out = await work(s);
-        status.set(s.id, { ok: true, at: Date.now() });
+        status.set(s.id, { ok: true, at: now() });
         return { out, service: s, skipped };
       } catch (err) {
         signal?.throwIfAborted();
         const msg = errorMessage(err);
-        status.set(s.id, { ok: false, at: Date.now() });
-        log.warn({ service: s.id, err: msg.slice(0, 200) }, "media service failed, trying the next one");
+        status.set(s.id, { ok: false, at: now(), fails: (cached?.ok === false ? (cached.fails ?? 1) : 0) + 1 });
+        const said = failedGate(`${s.id}:${msg.slice(0, 80)}`);
+        if (said.log)
+          log.warn(
+            { service: s.id, err: msg.slice(0, 200), ...(said.held ? { repeated: said.held } : {}) },
+            "media service failed, trying the next one",
+          );
         skipped.push(msg.slice(0, 200));
       }
     }
@@ -415,7 +433,7 @@ export function createServices(deps: {
                 ? { ok: true }
                 : { ok: false, problem: "other" as const, detail: "Codex is not installed or not signed in here" }
               : await reach(cfg, PROBES[s.kind][s.dialect] ?? "/", apiKey ?? (saved ? keyOf(cfg) : undefined), f);
-      if (saved) status.set(saved.id, { ok: r.ok, at: Date.now() });
+      if (saved) status.set(saved.id, { ok: r.ok, at: now(), ...(r.ok ? {} : { fails: 1 }) });
       return r;
     },
     /**

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
-import { removeDir, waitFor } from "../testkit/platform.ts";
+import { removeDir, tempDir, waitFor } from "../testkit/platform.ts";
 import { fakeWhatsApp } from "./fake-whatsapp.test-support.ts";
 import type { AdapterIO } from "./types.ts";
 import { whatsappAdapter } from "./whatsapp.ts";
@@ -222,4 +222,31 @@ test("removing a stopped WhatsApp channel survives core restart without reusing 
     await env.core.close();
     await removeDir(home);
   }
+});
+
+test("a connection that keeps dropping is logged once a minute, with how many drops were held back", async () => {
+  const temp = tempDir("apx-wa-drops-");
+  const dir = temp.path;
+  const fake = fakeWhatsApp();
+  let at = Date.parse("2026-12-02T10:00:00Z");
+  const warnings: Array<Record<string, unknown>> = [];
+  const log = {
+    info() {},
+    error() {},
+    warn: (f: Record<string, unknown>, msg: string) => void (msg === "whatsapp connection closed" && warnings.push(f)),
+  };
+  const adapter = whatsappAdapter({ dir, lib: async () => fake.lib, log, now: () => at });
+  const codes: string[] = [];
+  await adapter.start(io(codes));
+  await waitFor(() => codes.length === 1, "a code");
+  fake.scan();
+  await waitFor(() => fake.sockets === 2, "linked and connected again");
+  for (let i = 0; i < 5; i++) fake.drop();
+  assert.equal(warnings.length, 1, "five identical drops in a minute are one line");
+  at += 61_000;
+  fake.drop();
+  assert.equal(warnings.length, 2);
+  assert.equal(warnings[1]?.repeated, 4);
+  await adapter.stop();
+  await temp.remove();
 });

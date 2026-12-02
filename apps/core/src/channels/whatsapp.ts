@@ -9,6 +9,7 @@ import type { Inbound, Presentation } from "../domain/channels.ts";
 import type { RunTimers } from "../engine/engine.ts";
 import { errorMessage } from "../errors.ts";
 import type { Log } from "../log.ts";
+import { createLogGate } from "../log-gate.ts";
 import { countryOf, whatsappDigits } from "./phone.ts";
 import { chunks } from "./telegram-format.ts";
 import {
@@ -178,8 +179,11 @@ export function whatsappAdapter(opts: {
   resendWaitMs?: number;
   /** The clock of the id lookups' deadline (tests drive it). */
   timers?: RunTimers;
+  /** The wall clock of the log gate for repeated warnings (tests drive it). */
+  now?: () => number;
 }): ChannelAdapter {
   const { dir, log } = opts;
+  const closedGate = createLogGate(60_000, opts.now);
   const timers = opts.timers ?? wallTimers;
   let lib: WaLib | undefined;
   let sock: WaSocket | undefined;
@@ -331,7 +335,13 @@ export function whatsappAdapter(opts: {
       void saving.then(connect, connect);
       return;
     }
-    log?.warn({ code, why: why.slice(0, 200) }, "whatsapp connection closed");
+    // A connection that keeps dropping says so once a minute, with how many drops it held back.
+    const said = closedGate(`${code ?? ""}:${why.slice(0, 80)}`);
+    if (said.log)
+      log?.warn(
+        { code, why: why.slice(0, 200), ...(said.held ? { repeated: said.held } : {}) },
+        "whatsapp connection closed",
+      );
     // Nobody scanned yet: a fresh round of codes, a few times, then wait for the owner.
     if (!hasCreds() && code === lib.DisconnectReason.timedOut && ++qrRounds < QR_ROUNDS) {
       void connect();
