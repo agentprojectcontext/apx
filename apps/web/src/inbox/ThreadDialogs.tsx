@@ -130,7 +130,11 @@ function DeleteDialog({ thread }: { thread: Thread }) {
         </>
       }
     >
-      {running ? <span role="alert">{t("thread.delete.running")}</span> : t("thread.delete.what", { title: thread.title })}
+      {running ? (
+        <span role="alert">{t("thread.delete.running")}</span>
+      ) : (
+        t("thread.delete.what", { title: thread.title })
+      )}
     </Dialog>
   );
 }
