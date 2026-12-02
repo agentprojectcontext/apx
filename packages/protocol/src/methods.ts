@@ -178,7 +178,7 @@ export function isMethodName(name: string): name is MethodName {
 
 /** The methods an outside app may call, by scope; anything else is refused to it. */
 export const SCOPE_METHODS: Record<"chat" | "browser", readonly MethodName[]> = {
-  chat: ["agents.list", "threads.create", "threads.get", "threads.send"],
+  chat: ["agents.list", "threads.create", "threads.get", "threads.part", "threads.send"],
   browser: (Object.keys(browserMethods) as MethodName[]).filter(
     // Signing in with the owner's stored secrets is for APX's own agents only (DECISIONS.md#d-193).
     (m) => methodAccess(m) !== "human" && m !== "browser.approval_context" && m !== "browser.sign_in",

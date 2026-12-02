@@ -137,13 +137,11 @@ export function messagesRepo({ one, all, run }: Sql, bus: Bus) {
         limit,
       );
     },
-    list(threadId: string, limit = 200): Message[] {
-      const newest = qb
-        .selectFrom("messages")
-        .selectAll()
-        .where("thread_id", "=", threadId)
-        .orderBy("seq", "desc")
-        .limit(limit);
+    /** The newest `limit` messages, oldest first; with `before`, only those under that seq. */
+    list(threadId: string, limit = 200, before?: number): Message[] {
+      let newest = qb.selectFrom("messages").selectAll().where("thread_id", "=", threadId);
+      if (before !== undefined) newest = newest.where("seq", "<", before);
+      newest = newest.orderBy("seq", "desc").limit(limit);
       return all(qb.selectFrom(newest.as("m")).selectAll().orderBy("seq")).map(toMessage);
     },
     /** Whether any message of these chats holds `text` as is (a file id in a link or an attachment). */

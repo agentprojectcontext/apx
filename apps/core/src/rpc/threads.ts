@@ -9,6 +9,7 @@ import { engineOf } from "../domain/refs.ts";
 import { type Attachment, ownerOrigin, publicRun, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { previewOf } from "../domain/threads.ts";
+import { trimMessage } from "../domain/trim-parts.ts";
 import type { Aside } from "../engine/aside.ts";
 import { agentTripped, tree, tripped } from "../engine/breaker.ts";
 import type { Admit, Engine } from "../engine/engine.ts";
@@ -138,6 +139,23 @@ export function threadHandlers(
   function ownClientThread(threadId: string, ctx: CallContext): void {
     if (ctx.client && store.threads.context(threadId).client !== ctx.client.id)
       throw unauthorized(`${ctx.client.name} can only use the chats it started`);
+  }
+
+  /** A chat this caller may read; else not found, whether it exists or not. */
+  function readable(threadId: string, ctx: CallContext): Thread {
+    const t = store.threads.get(threadId);
+    if (!t) throw notFound(`thread ${threadId}`);
+    ownClientThread(threadId, ctx);
+    if (ctx.agent) {
+      const agent = store.agents.get(ctx.agent.id);
+      if (!agent || !chatReader(ctx)(agent, t)) throw notFound(`thread ${threadId}`);
+    } else if (
+      ctx.actor !== "human" &&
+      t.project_id &&
+      store.projectProtection.list().some((p) => p.project === t.project_id)
+    )
+      throw notFound(`thread ${threadId}`);
+    return t;
   }
 
   /** Words into a thread: the message, the preview, then the running turn (steer) or a new run. */
@@ -342,20 +360,31 @@ export function threadHandlers(
         ...(asked.length ? { asked: asked.map((c) => c.id) } : {}),
       };
     },
-    "threads.get": ({ thread }, ctx) => {
-      const t = store.threads.get(thread);
-      if (!t) throw notFound(`thread ${thread}`);
-      ownClientThread(thread, ctx);
-      if (ctx.agent) {
-        const agent = store.agents.get(ctx.agent.id);
-        if (!agent || !chatReader(ctx)(agent, t)) throw notFound(`thread ${thread}`);
-      } else if (
-        ctx.actor !== "human" &&
-        t.project_id &&
-        store.projectProtection.list().some((p) => p.project === t.project_id)
-      )
-        throw notFound(`thread ${thread}`);
-      return { thread: t, messages: store.messages.list(thread), runs: store.runs.list(thread).map(publicRun) };
+    "threads.get": ({ thread, limit, before, trim }, ctx) => {
+      const t = readable(thread, ctx);
+      const page = store.messages.list(thread, limit + 1, before);
+      const more = page.length > limit;
+      const messages = more ? page.slice(1) : page;
+      // An older page brings the runs its messages came from; the first, the chat's latest ones.
+      const runs =
+        before === undefined
+          ? store.runs.list(thread)
+          : [...new Set(messages.flatMap((m) => m.run_id ?? []))].flatMap((id) => {
+              const run = store.runs.get(id);
+              return run?.thread_id === thread ? [run] : [];
+            });
+      return {
+        thread: t,
+        messages: trim ? messages.map(trimMessage) : messages,
+        runs: runs.map(publicRun),
+        more,
+      };
+    },
+    "threads.part": ({ thread, message, index }, ctx) => {
+      readable(thread, ctx);
+      const part = store.messages.get(message);
+      if (part?.thread_id !== thread || !part.parts[index]) throw notFound(`part ${index} of message ${message}`);
+      return { part: part.parts[index] };
     },
     "threads.create": (params, ctx) => createThread(store, params, ctx),
     "threads.group": ({ agent_ids, title }) => {

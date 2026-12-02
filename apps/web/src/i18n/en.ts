@@ -676,6 +676,7 @@ export const en = {
   "chat.with": "Chat with {name}",
   "chat.startHint": "Write below to get started.",
   "chat.toBottom": "Go to the latest message",
+  "chat.older": "Show earlier messages",
   "chat.fromWidget": "From the widget",
   "chat.theAgent": "The agent",
   "chat.agentWorking": "{name} is working…",

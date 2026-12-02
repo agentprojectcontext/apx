@@ -108,6 +108,8 @@ const KnownPart = z.discriminatedUnion("type", [
       title: () => z.string(),
       status: () => z.enum(["running", "ok", "error"]),
       detail: () => z.string().optional(),
+      /** The whole `detail`'s length when this copy holds only its start (threads.get with `trim`). */
+      detail_size: () => z.number().int().nonnegative().optional(),
       /** How long it took, once it ended. */
       ms: () => z.number().int().nonnegative().optional(),
       /** In Auto, what was decided about what it deletes (DECISIONS.md#d-281). */

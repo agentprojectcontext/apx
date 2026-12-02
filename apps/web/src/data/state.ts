@@ -42,6 +42,8 @@ export type DataState = {
   /** IDs moving from the composer queue to the transcript, with their optimistic sequence. */
   dispatching: Record<string, number>;
   threadLoad: Record<string, LoadState>;
+  /** Threads with older messages than the ones in memory ("more"), or reading them now; absent when all are here. */
+  older: Record<string, "more" | "loading">;
   runs: Record<string, Run>;
   surfaces: Record<string, SurfaceSummary>;
   /** Full surface documents (html), fetched on demand; without their state, which changes apart. */
@@ -79,6 +81,7 @@ export const data = createStore<DataState>({
   messages: {},
   dispatching: {},
   threadLoad: {},
+  older: {},
   runs: {},
   surfaces: {},
   surfaceDocs: {},

@@ -26,7 +26,7 @@ import { blobOf, isWorking, routineName, threadAgent } from "../data/identity.ts
 import { useData, useShownAgents } from "../data/state.ts";
 import { projectDispatches } from "../data/waiting.ts";
 import { isKey, type MessageKey, useLanguage, useT } from "../i18n/index.ts";
-import { AgentEvent, EmailCard, GroupPart, MediaGroup, NoticePart, TaskDescription } from "../lazy.ts";
+import { AgentEvent, EmailCard, GroupPart, MediaGroup, NoticePart, OlderMessages, TaskDescription } from "../lazy.ts";
 import { nav, useNav } from "../shell/nav.ts";
 import { AgentTurn } from "./AgentTurn.tsx";
 
@@ -82,6 +82,12 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
   );
   const mailChannels = useMemo(() => new Set(mailIds.split(" ")), [mailIds]);
   const scroll = useRef<StickyScrollHandle>(null);
+  const scroller = useCallback(() => scroll.current?.content()?.parentElement, []);
+  // Earlier messages wait in the core: the first one here is not the chat's first.
+  const older = useData((s) => s.older[thread.id]);
+  // Mounted from the first earlier page on, so it can put the view back when the last one goes in front.
+  const paged = useRef<string>(undefined);
+  if (older) paged.current = thread.id;
   const room = useMemo(() => isRoom(thread, messages), [thread, messages]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: day labels are re-made when the language changes
@@ -154,13 +160,18 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
             {t("chat.startHint")}
           </EmptyState>
         )}
+        {paged.current === thread.id && (
+          <Suspense fallback={null}>
+            <OlderMessages thread={thread.id} state={older} rows={rows} scroller={scroller} />
+          </Suspense>
+        )}
         {rows.map(({ key, day, msg }, i) => (
           <TranscriptRow
             key={key}
             thread={thread}
             msg={msg}
             day={day}
-            first={i === 0}
+            first={i === 0 && !older}
             comments={comments}
             room={room}
             showTools={showTools}

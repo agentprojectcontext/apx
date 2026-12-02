@@ -12,6 +12,7 @@ import {
   Message,
   ModelRef,
   Organization,
+  Part,
   PendingInput,
   Project,
   ProjectKind,
@@ -346,6 +347,16 @@ export const appWorkspaceMethods = {
       z
         .object({
           thread: Id,
+          /** The newest this many messages (of those before `before`). */
+          limit: z.number().int().min(1).max(200).default(200),
+          /** Only messages older than this seq: the oldest one a reader already has, to page back. */
+          before: z.number().optional(),
+          /**
+           * Cut what a transcript shows folded: a tool call's `detail` to a preview (with `detail_size`), a change's
+           * diffs left out (files.diff reads one); with `limit`, only the runs of the messages sent and the latest.
+           * `threads.part` reads one part whole.
+           */
+          trim: z.boolean().default(false),
         })
         .strict(),
     result: () =>
@@ -353,7 +364,22 @@ export const appWorkspaceMethods = {
         thread: Thread,
         messages: z.array(Message),
         runs: z.array(Run),
+        /** Older messages than the ones sent exist: ask again with `before` set to the first one's seq. */
+        more: z.boolean().optional(),
       }),
+    effect: false,
+  }),
+  "threads.part": deferMethod({
+    params: () =>
+      z
+        .object({
+          thread: Id,
+          message: Id,
+          /** The part's place in the message's parts. */
+          index: z.number().int().min(0),
+        })
+        .strict(),
+    result: () => z.object({ part: Part }),
     effect: false,
   }),
   "threads.create": deferMethod({
