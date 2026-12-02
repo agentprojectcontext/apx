@@ -180,6 +180,13 @@ export function fakeWhatsApp(owner = OWNER_PN) {
     closeOnNextSend() {
       closeNext = true;
     },
+    /** The connection drops for no reason that needs the owner. */
+    drop() {
+      sock?.emit("connection.update", {
+        connection: "close",
+        lastDisconnect: { error: { message: "Connection Closed", output: { statusCode: REASON.connectionClosed } } },
+      });
+    },
     /** The QR expires with nobody scanning it. */
     expire() {
       sock?.emit("connection.update", {

@@ -50,6 +50,7 @@ import { calendarReminders } from "./engine/calendar-reminders.ts";
 import { createCalls } from "./engine/calls.ts";
 import { contextualServices } from "./engine/contextual-services.ts";
 import type { DiscoveryWeb } from "./engine/discovery-research.ts";
+import { createDiskUpkeep } from "./engine/disk-upkeep.ts";
 import { createEngine, type RunTimers } from "./engine/engine.ts";
 import { createGroups } from "./engine/group.ts";
 import type { InputWaits } from "./engine/inputs.ts";
@@ -279,6 +280,8 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   const store = createStore(db, bus);
   // What the chats' history keeps is trimmed on the office clock and by `apx doctor --fix` (storage.compact).
   const retention = createRetention({ store, db });
+  // Old command output and compaction copies are removed on the office clock.
+  const diskUpkeep = createDiskUpkeep({ home: config.home, log, changed: () => storage.changed() });
   // The chats' temp folders are emptied on the office clock, and a deleted chat's at once.
   const scratch = createScratchSweep({ root: scratchRoot(config.home), state: storeScratchState(store), log });
   bus.on((e) => {
@@ -899,6 +902,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       car.check,
       storage.check,
       retention.check,
+      diskUpkeep.check,
       scratch.check,
       localApps.check,
       calendarReminders({
