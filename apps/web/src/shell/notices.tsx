@@ -8,7 +8,7 @@ import { usePrefs } from "../data/prefs.ts";
 import { useSetup } from "../data/setup.ts";
 import { freeText, useDiskStatus } from "../data/storage.ts";
 import { PRIVACY_URL, setUsage, useTelemetry } from "../data/telemetry.ts";
-import { newerOf, openUpdate, restartApp, useUpdates } from "../data/updates.ts";
+import { newerOf, openUpdate, restartApp, showCoreHelp, useUpdates } from "../data/updates.ts";
 import { useV1Running } from "../data/v1Running.ts";
 import { type T, useT } from "../i18n/index.ts";
 import {
@@ -50,9 +50,9 @@ export type Notice = {
 };
 
 /**
- * Every notice that applies now, most pressing first: a second APX running, a full disk, a newer APX, the desktop
- * app, the telemetry question, the Discord and a star on GitHub. Each is said once per device (the update once per
- * version), never as a modal.
+ * Every notice that applies now, most pressing first: a second APX running, a full disk, a core older than this app, a
+ * newer panel to reload, a newer APX, the desktop app, the telemetry question, the Discord and a star on GitHub. Each
+ * is said once per device (the update once per version), never as a modal.
  */
 export function useNotices(): Notice[] {
   const t = useT();
@@ -60,8 +60,11 @@ export function useNotices(): Notice[] {
   const status = useUpdates((s) => s.status);
   const app = useUpdates((s) => s.app);
   const newer = newerOf(status, app);
-  // A checkout behind main has no version to name: the top bar's pill says it.
-  const update = newer?.version && closed.update !== newer.version ? newer : undefined;
+  // A checkout behind main has no version to name: how many changes it lacks stands in for one.
+  const behind = newer && !newer.version ? (status?.behind ?? 0) : 0;
+  const update = newer && closed.update !== (newer.version ?? `+${behind}`) ? newer : undefined;
+  const panelStale = useUpdates((s) => s.panelStale);
+  const coreBehind = useUpdates((s) => s.coreBehind);
   const v1 = useV1Running();
   // An install from before telemetry: asked once here; a fresh one answered in the setup.
   const ask = useTelemetry((s) => s.state?.enabled === true && s.state.usage === null);
@@ -97,6 +100,43 @@ export function useNotices(): Notice[] {
       keep: true,
       onAction: () => go.config("storage"),
       onClose: () => closeCard({ disk: true }),
+    });
+  // The core runs an older release than this app: some screens may fail until they match.
+  if (coreBehind && !closed.core)
+    notices.push({
+      id: "core-behind",
+      tone: "warning",
+      icon: (size) => <Icons.TriangleAlert size={size} />,
+      title: t("update.coreBehindTitle"),
+      description: t("update.cardCoreDesc"),
+      action: t("update.cardCoreCta"),
+      keep: true,
+      onAction: () => showCoreHelp(true),
+      onClose: () => closeCard({ core: true }),
+    });
+  if (panelStale && !closed.panel)
+    notices.push({
+      id: "panel",
+      tone: "brand",
+      icon: (size) => <Icons.RefreshCw size={size} />,
+      title: t("update.cardPanel"),
+      description: t("update.cardPanelDesc"),
+      action: t("update.cardPanelCta"),
+      keep: true,
+      onAction: () => window.location.reload(),
+      onClose: () => closeCard({ panel: true }),
+    });
+  if (update && !update.version)
+    notices.push({
+      id: "update",
+      tone: "brand",
+      icon: (size) => <Icons.ArrowDown size={size} />,
+      title: t("update.cardBehind"),
+      description: behind === 1 ? t("update.cardBehindDescOne") : t("update.cardBehindDesc", { n: behind }),
+      action: t("update.cardCta"),
+      keep: true,
+      onAction: () => openUpdate(update.target),
+      onClose: () => closeCard({ update: `+${behind}` }),
     });
   if (update?.version) {
     const version = update.version;

@@ -20,7 +20,9 @@ type State = {
   panelStale: boolean;
   /** The release the core still runs when this panel is a newer one: started before an update, it needs a restart. */
   coreBehind: string | undefined;
-  /** The dialog is open (from the top bar's pill or the corner card). */
+  /** How to bring that core up to the app's release, opened from its card. */
+  coreHelp: boolean;
+  /** The dialog is open (from the corner card or the app menu). */
   open: boolean;
   /**
    * ready: the desktop app downloaded the newer one, which goes in when it restarts (now or later). stalled: it was
@@ -35,6 +37,7 @@ const store = createStore<State>({
   target: "core",
   panelStale: false,
   coreBehind: undefined,
+  coreHelp: false,
   open: false,
   phase: "idle",
   log: "",
@@ -91,7 +94,7 @@ async function loadApp(check: boolean): Promise<void> {
   const app = await window.apxDesktop?.updateStatus?.(check).catch(() => undefined);
   if (app) store.set({ app });
 }
-// Started from the app menu, or found by the app's own check: the pill and the card follow it.
+// Started from the app menu, or found by the app's own check: the card follows it.
 window.apxDesktop?.onUpdateStatus?.((app) => store.set({ app }));
 
 export async function loadUpdates(check = false): Promise<void> {
@@ -169,5 +172,7 @@ export const updatedByApp = (status: Status | undefined, target: State["target"]
 /** Opens the dialog on what is newer; a desktop app that already has it downloaded only asks when to restart. */
 export const openUpdate = (target: State["target"]) =>
   store.set((s) => ({ target, open: true, phase: target === "app" && s.app?.ready ? "ready" : "idle", log: "" }));
+
+export const showCoreHelp = (coreHelp: boolean) => store.set({ coreHelp });
 
 export const closeUpdate = () => store.set({ open: false, phase: "idle", log: "" });

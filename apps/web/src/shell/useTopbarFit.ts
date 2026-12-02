@@ -82,8 +82,13 @@ export function useTopbarFit() {
       frame = requestAnimationFrame(fit);
     };
     const sizes = new ResizeObserver(schedule);
-    sizes.observe(row);
-    if (row.parentElement) sizes.observe(row.parentElement);
+    // The row is as wide as its controls: room that comes back (window controls gone, a narrower left side) shows in
+    // its border or on the left, not in its content.
+    sizes.observe(row, { box: "border-box" });
+    const bar = row.parentElement;
+    if (bar) sizes.observe(bar);
+    const left = bar?.querySelector(".topbar__left");
+    if (left) sizes.observe(left);
     window.addEventListener("resize", schedule);
     for (const child of row.children) sizes.observe(child);
     const content = new MutationObserver(schedule);

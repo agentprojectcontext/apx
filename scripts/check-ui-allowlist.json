@@ -349,10 +349,6 @@
       "count": 1,
       "reason": "the palette's borderless search line"
     },
-    "apps/web/src/shell/CoreBehind.tsx": {
-      "count": 1,
-      "reason": "custom-styled row, chip, tab or card control; moving it to Button/IconButton changes its look, so it needs a reviewed screenshot (rule 32)"
-    },
     "apps/web/src/shell/EngineUsageSummary.tsx": {
       "count": 1,
       "reason": "custom-styled row, chip, tab or card control; moving it to Button/IconButton changes its look, so it needs a reviewed screenshot (rule 32)"
@@ -390,7 +386,7 @@
       "reason": "custom-styled row, chip, tab or card control; moving it to Button/IconButton changes its look, so it needs a reviewed screenshot (rule 32)"
     },
     "apps/web/src/shell/UpdatePill.tsx": {
-      "count": 3,
+      "count": 1,
       "reason": "custom-styled row, chip, tab or card control; moving it to Button/IconButton changes its look, so it needs a reviewed screenshot (rule 32)"
     },
     "apps/web/src/shell/UsagePanels.tsx": {

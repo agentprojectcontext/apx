@@ -1,8 +1,11 @@
-// A newer APX: the pill shows only when there is one, lists what changed and updates on the owner's word; a newer
+// A newer APX: its card shows only when there is one, lists what changed and updates on the owner's word; a newer
 // panel on disk asks to reload; a server install offers the newer release, and the desktop app its own. The core's
 // answers and the app's bridge are stood in for here (the sandbox touches neither git nor the release feed).
 import type { Page, Route } from "@playwright/test";
 import { expect, open, test } from "./kit.ts";
+
+/** The update's card: in the sidebar's corner, or the strip over the page with the full sidebar. */
+const card = (page: Page) => page.locator('[data-card="update"]');
 
 const answer = (page: Page, method: string, edit: (result: Record<string, unknown>) => unknown) =>
   page.route(`**/rpc/${method}`, async (route: Route) => {
@@ -16,17 +19,21 @@ test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
-test("no pill while APX is up to date", async ({ page }) => {
+test("no card while APX is up to date, and never a pill in the top bar", async ({ page }) => {
   await open(page);
-  await expect(page.getByRole("button", { name: /^Actualización/ })).toBeHidden();
-  await expect(page.getByRole("button", { name: /Recargar/ })).toBeHidden();
+  await expect(page.locator(".topbar")).toBeVisible();
+  await expect(card(page)).toBeHidden();
+  await expect(page.locator('[data-card="panel"]')).toBeHidden();
+  await expect(page.locator(".topbar .updatepill")).toHaveCount(0);
 });
 
 test("a newer APX: its changes, and Update now", async ({ page }) => {
   await answer(page, "system.updates", (r) => ({ ...r, source: "git", behind: 2, changes: ["feat: a", "fix: b"] }));
   await answer(page, "system.update", () => ({ ok: true, restart: false, log: "ok" }));
   await open(page);
-  await page.getByRole("button", { name: "Actualización · 2" }).click();
+  await expect(card(page).getByText("Hay cambios nuevos en APX")).toBeVisible();
+  await expect(card(page).getByText(/^2 cambios que este APX/)).toBeVisible();
+  await card(page).getByRole("button", { name: "Ver novedades" }).click();
   const dialog = page.getByRole("dialog", { name: "Hay una versión nueva de APX" });
   await expect(dialog.getByText("fix: b")).toBeVisible();
   await dialog.getByRole("button", { name: "Actualizar ahora" }).click();
@@ -36,7 +43,11 @@ test("a newer APX: its changes, and Update now", async ({ page }) => {
 test("a newer panel on disk asks to reload", async ({ page }) => {
   await answer(page, "system.health", (r) => ({ ...r, panel: "index-NEWER000.js" }));
   await open(page);
-  await expect(page.getByRole("button", { name: "Panel nuevo · Recargar" })).toBeVisible();
+  const panel = page.locator('[data-card="panel"]');
+  await expect(panel.getByText("Hay un panel nuevo")).toBeVisible();
+  const reloaded = page.waitForEvent("load");
+  await panel.getByRole("button", { name: "Recargar" }).click();
+  await reloaded;
 });
 
 test("the quick window, with no top bar, loads a newer panel itself when shown again", async ({ page }) => {
@@ -58,7 +69,8 @@ test("a daemon installed from a bundle offers the newer release by its version",
   }));
   await answer(page, "system.update", () => ({ ok: true, restart: false, log: "installed" }));
   await open(page);
-  await page.getByRole("button", { name: "APX 9.1.0 · Actualizar" }).click();
+  await expect(card(page).getByText("Salió APX 9.1.0")).toBeVisible();
+  await card(page).getByRole("button", { name: "Ver novedades" }).click();
   const dialog = page.getByRole("dialog", { name: "Hay una versión nueva de APX" });
   await expect(dialog.getByText("Salió APX 9.1.0. Qué trae:")).toBeVisible();
   await expect(dialog.getByText("feat: sidebar sections")).toBeVisible();
@@ -75,7 +87,8 @@ test("a browser on the desktop app's core says a newer APX is out, and to update
     changes: ["feat: sidebar sections"],
   }));
   await open(page);
-  await page.getByRole("button", { name: "APX 9.1.0 · Actualizar" }).click();
+  await expect(card(page).getByText("Salió APX 9.1.0")).toBeVisible();
+  await card(page).getByRole("button", { name: "Ver novedades" }).click();
   const dialog = page.getByRole("dialog", { name: "Hay una versión nueva de APX" });
   await expect(dialog.getByText(/Actualizalo desde la app de APX/)).toBeVisible();
   await expect(dialog.getByText("feat: sidebar sections")).toBeVisible();
@@ -96,7 +109,7 @@ test("inside the desktop app, its core's notice gives way to the app's own", asy
   await answer(page, "system.updates", (r) => ({ ...r, source: "app", behind: 1, latest: "9.1.0", changes: [] }));
   await open(page);
   await expect(page.locator(".topbar")).toBeVisible();
-  await expect(page.getByRole("button", { name: "APX 9.1.0 · Actualizar" })).toBeHidden();
+  await expect(card(page)).toBeHidden();
 });
 
 /** The desktop app's bridge, as its preload exposes it, with a newer app out. */
@@ -135,7 +148,8 @@ const count = (page: Page, key: "installs" | "restarts") =>
 test("the desktop app downloads its newer version, then asks to restart now", async ({ page }) => {
   await desktopWithUpdate(page, "auto");
   await open(page);
-  await page.getByRole("button", { name: "APX 9.1.0 · Actualizar" }).click();
+  await expect(card(page).getByText("Salió APX 9.1.0")).toBeVisible();
+  await card(page).getByRole("button", { name: "Ver novedades" }).click();
   const dialog = page.getByRole("dialog", { name: "Hay una versión nueva de APX" });
   await expect(dialog.getByText(/Salió APX 9\.1\.0 \(esta app es la 9\.0\.0\)/)).toBeVisible();
   await expect(dialog.getByText("feat: app updates")).toBeVisible();
@@ -148,18 +162,19 @@ test("the desktop app downloads its newer version, then asks to restart now", as
   expect(await count(page, "restarts")).toBe(1);
 });
 
-test("later: the dialog closes and the pill offers the restart", async ({ page }) => {
+test("later: the dialog closes and the card offers the restart", async ({ page }) => {
   await desktopWithUpdate(page, "auto");
   await open(page);
-  await page.getByRole("button", { name: "APX 9.1.0 · Actualizar" }).click();
+  await expect(card(page).getByText("Salió APX 9.1.0")).toBeVisible();
+  await card(page).getByRole("button", { name: "Ver novedades" }).click();
   const dialog = page.getByRole("dialog", { name: "Hay una versión nueva de APX" });
   await dialog.getByRole("button", { name: "Actualizar ahora" }).click();
   await dialog.getByRole("button", { name: "Más tarde" }).click();
   await expect(dialog).toBeHidden();
   await page.reload();
-  await page.getByRole("button", { name: "APX 9.1.0 · Reiniciar" }).click();
-  await expect(dialog.getByText("APX 9.1.0 ya está descargado y listo. Reiniciá APX para usarlo.")).toBeVisible();
-  await dialog.getByRole("button", { name: "Reiniciar ahora" }).click();
+  await expect(card(page).getByText("APX 9.1.0 está listo")).toBeVisible();
+  await card(page).getByRole("button", { name: "Reiniciar ahora" }).click();
+  await expect.poll(() => count(page, "restarts")).toBe(1);
   expect(await count(page, "installs")).toBe(1);
   expect(await count(page, "restarts")).toBe(1);
 });
@@ -169,7 +184,8 @@ test("on macOS without a place it can replace, the new app is downloaded and ope
 }) => {
   await desktopWithUpdate(page, "drag");
   await open(page);
-  await page.getByRole("button", { name: "APX 9.1.0 · Actualizar" }).click();
+  await expect(card(page).getByText("Salió APX 9.1.0")).toBeVisible();
+  await card(page).getByRole("button", { name: "Ver novedades" }).click();
   const dialog = page.getByRole("dialog", { name: "Hay una versión nueva de APX" });
   await expect(dialog.getByText(/se abre para que la arrastres a Aplicaciones/)).toBeVisible();
   await dialog.getByRole("button", { name: "Descargar" }).click();
