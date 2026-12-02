@@ -10,11 +10,11 @@ import { loadEngines } from "./engines.ts";
 import { DELEGATED_SHOWN, isDelegated, isWorking } from "./identity.ts";
 import { loadJobs } from "./jobs.ts";
 import { loadCatalog, loadModelsConfig } from "./models.ts";
-import { parseNewChat, takeNewChatModel } from "./newChat.ts";
+import { isNewChat, parseNewChat, takeNewChatModel } from "./newChat.ts";
 import { notify } from "./notices.ts";
 import { hasNoticesFor, loadNotifications } from "./notifications.ts";
 import { socketCall } from "./socketCall.ts";
-import { data, upsertMessage } from "./state.ts";
+import { data, keepUnchanged, sameThread, upsertMessage } from "./state.ts";
 import { openMarkReadDialog, trackThreadRead } from "./threadAdmin.ts";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -24,20 +24,14 @@ export async function bootstrap(): Promise<void> {
   const read = trackThreadRead();
   try {
     const before = data.get().threads;
-    const [agents, projects, threads, surfaces, computer] = await Promise.all([
+    // The shared computer's state comes on its own: the lists do not wait for it.
+    void loadComputers();
+    const [agents, projects, threads, surfaces] = await Promise.all([
       client.call("agents.list", {}),
       client.call("projects.list", { include_unregistered: true }),
       // Archived chats too: the Inbox keeps them apart, under Archived. And a few of each chat's delegated chats.
       client.call("threads.list", { include_archived: true, delegated: DELEGATED_SHOWN }),
       client.call("surfaces.list", {}),
-      client
-        .call("environments.status", {})
-        .then((status) => ({ chats: status.enabled ? (status.chats ?? []) : [], computers: computersOf(status) }))
-        .catch((error: unknown) => {
-          if (error instanceof ApxError && error.code === "unknown_method")
-            return { chats: [], computers: NO_COMPUTERS };
-          return { chats: data.get().vmThreads, computers: data.get().computers };
-        }),
     ]);
     const prev = data.get().threads;
     // Keep sub-threads opened in this session: threads.list leaves them out.
@@ -60,11 +54,9 @@ export async function bootstrap(): Promise<void> {
       former: Object.fromEntries((agents.former ?? []).map((a) => [a.id, a])),
       projects: projects.projects,
       base: projects.base,
-      threads: listed,
+      threads: keepUnchanged(prev, listed),
       delegated: threads.delegated ?? {},
       surfaces: Object.fromEntries(surfaces.surfaces.map((s) => [s.id, s])),
-      vmThreads: computer.chats,
-      computers: computer.computers,
       ready: true,
     });
     for (const id of opened) void loadProjectThreads(id);
@@ -76,6 +68,17 @@ export async function bootstrap(): Promise<void> {
   } finally {
     read.close();
   }
+}
+
+async function loadComputers(): Promise<void> {
+  const computer = await client
+    .call("environments.status", {})
+    .then((status) => ({ chats: status.enabled ? (status.chats ?? []) : [], computers: computersOf(status) }))
+    .catch((error: unknown) => {
+      if (error instanceof ApxError && error.code === "unknown_method") return { chats: [], computers: NO_COMPUTERS };
+      return { chats: data.get().vmThreads, computers: data.get().computers };
+    });
+  data.set({ vmThreads: computer.chats, computers: computer.computers });
 }
 
 /** Projects whose own chats were loaded: a new bootstrap (a reconnect) loads them again. */
@@ -143,29 +146,117 @@ function mergeTranscript(read: Message[], before: Message[], current: Message[])
 
 export async function loadThread(id: string): Promise<void> {
   const load = data.get().threadLoad[id];
-  if (load === "loading") return;
-  data.set((s) => ({ threadLoad: { ...s.threadLoad, [id]: s.messages[id] ? "ready" : "loading" } }));
+  if (load === "loading" || reading.has(id)) return;
+  reading.add(id);
+  stale.delete(id);
+  evicted.delete(id);
+  touch(id);
+  if (load !== "ready")
+    data.set((s) => ({ threadLoad: { ...s.threadLoad, [id]: s.messages[id] ? "ready" : "loading" } }));
   try {
     const before = data.get().messages[id] ?? [];
     const r = await client.call("threads.get", { thread: id });
     data.set((s) => {
       return {
-        threads: { ...s.threads, [id]: r.thread },
+        threads: sameThread(s.threads[id], r.thread) ? s.threads : { ...s.threads, [id]: r.thread },
         messages: { ...s.messages, [id]: mergeTranscript(r.messages, before, s.messages[id] ?? []) },
         runs: { ...s.runs, ...Object.fromEntries(r.runs.map((run) => [run.id, run])) },
         threadLoad: { ...s.threadLoad, [id]: "ready" },
       };
     });
+    forgetOldTranscripts();
   } catch (e) {
     data.set((s) => ({ threadLoad: { ...s.threadLoad, [id]: s.messages[id] ? "ready" : "error" } }));
     notify(t("error.openChat", { error: errText(e) }));
+  } finally {
+    reading.delete(id);
   }
 }
 
-/** Re-read every thread whose transcript is in memory (after a reconnect or a seq gap). */
+/** Transcripts kept in memory past the ones on screen; older ones are read again when opened. */
+const KEPT_TRANSCRIPTS = 12;
+/** Reads under way, also the silent ones of a transcript already shown. */
+const reading = new Set<string>();
+/** Transcripts on screen now, with how many views show each. */
+const shown = new Map<string, number>();
+/** Transcripts in memory that may have missed a change (a reconnect, a gap): read again when shown. */
+const stale = new Set<string>();
+/** Transcripts dropped to keep memory: nothing reads them again until they are shown. */
+const evicted = new Set<string>();
+/** Loaded transcripts, least recently used first. */
+const recent: string[] = [];
+
+function touch(id: string): void {
+  const at = recent.indexOf(id);
+  if (at >= 0) recent.splice(at, 1);
+  recent.push(id);
+}
+
+function forgetOldTranscripts(): void {
+  const s = data.get();
+  // Ids read but never held (a failed read) leave the order too.
+  const held = recent.filter((id) => s.messages[id] || reading.has(id));
+  recent.splice(0, recent.length, ...held);
+  let extra = held.length - KEPT_TRANSCRIPTS;
+  if (extra <= 0) return;
+  const drop: string[] = [];
+  for (const id of held) {
+    if (extra <= 0) break;
+    // On screen, being read, or holding the owner's unconfirmed words: kept.
+    if (shown.has(id) || reading.has(id) || s.messages[id]?.some((m) => m.id.startsWith("local_"))) continue;
+    drop.push(id);
+    extra--;
+  }
+  if (!drop.length) return;
+  data.set((cur) => {
+    const messages = { ...cur.messages };
+    const threadLoad = { ...cur.threadLoad };
+    for (const id of drop) {
+      delete messages[id];
+      delete threadLoad[id];
+    }
+    return { messages, threadLoad };
+  });
+  for (const id of drop) {
+    recent.splice(recent.indexOf(id), 1);
+    stale.delete(id);
+    evicted.add(id);
+  }
+}
+
+/** A transcript dropped from memory to keep it light: only opening it reads it again. */
+export function wasForgotten(id: string): boolean {
+  return evicted.has(id);
+}
+
+/** A view shows this transcript: kept in memory, and read again if it may have missed something. */
+export function showTranscript(id: string): () => void {
+  shown.set(id, (shown.get(id) ?? 0) + 1);
+  touch(id);
+  if (stale.has(id) && data.get().threadLoad[id] === "ready") void loadThread(id);
+  return () => {
+    const n = (shown.get(id) ?? 1) - 1;
+    if (n > 0) shown.set(id, n);
+    else shown.delete(id);
+  };
+}
+
+/** Start reading a chat before it opens (the owner pressed or rests on its row). */
+export function prefetchThread(id: string): void {
+  const s = data.get();
+  if (!s.ready || isNewChat(id)) return;
+  const load = s.threadLoad[id];
+  if (load == null || (load === "ready" && stale.has(id))) void loadThread(id);
+}
+
+/**
+ * After a reconnect, a seq gap or coming back to the window: re-read the transcripts on screen; the others in memory
+ * are read again when shown.
+ */
 export async function refetchLoaded(): Promise<void> {
   const ids = Object.keys(data.get().messages);
-  await Promise.all([...ids.map((id) => loadThread(id)), refetchDelegations()]);
+  for (const id of ids) if (!shown.has(id)) stale.add(id);
+  await Promise.all([...ids.filter((id) => shown.has(id)).map((id) => loadThread(id)), refetchDelegations()]);
 }
 
 /** APX's panel in Chrome loads the panel with ?quick=chrome: what the owner writes there browses in their Chrome. */

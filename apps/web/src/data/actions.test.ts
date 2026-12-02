@@ -65,11 +65,12 @@ function rpc(t: TestContext, replies: Record<string, unknown>) {
   const calls: [string, unknown][] = [];
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     const method = url.split("/").at(-1) ?? "";
-    calls.push([method, JSON.parse(String(init.body))]);
+    const params: unknown = JSON.parse(String(init.body));
+    calls.push([method, params]);
     assert.ok(Object.hasOwn(replies, method), `unexpected RPC ${method}`);
     const answer = replies[method];
     if (answer instanceof Error) throw answer;
-    return Response.json({ ok: true, result: typeof answer === "function" ? await answer() : answer });
+    return Response.json({ ok: true, result: typeof answer === "function" ? await answer(params) : answer });
   });
   return calls;
 }
@@ -241,12 +242,67 @@ test("failed transcript reads distinguish empty errors from cached transcripts, 
   await actions.loadThread("thr_1");
   assert.equal(data.get().threadLoad.thr_1, "ready");
   replies["threads.get"] = { thread: thread(), messages: [message("new", 2)], runs: [] };
+  const hide = actions.showTranscript("thr_1");
   await actions.refetchLoaded();
+  hide();
   assert.equal(calls.length, 3);
   assert.deepEqual(
     data.get().messages.thr_1?.map((m) => m.id),
     ["new"],
   );
+});
+
+test("coming back re-reads only the transcripts on screen; one in memory off screen is read again when shown", async (t) => {
+  let answered = Promise.withResolvers<void>();
+  const calls = rpc(t, {
+    "threads.get": () => {
+      answered.resolve();
+      return { thread: thread(), messages: [message("fresh", 3)], runs: [] };
+    },
+  });
+  data.set({
+    messages: { thr_1: [message("held", 1)], thr_2: [{ ...message("other", 1), thread_id: "thr_2" }] },
+    threadLoad: { thr_1: "ready", thr_2: "ready" },
+  });
+  const hide = actions.showTranscript("thr_1");
+  await actions.refetchLoaded();
+  assert.deepEqual(
+    calls.filter(([m]) => m === "threads.get").map(([, p]) => (p as { thread: string }).thread),
+    ["thr_1"],
+  );
+  hide();
+  answered = Promise.withResolvers<void>();
+  // A read reaches the core without waiting: it is counted as soon as the transcript shows.
+  const hideOther = actions.showTranscript("thr_2");
+  await answered.promise;
+  hideOther();
+  assert.deepEqual(
+    calls.filter(([m]) => m === "threads.get").map(([, p]) => (p as { thread: string }).thread),
+    ["thr_1", "thr_2"],
+  );
+  // Shown again with nothing missed: no new read.
+  actions.showTranscript("thr_2")();
+  assert.equal(calls.filter(([m]) => m === "threads.get").length, 2);
+});
+
+test("transcripts past the kept number are dropped least recently used first, never one on screen", async (t) => {
+  rpc(t, {
+    "threads.get": ({ thread: id }: { thread: string }) => ({
+      thread: thread(id),
+      messages: [{ ...message(`m_${id}`, 1), thread_id: id }],
+      runs: [],
+    }),
+  });
+  const ids = Array.from({ length: 16 }, (_, i) => `keep_${i}`);
+  const hide = actions.showTranscript(ids[0] as string);
+  for (const id of ids) await actions.loadThread(id);
+  hide();
+  const held = Object.keys(data.get().messages).filter((id) => id.startsWith("keep_"));
+  assert.equal(held.length, 12);
+  assert.ok(held.includes("keep_0"), "the transcript on screen stays");
+  assert.ok(!held.includes("keep_1") && held.includes("keep_15"), "the oldest unseen ones go first");
+  assert.equal(data.get().threadLoad.keep_1, undefined, "a dropped one is read again when opened");
+  assert.ok(actions.wasForgotten("keep_1"));
 });
 
 test("new chats preserve code policy, cache their transcript and reject malformed draft ids before calling core", async (t) => {
