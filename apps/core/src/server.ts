@@ -282,6 +282,13 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   const retention = createRetention({ store, db });
   // Old command output and compaction copies are removed on the office clock.
   const diskUpkeep = createDiskUpkeep({ home: config.home, log, changed: () => storage.changed() });
+  // The owner's cleanup by age, and once a day the same for received files nothing holds past 90 days.
+  const oldFiles = createOldFiles({
+    home: config.home,
+    store: store.mediaAging,
+    log,
+    changed: () => storage.changed(),
+  });
   // The chats' temp folders are emptied on the office clock, and a deleted chat's at once.
   const scratch = createScratchSweep({ root: scratchRoot(config.home), state: storeScratchState(store), log });
   bus.on((e) => {
@@ -904,6 +911,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       storage.check,
       retention.check,
       diskUpkeep.check,
+      oldFiles.check,
       scratch.check,
       localApps.check,
       calendarReminders({
@@ -1050,7 +1058,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       storage: {
         ...storage,
         items: storageItems,
-        old: createOldFiles({ home: config.home, store: store.mediaAging, changed: storage.changed }),
+        old: oldFiles,
         compact: async () => {
           const backups = path.join(config.home, "backups");
           fs.mkdirSync(backups, { recursive: true });

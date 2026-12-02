@@ -1,16 +1,22 @@
 // The owner's cleanup by age in Settings › Storage: files received or sent in chats and finished commands' output,
-// older than 30, 90 or 180 days. Counted on request (never on a timer), with the same bounded walk as storage.ts; a
-// file something still holds stays, and a removed file's message stays and says so. See DECISIONS.md#d-291
+// older than 30, 90 or 180 days, counted on request with the same bounded walk as storage.ts. A background check does
+// the same for received files past 90 days. A file something still holds stays, and a removed file's message stays and
+// says so. See DECISIONS.md#d-291 and DECISIONS.md#d-304
 import fs from "node:fs";
 import path from "node:path";
 import { OLD_AGES, type OldAge, type OldAgeUsage } from "@apx/protocol";
 import type { AgedMedia, MediaAgingRepo } from "./domain/media-aging.ts";
+import type { BackgroundCheck } from "./engine/background.ts";
+import type { Log } from "./log.ts";
 import { insideReal, isInside, samePath } from "./paths.ts";
 import { type WalkLimits, walk } from "./storage.ts";
 
 const DAY = 86_400_000;
 /** Where chat files live: what people sent, and APX's copies of files an agent sent. */
 const FILE_ROOTS = ["media/uploads", "media/sent"];
+/** What the background check ages out by itself: only what people sent, never APX's own copies. */
+const UPLOADS = ["media/uploads"];
+export const UPLOAD_AGEING = { days: 90, everyMs: 24 * 3600_000 };
 const JOB_LOG = /^(job_[0-9a-z]+)\.log$/i;
 const LIMITS: WalkLimits = { maxEntries: 400_000, deadlineMs: 30_000 };
 /** Rows or files handled between two turns of the event loop: the core keeps answering through a big sweep. */
@@ -29,6 +35,8 @@ export type OldFilesOptions = {
   limits?: WalkLimits;
   /** Space was freed: the measure starts again and the panel hears. */
   changed?: () => void;
+  /** Where the background check says what it freed. */
+  log?: Log;
 };
 
 type Candidate = AgedMedia & { held: boolean };
@@ -76,11 +84,11 @@ export function createOldFiles(o: OldFilesOptions) {
       return false;
     }
   };
-  const fileRoots = () => FILE_ROOTS.filter(real).map((r) => path.join(o.home, ...r.split("/")));
+  const fileRoots = (rels = FILE_ROOTS) => rels.filter(real).map((r) => path.join(o.home, ...r.split("/")));
 
-  /** Chat files from before `before`, each marked when something still holds it. */
-  async function files(before: number): Promise<Candidate[]> {
-    const roots = fileRoots();
+  /** Chat files under `rels` from before `before`, each marked when something still holds it. */
+  async function files(before: number, rels = FILE_ROOTS): Promise<Candidate[]> {
+    const roots = fileRoots(rels);
     if (!roots.length) return [];
     const aged = o.store
       .olderThan(new Date(before).toISOString())
@@ -126,7 +134,46 @@ export function createOldFiles(o: OldFilesOptions) {
     return { logs, partial };
   }
 
-  const cutoff = (days: OldAge, now: number) => now - days * DAY;
+  const cutoff = (days: number, now: number) => now - days * DAY;
+
+  /** Removes the files under `rels` from before `before` that nothing holds, checking again right before each slice. */
+  async function removeFiles(before: number, now: number, rels: string[]): Promise<{ files: number; bytes: number }> {
+    const roots = fileRoots(rels);
+    const at = new Date(now).toISOString();
+    let bytes = 0;
+    let count = 0;
+    for (const part of slices((await files(before, rels)).filter((m) => !m.held))) {
+      await breathe();
+      // Refresh live references after yielding; nothing can interleave through unlink and forget.
+      const held = o.store.held();
+      const quoted = o.store.quoted();
+      for (const id of o.store.documents(part.map((m) => m.id))) held.add(id);
+      const gone: string[] = [];
+      for (const m of part) {
+        if (isHeld(m, held, quoted)) continue;
+        // A date folder that is a link out of the home is never followed.
+        if (!insideReal(o.home, m.path) || !roots.some((r) => isInside(r, m.path) && !samePath(r, m.path))) continue;
+        const freed = unlink(m.path, roots);
+        if (freed === undefined) continue;
+        gone.push(m.id);
+        bytes += freed;
+        count++;
+      }
+      o.store.forget(gone, at);
+    }
+    return { files: count, bytes };
+  }
+
+  /** Received files past the age the background check keeps them, when nothing holds them. */
+  async function ageUploads(days = UPLOAD_AGEING.days): Promise<{ files: number; freed_bytes: number }> {
+    const now = clock();
+    const r = await removeFiles(cutoff(days, now), now, UPLOADS);
+    if (r.files) {
+      o.log?.info({ files: r.files, freed_bytes: r.bytes, days }, "received files nothing uses aged out");
+      o.changed?.();
+    }
+    return { files: r.files, freed_bytes: r.bytes };
+  }
 
   return {
     /** What each age would free now. */
@@ -161,27 +208,9 @@ export function createOldFiles(o: OldFilesOptions) {
       let fileCount = 0;
       let jobCount = 0;
       if (p.files) {
-        const roots = fileRoots();
-        const at = new Date(now).toISOString();
-        for (const part of slices((await files(before)).filter((m) => !m.held))) {
-          await breathe();
-          // Refresh live references after yielding; nothing can interleave through unlink and forget.
-          const held = o.store.held();
-          const quoted = o.store.quoted();
-          for (const id of o.store.documents(part.map((m) => m.id))) held.add(id);
-          const gone: string[] = [];
-          for (const m of part) {
-            if (isHeld(m, held, quoted)) continue;
-            // A date folder that is a link out of the home is never followed.
-            if (!insideReal(o.home, m.path)) continue;
-            const bytes = unlink(m.path, roots);
-            if (bytes === undefined) continue;
-            gone.push(m.id);
-            freed += bytes;
-            fileCount++;
-          }
-          o.store.forget(gone, at);
-        }
+        const r = await removeFiles(before, now, FILE_ROOTS);
+        freed += r.bytes;
+        fileCount = r.files;
       }
       if (p.jobs) {
         const root = [path.join(o.home, "jobs")];
@@ -197,6 +226,13 @@ export function createOldFiles(o: OldFilesOptions) {
       if (fileCount || jobCount) o.changed?.();
       return { freed_bytes: freed, files: fileCount, jobs: jobCount };
     },
+    ageUploads,
+    /** Once a day: received files older than 90 days that nothing holds go, like the owner's cleanup would. */
+    check: {
+      id: "upload-ageing",
+      everyMs: UPLOAD_AGEING.everyMs,
+      run: async () => void (await ageUploads()),
+    } satisfies BackgroundCheck,
   };
 }
 

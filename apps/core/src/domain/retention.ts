@@ -112,15 +112,25 @@ export function retentionRepo({ one, all, run }: Sql) {
     rewrite(threadId: string, seq: number, item: string): void {
       run(qb.updateTable("model_log").set({ item }).where("thread_id", "=", threadId).where("seq", "=", seq));
     },
-    /** Whether the thread has a turn that is not finished: its log may be read or written now. */
+    /** Whether the thread has a turn that is not finished, or one promised later: its log may be read or written soon. */
     live(threadId: string): boolean {
-      return !!one(
-        qb
-          .selectFrom("runs")
-          .select("id")
-          .where("thread_id", "=", threadId)
-          .where("state", "in", ["queued", "submitted", "working", "input-required"])
-          .limit(1),
+      return (
+        !!one(
+          qb
+            .selectFrom("runs")
+            .select("id")
+            .where("thread_id", "=", threadId)
+            .where("state", "in", ["queued", "submitted", "working", "input-required"])
+            .limit(1),
+        ) ||
+        !!one(
+          qb
+            .selectFrom("chat_continuations")
+            .select("id")
+            .where("thread_id", "=", threadId)
+            .where("state", "in", ["pending", "admitted"])
+            .limit(1),
+        )
       );
     },
   };

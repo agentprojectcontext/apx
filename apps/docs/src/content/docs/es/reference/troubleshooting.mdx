@@ -112,7 +112,7 @@ viejas siguen ahí.
 
 Todo lo que guardan tus chats vive en un archivo, `apx.db` en la carpeta de APX. APX lo mantiene chico solo: cada
 pocos minutos borra las copias de resultados de herramientas que tiene dos veces y, en los turnos que terminaron hace
-más de dos semanas y tienen turnos más nuevos después, guarda una salida larga como el agente ya la lee en ese chat
+más de una semana y tienen turnos más nuevos después, guarda una salida larga como el agente ya la lee en ese chat
 (una nota corta de que se omitió). Lo que un chat le manda a su modelo no cambia. Una instalación nueva le devuelve
 al disco el espacio liberado sola.
 
@@ -131,7 +131,7 @@ copia queda hasta que la borres desde **Configuración › Almacenamiento › Co
 chats y las rutinas esperan. Necesita lugar en el disco para esa copia más unas dos veces el tamaño del archivo para
 reescribirlo; con menos, no cambia nada y lo dice: liberá espacio y corrélo de nuevo.
 
-Cambia una cosa: si volvés a (o copiás un chat desde) un mensaje de hace más de dos semanas y unos turnos atrás, el
+Cambia una cosa: si volvés a (o copiás un chat desde) un mensaje de hace más de una semana y unos turnos atrás, el
 agente ve esos resultados viejos como la nota y vuelve a llamar a la herramienta si los necesita.
 
 ## El disco está casi lleno
@@ -157,12 +157,18 @@ borra. Si solo se pudo contar parte de la salida de comandos, la pantalla avisa 
 
 - **Archivos en chats**: fotos, notas de voz, documentos y capturas del navegador recibidos o enviados en chats antes
   de esa fecha. Cada mensaje queda y muestra el nombre del archivo con "Se borró para liberar espacio". Lo que usa un
-  chat fijado, una tarea, un sticker, un artefacto, una nota de memoria o un proyecto queda, y la pantalla dice cuántos
-  quedan.
+  chat fijado, una tarea, un sticker, un artefacto, una nota de memoria, un proyecto, una rutina, un flujo o la
+  configuración de una extensión queda, igual que lo que muestra un chat con un turno corriendo, una pregunta esperando
+  o un seguimiento previsto; la pantalla dice cuántos quedan.
 - **Salida de comandos**: lo que imprimieron los comandos terminados. Qué hizo cada uno y cómo terminó queda en su
   chat; un comando que sigue corriendo conserva su salida.
 
 Destildá cualquiera de los dos para conservarlo. Solo vos podés hacerlo, desde esa pantalla.
+
+APX también hace parte de esto solo, una vez por día: las fotos, notas de voz, documentos y capturas que llegaron a
+los chats y tienen más de 90 días se borran, con las mismas reglas (lo que algo de lo anterior todavía usa queda, y el
+mensaje dice que el archivo se borró). Los archivos que mandaron, hicieron o guardan APX o sus agentes en otro lado no
+se tocan.
 
 La app de APX en tu teléfono también lo avisa, arriba en **Más**, con un botón **Liberar espacio** que hace lo mismo y
 dice cuánto liberó.

@@ -16,7 +16,7 @@ const DAY = 86_400_000;
 
 const RETENTION = {
   /** A run is compacted only this long after it ended, so rewinding or forking a recent chat reads it whole. */
-  keepDays: 14,
+  keepDays: 7,
   /** Turns that must follow a run before its long output is kept as the stub (a view shows it whole for the newest). */
   stubAfterTurns: 2 * FULL_OUTPUT_RUNS,
   /** How many history budgets back from the newest turn a run must lie: no view of the chat reaches that far. */

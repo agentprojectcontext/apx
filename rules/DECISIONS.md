@@ -4084,6 +4084,8 @@ The rule: **stored copies shrink only to what every view of the chat already rea
   the model those old tool outputs as the stub ("call it again if you need it"), and, further back, without its own
   encrypted reasoning. The newest turns of every chat, including finished delegations that may be continued, stay whole.
 
+Changed 2026-12-02 ([D-304](#d-304)): compaction starts 7 days after a run ended, not 14.
+
 **A copy first, and the owner can find it.** `storage.compact` writes a compact copy of the store
 (`VACUUM INTO`, `backups/apx-before-compact-<date>.db`) before it trims anything, and changes nothing when the disk has
 no room for the copy plus the rewrite. The copy is the owner's like any backup: it goes only when they delete it
@@ -7230,3 +7232,37 @@ Rejected: downloading at start again (the cost the change avoided, on every new 
 Voice and calls page already shows what is missing).
 
 Docs impact: updated office/calls in English and Spanish, and rules/CPU_VOICE_PACKAGES.md.
+
+<a id="d-304"></a>
+## D-304 — 2026-12-02 — Old turns compact after a week, and received files nothing uses age out by themselves
+
+*Amends [D-200](#d-200) and [D-291](#d-291).*
+
+The owner's home reached 13 GB: `media/uploads` 6 GB (14,349 files, 11,484 of them shown by no message) and
+`model_log` 1.2 GB, 823 MB of it in rows of runs that had only lost their duplicate outputs (609 MB younger than 14
+days). Both only shrank when the owner pressed a button or waited two weeks.
+
+- **Compaction starts 7 days after a run ended** (`RETENTION.keepDays`, was 14). Nothing else about D-200 changes: a
+  run is stubbed only with `2 × FULL_OUTPUT_RUNS` groups after it and loses its reasoning only behind a view four
+  budgets wide, so what any chat sends next stays byte for byte the same. Rewinding or forking a chat to more than a
+  week and four turns back gives the model the stub. A chat with a follow-up waiting (`chat_continuations` pending or
+  admitted) is now left alone like one with a turn running.
+- **`viewBudgets` stays 4.** It is not what keeps old rows whole: on the owner's store the 226 MB of rows past 14 days
+  still at level 1 sit in short chats (delegations, routine runs) with fewer than four turns after them, which
+  `stubAfterTurns` protects so a continued delegation reads its newest turns whole. The rows it does hold back at level
+  2 keep only their encrypted reasoning (about 50 MB there); lowering it would shave that while letting a view widened
+  by forgotten notes read rows without reasoning.
+- **Received files age out by themselves.** A background check (`upload-ageing` in `storage-old.ts`, D-171) runs once
+  a day the same removal as **Remove old files** for 90 days, limited to `media/uploads`: APX's own copies
+  (`media/sent`), made images and anything outside that folder are never read for removal. It logs one line with what
+  it freed. What holds a file grew for both paths: besides tasks, stickers, pinned chats, documents, artifacts,
+  memory and projects, a routine (prompt, commands, action), a flow (action, predicates, drafts, revisions, rows and
+  tables), an extension's settings, a running workflow, a message not yet delivered, an artifact's state, and every
+  file of a chat with a turn running, a question pending or a follow-up planned. A message in another chat does not
+  hold its file (as D-291): it stays and says the file was removed.
+
+Rejected: a setting to turn the ageing off now (no screen for it yet, and the manual cleanup already removes the same
+files at 30 days when the owner picks it); keeping every file a message shows (it would free almost nothing, since
+nearly every received file is shown in some chat).
+
+Docs impact: updated reference/troubleshooting in English and Spanish (one week, the daily ageing, what holds a file).

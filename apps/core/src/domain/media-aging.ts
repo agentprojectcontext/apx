@@ -24,20 +24,36 @@ export function mediaAgingRepo({ one, all, run, tx }: Sql) {
           .orderBy("created_at"),
       );
     },
-    /** Ids something else holds: a task's snapshot or draft, a sticker, a file in a pinned chat (its own or shown there). */
+    /**
+     * Ids something else holds: a task's snapshot or draft, a sticker, a file in a pinned chat or in one with a turn
+     * running, waiting for an answer or promised later (its own or shown there).
+     */
     held(): Set<string> {
       const ids = new Set<string>();
       for (const r of all(qb.selectFrom("task_attachments").select("media_id"))) ids.add(r.media_id);
       for (const r of all(qb.selectFrom("task_uploads").select("media_id"))) ids.add(r.media_id);
       for (const r of all(qb.selectFrom("stickers").select("media_id"))) ids.add(r.media_id);
-      const pinned = qb.selectFrom("threads").select("id").where("pinned", "=", 1);
-      for (const r of all(qb.selectFrom("media").select("id").where("thread_id", "in", pinned))) ids.add(r.id);
+      const kept = qb
+        .selectFrom("threads")
+        .select("id")
+        .where("pinned", "=", 1)
+        .union(
+          qb
+            .selectFrom("runs")
+            .select("thread_id as id")
+            .where("state", "in", ["queued", "submitted", "working", "input-required"]),
+        )
+        .union(qb.selectFrom("pending_inputs").select("thread_id as id").where("state", "=", "pending"))
+        .union(
+          qb.selectFrom("chat_continuations").select("thread_id as id").where("state", "in", ["pending", "admitted"]),
+        );
+      for (const r of all(qb.selectFrom("media").select("id").where("thread_id", "in", kept))) ids.add(r.id);
       for (const r of all(
         qb
           .selectFrom("message_media as mm")
           .innerJoin("messages as m", "m.id", "mm.message_id")
           .select("mm.media_id")
-          .where("m.thread_id", "in", pinned),
+          .where("m.thread_id", "in", kept),
       ))
         ids.add(r.media_id);
       return ids;
@@ -62,13 +78,42 @@ export function mediaAgingRepo({ one, all, run, tx }: Sql) {
       }
       return out;
     },
-    /** Media ids and file names quoted by artifacts, memory notes and projects' own notes and context. */
+    /**
+     * Media ids and file names quoted by artifacts, memory notes, projects' own notes and context, routines, flows
+     * (their steps, drafts and tables), extensions' settings, workflows and messages not yet delivered.
+     */
     quoted(): Set<string> {
       const words = new Set<string>();
       const take = (text: string | null) => {
         for (const m of text?.matchAll(REFERENCE) ?? []) words.add(m[0].toLowerCase());
       };
-      for (const r of all(qb.selectFrom("surfaces").select("html"))) take(r.html);
+      for (const r of all(qb.selectFrom("surfaces").select(["html", "state"]))) {
+        take(r.html);
+        take(r.state);
+      }
+      for (const r of all(qb.selectFrom("routines").select(["prompt", "pre_command", "post_command", "action"]))) {
+        take(r.prompt);
+        take(r.pre_command);
+        take(r.post_command);
+        take(r.action);
+      }
+      for (const r of all(qb.selectFrom("flows").select(["action", "predicates"]))) {
+        take(r.action);
+        take(r.predicates);
+      }
+      for (const r of all(qb.selectFrom("flow_graph_drafts").select("graph"))) take(r.graph);
+      for (const r of all(qb.selectFrom("flow_graph_revisions").select("graph"))) take(r.graph);
+      for (const r of all(qb.selectFrom("flow_rows").select("value"))) take(r.value);
+      for (const r of all(qb.selectFrom("flow_tables").select("value"))) take(r.value);
+      for (const r of all(qb.selectFrom("extensions").select("settings"))) take(r.settings);
+      for (const r of all(
+        qb.selectFrom("workflows").select("plan").where("state", "not in", ["done", "failed", "canceled"]),
+      ))
+        take(r.plan);
+      for (const r of all(
+        qb.selectFrom("outbox").select("body").where("state", "in", ["pending", "queued", "sending"]),
+      ))
+        take(r.body);
       for (const r of all(qb.selectFrom("memories").select("text").where("forgotten_at", "is", null))) take(r.text);
       for (const r of all(qb.selectFrom("projects").select(["memory_md", "context", "description", "blob"]))) {
         take(r.memory_md);
