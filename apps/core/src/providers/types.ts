@@ -142,6 +142,16 @@ const TOO_LONG =
 export function classifyHttp(status: number, body: string, headers?: Headers): ProviderError {
   const text = body.slice(0, 300);
   if (status === 401 || status === 403) return new ProviderError("auth", `HTTP ${status}: ${text}`);
+  // Payment required: the account's credit is out, or (OpenRouter) too low for the output the request may use.
+  if (status === 402) {
+    const affordable = affordableTokens(body);
+    return new ProviderError(
+      "quota",
+      affordable === undefined
+        ? `HTTP 402: the account is out of credit (${text})`
+        : `HTTP 402: the account's credit covers only ${affordable} output tokens (${text})`,
+    );
+  }
   if (status === 404 || (status === 400 && MODEL_GONE.test(body)))
     return new ProviderError("model_gone", `${GONE_HINT} (HTTP ${status}: ${text})`);
   if (status === 429) {
@@ -153,6 +163,12 @@ export function classifyHttp(status: number, body: string, headers?: Headers): P
   if ((status === 400 || status === 413) && TOO_LONG.test(body))
     return new ProviderError("context", `this chat is longer than the model's context (HTTP ${status}: ${text})`);
   return new ProviderError("bad_request", `HTTP ${status}: ${text}`);
+}
+
+/** The output tokens the credit still covers, when a 402 says so (OpenRouter: "…but can only afford 3561"). */
+export function affordableTokens(said: string): number | undefined {
+  const n = Number(/(?:can only afford|covers only)\s+(\d+)/i.exec(said)?.[1]);
+  return Number.isSafeInteger(n) && n > 0 ? n : undefined;
 }
 
 /** A reset further out than this is not believed (a unit mix-up), nor one already past. */
