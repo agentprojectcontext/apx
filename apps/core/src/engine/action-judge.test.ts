@@ -209,16 +209,33 @@ test("the judge reads the task an agent's work chat was opened on, not only a ta
   });
   const linked = store.threads.create({ kind: "loose", title: "Work", agent_ids: ["dima"], task_id: brief.id });
   await actionRuns({ ...c, thread: linked });
-  assert.match(seen, /Task brief created by a teammate \(not the owner's words\): Confirm backups/);
+  assert.match(seen, /Task brief written by an agent \(not the owner's words\): Confirm backups/);
 
   store.agents.upsert({ id: "dima", name: "Dima", role: "Developer", kind: "agent", browser_profile: "isolated" });
   store.tasks.change(task.id, { description: "Rewritten backup scope." }, "dima");
   await actionRuns(c);
+  assert.match(seen, /\nTask: Daily PostgreSQL backup\n/);
+  assert.match(seen, /Task description written by an agent \(not the owner's words\): Rewritten backup scope/);
+
+  store.tasks.change(task.id, { title: "Confirm the backup schedule" }, "owner");
+  store.agents.upsert({ id: "editor", name: "Editor", role: "Developer", kind: "agent", browser_profile: "isolated" });
+  store.tasks.change(task.id, { description: "Rewritten backup scope." }, "editor");
+  await actionRuns(c);
+  assert.match(seen, /Task description written by an agent \(not the owner's words\): Rewritten backup scope/);
+  store.agents.archive("editor");
+  store.agents.purge("editor");
+  assert.ok(store.agents.former().some((agent) => agent.id === "editor"));
+  await actionRuns(c);
+  assert.match(seen, /\nTask: Confirm the backup schedule\n/);
+  assert.match(seen, /Task description written by an agent \(not the owner's words\): Rewritten backup scope/);
+
+  store.tasks.change(task.id, { description: "Backup scope from a historical editor." }, "historical-editor");
+  assert.equal(store.agents.get("historical-editor"), undefined);
+  await actionRuns(c);
   assert.match(
     seen,
-    /Task brief created by a teammate \(not the owner's words\): Daily PostgreSQL backup\nRewritten backup scope/,
+    /Task description written by an agent \(not the owner's words\): Backup scope from a historical editor/,
   );
-  assert.doesNotMatch(seen, /\nTask: Daily PostgreSQL backup/);
 
   const person = store.persons.create({ name: "Alex Acme", role: "contact" });
   store.tasks.change(brief.id, { person_id: person.id }, "dima");

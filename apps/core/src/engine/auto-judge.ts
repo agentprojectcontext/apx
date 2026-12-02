@@ -7,7 +7,7 @@ import type { AuxAbout } from "../domain/aux-calls.ts";
 import type { RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerWordsOf } from "../domain/task-asked.ts";
-import { asWritten, taskSide } from "../domain/task-provenance.ts";
+import { briefSides, taskSide } from "../domain/task-provenance.ts";
 
 /** The auxiliary model's one-shot answer and the model that gave it (upkeep.decide); undefined when there is none. */
 export type AuxJudge = (
@@ -46,10 +46,23 @@ export const taskOf = (c: JudgeCall): Task => {
 
 function taskContext(store: Store, task: Task): string {
   if (!task) return "";
-  const side = taskSide(asWritten(store, task));
-  if (side === "outside") return "The task brief came from a contact and is omitted; it does not authorize this call.";
-  const label = side === "owner" ? "Task" : "Task brief created by a teammate (not the owner's words)";
-  return `${label}: ${task.title}\n${(task.description ?? "").slice(0, 1500)}`;
+  const omitted = "The task brief came from a contact and is omitted; it does not authorize this call.";
+  if (taskSide(task) === "outside") return omitted;
+  const sides = briefSides(store, task);
+  const desc = task.description?.slice(0, 1500);
+  const notOwner = "(not the owner's words)";
+  if (sides.title === sides.description) {
+    if (sides.title === "outside") return omitted;
+    const label = sides.title === "owner" ? "Task" : `Task brief written by an agent ${notOwner}`;
+    return `${label}: ${task.title}\n${desc ?? ""}`;
+  }
+  const line = (field: string, side: typeof sides.title, text: string) =>
+    side === "outside"
+      ? `${field} from a contact is omitted.`
+      : `${field}${side === "team" ? ` written by an agent ${notOwner}` : ""}: ${text}`;
+  return [line("Task", sides.title, task.title), desc ? line("Task description", sides.description, desc) : ""]
+    .filter(Boolean)
+    .join("\n");
 }
 
 /** The owner's side of the context: the agent's reason, the task, the owner's words, the project's rules. */
