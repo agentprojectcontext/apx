@@ -163,6 +163,7 @@ import { projectReadingTools } from "./tools/contact-project-reading.ts";
 import { scratchRoot } from "./tools/folders.ts";
 import { googleTools } from "./tools/google.ts";
 import { imessageTools } from "./tools/imessage.ts";
+import { toolMeaning } from "./tools/tool-meaning.ts";
 import type { Tool } from "./tools/types.ts";
 import { listenHooks } from "./transport/hooks.ts";
 import { createUpdates, type Runner } from "./updates.ts";
@@ -592,6 +593,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   const memory = createMemoryIndex({ store, services, log });
   const memoryMaintenance = createMemoryMaintenance({ store, upkeep, call: internal, index: memory, log });
   const skills = createSkillPicker({ store, services, log });
+  const toolMeaningIndex = toolMeaning(services, log);
   const attention = createAttention({
     store,
     bus,
@@ -723,6 +725,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     apxPort: () => listening,
     memory,
     skills,
+    toolMeaning: toolMeaningIndex,
     profileRoots,
     build: { version: identity.version, code_sha: identity.code_sha },
     hooks,
