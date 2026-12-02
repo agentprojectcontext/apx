@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { createBus } from "../bus.ts";
 import { openDb } from "../db/db.ts";
 import { createStore, type Store } from "../domain/store.ts";
-import { tempDir, waitFor } from "../testkit/platform.ts";
+import { removeDir, tempDir, waitFor } from "../testkit/platform.ts";
 import { scratchDir } from "../tools/folders.ts";
 import { createScratchSweep, planSweep, SCRATCH, storeScratchState } from "./scratch-sweep.ts";
 import { say, scriptedLlm, startCore } from "./testkit.ts";
@@ -110,7 +110,7 @@ test("an archived chat's folder goes whole once nothing in it changed for the wi
   await sweep.sweep(new Date());
   // Archiving alone takes nothing: the owner may unarchive it or want a file back.
   assert.deepEqual(fs.readdirSync(root).sort(), [justArchived.id, deleted.id, kept.id].sort());
-  fs.rmSync(path.join(root, justArchived.id), { recursive: true });
+  await removeDir(path.join(root, justArchived.id));
 
   store.threads.remove([deleted.id]);
   await sweep.deleted([deleted.id]);
