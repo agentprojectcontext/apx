@@ -1,4 +1,4 @@
-import type { Message as Msg, Thread } from "@apx/protocol";
+import type { Agent, Message as Msg, Thread } from "@apx/protocol";
 import { receivedMail } from "@apx/protocol/email-block";
 import { isInMessageQueue } from "@apx/protocol/message-queue";
 import { supersededRestarts } from "@apx/protocol/restart-notice";
@@ -16,10 +16,11 @@ import {
   Tooltip,
   withMentions,
 } from "@apx/ui";
-import { type ReactNode, Suspense, useEffect, useMemo, useRef } from "react";
+import { memo, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef } from "react";
 import { ReactionList, ViaFilter, ViaMark } from "../channels/MessageMarks.tsx";
 import { dayLabel, sameDay } from "../common/format.ts";
 import { useEngineLabel } from "../common/useEngineLabel.ts";
+import { showTranscript } from "../data/actions.ts";
 import { useChannels } from "../data/channels.ts";
 import { blobOf, isWorking, routineName, threadAgent } from "../data/identity.ts";
 import { useData, useShownAgents } from "../data/state.ts";
@@ -28,6 +29,10 @@ import { isKey, type MessageKey, useLanguage, useT } from "../i18n/index.ts";
 import { AgentEvent, EmailCard, GroupPart, MediaGroup, NoticePart, TaskDescription } from "../lazy.ts";
 import { nav, useNav } from "../shell/nav.ts";
 import { AgentTurn } from "./AgentTurn.tsx";
+
+type AnswerCard = ReturnType<typeof answerCards> extends Map<string, infer C> ? C : never;
+type GenerationImages = ReturnType<typeof imageGenerationRuns> extends Map<string, infer G> ? G : never;
+
 import { answerCards, isAgentEvent } from "./agentEvent.ts";
 import { MessageActions } from "./MessageActions.tsx";
 import { FilePart } from "./parts/FilePart.tsx";
@@ -36,7 +41,7 @@ import { AudioPart } from "./parts/lazyAudio.tsx";
 import { bubbleFiles, mediaBlocks, withoutFilesNote } from "./parts/mediaGroups.ts";
 import { latestPlan } from "./planLast.ts";
 import { quotedIndex, quoteParts, splitQuote } from "./quote.ts";
-import { Regenerate, UserMessage } from "./Rewind.tsx";
+import { askers, Regenerate, UserMessage } from "./Rewind.tsx";
 import { isRoom, ownerOnChannel } from "./room.ts";
 import { PersonFace, Speaker } from "./Speaker.tsx";
 import { Thinking } from "./Thinking.tsx";
@@ -61,7 +66,10 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
   const generationRuns = useMemo(() => imageGenerationRuns(messages), [messages]);
   const agents = useShownAgents();
   const engineLabel = useEngineLabel(thread.engine);
-  const engine = thread.engine && engineLabel ? { id: thread.engine, label: engineLabel } : undefined;
+  const engine = useMemo(
+    () => (thread.engine && engineLabel ? { id: thread.engine, label: engineLabel } : undefined),
+    [thread.engine, engineLabel],
+  );
   const showTools = useNav((s) => s.tools);
   const agent = threadAgent(thread, agents);
   // Who is at work in it: an engine session's engine, never the agent that opened it.
@@ -103,23 +111,27 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
     row.addEventListener("animationend", () => row.classList.remove("is-flash"), { once: true });
   }, [focus, rows]);
 
+  // Rows read the chat's messages only when asked (a quote's source, a rewind), so a streamed piece re-renders one row.
+  const latest = useRef(messages);
+  latest.current = messages;
+  const currentMessages = useCallback(() => latest.current, []);
   // A reply's quote leads back to the message it was taken from.
-  const texts = useMemo(() => messages.map(textOf), [messages]);
-  const quoted = (id: string, quote: string) => {
+  const sourceOf = useCallback((id: string, quote: string) => {
+    const list = latest.current;
     const i = quotedIndex(
-      texts,
-      messages.findIndex((m) => m.id === id),
+      list.map(textOf),
+      list.findIndex((m) => m.id === id),
       quote,
     );
-    return i >= 0 ? messages[i]?.id : undefined;
-  };
+    return i >= 0 ? list[i]?.id : undefined;
+  }, []);
+  const askedBy = useMemo(() => askers(messages), [messages]);
+  useEffect(() => showTranscript(thread.id), [thread.id]);
 
   const planAt = useMemo(() => latestPlan(messages), [messages]);
   const answered = useMemo(() => answerCards(messages), [messages]);
   const restarted = useMemo(() => supersededRestarts(messages), [messages]);
   const working = isWorking(thread.state);
-  const reactionsOf = (m: Msg) =>
-    m.reactions?.length ? <ReactionList list={m.reactions} agentName={agent?.name ?? ""} /> : undefined;
   return (
     <ViaFilter.Provider value={via}>
       <StickyScroll
@@ -142,121 +154,28 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
             {t("chat.startHint")}
           </EmptyState>
         )}
-        {rows.map(({ key, day, msg }) => (
-          <div key={key} className="transcript__row" data-msg={key}>
-            {day && <DayDivider label={day} />}
-            {thread.task_id && msg.id === messages[0]?.id && textOf(msg) === "Work on this task." && (
-              <Suspense fallback={null}>
-                <TaskDescription id={thread.task_id} />
-              </Suspense>
-            )}
-            {thread.kind === "routine" && msg.author.kind === "user" && key === rows[0]?.key ? (
-              <RoutinePrompt name={routineName(thread)} text={textOf(msg)} />
-            ) : msg.author.kind === "user" ? (
-              <>
-                <UserMedia message={msg} from="user" />
-                <UserMessage
-                  thread={thread}
-                  message={msg}
-                  messages={messages}
-                  text={textOf(msg)}
-                  reactions={reactionsOf(msg)}
-                >
-                  <UserFiles message={msg} />
-                  <UserText text={textOf(msg)} sourceOf={(quote) => quoted(msg.id, quote)} />
-                </UserMessage>
-              </>
-            ) : ownerOnChannel(msg) ? (
-              <>
-                <UserMedia message={msg} from="user" />
-                {(textOf(msg) || bubbleFiles(msg.parts).length > 0) && (
-                  <Message
-                    from="user"
-                    variant="bubble"
-                    meta={<ViaMark thread={thread} message={msg} />}
-                    reactions={reactionsOf(msg)}
-                    actions={
-                      <MessageActions
-                        thread={thread}
-                        message={msg}
-                        text={textOf(msg)}
-                        speechKey={msg.id}
-                        speak={false}
-                      />
-                    }
-                  >
-                    <UserFiles message={msg} />
-                    <UserText text={textOf(msg)} sourceOf={(quote) => quoted(msg.id, quote)} />
-                  </Message>
-                )}
-              </>
-            ) : msg.author.kind === "system" ? (
-              <SystemMessage message={msg} />
-            ) : msg.author.kind === "person" ? (
-              <>
-                <Speaker face={<PersonFace id={msg.author.id} name={msg.author.name} />} name={msg.author.name} />
-                {/* A sticker or a photo alone: what anyone put on it shows on the picture, there is no bubble. */}
-                <UserMedia
-                  message={msg}
-                  from="agent"
-                  reactions={textOf(msg) || bubbleFiles(msg.parts).length > 0 ? undefined : reactionsOf(msg)}
-                />
-                {(textOf(msg) || bubbleFiles(msg.parts).length > 0) && (
-                  <Message
-                    from="agent"
-                    variant={mailChannels.has(msg.author.channel) && textOf(msg) ? "bare" : "bubble"}
-                    meta={<ViaMark thread={thread} message={msg} />}
-                    reactions={reactionsOf(msg)}
-                    actions={<MessageActions thread={thread} message={msg} text={textOf(msg)} speechKey={msg.id} />}
-                  >
-                    <UserFiles message={msg} />
-                    {mailChannels.has(msg.author.channel) && textOf(msg) ? (
-                      <ReceivedMail message={msg} from={msg.author.name}>
-                        <UserText text={textOf(msg)} sourceOf={(quote) => quoted(msg.id, quote)} />
-                      </ReceivedMail>
-                    ) : (
-                      <UserText text={textOf(msg)} sourceOf={(quote) => quoted(msg.id, quote)} />
-                    )}
-                  </Message>
-                )}
-              </>
-            ) : msg.author.kind === "surface" ? (
-              <SystemNote icon={<Icons.LayoutGrid size={12} />} className="transcript__fromsurface">
-                {t("chat.fromWidget")} <b>{msg.author.title}</b>: {textOf(msg)}
-              </SystemNote>
-            ) : isAgentEvent(thread, msg) ? (
-              <Suspense fallback={<SystemNote>{textOf(msg)}</SystemNote>}>
-                <AgentEvent message={msg} agent={agents[msg.author.id]} asker={agent} card={answered.get(msg.id)}>
-                  <AgentTurn
-                    thread={thread}
-                    message={msg}
-                    generationImages={msg.run_id ? generationRuns.get(msg.run_id) : undefined}
-                    agent={agents[msg.author.id]}
-                    showAvatar={false}
-                    showTools={showTools}
-                    showSkills={false}
-                    showPlan={msg.id === planAt}
-                    hideRestart={restarted.has(msg.id)}
-                  />
-                </AgentEvent>
-              </Suspense>
-            ) : (
-              <AgentTurn
-                thread={thread}
-                message={msg}
-                generationImages={msg.run_id ? generationRuns.get(msg.run_id) : undefined}
-                agent={agents[msg.author.id]}
-                showAvatar={room}
-                showTools={showTools}
-                showSkills={!comments}
-                showPlan={msg.id === planAt}
-                hideRestart={restarted.has(msg.id)}
-                // Only the engine's answers are its own: the task its caller sent is the caller's words.
-                engine={msg.run_id ? engine : undefined}
-                actions={<Regenerate thread={thread} message={msg} messages={messages} />}
-              />
-            )}
-          </div>
+        {rows.map(({ key, day, msg }, i) => (
+          <TranscriptRow
+            key={key}
+            thread={thread}
+            msg={msg}
+            day={day}
+            first={i === 0}
+            comments={comments}
+            room={room}
+            showTools={showTools}
+            mailChannel={msg.author.kind === "person" && mailChannels.has(msg.author.channel)}
+            agent={agent}
+            author={msg.author.kind === "agent" ? agents[msg.author.id] : undefined}
+            engine={engine}
+            card={answered.get(msg.id)}
+            showPlan={msg.id === planAt}
+            hideRestart={restarted.has(msg.id)}
+            generationImages={msg.run_id ? generationRuns.get(msg.run_id) : undefined}
+            asker={askedBy.get(msg.id)}
+            messages={currentMessages}
+            sourceOf={sourceOf}
+          />
         ))}
         {working && thread.kind === "group" && (
           <Suspense fallback={null}>
@@ -290,6 +209,166 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
     </ViaFilter.Provider>
   );
 }
+
+type RowProps = {
+  thread: Thread;
+  msg: Msg;
+  day: string | undefined;
+  first: boolean;
+  comments: boolean;
+  room: boolean;
+  showTools: boolean;
+  /** A person's mail that reached an email channel. */
+  mailChannel: boolean;
+  /** The chat's agent. */
+  agent: Agent | undefined;
+  /** The agent who wrote this message. */
+  author: Agent | undefined;
+  engine: { id: string; label: string } | undefined;
+  card: AnswerCard | undefined;
+  showPlan: boolean;
+  hideRestart: boolean;
+  generationImages: GenerationImages | undefined;
+  asker: Msg | undefined;
+  messages: () => Msg[];
+  sourceOf: (id: string, quote: string) => string | undefined;
+};
+
+/** One message of the transcript; it renders again only when its own props change (not with every streamed piece). */
+const TranscriptRow = memo(function TranscriptRow({
+  thread,
+  msg,
+  day,
+  first,
+  comments,
+  room,
+  showTools,
+  mailChannel,
+  agent,
+  author,
+  engine,
+  card,
+  showPlan,
+  hideRestart,
+  generationImages,
+  asker,
+  messages,
+  sourceOf,
+}: RowProps) {
+  const t = useT();
+  const reactionsOf = (m: Msg) =>
+    m.reactions?.length ? <ReactionList list={m.reactions} agentName={agent?.name ?? ""} /> : undefined;
+  return (
+    <div className="transcript__row" data-msg={msg.id}>
+      {day && <DayDivider label={day} />}
+      {thread.task_id && first && textOf(msg) === "Work on this task." && (
+        <Suspense fallback={null}>
+          <TaskDescription id={thread.task_id} />
+        </Suspense>
+      )}
+      {thread.kind === "routine" && msg.author.kind === "user" && first ? (
+        <RoutinePrompt name={routineName(thread)} text={textOf(msg)} />
+      ) : msg.author.kind === "user" ? (
+        <>
+          <UserMedia message={msg} from="user" />
+          <UserMessage
+            thread={thread}
+            message={msg}
+            messages={messages}
+            text={textOf(msg)}
+            reactions={reactionsOf(msg)}
+          >
+            <UserFiles message={msg} />
+            <UserText text={textOf(msg)} sourceOf={(quote) => sourceOf(msg.id, quote)} />
+          </UserMessage>
+        </>
+      ) : ownerOnChannel(msg) ? (
+        <>
+          <UserMedia message={msg} from="user" />
+          {(textOf(msg) || bubbleFiles(msg.parts).length > 0) && (
+            <Message
+              from="user"
+              variant="bubble"
+              meta={<ViaMark thread={thread} message={msg} />}
+              reactions={reactionsOf(msg)}
+              actions={
+                <MessageActions thread={thread} message={msg} text={textOf(msg)} speechKey={msg.id} speak={false} />
+              }
+            >
+              <UserFiles message={msg} />
+              <UserText text={textOf(msg)} sourceOf={(quote) => sourceOf(msg.id, quote)} />
+            </Message>
+          )}
+        </>
+      ) : msg.author.kind === "system" ? (
+        <SystemMessage message={msg} />
+      ) : msg.author.kind === "person" ? (
+        <>
+          <Speaker face={<PersonFace id={msg.author.id} name={msg.author.name} />} name={msg.author.name} />
+          {/* A sticker or a photo alone: what anyone put on it shows on the picture, there is no bubble. */}
+          <UserMedia
+            message={msg}
+            from="agent"
+            reactions={textOf(msg) || bubbleFiles(msg.parts).length > 0 ? undefined : reactionsOf(msg)}
+          />
+          {(textOf(msg) || bubbleFiles(msg.parts).length > 0) && (
+            <Message
+              from="agent"
+              variant={mailChannel && textOf(msg) ? "bare" : "bubble"}
+              meta={<ViaMark thread={thread} message={msg} />}
+              reactions={reactionsOf(msg)}
+              actions={<MessageActions thread={thread} message={msg} text={textOf(msg)} speechKey={msg.id} />}
+            >
+              <UserFiles message={msg} />
+              {mailChannel && textOf(msg) ? (
+                <ReceivedMail message={msg} from={msg.author.name}>
+                  <UserText text={textOf(msg)} sourceOf={(quote) => sourceOf(msg.id, quote)} />
+                </ReceivedMail>
+              ) : (
+                <UserText text={textOf(msg)} sourceOf={(quote) => sourceOf(msg.id, quote)} />
+              )}
+            </Message>
+          )}
+        </>
+      ) : msg.author.kind === "surface" ? (
+        <SystemNote icon={<Icons.LayoutGrid size={12} />} className="transcript__fromsurface">
+          {t("chat.fromWidget")} <b>{msg.author.title}</b>: {textOf(msg)}
+        </SystemNote>
+      ) : isAgentEvent(thread, msg) ? (
+        <Suspense fallback={<SystemNote>{textOf(msg)}</SystemNote>}>
+          <AgentEvent message={msg} agent={author} asker={agent} card={card}>
+            <AgentTurn
+              thread={thread}
+              message={msg}
+              generationImages={generationImages}
+              agent={author}
+              showAvatar={false}
+              showTools={showTools}
+              showSkills={false}
+              showPlan={showPlan}
+              hideRestart={hideRestart}
+            />
+          </AgentEvent>
+        </Suspense>
+      ) : (
+        <AgentTurn
+          thread={thread}
+          message={msg}
+          generationImages={generationImages}
+          agent={author}
+          showAvatar={room}
+          showTools={showTools}
+          showSkills={!comments}
+          showPlan={showPlan}
+          hideRestart={hideRestart}
+          // Only the engine's answers are its own: the task its caller sent is the caller's words.
+          engine={msg.run_id ? engine : undefined}
+          actions={<Regenerate thread={thread} message={msg} from={asker} messages={messages} />}
+        />
+      )}
+    </div>
+  );
+});
 
 /** What APX itself says in a thread: notices (paused, summarized) and plain notes. */
 function SystemMessage({ message }: { message: Msg }) {

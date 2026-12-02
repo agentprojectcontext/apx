@@ -29,7 +29,7 @@ export function CallBundle({ threads, selected }: { threads: Thread[]; selected:
       {open && (
         <div className="tree__sessions apx-branches channelbundle__chats">
           {threads.map((th) => (
-            <ChatRow key={th.id} thread={th} selected={selected} bundled />
+            <ChatRow key={th.id} thread={th} selected={th.id === selected} bundled />
           ))}
         </div>
       )}

@@ -142,7 +142,7 @@ export function TaskBundle({ taskId, threads, selected }: { taskId: string; thre
         <div className="tree__sessions apx-branches">
           {/* A chat's teammates are listed once, with the task's below, not again under that chat. */}
           {others.map((th) => (
-            <ListedChat key={th.id} thread={th} selected={selected} ancestors={asked.chats}>
+            <ListedChat key={th.id} thread={th} ancestors={asked.chats}>
               <SessionRow
                 thread={th}
                 agent={agents[th.agent_ids[0] ?? ""]}
@@ -188,7 +188,7 @@ function Teammates(props: {
   return (
     <>
       {listed.map((k) => (
-        <ListedChat key={k.id} thread={k} selected={props.selected} nested ancestors={props.chats}>
+        <ListedChat key={k.id} thread={k} nested ancestors={props.chats}>
           <SessionRow
             thread={k}
             agent={agents[k.agent_ids[0] ?? ""]}
