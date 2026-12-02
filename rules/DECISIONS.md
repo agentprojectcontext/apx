@@ -5072,6 +5072,8 @@ Rejected: a search before every deferred call (one more call each time); picking
 picker's embeddings (the prefix would change between turns and break the cache); dropping the tools (capability
 lost).
 
+Amended by [D-299](#d-299): images and video transcripts went back to the turn's own list.
+
 <a id="d-234"></a>
 ## D-234 — 2026-11-16 — The bridge is tool_search and tool_run, and names APX's tools by use
 D-233 put APX's rarely used tools behind `mcp_search`, a name that says "MCP servers" while it now finds APX's own
@@ -5087,6 +5089,8 @@ tools and connected apps' too, and listed them flat, with nothing saying what ea
 
 Rejected: adding the found tools' schemas to the turn's tool list (the cached prefix would change mid-chat); a
 deferred-names line in the system prompt (the budget is spent; the tool's description carries the same).
+
+Amended by [D-299](#d-299): the search also reads words owners use for a tool, in their language.
 
 <a id="d-235"></a>
 ## D-235 — 2026-11-16 — A change to APX Kit or the design reaches the phone in the same change
@@ -7110,3 +7114,29 @@ And `chat_followup`, which Total already lets run (D-143), kept Auto's fixed hig
 - Unchanged: lending the owner's login (`browser_use_my_login`) and the rest of D-283's fixed cards.
 
 Docs impact: updated concepts/autonomy in English and Spanish.
+
+<a id="d-299"></a>
+## D-299 — 2026-12-02 — Images and video transcripts are offered directly again
+After D-233 put `make_image` and `video_transcript` behind `tool_search`, the owner's agents stopped using them and
+wrote scripts instead. The home agent's `make_image` calls fell from 15 a week (week 41) to 0–3, while shell steps that
+edited images (PIL, OpenCV, rembg, ImageMagick, downloaded inpainting models) rose 7 → 20 → 33 in weeks 46–48;
+`video_transcript` stayed at 1–3 a week while shell yt-dlp and whisper steps reached 69–142. The model saw only the
+bare names, `make_image` said only "Draw an image", and script-based image skills always listed in the prompt won.
+The "under 1% of turns" measure counted calls, not the need the scripts showed.
+
+- **Direct when they can work**: both left `OWN_GROUPS` (`tools/mcp-bridge.ts`). `make_image` is sent once an image
+  service is on (its `when`), `video_transcript` where yt-dlp is installed, as before D-233. Measured on 2026-12-02:
+  843 and 633 chars of tools; a fresh install without either sends what it did, and the system prompt is unchanged.
+- **Descriptions say the job**: `make_image` draws and edits a photo (cut out, change the background, retouch,
+  restyle) with the photo first in `references`; `video_transcript` replaces running yt-dlp or whisper, which only a
+  video with no captions still needs.
+- **Search reads owners' words**: `rank()` folds accents and also matches a short list of words per tool (Spanish
+  among them: "editar imagen", "sacale el fondo", "transcribir video"), read only by the search and never sent.
+- The other tools behind the bridge showed no such fallback in the same weeks: the screen tools ran 40–330 times a
+  week with few shell captures beside them, `browser_evaluate` 16–60, and the HTML files written were project work.
+
+Rejected: a prompt line pointing at `make_image` and `video_transcript` (the realistic owner's system prompt has 2 of
+8,250 chars left, and it would still cost a search before each call); keeping them hidden with longer group names in
+`tool_search` (every turn pays for it, images or not).
+
+Docs impact: updated rules/PROMPT_SIZE.md; none in apps/docs, which do not describe which tools a turn carries.

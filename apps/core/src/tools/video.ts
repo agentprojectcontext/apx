@@ -118,7 +118,7 @@ export function videoTools(bin: string | undefined): Tool[] {
     defineTool({
       name: "video_transcript",
       description:
-        "What a video says, without a browser: title, channel, length, description and its captions as text with time marks (YouTube, Vimeo and most video sites). Use it to watch or summarize a video from a link.",
+        "What a video says, without a browser or a download: title, channel, length, description and its captions as text with time marks (YouTube, Vimeo and most video sites). Use it to watch, summarize or transcribe a video from a link, instead of running yt-dlp or whisper yourself; only a video with no captions needs that.",
       args: z.object({
         url: z.string().min(8).max(2000),
         lang: z.string().max(12).optional().describe("Captions language to prefer (es, en…); default the video's own."),

@@ -12,7 +12,13 @@ export const TOOL_RUN = "tool_run";
 const MAX_RESULTS = 8;
 const SCHEMA_CAP = 2_000;
 
-const words = (s: string): string[] => s.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [];
+// Accents folded, so "ilustración" finds "ilustracion".
+const words = (s: string): string[] =>
+  s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .match(/[\p{L}\p{N}]{2,}/gu) ?? [];
 
 /**
  * Apps the owner connects (Gmail, Calendar…) whose tools are found like an MCP server's instead of sent on every call:
@@ -30,7 +36,7 @@ export const appOf = (name: string): string | undefined => APPS[name.split("_")[
 /**
  * APX's own tools that under 1% of the super-agent's turns used over a month, by what they are for: named in
  * tool_search's description and called by name like a found tool, instead of a schema on every call
- * (DECISIONS.md#d-233, #d-234).
+ * (DECISIONS.md#d-233, #d-234). Images and video transcripts stay direct: hidden, agents wrote scripts instead (#d-299).
  */
 const OWN_GROUPS: Record<string, string[]> = {
   "AI plan usage and quotas": ["plan_usage"],
@@ -42,7 +48,6 @@ const OWN_GROUPS: Record<string, string[]> = {
   "Coding sessions": ["list_sessions", "start_session", "continue_session", "stop_session"],
   "Many agents at once, by a plan": ["workflow"],
   "Documents and widgets": ["open_document", "show_widget", "edit_widget", "read_widget"],
-  Media: ["make_image", "video_transcript"],
   "Screen of this computer": ["screen_open", "screen_do", "screen_snapshot"],
   Browser: ["browser_evaluate", "browser_handoff", "browser_sign_in"],
   Contacts: ["contact_list", "contact_requests", "answer_contact_request"],
@@ -56,13 +61,30 @@ export const foundLater = (name: string): boolean => Boolean(appOf(name)) || OWN
 const serverOf = (t: Tool) =>
   /^\[([^\]]+)\]/.exec(t.description)?.[1] ?? appOf(t.name) ?? (OWN_FOUND.has(t.name) ? "apx" : "");
 
+/**
+ * Words owners use for what a tool does, in their language too, so a search finds it; read only by the search, never
+ * sent to the model.
+ */
+const ALSO: Record<string, string> = {
+  make_image:
+    "imagen imagenes foto fotos dibujo dibujar ilustracion logo editar edita retocar recortar recorte fondo quitar sacar borrar cambiar imagem picture photo edit remove background cutout retouch restyle generate",
+  video_transcript:
+    "video videos youtube tiktok reel transcripcion transcribir subtitulos ver resumir transcript transcribe subtitles summarize yt dlp whisper",
+  open_document: "documento informe reporte tabla abrir report table",
+  show_widget: "grafico tablero panel herramienta chart dashboard",
+  screen_open: "pantalla computadora app aplicacion captura screenshot screen",
+  screen_do: "pantalla clic click escribir tipear teclado mouse",
+  screen_snapshot: "pantalla captura ver screenshot",
+  voice_replies: "voz audio audios nota notas hablar voice speak",
+};
+
 /** Best first: words in the tool's name count double. */
-function rank(tools: Tool[], query: string): Tool[] {
+export function rank(tools: Tool[], query: string): Tool[] {
   const q = [...new Set(words(query))];
   if (!q.length) return tools;
   const scored = tools.map((t) => {
     const name = words(t.name.replace(/_/g, " "));
-    const text = words(t.description);
+    const text = words(`${t.description} ${ALSO[t.name] ?? ""}`);
     const score = q.reduce((n, w) => n + (name.some((x) => x.includes(w)) ? 2 : 0) + (text.includes(w) ? 1 : 0), 0);
     return { t, score };
   });
