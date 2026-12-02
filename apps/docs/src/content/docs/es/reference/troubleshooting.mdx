@@ -75,6 +75,25 @@ esa release, no la109 de la rama de integración. El reporte no modifica la base
 Si no reconoce el esquema, conservá los datos y compartí el diagnóstico y las definiciones del esquema con soporte.
 Con el core activo, `--fix` mantiene la compactación del historial en lugar de reparar migraciones offline.
 
+## No se encuentra el comando `apx`
+
+La app de escritorio para Windows agrega su comando `apx` al PATH de tu usuario al instalarse (en las versiones posteriores a 2.18.4, y
+también cuando se actualiza una anterior). Después de instalar, abrí una ventana **nueva** de PowerShell o de terminal
+para que vea el cambio, y corré `apx doctor`. El comando está en la carpeta de la app,
+`%LOCALAPPDATA%\Programs\apx\resources\apx\bin`, y podés correrlo desde ahí con la ruta completa:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\apx\resources\apx\bin\apx.cmd" doctor
+```
+
+No instales APX v2 con `npm install -g`: ese paquete es APX v1. En un servidor, el
+[script de instalación](/es/start/install/) pone `apx` en el PATH. En macOS la app de escritorio todavía no agrega el
+comando; corrélo a través de la app:
+
+```bash
+alias apx='ELECTRON_RUN_AS_NODE=1 /Applications/APX.app/Contents/MacOS/APX /Applications/APX.app/Contents/Resources/apx/apps/terminal/src/main.ts'
+```
+
 ## Dónde están los logs
 
 Corra como corra APX (la app de escritorio, el servicio o `pnpm dev`), el core escribe su log en el mismo archivo,
@@ -308,6 +327,9 @@ apx models config     # el predeterminado, la cadena del router y sus reglas
 - **El router no pasó al siguiente**: pasa al próximo modelo de la cadena solo cuando un modelo falla **antes de que
   corra alguna herramienta** en ese turno.
 - **Un modelo tarda mucho en empezar a responder**: el core espera 45 segundos el primer byte (`APX_LLM_TIMEOUT_MS`).
+- **HTTP 402 de OpenRouter**: queda poco crédito en la cuenta. OpenRouter reserva contra tu crédito la respuesta más
+  larga que el modelo podría dar; cuando dice cuánto cubre todavía, APX pide una vez más una respuesta de ese tamaño. Si
+  ni eso alcanza, el error dice que la cuenta se quedó sin crédito: cargá crédito en OpenRouter o elegí otro modelo.
 
 Más en [Modelos](/es/concepts/models/).
 

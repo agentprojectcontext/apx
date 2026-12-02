@@ -72,6 +72,25 @@ The report does not change the database or authorize repairs; `--schema` cannot 
 If the schema is not recognized, keep the data and share the diagnosis and schema definitions with support.
 With a running core, `--fix` retains its history-compaction behavior instead of doing offline migration repair.
 
+## The `apx` command is not found
+
+The desktop app for Windows adds its `apx` command to your user PATH when it installs (in releases after 2.18.4, also when an
+older one updates). Open a **new** PowerShell or terminal window after installing so it sees the change, then run
+`apx doctor`. The command lives in the app's folder, in `%LOCALAPPDATA%\Programs\apx\resources\apx\bin`, and you can
+run it from there by its full path:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\apx\resources\apx\bin\apx.cmd" doctor
+```
+
+Do not install APX v2 with `npm install -g`: that package is APX v1. On a server, the
+[install script](/start/install/) puts `apx` on the PATH. On macOS the desktop app does not add the command yet; run it
+through the app:
+
+```bash
+alias apx='ELECTRON_RUN_AS_NODE=1 /Applications/APX.app/Contents/MacOS/APX /Applications/APX.app/Contents/Resources/apx/apps/terminal/src/main.ts'
+```
+
 ## Where the logs are
 
 However APX runs (the desktop app, the service, or `pnpm dev`), the core writes its log to the same file, in the
@@ -295,6 +314,9 @@ apx models config     # the install default, the router chain and its rules
 - **The router didn't fall back**: it moves to the next model in the chain only when a model fails **before any tool
   ran** in that turn.
 - **A model takes too long to start answering**: the core waits 45 seconds for the first byte (`APX_LLM_TIMEOUT_MS`).
+- **HTTP 402 from OpenRouter**: the account's credit is low. OpenRouter holds the longest answer the model could give
+  against your credit; when it says how much the credit still covers, APX asks once more for an answer that size. If
+  even that is too little, the error says the account is out of credit: add credit on OpenRouter or pick another model.
 
 More in [Models](/concepts/models/).
 
