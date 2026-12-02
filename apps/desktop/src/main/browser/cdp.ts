@@ -2,8 +2,7 @@
 // the app. What a page can be asked (snapshot, click, type…) is shared with the core's headless Chrome (@apx/protocol/cdp).
 
 import type { BrowserFillSecret, ElementEdit } from "@apx/protocol";
-import { CdpPage, withTimeout } from "@apx/protocol/cdp";
-import { ApxError } from "@apx/protocol/client";
+import { CdpPage } from "@apx/protocol/cdp";
 import type { WebContents } from "electron";
 
 export class CdpTab {
@@ -108,16 +107,13 @@ export class CdpTab {
     return this.#page.scrub(text);
   }
 
-  /** CDP capture, then compositor capture; both bounded. See HISTORY.md#cdp-attach-after-load */
+  /** Bounded CDP capture only. See HISTORY.md#desktop-native-capture */
   async screenshot(): Promise<Buffer> {
-    try {
-      return Buffer.from(await this.#page.screenshot(), "base64");
-    } catch (err) {
-      // The compositor's picture cannot cover a field filled from a secret; a page held by a dialog paints nothing.
-      if (this.#page.holdsSecret || this.#page.dialog) throw err;
-      const image = await withTimeout(this.#wc.capturePage(), 4_000);
-      if (image.isEmpty()) throw new ApxError({ code: "unavailable", message: "tab is not painting (window hidden?)" });
-      return (image.getSize().width > 1280 ? image.resize({ width: 1280 }) : image).toJPEG(70);
-    }
+    return Buffer.from(await this.#page.screenshot(), "base64");
+  }
+
+  /** A viewport still without changing the owner's page layout; secrets remain masked. */
+  still(): Promise<string> {
+    return this.#page.still(85);
   }
 }

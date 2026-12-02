@@ -13,6 +13,7 @@ import {
   ipcMain,
   Menu,
   Notification,
+  nativeImage,
   powerMonitor,
   shell,
   type WebContents,
@@ -28,7 +29,9 @@ import { authenticateShimStart, shimStartVerifier } from "./app-shim-start.ts";
 import { createMacAppShims } from "./app-shims.ts";
 import { createArtifactWindows } from "./artifact-windows.ts";
 import { runAskpass } from "./askpass.ts";
+import { CdpTab } from "./browser/cdp.ts";
 import { installedBrowsers, isWebUrl, openExternal } from "./browser/external.ts";
+import { currentFrame } from "./browser/frame.ts";
 import { BrowserHost, blockAppOrigins } from "./browser/host.ts";
 import { type Bounds, createPopout } from "./browser/popout.ts";
 import { COMPUTER_PLATFORMS, computerPermissions, createComputer, openPrivacy } from "./computer.ts";
@@ -38,6 +41,7 @@ import { createPointerQuitBarrier } from "./computer-quit.ts";
 import { applySavedLocalTarget, loadConnection, localCoreUrl } from "./connection.ts";
 import { createConnector } from "./connector.ts";
 import { createCursor } from "./cursor.ts";
+import { writeDiagnosticCapture } from "./diagnostic-capture.ts";
 import { editMenu } from "./edit-menu.ts";
 import { createHostFilePicker } from "./host-file-picker.ts";
 import { artifactOwners, itemName, memoryReport, memoryText, memoryWatch, size } from "./memory.ts";
@@ -367,17 +371,9 @@ app.whenReady().then(() => {
   // A still of the selected page stands in while the native view steps behind a popup or a column drag.
   ipcMain.handle("panel:browser-frame", async (e, tab: unknown) => {
     const id = tab ?? panelTabs.get(e.sender);
-    const current = () => typeof id === "string" && e.sender === stagePanel() && slotTab() === id && selectedView();
-    const view = current();
-    if (!view) return null;
-    try {
-      const image = await view.webContents.capturePage();
-      return current() !== view || image.isEmpty()
-        ? null
-        : `data:image/jpeg;base64,${image.toJPEG(85).toString("base64")}`;
-    } catch {
-      return null;
-    }
+    if (typeof id !== "string") return null;
+    const current = () => e.sender === stagePanel() && slotTab() === id && selectedView();
+    return currentFrame(current, () => host.frame(id));
   });
 
   ipcMain.on("panel:browser-bounds", (e, b: Bounds | null) => {
@@ -727,14 +723,24 @@ app.whenReady().then(() => {
   // Dev-only: `kill -USR2 <pid>` writes the panel, the visible tab and the slot so a script can compose them.
   const captureDir = process.env.APX_CAPTURE_DIR;
   if (captureDir) {
+    const panelCapture = new CdpTab(panel.webContents);
+    let capturing = false;
     process.on("SIGUSR2", async () => {
-      const fs = await import("node:fs");
-      fs.mkdirSync(captureDir, { recursive: true });
-      fs.writeFileSync(path.join(captureDir, "panel.png"), (await panel.webContents.capturePage()).toPNG());
-      const view = selectedView();
-      if (view && !stage().slot?.behind)
-        fs.writeFileSync(path.join(captureDir, "tab.png"), (await view.webContents.capturePage()).toPNG());
-      fs.writeFileSync(path.join(captureDir, "slot.json"), JSON.stringify({ slot, at: Date.now() }));
+      if (capturing) return;
+      capturing = true;
+      try {
+        const data = await panelCapture.still();
+        const panelPng = nativeImage.createFromBuffer(Buffer.from(data, "base64")).toPNG();
+        const id = slotTab();
+        const view = selectedView();
+        const frame = id && view && !stage().slot?.behind ? await host.frame(id) : null;
+        const tabPng = frame && selectedView() === view ? nativeImage.createFromDataURL(frame).toPNG() : undefined;
+        writeDiagnosticCapture(captureDir, panelPng, tabPng, slot, Date.now());
+      } catch {
+        // Diagnostic capture must not take down the app when a page stops painting.
+      } finally {
+        capturing = false;
+      }
     });
   }
 

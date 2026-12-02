@@ -631,8 +631,10 @@ a.dlc__alt:hover {
 }
 .getapx--hero .getapx__group {
   border-top-color: var(--apx-border);
-  font-family: var(--apx-font-mono);
-  color: var(--apx-fg-subtle);
+  font: 500 12px / 1.25 var(--apx-font-sans);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--apx-fg-muted);
 }
 .getapx--hero .getapx__menu .getapx__all {
   border-top-color: var(--apx-border);

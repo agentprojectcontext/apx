@@ -59,7 +59,7 @@ export async function recallChats(
   const agent = store.agents.get(agentId);
   if (!agent) return;
   const chats = store.threads
-    .list({ include_archived: true, include_subthreads: false, limit: null })
+    .recallable(agent.id, thread.project_id)
     .filter((t) => canRecallOwnChat(store, agent, thread, t));
   const ids = chats.map((t) => t.id);
   if (!ids.length) return;

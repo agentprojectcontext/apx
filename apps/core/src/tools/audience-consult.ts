@@ -5,7 +5,6 @@ import {
   checkPublicDraft,
   consultAudience,
   consultStep,
-  PUBLISH_CONSULT,
 } from "../domain/audience-consult.ts";
 import type { Store } from "../domain/store.ts";
 import { untrusted } from "./result.ts";
@@ -29,7 +28,8 @@ type Consult = (
 export function audienceConsultTool(store: Store, consult: Consult) {
   return defineTool({
     name: AUDIENCE_CONSULT,
-    description: `Privately ask the super-agent for a short general technical answer (public_answer), or report measured usage for this exact public reply (usage). One consultation, no private access. For usage, APX publishes complete measurements itself; never calculate or guess them. For an approved public answer that fits this chat's rules, write only ${PUBLISH_CONSULT}; APX substitutes the approved answer. Otherwise stay silent. Never quote a draft yourself.`,
+    description:
+      "Call this tool to ask the super-agent for a short general technical answer (public_answer), or report measured usage for this exact public reply (usage). One consultation, no private access. Follow the returned decision. Never guess usage or quote a draft yourself.",
     args: z.strictObject({ kind: z.enum(["public_answer", "usage"]) }),
     effect: "none",
     confirm: "never",

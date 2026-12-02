@@ -198,6 +198,50 @@ test("the judge reads the task an agent's work chat was opened on, not only a ta
   };
   assert.equal((await actionRuns(c)).runs, true);
   assert.match(seen, /Task: Daily PostgreSQL backup\nSet up the daily backup/);
+
+  const briefChat = store.threads.create({ kind: "task", title: "Confirm backups", agent_ids: ["dima"] });
+  const brief = store.tasks.create({
+    title: "Confirm backups",
+    description: "A teammate's brief.",
+    status: "doing",
+    thread_id: briefChat.id,
+    by: "dima",
+  });
+  const linked = store.threads.create({ kind: "loose", title: "Work", agent_ids: ["dima"], task_id: brief.id });
+  await actionRuns({ ...c, thread: linked });
+  assert.match(seen, /Task brief written by an agent \(not the owner's words\): Confirm backups/);
+
+  store.agents.upsert({ id: "dima", name: "Dima", role: "Developer", kind: "agent", browser_profile: "isolated" });
+  store.tasks.change(task.id, { description: "Rewritten backup scope." }, "dima");
+  await actionRuns(c);
+  assert.match(seen, /\nTask: Daily PostgreSQL backup\n/);
+  assert.match(seen, /Task description written by an agent \(not the owner's words\): Rewritten backup scope/);
+
+  store.tasks.change(task.id, { title: "Confirm the backup schedule" }, "owner");
+  store.agents.upsert({ id: "editor", name: "Editor", role: "Developer", kind: "agent", browser_profile: "isolated" });
+  store.tasks.change(task.id, { description: "Rewritten backup scope." }, "editor");
+  await actionRuns(c);
+  assert.match(seen, /Task description written by an agent \(not the owner's words\): Rewritten backup scope/);
+  store.agents.archive("editor");
+  store.agents.purge("editor");
+  assert.ok(store.agents.former().some((agent) => agent.id === "editor"));
+  await actionRuns(c);
+  assert.match(seen, /\nTask: Confirm the backup schedule\n/);
+  assert.match(seen, /Task description written by an agent \(not the owner's words\): Rewritten backup scope/);
+
+  store.tasks.change(task.id, { description: "Backup scope from a historical editor." }, "historical-editor");
+  assert.equal(store.agents.get("historical-editor"), undefined);
+  await actionRuns(c);
+  assert.match(
+    seen,
+    /Task description written by an agent \(not the owner's words\): Backup scope from a historical editor/,
+  );
+
+  const person = store.persons.create({ name: "Alex Acme", role: "contact" });
+  store.tasks.change(brief.id, { person_id: person.id }, "dima");
+  await actionRuns({ ...c, thread: linked });
+  assert.match(seen, /The task brief came from a contact and is omitted/);
+  assert.doesNotMatch(seen, /Confirm backups|A teammate's brief/);
 });
 
 test("the judge's answer runs or asks, and every answer is kept with who decided and why", async () => {

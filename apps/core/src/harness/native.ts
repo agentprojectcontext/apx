@@ -98,6 +98,7 @@ export function nativeHarness(
         messages.push(...items);
         io.log(items);
       };
+      if (io.initialNote) push(io.initialNote);
       const usage: Usage = { input: 0, output: 0 };
       let usageComplete = true;
       // The last call and how many times in a row it came (DECISIONS.md#d-162).

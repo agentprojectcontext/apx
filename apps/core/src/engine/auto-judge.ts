@@ -7,6 +7,7 @@ import type { AuxAbout } from "../domain/aux-calls.ts";
 import type { RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerWordsOf } from "../domain/task-asked.ts";
+import { briefSides, taskSide } from "../domain/task-provenance.ts";
 
 /** The auxiliary model's one-shot answer and the model that gave it (upkeep.decide); undefined when there is none. */
 export type AuxJudge = (
@@ -43,6 +44,27 @@ export const taskOf = (c: JudgeCall): Task => {
   return (linked ? c.store.tasks.get(linked) : undefined) ?? c.store.tasks.byThread(c.thread.id);
 };
 
+function taskContext(store: Store, task: Task): string {
+  if (!task) return "";
+  const omitted = "The task brief came from a contact and is omitted; it does not authorize this call.";
+  if (taskSide(task) === "outside") return omitted;
+  const sides = briefSides(store, task);
+  const desc = task.description?.slice(0, 1500);
+  const notOwner = "(not the owner's words)";
+  if (sides.title === sides.description) {
+    if (sides.title === "outside") return omitted;
+    const label = sides.title === "owner" ? "Task" : `Task brief written by an agent ${notOwner}`;
+    return `${label}: ${task.title}\n${desc ?? ""}`;
+  }
+  const line = (field: string, side: typeof sides.title, text: string) =>
+    side === "outside"
+      ? `${field} from a contact is omitted.`
+      : `${field}${side === "team" ? ` written by an agent ${notOwner}` : ""}: ${text}`;
+  return [line("Task", sides.title, task.title), desc ? line("Task description", sides.description, desc) : ""]
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** The owner's side of the context: the agent's reason, the task, the owner's words, the project's rules. */
 export function ownerSide(c: JudgeCall, task: Task, rule: RegExp): string[] {
   const owner = ownerWordsOf(c.store, c.run.id).map((w) => w.text);
@@ -50,7 +72,7 @@ export function ownerSide(c: JudgeCall, task: Task, rule: RegExp): string[] {
   const en = c.store.settings.get("owner_language") === "en";
   return [
     c.reason ? `The agent's reason: ${c.reason}` : "The agent gave no reason.",
-    task ? `Task: ${task.title}\n${(task.description ?? "").slice(0, 1500)}` : "",
+    taskContext(c.store, task),
     owner.length ? `The owner's recent words:\n${owner.join("\n").slice(0, 1500)}` : "",
     rules ? `Project rules about this kind of work:\n${rules}` : "",
     c.untrusted

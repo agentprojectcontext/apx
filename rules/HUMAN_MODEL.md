@@ -486,8 +486,10 @@ checkout.
 - **Protocol version**: a client with another `PROTOCOL_VERSION` is closed at `hello`. Bump only with a migration
   plan for every client.
 
-- **CDP timing**: attach only after the first load; screenshots are bounded with a `capturePage` fallback;
-  navigation waits for `dom-ready`. See `plan/01-arquitectura-v2.md` §9.
+- **CDP timing**: attach only after the first load; screenshots and unclipped previews use bounded CDP capture,
+  with no native `capturePage` fallback. One pending capture retains its slot through secret-mask cleanup, even
+  after its caller times out; a permanently stalled tab may need closing and reopening. Navigation waits for
+  `dom-ready`. See [Desktop native capture](HISTORY.md#desktop-native-capture).
 
 ## 10. Enforced vs convention
 

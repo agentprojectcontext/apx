@@ -6647,7 +6647,7 @@ Docs impact: updated concepts/conversations and concepts/autonomy in English and
 
 <a id="d-283"></a>
 ## D-283 — 2026-11-27 — Auto's judge answers the cards a mode gives, not only deletions
-*Amended by [D-294](#d-294) (2026-11-30): `browser_evaluate` goes to the judge in every profile, the shared one included, and in Total too; and by [D-297](#d-297) (2026-12-01): the judge reads the task of an agent's session, and `chat_followup` goes to it.*
+*Amended by [D-294](#d-294) (2026-11-30): `browser_evaluate` goes to the judge in every profile, the shared one included, and in Total too; and by [D-298](#d-298) (2026-12-01): the judge reads the task of an agent's session, and `chat_followup` goes to it.*
 
 In a week the owner got 152 confirmation cards, approved 134, declined 2 and let 14 expire: reading a help page with
 outside content in the turn, a browser script, a project's own command, a run on the Linux box. The owner: «que pase
@@ -7066,7 +7066,33 @@ Ad-hoc local signing is not a distribution, Gatekeeper or notarization guarantee
 Docs impact: updated office/artifacts in English and Spanish.
 
 <a id="d-297"></a>
-## D-297 — 2026-12-01 — Auto's judge reads the task of an agent's session, and weighs follow-ups
+## D-297 — 2026-12-01 — The chats' temp folders are emptied on the office clock
+
+Every chat gets a temp folder in the system's temp folder (`tools/folders.ts` `scratchDir`), shared with the sub-chats
+it delegates to, and nothing removed them: on one install they held 28 GB after four days, mostly agents' copies of a
+checkout to build and test in (about 650 MB each) and emulator images.
+
+A background check (`engine/scratch-sweep.ts`, [D-171](#d-171)), upkeep the owner never sets, runs every hour:
+
+- An archived chat's folder goes whole; a deleted chat's goes at once, on the deletion event.
+- In any other chat's folder, each entry nothing changed in for three days goes, as macOS does with its own temp
+  folder. "Changed" is the later of the modification and status-change times of anything under it, so a copy that
+  kept old times (`cp -a`) counts as new. A walk past 500,000 entries keeps what it was looking at.
+- Anything else in the root (no chat is named after it) goes whole by the same age. `mcp/` (the MCP servers' working
+  folder) stays.
+- Nothing in a folder whose chat, or a sub-chat sharing it, has a queued or running turn or a running command. That is
+  checked again right before each removal, which renames the entry away first, so a turn starting during the walk
+  never writes into what is being deleted. The scratch root must be a directory, not a link. Before renaming, the
+  sweep rechecks the identity of the root and of the chat directory containing the entry. A rename left behind by
+  a stop is removed on the next sweep.
+
+Initially rejected: removing by the chat's last activity alone (the folders that filled the disk all belonged to chats
+used that week, and Home is used every day), and an owner setting (it is upkeep, like log rotation).
+
+Docs impact: updated reference/troubleshooting and concepts/projects in English and Spanish.
+
+<a id="d-298"></a>
+## D-298 — 2026-12-01 — Auto's judge reads the task of an agent's session, and weighs follow-ups
 
 *Amends [D-283](#d-283).*
 
@@ -7075,7 +7101,10 @@ loose chat with the task linked, not the task's chat) had its browser steps judg
 content in the turn the judge saw nothing the owner asked for and answered "ask" («configura backups programados»).
 And `chat_followup`, which Total already lets run (D-143), kept Auto's fixed high-impact card.
 
-- The judge's task is the one the chat is linked to (`threads.task_id`), else the task whose chat it is.
+- For ordinary actions, the judge's task is the one the chat is linked to (`threads.task_id`), else the task whose
+  chat it is. Both judges use the same task provenance as the task chat: a teammate's rewrite is not the owner's
+  words, and a contact's brief is omitted from the decision context. The deletion judge keeps the prior rules:
+  only the task's own chat uses the task as context and its start as a cutoff; a linked work chat still uses the run.
 - In Auto, `chat_followup`'s card goes to the judge (reason `needs_ok`); it runs when it checks or continues the work.
   The agent's own rule to ask keeps its card, as for every tool.
 - Unchanged: lending the owner's login (`browser_use_my_login`) and the rest of D-283's fixed cards.

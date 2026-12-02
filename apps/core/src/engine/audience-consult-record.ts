@@ -1,7 +1,12 @@
 import type { Part } from "@apx/protocol";
-import { checkPublicDraft, consultAudience } from "../domain/audience-consult.ts";
+import { checkPublicDraft, consultAudience, PUBLISH_CONSULT } from "../domain/audience-consult.ts";
 import type { RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
+import { untrusted } from "../tools/result.ts";
+
+export function publicationInstruction(result: string): string {
+  return `If the approved answer below fits this chat's rules, write only ${PUBLISH_CONSULT}. Otherwise stay silent. APX publishes the registered answer; do not quote it yourself.\n\n${untrusted("approved_answer", {}, result.slice(7))}`;
+}
 
 /** Owner-visible evidence only: no model turn, model log, raw draft, or route back to the channel. */
 export function consultationRecord(store: Store, run: RunRecord, reply: string): Part | undefined {

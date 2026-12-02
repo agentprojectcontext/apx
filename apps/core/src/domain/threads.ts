@@ -5,6 +5,7 @@ import type { Updateable } from "kysely";
 import { sql } from "kysely";
 import type { Bus } from "../bus.ts";
 import type { ThreadsTable } from "../db/schema.ts";
+import { OWNER_ID } from "./persons.ts";
 import { newId, now, qb, type Sql } from "./sql.ts";
 import { joinModelLogs, moveChatRows } from "./thread-join.ts";
 import { toThread as projectThread } from "./thread-projection.ts";
@@ -304,6 +305,24 @@ export function threadsRepo({ one, all, run }: Sql, bus: Bus, endSession: (threa
       const chats = all(base().where("kind", "=", "channel").orderBy("updated_at", "desc"));
       return [...rows, ...chats.filter((r) => !seen.has(r.id))].map(toThread);
     },
+    /**
+     * The top-level chats of exactly one place (`projectId`, or none) that `agentId` is in and the owner or no contact
+     * speaks in, archived too: the only chats whose owner words a turn there may recall. A narrowing of the full list
+     * read in SQL, so each turn checks a few chats, not all of them. See HISTORY.md#store-read-audit
+     */
+    recallable(agentId: string, projectId: string | undefined): Thread[] {
+      return all(
+        qb
+          .selectFrom("threads")
+          .selectAll()
+          .where("project_id", "is", projectId ?? null)
+          .where("parent_id", "is", null)
+          .where("engine", "is", null)
+          .where((eb) => eb.or([eb("kind", "!=", "routine"), eb("archived", "=", 0)]))
+          .where((eb) => eb.or([eb("channel", "is", null), eb("person_id", "=", OWNER_ID)]))
+          .where(sql<boolean>`exists (select 1 from json_each(threads.agent_ids) where value = ${agentId})`),
+      ).map(toThread);
+    },
     /** Every delegated descendant, independent of the global chat list's recency cap. */
     descendants(root: string, includeArchived = false): Thread[] {
       return all(
@@ -320,9 +339,11 @@ export function threadsRepo({ one, all, run }: Sql, bus: Bus, endSession: (threa
                   .select("threads.id"),
               ),
           )
-          .selectFrom("threads")
+          // The few descendants drive the join; ordered by time alone, SQLite would walk every chat to find them.
+          .selectFrom("descendants")
+          .crossJoin("threads")
           .selectAll("threads")
-          .innerJoin("descendants", "threads.id", "descendants.id")
+          .whereRef("threads.id", "=", "descendants.id")
           .where("threads.id", "!=", root)
           .$if(!includeArchived, (q) => q.where("archived", "=", 0))
           .orderBy("updated_at", "desc"),
@@ -474,11 +495,19 @@ export function threadsRepo({ one, all, run }: Sql, bus: Bus, endSession: (threa
       return all(
         qb
           .withRecursive("task_threads", (db) =>
+            // The chats of the task, by their own task or as the task's own chat: each half reads one index.
             db
               .selectFrom("threads as t")
-              .leftJoin("tasks as task", "task.thread_id", "t.id")
               .select("t.id")
-              .where((eb) => eb(eb.fn.coalesce("t.task_id", "task.id"), "=", taskId))
+              .where("t.task_id", "=", taskId)
+              .union((db) =>
+                db
+                  .selectFrom("tasks as task")
+                  .innerJoin("threads as t", "t.id", "task.thread_id")
+                  .select("t.id")
+                  .where("task.id", "=", taskId)
+                  .where("t.task_id", "is", null),
+              )
               .union((db) =>
                 db
                   .selectFrom("threads as t")
@@ -757,6 +786,18 @@ export function threadsRepo({ one, all, run }: Sql, bus: Bus, endSession: (threa
         qb.selectFrom("jobs").select("id").where("thread_id", "in", ids).where("state", "=", "working").limit(1),
       );
       return Boolean(run || job);
+    },
+    /** The threads where a turn is queued or running, or a terminal job runs (busy, across every thread). */
+    active(): string[] {
+      const runs = all(
+        qb
+          .selectFrom("runs")
+          .select("thread_id")
+          .distinct()
+          .where("state", "in", ["queued", "submitted", "working", "input-required"]),
+      );
+      const jobs = all(qb.selectFrom("jobs").select("thread_id").distinct().where("state", "=", "working"));
+      return [...new Set([...runs, ...jobs].flatMap((r) => (r.thread_id ? [r.thread_id] : [])))];
     },
     /**
      * Deletes threads and everything that only made sense inside them. Rows that outlive a chat (notes, widgets, sent

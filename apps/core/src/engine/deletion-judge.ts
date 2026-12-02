@@ -12,7 +12,6 @@ import {
   ownerSide,
   recordDecision,
   type Task,
-  taskOf,
 } from "./auto-judge.ts";
 import { deletionCard } from "./owner-words.ts";
 
@@ -36,7 +35,8 @@ export type DeletionCall = JudgeCall & {
 
 /** Whether the deletion runs without a card, recorded with who decided and why; the judge has only what rules leave. */
 export async function deletionRuns(c: DeletionCall): Promise<AutoDecision> {
-  const task = taskOf(c);
+  // A work chat's linked task is context for ordinary actions, not proof of ownership of older files.
+  const task = c.thread.kind === "task" ? c.store.tasks.byThread(c.thread.id) : undefined;
   const since = Date.parse(task?.created_at ?? c.run.started_at);
   const earlier = c.store.runs
     .steps(c.run.id)

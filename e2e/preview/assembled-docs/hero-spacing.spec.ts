@@ -26,7 +26,13 @@ for (const lang of ["en", "es"]) {
       await page.screenshot({ path });
       await testInfo.attach("Hero spacing", { path, contentType: "image/png" });
 
-      const before = await preview.boundingBox();
+      // Playwright may scroll to the terminal controls; compare where the card sits in the document.
+      const previewLayout = () =>
+        preview.evaluate((el) => {
+          const { x, y, width, height } = el.getBoundingClientRect();
+          return { x: x + window.scrollX, y: y + window.scrollY, width, height };
+        });
+      const before = await previewLayout();
       await page.locator(".hero__term").click();
       await expect(page.locator("#heroInstall")).toBeVisible();
       await expect(badge).toHaveClass(/is-away/);
@@ -51,7 +57,7 @@ for (const lang of ["en", "es"]) {
           }),
         ).toBe(true);
       }
-      expect(await preview.boundingBox()).toEqual(before);
+      expect(await previewLayout()).toEqual(before);
       await page.locator(".hero__term").click();
       await expect(page.locator("#heroInstall")).toBeHidden();
       await expect(badge).not.toHaveClass(/is-away/);

@@ -266,6 +266,17 @@ test("the browser tab follows its slot, a popup over it shows a still, and a rel
   expect(await main.evaluate((id) => window.apxDesktop?.browserFrame?.(id), other.tab)).toBeNull();
   await rpc("browser.close", { tab: other.tab });
 
+  // Native capture is unsafe during view transitions; this path must use the tab's CDP capture instead.
+  await app.evaluate(({ webContents }) => {
+    for (const wc of webContents.getAllWebContents()) {
+      wc.capturePage = async () => {
+        throw new Error("native capture is forbidden");
+      };
+    }
+  });
+  const image = await rpc<{ data: string }>("browser.screenshot", { tab });
+  expect(image.data.length).toBeGreaterThan(100);
+
   // A popup over the page: the live tab steps behind and a still of it holds the place.
   await main.evaluate(() => {
     const slot = document.querySelector(".browser__page--native")?.getBoundingClientRect();
@@ -283,6 +294,7 @@ test("the browser tab follows its slot, a popup over it shows a still, and a rel
   });
   await expect.poll(async () => (await tabView())?.on).toBe("behind");
   await expect(main.locator(".browser__frame")).toBeVisible();
+  await test.info().attach("browser-preview", { body: await main.screenshot(), contentType: "image/png" });
   await main.evaluate(() => document.getElementById("e2e-popup")?.remove());
   await expect.poll(async () => (await tabView())?.on).toBe("top");
 

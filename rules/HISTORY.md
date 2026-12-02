@@ -239,11 +239,28 @@ start with `ERR_MODULE_NOT_FOUND`, in the desktop app and the service alike.
 
 <a id="cdp-attach-after-load"></a>
 ### CDP attaches after the first load, and every capture is bounded
-**Rule:** `cdp.attach()` runs after the tab's first `loadURL`; screenshots time out and fall back to `capturePage`;
-navigation resolves at `dom-ready`.
+**Rule:** `cdp.attach()` runs after the tab's first `loadURL`; screenshots time out without native capture fallback
+(see [Desktop native capture](#desktop-native-capture)); navigation resolves at `dom-ready`.
 **Why:** enabling CDP domains on a tab without a renderer never answers; `Page.captureScreenshot` never answers
 while the window is not painting; waiting for full `load` timed out on ad-heavy sites. Each hung a tool call.
 **Where:** `apps/desktop/src/main/browser/host.ts` (`open`, `#load`), `apps/desktop/src/main/browser/cdp.ts` (`screenshot`).
+
+<a id="desktop-native-capture"></a>
+### Desktop captures avoid Electron's native CapturePage path
+
+**Rule:** tab previews use the shared CDP still with no clip, preserving the visible layout and secret masking.
+Agent screenshots keep the bounded, scaled CDP capture but never fall back to `webContents.capturePage`.
+A tab admits only one outstanding Chromium capture, even after the caller's four-second deadline; further calls
+fail recoverably until that command settles. A hung command can require closing and reopening the tab.
+Preview results are discarded after tab replacement, closure or document invalidation. Diagnostic SIGUSR2 captures
+also use CDP and contain their errors. A completed diagnostic snapshot retires an earlier tab image when no
+current tab was captured, and records `tabCaptured` in its manifest.
+
+**Why:** macOS native crash reports locate a SIGSEGV in Electron's `WebContents::CapturePage`, before surface copy.
+JavaScript exception handling cannot contain that fault. The precise triggering lifecycle transition is unproven;
+removing every desktop caller avoids this native entry point without disabling normal CDP captures.
+
+**Where:** `apps/desktop/src/main/browser/cdp.ts`, `browser/host.ts`, `browser/frame.ts`, `main.ts`.
 
 <a id="tab-user-agent"></a>
 ### A scaled screenshot clip squashes the owner's real Chrome tab
@@ -714,3 +731,57 @@ about 13 s once.
 **Where:** `domain/runs.ts` (`searchSteps`), `db/migrations.ts` (`steps_n`, `steps_fts` and their triggers); tests
 in `domain/step-search.test.ts` (results, index upkeep, a plan driven from the index that reads steps only by id),
 `db/migrations.test.ts` and `db/hot-query-plans.test.ts`.
+
+<a id="message-recall-reads"></a>
+### Each owner turn read thousands of messages to recall a few
+
+An audit of every read the core makes, run on a copy of a store of 2.3 GB, ranked the per-turn chat recall first.
+Before an owner turn, `recallChats` asks the message word index for the owner's earlier words in the agent's chats.
+The query matches any of up to 12 words, so a five-word message matched 3,224 messages. Each match read its whole
+message row to check the chat and the author, and then the query kept 47. That was 4,097 pages (16 MB) per turn and
+212 ms with the file already in memory. With the core's 2 MB page cache and the machine short of memory it went to
+disk, beside the other reads of the same turn. `search_chats`' message search had the same shape with fewer matches.
+
+**Rule:** the word index's numbering table (`messages_n`) keeps each message's chat, run and whether the owner wrote
+it. Recall and search filter and rank inside the index, take the best `limit`, and read only those messages. A trigger
+keeps the chat and the owner flag when joined chats move a message or a hand-over rewrites its author. Within one
+score, the index breaks ties by insertion order and the result by time, so the same messages come back. The same
+recall now reads 47 messages (867 pages), about 34 ms cold. Filling the columns at migration took 2.2 s on that copy.
+
+**Where:** `domain/messages.ts` (`ranked`, `search`, `recall`), `db/migrations.ts` (`messages_n` columns,
+`messages_fts_ai`, `messages_n_moved`); tests in `domain/message-search.test.ts` (results, upkeep on join and delete,
+a plan that reads messages only after the limit) and `db/migrations.test.ts`.
+
+<a id="store-read-audit"></a>
+### Reads that walked a whole table for a few rows
+
+The same audit drove every store method with real ids on a copy of a 2.3 GB store (8,300 chats, 52,000 messages,
+57,000 commands, 390,000 model-log rows). It also drove the office beat, the panel's and phone's list calls and a turn's
+context, with the sqlite3 CLI's per-loop row counts and page-cache misses for each statement. These reads went through
+the whole table, or through an index that still visited every row, to return a handful:
+
+- A chat's commands for its processes view (`jobs.ofThread`, on every command update while the view is open) had no
+  index on the chat: 57,474 rows and 8,802 pages for 50, 532 ms cold. `jobs_thread (thread_id, started_at)` makes it
+  a search of 70 rows, about 1 ms; deleting a chat finds its commands the same way.
+- A chat's delegated chats (`threads.descendants`, eight times when the panel opens a chat with sub-chats) were found,
+  then joined back to `threads` ordered by time, and SQLite chose to walk `threads_updated`, every chat, to meet
+  them: 8,300 rows and 1,674 pages for 13. The descendants now drive the join (`CROSS JOIN`): 11 lookups, 50 pages.
+  The hot-plan test missed it because it counted only `SCAN t`, not a walk of a whole index (`SCAN t USING INDEX
+  i`). It now counts both, except a paged read's ordered walk, which stops at its limit, and a partial index.
+- Each channel delivery asks which send is a message's last (`outbox.latestFor`). With no index on the message it
+  walked every send by time: 3,845 rows and 555 pages for one. `outbox_message (message_id, created_at, id)`, partial
+  on sends that have a message, makes it one lookup, 20 pages.
+- A task's chats (`threads.byTask`: the stall check for each working task every 10 minutes, opening a task, the task
+  evidence tool) started from `coalesce(t.task_id, task.id) = ?`, which no index can answer: every chat, 2,014 pages, for
+  one. The start is now two halves, the chats that name the task and the task's own chat, each read through its index.
+  The same 632 tasks of that store give the same chats.
+- Before each owner turn the chat recall listed every top-level chat (2,329) and checked each one in code, three
+  context reads apiece (5,400 statements), to keep the 633 the agent may recall from. `threads.recallable` reads in SQL
+  only the chats of the turn's place that the agent is in, with no engine, no parent and the owner or no contact
+  speaking, which are conditions the check requires anyway. The check still runs on what is left. The same chats for
+  73 agent/chat pairs of that store; with the message fix above, recall went from 372 ms cold to 65 ms.
+
+**Rule:** a read that runs on a beat, a panel refresh or a turn reaches a growing table through an index that
+matches its filter and order. The hot-plan test lists those reads and fails on a scan of a growing table.
+
+**Where:** `db/migrations.ts`; `db/hot-query-plans.test.ts`.

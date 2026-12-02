@@ -240,6 +240,33 @@ test("navigation still updates URL and invalidates document consent without reti
   wc.close();
 });
 
+test("previews discard a captured document after navigation or closure and contain CDP failures", async () => {
+  const host = new BrowserHost();
+  const { tab, wc } = await opened(host);
+  let shot = Promise.withResolvers<{ data: string }>();
+  const started = () => Promise.withResolvers<void>();
+  let begin = started();
+  wc.debugger.sendCommand = (async (method: string) => {
+    if (method !== "Page.captureScreenshot") return {};
+    begin.resolve();
+    return shot.promise;
+  }) as never;
+  const navigation = host.frame(tab.id);
+  await begin.promise;
+  wc.emit("did-navigate");
+  shot.resolve({ data: "AAAA" });
+  assert.equal(await navigation, null);
+  assert.equal(await host.frame(tab.id), "data:image/jpeg;base64,AAAA");
+  shot = Promise.withResolvers<{ data: string }>();
+  begin = started();
+  const closure = host.frame(tab.id);
+  await begin.promise;
+  wc.close();
+  shot.reject(new Error("target closed"));
+  assert.equal(await closure, null);
+  assert.equal(await host.frame(tab.id), null);
+});
+
 test("tabs keep the engine's own user agent", async () => {
   const host = new BrowserHost();
   const { wc } = await opened(host);

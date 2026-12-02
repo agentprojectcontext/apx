@@ -40,6 +40,21 @@ async function setup() {
 
 const REMOTE = "ssh box 'rm -r ~/ci/slots/x/coverage'";
 
+test("a linked work chat does not inherit its task's earlier deletion cutoff", async () => {
+  const { dir, store, call } = await setup();
+  await using _ = dir;
+  const own = store.threads.create({ kind: "task", title: "Prepare a panel", agent_ids: ["superagent"] });
+  const task = store.tasks.create({ title: "Prepare a panel", status: "doing", thread_id: own.id, by: "owner" });
+  const work = store.threads.create({ kind: "loose", title: "Work", agent_ids: ["superagent"], task_id: task.id });
+  const file = path.join(dir.path, "owner-notes.txt");
+  fs.writeFileSync(file, "keep");
+  const c = call(undefined, "rm -f owner-notes.txt");
+  const started_at = new Date(fs.statSync(file).birthtimeMs + 1000).toISOString();
+  const ran = await deletionRuns({ ...c, run: { ...c.run, started_at }, thread: work });
+  assert.equal(ran.runs, false);
+  assert.deepEqual(ran.note.reasons, ["owner"]);
+});
+
 test("the judge decides only what the rules leave open, within its deadline; any doubt is a card", async () => {
   const { dir, call } = await setup();
   await using _ = dir;

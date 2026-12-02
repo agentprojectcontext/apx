@@ -60,6 +60,7 @@ import { createNoticePush } from "./engine/notice-push.ts";
 import { createPermissions } from "./engine/permissions.ts";
 import { continuePlan } from "./engine/plan-continue.ts";
 import type { ProfileRoot } from "./engine/profiles.ts";
+import { createScratchSweep, storeScratchState } from "./engine/scratch-sweep.ts";
 import { createSkillPicker } from "./engine/skill-pick.ts";
 import { compactBackupName, createRetention } from "./engine/store-retention.ts";
 import { createDrafter } from "./engine/suggest.ts";
@@ -278,6 +279,11 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   const store = createStore(db, bus);
   // What the chats' history keeps is trimmed on the office clock and by `apx doctor --fix` (storage.compact).
   const retention = createRetention({ store, db });
+  // The chats' temp folders are emptied on the office clock, and a deleted chat's at once.
+  const scratch = createScratchSweep({ root: scratchRoot(config.home), state: storeScratchState(store), log });
+  bus.on((e) => {
+    if (e.type === "thread.deleted") void scratch.deleted([e.thread_id, ...e.children]);
+  });
   const secrets = createSecrets(config.home, config.secrets);
   // Who may sign in where with a stored secret: shared by the agents' tool and the method it calls.
   const signIn = createSignIn(secrets);
@@ -893,6 +899,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       car.check,
       storage.check,
       retention.check,
+      scratch.check,
       localApps.check,
       calendarReminders({
         store,

@@ -81,6 +81,16 @@ export function consultAudience(store: Store, run: RunRecord) {
   return { to, room: Boolean(room), question: source.text, replyTo: source.ref ?? source.external_id };
 }
 
+/** Only a direct invocation in the admitted room message can start a consultation before the model. */
+export function requestedRoomConsult(store: Store, run: RunRecord): "public_answer" | "usage" | undefined {
+  const audience = consultAudience(store, run);
+  if (!audience?.room) return undefined;
+  const words = audience.question.trimStart().normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+  if (!/^(?:(?:ask|consult) (?:the )?super[- ]?agent|consult(?:a|ale|ar) (?:al|con el) super[- ]?agente)\b/.test(words))
+    return undefined;
+  return asksForThisReplyUsage(words) ? "usage" : "public_answer";
+}
+
 /** A model choosing the usage tool does not authorize substituting a different turn's measurement. */
 export function asksForThisReplyUsage(question: string): boolean {
   const words = question.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();

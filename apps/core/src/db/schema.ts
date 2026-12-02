@@ -542,6 +542,9 @@ export interface MessagesTable {
 export interface MessagesNTable {
   n: Generated<number>;
   id: string;
+  thread_id: Generated<string>;
+  run_id: string | null;
+  owner: Generated<number>;
 }
 
 export interface MetaTable {
