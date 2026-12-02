@@ -15,6 +15,7 @@ import { CATEGORY_GUIDE } from "../car/categories.ts";
 import { placeName } from "../domain/owner-work.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerWordsOf } from "../domain/task-asked.ts";
+import { taskSide } from "../domain/task-provenance.ts";
 import {
   boardScope,
   checkAssignee,
@@ -68,27 +69,6 @@ const line = (t: Task, project?: string) =>
   ]
     .filter(Boolean)
     .join(", ")})`;
-
-/**
- * Whose words a task's title and description are: the owner's, one of the owner's agents' (the owner's side,
- * DECISIONS.md#d-071), or outside text (an agent passing on a contact's request: it has a person).
- */
-function taskSide(t: Pick<Task, "created_by" | "person_id">): "owner" | "team" | "outside" {
-  if (t.created_by === "owner") return "owner";
-  return t.person_id ? "outside" : "team";
-}
-
-/**
- * The task as written by whoever last wrote what it asks (title, description): its creator, unless an agent rewrote
- * an owner's task and the owner did not rewrite it again. An agent annotating an owner's draft is not the owner's word.
- */
-export function asWritten(store: Store, t: Task): Task {
-  if (t.created_by !== "owner") return t;
-  const edit = store.tasks
-    .events(t.id)
-    .findLast((e) => e.op !== "create" && (Object.hasOwn(e.data, "title") || Object.hasOwn(e.data, "description")));
-  return edit && edit.by !== "owner" && store.agents.get(edit.by) ? { ...t, created_by: edit.by } : t;
-}
 
 /**
  * The agent on an open task does not hand the whole of it to another agent: it delivers it, and the help it asks for

@@ -210,6 +210,21 @@ test("the judge reads the task an agent's work chat was opened on, not only a ta
   const linked = store.threads.create({ kind: "loose", title: "Work", agent_ids: ["dima"], task_id: brief.id });
   await actionRuns({ ...c, thread: linked });
   assert.match(seen, /Task brief created by a teammate \(not the owner's words\): Confirm backups/);
+
+  store.agents.upsert({ id: "dima", name: "Dima", role: "Developer", kind: "agent", browser_profile: "isolated" });
+  store.tasks.change(task.id, { description: "Rewritten backup scope." }, "dima");
+  await actionRuns(c);
+  assert.match(
+    seen,
+    /Task brief created by a teammate \(not the owner's words\): Daily PostgreSQL backup\nRewritten backup scope/,
+  );
+  assert.doesNotMatch(seen, /\nTask: Daily PostgreSQL backup/);
+
+  const person = store.persons.create({ name: "Alex Acme", role: "contact" });
+  store.tasks.change(brief.id, { person_id: person.id }, "dima");
+  await actionRuns({ ...c, thread: linked });
+  assert.match(seen, /The task brief came from a contact and is omitted/);
+  assert.doesNotMatch(seen, /Confirm backups|A teammate's brief/);
 });
 
 test("the judge's answer runs or asks, and every answer is kept with who decided and why", async () => {

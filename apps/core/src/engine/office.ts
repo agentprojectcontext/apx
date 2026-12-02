@@ -9,9 +9,10 @@ import { worksIn } from "../domain/projects.ts";
 import type { Store } from "../domain/store.ts";
 import { noticeTaskWaiting } from "../domain/task-attention.ts";
 import { commentTaskWait } from "../domain/task-input-wait.ts";
+import { asWritten } from "../domain/task-provenance.ts";
 import { previewOf } from "../domain/threads.ts";
 import { inlineName, untrusted } from "../tools/result.ts";
-import { asWritten, taskWords } from "../tools/tasks.ts";
+import { taskWords } from "../tools/tasks.ts";
 import { handoffBrief } from "./task-handoff.ts";
 
 const MAX_MENTIONS = 3;

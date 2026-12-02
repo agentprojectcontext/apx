@@ -7102,8 +7102,9 @@ content in the turn the judge saw nothing the owner asked for and answered "ask"
 And `chat_followup`, which Total already lets run (D-143), kept Auto's fixed high-impact card.
 
 - For ordinary actions, the judge's task is the one the chat is linked to (`threads.task_id`), else the task whose
-  chat it is. It is told when the task brief came from a teammate. The deletion judge keeps the prior rules: only
-  the task's own chat uses the task as context and its start as a cutoff; a linked work chat still uses the run.
+  chat it is. Both judges use the same task provenance as the task chat: a teammate's rewrite is not the owner's
+  words, and a contact's brief is omitted from the decision context. The deletion judge keeps the prior rules:
+  only the task's own chat uses the task as context and its start as a cutoff; a linked work chat still uses the run.
 - In Auto, `chat_followup`'s card goes to the judge (reason `needs_ok`); it runs when it checks or continues the work.
   The agent's own rule to ask keeps its card, as for every tool.
 - Unchanged: lending the owner's login (`browser_use_my_login`) and the rest of D-283's fixed cards.
