@@ -16,6 +16,8 @@ export const noticeEs: Record<NoticeKey, string> = {
   "notice.continuation.expiredDetail": "No empezó antes de que venciera el plazo.",
   "notice.continuation.expiredEvent": "No terminó «{when}» antes del plazo.",
   "notice.continuation.expiredEventUnknown": "La tarea no terminó antes del plazo.",
+  "notice.continuation.notRun":
+    "«{purpose}» no se hizo: cambió el acceso del chat o del agente. Pedilo de nuevo si todavía lo querés.",
   "notice.continuation.accessDetail": "Cambió el acceso. Pedilo de nuevo si todavía querés esta comprobación.",
   "notice.continuation.blockedDetail": "No pude iniciar esta comprobación. Pedila de nuevo si todavía la querés.",
   "notice.continuation.unavailableDetail":
