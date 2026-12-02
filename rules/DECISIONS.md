@@ -7110,3 +7110,21 @@ And `chat_followup`, which Total already lets run (D-143), kept Auto's fixed hig
 - Unchanged: lending the owner's login (`browser_use_my_login`) and the rest of D-283's fixed cards.
 
 Docs impact: updated concepts/autonomy in English and Spanish.
+
+<a id="d-299"></a>
+## D-299 — 2026-12-02 — The home's own leftovers and repeated failures stay bounded
+A review of a long-running home found a 31 MB `core.log` that never rotated under launchd, 64,000 command outputs
+(580 MB), a 1.9 GB copy kept from a compaction, and the same service or connection failure logged thousands of times.
+
+- **`core.log`** is also rotated while the core runs, by copying it to `core.log.1` and emptying it (a rename would keep
+  growing the file the service holds open as stderr; D-084). The size is looked at every 256 KB the core logs.
+- **Command outputs** (`jobs/job_*.log`) are a background check (`engine/disk-upkeep.ts`, D-171) every hour: older than
+  14 days go, then the oldest until the rest is under 200 MB, never one written in the last 6 hours. Each file stops
+  growing at 5 MB (was 20). The owner's cleanup by age (D-291) is unchanged and still reaches what is left.
+- **Compaction copies** (`backups/apx-before-compact-*.db`) keep the newest two; other backups are never touched.
+- **A failing service** (embeddings, image, voice, transcription) is skipped for 30 s, 2 min, 8 min, then 30 min as
+  failures repeat, and a lone embedding service is skipped too (recall already falls back without it), so each call no
+  longer pays the full timeout. The same failure, and WhatsApp's "connection closed", reach the log once a minute with
+  how many were held back (`log-gate.ts`).
+
+Docs impact: none. User docs already say the log rotates at 20 MB; the rest is internal upkeep.

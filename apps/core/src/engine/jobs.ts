@@ -17,7 +17,7 @@ import { recordVerification, verificationCommand } from "./progress.ts";
 const AGENT_ENV = "APX_AGENT";
 
 /** A job's output file stops growing here; the rest is dropped with a note. */
-const OUTPUT_CAP = 20 * 1024 * 1024;
+const OUTPUT_CAP = 5 * 1024 * 1024;
 /** The end of the output a woken agent gets. */
 const WAKE_TAIL = 3000;
 /** A background command runs at most this long (servers and watchers included); then it is stopped. */
