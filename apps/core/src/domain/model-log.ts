@@ -1,3 +1,4 @@
+import { isToolCall } from "../providers/types.ts";
 import { qb, type Sql } from "./sql.ts";
 
 export type MemorySnapshot = {
@@ -10,14 +11,16 @@ export type MemorySnapshot = {
 };
 export type LogEntry = { seq: number; run_id: string | undefined; item: unknown; memory?: MemorySnapshot | undefined };
 
-// JSON serializes sparse tool-call arrays with null slots. Ignore those slots when closing an interrupted turn
-// and when replaying its history, without rewriting the stored transcript or dropping valid calls.
+// A stored call list can hold null slots (sparse arrays serialize so) or entries a provider left half-built. Drop
+// the unreadable ones when closing an interrupted turn and when replaying history, without rewriting the transcript.
 function readItem(json: string): unknown {
   const item: unknown = JSON.parse(json);
   if (!item || typeof item !== "object" || !("role" in item) || item.role !== "assistant") return item;
-  if (!("tool_calls" in item) || !Array.isArray(item.tool_calls) || !item.tool_calls.includes(null)) return item;
-  const { tool_calls: calls, ...rest } = item;
-  const kept = calls.filter((call: unknown) => call !== null);
+  if (!("tool_calls" in item)) return item;
+  const calls: unknown[] = Array.isArray(item.tool_calls) ? item.tool_calls : [];
+  if (Array.isArray(item.tool_calls) && calls.every(isToolCall)) return item;
+  const { tool_calls: _calls, ...rest } = item;
+  const kept = calls.filter(isToolCall);
   return kept.length
     ? { ...rest, tool_calls: kept }
     : { ...rest, content: "content" in rest ? (rest.content ?? "") : "" };

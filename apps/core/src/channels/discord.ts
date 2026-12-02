@@ -199,7 +199,14 @@ export const discordAdapter = ((
         } else if (f.op === 11) acked = true;
         else if (f.op === 1) send({ op: 1, d: seq });
         else if (f.op === 7 || f.op === 9) ws.close(4000, "reconnect");
-        else if (f.op === 0) dispatch(f, io);
+        else if (f.op === 0) {
+          // An event Discord shaped unexpectedly, or a failure taking it in, costs that one event, never the core.
+          try {
+            dispatch(f, io);
+          } catch (err) {
+            io.log?.warn({ event: f.t, err: errorMessage(err, 200) }, "discord event not taken in");
+          }
+        }
       });
       ws.addEventListener("close", (e) => {
         clearInterval(heartbeat);
@@ -219,7 +226,7 @@ export const discordAdapter = ((
     } else if (f.t === "MESSAGE_CREATE") {
       const m = f.d as DcMessage;
       // Messages from people only, never another bot; in a server, only the rooms the owner listed.
-      if (m.author.bot || (m.guild_id && !rooms.has(m.channel_id))) return;
+      if (!m?.author?.id || !m.channel_id || m.author.bot || (m.guild_id && !rooms.has(m.channel_id))) return;
       if (!m.guild_id) dms.set(m.author.id, m.channel_id);
       const called = Boolean(me) && (m.mentions?.some((u) => u.id === me) || m.referenced_message?.author?.id === me);
       // The @mention of the bot itself says nothing: it is how it was called. Anyone else's reads as their @username.

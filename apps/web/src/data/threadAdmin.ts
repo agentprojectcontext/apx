@@ -1,5 +1,6 @@
 // The owner's arrangement of chats and their management dialogs.
 import type { Thread, WritePolicy } from "@apx/protocol";
+import { ApxError, ErrorCode } from "@apx/protocol/client";
 import { t } from "../i18n/index.ts";
 import { discardAttachments } from "./attachmentDrafts.ts";
 import { client } from "./client.ts";
@@ -37,15 +38,24 @@ export async function updateThread(
   }
 }
 
-export async function deleteThread(id: string): Promise<boolean> {
+/**
+ * Deletes a chat; any failure is told as a notice. With `busyInline`, a refusal because something still runs in the
+ * chat comes back as "busy" instead, for a dialog that says so and offers to stop it.
+ */
+export async function removeThread(id: string, busyInline = false): Promise<"deleted" | "busy" | "failed"> {
   try {
     const { deleted } = await client.call("threads.delete", { thread: id });
     forgetThreads(deleted);
-    return true;
+    return "deleted";
   } catch (e) {
+    if (busyInline && e instanceof ApxError && e.code === ErrorCode.Conflict) return "busy";
     notify(t("error.deleteChat", { error: errText(e) }));
-    return false;
+    return "failed";
   }
+}
+
+export async function deleteThread(id: string): Promise<boolean> {
+  return (await removeThread(id)) === "deleted";
 }
 
 const pendingReads = new Set<Set<string>>();

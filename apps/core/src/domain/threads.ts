@@ -403,6 +403,15 @@ export function threadsRepo({ one, all, run }: Sql, bus: Bus, endSession: (threa
     children(parentId: string): string[] {
       return all(qb.selectFrom("threads").select("id").where("parent_id", "=", parentId)).map((r) => r.id);
     },
+    /** Chats marked as at work (in line, started, working or waiting on the owner). */
+    atWork(): string[] {
+      return all(
+        qb
+          .selectFrom("threads")
+          .select("id")
+          .where("state", "in", ["queued", "submitted", "working", "input-required"]),
+      ).map((r) => r.id);
+    },
     /** The chats keeping tasks agents gave while paused (`held`). */
     holding(): string[] {
       return all(qb.selectFrom("threads").select("id").where(sql`json_array_length(context, '$.held')`, ">", 0)).map(

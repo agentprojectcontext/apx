@@ -8,4 +8,6 @@ export const esThreadDialogs = {
   "thread.delete.body": "Esta acción no se puede deshacer.",
   "thread.delete.what": "Se borran “{title}” y todos sus mensajes.",
   "thread.delete.confirm": "Borrar",
+  "thread.delete.running": "Algo sigue en marcha en este chat. Detenelo para poder borrarlo.",
+  "thread.delete.stopAndDelete": "Detener y borrar",
 } as const;
