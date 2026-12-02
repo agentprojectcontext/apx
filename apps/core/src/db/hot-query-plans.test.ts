@@ -21,11 +21,15 @@ const LARGE = [
   "memory_work",
 ];
 
-/** Tables the plan reads row by row (`SCAN t`, not `SCAN t USING INDEX`), aliases resolved. */
-function scannedTables(text: string, p: string): string[] {
+/**
+ * Tables the plan reads whole, aliases resolved: row by row (`SCAN t`), or through every entry of a full index (`SCAN t
+ * USING INDEX i`), which visits as many rows. A paged read's ordered walk stops at its limit, and a partial index
+ * holds only the rows it is for: neither counts.
+ */
+function scannedTables(text: string, p: string, paged: boolean, partial: Set<string>): string[] {
   const alias = new Map([...text.matchAll(/"(\w+)" as "(\w+)"/g)].map((m) => [m[2], m[1]] as [string, string]));
-  return [...p.matchAll(/^SCAN (\w+)(.*)$/gm)]
-    .filter((m) => !m[2]?.startsWith(" USING"))
+  return [...p.matchAll(/^SCAN (\w+)(?: USING (?:COVERING )?INDEX (\w+))?(.*)$/gm)]
+    .filter((m) => !m[3] && (!m[2] || (!paged && !partial.has(m[2]))))
     .map((m) => alias.get(m[1] as string) ?? (m[1] as string));
 }
 
@@ -39,6 +43,7 @@ test("hot reads use an index on every large table, and paged lists never sort th
       ["threads.children", () => store.threads.children("th_a")],
       ["threads.sessions", () => store.threads.sessions("th_a")],
       ["threads.descendants", () => store.threads.descendants("th_a")],
+      ["threads.byTask", () => store.threads.byTask("task_a")],
       ["threads.delegatedCounts", () => store.threads.delegatedCounts(["th_a", "th_b"])],
       ["threads.askedFrom", () => store.threads.askedFrom("th_a")],
       ["threads.consultsFrom", () => store.threads.consultsFrom("th_a")],
@@ -55,7 +60,9 @@ test("hot reads use an index on every large table, and paged lists never sort th
       ["runs.completedSince window", () => store.runs.completedSince(since, "2099-01-01T00:00:00.000Z")],
       ["runs.activeDelegations", () => store.runs.activeDelegations("th_a")],
       ["jobs.finished", () => store.jobs.finished(12), { paged: true }],
+      ["jobs.ofThread", () => store.jobs.ofThread("th_a", 70), { paged: true }],
       ["channels.outbox.recent", () => store.channels.outbox.recent(20), { paged: true }],
+      ["channels.outbox.latestFor", () => store.channels.outbox.latestFor("msg_a")],
       ["agents.active", () => store.agents.active("agent_a")],
       ["retention.due", () => store.retention.due(1, 200), { paged: true }],
       ["retention.compactable", () => store.retention.compactable(since, 500), { paged: true }],
@@ -67,6 +74,12 @@ test("hot reads use an index on every large table, and paged lists never sort th
       ["retention.spans", () => store.retention.spans("run_a")],
       ["runs.searchSteps", () => store.runs.searchSteps(["browser", "open"], ["th_a", "th_b"], 10, ["run_a"])],
     ];
+    const partial = new Set(
+      db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND sql LIKE '% WHERE %'")
+        .all()
+        .map((r) => String(r.name)),
+    );
     const failures: string[] = [];
     for (const [name, read, opts] of reads) {
       take();
@@ -75,7 +88,9 @@ test("hot reads use an index on every large table, and paged lists never sort th
       assert.ok(ran.length, `${name} ran no statement`);
       for (const q of ran) {
         const p = plan(db, q);
-        const scans = scannedTables(q.sql, p).filter((t) => LARGE.includes(t));
+        const scans = scannedTables(q.sql, p, !!opts?.paged && / limit /i.test(q.sql), partial).filter((t) =>
+          LARGE.includes(t),
+        );
         if (scans.length) failures.push(`${name} scans ${scans.join(", ")}:\n${p}`);
         if (opts?.paged && / limit /i.test(q.sql) && /USE TEMP B-TREE FOR ORDER BY/.test(p))
           failures.push(`${name} sorts before its limit:\n${p}`);
