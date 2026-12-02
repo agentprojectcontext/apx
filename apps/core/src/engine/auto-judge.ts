@@ -37,8 +37,11 @@ export type JudgeCall = {
 };
 
 export type Task = ReturnType<Store["tasks"]["byThread"]>;
-export const taskOf = (c: JudgeCall): Task =>
-  c.thread.kind === "task" ? c.store.tasks.byThread(c.thread.id) : undefined;
+/** The task the chat works for: its own, or the one a work chat was opened on (an agent's session on a task). */
+export const taskOf = (c: JudgeCall): Task => {
+  const linked = c.store.threads.get(c.thread.id)?.task_id;
+  return (linked ? c.store.tasks.get(linked) : undefined) ?? c.store.tasks.byThread(c.thread.id);
+};
 
 /** The owner's side of the context: the agent's reason, the task, the owner's words, the project's rules. */
 export function ownerSide(c: JudgeCall, task: Task, rule: RegExp): string[] {

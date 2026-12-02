@@ -6647,7 +6647,7 @@ Docs impact: updated concepts/conversations and concepts/autonomy in English and
 
 <a id="d-283"></a>
 ## D-283 — 2026-11-27 — Auto's judge answers the cards a mode gives, not only deletions
-*Amended by [D-294](#d-294) (2026-11-30): `browser_evaluate` goes to the judge in every profile, the shared one included, and in Total too.*
+*Amended by [D-294](#d-294) (2026-11-30): `browser_evaluate` goes to the judge in every profile, the shared one included, and in Total too; and by [D-298](#d-298) (2026-12-01): the judge reads the task of an agent's session, and `chat_followup` goes to it.*
 
 In a week the owner got 152 confirmation cards, approved 134, declined 2 and let 14 expire: reading a help page with
 outside content in the turn, a browser script, a project's own command, a run on the Linux box. The owner: «que pase
@@ -7088,3 +7088,20 @@ Initially rejected: removing by the chat's last activity alone (the folders that
 used that week, and Home is used every day), and an owner setting (it is upkeep, like log rotation).
 
 Docs impact: updated reference/troubleshooting and concepts/projects in English and Spanish.
+
+<a id="d-298"></a>
+## D-298 — 2026-12-01 — Auto's judge reads the task of an agent's session, and weighs follow-ups
+
+*Amends [D-283](#d-283).*
+
+The owner, in Auto, still got cards for a task they had written: an agent working on the task from its own session (a
+loose chat with the task linked, not the task's chat) had its browser steps judged without the task, so with outside
+content in the turn the judge saw nothing the owner asked for and answered "ask" («configura backups programados»).
+And `chat_followup`, which Total already lets run (D-143), kept Auto's fixed high-impact card.
+
+- The judge's task is the one the chat is linked to (`threads.task_id`), else the task whose chat it is.
+- In Auto, `chat_followup`'s card goes to the judge (reason `needs_ok`); it runs when it checks or continues the work.
+  The agent's own rule to ask keeps its card, as for every tool.
+- Unchanged: lending the owner's login (`browser_use_my_login`) and the rest of D-283's fixed cards.
+
+Docs impact: updated concepts/autonomy in English and Spanish.
