@@ -17,6 +17,7 @@ import type { ChatItem } from "../providers/types.ts";
 import { callLine, callLineIndex, callName } from "../services/call-lines.ts";
 import { greetingLine } from "../services/greetings.ts";
 import type { AdmitFn, RunTimers } from "./engine.ts";
+import { previewThrottle } from "./preview-throttle.ts";
 import { createQuickEnding, QUICK_END_GRACE_MS, QUICK_LINES, type QuickEnding, wallTimers } from "./quick-request.ts";
 import { answerOf } from "./run-outcome.ts";
 
@@ -180,9 +181,11 @@ export function createCalls(deps: {
     return a;
   };
 
-  function preview(thread: string, text: string) {
-    store.threads.patch(thread, { preview: text.slice(0, 200) });
-  }
+  const previews = previewThrottle(
+    (thread, text) => store.threads.get(thread) && store.threads.patch(thread, { preview: text }),
+    timers,
+  );
+  const preview = (thread: string, text: string) => previews.set(thread, text.slice(0, 200));
 
   /** The voice's message of this turn: its sentences go into one message, and the cards of what it asked too. */
   function voiceMessage(l: Live): string {
@@ -458,6 +461,7 @@ export function createCalls(deps: {
     quick?.stop();
     for (const ac of thinking.values()) ac.abort();
     live = undefined;
+    previews.flush(thread);
     log.info({ thread }, "call ended");
     hangUp?.();
   }
