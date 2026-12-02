@@ -74,7 +74,7 @@ test("topbar preserves counters and quotas until its actual controls no longer f
 
   // The same viewport can need a compact layout when native controls occupy the right edge.
   await right.evaluate((row) => {
-    row.style.paddingRight = "330px";
+    row.style.paddingRight = "600px";
   });
   await expect(quota).toBeHidden();
   await expect(right).not.toHaveAttribute("data-fit", "0");

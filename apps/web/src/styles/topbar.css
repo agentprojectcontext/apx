@@ -24,7 +24,9 @@
   position: relative;
   z-index: 20;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* The sides take what their controls need (the right one folds them when short, useTopbarFit); the search sits in
+     the middle of what is left between them. */
+  grid-template-columns: auto minmax(min-content, 1fr) minmax(0, max-content);
   align-items: center;
   gap: 16px;
   height: var(--shell-topbar-h);
@@ -81,8 +83,9 @@
   height: 16px;
   margin: 0 2px;
 }
-/* History arrows lead the search box, both centred on the window. */
+/* History arrows lead the search box, both centred between the two sides. */
 .topbar__center {
+  justify-self: center;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -445,6 +448,11 @@ html[data-shortcuts-active] [data-shortcut-modifier] {
   }
 }
 @media (max-width: 639px) {
+  /* A phone shows the activity at its left edge, over the left column: the search stays on the window's centre. */
+  .topbar {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    --topbar-centre: window;
+  }
   .topbar__nav,
   .serverswitch {
     display: none;

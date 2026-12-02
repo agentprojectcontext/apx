@@ -243,16 +243,27 @@ test("cuatro engines se ven de un vistazo y colapsan en una barra ocupada y con 
       await expect(async () => {
         const metrics = await page.locator(".topbar").evaluate((bar) => {
           const search = bar.querySelector(".topbar__search")?.getBoundingClientRect();
-          // The history arrows lead the search box: the pair is what sits on the window's centre.
+          // The history arrows lead the search box: the pair is what sits in the middle.
           const group = bar.querySelector(".topbar__center")?.getBoundingClientRect();
           const right = bar.querySelector(".topbar__right")?.getBoundingClientRect();
+          const sides = (selector: string) =>
+            [...(bar.querySelector(selector)?.children ?? [])]
+              .map((child) => child.getBoundingClientRect())
+              .filter((box) => box.width > 0);
+          // Between the last control on the left and the first on the right; a phone keeps it on the window's centre.
+          const between =
+            innerWidth < 640
+              ? innerWidth / 2
+              : (Math.max(...sides(".topbar__left").map((b) => b.right)) +
+                  Math.min(...sides(".topbar__right").map((b) => b.left))) /
+                2;
           const controls = [...bar.querySelectorAll(".topbar__left > button, .topbar__right button, .topbar__search")]
             .map((button) => button.getBoundingClientRect())
             .filter((rect) => rect.width > 0 && rect.height > 0);
           return {
             overflow: bar.scrollWidth - bar.clientWidth,
             overlap: search && right ? search.right - right.left : 999,
-            center: group ? Math.abs(group.left + group.width / 2 - innerWidth / 2) : 999,
+            center: group ? Math.abs(group.left + group.width / 2 - between) : 999,
             collisions: controls.flatMap((a, i) =>
               controls.slice(i + 1).filter((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1),
             ).length,

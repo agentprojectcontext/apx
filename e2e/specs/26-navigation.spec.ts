@@ -153,11 +153,22 @@ for (const platform of ["web", "mac", "win", "linux"])
       await expect(async () => {
         const geometry = await page.locator(".topbar").evaluate((bar) => {
           const search = bar.querySelector(".topbar__search")?.getBoundingClientRect();
-          // The history arrows lead the search box: the pair is what sits on the window's centre.
+          // The history arrows lead the search box: the pair is what sits in the middle.
           const group = bar.querySelector(".topbar__center")?.getBoundingClientRect();
+          const sides = (selector: string) =>
+            [...(bar.querySelector(selector)?.children ?? [])]
+              .map((child) => child.getBoundingClientRect())
+              .filter((box) => box.width > 0);
+          // Between the last control on the left and the first on the right; a phone keeps it on the window's centre.
+          const between =
+            innerWidth < 640
+              ? innerWidth / 2
+              : (Math.max(...sides(".topbar__left").map((b) => b.right)) +
+                  Math.min(...sides(".topbar__right").map((b) => b.left))) /
+                2;
           const controls = [...bar.querySelectorAll("button")].filter((button) => button.getClientRects().length);
           return {
-            center: group ? group.x + group.width / 2 : -1,
+            center: group ? group.x + group.width / 2 - between : 999,
             overlaps: controls
               .filter((button) => {
                 const b = button.getBoundingClientRect();
@@ -177,7 +188,7 @@ for (const platform of ["web", "mac", "win", "linux"])
               .map((button) => button.getAttribute("aria-label")),
           };
         });
-        expect(geometry.center).toBeCloseTo(width / 2, 0);
+        expect(Math.abs(geometry.center), `center at ${width}px`).toBeLessThanOrEqual(1);
         expect(geometry.overlaps, `overlaps at ${width}px`).toEqual([]);
         expect(geometry.outOfBounds).toEqual([]);
       }).toPass({ timeout: 3000 });
