@@ -144,7 +144,7 @@ for (const platform of ["web", "mac", "win", "linux"])
       await route.fulfill({ response, json: { ...body, result: { ...body.result, threads } } });
     });
     await open(page, `#thread=${chat.id}`);
-    await expect(page.getByRole("button", { name: "Actualización · 12" })).toBeVisible();
+    await expect(page.locator('[data-card="update"]')).toBeVisible();
     if (platform !== "web")
       await page.locator(".topbar").evaluate((bar, os) => bar.classList.add("is-desktop", `is-${os}`), platform);
     for (const width of platform === "web" ? [1480, 1280, 980, 800, 390] : [1480, 1280, 1100, 980]) {

@@ -11,7 +11,7 @@ import { go, useNavHistory } from "./nav.ts";
 import { setPanelMode, usePanelMode } from "./panelMode.ts";
 import { ServerSwitch } from "./ServerSwitch.tsx";
 import { SuperAgentButton } from "./SuperAgentButton.tsx";
-import { UpdatePill, WhatsNewPill } from "./UpdatePill.tsx";
+import { WhatsNewPill } from "./UpdatePill.tsx";
 import { useTopbarFit } from "./useTopbarFit.ts";
 
 export function Topbar() {
@@ -92,7 +92,6 @@ export function Topbar() {
             </Suspense>
           )}
           <WhatsNewPill />
-          <UpdatePill />
         </div>
         {/* What the models and the computer spend is for whoever runs projects: simple leaves it out. */}
         {!simple && (

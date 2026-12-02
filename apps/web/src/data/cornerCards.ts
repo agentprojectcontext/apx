@@ -14,6 +14,9 @@ type Closed = {
   v1: boolean;
   /** "Your disk is almost full", closed for this session only: it says so again next time while it lasts. */
   disk: boolean;
+  /** "A new panel is ready" and "the core is older than the app", closed for this session only. */
+  panel: boolean;
+  core: boolean;
   /** The id of the single welcome film an earlier panel closed here; read once into `welcomeSeen`. */
   welcome: string;
   /** The welcome slides this device has seen (shell/welcomeFilm.ts keys); none kept yet until it closes one. */
@@ -34,6 +37,8 @@ function load(): Closed {
       update: "",
       v1: false,
       disk: false,
+      panel: false,
+      core: false,
       welcome: typeof raw.welcome === "string" ? raw.welcome : "",
       welcomeSeen: Array.isArray(raw.welcomeSeen) ? raw.welcomeSeen.filter((k) => typeof k === "string") : undefined,
     };
@@ -45,6 +50,8 @@ function load(): Closed {
       update: "",
       v1: false,
       disk: false,
+      panel: false,
+      core: false,
       welcome: "",
       welcomeSeen: undefined,
     };

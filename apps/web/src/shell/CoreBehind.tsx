@@ -1,5 +1,5 @@
-import { Button, Dialog, Icons } from "@apx/ui";
-import { useState } from "react";
+import { Button, Dialog } from "@apx/ui";
+import { showCoreHelp } from "../data/updates.ts";
 import { useT } from "../i18n/index.ts";
 
 /**
@@ -8,28 +8,20 @@ import { useT } from "../i18n/index.ts";
  */
 export function CoreBehind({ version }: { version: string }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
   const app = import.meta.env.VITE_APX_VERSION;
+  const close = () => showCoreHelp(false);
   return (
-    <>
-      <button type="button" className="updatepill" aria-label={t("update.coreBehind")} onClick={() => setOpen(true)}>
-        <Icons.TriangleAlert size={12} />
-        <span className="updatepill__label">{t("update.coreBehind")}</span>
-      </button>
-      {open && (
-        <Dialog
-          open
-          onOpenChange={setOpen}
-          title={t("update.coreBehindTitle")}
-          footer={<Button onClick={() => setOpen(false)}>{t("common.close")}</Button>}
-        >
-          <p>{t("update.coreBehindBody", { core: version, app })}</p>
-          <p>{t("update.coreBehindUpdate")}</p>
-          <pre className="updatepill__cmd">curl -fsSL https://apxagent.app/install.sh | bash</pre>
-          <p>{t("update.coreBehindAppOnly")}</p>
-          <pre className="updatepill__cmd">apx service uninstall</pre>
-        </Dialog>
-      )}
-    </>
+    <Dialog
+      open
+      onOpenChange={(open) => !open && close()}
+      title={t("update.coreBehindTitle")}
+      footer={<Button onClick={close}>{t("common.close")}</Button>}
+    >
+      <p>{t("update.coreBehindBody", { core: version, app })}</p>
+      <p>{t("update.coreBehindUpdate")}</p>
+      <pre className="updatepill__cmd">curl -fsSL https://apxagent.app/install.sh | bash</pre>
+      <p>{t("update.coreBehindAppOnly")}</p>
+      <pre className="updatepill__cmd">apx service uninstall</pre>
+    </Dialog>
   );
 }
