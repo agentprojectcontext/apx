@@ -1,7 +1,10 @@
 /* ── Hero ───────────────────────────────────────────────────────────────── */
+/* The hero and stage share a layer so the download menu clears the demo, but the horizon stays behind it. */
+.home > main {
+  isolation: isolate;
+}
 .hero {
   position: relative;
-  isolation: isolate;
   /* The aura is wider than a phone; clipping it here keeps the page at the screen's width. */
   overflow-x: clip;
   padding: clamp(100px, 11vw, 128px) 0 20px;
