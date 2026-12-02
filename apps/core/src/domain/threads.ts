@@ -749,6 +749,18 @@ export function threadsRepo({ one, all, run }: Sql, bus: Bus, endSession: (threa
       );
       return Boolean(run || job);
     },
+    /** The threads where a turn is queued or running, or a terminal job runs (busy, across every thread). */
+    active(): string[] {
+      const runs = all(
+        qb
+          .selectFrom("runs")
+          .select("thread_id")
+          .distinct()
+          .where("state", "in", ["queued", "submitted", "working", "input-required"]),
+      );
+      const jobs = all(qb.selectFrom("jobs").select("thread_id").distinct().where("state", "=", "working"));
+      return [...new Set([...runs, ...jobs].flatMap((r) => (r.thread_id ? [r.thread_id] : [])))];
+    },
     /**
      * Deletes threads and everything that only made sense inside them. Rows that outlive a chat (notes, widgets, sent
      * messages, nudges) keep their content and lose the link. Returns the files left to remove.

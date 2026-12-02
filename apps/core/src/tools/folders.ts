@@ -166,10 +166,18 @@ export function harnessDir(
  * temp folder, outside the folder it works in and outside APX's home, so neither fills with downloads and test scripts.
  */
 export function scratchDir(store: Store, home: string, thread: { id: string; parent_id?: string | undefined }) {
+  return path.join(scratchRoot(home), scratchName(store, thread));
+}
+
+/** The name of a chat's temp folder under scratchRoot: the id of the chat it was delegated from at the top. */
+export function scratchName(store: Store, thread: { id: string; parent_id?: string | undefined }): string {
   let root = thread;
   for (let i = 0; root.parent_id && i < 10; i++) root = store.threads.get(root.parent_id) ?? { id: root.id };
-  return path.join(scratchRoot(home), root.id.replace(/[^\w-]/g, "_"));
+  return scratchNameOf(root.id);
 }
+
+/** The temp folder's name for a top chat's id. */
+export const scratchNameOf = (id: string) => id.replace(/[^\w-]/g, "_");
 
 /**
  * Where a built artifact's source lives (one folder per artifact under it): APX's side, never the owner's repo, and

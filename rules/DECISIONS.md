@@ -7064,3 +7064,27 @@ Ad-hoc local signing is not a distribution, Gatekeeper or notarization guarantee
 `apps/desktop/native/app-shim/README.md` for build selection and verification boundaries.
 
 Docs impact: updated office/artifacts in English and Spanish.
+
+<a id="d-297"></a>
+## D-297 — 2026-12-01 — The chats' temp folders are emptied on the office clock
+
+Every chat gets a temp folder in the system's temp folder (`tools/folders.ts` `scratchDir`), shared with the sub-chats
+it delegates to, and nothing removed them: on one install they held 28 GB after four days, mostly agents' copies of a
+checkout to build and test in (about 650 MB each) and emulator images.
+
+A background check (`engine/scratch-sweep.ts`, [D-171](#d-171)), upkeep the owner never sets, runs every hour:
+
+- An archived chat's folder goes whole; a deleted chat's goes at once, on the deletion event.
+- In any other chat's folder, each entry nothing changed in for three days goes, as macOS does with its own temp
+  folder. "Changed" is the later of the modification and status-change times of anything under it, so a copy that
+  kept old times (`cp -a`) counts as new. A walk past 500,000 entries keeps what it was looking at.
+- Anything else in the root (no chat is named after it) goes whole by the same age. `mcp/` (the MCP servers' working
+  folder) stays.
+- Nothing in a folder whose chat, or a sub-chat sharing it, has a queued or running turn or a running command. That is
+  checked again right before each removal, which renames the entry away first, so a turn starting during the walk
+  never writes into what is being deleted. A rename left behind by a stop is removed on the next sweep.
+
+Initially rejected: removing by the chat's last activity alone (the folders that filled the disk all belonged to chats
+used that week, and Home is used every day), and an owner setting (it is upkeep, like log rotation).
+
+Docs impact: updated reference/troubleshooting and concepts/projects in English and Spanish.
