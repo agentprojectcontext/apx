@@ -375,8 +375,7 @@ function variableHash(s: NavState, h: URLSearchParams): void {
   if (s.variableIn) h.set("variable_in", s.variableIn);
 }
 
-nav.subscribe(() => {
-  const s = nav.get();
+function syncHash(s: NavState): void {
   const h = new URLSearchParams();
   if (s.view === "app" && s.appId) h.set("app", s.appId);
   else if (s.view === "project" && s.projectId) {
@@ -418,6 +417,11 @@ nav.subscribe(() => {
   if (s.panel === "widget" && showsChat(s) && s.panelWidget) h.set("widget", s.panelWidget);
   const next = `#${h.toString()}`;
   if (window.location.hash !== next) history.replaceState(null, "", next);
+}
+
+nav.subscribe(() => {
+  const s = nav.get();
+  syncHash(s);
   rememberPlace(placeOf(s));
 });
 
@@ -512,7 +516,10 @@ export const go = {
   },
   /** Always the Inbox, whatever is open (running pill, deep links). */
   inboxThread(threadId: string) {
+    const before = nav.get();
     nav.set({ view: "inbox", threadId, routineId: undefined, listInFront: false });
+    // Setup opens Home explicitly even when it is already selected with no hash on the first load.
+    if (nav.get() === before) syncHash(before);
   },
   /** A saved contact with no chat yet, beside the account's list in the Inbox: their card and a field to write. */
   contact(personId: string) {
