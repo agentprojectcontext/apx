@@ -1,7 +1,7 @@
 import type { Thread } from "@apx/protocol";
 import { stickerPreviewNeedsSource, stickerPreviewText } from "@apx/protocol/sticker-display";
 import { useEffect } from "react";
-import { loadThread } from "./actions.ts";
+import { loadThread, wasForgotten } from "./actions.ts";
 import { useData } from "./state.ts";
 
 /** Any capped opening tag can also be a literal caption: resolve that ambiguity from the original message. */
@@ -17,7 +17,8 @@ export function useThreadPreview(thread: Thread | undefined): string {
         .find((p) => p.type === "text" && p.text.startsWith(preview))
     : undefined;
   useEffect(() => {
-    if (thread && needsSource && !messages && !load) void loadThread(thread.id);
+    // One dropped to keep memory light stays so: reading it back would drop another.
+    if (thread && needsSource && !messages && !load && !wasForgotten(thread.id)) void loadThread(thread.id);
   }, [thread, needsSource, messages, load]);
   return stickerPreviewText(preview, source?.type === "text" ? source.text : "");
 }

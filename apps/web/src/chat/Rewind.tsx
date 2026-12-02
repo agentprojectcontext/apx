@@ -29,9 +29,16 @@ function later(messages: Msg[], from: Msg): number {
   return next < 0 ? 0 : rest.length - next;
 }
 
-/** The owner's message that asked for an answer: the closest one at or before it. */
-const askedBy = (messages: Msg[], answer: Msg) =>
-  messages.findLast((m) => m.seq <= answer.seq && m.author.kind === "user");
+/** For each message, the owner's message that asked for it: the closest one at or before it (in seq order). */
+export function askers(messages: readonly Msg[]): Map<string, Msg> {
+  const out = new Map<string, Msg>();
+  let asker: Msg | undefined;
+  for (const m of messages) {
+    if (m.author.kind === "user") asker = m;
+    if (asker) out.set(m.id, asker);
+  }
+  return out;
+}
 
 /** Asks before removing later messages; with none to remove it goes straight on. */
 function useConfirm() {
@@ -56,7 +63,8 @@ export function UserMessage({
 }: {
   thread: Thread;
   message: Msg;
-  messages: Msg[];
+  /** The chat's messages now: read only when the owner acts, so the row need not render with every change. */
+  messages: () => Msg[];
   text: string;
   /** Emoji put on it on a channel (the agent's reaction to the owner's words). */
   reactions?: ReactNode;
@@ -71,7 +79,7 @@ export function UserMessage({
   const send = () => {
     const next = draft?.trim();
     if (!next || next === text.trim()) return setDraft(undefined);
-    ask(later(messages, message), async () => {
+    ask(later(messages(), message), async () => {
       const ok = await rewindThread(thread.id, message.id, next);
       if (ok) setDraft(undefined);
       return ok;
@@ -125,10 +133,20 @@ export function UserMessage({
 const cx = (...c: Array<string | false | undefined>) => c.filter(Boolean).join(" ") || undefined;
 
 /** "Ask again" under an agent's answer: back to the owner's message that asked for it, sent again as it was. */
-export function Regenerate({ thread, message, messages }: { thread: Thread; message: Msg; messages: Msg[] }) {
+export function Regenerate({
+  thread,
+  message,
+  from,
+  messages,
+}: {
+  thread: Thread;
+  message: Msg;
+  /** The owner's message that asked for this answer. */
+  from: Msg | undefined;
+  messages: () => Msg[];
+}) {
   const t = useT();
   const { ask, dialog } = useConfirm();
-  const from = askedBy(messages, message);
   if (!from || !canRewind(thread)) return null;
   return (
     <>
@@ -136,7 +154,7 @@ export function Regenerate({ thread, message, messages }: { thread: Thread; mess
         size="sm"
         label={t("rewind.regenerate")}
         icon={<Icons.RefreshCw size={13} />}
-        onClick={() => ask(later(messages, from), () => rewindThread(thread.id, message.id))}
+        onClick={() => ask(later(messages(), from), () => rewindThread(thread.id, message.id))}
       />
       {dialog}
     </>

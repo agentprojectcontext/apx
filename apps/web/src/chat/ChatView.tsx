@@ -96,7 +96,9 @@ export function ChatView({
       </section>
     );
   }
-  if (!ready || (!isNewChat(threadId) && load !== "ready" && load !== "error")) return <ChatSkeleton />;
+  // Known from the list, the chat shows its header and composer at once; only its words wait for the read.
+  const reading = !isNewChat(threadId) && load !== "ready" && load !== "error";
+  if (!ready || (reading && !stored)) return <ChatSkeleton />;
   if (!thread) {
     return (
       <section className="chat chat--empty">
@@ -142,7 +144,7 @@ export function ChatView({
           compact={compact}
           {...(task ? { task: task.title } : {})}
         />
-        <Transcript thread={thread} {...(via ? { via: via.channel } : {})} />
+        {reading ? <TranscriptSkeleton /> : <Transcript thread={thread} {...(via ? { via: via.channel } : {})} />}
         {via ? (
           <div className="chat__readonly">
             <Icons.Filter size={14} />
@@ -186,14 +188,20 @@ function ChatSkeleton() {
         <Skeleton shape="circle" width={32} />
         <Skeleton width={180} />
       </div>
-      <div className="chat__scroll">
-        <div className="transcript">
-          <Skeleton width="40%" height={36} shape="block" style={{ alignSelf: "flex-end" }} />
-          <Skeleton width="70%" height={64} shape="block" />
-          <Skeleton width="55%" height={44} shape="block" />
-        </div>
-      </div>
+      <TranscriptSkeleton />
     </section>
+  );
+}
+
+function TranscriptSkeleton() {
+  return (
+    <div className="chat__scroll" aria-busy="true">
+      <div className="transcript">
+        <Skeleton width="40%" height={36} shape="block" style={{ alignSelf: "flex-end" }} />
+        <Skeleton width="70%" height={64} shape="block" />
+        <Skeleton width="55%" height={44} shape="block" />
+      </div>
+    </div>
   );
 }
 

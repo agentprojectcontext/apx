@@ -1,6 +1,6 @@
 import type { Thread } from "@apx/protocol";
 import { ConversationRow, Icons } from "@apx/ui";
-import { type ReactNode, Suspense, useMemo } from "react";
+import { memo, type ReactNode, Suspense, useMemo } from "react";
 import { threadAgent } from "../data/identity.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
@@ -82,7 +82,7 @@ export function ChatsTab({
   }, [loaded, selected, archived]);
   const pinned = entries.filter((th) => th.pinned);
   const rest = entries.filter((th) => !th.pinned);
-  const row = (th: Thread) => <ChatRow key={th.id} thread={th} selected={selected} account={account} />;
+  const row = (th: Thread) => <ChatRow key={th.id} thread={th} selected={th.id === selected} account={account} />;
   const recent = bundleChats(rest, byChannel).map((e) =>
     e.kind === "thread" ? (
       row(e.thread)
@@ -124,31 +124,33 @@ export function ChatsTab({
   );
 }
 
-export function ChatRow({
+/** A chat's row in a list; it renders again only when its chat, or whether it is the one open, changes. */
+export const ChatRow = memo(function ChatRow({
   thread,
   selected,
   account = false,
   bundled = false,
 }: {
   thread: Thread;
-  selected: string | undefined;
+  /** This chat is the one open. */
+  selected: boolean;
   account?: boolean;
   bundled?: boolean;
 }) {
   const agents = useShownAgents();
   return (
-    <ListedChat thread={thread} selected={selected} inline>
+    <ListedChat thread={thread} inline>
       <ThreadRow
         thread={thread}
         agent={threadAgent(thread, agents)}
-        selected={thread.id === selected}
+        selected={selected}
         account={account}
         bundled={bundled}
         onOpen={() => go.thread(thread.id)}
       />
     </ListedChat>
   );
-}
+});
 
 /** Tasks in their status sections, in the owner's order; sketched while they load, never an empty list. */
 export function TasksTab({ entries }: { entries: Tasks[] }) {

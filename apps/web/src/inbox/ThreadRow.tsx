@@ -20,6 +20,7 @@ import { chatTitle } from "./chatTitle.ts";
 import { ProjectBadge } from "./ProjectBadge.tsx";
 import { useRowFold } from "./RowFold.tsx";
 import { ThreadAvatar } from "./ThreadAvatar.tsx";
+import { usePrefetch } from "./usePrefetch.ts";
 import { useThreadChannel } from "./useThreadChannel.ts";
 import { useThreadMenu } from "./useThreadMenu.ts";
 
@@ -49,6 +50,7 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
   const projects = useData((s) => s.projects);
   const inProject = useNav((s) => s.view === "project");
   const fold = useRowFold<HTMLFieldSetElement>();
+  const prefetch = usePrefetch(thread.id);
   const working = isWorking(thread.state);
   const waiting = thread.state === "input-required";
   // A group's line names its members; its own name is the row's title.
@@ -67,7 +69,12 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
       className="threadrow-wrap"
       aria-label={thread.title}
       ref={fold.wrap}
-      onPointerEnter={actions.load}
+      onPointerEnter={() => {
+        actions.load();
+        prefetch.onPointerEnter();
+      }}
+      onPointerLeave={prefetch.onPointerLeave}
+      onPointerDown={prefetch.onPointerDown}
       onFocusCapture={actions.load}
       onContextMenuCapture={actions.load}
       {...chatDrag(thread.id)}

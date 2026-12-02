@@ -18,7 +18,7 @@ import { loadNotifications, notificationChanged } from "./notifications.ts";
 import { denied } from "./pairing.ts";
 import { routineRunChanged } from "./routines.ts";
 import { setLiveSocket } from "./socketCall.ts";
-import { data, upsertMessage } from "./state.ts";
+import { data, sameThread, upsertMessage } from "./state.ts";
 import { loadDiskStatus } from "./storage.ts";
 import { loadTasks, taskChanged, taskDeleted, tasksLoaded } from "./tasks.ts";
 import { teamChanged } from "./team.ts";
@@ -148,7 +148,9 @@ function scheduleRefetch(): void {
 function apply(ev: CoreEvent): void {
   switch (ev.type) {
     case "thread.updated":
-      data.set((s) => ({ threads: { ...s.threads, [ev.thread.id]: ev.thread } }));
+      data.setSoon((s) =>
+        sameThread(s.threads[ev.thread.id], ev.thread) ? {} : { threads: { ...s.threads, [ev.thread.id]: ev.thread } },
+      );
       // A call began, spoke or ended, maybe on the phone: whether one goes on (a panel that never asked shows none).
       if (ev.thread.kind === "call" && calls.get().status)
         void client.call("calls.status", {}).then(
@@ -162,7 +164,7 @@ function apply(ev: CoreEvent): void {
     case "message.created":
     case "message.updated": {
       const m = ev.message;
-      data.set((s) => {
+      data.setSoon((s) => {
         const list = s.messages[m.thread_id];
         if (!list) return {};
         // The real user message replaces its optimistic copy.
@@ -178,14 +180,14 @@ function apply(ev: CoreEvent): void {
     }
     case "message.deleted": {
       const gone = new Set(ev.message_ids);
-      data.set((s) => {
+      data.setSoon((s) => {
         const list = s.messages[ev.thread_id];
         return list ? { messages: { ...s.messages, [ev.thread_id]: list.filter((m) => !gone.has(m.id)) } } : {};
       });
       return;
     }
     case "message.part":
-      data.set((s) => {
+      data.setSoon((s) => {
         const list = s.messages[ev.thread_id];
         const cur = list?.find((m) => m.id === ev.message_id);
         if (!list || !cur) {
@@ -200,7 +202,9 @@ function apply(ev: CoreEvent): void {
         }
         const parts = [...cur.parts];
         parts[ev.index] = ev.part;
-        return { messages: { ...s.messages, [ev.thread_id]: upsertMessage(list, { ...cur, parts }) } };
+        // Same id, same seq: it keeps its place, no re-sort of the whole transcript per streamed piece.
+        const next = { ...cur, parts };
+        return { messages: { ...s.messages, [ev.thread_id]: list.map((m) => (m === cur ? next : m)) } };
       });
       {
         const document = documentToOpen(ev, nav.get().threadId);
@@ -208,7 +212,7 @@ function apply(ev: CoreEvent): void {
       }
       return;
     case "run.updated":
-      data.set((s) => ({ runs: { ...s.runs, [ev.run.id]: ev.run } }));
+      data.setSoon((s) => ({ runs: { ...s.runs, [ev.run.id]: ev.run } }));
       jobsChanged();
       if (ev.run.trigger === "routine") routineRunChanged();
       return;
@@ -225,16 +229,16 @@ function apply(ev: CoreEvent): void {
       notificationChanged(ev.notification);
       return;
     case "surface.updated":
-      data.set((s) => ({ surfaces: { ...s.surfaces, [ev.surface.id]: ev.surface } }));
+      data.setSoon((s) => ({ surfaces: { ...s.surfaces, [ev.surface.id]: ev.surface } }));
       return;
     case "surface.deleted":
-      data.set((s) => {
+      data.setSoon((s) => {
         const { [ev.surface_id]: _gone, ...surfaces } = s.surfaces;
         return { surfaces };
       });
       return;
     case "surface.state":
-      data.set((s) =>
+      data.setSoon((s) =>
         ev.surface_id in s.surfaceStates ? { surfaceStates: { ...s.surfaceStates, [ev.surface_id]: ev.state } } : s,
       );
       return;
@@ -252,7 +256,7 @@ function apply(ev: CoreEvent): void {
       return;
     case "browser.tabs":
       // The core checks a node's tabs before pushing them.
-      data.set({ tabs: ev.tabs });
+      data.setSoon({ tabs: ev.tabs });
       return;
     case "panel.mode":
       shownPanelMode(ev.mode);
@@ -271,11 +275,11 @@ function apply(ev: CoreEvent): void {
       if (models.get().catalogLoad !== "idle") void loadCatalog();
       return;
     case "computer.progress":
-      data.set((s) => ({ computerProgress: { ...s.computerProgress, [ev.thread_id]: ev.stage } }));
+      data.setSoon((s) => ({ computerProgress: { ...s.computerProgress, [ev.thread_id]: ev.stage } }));
       return;
     case "run.thinking":
       // An empty text: it stopped thinking (the core says so whenever a turn writes, acts or ends).
-      data.set((s) => ({ thinking: { ...s.thinking, [ev.thread_id]: ev.text } }));
+      data.setSoon((s) => ({ thinking: { ...s.thinking, [ev.thread_id]: ev.text } }));
       return;
   }
 }

@@ -115,3 +115,18 @@ export function upsertMessage(list: Message[] | undefined, msg: Message): Messag
   base.sort((a, b) => a.seq - b.seq);
   return base;
 }
+
+/** The same chat as the copy held: a fresh read or event that changes nothing keeps the held object (rows stay put). */
+export function sameThread(held: Thread | undefined, next: Thread): boolean {
+  return held !== undefined && (held === next || JSON.stringify(held) === JSON.stringify(next));
+}
+
+/** Fresh copies of chats, keeping each held object that did not change. */
+export function keepUnchanged(held: Record<string, Thread>, next: Record<string, Thread>): Record<string, Thread> {
+  const out: Record<string, Thread> = {};
+  for (const [id, thread] of Object.entries(next)) {
+    const before = held[id];
+    out[id] = before && sameThread(before, thread) ? before : thread;
+  }
+  return out;
+}

@@ -51,3 +51,37 @@ test("React selectors can read server snapshots without a browser", () => {
   store.set({ name: "Northwind" });
   assert.equal(renderToStaticMarkup(createElement(View)), "<span>Northwind</span>");
 });
+
+test("a patch that changes nothing tells no subscriber", () => {
+  const list = [1, 2];
+  const store = createStore({ count: 0, list });
+  let heard = 0;
+  store.subscribe(() => heard++);
+  store.set({});
+  store.set({ count: 0, list });
+  store.set((s) => s);
+  assert.equal(heard, 0);
+  store.set({ list: [1, 2] });
+  assert.equal(heard, 1, "a new object is a change");
+});
+
+test("live patches apply at once but tell subscribers once per burst; a plain set tells them of all", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const store = createStore({ count: 0 });
+  const heard: number[] = [];
+  store.subscribe(() => heard.push(store.get().count));
+  for (let i = 1; i <= 5; i++) store.setSoon((s) => ({ count: s.count + 1 }));
+  assert.equal(store.get().count, 5, "reads see every patch at once");
+  assert.deepEqual(heard, []);
+  t.mock.timers.tick(100);
+  assert.deepEqual(heard, [5]);
+  t.mock.timers.tick(1000);
+  assert.deepEqual(heard, [5], "nothing more to tell");
+  store.setSoon({ count: 6 });
+  store.set({ count: 7 });
+  t.mock.timers.tick(1000);
+  assert.deepEqual(heard, [5, 7], "the plain set told of both; the pending notice was dropped");
+  store.setSoon({ count: 7 });
+  t.mock.timers.tick(1000);
+  assert.deepEqual(heard, [5, 7], "an unchanged live patch is not told");
+});

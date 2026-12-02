@@ -1,4 +1,4 @@
-import { Fragment, type ReactElement, type ReactNode } from "react";
+import { Fragment, type ReactElement, type ReactNode, useMemo } from "react";
 import { cx } from "../cx";
 import { MENTION } from "../mention";
 import { MARKDOWN_LABELS, type MarkdownLabels, MarkdownTable, type TableAlign } from "./MarkdownTable";
@@ -211,7 +211,8 @@ export function MarkdownView({
   renderCodeSpan,
   labels,
 }: MarkdownViewProps) {
-  const blocks = parseBlocks(source);
+  // A transcript renders again while a run streams: each message's words are parsed only when they change.
+  const blocks = useMemo(() => parseBlocks(source), [source]);
   const root = cx("apx-md", `apx-md--${size}`, className);
   return (
     <div className={root}>

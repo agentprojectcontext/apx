@@ -2,10 +2,11 @@ import type { Thread } from "@apx/protocol";
 import { Icons, Tooltip } from "@apx/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { loadDelegated } from "../data/actions.ts";
+import { sameItems, useSliceBy } from "../data/createStore.ts";
 import { DELEGATED_SHOWN } from "../data/identity.ts";
-import { useData, useShownAgents } from "../data/state.ts";
+import { data, useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
-import { go } from "../shell/nav.ts";
+import { go, useNav } from "../shell/nav.ts";
 import { chatTitle } from "./chatTitle.ts";
 import { delegatedByChat, isDelegated } from "./groupThreads.ts";
 import { SessionRow } from "./InboxViews.tsx";
@@ -25,29 +26,32 @@ const CALLER = /^[^→\n]*→\s*/;
  */
 function WithDelegated({
   thread,
-  selected,
   children,
   ancestors = [],
   inline = false,
 }: {
   thread: Thread;
-  selected: string | undefined;
   children: ReactNode;
   ancestors?: string[];
   inline?: boolean | undefined;
 }) {
   const t = useT();
-  const loaded = useData((s) => s.threads);
-  const kids = delegatedByChat(loaded).get(thread.id) ?? NONE;
+  // Only this chat's own delegated chats: a change elsewhere in the list does not render this row again.
+  const kids = useSliceBy(data, (s) => delegatedByChat(s.threads).get(thread.id) ?? NONE, sameItems);
   const counted = useData((s) => s.delegated[thread.id] ?? 0);
   const agents = useShownAgents();
   const [all, setAll] = useState(false);
-  const path = selectionPath(loaded, selected);
-  const active = kids.findIndex((k) => path.has(k.id));
-  const [open, setOpen] = useOpenRow(`chat:${thread.id}`, Boolean(selected) && active >= 0);
+  // Which of its chats holds the chat on screen (or one it delegated): a number, so other rows stay put on a click.
+  const active = useNav((s) => {
+    if (!s.threadId || kids.length === 0) return -1;
+    const path = selectionPath(data.get().threads, s.threadId);
+    return kids.findIndex((k) => path.has(k.id));
+  });
+  const selected = useNav((s) => (active >= 0 ? s.threadId : undefined));
+  const [open, setOpen] = useOpenRow(`chat:${thread.id}`, active >= 0);
   useEffect(() => {
-    if (selected && active >= DELEGATED_SHOWN) setAll(true);
-  }, [active, selected]);
+    if (active >= DELEGATED_SHOWN) setAll(true);
+  }, [active]);
   const total = Math.max(counted, kids.length);
   if (total === 0 || ancestors.includes(thread.id)) return <>{children}</>;
   const shown = all ? kids : kids.slice(0, DELEGATED_SHOWN);
@@ -80,7 +84,7 @@ function WithDelegated({
       {open && (
         <div className="tree__sessions apx-branches delegated__list">
           {shown.map((k) => (
-            <ListedChat key={k.id} thread={k} selected={selected} nested ancestors={[...ancestors, thread.id]}>
+            <ListedChat key={k.id} thread={k} nested ancestors={[...ancestors, thread.id]}>
               <SessionRow
                 thread={k}
                 agent={agents[k.agent_ids[0] ?? ""]}
@@ -113,7 +117,6 @@ function WithDelegated({
  */
 export function ListedChat(props: {
   thread: Thread;
-  selected: string | undefined;
   children: ReactNode;
   nested?: boolean;
   ancestors?: string[];
