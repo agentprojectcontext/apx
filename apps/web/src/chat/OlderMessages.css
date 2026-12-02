@@ -1,0 +1,5 @@
+/* Earlier messages of a chat that opened on its newest ones. */
+.transcript__older {
+  display: flex;
+  justify-content: center;
+}

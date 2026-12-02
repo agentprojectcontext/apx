@@ -128,18 +128,33 @@ export function pendingCopies(held: readonly Message[], read: readonly Message[]
   );
 }
 
-/** Keep live changes that beat a transcript snapshot back from the core. */
-function mergeTranscript(read: Message[], before: Message[], current: Message[]): Message[] {
-  const prior = new Map(before.map((m) => [m.id, m]));
+/** Messages a chat opens with; older ones come as the reader scrolls up (loadOlder). */
+export const FIRST_PAGE = 40;
+
+const real = (m: Message) => !m.id.startsWith("local_");
+
+/**
+ * Keep live changes that beat a transcript snapshot back from the core. When the snapshot is only the newest page
+ * (`more`), older messages already here stay if they reach it; with a gap between them they go.
+ */
+export function mergeTranscript(read: Message[], before: Message[], current: Message[], more = false): Message[] {
+  const floor = more ? (read[0]?.seq ?? Number.POSITIVE_INFINITY) : Number.NEGATIVE_INFINITY;
+  const inPage = (m: Message) => m.seq >= floor;
+  const older = reaches(current, floor) ? current.filter((m) => real(m) && !inPage(m)) : [];
+  const prior = new Map(before.filter(inPage).map((m) => [m.id, m]));
   const merged = new Map(read.map((m) => [m.id, m]));
-  for (const m of current) {
-    if (!m.id.startsWith("local_") && m !== prior.get(m.id)) merged.set(m.id, m);
+  for (const m of current.filter(inPage)) {
+    if (real(m) && m !== prior.get(m.id)) merged.set(m.id, m);
     prior.delete(m.id);
   }
   for (const id of prior.keys()) merged.delete(id);
-  const real = [...merged.values()];
-  return [...real, ...pendingCopies(current, real)].sort((a, b) => a.seq - b.seq);
+  const all = [...older, ...merged.values()];
+  return [...all, ...pendingCopies(current, all)].sort((a, b) => a.seq - b.seq);
 }
+
+/** Whether the messages here run from before `floor` into it, with nothing missing between. */
+const reaches = (here: Message[], floor: number) =>
+  here.some((m) => real(m) && m.seq < floor) && here.some((m) => real(m) && m.seq >= floor);
 
 export async function loadThread(id: string): Promise<void> {
   const load = data.get().threadLoad[id];
@@ -147,13 +162,18 @@ export async function loadThread(id: string): Promise<void> {
   data.set((s) => ({ threadLoad: { ...s.threadLoad, [id]: s.messages[id] ? "ready" : "loading" } }));
   try {
     const before = data.get().messages[id] ?? [];
-    const r = await client.call("threads.get", { thread: id });
+    const r = await client.call("threads.get", { thread: id, limit: FIRST_PAGE, trim: true });
     data.set((s) => {
+      const here = s.messages[id] ?? [];
+      const { [id]: was, ...older } = s.older;
+      // Older pages already read and still joined: what waits before them is what was known.
+      const next = !r.more ? undefined : reaches(here, r.messages[0]?.seq ?? 0) ? was : "more";
       return {
         threads: { ...s.threads, [id]: r.thread },
-        messages: { ...s.messages, [id]: mergeTranscript(r.messages, before, s.messages[id] ?? []) },
+        messages: { ...s.messages, [id]: mergeTranscript(r.messages, before, here, r.more) },
         runs: { ...s.runs, ...Object.fromEntries(r.runs.map((run) => [run.id, run])) },
         threadLoad: { ...s.threadLoad, [id]: "ready" },
+        older: next ? { ...older, [id]: next } : older,
       };
     });
   } catch (e) {

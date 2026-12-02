@@ -446,7 +446,7 @@ test("an unavailable input refreshes its saved card and the attention tray even 
   await actions.respond("in_1", { text: "Blue" });
   assert.deepEqual(calls, [
     ["runs.respond", { input: "in_1", text: "Blue" }],
-    ["threads.get", { thread: "thr_1" }],
+    ["threads.get", { thread: "thr_1", limit: actions.FIRST_PAGE, trim: true }],
     ["notifications.list", {}],
   ]);
   assert.deepEqual(data.get().messages.thr_1, [expired]);

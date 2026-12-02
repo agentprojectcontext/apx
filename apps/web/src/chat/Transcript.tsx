@@ -16,7 +16,7 @@ import {
   Tooltip,
   withMentions,
 } from "@apx/ui";
-import { type ReactNode, Suspense, useEffect, useMemo, useRef } from "react";
+import { type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef } from "react";
 import { ReactionList, ViaFilter, ViaMark } from "../channels/MessageMarks.tsx";
 import { dayLabel, sameDay } from "../common/format.ts";
 import { useEngineLabel } from "../common/useEngineLabel.ts";
@@ -25,7 +25,7 @@ import { blobOf, isWorking, routineName, threadAgent } from "../data/identity.ts
 import { useData, useShownAgents } from "../data/state.ts";
 import { projectDispatches } from "../data/waiting.ts";
 import { isKey, type MessageKey, useLanguage, useT } from "../i18n/index.ts";
-import { AgentEvent, EmailCard, GroupPart, MediaGroup, NoticePart, TaskDescription } from "../lazy.ts";
+import { AgentEvent, EmailCard, GroupPart, MediaGroup, NoticePart, OlderMessages, TaskDescription } from "../lazy.ts";
 import { nav, useNav } from "../shell/nav.ts";
 import { AgentTurn } from "./AgentTurn.tsx";
 import { answerCards, isAgentEvent } from "./agentEvent.ts";
@@ -74,6 +74,12 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
   );
   const mailChannels = useMemo(() => new Set(mailIds.split(" ")), [mailIds]);
   const scroll = useRef<StickyScrollHandle>(null);
+  const scroller = useCallback(() => scroll.current?.content()?.parentElement, []);
+  // Earlier messages wait in the core: the first one here is not the chat's first.
+  const older = useData((s) => s.older[thread.id]);
+  // Mounted from the first earlier page on, so it can put the view back when the last one goes in front.
+  const paged = useRef<string>(undefined);
+  if (older) paged.current = thread.id;
   const room = useMemo(() => isRoom(thread, messages), [thread, messages]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: day labels are re-made when the language changes
@@ -142,15 +148,20 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
             {t("chat.startHint")}
           </EmptyState>
         )}
+        {paged.current === thread.id && (
+          <Suspense fallback={null}>
+            <OlderMessages thread={thread.id} state={older} rows={rows} scroller={scroller} />
+          </Suspense>
+        )}
         {rows.map(({ key, day, msg }) => (
           <div key={key} className="transcript__row" data-msg={key}>
             {day && <DayDivider label={day} />}
-            {thread.task_id && msg.id === messages[0]?.id && textOf(msg) === "Work on this task." && (
+            {thread.task_id && !older && msg.id === messages[0]?.id && textOf(msg) === "Work on this task." && (
               <Suspense fallback={null}>
                 <TaskDescription id={thread.task_id} />
               </Suspense>
             )}
-            {thread.kind === "routine" && msg.author.kind === "user" && key === rows[0]?.key ? (
+            {thread.kind === "routine" && !older && msg.author.kind === "user" && key === rows[0]?.key ? (
               <RoutinePrompt name={routineName(thread)} text={textOf(msg)} />
             ) : msg.author.kind === "user" ? (
               <>
