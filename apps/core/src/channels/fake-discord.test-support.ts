@@ -172,6 +172,10 @@ export async function fakeDiscord(token: string) {
         data: { custom_id: customId },
       });
     },
+    /** Any Gateway event as given, also one shaped in a way Discord should not send. */
+    raw(t: string, d: unknown) {
+      for (const ws of sockets) ws.send(JSON.stringify({ op: 0, s: ++seq, t, d }));
+    },
     /** Drops every Gateway connection, as Discord does now and then. */
     drop() {
       for (const ws of sockets) ws.close(4000, "reconnect");

@@ -7110,3 +7110,24 @@ And `chat_followup`, which Total already lets run (D-143), kept Auto's fixed hig
 - Unchanged: lending the owner's login (`browser_use_my_login`) and the rest of D-283's fixed cards.
 
 Docs impact: updated concepts/autonomy in English and Spanish.
+
+<a id="d-299"></a>
+## D-299 — 2026-12-02 — A stray failure costs one event, never the core
+
+An owner on Windows had a turn stuck at work that Stop could not end, a chat that could not be deleted, and then a core
+that crash-looped at boot on one unreadable run. A rejected promise nobody handled, or a throw inside a channel's socket
+listener, ended the whole process; and boot stopped at the first record it could not read.
+
+- A rejected promise nothing handled is logged with its stack (`process-guards.ts`) and the core keeps serving: every
+  turn's state is durable and every turn ends with a terminal state on its own (rule 9), so the rest of the core is
+  still sound. Before, Node ended the process.
+- An exception nothing caught is still fatal: it is logged, the core closes, and the process exits with 1 so its
+  supervisor starts a clean one. Only the log and the orderly close are new.
+- A channel event the core cannot take in (Discord sent it oddly, storing it failed) is logged and dropped; the
+  connection carries on. A button press or a channel restart that fails is logged.
+- Boot runs each phase (fan-outs, waiting inputs, jobs, interrupted runs one by one, workflows, the channels' outbox
+  and accounts) on its own: one that fails is logged and the next still runs. A run it cannot close is marked failed.
+- Stop also closes runs the store marks at work with no turn behind them, and a turn whose own failure handling
+  throws still ends failed, so a chat is never left locked.
+
+Docs impact: none. No setup, command or screen changes; the core log says what was dropped.

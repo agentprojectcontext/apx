@@ -16,6 +16,7 @@ export type MailHistoryResult = Result<"channels.email_history">;
 export type RestoreMail = (message: Inbound) => Promise<"stored" | "already_seen" | "skipped" | "failed">;
 
 import type { Inbound, InboundAction, InboundReaction, Presentation } from "../domain/channels.ts";
+import type { Log } from "../log.ts";
 
 export type InboundFile = NonNullable<Inbound["files"]>[number];
 
@@ -91,6 +92,8 @@ export type AdapterIO = {
    * one on (an account's settings › Public address); none otherwise. It can change while the channel runs (ngrok).
    */
   hookUrl?(): string | undefined;
+  /** Where an adapter says what it could not take in (one event dropped, the channel still up). */
+  log?: Pick<Log, "warn">;
   signal: AbortSignal;
 };
 

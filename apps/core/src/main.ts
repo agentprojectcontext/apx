@@ -2,8 +2,11 @@
 import { getDefaultAutoSelectFamilyAttemptTimeout, setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { exitWhenClosed } from "@apx/protocol/exit";
 import { legacyHome, loadConfig } from "./config.ts";
+import { coreLogSink } from "./core-log.ts";
 import { acquireDaemonLock } from "./daemon-lock.ts";
 import { moveLegacyHome } from "./home.ts";
+import { createLog } from "./log.ts";
+import { guardProcess } from "./process-guards.ts";
 import { createCore } from "./server.ts";
 import { restartAfterClose } from "./updates.ts";
 
@@ -11,6 +14,13 @@ import { restartAfterClose } from "./updates.ts";
 setDefaultAutoSelectFamilyAttemptTimeout(Math.max(2000, getDefaultAutoSelectFamilyAttemptTimeout()));
 
 const config = loadConfig();
+let core: Awaited<ReturnType<typeof createCore>> | undefined;
+guardProcess({
+  proc: process,
+  log: createLog("process", false, coreLogSink(config.home)),
+  close: () => core?.close(),
+  exit: (code) => exitWhenClosed(code, 10_000),
+});
 const startupLock = acquireDaemonLock(`${config.home}.startup`);
 const lock = (() => {
   try {
@@ -24,18 +34,18 @@ const lock = (() => {
   }
 })();
 process.once("exit", () => lock.release());
-const core = await createCore(config, {
+core = await createCore(config, {
   // After an update: close, then the supervisor starts the new code.
   restart: () =>
     void restartAfterClose(
-      () => core.close(),
+      () => core?.close() ?? Promise.resolve(),
       (code) => exitWhenClosed(code),
     ),
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, async () => {
-    await core.close();
+    await core?.close();
     exitWhenClosed(0);
   });
 }

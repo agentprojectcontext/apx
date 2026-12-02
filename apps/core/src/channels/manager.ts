@@ -602,8 +602,12 @@ export function createChannels(deps: {
     try {
       const r = await adapter.start({
         receive: (m) => inbound.receive(config.id, m),
-        action: (a) => void inbound.action(config.id, a),
+        action: (a) =>
+          void inbound
+            .action(config.id, a)
+            .catch((err) => log.warn({ channel: config.id, err: errorMessage(err, 200) }, "button press not handled")),
         reaction: (r) => inbound.reaction(config.id, r),
+        log,
         status: (s, error) => {
           l.status = s;
           l.error = error;
@@ -654,11 +658,11 @@ export function createChannels(deps: {
       const wait = retryMs[Math.min(attempt, retryMs.length - 1)] ?? 300_000;
       l.retry = setTimeout(() => {
         if (live.get(config.id) !== l || stopped) return;
-        void serially(config.id, async () => {
+        serially(config.id, async () => {
           if (live.get(config.id) !== l) return;
           await stopOne(config.id);
           await startOne(config, attempt + 1);
-        });
+        }).catch((err) => log.warn({ channel: config.id, err: errorMessage(err, 200) }, "channel did not restart"));
       }, wait);
       l.retry.unref?.();
     }
@@ -686,9 +690,12 @@ export function createChannels(deps: {
   function serially(id: string, work: () => Promise<void>): Promise<void> {
     const next = (changing.get(id) ?? Promise.resolve()).then(work, work);
     changing.set(id, next);
-    void next.finally(() => {
-      if (changing.get(id) === next) changing.delete(id);
-    });
+    // The caller gets the failure from `next`; this cleanup chain must not raise it a second time, unhandled.
+    next
+      .finally(() => {
+        if (changing.get(id) === next) changing.delete(id);
+      })
+      .catch(() => {});
     return next;
   }
 
@@ -803,15 +810,27 @@ export function createChannels(deps: {
     /** Boot: sends cut by a restart become "uncertain", messages not handled yet are handled, channels start. */
     async start(): Promise<void> {
       stopped = false;
-      const cut = store.channels.outbox.reconcile();
-      if (cut) log.warn({ items: cut }, "channel sends cut by the last restart are marked uncertain");
+      // Each phase on its own: one record it cannot read must never keep the core from starting.
+      const phase = async (name: string, fn: () => unknown) => {
+        try {
+          await fn();
+        } catch (err) {
+          log.error({ err: errorMessage(err, 300) }, `channels at boot: ${name} failed; carrying on`);
+        }
+      };
+      await phase("marking cut sends", () => {
+        const cut = store.channels.outbox.reconcile();
+        if (cut) log.warn({ items: cut }, "channel sends cut by the last restart are marked uncertain");
+      });
       unsubscribe();
       unsubscribe = deps.bus.on(onEvent);
-      inbound.resume();
+      await phase("handling messages left from before", () => inbound.resume());
       // A new account never connected (the panel closed while it was added) is not kept across a restart.
-      for (const c of dropUnconnected(store)) await forget(c.id, c);
-      await Promise.allSettled(configs().map(startOne));
-      resumeFollowUps();
+      await phase("dropping accounts never connected", async () => {
+        for (const c of dropUnconnected(store)) await phase(`forgetting ${c.id}`, () => forget(c.id, c));
+      });
+      await Promise.allSettled(configs().map((c) => startOne(c)));
+      await phase("resuming follow-ups", resumeFollowUps);
       delivery.kick();
       void stickers.nameUnnamed().catch((err) => log.warn({ err: errorMessage(err, 200) }, "stickers not named"));
     },
