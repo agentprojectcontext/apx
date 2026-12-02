@@ -22,12 +22,12 @@ import { createFanout, deliverResults } from "./fanout.ts";
 import type { Hooks } from "./hooks.ts";
 import { createInputs, type InputWaits } from "./inputs.ts";
 import { createJobs } from "./jobs.ts";
+import { bootEngine, closeGhostRuns, failCrashedRun } from "./lifecycle.ts";
 import { A2A_CAP_MS, FANOUT_HOLD_MS } from "./limits.ts";
 import type { MemoryIndex } from "./memory-index.ts";
 import { relayEnded } from "./owner-relay.ts";
 import type { Permissions } from "./permissions.ts";
 import type { ProfileRoot } from "./profiles.ts";
-import { recoverInterrupted } from "./recovery.ts";
 import { roomHandoff } from "./room-handoff.ts";
 import { droppedResult } from "./run-outcome.ts";
 import type { SkillPicker } from "./skill-pick.ts";
@@ -247,6 +247,13 @@ export function createEngine(deps: {
   afterRun?: (run: RunRecord, signal?: AbortSignal) => void;
 }) {
   const { store, log } = deps;
+  // What a turn that ended outside its own loop (a crash, a run with nothing behind it) tells.
+  const turnEnd = {
+    store,
+    log,
+    ended: (run: RunRecord) => ended(run),
+    afterRun: (run: RunRecord) => deps.afterRun?.(run),
+  };
   const busy = new Set<string>();
   const running = new Set<Promise<void>>();
   /** Running turns: run id → its abort controller, thread and deadline, and what cuts its current step short. */
@@ -411,7 +418,10 @@ export function createEngine(deps: {
     if (!next || store.agentMigrationPending.blocked(next.agent_id, threadId)) return;
     busy.add(threadId);
     const p: Promise<void> = execute(next)
-      .catch((err) => log.error({ run: next.id, err: String(err) }, "turn crashed"))
+      .catch((err) => {
+        if (!stopping) failCrashedRun(turnEnd, next, err);
+        else log.error({ run: next.id, err: String(err) }, "turn crashed");
+      })
       .finally(() => {
         running.delete(p);
         busy.delete(threadId);
@@ -687,6 +697,7 @@ export function createEngine(deps: {
     for (const child of store.threads.children(threadId)) n += cancel(child);
     // A chat left waiting on the owner with no turn running (an open question, a restart) still stops.
     if (!busy.has(threadId)) n += inputs.close(threadId);
+    if (!busy.has(threadId)) n += closeGhostRuns(turnEnd, threadId, (id) => active.has(id));
     if (n && !busy.has(threadId)) store.threads.patch(threadId, { state: "canceled" });
     return n;
   }
@@ -749,40 +760,7 @@ export function createEngine(deps: {
     },
     /** Boot: close what a restart interrupted, then pick the durable queue back up. */
     start(): void {
-      fanout.restore();
-      inputs.restore();
-      jobs.reconcile();
-      const interrupted = recoverInterrupted(store);
-      if (interrupted.length) log.warn({ runs: interrupted.length }, "closed runs interrupted by the last restart");
-      const cut: RunRecord[] = [];
-      for (const { run, resume } of interrupted) {
-        // The resumed turn settles the caller's card and reports to it; the cut one wakes nobody.
-        if (!resume || !run.input || store.agentMigrationPending.blocked(run.agent_id, run.thread_id)) {
-          cut.push(run);
-          continue;
-        }
-        admit({
-          thread_id: run.thread_id,
-          agent_id: run.agent_id,
-          trigger: run.trigger,
-          origin: run.input.origin,
-          text: run.input.text,
-          ...(run.input.attachments ? { attachments: run.input.attachments } : {}),
-          reply_to: run.input.reply_to ?? null,
-          depth: run.depth,
-          parent_run_id: run.parent_run_id,
-          resume_of: run.id,
-          continues: run.input.continues,
-        });
-      }
-      // Only once the resumed ones hold their slots: a slot a cut delegation frees must not let a queued one in too.
-      for (const run of cut) ended(run);
-      requeueWaiting();
-      for (const threadId of store.runs.queuedThreads()) kick(threadId);
-      // After the resumed delegations are admitted, so they hold their slots first.
-      for (const threadId of store.runs.heldParents()) delegations.release(threadId);
-      // Once cut steps closed and interrupted ones resumed, workflows take what ended and start what may.
-      workflows.restore();
+      bootEngine({ store, log, fanout, inputs, jobs, workflows, delegations, admit, ended, kick, requeueWaiting });
     },
     /** Shutdown: stops every running turn (left open, so the next boot resumes it) and waits for them to finish writing. */
     async stop(): Promise<void> {
