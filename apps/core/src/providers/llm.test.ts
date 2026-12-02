@@ -210,6 +210,64 @@ test("streamed tool calls with missing indexes are dense and preserve their orig
   assert.equal(out.finish, "tool_calls");
 });
 
+test("index-less fragments continue the call they belong to; a call with no name is dropped", async () => {
+  const llm = createLlm({
+    providers: () => providers.slice(0, 1),
+    secrets,
+    firstByteMs: 1000,
+    fetchImpl: (async () =>
+      sse([
+        { choices: [{ delta: { tool_calls: [{ id: "a", function: { name: "first", arguments: '{"x":' } }] } }] },
+        { choices: [{ delta: { tool_calls: [{ function: { arguments: "1}" } }] } }] },
+        { choices: [{ delta: { tool_calls: [{ id: "b", function: { name: "second", arguments: "{}" } }] } }] },
+        { choices: [{ delta: { tool_calls: [{ index: 7, function: { arguments: "{}" } }] } }] },
+        { choices: [{ delta: {}, finish_reason: "tool_calls" }] },
+      ])) as unknown as typeof fetch,
+  });
+  const out = await llm.complete({
+    models: ["pa"],
+    messages: [],
+    tools: [],
+    signal: new AbortController().signal,
+    onText: () => {},
+  });
+  assert.deepEqual(out.message.tool_calls, [
+    { id: "a", type: "function", function: { name: "first", arguments: '{"x":1}' } },
+    { id: "b", type: "function", function: { name: "second", arguments: "{}" } },
+  ]);
+});
+
+test("a whole (non-streamed) answer keeps only readable tool calls and fills a missing id", async () => {
+  const llm = createLlm({
+    providers: () => providers.slice(0, 1),
+    secrets,
+    firstByteMs: 1000,
+    fetchImpl: (async () =>
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: null,
+                tool_calls: [
+                  null,
+                  { type: "function" },
+                  { id: "x", type: "function", function: { arguments: "{}" } },
+                  { type: "function", function: { name: "kept", arguments: "{}" } },
+                ],
+              },
+              finish_reason: "tool_calls",
+            },
+          ],
+        }),
+      )) as typeof fetch,
+  });
+  const out = await llm.complete({ models: ["pa"], messages: [], tools: [], signal: new AbortController().signal });
+  assert.deepEqual(out.message.tool_calls, [
+    { id: "call_3", type: "function", function: { name: "kept", arguments: "{}" } },
+  ]);
+});
+
 test("anthropic conversion: leading system, later notes as user text, tool calls and results as blocks", () => {
   const { system, messages } = toAnthropic([
     { role: "system", content: "S" },

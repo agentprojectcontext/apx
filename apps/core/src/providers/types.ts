@@ -9,6 +9,35 @@ export type ToolCall = {
   [extra: string]: unknown;
 };
 
+/** A call the rest of APX can read: a string id and a function with a name and string arguments. */
+export function isToolCall(call: unknown): call is ToolCall {
+  if (!call || typeof call !== "object") return false;
+  const { id, function: fn } = call as { id?: unknown; function?: unknown };
+  if (typeof id !== "string" || !id || !fn || typeof fn !== "object") return false;
+  const { name, arguments: args } = fn as { name?: unknown; arguments?: unknown };
+  return typeof name === "string" && Boolean(name) && typeof args === "string";
+}
+
+/**
+ * A provider's call list made readable: a missing id gets `call_<position>`, missing arguments become "{}", and an
+ * entry with no function name (nothing to run) is dropped.
+ */
+export function toolCallsOf(raw: unknown): ToolCall[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((call: unknown, i) => {
+    if (!call || typeof call !== "object") return [];
+    const c = call as Record<string, unknown> & { id?: unknown; function?: unknown };
+    const fn = (c.function && typeof c.function === "object" ? c.function : {}) as {
+      name?: unknown;
+      arguments?: unknown;
+    };
+    if (typeof fn.name !== "string" || !fn.name) return [];
+    const args = typeof fn.arguments === "string" ? fn.arguments : fn.arguments ? JSON.stringify(fn.arguments) : "{}";
+    const id = typeof c.id === "string" && c.id ? c.id : `call_${i}`;
+    return [{ ...c, id, type: "function" as const, function: { ...fn, name: fn.name, arguments: args } }];
+  });
+}
+
 /** An image in a user item: a media reference in the log; `data` (base64) is filled in only for the call. */
 type ChatImage = { media_id: string; mime: string; data?: string };
 

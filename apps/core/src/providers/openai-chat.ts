@@ -12,6 +12,7 @@ import {
   type ToolCall,
   type Transport,
   type TransportRequest,
+  toolCallsOf,
   type Usage,
 } from "./types.ts";
 
@@ -106,8 +107,10 @@ export const openaiChat: Transport = async (req) => {
       const choice = body.choices?.[0];
       if (!choice?.message) throw new ProviderError("empty", "empty response");
       const usage = usageOf(body.usage);
+      const { tool_calls: raw, ...said } = choice.message as AssistantItem;
+      const toolCalls = toolCallsOf(raw);
       return {
-        message: { ...choice.message, role: "assistant" },
+        message: { ...said, role: "assistant", ...(toolCalls.length ? { tool_calls: toolCalls } : {}) },
         model: req.model,
         finish: finishOf(choice.finish_reason),
         ...(usage ? { usage } : {}),
@@ -118,6 +121,7 @@ export const openaiChat: Transport = async (req) => {
     let finish: Finish = "other";
     let usage: Usage | undefined;
     const calls: ToolCall[] = [];
+    let last = -1;
     const extra: Record<string, unknown> = {};
     for await (const data of sseData(res, touch)) {
       if (data === "[DONE]") continue;
@@ -146,7 +150,10 @@ export const openaiChat: Transport = async (req) => {
         req.onThinking?.(thinking);
       }
       for (const tc of delta.tool_calls ?? []) {
-        const i = tc.index ?? calls.length;
+        // A fragment without an index starts a call when it brings an id or a name, else it continues the last one.
+        const starts = Boolean(tc.id || tc.function?.name) || last < 0;
+        const i = tc.index ?? (starts ? Math.max(calls.length, last + 1) : last);
+        last = i;
         const { index: _i, function: fn, ...rest } = tc;
         const cur = calls[i] ?? ({ id: "", type: "function", function: { name: "", arguments: "" } } as ToolCall);
         Object.assign(cur, rest);
@@ -156,8 +163,8 @@ export const openaiChat: Transport = async (req) => {
       }
       for (const [k, v] of Object.entries(delta)) if (!["content", "tool_calls", "role"].includes(k)) extra[k] = v;
     }
-    // A stream can skip indexes. Compact the list while keeping the original index for fallback IDs.
-    const toolCalls = calls.flatMap((c, i) => [{ ...c, id: c.id || `call_${i}` }]);
+    // A stream can skip indexes: the list is compacted, keeping the original index for fallback ids.
+    const toolCalls = toolCallsOf(calls);
     // An empty answer (filtered, cut, provider hiccup) is a failure to retry, never a silent "done".
     if (!text && !toolCalls.length) throw new ProviderError("empty", "empty stream");
     const message: AssistantItem = {

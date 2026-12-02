@@ -104,6 +104,8 @@ test("a restart closes a cut turn (effect unknown for a started tool), resumes i
       tool_calls: [
         { id: "k1", type: "function", function: { name: "browser_click", arguments: "{}" } },
         null,
+        { type: "function", function: { name: "no_id", arguments: "{}" } },
+        { id: "no_function", type: "function" },
         { id: "k2", type: "function", function: { name: "browser_snapshot", arguments: "{}" } },
       ],
     },
