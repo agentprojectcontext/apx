@@ -34,7 +34,8 @@ messages or spends money on the owner's behalf).
 | Private data | `pnpm check:private` | Rule 17 — local denylist (never committed) + public shapes (phone numbers, `/Users`/`/Volumes` paths); the owner-approved public blog attribution has a content- and term-bound exception ([D-272](DECISIONS.md#d-272)); `pnpm check:commits` runs the unexcepted scan over commit messages and authors |
 | Schema | `pnpm check:schema` | `db/schema.ts` (the typed queries' tables) matches the migrations |
 | Phone follows the kit | `pnpm check:design-sync` | Rule 34 — every file the phone syncs (`apps/mobile/scripts/sync-design-assets.mjs`: tokens and APX Kit's card measures, icons, marks, the week, routine and task logic) matches its source in `packages/ui`, `packages/surfaces/src/kit` or `apps/web`; [D-235](DECISIONS.md#d-235) |
-| All | `pnpm preflight` | Private data, schema, the phone's synced files, lint, UI controls and tokens, dead code, typecheck and tests; run before every push. `pnpm verify` adds e2e and perf |
+| All | `pnpm preflight` | Private data, schema, the phone's synced files, lint, UI controls and tokens, dead code, typecheck and tests; `pnpm verify` adds e2e and perf. CI runs both on every push and pull request; locally they run whole for a release cut |
+| What changed | `pnpm check` | The same gates, then only the typecheck, unit tests, panel specs and budgets the branch's changes reach ([D-304](DECISIONS.md#d-304)); run before every push |
 
 Convention-only today (review must catch them): no a2a side path (rule 2), untrusted content handling (rule 10),
 secrets by reference (rule 11), no tests reading source (rule 13), meaningful regression protection and affected

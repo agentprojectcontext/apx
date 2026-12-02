@@ -195,6 +195,7 @@ packages/ui        the design system
 ```bash
 pnpm install
 pnpm app        # starts the core on 127.0.0.1:7440 and opens the desktop app
+pnpm check      # the checks below, only for what your branch changed
 pnpm preflight  # privacy + schema checks, lint, typecheck, tests
 pnpm verify     # preflight, then end to end (web and desktop) and the lightness budgets
 pnpm package    # this OS's desktop installer and server bundle, in out/ (also package:mac, :linux, :win)

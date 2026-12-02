@@ -7230,3 +7230,29 @@ Rejected: downloading at start again (the cost the change avoided, on every new 
 Voice and calls page already shows what is missing).
 
 Docs impact: updated office/calls in English and Spanish, and rules/CPU_VOICE_PACKAGES.md.
+
+<a id="d-304"></a>
+## D-304 — 2026-12-02 — Before a push, check what changed; the whole run is CI's and the release's
+
+`pnpm preflight` ran every unit test (eleven minutes, the core's one file at a time) and `pnpm verify` added coverage
+of every suite and the panel end to end (half an hour), for a change of one file. CI already runs both on every push
+to `staging` and every pull request, and publication waits for that run on the tagged commit (rule 28).
+
+- **`pnpm check` before a push**: the gates (seconds), then only the TypeScript projects, unit test files, panel specs
+  and budgets the branch's changes reach, read from the import graph (`scripts/affected.ts`,
+  [Only what changed](TESTING.md#only-what-changed)).
+- **Whole runs stay**: CI on every push and pull request; `pnpm preflight` before pushing a merge of several branches
+  into `staging`; `pnpm preflight` and `pnpm verify` on a release candidate;
+  `pnpm check --wide` for a broad change. A change to what every check stands on (lockfile, package manifests,
+  tsconfig, the check scripts) runs each layer whole on its own.
+- **Hubs are not followed by default.** Nearly every core test loads `server.ts` and the engine's test harness; going
+  through them made a change to one domain file select 500 of 762 test files. Tests that load the change any other way
+  run, and so does a test named after its module or with a `// covers:` line (regression tests that import only the
+  harness); the other integration tests behind the hubs run in CI. Type-only imports reach the typecheck, not the
+  tests.
+
+Initially rejected: selecting tests from per-test coverage (the coverage run merges counters across processes and
+keeps no per-file map; it would need its own collection); keeping `pnpm preflight` before every push with more
+shards (still every test, for every change).
+
+Docs impact: updated AGENTS.md, README.md, rules/TESTING.md, rules/GUARDRAILS_PROFILE.md, rules/RELEASE.md.
