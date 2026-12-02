@@ -1,6 +1,6 @@
 import { expect, open, rpc, test } from "./kit.ts";
 
-test("search stays centered with unequal sides and notifications precede activity", async ({ page }) => {
+test("search stays centered between unequal sides and notifications precede activity", async ({ page }) => {
   await rpc("setup.finish");
   await open(page);
   await page.locator(".serverswitch__name").evaluate((name) => {
@@ -8,28 +8,44 @@ test("search stays centered with unequal sides and notifications precede activit
   });
   for (const width of [1836, 1600, 1599, 1536, 1500, 1499, 1440, 1280, 980, 768, 600, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    const geometry = await page.locator(".topbar").evaluate((bar) => {
-      const bounds = bar.getBoundingClientRect();
-      const search = bar.querySelector(".topbar__search")?.getBoundingClientRect();
-      // The history arrows lead the search box: the pair is what sits on the window's centre.
-      const group = bar.querySelector(".topbar__center")?.getBoundingClientRect();
-      const right = bar.querySelector(".topbar__right")?.getBoundingClientRect();
-      if (!search || !group || !right) throw new Error("Missing topbar controls");
-      return {
-        center: Math.abs((group.left + group.right) / 2 - (bounds.left + bounds.right) / 2),
-        overlap: search.right - right.left,
-        overflow: bar.scrollWidth - bar.clientWidth,
-        searchOverflow: [...bar.querySelectorAll(".topbar__search svg, .topbar__search .apx-kbd")].some((child) => {
-          const rect = child.getBoundingClientRect();
-          return rect.width > 0 && (rect.left < search.left || rect.right > search.right);
-        }),
-      };
-    });
-    expect(geometry.center, `center ${width}`).toBeLessThanOrEqual(1);
-    expect(geometry.overlap, `overlap ${width}`).toBeLessThanOrEqual(0);
-    expect(geometry.overflow, `overflow ${width}`).toBeLessThanOrEqual(1);
-    expect(geometry.searchOverflow, `search content ${width}`).toBe(false);
+    // The right side folds a frame after a resize, and the middle moves with it.
+    await expect(async () => {
+      const geometry = await page.locator(".topbar").evaluate((bar) => {
+        const search = bar.querySelector(".topbar__search")?.getBoundingClientRect();
+        // The history arrows lead the search box: the pair is what sits in the middle.
+        const group = bar.querySelector(".topbar__center")?.getBoundingClientRect();
+        const right = bar.querySelector(".topbar__right")?.getBoundingClientRect();
+        if (!search || !group || !right) throw new Error("Missing topbar controls");
+        const sides = (selector: string) =>
+          [...(bar.querySelector(selector)?.children ?? [])]
+            .map((child) => child.getBoundingClientRect())
+            .filter((box) => box.width > 0);
+        // Between the last control on the left and the first on the right; a phone keeps it on the window's centre.
+        const between =
+          innerWidth < 640
+            ? innerWidth / 2
+            : (Math.max(...sides(".topbar__left").map((b) => b.right)) +
+                Math.min(...sides(".topbar__right").map((b) => b.left))) /
+              2;
+        return {
+          center: Math.abs((group.left + group.right) / 2 - between),
+          overlap: search.right - right.left,
+          overflow: bar.scrollWidth - bar.clientWidth,
+          searchOverflow: [...bar.querySelectorAll(".topbar__search svg, .topbar__search .apx-kbd")].some((child) => {
+            const rect = child.getBoundingClientRect();
+            return rect.width > 0 && (rect.left < search.left || rect.right > search.right);
+          }),
+        };
+      });
+      expect(geometry.center, `center ${width}`).toBeLessThanOrEqual(1);
+      expect(geometry.overlap, `overlap ${width}`).toBeLessThanOrEqual(0);
+      expect(geometry.overflow, `overflow ${width}`).toBeLessThanOrEqual(1);
+      expect(geometry.searchOverflow, `search content ${width}`).toBe(false);
+    }).toPass({ timeout: 3000 });
   }
+  // A long name on the left and a full right side still leave the search its word and shortcut: the right folds first.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.locator(".topbar")).toHaveAttribute("data-search", "full");
   // With room beside the sides the search shows its words, not just its icon.
   await page.setViewportSize({ width: 1130, height: 900 });
   await expect(page.locator(".topbar__search-label")).toBeVisible();
