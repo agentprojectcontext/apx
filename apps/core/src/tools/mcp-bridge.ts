@@ -1,8 +1,9 @@
 // Tools a turn does not send reach the model through two tools instead of one schema each: an MCP server's tools can
 // weigh more than the whole prompt, and the list a turn sends stays the same whatever servers start. See
-// DECISIONS.md#d-053 and #d-234
+// DECISIONS.md#d-053 and #d-234. A search ranks by words and, with an embedding engine, by meaning (#d-306).
 import { z } from "zod";
 import { cap } from "./result.ts";
+import { blend, type ToolMeaning } from "./tool-meaning.ts";
 import { defineTool, type Tool } from "./types.ts";
 
 export const TOOL_SEARCH = "tool_search";
@@ -12,7 +13,7 @@ export const TOOL_RUN = "tool_run";
 const MAX_RESULTS = 8;
 const SCHEMA_CAP = 2_000;
 
-// Accents folded, so "ilustración" finds "ilustracion".
+// Accents folded, so "résumé" finds "resume".
 const words = (s: string): string[] =>
   s
     .normalize("NFD")
@@ -61,31 +62,17 @@ export const foundLater = (name: string): boolean => Boolean(appOf(name)) || OWN
 const serverOf = (t: Tool) =>
   /^\[([^\]]+)\]/.exec(t.description)?.[1] ?? appOf(t.name) ?? (OWN_FOUND.has(t.name) ? "apx" : "");
 
-/**
- * Words owners use for what a tool does, in their language too, so a search finds it; read only by the search, never
- * sent to the model.
- */
-const ALSO: Record<string, string> = {
-  make_image:
-    "imagen imagenes foto fotos dibujo dibujar ilustracion logo editar edita retocar recortar recorte fondo quitar sacar borrar cambiar imagem picture photo edit remove background cutout retouch restyle generate",
-  video_transcript:
-    "video videos youtube tiktok reel transcripcion transcribir subtitulos ver resumir transcript transcribe subtitles summarize yt dlp whisper",
-  open_document: "documento informe reporte tabla abrir report table",
-  show_widget: "grafico tablero panel herramienta chart dashboard",
-  screen_open: "pantalla computadora app aplicacion captura screenshot screen",
-  screen_do: "pantalla clic click escribir tipear teclado mouse",
-  screen_snapshot: "pantalla captura ver screenshot",
-  voice_replies: "voz audio audios nota notas hablar voice speak",
-};
-
-/** Best first: words in the tool's name count double. */
+/** Best first: words in the tool's name count double; part of a name only from three letters ("el" is not "channel"). */
 export function rank(tools: Tool[], query: string): Tool[] {
   const q = [...new Set(words(query))];
   if (!q.length) return tools;
   const scored = tools.map((t) => {
     const name = words(t.name.replace(/_/g, " "));
-    const text = words(`${t.description} ${ALSO[t.name] ?? ""}`);
-    const score = q.reduce((n, w) => n + (name.some((x) => x.includes(w)) ? 2 : 0) + (text.includes(w) ? 1 : 0), 0);
+    const text = words(t.description);
+    const score = q.reduce(
+      (n, w) => n + (name.some((x) => x === w || (w.length > 2 && x.includes(w))) ? 2 : 0) + (text.includes(w) ? 1 : 0),
+      0,
+    );
     return { t, score };
   });
   return scored
@@ -114,6 +101,7 @@ export function mcpBridge(
   load: () => Promise<Tool[]>,
   apps: string[] = [],
   own: string[] = [],
+  meaning?: ToolMeaning,
 ): Tool[] {
   const mine = new Set(own);
   // Tools outside an agent's `tools:` focus join here too, after APX's rarely used ones (DECISIONS.md#d-271).
@@ -137,7 +125,7 @@ export function mcpBridge(
       description: [
         groups ? `APX tools not loaded yet, by use. ${groups}.` : "",
         where ? `${groups ? "Also the" : "The"} tools of ${where}.` : "",
-        "Give names to get those tools' arguments, or words to find one. Then call it by its name like any tool.",
+        "Give names to get those tools' arguments, or English words to find one. Then call it by its name like any tool.",
         servers.length
           ? "To open a server's editor from chat, link apx:resources/mcp/NAME (apx-mcps explains scopes)."
           : "",
@@ -175,7 +163,7 @@ export function mcpBridge(
             : "no tool server answered";
         if (!a.query)
           return cap(pool.map((t) => `- ${t.name}: ${t.description.replace(/\s+/g, " ").slice(0, 160)}`).join("\n"));
-        const found = rank(pool, a.query).slice(0, MAX_RESULTS);
+        const found = blend(rank(pool, a.query), await meaning?.closest(pool, a.query)).slice(0, MAX_RESULTS);
         if (!found.length)
           return `nothing matches "${a.query}"; search other words, list a server's tools, or, for an app not connected, suggest_connection`;
         return cap(found.map(described).join("\n\n"));

@@ -5092,7 +5092,8 @@ tools and connected apps' too, and listed them flat, with nothing saying what ea
 Rejected: adding the found tools' schemas to the turn's tool list (the cached prefix would change mid-chat); a
 deferred-names line in the system prompt (the budget is spent; the tool's description carries the same).
 
-Amended by [D-299](#d-299): the search also reads words owners use for a tool, in their language.
+Amended by [D-299](#d-299) and [D-304](#d-304): the search also ranks by meaning, so a query in the owner's language
+finds a tool described in English.
 
 <a id="d-235"></a>
 ## D-235 — 2026-11-16 — A change to APX Kit or the design reaches the phone in the same change
@@ -7137,6 +7138,7 @@ The "under 1% of turns" measure counted calls, not the need the scripts showed.
   video with no captions still needs.
 - **Search reads owners' words**: `rank()` folds accents and also matches a short list of words per tool (Spanish
   among them: "editar imagen", "sacale el fondo", "transcribir video"), read only by the search and never sent.
+  *Replaced by [D-304](#d-304): no per-language word lists; the search ranks by meaning.*
 - The other tools behind the bridge showed no such fallback in the same weeks: the screen tools ran 40–330 times a
   week with few shell captures beside them, `browser_evaluate` 16–60, and the HTML files written were project work.
 
@@ -7302,3 +7304,35 @@ what was there).
 
 Docs impact: updated reference/troubleshooting in English and Spanish (one week, the cleaner's new choice, the daily
 ageing and its switch, what holds a file) and rules/SUPER_AGENT_POWERS.md.
+
+<a id="d-306"></a>
+## D-306 — 2026-12-02 — tool_search ranks by meaning, not by word lists in other languages
+
+*Replaces the word list of [D-299](#d-299).*
+
+D-299 made `tool_search` find `make_image` and `video_transcript` from Spanish words by adding a list of Spanish
+synonyms per tool. Code and tool descriptions are English (AGENTS.md rule 21), and a list per language and per tool
+never ends; matching another language is a job for translation and for retrieval.
+
+- **No word lists**: `ALSO` is gone from `tools/mcp-bridge.ts`. The descriptions already carry the English words a
+  search needs; accent folding stays, since it is not tied to a language.
+- **By meaning** (`tools/tool-meaning.ts`): with an embedding engine set (the one notes and skills use), each tool's
+  name and description is embedded once, kept in memory per engine by a hash of that text, and the query is embedded
+  per search. Tools within 0.15 of the closest in similarity are mixed with the word ranking by reciprocal rank
+  (k = 5, words weighing half): meaning leads, shared words lift a tool among the close ones, and a tool matched only
+  by a stray word comes after them. A multilingual engine then finds an English description from a Spanish query.
+- **Words of two letters** no longer match part of a tool's name: Spanish "el" and "de" had put `channel_list` and
+  `video_transcript` first for unrelated queries.
+- Checked with bge-m3 over APX's 90 tool descriptions: "editar una foto, quitar el fondo" → `make_image`, "mirar la
+  pantalla de la compu" → `screen_snapshot`, "qué tengo programado cada mañana" → `routine_list`, "cuánto me queda
+  del plan de Claude" → `plan_usage`; English queries and exact names rank as before. About 20 ms per search once the
+  tools are embedded.
+- **Never holds the search**: the query waits 1.5 s for its vector and for tools still being embedded; past that, with
+  no engine, another engine answering, or an engine failing (skipped for a while, D-300), it ranks by words alone.
+- **The cheapest translation**: `tool_search` asks for "English words" (+8 chars of tools): the model writes the query
+  and already knows English, so most searches match by words before meaning is needed.
+
+Rejected: keeping per-language lists (they grow with every owner's language and leak non-English text into code);
+translating the query with a model call (a round trip on every search, when the model writing it can do it for free).
+
+Docs impact: updated rules/PROMPT_SIZE.md; none in apps/docs, which do not describe how tool_search ranks.

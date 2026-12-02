@@ -11,6 +11,7 @@ import { Canceled, conflict, DeadlineExceeded, notFound, Shutdown, Superseded } 
 import type { Harnesses } from "../harness/index.ts";
 import type { Log } from "../log.ts";
 import type { RuntimeHomes } from "../skills/runtimes.ts";
+import type { ToolMeaning } from "../tools/tool-meaning.ts";
 import type { Tool } from "../tools/types.ts";
 import { agentTrip, trip } from "./breaker.ts";
 import { frameInput } from "./context.ts";
@@ -214,6 +215,8 @@ export function createEngine(deps: {
   memory: MemoryIndex;
   /** Skills picked by meaning for each turn. */
   skills?: SkillPicker;
+  /** tool_search's ranking by meaning. */
+  toolMeaning?: ToolMeaning;
   /** Where profiles are found (APX's own and the owner's). */
   profileRoots?: readonly ProfileRoot[];
   /** This core's version and commit, for the agents' prompt. */

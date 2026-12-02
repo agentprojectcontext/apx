@@ -164,7 +164,7 @@ export async function turnTools(deps: TurnDeps, turn: Turn, run: RunRecord) {
       .then((all) => all.filter((t) => policy.allows(t.name) && (!only || only.has(t.name) || only.has(TOOL_RUN))));
     return loading;
   };
-  const bridge = servers.length ? mcpBridge(servers, mcpLate) : [];
+  const bridge = servers.length ? mcpBridge(servers, mcpLate, [], [], deps.toolMeaning) : [];
   // With memory off, the tools that read or write it are not offered; iMessage's only once the owner turned it on; a
   // tool with `when` (an account's) only where it says.
   const memoryOn = memorySettings(deps.store).mode !== "off";
@@ -238,5 +238,5 @@ export async function turnTools(deps: TurnDeps, turn: Turn, run: RunRecord) {
   const appNames = [...new Set(apps.flatMap((t) => appOf(t.name) ?? []))];
   const own = apps.filter((t) => !appOf(t.name)).map((t) => t.name);
   const mcp = tools.some((t) => t.name === TOOL_SEARCH) ? servers : [];
-  return { policy, tools: [...direct, ...mcpBridge(mcp, late, appNames, own)], mcpLate: late };
+  return { policy, tools: [...direct, ...mcpBridge(mcp, late, appNames, own, deps.toolMeaning)], mcpLate: late };
 }

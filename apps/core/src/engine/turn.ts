@@ -57,6 +57,7 @@ import { chatPlanBlock } from "../tools/plan.ts";
 import { modeOf } from "../tools/policy.ts";
 import { waitingBlock } from "../tools/requests.ts";
 import { UNTRUSTED_MARK, untrusted } from "../tools/result.ts";
+import type { ToolMeaning } from "../tools/tool-meaning.ts";
 import { type Tool, toSpec } from "../tools/types.ts";
 import { attachmentsBlock } from "./attachments.ts";
 import {
@@ -139,6 +140,8 @@ export type TurnDeps = {
   memory: MemoryIndex;
   /** Skills picked by meaning for this message. */
   skills?: SkillPicker | undefined;
+  /** tool_search's ranking by meaning. */
+  toolMeaning?: ToolMeaning | undefined;
   /** Where profiles are found: the running one adds its block to the super-agent's system prompt. */
   profileRoots?: readonly ProfileRoot[] | undefined;
   /** This core's version and commit: agents can tell the owner which APX they run on. */
