@@ -62,6 +62,9 @@ test("only the approved tools and cards reach the judge; what acts as the owner 
   assert.deepEqual(reasons("shell", confirm("needs_ok"), { command: "pnpm build" }), ["needs_ok"]);
   assert.deepEqual(reasons("file_edit", confirm("needs_ok")), ["needs_ok"]);
   assert.deepEqual(reasons("start_session", confirm("untrusted")), ["outside_content"]);
+  // A follow-up in the same chat: Auto's high-impact card goes to the judge; the agent's own rule keeps its card.
+  assert.deepEqual(reasons("chat_followup", confirm("always")), ["needs_ok"]);
+  assert.equal(reasons("chat_followup", confirm("rule")), undefined);
   // Fausto's command: a command on another machine goes to the judge, even where it would run unasked.
   const remote = "ssh homelab-vps 'mkdir -p /dev/shm/apx-x && docker run --rm -v /dev/shm/apx-x:/x apx-ci'";
   assert.deepEqual(reasons("shell", { kind: "allow" }, { command: remote }), ["remote"]);
@@ -160,6 +163,41 @@ test("in Total the judge is a safeguard: a doubt runs, and outside content alone
   const auto = seen[1];
   assert.match(auto?.system ?? "", /Answer "ask" when you are not sure/);
   assert.match(auto?.user ?? "", /answer run only if the owner's words/);
+});
+
+test("the judge reads the task an agent's work chat was opened on, not only a task's own chat", async () => {
+  const { dir, store, run } = await setup();
+  await using _ = dir;
+  const own = store.threads.create({ kind: "task", title: "Daily backup", agent_ids: ["dima"] });
+  const task = store.tasks.create({
+    title: "Daily PostgreSQL backup",
+    description: "Set up the daily backup in the hosting panel, private bucket, 20 days.",
+    status: "doing",
+    assignee: "dima",
+    thread_id: own.id,
+    by: "owner",
+  });
+  const work = store.threads.create({ kind: "loose", title: "Dima's session", agent_ids: ["dima"], task_id: task.id });
+  let seen = "";
+  const judge: AuxJudge = async (_s, user) => {
+    seen = user;
+    return { text: '{"decision":"run","why":"para la tarea"}', model: "m" };
+  };
+  const c: ActionCall = {
+    store,
+    run,
+    agentId: "dima",
+    thread: work,
+    judge,
+    untrusted: true,
+    callId: "call_task",
+    tool: "browser_do",
+    title: "Fill the backup form",
+    args: { steps: [{ do: "type", target: 'textbox "Database"', text: "app" }] },
+    reasons: ["browser_steps"],
+  };
+  assert.equal((await actionRuns(c)).runs, true);
+  assert.match(seen, /Task: Daily PostgreSQL backup\nSet up the daily backup/);
 });
 
 test("the judge's answer runs or asks, and every answer is kept with who decided and why", async () => {
