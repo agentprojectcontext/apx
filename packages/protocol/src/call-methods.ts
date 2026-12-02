@@ -156,9 +156,9 @@ export const callMethods = {
     effect: false,
     access: "human",
   }),
-  /** Downloads the voice's models (done on its own where the machine can run it well). */
+  /** Downloads the voice's models: speech and hearing, or the one asked for. Opening APX never does. */
   "voice.install": deferMethod({
-    /** `mouth` (default): speech only; `ears`: transcription only; `all`: also prepare local call detection. */
+    /** Omitted: speech and transcription, whichever is missing. `mouth`: speech only; `ears`: transcription only; `all`: also prepare local call detection. */
     params: () => z.object({ part: z.enum(["all", "ears", "mouth"]).optional() }).strict(),
     result: () => VoiceStatus,
     effect: true,

@@ -704,6 +704,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     log,
     hermesHome: config.hermes,
     storeSize: () => storeSize(db),
+    voiceMissing: () => native.missingParts(),
   });
   const sleep = opts.sleptSince ? undefined : sleepWatch(opts.runTimers);
   const engine = createEngine({

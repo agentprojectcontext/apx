@@ -7208,3 +7208,25 @@ listener, ended the whole process; and boot stopped at the first record it could
   throws still ends failed, so a chat is never left locked.
 
 Docs impact: none. No setup, command or screen changes; the core log says what was dropped.
+
+<a id="d-303"></a>
+## D-303 — 2026-12-02 — A voice that is on but missing its models is told, not downloaded at start
+
+*Amends [D-227](#d-227).*
+
+Opening APX stopped downloading the voice (a cold start of several GB nobody asked for), and `voice.install` with no
+`part` became speech only. An owner who had turned the voice on and then changed computer, or cleared the folder,
+silently lost spoken replies, voice-note transcription and calls, and the super-agent's way to turn the voice on
+brought speech without hearing.
+
+- Start still downloads nothing, as D-227's later change meant. When the owner turned the voice on (`enabled` set)
+  and speech or hearing is missing on a machine that can run it, the news entry `voice-models-missing` has the
+  super-agent tell them once and install on their yes. A voice never turned on is not announced.
+- `voice.install` without a `part`, and `voice.set` with `enabled` (what the super-agent calls, since `voice.install`
+  stays the owner's), install whichever of speech and transcription is missing. A `part` installs only it; calls
+  prepare themselves when one starts.
+
+Rejected: downloading at start again (the cost the change avoided, on every new machine), and a standing banner (the
+Voice and calls page already shows what is missing).
+
+Docs impact: updated office/calls in English and Spanish, and rules/CPU_VOICE_PACKAGES.md.

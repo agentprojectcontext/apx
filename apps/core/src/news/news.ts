@@ -62,6 +62,8 @@ export function createNews(deps: {
   hermesHome?: string;
   /** The chats' database size: a big one that keeps its free space is told how to compact it. */
   storeSize?: () => StoreSize;
+  /** APX's voice is on but its speech or hearing models are missing here. */
+  voiceMissing?: () => boolean;
 }) {
   const { store, log } = deps;
   const entries = deps.entries ?? NEWS;
@@ -69,6 +71,7 @@ export function createNews(deps: {
     newsFacts(store, {
       hermes: !!deps.hermesHome && fs.existsSync(deps.hermesHome),
       ...(deps.storeSize ? { storeSize: deps.storeSize() } : {}),
+      ...(deps.voiceMissing ? { voiceMissing: deps.voiceMissing() } : {}),
     });
   const ac = new AbortController();
   let running: Promise<unknown> = Promise.resolve();

@@ -106,7 +106,7 @@ export const MODELS: Readonly<Record<string, Setting>> = {
     read: (_p, { store }) => JSON.stringify(store.settings.read("voice")),
   },
   "voice.set": {
-    does: "change APX's voice and calls (only what changes: enabled, voice, calls, quality, call_model, call_engine, call_speech, call_transcription); turning it on downloads APX's voice here",
+    does: "change APX's voice and calls (only what changes: enabled, voice, calls, quality, call_model, call_engine, call_speech, call_transcription); turning it on downloads what is missing of APX's speech and transcription here",
     says: () => "Change APX's voice and calls",
     now: (_p, { store }) => store.settings.read("voice") as Params,
     refuse: (p, { store }) => {

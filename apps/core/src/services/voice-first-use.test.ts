@@ -49,7 +49,7 @@ test("a clean home explains how to use local speech without changing remote pref
     assert.deepEqual(env.core.store.settings.read("services"), before);
     assert.deepEqual(installs, [], "an explanation does not silently install anything");
     native.set({ enabled: true });
-    assert.deepEqual(installs, ["mouth"], "explicit local activation installs speech only");
+    assert.deepEqual(installs, ["mouth", "ears"], "explicit local activation installs speech and transcription");
     assert.deepEqual(env.core.store.settings.read("services"), before, "remote choices remain intact");
   } finally {
     native.close();

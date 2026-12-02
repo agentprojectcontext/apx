@@ -47,7 +47,7 @@ test("APX's voice keeps the place the owner gave it while new models download, a
     native.boot();
     assert.equal(installs, 0, "opening APX does not download models before activation");
     native.set({ enabled: true });
-    assert.equal(installs, 1, "activation installs the required model");
+    assert.equal(installs, 2, "activation installs the missing speech and hearing models");
     assert.deepEqual(order(), ["local-whisper", "apx-voice-ears"], "the owner's order stands meanwhile");
 
     onDisk = true;

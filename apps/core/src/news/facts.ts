@@ -28,8 +28,12 @@ const BIG_STORE_BYTES = 500 * 1024 * 1024;
 /** Chat files this old are worth one look at Settings › Storage › Remove old files. */
 const OLD_FILES_DAYS = 90;
 
-export const newsFacts = (store: Store, o: { hermes?: boolean; storeSize?: StoreSize } = {}): NewsFacts => ({
+export const newsFacts = (
+  store: Store,
+  o: { hermes?: boolean; storeSize?: StoreSize; voiceMissing?: boolean } = {},
+): NewsFacts => ({
   hermes: o.hermes ?? false,
+  voiceMissing: o.voiceMissing ?? false,
   bigStore: o.storeSize !== undefined && !o.storeSize.incremental && o.storeSize.bytes >= BIG_STORE_BYTES,
   oldFiles: store.mediaAging.anyOlderThan(new Date(Date.now() - OLD_FILES_DAYS * 86_400_000).toISOString()),
   artifacts: store.surfaces.list().length,

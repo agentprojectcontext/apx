@@ -103,11 +103,19 @@ export function createNativeVoice(deps: { store: Store; services: Services; engi
     };
   }
 
-  function install(part: VoicePart = "mouth"): void {
-    if (!engine.installed(part)) engine.startInstall(part);
+  /** Speech or hearing only; no part: whichever of the two is missing (calls prepare themselves when one starts). */
+  function install(part?: VoicePart): void {
+    for (const p of part ? [part] : (["mouth", "ears"] as const)) if (!engine.installed(p)) engine.startInstall(p);
   }
 
-  /** Opening APX discovers installed capabilities; only activation or explicit use downloads them. */
+  /** The owner turned the voice on here, yet its speech or hearing models are not on this computer. */
+  function missingParts(): boolean {
+    const m = engine.machine();
+    if (settings().enabled !== true || m.tier === "none" || m.missing) return false;
+    return !engine.installed("mouth") || !engine.installed("ears");
+  }
+
+  /** Opening APX discovers installed capabilities; only activation or explicit use downloads them (D-303 tells the owner). */
   function boot(): void {
     sync();
   }
@@ -124,8 +132,9 @@ export function createNativeVoice(deps: { store: Store; services: Services; engi
     callModel: (): ModelRef | undefined => settings().call_model,
     /** The phrases the owner set to wake the voice by name (empty: the usual ones). */
     wakeWords: (): string[] => settings().wake_words ?? [],
-    /** Downloads speech, hearing, or everything needed by a local call. */
-    async install(part: VoicePart = "mouth"): Promise<VoiceStatus> {
+    missingParts,
+    /** Downloads speech, hearing, or everything needed by a local call; no part: speech and hearing. */
+    async install(part?: VoicePart): Promise<VoiceStatus> {
       install(part);
       return status();
     },

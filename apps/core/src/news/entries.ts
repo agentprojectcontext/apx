@@ -74,6 +74,7 @@ import { TASK_GOALS_NEWS } from "./task-goals.ts";
 import { TASK_REGROUP_NEWS } from "./task-regroup.ts";
 import { VOICE_CALLS_NEWS } from "./voice-calls.ts";
 import { VOICE_GREETING_NEWS } from "./voice-greeting.ts";
+import { VOICE_MISSING_NEWS } from "./voice-missing.ts";
 import { VOICE_WAKE_NEWS } from "./voice-wake.ts";
 import { VOICE_WAKE_CONVERSATION_NEWS } from "./voice-wake-conversation.ts";
 import { WHATSAPP_GROUPS_NEWS } from "./whatsapp-groups.ts";
@@ -107,6 +108,8 @@ export type NewsFacts = {
   computer: boolean;
   /** This core runs on a Mac and the owner has work there (a project). */
   mac: boolean;
+  /** The owner turned APX's voice on, yet its speech or hearing models are not on this computer. */
+  voiceMissing?: boolean;
   /** The core host supports local CPU speech instead of MLX. */
   cpuVoice?: boolean;
   /** The owner has Codex sessions whose account limits the panel can query. */
@@ -226,6 +229,7 @@ export const NEWS: readonly NewsEntry[] = [
   BROWSER_JAVASCRIPT_NEWS,
   QUICK_CHAT_NEWS,
   SPLIT_CHATS_NEWS,
+  VOICE_MISSING_NEWS,
   CHROME_TABS_NEWS,
   LOCAL_MODELS_NEWS,
   MOVE_BACKUP_NEWS,

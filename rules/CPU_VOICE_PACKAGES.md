@@ -29,6 +29,10 @@ Updating inline dependencies requires regenerating and reviewing these locks in 
 
 ## Installation lifecycle
 
+Without a `part`, `voice.install` and `voice.set` with `enabled` install whichever of speech and transcription
+is missing; a `part` installs only it, and calls prepare themselves when one starts. Opening APX never downloads: when
+the voice is on and a part is missing the owner is told once (news `voice-models-missing`, D-303).
+
 `services.test` only reports local readiness; it never starts or retries a download. Local activation uses
 `voice.set`, and an explicit install or retry uses `voice.install` with the requested capability. Both are effect
 methods requiring an idempotency key. `voice.install` returns the current progress without awaiting a cold download;
