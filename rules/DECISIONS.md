@@ -7082,7 +7082,9 @@ A background check (`engine/scratch-sweep.ts`, [D-171](#d-171)), upkeep the owne
   folder) stays.
 - Nothing in a folder whose chat, or a sub-chat sharing it, has a queued or running turn or a running command. That is
   checked again right before each removal, which renames the entry away first, so a turn starting during the walk
-  never writes into what is being deleted. A rename left behind by a stop is removed on the next sweep.
+  never writes into what is being deleted. The scratch root must be a directory, not a link. Before renaming, the
+  sweep rechecks the identity of the root and of the chat directory containing the entry. A rename left behind by
+  a stop is removed on the next sweep.
 
 Initially rejected: removing by the chat's last activity alone (the folders that filled the disk all belonged to chats
 used that week, and Home is used every day), and an owner setting (it is upkeep, like log rotation).
@@ -7099,7 +7101,9 @@ loose chat with the task linked, not the task's chat) had its browser steps judg
 content in the turn the judge saw nothing the owner asked for and answered "ask" («configura backups programados»).
 And `chat_followup`, which Total already lets run (D-143), kept Auto's fixed high-impact card.
 
-- The judge's task is the one the chat is linked to (`threads.task_id`), else the task whose chat it is.
+- For ordinary actions, the judge's task is the one the chat is linked to (`threads.task_id`), else the task whose
+  chat it is. It is told when the task brief came from a teammate. The deletion judge keeps the prior rules: only
+  the task's own chat uses the task as context and its start as a cutoff; a linked work chat still uses the run.
 - In Auto, `chat_followup`'s card goes to the judge (reason `needs_ok`); it runs when it checks or continues the work.
   The agent's own rule to ask keeps its card, as for every tool.
 - Unchanged: lending the owner's login (`browser_use_my_login`) and the rest of D-283's fixed cards.

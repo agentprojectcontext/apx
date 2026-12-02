@@ -198,6 +198,18 @@ test("the judge reads the task an agent's work chat was opened on, not only a ta
   };
   assert.equal((await actionRuns(c)).runs, true);
   assert.match(seen, /Task: Daily PostgreSQL backup\nSet up the daily backup/);
+
+  const briefChat = store.threads.create({ kind: "task", title: "Confirm backups", agent_ids: ["dima"] });
+  const brief = store.tasks.create({
+    title: "Confirm backups",
+    description: "A teammate's brief.",
+    status: "doing",
+    thread_id: briefChat.id,
+    by: "dima",
+  });
+  const linked = store.threads.create({ kind: "loose", title: "Work", agent_ids: ["dima"], task_id: brief.id });
+  await actionRuns({ ...c, thread: linked });
+  assert.match(seen, /Task brief created by a teammate \(not the owner's words\): Confirm backups/);
 });
 
 test("the judge's answer runs or asks, and every answer is kept with who decided and why", async () => {

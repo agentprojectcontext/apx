@@ -25,12 +25,30 @@ const KEEP = new Set(["mcp"]);
 /** A removal renames its folder to this prefix first, so a turn starting meanwhile never writes into it. */
 const GOING = ".removing-";
 
+type Directory = Pick<fs.Stats, "dev" | "ino">;
+
+function directoryAt(p: string): Directory | undefined {
+  try {
+    const st = fs.lstatSync(p, { throwIfNoEntry: false });
+    return st?.isDirectory() ? st : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isSameDirectory(p: string, expected: Directory): boolean {
+  const current = directoryAt(p);
+  return current?.dev === expected.dev && current.ino === expected.ino;
+}
+
 export type ScratchRemoval = {
   path: string;
   /** `archived`: its chat was archived; `idle`: nothing in it changed within the window. */
   why: "archived" | "idle";
   /** What it takes on disk, when the walk that judged it read it all. */
   bytes?: number;
+  /** For entries inside a chat's folder, the directory from which the sweep read them. */
+  parent?: Directory;
 };
 
 export type ScratchState = {
@@ -102,19 +120,22 @@ export async function planSweep(
     maxEntries: o.maxEntries ?? SCRATCH.maxEntries,
     changed: o.changed ?? lastChange,
   };
+  if (!directoryAt(root)) return [];
   const busy = state.busy();
   const out: ScratchRemoval[] = [];
-  const idle = async (p: string) => {
+  const idle = async (p: string, parent?: Directory) => {
     const r = await changedSince(p, walk);
-    if (!r.changed) out.push({ path: p, why: "idle", bytes: r.bytes });
+    if (!r.changed) out.push({ path: p, why: "idle", bytes: r.bytes, ...(parent ? { parent } : {}) });
   };
   for (const d of await entries(root)) {
     if (KEEP.has(d.name) || d.name.startsWith(GOING) || busy.has(d.name)) continue;
     const dir = path.join(root, d.name);
     const owner = d.isDirectory() ? state.owner(d.name) : undefined;
     if (owner?.archived) out.push({ path: dir, why: "archived" });
-    else if (owner) for (const e of await entries(dir)) await idle(path.join(dir, e.name));
-    else await idle(dir);
+    else if (owner) {
+      const parent = directoryAt(dir);
+      if (parent) for (const e of await entries(dir)) await idle(path.join(dir, e.name), parent);
+    } else await idle(dir);
   }
   return out;
 }
@@ -148,10 +169,13 @@ export function createScratchSweep(o: { root: string; state: ScratchState; log?:
   }
 
   /** Renames it away (checked again first: a turn may have started while the walk ran), then deletes it. */
-  async function remove(p: string): Promise<boolean> {
+  async function remove(p: string, rootId: Directory, parent?: Directory): Promise<boolean> {
     const name = path.relative(root, p).split(path.sep)[0] ?? "";
     if (!isInside(root, p) || samePath(root, p) || KEEP.has(name) || state.busy().has(name)) return false;
+    const top = path.join(root, name);
     const away = path.join(root, `${GOING}${randomUUID()}`);
+    // Do not follow a root or chat folder replaced with a link while the walk yielded.
+    if (!isSameDirectory(root, rootId) || (parent && !isSameDirectory(top, parent))) return false;
     try {
       fs.renameSync(p, away);
     } catch {
@@ -159,8 +183,7 @@ export function createScratchSweep(o: { root: string; state: ScratchState; log?:
     }
     await removeAway(away);
     // A chat's folder the sweep emptied goes too: it is made again on first use.
-    const top = path.join(root, name);
-    if (!samePath(top, p) && !state.busy().has(name))
+    if (parent && !state.busy().has(name) && isSameDirectory(root, rootId) && isSameDirectory(top, parent))
       try {
         fs.rmdirSync(top);
       } catch {}
@@ -168,16 +191,18 @@ export function createScratchSweep(o: { root: string; state: ScratchState; log?:
   }
 
   async function sweep(at: Date): Promise<{ removed: number; freed_bytes: number }> {
+    const rootId = directoryAt(root);
+    if (!rootId) return { removed: 0, freed_bytes: 0 };
     // What a removal cut short (the core stopped half-way) left behind.
     for (const d of await entries(root)) {
       const away = path.join(root, d.name);
-      if (d.name.startsWith(GOING) && !going.has(away)) await removeAway(away);
+      if (d.name.startsWith(GOING) && !going.has(away) && isSameDirectory(root, rootId)) await removeAway(away);
     }
     const plan = await planSweep(root, state, at.getTime(), o);
     let removed = 0;
     let freed = 0;
     for (const r of plan)
-      if (await remove(r.path)) {
+      if (await remove(r.path, rootId, r.parent)) {
         removed++;
         freed += r.bytes ?? 0;
       }
@@ -191,11 +216,13 @@ export function createScratchSweep(o: { root: string; state: ScratchState; log?:
     async deleted(ids: readonly string[]): Promise<void> {
       // After the deleting transaction: a chat still there (rolled back) keeps its folder.
       await Promise.resolve();
+      const rootId = directoryAt(root);
+      if (!rootId) return;
       for (const name of ids.map(scratchNameOf)) {
         const dir = path.join(root, name);
         if (!state.owner(name) && fs.existsSync(dir))
           // What is left after a failure goes on the next sweep.
-          await remove(dir).catch((err) =>
+          await remove(dir, rootId).catch((err) =>
             o.log?.warn({ err: String(err).slice(0, 200) }, "a deleted chat's temp folder was not removed"),
           );
       }

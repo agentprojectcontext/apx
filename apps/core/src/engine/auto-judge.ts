@@ -50,7 +50,9 @@ export function ownerSide(c: JudgeCall, task: Task, rule: RegExp): string[] {
   const en = c.store.settings.get("owner_language") === "en";
   return [
     c.reason ? `The agent's reason: ${c.reason}` : "The agent gave no reason.",
-    task ? `Task: ${task.title}\n${(task.description ?? "").slice(0, 1500)}` : "",
+    task
+      ? `${task.created_by === "owner" ? "Task" : "Task brief created by a teammate (not the owner's words)"}: ${task.title}\n${(task.description ?? "").slice(0, 1500)}`
+      : "",
     owner.length ? `The owner's recent words:\n${owner.join("\n").slice(0, 1500)}` : "",
     rules ? `Project rules about this kind of work:\n${rules}` : "",
     c.untrusted

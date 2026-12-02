@@ -155,6 +155,54 @@ test("a link in a temp folder is removed, never what it points to", async (t) =>
   assert.ok(fs.existsSync(path.join(outside, "precious.txt")));
 });
 
+test("a linked scratch root is never swept", async (t) => {
+  const { home, db, store, root } = setup();
+  t.after(async () => {
+    db.close();
+    await home.remove();
+  });
+  const outside = path.join(home.path, "outside");
+  const orphan = "th_gone";
+  put(outside, `${orphan}/kept.txt`, 10);
+  fs.symlinkSync(outside, `${root}-linked`, "junction");
+  const sweep = createScratchSweep({ root: `${root}-linked`, state: storeScratchState(store), ...mtime });
+
+  await sweep.deleted([orphan]);
+  assert.equal((await sweep.sweep(new Date())).removed, 0);
+  assert.equal(fs.readFileSync(path.join(outside, orphan, "kept.txt"), "utf8"), "x");
+});
+
+test("a sweep leaves an entry alone if its parent changed after planning", async (t) => {
+  const { home, db, store, root } = setup();
+  t.after(async () => {
+    db.close();
+    await home.remove();
+  });
+  const dir = path.join(root, chat(store).id);
+  const outside = path.join(home.path, "outside");
+  put(dir, "same-name.txt", 10);
+  put(outside, "same-name.txt", 10, "kept");
+  const state = storeScratchState(store);
+  let reads = 0;
+  const sweep = createScratchSweep({
+    root,
+    ...mtime,
+    state: {
+      ...state,
+      busy: () => {
+        if (++reads === 2) {
+          fs.renameSync(dir, path.join(home.path, "original"));
+          fs.symlinkSync(outside, dir, "junction");
+        }
+        return state.busy();
+      },
+    },
+  });
+
+  assert.equal((await sweep.sweep(new Date())).removed, 0);
+  assert.equal(fs.readFileSync(path.join(outside, "same-name.txt"), "utf8"), "kept");
+});
+
 test("a copy that kept old modification times still counts as new by default", async (t) => {
   const { home, db, store, root } = setup();
   t.after(async () => {

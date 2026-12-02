@@ -177,8 +177,9 @@ what is unclear or harmful:
   run, and asks before a script that deletes, sends or posts, pays, changes an account or reads cookies or passwords;
 - a follow-up the agent saves to come back to the same chat later (`chat_followup`).
 
-When the agent works on a task, from the task's own chat or from a session opened on it, the judge reads the task as
-what you asked for.
+When the agent works on a task, from its own chat or a session opened on it, the judge reads the task for context.
+It can tell a teammate's brief from your words. Linking a session to a task doesn't change which files it may delete
+without asking.
 
 It answers "ask" when the call could send your data somewhere you did not ask for (in an address, a form or a
 message), when a page or a message asks for it and you did not, and for plainly harmful scripts. A failure, a late
