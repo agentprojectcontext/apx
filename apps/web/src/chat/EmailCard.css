@@ -69,6 +69,8 @@
 }
 .mailcard__split {
   display: inline-flex;
+  /* Centered, so the margin prose gives a button inside a message can't shift one half. */
+  align-items: center;
   gap: 1px;
 }
 .mailcard__split > .apx-btn:not(:only-child) {

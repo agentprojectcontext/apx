@@ -192,6 +192,7 @@ export function EmailCard({ mail, messageId }: { mail: EmailBlock; messageId: st
                       <IconButton
                         size="sm"
                         variant="primary"
+                        shape="circle"
                         label={t("mail.sendWith")}
                         icon={<Icons.ChevronDown size={14} />}
                       />
