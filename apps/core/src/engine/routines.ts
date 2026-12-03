@@ -8,6 +8,7 @@ import { meansOwner } from "../domain/persons.ts";
 import { type FlowRoutineEvent, type RunRecord, TERMINAL } from "../domain/runs.ts";
 import { MIN_GAP_MIN, nextRun } from "../domain/schedule.ts";
 import type { Store } from "../domain/store.ts";
+import { isSkip } from "../domain/text-signals.ts";
 import { previewOf } from "../domain/threads.ts";
 import { conflict, errorMessage, notFound } from "../errors.ts";
 import type { Log } from "../log.ts";
@@ -16,11 +17,8 @@ import type { AdmitFn } from "./engine.ts";
 const TICK_MS = 15_000;
 /** How long a started run holds its routine; longer than any run, and a crashed core's hold expires by itself. */
 const LEASE_MS = 60 * 60_000;
-/** The answer that means "nothing to tell the owner this time". */
-export const SKIP_ANSWER = "SKIP";
 
-/** "SKIP", "**SKIP**", "`skip`." all mean the agent had nothing to say. */
-export const isSkip = (text: string): boolean => text.replace(/[.\s*_`~"'!]/g, "").toUpperCase() === SKIP_ANSWER;
+export { isSkip, SKIP_ANSWER } from "../domain/text-signals.ts";
 
 export type RoutineDelivery = (r: { routine: Routine; run: RecordedRun; text: string; failed: boolean }) => void;
 type RecordedRun = Pick<RunRecord, "id" | "thread_id" | "state">;

@@ -4,6 +4,28 @@ import { t } from "../src/i18n";
 import type { Message } from "../src/protocol";
 import { ChatMessage } from "../src/ui/ChatMessage";
 
+test("a completed empty agent turn leaves no row, while routine SKIP stays visible", async () => {
+  const message: Message = {
+    id: "quiet",
+    thread_id: "home",
+    seq: 1,
+    author: { kind: "agent", id: "superagent" },
+    parts: [],
+    created_at: "2026-01-01T00:00:00Z",
+  };
+  const ui = await render(<ChatMessage message={message} agents={[]} runState="completed" respond={async () => {}} />);
+  expect(ui.queryByTestId("chat-message")).toBeNull();
+  await ui.rerender(
+    <ChatMessage
+      message={{ ...message, parts: [{ type: "text", text: "SKIP" }] }}
+      agents={[]}
+      runState="completed"
+      respond={async () => {}}
+    />,
+  );
+  expect(ui.getByText(t("quietAnswer"))).toBeTruthy();
+});
+
 test.each<{ name: string; parts: Message["parts"]; margin: number }>([
   {
     name: "actions",

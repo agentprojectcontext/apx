@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { FILE_READ_LIMIT, type Params, type Result } from "@apx/protocol";
+import { mailDisplayPage } from "../domain/mail-display.ts";
 import type { Store } from "../domain/store.ts";
 import { badRequest, notFound } from "../errors.ts";
 import { insideReal, real } from "../paths.ts";
@@ -11,10 +12,11 @@ export function reportedDiff(store: Store, home: string, p: Params<"files.diff">
   const message = p.message ? store.messages.get(p.message) : undefined;
   if (!message || message.thread_id !== p.thread || message.author.kind !== "agent")
     throw notFound("recorded changes in this chat");
+  const parts = mailDisplayPage([message], (id) => store.runs.get(id)?.input?.origin)[0]?.parts ?? [];
   const part =
     p.part === undefined
-      ? message.parts.find((part) => part.type === "changes" && part.files.some((f) => f.path === p.path))
-      : message.parts[p.part];
+      ? parts.find((part) => part.type === "changes" && part.files.some((f) => f.path === p.path))
+      : parts[p.part];
   const file = part?.type === "changes" ? part.files.find((f) => f.path === p.path) : undefined;
   if (!file || part?.type !== "changes") throw notFound(`recorded change ${p.path}`);
   if (file.diff !== undefined)

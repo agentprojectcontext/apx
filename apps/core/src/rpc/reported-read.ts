@@ -1,4 +1,5 @@
 import type { Params } from "@apx/protocol";
+import { mailDisplayPage } from "../domain/mail-display.ts";
 import type { Store } from "../domain/store.ts";
 import { notFound } from "../errors.ts";
 import { samePath } from "../paths.ts";
@@ -20,7 +21,7 @@ export function validateReportedRead(
     message.author.kind !== "agent"
   )
     throw notFound("recorded file in this chat");
-  const part = message.parts[recorded.part];
+  const part = mailDisplayPage([message], (id) => store.runs.get(id)?.input?.origin)[0]?.parts[recorded.part];
   if (
     part?.type !== "changes" ||
     Boolean(part.scratch) !== Boolean(where.scratch) ||

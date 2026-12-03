@@ -3,6 +3,7 @@ import { type Author, CHROME_VIA, type Task, type Thread } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
 import { ownerActsOn } from "../domain/channels.ts";
 import { canReadChat, canReadOwnScope } from "../domain/chat-access.ts";
+import { mailDisplayPage, mailMessagePage } from "../domain/mail-display.ts";
 import { ownerAgentOf } from "../domain/owner-work.ts";
 import { OWNER_ID } from "../domain/persons.ts";
 import { engineOf } from "../domain/refs.ts";
@@ -362,17 +363,20 @@ export function threadHandlers(
     },
     "threads.get": ({ thread, limit, before, trim }, ctx) => {
       const t = readable(thread, ctx);
-      const page = store.messages.list(thread, limit + 1, before);
-      const more = page.length > limit;
-      const messages = more ? page.slice(1) : page;
+      const { messages, more } = mailMessagePage(
+        (size, cursor) => store.messages.list(thread, size, cursor),
+        (id) => store.runs.get(id)?.input?.origin,
+        limit,
+        before,
+      );
       // An older page brings the runs its messages came from; the first, the chat's latest ones.
-      const runs =
-        before === undefined
-          ? store.runs.list(thread)
-          : [...new Set(messages.flatMap((m) => m.run_id ?? []))].flatMap((id) => {
-              const run = store.runs.get(id);
-              return run?.thread_id === thread ? [run] : [];
-            });
+      const runs = before === undefined ? store.runs.list(thread) : [];
+      const seen = new Set(runs.map((run) => run.id));
+      for (const id of new Set(messages.flatMap((m) => m.run_id ?? []))) {
+        if (seen.has(id)) continue;
+        const run = store.runs.get(id);
+        if (run?.thread_id === thread) runs.push(run);
+      }
       return {
         thread: t,
         messages: trim ? messages.map(trimMessage) : messages,
@@ -383,8 +387,10 @@ export function threadHandlers(
     "threads.part": ({ thread, message, index }, ctx) => {
       readable(thread, ctx);
       const part = store.messages.get(message);
-      if (part?.thread_id !== thread || !part.parts[index]) throw notFound(`part ${index} of message ${message}`);
-      return { part: part.parts[index] };
+      if (part?.thread_id !== thread) throw notFound(`part ${index} of message ${message}`);
+      const shown = mailDisplayPage([part], (id) => store.runs.get(id)?.input?.origin)[0]?.parts[index];
+      if (!shown) throw notFound(`part ${index} of message ${message}`);
+      return { part: shown };
     },
     "threads.create": (params, ctx) => createThread(store, params, ctx),
     "threads.group": ({ agent_ids, title }) => {
