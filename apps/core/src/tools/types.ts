@@ -249,12 +249,18 @@ export function defineTool<S extends Args>(def: {
   title(args: Partial<z.input<S>>): string;
   run(args: z.output<S>, ctx: ToolContext): Promise<string>;
 }): Tool {
-  const { $schema: _, ...parameters } = z.toJSONSchema(def.args, { io: "input" }) as Record<string, unknown>;
+  let parameters: Record<string, unknown> | undefined;
   const approvalForCall = def.approvalForCall;
   return {
     name: def.name,
     description: def.description,
-    parameters,
+    get parameters() {
+      if (!parameters) {
+        const { $schema: _, ...schema } = z.toJSONSchema(def.args, { io: "input" }) as Record<string, unknown>;
+        parameters = schema;
+      }
+      return parameters;
+    },
     effect: def.effect,
     ...(def.appOnly ? { appOnly: true as const } : {}),
     ...(approvalForCall

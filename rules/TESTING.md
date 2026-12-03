@@ -405,6 +405,10 @@ not platform-dependent byte sizes or elapsed time. Changes here also compare pub
 metadata and input/output JSON Schema, materialize the full contract, exercise real cold/warm calls and preserve
 authorization, strict validation, defaults and refinements. A lower idle number alone is not enough.
 
+Built-in tools cache their model-facing argument schema on first access; validation still uses the original Zod
+schema. Adding approval metadata preserves these getters without changing the supplied tool. Regression coverage
+checks unused schemas at boot, enumerable schema copies, validation before first access and a real first tool call.
+
 Frontmatter parsing scans header lines only and slices the body rather than splitting and rejoining every body
 line during catalog discovery. It retains the same fence, newline, block/list and missing-header semantics.
 Regression cases include large bodies, later fences and both LF and CRLF; real skill/catalog suites check callers.

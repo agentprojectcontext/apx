@@ -279,7 +279,15 @@ export function builtinTools(
     ...extra,
   ];
   // The owner may let an agent use one of them without asking again, as with an MCP tool (DECISIONS.md#d-062).
-  return tools.map((t) => (t.approval ? t : { ...t, approval: nativeApproval(t.name) }));
+  return tools.map((t) => {
+    if (t.approval) return t;
+    // Keep deferred argument schemas deferred while adding approval metadata.
+    const copy: Tool = Object.create(Object.getPrototypeOf(t), {
+      ...Object.getOwnPropertyDescriptors(t),
+      approval: { value: nativeApproval(t.name), enumerable: true, configurable: true, writable: true },
+    });
+    return copy;
+  });
 }
 
 type HandlerDeps = {
