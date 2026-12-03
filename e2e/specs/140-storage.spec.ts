@@ -94,11 +94,14 @@ test("refresh recounts old output and confirmation explains the age criterion ra
   const settings = page.getByRole("dialog", { name: "Configuración" });
   await settings.getByRole("button", { name: "Almacenamiento" }).click();
   const old = settings.getByTestId("storage-old");
+  // The received-files cleanup above has its own button with the same empty label.
+  const action = old.locator(".storage-old__action");
+  const clearOld = action.getByRole("button", { name: "Borrar 2 MB", exact: true });
   await expect(old.getByText("Salida de comandos: 1 MB (1)", { exact: true })).toBeVisible();
   const second = write(home, "jobs/job_agesecond.log", MB, 100);
   await settings.getByRole("button", { name: "Actualizar", exact: true }).click();
   await expect(old.getByText("Salida de comandos: 2 MB (2)", { exact: true })).toBeVisible();
-  await old.getByRole("button", { name: "Borrar 2 MB", exact: true }).click();
+  await clearOld.click();
   const confirm = page.getByRole("dialog", { name: "¿Borrar lo que tiene más de 90 días?" });
   await expect(confirm).toContainText("comandos terminados hace más de 90 días");
   await expect(confirm).toContainText("Estimación: 2 comandos (2 MB)");
@@ -106,11 +109,11 @@ test("refresh recounts old output and confirmation explains the age criterion ra
   const third = write(home, "jobs/job_agethird.log", MB, 100);
   await confirm.getByRole("button", { name: "Cancelar", exact: true }).click();
   for (const file of [first, second, third]) expect(fs.existsSync(file)).toBe(true);
-  await old.getByRole("button", { name: "Borrar 2 MB", exact: true }).click();
+  await clearOld.click();
   await confirm.getByRole("button", { name: "Borrar", exact: true }).click();
   await expect(page.getByText("Se liberaron 3 MB.", { exact: true })).toBeVisible();
   for (const file of [first, second, third]) expect(fs.existsSync(file)).toBe(false);
-  await expect(old.getByRole("button", { name: "No hay nada para liberar", exact: true })).toBeDisabled();
+  await expect(action.getByRole("button", { name: "No hay nada para liberar", exact: true })).toBeDisabled();
 });
 
 test("a partial old-output count is not presented as complete, and failed refresh disables stale deletion", async ({
