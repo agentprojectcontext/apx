@@ -65,8 +65,16 @@ test("Archivos lists what was shared, by kind and project, and leads back to the
       quiet: true,
     });
 
-    await page.goto(env.core.url);
-    await page.getByRole("button", { name: "Archivos", exact: true }).click();
+    const row = page.locator(`.transcript__row[data-msg="${shared.id}"]`);
+    const latest = page.locator(".transcript__row").filter({ hasText: /Launch note 40\b/ });
+    await page.goto(`${env.core.url}/#thread=${launch.id}`);
+    await expect(latest).toBeInViewport();
+    // An ordinary chat open should still be bounded; only the explicit jump brings the source into the transcript.
+    await expect(row).toHaveCount(0);
+    await page
+      .getByRole("complementary", { name: "Navegación" })
+      .getByRole("button", { name: "Archivos", exact: true })
+      .click();
     const cards = page.locator(".sharedf__card");
     await expect(cards).toHaveCount(3);
     await expect(cards.nth(0)).toContainText("invoice.pdf");
@@ -113,9 +121,9 @@ test("Archivos lists what was shared, by kind and project, and leads back to the
     await expect(cards).toHaveCount(1);
     await cards.first().getByRole("button", { name: "storefront.png" }).click();
     await page.getByRole("dialog", { name: "storefront.png" }).getByRole("button", { name: "Ir al chat" }).click();
-    const row = page.locator(`.transcript__row[data-msg="${shared.id}"]`);
     await expect(row).toBeInViewport();
-    await expect(page.locator(".transcript").getByText("Launch note 40", { exact: true })).not.toBeInViewport();
+    await expect(latest).toBeAttached();
+    await expect(latest).not.toBeInViewport();
   } finally {
     // Detach the browser before stopping its core: requests still on their way must not fail the page.
     await page.goto("about:blank");

@@ -1,8 +1,9 @@
 import "./OlderMessages.css";
 import { Button, Icons } from "@apx/ui";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
-import { loadOlder } from "../data/olderMessages.ts";
+import { loadMessage, loadOlder } from "../data/olderMessages.ts";
 import { useT } from "../i18n/index.ts";
+import { nav, useNav } from "../shell/nav.ts";
 
 /** How close to the top (px) the reader gets before earlier messages are read. */
 const REACH = 200;
@@ -25,6 +26,15 @@ export function OlderMessages({
   scroller: () => HTMLElement | null | undefined;
 }) {
   const t = useT();
+  const target = useNav((s) => s.messageTarget);
+  useEffect(() => {
+    if (target?.thread !== thread) return;
+    let active = true;
+    void loadMessage(thread, target.message, () => active && nav.get().messageTarget === target);
+    return () => {
+      active = false;
+    };
+  }, [target, thread]);
   const mark = useRef<HTMLDivElement>(null);
   // The row the reader sees on top, and how far down it was: it is put back there once earlier rows are in front.
   // The scroller is kept too: its handle is re-attached only after this component's layout effects run.

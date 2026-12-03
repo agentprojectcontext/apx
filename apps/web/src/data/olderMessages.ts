@@ -5,10 +5,28 @@ import { client } from "./client.ts";
 import { notify } from "./notices.ts";
 import { data } from "./state.ts";
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const reading = new Map<string, Promise<void>>();
 
 /** The page of messages before the oldest one in memory, put in front of it. */
-export async function loadOlder(id: string): Promise<void> {
+export function loadOlder(id: string): Promise<void> {
+  const pending = reading.get(id);
+  if (pending) return pending;
+  const read = readOlder(id).finally(() => reading.delete(id));
+  reading.set(id, read);
+  return read;
+}
+
+/** Read back only for an explicit message jump, stopping if it is replaced or the source is unavailable. */
+export async function loadMessage(id: string, message: string, current: () => boolean): Promise<void> {
+  while (current() && !data.get().messages[id]?.some((m) => m.id === message)) {
+    if (!data.get().older[id]) return;
+    const first = data.get().messages[id]?.[0]?.id;
+    await loadOlder(id);
+    if (data.get().messages[id]?.[0]?.id === first) return;
+  }
+}
+
+async function readOlder(id: string): Promise<void> {
   if (data.get().older[id] !== "more") return;
   const first = data.get().messages[id]?.find((m) => !m.id.startsWith("local_"));
   if (!first) return;
@@ -25,8 +43,8 @@ export async function loadOlder(id: string): Promise<void> {
         older: r.more ? { ...older, [id]: "more" } : older,
       };
     });
-  } catch (e) {
+  } catch {
     data.set((s) => ({ older: { ...s.older, [id]: "more" } }));
-    notify(t("error.openChat", { error: errText(e) }));
+    notify(t("chat.olderFailed"));
   }
 }

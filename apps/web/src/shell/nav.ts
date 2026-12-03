@@ -136,6 +136,8 @@ export type NavState = {
   engineId: string | undefined;
   /** What a notice or link pointed at, lit once where it shows (see useFlash). */
   focus: string | undefined;
+  /** Only go.message may request paging back to an unloaded message in this chat. */
+  messageTarget: { thread: string; message: string } | undefined;
   /** The task open beside a tasks list (the Tasks screen or a project's Tasks tab). */
   taskId: string | undefined;
   /** Project filter of the global Flows screen; undefined lists every project. */
@@ -282,6 +284,7 @@ export const nav = createStore<NavState>({
   channelThread: undefined,
   engineId: undefined,
   focus: undefined,
+  messageTarget: undefined,
   taskId: undefined,
   peekTaskId: undefined,
   flowProject: undefined,
@@ -421,6 +424,13 @@ function syncHash(s: NavState): void {
 
 nav.subscribe(() => {
   const s = nav.get();
+  if (s.messageTarget) {
+    const stillFocused = s.focus === `msg:${s.messageTarget.message}`;
+    if (!stillFocused || !samePlace(placeOf(s), currentPlace)) {
+      nav.set({ messageTarget: undefined, ...(stillFocused ? { focus: undefined } : {}) });
+      return;
+    }
+  }
   syncHash(s);
   rememberPlace(placeOf(s));
 });
@@ -512,7 +522,7 @@ export const go = {
   message(threadId: string, messageId: string, engine?: string) {
     if (engine) go.engine(engine, threadId);
     else go.thread(threadId);
-    go.focus(`msg:${messageId}`);
+    nav.set({ focus: `msg:${messageId}`, messageTarget: { thread: threadId, message: messageId } });
   },
   /** Always the Inbox, whatever is open (running pill, deep links). */
   inboxThread(threadId: string) {

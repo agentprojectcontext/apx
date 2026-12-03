@@ -680,6 +680,7 @@ export const en = {
   "chat.startHint": "Write below to get started.",
   "chat.toBottom": "Go to the latest message",
   "chat.older": "Show earlier messages",
+  "chat.olderFailed": "Couldn't load earlier messages. Try again.",
   "chat.fromWidget": "From the widget",
   "chat.theAgent": "The agent",
   "chat.agentWorking": "{name} is working…",

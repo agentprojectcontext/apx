@@ -662,6 +662,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "chat.startHint": "Escribí abajo para empezar.",
   "chat.toBottom": "Ir al último mensaje",
   "chat.older": "Ver mensajes anteriores",
+  "chat.olderFailed": "No se pudieron cargar los mensajes anteriores. Volvé a intentar.",
   "chat.fromWidget": "Desde el widget",
   "chat.theAgent": "El agente",
   "chat.agentWorking": "{name} está trabajando…",

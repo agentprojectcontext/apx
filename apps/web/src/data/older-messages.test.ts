@@ -81,6 +81,67 @@ test("a chat opens on its newest page and reads earlier pages in front of it unt
   assert.equal(calls.length, 3, "nothing more to ask for");
 });
 
+test("an explicit jump reads back to its exact source without changing ordinary opens", async (t) => {
+  const calls = core(t, 130);
+  await actions.loadThread("thr_1");
+  assert.equal(data.get().messages.thr_1?.length, 40);
+  await actions.loadMessage("thr_1", "msg_45", () => true);
+  assert.equal(calls.length, 3);
+  assert.equal(data.get().messages.thr_1?.[0]?.seq, 11);
+  assert.ok(data.get().messages.thr_1?.some((m) => m.id === "msg_45"));
+  assert.equal(data.get().older.thr_1, "more", "stop at the page containing the source");
+  await actions.loadMessage("thr_1", "msg_100", () => true);
+  assert.equal(calls.length, 3, "same-thread jumps to loaded messages need no read");
+});
+
+test("a missing jump target stops at the first page", async (t) => {
+  const calls = core(t, 90);
+  await actions.loadThread("thr_1");
+  await actions.loadMessage("thr_1", "msg_deleted", () => true);
+  assert.equal(calls.length, 3);
+  assert.equal(data.get().older.thr_1, undefined);
+});
+
+test("a superseded jump does not keep paging after its outstanding read", async (t) => {
+  core(t, 130);
+  await actions.loadThread("thr_1");
+  let active = true;
+  let reads = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    reads++;
+    active = false;
+    return Response.json({ ok: true, result: { thread, messages: range(51, 90), runs: [], more: true } });
+  });
+  await actions.loadMessage("thr_1", "msg_1", () => active);
+  assert.equal(reads, 1);
+  assert.equal(data.get().messages.thr_1?.[0]?.seq, 51);
+  await actions.loadMessage("thr_1", "msg_1", () => active);
+  assert.equal(reads, 1, "an already cancelled jump reads nothing");
+});
+
+test("a failed jump read stops instead of retrying forever", async (t) => {
+  core(t, 90);
+  await actions.loadThread("thr_1");
+  let reads = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    reads++;
+    throw new Error("Offline");
+  });
+  await actions.loadMessage("thr_1", "msg_1", () => true);
+  assert.equal(reads, 1);
+  assert.equal(data.get().older.thr_1, "more", "the person can retry later");
+});
+
+test("a jump shares a page already being read by the transcript", async (t) => {
+  const calls = core(t, 90);
+  await actions.loadThread("thr_1");
+  const older = actions.loadOlder("thr_1");
+  const jump = actions.loadMessage("thr_1", "msg_20", () => true);
+  await Promise.all([older, jump]);
+  assert.equal(calls.length, 2);
+  assert.ok(data.get().messages.thr_1?.some((m) => m.id === "msg_20"));
+});
+
 test("a refetch keeps earlier pages already read when they reach the newest page", async (t) => {
   core(t, 90);
   await actions.loadThread("thr_1");
