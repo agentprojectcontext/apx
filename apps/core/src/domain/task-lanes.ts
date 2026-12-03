@@ -4,9 +4,8 @@ import { sql as raw } from "kysely";
 import { qb, type Sql } from "./sql.ts";
 
 /** Every character JavaScript's `trim()` strips (SQLite's strips only spaces): a start refuses what is blank by it. */
-const BLANK = Array.from({ length: 0x10000 }, (_, c) => String.fromCharCode(c))
-  .filter((c) => c.trim() === "")
-  .join("");
+const BLANK =
+  "\u0009\u000a\u000b\u000c\u000d \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
 const PRIORITY = raw<number>`case tasks.priority when 'urgent' then 0 when 'high' then 1 when 'normal' then 2 else 3 end`;
 /** When the task was last given to its agent: its creation with one, or the last assignment. */
 const ASSIGNED_AT = raw<string>`(select e.at from task_events e where e.task_id = tasks.id and e.op in ('assign', 'create')

@@ -40,15 +40,31 @@ test("blank descriptions of any whitespace never take the clock's slots from wor
   const env = laneFixture(t);
   const store = env.store;
   store.settings.set("task_work_since", new Date(Date.now() - 60_000).toISOString());
-  // Every character a start reads as blank: tabs, line breaks, no-break and ideographic spaces, a byte-order mark.
-  const blanks = ["\n\t", "\r\n", "\t\v\f", "\u00a0\u3000", "\ufeff\u2028"];
+  const blanks = Array.from({ length: 0x10000 }, (_, code) => String.fromCharCode(code)).filter(
+    (character) => character.trim() === "",
+  );
+  blanks.push(blanks.join(""));
   for (const description of blanks) env.create({ priority: "urgent", start_at: LONG_AGO, description });
   const scheduled = env.create({ start_at: "2021-01-01T00:00:00.000Z" });
-  startScheduled(store, env.admit, new Date());
+  const now = new Date();
+  assert.deepEqual(store.taskLanes.scheduled(now.toISOString(), [], blanks.length + 1), [scheduled.id]);
+  assert.deepEqual(store.taskLanes.unstarted(LONG_AGO, now.toISOString(), [], blanks.length + 1), [scheduled.id]);
+  startScheduled(store, env.admit, now);
   assert.deepEqual(startedIds(env), [scheduled.id], "the scheduled task starts past the blank ones");
   const picked = env.create({ priority: "low" });
   pickUpTasks(store, env.admit);
   assert.deepEqual(startedIds(env), [scheduled.id, picked.id], "the pickup starts past them too");
+});
+
+test("Unicode spacing lookalikes that JavaScript does not trim still describe startable work", (t) => {
+  const env = laneFixture(t);
+  const descriptions = ["\u0085", "\u180e", "\u200b"];
+  const tasks = descriptions.map((description) => {
+    assert.notEqual(description.trim(), "");
+    return env.create({ start_at: LONG_AGO, description });
+  });
+  startScheduled(env.store, env.admit, new Date());
+  assert.deepEqual(startedIds(env).sort(), tasks.map((task) => task.id).sort());
 });
 
 test("a scheduled task an agent gave while paused waits for its chain, not the clock", (t) => {
