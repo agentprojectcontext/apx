@@ -1,3 +1,12 @@
+/** Exact mailbox addresses and @domain entries share one policy at receipt and announcement time. */
+export function onMailList(list: readonly string[], address: string): boolean {
+  const a = address.toLowerCase();
+  return list.some((x) => {
+    const e = x.trim().toLowerCase();
+    return e.startsWith("@") ? a.endsWith(e) : e === a;
+  });
+}
+
 /** A mail's first words worth reading, plain: no links, no quoted or attachment notes, one short line. */
 export function firstLine(body: string): string {
   const line =

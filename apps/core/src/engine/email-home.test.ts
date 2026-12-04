@@ -32,7 +32,7 @@ async function fixture() {
     author: { kind: "system" },
     parts: [{ type: "text", text: "[subject: Invoice]\nPayment due Friday" }],
   });
-  const pending = [{ message: message.id, channel: "mailbox", person: person.id }];
+  const pending = [{ message: message.id, channel: "mailbox", person: person.id, sender: "billing@example.com" }];
   store.settings.write("email_home_pending", pending);
   const check = emailHomeCheck({ store, admit: (a) => env.core.engine.admit(a) });
   return { env, store, channels, person, message, pending, check };
@@ -127,6 +127,7 @@ test("turning off account announcements, silencing or blocking a sender discards
       { enabled: false },
       { quiet: true },
       { email: { ...email, home_notices: false } },
+      { email: { ...email, blocked: ["@example.com"] } },
     ];
     for (const patch of patches) {
       f.store.settings.write(

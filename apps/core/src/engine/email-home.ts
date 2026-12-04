@@ -1,6 +1,6 @@
 import { receivedMail } from "@apx/protocol/email-block";
 import { waitsForHours } from "../channels/held.ts";
-import { firstLine } from "../domain/mail-preview.ts";
+import { firstLine, onMailList } from "../domain/mail-preview.ts";
 import { quietNow } from "../domain/notices.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
@@ -32,6 +32,7 @@ export function emailHomeCheck(deps: { store: Store; admit: AdmitFn }): Backgrou
             !cfg.enabled ||
             cfg.quiet ||
             !cfg.email?.home_notices ||
+            onMailList(cfg.email.blocked, p.sender) ||
             !person ||
             person.role === "blocked" ||
             (person.muted && !person.unreviewed) ||

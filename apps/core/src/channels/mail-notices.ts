@@ -59,7 +59,7 @@ export function createMailReporter(deps: {
         if (!pending.some((p) => p.message === messageId))
           deps.store.settings.write("email_home_pending", [
             ...pending,
-            { message: messageId, channel: cfg.id, person: person.id },
+            { message: messageId, channel: cfg.id, person: person.id, sender: senderId },
           ]);
       });
     }

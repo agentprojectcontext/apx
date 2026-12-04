@@ -180,7 +180,10 @@ export const SETTINGS = {
   /** Appointments contacts booked on the owner's calendar (domain/contact-bookings.ts), the newest last. */
   contact_bookings: entry(listOf(ContactBooking), []),
   /** New important Email awaiting an opted-in Home announcement; message references avoid copying mail bodies. */
-  email_home_pending: entry(z.array(z.object({ message: z.string(), channel: z.string(), person: z.string() })), []),
+  email_home_pending: entry(
+    z.array(z.object({ message: z.string(), channel: z.string(), person: z.string(), sender: z.string() })),
+    [],
+  ),
   /** Gmail's mail check: off, every 5 minutes, any mail outside ads and social until the owner chooses. */
   mail_check: entry(
     z.object({
