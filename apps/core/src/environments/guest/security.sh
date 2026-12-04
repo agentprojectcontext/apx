@@ -89,6 +89,8 @@ After=apx-computer-firewall.service apx-proxy.socket
 UNIT
 systemctl daemon-reload
 systemctl enable apx-computer-firewall.service apx-agents-boot.service
+# A failed helper at boot may have exhausted the start limit before its replacement was installed.
+systemctl reset-failed apx-computer-firewall.service
 systemctl restart apx-computer-firewall.service
 systemctl enable --now apx-proxy.socket
 loginctl enable-linger "$worker"

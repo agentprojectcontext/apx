@@ -25,9 +25,59 @@ await admin(["/usr/local/libexec/apx-computer-firewall"]);
 assert.equal(await inode(), original, "Stopping a screen must not invalidate a loaded cgroup rule");
 assert.equal((await admin(["systemctl", "show", "user-2001.slice", "-p", "StopWhenUnneeded", "--value"])).trim(), "no");
 
-// An already prepared installation must replace an outdated helper, not trust the readiness marker.
+// A copied helper alone must not certify an interrupted restart or a missing live table.
+const helper = await admin(["cat", "/usr/local/libexec/apx-computer-firewall"]);
 await admin(["tee", "/usr/local/libexec/apx-computer-firewall"], "#!/bin/sh\nexit 1\n");
+await assert.rejects(admin(["systemctl", "restart", "apx-computer-firewall.service"]));
+await admin(["tee", "/usr/local/libexec/apx-computer-firewall"], helper);
+await assert.rejects(verifyGuest(run, instance), "A matching helper hash must not accept a failed firewall service");
+await ensureSecured(true, run, instance);
+await admin(["chmod", "644", "/usr/local/libexec/apx-computer-firewall"]);
+await assert.rejects(verifyGuest(run, instance), "The installed helper must be executable");
+await ensureSecured(true, run, instance);
+await admin(["nft", "delete", "table", "inet", "apx_loopback"]);
+await assert.rejects(verifyGuest(run, instance), "Persisted screen rules require a live loopback table");
+await ensureSecured(true, run, instance);
+
+// The previous helper must fail at cold boot, yet leave the administrator able to install its replacement.
+await admin(
+  ["tee", "/usr/local/libexec/apx-computer-firewall"],
+  `#!/bin/sh
+set -eu
+load() {
+ if nft list table inet "$1" >/dev/null 2>&1; then
+  { printf 'delete table inet %s\\n' "$1"; cat "$2"; } | nft -f -
+ else nft -f "$2"
+ fi
+}
+load apx_computer /etc/apx-computer/egress.nft
+chmod 700 /mnt
+if [ -f /etc/apx-computer/agents.nft ]; then
+ for slice in $(grep -o 'user-[0-9]*\\.slice' /etc/apx-computer/agents.nft | sort -u); do systemctl start "$slice"; done
+ load apx_loopback /etc/apx-computer/agents.nft
+fi
+`,
+);
+await admin([
+  "python3",
+  "-c",
+  `
+from pathlib import Path
+for uid in (2001,2002):Path(f'/etc/systemd/system/user-{uid}.slice.d/apx-loopback.conf').unlink()
+`,
+]);
+await admin(["systemctl", "daemon-reload"]);
 await assert.rejects(verifyGuest(run, instance));
+await run(["stop", instance], { timeout: 120_000 });
+await run(["start", "--tty=false", instance], { timeout: 180_000 });
+assert.equal(
+  (await admin(["systemctl", "show", "apx-computer-firewall.service", "-p", "ActiveState", "--value"])).trim(),
+  "failed",
+);
+assert.match(
+  await admin(["journalctl", "-b", "-u", "apx-computer-firewall.service", "--no-pager"]),
+  /cgroupv2 path fails/,
+);
 await ensureSecured(true, run, instance);
 await run(["stop", instance], { timeout: 120_000 });
 await run(["start", "--tty=false", instance], { timeout: 180_000 });
@@ -149,5 +199,5 @@ await admin(["systemctl", "restart", "apx-computer-firewall.service"]);
 await verifyGuest(run, instance);
 await run(["stop", instance], { timeout: 120_000 });
 process.stdout.write(
-  "Verified: prepared-guest upgrade, cold boot with persisted screen rules, stable idle cgroups, screen reopen, IPv4/IPv6 isolation, atomic failure and blocked user startup. Guest left stopped.\n",
+  "Verified: interrupted migration, executable helper and live table validation, recovery after a failed cold boot with the previous helper, persisted screen rules, stable idle cgroups, screen reopen, IPv4/IPv6 isolation, atomic failure and blocked user startup. Guest left stopped.\n",
 );

@@ -85,7 +85,8 @@ LIMA_HOME=/tmp/apx-vm-firewall-lab node prototypes/vm-desktop/verify-firewall-re
 ```
 
 This replaces the guest's security configuration, provisions two agent desktops and reboots the VM with persisted
-screen rules. It checks upgrade of an outdated firewall helper, idle cgroup stability, desktop/X display and VNC
+screen rules. It checks recovery after a failed cold boot with the previous firewall helper, interrupted helper
+migration, missing executable permission or live loopback table, idle cgroup stability, desktop/X display and VNC
 availability, screen reopening, IPv4/IPv6 cross-agent rejection, atomic nftables failure and user startup refusal on a
 failed firewall. It leaves the guest stopped on success. Never point it at a personal Computer instance.
 

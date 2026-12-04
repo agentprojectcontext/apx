@@ -42,14 +42,21 @@ reporter's exact guest state or a first affected release.
 The firewall helper now pins only the slices named by persisted rules using per-slice `StopWhenUnneeded=no`
 drop-ins before starting them and loading nftables. This keeps their kernel identity stable after a screen stops;
 it does not restart an agent's user manager or desktop. A helper checksum check causes prepared installations to
-install the corrected helper on their next explicit Computer start.
+install the corrected helper on their next explicit Computer start. Verification also requires an executable helper,
+an active firewall service and a live loopback table when screen rules are persisted: copying the new helper is not
+proof that an interrupted restart completed. After installing the replacement, setup resets only this service's failed
+state before restarting it, so failures of the old helper at boot cannot prevent recovery through systemd's start limit.
 
 `verify-firewall-restart.ts` passed against that real guest: two screen desktops were provisioned, stopped and
 reopened; the VM was stopped and started with persisted rules; no agent manager returned at boot; X displays and
 private VNC sockets became available after reopening. An agent reached its own IPv4/IPv6 listener and the other
 agent could not connect. Deliberately invalid nft input preserved the previous loopback table and blocked a user
 manager start until the firewall was repaired. The test also replaced an outdated helper through `ensureSecured`.
-It left the disposable guest stopped. See the README for the dedicated-guest command.
+The extended regression reproduced a false positive with the prior verifier: a restored helper with the correct
+hash was accepted while the service remained failed. It now requires rejection and recovery of that interrupted
+migration, a non-executable helper and a missing live loopback table. It also cold-boots with the previous helper,
+checks the actual cgroup diagnostic and administrator access after the failed boot, installs the fix and cold-boots
+again. The test leaves the disposable guest stopped on success. See the README for the dedicated-guest command.
 
 A second disposable guest used the pinned Debian 13 ARM64 image and the actual managed Computer configuration of
 an isolated running core. The CLI status confirmed the worktree build. Protocol calls enabled the Computer, started

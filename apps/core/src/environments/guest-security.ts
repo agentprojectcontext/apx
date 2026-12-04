@@ -74,6 +74,10 @@ import hashlib,json,os,pwd,subprocess
 from pathlib import Path
 firewall=Path('/usr/local/libexec/apx-computer-firewall')
 assert firewall.stat().st_uid==0 and firewall.stat().st_mode & 0o022==0
+assert firewall.stat().st_mode & 0o100
+assert subprocess.run(['systemctl','is-active','--quiet','apx-computer-firewall.service']).returncode==0
+if Path('/etc/apx-computer/agents.nft').exists():
+  subprocess.check_output(['nft','list','table','inet','apx_loopback'])
 assert hashlib.sha256(firewall.read_bytes()).hexdigest()==${JSON.stringify(
         createHash("sha256")
           .update(fs.readFileSync(path.join(ASSETS, "firewall.sh")))
