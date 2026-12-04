@@ -38,6 +38,21 @@ async function fixture() {
   return { env, store, channels, person, message, pending, check };
 }
 
+test("an idle Home mail check leaves no persisted work when no mail is pending", async () => {
+  const env = await startCore({ llm: scriptedLlm(() => say("Ready")) });
+  try {
+    const store = env.core.store;
+    const check = emailHomeCheck({ store, admit: (a) => env.core.engine.admit(a) });
+    check.run(new Date(0));
+    check.run(new Date(60_000));
+    assert.equal(store.settings.get("email_home_pending"), undefined);
+    assert.equal(store.runs.list(HOME_THREAD_ID).length, 0);
+  } finally {
+    await env.core.close();
+    await env.cleanup();
+  }
+});
+
 test("enabling Home while an earlier email is being classified does not backfill that email", async () => {
   const f = await fixture();
   try {

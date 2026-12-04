@@ -15,7 +15,7 @@ export function emailHomeCheck(deps: { store: Store; admit: AdmitFn }): Backgrou
     id: "email-home",
     everyMs: 60_000,
     run(at) {
-      if (quietNow(store, at)) return;
+      if (!store.settings.read("email_home_pending").length || quietNow(store, at)) return;
       const boss = store.agents.list().find((a) => a.kind === "secretary");
       if (!boss || !store.threads.get(HOME_THREAD_ID)) return;
       store.tx(() => {
