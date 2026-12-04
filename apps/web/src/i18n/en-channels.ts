@@ -152,6 +152,13 @@ export const enChannels = {
   "ch.hoursHint.off": "It answers contacts at any hour.",
   "ch.hoursHint.on":
     "Outside them a contact's message waits unread and is answered, all together, when they begin. You are always answered.",
+  "ch.hoursDiscord.hoursHint": "The bot follows these hours when answering others. It answers you at any time.",
+  "ch.hoursDiscord.notice": "Show an after-hours notice",
+  "ch.hoursDiscord.noticeHint":
+    "If someone calls the bot while it’s closed, it posts the next opening time once in that Discord room.",
+  "ch.hoursDiscord.reopen": "Answer when attention hours begin",
+  "ch.hoursDiscord.reopenHint":
+    "The bot answers pending requests addressed to it in Discord rooms, not the whole conversation.",
   "ch.hoursWhen": "Days and hours",
   "ch.hoursZone": "In {zone}, your account's time zone.",
   "ch.hoursZoneLocal": "On the clock of the computer APX runs on: your account has no time zone set.",

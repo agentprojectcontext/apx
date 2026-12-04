@@ -654,11 +654,18 @@
   align-items: center;
   gap: 8px 10px;
 }
-/* From and to stay together on one line, wherever the days end. */
-.chhours__span {
+.chhours .weekdays {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.chhours__span,
+.chhours__endpoint {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.chhours__span {
+  flex-wrap: wrap;
 }
 .chhours__time {
   width: 136px;

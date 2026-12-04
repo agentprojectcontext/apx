@@ -16,6 +16,7 @@ export async function fakeDiscord(token: string) {
   let seq = 0;
   let nextDm = 5000;
   const dmOf = new Map<string, string>();
+  const history = new Map<string, { id: string; channel_id: string }>();
   /** The one server the bot is in: its text channels and roles (the bot has the role "bots", which may write). */
   const guild = {
     id: "7000",
@@ -68,11 +69,28 @@ export async function fakeDiscord(token: string) {
       const lookup = /^\/channels\/([^/]+)$/.exec(route);
       if (req.method === "GET" && lookup)
         return reply(200, guild.channels.find((c) => c.id === lookup[1]) ?? { id: lookup[1], type: 0 });
-      const multipart = (req.headers["content-type"] ?? "").startsWith("multipart/");
-      const body = (raw && !multipart ? JSON.parse(raw) : multipart ? { bytes: raw.length } : {}) as Record<
-        string,
-        unknown
-      >;
+      const original = /^\/channels\/(\d+)\/messages\/(\d+)$/.exec(route);
+      if (req.method === "GET" && original) {
+        const m = history.get(original[2] ?? "");
+        return m && m.channel_id === original[1] ? reply(200, m) : reply(404, { message: "Unknown Message" });
+      }
+      const after = /^\/channels\/(\d+)\/messages\?after=(\d+)&limit=100$/.exec(route);
+      if (req.method === "GET" && after)
+        return reply(
+          200,
+          [...history.values()]
+            .filter((m) => m.channel_id === after[1] && Number(m.id) > Number(after[2]))
+            .slice(0, 100),
+        );
+      const contentType = req.headers["content-type"] ?? "";
+      const multipart = contentType.startsWith("multipart/");
+      const payload = multipart
+        ? (await new Response(raw, { headers: { "content-type": contentType } }).formData()).get("payload_json")
+        : raw;
+      const body = {
+        ...(typeof payload === "string" && payload ? JSON.parse(payload) : {}),
+        ...(multipart ? { bytes: raw.length } : {}),
+      } as Record<string, unknown>;
       if (req.method === "POST" && route === "/users/@me/channels") {
         sent.push({ method: req.method, route, body });
         return reply(200, { id: dm(String(body.recipient_id)), type: 1 });
@@ -80,9 +98,16 @@ export async function fakeDiscord(token: string) {
       // A user's id is not a channel: Discord answers Unknown Channel.
       const channel = /^\/channels\/([^/]+)\//.exec(route)?.[1];
       if (channel && dmOf.has(channel)) return reply(404, { message: "Unknown Channel", code: 10003 });
+      const ref = body.message_reference as { message_id?: string; fail_if_not_exists?: boolean } | undefined;
+      if (ref?.fail_if_not_exists && history.get(ref.message_id ?? "")?.channel_id !== channel)
+        return reply(404, { message: "Unknown Message" });
       sent.push({ method: req.method ?? "", route, body });
       if (route.endsWith("/typing")) return reply(204);
-      return reply(200, { id: String(nextId++) });
+      const id = String(nextId++);
+      if (req.method === "POST" && channel && route.endsWith("/messages")) {
+        history.set(id, { ...body, id, channel_id: channel, ...{ author: { id: "1", bot: true } } });
+      }
+      return reply(200, { id });
     });
   });
 
@@ -128,6 +153,7 @@ export async function fakeDiscord(token: string) {
     beforeReply,
     identified,
     guild,
+    history,
     dm,
     /**
      * A direct message to the bot (or, with `guild`, a message in a server's channel: `room`, else "777"); `mention`
@@ -142,13 +168,14 @@ export async function fakeDiscord(token: string) {
         room?: string;
         mention?: boolean;
         replyToBot?: boolean;
+        replyTo?: string;
         /** Other people the content names as <@id>. */
         mentions?: Array<{ id: string; name: string }>;
       } = {},
     ): string {
       const id = String(nextId++);
       const guild = opts.guild || Boolean(opts.room);
-      dispatch("MESSAGE_CREATE", {
+      const record = {
         id,
         channel_id: guild ? (opts.room ?? "777") : dm(from.id),
         ...(guild ? { guild_id: "42" } : {}),
@@ -159,7 +186,10 @@ export async function fakeDiscord(token: string) {
           ...(opts.mentions ?? []).map(author),
         ],
         ...(opts.replyToBot ? { referenced_message: { author: { id: "1", username: "apx_test_bot" } } } : {}),
-      });
+        ...(opts.replyTo ? { message_reference: { message_id: opts.replyTo } } : {}),
+      };
+      history.set(id, record);
+      dispatch("MESSAGE_CREATE", record);
       return id;
     },
     press(from: { id: string; name: string }, customId: string) {

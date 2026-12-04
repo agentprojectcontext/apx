@@ -53,6 +53,9 @@ export const newsFacts = (
   contacts: store.persons.list().some((p) => p.role !== "owner" && p.role !== "blocked" && p.addresses.length > 0),
   channels: store.settings.read("channels").length,
   rooms: store.settings.read("channels").some((c) => (c.rooms?.rooms.length ?? 0) > 0),
+  discordRooms: store.settings
+    .read("channels")
+    .some((c) => c.enabled && c.type === "discord" && !c.rooms?.off && c.rooms?.rooms.some((r) => r.mode !== "read")),
   eventReminders: signedIn(store, "google-calendar") && store.settings.read("calendar_reminders").enabled,
   email: store.settings.read("channels").some((c) => c.type === "email" && c.email !== undefined),
   whatsapp: store.settings.read("channels").some((c) => c.type === "whatsapp"),

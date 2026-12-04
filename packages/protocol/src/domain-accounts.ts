@@ -67,6 +67,9 @@ export const ChannelHours = z.object(
     days: () => z.array(z.number().int().min(0).max(6)).min(1).max(7),
     from: () => HourOfDay,
     to: () => HourOfDay,
+    /** For explicitly addressed messages in Discord rooms only. */
+    discord_notice: () => z.boolean().optional(),
+    discord_reopen: () => z.boolean().optional(),
   }),
 );
 export type ChannelHours = z.infer<typeof ChannelHours>;

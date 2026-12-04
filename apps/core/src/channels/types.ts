@@ -134,7 +134,12 @@ export interface ChannelAdapter {
   sameAs?(addresses: string[]): Promise<Array<{ from: string; to: string }>>;
   /** Text, then `files` (the presentation's media, already read). */
   /** `address`: the conversation's address as the platform uses it, when it is not the one given (a number fixed). */
-  send(conversation: string, p: Presentation, files?: OutFile[]): Promise<{ external_id?: string; address?: string }>;
+  send(
+    conversation: string,
+    p: Presentation,
+    files?: OutFile[],
+    authorize?: () => void,
+  ): Promise<{ external_id?: string; address?: string }>;
   /** One text reply, with no destination fallback. Authorize immediately before the platform write. */
   sendConsult?(
     conversation: string,
@@ -151,6 +156,8 @@ export interface ChannelAdapter {
   react?(conversation: string, ref: string, emoji: string): Promise<void>;
   /** Replaces the buttons under a message APX sent (`ref`: the platform's id of it); none takes them off. */
   setButtons?(conversation: string, ref: string, buttons: Presentation["buttons"]): Promise<void>;
+  /** Discord: check the original room message and whether it has a later, direct reply. */
+  roomRequestOpen?(source: Inbound, isNotice: (id: string) => boolean): Promise<boolean>;
   /** Takes a message APX sent out of the chat; fails when the platform no longer allows it. */
   remove?(conversation: string, ref: string): Promise<void>;
   /** The profile picture someone shows on the platform (none when hidden or not set). */

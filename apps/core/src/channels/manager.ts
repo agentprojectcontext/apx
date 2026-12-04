@@ -32,6 +32,7 @@ import { addedUnconnected, dropUnconnected, keptConnected, kindFixed, restartsFo
 import { agentProject, roomAnswerer } from "./agent-project.ts";
 import { createChannelMail } from "./channel-mail.ts";
 import { createDelivery } from "./delivery.ts";
+import { createDiscordHours } from "./discord-hours.ts";
 import { guardReply } from "./guard.ts";
 import { createHeld } from "./held.ts";
 import { createInbound } from "./inbound.ts";
@@ -188,6 +189,7 @@ export function createChannels(deps: {
     configured: (id) => configs().some((c) => c.id === id),
     media: (id) => deps.services.read(id),
     failed: (o) => notices.ownerFallback(o),
+    authorizeRoomHours: (o, adapter) => discordHours.authorize(o, adapter),
   });
 
   const notices = createOwnerNotices({
@@ -199,7 +201,19 @@ export function createChannels(deps: {
   });
   const { notifyOwner, tell, shownOn, cardFor } = notices;
 
+  const discordHours = createDiscordHours({
+    store,
+    log,
+    delivery,
+    now: clock,
+    config: (id) => configs().find((c) => c.id === id),
+    running: (id) => {
+      const l = live.get(id);
+      return l?.status === "running" ? l.adapter : undefined;
+    },
+  });
   const rooms = createRooms({
+    captureClosed: discordHours.capture,
     store,
     log,
     call: deps.call,
@@ -383,10 +397,16 @@ export function createChannels(deps: {
     }
   }
 
+  function roomHoursReply(run: RunRecord | undefined): Pick<Presentation, "room_hours"> {
+    const origin = run?.input?.origin;
+    return origin?.kind === "channel" ? discordHours.reply(origin.channel, origin.source_message) : {};
+  }
+
   async function reply(run: RunRecord): Promise<void> {
     const ack = acked.get(run.id);
     acked.delete(run.id);
     const to = replyTo(run.id);
+    const checkRoom = roomHoursReply(run);
     const msg = run.message_id ? store.messages.get(run.message_id) : undefined;
     let out = (msg?.parts ?? [])
       .map((p) => (p.type === "text" ? p.text : ""))
@@ -397,12 +417,18 @@ export function createChannels(deps: {
     if (run.trigger === "channel" && consultStep(store, run.id)) {
       const approved = consultReply(store, run);
       if (approved && run.message_id && !store.channels.outbox.latestFor(run.message_id)) {
-        delivery.enqueue({ ...approved, thread_id: run.thread_id, message_id: run.message_id, kind: "reply" });
+        delivery.enqueue({
+          ...approved,
+          thread_id: run.thread_id,
+          message_id: run.message_id,
+          kind: "reply",
+          body: { ...approved.body, ...checkRoom },
+        });
       }
       return;
     }
     if (out === PUBLISH_CONSULT) return;
-    if (run.trigger !== "surface" && (await signals.handle(run, out, to))) return;
+    if (run.trigger !== "surface" && (await signals.handle(run, out, checkRoom.room_hours ? undefined : to))) return;
     // A stopped turn's half-written answer is not news: the owner stopped it.
     if (!to || run.trigger === "surface" || run.state === "canceled") return;
     const thread = store.threads.get(run.thread_id);
@@ -453,9 +479,10 @@ export function createChannels(deps: {
         thread_id: run.thread_id,
         ...(msg ? { message_id: msg.id } : {}),
         kind: "reply",
-        body,
+        body: { ...body, ...checkRoom },
       });
-    const voice = out && run.state === "completed" ? await voiceFor(run.thread_id, out) : undefined;
+    const voice =
+      out && run.state === "completed" && !checkRoom.room_hours ? await voiceFor(run.thread_id, out) : undefined;
     if (!voice) {
       send({ text: out, media: attached, ...replyRef, ...mentions });
       return;
@@ -518,6 +545,7 @@ export function createChannels(deps: {
   }
 
   function startTyping(runId: string): void {
+    if (roomHoursReply(store.runs.get(runId)).room_hours) return;
     const to = replyTo(runId);
     const l = to ? live.get(to.channel) : undefined;
     if (!to || !l?.adapter.caps.typing || !l.adapter.typing || typing.has(runId)) return;
@@ -774,7 +802,10 @@ export function createChannels(deps: {
     afterRun,
     recover: recovery.recover,
     /** Each tick of the office clock: contacts' chats whose channel's hours began are answered (held.ts). */
-    openHeld: held.open,
+    openHeld(admit: Parameters<typeof held.open>[0]): number {
+      void discordHours.tick(rooms.reopen);
+      return held.open(admit);
+    },
     /** A supervised contact's drafts: the owner sends one (as is or edited) or drops it. */
     suggestions: { send: suggestions.send, discard: suggestions.discard },
     /** A new account, kept only once it connects (see `start`). */
@@ -790,6 +821,15 @@ export function createChannels(deps: {
         const rest = configs().filter((c) => c.id !== id);
         store.tx(() => {
           store.settings.write("channels", config ? [...rest, kindFixed({ ...config, id })] : rest);
+          if (
+            before?.type === "discord" &&
+            (!config?.enabled ||
+              !config.hours?.discord_reopen ||
+              config.owner_only ||
+              config.rooms?.owner_only ||
+              config.rooms?.off)
+          )
+            store.channels.inbox.roomCancel(id);
           if (before && config) moveAnswerers(id, before, config);
         });
         // Who answers, where the owner's words go, overlapping messages and strangers are read per message: the

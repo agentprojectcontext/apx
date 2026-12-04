@@ -25,6 +25,7 @@ export function createDelivery(deps: {
   media(id: string): { mime: string; data: Buffer } | undefined;
   /** An item that surely did not go out and will not be tried again on its channel. */
   failed?(o: OutboxRow): void;
+  authorizeRoomHours?(o: OutboxRow, adapter: ChannelAdapter): Promise<() => void>;
 }) {
   const { store, log } = deps;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -101,6 +102,11 @@ export function createDelivery(deps: {
       return;
     }
     try {
+      let authorizeRoom: (() => void) | undefined;
+      if (o.body.room_hours) {
+        if (!deps.authorizeRoomHours) throw new SendError("fatal", "Discord room authorization unavailable");
+        authorizeRoom = await deps.authorizeRoomHours(o, target.adapter);
+      }
       const files = (o.body.media ?? []).flatMap((m) => {
         const f = deps.media(m.id);
         return f ? [{ kind: m.kind, mime: f.mime, data: f.data, ...(m.name ? { name: m.name } : {}) }] : [];
@@ -112,10 +118,13 @@ export function createDelivery(deps: {
       const r =
         consultId && target.adapter.sendConsult
           ? {
-              ...(await target.adapter.sendConsult(o.conversation, o.body.text, o.body.reply_to, authorizeConsult)),
+              ...(await target.adapter.sendConsult(o.conversation, o.body.text, o.body.reply_to, () => {
+                authorizeConsult();
+                authorizeRoom?.();
+              })),
               address: undefined,
             }
-          : await target.adapter.send(o.conversation, o.body, files);
+          : await target.adapter.send(o.conversation, o.body, files, authorizeRoom);
       store.channels.outbox.sent(o.id, r.external_id);
       if (latest(o)) store.messages.setDelivery(o.message_id, "sent");
       // The platform uses another address for this chat (a number missing its country code): the contact and the

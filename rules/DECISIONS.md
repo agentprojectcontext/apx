@@ -2113,9 +2113,11 @@ message inside the hours before that tick clears the mark and is answered by its
 twice. A chat whose person was silenced or removed, or whose channel went off, stops waiting with no turn.
 
 Not held: the owner (on any channel, their Home always answers), answers to buttons and questions, a contact marked
-`any_hour`, and rooms for the owner; for anyone else a room keeps its messages outside the hours and never catches up,
-since its conversation moved on. No automatic "we are closed" reply in this version: the owner's example was simply to
-read at 08:00, and a reply at night is a message sent on their behalf.
+`any_hour`, and rooms for the owner. For anyone else a room keeps messages outside the hours and does not catch up by default.
+Discord room accounts can opt into either a short notice per room and opening or a catch-up for explicit calls to the
+bot. Catch-up uses the original inbox row, the room’s ordinary public audience and limits, and the original Discord
+reply target; the adapter checks the source and visible direct replies before admission and before delivery. Uncertain
+sends are not replayed, and room traffic does not fall back to another destination.
 
 <a id="d-137"></a>
 ## D-137 — 2026-10-23 — Stickers are kept as they arrive, named once, and sent back by meaning

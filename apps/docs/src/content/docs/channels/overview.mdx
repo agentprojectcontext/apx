@@ -380,7 +380,17 @@ the day they start on (Friday 20:00–02:00 covers the first hours of Saturday).
 - If they write again once the hours have begun, that message is answered with the earlier ones in view, and only
   once.
 - You are always answered, on any channel. A contact with **Answer at any hour** (in their card, or for every contact in the account's settings) is too.
-- In rooms, outside the hours only you are answered, and nothing said meanwhile is answered later.
+- In rooms, only you are answered outside the hours by default.
+
+On a Discord account, **Behavior › Attention hours** has two independent switches for rooms where the bot can answer:
+
+- **Show an after-hours notice** posts one short reply per room and upcoming opening, with the time shown in each reader’s local time.
+- **Answer when attention hours begin** picks up requests addressed to the bot by mention, name or reply. It does not
+  replay old messages, answer a bare `@here` or `@everyone`, or take over conversations between other people. APX checks
+  that the original request is still available and has no direct reply other than its own notice. If it can’t verify that,
+  it doesn’t post. Answers go back to the original room or thread and respect its limits and settings.
+
+Both switches start off. You can turn on either one or both without changing how direct messages work.
 
 You can also ask your super-agent in chat ("answer WhatsApp Monday to Friday 9 to 18, and my dad at any hour"): it sets
 a channel's hours once you approve it, and who is answered at any hour as its mode allows. Other agents cannot.

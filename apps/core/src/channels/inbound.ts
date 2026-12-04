@@ -108,6 +108,7 @@ export function createInbound(deps: {
     try {
       if (row.payload.mail_handling) return passiveMail(row);
       const state = await route(row.channel, row.id, row.payload);
+      if (state === "room_waiting") return "done";
       store.channels.inbox.done(row.id, state);
       return state;
     } catch (err) {
@@ -121,7 +122,7 @@ export function createInbound(deps: {
     }
   }
 
-  async function route(channel: string, rowId: string, m: Inbound): Promise<"done" | "ignored"> {
+  async function route(channel: string, rowId: string, m: Inbound): Promise<"done" | "ignored" | "room_waiting"> {
     const cfg = deps.configs().find((c) => c.id === channel);
     if (!cfg) return "ignored";
     if (!m.private) return m.room ? deps.rooms.handle(cfg, m, rowId) : "ignored";
@@ -382,7 +383,7 @@ export function createInbound(deps: {
   }
 
   /** Someone with no address on file, handled as the channel says: a code, a question to the owner, an answer, nothing. */
-  async function stranger(cfg: ChannelConfig, m: Inbound, rowId: string): Promise<"done" | "ignored"> {
+  async function stranger(cfg: ChannelConfig, m: Inbound, rowId: string): Promise<"done" | "ignored" | "room_waiting"> {
     if (cfg.strangers === "ignore") return "ignored";
     const t = channelTexts(store);
     const name = m.sender.name.slice(0, 80);

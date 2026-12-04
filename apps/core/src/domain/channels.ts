@@ -110,6 +110,8 @@ export type Presentation = {
   input_id?: string;
   /** A consultation's run, rechecked by the outbox before sending. */
   audience_consult?: string;
+  /** A Discord room send with a live source check; the notice belongs to one upcoming opening. */
+  room_hours?: { source: string; opening?: number };
 };
 
 /** A contact's chat waiting for its channel's hours: where to answer, and since when it waits. */
@@ -251,6 +253,36 @@ export function channelsRepo({ one, all, run }: Sql) {
         }
         return [...seen.values()];
       },
+      roomWaiting(): InboxRow[] {
+        return all(
+          qb
+            .selectFrom("channel_inbox")
+            .selectAll()
+            .where("state", "=", "room_waiting")
+            .orderBy("created_at")
+            .orderBy("id"),
+        ).map((r) => ({ id: r.id, channel: r.channel, payload: JSON.parse(r.payload) as Inbound, state: r.state }));
+      },
+      roomRelease(id: string, reply: boolean): boolean {
+        return (
+          run(
+            qb
+              .updateTable("channel_inbox")
+              .set({ state: reply ? "room_released" : "done" })
+              .where("id", "=", id)
+              .where("state", "=", "room_waiting"),
+          ) > 0
+        );
+      },
+      roomCancel(channel: string): void {
+        run(
+          qb
+            .updateTable("channel_inbox")
+            .set({ state: "room_canceled" })
+            .where("channel", "=", channel)
+            .where("state", "in", ["room_waiting", "room_released"]),
+        );
+      },
       /** A conversation's messages as they came in (oldest first), each with the platform's id and its arrival. */
       history(
         channel: string,
@@ -284,7 +316,7 @@ export function channelsRepo({ one, all, run }: Sql) {
         return r ? (JSON.parse(r.payload) as Inbound) : undefined;
       },
       /** Handled: its files' bytes leave the row (they are in media by now), so reading the inbox stays cheap. */
-      done(id: string, state: "done" | "ignored" | "failed", error?: string): void {
+      done(id: string, state: "done" | "ignored" | "failed" | "room_waiting", error?: string): void {
         const row = one(qb.selectFrom("channel_inbox").select("payload").where("id", "=", id));
         const m = row ? (JSON.parse(row.payload) as Inbound) : undefined;
         const light =
@@ -327,6 +359,19 @@ export function channelsRepo({ one, all, run }: Sql) {
       },
     },
     outbox: {
+      isRoomNotice(channel: string, externalId: string): boolean {
+        return Boolean(
+          one(
+            qb
+              .selectFrom("outbox")
+              .select("id")
+              .where("channel", "=", channel)
+              .where("external_id", "=", externalId)
+              .where("kind", "=", "notice")
+              .where(sql`json_extract(body, '$.room_hours.opening')`, "is not", null),
+          ),
+        );
+      },
       add(o: {
         channel: string;
         conversation: string;
@@ -384,6 +429,18 @@ export function channelsRepo({ one, all, run }: Sql) {
       },
       get(id: string): OutboxRow | undefined {
         const r = outRow(id);
+        return r ? toOut(r) : undefined;
+      },
+      roomNotice(channel: string, conversation: string, opening: number): OutboxRow | undefined {
+        const r = one(
+          qb
+            .selectFrom("outbox")
+            .selectAll()
+            .where("channel", "=", channel)
+            .where("conversation", "=", conversation)
+            .where("kind", "=", "notice")
+            .where(sql<number>`json_extract(body, '$.room_hours.opening')`, "=", opening),
+        );
         return r ? toOut(r) : undefined;
       },
       /** Whether an owner's card (a confirmation or question) already went out, or waits to, on some channel. */

@@ -34,7 +34,18 @@ type DcMessage = {
   content?: string;
   mentions?: DcUser[];
   referenced_message?: { author?: DcUser } | null;
+  message_reference?: { message_id?: string; channel_id?: string };
 };
+function mentionsOf(m: DcMessage, me: string | undefined) {
+  const called = Boolean(me) && (m.mentions?.some((u) => u.id === me) || m.referenced_message?.author?.id === me);
+  const others = (m.mentions ?? []).filter((u) => u.id !== me && u.username);
+  const handles = new Map(others.map((u) => [u.id, u.username as string]));
+  const text = (m.content ?? "")
+    .replace(/<@!?(\d+)>/g, (raw, id: string) => (id === me ? "" : handles.has(id) ? `@${handles.get(id)}` : raw))
+    .trim();
+  return { called: Boolean(called), others, text };
+}
+
 type DcInteraction = {
   id: string;
   token: string;
@@ -228,13 +239,7 @@ export const discordAdapter = ((
       // Messages from people only, never another bot; in a server, only the rooms the owner listed.
       if (!m?.author?.id || !m.channel_id || m.author.bot || (m.guild_id && !rooms.has(m.channel_id))) return;
       if (!m.guild_id) dms.set(m.author.id, m.channel_id);
-      const called = Boolean(me) && (m.mentions?.some((u) => u.id === me) || m.referenced_message?.author?.id === me);
-      // The @mention of the bot itself says nothing: it is how it was called. Anyone else's reads as their @username.
-      const others = (m.mentions ?? []).filter((u) => u.id !== me && u.username);
-      const handles = new Map(others.map((u) => [u.id, u.username as string]));
-      const text = (m.content ?? "").replace(/<@!?(\d+)>/g, (raw, id: string) =>
-        id === me ? "" : handles.has(id) ? `@${handles.get(id)}` : raw,
-      );
+      const { called, others, text } = mentionsOf(m, me);
       io.receive({
         external_id: m.id,
         ref: m.id,
@@ -244,10 +249,10 @@ export const discordAdapter = ((
           name: nameOf(m.author),
           ...(m.author.username ? { handle: m.author.username } : {}),
         },
-        text: text.trim(),
+        text,
         ...(others.length ? { mentions: others.map((u) => ({ id: u.id, handle: u.username as string })) } : {}),
         private: !m.guild_id,
-        ...(m.guild_id ? { room: { called: Boolean(called) } } : {}),
+        ...(m.guild_id ? { room: { called } } : {}),
       });
     } else if (f.t === "INTERACTION_CREATE") {
       const i = f.d as DcInteraction;
@@ -310,11 +315,19 @@ export const discordAdapter = ((
     return r.id;
   }
 
-  async function sendFile(channel: string, f: OutFile): Promise<string> {
+  async function sendFile(channel: string, f: OutFile, replyTo?: string): Promise<string> {
     if (!token) throw new DcError(401, "no bot token");
     const name = fileName(f);
     const form = new FormData();
-    form.set("payload_json", JSON.stringify({ attachments: [{ id: 0, filename: name }] }));
+    form.set(
+      "payload_json",
+      JSON.stringify({
+        attachments: [{ id: 0, filename: name }],
+        ...(replyTo
+          ? { message_reference: { message_id: replyTo, fail_if_not_exists: true }, allowed_mentions: { parse: [] } }
+          : {}),
+      }),
+    );
     form.set("files[0]", new Blob([new Uint8Array(f.data)], { type: f.mime }), name);
     const res = await fetch(`${urls.api}/channels/${channel}/messages`, {
       method: "POST",
@@ -343,6 +356,38 @@ export const discordAdapter = ((
       socket?.close(1000, "stopped");
       await loop?.catch(() => {});
     },
+    async roomRequestOpen(source, isNotice) {
+      const { conversation, external_id } = source;
+      if (!/^\d+$/.test(conversation) || !/^\d+$/.test(external_id) || !rooms.has(conversation)) return false;
+      const url = `/channels/${conversation}/messages`;
+      try {
+        const m = await api<DcMessage>("GET", `${url}/${external_id}`);
+        if (m.id !== external_id || m.channel_id !== conversation || m.author?.id !== source.sender.id || m.author.bot)
+          return false;
+        const { text, called } = mentionsOf(m, me);
+        if (text !== source.text || (source.room?.called && !called)) return false;
+        const later = await api<DcMessage[]>("GET", `${url}?after=${external_id}&limit=100`);
+        // If the available history is incomplete, do not guess whether a reply already exists.
+        return (
+          Array.isArray(later) &&
+          later.length < 100 &&
+          !later.some(
+            (r) =>
+              r.message_reference?.message_id === external_id &&
+              (!r.message_reference.channel_id || r.message_reference.channel_id === conversation) &&
+              (r.author?.id !== me || !isNotice(r.id)),
+          )
+        );
+      } catch (err) {
+        if (err instanceof DcError && [401, 403, 404].includes(err.status)) return false;
+        // This was only a read: no write needs to be reconciled before retrying.
+        throw new SendError(
+          "retry",
+          errorMessage(err),
+          err instanceof DcError && err.retryAfter ? err.retryAfter * 1000 : undefined,
+        );
+      }
+    },
     async sendConsult(conversation, text, replyTo, authorize) {
       try {
         if (!replyTo || !/^\d+$/.test(replyTo)) throw new SendError("fatal", "missing original Discord message");
@@ -355,15 +400,16 @@ export const discordAdapter = ((
         throw err instanceof SendError ? err : toSendError(err, 0);
       }
     },
-    async send(conversation, p, files = []) {
+    async send(conversation, p, files = [], authorize) {
       const { text, users } = pings(p.text, p.mentions ?? []);
       const texts = text.trim() ? splitText(text, MAX_CHARS) : [];
-      let channel = dms.get(conversation) ?? conversation;
+      let channel = p.room_hours ? conversation : (dms.get(conversation) ?? conversation);
       // Only configured rooms need discovery; a person's id must still take the ordinary DM path.
       if (config.rooms?.rooms.some((r) => r.id === conversation)) {
         try {
           const room = await api<DcChannel>("GET", `/channels/${channel}`);
           if (room.type === 15) {
+            if (p.room_hours) throw new DcError(400, "Cannot reply inside a Discord forum parent");
             // One atomic request: never create a topic then retry a partial message in its parent forum.
             if (files.length || texts.length !== 1)
               throw new DcError(
@@ -392,27 +438,36 @@ export const discordAdapter = ((
               channel,
               t,
               i === texts.length - 1 ? p.buttons : undefined,
-              i === 0 ? p.reply_to : undefined,
+              i === 0 || p.room_hours ? p.reply_to : undefined,
               users,
+              Boolean(p.room_hours),
             ),
         ),
-        ...files.map((f) => () => sendFile(channel, f)),
+        ...files.map((f) => () => sendFile(channel, f, p.room_hours ? p.reply_to : undefined)),
       ];
       const first = p.skip ?? 0;
       let last: string | undefined;
       for (let i = first; i < steps.length; i++) {
         try {
+          authorize?.();
           last = await (steps[i] as () => Promise<string>)();
         } catch (err) {
           // Not a channel: a person's user id (a notice to the owner), written to in their direct channel.
+          if (err instanceof SendError) throw err;
           const unknown = err instanceof DcError && err.code === UNKNOWN_CHANNEL;
-          const dm = i === first && unknown && channel === conversation ? await openDm(conversation) : undefined;
+          const dm =
+            !p.room_hours && i === first && unknown && channel === conversation
+              ? await openDm(conversation)
+              : undefined;
           if (dm) {
             channel = dm;
             i--;
             continue;
           }
-          throw toSendError(err, i - first);
+          const failure = toSendError(err, i - first);
+          // A retried room answer must not mistake its own partial reply for a human resolution or replay it.
+          if (p.room_hours && i > first && failure.kind === "retry") throw new SendError("uncertain", failure.message);
+          throw failure;
         }
       }
       return last === undefined ? {} : { external_id: last };

@@ -155,6 +155,14 @@ export const esChannels: Partial<Record<MessageKey, string>> = {
   "ch.hoursHint.off": "Les responde a los contactos a cualquier hora.",
   "ch.hoursHint.on":
     "Fuera de él, el mensaje de un contacto queda sin leer y se responde, todo junto, cuando empieza. A vos siempre te responde.",
+  "ch.hoursDiscord.hoursHint":
+    "El bot sigue este horario para responderles a otras personas. A vos te responde a cualquier hora.",
+  "ch.hoursDiscord.notice": "Avisar fuera del horario",
+  "ch.hoursDiscord.noticeHint":
+    "Si alguien llama al bot fuera de horario, avisa una vez en esa sala de Discord cuándo vuelve.",
+  "ch.hoursDiscord.reopen": "Responder al reabrir",
+  "ch.hoursDiscord.reopenHint":
+    "El bot responde las consultas pendientes que le hicieron en las salas de Discord, no toda la conversación.",
   "ch.hoursWhen": "Días y horas",
   "ch.hoursZone": "En {zone}, la zona horaria de tu cuenta.",
   "ch.hoursZoneLocal": "Con el reloj de la computadora donde corre APX: tu cuenta no tiene zona horaria.",

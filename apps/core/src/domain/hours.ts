@@ -11,13 +11,21 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** The weekday (0 = Sunday) and minutes since midnight of `at` on the clocks of `timeZone` (none: this machine's). */
 export function localTime(at: Date, timeZone?: string): { day: number; minutes: number } {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  return readLocal(clockIn(timeZone), at);
+}
+
+function clockIn(timeZone?: string) {
+  return new Intl.DateTimeFormat("en-US", {
     ...(timeZone ? { timeZone } : {}),
     weekday: "short",
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).formatToParts(at);
+  });
+}
+
+function readLocal(clock: Intl.DateTimeFormat, at: Date) {
+  const parts = clock.formatToParts(at);
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   return { day: WEEKDAYS.indexOf(part("weekday")), minutes: Number(part("hour")) * 60 + Number(part("minute")) };
 }
@@ -32,11 +40,26 @@ export function dayStart(at: Date, timeZone?: string): Date {
  * first two hours of Saturday, not of Friday.
  */
 export function withinHours(hours: ChannelHours, at: Date, timeZone?: string): boolean {
-  const { day, minutes } = localTime(at, timeZone);
+  return isOpen(hours, localTime(at, timeZone));
+}
+
+function isOpen(hours: ChannelHours, { day, minutes }: ReturnType<typeof localTime>): boolean {
   const from = minutesOf(hours.from);
   const to = minutesOf(hours.to);
   const opens = (d: number) => hours.days.includes(d);
   if (from === to) return opens(day);
   if (from < to) return opens(day) && minutes >= from && minutes < to;
   return (opens(day) && minutes >= from) || (opens((day + 6) % 7) && minutes < to);
+}
+
+/** Scan real clock minutes so skipped and repeated local times follow the live rule. */
+export function nextOpening(hours: ChannelHours, at: Date, timeZone?: string): Date | undefined {
+  const clock = clockIn(timeZone);
+  if (isOpen(hours, readLocal(clock, at))) return undefined;
+  const start = Math.floor(at.getTime() / 60_000);
+  for (let minute = start + 1; minute <= start + 8 * 24 * 60; minute++) {
+    const time = new Date(minute * 60_000);
+    if (isOpen(hours, readLocal(clock, time))) return time;
+  }
+  return undefined;
 }

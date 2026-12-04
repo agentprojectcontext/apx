@@ -47,7 +47,7 @@ export function roomDecision(o: {
   called: boolean;
   owner: boolean;
   ownerOnly: boolean;
-  /** Outside the channel's attention hours: only the owner is answered, and nothing is caught up later. */
+  /** Outside the channel's attention hours: only the owner is answered by the live path. */
   closed?: boolean;
 }): "reply" | "gate" | "keep" {
   if (o.mode === "read" || (o.closed && !o.owner)) return "keep";
@@ -109,6 +109,7 @@ export function createRooms(deps: {
   tell: TellOwner;
   /** A cheap model's one-shot answer (the auxiliary model); none when there is no such model. */
   judge?: ((system: string, user: string, about: AuxAbout) => Promise<string | undefined>) | undefined;
+  captureClosed?(cfg: ChannelConfig, m: Inbound, rowId: string, threadId: string): boolean;
   burstMs?: number;
   now?: () => number;
   /** The clock the burst and each person's pause run on (tests move it); `now` above defaults to it. */
@@ -265,37 +266,57 @@ export function createRooms(deps: {
     // A judged yes counts against the limits for everyone: the owner did not call it.
     if ((!who.owner || p.gated) && limited(cfg, settings, room.id, room.name || room.id, p.m.sender.id))
       return keep(cfg, thread, p.m);
-    lastReply.set(`${cfg.id}|${room.id}|${p.m.sender.id}`, clock());
+    await send(cfg, room, thread, who, p.m, p.rowId);
+  }
+
+  async function send(
+    cfg: ChannelConfig,
+    room: ChannelRooms["rooms"][number],
+    thread: Thread,
+    who: ReturnType<typeof authorOf>,
+    m: Inbound,
+    rowId: string,
+  ): Promise<void> {
+    lastReply.set(`${cfg.id}|${room.id}|${m.sender.id}`, clock());
     inHour(replies, `${cfg.id}|${room.id}`).push(clock());
     await deps.call(
       "threads.send",
-      { thread: thread.id, text: p.m.text, mode: "queue" },
+      { thread: thread.id, text: m.text, mode: "queue" },
       {
         actor: who.owner ? "human" : "agent",
         channel: {
           id: cfg.id,
           conversation: room.id,
-          message: p.m.ref ?? p.m.external_id,
-          source_message: p.m.external_id,
+          message: m.ref ?? m.external_id,
+          source_message: m.external_id,
           person_id: who.id,
           name: who.name,
           role: who.owner ? "owner" : "contact",
         },
       },
-      `channel:${p.rowId}`,
+      `channel:${rowId}`,
     );
   }
 
   return {
     thread: roomThread,
+    async reopen(cfg: ChannelConfig, m: Inbound, rowId: string, take: () => boolean): Promise<void> {
+      const settings = cfg.rooms;
+      const room = settings?.rooms.find((r) => r.id === m.conversation);
+      if (!room || !settings || limited(cfg, settings, room.id, room.name || room.id, m.sender.id)) return;
+      if (take()) await send(cfg, room, roomThread(cfg, room), authorOf(cfg, m), m, rowId);
+    },
     /** A message in a room: kept, and answered when the room's mode and limits allow. Resolves once it is handled. */
-    handle(cfg: ChannelConfig, m: Inbound, rowId: string): Promise<"done" | "ignored"> {
+    handle(cfg: ChannelConfig, m: Inbound, rowId: string): Promise<"done" | "ignored" | "room_waiting"> {
       const settings = cfg.rooms;
       const room = settings?.rooms.find((r) => r.id === m.conversation);
       if (!settings || settings.off || !room || !m.text.trim()) return Promise.resolve("ignored");
       const thread = roomThread(cfg, room);
       const who = authorOf(cfg, m);
       const called = Boolean(m.room?.called) || calledByName(m.text, settings.names);
+      const closed = Boolean(cfg.hours && !withinHours(cfg.hours, new Date(clock()), ownerTimeZone(store)));
+      if (closed && !who.owner && deps.captureClosed?.(cfg, m, rowId, thread.id))
+        return Promise.resolve("room_waiting");
       const decision = who.blocked
         ? "keep"
         : roomDecision({
@@ -303,7 +324,7 @@ export function createRooms(deps: {
             called,
             owner: who.owner,
             ownerOnly: settings.owner_only || cfg.owner_only === true,
-            closed: Boolean(cfg.hours && !withinHours(cfg.hours, new Date(clock()), ownerTimeZone(store))),
+            closed,
           });
       if (decision === "keep") {
         keep(cfg, thread, m);

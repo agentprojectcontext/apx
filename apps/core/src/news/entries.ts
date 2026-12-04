@@ -147,6 +147,7 @@ export type NewsFacts = {
   projects?: number;
   /** A channel reads at least one room (a Discord channel, a group). */
   rooms?: boolean;
+  discordRooms?: boolean;
   /** Google Calendar's event reminders are on. */
   eventReminders?: boolean;
   /** Routines an agent answers (not a message or a command alone). */
@@ -261,6 +262,23 @@ export const NEWS: readonly NewsEntry[] = [
   AGENTS_REACH_NEWS,
   HELPER_MODEL_NEWS,
   WORKFLOWS_NEWS,
+  {
+    id: "discord-room-hours",
+    since: "2.20.0",
+    title: { en: "Choose what Discord does after hours", es: "Elegí qué hace Discord fuera de horario" },
+    about: {
+      en: "Discord rooms can show a brief notice with the next opening time, answer pending requests when attention hours begin, or do both. Neither is on by default.",
+      es: "Las salas de Discord pueden avisar cuándo vuelve el bot, responder consultas pendientes al reabrir o hacer las dos cosas. Ninguna opción está prendida por defecto.",
+    },
+    applies: (c) => Boolean(c.discordRooms),
+    text: "Offer to show both switches under the Discord account’s Behavior › Attention hours. They apply to requests addressed to the bot in rooms that can answer. Leave both off unless the owner chooses otherwise.",
+    actions: [
+      {
+        label: { en: "Show me where to set Discord hours", es: "Mostrame dónde se configura el horario de Discord" },
+        prompt: "Show me where to set these Discord room options without changing my settings.",
+      },
+    ],
+  },
   {
     id: "storage-screen",
     since: "2.13.0",

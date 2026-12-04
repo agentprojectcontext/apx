@@ -58,7 +58,7 @@ export function BehaviorPane({ channel, draft, set }: Pick<PaneProps, "channel" 
           <ConsultChoice account value={draft.audience_consult} change={(value) => set({ audience_consult: value })} />
         </SettingRow>
       )}
-      <Hours hours={draft.hours} set={set} />
+      <Hours hours={draft.hours} set={set} discord={channel.type === "discord"} />
       <SettingRow title={t("acct.ownerOnly")} description={t("acct.ownerOnlyHint")}>
         <Switch
           size="sm"
@@ -111,7 +111,7 @@ export function BehaviorPane({ channel, draft, set }: Pick<PaneProps, "channel" 
 }
 
 /** When it answers contacts, in the owner's time zone: at any hour, or on some days between two times. */
-function Hours({ hours, set }: { hours: ChannelHours | undefined; set: PaneProps["set"] }) {
+function Hours({ hours, set, discord }: { hours: ChannelHours | undefined; set: PaneProps["set"]; discord: boolean }) {
   const t = useT();
   const zone = useOwnerTimeZone();
   const change = (patch: Partial<ChannelHours>) => hours && set({ hours: { ...hours, ...patch } });
@@ -126,7 +126,10 @@ function Hours({ hours, set }: { hours: ChannelHours | undefined; set: PaneProps
   );
   return (
     <>
-      <SettingRow title={t("ch.hours")} description={t(hours ? "ch.hoursHint.on" : "ch.hoursHint.off")}>
+      <SettingRow
+        title={t("ch.hours")}
+        description={t(hours ? (discord ? "ch.hoursDiscord.hoursHint" : "ch.hoursHint.on") : "ch.hoursHint.off")}
+      >
         <Switch
           size="sm"
           checked={Boolean(hours)}
@@ -143,13 +146,37 @@ function Hours({ hours, set }: { hours: ChannelHours | undefined; set: PaneProps
           <div className="chhours">
             <WeekDays days={hours.days} label={t("ch.hoursDays")} onChange={(days) => change({ days })} />
             <span className="chhours__span">
-              <span className="tgquiet__word">{t("tg.quietFrom")}</span>
-              {time("from", t("tg.quietFrom"))}
-              <span className="tgquiet__word">{t("tg.quietTo")}</span>
-              {time("to", t("tg.quietTo"))}
+              <span className="chhours__endpoint">
+                <span className="tgquiet__word">{t("tg.quietFrom")}</span>
+                {time("from", t("tg.quietFrom"))}
+              </span>
+              <span className="chhours__endpoint">
+                <span className="tgquiet__word">{t("tg.quietTo")}</span>
+                {time("to", t("tg.quietTo"))}
+              </span>
             </span>
           </div>
         </SettingRow>
+      )}
+      {hours && discord && (
+        <>
+          <SettingRow title={t("ch.hoursDiscord.notice")} description={t("ch.hoursDiscord.noticeHint")}>
+            <Switch
+              size="sm"
+              checked={hours.discord_notice === true}
+              onCheckedChange={(discord_notice) => change({ discord_notice })}
+              aria-label={t("ch.hoursDiscord.notice")}
+            />
+          </SettingRow>
+          <SettingRow title={t("ch.hoursDiscord.reopen")} description={t("ch.hoursDiscord.reopenHint")}>
+            <Switch
+              size="sm"
+              checked={hours.discord_reopen === true}
+              onCheckedChange={(discord_reopen) => change({ discord_reopen })}
+              aria-label={t("ch.hoursDiscord.reopen")}
+            />
+          </SettingRow>
+        </>
       )}
     </>
   );

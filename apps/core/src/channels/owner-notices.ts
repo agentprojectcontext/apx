@@ -142,7 +142,8 @@ export function createOwnerNotices(deps: {
    * knows them; with none left, the app's tray says it never arrived.
    */
   function ownerFallback(o: OutboxRow): void {
-    if (o.kind === "reply" || store.persons.byAddress(o.channel, o.conversation)?.id !== OWNER_ID) return;
+    if (o.kind === "reply" || o.body.room_hours || store.persons.byAddress(o.channel, o.conversation)?.id !== OWNER_ID)
+      return;
     const { skip: _skip, refused_by = [], ...body } = o.body;
     if (
       notifyOwner({ ...body, refused_by: [...refused_by, o.channel] }, o.kind, o.thread_id, { messageId: o.message_id })

@@ -92,6 +92,7 @@ const es = {
   noticeLost: (channels: string, why: string, text: string) =>
     `Ningún canal pudo entregarlo (${channels}${why ? `: ${why}` : ""}). Decía: «${text}»`,
   locale: "es",
+  roomClosed: (at: number) => `Ahora no puedo atender. Vuelvo <t:${at}:F>.`,
   event: (title: string, time: string, inMin: number, where: string[]) =>
     `A las ${time} (en ${inMin} min): ${title}.${where.map((w) => ` ${w}`).join(" ·")}`,
   reminders: (lines: string[]) => `Recordatorios:\n${lines.map((l) => `• ${l}`).join("\n")}`,
@@ -207,6 +208,7 @@ const en: typeof es = {
   noticeLost: (channels, why, text) =>
     `No channel could deliver it (${channels}${why ? `: ${why}` : ""}). It said: "${text}"`,
   locale: "en-US",
+  roomClosed: (at: number) => `I can’t help right now. I’ll be back <t:${at}:F>.`,
   event: (title, time, inMin, where) =>
     `At ${time} (in ${inMin} min): ${title}.${where.map((w) => ` ${w}`).join(" ·")}`,
   reminders: (lines) => `Reminders:\n${lines.map((l) => `• ${l}`).join("\n")}`,

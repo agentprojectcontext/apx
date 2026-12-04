@@ -397,7 +397,17 @@ sábado).
   vez.
 - A vos siempre te responde, en cualquier canal. A un contacto con **Responder a cualquier hora** (en su ficha, o para todos en la configuración
   de la cuenta), también.
-- En las salas, fuera del horario solo te responde a vos, y lo que se dijo mientras tanto no se responde después.
+- En las salas, fuera del horario solo te responde a vos por defecto.
+
+En una cuenta de Discord, **Comportamiento › Horario de atención** tiene dos opciones independientes para las salas donde el bot puede responder:
+
+- **Avisar fuera del horario** publica un aviso breve por sala y próxima apertura, con la hora local de quien lo lee.
+- **Responder al reabrir** retoma consultas dirigidas al bot por mención, nombre o respuesta. No vuelve sobre mensajes
+  viejos, no responde a un `@here` o `@everyone` solo ni se mete en charlas de terceros. APX comprueba que el mensaje
+  original siga disponible y que no tenga una respuesta directa aparte de su propio aviso. Si no puede comprobarlo,
+  no publica. La respuesta vuelve a la sala o al hilo original y respeta sus límites y configuración.
+
+Las dos opciones arrancan apagadas. Podés prender una o las dos sin cambiar cómo funcionan los mensajes directos.
 
 También se lo podés pedir a tu super-agente en el chat ("respondé WhatsApp de lunes a viernes de 9 a 18, y a mi papá
 a cualquier hora"): cambia el horario de un canal cuando lo aprobás, y a quién se responde a cualquier hora según
