@@ -28,6 +28,7 @@ test("a session-only launch opens external sessions without API access claims", 
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page.getByRole("dialog").getByRole("heading", { name: "Sesiones externas" })).toBeVisible();
   } finally {
+    await page.unrouteAll({ behavior: "wait" });
     await rpc("providers.set", { id: "launch-session-ui", provider: null });
   }
 });
@@ -72,6 +73,7 @@ for (const language of ["es", "en"] as const) {
         language === "es" ? "12 nov 2026 · Probado en APX." : "Nov 12, 2026 · Tested in APX.",
       );
     } finally {
+      await page.unrouteAll({ behavior: "wait" });
       await rpc("providers.set", { id: "launch-verified-ui", provider: null });
     }
   });
