@@ -12,6 +12,12 @@ export type MemorySnapshot = {
 };
 export type LogEntry = { seq: number; run_id: string | undefined; item: unknown; memory?: MemorySnapshot | undefined };
 
+const REPLAYABLE = raw<boolean>`NOT EXISTS (
+  SELECT 1 FROM runs r WHERE r.id = model_log.run_id
+  AND json_extract(r.input, '$.origin.kind') = 'mail'
+  AND json_extract(r.input, '$.origin.source') = 'email'
+)`;
+
 // A stored call list can hold null slots (sparse arrays serialize so) or entries a provider left half-built. Drop
 // the unreadable ones when closing an interrupted turn and when replaying history, without rewriting the transcript.
 function readItem(json: string): unknown {
@@ -36,18 +42,7 @@ export function modelLogRepo({ one, all, run }: Sql) {
         .selectAll()
         .where("thread_id", "=", threadId)
         .where("archived", "=", 0)
-        .where((eb) =>
-          eb.not(
-            eb.exists(
-              eb
-                .selectFrom("runs as r")
-                .select("r.id")
-                .whereRef("r.id", "=", "model_log.run_id")
-                .where(raw<string>`json_extract(r.input, '$.origin.kind')`, "=", "mail")
-                .where(raw<string>`json_extract(r.input, '$.origin.source')`, "=", "email"),
-            ),
-          ),
-        )
+        .where(REPLAYABLE)
         .orderBy("seq", "desc")
         .limit(limit);
       return all(qb.selectFrom(newest.as("l")).select(["seq", "run_id", "item", "memory_snapshot"]).orderBy("seq")).map(
@@ -82,7 +77,7 @@ export function modelLogRepo({ one, all, run }: Sql) {
       );
       return r?.seq == null ? undefined : Number(r.seq);
     },
-    /** Copies a thread's log below `before` into another, same seqs, so a copied compaction epoch still points right. */
+    /** Copies replayable history below `before`, keeping seqs so a copied compaction epoch still points right. */
     copyInto(from: string, to: string, before = Number.POSITIVE_INFINITY): void {
       const rows = all(
         qb
@@ -90,6 +85,7 @@ export function modelLogRepo({ one, all, run }: Sql) {
           .select(["seq", "run_id", "item", "memory_snapshot"])
           .where("thread_id", "=", from)
           .where("archived", "=", 0)
+          .where(REPLAYABLE)
           .$if(Number.isFinite(before), (q) => q.where("seq", "<", before))
           .orderBy("seq"),
       );
