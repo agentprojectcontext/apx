@@ -28,6 +28,37 @@ Use a separately launched lab for the last two commands. Security verification r
 
 ## Scope
 
-The backend supports macOS Apple Silicon. One VM is shared by every allowed agent, each as its own Linux user on its own screen, with the core's ledger of who holds each screen (rules/DECISIONS.md#d-152). An agent uses it only with the owner's grant (rules/DECISIONS.md#d-151). The per-user screens, private VNC sockets, X cookies, widened firewall and the agents' loopback isolation (`verify-security.ts` now checks agent A's listener refuses agent B and serves A) were written after the runs recorded above and have not been exercised on a real guest yet. Host folders, SSH agents, browser profiles, external harnesses and MCP tools are not shared with the guest. File/Git synchronization and VM pools are outside this implementation.
+The backend supports macOS Apple Silicon. One VM is shared by every allowed agent, each as its own Linux user on its own screen, with the core's ledger of who holds each screen (rules/DECISIONS.md#d-152). An agent uses it only with the owner's grant (rules/DECISIONS.md#d-151). The per-user screens, private VNC sockets, X cookies, widened firewall and the agents' loopback isolation (`verify-security.ts` checks agent A's listener refuses agent B and serves A) were written after the original runs recorded above. The focused restart verification below covers desktop availability and loopback isolation, not every original boundary. Host folders, SSH agents, browser profiles, external harnesses and MCP tools are not shared with the guest. File/Git synchronization and VM pools are outside this implementation.
+
+## Persisted firewall rules on restart (issue #157)
+
+A separate Ubuntu 26.04 ARM64 guest under Lima/VZ reproduced the reported nftables diagnostic: starting an empty
+`user-<uid>.slice` immediately returned it to inactive with `StopWhenUnneeded=yes`; loading the generated loopback
+rules then failed with `cgroupv2 path fails: No such file or directory`. Reinstalling the previous security helper
+and cold-booting this existing guest with two persisted screen rules reproduced the same diagnostic in the failed
+firewall service. Reapplying the fix recovered that installation. This establishes a failure mechanism, not the
+reporter's exact guest state or a first affected release.
+
+The firewall helper now pins only the slices named by persisted rules using per-slice `StopWhenUnneeded=no`
+drop-ins before starting them and loading nftables. This keeps their kernel identity stable after a screen stops;
+it does not restart an agent's user manager or desktop. A helper checksum check causes prepared installations to
+install the corrected helper on their next explicit Computer start.
+
+`verify-firewall-restart.ts` passed against that real guest: two screen desktops were provisioned, stopped and
+reopened; the VM was stopped and started with persisted rules; no agent manager returned at boot; X displays and
+private VNC sockets became available after reopening. An agent reached its own IPv4/IPv6 listener and the other
+agent could not connect. Deliberately invalid nft input preserved the previous loopback table and blocked a user
+manager start until the firewall was repaired. The test also replaced an outdated helper through `ensureSecured`.
+It left the disposable guest stopped. See the README for the dedicated-guest command.
+
+A second disposable guest used the pinned Debian 13 ARM64 image and the actual managed Computer configuration of
+an isolated running core. The CLI status confirmed the worktree build. Protocol calls enabled the Computer, started
+an allowed agent's screen, took owner control and ran a guest command that returned UID 2001 and the private VNC
+server's RFB greeting. The Computer was then stopped, restarted with its persisted rules and exercised the same way
+again; both cycles passed, and the guest and isolated core were shut down afterward.
+
+The panel, WSL and the reporter's guest were **UNVERIFIED** in these runs. Earlier broad verification claims above
+remain historical; these narrower runs do not revalidate the public proxy or all host/LAN boundaries. No link to
+the separate JSON response error was established.
 
 The boundary assumes the host core, Lima administrator, guest kernel and hypervisor remain trusted. It does not defend against kernel/hypervisor exploits or turn publicly reachable third-party services into private resources. Offline public destinations and a closed core fail closed rather than falling back to host execution.

@@ -29,25 +29,6 @@ fi
 chown root:root /etc/apx-computer/egress.nft
 chmod 600 /etc/apx-computer/egress.nft
 install -d -m 755 /usr/local/libexec
-cat > /usr/local/libexec/apx-computer-firewall <<'SCRIPT'
-#!/bin/sh
-set -eu
-# Each table is replaced whole and atomically, never duplicated.
-load() {
-  if nft list table inet "$1" >/dev/null 2>&1; then
-    { printf 'delete table inet %s\n' "$1"; cat "$2"; } | nft -f -
-  else nft -f "$2"
-  fi
-}
-load apx_computer /etc/apx-computer/egress.nft
-# WSL mounts Windows drives under /mnt at each boot; only root goes past it.
-chmod 700 /mnt
-# Agents' loopback: a rule names an agent's slice, which must exist before the rule loads.
-if [ -f /etc/apx-computer/agents.nft ]; then
-  for slice in $(grep -o 'user-[0-9]*\.slice' /etc/apx-computer/agents.nft | sort -u); do systemctl start "$slice"; done
-  load apx_loopback /etc/apx-computer/agents.nft
-fi
-SCRIPT
 chmod 755 /usr/local/libexec/apx-computer-firewall
 cat > /etc/systemd/system/apx-computer-firewall.service <<'UNIT'
 [Unit]
