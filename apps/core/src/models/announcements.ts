@@ -65,22 +65,6 @@ const LAUNCHES: readonly Launch[] = [
       es: "Revisá tu acceso y los límites de la API de OpenAI.",
     },
   },
-  {
-    id: "gemini-4-argon-2026-10-13",
-    model: "gemini-4-argon",
-    name: "Gemini 4 Argon",
-    date: "2026-10-13",
-    source: `${google}introducing-gemini-4-argon/`,
-    integration: "pending",
-    summary: {
-      en: "Google's model for complex coding and knowledge work.",
-      es: "El modelo de Google para programación compleja y trabajo con documentos.",
-    },
-    access: {
-      en: "Google offers developer access through its API.",
-      es: "Google ofrece acceso para desarrolladores por su API.",
-    },
-  },
 ];
 
 /** A fresh list establishes relevance, not successful inference or account entitlement. */

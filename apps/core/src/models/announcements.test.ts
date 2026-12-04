@@ -79,6 +79,34 @@ test("a built-in ChatGPT plan is not API access, alone or alongside Codex", () =
   assert.deepEqual(combined?.engines, ["chatgpt", "codex", "openai"]);
 });
 
+test("a retired launch stays unannounced while its chat model remains listed", () => {
+  const models = [
+    { id: "gemini-4-argon", name: "Gemini 4 Argon", chat: true },
+    { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen", chat: true },
+    { id: "gemini-4-carbon", name: "Gemini 4 Carbon", chat: true },
+    { id: "claude-fable-5-2", name: "Claude Fable 5.2", chat: true },
+    { id: "gpt-6.1-terra", name: "GPT-6.1 Terra", chat: true },
+  ];
+  const engines = [engine({ models }), engine({ id: "gateway", models })];
+  const before = structuredClone(engines);
+  const launches = modelAnnouncements(engines);
+  assert.deepEqual(
+    launches.map(({ id, model, engines }) => ({ id, model, engines })),
+    models.slice(1).map(({ id }, index) => ({
+      id: [
+        "gemini-4-hydrogen-2026-11-12",
+        "gemini-4-carbon-2026-11-10",
+        "claude-fable-5-2-2026-11-09",
+        "gpt-6-1-terra-2026-10-26",
+      ][index],
+      model: id,
+      engines: ["gemini", "gateway"],
+    })),
+  );
+  assert.deepEqual(engines, before, "retiring an announcement must not alter the catalog");
+  assert.deepEqual(modelAnnouncements([engine({ models: models.slice(0, 1) })]), []);
+});
+
 test("restricted and unrelated launches are not promoted from a catalog alone", () => {
   assert.deepEqual(
     modelAnnouncements([

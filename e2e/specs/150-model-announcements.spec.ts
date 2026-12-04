@@ -43,7 +43,7 @@ async function addLaunchProvider(id: string) {
       base_url: llm,
       needs_key: false,
       enabled: true,
-      models: ["gemini-4-hydrogen", "claude-fable-5-2"],
+      models: ["gemini-4-argon", "gemini-4-hydrogen", "claude-fable-5-2"],
     },
   });
 }
@@ -88,7 +88,15 @@ for (const compactSidebar of [true, false]) {
         await addLaunchProvider("launch-primary");
         await addLaunchProvider("launch-secondary");
         try {
-          const { announcements } = await rpc<{ announcements: ModelAnnouncement[] }>("models.list", { refresh: true });
+          const { announcements, engines } = await rpc<{
+            announcements: ModelAnnouncement[];
+            engines: { id: string; models: { id: string; chat: boolean }[] }[];
+          }>("models.list", { refresh: true });
+          for (const id of ["launch-primary", "launch-secondary"])
+            expect(engines.find((engine) => engine.id === id)?.models).toContainEqual(
+              expect.objectContaining({ id: "gemini-4-argon", chat: true }),
+            );
+          expect(announcements.some((launch) => launch.model === "gemini-4-argon")).toBe(false);
           const hydrogen = announcements.find((a) => a.model === "gemini-4-hydrogen");
           expect(hydrogen?.integration).toBe("pending");
           expect(hydrogen?.engines).toEqual(["launch-primary", "launch-secondary"]);
@@ -97,6 +105,7 @@ for (const compactSidebar of [true, false]) {
             localStorage.setItem("apx.prefs", JSON.stringify({ ...prefs, language: lang }));
           }, language);
           await open(page);
+          await expect(page.locator('[data-card="model:gemini-4-argon-2026-10-13"]')).toHaveCount(0);
           const card = page.locator('[data-card="model:gemini-4-hydrogen-2026-11-12"]');
           await expect(card.getByText("Gemini 4 Hydrogen", { exact: true })).toBeVisible();
           await expect(card).not.toContainText(/Todavía no se probó en APX|Not yet tested in APX/);
