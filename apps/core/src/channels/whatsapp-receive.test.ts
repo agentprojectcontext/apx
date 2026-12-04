@@ -11,16 +11,34 @@ import { type WaSocket, whatsappAdapter } from "./whatsapp.ts";
 
 const TIMEOUT = "Buffer timeout reached, auto-flushing";
 
-test("the installed Baileys event buffer deadline reports receive degradation", async (t) => {
+test("the Baileys buffer deadline degrades a reopened socket until a new message is released", async (t) => {
   const f = await fixture(t);
+  const old = f.current();
+  await f.reconnect();
+  const replacement = f.current();
+  assert.notEqual(replacement, old);
+  const buffer = makeEventBuffer(replacement.logger as Parameters<typeof makeEventBuffer>[0]);
+  buffer.on("messages.upsert", (upsert) => replacement.emit("messages.upsert", upsert));
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const buffer = makeEventBuffer(f.current().logger as Parameters<typeof makeEventBuffer>[0]);
   buffer.buffer();
   assert.equal(f.statuses.at(-1)?.state, "running");
   t.mock.timers.tick(30_000);
   assert.equal(f.statuses.at(-1)?.state, "error");
-  buffer.flush();
+  assert.equal(buffer.isBuffering(), false);
+  assert.equal(f.received.length, 0);
   t.mock.timers.reset();
+  buffer.emit("messages.upsert", {
+    type: "notify",
+    messages: [
+      {
+        key: { id: "CONTROL", remoteJid: "5491100000002@s.whatsapp.net", fromMe: false },
+        message: { conversation: "Control message" },
+      },
+    ],
+  });
+  await waitFor(() => f.received.length === 1, "a notification from the replacement socket's buffer");
+  assert.equal(f.statuses.at(-1)?.state, "running");
+  assert.equal(f.statuses.at(-1)?.error, undefined);
 });
 
 test("receive degradation and recovery reach the channel protocol on a running sandbox core", async (t) => {
