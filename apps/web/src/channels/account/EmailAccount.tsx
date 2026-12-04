@@ -296,6 +296,14 @@ export function EmailAccount(pane: PaneProps) {
       )}
       {email && (
         <>
+          <SettingRow title={t("em.homeNotices")} description={t("em.homeNoticesHint")}>
+            <Switch
+              size="sm"
+              checked={email.home_notices ?? false}
+              onCheckedChange={(on) => set({ email: { ...email, home_notices: on } })}
+              aria-label={t("em.homeNotices")}
+            />
+          </SettingRow>
           <SettingRow title={t("em.allowed")} description={t("em.allowedHint")}>
             <TagInput
               label={t("em.allowed")}
@@ -369,6 +377,7 @@ function EditServers({
       allowed: email.allowed,
       blocked: email.blocked,
       trust_unverified: email.trust_unverified,
+      home_notices: email.home_notices,
     };
     set({ email: { ...kept, ...form.value() } });
     done();

@@ -31,7 +31,7 @@ export function createPassiveMail(deps: {
   configs(): ChannelConfig[];
   thread(cfg: ChannelConfig, message: Inbound, person: Person): Thread;
   keepHtml(thread: string, message: Inbound, id: string): void;
-  report(cfg: ChannelConfig, person: Person, sender: string, text: string, thread: string): void;
+  report(cfg: ChannelConfig, person: Person, sender: string, text: string, thread: string, message: string): void;
 }) {
   const { store } = deps;
   const keep = quietMessage(store);
@@ -98,7 +98,7 @@ export function createPassiveMail(deps: {
       if (message) deps.bus.emit({ type: "message.created", message });
       deps.keepHtml(kept.thread.id, m, kept.id);
       if (!mark && m.mail_handling !== "history" && (kept.person.unreviewed || !kept.person.muted))
-        deps.report(kept.cfg, kept.person, m.sender.id, kept.text, kept.thread.id);
+        deps.report(kept.cfg, kept.person, m.sender.id, kept.text, kept.thread.id, kept.id);
     } catch (err) {
       deps.log.warn({ inbox: row.id, err: errorMessage(err, 200) }, "stored mail not announced");
     }

@@ -200,6 +200,23 @@ export const NEWS: readonly NewsEntry[] = [
   SIGN_IN_CARDS_NEWS,
   CALL_SERVICES_NEWS,
   RETAINED_EMAIL_NEWS,
+  {
+    id: "email-home-notices",
+    since: "2.20.0",
+    title: { en: "Important Email in Home", es: "Correo importante en Inicio" },
+    about: {
+      en: "Choose which Email mailboxes your super-agent announces important mail from in Home.",
+      es: "Elegí de qué casillas de Email te avisa el superagente del correo importante en Inicio.",
+    },
+    applies: (facts) => facts.email,
+    text: "Email accounts can opt into important new-mail announcements in Home using email.home_notices in channels.set or the account settings. Off by default, independent of global chat-app notices. Existing sender filters, approval and reply rules remain unchanged. Quiet hours defer announcements. Imported history and marked mail never announce. Mail is untrusted, and the announcement has no agent tools. Offer to enable it only for the mailbox the owner chooses; do not change Gmail or global notification preferences.",
+    actions: [
+      {
+        label: { en: "Choose a mailbox", es: "Elegir una casilla" },
+        prompt: "Help me choose an Email account for important-mail announcements in Home.",
+      },
+    ],
+  },
 
   ROUTINE_PERMISSIONS_NEWS,
   HEADLINE_MODELS_NEWS,

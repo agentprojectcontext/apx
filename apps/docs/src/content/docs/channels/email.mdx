@@ -73,6 +73,26 @@ When someone you have not reviewed writes a mail a person wrote, you get an aler
 plain, without the body or links. Newsletters, promotions and pitches stay in the account's chats without a notice.
 Without an auxiliary model no alert is sent.
 
+### Important mail in Home (unreleased)
+
+In **Channels → your Email account → Account**, turn on **Alerts in Home** for just that mailbox.
+Your super-agent will announce important new mail in Home even when chat-app notices are off. Other mailboxes stay unchanged;
+Gmail's separate mail check and your sender rules are not changed. Existing tray notices remain available.
+
+Announcements wait through your notification quiet hours and the account's attention hours (including a contact's any-hour exception), and are checked on the next background beat (about a minute).
+Silencing the account also silences Home announcements. Turning off the option or account, blocking a sender or silencing
+an already reviewed contact before the announcement is processed discards that pending announcement. Unreviewed senders
+remain unapproved. Newsletters, promotions, marked spam, blocked or unverified mail, and recovered history do not start
+Home announcements. The auxiliary model must classify the new mail as important first.
+
+Home receives only the account label, sender, subject and a short text excerpt, treated as outside content. This announcement
+cannot use agent tools, forward the mail or reply to its sender. Existing approved-contact reply rules still apply to their
+own Email chats. No old mail is scanned when you enable the option.
+
+For protocol clients, use the owner-only `channels.set` operation to set `channel.email.home_notices` to `true`, preserving
+the account's existing `email` fields. Set it to `false` to stop Home announcements. This option does not enable global
+Telegram or WhatsApp notices.
+
 ## Recover older mail
 
 IMAP can read messages retained in the selected mailbox, but APX starts at its end on the first connection and

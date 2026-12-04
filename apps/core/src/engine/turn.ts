@@ -405,6 +405,7 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
           sealedConsultDraft,
         );
   const explicitConsult = sealedConsultDraft ? requestedRoomConsult(store, run) : undefined;
+  const mailAnnouncement = turn.input.origin.kind === "mail" && turn.input.origin.source === "email";
   let initialNote: ChatItem | undefined;
   const io = (): TurnIO => ({
     agent: policy.agent,
@@ -433,12 +434,13 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
       run = store.runs.patch(run, { usage: u });
     },
     execute: async (id, name, args, step) => {
+      if (mailAnnouncement) return { ok: false, text: "Email announcements cannot call tools." };
       if (explicitConsult) return { ok: false, text: "No tools may be called after an explicit room consultation." };
       const out = await exec.execute(id, name, args, step);
       if (name !== AUDIENCE_CONSULT || !out.ok || !out.text.startsWith("reply:\n")) return out;
       return { ...out, text: publicationInstruction(out.text) };
     },
-    approve: exec.approve,
+    approve: mailAnnouncement ? async () => false : exec.approve,
     refusal: exec.refusal,
     observe: exec.observe,
     showImage: (file) => showImage(deps, { thread, run, display, owner: audience.kind === "owner" }, file),

@@ -258,6 +258,8 @@ export const enChannels = {
     "Mail you send from these addresses is yours, once your mail server verified it was you. Add each address you write from.",
   "em.minePlaceholder": "you@example.org",
   "em.allowedPlaceholder": "ana@example.org, @acme.com",
+  "em.homeNotices": "Alerts in Home",
+  "em.homeNoticesHint": "APX lets you know when important mail arrives in this account.",
   "em.unverified": "Read unverified mail",
   "em.unverifiedHint":
     "Off: mail its server could not verify (DKIM, SPF or DMARC) is kept marked Unverified and never answered, since anyone can write your address as the sender. Turn it on only if your mail server does not check senders. Mail from your own addresses always needs it.",

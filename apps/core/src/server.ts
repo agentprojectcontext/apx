@@ -51,6 +51,7 @@ import { createCalls } from "./engine/calls.ts";
 import { contextualServices } from "./engine/contextual-services.ts";
 import type { DiscoveryWeb } from "./engine/discovery-research.ts";
 import { createDiskUpkeep } from "./engine/disk-upkeep.ts";
+import { emailHomeCheck } from "./engine/email-home.ts";
 import { createEngine, type RunTimers } from "./engine/engine.ts";
 import { createGroups } from "./engine/group.ts";
 import type { InputWaits } from "./engine/inputs.ts";
@@ -931,6 +932,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
         },
         remind,
       }),
+      emailHomeCheck({ store, admit: (a) => engine.admit(a) }),
       mailCheck({
         store,
         admit: (a) => engine.admit(a),

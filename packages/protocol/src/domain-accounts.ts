@@ -44,6 +44,8 @@ export const ChannelEmail = z.object(
      * dropped unverified.
      */
     trust_unverified: () => z.boolean().default(false),
+    /** Opt into important new-mail announcements in Home, independently of chat-app notices. */
+    home_notices: () => z.boolean().optional(),
   }),
 );
 export type ChannelEmail = z.infer<typeof ChannelEmail>;
