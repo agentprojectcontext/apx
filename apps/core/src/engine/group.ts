@@ -74,7 +74,8 @@ export function createGroup(
   const projects = new Set(agents.map((a) => a.project_id ?? ""));
   if (o.project_id !== undefined && !store.projects.get(o.project_id))
     throw new Error(`project ${o.project_id} not found`);
-  const project = o.project_id ?? (projects.size === 1 ? agents[0]?.project_id : undefined);
+  const sharedProject = projects.size === 1 ? agents[0]?.project_id : undefined;
+  const project = o.project_id ?? sharedProject;
   return store.tx(() => {
     const t = store.threads.create({
       kind: "group",
@@ -82,7 +83,14 @@ export function createGroup(
       agent_ids: ids,
       project_id: project,
     });
-    store.threads.mergeContext(t.id, { group: { members: ids, queue: [], seen: {} } });
+    store.threads.mergeContext(t.id, {
+      group: {
+        members: ids,
+        queue: [],
+        seen: {},
+        ...(project && project !== sharedProject ? { listing_only: true } : {}),
+      },
+    });
     return t;
   });
 }

@@ -264,6 +264,47 @@ test("the super-agent's consult turn only reads that project and asks the owner,
   }
 });
 
+test("WhatsApp: a project-listed mixed group cannot be relayed through the super-agent's consult", async () => {
+  let groupId = "";
+  const results: string[] = [];
+  const { h } = await consultJourney(
+    1,
+    (req) => {
+      const done = toolResults(req);
+      const steps = [
+        ["read_chat", { chat: groupId }],
+        ["search_chats", { query: "groupvault4471" }],
+        ["search_chats", { query: "pallet schedule" }],
+      ] as const;
+      const next = steps[done.length];
+      if (next) return callTool(`group${done.length}`, next[0], next[1]);
+      results.push(...done);
+      return say("The pallets leave from the north dock.");
+    },
+    "north dock",
+    async (fx) => {
+      const group = await fx.env.client.call("threads.group", {
+        project_id: fx.project.id,
+        agent_ids: [fx.agent.id, "superagent"],
+      });
+      groupId = group.id;
+      fx.store.messages.add({
+        thread_id: group.id,
+        author: { kind: "user" },
+        parts: [{ type: "text", text: "groupvault4471 is private mixed-group history" }],
+      });
+    },
+  );
+  try {
+    assert.equal(results.length, 3);
+    assert.doesNotMatch(results[0] ?? "", /groupvault4471/);
+    assert.doesNotMatch(results[1] ?? "", /groupvault4471/);
+    assert.match(results[2] ?? "", /pallet schedule/);
+  } finally {
+    await h.close();
+  }
+});
+
 test("the owner withdrawing the contact's reading while the super-agent works: its answer reaches no one", async () => {
   const { h, wa } = await consultJourney(
     1,

@@ -121,6 +121,7 @@ function ownerChat(store: Store, a: Access, t: Thread | undefined): t is Thread 
     !!t &&
     t.id !== a.thread.id &&
     t.project_id === a.project.id &&
+    !store.threads.context(t.id).group?.listing_only &&
     t.agent_ids.includes(a.agent.id) &&
     memoryEligibleChat(store, t) &&
     canReadOwnScope(store, a.agent, t)

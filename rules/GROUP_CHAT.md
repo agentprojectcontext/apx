@@ -15,6 +15,12 @@ on the group and used for listing; it does not change any member's project. A gl
 Without an explicit project (Inbox and older clients), all members sharing one project infer that project; mixed
 projects or global/project membership leave the group without one. Project agents keep their own project sessions.
 
+When the explicit listing project differs from the members' inferred shared project, creation persists
+`group.listing_only` in thread context. This marker survives membership changes and reopening the store. It excludes
+the group from contact project reading and project-only chat access; contact consults also exclude all descendants
+and Drive references sourced only from that history. Owner-wide chat reading and the project listing remain available.
+Groups whose members already share the listing project keep their previous reading rules.
+
 Existing groups are not reassigned automatically: mixed membership does not prove the intended origin. Neither
 `threads.update` nor `threads.group_set` currently moves an existing group. Recreating it in the intended project is
 supported, but starts a separate history; keep the original when its history matters. A history-preserving move

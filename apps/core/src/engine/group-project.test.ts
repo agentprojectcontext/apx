@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { consultReadsChat } from "../domain/contact-consult.ts";
 import { tempDir, waitFor } from "../testkit/platform.ts";
 import { say, scriptedLlm, startCore } from "./testkit.ts";
 
@@ -50,6 +51,7 @@ test("a group's explicit project and membership survive reopening the store", as
     const { thread } = await reopened.client.call("threads.get", { thread: groupId });
     assert.equal(thread.project_id, projectId);
     assert.deepEqual(thread.agent_ids, ["superagent", agentId]);
+    assert.equal(consultReadsChat(reopened.core.store, { project_id: projectId }, thread), false);
     const { threads } = await reopened.client.call("threads.list", { project_id: projectId });
     assert.ok(threads.some((t) => t.id === groupId));
   } finally {

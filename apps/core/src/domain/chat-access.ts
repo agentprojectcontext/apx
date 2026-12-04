@@ -13,7 +13,7 @@ export function canReadOwnScope(store: Store, agent: AgentRecord, thread: Thread
   if (context.client || context.audience_consult_record) return false;
   if (agent.kind !== "secretary" && store.agentMigrationPending.blocked(agent.id, thread.id)) return false;
   if (agent.kind === "secretary" || thread.agent_ids.includes(agent.id)) return true;
-  if (agent.project_id) return thread.project_id === agent.project_id;
+  if (agent.project_id) return !context.group?.listing_only && thread.project_id === agent.project_id;
   return !thread.project_id && !thread.channel && !context.room && !thread.parent_id;
 }
 
