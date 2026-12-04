@@ -393,10 +393,10 @@ export function threadHandlers(
       return { part: shown };
     },
     "threads.create": (params, ctx) => createThread(store, params, ctx),
-    "threads.group": ({ agent_ids, title }) => {
+    "threads.group": ({ agent_ids, title, project_id }) => {
       if (!groups) throw conflict("group chats are not available in this core");
       try {
-        return createGroup(store, { agent_ids, title });
+        return createGroup(store, { agent_ids, title, project_id });
       } catch (err) {
         throw badRequest((err as Error).message);
       }

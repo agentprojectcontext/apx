@@ -13,9 +13,17 @@ import { go } from "../shell/nav.ts";
 const MAX = 5;
 
 /** Makes the group in the core and keeps it here; says why when it could not. */
-async function createGroup(agentIds: string[], title?: string): Promise<Thread | undefined> {
+async function createGroup(
+  agentIds: string[],
+  projectId: string | undefined,
+  title?: string,
+): Promise<Thread | undefined> {
   try {
-    const thread = await client.call("threads.group", { agent_ids: agentIds, ...(title ? { title } : {}) });
+    const thread = await client.call("threads.group", {
+      agent_ids: agentIds,
+      ...(projectId ? { project_id: projectId } : {}),
+      ...(title ? { title } : {}),
+    });
     data.set((s) => ({
       threads: { ...s.threads, [thread.id]: thread },
       messages: { ...s.messages, [thread.id]: s.messages[thread.id] ?? [] },
@@ -58,7 +66,7 @@ function NewGroupBody({ projectId: navProject, onClose }: Props) {
     setPicked((cur) => (on ? (cur.includes(id) ? cur : [...cur, id]) : cur.filter((x) => x !== id)));
   const create = async () => {
     setBusy(true);
-    const made = await createGroup(picked, name.trim() || undefined);
+    const made = await createGroup(picked, projectId, name.trim() || undefined);
     setBusy(false);
     if (!made) return;
     onClose();

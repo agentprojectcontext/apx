@@ -414,6 +414,8 @@ export const appWorkspaceMethods = {
       z
         .object({
           agent_ids: z.array(Id).min(2).max(5),
+          /** Where the group is listed, not the project its members work in. Omit to infer a shared project. */
+          project_id: Id.optional(),
           title: z.string().max(200).optional(),
         })
         .strict(),

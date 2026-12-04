@@ -7,6 +7,19 @@ The owner wants a chat with two to five agents and themselves, and later Slack-l
 the one or two who matter answer. Done naively, every agent re-reads the whole conversation on every message, so the
 cost grows with agents × messages × everyone's work. This page measures the ways to run such a chat and recommends one.
 
+## Project association (unreleased)
+
+`threads.group` accepts an optional `project_id`, validated against existing projects. The panel sends the project
+from which the owner opens **New group**, including when the super-agent is selected. This association is persisted
+on the group and used for listing; it does not change any member's project. A global member's session remains global.
+Without an explicit project (Inbox and older clients), all members sharing one project infer that project; mixed
+projects or global/project membership leave the group without one. Project agents keep their own project sessions.
+
+Existing groups are not reassigned automatically: mixed membership does not prove the intended origin. Neither
+`threads.update` nor `threads.group_set` currently moves an existing group. Recreating it in the intended project is
+supported, but starts a separate history; keep the original when its history matters. A history-preserving move
+would need a separate explicit owner operation with idle-session and existing-child-context checks, not a database edit.
+
 ## What APX already does
 
 - **Delegation reads answers, not work.** An agent that asks a teammate (`threads.send` into an `a2a` sub-thread) gets
