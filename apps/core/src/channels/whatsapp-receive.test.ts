@@ -185,6 +185,17 @@ test("a replacement socket delivers incoming messages and clears existing receiv
   const old = f.current();
   await f.reconnect();
   assert.equal(f.statuses.at(-1)?.state, "error");
+  f.current().emit("messages.upsert", {
+    type: "notify",
+    messages: [
+      {
+        key: { id: "STATUS", remoteJid: "status@broadcast", participant: "5491100000002@s.whatsapp.net" },
+        message: { conversation: "Status update" },
+      },
+    ],
+  });
+  assert.equal(f.statuses.at(-1)?.state, "error", "a status is not proof of direct reception");
+  assert.deepEqual(f.received, [], "a status is not an inbound chat message");
   f.message();
   await waitFor(() => f.received.length === 1, "reception after reconnect");
   assert.equal(f.statuses.at(-1)?.state, "running");
