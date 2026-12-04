@@ -33,6 +33,10 @@ for (const width of [1440, 390]) {
       const toggle = dialog.getByRole("switch", { name: "Avisos en Home" });
       await expect(toggle).not.toBeChecked();
       await toggle.click();
+      await expect(
+        dialog.locator(".acct__foot").getByRole("button", { name: /^Guardar(?: (⌘|Ctrl).*)?$/ }),
+      ).toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByRole("button", { name: "Guardar y cerrar" })).toBeInViewport({ ratio: 1 });
       expect(env.core.store.settings.read("channels")[0]?.email?.home_notices).toBeUndefined();
       await dialog.getByRole("button", { name: "Descartar", exact: true }).click();
       await expect(toggle).not.toBeChecked();
