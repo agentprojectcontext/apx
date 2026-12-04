@@ -303,6 +303,75 @@ class CallLines(unittest.IsolatedAsyncioTestCase):
         final.set_result(("Another turn needs these words", None))
         self.assertEqual(send.await_args_list, [unittest.mock.call({"type": "hearing", "active": True})])
 
+    async def test_slow_model_speaks_one_filler_then_an_answer_or_a_clear_failure(self):
+        for error in (False, True):
+            with self.subTest(error=error):
+                call = self.call()
+                filler_spoken = asyncio.Event()
+                think_sent = asyncio.Event()
+                frames = []
+
+                async def send(frame):
+                    frames.append(frame)
+                    if frame["type"] == "think":
+                        think_sent.set()
+
+                async def say(text):
+                    if text == self.engine.HOLD_ON[call.lang]:
+                        filler_spoken.set()
+                    return True
+
+                call.send = AsyncMock(side_effect=send)
+                call.say = AsyncMock(side_effect=say)
+                words = concurrent.futures.Future()
+                words.set_result(("Hola", None))
+                with patch.object(self.engine, "HOLD_ON_S", 0):
+                    answer = asyncio.create_task(call.answer([words]))
+                    try:
+                        await asyncio.wait_for(think_sent.wait(), 5)
+                        await asyncio.wait_for(filler_spoken.wait(), 5)
+                        n = next(f["id"] for f in frames if f["type"] == "think")
+                        if not error:
+                            call.thought({"type": "thought", "id": n, "text": "Hola, ¿cómo estás?"})
+                        call.thought({"type": "thought_end", "id": n,
+                                      **({"error": "the model did not answer"} if error else {})})
+                        await asyncio.wait_for(answer, 5)
+                    finally:
+                        answer.cancel()
+                        await asyncio.gather(answer, return_exceptions=True)
+                spoken = [a.args[0] for a in call.say.await_args_list]
+                self.assertEqual(spoken, [self.engine.HOLD_ON[call.lang],
+                                          self.engine.FAILED[call.lang] if error else "Hola, ¿cómo estás?"])
+                self.assertEqual(sum(f["type"] == "think" for f in frames), 1)
+                self.assertEqual(sum(f["type"] == "heard" for f in frames), 1)
+                self.assertEqual(call.thoughts, {})
+                self.assertEqual(frames[-1], {"type": "state", "state": "listening"})
+
+    async def test_interrupting_a_pending_model_closes_it_without_another_filler(self):
+        call = self.call()
+        started, stopped = asyncio.Event(), asyncio.Event()
+        frames = []
+
+        async def send(frame):
+            frames.append(frame)
+            if frame["type"] == "think":
+                started.set()
+            elif frame["type"] == "think_stop":
+                stopped.set()
+
+        call.send = AsyncMock(side_effect=send)
+        task = asyncio.create_task(call.reply("Hola", "Hola"))
+        await asyncio.wait_for(started.wait(), 5)
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        await asyncio.wait_for(stopped.wait(), 5)
+        self.assertEqual(call.thoughts, {})
+        self.assertEqual(call.carry, "Hola")
+        self.assertEqual(call.history, [])
+        call.say.assert_not_awaited()
+        self.assertEqual(sum(f["type"] == "think_stop" for f in frames), 1)
+
     async def test_preplayed_greeting_is_not_spoken_again(self):
         call = self.call(greeted="1")
         await call.greet([b"audio"])

@@ -411,6 +411,7 @@ export function createCalls(deps: {
           r.model,
           r.usage,
         );
+      if (!full.trim()) throw new Error(`call model returned no reply (${r.finish})`);
       send({ type: "thought_end", id });
     } catch (err) {
       if (!ac.signal.aborted) {
