@@ -33,6 +33,7 @@ export function emailHomeCheck(deps: { store: Store; admit: AdmitFn }): Backgrou
             cfg.quiet ||
             !cfg.email?.home_notices ||
             onMailList(cfg.email.blocked, p.sender) ||
+            (cfg.email.allowed.length > 0 && !onMailList(cfg.email.allowed, p.sender)) ||
             !person ||
             person.role === "blocked" ||
             (person.muted && !person.unreviewed) ||

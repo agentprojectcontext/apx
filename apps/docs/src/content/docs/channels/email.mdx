@@ -87,7 +87,7 @@ Home announcements. The auxiliary model must classify the new mail as important 
 
 Home receives only the account label, sender, subject and a short text excerpt, treated as outside content. This announcement
 cannot use agent tools, forward the mail or reply to its sender. Existing approved-contact reply rules still apply to their
-own Email chats. No old mail is scanned when you enable the option.
+own Email chats. The excerpt and announcement remain visible for you, but are excluded from subsequent model history and summaries, so a later turn with tools does not inherit the sender's text or its generated summary. No old mail is scanned when you enable the option.
 
 For protocol clients, use the owner-only `channels.set` operation to set `channel.email.home_notices` to `true`, preserving
 the account's existing `email` fields. Set it to `false` to stop Home announcements. This option does not enable global

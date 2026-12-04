@@ -209,6 +209,8 @@ signature is preserved after disconnection. Gmail's signature is edited in integ
 
 ## 4. State and persistence
 
+Email's opted-in Home announcements are report-only turns: they have no tools or reply target. Their source and generated reply remain available for per-run inspection, but `modelLog.list` excludes those runs before applying its history limit. Subsequent turns, compaction and copied histories therefore do not inherit the mail or its derived summary. The displayed Home message remains visible; Gmail's separate mail-check history is unchanged.
+
 `~/.apx/v2/apx.db` (SQLite, WAL): projects, agents, threads (incl. a2a sub-threads), messages (what the UI shows),
 `model_log` (what the model saw — never rendered, tagged by run), runs (the durable queue: input, origin, reply destination, depth,
 deadline, A2A-shaped states, usage), steps (one per tool call, written before it runs), surfaces (+ share tokens),

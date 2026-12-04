@@ -1,3 +1,4 @@
+import { sql as raw } from "kysely";
 import { isToolCall } from "../providers/types.ts";
 import { qb, type Sql } from "./sql.ts";
 
@@ -28,13 +29,25 @@ function readItem(json: string): unknown {
 
 export function modelLogRepo({ one, all, run }: Sql) {
   const log = {
-    /** The thread's log, oldest first; `limit` keeps the newest entries. */
+    /** Replayable history, oldest first; report-only Email turns stay in forRun for inspection, not future context. */
     list(threadId: string, limit = 2000): LogEntry[] {
       const newest = qb
         .selectFrom("model_log")
         .selectAll()
         .where("thread_id", "=", threadId)
         .where("archived", "=", 0)
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom("runs as r")
+                .select("r.id")
+                .whereRef("r.id", "=", "model_log.run_id")
+                .where(raw<string>`json_extract(r.input, '$.origin.kind')`, "=", "mail")
+                .where(raw<string>`json_extract(r.input, '$.origin.source')`, "=", "email"),
+            ),
+          ),
+        )
         .orderBy("seq", "desc")
         .limit(limit);
       return all(qb.selectFrom(newest.as("l")).select(["seq", "run_id", "item", "memory_snapshot"]).orderBy("seq")).map(

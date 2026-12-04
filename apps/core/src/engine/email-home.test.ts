@@ -143,6 +143,7 @@ test("turning off account announcements, silencing or blocking a sender discards
       { quiet: true },
       { email: { ...email, home_notices: false } },
       { email: { ...email, blocked: ["@example.com"] } },
+      { email: { ...email, allowed: ["@northwind.example"] } },
     ];
     for (const patch of patches) {
       f.store.settings.write(
