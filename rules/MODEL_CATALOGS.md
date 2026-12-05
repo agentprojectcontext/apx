@@ -132,8 +132,16 @@ refresh from its source is needed to recover its eligibility; a failed refresh d
 Qwen 3.8 27B reads images and uses a 131,072-token context fallback, as documented in the
 [Groq model card](https://console.groq.com/docs/model/qwen/qwen3.8-27b). This exact-model fallback does not infer
 vision or a larger window for other Qwen variants; provider-reported windows still take precedence.
-Cerebras's `qwen-3.8-27b` spelling also reads images, as documented in its
-[model card](https://inference-docs.cerebras.ai/models/qwen-3.8-27b); it does not inherit Groq's image cap.
+Cerebras's `qwen-3.8-27b` spelling also reads images. Its exact `cerebras/qwen-3.8-27b` ref (including an
+ effort suffix) uses a conservative 65,536-token fallback: the
+[model card](https://inference-docs.cerebras.ai/models/qwen-3.8-27b) distinguishes Free Trial (65,536) from
+paid tiers and trial customers (131,072). The catalog currently carries neither an authorized account-tier signal
+nor an effective account context window; listing a chat model or having a key proves neither. The LLM preflight
+therefore uses this floor, not the paid capacity. Native usage, turn accounting, upkeep and the composer's persisted
+usage still prefer an engine-reported `usage.window` over a name fallback; that measurement is not a new account
+entitlement cache for later preflight calls. Neighboring IDs and other providers keep their existing fallbacks.
+Cerebras does not inherit Groq's image cap: its documented limits vary by tier and endpoint, so this context
+correction preserves existing vision support without inventing an account classification or a universal image cap.
 Groq accepts at most three images per request for this model. If the prepared call carries more,
 APX tries the next model in the chain without silently removing an image; with no suitable fallback it
 asks for fewer images or another model. The Groq-specific cap is not inferred for other providers.

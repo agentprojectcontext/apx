@@ -146,10 +146,13 @@ test("the usage reported while a turn runs names the window of the model that an
   assert.deepEqual(seen.at(-1), { input: 5000, output: 3, context: 5000, window: 200_000 });
 });
 
-for (const name of ["gpt-5.6-luna", "gpt-5.6-terra"]) {
-  for (const reported of [undefined, 262_144]) {
-    test(`${name} usage prefers the reported window over the API fallback (${reported})`, async () => {
-      const model = `openai/${name}`;
+for (const [model, fallback, measured] of [
+  ["openai/gpt-5.6-luna", 1_050_000, 262_144],
+  ["openai/gpt-5.6-terra", 1_050_000, 262_144],
+  ["cerebras/qwen-3.8-27b", 65_536, 131_072],
+] as const) {
+  for (const reported of [undefined, measured]) {
+    test(`${model} usage prefers the reported window over the fallback (${reported})`, async () => {
       const llm = scriptedLlm(() => ({
         ...say("done"),
         model,
@@ -169,7 +172,7 @@ for (const name of ["gpt-5.6-luna", "gpt-5.6-terra"]) {
         log() {},
       } as unknown as TurnIO;
       const result = await nativeHarness(llm).run(io);
-      const expected = { input: 5000, output: 3, context: 5000, window: reported ?? 1_050_000 };
+      const expected = { input: 5000, output: 3, context: 5000, window: reported ?? fallback };
       assert.deepEqual(seen.at(-1), expected);
       assert.deepEqual(result.usage, expected);
     });

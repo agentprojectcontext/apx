@@ -9,6 +9,20 @@ test("Qwen 3.8 27B uses its documented window without changing other Qwen fallba
     assert.equal(contextWindow(model), 128_000, model);
 });
 
+test("Cerebras Qwen 3.8 uses the Free Trial window when account capacity is unknown", () => {
+  for (const model of ["cerebras/qwen-3.8-27b", "cerebras/qwen-3.8-27b#high", "CEREBRAS/QWEN-3.8-27B"])
+    assert.equal(contextWindow(model), 65_536, model);
+  for (const model of [
+    "cerebras/qwen-3.8-27b-preview",
+    "cerebras/qwen-3.8-27b:latest",
+    "cerebras/qwen-3.8-270b",
+    "cerebras/acme/qwen-3.8-27b",
+    "acme/qwen-3.8-27b",
+    "qwen-3.8-27b",
+  ])
+    assert.equal(contextWindow(model), 128_000, model);
+});
+
 test("Groq ALLaM uses only its exact documented context fallback", () => {
   for (const model of ["groq/allam-2-7b", "groq/allam-2-7b#high", "GROQ/ALLAM-2-7B"])
     assert.equal(contextWindow(model), 4_096, model);
