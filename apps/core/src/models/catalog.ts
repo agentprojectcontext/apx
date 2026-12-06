@@ -335,11 +335,22 @@ export function createCatalog(deps: {
       );
       return listed.map((e) => {
         if (e.kind !== "provider") return e;
+        const provider = deps.providers().find((p) => p.id === e.id);
+        // Apply verified shutdowns on read, including fresh and stale caches. See MODEL_CATALOGS.md#gemini-shutdowns.
+        if (
+          provider?.transport === "openai-chat" &&
+          !provider.local &&
+          !provider.models.length &&
+          provider.base_url.replace(/\/$/, "") === "https://generativelanguage.googleapis.com/v1beta/openai"
+        ) {
+          e = {
+            ...e,
+            models: e.models.map((m) => (m.id === "gemini-3.1-flash-lite-preview" ? { ...m, chat: false } : m)),
+          };
+          if (e.starter === "gemini-3.1-flash-lite-preview") delete e.starter;
+        }
         // A list the owner gave (a local gateway) is in their order: its first model is the one they use.
-        const own = deps
-          .providers()
-          .find((p) => p.id === e.id)
-          ?.models.find((id) => e.models.some((m) => m.id === id && m.chat));
+        const own = provider?.models.find((id) => e.models.some((m) => m.id === id && m.chat));
         const starter = own ?? starterModel(e.models);
         // The provider's free router heads its list, where the owner looks first.
         const models = [...e.models].sort((a, b) => Number(FREE_ROUTER.test(b.id)) - Number(FREE_ROUTER.test(a.id)));

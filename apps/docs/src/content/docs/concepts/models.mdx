@@ -52,6 +52,10 @@ models appear and retired ones leave. Models an agent cannot run on (voice, imag
 model the provider says takes no tools) stay listed but are not offered for agents. Being listed does not mean your key
 can use a model for free; that depends on your plan with the provider.
 
+If the official Gemini API still lists the shut-down `gemini-3.1-flash-lite-preview`, APX keeps it in the
+full diagnostic list but does not offer it for new agent selections, even from a cached list. The GA
+`gemini-3.1-flash-lite` and other models are unchanged. This does not change custom gateways or explicit model lists.
+
 A refresh never changes a model an agent or the router already uses. If the provider retires that model, the turn moves
 to the next model in its fallbacks and the router's chain, and the notice says the model is no longer offered so you can
 pick another one.

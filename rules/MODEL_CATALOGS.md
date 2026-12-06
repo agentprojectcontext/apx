@@ -68,6 +68,20 @@ call answers 404, or 400 with words such as `model_decommissioned`, `not a valid
 provider and the rest of the chain, and the notice says the model is no longer offered and where to pick another.
 Gemini routes some deprecated ids to their replacement for a while, so those keep answering until their shutdown date.
 
+## Gemini shutdowns
+
+For discovered Gemini API lists at the exact official OpenAI-compatible address
+`https://generativelanguage.googleapis.com/v1beta/openai` (with or without its trailing slash),
+`gemini-3.1-flash-lite-preview` stays listed for diagnostics but is not offered for new agent selections.
+Google's [model card](https://aistudio.google.com/docs/models/gemini-3.1-flash-lite-preview.md) and
+[shutdown table](https://aistudio.google.com/docs/deprecations.md#gemini-3-deprecated-models) confirm its
+May 25, 2026 shutdown even when the discovery endpoint still returns it. This eligibility override applies
+on every catalog read, including fresh caches and failed-refresh fallback; it does not rewrite the cached
+provider response or any saved selection. A successful refresh still stores the provider's reported listing.
+The GA `gemini-3.1-flash-lite`, other preview IDs and redirected models keep their existing eligibility.
+Custom gateways, local apps, explicit configured lists and external harnesses are not reinterpreted.
+No inference or account entitlement is established by a list or a fixture test.
+
 ## What is kept by hand
 
 | What | Where | Official source |
