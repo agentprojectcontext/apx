@@ -1734,6 +1734,10 @@ export const en = {
   "config.images": "Images",
   "svc.image.lead": "Tried in this order; the first that answers draws. Local, another machine or an API.",
   "svc.speech.lead": "Tried in this order; the first that answers speaks.",
+  "svc.speech.retiring":
+    "OpenAI speech ends on January 6, 2027. Choose another speech service before then. Your saved settings have not changed.",
+  "svc.speech.unavailable":
+    "This OpenAI speech service is no longer supported. Choose another speech service. Your saved settings have not changed.",
   "svc.image.empty": "No image engine yet. Add a server or an API.",
   "svc.speech.empty": "No voice yet. Add a server or an API.",
   "svc.up": "Try earlier",

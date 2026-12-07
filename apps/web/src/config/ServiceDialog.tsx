@@ -53,15 +53,6 @@ const PRESETS: Record<ServiceKind, Preset[]> = {
       needs_key: false,
     },
     {
-      id: "openai",
-      label: "OpenAI",
-      dialect: "openai-speech",
-      base_url: "https://api.openai.com/v1",
-      needs_key: true,
-      model: "tts-1",
-      voice: "alloy",
-    },
-    {
       id: "gemini",
       label: "Gemini",
       dialect: "gemini-speech",
@@ -188,7 +179,7 @@ export function ServiceDialog(props: {
   const id = initial?.id ?? slug(draft.label);
   const clash = !initial && props.taken.includes(id);
   const set = (patch: Partial<ServiceSettings>) => {
-    if ("base_url" in patch || "dialect" in patch || "needs_key" in patch) setCheck(undefined);
+    if ("base_url" in patch || "dialect" in patch || "model" in patch || "needs_key" in patch) setCheck(undefined);
     setDraft((d) => ({ ...d, ...patch }));
   };
   const validUrl = /^https?:\/\/.+/.test(draft.base_url);
@@ -205,6 +196,11 @@ export function ServiceDialog(props: {
     if (initial && draft.dialect !== "whisper-cpp") void runCheck();
   }, []);
   const noModel = check && missingModel(t, check, draft);
+  const support =
+    check?.speech_support ??
+    (initial?.base_url === draft.base_url && initial?.dialect === draft.dialect && initial?.model === draft.model
+      ? initial?.speech_support
+      : undefined);
   const save = async () => {
     setBusy(true);
     try {
@@ -240,6 +236,11 @@ export function ServiceDialog(props: {
       }
     >
       <div className="pform">
+        {support && (
+          <p className="pform__hint" role="status">
+            {t(`svc.speech.${support}`)}
+          </p>
+        )}
         {!initial && (
           <div className="pform__presets">
             {PRESETS[kind].map((p) => (
@@ -353,7 +354,7 @@ export function ServiceDialog(props: {
             >
               {t("svc.check")}
             </Button>
-            {check && !checking && (
+            {check && !checking && support !== "unavailable" && (
               <span role="status" className={check.ok && !noModel ? "pform__hint is-ok" : "pform__hint is-error"}>
                 {checkText(t, check)}
                 {noModel ? ` ${noModel}` : ""}

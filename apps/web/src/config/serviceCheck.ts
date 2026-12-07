@@ -4,7 +4,7 @@ import type { T } from "../i18n/index.ts";
 
 /** A saved service as the form and services.test take it. */
 export function settingsOf(s: ServiceInfo): ServiceSettings {
-  const { id: _i, key_set: _k, status: _s, ...settings } = s;
+  const { id: _i, key_set: _k, status: _s, speech_support: _p, ...settings } = s;
   return settings;
 }
 
@@ -23,6 +23,7 @@ export async function testService(service: ServiceSettings, id?: string, apiKey?
 
 /** What a test found, as the owner reads it: it answers, or why it does not and what to look at. */
 export function checkText(t: T, r: ServiceTest): string {
+  if (r.speech_support === "unavailable") return t("svc.speech.unavailable");
   if (r.ok) return r.models?.length ? t("svc.check.okModels", { count: r.models.length }) : t("svc.check.ok");
   return t(`svc.check.${r.problem ?? "other"}`, { detail: r.detail ?? "" });
 }

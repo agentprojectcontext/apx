@@ -2,6 +2,7 @@ import path from "node:path";
 import type { Store } from "../domain/store.ts";
 import type { Log } from "../log.ts";
 import type { NativeVoiceSettings } from "./native-voice.ts";
+import { openaiSpeechSupport } from "./openai-speech-support.ts";
 import type { Services } from "./registry.ts";
 import { createUv } from "./uv.ts";
 import { createVoiceEngine, type VoiceEngine } from "./voice-engine.ts";
@@ -14,8 +15,10 @@ export function createCallAudio(deps: {
   engine: VoiceEngine;
   services: Services;
   uv?: (() => string | undefined) | undefined;
+  now?: () => number;
 }) {
   const { native, engine, services, store } = deps;
+  const now = deps.now ?? Date.now;
   const remote = createVoiceEngine({
     log: deps.log,
     home: deps.home,
@@ -30,6 +33,7 @@ export function createCallAudio(deps: {
         (s) =>
           s.kind === kind &&
           s.enabled &&
+          openaiSpeechSupport(s, now()) !== "unavailable" &&
           (!id || s.id === id) &&
           (!s.needs_key || services.hasKey(s.id)) &&
           (s.dialect !== "apx-voice" || engine.installed(kind === "speech" ? "mouth" : "ears")),

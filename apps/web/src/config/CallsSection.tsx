@@ -150,7 +150,7 @@ function CallService({
   save: (patch: Parameters<typeof setVoice>[0]) => Promise<void>;
 }) {
   const t = useT();
-  const enabled = services?.filter((s) => s.enabled) ?? [];
+  const enabled = services?.filter((s) => s.enabled && s.speech_support !== "unavailable") ?? [];
   const options = [
     { value: "", label: t("calls.firstAvailable") },
     ...enabled.map((s) => ({ value: s.id, label: s.label })),

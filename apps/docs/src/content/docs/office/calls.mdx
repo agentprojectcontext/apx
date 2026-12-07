@@ -86,6 +86,28 @@ to another provider.
 - For listening, use an OpenAI-compatible transcription service, a local Whisper server, or whisper.cpp. A speech-only
   provider does not transcribe. Configure whisper.cpp's model through **Hear** if you want local CPU transcription.
 
+### Retiring OpenAI speech services
+
+OpenAI speech is no longer offered as a new preset. Existing services keep their address, model,
+voice, key and position; APX does not replace them or change your call selections. OpenAI retires `tts-1`, `tts-1-hd`
+and `gpt-4o-mini-tts` (including the March and December 2025 snapshots) on **January 6, 2027**.
+Until then, saved services can still use those models. From that date (00:00 UTC), APX refuses synthesis through the
+official OpenAI speech service before sending a request. An unselected call can choose the next eligible service;
+a call explicitly set to an unavailable service needs a new choice. A call never switches providers while in progress.
+
+Before that date, add and test a speech service you can use in **Settings › Voice and calls**, then select it under
+**Calls** if you use your own services for calls. You can instead explicitly choose APX's local voice and install
+speaking. Disable or remove the old service when you no longer need it. Message audio without an explicit service
+continues to use your existing enabled-service order; no new service is enabled for you.
+
+OpenAI's recommended replacement uses the **Realtime API**, not the existing speech request. It is not enabled in
+APX: changing the model name to `gpt-realtime-2.1-mini` is not a migration. A successful connection or a model appearing
+in a list does not prove synthesis access; ChatGPT and Codex access do not establish OpenAI API access. Official
+OpenAI speech models outside the supported legacy set are refused rather than sent to the wrong API. Custom
+OpenAI-compatible servers keep their own models and behavior; this retirement does not apply to their addresses.
+See OpenAI's [retirement schedule](https://developers.openai.com/api/docs/deprecations) and
+[Speech API reference](https://developers.openai.com/api/reference/resources/audio/subresources/speech/methods/create).
+
 APX downloads [uv](https://docs.astral.sh/uv/) automatically when the core's computer needs it.
 Turn taking runs on the core's computer using CPU
 models. The first call downloads its Python dependencies and small

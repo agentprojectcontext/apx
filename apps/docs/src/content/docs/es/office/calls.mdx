@@ -89,6 +89,29 @@ otro proveedor. **Administrar servicios** te lleva de vuelta a esas listas para 
 - Para escuchar, usá un transcriptor compatible con OpenAI, un servidor Whisper local o whisper.cpp. Un proveedor que
   sólo genera voz no transcribe. Configurá el modelo de whisper.cpp en **Escuchar** para transcribir con la CPU local.
 
+### Retiro de los servicios de voz de OpenAI
+
+OpenAI deja de ofrecerse como opción preconfigurada para un servicio nuevo de voz.
+Los servicios existentes conservan su dirección, modelo, voz, clave y posición; APX no los reemplaza ni cambia tus
+selecciones para llamadas. OpenAI retira `tts-1`, `tts-1-hd` y `gpt-4o-mini-tts` (incluidas las versiones de marzo
+y diciembre de 2025) el **6 de enero de 2027**. Hasta entonces, los servicios guardados pueden seguir usando esos
+modelos. Desde esa fecha (00:00 UTC), APX rechaza la síntesis con el servicio oficial de voz de OpenAI antes de
+mandar un pedido. Una llamada sin servicio elegido puede usar el siguiente servicio elegible; si elegiste uno que
+ya no está disponible, necesitás elegir otro. Una llamada nunca cambia de proveedor mientras está en curso.
+
+Antes de esa fecha, agregá y comprobá un servicio de voz al que tengas acceso en **Configuración › Voz y llamadas**;
+si usás tus servicios para llamadas, elegilo también en **Llamadas**. Como alternativa, elegí explícitamente la voz
+local de APX e instalá la parte para hablar. Apagá o eliminá el servicio anterior cuando no lo necesites. El audio
+de mensajes sin un servicio explícito sigue usando el orden de tus servicios habilitados; APX no habilita otro por vos.
+
+El reemplazo recomendado por OpenAI usa la **Realtime API**, no el pedido de voz anterior. No está habilitado en APX:
+cambiar el nombre del modelo por `gpt-realtime-2.1-mini` no es una migración. Una conexión exitosa o un modelo en
+una lista no prueban acceso a síntesis; el acceso a ChatGPT o Codex no demuestra acceso a OpenAI API. Los modelos
+oficiales de voz fuera del conjunto legado compatible se rechazan en vez de enviarlos a la API equivocada. Los
+servidores personalizados compatibles con OpenAI conservan sus propios modelos y comportamiento; este retiro no
+se aplica a sus direcciones. Consultá el [calendario de retiros](https://developers.openai.com/api/docs/deprecations)
+y la [referencia de Speech API](https://developers.openai.com/api/reference/resources/audio/subresources/speech/methods/create).
+
 Los turnos de conversación se detectan en la CPU de la computadora del core. La primera llamada descarga dependencias
 de Python y modelos pequeños de detección de voz y fin de turno con uv; no descarga MLX ni modelos de voz de Qwen.
 APX descarga [uv](https://docs.astral.sh/uv/) automáticamente cuando la computadora del core lo necesita.

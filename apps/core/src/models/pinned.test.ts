@@ -24,6 +24,6 @@ test("today's Gemini defaults are in its list; a provider not read says nothing"
     missingPinned({ openai: [] })
       .map((p) => p.id)
       .sort(),
-    ["text-embedding-3-small", "tts-1", "whisper-1"],
+    ["text-embedding-3-small", "whisper-1"],
   );
 });

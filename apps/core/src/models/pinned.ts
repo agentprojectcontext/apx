@@ -30,12 +30,6 @@ export const PINNED = {
     use: "speech",
     source: "https://elevenlabs.io/docs/api-reference/text-to-speech/convert",
   },
-  openaiSpeech: {
-    provider: "openai",
-    id: "tts-1",
-    use: "speech",
-    source: "https://platform.openai.com/docs/deprecations",
-  },
   openaiTranscription: {
     provider: "openai",
     id: "whisper-1",

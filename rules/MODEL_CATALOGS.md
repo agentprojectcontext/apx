@@ -94,6 +94,17 @@ No inference or account entitlement is established by a list or a fixture test.
 | Example ids in docs | `apps/docs/src/content/docs/concepts/models.mdx`, `agents.mdx`, `conversations.mdx` (English and `es/`) | the live catalog (`apx models`) |
 | Provider presets (address only, no models) | `apps/web/src/config/models/providerPresets.ts` | provider docs |
 
+OpenAI speech is not a new-service preset. Its saved legacy models (`tts-1`, `tts-1-hd`, `gpt-4o-mini-tts` and the
+March/December 2025 snapshots) are tracked in `services/openai-speech-support.ts`, not as available pinned defaults.
+They keep their old request contract until January 6, 2027 (00:00 UTC); after that, the official `api.openai.com`
+speech service refuses synthesis without a request. Compatible servers are unaffected. The core reports the lifecycle
+through `services.list` and `services.test`; saved settings, keys and explicit call selections are not rewritten.
+Before shutdown, an official speech service's connection test offers only supported legacy models actually returned
+by its API catalog. Realtime and unrelated models are not eligible just because `/models` lists them; compatible
+servers retain their own model lists.
+Realtime is not integrated or offered as a replacement: its transport, account access and selector eligibility need
+separate verification. See the [call service migration guide](../apps/docs/src/content/docs/office/calls.mdx#retiring-openai-speech-services).
+
 The OpenAI image service preset uses `gpt-image-2.5-sunburst` for new services. Existing image services keep their
 saved model, including compatible servers with their own ids; no silent migration changes the model or its cost.
 For an OpenAI service still using the retired `gpt-image-1`, edit its model in Settings → Images and save it before

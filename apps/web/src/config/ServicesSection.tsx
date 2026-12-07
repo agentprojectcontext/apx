@@ -90,8 +90,7 @@ export function ServicesSection({
     void call(() => client.call("services.order", { kind, ids }));
   };
   const toggle = (s: ServiceInfo, on: boolean) => {
-    const { id, key_set: _k, status: _s, ...settings } = s;
-    void call(() => client.call("services.set", { id, service: { ...settings, enabled: on } }));
+    void call(() => client.call("services.set", { id: s.id, service: { ...settingsOf(s), enabled: on } }));
   };
 
   return (
@@ -225,7 +224,11 @@ function ServiceRow(props: {
         <div className="res__desc res__mono">
           {codex ? t("svc.codexWhere") : `${s.base_url}${s.model ? ` · ${s.model}` : ""}`}
         </div>
-        {out ? (
+        {s.speech_support ? (
+          <div className="res__desc svc__why" role="status">
+            {t(`svc.speech.${s.speech_support}`)}
+          </div>
+        ) : out ? (
           <div className="res__desc svc__why" role="status">
             {t("svc.codexSignIn")}
           </div>
@@ -325,7 +328,7 @@ function SpeechTest({ services }: { services: ServiceInfo[] }) {
   const [text, setText] = useState(t("svc.speech.sample"));
   const [busy, setBusy] = useState(false);
   const [by, setBy] = useState<string>();
-  const voices = services.filter((s) => s.enabled);
+  const voices = services.filter((s) => s.enabled && s.speech_support !== "unavailable");
   const [with_, setWith] = useState("first");
   const run = async () => {
     setBusy(true);

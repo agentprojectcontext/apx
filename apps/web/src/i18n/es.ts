@@ -1719,6 +1719,10 @@ export const es: Partial<Record<MessageKey, string>> = {
   "svc.image.lead":
     "Se prueban en este orden; dibuja el primero que responde. Puede ser local, otra máquina o una API.",
   "svc.speech.lead": "Se prueban en este orden; habla la primera que responde.",
+  "svc.speech.retiring":
+    "La voz de OpenAI deja de funcionar el 6 de enero de 2027. Elegí otro servicio de voz antes de esa fecha. Tu configuración guardada no cambió.",
+  "svc.speech.unavailable":
+    "Este servicio de voz de OpenAI ya no es compatible. Elegí otro servicio de voz. Tu configuración guardada no cambió.",
   "svc.image.empty": "Todavía no hay motores de imágenes. Sumá un servidor o una API.",
   "svc.speech.empty": "Todavía no hay voces. Sumá un servidor o una API.",
   "svc.up": "Probar antes",

@@ -4,6 +4,12 @@
 
 import { errorMessage } from "../errors.ts";
 import { PINNED } from "../models/pinned.ts";
+import {
+  isOpenaiSpeech,
+  LEGACY_OPENAI_SPEECH_MODEL,
+  OPENAI_SPEECH_UNAVAILABLE,
+  openaiSpeechSupport,
+} from "./openai-speech-support.ts";
 import { readSpeechBody } from "./speech-body.ts";
 import { joinUrl, type ServiceConfig, ServiceError, SPEECH_TIMEOUT_MS, type SpeechResult } from "./types.ts";
 
@@ -18,7 +24,7 @@ async function openaiSpeech(
   signal: AbortSignal,
   f: Fetch,
 ) {
-  const stock = /api\.openai\.com/.test(s.base_url);
+  const stock = isOpenaiSpeech(s);
   const voice = r.voice ?? s.voice;
   const style = r.style ?? s.style;
   const res = await f(joinUrl(s.base_url, "/v1/audio/speech"), {
@@ -30,7 +36,7 @@ async function openaiSpeech(
     body: JSON.stringify({
       input: r.text,
       response_format: stock ? "mp3" : "wav",
-      ...(s.model ? { model: s.model } : stock ? { model: PINNED.openaiSpeech.id } : {}),
+      ...(s.model ? { model: s.model } : stock ? { model: LEGACY_OPENAI_SPEECH_MODEL } : {}),
       ...(voice ? { voice } : stock ? { voice: "alloy" } : {}),
       // OpenAI's gpt-4o voices read `instructions`; QVox reads `instruct` and `language`.
       ...(style ? (stock ? { instructions: style } : { instruct: style }) : {}),
@@ -140,10 +146,12 @@ export async function speak(
   key: string | undefined,
   signal: AbortSignal,
   f: Fetch = fetch,
+  now: () => number = Date.now,
 ): Promise<SpeechResult> {
   const dialect = DIALECTS[s.dialect as keyof typeof DIALECTS];
   if (!dialect) throw new ServiceError(s.label, `not a speech service (${s.dialect})`);
   try {
+    if (openaiSpeechSupport(s, now()) === "unavailable") throw new Error(OPENAI_SPEECH_UNAVAILABLE);
     return await dialect(s, r, key, AbortSignal.any([signal, AbortSignal.timeout(SPEECH_TIMEOUT_MS)]), f);
   } catch (err) {
     throw new ServiceError(s.label, errorMessage(err));

@@ -570,7 +570,9 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     quality: () => store.settings.read("voice").quality ?? "auto",
     uvProgram,
   });
+  const serviceNow = opts.clock ? () => opts.clock?.().getTime() ?? Date.now() : Date.now;
   const services = createServices({
+    now: serviceNow,
     voice: voiceEngine,
     ffmpeg: opts.ffmpeg,
     store,
@@ -769,7 +771,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   });
   const native = createNativeVoice({ store, services, engine: voiceEngine });
   const voice = {
-    ...createCallAudio({ store, home: config.home, log, native, engine: voiceEngine, services }),
+    ...createCallAudio({ store, home: config.home, log, native, engine: voiceEngine, services, now: serviceNow }),
     listen: (bytes: Buffer, mime: string, signal: AbortSignal) =>
       services.listen(bytes, mime, signal, native.voice().locale === "en-US" ? "en" : "es"),
     bossName: () => store.agents.list().find((a) => a.kind === "secretary")?.name ?? "",

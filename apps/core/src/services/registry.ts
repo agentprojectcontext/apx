@@ -17,6 +17,7 @@ import { CODEX_IMAGE_SERVICE, type CodexImages } from "./codex-images.ts";
 import { EMBED_PROBE, embed } from "./embeddings.ts";
 import { createFfmpeg, type Ffmpeg } from "./ffmpeg.ts";
 import { generateImage, IMAGE_PROBE } from "./images.ts";
+import { OPENAI_SPEECH_UNAVAILABLE, openaiSpeechSupport } from "./openai-speech-support.ts";
 import { reach } from "./reach.ts";
 import { SPEECH_PROBE, speak } from "./speech.ts";
 import { TRANSCRIBE_PROBE, transcribe } from "./transcription.ts";
@@ -149,7 +150,7 @@ export function createServices(deps: {
   const speakWith = (s: ServiceConfig, r: { text: string; voice?: string | undefined }, signal: AbortSignal) =>
     s.dialect === "apx-voice"
       ? native(s).speak(r.text, r.voice ?? s.voice ?? "es-AR-female", signal)
-      : speak(s, r, keyOf(s), signal, f);
+      : speak(s, r, keyOf(s), signal, f, now);
   const transcribeWith = async (
     s: ServiceConfig,
     a: { path: string; bytes: Buffer; mime: string },
@@ -165,6 +166,7 @@ export function createServices(deps: {
     FAILURE_BACKOFF_MS[Math.min((st.fails ?? 1) - 1, FAILURE_BACKOFF_MS.length - 1)] ?? STATUS_TTL_MS;
 
   async function check(s: ServiceConfig): Promise<boolean> {
+    if (openaiSpeechSupport(s, now()) === "unavailable") return false;
     const cached = status.get(s.id);
     if (cached && now() - cached.at < STATUS_TTL_MS) return cached.ok;
     const path = PROBES[s.kind][s.dialect] ?? "/";
@@ -187,12 +189,17 @@ export function createServices(deps: {
     const checks = await Promise.all(
       list.map((s) => (s.enabled || s.dialect === "codex-images" ? check(s) : Promise.resolve(undefined))),
     );
-    return list.map((s, i) => ({
-      ...publicSettings(s),
-      id: s.id,
-      key_set: secrets.has(`secret://${keyName(s.id)}`),
-      status: checks[i] === undefined ? "unknown" : checks[i] ? "reachable" : "unreachable",
-    }));
+    return list.map((s, i) => {
+      const support = openaiSpeechSupport(s, now());
+      return {
+        ...publicSettings(s),
+        id: s.id,
+        key_set: secrets.has(`secret://${keyName(s.id)}`),
+        ...(support ? { speech_support: support } : {}),
+        status:
+          checks[i] === undefined ? "unknown" : support === "unavailable" || !checks[i] ? "unreachable" : "reachable",
+      };
+    });
   }
 
   const imageDefaults = () => imageDefaultsOf(store);
@@ -421,6 +428,9 @@ export function createServices(deps: {
     async test(s: ServiceSettings, id?: string, apiKey?: string): Promise<ServiceTest> {
       const saved = id ? all().find((x) => x.id === id) : undefined;
       const cfg: ServiceConfig = { ...s, id: saved?.id ?? "" };
+      const support = openaiSpeechSupport(s, now());
+      if (support === "unavailable")
+        return { ok: false, problem: "other", detail: OPENAI_SPEECH_UNAVAILABLE, speech_support: support };
       const r =
         s.dialect === "whisper-cpp"
           ? whisperCpp.available(s.model)
@@ -434,7 +444,16 @@ export function createServices(deps: {
                 : { ok: false, problem: "other" as const, detail: "Codex is not installed or not signed in here" }
               : await reach(cfg, PROBES[s.kind][s.dialect] ?? "/", apiKey ?? (saved ? keyOf(cfg) : undefined), f);
       if (saved) status.set(saved.id, { ok: r.ok, at: now(), ...(r.ok ? {} : { fails: 1 }) });
-      return r;
+      const current = openaiSpeechSupport(s, now());
+      if (current === "unavailable")
+        return { ok: false, problem: "other", detail: OPENAI_SPEECH_UNAVAILABLE, speech_support: current };
+      return {
+        ...r,
+        ...(current ? { speech_support: current } : {}),
+        ...(current && r.models
+          ? { models: r.models.filter((model) => openaiSpeechSupport({ ...s, model }, now()) === "retiring") }
+          : {}),
+      };
     },
     /**
      * Words heard so far, from an engine on this machine only (free, in memory): APX's voice (its small model, so the

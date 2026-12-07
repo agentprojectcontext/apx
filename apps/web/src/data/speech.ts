@@ -24,7 +24,7 @@ let audio: HTMLAudioElement | undefined;
 export function refreshSpeech(): Promise<void> {
   checking = client
     .call("services.list", { kind: "speech" })
-    .then((r) => speech.set({ ready: r.services.some((s) => s.enabled) }))
+    .then((r) => speech.set({ ready: r.services.some((s) => s.enabled && s.speech_support !== "unavailable") }))
     .catch(() => speech.set({ ready: false }));
   return checking;
 }

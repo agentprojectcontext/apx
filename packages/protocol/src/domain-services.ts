@@ -91,6 +91,8 @@ export const ServiceInfo = ServiceSettings.extend(
     key_set: () => z.boolean(),
     /** Checked a moment ago: answers, does not answer, or not checked (switched off). */
     status: () => z.enum(["reachable", "unreachable", "unknown"]),
+    /** Official OpenAI speech lifecycle; compatible servers have their own contracts. */
+    speech_support: () => z.enum(["retiring", "unavailable"]).optional(),
   }),
 );
 export type ServiceInfo = z.infer<typeof ServiceInfo>;
@@ -104,6 +106,7 @@ export const ServiceTest = z.object(
     problem: () => z.enum(["timeout", "refused", "name", "key", "http", "other"]).optional(),
     detail: () => z.string().optional(),
     models: () => z.array(z.string()).optional(),
+    speech_support: () => z.enum(["retiring", "unavailable"]).optional(),
   }),
 );
 export type ServiceTest = z.infer<typeof ServiceTest>;
