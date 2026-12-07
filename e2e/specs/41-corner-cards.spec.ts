@@ -33,7 +33,7 @@ test("one card at a time: closing one brings the next, and closed stays closed",
   await expect(corner).toBeHidden();
 });
 
-test("a newer release goes first, opens the update dialog, and once closed comes back when APX opens again", async ({
+test("a newer release shows in the strip, opens the update dialog, and once closed comes back when APX opens again", async ({
   page,
 }) => {
   let latest = "9.1.0";
@@ -46,7 +46,9 @@ test("a newer release goes first, opens the update dialog, and once closed comes
     });
   });
   await open(page);
-  const card = page.locator('[data-card="update"]');
+  // APX's own update is in the strip over the page, whatever the sidebar; the cards keep the rest.
+  const card = page.locator('.noticestrip[data-card="update"]');
+  await expect(page.locator('.corner [data-card="update"]')).toHaveCount(0);
   await expect(card.getByText("Salió APX 9.1.0")).toBeVisible();
   await card.getByRole("button", { name: "Ver novedades" }).click();
   const dialog = page.getByRole("dialog", { name: "Hay una versión nueva de APX" });
@@ -54,8 +56,8 @@ test("a newer release goes first, opens the update dialog, and once closed comes
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 
-  // Closed, it leaves for now: the next card comes forward.
-  await card.getByRole("button", { name: "Cerrar" }).click();
+  // Closed, it leaves for now.
+  await card.getByRole("button", { name: "Descartar" }).click();
   await expect(card).toBeHidden();
   await expect(page.getByText("Sumate a la comunidad")).toBeVisible();
   // An update left for later is said again the next time APX opens.
