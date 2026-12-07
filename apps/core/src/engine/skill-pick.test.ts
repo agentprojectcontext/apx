@@ -90,6 +90,24 @@ test("a message that matches a skill gets it named for the agent to load, and th
   assert.equal(part?.scored[0]?.name, "image-gen");
 });
 
+test("automatic mail is not weighed for skills even when its words strongly resemble one", async () => {
+  const run = env.core.engine.admit({
+    thread_id: "home",
+    agent_id: "superagent",
+    trigger: "system",
+    origin: { kind: "mail", count: 1 },
+    text: "creame una imagen de un gato",
+  });
+  await env.settle("home");
+  assert.equal(skillsPart(env.core.store.messages.ofRun("home", run.id)), undefined);
+  assert.doesNotMatch(turnInput(), /\[skills for this message\]/);
+  assert.ok(
+    env.core.store.messages
+      .ofRun("home", run.id)
+      .some((m) => m.parts.some((p) => p.type === "text" && p.text === "ok")),
+  );
+});
+
 test("a short message, or the picker turned off, adds nothing", async () => {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
   await env.client.call("threads.send", { thread: t.id, text: "imagen" });

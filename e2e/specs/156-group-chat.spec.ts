@@ -5,6 +5,45 @@ import { expect, open, rpc, test } from "./kit.ts";
 
 type Agent = { id: string; name: string };
 
+test("a project keeps a group with the super-agent after leaving and reloading the panel", async ({ page }) => {
+  await rpc("setup.finish", {});
+  const { project } = await rpc<{ project: { id: string } }>("projects.create", { name: "Acme planning" });
+  const agent = await rpc<Agent>("agents.create", { project_id: project.id, slug: "iris", name: "Iris" });
+  const { agents } = await rpc<{ agents: (Agent & { kind?: string })[] }>("agents.list", {});
+  const secretary = agents.find((a) => a.id === "superagent");
+  expect(secretary).toBeDefined();
+  await open(page, `#project=${project.id}&tab=chats`);
+  await page
+    .getByRole("region", { name: "Chats de Acme planning", exact: true })
+    .getByRole("combobox", { name: "Nuevo chat" })
+    .click();
+  await page.getByRole("button", { name: "Nuevo grupo" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nuevo grupo" });
+  await dialog.getByText("Iris", { exact: true }).click();
+  await dialog.getByText(secretary?.name ?? "", { exact: true }).click();
+  await dialog.getByLabel("Nombre").fill("Planning team");
+  await dialog.getByRole("button", { name: "Crear grupo" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".chat__header .chat__name")).toHaveText("Planning team");
+  const { threads } = await rpc<{ threads: Thread[] }>("threads.list", { project_id: project.id });
+  const group = threads.find((t) => t.title === "Planning team");
+  expect(group?.project_id).toBe(project.id);
+  expect(group?.agent_ids).toEqual([agent.id, "superagent"]);
+  await page.goto("/#inbox");
+  await page.goto(`/#project=${project.id}&tab=chats`);
+  await page.reload();
+  await page
+    .getByRole("region", { name: "Chats de Acme planning", exact: true })
+    .getByText("Planning team", { exact: true })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`thread=${group?.id}`));
+  await expect(page.locator(".chat__header .chat__name")).toHaveText("Planning team");
+  await test.info().attach("Project group after reload", { body: await page.screenshot(), contentType: "image/png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".chat__header .chat__name")).toHaveText("Planning team");
+  await test.info().attach("Project group on phone", { body: await page.screenshot(), contentType: "image/png" });
+});
+
 test("an owner makes a group of two agents and the right one answers", async ({ page }) => {
   await rpc("setup.finish", {});
   const { project } = await rpc<{ project: { id: string } }>("projects.create", { name: "Northwind launch" });

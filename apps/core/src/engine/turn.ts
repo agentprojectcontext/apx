@@ -33,6 +33,7 @@ import { engineOf, harnessOf, isCliRef } from "../domain/refs.ts";
 import { failureOf } from "../domain/run-failure.ts";
 import { inChrome, type RunRecord, runsOnComputer } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
+import { isSkip } from "../domain/text-signals.ts";
 import { previewOf, type Worker, worksInFolder } from "../domain/threads.ts";
 import type { WorkflowAsk } from "../domain/workflow-plan.ts";
 import { computerBriefing, HOME_COMPUTER } from "../environments/briefing.ts";
@@ -422,7 +423,7 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
     outside: () => exec.untrusted,
     // A consultation can replace the draft at completion; only validated text may enter the panel.
     onText: (draft) => {
-      if (!sealedConsultDraft) display.text(draft);
+      if (!sealedConsultDraft && turn.input.origin.kind !== "mail") display.text(draft);
     },
     onThinking: (thinking) => {
       if (!sealedConsultDraft) display.thinking(thinking);
@@ -620,8 +621,13 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
     : agentSkills(agent, skillsFor(store, { home: deps.home, apps: deps.skillApps }, thread.project_id));
   // A skill named with "/name" goes in as asked; otherwise skills are weighed while notes are recalled (both wait on
   // the embedding engine).
-  const asked = askedSkill(turn.input.text, available);
-  const picking = asked ? Promise.resolve(askedPick(asked)) : deps.skills?.pick(turn.input.text, available);
+  const mail = turn.input.origin.kind === "mail";
+  const asked = mail ? undefined : askedSkill(turn.input.text, available);
+  const picking = mail
+    ? undefined
+    : asked
+      ? Promise.resolve(askedPick(asked))
+      : deps.skills?.pick(turn.input.text, available);
   const recalled = remembers
     ? await recallFor(
         store,
@@ -1072,8 +1078,9 @@ function endRun(
     const record = consultationRecord(store, run, text);
     if (record) display.upsert(() => false, record);
   }
-  if (consult || text !== proposed || text) display.finalText(text);
-  if (!text) display.notice("info", "run.empty", empty);
+  const quietMail = t.run.input?.origin.kind === "mail" && (!text || isSkip(text));
+  if (consult || text !== proposed || text) display.finalText(quietMail ? "" : text);
+  if (!text && !quietMail) display.notice("info", "run.empty", empty);
   // Out of steps is not finished: the owner and any caller see it, never a plain completion.
   if (outcome.outOfSteps) display.notice("warn", "run.stepLimit", STEP_LIMIT, { vars: {} });
   // Only our own loop can tell; an outside engine's completed turn keeps no reason.
@@ -1082,8 +1089,14 @@ function endRun(
   store.threads.patch(thread.id, {
     // A question or confirmation the turn stopped waiting for is still the owner's to answer.
     state: store.inputs.pending(thread.id).length ? "input-required" : "idle",
-    preview: previewOf(text || (t.exec.toolsRan ? "Finished without a message." : "No answer.")),
-    unread: (store.threads.get(thread.id)?.unread ?? 0) + news(t.run),
+    ...(!quietMail || outcome.outOfSteps
+      ? {
+          preview: previewOf(
+            quietMail ? STEP_LIMIT : text || (t.exec.toolsRan ? "Finished without a message." : "No answer."),
+          ),
+          unread: (store.threads.get(thread.id)?.unread ?? 0) + news(t.run),
+        }
+      : {}),
   });
   return run;
 }

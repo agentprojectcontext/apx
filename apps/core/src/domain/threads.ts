@@ -98,6 +98,8 @@ export type ThreadContext = {
    */
   group?: {
     members: string[];
+    /** An explicit listing project differs from the members' shared scope; it grants no project reading. */
+    listing_only?: boolean;
     queue: string[];
     speaking?: string | undefined;
     seen: Record<string, number>;

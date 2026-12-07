@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { LimaRun } from "./lima-process.ts";
@@ -34,6 +35,11 @@ async function secureGuest(run: LimaRun, instance: string, signal?: AbortSignal)
     input: egressRules(),
     signal,
   });
+  await run(["shell", instance, "--", "sudo", "-n", "install", "-d", "-m", "755", "/usr/local/libexec"], { signal });
+  await run(["shell", instance, "--", "sudo", "-n", "tee", "/usr/local/libexec/apx-computer-firewall"], {
+    input: fs.readFileSync(path.join(ASSETS, "firewall.sh")),
+    signal,
+  });
   await run(["shell", instance, "--", "sudo", "-n", "sh", "-s"], {
     input: fs.readFileSync(path.join(ASSETS, "security.sh")),
     signal,
@@ -64,8 +70,19 @@ export async function verifyGuest(run: LimaRun, instance: string, signal?: Abort
       "python3",
       "-c",
       `
-import json,os,pwd,subprocess
+import hashlib,json,os,pwd,subprocess
 from pathlib import Path
+firewall=Path('/usr/local/libexec/apx-computer-firewall')
+assert firewall.stat().st_uid==0 and firewall.stat().st_mode & 0o022==0
+assert firewall.stat().st_mode & 0o100
+assert subprocess.run(['systemctl','is-active','--quiet','apx-computer-firewall.service']).returncode==0
+if Path('/etc/apx-computer/agents.nft').exists():
+  subprocess.check_output(['nft','list','table','inet','apx_loopback'])
+assert hashlib.sha256(firewall.read_bytes()).hexdigest()==${JSON.stringify(
+        createHash("sha256")
+          .update(fs.readFileSync(path.join(ASSETS, "firewall.sh")))
+          .digest("hex"),
+      )}
 u=pwd.getpwnam('apx-worker')
 assert u.pw_uid==1001 and u.pw_dir=='/home/apx-worker'
 assert oct(Path('/home/apx').stat().st_mode & 0o777)=='0o700'

@@ -25,7 +25,7 @@ export function consultReadsChat(store: Store, consult: Pick<Thread, "project_id
   let t: Thread | undefined = thread;
   for (let depth = 0; t && depth < 10; depth++) {
     const context = store.threads.context(t.id);
-    if (context.room || context.client) return false;
+    if (context.room || context.client || context.group?.listing_only) return false;
     if (!t.parent_id) return !t.channel || t.channel.person_id === OWNER_ID;
     t = store.threads.get(t.parent_id);
   }

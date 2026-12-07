@@ -150,6 +150,40 @@ test("partial words cross the socket while transcribing but hanging up discards 
   assert.deepEqual(env.core.store.messages.list(ticket.thread_id), []);
 });
 
+test("a model's empty reply reaches the private voice as a failure over the live socket", async (t) => {
+  const llm = scriptedLlm(() => ({ ...say(""), finish: "length" }));
+  const env = await startCore({ llm });
+  t.after(async () => {
+    await env.core.close();
+    await env.cleanup();
+  });
+  const calls = createCalls({
+    store: env.core.store,
+    bus: env.core.bus,
+    admit: env.core.engine.admit,
+    respond: env.core.engine.respond,
+    log: quiet,
+    llm,
+    models: () => ["fake/fake-1"],
+  });
+  const ticket = calls.start({ voice: "female", locale: "es" });
+  const { toEngine, frames } = await callWhileLoading(t, {}, { calls, ticket: ticket.ticket });
+  assert.ok(toEngine);
+  const response: object[] = [];
+  toEngine.on("message", (data, binary) => {
+    if (!binary) response.push(JSON.parse(String(data)));
+  });
+  toEngine.send(JSON.stringify({ type: "heard", text: "Hola" }));
+  toEngine.send(JSON.stringify({ type: "think", id: 1, messages: [{ role: "user", content: "Hola" }] }));
+  await waitFor(() => response.length > 0, "the empty model reply to terminate on the private link");
+  assert.deepEqual(response, [{ type: "thought_end", id: 1, error: "the model did not answer" }]);
+  assert.equal(llm.calls.length, 1);
+  assert.ok(
+    frames.every((f) => f.type !== "thought_end"),
+    "the private model failure is not a panel frame",
+  );
+});
+
 test("spoken question routing stays on the private voice link", async (t) => {
   const { events, frames, panel, toEngine } = await callWhileLoading(t, {});
   const read = { type: "question_read", n: 1, input: "input-1" };

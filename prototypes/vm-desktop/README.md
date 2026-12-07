@@ -75,6 +75,22 @@ The lifecycle check switches light/dark appearance, checks live terminal colors 
 
 Before a general release, independent review and complete host/LAN egress isolation remain UNVERIFIED.
 
+### Firewall restart regression
+
+For a **disposable** guest with the desktop packages from `apps/core/src/environments/guest/lima.yaml`, use an explicit
+`LIMA_HOME` and a name starting with `apx-firewall-test-`, then run:
+
+```sh
+LIMA_HOME=/tmp/apx-vm-firewall-lab node prototypes/vm-desktop/verify-firewall-restart.ts apx-firewall-test-example
+```
+
+This replaces the guest's security configuration, provisions two agent desktops and reboots the VM with persisted
+screen rules. It checks recovery after a failed cold boot with the previous firewall helper, interrupted helper
+migration, missing executable permission or live loopback table, idle cgroup stability, desktop/X display and VNC
+availability, screen reopening, IPv4/IPv6 cross-agent rejection, atomic nftables failure and user startup refusal on a
+failed firewall. It leaves the guest stopped on success. Never point it at a personal Computer instance.
+
+
 ## Security verification
 
 On a separate protected lab with no active agent turn, run `node prototypes/vm-desktop/verify-security.ts /tmp/apx-vm-lab-example`. It checks the worker/firewall boundary, probes private destinations against a harmless host canary and verifies public HTTPS. It does not upgrade or mutate the original lab. `verify-lifecycle.ts` additionally exercises shutdown, persistent files and appearance, leaving that lab stopped. See [VERIFICATION.md](VERIFICATION.md) for the full validation scope.

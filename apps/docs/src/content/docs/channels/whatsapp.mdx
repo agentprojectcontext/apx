@@ -144,6 +144,14 @@ message. Say yes (the button, or tell your agent) and that first message is answ
 
 ## When it disconnects
 
+If WhatsApp reports that incoming messages were held too long, the channel shows a reception warning even if
+it reconnects. Send a test message from another phone to the linked number. The warning clears when a new,
+decrypted incoming message reaches APX; history and your own outgoing messages do not clear it. A quiet chat
+alone does not trigger this warning. If the test never arrives, keep the channel marked as needing attention;
+reopening a connection does not prove that messages are arriving. If you report the problem, include your APX
+version and the times of the reconnect and the test message. Remove phone numbers, message contents and session
+credentials from any logs you share.
+
 - If WhatsApp logs the device out (you removed it from **Linked devices**, for example), APX deletes the stored
   session and the channel shows an error. Press **Link again** and scan a new code.
 - **Unlink WhatsApp** removes the channel and its session folder.

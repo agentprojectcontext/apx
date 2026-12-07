@@ -25,6 +25,7 @@ import {
 import { normalJid } from "./whatsapp-address.ts";
 import { contextOf, mediaOf, textOf, unwrap, type WaContent, type WaKey, type WaMedia } from "./whatsapp-content.ts";
 
+import { whatsappLogger } from "./whatsapp-log.ts";
 import { lookup, wallTimers } from "./whatsapp-lookup.ts";
 import { type Menu, optionNamed, readMenu, tapFor } from "./whatsapp-menus.ts";
 
@@ -144,29 +145,6 @@ export function toWhatsApp(md: string): string {
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, "$1 ($2)");
 }
 
-/** What the library logs, as one line: its message and the fields that say why (errors, codes). */
-const line = (a: unknown[]) =>
-  a
-    .map((x) => (typeof x === "string" ? x : JSON.stringify(x, (_k, v) => (v instanceof Error ? v.message : v))))
-    .join(" ")
-    .slice(0, 400);
-/** Linking and connection steps the library reports at info level: worth keeping, the rest of its info is noise. */
-const LINKING = /pair|qr|login|connect|stream|logout|restart|regist/i;
-
-/** A pino-shaped logger: warnings and errors, plus the library's linking steps (they explain a failed link). */
-function quiet(log: Log | undefined) {
-  const noop = () => {};
-  const warn = (...a: unknown[]) => log?.warn({ wa: line(a) }, "whatsapp");
-  const info = (...a: unknown[]) => {
-    const text = line(a);
-    if (LINKING.test(text)) log?.info({ wa: text }, "whatsapp");
-  };
-  const self: Record<string, unknown> = { level: "info", trace: noop, debug: noop, info, warn, error: warn };
-  self.fatal = warn;
-  self.child = () => self;
-  return self;
-}
-
 export function whatsappAdapter(opts: {
   dir: string;
   /** The linked number is the owner's own phone: "Message yourself" is the owner talking. */
@@ -190,6 +168,14 @@ export function whatsappAdapter(opts: {
   let io: AdapterIO | undefined;
   let me: { pn: string; lid: string } | undefined;
   let stopped = false;
+  let receiveDelayed = false;
+  const reportOpen = () =>
+    receiveDelayed
+      ? io?.status(
+          "error",
+          "WhatsApp reception was delayed. Send a test message from another phone to check reception.",
+        )
+      : io?.status("running");
   let attempts = 0;
   let qrRounds = 0;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -238,10 +224,15 @@ export function whatsappAdapter(opts: {
       version = (await lib.fetchLatestBaileysVersion?.())?.version;
     } catch {}
     if (stopped) return;
+    let current: WaSocket | undefined;
     const s = lib.makeWASocket({
       auth: state,
       ...(version ? { version } : {}),
-      logger: quiet(log),
+      logger: whatsappLogger(log, () => {
+        if (!current || current !== sock || stopped || receiveDelayed) return;
+        receiveDelayed = true;
+        reportOpen();
+      }),
       // A web companion on macOS, as WhatsApp Web is. The second field picks the platform the phone links: anything
       // but a browser name (e.g. "Desktop", the native app) makes the phone start linking and then refuse it.
       browser: lib.Browsers?.macOS("APX") ?? ["Mac OS", "APX", "14.4.1"],
@@ -249,6 +240,7 @@ export function whatsappAdapter(opts: {
       markOnlineOnConnect: false,
       syncFullHistory: false,
     });
+    current = s;
     sock = s;
     s.ev.on("creds.update", ((update: { me?: { name?: string } } | undefined) => {
       if (s !== sock || stopped) return;
@@ -259,7 +251,18 @@ export function whatsappAdapter(opts: {
     }) as (arg: never) => void);
     s.ev.on("connection.update", ((u: ConnectionUpdate) => onConnection(s, u)) as (arg: never) => void);
     s.ev.on("messages.upsert", ((up: { type: string; messages: WaMessage[] }) => {
-      if (s !== sock) return;
+      if (s !== sock || stopped) return;
+      if (
+        receiveDelayed &&
+        me &&
+        up.type === "notify" &&
+        up.messages.some(
+          (m) => !m.key.fromMe && !ignorable(normalJid(m.key.remoteJid)) && m.key.id && unwrap(m.message),
+        )
+      ) {
+        receiveDelayed = false;
+        reportOpen();
+      }
       for (const m of up.messages) {
         // A message the phone sent again on request is that request's answer, not news.
         const asked = m.key.id ? resending.get(m.key.id) : undefined;
@@ -312,11 +315,12 @@ export function whatsappAdapter(opts: {
       attempts = 0;
       qrRounds = 0;
       me = { pn: normalJid(s.user?.id), lid: normalJid(s.user?.lid) };
-      io.status("running");
+      reportOpen();
       identify(s);
       return;
     }
     if (u.connection !== "close") return;
+    me = undefined;
     const code = u.lastDisconnect?.error?.output?.statusCode;
     const why = u.lastDisconnect?.error?.message ?? `closed (${code ?? "?"})`;
     if (code === lib.DisconnectReason.loggedOut) {
@@ -518,7 +522,7 @@ export function whatsappAdapter(opts: {
         m,
         "buffer",
         {},
-        s?.updateMediaMessage ? { logger: quiet(log), reuploadRequest: s.updateMediaMessage } : undefined,
+        s?.updateMediaMessage ? { logger: whatsappLogger(log), reuploadRequest: s.updateMediaMessage } : undefined,
       );
       if (!bytes?.length) return { failure: "WhatsApp sent no file" };
       if (bytes.length > limit) return { failure: over };

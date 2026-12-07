@@ -267,6 +267,8 @@ const TranscriptRow = memo(function TranscriptRow({
   sourceOf,
 }: RowProps) {
   const t = useT();
+  const runState = useData((s) => (msg.run_id ? s.runs[msg.run_id]?.state : undefined));
+  if (msg.author.kind === "agent" && msg.parts.length === 0 && runState === "completed") return null;
   const reactionsOf = (m: Msg) =>
     m.reactions?.length ? <ReactionList list={m.reactions} agentName={agent?.name ?? ""} /> : undefined;
   return (

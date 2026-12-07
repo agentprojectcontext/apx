@@ -65,11 +65,17 @@ function membersOf(store: Store, agentIds: string[]) {
   });
 }
 
-export function createGroup(store: Store, o: { agent_ids: string[]; title?: string | undefined }): Thread {
+export function createGroup(
+  store: Store,
+  o: { agent_ids: string[]; title?: string | undefined; project_id?: string | undefined },
+): Thread {
   const agents = membersOf(store, o.agent_ids);
   const ids = agents.map((a) => a.id);
   const projects = new Set(agents.map((a) => a.project_id ?? ""));
-  const project = projects.size === 1 ? agents[0]?.project_id : undefined;
+  if (o.project_id !== undefined && !store.projects.get(o.project_id))
+    throw new Error(`project ${o.project_id} not found`);
+  const sharedProject = projects.size === 1 ? agents[0]?.project_id : undefined;
+  const project = o.project_id ?? sharedProject;
   return store.tx(() => {
     const t = store.threads.create({
       kind: "group",
@@ -77,7 +83,14 @@ export function createGroup(store: Store, o: { agent_ids: string[]; title?: stri
       agent_ids: ids,
       project_id: project,
     });
-    store.threads.mergeContext(t.id, { group: { members: ids, queue: [], seen: {} } });
+    store.threads.mergeContext(t.id, {
+      group: {
+        members: ids,
+        queue: [],
+        seen: {},
+        ...(project && project !== sharedProject ? { listing_only: true } : {}),
+      },
+    });
     return t;
   });
 }
@@ -108,8 +121,8 @@ export function createGroups(deps: {
       kind: "a2a",
       title: `${nameOf(agentId)} · ${group.title}`.slice(0, 200),
       agent_ids: [agentId],
-      // A project's agent works in its project, even in a group of agents from several.
-      project_id: store.agents.get(agentId)?.project_id ?? group.project_id,
+      // The group's listing project must not grant a global member a project's context or folder.
+      project_id: store.agents.get(agentId)?.project_id,
       parent_id: group.id,
     });
     store.threads.mergeContext(t.id, { member_of: group.id });

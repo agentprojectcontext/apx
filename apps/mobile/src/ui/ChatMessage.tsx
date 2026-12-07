@@ -313,6 +313,7 @@ export function ChatMessage({
   const via = viaOf(message, thread?.channel?.id, channels);
   const viaMark = via ? <ViaMark via={via} /> : null;
   if (restartOnly && restartSuperseded) return null;
+  if (author.kind === "agent" && !live && message.parts.length === 0) return null;
   return (
     <MailContext.Provider value={mailContext}>
       <View testID="chat-message" style={[s.wrap, activityOnly && s.activityWrap, mine ? s.mineWrap : s.theirsWrap]}>

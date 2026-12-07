@@ -22,7 +22,7 @@ test("the probe user and agents reach loopback but never a resolver on it, so no
 function guest(secured: boolean) {
   const steps: string[] = [];
   const run: LimaRun = async (args) => {
-    if (args.includes("tee")) steps.push("rules");
+    if (args.includes("tee")) steps.push(args.at(-1)?.endsWith("apx-computer-firewall") ? "firewall" : "rules");
     if (args.at(-1) === "-s") {
       steps.push("script");
       secured = true;
@@ -45,13 +45,33 @@ test("a prepared computer that passes the check is not secured again", async () 
 test("a prepared computer missing a boundary runs the security script once and is checked after it", async () => {
   const { run, steps } = guest(false);
   await ensureSecured(true, run, "computer");
-  assert.deepEqual(steps, ["verify", "rules", "script", "verify"]);
+  assert.deepEqual(steps, ["verify", "rules", "firewall", "script", "verify"]);
 });
 
 test("a computer not prepared yet is secured without a first check", async () => {
   const { run, steps } = guest(false);
   await ensureSecured(false, run, "computer");
-  assert.deepEqual(steps, ["rules", "script", "verify"]);
+  assert.deepEqual(steps, ["rules", "firewall", "script", "verify"]);
+});
+
+test("a prepared guest with an outdated firewall installs its replacement before restarting the boundary", async () => {
+  let updated = false;
+  let restarted = false;
+  const run: LimaRun = async (args, options) => {
+    if (args.includes("tee") && args.at(-1) === "/usr/local/libexec/apx-computer-firewall") {
+      assert.ok(options?.input && options.input.length > 0);
+      updated = true;
+    }
+    if (args.at(-1) === "-s") {
+      assert.ok(updated, "The firewall must be installed before the security script restarts it");
+      restarted = true;
+    }
+    if (args.includes("-c") && args.at(-1)?.includes("print('isolated')"))
+      return updated && restarted ? "isolated\n" : "outdated firewall\n";
+    return "";
+  };
+  await ensureSecured(true, run, "computer");
+  assert.ok(updated && restarted);
 });
 
 test("a guest still failing after the script refuses to start", async () => {
