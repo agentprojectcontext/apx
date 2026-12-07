@@ -1150,12 +1150,6 @@
   color: var(--apx-fg-subtle);
   font-size: var(--apx-text-xs);
 }
-.acct__main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
 .acct__foot {
   display: flex;
   flex: none;

@@ -277,6 +277,8 @@ export const esChannels: Partial<Record<MessageKey, string>> = {
     "El correo que mandes desde estas direcciones es tuyo, cuando tu servidor de correo verificó que fuiste vos. Agregá cada dirección desde la que escribís.",
   "em.minePlaceholder": "vos@example.org",
   "em.allowedPlaceholder": "ana@example.org, @acme.com",
+  "em.homeNotices": "Avisos en Home",
+  "em.homeNoticesHint": "APX te avisa cuando llega un correo importante a esta casilla.",
   "em.unverified": "Leer correo sin verificar",
   "em.unverifiedHint":
     "Apagado: el correo que su servidor no pudo verificar (DKIM, SPF o DMARC) queda marcado Sin verificar y nunca se contesta, porque cualquiera puede poner tu dirección como remitente. Activalo solo si tu servidor de correo no verifica remitentes. El correo de tus propias direcciones siempre tiene que estar verificado.",

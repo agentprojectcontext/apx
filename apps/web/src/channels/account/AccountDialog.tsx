@@ -1,4 +1,5 @@
 import "../../styles/screens.css";
+import "./AccountDialog.css";
 import type { ChannelInfo } from "@apx/protocol";
 import { Button, Dialog, Icons, Kbd, Menu, NavItem, PickRow } from "@apx/ui";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";

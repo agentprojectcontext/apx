@@ -24,10 +24,10 @@ import type { Services } from "../services/registry.ts";
 import { saveUpload } from "../services/uploads.ts";
 import { agentProject, answersInHome, contactAnswerer } from "./agent-project.ts";
 import { asksToStop } from "./closers.ts";
+import { createContactReporter } from "./contact-reports.ts";
 import type { Delivery } from "./delivery.ts";
 import { type Held, waitsForHours } from "./held.ts";
 import { inboundFiles } from "./inbound-files.ts";
-import { createMailReporter } from "./mail-notices.ts";
 import { type Button, buttonId, inputPresentation, parseButton, ratingOf, shown } from "./notices.ts";
 import type { ChannelNotice, TellOwner } from "./owner-notices.ts";
 import { capturedSender, createPassiveMail } from "./passive-mail.ts";
@@ -42,8 +42,6 @@ import { type ChannelConfig, contactAgentOf } from "./types.ts";
 const HOUR_MS = 3600_000;
 /** Pairing codes a channel sends to strangers per hour; past it, requests are only listed for the owner. */
 const CODES_PER_HOUR = 10;
-/** Reports of one unreviewed contact's messages per hour; past it their messages are only kept. */
-const REPORTS_PER_HOUR = 10;
 const LIVE = new Set(["submitted", "working", "input-required"]);
 export function createInbound(deps: {
   store: Store;
@@ -82,7 +80,7 @@ export function createInbound(deps: {
   const answered = new Map<string, number[]>();
   const capped = new Set<string>();
   const codesSent = new Map<string, number[]>();
-  const reports = new Map<string, number[]>();
+  const { report, reportMail } = createContactReporter(deps);
   /** The options ticked so far on a multi-choice question, by input. */
   const ticked = new Map<string, Set<number>>();
 
@@ -179,7 +177,7 @@ export function createInbound(deps: {
         provenance,
       );
       keepMail(thread.id, m, kept);
-      if (person.unreviewed) report(cfg, person, m.sender.id, said, thread.id);
+      if (person.unreviewed) report(cfg, person, m.sender.id, said, thread.id, kept);
       return "done";
     }
     if (waits) {
@@ -258,36 +256,13 @@ export function createInbound(deps: {
     return { id: at.channel, conversation: at.conversation, person_id: OWNER_ID, name, role: "owner" as const };
   }
 
-  /** Tells the owner what an unreviewed contact wrote, with the choice to answer them or stop the reports. */
-  function report(
-    cfg: ChannelConfig,
-    person: { id: string; name: string },
-    senderId: string,
-    said: string,
-    threadId: string,
-  ): void {
-    const at = Date.now();
-    const times = (reports.get(person.id) ?? []).filter((x) => at - x < HOUR_MS);
-    if (times.length >= REPORTS_PER_HOUR) return;
-    reports.set(person.id, [...times, at]);
-    if (channelKindRules(cfg.type).reports === "important") {
-      void reportMail(cfg, person, senderId, said, threadId);
-      return;
-    }
-    const t = channelTexts(store);
-    const text = t.wroteFirst(shown(cfg, person.name, senderId), cfg.label, said.slice(0, 300));
-    const buttons = [
-      { id: buttonId.review(person.id, "answer"), label: t.answer },
-      { id: buttonId.review(person.id, "ignore"), label: t.ignore },
-    ];
-    deps.tell({ text, buttons }, { title: person.name, thread_id: threadId }, "pairing");
-  }
-
-  const reportMail = createMailReporter(deps);
-
   /** Remembers the other side's last message, so the agent can answer it with a reaction (REACT in manager.ts). */
   function theirLast(threadId: string, channel: string, m: Inbound, messageId: string): void {
     keepMail(threadId, m, messageId);
+    const cfg = deps.configs().find((c) => c.id === channel);
+    const person = store.persons.byAddress(channel, m.sender.id);
+    if (cfg?.type === "email" && cfg.email?.home_notices && person?.role === "contact" && !person.muted)
+      void reportMail(cfg, person, m.sender.id, m.text, threadId, messageId, true);
     store.threads.mergeContext(threadId, {
       their_last: { channel, conversation: m.conversation, ref: m.ref ?? m.external_id, message_id: messageId },
     });

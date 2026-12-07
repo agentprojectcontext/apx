@@ -77,6 +77,26 @@ Cuando te escribe alguien que no revisaste un correo de persona, te avisa solo d
 una línea corta, en texto simple, sin el cuerpo ni enlaces. Boletines, promociones y propuestas comerciales quedan en
 los chats de la cuenta sin aviso. Sin modelo auxiliar no avisa.
 
+### Correo importante en Home (sin publicar)
+
+En **Canales → tu cuenta de Email → Cuenta**, activá **Avisos en Home** solo para esa casilla.
+Tu superagente avisa en Home aunque tengas apagados los avisos por apps de chat. Las demás casillas quedan igual;
+no cambia el chequeo separado de Gmail ni tus reglas de remitentes. Los avisos existentes de la campana siguen disponibles.
+
+Los avisos esperan a que termine tu horario silencioso y comience el horario de atención de la cuenta (respetando la excepción del contacto que puede escribir a cualquier hora). Se revisan en el próximo chequeo de fondo (aproximadamente un minuto).
+Silenciar la cuenta también silencia sus avisos en Home. Si desactivás la opción o la cuenta, bloqueás al remitente o
+silenciás un contacto ya revisado antes de procesar el aviso, ese aviso pendiente se descarta. Los remitentes sin revisar
+siguen sin aprobarse. Los boletines, promociones, correo marcado como spam, bloqueado o sin verificar y el historial
+recuperado no generan avisos en Home. El modelo auxiliar debe marcar primero el correo nuevo como importante.
+
+Home recibe solo el nombre de la cuenta, el remitente, el asunto y un fragmento corto de texto, tratados como contenido
+externo. Este aviso no puede usar herramientas del agente, reenviar el correo ni responder al remitente. Las reglas de
+respuesta de contactos aprobados siguen vigentes en sus propios chats de Email. El fragmento y el aviso siguen visibles para vos, pero quedan fuera del historial y los resúmenes que reciben los modelos después: un turno posterior con herramientas no hereda el texto del remitente ni su resumen generado. Activar la opción no revisa correo anterior.
+
+Para clientes del protocolo, usá la operación `channels.set`, reservada al dueño, para poner `channel.email.home_notices`
+en `true`, conservando los campos `email` existentes de la cuenta. Ponelo en `false` para detener los avisos en Home.
+Esta opción no habilita los avisos globales por Telegram o WhatsApp.
+
 ## Recuperá correo anterior
 
 IMAP permite leer mensajes que siguen en el buzón elegido, pero APX arranca desde el final al conectarse por primera

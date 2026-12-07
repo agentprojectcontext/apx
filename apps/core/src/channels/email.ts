@@ -7,6 +7,7 @@ import path from "node:path";
 import type { ChannelEmail, MailMark } from "@apx/protocol";
 import type { Inbound } from "../domain/channels.ts";
 import { type EmailSignature, renderEmailDraft, withEmailSignature } from "../domain/email-signature.ts";
+import { onMailList as onList } from "../domain/mail-preview.ts";
 import { errorMessage } from "../errors.ts";
 import { readMailHistory } from "./email-history.ts";
 import { Imap, ImapRefused } from "./email-imap.ts";
@@ -97,15 +98,6 @@ export function verifiedSender(h: ReturnType<typeof parseMail>["headers"], from:
       if (m[1] === "dkim") return aligned(/header\.(?:d|i)=(?:[^@\s]*@)?([a-z0-9.-]+)/.exec(r)?.[1]);
       return aligned(/smtp\.mailfrom=(?:[^@\s]*@)?([a-z0-9.-]+)/.exec(r)?.[1]);
     });
-}
-
-/** Whether `address` is on a list of exact addresses and "@domain" entries. */
-function onList(list: readonly string[], address: string): boolean {
-  const a = address.toLowerCase();
-  return list.some((x) => {
-    const e = x.trim().toLowerCase();
-    return e.startsWith("@") ? a.endsWith(e) : e === a;
-  });
 }
 
 const reSubject = (s: string) => (/^\s*re\s*:/i.test(s) ? s : `Re: ${s || "(no subject)"}`.slice(0, 250));

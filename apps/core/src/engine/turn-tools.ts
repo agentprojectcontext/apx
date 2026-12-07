@@ -222,6 +222,7 @@ export async function turnTools(deps: TurnDeps, turn: Turn, run: RunRecord) {
       ((callers.length < MAX_DEPTH && !turn.worker) || !SESSION_TOOLS.has(t.name)) &&
       (!only || only.has(t.name) || (t.name === TOOL_SEARCH && only.has(TOOL_RUN))),
   );
+  if (o.kind === "mail" && o.source === "email") return { policy, tools: [], mcpLate: async () => [] };
   if (consult) return { policy, tools: consultTools(deps.store, turn.thread.id, kept), mcpLate };
   const tools = kept;
   // A connected app's tools, APX's rarely used ones and those outside the agent's focus are found and run through the
