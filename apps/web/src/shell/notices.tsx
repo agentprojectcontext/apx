@@ -46,6 +46,8 @@ export type Notice = {
   keep?: boolean;
   /** Says something wrong happened (read out as an alert). */
   alert?: boolean;
+  /** About APX itself being out of date: always in the strip over the page, never a card at the sidebar's foot. */
+  strip?: boolean;
   onClose: () => void;
 };
 
@@ -105,6 +107,7 @@ export function useNotices(): Notice[] {
   if (coreBehind && !closed.core)
     notices.push({
       id: "core-behind",
+      strip: true,
       tone: "warning",
       icon: (size) => <Icons.TriangleAlert size={size} />,
       title: t("update.coreBehindTitle"),
@@ -117,6 +120,7 @@ export function useNotices(): Notice[] {
   if (panelStale && !closed.panel)
     notices.push({
       id: "panel",
+      strip: true,
       tone: "brand",
       icon: (size) => <Icons.RefreshCw size={size} />,
       title: t("update.cardPanel"),
@@ -129,6 +133,7 @@ export function useNotices(): Notice[] {
   if (update && !update.version)
     notices.push({
       id: "update",
+      strip: true,
       tone: "brand",
       icon: (size) => <Icons.ArrowDown size={size} />,
       title: t("update.cardBehind"),
@@ -144,6 +149,7 @@ export function useNotices(): Notice[] {
     const ready = update.target === "app" && app?.ready === version;
     notices.push({
       id: "update",
+      strip: true,
       tone: "brand",
       icon: (size) => <Icons.ArrowDown size={size} />,
       title: t(

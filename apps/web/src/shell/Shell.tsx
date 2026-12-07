@@ -85,7 +85,8 @@ export function Shell() {
   const live = useAnyLive();
   const panelWide = useNav((s) => s.panelWide);
   const layout = computeLayout(width, panelOpen, chat && threadId != null, transcript, { ...own, panelWide });
-  // Compact sidebar: the notices are a deck of cards at its foot. Full: a strip over the page.
+  // Compact sidebar: the notices are a deck of cards at its foot. Full: a strip over the page. APX's own updates are
+  // always in the strip.
   const sidebarCompact = useSidebarCompact();
   const separateModelCards = layout.rail && (layout.compact || layout.listW === 0);
   useShortcuts();
@@ -110,11 +111,9 @@ export function Shell() {
               <CornerCards modelsOnly />
             </Suspense>
           )}
-          {!sidebarCompact && (
-            <Suspense fallback={null}>
-              <NoticeStrip />
-            </Suspense>
-          )}
+          <Suspense fallback={null}>
+            <NoticeStrip updatesOnly={sidebarCompact} />
+          </Suspense>
           <div className="shell__view">
             <ShellLayout.Provider value={layout}>
               <Suspense fallback={null}>

@@ -12,7 +12,9 @@ import { type Notice, useNotices } from "./notices.tsx";
 export function CornerCards({ floating = false, modelsOnly = false }: { floating?: boolean; modelsOnly?: boolean }) {
   const t = useT();
   const all = useNotices();
-  const notices = modelsOnly ? all.filter((notice) => notice.id.startsWith("model:")) : all;
+  // APX's own updates always go in the strip over the page.
+  const cards = all.filter((notice) => !notice.strip);
+  const notices = modelsOnly ? cards.filter((notice) => notice.id.startsWith("model:")) : cards;
   const front = notices[0];
   if (!front) return null;
   const behind = Math.min(notices.length - 1, 2);

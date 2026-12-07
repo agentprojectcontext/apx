@@ -40,6 +40,20 @@ test("a newer APX: its changes, and Update now", async ({ page }) => {
   await expect(dialog.getByText("Listo. Reiniciá APX para usar la versión nueva.")).toBeVisible();
 });
 
+test("APX's own updates stay in the strip over the page, even with the compact sidebar", async ({ page }) => {
+  await answer(page, "system.updates", (r) => ({ ...r, source: "git", behind: 3, changes: ["feat: a"] }));
+  await answer(page, "system.health", (r) => ({ ...r, panel: "index-NEWER000.js" }));
+  // A window this short always has the compact sidebar, whose other notices are cards at its foot.
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await open(page);
+  const strip = page.locator(".noticestrip");
+  await expect(page.locator('.noticestrip[data-card="panel"]')).toBeVisible();
+  await expect(page.locator('.corner [data-card="update"], .corner [data-card="panel"]')).toHaveCount(0);
+  // The next update notice is a step away in the same strip.
+  await strip.getByRole("button", { name: "Descartar" }).click();
+  await expect(page.locator('.noticestrip[data-card="update"]')).toBeVisible();
+});
+
 test("a newer panel on disk asks to reload", async ({ page }) => {
   await answer(page, "system.health", (r) => ({ ...r, panel: "index-NEWER000.js" }));
   await open(page);

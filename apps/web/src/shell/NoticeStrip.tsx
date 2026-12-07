@@ -5,13 +5,13 @@ import { useT } from "../i18n/index.ts";
 import { useNotices } from "./notices.tsx";
 
 /**
- * The notices with the full sidebar: one at a time in a strip over the page (never over the sidebar), tinted by its
- * tone, its action at the right, and ‹ 1 of N › to step through the rest.
+ * The notices with the full sidebar, and APX's own updates whatever the sidebar: one at a time in a strip over the page
+ * (never over the sidebar), tinted by its tone, its action at the right, and ‹ 1 of N › to step through the rest.
  */
-export function NoticeStrip() {
+export function NoticeStrip({ updatesOnly = false }: { updatesOnly?: boolean }) {
   const t = useT();
   const all = useNotices();
-  const notices = all.filter((notice) => !notice.id.startsWith("model:"));
+  const notices = all.filter((notice) => (updatesOnly ? notice.strip : !notice.id.startsWith("model:")));
   const [at, setAt] = useState(0);
   const n = notices.length;
   if (!n) return null;
