@@ -45,7 +45,13 @@ for (const language of ["en", "es"] as const) {
         await page.goto(env.core.url);
         await openSettings();
         const row = page.locator(".res__row").filter({ hasText: "Legacy speech" });
-        await expect(row.getByRole("status")).toContainText(retired);
+        const notice = row.locator(".svc__notice");
+        const readableNotice = async () => {
+          expect((await notice.boundingBox())?.width).toBeGreaterThan(200);
+          expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        };
+        await expect(notice).toContainText(retired);
+        await readableNotice();
         await row.scrollIntoViewIfNeeded();
         await page.screenshot({ path: info.outputPath("retiring.png") });
         await row.getByRole("button", { name: en ? "Edit" : "Editar", exact: true }).click();
@@ -59,7 +65,9 @@ for (const language of ["en", "es"] as const) {
         now = Date.parse("2027-01-06T00:00:00Z");
         await page.reload();
         await openSettings();
-        await expect(row.getByRole("status")).toContainText(unavailable);
+        await expect(notice).toContainText(unavailable);
+        await expect(row.getByRole("status")).toHaveCount(1);
+        await readableNotice();
         await row.scrollIntoViewIfNeeded();
         await page.screenshot({ path: info.outputPath("unavailable.png") });
         expect(env.core.store.settings.read("services")).toEqual(saved);

@@ -237,7 +237,7 @@ export function ServiceDialog(props: {
     >
       <div className="pform">
         {support && (
-          <p className="pform__hint" role="status">
+          <p className="svc__notice" role="status">
             {t(`svc.speech.${support}`)}
           </p>
         )}

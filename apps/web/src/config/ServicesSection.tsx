@@ -130,7 +130,7 @@ export function ServicesSection({
           {services?.map((s, i) => (
             <li
               key={s.id}
-              className={`res__row${s.enabled && !signedOut(s) ? "" : " is-off"}${ours && s.dialect === "apx-voice" ? " voicerow" : ""}`}
+              className={`res__row${s.enabled && !signedOut(s) ? "" : " is-off"}${ours && s.dialect === "apx-voice" ? " voicerow" : ""}${s.speech_support ? " svc__lifecycle" : ""}`}
             >
               <Order
                 up={i > 0 ? () => move(i, -1) : undefined}
@@ -224,17 +224,14 @@ function ServiceRow(props: {
         <div className="res__desc res__mono">
           {codex ? t("svc.codexWhere") : `${s.base_url}${s.model ? ` · ${s.model}` : ""}`}
         </div>
-        {s.speech_support ? (
-          <div className="res__desc svc__why" role="status">
-            {t(`svc.speech.${s.speech_support}`)}
-          </div>
-        ) : out ? (
+        {out ? (
           <div className="res__desc svc__why" role="status">
             {t("svc.codexSignIn")}
           </div>
         ) : (
           s.status === "unreachable" &&
           why &&
+          why.speech_support !== "unavailable" &&
           !why.ok && (
             <div className="res__desc svc__why" role="status">
               {checkText(t, why)}
@@ -269,6 +266,11 @@ function ServiceRow(props: {
             onClick={props.onRemove}
           />
         </>
+      )}
+      {s.speech_support && (
+        <p className="svc__notice" role="status">
+          {t(`svc.speech.${s.speech_support}`)}
+        </p>
       )}
     </>
   );

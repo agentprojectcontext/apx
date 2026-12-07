@@ -698,6 +698,21 @@
   display: flex;
   flex-direction: column;
 }
+.res__row.svc__lifecycle {
+  flex-wrap: wrap;
+}
+.svc__notice {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--apx-text-sm);
+  line-height: 1.5;
+  color: var(--apx-fg-muted);
+}
+@media (max-width: 640px) {
+  .svc__lifecycle > .res__main {
+    flex-basis: calc(100% - 42px);
+  }
+}
 .svc__dialect {
   margin-left: 6px;
   font-family: var(--apx-font-mono);
