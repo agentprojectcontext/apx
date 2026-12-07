@@ -214,7 +214,8 @@ function ServiceRow(props: {
   const { s, why } = props;
   const codex = s.dialect === "codex-images";
   const out = signedOut(s);
-  const status = out ? "signedOut" : s.enabled ? s.status : "unknown";
+  const unavailable = s.speech_support === "unavailable";
+  const status = unavailable ? "unavailable" : out ? "signedOut" : s.enabled ? s.status : "unknown";
   return (
     <>
       <div className="res__main">
@@ -253,7 +254,7 @@ function ServiceRow(props: {
         size="sm"
         label={t("svc.check")}
         icon={<Icons.RefreshCw size={14} />}
-        disabled={!s.enabled && !codex}
+        disabled={unavailable || (!s.enabled && !codex)}
         onClick={props.onCheck}
       />
       {!codex && (

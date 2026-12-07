@@ -1745,6 +1745,7 @@ export const en = {
   "svc.add": "Add",
   "svc.status.reachable": "Answers",
   "svc.status.unreachable": "Not reachable",
+  "svc.status.unavailable": "Unavailable",
   "svc.status.unknown": "Off",
   "svc.status.signedOut": "Signed out",
   "svc.check": "Test connection",

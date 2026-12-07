@@ -66,6 +66,10 @@ for (const language of ["en", "es"] as const) {
         await page.reload();
         await openSettings();
         await expect(notice).toContainText(unavailable);
+        await expect(row.getByText(en ? "Unavailable" : "No disponible", { exact: true })).toBeVisible();
+        await expect(
+          row.getByRole("button", { name: en ? "Test connection" : "Probar conexión", exact: true }),
+        ).toBeDisabled();
         await expect(row.getByRole("status")).toHaveCount(1);
         await readableNotice();
         await row.scrollIntoViewIfNeeded();

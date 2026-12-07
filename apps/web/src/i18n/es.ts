@@ -1730,6 +1730,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "svc.add": "Agregar",
   "svc.status.reachable": "Responde",
   "svc.status.unreachable": "No responde",
+  "svc.status.unavailable": "No disponible",
   "svc.status.unknown": "Apagado",
   "svc.status.signedOut": "Sin sesión",
   "svc.check": "Probar conexión",
