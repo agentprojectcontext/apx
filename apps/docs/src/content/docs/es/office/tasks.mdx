@@ -66,6 +66,18 @@ estado de al lado muestra un solo grupo (por ejemplo solo **En curso**), con tod
   nombra). Se le pide la revisión enseguida: si pide cambios, vuelve al que la hizo; si aprueba, pasa a la tuya.
 - **Cerradas hace poco**: hechas o descartadas, las más nuevas primero.
 
+### Cuando el trabajo no puede seguir
+
+Si falla un turno de la tarea asignada, aparece un aviso en la bandeja de atención con el motivo y un enlace al chat de
+trabajo. También se avisa si falla o se interrumpe un comando en segundo plano, aunque el modelo del agente todavía no
+pueda responder o siga corriendo otro comando. Los siguientes fallos actualizan el aviso pendiente de esa tarea en vez
+de agregar uno por resultado. Abrir el chat de trabajo marca el aviso como leído; cerrar la tarea lo despeja.
+
+El aviso informa qué se frenó: no cierra la tarea, no la pasa a **Esperando por vos**, no aprueba una acción ni vuelve a
+ejecutar el comando fallido. Un límite del proveedor de modelos puede seguir retomándose con la recuperación existente.
+Si la tarea espera tu respuesta, conserva esa espera. La columna indica la etapa del trabajo, no demuestra que el agente
+esté ejecutando algo en ese momento.
+
 ### Responder una consulta de una tarea
 
 Una tarjeta de pregunta o acción que necesita tu respuesta, abierta en el chat de tarea del agente asignado, pone
