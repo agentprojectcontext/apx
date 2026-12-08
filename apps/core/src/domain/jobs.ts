@@ -6,7 +6,23 @@ import type { Bus } from "../bus.ts";
 import type { JobsTable } from "../db/schema.ts";
 import { newId, now, opt, qb, type Sql } from "./sql.ts";
 
-export type JobRecord = Job & { pid?: number; run_id?: string; proc_start?: string };
+export type JobTaskBinding = {
+  task: string;
+  boundary: string;
+  chain: Array<{
+    thread: string;
+    agent?: string | undefined;
+    project?: string | undefined;
+    request?: string | undefined;
+  }>;
+};
+export type JobRecord = Job & {
+  pid?: number;
+  run_id?: string;
+  proc_start?: string;
+  task_binding?: JobTaskBinding;
+  result_kept?: true;
+};
 
 const toJob = (r: Selectable<JobsTable>): JobRecord => ({
   id: r.id,
@@ -18,6 +34,8 @@ const toJob = (r: Selectable<JobsTable>): JobRecord => ({
   ...opt("run_id", r.run_id),
   trigger: "system",
   tool_calls: 0,
+  ...(r.task_binding ? { task_binding: JSON.parse(r.task_binding) as JobTaskBinding } : {}),
+  ...(r.result_kept ? { result_kept: true as const } : {}),
   cwd: r.cwd,
   ...(r.pid == null ? {} : { pid: Number(r.pid) }),
   ...opt("proc_start", r.proc_start),
@@ -28,7 +46,8 @@ const toJob = (r: Selectable<JobsTable>): JobRecord => ({
   ...opt("start_error", r.start_error),
 });
 
-export const publicJob = ({ pid: _p, proc_start: _s, ...rest }: JobRecord): Job => rest;
+export const publicJob = ({ pid: _p, proc_start: _s, task_binding: _b, result_kept: _k, ...rest }: JobRecord): Job =>
+  rest;
 
 export function jobsRepo({ one, all, run }: Sql, bus: Bus) {
   const emit = (j: JobRecord) => bus.emit({ type: "job.updated", job: publicJob(j) });
@@ -40,6 +59,7 @@ export function jobsRepo({ one, all, run }: Sql, bus: Bus) {
       title: string;
       cwd: string;
       background: boolean;
+      task_binding?: JobTaskBinding | undefined;
     }): JobRecord {
       const id = newId("job");
       run(
@@ -54,6 +74,7 @@ export function jobsRepo({ one, all, run }: Sql, bus: Bus) {
           state: "working",
           background: j.background ? 1 : 0,
           started_at: now(),
+          task_binding: j.task_binding ? JSON.stringify(j.task_binding) : null,
         }),
       );
       const job = repo.get(id) as JobRecord;
@@ -63,6 +84,11 @@ export function jobsRepo({ one, all, run }: Sql, bus: Bus) {
     get(id: string): JobRecord | undefined {
       const r = one(qb.selectFrom("jobs").selectAll().where("id", "=", id));
       return r ? toJob(r) : undefined;
+    },
+    keepResult(id: string): boolean {
+      return Boolean(
+        run(qb.updateTable("jobs").set({ result_kept: 1 }).where("id", "=", id).where("result_kept", "=", 0)),
+      );
     },
     setPid(id: string, pid: number): void {
       run(qb.updateTable("jobs").set({ pid }).where("id", "=", id));

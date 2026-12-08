@@ -31,7 +31,7 @@ function taskOf(store: Store, input: WorkRef): Task | undefined {
   return task;
 }
 
-function boundary(store: Store, task: Task): string {
+export function taskExecutionBoundary(store: Store, task: Task): string {
   const events = store.tasks.events(task.id);
   const assignment = events.findLast((event) => typeof event.data.assignment_id === "string");
   const cycle = events.filter((event) => typeof event.data.state === "string").length;
@@ -40,19 +40,19 @@ function boundary(store: Store, task: Task): string {
 
 export function taskInputBoundary(store: Store, work: WorkRef): string | undefined {
   const task = taskOf(store, work);
-  return task ? `${task.id}:${boundary(store, task)}` : undefined;
+  return task ? `${task.id}:${taskExecutionBoundary(store, task)}` : undefined;
 }
 
 export function taskInputIsCurrent(store: Store, input: InputRecord): boolean {
   const binding = store.threads.context(input.thread_id).task_inputs?.[input.id];
   if (!binding) return true;
   const task = taskOf(store, input);
-  return Boolean(task && task.id === binding.task && boundary(store, task) === binding.assignment);
+  return Boolean(task && task.id === binding.task && taskExecutionBoundary(store, task) === binding.assignment);
 }
 
 function waitOf(store: Store, task: Task): NonNullable<ThreadContext["task_input_wait"]> {
   const prior = store.threads.context(task.thread_id).task_input_wait;
-  const assignment = boundary(store, task);
+  const assignment = taskExecutionBoundary(store, task);
   return prior?.assignment === assignment && prior ? prior : { inputs: [], manual: task.awaits_owner, assignment };
 }
 
@@ -65,7 +65,7 @@ export function awaitTaskInput(store: Store, input: InputRecord): void {
   store.threads.mergeContext(task.thread_id, { task_input_wait: { ...prior, inputs } });
   const bindings = store.threads.context(input.thread_id).task_inputs ?? {};
   store.threads.mergeContext(input.thread_id, {
-    task_inputs: { ...bindings, [input.id]: { task: task.id, assignment: boundary(store, task) } },
+    task_inputs: { ...bindings, [input.id]: { task: task.id, assignment: taskExecutionBoundary(store, task) } },
   });
   if (!task.awaits_owner) store.tasks.change(task.id, { awaits_owner: true }, "system");
 }
@@ -81,7 +81,7 @@ export function settleTaskInput(store: Store, input: InputRecord): void {
   if (!prior?.inputs.includes(input.id)) return;
   const inputs = prior.inputs.filter((id) => id !== input.id);
   const eligible = taskOf(store, input);
-  const sameAssignment = prior.assignment === boundary(store, task);
+  const sameAssignment = prior.assignment === taskExecutionBoundary(store, task);
   const manual = prior.manual || !eligible || !sameAssignment || !current;
   store.threads.mergeContext(task.thread_id, { task_input_wait: { ...prior, inputs, manual } });
   if (eligible && !inputs.length && !manual && !prior.comment && task.awaits_owner)

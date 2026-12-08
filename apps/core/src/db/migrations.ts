@@ -1596,4 +1596,6 @@ export const MIGRATIONS: readonly string[] = [
   `CREATE INDEX jobs_thread ON jobs(thread_id, started_at);`,
   // A message's sends, newest first: each delivery asks which is its last. See HISTORY.md#store-read-audit
   `CREATE INDEX outbox_message ON outbox(message_id, created_at, id) WHERE message_id IS NOT NULL;`,
+  `ALTER TABLE jobs ADD COLUMN task_binding TEXT;
+   ALTER TABLE jobs ADD COLUMN result_kept INTEGER NOT NULL DEFAULT 0;`,
 ];

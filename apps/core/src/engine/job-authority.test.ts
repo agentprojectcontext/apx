@@ -9,7 +9,17 @@ import { tempDir } from "../testkit/platform.ts";
 import { jobRunMayStart } from "./job-authority.ts";
 import { createJobs } from "./jobs.ts";
 
-for (const scenario of ["ready", "owner", "approval", "closed", "reassigned", "review", "proposed"] as const) {
+for (const scenario of [
+  "ready",
+  "owner",
+  "approval",
+  "closed",
+  "reassigned",
+  "review",
+  "proposed",
+  "reopened",
+  "roundtrip",
+] as const) {
   test(`a background result respects ${scenario} at both wake and execution`, async () => {
     await using home = tempDir("apx-job-authority-");
     const db = openDb(home.path);
@@ -65,6 +75,14 @@ for (const scenario of ["ready", "owner", "approval", "closed", "reassigned", "r
           text: "validation output",
         },
       });
+      if (scenario === "reopened") {
+        store.tasks.change(task.id, { state: "done" }, "owner");
+        store.tasks.change(task.id, { state: "open" }, "owner");
+      }
+      if (scenario === "roundtrip") {
+        store.tasks.change(task.id, { assignee: "other" }, "owner");
+        store.tasks.change(task.id, { assignee: "worker" }, "owner");
+      }
       if (scenario === "owner") store.tasks.change(task.id, { awaits_owner: true }, "owner");
       if (scenario === "closed") store.tasks.change(task.id, { state: "done" }, "owner");
       if (scenario === "reassigned") store.tasks.change(task.id, { assignee: "other" }, "owner");

@@ -79,6 +79,12 @@ is in review, is only proposed, is closed or has a different assignee. The resul
 turn; an already queued result checks those conditions again before starting. The task's column records its workflow
 stage, not proof that its agent is currently running.
 
+Results from helpers follow the same task waits. A result from an earlier assignment, a closed-and-reopened task or a
+superseded helper request cannot start work under the new assignment. Results are checked again when the agent is
+about to read them, including work limits reached while they waited. Saved results remain available without rerunning
+the command. Commands saved before these checks were introduced do not acquire new task authority automatically.
+Phone notifications use a short summary; detailed errors stay inside APX.
+
 ### Answering a task's question
 
 A blocking question or action card opened in the assigned agent's task chat puts the task in **Waiting for you**

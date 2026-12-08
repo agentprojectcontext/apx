@@ -81,6 +81,13 @@ El resultado queda guardado para un turno autorizado posterior; si ya estaba en 
 condiciones antes de iniciarlo. La columna indica la etapa del trabajo, no demuestra que el agente esté ejecutando algo
 en ese momento.
 
+Los resultados de los ayudantes respetan las mismas esperas de la tarea. Un resultado de una asignación anterior, de
+una tarea cerrada y reabierta o de un pedido reemplazado a un ayudante no puede iniciar trabajo bajo la nueva
+asignación. Se vuelve a comprobar cuando el agente está por leerlo, incluidos los límites alcanzados durante la
+espera. Los resultados guardados siguen disponibles sin repetir el comando. Los comandos guardados antes de estas
+comprobaciones no adquieren autoridad nueva sobre la tarea automáticamente. Las notificaciones del teléfono muestran
+un resumen breve; los errores detallados quedan dentro de APX.
+
 ### Responder una consulta de una tarea
 
 Una tarjeta de pregunta o acción que necesita tu respuesta, abierta en el chat de tarea del agente asignado, pone

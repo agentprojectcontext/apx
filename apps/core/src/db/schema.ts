@@ -412,6 +412,8 @@ export interface JobsTable {
   ended_at: string | null;
   proc_start: string | null;
   start_error: string | null;
+  task_binding: string | null;
+  result_kept: Generated<number>;
 }
 
 export interface MediaTable {

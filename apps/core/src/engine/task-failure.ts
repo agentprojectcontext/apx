@@ -1,29 +1,27 @@
-import { noticeText } from "@apx/protocol";
+import { currentJobTask, currentTaskRun } from "../domain/job-task.ts";
 import type { JobRecord } from "../domain/jobs.ts";
 import type { RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
-import { previewOf } from "../domain/threads.ts";
 import { audienceOf } from "./audience.ts";
 
-/** A failed task turn is told even when another result is pending or a provider's global notice was already sent. */
+/** Detailed errors stay in the turn: notification bodies can also leave the device through push. */
 export function noticeTaskFailure(store: Store, run: RunRecord): boolean {
   if (run.state !== "failed") return false;
-  const thread = store.threads.get(run.thread_id);
-  const task = thread?.task_id ? store.tasks.get(thread.task_id) : undefined;
-  if (!thread || !task || task.state !== "open" || task.assignee !== run.agent_id) return false;
-  if (audienceOf(store, thread).kind !== "owner") return false;
-  const notice = run.message_id
-    ? store.messages.get(run.message_id)?.parts.findLast((p) => p.type === "notice" && p.level === "error")
-    : undefined;
-  const lang = store.settings.get("owner_language") === "en" ? "en" : "es";
+  const scope = currentTaskRun(store, run);
+  const thread = scope?.chain.at(-1);
+  if (!scope || !thread || audienceOf(store, thread).kind !== "owner") return false;
+  const en = store.settings.get("owner_language") === "en";
+  store.notifications.resolve("run", run.thread_id);
   store.notifications.resolve("run", thread.id);
   store.notifications.add({
     kind: "run",
     level: "error",
-    title: task.title,
-    body: previewOf(notice?.type === "notice" ? noticeText(notice, lang) : (run.error ?? "")),
+    title: scope.task.title,
+    body: en
+      ? "Work stopped before the task could be finished. Open the task to see what happened."
+      : "El trabajo se detuvo antes de terminar la tarea. Abrí la tarea para ver qué pasó.",
     thread_id: thread.id,
-    ref: `work:${task.id}`,
+    ref: `work:${scope.task.id}`,
   });
   return true;
 }
@@ -31,10 +29,9 @@ export function noticeTaskFailure(store: Store, run: RunRecord): boolean {
 /** The command's failure must not depend on the model being available to read its result. */
 export function noticeTaskJobFailure(store: Store, job: JobRecord): void {
   if (!job.background || (job.state !== "failed" && job.state !== "canceled")) return;
-  const thread = store.threads.get(job.thread_id);
-  const task = thread?.task_id ? store.tasks.get(thread.task_id) : undefined;
-  if (!thread || !task || task.state !== "open" || task.assignee !== job.agent_id) return;
-  if (audienceOf(store, thread).kind !== "owner") return;
+  const scope = currentJobTask(store, job);
+  const thread = scope?.chain.at(-1);
+  if (!scope || !thread || audienceOf(store, thread).kind !== "owner") return;
   const en = store.settings.get("owner_language") === "en";
   const body =
     job.state === "canceled"
@@ -44,13 +41,14 @@ export function noticeTaskJobFailure(store: Store, job: JobRecord): void {
       : en
         ? "Background work failed. Open the task to see what happened."
         : "Falló el trabajo en segundo plano. Abrí la tarea para ver qué pasó.";
+  store.notifications.resolve("run", job.thread_id);
   store.notifications.resolve("run", thread.id);
   store.notifications.add({
     kind: "run",
     level: "error",
-    title: task.title,
+    title: scope.task.title,
     body,
     thread_id: thread.id,
-    ref: `work:${task.id}`,
+    ref: `work:${scope.task.id}`,
   });
 }
