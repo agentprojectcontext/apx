@@ -74,7 +74,10 @@ Opening the work chat marks that notice read; closing the task clears it.
 
 This reports what stopped; it does not close the task, move it to **Waiting for you**, approve an action or retry the
 failed command. A model-provider limit can still resume through the existing limit recovery. A task waiting on your
-answer keeps that wait. The task's column records its workflow stage, not proof that its agent is currently running.
+answer keeps that wait. A command result does not restart work while an approval is pending, the task waits for you,
+is in review, is only proposed, is closed or has a different assignee. The result stays saved for a later authorized
+turn; an already queued result checks those conditions again before starting. The task's column records its workflow
+stage, not proof that its agent is currently running.
 
 ### Answering a task's question
 

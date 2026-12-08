@@ -11,6 +11,7 @@ import { keepWhilePaused } from "./breaker.ts";
 import { frameInput } from "./context.ts";
 import type { Admit, AdmitFn } from "./engine.ts";
 import { laterReplyTo } from "./home-channel.ts";
+import { jobMayContinue, keepJobResult } from "./job-authority.ts";
 import { recordVerification, verificationCommand } from "./progress.ts";
 
 /** Set on an agent's commands, so the apx CLI knows an agent runs it, not the owner. */
@@ -77,6 +78,10 @@ export function createJobs(deps: {
         ? laterReplyTo(store, job.thread_id, store.runs.get(job.run_id)?.input?.reply_to)
         : undefined,
     };
+    if (!jobMayContinue(store, job)) {
+      keepJobResult(store, job, wake.text);
+      return;
+    }
     const kept = keepWhilePaused(store, {
       thread_id: job.thread_id,
       agent_id: job.agent_id,

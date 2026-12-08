@@ -75,8 +75,11 @@ de agregar uno por resultado. Abrir el chat de trabajo marca el aviso como leíd
 
 El aviso informa qué se frenó: no cierra la tarea, no la pasa a **Esperando por vos**, no aprueba una acción ni vuelve a
 ejecutar el comando fallido. Un límite del proveedor de modelos puede seguir retomándose con la recuperación existente.
-Si la tarea espera tu respuesta, conserva esa espera. La columna indica la etapa del trabajo, no demuestra que el agente
-esté ejecutando algo en ese momento.
+Si la tarea espera tu respuesta, conserva esa espera. Un resultado de comando no reinicia el trabajo si hay una
+aprobación pendiente, la tarea te espera, está en revisión, es solo una propuesta, está cerrada o cambió de responsable.
+El resultado queda guardado para un turno autorizado posterior; si ya estaba en cola, se vuelven a comprobar esas
+condiciones antes de iniciarlo. La columna indica la etapa del trabajo, no demuestra que el agente esté ejecutando algo
+en ese momento.
 
 ### Responder una consulta de una tarea
 

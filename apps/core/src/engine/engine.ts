@@ -22,6 +22,7 @@ import type { Display } from "./display.ts";
 import { createFanout, deliverResults } from "./fanout.ts";
 import type { Hooks } from "./hooks.ts";
 import { createInputs, type InputWaits } from "./inputs.ts";
+import { jobRunMayStart } from "./job-authority.ts";
 import { createJobs } from "./jobs.ts";
 import { bootEngine, closeGhostRuns, failCrashedRun } from "./lifecycle.ts";
 import { A2A_CAP_MS, FANOUT_HOLD_MS } from "./limits.ts";
@@ -434,6 +435,15 @@ export function createEngine(deps: {
   }
 
   async function execute(run: RunRecord): Promise<void> {
+    if (!jobRunMayStart(store, run)) {
+      store.threads.patch(run.thread_id, { state: "idle" });
+      const done = store.runs.setState(run, "canceled", "The command result was saved without resuming work", {
+        reason: "canceled",
+      });
+      ended(done);
+      deps.afterRun?.(done);
+      return;
+    }
     if (!continuationCanStart(store, run, deps.officeClock?.() ?? new Date())) {
       const done = store.runs.setState(run, "failed", "The follow-up expired or its access changed before execution");
       ended(done);
