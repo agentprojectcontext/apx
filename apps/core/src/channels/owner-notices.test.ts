@@ -3,7 +3,9 @@ import { type TestContext, test } from "node:test";
 import { callTool, say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import { waitFor } from "../testkit/platform.ts";
 import { fakeTelegram } from "./fake-telegram.test-support.ts";
+import { createOwnerNotices } from "./owner-notices.ts";
 import { telegramAdapter } from "./telegram.ts";
+import type { ChannelConfig } from "./types.ts";
 
 const TOKEN = "123456:TEST-owner-notices";
 const OWNER = { id: 1001, name: "Owner" };
@@ -213,4 +215,98 @@ test("Home's remembered channel address does not copy a mirrored notice back int
       ?.messages.map((m) => String(m.content))
       .join("\n") ?? "";
   assert.equal(context.split(text).length - 1, 1);
+});
+
+/**
+ * A card as a channel shows it, the way the channel manager sends it (`shownOn(channel, cardFor(part))`): on a Telegram
+ * account ("tg", where the owner acts) or an ntfy one ("nt", where anyone can claim to be them).
+ */
+async function cardsFor(t: TestContext) {
+  const env = await startCore({ llm: scriptedLlm(() => say("Ready.")) });
+  t.after(async () => {
+    await env.core.close();
+    await env.cleanup();
+  });
+  const { store } = env.core;
+  store.settings.set("owner_language", "es");
+  const configs = [
+    { id: "tg", type: "telegram", agent_id: "superagent" },
+    { id: "nt", type: "ntfy", agent_id: "superagent" },
+  ] as ChannelConfig[];
+  const notices = createOwnerNotices({
+    store,
+    live: () => [],
+    configs: () => configs,
+    delivery: () => {
+      throw new Error("not sent in these tests");
+    },
+    attention: () => {},
+  });
+  let serial = 0;
+  const card = (agent: string, o: { kind?: "question" | "confirm"; app_only?: boolean } = {}) => {
+    const thread = store.threads.create({ kind: "loose", title: "Work", agent_ids: [agent] });
+    const run = store.runs.create({
+      thread_id: thread.id,
+      agent_id: agent,
+      trigger: "user",
+      input: { origin: { kind: "user" }, text: "go" },
+      deadline_at: new Date(Date.now() + 60_000).toISOString(),
+    });
+    const kind = o.kind ?? "question";
+    const input = store.inputs.create({
+      run_id: run.id,
+      thread_id: thread.id,
+      agent_id: agent,
+      call_id: `c${++serial}`,
+      kind,
+      prompt: kind === "confirm" ? "Change your default model?" : "Which venue do you prefer?",
+      ...(kind === "question" ? { options: ["Hotel", "Office"] } : {}),
+      waitMs: 60_000,
+      app_only: o.app_only,
+    });
+    return {
+      type: "input" as const,
+      input_id: input.id,
+      kind,
+      state: "pending" as const,
+      prompt: input.prompt,
+      ...(input.options ? { options: input.options } : {}),
+    };
+  };
+  const on = (channel: string, part: ReturnType<typeof card>) => notices.shownOn(channel, notices.cardFor(part));
+  return { on, card, inApp: /Esto se responde en la app de APX/ };
+}
+
+test("a teammate's question on Telegram comes whole: who asks, the question and its options (DECISIONS.md#d-308)", async (t) => {
+  const { on, card } = await cardsFor(t);
+  const shown = on("tg", card("vera"));
+  assert.match(shown.text, /^Vera pregunta:\nWhich venue do you prefer\?/);
+  assert.deepEqual(
+    shown.buttons?.map((b) => b.label),
+    ["Hotel", "Office", "Omitir"],
+  );
+  assert.ok(shown.input_id, "the card keeps its id: shownOn, follow-ups and settling need it");
+});
+
+test("a teammate's question on a channel where the owner cannot be vouched for has no buttons and points to the app (DECISIONS.md#d-144)", async (t) => {
+  const { on, card, inApp } = await cardsFor(t);
+  const shown = on("nt", card("vera"));
+  assert.match(shown.text, /^Vera pregunta:/);
+  assert.equal(shown.buttons, undefined, "no buttons where a press is no proof of the owner");
+  assert.match(shown.text, inApp);
+});
+
+test("a teammate's card only the app answers has no buttons even on Telegram (DECISIONS.md#d-144)", async (t) => {
+  const { on, card, inApp } = await cardsFor(t);
+  const shown = on("tg", card("vera", { kind: "confirm", app_only: true }));
+  assert.match(shown.text, /^Vera pide permiso:/);
+  assert.equal(shown.buttons, undefined, "a settings card is approved only in the app");
+  assert.match(shown.text, inApp);
+});
+
+test("the super-agent's own card has no header and keeps its buttons on Telegram", async (t) => {
+  const { on, card } = await cardsFor(t);
+  const shown = on("tg", card("superagent"));
+  assert.match(shown.text, /^Which venue do you prefer\?/);
+  assert.equal(shown.buttons?.length, 3);
 });

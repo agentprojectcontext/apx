@@ -26,6 +26,9 @@ const llm = scriptedLlm((req, { said, afterTool }) => {
   if (said.includes("slow job") && !afterTool) return callTool("s1", "slowpoke", {});
   if (afterTool) return say(`Done: ${String(req.messages.at(-1)?.content).slice(0, 80)}`);
   if (said.includes("launch the probe")) return callTool("p1", "probe", {});
+  if (said.includes("ask me the venue"))
+    return callTool("v1", "ask_owner", { question: "Which venue for the offsite?", options: ["Hotel", "Office"] });
+  if (said.includes("ask me to sign in")) return callTool("si1", "sign_in_ask", {});
   if (said.includes("ping me on telegram"))
     return callTool("me1", "message_contact", { to: "me", text: "Ping from the agent.", channel: "tg" });
   if (said.includes("pick the days"))
@@ -49,6 +52,20 @@ const probe = defineTool({
   deadlineMs: 60_000,
   title: () => "Probe",
   run: async () => "probed",
+});
+
+/** A question only the app answers, like a sign-in card (DECISIONS.md#d-144). */
+const signInAsk = defineTool({
+  name: "sign_in_ask",
+  description: "test tool that asks the owner something only the app answers",
+  args: z.object({}),
+  effect: "none",
+  deadlineMs: 60_000,
+  title: () => "Sign in",
+  run: async (_a, ctx) => {
+    const r = await ctx.askOwner("Sign in to the supplier portal", ["Done"], false, false, true);
+    return r.state;
+  },
 });
 
 /** A tool that holds its turn until the test lets it go (or the turn is stopped). */
@@ -88,7 +105,7 @@ before(async () => {
   tg = await fakeTelegram(TOKEN);
   env = await startCore({
     llm,
-    extraTools: [probe, slowpoke],
+    extraTools: [probe, slowpoke, signInAsk],
     channelAdapters: { telegram: (c, t) => telegramAdapter(c, t, tg.url), discord: () => refusing },
   });
   await env.client.call("channels.set", {
@@ -624,19 +641,24 @@ test("with the app only chosen, news stays in the app: no channel message, still
   }
 });
 
-test("a teammate's question reaches the owner's chat app as one line saying who waits, answered in the app", async () => {
+test("a teammate's card reaches the owner's chat app whole, saying who asks, and a press there answers it (DECISIONS.md#d-308)", async () => {
   await env.client.call("notices.set", { inputs_after_s: 1 });
   try {
     const before = tg.messagesTo(OWNER.id).length;
     const t = await env.client.call("threads.create", { kind: "loose", agent_id: "vera" });
     await env.client.call("threads.send", { thread: t.id, text: "launch the probe" });
-    await waitFor(() => tg.messagesTo(OWNER.id).length > before, "a line on Telegram");
-    const line = tg.messagesTo(OWNER.id).at(-1)?.body;
-    assert.match(String(line?.text), /^Vera te espera: /);
-    assert.match(String(line?.text), /Respondele en APX/);
-    assert.equal(line?.reply_markup, undefined, "no buttons: the card is answered in the app");
-    const pending = (await env.client.call("runs.pending", { thread: t.id })).inputs[0];
-    await env.client.call("runs.respond", { input: pending?.id ?? "", decision: "deny" });
+    await waitFor(() => tg.messagesTo(OWNER.id).length > before, "the card on Telegram");
+    const ask = tg.messagesTo(OWNER.id).at(-1);
+    assert.match(String(ask?.body.text), /^Vera pide permiso:\n/);
+    assert.doesNotMatch(String(ask?.body.text), /Respondele en APX/);
+    const markup = ask?.body.reply_markup as { inline_keyboard: Array<Array<{ callback_data: string }>> } | undefined;
+    assert.ok(markup, "the teammate's card keeps its buttons on Telegram");
+    const deny = markup.inline_keyboard.flat()[1]?.callback_data ?? "";
+    tg.press(OWNER, deny, ask?.message_id);
+    await waitFor(
+      async () => (await env.client.call("runs.pending", { thread: t.id })).inputs.length === 0,
+      "Vera's card answered from Telegram",
+    );
     await env.settle(t.id);
   } finally {
     await env.client.call("notices.set", { inputs_after_s: 120 });
@@ -764,5 +786,63 @@ test("with its own chat chosen, the owner's words on the channel are answered th
     assert.equal(own?.kind, "channel", "its own chat, not Home");
   } finally {
     await save("home");
+  }
+});
+
+test("a written reply on Telegram answers the teammate's question it follows (DECISIONS.md#d-308)", async () => {
+  await env.client.call("notices.set", { inputs_after_s: 1 });
+  try {
+    const before = tg.messagesTo(OWNER.id).length;
+    const t = await env.client.call("threads.create", { kind: "loose", agent_id: "vera" });
+    await env.client.call("threads.send", { thread: t.id, text: "ask me the venue" });
+    await waitFor(() => tg.messagesTo(OWNER.id).length > before, "the question on Telegram");
+    const ask = tg.messagesTo(OWNER.id).at(-1);
+    assert.match(String(ask?.body.text), /^Vera pregunta:\nWhich venue for the offsite\?/);
+    assert.ok(ask?.body.reply_markup, "its options come as buttons");
+    tg.message(OWNER, "Hotel");
+    await waitFor(
+      async () => (await env.client.call("runs.pending", { thread: t.id })).inputs.length === 0,
+      "Vera's question answered by the written reply",
+    );
+    await env.settle(t.id);
+  } finally {
+    await env.client.call("notices.set", { inputs_after_s: 120 });
+  }
+});
+
+test("words written after a card only the app answers stay on the channel: no answer, no turn (DECISIONS.md#d-308)", async () => {
+  await env.client.call("notices.set", { inputs_after_s: 1 });
+  try {
+    const before = tg.messagesTo(OWNER.id).length;
+    const t = await env.client.call("threads.create", { kind: "loose", agent_id: "vera" });
+    await env.client.call("threads.send", { thread: t.id, text: "ask me to sign in" });
+    await waitFor(() => tg.messagesTo(OWNER.id).length > before, "the sign-in card on Telegram");
+    const ask = tg.messagesTo(OWNER.id).at(-1);
+    assert.match(String(ask?.body.text), /^Vera pregunta:\nSign in to the supplier portal/);
+    assert.equal(ask?.body.reply_markup, undefined, "no buttons: the app answers it");
+    assert.match(String(ask?.body.text), /se responde en la app de APX/);
+    const shown = tg.messagesTo(OWNER.id).length;
+    const calls = llm.calls.length;
+    // What follows a sign-in card may be the password it asks for.
+    tg.message(OWNER, "hunter2-not-for-models");
+    await waitFor(
+      () =>
+        tg
+          .messagesTo(OWNER.id)
+          .slice(shown)
+          .some((m) => /se responde en la app de APX/.test(String(m.body.text))),
+      "told to answer in the app",
+    );
+    await new Promise((r) => setTimeout(r, 200));
+    assert.ok(
+      !llm.calls.slice(calls).some((c) => JSON.stringify(c.messages).includes("hunter2-not-for-models")),
+      "the words never reach a model",
+    );
+    const pending = (await env.client.call("runs.pending", { thread: t.id })).inputs;
+    assert.equal(pending.length, 1, "the sign-in card still waits for the app");
+    await env.client.call("runs.respond", { input: pending[0]?.id ?? "", text: "Done" });
+    await env.settle(t.id);
+  } finally {
+    await env.client.call("notices.set", { inputs_after_s: 120 });
   }
 });
