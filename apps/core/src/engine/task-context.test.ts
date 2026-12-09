@@ -1,6 +1,5 @@
-// Work on a task stays legible: asking the same agent again goes on in its one session, a helper delegated from a
-// task's chat knows the task and where to read its history, and the task's comments are what agents post on purpose
-// (a close's report, a question for the owner), not every answer of their chat.
+// Work stays in the responsible agent's session; helpers keep task context without owning the task.
+// Legacy comments remain readable without becoming a second conversation.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { waitFor } from "../testkit/platform.ts";

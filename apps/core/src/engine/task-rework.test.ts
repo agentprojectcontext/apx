@@ -98,7 +98,8 @@ test("a coordinator explicitly requests corrections from the same assignee and g
   assert.equal(run?.input?.origin.kind, "agent");
   assert.match(texts(worker.messages).join("\n"), /Corrections requested:\n\nIncrease the contrast/);
   const comments = await env.client.call("threads.get", { thread: task.thread_id });
-  assert.match(texts(comments.messages).join("\n"), /Increase the contrast/);
+  assert.equal(comments.messages.length, 0, "corrections stay in the primary session, not legacy comments");
+  assert.equal(detail.primary_session?.id, session.id);
 });
 
 test("plain reopening and ordinary updates never request work; unassigned tasks may still be reopened", async () => {
