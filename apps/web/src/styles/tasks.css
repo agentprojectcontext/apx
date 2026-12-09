@@ -765,8 +765,12 @@ body.is-dragging {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.taskdetail__said footer {
-  margin-top: 2px;
+.taskdetail__said header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 2px;
   font-size: var(--apx-text-2xs);
   color: var(--apx-fg-muted);
 }

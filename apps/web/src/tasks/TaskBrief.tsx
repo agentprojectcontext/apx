@@ -69,8 +69,7 @@ export function TaskAsked({ task }: { task: Task }) {
       </h3>
       {shown.map((a) => (
         <blockquote key={`${a.at}-${a.message_id ?? a.text.slice(0, 20)}`} className="taskdetail__said">
-          <p>{a.text}</p>
-          <footer>
+          <header>
             {agents[a.by]?.name
               ? t("tasks.askedTo", { when: shortWhen(a.at), agent: agents[a.by]?.name ?? "" })
               : shortWhen(a.at)}
@@ -86,8 +85,9 @@ export function TaskAsked({ task }: { task: Task }) {
                 {t("tasks.openOriginal")}
               </Button>
             )}
-          </footer>
+          </header>
           {sourceError && sourceError === a.message_id && <p role="alert">{t("tasks.originalOpenError")}</p>}
+          <p>{a.text}</p>
         </blockquote>
       ))}
       {asked.length > shown.length && (

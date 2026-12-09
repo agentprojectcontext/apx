@@ -55,6 +55,20 @@ test("the original chat request survives a summary edit; one responsible session
     await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
     await page.getByText(title, { exact: true }).click();
     const drawer = page.getByRole("complementary", { name: title });
+    const viewport = page.viewportSize();
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      const link = drawer.getByRole("button", { name: "Abrir mensaje original" });
+      await expect(link).toBeInViewport();
+      const button = await link.boundingBox();
+      const quote = await drawer.locator(".taskdetail__said p").boundingBox();
+      expect(button).not.toBeNull();
+      expect(quote).not.toBeNull();
+      if (!button || !quote) throw new Error("The original source and quote must both be laid out");
+      expect(button.y + button.height).toBeLessThanOrEqual(quote.y);
+      await page.screenshot({ path: info.outputPath(`original-source-${width}.png`) });
+    }
+    if (viewport) await page.setViewportSize(viewport);
     await drawer.getByRole("button", { name: "Editar la descripción" }).click();
     const description = drawer.getByRole("textbox", { name: "Resumen de trabajo" });
     await description.fill(summary);
