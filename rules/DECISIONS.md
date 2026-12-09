@@ -7365,3 +7365,22 @@ Rejected: keeping per-language lists (they grow with every owner's language and 
 translating the query with a model call (a round trip on every search, when the model writing it can do it for free).
 
 Docs impact: updated rules/PROMPT_SIZE.md; none in apps/docs, which do not describe how tool_search ranks.
+
+<a id="d-308"></a>
+## D-308 — 2026-12-08 — A routine can end by date or by number of runs, and the program turns it off
+
+A routine's schedule (cron, every) takes an optional `until` and `max_runs`, kept inside its JSON: no migration. The
+scheduler checks them at each tick before starting anything, when it reserves a run, and when a run ends; past either
+one it sets `enabled=0` and `next_run_at=null`, with no chat and no model call. A run counts when it starts, failed
+or quiet ones too; "run now" counts and is never blocked by a limit. A `once` routine that ran is also turned off
+(it used to stay enabled with no next time). Saving an enabled routine whose end has passed or whose runs are used up
+is refused, and one turned off at its limit stays off until the owner turns it on. The same `routine_set` tool and the
+editor take the two fields; no new tool.
+
+Cause: the Viaje watch kept running after its trip because its end lived only in its prompt.
+
+Rejected: asking the agent to switch itself off (costs a turn and depends on the model); new columns and a migration
+(the JSON already carries the schedule); limits on `once` and `manual` (they end by themselves). Tying routines to a
+goal and retrying after a provider limit are separate work.
+
+Docs impact: updated apps/docs office/routines (en and es); rules/PROMPT_SIZE.md unchanged.

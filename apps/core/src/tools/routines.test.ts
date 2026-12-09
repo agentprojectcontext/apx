@@ -12,6 +12,15 @@ const CALLS: Record<string, [string, object]> = {
     "routine_set",
     { routine: "weather-acme", prompt: "Say the weather in one line", run_now: true },
   ],
+  "make a limited reminder": [
+    "routine_set",
+    { name: "limited", prompt: "Water the plants", every_min: 90, until: "2999-01-01T00:00:00.000Z", max_runs: 3 },
+  ],
+  "end weather-acme after two runs": ["routine_set", { routine: "weather-acme", max_runs: 2 }],
+  "end the one-off with a limit": [
+    "routine_set",
+    { name: "bad", prompt: "x", at: "2999-01-01T00:00:00Z", max_runs: 2 },
+  ],
   "turn off weather-acme": ["routine_set", { routine: "weather-acme", enabled: false }],
   "let weather-acme work alone": ["routine_set", { routine: "weather-acme", autonomy: "total" }],
   "let weather-acme act as you do": ["routine_set", { routine: "weather-acme", autonomy: "agent" }],
@@ -143,4 +152,17 @@ test("routine_set sets how a routine's runs act; Total asks only when it gives a
   } finally {
     await env.client.call("agents.update", { agent: "superagent", autonomy: "auto" });
   }
+});
+
+test("routine_set takes until and max_runs, keeps the times when only the limits change, and refuses them on a one-off", async () => {
+  assert.match(await ask("make a limited reminder", "approve"), /every 90 min, until 2999-01-01 00:00, max 3 runs/);
+  assert.deepEqual((await byName("limited"))?.schedule, {
+    kind: "every",
+    minutes: 90,
+    until: "2999-01-01T00:00:00.000Z",
+    max_runs: 3,
+  });
+  await ask("end weather-acme after two runs", "approve");
+  assert.deepEqual((await byName("weather-acme"))?.schedule, { kind: "cron", cron: "0 8 * * *", max_runs: 2 });
+  assert.match(await ask("end the one-off with a limit", "approve"), /until and max_runs go with cron or every_min/);
 });

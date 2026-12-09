@@ -6,7 +6,7 @@ import type { Routine, RoutineRun } from "@apx/protocol";
 import { composeDiscoveryReport, reserveDiscoveryReport } from "../domain/discovery-report.ts";
 import { meansOwner } from "../domain/persons.ts";
 import { type FlowRoutineEvent, type RunRecord, TERMINAL } from "../domain/runs.ts";
-import { MIN_GAP_MIN, nextRun } from "../domain/schedule.ts";
+import { endOf, MIN_GAP_MIN, nextRun } from "../domain/schedule.ts";
 import type { Store } from "../domain/store.ts";
 import { isSkip } from "../domain/text-signals.ts";
 import { previewOf } from "../domain/threads.ts";
@@ -87,6 +87,9 @@ export function createScheduler(deps: {
         text: r.prompt,
       });
       store.routines.addRun({ routine_id: r.id, run_id: run.id, thread_id: thread.id });
+      // The last run it may have, or no time left for another: off now, so a crash cannot leave a spent routine on.
+      if (!next && r.schedule.kind !== "manual") store.routines.turnOff(r.id);
+      else if (endOf(r.schedule, store.routines.countRuns(r.id), at) === "max_runs") store.routines.turnOff(r.id);
       reserveDiscoveryReport(store, r.id, run.id, at);
       return { run_id: run.id, thread_id: thread.id, state: run.state, started_at: run.started_at };
     });
@@ -103,6 +106,11 @@ export function createScheduler(deps: {
       // A run that outlived its lease (it waited long for the owner) still holds the routine.
       const last = store.routines.get(r.id)?.last;
       if (last && !TERMINAL.has(last.state)) continue;
+      // Its end came: off, with no run, no chat and no model call.
+      if (endOf(r.schedule, store.routines.countRuns(r.id), at)) {
+        store.routines.turnOff(r.id);
+        continue;
+      }
       const next = nextTime(r, at, at);
       try {
         start(r, at, next);
@@ -126,6 +134,8 @@ export function createScheduler(deps: {
     tick,
     /** When a schedule would run next from now (the scheduler's now). */
     nextFor: (schedule: Routine["schedule"]) => nextTime({ schedule }, clock()),
+    /** Whether a schedule has reached its end now, given the runs its routine has started. */
+    endOf: (schedule: Routine["schedule"], started: number) => endOf(schedule, started, clock()),
     /** Runs a routine now, outside its schedule; its next scheduled time stays as it was. */
     runNow(id: string, event?: FlowRoutineEvent): RoutineRun {
       const r = store.routines.get(id);
@@ -141,6 +151,7 @@ export function createScheduler(deps: {
       store.routines.release(id);
       const routine = store.routines.get(id);
       if (!routine) return;
+      if (routine.enabled && endOf(routine.schedule, store.routines.countRuns(id), clock())) store.routines.turnOff(id);
       const msg = run.message_id ? store.messages.get(run.message_id) : undefined;
       let text = (msg?.parts ?? [])
         .map((p) => (p.type === "text" ? p.text : ""))

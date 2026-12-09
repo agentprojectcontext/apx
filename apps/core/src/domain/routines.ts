@@ -177,6 +177,21 @@ export function routinesRepo({ one, all, run }: Sql) {
           .where("id", "=", id),
       );
     },
+    /** Runs the routine has started, whatever their end. */
+    countRuns(id: string): number {
+      return Number(
+        one(
+          qb
+            .selectFrom("routine_runs")
+            .select((eb) => eb.fn.countAll().as("n"))
+            .where("routine_id", "=", id),
+        )?.n ?? 0,
+      );
+    },
+    /** Its end came: off, with no next time. */
+    turnOff(id: string): void {
+      run(qb.updateTable("routines").set({ enabled: 0, next_run_at: null }).where("id", "=", id));
+    },
     release(id: string): void {
       run(qb.updateTable("routines").set({ lease_until: null }).where("id", "=", id));
     },

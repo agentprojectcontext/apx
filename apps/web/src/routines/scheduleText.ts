@@ -19,6 +19,19 @@ export function everyParts(minutes: number): { n: number; unit: Unit } {
 }
 
 export function scheduleText(s: Schedule, t: T): string {
+  const ends = s.kind === "cron" || s.kind === "every" ? endsText(s, t) : "";
+  return ends ? `${baseText(s, t)} · ${ends}` : baseText(s, t);
+}
+
+function endsText(s: { until?: string | undefined; max_runs?: number | undefined }, t: T): string {
+  const bits = [
+    s.until ? t("routines.untilText", { when: new Date(s.until).toLocaleDateString() }) : "",
+    s.max_runs ? t("routines.maxRunsText", { n: s.max_runs }) : "",
+  ];
+  return bits.filter(Boolean).join(" · ");
+}
+
+function baseText(s: Schedule, t: T): string {
   switch (s.kind) {
     case "cron": {
       const w = weeklyOf(s.cron);

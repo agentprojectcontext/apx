@@ -59,6 +59,7 @@ import { RESEARCH_FROM_CHAT_NEWS } from "./research-from-chat.ts";
 import { RETAINED_EMAIL_NEWS } from "./retained-email.ts";
 import { ROOM_AGENT_NEWS } from "./room-agent.ts";
 import { ROOM_HANDOFF_NEWS } from "./room-handoff.ts";
+import { ROUTINE_END_NEWS } from "./routine-end.ts";
 import { ROUTINE_PERMISSIONS_NEWS } from "./routine-permissions.ts";
 import { SERVER_BROWSER_CONTROL_NEWS } from "./server-browser-control.ts";
 import { SIDE_QUESTION_NEWS } from "./side-question.ts";
@@ -218,6 +219,7 @@ export const NEWS: readonly NewsEntry[] = [
     ],
   },
 
+  ROUTINE_END_NEWS,
   ROUTINE_PERMISSIONS_NEWS,
   HEADLINE_MODELS_NEWS,
   MCP_REACH_NEWS,

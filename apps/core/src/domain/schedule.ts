@@ -142,14 +142,31 @@ export function nextCron(c: Cron, from: Date, timeZone?: string): Date | undefin
 /** A routine never runs more often than this: each run is a model turn. */
 export const MIN_GAP_MIN = 5;
 
+/** A next time, unless it falls after the schedule's `until`. */
+function withinEnd(s: Schedule, next: Date | undefined): Date | undefined {
+  const until = "until" in s && s.until ? Date.parse(s.until) : Number.NaN;
+  return next && !(next.getTime() > until) ? next : undefined;
+}
+
+/**
+ * Whether a schedule has reached its end at `at`, with `started` runs begun: past its `until`, or all its `max_runs`
+ * started. Only cron and every routines have either.
+ */
+export function endOf(s: Schedule, started: number, at: Date): "until" | "max_runs" | undefined {
+  if (s.kind !== "cron" && s.kind !== "every") return undefined;
+  if (s.until && at.getTime() > Date.parse(s.until)) return "until";
+  if (s.max_runs !== undefined && started >= s.max_runs) return "max_runs";
+  return undefined;
+}
+
 /** When a schedule runs next after `from`; undefined when it will not run on its own again. */
 export function nextRun(s: Schedule, from: Date, lastRun?: Date): Date | undefined {
   switch (s.kind) {
     case "cron":
-      return nextCron(parseCron(s.cron), from);
+      return withinEnd(s, nextCron(parseCron(s.cron), from));
     case "every": {
       const base = lastRun ?? from;
-      return new Date(Math.max(base.getTime() + s.minutes * 60_000, from.getTime() + 60_000));
+      return withinEnd(s, new Date(Math.max(base.getTime() + s.minutes * 60_000, from.getTime() + 60_000)));
     }
     case "once": {
       const at = new Date(s.at);
@@ -165,6 +182,8 @@ export function checkSchedule(s: Schedule): void {
   if (s.kind === "cron") parseCron(s.cron);
   if (s.kind === "every" && (!Number.isFinite(s.minutes) || s.minutes < MIN_GAP_MIN))
     throw new Error(`every needs ${MIN_GAP_MIN} minutes or more`);
+  if ((s.kind === "cron" || s.kind === "every") && s.until && Number.isNaN(Date.parse(s.until)))
+    throw new Error(`"${s.until}" is not a date`);
   if (s.kind === "once" && Number.isNaN(Date.parse(s.at))) throw new Error(`"${s.at}" is not a date`);
 }
 

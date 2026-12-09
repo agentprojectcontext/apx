@@ -104,12 +104,19 @@ export const TaskEvent = z.object(
 );
 export type TaskEvent = z.infer<typeof TaskEvent>;
 
+/** How a recurring routine ends: no run starts after `until`, and none after `max_runs` have started. */
+const ROUTINE_END = {
+  until: () => z.string().max(40).optional(),
+  max_runs: () => z.number().int().min(1).max(10_000).optional(),
+};
+
 /** When a routine runs: a five-field cron (local time), every N minutes, once, or only by hand. */
 export const Schedule = z.discriminatedUnion("kind", [
   z.object(
     schemaFields({
       kind: () => z.literal("cron"),
       cron: () => z.string().trim().min(9).max(120),
+      ...ROUTINE_END,
     }),
   ),
   z.object(
@@ -121,6 +128,7 @@ export const Schedule = z.discriminatedUnion("kind", [
           .int()
           .min(5)
           .max(60 * 24 * 31),
+      ...ROUTINE_END,
     }),
   ),
   z.object(

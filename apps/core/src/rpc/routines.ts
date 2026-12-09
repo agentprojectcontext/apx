@@ -114,6 +114,10 @@ export function routineHandlers(store: Store, scheduler: Scheduler, profileRoots
         throw badRequest(`${a.name} belongs to another project; pick one of this project's agents or a global one`);
       const next = enabled ? scheduler.nextFor(schedule) : undefined;
       if (enabled && schedule.kind === "once" && !next) throw badRequest("that moment has passed");
+      const ended = enabled ? scheduler.endOf(schedule, id ? store.routines.countRuns(id) : 0) : undefined;
+      if (ended === "until") throw badRequest("its end date has passed");
+      if (ended === "max_runs") throw badRequest("it already ran as many times as its limit allows");
+      if (enabled && !next && schedule.kind !== "manual") throw badRequest("its end date comes before its next run");
       const was = id ? store.routines.get(id) : undefined;
       const act = action ?? was?.action ?? "agent";
       if (act === "shell" && !(pre_command ?? was?.pre_command)) throw badRequest("a shell routine needs its command");

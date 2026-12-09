@@ -17,8 +17,16 @@ const localParts = (iso: string) => {
   };
 };
 
-export function ScheduleEditor({ value, onChange }: { value: Schedule; onChange: (s: Schedule) => void }) {
+type Recurring = Extract<Schedule, { kind: "cron" | "every" }>;
+const recurring = (s: Schedule): s is Recurring => s.kind === "cron" || s.kind === "every";
+
+export function ScheduleEditor({ value, onChange: save }: { value: Schedule; onChange: (s: Schedule) => void }) {
   const t = useT();
+  // A change of times or of kind keeps the routine's end.
+  const onChange = (s: Schedule) => {
+    const { until, max_runs } = recurring(value) ? value : ({} as Partial<Recurring>);
+    save(recurring(s) ? { ...s, ...(until ? { until } : {}), ...(max_runs ? { max_runs } : {}) } : s);
+  };
   const [advanced, setAdvanced] = useState(() => value.kind === "cron" && !weeklyOf(value.cron));
   const tomorrow9 = () => {
     const d = new Date();
@@ -91,6 +99,7 @@ export function ScheduleEditor({ value, onChange }: { value: Schedule; onChange:
       )}
       {value.kind === "every" && <EveryInput minutes={value.minutes} onChange={onChange} />}
       {value.kind === "once" && <OnceInput at={value.at} onChange={onChange} />}
+      {recurring(value) && <EndsInput value={value} onChange={save} />}
     </div>
   );
 }
@@ -142,6 +151,38 @@ function OnceInput({ at, onChange }: { at: string; onChange: (s: Schedule) => vo
         aria-label={t("routines.time")}
         value={time}
         onChange={(e) => set(date, e.currentTarget.value)}
+      />
+    </div>
+  );
+}
+
+/** When a recurring routine stops: after a date, after a number of runs, both or neither. */
+function EndsInput({ value, onChange }: { value: Recurring; onChange: (s: Schedule) => void }) {
+  const t = useT();
+  const { until: _u, max_runs: _m, ...rest } = value;
+  const date = value.until ? localParts(value.until).date : "";
+  const put = (until: string | undefined, max: number | undefined) =>
+    onChange({ ...rest, ...(until ? { until } : {}), ...(max ? { max_runs: max } : {}) });
+  return (
+    <div className="tgtoken">
+      <Input
+        type="date"
+        aria-label={t("routines.until")}
+        value={date}
+        onChange={(e) => {
+          const d = e.currentTarget.value;
+          // Until the end of that day, local time.
+          put(d ? new Date(`${d}T23:59`).toISOString() : undefined, value.max_runs);
+        }}
+      />
+      <Input
+        type="number"
+        min={1}
+        placeholder={t("routines.maxRuns")}
+        aria-label={t("routines.maxRuns")}
+        className="sched__n"
+        value={value.max_runs ? String(value.max_runs) : ""}
+        onChange={(e) => put(value.until, Math.max(0, Math.floor(Number(e.currentTarget.value))) || undefined)}
       />
     </div>
   );
