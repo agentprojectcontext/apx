@@ -204,7 +204,8 @@ test("the super-agent hears in Home of a task it did not give, closed by its tea
   const told = String(input?.messages.at(-1)?.content);
   assert.match(told, /Vera closed a task the owner gave \(done\)/);
   // It checks the delivery: back to its agent when not ready, the owner asked only for a hard step, always told.
-  assert.match(told, /1-2, something asked is missing or broken: send it back with task_close state:open, rework:true/);
+  assert.match(told, /If something asked is missing or broken, send it back with task_close state:open, rework:true/);
+  assert.doesNotMatch(told, /1 to 5|1-2/);
   assert.match(told, /a hard step \(a release or tag, a payment, a message as the owner\) you put to the owner first/);
   // The agent that did it was told it owns the delivery.
   const worked = llm.calls.find((c) => JSON.stringify(c.messages).includes(`Task ${task.id}:`));

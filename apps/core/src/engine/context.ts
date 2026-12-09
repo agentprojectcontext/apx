@@ -35,7 +35,7 @@ export const REVIEW =
  * put to the owner, and the owner always hears how it ended (DECISIONS.md#d-208).
  */
 const DELIVERY_CHECK =
-  "Check it against what was asked and how ready it says it is (1 to 5). 1-2, something asked is missing or broken: send it back with task_close state:open, rework:true and exactly what to fix; the owner is not asked. 3 or more: if it was to be published and that step can be undone, see that it is out (tell its agent if not); a hard step (a release or tag, a payment, a message as the owner) you put to the owner first, with your recommendation. Then tell the owner in a line or two how it ended: done, done with these issues, or sent back and why.";
+  "Check it against what was asked: what is missing or broken. If something asked is missing or broken, send it back with task_close state:open, rework:true and exactly what to fix; the owner is not asked. If nothing is: if it was to be published and that step can be undone, see that it is out (tell its agent if not); a hard step (a release or tag, a payment, a message as the owner) you put to the owner first, with your recommendation. Then tell the owner in a line or two, in plain words and with no score, how it ended: done, done with these issues, or sent back and why.";
 /** A delegated task's answer: no acknowledgement turn, and a report its caller can act on without asking back. */
 const REPORT =
   "No acknowledgement: do the work as far as your tools reach, then answer once, ending with four lines: Status: done, partial (what is left, and why you stopped) or blocked (nothing more is in your reach: access, a login, an owner's decision); Result:; Evidence: (what your tools showed); Unblock: (what is needed, or none).";
