@@ -147,10 +147,9 @@ test("task panel keeps project scope, editable summary, status and read-only leg
       description: Array.from({ length: 10 }, (_, i) => `Review step ${i + 1}`).join("\n"),
       project: project.id,
     });
-    env.core.store.tasks.heard(
-      created.id,
-      [{ text: "Earlier saved request without a source link.", at: created.activity_at, by: "superagent" }],
-    );
+    env.core.store.tasks.heard(created.id, [
+      { text: "Earlier saved request without a source link.", at: created.activity_at, by: "superagent" },
+    ]);
     const task = () => env.client.call("tasks.get", { task: created.id });
     const legacy = env.core.store.messages.add({
       thread_id: created.thread_id,

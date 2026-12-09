@@ -180,8 +180,11 @@ test("closing through RPC from another session preserves a fresh review without 
   if (hidden.ok) {
     const detail = hidden.result;
     assert.ok(detail && typeof detail === "object" && "task" in detail);
-    assert.equal("result" in detail ? detail.result : undefined, undefined,
-      "a task reader does not inherit access to a private closing session");
+    assert.equal(
+      "result" in detail ? detail.result : undefined,
+      undefined,
+      "a task reader does not inherit access to a private closing session",
+    );
   }
 });
 
