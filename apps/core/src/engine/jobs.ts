@@ -2,15 +2,15 @@
 // capped file; a background job that ends wakes the agent that started it; a restart closes what it cut.
 import fs from "node:fs";
 import path from "node:path";
+import { captureJobTask } from "../domain/job-task.ts";
 import type { JobRecord } from "../domain/jobs.ts";
 import type { Store } from "../domain/store.ts";
 import { commandEnv } from "../harness/env.ts";
 import type { Log } from "../log.ts";
 import { processStart, spawnCommand, stopTree } from "../processes.ts";
-import { keepWhilePaused } from "./breaker.ts";
-import { frameInput } from "./context.ts";
 import type { Admit, AdmitFn } from "./engine.ts";
 import { laterReplyTo } from "./home-channel.ts";
+import { jobDeliveryMayStart } from "./job-authority.ts";
 import { recordVerification, verificationCommand } from "./progress.ts";
 
 /** Set on an agent's commands, so the apx CLI knows an agent runs it, not the owner. */
@@ -77,16 +77,7 @@ export function createJobs(deps: {
         ? laterReplyTo(store, job.thread_id, store.runs.get(job.run_id)?.input?.reply_to)
         : undefined,
     };
-    const kept = keepWhilePaused(store, {
-      thread_id: job.thread_id,
-      agent_id: job.agent_id,
-      who: `"${job.title.slice(0, 80)}"`,
-      note: `A background command you started ended while agents were paused:\n${frameInput(wake.origin, wake.text)}`,
-    });
-    if (kept) {
-      log.warn({ job: job.id, thread: job.thread_id }, "background job ended while agents are paused");
-      return;
-    }
+    if (!jobDeliveryMayStart(store, wake)) return;
     // While the agent is at work, the end joins that turn: many commands ending are one turn, not one each.
     if (!deps.steer?.(wake)) deps.admit(wake);
   }
@@ -109,6 +100,7 @@ export function createJobs(deps: {
         title: o.command,
         cwd: o.cwd,
         background: o.background,
+        task_binding: captureJobTask(store, o.thread_id),
       });
       let child: ReturnType<typeof spawnCommand>;
       try {

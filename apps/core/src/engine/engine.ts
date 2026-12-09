@@ -22,6 +22,7 @@ import type { Display } from "./display.ts";
 import { createFanout, deliverResults } from "./fanout.ts";
 import type { Hooks } from "./hooks.ts";
 import { createInputs, type InputWaits } from "./inputs.ts";
+import { jobDeliveryMayStart, jobRunMayStart } from "./job-authority.ts";
 import { createJobs } from "./jobs.ts";
 import { bootEngine, closeGhostRuns, failCrashedRun } from "./lifecycle.ts";
 import { A2A_CAP_MS, FANOUT_HOLD_MS } from "./limits.ts";
@@ -434,6 +435,15 @@ export function createEngine(deps: {
   }
 
   async function execute(run: RunRecord): Promise<void> {
+    if (!jobRunMayStart(store, run)) {
+      store.threads.patch(run.thread_id, { state: "idle" });
+      const done = store.runs.setState(run, "canceled", "The command result was saved without resuming work", {
+        reason: "canceled",
+      });
+      ended(done);
+      deps.afterRun?.(done);
+      return;
+    }
     if (!continuationCanStart(store, run, deps.officeClock?.() ?? new Date())) {
       const done = store.runs.setState(run, "failed", "The follow-up expired or its access changed before execution");
       ended(done);
@@ -485,7 +495,9 @@ export function createEngine(deps: {
         const taken = steered.get(run.id) ?? [];
         steered.set(run.id, []);
         for (const s of taken) if (s.message_id) store.messages.setWaiting(s.message_id, undefined);
-        return taken.map((s) => (s.apx ? s.text : `${OWNER_ADDS}\n${s.text}`));
+        return taken
+          .filter((s) => !s.apx || jobDeliveryMayStart(store, s.apx))
+          .map((s) => (s.apx ? s.text : `${OWNER_ADDS}\n${s.text}`));
       };
       // What the owner's "send now" aborts: the step in progress, never the turn (DECISIONS.md#d-186).
       const stepSignal = () => {

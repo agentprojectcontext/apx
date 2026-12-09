@@ -31,6 +31,7 @@ import { flowSendsRepo } from "./flow-sends.ts";
 import { flowTablesRepo } from "./flow-tables.ts";
 import { flowsRepo } from "./flows.ts";
 import { inputsRepo } from "./inputs.ts";
+import { jobTaskRepo } from "./job-task.ts";
 import { jobsRepo } from "./jobs.ts";
 import { mediaRepo } from "./media.ts";
 import { mediaAgingRepo } from "./media-aging.ts";
@@ -118,6 +119,7 @@ export function createStore(db: Db, bus: Bus) {
     inputs: inputsRepo(q),
     approvals,
     jobs: jobsRepo(q, bus),
+    jobTasks: jobTaskRepo(q),
     memories: memoriesRepo(q),
     memoryWork: memoryWorkRepo(q),
     media: mediaRepo(q),

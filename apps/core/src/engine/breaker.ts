@@ -219,12 +219,19 @@ function pausedNotice(store: Store, threadId: string, who: string) {
  */
 export function keepWhilePaused(
   store: Store,
-  o: { thread_id: string; agent_id: string; who: string; note: string; run_id?: string | undefined },
+  o: {
+    thread_id: string;
+    agent_id: string;
+    who: string;
+    note: string;
+    run_id?: string | undefined;
+    noteSaved?: boolean;
+  },
 ): boolean {
   const paused = pausedNotice(store, o.thread_id, o.who);
   if (!paused) return false;
   tellStuck(store, o.thread_id);
-  store.modelLog.append(o.thread_id, o.run_id, [systemNote(o.note)]);
+  if (!o.noteSaved) store.modelLog.append(o.thread_id, o.run_id, [systemNote(o.note)]);
   const open = openPause(store, o.thread_id);
   if (open) {
     store.messages.update({ ...open, parts: open.parts.map((p) => (isPaused(p) ? paused : p)) });

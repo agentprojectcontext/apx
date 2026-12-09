@@ -66,6 +66,28 @@ estado de al lado muestra un solo grupo (por ejemplo solo **En curso**), con tod
   nombra). Se le pide la revisión enseguida: si pide cambios, vuelve al que la hizo; si aprueba, pasa a la tuya.
 - **Cerradas hace poco**: hechas o descartadas, las más nuevas primero.
 
+### Cuando el trabajo no puede seguir
+
+Si falla un turno de la tarea asignada, aparece un aviso en la bandeja de atención con el motivo y un enlace al chat de
+trabajo. También se avisa si falla o se interrumpe un comando en segundo plano, aunque el modelo del agente todavía no
+pueda responder o siga corriendo otro comando. Los siguientes fallos actualizan el aviso pendiente de esa tarea en vez
+de agregar uno por resultado. Abrir el chat de trabajo marca el aviso como leído; cerrar la tarea lo despeja.
+
+El aviso informa qué se frenó: no cierra la tarea, no la pasa a **Esperando por vos**, no aprueba una acción ni vuelve a
+ejecutar el comando fallido. Un límite del proveedor de modelos puede seguir retomándose con la recuperación existente.
+Si la tarea espera tu respuesta, conserva esa espera. Un resultado de comando no reinicia el trabajo si hay una
+aprobación pendiente, la tarea te espera, está en revisión, es solo una propuesta, está cerrada o cambió de responsable.
+El resultado queda guardado para un turno autorizado posterior; si ya estaba en cola, se vuelven a comprobar esas
+condiciones antes de iniciarlo. La columna indica la etapa del trabajo, no demuestra que el agente esté ejecutando algo
+en ese momento.
+
+Los resultados de los ayudantes respetan las mismas esperas de la tarea. Un resultado de una asignación anterior, de
+una tarea cerrada y reabierta o de un pedido reemplazado a un ayudante no puede iniciar trabajo bajo la nueva
+asignación. Se vuelve a comprobar cuando el agente está por leerlo, incluidos los límites alcanzados durante la
+espera. Los resultados guardados siguen disponibles sin repetir el comando. Los comandos guardados antes de estas
+comprobaciones no adquieren autoridad nueva sobre la tarea automáticamente. Las notificaciones del teléfono muestran
+un resumen breve; los errores detallados quedan dentro de APX.
+
 ### Responder una consulta de una tarea
 
 Una tarjeta de pregunta o acción que necesita tu respuesta, abierta en el chat de tarea del agente asignado, pone

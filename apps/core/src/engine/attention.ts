@@ -11,6 +11,7 @@ import { audienceOf } from "./audience.ts";
 import { tree } from "./breaker.ts";
 import { droppedWords } from "./owner-words.ts";
 import { droppedResult, silent } from "./run-outcome.ts";
+import { noticeTaskFailure, noticeTaskJobFailure } from "./task-failure.ts";
 
 /** How long an open chat has to mark a finished turn read before it counts as unseen. */
 const UNSEEN_AFTER_MS = 5000;
@@ -39,6 +40,12 @@ export function createAttention(deps: { store: Store; bus: Bus; now?: () => Date
   function runEnded(runId: string): void {
     const run = store.runs.get(runId);
     if (!run || (run.state !== "completed" && run.state !== "failed") || run.trigger === "surface") return;
+    if (ended.has(run.id)) return;
+    if (noticeTaskFailure(store, run)) {
+      ended.add(run.id);
+      if (ended.size > 500) ended.delete(ended.values().next().value ?? "");
+      return;
+    }
     // An answer to a channel message already went to that channel; a provider limit is told once per stall.
     if (run.input?.origin?.kind === "channel" || run.end_reason === "provider_limit") return;
     const thread = store.threads.get(run.thread_id);
@@ -51,7 +58,13 @@ export function createAttention(deps: { store: Store; bus: Bus; now?: () => Date
       timers.delete(timer);
       const now = store.threads.get(thread.id);
       // The turn that ends the chain tells it, with the chat's latest words.
-      if (!now?.unread || pending(thread.id)) return;
+      if (
+        !now?.unread ||
+        pending(thread.id) ||
+        store.runs.list(thread.id, 1)[0]?.id !== run.id ||
+        (thread.task_id && store.notifications.hasUnread("run", `work:${thread.task_id}`))
+      )
+        return;
       // A result turn that said nothing and was tried once more (engine `retryDropped`): the retry reports.
       if (dropped && store.runs.list(thread.id, 5).some((r) => r.input?.retry_of === run.id)) return;
       const failed = run.state === "failed";
@@ -125,10 +138,14 @@ export function createAttention(deps: { store: Store; bus: Bus; now?: () => Date
       });
     } else if (e.type === "run.updated") {
       runEnded(e.run.id);
+    } else if (e.type === "job.updated") {
+      const job = store.jobs.get(e.job.id);
+      if (job) noticeTaskJobFailure(store, job);
     } else if (e.type === "task.updated") {
       // Raised when a task starts waiting; later updates only clear it once it stops.
       const t = e.task;
       if (!t.awaits_owner || t.state !== "open") store.notifications.resolve("task", t.id);
+      if (t.state !== "open") store.notifications.resolve("run", `work:${t.id}`);
       if (t.status !== "review" || t.state !== "open") store.notifications.resolve("task", `review:${t.id}`);
       // Done, dropped or moved to a later date: the reminder is moot.
       if (t.state !== "open" || !t.due_at || t.due_at > clock().toISOString()) store.notifications.resolve("due", t.id);
