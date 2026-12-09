@@ -1,6 +1,4 @@
-// What an agent hands the owner for review shows on the task's conversation, next to its words: not only in the
-// task's attachments or in the agent's own chat for the task. A retried turn shows nothing twice; a new version under
-// the same name says so.
+// Deliveries stay in the responsible session and durable task attachments, without new legacy root comments.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -8,9 +6,9 @@ import { after, before, test } from "node:test";
 import type { Message } from "@apx/protocol";
 import { versioned } from "../rpc/task-assets.ts";
 import { waitFor } from "../testkit/platform.ts";
+import { showTurnFiles } from "./task-files.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
-let taskId = "";
 const llm = scriptedLlm((req, { system, said, afterTool }) => {
   const done = req.messages.filter((m) => m.role === "tool").length;
   const last = String(req.messages.at(-1)?.content);
@@ -20,31 +18,16 @@ const llm = scriptedLlm((req, { system, said, afterTool }) => {
     return say("@owner Does the voice sound right in this cut?");
   }
   if (said.includes("Ask with the file")) {
-    if (!afterTool)
-      return callTool("wait", "task_update", {
-        task: taskId,
-        attachments: ["poster.png"],
-        awaits_owner: true,
-        why: "Approve the poster before it is scheduled.",
-      });
+    if (!afterTool) return callTool("poster", "send_file", { path: "poster.png" });
+    if (done === 1) return callTool("wait", "ask_owner", { question: "Approve the poster before it is scheduled?" });
     return say(last);
   }
   if (said.includes("Comment too big")) {
-    if (!afterTool)
-      return callTool("big", "task_comment", {
-        task: taskId,
-        text: "@owner Is the raw footage usable?",
-        attachments: ["raw.mp4"],
-      });
+    if (!afterTool) return callTool("big", "send_file", { path: "raw.mp4" });
     return say(last);
   }
   if (said.includes("Comment with files")) {
-    if (!afterTool)
-      return callTool("comment", "task_comment", {
-        task: taskId,
-        text: "@owner Is this final copy right?",
-        attachments: ["copy.txt"],
-      });
+    if (!afterTool) return callTool("comment", "send_file", { path: "copy.txt" });
     return say(last);
   }
   return say("Working on it.");
@@ -68,28 +51,59 @@ const agentComments = async (thread: string) =>
 /** The task, with Vera's chat for it settled after its first turn. */
 async function taskForVera(title: string) {
   const task = await env.client.call("tasks.create", { title, description: `Deliver the ${title}.`, assignee: "vera" });
-  taskId = task.id;
   const chat = await waitFor(() => env.core.store.threads.byTask(task.id)[0], "Vera's chat for the task");
   await env.settle(chat.id);
   return { task, chat };
 }
 async function turn(chat: string, text: string) {
-  await env.client.call("threads.send", { thread: chat, text });
-  return env.settle(chat);
+  const sent = await env.client.call("threads.send", { thread: chat, text });
+  const done = await env.settle(chat);
+  return { ...done, messages: done.messages.filter((m) => m.run_id === sent.run?.id) };
 }
 
-test("a file shown in the agent's chat goes with its question to the owner on the task, once", async () => {
+test("files the owner supplies during a run are never rewritten or claimed as the agent's delivery", async () => {
+  const { task, chat } = await taskForVera("Owner inputs");
+  const store = env.core.store;
+  const run = store.runs.list(chat.id)[0];
+  assert.ok(run?.message_id);
+  const reply = store.messages.get(run.message_id);
+  assert.ok(reply);
+  const { media } = await env.client.call("media.upload", {
+    name: "owner-input.txt",
+    mime: "text/plain",
+    data: Buffer.from("Input only").toString("base64"),
+  });
+  const input = store.messages.add({
+    thread_id: chat.id,
+    run_id: run.id,
+    author: { kind: "user" },
+    parts: [{ type: "file", media_id: media.id, mime: media.mime, name: "owner-input.txt", bytes: media.bytes }],
+  });
+  let shared = false;
+  showTurnFiles(store, task, run, reply, (_task, sources) => {
+    shared = true;
+    return sources;
+  });
+  assert.equal(shared, false);
+  assert.deepEqual(store.messages.get(input.id), input);
+  assert.deepEqual((await env.client.call("tasks.get", { task: task.id })).attachments, []);
+});
+
+test("a file shown in the responsible session gains one durable task snapshot without repeated snapshot cards", async () => {
   fs.writeFileSync(path.join(work, "cut.mp4"), Buffer.from("first render"));
   const { task, chat } = await taskForVera("Spanish reel");
   await turn(chat.id, "Show the cut for review.");
 
-  const asked = (await agentComments(task.thread_id)).at(-1);
+  const asked = (await agentComments(chat.id)).findLast((m) =>
+    JSON.stringify(m.parts).includes("Does the voice sound right"),
+  );
   assert.match(JSON.stringify(asked?.parts), /Does the voice sound right/);
-  const [shown] = files(asked);
+  assert.equal(files(asked).length, 1, "the original and its durable snapshot are not duplicate visible cards");
+  const kept = (await env.client.call("tasks.get", { task: task.id })).attachments;
+  const shown = files(asked).find((p) => kept.some((a) => a.media_id === p.media_id));
   assert.ok(shown && shown.type === "file", "the cut shows with the question");
   assert.equal(shown.name, "cut.mp4");
   assert.equal(shown.mime, "video/mp4");
-  const kept = (await env.client.call("tasks.get", { task: task.id })).attachments;
   assert.deepEqual(
     kept.map((a) => a.media_id),
     [shown.media_id],
@@ -100,15 +114,24 @@ test("a file shown in the agent's chat goes with its question to the owner on th
 
   // Asked again with the same file: the question is posted, the file is neither copied nor shown again.
   await turn(chat.id, "Show the cut for review again.");
-  const again = (await agentComments(task.thread_id)).at(-1);
+  const again = (await agentComments(chat.id)).findLast((m) =>
+    JSON.stringify(m.parts).includes("Does the voice sound right"),
+  );
   assert.notEqual(again?.id, asked?.id);
-  assert.deepEqual(files(again), []);
+  assert.deepEqual(files(again), [], "a repeated send must not append either the source or the task snapshot again");
   assert.equal((await env.client.call("tasks.get", { task: task.id })).attachments.length, 1);
+});
 
-  // A new render under the same name is a new version, shown as such.
+test("a new render under the same name is kept and shown as a new task snapshot version", async () => {
+  fs.writeFileSync(path.join(work, "cut.mp4"), Buffer.from("first version"));
+  const { task, chat } = await taskForVera("Versioned reel");
+  await turn(chat.id, "Show the cut for review.");
   fs.writeFileSync(path.join(work, "cut.mp4"), Buffer.from("second render, new voice"));
   await turn(chat.id, "Show the cut for review, new voice.");
-  const [v2] = files((await agentComments(task.thread_id)).at(-1));
+  const versions = (await env.client.call("tasks.get", { task: task.id })).attachments;
+  const v2 = files(
+    (await agentComments(chat.id)).findLast((m) => JSON.stringify(m.parts).includes("Does the voice sound right")),
+  ).find((p) => versions.some((a) => a.media_id === p.media_id));
   assert.ok(v2 && v2.type === "file");
   assert.equal(v2.name, "cut (v2).mp4");
   assert.equal((await env.client.call("tasks.get", { task: task.id })).attachments.length, 2);
@@ -128,45 +151,65 @@ test("a full task reports incomplete delivery instead of publishing a private so
   }
   for (let i = 0; i < ids.length; i += 20)
     await env.client.call("tasks.attach", { task: task.id, media_ids: ids.slice(i, i + 20) });
+  const before = (await env.client.call("tasks.get", { task: task.id })).attachments;
   await turn(chat.id, "Show the cut for review.");
-  const comment = (await agentComments(task.thread_id)).at(-1);
+  const comment = (await agentComments(chat.id)).find((m) =>
+    JSON.stringify(m.parts).includes("delivery is incomplete"),
+  );
   assert.match(JSON.stringify(comment?.parts), /delivery is incomplete/);
-  assert.deepEqual(files(comment), [], "no non-durable file is presented as a task attachment");
-  assert.equal((await env.client.call("tasks.get", { task: task.id })).attachments.length, 50);
+  const detail = await env.client.call("tasks.get", { task: task.id });
+  assert.equal(detail.attachments.length, 50);
+  assert.deepEqual(
+    detail.attachments.map((a) => a.media_id).sort(),
+    before.map((a) => a.media_id).sort(),
+    "the private source never becomes a task attachment when sharing fails",
+  );
+  assert.deepEqual(files(comment), [], "incomplete delivery exposes neither a private source nor a task snapshot");
+  assert.deepEqual(
+    env.core.store.messages.list(task.thread_id),
+    [],
+    "no private source is published to the legacy task root",
+  );
 });
 
 test("waiting on the owner shows the files it is about with what they must decide", async () => {
   fs.writeFileSync(path.join(work, "poster.png"), Buffer.from("89504e470d0a1a0a0000", "hex"));
   const { task, chat } = await taskForVera("Poster");
-  await turn(chat.id, "Ask with the file.");
-  const why = (await agentComments(task.thread_id)).find((m) => JSON.stringify(m.parts).includes("Approve the poster"));
-  const [poster] = files(why);
+  await env.client.call("threads.send", { thread: chat.id, text: "Ask with the file." });
+  await waitFor(() => env.core.store.inputs.pending(chat.id).length === 1, "poster approval question");
+  const pending = env.core.store.inputs.pending(chat.id)[0];
+  assert.ok(pending);
+  const messages = await agentComments(chat.id);
+  assert.match(JSON.stringify(messages), /Approve the poster/);
+  assert.equal(env.core.store.tasks.get(task.id)?.awaits_owner, true);
+  const [poster] = messages.flatMap((m) => files(m));
   assert.ok(poster && poster.type === "image");
+  await env.client.call("runs.respond", { input: pending.id, text: "Yes, approved." });
+  await env.settle(chat.id);
   const detail = await env.client.call("tasks.get", { task: task.id });
-  assert.equal(detail.task.awaits_owner, true);
-  assert.deepEqual(
-    detail.attachments.map((a) => a.media_id),
-    [poster.media_id],
-    "kept once, the one shown",
-  );
+  assert.equal(detail.task.awaits_owner, false);
+  assert.equal(detail.attachments.length, 1, "kept once");
+  assert.deepEqual(env.core.store.messages.list(task.thread_id), []);
+  const delivered = await env.client.call("media.get", { id: detail.attachments[0]?.media_id ?? "" });
+  const shown = await env.client.call("media.get", { id: poster.media_id ?? "" });
+  assert.equal(delivered.data, shown.data, "task keeps exactly the poster shown with the native question");
 });
 
-test("a comment carries the files it names; one over 20 MB is refused and nothing is posted", async () => {
+test("session delivery shows the file; one over 20 MB is refused without changing task attachments", async () => {
   fs.writeFileSync(path.join(work, "copy.txt"), "Final caption, version 3.");
   const { task, chat } = await taskForVera("Captions");
   const done = await turn(chat.id, "Comment with files.");
-  assert.match(JSON.stringify(done.messages.at(-1)?.parts), /1 file\(s\) shown with it/);
-  const [copy] = files(
-    (await agentComments(task.thread_id)).find((m) => JSON.stringify(m.parts).includes("final copy")),
-  );
+  assert.match(JSON.stringify(done.messages), /copy\.txt/);
+  const [copy] = files((await agentComments(chat.id)).find((m) => files(m).length > 0));
   assert.ok(copy && copy.type === "file");
   assert.equal(copy.name, "copy.txt");
 
   fs.writeFileSync(path.join(work, "raw.mp4"), Buffer.alloc(21 * 1024 * 1024, 1));
-  const before = (await agentComments(task.thread_id)).length;
+  const before = (await env.client.call("tasks.get", { task: task.id })).attachments;
   const big = await turn(chat.id, "Comment too big.");
   assert.match(JSON.stringify(big.messages.at(-1)?.parts), /20 MB/);
-  assert.equal((await agentComments(task.thread_id)).length, before);
+  assert.deepEqual((await env.client.call("tasks.get", { task: task.id })).attachments, before);
+  assert.deepEqual(env.core.store.messages.list(task.thread_id), []);
 });
 
 test("a file's next version is named after it", () => {

@@ -19,15 +19,11 @@ const llm = scriptedLlm(async (req, { said, afterTool }) => {
   if (said.includes("file it without a goal"))
     return callTool("c2", "task_create", { title: "Pointer without an arrival point", assignee: "vera" });
   const add = /add this to (task_\w+)/.exec(said);
-  if (add) return callTool("c3", "task_comment", { task: add[1], text: "Owner adds: it must look animated." });
+  if (add) return callTool("c3", "task_update", { task: add[1], description: "Owner adds: it must look animated." });
   const urgent = /make (task_\w+) urgent/.exec(said);
   if (urgent) return callTool("c4", "task_update", { task: urgent[1], priority: "urgent" });
   if (req.messages[0]?.content?.toString().startsWith("You are Vera") && said.includes("Recount the stock"))
-    return callTool("c7", "task_comment", {
-      task: env.core.store.tasks.list({ limit: 50 }).find((t) => t.title === "Stock count")?.id ?? "",
-      // A question for the owner: a progress note from a turn APX started is not posted (DECISIONS.md#d-202).
-      text: "@owner which shop should I count first, the north or the south one?",
-    });
+    return say("Which shop should I count first, the north or the south one?");
   if (said.includes("ask Vera to note it"))
     return callTool("c5", "delegate", { agent: "vera", task: "note it as a task" });
   if (said.includes("note it as a task"))
@@ -51,8 +47,8 @@ after(async () => {
 });
 
 const ownerSays = async (thread: string, text: string) => {
-  await env.client.call("threads.send", { thread, text });
-  await env.settle(thread);
+  const sent = await env.client.call("threads.send", { thread, text });
+  await env.settle(sent.run.thread_id);
 };
 const taskTitled = async (title: string) =>
   (await env.client.call("tasks.list", { project })).tasks.find((t) => t.title === title);
@@ -77,7 +73,7 @@ test("the owner's words travel with the task they asked for, and its agent reads
   const block = taskBlock(env.core.store, work) ?? "";
   const at = (s: string) => block.indexOf(s);
   assert.ok(at("Goal, where this work must arrive") > 0, block);
-  assert.ok(at("Its cursor moves smoothly and animated") > at("Goal, where this work must arrive"), block);
+  assert.ok(at("Its cursor moves smoothly and animated") < at("Goal, where this work must arrive"), block);
   assert.ok(at("Brief by") > at("Its cursor moves smoothly and animated"), block);
   assert.match(block, /follow the owner and say so on the task/);
   // A brief that asks for less than the owner said (a limit they never set) yields to their words too.
@@ -100,7 +96,7 @@ test("what the owner adds later through an agent joins the task once; their word
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", project_id: project });
   await ownerSays(chat.id, `It must look animated, add this to ${t.id}`);
   await ownerSays(chat.id, `make ${t.id} urgent`);
-  await env.client.call("tasks.comment", { task: t.id, text: "Said in the task itself" });
+  await ownerSays(t.thread_id, "Said in the task itself");
   const now = await env.client.call("tasks.get", { task: t.id });
   const said = now.task.asked?.map((a) => a.text) ?? [];
   assert.equal(said.filter((s) => s === `It must look animated, add this to ${t.id}`).length, 1);
@@ -129,10 +125,14 @@ test("the work APX starts on a task the owner gave is not their words", async ()
   });
   await waitFor(
     () =>
-      env.core.store.messages
-        .list(t.thread_id, 50)
-        .some((m) => JSON.stringify(m.parts).includes("which shop should I count first")),
-    "Vera's comment",
+      env.core.store.threads
+        .byTask(t.id)
+        .some((thread) =>
+          env.core.store.messages
+            .list(thread.id, 50)
+            .some((m) => JSON.stringify(m.parts).includes("Which shop should I count first")),
+        ),
+    "Vera's session answer",
   );
   assert.equal((await env.client.call("tasks.get", { task: t.id })).task.asked, undefined);
 });

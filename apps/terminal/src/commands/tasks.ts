@@ -7,7 +7,7 @@ import { authorOf, messageText, planText } from "./threads.ts";
 const USAGE = `apx tasks [--project p]                 Open tasks by column
 apx tasks add <title…> [--project p] [--agent a] [--person name --owed me|them] [--due 2026-10-05]
                          [--start 2026-10-05T09:00]   Its agent starts then, not at once
-apx tasks show <id>                      Its fields, description and comments
+apx tasks show <id>                      Its request, summary, main session and result
 apx tasks edit <id> [--title t] [--desc d | --desc-file f|-] [--agent a] [--due d] [--start d] [--tags a,b]
                     [--reviewer owner|<agent>] [--parent <id>]   Change only what is given; --parent "" detaches
                                          --agent "", --due "", --start "" clear them
@@ -17,7 +17,7 @@ apx tasks settle <id> renegotiated --due <date> [note…]
                                          How a commitment went; renegotiated keeps it open with the new date
 apx tasks move <id> <column>
 apx tasks done|drop|reopen <id>
-apx tasks say <id> <text…>               Comment; @agent asks that agent there`;
+apx tasks say <id> <text…>               Send to the responsible agent's main session`;
 
 type Opts = {
   project?: string | undefined;
@@ -71,7 +71,7 @@ export async function tasks(client: ApxClient, [sub, id, ...rest]: string[], opt
     return;
   }
   if (sub === "show" && id) {
-    const { task: t, sessions } = await client.call("tasks.get", { task: id });
+    const { task: t, sessions, primary_session, result } = await client.call("tasks.get", { task: id });
     console.log(`${t.id}  ${t.title}`);
     const fields: [string, string | undefined][] = [
       [
@@ -85,12 +85,17 @@ export async function tasks(client: ApxClient, [sub, id, ...rest]: string[], opt
       ["Reviewer", t.status === "review" ? (t.reviewer ?? "you") : undefined],
       ["Tags", t.tags.join(", ") || undefined],
       ["Person", t.person_name && `${t.person_name} · ${t.owed_by === "person" ? "owed to you" : "you owe it"}`],
-      ["Thread", t.thread_id],
+      ["Main session", primary_session?.id],
       ["Worked in", sessions.map((x) => x.id).join(", ") || undefined],
     ];
     for (const [label, value] of fields) if (value) console.log(`${`${label}:`.padEnd(11)}${value}`);
+    for (const source of t.asked ?? [])
+      console.log(
+        `\nOriginal request (${when(source.at)}):\n${source.text}${source.thread_id && source.message_id ? `\nSource: ${source.thread_id} / ${source.message_id}` : ""}`,
+      );
     if (t.goal) console.log(`\nGoal: ${t.goal}`);
-    if (t.description.trim()) console.log(`\n${t.description.trim()}`);
+    if (t.description.trim()) console.log(`\nWorking summary:\n${t.description.trim()}`);
+    if (result) console.log(`\nResult:\n${result.text}`);
     if (t.plan?.trim()) {
       const steps = planSteps(t.plan);
       console.log(`\n${steps ? planText("Agent's plan", steps) : `Agent's plan\n${t.plan.trim()}`}`);
@@ -98,7 +103,7 @@ export async function tasks(client: ApxClient, [sub, id, ...rest]: string[], opt
     // Comments live in the task's own conversation.
     const { messages } = await client.call("threads.get", { thread: t.thread_id });
     const comments = messages.filter((m) => m.author.kind !== "system" && messageText(m).trim());
-    console.log(comments.length ? "\nComments" : "\n(no comments)");
+    if (comments.length) console.log("\nEarlier comments (read-only)");
     for (const m of comments) console.log(`  ${when(m.created_at)}  ${authorOf(m.author)}\n    ${messageText(m)}`);
     return;
   }
@@ -172,13 +177,12 @@ export async function tasks(client: ApxClient, [sub, id, ...rest]: string[], opt
     return;
   }
   if (sub === "say" && id && rest.length) {
-    // From an agent's command a comment would read as the owner's and reach the task's agent: agents use task_comment.
     if (process.env.APX_AGENT !== undefined)
-      throw new Error(
-        "apx tasks say speaks as the owner, so it does not run inside an agent's command: use task_comment.",
-      );
-    const r = await client.call("tasks.comment", { task: id, text: rest.join(" ") });
-    console.log(r.runs.length ? `${r.runs.length} agent(s) will answer in the task` : "commented");
+      throw new Error("apx tasks say speaks as the owner; continue in your task session instead.");
+    const detail = await client.call("tasks.get", { task: id });
+    if (!detail.primary_session) throw new Error("Assign the task and wait for its main session before sending.");
+    await client.call("threads.send", { thread: detail.primary_session.id, text: rest.join(" "), mode: "queue" });
+    console.log("Sent to the task's main session");
     return;
   }
   if (sub) throw new Error(USAGE);

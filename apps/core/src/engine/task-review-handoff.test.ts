@@ -33,7 +33,7 @@ test("two independent review rounds return, but a third round waits for the owne
       if (afterTool) return say("Handoff recorded.");
       if (system.startsWith("You are Vera")) {
         turns++;
-        if (turns === 1) return callTool("progress", "task_comment", { task, text: "Implementation checked." });
+        if (turns === 1) return say("Implementation checked.");
         return callTool("review", "task_update", { task, assignee: "scout", status: "review" });
       }
       if (system.startsWith("You are Scout"))
@@ -171,7 +171,21 @@ test("concurrent reassignment requests cannot spend the same authorization twice
     task = existing.id;
     await env.client.call("tasks.update", { task, assignee: "vera", status: "doing" });
     const store = env.core.store;
-    await waitFor(() => store.tasks.get(task)?.proposed === true, "the second transfer waits for authorization");
+    const original = await waitFor(
+      () => store.threads.byTask(task).find((thread) => thread.agent_ids[0] === "vera"),
+      "the assigned session",
+    );
+    await env.settle(original.id);
+    assert.equal(
+      store.tasks.get(task)?.assignee,
+      "scout",
+      "the stale participant cannot overwrite the accepted transfer",
+    );
+    assert.equal(
+      Boolean(store.tasks.get(task)?.proposed),
+      false,
+      "a rejected second write cannot change the task into a proposal",
+    );
     const sessions = store.threads.byTask(task);
     for (const session of sessions) await env.settle(session.id);
     const runs = sessions.flatMap((session) => store.runs.list(session.id));

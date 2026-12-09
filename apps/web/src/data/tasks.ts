@@ -96,8 +96,10 @@ export async function createTask(p: Params<"tasks.create">) {
 export async function updateTask(task: string, c: Omit<Params<"tasks.update">, "task">) {
   try {
     taskChanged(await client.call("tasks.update", { task, ...c }));
+    return true;
   } catch (e) {
     fail(e);
+    return false;
   }
 }
 

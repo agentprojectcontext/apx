@@ -45,7 +45,13 @@ test("task_update snapshots a readable file and a later session reads and shares
     const shared = await env.settle(target.id);
     const part = shared.messages.at(-1)?.parts.find((p) => p.type === "file");
     assert.ok(part);
-    assert.notEqual(part.media_id, asset.media_id);
+    assert.equal(part.media_id, asset.media_id, "a task session reuses the already durable task snapshot");
+    assert.equal(
+      shared.messages.flatMap((m) => m.parts).filter((p) => p.type === "file").length,
+      1,
+      "the source and its task snapshot are not duplicate cards",
+    );
+    assert.equal((await env.client.call("tasks.get", { task: task.id })).attachments.length, 1);
     assert.equal(
       Buffer.from((await env.client.call("media.get", { id: part.media_id })).data, "base64").toString(),
       "Evidence kept with the task",

@@ -1,4 +1,4 @@
-// An agent working a task asks a teammate on it (@mention in a task comment): the asker's chat shows the question as
+// An agent working a task asks a teammate on it (a delegation from the main session): the asker's chat shows the question as
 // one card where it asked, its answer and the steps that failed, never a second copy of the answer. The task's
 // conversation names the agent that works it, and the task's row counts every agent that took part and unfolds to the
 // conversations of the teammates asked on it, each opening as the chat (D-225); the asker's chat lists them among the
@@ -28,18 +28,17 @@ const preview: Tool = {
 test("a teammate asked on a task is one row where the asker asked, unfolding its answer and opening its conversation", async ({
   page,
 }) => {
-  let taskId = "";
   let asked = false;
   const env = await startCore({
     port: 0,
     extraTools: [preview],
-    llm: scriptedLlm((req, { system, said, afterTool }) => {
+    llm: scriptedLlm((req, { system, afterTool }) => {
       if (system.startsWith("You are Ramiro")) {
-        if (said.includes("answered your question")) return say("Going on with the review.");
+        if (afterTool) return say("Going on with the review.");
         if (afterTool) return say("Asked Bruno.");
         if (asked) return say("Still on it.");
         asked = true;
-        return callTool("ask", "task_comment", { task: taskId, text: "@bruno review the finished diff, read only" });
+        return callTool("ask", "delegate", { agent: "bruno", task: "review the finished diff, read only", wait_s: 5 });
       }
       if (system.startsWith("You are Bruno")) {
         if (!afterTool) return callTool("bad", "deploy_preview", {});
@@ -58,26 +57,25 @@ test("a teammate asked on a task is one row where the asker asked, unfolding its
       title: "Lead card hides company",
       description: "Fix the lead cards.",
     });
-    taskId = task.id;
     await env.client.call("tasks.update", { task: task.id, title: "Lead cards ignore disabled attributes" });
     await env.client.call("tasks.update", { task: task.id, assignee: "ramiro" });
     const chat = () => store.threads.byTask(task.id).find((t) => t.agent_ids[0] === "ramiro");
-    await waitFor(() => Boolean(chat()), "Ramiro's chat for the task");
+    const main = await waitFor(chat, "Ramiro's chat for the task");
+    await env.settle(main.id);
     const shown = () =>
       store.messages
         .list(chat()?.id ?? "", 50)
         .flatMap((m) => m.parts)
         .find((p) => p.type === "subthread");
     await waitFor(() => shown()?.type === "subthread" && shown()?.state === "completed", "the card settles");
-    await waitFor(
-      () => store.runs.list(chat()?.id ?? "").some((r) => r.trigger === "a2a" && r.state === "completed"),
-      "Ramiro goes on with the answer",
-    );
 
     const card = shown();
     const bruno = card?.type === "subthread" ? card.thread_id : "";
     // One conversation with Bruno on the task: the card in Ramiro's chat and the task's point at the same one.
-    expect(store.threads.sessions(task.thread_id).filter((t) => t.agent_ids[0] === "bruno")).toHaveLength(1);
+    const detail = await env.client.call("tasks.get", { task: task.id });
+    expect(detail.consults.map((t) => t.id)).toEqual([bruno]);
+    expect(detail.sessions.map((t) => t.id)).toEqual([chat()?.id]);
+    expect(detail.comments).toEqual([]);
     const unread = () => store.threads.get(bruno)?.unread ?? 0;
     // His conversation waits to be read.
     store.threads.patch(bruno, { unread: 1 }, false);
@@ -198,7 +196,7 @@ test("a teammate asked on a task is one row where the asker asked, unfolding its
     }
 
     // The task's conversation is Ramiro's task, under its current title.
-    await page.goto(`${env.core.url}/#thread=${task.thread_id}`);
+    await page.goto(`${env.core.url}/#thread=${detail.primary_session?.id}`);
     const header = page.locator(".chat__header");
     await expect(header).toContainText("Lead cards ignore disabled attributes");
     await expect(header).toContainText("Ramiro");
@@ -207,7 +205,7 @@ test("a teammate asked on a task is one row where the asker asked, unfolding its
     const taskCard = page.locator(".transcript .apx-subthread");
     await expect(taskCard).toHaveCount(1);
     await expect(taskCard).toContainText("Ramiro → Bruno");
-    await expect(taskCard).toContainText("Lead cards ignore disabled attributes");
+    await expect(taskCard).toContainText("review the finished diff, read only");
     // Left unfolded in Ramiro's chat, it is unfolded here too; its row folds it.
     await expect(taskCard).toContainText("Approved: no blocking findings.");
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/task-conversation-open.png` });

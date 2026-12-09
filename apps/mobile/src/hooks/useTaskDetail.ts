@@ -3,11 +3,13 @@ import type { TaskEvent } from "../protocol";
 import type { TaskComment } from "../tasks/comments";
 import type { TaskUsage, Thread } from "./useWorkspace";
 
-type TaskDetail = {
+export type TaskDetail = {
   events: TaskEvent[];
   comments: TaskComment[];
   sessions: Thread[];
   usage?: TaskUsage[];
+  primary_session?: Thread;
+  result?: { text: string; thread_id?: string; message_id?: string };
 };
 
 export function useTaskDetail(

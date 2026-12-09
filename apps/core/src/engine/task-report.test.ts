@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { createLog } from "../log.ts";
 import { waitFor } from "../testkit/platform.ts";
 import { tree } from "./breaker.ts";
 import { pickUpTasks, startTaskWork } from "./task-work.ts";
@@ -13,13 +14,15 @@ const llm = scriptedLlm((req, { system, said, afterTool }) => {
   const last = String(req.messages.at(-1)?.content);
   if (system.startsWith("You are Vera")) {
     if (said.includes("review from another session")) {
-      if (!afterTool) return callTool("review", "task_comment", { task: reviewTask, text: "APPROVED: checks pass." });
-      if (tools === 1) return callTool("close-review", "task_close", { task: reviewTask, state: "done" });
-      return say("Review complete.");
+      if (!afterTool) {
+        const close = callTool("close-review", "task_close", { task: reviewTask, state: "done" });
+        close.message.content = "APPROVED: checks pass.";
+        return close;
+      }
+      return say("Review verified.");
     }
     if (said.includes("record failing review")) {
-      if (!afterTool) return callTool("old-review", "task_comment", { task: reviewTask, text: "FAILED: checks fail." });
-      return say("Failure recorded.");
+      return say("FAILED: checks fail.");
     }
     if (said.includes("close from another session")) {
       if (!afterTool) return callTool("close-old", "task_close", { task: reviewTask, state: "done", note: "APPROVED" });
@@ -154,6 +157,32 @@ test("closing through RPC from another session preserves a fresh review without 
   const text = String(input?.messages.at(-1)?.content);
   assert.match(text, /APPROVED: checks pass\./);
   assert.doesNotMatch(text, /Earlier comment|final answer pending/);
+  const closed = await env.client.call("tasks.get", { task: reviewTask });
+  assert.equal(closed.result?.text, "APPROVED: checks pass.\n\nReview verified.");
+  assert.equal(closed.result?.thread_id, reviewer.id);
+  assert.ok(closed.result?.message_id);
+  assert.deepEqual(closed.comments, []);
+  env.core.store.threads.mergeContext(reviewer.id, { client: "external-client" });
+  const hidden = await env.core.dispatch(
+    "tasks.get",
+    { task: reviewTask },
+    {
+      role: "operator",
+      actor: "agent",
+      transport: "internal",
+      session: undefined,
+      log: createLog("test", true),
+      agent: { id: "superagent", thread_id: creator.id, run_id: env.core.store.runs.list(creator.id)[0]?.id ?? "" },
+    },
+    "private-result-read",
+  );
+  assert.ok(hidden.ok);
+  if (hidden.ok) {
+    const detail = hidden.result;
+    assert.ok(detail && typeof detail === "object" && "task" in detail);
+    assert.equal("result" in detail ? detail.result : undefined, undefined,
+      "a task reader does not inherit access to a private closing session");
+  }
 });
 
 test("closing through RPC from another session labels a review from an earlier run", async () => {
@@ -171,6 +200,13 @@ test("closing through RPC from another session labels a review from an earlier r
   });
   await env.client.call("threads.send", { thread: reviewer.id, text: "record failing review" });
   await runsOf(reviewer.id, 1);
+  const legacyTask = env.core.store.tasks.get(reviewTask);
+  assert.ok(legacyTask);
+  env.core.store.messages.add({
+    thread_id: legacyTask.thread_id,
+    author: { kind: "agent", id: "vera" },
+    parts: [{ type: "text", text: "FAILED: checks fail." }],
+  });
   const closing = await env.client.call("threads.create", {
     kind: "loose",
     agent_id: "vera",

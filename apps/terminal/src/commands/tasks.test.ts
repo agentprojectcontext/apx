@@ -100,7 +100,7 @@ test("edit reads the description from a file, never from both places, and refuse
   assert.throws(() => taskEditOf("tsk_1", {}), /nothing to change/);
 });
 
-test("show prints the task's fields, its description and its comments", async () => {
+test("show prints the task's fields, its summary and read-only legacy comments", async () => {
   const { client, calls } = recordingClient({
     "tasks.get": { task, events: [], sessions: [] },
     "threads.get": {
@@ -110,7 +110,6 @@ test("show prints the task's fields, its description and its comments", async ()
         message(2, { kind: "user" }, "@april use the new prices"),
         message(3, { kind: "agent", id: "april" }, "Done, sent to Acme."),
       ],
-      runs: [],
     },
   });
   const out = await printed(() => tasks(client, ["show", "tsk_1"], {}));
@@ -119,7 +118,10 @@ test("show prints the task's fields, its description and its comments", async ()
   assert.match(out, /Agent: +april/);
   assert.match(out, /Tags: +sales, q4/);
   assert.match(out, /Prices for the Northwind order\./);
-  assert.match(out, /Comments[\s\S]*user\n {4}@april use the new prices[\s\S]*april\n {4}Done, sent to Acme\./);
+  assert.match(
+    out,
+    /Earlier comments \(read-only\)[\s\S]*user\n {4}@april use the new prices[\s\S]*april\n {4}Done, sent to Acme\./,
+  );
   assert.ok(!out.includes("Task created"), "system notes are not comments");
   assert.deepEqual(calls, [
     ["tasks.get", { task: "tsk_1" }],

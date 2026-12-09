@@ -168,6 +168,7 @@ test("failed task detail and missing lookups degrade without throwing", async (t
   mockRpc(t, { "tasks.get": new Error("offline") });
   tasks.ensureTask("missing");
   assert.deepEqual(await taskDetail("missing"), {
+    load_error: true,
     events: [],
     sessions: [],
     attachments: [],

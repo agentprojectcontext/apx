@@ -1,15 +1,6 @@
 // task_*: agents work the office board through the tasks.* methods, like the owner does in the app.
 import { createHash } from "node:crypto";
-import {
-  ErrandCategory,
-  type ErrandPlace,
-  type Message,
-  type Task,
-  TaskKind,
-  TaskPriority,
-  TaskTag,
-} from "@apx/protocol";
-import { planSteps } from "@apx/protocol/task-plan";
+import { ErrandCategory, type ErrandPlace, type Task, TaskKind, TaskPriority, TaskTag } from "@apx/protocol";
 import { z } from "zod";
 import { CATEGORY_GUIDE } from "../car/categories.ts";
 import { placeName } from "../domain/owner-work.ts";
@@ -22,15 +13,12 @@ import {
   checkColumn,
   checkSettle,
   dueOf,
-  NOISY_COMMENTS,
   personOf,
   taskProject,
   visibleTask,
 } from "../domain/tasks.ts";
-import { mentioned, mentionedElsewhere, mentionsOwner } from "../engine/office.ts";
 import { badRequest, CallError } from "../errors.ts";
 import { readsOutside } from "./folders.ts";
-import { PLAN_CHARS } from "./plan.ts";
 import { cap, fromTeam, inlineName, untrusted } from "./result.ts";
 import { documentsOnly, uncommittedWork } from "./task-evidence.ts";
 import { type CheckContext, defineTool, type Tool, type ToolContext } from "./types.ts";
@@ -148,51 +136,6 @@ export function boardText(tasks: Task[], where: (t: Task) => string | undefined,
 }
 
 /**
- * Where an agent's comment goes when it would only add to what the owner skips; undefined when it belongs on the task.
- * A task's comments are read by people: the turns the owner started, a message to someone, and the plan done
- * (DECISIONS.md#d-202). The rest is routed, not refused (DECISIONS.md#d-271).
- */
-type CommentRoute = { to: "answer"; caller: string } | { to: "plan"; why: string } | { to: "refused"; why: string };
-
-function commentRoute(store: Store, t: Task, text: string, ctx: ToolContext): CommentRoute | undefined {
-  if (ownerWordsOf(store, ctx.run.id).length) return undefined;
-  if (ctx.thread.kind === "a2a" && t.assignee !== ctx.agent.id) {
-    const asker = ctx.thread.agent_ids.find((id) => id !== ctx.agent.id);
-    return { to: "answer", caller: (asker && store.agents.get(asker)?.name) || "whoever asked you" };
-  }
-  if (mentionsOwner(store, text) || mentioned(store, text, t.project_id, ctx.agent.id).length) return undefined;
-  const away = mentionedElsewhere(store, text, t.project_id)[0];
-  if (away)
-    return {
-      to: "refused",
-      why: `${inlineName(away.name)} works in another project, and a task's comments reach only this project's agents: reach it with delegate, or ask the super-agent to.`,
-    };
-  const steps = planSteps(t.plan ?? "");
-  if (steps?.length && steps.every((s) => s.state === "done")) {
-    const since = store.threads.context(t.thread_id).progress_at ?? t.created_at;
-    const told = store.tasks.events(t.id).some((e) => e.op === "comment" && e.by === ctx.agent.id && e.at >= since);
-    if (!told) return undefined;
-  }
-  // Outside the task's chat its plan is written with task_update, not plan, which is that chat's own (DECISIONS.md#d-270).
-  const where = ctx.thread.task_id === t.id ? "your plan" : "the task's plan (task_update plan)";
-  return {
-    to: "plan",
-    why: `progress lives in ${where}: mark the step and put the commit or test in its line. Comment when the whole plan is done, or to ask someone (@owner for a decision or a change of direction, @agent for a teammate).`,
-  };
-}
-
-/** The plan step progress is noted on: the one being done, else the next, else the last. */
-function progressStep(steps: { state: string }[]): number {
-  const doing = steps.findIndex((s) => s.state === "doing");
-  if (doing >= 0) return doing;
-  const next = steps.findIndex((s) => s.state === "pending");
-  return next >= 0 ? next : steps.length - 1;
-}
-
-/** Comments past this are full: the rest goes in the agent's answer. */
-const COMMENT_CHARS = 3000;
-
-/**
  * Writing on the board is the owner's own record and runs even with outside content in the turn. Handing work to a
  * teammate (an assignee, an @mention) does too, like `delegate`: the turn it starts works in the mode of whoever
  * asked for it (DECISIONS.md#d-073, #d-106).
@@ -270,15 +213,14 @@ export function descriptionCut(task: Task, budget: number): boolean {
 }
 
 /** One bounded page of a description; the revision stops a read from mixing text of two versions. */
-function descriptionPage(task: Task, page: string): string {
+function descriptionPage(task: Task, page: string, content = task.description, field = "description"): string {
   const [from = "", revision] = page.split(":");
   const offset = Number(from);
-  if (!/^\d+$/.test(from) || !Number.isSafeInteger(offset)) throw badRequest("description_page: use 0, then next_page");
-  const content = task.description;
+  if (!/^\d+$/.test(from) || !Number.isSafeInteger(offset)) throw badRequest(`${field}_page: use 0, then next_page`);
   const current = createHash("sha256").update(content).digest("hex");
   if (offset > 0 && !revision) throw badRequest("revision is required after the first page");
-  if (revision && revision !== current) throw badRequest("description changed; restart from offset 0");
-  if (offset > content.length) throw badRequest("offset is beyond the description");
+  if (revision && revision !== current) throw badRequest(`${field} changed; restart from offset 0`);
+  if (offset > content.length) throw badRequest(`offset is beyond the ${field}`);
   const high = (i: number) => /[\uD800-\uDBFF]/.test(content[i] ?? "");
   const low = (i: number) => /[\uDC00-\uDFFF]/.test(content[i] ?? "");
   if (offset > 0 && high(offset - 1) && low(offset)) throw badRequest("offset splits a Unicode character");
@@ -340,53 +282,6 @@ export function taskTools(store: Store, home: string): Tool[] {
       return `created ${t.id} in ${t.status}${under}. Execution transferred to its task session with the existing findings. End this turn; do not do more work here. Its closing report comes back here.`;
     return `created ${t.id} in ${t.status}${under}.${t.assignee ? ` ${t.assignee} starts on it ${t.start_at && t.start_at > new Date().toISOString() ? `at ${t.start_at}` : "now"}.${back}` : ""}`;
   };
-  /** This turn's own comment on the task, if it posted one; a turn's own answer (it has a run) is never one. */
-  const turnComment = (t: Task, ctx: ToolContext): Message | undefined =>
-    store.messages
-      .list(t.thread_id, 30)
-      .findLast(
-        (m) =>
-          m.author.kind === "agent" &&
-          m.author.id === ctx.agent.id &&
-          !m.run_id &&
-          m.created_at >= ctx.run.started_at &&
-          m.parts.some((p) => p.type === "text"),
-      );
-  /** More of this turn's words join its comment, within what a comment holds. */
-  const addToComment = (t: Task, m: Message, text: string): string => {
-    const at = m.parts.findLastIndex((p) => p.type === "text");
-    const part = m.parts[at];
-    if (part?.type !== "text") return "";
-    const joined = `${part.text}\n\n${text}`;
-    if (joined.length > COMMENT_CHARS)
-      return "not added: this turn's comment on the task is full. Say the rest in your answer, or in one comment next turn.";
-    store.messages.update({ ...m, parts: m.parts.map((p, i) => (i === at ? { ...part, text: joined } : p)) });
-    store.tasks.touched(t.id, m.author.kind === "agent" ? m.author.id : "owner", "update");
-    return "added to your comment on the task from this turn (one comment a turn).";
-  };
-  /** Progress noted where it lives: on the plan's current step, or the task's history when it has no plan. */
-  const noteProgress = async (t: Task, text: string, ctx: ToolContext): Promise<string> => {
-    const steps = planSteps(t.plan ?? "");
-    const said = text.replace(/\s+/g, " ").trim().slice(0, 300);
-    if (steps?.length) {
-      const at = progressStep(steps);
-      const plan = (t.plan ?? "")
-        .split("\n")
-        .filter((l) => l.trim())
-        .map((l, i) => (i === at && !l.includes(said) ? `${l} (${said})` : l))
-        .join("\n");
-      if (plan.length <= PLAN_CHARS) {
-        try {
-          await ctx.call("tasks.update", { task: t.id, plan });
-          return `noted on the plan's step "${steps[at]?.step}", not posted as a comment.`;
-        } catch {
-          // A plan this caller may not rewrite: the note still lands in the task's history below.
-        }
-      }
-    }
-    store.tasks.change(t.id, {}, ctx.agent.id, said);
-    return "noted in the task's history, not posted as a comment.";
-  };
   /** A helper that opened work tells whoever asked it, in its answer (DECISIONS.md#d-271). */
   const openedFor = (t: Task, ctx: ToolContext) =>
     ctx.thread.kind === "a2a" && t.assignee && !t.proposed
@@ -396,16 +291,25 @@ export function taskTools(store: Store, home: string): Tool[] {
     defineTool({
       name: "task_get",
       description:
-        "Read task details, history, sessions, consults, subtasks, usage and recent comments with saved evidence.",
+        "Read a task’s original request, summary, main session, result and history. request_page reads the full saved request: 0, then next_page.",
       args: z.object({
         task: z.string().min(1).max(64),
         description_page: z.string().optional(),
+        request_page: z.string().optional(),
       }),
       effect: "none",
       deadlineMs: 5_000,
       title: () => "Read a task",
       async run(a, ctx) {
         const r = await ctx.call("tasks.get", { task: a.task });
+        if (a.description_page !== undefined && a.request_page !== undefined)
+          throw badRequest("choose request_page or description_page, not both");
+        if (a.request_page !== undefined)
+          return untrusted(
+            "task_original_request",
+            {},
+            descriptionPage(r.task, a.request_page, JSON.stringify(r.task.asked ?? [], null, 2), "request"),
+          );
         if (a.description_page !== undefined)
           return untrusted("task_description", {}, descriptionPage(r.task, a.description_page));
         const section = (name: string, data: unknown, budget: number) =>
@@ -421,6 +325,13 @@ export function taskTools(store: Store, home: string): Tool[] {
           {},
           [
             section("Task", r.task, 2_000),
+            section(
+              "Original request sources (full saved words: request_page=0; chat: read_chat thread_id around=message_id)",
+              r.task.asked?.map(({ thread_id, message_id, at }) => ({ thread_id, message_id, at })) ?? [],
+              1_000,
+            ),
+            section("Main session", r.primary_session ? chat(r.primary_session) : null, 600),
+            section("Result", r.result ?? null, 3_000),
             ...(descriptionCut(r.task, 2_000)
               ? ["The description is cut. Call task_get again with description_page 0 to read it in full."]
               : []),
@@ -592,11 +503,7 @@ export function taskTools(store: Store, home: string): Tool[] {
       async run({ task, why, ...c }, ctx) {
         keepsOwnTask(store, taskOf(task, ctx), c, ctx);
         const attachments = await attachmentIds(c.attachments, ctx);
-        const t = await ctx.call("tasks.update", { task, ...c, place: errandPlaceOf(c.place), attachments });
-        // What the owner must decide shows with the files it is about, not only in the task's attachments.
-        const files = attachments?.slice(0, 5);
-        if (c.awaits_owner && why)
-          await ctx.call("tasks.comment", { task, text: why, ...(files?.length ? { attachments: files } : {}) });
+        const t = await ctx.call("tasks.update", { task, ...c, why, place: errandPlaceOf(c.place), attachments });
         if (c.assignee && t.proposed)
           return `proposed ${t.id} for ${t.assignee}: it starts when the owner accepts it. Tell them what you proposed and why, in one line.`;
         const pending = t.assignee && !t.description.trim() && t.chats === 0 ? ` ${UNSPECIFIED}` : "";
@@ -606,116 +513,6 @@ export function taskTools(store: Store, home: string): Tool[] {
             ? " Execution transferred to its task session. End this turn; do not do more work here."
             : "";
         return `updated: ${taskLines([t], (x) => line(x))}${pending}${paused}${transferred}${placeOf(t, ctx)}`;
-      },
-    }),
-    defineTool({
-      name: "task_comment",
-      description:
-        "Comment on a task when its plan is done or to ask: @owner asks the owner, until they reply; @agent a teammate, and you get the answer. attachments: the files it is about (to review, the final version), shown with it.",
-      args: z.object({
-        task: z.string().min(1).max(64),
-        text: z.string().trim().min(1).max(1500),
-        attachments: z.array(z.string().min(1).max(1000)).max(5).optional().describe("med_ ids or readable file paths"),
-      }),
-      effect: "local",
-      outside: outsideAssets,
-      confirm: handsOff,
-      check: (a, ctx) => void taskOf(a.task, ctx),
-      deadlineMs: 5_000,
-      title: (a) => `Commented on ${String(a.task ?? "")}`,
-      async run(a, ctx) {
-        const t = taskOf(a.task, ctx);
-        const where = placeOf(t, ctx);
-        const route = commentRoute(store, t, a.text, ctx);
-        if (route?.to === "refused") throw badRequest(`not posted: ${route.why}`);
-        if (route?.to === "answer")
-          return `not posted on the task: you are answering ${route.caller}, so this is part of your answer to them. Say it there; they decide what reaches the task.`;
-        // One comment a turn (D-188): more words this turn join it, unless they ask someone or carry files.
-        const mine = turnComment(t, ctx);
-        const asks = mentionsOwner(store, a.text) || mentioned(store, a.text, t.project_id, ctx.agent.id).length > 0;
-        const joins = Boolean(mine) && !asks && !a.attachments?.length;
-        // With the plan done, more words this turn belong with its report, not in the last step's line.
-        const planDone = Boolean(planSteps(t.plan ?? "")?.every((s) => s.state === "done"));
-        if (route?.to === "plan" && !(joins && planDone))
-          return `${await noteProgress(t, a.text, ctx)} ${route.why}${where}`;
-        if (mine && joins) return addToComment(t, mine, a.text) + where;
-        const attachments = await attachmentIds(a.attachments?.length ? a.attachments : undefined, ctx);
-        const r = await ctx.call("tasks.comment", {
-          task: a.task,
-          text: a.text,
-          ...(attachments ? { attachments } : {}),
-        });
-        const files = r.message.parts.filter((p) => p.type === "file" || p.type === "image").length;
-        const shown = files ? ` ${files} file(s) shown with it.` : "";
-        return r.runs.length
-          ? `commented;${shown} ${r.runs.length} agent(s) will answer there, and the answer comes back to you: do not wait for it.${where}`
-          : `commented.${shown}${where}`;
-      },
-    }),
-    defineTool({
-      name: "task_tidy",
-      description:
-        "Clean tasks' comments. No task: the open tasks that piled them up. A task: its agents' comments. With the owner's yes, remove takes out those that add nothing (progress notes, repeats) and summary leaves one comment with what still matters.",
-      args: z.object({
-        task: z.string().min(1).max(64).optional(),
-        remove: z.array(z.string().min(1).max(64)).max(500).optional(),
-        summary: z.string().trim().min(1).max(3000).optional(),
-      }),
-      effect: "local",
-      // Offered only while some open task piled up comments: every other turn would carry it for nothing.
-      when: () => store.tasks.noisy(NOISY_COMMENTS, 1).length > 0,
-      // Deleting is never silent: the owner sees each clean-up on its card, whatever the mode.
-      confirm: (a) => (a.remove?.length ? "always" : "never"),
-      // Removing is the owner's to decide, on their own word (DECISIONS.md#d-140).
-      ownerSetting: (a) => Boolean(a.remove?.length),
-      keepsCard: (a) => (a.remove?.length ? "card" : undefined),
-      explain: (a) =>
-        a.remove?.length
-          ? `Remove ${a.remove.length} comment(s) from ${a.task}${a.summary ? `, leaving this summary:\n${a.summary}` : ""}`
-          : undefined,
-      check: (a, ctx) => {
-        if (a.task) taskOf(a.task, ctx);
-        else if (a.remove?.length) throw badRequest("task: say which task the comments to remove are on");
-      },
-      deadlineMs: 10_000,
-      title: (a) =>
-        a.remove?.length
-          ? `Cleaned ${a.remove.length} comments of ${String(a.task)}`
-          : a.task
-            ? `Read the comments of ${String(a.task)}`
-            : "Looked for tasks with many comments",
-      async run(a, ctx) {
-        if (!a.task) {
-          const scope = scopeOf(ctx);
-          const lines = store.tasks.noisy(NOISY_COMMENTS).flatMap((id) => {
-            const t = store.tasks.get(id);
-            if (!t) return [];
-            try {
-              visibleTask(store, id, scope);
-            } catch {
-              return [];
-            }
-            const n = store.messages.list(t.thread_id, 1000).filter((m) => m.author.kind === "agent").length;
-            return [`- ${t.id} · ${n} agent messages · ${t.title}`];
-          });
-          return lines.length ? untrusted("tasks", {}, lines.join("\n")) : "no open task piled up comments.";
-        }
-        const t = taskOf(a.task, ctx);
-        if (a.remove?.length) {
-          const r = await ctx.call("tasks.tidy", { task: t.id, remove: a.remove, summary: a.summary });
-          return `removed ${r.removed}${r.kept.length ? `; kept (not an agent's plain comment on it): ${r.kept.join(", ")}` : ""}${r.message ? "; summary posted" : ""}.${placeOf(t, ctx)}`;
-        }
-        const name = (id: string) => store.agents.get(id)?.name ?? id;
-        const rows = store.messages
-          .list(t.thread_id, 1000)
-          .filter((m) => m.author.kind === "agent" && m.parts.every((p) => p.type === "text"))
-          .map((m) => {
-            const text = m.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ");
-            const who = m.author.kind === "agent" ? name(m.author.id) : "";
-            return `- ${m.id} · ${who} · ${m.created_at.slice(0, 16)} · ${text.replace(/\s+/g, " ").slice(0, 160)}`;
-          });
-        if (!rows.length) return "no agent comments on this task.";
-        return untrusted("task_comments", { task: t.id, count: String(rows.length) }, cap(rows.join("\n"), 60_000));
       },
     }),
     defineTool({

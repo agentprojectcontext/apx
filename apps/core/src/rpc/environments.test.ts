@@ -43,7 +43,6 @@ const KEPT = [
   "recall",
   "remember",
   "task_close",
-  "task_comment",
   "task_create",
   "task_get",
   "task_list",

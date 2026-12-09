@@ -375,12 +375,21 @@ notice when there is no text. Tools that touch core state call protocol methods 
   Discovery and imported-chat routing share `domain/agent-directory.ts`: explicit marks take precedence, then a root's
   role, then a sole root; explicit opt-outs are respected. The selection source is returned so inferred heads are never
   presented as explicit configuration. `list_agents` and the terminal's MCP directory display these distinctions.
-- **Task conversations** (`rpc/tasks.ts`, `engine/office.ts`): `tasks.comment` persists a comment and admits named
-  agents in the task's own chat. Replies can mention teammates, with a bounded chain and the same project scope
-  for names and exact ids. `@owner`, `@human` or the owner's name requests attention without an agent turn;
-  `domain/task-attention.ts` notices the transition to waiting once, and the owner's reply clears it.
-  The panel offers the project team and the super-agent first, keeps the comment footer separate from the
-  scrollable description and conversation, and hides the footer in History while retaining its draft.
+- **Task work lives in the assigned agent’s main session** (`domain/task-session.ts`, `engine/task-work.ts`,
+  `rpc/tasks.ts`). `tasks.get` exposes the current `primary_session` and a readable `result` from the turn that
+  closed the task, falling back to the close note when no closing response is available. Later conversation
+  does not replace the result. Progress, decisions and evidence go to the main session; blocking questions use
+  `ask_owner` and native action cards retain their approval rules. Helpers report through `delegate` and cannot
+  mutate the parent task. Explicit reassignment and configured review are separate control paths.
+- **Original request is not the working summary** (`domain/task-asked.ts`, `engine/task-work.ts`): `task.asked`
+  records literal owner words and source IDs when available, independently of editable `goal` and `description`.
+  It takes precedence over the summary in task prompts, including at resumption; explicit owner changes in the main
+  session guide subsequent work. Only a direct owner caller of `tasks.create` can select `source_message`; agents
+  capture from the verified owner turn, not from caller-supplied prose or IDs.
+- **Earlier task comments are read-only**: `tasks.comment` and `tasks.tidy` reject writes and have no agent tools.
+  Preserve the legacy thread, old questions and attachment access; the compatibility path delivers already queued
+  owner inputs once. Do not admit new input into that thread. `apx tasks say` uses `threads.send` on the main
+  session; `@name` is not task-consult routing.
 - **a2a** (`engine/delegation.ts`): `delegate` opens a named session (an a2a sub-thread) or continues one by name;
   the child works with no more than its callers (`inherit`); if the caller stopped waiting, the result comes back as
   an `a2a_result` run. A turn resumed by an owner answer after restart retains its caller and depth, so its final

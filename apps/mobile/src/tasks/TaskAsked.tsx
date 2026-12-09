@@ -7,18 +7,26 @@ import { Icon } from "../ui/Icon";
 import { Button, Card, useType } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
 
-/** How many of the owner's messages show before "Show all": the newest. */
+/** The original request stays visible before further owner additions are expanded. */
 const SHOWN = 3;
 
-export type Asked = { text: string; at: string; by: string; message_id?: string };
+export type Asked = { text: string; at: string; by: string; message_id?: string; thread_id?: string };
 
-export function TaskAsked({ asked, agentName }: { asked: Asked[]; agentName: (id: string) => string }) {
+export function TaskAsked({
+  asked,
+  agentName,
+  openThread,
+}: {
+  asked: Asked[];
+  agentName: (id: string) => string;
+  openThread: (id: string, message?: string) => void;
+}) {
   const type = useType();
   const theme = useTheme();
   const s = useStyles();
   const [all, setAll] = useState(false);
   if (!asked.length) return null;
-  const shown = all ? asked : asked.slice(-SHOWN);
+  const shown = all ? asked : asked.slice(0, SHOWN);
   return (
     <Card style={s.card}>
       <View style={s.head}>
@@ -28,7 +36,19 @@ export function TaskAsked({ asked, agentName }: { asked: Asked[]; agentName: (id
       {shown.map((said) => (
         <View key={`${said.at}-${said.message_id ?? said.text.slice(0, 20)}`} style={s.said}>
           <Text style={s.words}>{said.text}</Text>
-          <Text style={type.meta}>{t("tkAskedTo", { when: ago(said.at), agent: agentName(said.by) })}</Text>
+          <Text style={type.meta}>
+            {agentName(said.by) ? t("tkAskedTo", { when: ago(said.at), agent: agentName(said.by) }) : ago(said.at)}
+          </Text>
+          {said.thread_id && said.message_id ? (
+            <Button
+              label={t("tkSourceChat")}
+              size="sm"
+              variant="secondary"
+              onPress={() => {
+                if (said.thread_id && said.message_id) openThread(said.thread_id, said.message_id);
+              }}
+            />
+          ) : null}
         </View>
       ))}
       {asked.length > shown.length ? (

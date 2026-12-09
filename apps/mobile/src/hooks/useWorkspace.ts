@@ -79,7 +79,7 @@ export type Task = {
   /** Where the work must arrive: the result the owner will check. */
   goal?: string;
   /** What the owner said that asked for the task or changed it, word for word, and which agent passed it on. */
-  asked?: Array<{ text: string; at: string; by: string; message_id?: string }>;
+  asked?: Array<{ text: string; at: string; by: string; message_id?: string; thread_id?: string }>;
   /** The working agent's plan, as a Markdown checklist. */
   plan?: string;
   status: string;
@@ -530,6 +530,8 @@ export function useWorkspace(creds: Creds) {
         events: TaskEvent[];
         sessions: Thread[];
         consults?: Thread[];
+        primary_session?: Thread;
+        result?: { text: string; thread_id?: string; message_id?: string };
         usage?: TaskUsage[];
       }>(client, "tasks.get", { task: taskId });
       putTask(result.task);
@@ -538,6 +540,8 @@ export function useWorkspace(creds: Creds) {
       }).catch(() => undefined);
       return {
         events: result.events,
+        primary_session: result.primary_session,
+        result: result.result,
         comments: taskComments(conversation?.messages ?? []),
         // The teammates asked on it are part of its work too, in the order they happened.
         sessions: [...result.sessions, ...(result.consults ?? [])].sort((a, b) =>
@@ -547,13 +551,6 @@ export function useWorkspace(creds: Creds) {
       };
     },
     [client, putTask],
-  );
-  /** A comment on the task; an @mentioned agent answers it in its own chat for the task. */
-  const commentTask = useCallback(
-    async (taskId: string, text: string) => {
-      await rpc(client, "tasks.comment", { task: taskId, text });
-    },
-    [client],
   );
   /** Deletes it for good, with its history and conversation. */
   const deleteTask = useCallback(
@@ -776,7 +773,6 @@ export function useWorkspace(creds: Creds) {
     updateTask,
     closeTask,
     deleteTask,
-    commentTask,
     memories,
     freeSpace,
     addMemory,

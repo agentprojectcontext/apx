@@ -5,6 +5,7 @@ import type { AgentRecord } from "../domain/agents.ts";
 import type { Origin, RunRecord } from "../domain/runs.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
+import { taskResult } from "../domain/task-session.ts";
 import { keepWhilePaused } from "./breaker.ts";
 import { frameInput } from "./context.ts";
 import type { AdmitFn } from "./engine.ts";
@@ -32,10 +33,24 @@ export function closedIn(store: Store, task: Task, run: RunRecord): boolean {
 }
 
 /** The closer's note and latest comment; immediate reports label comments from before the current work. */
-function reportOf(store: Store, task: Task, closer: string, note: unknown, freshSince?: string): string {
-  const comment = store.messages
-    .list(task.thread_id, 50)
-    .findLast((m) => m.author.kind === "agent" && m.author.id === closer);
+function reportOf(
+  store: Store,
+  task: Task,
+  closer: string,
+  note: unknown,
+  freshSince?: string,
+  sourceRun?: string,
+): string {
+  const delivery = taskResult(store, task);
+  const source = delivery?.message_id ? store.messages.get(delivery.message_id) : undefined;
+  const run = sourceRun ? store.runs.get(sourceRun) : undefined;
+  const current =
+    freshSince && run?.agent_id === closer && run.message_id ? store.messages.get(run.message_id) : undefined;
+  const posted = current?.parts.some((p) => p.type === "text" && p.text.trim()) ? current : undefined;
+  const comment =
+    source ??
+    posted ??
+    store.messages.list(task.thread_id, 50).findLast((m) => m.author.kind === "agent" && m.author.id === closer);
   const said = comment?.parts
     .map((p) => (p.type === "text" ? p.text : ""))
     .join("\n")
@@ -48,7 +63,11 @@ function reportOf(store: Store, task: Task, closer: string, note: unknown, fresh
     (freshSince ? [closing, text, pending] : [text, closing]).filter(Boolean).join("\n\n").slice(0, REPORT_CHARS) ||
     "(no comment)";
   // The files go by id after the words, never cut with them: whoever reads the report shows them with send_file.
-  const files = comment && !stale ? filesNote(comment.parts) : "";
+  const parts =
+    run && source && run.message_id === source.id
+      ? store.messages.ofRun(run.thread_id, run.id).flatMap((m) => m.parts)
+      : (comment?.parts ?? []);
+  const files = comment && !stale ? filesNote(parts) : "";
   return files ? `${report}\n\n${files}` : report;
 }
 
@@ -135,7 +154,14 @@ export function reportClose(
       ? options.runStartedAt
       : since
     : undefined;
-  const text = reportOf(store, task, closer.id, close.event.data.note, freshSince);
+  const text = reportOf(
+    store,
+    task,
+    closer.id,
+    close.event.data.note,
+    freshSince,
+    typeof close.event.data.from_run === "string" ? close.event.data.from_run : undefined,
+  );
   let first: RunRecord | undefined;
   for (const { thread, agent, run, by } of targets) {
     const note = `A task you handed off was closed while agents were paused:\n${frameInput(origin, text)}`;

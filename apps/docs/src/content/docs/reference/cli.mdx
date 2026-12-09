@@ -199,7 +199,8 @@ See [Models](/concepts/models/) for what a model ref and the router are.
 | `apx tasks commitments` | What you owe and what you are owed. |
 | `apx tasks move <id> <column>` | Move it to another column. |
 | `apx tasks done <id>` | Close it as done (also `drop` and `reopen`). |
-| `apx tasks say <id> <text…>` | Comment on it; an `@agent` in the text asks that agent there. |
+| `apx tasks show <id>` | Read the original request, working summary, main session, result and earlier comments, where available. |
+| `apx tasks say <id> <text…>` | Send an owner message to the assigned agent’s main session. Requires an existing session; `@name` does not open a consultation. |
 | `apx routines` | Routines and when they run next (`--project <id>`). |
 | `apx routines add <name> <prompt…> --agent <id>` | A new routine. Schedule with `--cron "30 8 * * 1-5"`, `--every 60` (minutes) or `--at <ISO date>`; none means by hand. Also `--project`, `--pre "<command>"`, `--post "<command>"`, `--call always`, `output`, `fails` or `never`. |
 | `apx routines run <id>` | Run it now. |

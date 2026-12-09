@@ -5,15 +5,22 @@ import type { TaskAsked } from "@apx/protocol";
 import { ownerOrigin } from "./runs.ts";
 import type { Store } from "./store.ts";
 
+/** Resolves legacy source ids only when the retained owner's message still establishes their origin. */
+export function linkedOwnerWords(store: Store, words: TaskAsked[]): TaskAsked[] {
+  return words.map((word) => {
+    if (word.thread_id || !word.message_id) return word;
+    const message = store.messages.get(word.message_id);
+    if (message?.author.kind !== "user" || store.threads.context(message.thread_id).client) return word;
+    return { ...word, thread_id: message.thread_id };
+  });
+}
+
 /** How far back the owner's earlier messages in the same chat still belong to the request ("this repo" above). */
 const BEFORE_MS = 10 * 60_000;
 const BEFORE_KEPT = 2;
 
 const textOf = (parts: { type: string; text?: string }[]) =>
-  parts
-    .flatMap((p) => (p.type === "text" && p.text ? [p.text] : []))
-    .join("\n")
-    .trim();
+  parts.flatMap((p) => (p.type === "text" && p.text ? [p.text] : [])).join("\n");
 
 /**
  * What the owner said in the turn `runId` answers: their message, and up to two they sent just before it in that chat.
@@ -36,7 +43,7 @@ export function ownerWordsOf(store: Store, runId: string): TaskAsked[] {
     .filter((m) => m.seq < message.seq && m.author.kind === "user" && Date.parse(m.created_at) >= since)
     .slice(-BEFORE_KEPT);
   return [...before, message].flatMap((m) => {
-    const text = m.id === message.id && said ? said : textOf(m.parts);
-    return text ? [{ text, at: m.created_at, by, message_id: m.id }] : [];
+    const text = textOf(m.parts) || (m.id === message.id ? said : "");
+    return text ? [{ text, at: m.created_at, by, message_id: m.id, thread_id: m.thread_id }] : [];
   });
 }

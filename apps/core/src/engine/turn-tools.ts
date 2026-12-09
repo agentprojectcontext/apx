@@ -65,7 +65,6 @@ const TEAM_TOOLS = new Set([
   "agent_set",
   "task_create",
   "task_update",
-  "task_comment",
   "task_close",
 ]);
 /**
@@ -129,7 +128,6 @@ const VM_HOST_TOOLS = new Set([
   "task_get",
   "task_list",
   "task_update",
-  "task_comment",
   "task_close",
   "web_search",
   "web_read",

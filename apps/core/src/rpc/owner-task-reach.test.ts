@@ -65,7 +65,7 @@ const contactChat = () => {
   });
 };
 
-test("the owner's agent reads, lists, creates, moves and comments on another project's tasks", async () => {
+test("the owner's agent reads, lists, creates and moves another project's tasks but cannot write retired comments", async () => {
   const theirs = await env.client.call("tasks.create", { title: "Northwind invoice", project: NORTHWIND });
   const here = chat(ACME);
   const ctx = as("acme-dev", here.id);
@@ -92,7 +92,9 @@ test("the owner's agent reads, lists, creates, moves and comments on another pro
   assert.equal(env.core.store.tasks.get(note.id)?.project_id, NORTHWIND);
 
   const said = await call("tasks.comment", { task: theirs.id, text: "@owner is the invoice due this month?" }, ctx);
-  assert.ok(said.ok, JSON.stringify(said));
+  assert.equal(said.ok, false);
+  if (!said.ok) assert.match(said.error.message, /comments are read-only/);
+  assert.deepEqual(env.core.store.messages.list(theirs.thread_id), []);
 });
 
 test("an assignee of another project is a data rule, and the refusal says how to reach them", async () => {

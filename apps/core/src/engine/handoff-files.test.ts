@@ -16,12 +16,13 @@ const llm = scriptedLlm((req, { system, said, afterTool }) => {
     return say("Sources attached.");
   }
   if (system.startsWith("You are Vera")) {
-    const source = /Files it showed: sources\.txt \((med_[0-9a-f]{16})\)\./.exec(said)?.[1];
-    if (source && !afterTool) return callTool("v-show-sources", "send_file", { path: source });
+    const source = /Files it showed: sources\.txt \((med_[0-9a-f]{16})\)\./.exec(`${said}\n${last}`)?.[1];
+    const lastItem = req.messages.at(-1);
+    if (source && (!afterTool || (lastItem?.role === "tool" && lastItem.tool_call_id === "v-ask")))
+      return callTool("v-show-sources", "send_file", { path: source });
     if (JSON.stringify(req.messages).includes("Collect the sources")) {
       if (done === 0) {
-        const task = /Task (task_\w+):/.exec(JSON.stringify(req.messages))?.[1] ?? "";
-        return callTool("v-ask", "task_comment", { task, text: "@scout Which sources back the claims?" });
+        return callTool("v-ask", "delegate", { agent: "scout", task: "Which sources back the claims?" });
       }
       return say("Waiting for Scout.");
     }
@@ -94,29 +95,34 @@ test("a closed task's report names its files, and its creator shows them where i
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "Cut" });
   await env.client.call("threads.send", { thread: chat.id, text: "hand vera the cut" });
   const report = /<task_result[^>]*>[\s\S]*Files it showed: final\.mp4 \(med_[0-9a-f]{16}\)\.[\s\S]*<\/task_result>/;
-  await waitFor(() => heard(report), "the report naming the file", { ms: 10_000 });
+  await waitFor(() => heard(/<task_result[^>]*title="Final cut"/), "the close report", { ms: 10_000 });
   await env.settle(chat.id, 10_000);
+  assert.ok(
+    heard(report),
+    JSON.stringify(
+      llm.calls
+        .flatMap((c) => c.messages)
+        .filter((m) => m.role !== "assistant" && String(m.content).includes("<task_result")),
+    ),
+  );
   const files = await shownFiles(chat.id);
   assert.deepEqual(files, [{ name: "final.mp4", bytes: "final bytes" }], "shown once, where it was asked");
 });
 
-test("a teammate consulted on a task answers with its file named, for the agent that asked", async () => {
+test("a delegated teammate names its file for the responsible agent to show in its task session", async () => {
   const task = await env.client.call("tasks.create", {
     title: "Sources",
     description: "Collect the sources.",
     assignee: "vera",
   });
   await waitFor(
-    () =>
-      heard(
-        /Scout answered your question on task task_\w+:\nSources attached\.\n\nFiles it showed: sources\.txt \(med_/,
-      ),
+    () => heard(/Sources attached\.\n\nFiles it showed: sources\.txt \(med_/),
     "Vera hearing Scout's file",
     { ms: 10_000 },
   );
   const chat = await waitFor(() => env.core.store.threads.byTask(task.id)[0], "the asker's task chat");
   await waitFor(
-    async () => (await shownFiles(chat.id)).length === 1,
+    async () => (await shownFiles(chat.id)).length >= 1,
     "the asker attaching the consulted teammate's file",
     { ms: 10_000 },
   );
@@ -124,8 +130,12 @@ test("a teammate consulted on a task answers with its file named, for the agent 
   assert.deepEqual(await shownFiles(chat.id), [{ name: "sources.txt", bytes: "Source list" }]);
   const kept = (await env.client.call("tasks.get", { task: task.id })).attachments;
   assert.equal(kept.length, 1, "only the delivered file is copied onto the task");
-  assert.ok(
-    heard(new RegExp(`Files it showed: sources\\.txt \\(${kept[0]?.media_id}\\)`)),
-    "the answer names the task's readable snapshot",
+  const delivered = (await env.client.call("threads.get", { thread: chat.id })).messages
+    .flatMap((m) => m.parts)
+    .filter((p) => p.type === "file");
+  assert.deepEqual(
+    delivered.map((p) => p.media_id),
+    kept.map((a) => a.media_id),
+    "the responsible agent shows the task's readable snapshot, not the helper's private source",
   );
 });

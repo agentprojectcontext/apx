@@ -111,7 +111,7 @@ test("a separate manual blocker survives an answer and unrelated messages", asyn
     });
     const input = await pending(env, task.id);
     await env.client.call("tasks.update", { task: task.id, awaits_owner: true });
-    await env.client.call("tasks.comment", { task: task.id, text: "Privacy review is still unresolved." });
+    await env.client.call("threads.send", { thread: task.thread_id, text: "Privacy review is still unresolved." });
     await env.client.call("runs.respond", { input: input.id, text: "Blue, small" });
     await env.settle(input.thread_id);
     const held = env.core.store.runs.steps(input.run_id).at(-1);

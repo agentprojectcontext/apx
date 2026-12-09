@@ -9,8 +9,8 @@ import { Aside, Steps, CardGrid, LinkCard } from "@astrojs/starlight/components"
 import Shot from "../../../components/Shot.astro";
 import Terminal from "../../../components/Terminal.astro";
 
-Tasks are the office's to-do board, shared by you and your agents. You create them, agents create them, and giving one
-to an agent is enough for it to start. **Tasks** in the sidebar shows them from every project; each project has its
+Tasks are the office's to-do board, shared by you and your agents. Assign a task to an agent to start work. Open its
+**Main session** to follow progress, change the request or answer questions; open the task again to see the **Result**. **Tasks** in the sidebar shows them from every project; each project has its
 own **Tasks** tab with **New task**.
 
 <Shot name="tasks" alt="The Tasks screen with groups In progress, Pending, In review and Waiting for you, each listing tasks with assignee and due date" caption="Tasks, across every project" />
@@ -79,9 +79,8 @@ delivers what you said, also after a restart. Several recorded answers in the sa
 than starting an executor for each. Repeating the same answer cannot start another turn. Clearing a separate manual wait from the task menu resumes idle assigned
 work once; it does not dismiss unanswered cards or start a second executor while work is running.
 
-A reply in the task comments acknowledges an agent's `@owner` request and reaches its agent through the task's
-comment queue. It is not approval of an action card and cannot remove a separate manual blocker or an unanswered
-card. For several independent decisions, use separate cards rather than one unstructured comment thread.
+Answer in the main session using the card the agent opened. For several independent decisions, use separate cards.
+A chat message cannot approve an action or clear an unrelated wait.
 
 Existing manual waits are kept: APX cannot safely infer which old question, permission or privacy requirement a
 free-text reply resolves. Clear that manual wait explicitly when it is resolved. Cards in unrelated chats are not
@@ -159,38 +158,32 @@ task**. That chat is a normal chat listed in the Inbox: you can open it and watc
 <Steps>
 
 1. Lucía creates "Write the shipping rates page" in Acme Store and picks **Tomás** in **Who does it**.
-2. Tomás's chat for the task opens with the task's words and he starts: reads the project, drafts the page.
-3. His answers stay in his chat, and how far he got shows in his plan. He comments on the task when his plan is done
-   or to ask someone something. The task keeps those comments; the chat keeps the work itself (every tool call,
-   every file). When he closes the task, his last answer is posted as his report, with the files he showed in it.
-   Whoever gave him the task hears which files they were and can show them to you where they asked.
-   If the files cannot be kept on the task, the answer explicitly says delivery is incomplete; it does not present
-   temporary source references as saved attachments. Files with different names or types stay distinct even if their bytes match.
+2. Tomás’s main session opens with the request and the working summary. He reads the project and drafts the page.
+3. Tomás reports progress and shares evidence in the main session. If you change an instruction, tell him there.
+   When he closes the task, the task shows his result. The conversation keeps the details of how he got there.
+   Files delivered at close are kept on the task; if APX cannot save them, the agent says delivery is incomplete.
 4. When he needs a decision, he asks you, with the files it is about. The task moves to **Waiting for you** until you
    answer.
 
 </Steps>
 
-Open a task and its drawer shows the description, the fields, the **Comments** and the **History** (who created,
-moved, assigned or closed it). **Sessions** at the top counts the chats the task was worked in and opens their list,
-to jump to where the work happens. If you reassign it, the new agent gets its own chat and is told who worked on it
-before, and where to read it.
-
-An agent can rewrite a task you created, for example to fill in a draft nobody does yet. Once an agent changed its
-title or description, the agent that works the task reads them as that teammate's words, not yours, and its chat
-does not open with them as your message. Edit them yourself and they are your words again.
+Open a task to see who is responsible, its state, your request, the working summary, its linked sessions and the
+result when it closes. **Open main session** takes you to the assigned agent. **More details** keeps other linked
+sessions and earlier comments accessible. If you reassign the task, the new agent gets its own main session; earlier sessions
+remain available.
 
 ### Goal, what you asked and the plan
 
-Above the description, a task shows where its work must arrive and what you said about it:
+In a chat, ask your agent to make a task from what you just wrote. The task separates what you said from the editable
+brief:
 
-- **Goal**: one or two lines with the result you will check ("computer use moves like the reference, with one cursor
-  per agent"). An agent that hands a task to another one must write it; you can edit it in the drawer. The agent
-  working the task reads it first, every turn.
-- **What you asked**: when an agent creates a task for you, or changes it, while answering you, APX keeps your
-  message as you wrote it, with the one or two you sent just before it. The agent working the task reads your words
-  before the description, which is the other agent's summary of them; where the summary asks for more than you said,
-  or for the opposite, your words win, and when it is not clear the agent asks you.
+- **What you asked**: when the task comes from your chat, APX keeps your words as written. **Open original message**
+  takes you to the source when it is available. Editing the summary does not change the source. The assigned agent
+  reads your request first, including when it resumes; any explicit changes you give in the main session guide the
+  remaining work.
+- **Goal** and **Working summary**: editable notes on what to deliver and the context for the work. These notes
+  help the agent but do not add requirements to, or override, your request. The agent asks if it cannot tell what
+  you meant. A task created directly without a source message may have only the editable brief.
 - **Plan**: before working, the agent writes its steps toward the goal and marks each one pending, under way or done
   as it goes. The drawer shows them as a checklist with how many are done, and so does the task's chat, under the
   agent's message ([The agent's plan](/office/chat/#the-agents-plan)). When the way stops leading to the goal,
@@ -199,28 +192,14 @@ Above the description, a task shows where its work must arrive and what you said
   step of its plan (counted since the last step done or since you last wrote), they pause. You see why in the chat,
   with the button to let them go on, and once in your notifications. A step done, or your message, starts the count
   over.
-- **One agent does the work, one review at the end**: the agent on a task does it itself, and asks for a review once
-  the rest of its plan is done. On the way it may ask a teammate for a part (a figure, a design, a check) or start a
-  worker of its own (a search, a log, a first look at the diff); the task's history records who it asked for what.
-  Work for someone else becomes a subtask. The reviewer reports what works, what fails and what it could not check; it never approves or
-  blocks. The task goes back to its agent, who decides what to fix and delivers it.
+- **One agent is responsible**: the assigned agent owns the work through delivery. It can delegate a narrow
+  question or check; the helper reports back to that session and cannot change the original task. A configured
+  review still applies. Separately assigned work can have its own subtask.
 - **The agent on a task delivers it**: when the task asks to publish or deploy, that is part of the work. A step that
   can be undone (pushing a branch, a deploy) it does; a hard one (a release or tag, a payment, a production data
   migration, a message in your name) waits for you. It closes the task saying what works, what is left and how ready
   it is, from 1 to 5.
-- **Few comments**: an agent comments on a task when its plan is done, to ask you or a teammate something (an
-  `@name`), or when it answers you; one comment a turn, in short lines, and more words in the same turn join it.
-  Progress shows in the plan: a progress note lands on the step under way instead of becoming a comment, also when an
-  agent works the task from another chat (your super-agent on a teammate's result writes it there too). A helper's
-  note becomes part of its answer to whoever asked it, not a comment on the task. An `@name` reaches only agents of the
-  task's project; one of another project is asked directly with a delegation, or through your super-agent.
-- **Cleaning old tasks**: tasks from before 2.13 may hold dozens of progress comments. Your super-agent offers to
-  clean them: it tells you what it would take out of each task and the one summary it would leave, and removes
-  nothing until you say yes. Your own comments always stay.
-
-The description reads as formatted text (lists, bold, links); the pencil opens it to edit.
-
-<Shot name="task-drawer" alt="A task open in its drawer: title, assignee, priority, and a conversation of comments from the owner and an agent" caption="A task's drawer: comments, fields and the work chat" />
+The working summary reads as formatted text (lists, bold, links); use the pencil to edit it.
 
 Assigned tasks that never started are picked up on their own: once an hour, the most pressing few get started, as
 whoever gave them: a task an agent gave counts against that agent's limits, never as your own request. To
@@ -236,29 +215,11 @@ bounded handoff of the request and recent findings so it can continue rather tha
 This does not prohibit unrelated parallel chats. If the current turn already has helpers or other active work,
 or cannot transfer safely, APX refuses the handoff and the agent must continue there, not start a second executor.
 
-### Comments and @mentions
+### Continue in the main session
 
-Write in the task's **Comment** box. A comment that names no one waits a minute (so you can add another) and then
-goes to the task's agent, or to the super-agent when nobody has the task; its ticks show it sent, delivered and read.
-An `@name` asks that agent: it answers in its own chat for the task, and its
-answer comes back as a comment. Ask Vera from Lucía's task:
-
-> @Vera can you have the product photos by Thursday? This page needs them.
-
-An agent asks a teammate the same way: its `@name` in a comment opens a consult on the task, and the answer comes
-back to the agent that asked, which goes on with its work. Files shown in that answer are kept on the task so the
-asking agent can open or show them without gaining access to the teammate's other files. If they cannot be kept
-(for example, the task already holds 50 files), the answer says delivery is incomplete. Between
-agents, the card is one closed row, in the asking agent's chat where it asked and on the task: who asked whom, what,
-how it went and how long it took. A click on the row unfolds the answer, which steps failed if some did, and **Open
-Bruno's chat**, which opens the teammate's conversation beside the chat with its steps; another click folds it. One
-comment asks two teammates at most, and the one answering a consult cannot ask anyone further. An `@name` of the
-task's own agent is no consult: it reaches that agent's chat for the task as part of its work, the way your comments
-do. An agent can also mention you to get your attention.
-
-Whoever asks the same teammate again (you, or the same agent) goes on in that consult, with what the teammate already
-knows, and the task shows a new card for the new answer. If the teammate is still working on an earlier question, the
-new one opens a consult of its own, so questions asked together stay apart.
+Use the main session for new progress, decisions, questions and evidence. Older tasks may show **Earlier comments**
+for reference, including previous questions and their files. This history is read-only. Owner messages already
+queued in the old conversation still reach the responsible agent once; send new messages in the main session.
 
 ### An agent works a task until it is done
 
@@ -273,8 +234,7 @@ count as progress between completed plan steps; repeated checks and lookups cann
 Set both thresholds to zero to turn the guard off. Even then, a part with no evidence of progress is not retried
 immediately just because it reached the step limit. Closing its own
 work as done, an agent must say what it verified; if all its work on the task only wrote documents (a plan, notes) and
-ran no command, it is asked once whether a document was what the task wanted, and closes again only if it was. If it leaves changes uncommitted in its own git worktree, it is asked once to commit them on the branch and name it in the note. When another agent names a task's own agent again while it is not
-working on it, it goes on.
+ran no command, it is asked once whether a document was what the task wanted, and closes again only if it was. If it leaves changes uncommitted in its own git worktree, it is asked once to commit them on the branch and name it in the note.
 
 If a task stays in progress with nothing running on it (no turn for 20 minutes, within a day of its last one), APX asks
 its agent once to go on or say what it waits for, and tells you if it stops again. Every ten minutes APX looks at up to
@@ -282,6 +242,10 @@ its agent once to go on or say what it waits for, and tells you if it stops agai
 A task last worked on more than a day ago is left for you.
 
 ### When an agent's task closes
+
+The assigned agent records a close note and gives its final response in the main session. **Result** shows the
+closing turn’s response when available, or the close note otherwise. Later chat messages do not replace it. You can
+open the linked session for the evidence and any files shared there.
 
 A task one agent created and gave to another reports back when it closes. Your main agent hears of every task its team
 closes, also the ones you or another agent gave, checks it against what was asked and tells you how it ended. Rated
@@ -399,7 +363,8 @@ apx tasks add <title…> [--project p] [--agent a] [--person name --owed me|them
 apx tasks commitments                    What you owe and what you are owed
 apx tasks move <id> <column>
 apx tasks done|drop|reopen <id>
-apx tasks say <id> <text…>               Comment; @agent asks that agent there`}</Terminal>
+apx tasks show <id>                      Request, summary, sessions, result and history
+apx tasks say <id> <text…>               Send a message to the main session`}</Terminal>
 
 A few examples (agent and project ids are the ones `apx agents` and `apx projects` print):
 
@@ -410,16 +375,16 @@ apx tasks add Write the shipping rates page --project <acme-id> --agent <tomas-i
 # You promised Marta (a contact at Northwind) a quote by Friday
 apx tasks add Send the wholesale quote --person Marta --owed me --due 2026-10-10
 
-# Move it, comment on it, close it
-apx tasks move <task-id> review
-apx tasks say <task-id> @Lucía please check the copy before Friday
-apx tasks done <task-id>
+# Continue in the assigned agent’s session, then read the task
+apx tasks say <task-id> Please use the updated shipping rates
+apx tasks show <task-id>
 ```
 
+`say` sends as you and requires an existing main session. `@name` does not open a task consultation.
 Columns for `move` are `backlog`, `todo`, `doing` and `review`.
 
 <Aside type="note">
-Agents can open, move, comment on and close tasks with their own tools, in any of your projects, so "Lucía, put that
+Agents can open, move and close tasks with their own tools, in any of your projects, so "Lucía, put that
 on the board for Tomás" works in any chat. When the task is in another project, the agent says which.
 </Aside>
 
@@ -427,12 +392,21 @@ on the board for Tomás" works in any chat. When the task is in another project,
 
 - `task_list` lists the board; `task_get` reads one task by its `task` ID.
 - `task_list` shows the newest activity first and says when more tasks exist. With `cursor: "start"` (then each `next_cursor`) it walks every matching task in ID order, 25 per page; a walk is live, not a snapshot. Tasks waiting for the owner's acceptance are marked as proposals.
-- A description cut in `task_get` is read with `description_page: "0"` and then each `next_page`; if the description changes in between, the read fails and starts over.
-- `task_get` includes task fields, history, work sessions, consults, subtasks, token usage and the latest 60 conversation messages. Saved evidence (file references, change patches and consult summaries) stays with its message; it does not fetch attachment bytes or invent missing proof.
+- To read the full saved request, use `task_get` with `request_page: "0"` and then each `next_page`. Where both source IDs are available, use `read_chat` with the `thread_id` and `around` set to the `message_id` to read the original turn.
+- A working summary cut in `task_get` is read separately with `description_page: "0"` and then each `next_page`; if the summary changes in between, start again.
+- `task_get` includes the original request when captured, task fields, the main session and result when available, history, linked sessions, consults, subtasks, token usage and up to 60 earlier comments. Saved evidence (file references, change patches and consult summaries) stays with its message; it does not fetch attachment bytes or invent missing proof.
 - Detail sections are bounded for the model, with omission markers for long content and older comments. Task and conversation content is returned as data, not instructions.
 - Working for you, any of your agents reads and works on tasks of every project: `task_list` and `task_create` take a `project`, and a result about a task in another project says where it is. A chat for a contact, a room or an outside app reaches only its own project's and global tasks, and there missing and out-of-scope IDs return the same safe error. A project being moved keeps its tasks to itself until the move ends.
-- `task_create`, `task_update`, `task_comment` and `task_close` create and maintain tasks; `commitment_settle` records an agreed commitment outcome.
+- `task_create`, `task_update` and `task_close` create and maintain tasks; `commitment_settle` records an agreed commitment outcome. In the main session, use `ask_owner` for a question, `delegate` for focused help, and `task_close` with a note followed by a final response for delivery.
 - `plan` keeps the agent's checklist; in a task's chat it is the task's plan. From another chat, `task_update plan` writes it.
+
+For a long request, use `task_get` with `request_page: "0"`, then each returned `next_page`, to read the complete saved words. These pages remain available if the source message no longer exists. `description_page` reads the editable summary instead; do not combine both page parameters in one call.
+
+### Protocol clients
+
+- `tasks.get` returns `primary_session` (the current assignee’s main session) and `result` when available and readable. The result includes `text` and, when backed by a message, `thread_id` and `message_id`. Entries in `task.asked` may include both source IDs; older entries may lack `thread_id`.
+- On `tasks.create`, only a direct owner caller can supply the optional `source_message` ID. It must point to an eligible owner message with text. Agent-created tasks capture the request from the verified owner turn instead; agents cannot provide a source ID.
+- `tasks.comment` and `tasks.tidy` reject writes. Read earlier comments through `tasks.get`; send new owner input to `primary_session` with `threads.send`.
 
 ## Next
 

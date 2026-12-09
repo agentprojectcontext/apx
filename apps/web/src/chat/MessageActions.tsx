@@ -14,7 +14,7 @@ import { QuoteContext } from "./quote.ts";
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** An engine session keeps its own history, and a chat of several agents has no one agent to carry on. */
-const canFork = (thread: Thread) => !thread.engine && thread.agent_ids.length === 1;
+const canFork = (thread: Thread) => thread.kind !== "task" && !thread.engine && thread.agent_ids.length === 1;
 
 export function MessageActions({
   thread,

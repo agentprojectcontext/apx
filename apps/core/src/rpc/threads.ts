@@ -9,6 +9,7 @@ import { OWNER_ID } from "../domain/persons.ts";
 import { engineOf } from "../domain/refs.ts";
 import { type Attachment, ownerOrigin, publicRun, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
+import { acknowledgeTaskComment } from "../domain/task-input-wait.ts";
 import { previewOf } from "../domain/threads.ts";
 import { trimMessage } from "../domain/trim-parts.ts";
 import type { Aside } from "../engine/aside.ts";
@@ -19,7 +20,7 @@ import { createGroup, type Groups } from "../engine/group.ts";
 import { MAX_ACTIVE_DELEGATIONS } from "../engine/limits.ts";
 import { relayOwnerWords } from "../engine/owner-relay.ts";
 import { answersOwner } from "../engine/task-inbox.ts";
-import { addComment, assignedTaskOf, consultMentioned, sessionFor, startHeld } from "../engine/task-work.ts";
+import { assignedTaskOf, sessionFor, startHeld } from "../engine/task-work.ts";
 import type { Upkeep } from "../engine/upkeep.ts";
 import { badRequest, conflict, notFound, unauthorized } from "../errors.ts";
 import { engineLabel } from "../harness/labels.ts";
@@ -198,6 +199,10 @@ export function threadHandlers(
           ),
         ],
       });
+      if (author.kind === "user" && admit.origin.kind === "user") {
+        const released = acknowledgeTaskComment(store, threadId);
+        if (released) engine.releaseTaskInputs(released);
+      }
       store.threads.patch(threadId, { preview: previewOf(text) });
       // Attachments need a turn of their own: a steer only carries words.
       // The owner's words from the app show they wait until the turn takes them; a channel's are not shown so.
@@ -233,8 +238,7 @@ export function threadHandlers(
     return store.tx(() => {
       const work = sessionFor(store, task, task.assignee);
       if (mode === "interrupt") engine.interrupt(work.id);
-      const message = addComment(store, task, { kind: "user" }, text, "owner");
-      // The owner does not see that chat's state from here: whatever its turn is doing, the words join it.
+      // The session is the one conversation; the legacy task thread stays read-only.
       const sent = post(work.id, text, { kind: "user" }, mode !== "interrupt" && mode !== "send", {
         ...(mode === "send" ? { waitInChat: true } : {}),
         agent_id: task.assignee,
@@ -244,10 +248,10 @@ export function threadHandlers(
       });
       // Its answer comes back on the task, with any of the owner's comments still waiting.
       if (!sent.steered) answersOwner(store, task, sent.run);
-      consultMentioned(store, engine.admit, task, text);
+
       // As in any chat the owner writes in, a paused chain goes on (DECISIONS.md#d-082).
       startHeld(store, engine.admit, tree(store, work.id));
-      return { message, run: sent.run, ...(sent.steered ? { steered: true } : {}) };
+      return { message: sent.message, run: sent.run, ...(sent.steered ? { steered: true } : {}) };
     });
   }
 
@@ -473,6 +477,8 @@ export function threadHandlers(
           throw badRequest("channel attachments must belong to this chat");
         return channelSend(thread, agent.id, text, mode === "send" ? "queue" : mode, ctx.channel, files);
       }
+      if (store.tasks.byThread(thread) && (ctx.actor === "agent" || !assignedTaskOf(store, thread)))
+        throw badRequest("task history is read-only; assign the task and continue in its primary session");
       const task = ctx.actor === "agent" ? undefined : assignedTaskOf(store, thread);
       if (task) return toTaskWork(task, text, mode, attachments ?? []);
       if (mode === "interrupt") engine.interrupt(thread);
@@ -553,6 +559,7 @@ export function threadHandlers(
       return sent;
     },
     "threads.rewind": ({ thread, message, text }) => {
+      if (store.tasks.byThread(thread)) throw badRequest("task history is read-only; open its main session");
       const { thread: t, agent } = threadAgent(thread);
       if (t.channel) throw conflict("this chat's messages were delivered on a channel: they cannot be taken back");
       if (t.engine) throw conflict("an engine session keeps its own history: it cannot be rewound");

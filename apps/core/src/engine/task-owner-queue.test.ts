@@ -50,8 +50,12 @@ test("queued owner follow-ups retain, but cannot refresh, an accepted assignment
           release.resolve();
           await env.settle(work.id);
           const result = store.tasks.get(task);
-          assert.equal(Boolean(result?.proposed), reassign);
-          assert.equal(result?.assignee, "superagent");
+          assert.equal(Boolean(result?.proposed), false, "a stale participant cannot rewrite the task as a proposal");
+          assert.equal(
+            result?.assignee,
+            reassign ? "scout" : "superagent",
+            "only the responsible agent can hand off review",
+          );
           const after = store.runs.get(queued.run.id)?.input?.origin;
           assert.ok(after?.kind === "user");
           assert.deepEqual(after.task_assignment, assignment, "execution never refreshes the queued token");

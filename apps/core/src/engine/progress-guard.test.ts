@@ -111,7 +111,7 @@ test("the owner can disable the progress guard without changing the unattended b
   }
 });
 
-test("an agent comments on a task once a turn; more words that turn join that comment", async () => {
+test("repeated calls to the removed comment tool never create steps, root messages or history", async () => {
   const task = await env.client.call("tasks.create", { title: "Pick the palette", description: "Choose colors." });
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "vera" });
   await env.client.call("threads.send", { thread: chat.id, text: `comment twice on ${task.id}` });
@@ -119,9 +119,11 @@ test("an agent comments on a task once a turn; more words that turn join that co
   const notes = env.core.store.messages
     .list(task.thread_id, 50)
     .map((m) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join(""));
+  assert.deepEqual(notes, []);
+  assert.match(JSON.stringify(messages.at(-1)?.parts), /unknown tool.*task_comment/);
+  assert.equal(env.core.store.tasks.events(task.id).filter((e) => e.op === "comment").length, 0);
   assert.deepEqual(
-    notes.filter((n) => n.startsWith("Note")),
-    ["Note 1\n\nNote 2"],
+    env.core.store.runs.list(chat.id).flatMap((r) => env.core.store.runs.steps(r.id)),
+    [],
   );
-  assert.match(JSON.stringify(messages.at(-1)?.parts), /added to your comment on the task from this turn/);
 });

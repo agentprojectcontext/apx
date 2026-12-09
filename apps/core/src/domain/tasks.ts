@@ -21,10 +21,6 @@ import { worksIn } from "./projects.ts";
 import { newId, now, opt, qb, type Sql } from "./sql.ts";
 import type { Store } from "./store.ts";
 
-/** How many of the owner's messages a task keeps, and how long each may be: the newest stay. */
-const ASKED_KEPT = 12;
-const ASKED_CHARS = 4000;
-
 const askedOf = (json: string | null): TaskAsked[] => {
   if (!json) return [];
   try {
@@ -57,11 +53,7 @@ const placeJson = (place: ErrandPlace | null | undefined) => {
   return r?.success ? JSON.stringify(r.data) : null;
 };
 
-const keptAsked = (words: TaskAsked[]) =>
-  words
-    .map((w) => ({ ...w, text: w.text.slice(0, ASKED_CHARS) }))
-    .sort((a, b) => a.at.localeCompare(b.at))
-    .slice(-ASKED_KEPT);
+const keptAsked = (words: TaskAsked[]) => [...words].sort((a, b) => a.at.localeCompare(b.at));
 
 export const DEFAULT_COLUMNS: TaskColumn[] = [
   { id: "backlog", label: "Backlog" },

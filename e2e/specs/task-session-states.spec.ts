@@ -1,0 +1,97 @@
+import { expect, open, rpc, test } from "./kit.ts";
+
+test("a task reports a detail-load failure instead of inventing an empty session, then retries", async ({ page }) => {
+  await rpc("setup.finish", {});
+  const task = await rpc<{ id: string }>("tasks.create", {
+    title: "Retry task details",
+    description: "Keep the working summary",
+  });
+  await page.route("**/rpc/tasks.get", (route) =>
+    route.fulfill({ json: { ok: false, error: { code: "unavailable", message: "Temporary detail failure" } } }),
+  );
+  await open(page, `#view=tasks&task=${task.id}`);
+  const drawer = page.getByRole("complementary", { name: "Retry task details" });
+  await expect(drawer.getByRole("alert").locator("p")).toHaveText(
+    "No se pudieron cargar las sesiones y el resultado de la tarea.",
+  );
+  await expect(drawer.getByText("Elegí un responsable para iniciar una sesión.")).toHaveCount(0);
+  await page.unroute("**/rpc/tasks.get");
+  await drawer.getByRole("button", { name: "Reintentar", exact: true }).click();
+  await expect(drawer.getByText("Elegí un responsable para iniciar una sesión.")).toBeVisible();
+  await expect(drawer.getByRole("alert")).toHaveCount(0);
+});
+
+test("a failed summary save keeps the draft until a successful retry", async ({ page }) => {
+  await rpc("setup.finish", {});
+  const task = await rpc<{ id: string }>("tasks.create", {
+    title: "Retry working summary",
+    description: "Saved summary",
+  });
+  await open(page, `#view=tasks&task=${task.id}`);
+  const drawer = page.getByRole("complementary", { name: "Retry working summary" });
+  await page.route("**/rpc/tasks.update", (route) =>
+    route.fulfill({ json: { ok: false, error: { code: "unavailable", message: "Temporary save failure" } } }),
+  );
+  await drawer.getByRole("button", { name: "Editar la descripción" }).click();
+  const editor = drawer.getByRole("textbox", { name: "Resumen de trabajo", exact: true });
+  await editor.fill("The unsaved working summary");
+  await drawer.getByRole("heading", { name: "Resumen de trabajo" }).click();
+  await expect(drawer.getByRole("alert")).toHaveText(
+    "No se guardó el resumen. Tu borrador sigue acá; intentá de nuevo.",
+  );
+  await expect(editor).toHaveValue("The unsaved working summary");
+  await expect(editor).toBeEnabled();
+  expect((await rpc<{ task: { description: string } }>("tasks.get", { task: task.id })).task.description).toBe(
+    "Saved summary",
+  );
+  await page.unroute("**/rpc/tasks.update");
+  await editor.focus();
+  await drawer.getByRole("heading", { name: "Resumen de trabajo" }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(drawer.getByText("The unsaved working summary", { exact: true })).toBeVisible();
+  expect((await rpc<{ task: { description: string } }>("tasks.get", { task: task.id })).task.description).toBe(
+    "The unsaved working summary",
+  );
+});
+
+for (const width of [1280, 390]) {
+  test(`the saved original remains readable when its source cannot open at ${width}px`, async ({ page }, info) => {
+    await rpc("setup.finish", {});
+    const original = "Keep the original catalog request, without adding a launch target.";
+    const source = await rpc<{ id: string }>("threads.create", {
+      kind: "loose",
+      title: "Original catalog request",
+      agent_id: "superagent",
+    });
+    const sent = await rpc<{ message: { id: string } }>("threads.send", { thread: source.id, text: original });
+    const title = `Original request state ${width}`;
+    const task = await rpc<{ id: string }>("tasks.create", {
+      title,
+      description: "An independent working summary",
+      source_message: sent.message.id,
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, `#view=tasks&task=${task.id}`);
+    const drawer = page.getByRole("complementary", { name: title });
+    await page.route("**/rpc/threads.part", (route) =>
+      route.fulfill({ json: { ok: false, error: { code: "not_found", message: "Original message unavailable" } } }),
+    );
+    await drawer.getByRole("button", { name: "Abrir mensaje original" }).click();
+    await expect(drawer.getByRole("alert")).toHaveText(
+      "No se pudo abrir el mensaje original. El pedido guardado sigue acá.",
+    );
+    await expect(drawer.getByText(original, { exact: true })).toBeVisible();
+    await expect(drawer.getByRole("button", { name: "Abrir mensaje original" })).toBeEnabled();
+    expect(
+      (await rpc<{ task: { asked: { text: string }[] } }>("tasks.get", { task: task.id })).task.asked[0]?.text,
+    ).toBe(original);
+    await expect
+      .poll(() => drawer.locator(".taskpanel__body").evaluate((el) => el.scrollWidth - el.clientWidth))
+      .toBe(0);
+    await page.screenshot({ path: info.outputPath(`task-source-state-${width}.png`), fullPage: true });
+    await page.unroute("**/rpc/threads.part");
+    await drawer.getByRole("button", { name: "Abrir mensaje original" }).click();
+    await expect(page).toHaveURL(new RegExp(`thread=${source.id}`));
+    await expect(page.getByText(original, { exact: true })).toBeVisible();
+  });
+}

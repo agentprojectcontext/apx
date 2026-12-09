@@ -19,6 +19,7 @@ export function WorkSheet({
   load,
   openThread,
   onClose,
+  emptyText,
 }: {
   task: Task;
   data: Workspace;
@@ -27,6 +28,7 @@ export function WorkSheet({
   load: (taskId: string) => Promise<{ sessions: Thread[]; usage?: TaskUsage[] }>;
   openThread: (id: string) => void;
   onClose: () => void;
+  emptyText?: string;
 }) {
   const type = useType();
   const [read, setRead] = useState<Thread[]>();
@@ -65,7 +67,7 @@ export function WorkSheet({
           />
         ))
       ) : (
-        <Text style={[type.muted, s.none]}>{t(task.assignee ? "tkWorkNotYet" : "tkWorkNone")}</Text>
+        <Text style={[type.muted, s.none]}>{emptyText ?? t(task.assignee ? "tkWorkNotYet" : "tkWorkNone")}</Text>
       )}
       {tokens.input + tokens.output ? (
         <Text style={[type.meta, s.none]}>

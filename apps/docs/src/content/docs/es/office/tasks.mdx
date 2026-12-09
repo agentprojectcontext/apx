@@ -9,8 +9,9 @@ import { Aside, Steps, CardGrid, LinkCard } from "@astrojs/starlight/components"
 import Shot from "../../../../components/Shot.astro";
 import Terminal from "../../../../components/Terminal.astro";
 
-Las tareas son el tablero de pendientes de la oficina, compartido entre vos y tus agentes. Las creás vos, las crean
-ellos, y darle una a un agente alcanza para que arranque. **Tareas** en la barra lateral las muestra de todos los
+Las tareas son el tablero de pendientes de la oficina, compartido entre vos y tus agentes. Asigná una tarea a un
+agente para que empiece. Abrí su **Sesión principal** para seguir los avances, cambiar el pedido o responder
+preguntas; volvé a la tarea para ver el **Resultado**. **Tareas** en la barra lateral las muestra de todos los
 proyectos; cada proyecto tiene además su pestaña **Tareas** con **Nueva tarea**.
 
 <Shot name="tasks" alt="La pantalla de Tareas con los grupos En curso, Pendiente, En revisión y Te esperan, cada uno con tareas, responsable y vencimiento" caption="Tareas, de todos los proyectos" />
@@ -82,10 +83,8 @@ de tarea llegan juntas, en vez de iniciar un ejecutor por cada una. Repetir la m
 reanuda una vez el trabajo asignado que esté inactivo; no descarta tarjetas sin responder ni inicia otro ejecutor
 si ya hay trabajo en curso.
 
-Una respuesta en los comentarios de la tarea acusa recibo de una consulta con `@owner` y llega a su agente por la
-cola de comentarios. No aprueba una tarjeta de acción ni quita un bloqueo manual independiente o una tarjeta sin
-responder. Para varias decisiones independientes, usá tarjetas separadas en vez de un hilo de comentarios sin
-correlación explícita.
+Respondé en la sesión principal con la tarjeta que abrió el agente. Para varias decisiones independientes, usá
+tarjetas separadas. Un mensaje de chat no aprueba una acción ni quita una espera independiente.
 
 Las esperas manuales existentes se conservan: APX no puede inferir con seguridad qué pregunta, permiso o requisito
 de privacidad anterior resuelve una respuesta de texto libre. Quitá esa espera manual explícitamente cuando esté
@@ -169,38 +168,33 @@ tarea**. Ese chat es uno más del Inbox: podés abrirlo y mirar, o hablar ahí c
 <Steps>
 
 1. Lucía crea "Escribir la página de tarifas de envío" en Acme Store y elige a **Tomás** en **Quién la hace**.
-2. Se abre el chat de Tomás para la tarea con el texto de la tarea, y arranca: lee el proyecto, arma un borrador.
-3. Sus respuestas quedan en su chat, y hasta dónde llegó se ve en su plan. Comenta en la tarea cuando termina su plan
-   o para preguntarle algo a alguien. La tarea guarda esos comentarios; el chat guarda el trabajo en sí (cada
-   herramienta, cada archivo). Cuando la cierra, su última respuesta se publica como su informe, con los archivos que
-   mostró. Quien le dio la tarea se entera de qué archivos eran y puede mostrártelos donde lo pidió.
-   Si no se pueden guardar en la tarea, la respuesta aclara que la entrega está incompleta; no presenta referencias
-   temporales como adjuntos guardados. Los archivos con distinto nombre o tipo siguen separados aunque tengan los mismos bytes.
+2. Se abre la sesión principal de Tomás con el pedido y el resumen de trabajo. Lee el proyecto y arma un borrador.
+3. Tomás cuenta los avances y comparte evidencia en la sesión principal. Si cambiás una indicación, decíselo ahí.
+   Cuando cierra la tarea, la ficha muestra su resultado. En la conversación queda el detalle del trabajo. Los
+   archivos que entrega al cerrar quedan en la tarea; si APX no puede guardarlos, el agente aclara que la entrega
+   está incompleta.
 4. Cuando necesita una decisión, te pregunta, con los archivos de los que se trata. La tarea pasa a **Te esperan**
    hasta que respondas.
 
 </Steps>
 
-Abrí una tarea y su panel muestra la descripción, los campos, los **Comentarios** y el **Historial** (quién la creó,
-movió, asignó o cerró). **Sesiones**, arriba, cuenta los chats en los que se trabajó la tarea y abre su lista, para ir
-a donde pasa el trabajo. Si la reasignás, el nuevo agente tiene su propio chat y se entera de quién la trabajó antes y
-dónde leerlo.
-
-Un agente puede reescribir una tarea que creaste, por ejemplo para completar un borrador que todavía no hace nadie.
-Una vez que un agente cambió su título o su descripción, el agente que trabaja la tarea los lee como palabras de ese
-compañero, no tuyas, y su chat no arranca con ellos como mensaje tuyo. Editalos vos y vuelven a ser tus palabras.
+Abrí una tarea para ver quién está a cargo, el estado, tu pedido, el resumen de trabajo, las sesiones vinculadas y
+el resultado cuando cierra. **Abrir sesión principal** te lleva al agente asignado. En **Más detalles** quedan las
+otras sesiones vinculadas y los comentarios anteriores. Si reasignás la tarea, el nuevo agente tiene su propia sesión principal y
+las anteriores siguen disponibles.
 
 ### Objetivo, lo que pediste y el plan
 
-Arriba de la descripción, una tarea muestra adónde tiene que llegar su trabajo y lo que dijiste sobre ella:
+En un chat, pedile a tu agente que cree una tarea a partir de lo que acabás de escribir. La tarea separa lo que
+dijiste del resumen editable:
 
-- **Objetivo**: una o dos líneas con el resultado que vas a revisar ("el computer use se mueve como el de referencia,
-  con un cursor por agente"). Un agente que le pasa una tarea a otro tiene que escribirlo; podés editarlo en el panel.
-  El agente que trabaja la tarea lo lee primero, en cada turno.
-- **Lo que pediste**: cuando un agente crea una tarea para vos, o la cambia, mientras te responde, APX guarda tu
-  mensaje tal como lo escribiste, con el o los dos que mandaste justo antes. El agente que trabaja la tarea lee tus
-  palabras antes que la descripción, que es el resumen que hizo el otro agente; si el resumen pide más de lo que
-  dijiste, o lo contrario, mandan tus palabras, y si no queda claro el agente te pregunta.
+- **Lo que pediste**: si la tarea viene de tu chat, APX conserva tus palabras tal como las escribiste. **Abrir
+  mensaje original** te lleva a la fuente si está disponible. Editar el resumen no cambia la fuente. El agente
+  asignado lee tu pedido primero, también al retomar; los cambios explícitos que des en la sesión principal guían
+  el trabajo que falta.
+- **Objetivo** y **Resumen de trabajo**: notas editables sobre qué entregar y el contexto del trabajo. Ayudan al
+  agente, pero no cambian tu pedido ni le agregan requisitos. Si no queda claro qué quisiste decir, el agente te
+  pregunta. Una tarea creada directamente sin mensaje de origen puede tener solo el resumen editable.
 - **Plan**: antes de trabajar, el agente escribe sus pasos hacia el objetivo y marca cada uno como pendiente, en curso
   o hecho a medida que avanza. El panel los muestra como una lista con cuántos van hechos, y también el chat de la
   tarea, debajo del mensaje del agente ([El plan del agente](/es/office/chat/#el-plan-del-agente)). Si el camino deja de
@@ -210,29 +204,14 @@ Arriba de la descripción, una tarea muestra adónde tiene que llegar su trabajo
   terminar un paso de su plan (contando desde el último paso hecho o desde tu último mensaje), se pausan. Ves el
   motivo en el chat, con el botón para dejarlos seguir, y una vez en tus notificaciones. Un paso hecho, o tu mensaje,
   vuelve a empezar la cuenta.
-- **Un agente hace el trabajo, una revisión al final**: el agente de una tarea la hace él mismo, y pide una revisión
-  cuando terminó el resto de su plan. En el camino le puede pedir una parte a un compañero (un número, un diseño, una
-  verificación) o arrancar un worker propio (una búsqueda, un log, una primera mirada al diff); el historial de la
-  tarea registra a quién le pidió qué. Lo que tiene que hacer otro pasa a ser una subtarea. Quien revisa informa qué funciona, qué falla y qué no pudo probar;
-  nunca aprueba ni bloquea. La tarea vuelve a su agente, que decide qué arreglar y la entrega.
+- **Un agente a cargo**: el agente asignado se hace cargo hasta la entrega. Puede delegar una pregunta o un
+  chequeo puntual; quien ayuda devuelve su respuesta a esa sesión y no puede modificar la tarea original. Si hay
+  una revisión configurada, se mantiene. El trabajo asignado por separado puede tener su propia subtarea.
 - **El agente de una tarea la entrega**: cuando la tarea pide publicar o desplegar, eso es parte del trabajo. Un paso
   que se puede deshacer (subir una rama, un deploy) lo hace; uno difícil (una versión o un tag, un pago, una migración
   de datos en producción, un mensaje en tu nombre) te espera. Cierra la tarea diciendo qué funciona, qué falta y qué
   tan lista está, de 1 a 5.
-- **Pocos comentarios**: un agente comenta en una tarea cuando termina su plan, para preguntarte algo a vos o a un
-  compañero (con `@nombre`), o cuando te responde; un comentario por turno, en líneas cortas, y lo que agregue en el
-  mismo turno se suma a ese. El avance se ve en el plan: una nota de avance queda en el paso en curso en vez de ser un
-  comentario, también cuando un agente trabaja la tarea desde otro chat (tu superagente, con el resultado de un
-  compañero, lo escribe ahí también). La nota de un ayudante pasa a ser parte de su respuesta a quien le preguntó, no un
-  comentario en la tarea. Un `@nombre` llega sólo a agentes del proyecto de la tarea; a uno de otro proyecto se le
-  pregunta directo con una delegación, o a través de tu superagente.
-- **Limpiar tareas viejas**: las tareas de antes de 2.13 pueden tener decenas de comentarios de avance. Tu
-  super-agente te ofrece limpiarlas: te dice qué sacaría de cada tarea y el único resumen que dejaría, y no borra nada
-  hasta que le digas que sí. Tus propios comentarios quedan siempre.
-
-La descripción se lee con formato (listas, negritas, enlaces); el lápiz la abre para editarla.
-
-<Shot name="task-drawer" alt="Una tarea abierta en su panel: título, responsable, prioridad y una conversación con comentarios del dueño y de un agente" caption="El panel de una tarea: comentarios, campos y el chat de trabajo" />
+El resumen de trabajo se lee con formato (listas, negrita, enlaces); usá el lápiz para editarlo.
 
 Las tareas asignadas que nunca arrancaron se retoman solas: una vez por hora, las más urgentes se ponen en marcha,
 como de quien las dio: una tarea que dio un agente cuenta para los límites de ese agente, nunca como un pedido tuyo.
@@ -250,28 +229,12 @@ investigación. Esto no impide otros chats paralelos con trabajo distinto. Si el
 trabajo activo, o no puede transferirlo con seguridad, APX rechaza la transferencia y el agente debe seguir ahí,
 no iniciar un segundo ejecutor.
 
-### Comentarios y @menciones
+### Seguí en la sesión principal
 
-Escribí en el cuadro **Comentario** de la tarea. Un comentario que no nombra a nadie espera un minuto (por si sumás
-otro) y después le llega al agente de la tarea, o al superagente si nadie la tiene; sus tildes muestran que se envió,
-se entregó y se leyó. Un `@nombre` le pregunta a ese agente: responde en su propio chat
-para la tarea, y su respuesta vuelve como comentario. Preguntale a Vera desde la tarea de Lucía:
-
-> @Vera ¿podés tener las fotos de producto para el jueves? Esta página las necesita.
-
-Un agente le pregunta a un compañero igual: su `@nombre` en un comentario abre una consulta en la tarea, y la
-respuesta le vuelve al agente que preguntó, que sigue con su trabajo. Los archivos mostrados en esa respuesta se
-guardan en la tarea para que quien preguntó pueda abrirlos o mostrarlos sin acceder a los demás archivos del compañero.
-Si no se pueden guardar (por ejemplo, la tarea ya tiene 50 archivos), la respuesta aclara que la entrega está incompleta. Entre
-agentes, la tarjeta es una sola fila cerrada, en el chat del agente donde preguntó y en la tarea: quién le preguntó a
-quién, qué, cómo salió y cuánto tardó. Un clic en la fila despliega la respuesta, qué pasos fallaron si alguno falló, y
-**Abrir el chat de Bruno**, que abre la conversación del compañero al lado del chat con sus pasos; otro clic la pliega. Un comentario pregunta a dos compañeros como mucho, y el que responde una consulta no puede preguntarle a
-nadie más. Un `@nombre` del agente de la propia tarea no es una consulta: le llega a su chat de la tarea como parte de
-su trabajo, igual que tus comentarios. Un agente también te puede mencionar a vos para llamarte la atención.
-
-Quien le pregunta de nuevo al mismo compañero (vos, o el mismo agente) sigue en esa misma consulta, con lo que el
-compañero ya sabe, y la tarea muestra una tarjeta nueva para la nueva respuesta. Si el compañero sigue trabajando en
-una pregunta anterior, la nueva abre una consulta propia, así que las preguntas hechas a la vez quedan separadas.
+Usá la sesión principal para los avances, decisiones, preguntas y evidencias nuevas. Las tareas antiguas pueden
+mostrar **Comentarios anteriores** como referencia, con sus preguntas y archivos. Ese historial es de solo lectura.
+Los mensajes del dueño que ya estaban en cola en la conversación anterior todavía le llegan una vez al agente a
+cargo; mandá los mensajes nuevos en la sesión principal.
 
 ### Un agente trabaja una tarea hasta terminarla
 
@@ -288,8 +251,7 @@ sin evidencia de avance solo porque llegó al máximo de pasos. Para cerrar su t
 hecho, el agente tiene que decir qué verificó; si todo lo que hizo en la tarea fue escribir documentos (un plan, notas)
 sin correr ningún comando, se le pregunta una vez si un documento era lo que la tarea pedía, y vuelve a cerrar solo si
 lo era. Si deja cambios sin commitear en su propio worktree de git, se le pide una vez que los commitee en la rama y la
-nombre en la nota. Cuando otro agente vuelve a nombrar al agente de la tarea mientras no la
-está trabajando, este sigue.
+nombre en la nota.
 
 Si una tarea sigue en curso sin nada corriendo (ningún turno en 20 minutos, dentro del día de su último turno), APX le
 pide una vez a su agente que siga o diga qué espera, y te avisa si se vuelve a frenar. Cada diez minutos APX mira hasta
@@ -297,6 +259,10 @@ pide una vez a su agente que siga o diga qué espera, y te avisa si se vuelve a 
 varias pasadas. Una tarea trabajada por última vez hace más de un día queda para vos.
 
 ### Cuando se cierra la tarea de un agente
+
+El agente asignado deja una nota de cierre y da su respuesta final en la sesión principal. **Resultado** muestra
+la respuesta del turno de cierre si está disponible, o la nota de cierre si no. Los mensajes posteriores no lo
+reemplazan. Podés abrir la sesión vinculada para ver la evidencia y los archivos que compartió ahí.
 
 Una tarea que un agente creó y le dio a otro avisa cuando se cierra. Tu agente principal se entera de cada tarea que
 cierra su equipo, también las que diste vos u otro agente, la compara con lo que se pidió y te cuenta cómo terminó.
@@ -420,7 +386,8 @@ apx tasks add <title…> [--project p] [--agent a] [--person name --owed me|them
 apx tasks commitments                    What you owe and what you are owed
 apx tasks move <id> <column>
 apx tasks done|drop|reopen <id>
-apx tasks say <id> <text…>               Comment; @agent asks that agent there`}</Terminal>
+apx tasks show <id>                      Pedido, resumen, sesiones, resultado e historial
+apx tasks say <id> <text…>               Manda un mensaje a la sesión principal`}</Terminal>
 
 Algunos ejemplos (los ids de agente y de proyecto son los que imprimen `apx agents` y `apx projects`):
 
@@ -431,16 +398,16 @@ apx tasks add Escribir la página de tarifas de envío --project <id-acme> --age
 # Le prometiste a Marta (un contacto de Northwind) un presupuesto para el viernes
 apx tasks add Mandar el presupuesto mayorista --person Marta --owed me --due 2026-10-10
 
-# Moverla, comentarla, cerrarla
-apx tasks move <id-tarea> review
-apx tasks say <id-tarea> @Lucía revisás el texto antes del viernes
-apx tasks done <id-tarea>
+# Seguir en la sesión del agente asignado y después leer la tarea
+apx tasks say <id-tarea> Usá las tarifas de envío actualizadas
+apx tasks show <id-tarea>
 ```
 
-Las columnas para `move` son `backlog`, `todo`, `doing` y `review`.
+`say` manda el mensaje en tu nombre y necesita que la sesión principal ya exista. `@nombre` no abre una consulta en
+la tarea. Las columnas para `move` son `backlog`, `todo`, `doing` y `review`.
 
 <Aside type="note">
-Los agentes pueden abrir, mover, comentar y cerrar tareas con sus propias herramientas, en cualquiera de tus
+Los agentes pueden abrir, mover y cerrar tareas con sus propias herramientas, en cualquiera de tus
 proyectos, así que "Lucía, poné eso en el tablero para Tomás" funciona en cualquier chat. Cuando la tarea está en otro
 proyecto, el agente dice en cuál.
 </Aside>
@@ -449,12 +416,21 @@ proyecto, el agente dice en cuál.
 
 - `task_list` lista el tablero; `task_get` consulta una tarea por su ID en `task`.
 - `task_list` muestra primero la actividad más reciente y avisa si hay más tareas. Con `cursor: "start"` (y luego cada `next_cursor`) recorre todas las tareas que coinciden por orden de ID, de 25 en 25; el recorrido es en vivo, no una foto fija. Las tareas que esperan la aceptación del dueño se marcan como propuestas.
-- Una descripción cortada en `task_get` se lee con `description_page: "0"` y luego cada `next_page`; si la descripción cambia entre páginas, la lectura falla y hay que empezar de nuevo.
-- `task_get` incluye campos, historial, sesiones de trabajo, consultas, subtareas, uso de tokens y los últimos 60 mensajes de la conversación. Las evidencias guardadas (referencias a archivos, parches y resúmenes de consultas) se conservan en su mensaje; no descarga adjuntos ni inventa pruebas faltantes.
+- Para leer el pedido completo guardado, usá `task_get` con `request_page: "0"` y después cada `next_page`. Si están los dos ID de origen, usá `read_chat` con el `thread_id` y el `message_id` en `around` para leer el turno original.
+- Si el resumen de trabajo aparece cortado en `task_get`, leelo por separado con `description_page: "0"` y luego cada `next_page`; si cambia entre páginas, empezá de nuevo.
+- `task_get` incluye el pedido original si quedó registrado, los campos, la sesión principal y el resultado si están disponibles, el historial, las sesiones vinculadas, consultas, subtareas, uso de tokens y hasta 60 comentarios anteriores. Las evidencias guardadas (referencias a archivos, parches y resúmenes de consultas) se conservan en su mensaje; no descarga adjuntos ni inventa pruebas faltantes.
 - Cada sección tiene un límite para el modelo, con marcas cuando se omite contenido o hay comentarios anteriores. El contenido se devuelve como datos, no como instrucciones.
 - Trabajando para vos, cualquiera de tus agentes lee y trabaja tareas de todos los proyectos: `task_list` y `task_create` aceptan un `project`, y un resultado sobre una tarea de otro proyecto dice dónde está. Un chat de un contacto, una sala o una app de afuera llega sólo a las tareas de su propio proyecto y a las globales, y ahí un ID inexistente o fuera del ámbito devuelve el mismo error seguro. Un proyecto que se está moviendo guarda sus tareas para sí hasta que termina la mudanza.
-- `task_create`, `task_update`, `task_comment` y `task_close` crean y mantienen tareas; `commitment_settle` registra el resultado acordado de un compromiso.
+- `task_create`, `task_update` y `task_close` crean y mantienen tareas; `commitment_settle` registra el resultado acordado de un compromiso. En la sesión principal, usá `ask_owner` para preguntar, `delegate` para pedir ayuda puntual y `task_close` con una nota seguida de la respuesta final para entregar.
 - `plan` guarda la lista de pasos del agente; en el chat de una tarea es el plan de la tarea. Desde otro chat, la escribe `task_update plan`.
+
+Para un pedido largo, usá `task_get` con `request_page: "0"` y después cada `next_page` devuelto para leer las palabras guardadas completas. Las páginas siguen disponibles aunque ya no exista el mensaje de origen. `description_page` lee el resumen editable; no combines los dos parámetros de página en una misma llamada.
+
+### Clientes del protocolo
+
+- `tasks.get` devuelve `primary_session` (la sesión principal del agente asignado) y `result` cuando están disponibles y se pueden leer. El resultado incluye `text` y, si viene de un mensaje, `thread_id` y `message_id`. Las entradas de `task.asked` pueden incluir ambos ID de origen; las antiguas pueden no tener `thread_id`.
+- En `tasks.create`, solo el dueño puede pasar directamente el ID opcional `source_message`. Debe apuntar a un mensaje válido del dueño con texto. En las tareas que crean los agentes, el pedido se captura del turno verificado del dueño; los agentes no pueden indicar un ID de origen.
+- `tasks.comment` y `tasks.tidy` rechazan escrituras. Leé los comentarios anteriores con `tasks.get` y mandá los mensajes nuevos del dueño a `primary_session` con `threads.send`.
 
 ## Lo que sigue
 

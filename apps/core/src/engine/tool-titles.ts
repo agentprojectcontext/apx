@@ -167,7 +167,6 @@ export const SPANISH_TITLES: Record<string, (a: Args) => string> = {
     const { done, count } = planProgress(a.steps);
     return `Plan: ${done} de ${count} hechos`;
   },
-  task_comment: (a) => `Comentó en ${str(a.task)}`,
   task_tidy: (a) =>
     Array.isArray(a.remove) && a.remove.length
       ? `Limpió ${a.remove.length} comentarios de ${str(a.task)}`

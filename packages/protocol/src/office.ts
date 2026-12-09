@@ -32,6 +32,7 @@ export const TaskAsked = z.object(
     at: () => z.string(),
     by: () => z.string(),
     message_id: () => z.string().optional(),
+    thread_id: () => z.string().optional(),
   }),
 );
 export type TaskAsked = z.infer<typeof TaskAsked>;

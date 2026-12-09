@@ -172,9 +172,8 @@ export function WorkspaceScreen({
       update: workspace.updateTask,
       close: workspace.closeTask,
       remove: workspace.deleteTask,
-      comment: workspace.commentTask,
     }),
-    [workspace.taskDetail, workspace.updateTask, workspace.closeTask, workspace.deleteTask, workspace.commentTask],
+    [workspace.taskDetail, workspace.updateTask, workspace.closeTask, workspace.deleteTask],
   );
   const sessionActions = useMemo(
     () => ({

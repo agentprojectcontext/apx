@@ -200,7 +200,8 @@ Qué es una referencia de modelo y el router está en [Modelos](/es/concepts/mod
 | `apx tasks commitments` | Lo que debés y lo que te deben. |
 | `apx tasks move <id> <column>` | La pasa a otra columna. |
 | `apx tasks done <id>` | La cierra como hecha (también `drop` y `reopen`). |
-| `apx tasks say <id> <text…>` | Un comentario; un `@agente` en el texto le pregunta a ese agente ahí. |
+| `apx tasks show <id>` | Lee el pedido original, el resumen de trabajo, la sesión principal, el resultado y los comentarios anteriores, si están disponibles. |
+| `apx tasks say <id> <text…>` | Manda un mensaje en tu nombre a la sesión principal del agente asignado. La sesión debe existir; `@nombre` no abre una consulta. |
 | `apx routines` | Las rutinas y cuándo corren (`--project <id>`). |
 | `apx routines add <name> <prompt…> --agent <id>` | Una rutina nueva. Horario con `--cron "30 8 * * 1-5"`, `--every 60` (minutos) o `--at <fecha ISO>`; sin ninguno es a mano. También `--project`, `--pre "<command>"`, `--post "<command>"`, `--call always`, `output`, `fails` o `never`. |
 | `apx routines run <id>` | La corre ya. |

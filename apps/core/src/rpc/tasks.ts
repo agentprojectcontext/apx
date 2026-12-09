@@ -1,20 +1,16 @@
-// Tasks. Scoped agents use their thread's project and global tasks; the owner's own agents may reach any project's
-// (DECISIONS.md#d-271), and the global super-agent may choose any project.
-// Giving a task to an agent starts its work in that agent's chat for the
-// task, and the owner's comment that @mentions its agent asks it there (its answer comes back as a comment) and anyone
-// else in a consult shown on the task as a card (task-work.ts). A task an agent creates from a chat about a task is its
-// subtask; an agent answering another one gives nobody work (DECISIONS.md#d-079), unless it works for the owner.
-import { type Author, SUPER_AGENT_ID, type Task, type TaskAsked } from "@apx/protocol";
+// Assigned work stays in the responsible agent's session; the root keeps read-only history.
+// Owner agents can reach other projects; scoped callers retain their boundary (DECISIONS.md#d-271).
+import { SUPER_AGENT_ID, type Task, type TaskAsked } from "@apx/protocol";
 import { planSteps } from "@apx/protocol/task-plan";
 import { errandPlace } from "../car/errands.ts";
 import { ownerAgentOf } from "../domain/owner-work.ts";
 import { worksIn } from "../domain/projects.ts";
-import { publicRun } from "../domain/runs.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
-import { ownerWordsOf } from "../domain/task-asked.ts";
+import { linkedOwnerWords, ownerWordsOf } from "../domain/task-asked.ts";
 import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.ts";
 import { manualTaskWait } from "../domain/task-input-wait.ts";
+import { primaryTaskSession, taskResult } from "../domain/task-session.ts";
 import {
   boardScope,
   checkAssignee,
@@ -33,17 +29,11 @@ import {
 import { ancestors } from "../engine/ancestry.ts";
 import { agentTrip, trip } from "../engine/breaker.ts";
 import type { Engine } from "../engine/engine.ts";
-import { ownerMentionProblem } from "../engine/office.ts";
 import { assignmentProposalReason } from "../engine/task-assignment.ts";
-import { withFiles } from "../engine/task-files.ts";
 import { checkSelfHandoff, runLineage } from "../engine/task-handoff.ts";
-import { awaitAgent } from "../engine/task-inbox.ts";
 import { reportClose } from "../engine/task-report.ts";
 import {
   type Asker,
-  addComment,
-  askMentioned,
-  consultFromAgent,
   proposalReason,
   reviewRequested,
   reworkTask,
@@ -86,6 +76,40 @@ export function taskHandlers(
   const ownerWords = (ctx: CallContext, taskThread?: string): TaskAsked[] =>
     ctx.agent && ctx.agent.thread_id !== taskThread ? ownerWordsOf(store, ctx.agent.run_id) : [];
   const visible = (id: string, ctx: CallContext): Task => visibleTask(store, id, agentScope(ctx));
+  const writable = (id: string, ctx: CallContext): Task => {
+    const task = visible(id, ctx);
+    const here = ctx.agent && store.threads.get(ctx.agent.thread_id);
+    const lineage = here ? [here, ...ancestors(store, here.id)] : [];
+    const helping = lineage.some((t) => t.task_id === id || store.tasks.byThread(t.id)?.id === id);
+    const childTask = here?.task_id ? store.tasks.get(here.task_id) : undefined;
+    if (
+      (here?.kind === "a2a" && helping) ||
+      (here?.task_id === id && ctx.agent?.id !== task.assignee) ||
+      (childTask?.parent_id === id && childTask.id !== id)
+    )
+      throw unauthorized("a helper reports to the responsible agent; it cannot change the task");
+    return task;
+  };
+  const sourceWords = (id: string | undefined, ctx: CallContext): TaskAsked[] => {
+    if (!id) return ownerWords(ctx);
+    if (ctx.agent || ctx.client || ctx.channel || ctx.actor !== "human")
+      throw unauthorized("only the owner selects a task's source message");
+    const message = store.messages.get(id);
+    const thread = message && store.threads.get(message.thread_id);
+    if (!message || message.author.kind !== "user" || !thread || store.threads.context(thread.id).client)
+      throw notFound("owner message unavailable");
+    const text = message.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");
+    if (!text.trim()) throw badRequest("source message has no text");
+    return [
+      {
+        text,
+        at: message.created_at,
+        by: thread.agent_ids[0] ?? SUPER_AGENT_ID,
+        message_id: message.id,
+        thread_id: thread.id,
+      },
+    ];
+  };
   /** The agent that asked, when this call comes from an agent answering another one (a delegation). */
   const answering = (ctx: CallContext): string | undefined => {
     const thread = ctx.agent && store.threads.get(ctx.agent.thread_id);
@@ -204,8 +228,8 @@ export function taskHandlers(
 
   return {
     "tasks.attach": ({ task, media_ids }, ctx) => {
+      const t = writable(task, ctx);
       assetCaller(store, ctx);
-      const t = visible(task, ctx);
       const sources = assets.prepare(media_ids, ctx);
       assets.write((attach) => attach(t, sources, ctx));
       return { attachments: assets.list(task) };
@@ -246,10 +270,10 @@ export function taskHandlers(
       const readable = (thread: { id: string; project_id?: string | undefined }) =>
         (owner || !store.threads.context(thread.id).client) && reaches(store, scope, thread.project_id);
       const sessions = store.threads.byTask(t.id).filter(readable);
-      const consults = store.threads
-        .children(t.thread_id)
+      const help = [t.thread_id, ...sessions.map((s) => s.id)].flatMap((id) => store.threads.family(id));
+      const consults = [...new Set(help)]
         .flatMap((id) => store.threads.get(id) ?? [])
-        .filter((c) => store.threads.context(c.id).consult && readable(c));
+        .filter((c) => c.kind === "a2a" && readable(c));
       const conversation = store.threads.get(t.thread_id);
       const root = conversation && readable(conversation) ? [t.thread_id] : [];
       const all = [...new Set([...root, ...sessions.map((s) => s.id), ...consults.map((c) => c.id)])];
@@ -265,6 +289,9 @@ export function taskHandlers(
         .filter((child) => reaches(store, scope, child.project_id))
         .reverse();
       const comments = root.length ? store.messages.list(t.thread_id, 61) : [];
+      const result = taskResult(store, t);
+      const resultThread = result?.thread_id ? store.threads.get(result.thread_id) : undefined;
+      const readableResult = !result?.thread_id || Boolean(resultThread && readable(resultThread));
       let readsAssets = false;
       try {
         assetCaller(store, ctx);
@@ -273,10 +300,12 @@ export function taskHandlers(
         /* Metadata readers do not inherit file access. */
       }
       return {
-        task: t,
+        task: { ...t, ...(t.asked?.length ? { asked: linkedOwnerWords(store, t.asked) } : {}) },
         events: store.tasks.events(t.id),
         attachments: root.length && readsAssets ? assets.list(t.id) : [],
         sessions,
+        primary_session: sessions.find((s) => s.id === primaryTaskSession(store, t)?.id),
+        result: readableResult ? result : undefined,
         consults,
         subtasks,
         usage,
@@ -326,7 +355,7 @@ export function taskHandlers(
           remind_at: remind ?? undefined,
           start_at: start ?? undefined,
           goal: p.goal,
-          asked: ownerWords(ctx),
+          asked: sourceWords(p.source_message, ctx),
           proposed,
           kind: p.kind,
           place: p.kind === "errand" ? errandPlace(p.place, p.title, p.description) : p.place,
@@ -351,11 +380,11 @@ export function taskHandlers(
       return created;
     },
     "tasks.update": (
-      { task, attachments, person, due_at, remind_at, start_at, reviewer, project, parent, tags, ...c },
+      { task, attachments, person, due_at, remind_at, start_at, reviewer, project, parent, tags, why, ...c },
       ctx,
     ) => {
       const { changed, forced, requestReview } = assets.write((attach) => {
-        const cur = visible(task, ctx);
+        const cur = writable(task, ctx);
         if (c.awaits_owner !== undefined) c.awaits_owner = manualTaskWait(store, cur, c.awaits_owner);
         const sources = assets.prepare(attachments, ctx);
         checkColumn(store, c.status);
@@ -488,7 +517,7 @@ export function taskHandlers(
             ...(checker !== undefined ? { reviewer: checker } : {}),
           },
           by(ctx),
-          undefined,
+          why,
           ctx.agent
             ? {
                 thread: ctx.agent.thread_id,
@@ -516,7 +545,7 @@ export function taskHandlers(
       return changed;
     },
     "tasks.close": ({ task, state, note, rework }, ctx) => {
-      const cur = visible(task, ctx);
+      const cur = writable(task, ctx);
       if (rework) {
         if (state !== "open") throw badRequest("rework requires state:open");
         refuseHandOn(ctx);
@@ -534,11 +563,12 @@ export function taskHandlers(
         { state, ...(state !== "open" ? { awaits_owner: false } : {}), ...(finished ? { plan: finished } : {}) },
         by(ctx),
         note,
+        ctx.agent ? { thread: ctx.agent.thread_id, run: ctx.agent.run_id } : undefined,
       ) as Task;
       return reported(t, ctx);
     },
     "tasks.settle": ({ task, outcome, due_at, note }, ctx) => {
-      const t = visible(task, ctx);
+      const t = writable(task, ctx);
       checkSettle(t, outcome, due_at);
       if (outcome === "renegotiated") return store.tasks.renegotiate(task, dueOf(due_at) ?? "", by(ctx), note) as Task;
       const closed = store.tasks.change(
@@ -546,11 +576,12 @@ export function taskHandlers(
         { state: outcome === "kept" ? "done" : "dropped", outcome, awaits_owner: false },
         by(ctx),
         note,
+        ctx.agent ? { thread: ctx.agent.thread_id, run: ctx.agent.run_id } : undefined,
       ) as Task;
       return reported(closed, ctx);
     },
     "tasks.delete": async ({ task }, ctx) => {
-      const t = visible(task, ctx);
+      const t = writable(task, ctx);
       const ids = store.threads.get(t.thread_id) ? store.threads.family(t.thread_id) : [];
       // Refused rather than canceled, as for a chat: a turn half-way through a tool may still be changing things.
       if (store.threads.busy(ids)) throw conflict("something is running in this task's conversation: stop it first");
@@ -565,49 +596,15 @@ export function taskHandlers(
       removeThreadFiles(home, files);
       return { deleted: t.id };
     },
-    "tasks.comment": ({ task, text, attachments }, ctx) => {
-      const t = visible(task, ctx);
-      const why = ctx.agent ? ownerMentionProblem(store, text) : undefined;
-      if (why)
-        throw badRequest(
-          `not posted: ${why}. Mention @owner only with one specific question or decision and what they need to know; to stop waiting for them, use task_update awaits_owner:false.`,
-        );
-      const author: Author = ctx.agent ? { kind: "agent", id: ctx.agent.id } : { kind: "user" };
-      const sources = assets.prepare(attachments, ctx);
-      return assets.write((_, share) => {
-        store.tasks.heard(t.id, ownerWords(ctx, t.thread_id));
-        const ownerReply = ctx.actor === "human" && !ctx.agent && !ctx.client && !ctx.channel;
-        const message = withFiles(
-          store,
-          addComment(store, t, author, text, by(ctx), ownerReply),
-          share(t, sources, by(ctx)),
-        );
-        // An agent's @mentions are consults whose answers come back to it (DECISIONS.md#d-132).
-        const current = store.tasks.get(t.id) ?? t;
-        if (!current.awaits_owner) engine.releaseTaskInputs(current.id);
-        const runs = ctx.agent
-          ? consultFromAgent(store, engine.admit, current, ctx.agent, text)
-          : askMentioned(store, engine.admit, current, text);
-        // Naming no one, it waits for the task's agent (or the super-agent) to pick it up (engine/task-inbox.ts).
-        if (ctx.actor === "human" && !runs.length) awaitAgent(store, t, message.id);
-        return { message, runs: runs.map(publicRun) };
-      });
+    "tasks.comment": ({ task }, ctx) => {
+      visible(task, ctx);
+      throw badRequest(
+        "task comments are read-only; continue in the task's primary session. Agents use ask_owner for a question, delegate for help, and task_close for the result",
+      );
     },
-    "tasks.tidy": ({ task, remove, summary }, ctx) => {
-      const t = visible(task, ctx);
-      // Only an agent's plain comments go: the owner's words, cards and reports with parts of their own stay.
-      const removable = (id: string) => {
-        const m = store.messages.get(id);
-        return m?.thread_id === t.thread_id && m.author.kind === "agent" && m.parts.every((p) => p.type === "text");
-      };
-      const ids = [...new Set(remove)].filter(removable);
-      const author: Author = ctx.agent ? { kind: "agent", id: ctx.agent.id } : { kind: "user" };
-      return store.tx(() => {
-        store.messages.drop(t.thread_id, ids);
-        const message = summary ? addComment(store, t, author, summary, by(ctx)) : undefined;
-        if (!message) store.tasks.touched(t.id, by(ctx), "update");
-        return { removed: ids.length, kept: remove.filter((id) => !ids.includes(id)), ...(message ? { message } : {}) };
-      });
+    "tasks.tidy": ({ task }, ctx) => {
+      visible(task, ctx);
+      throw badRequest("task history is read-only and cannot be rewritten");
     },
   } satisfies Partial<Handlers>;
 }

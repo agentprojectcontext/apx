@@ -31,11 +31,13 @@ export function TaskFields({
   value,
   onChange,
   closed,
+  fields,
 }: {
   data: Workspace;
   value: TaskValues;
   onChange: (patch: TaskPatch) => void;
   closed?: string;
+  fields?: readonly TaskField[];
 }) {
   const theme = useTheme();
   const [sheet, setSheet] = useState<TaskField>();
@@ -47,52 +49,64 @@ export function TaskFields({
   return (
     <>
       <ListGroup>
-        <ListRow
-          label={t("tkColumn")}
-          leading={lead("LayoutGrid")}
-          detail={
-            closed
-              ? t(closed === "dropped" ? "tkStateDropped" : "tkStateDone")
-              : column
-                ? columnName(column, t)
-                : value.status
-          }
-          chevron={!closed}
-          onPress={closed ? undefined : () => setSheet("status")}
-        />
-        <ListRow
-          label={t("tkPriority")}
-          leading={lead("Flag")}
-          detail={t(PRIORITY_KEY[value.priority])}
-          detailColor={
-            value.priority === "urgent" ? theme.danger : value.priority === "high" ? theme.warning : undefined
-          }
-          onPress={() => setSheet("priority")}
-        />
-        <ListRow
-          label={t("tkAssignee")}
-          leading={lead("UserRound")}
-          detail={agent?.name ?? value.assignee ?? t("tkNobody")}
-          onPress={() => setSheet("assignee")}
-        />
-        <ListRow
-          label={t("tkDue")}
-          leading={lead("Calendar")}
-          detail={value.due ? dueWhen(momentOf(value.due).toISOString()) : "—"}
-          onPress={() => setSheet("due")}
-        />
-        <ListRow
-          label={t("tkProject")}
-          leading={lead("Folder")}
-          detail={project?.name ?? t("defaultProject")}
-          onPress={() => setSheet("project")}
-        />
-        <ListRow
-          label={t("tkType")}
-          leading={lead("ListChecks")}
-          detail={t(KIND_KEY[value.kind])}
-          onPress={() => setSheet("kind")}
-        />
+        {(!fields || fields.includes("status")) && (
+          <ListRow
+            label={t("tkColumn")}
+            leading={lead("LayoutGrid")}
+            detail={
+              closed
+                ? t(closed === "dropped" ? "tkStateDropped" : "tkStateDone")
+                : column
+                  ? columnName(column, t)
+                  : value.status
+            }
+            chevron={!closed}
+            onPress={closed ? undefined : () => setSheet("status")}
+          />
+        )}
+        {(!fields || fields.includes("priority")) && (
+          <ListRow
+            label={t("tkPriority")}
+            leading={lead("Flag")}
+            detail={t(PRIORITY_KEY[value.priority])}
+            detailColor={
+              value.priority === "urgent" ? theme.danger : value.priority === "high" ? theme.warning : undefined
+            }
+            onPress={() => setSheet("priority")}
+          />
+        )}
+        {(!fields || fields.includes("assignee")) && (
+          <ListRow
+            label={t("tkAssignee")}
+            leading={lead("UserRound")}
+            detail={agent?.name ?? value.assignee ?? t("tkNobody")}
+            onPress={() => setSheet("assignee")}
+          />
+        )}
+        {(!fields || fields.includes("due")) && (
+          <ListRow
+            label={t("tkDue")}
+            leading={lead("Calendar")}
+            detail={value.due ? dueWhen(momentOf(value.due).toISOString()) : "—"}
+            onPress={() => setSheet("due")}
+          />
+        )}
+        {(!fields || fields.includes("project")) && (
+          <ListRow
+            label={t("tkProject")}
+            leading={lead("Folder")}
+            detail={project?.name ?? t("defaultProject")}
+            onPress={() => setSheet("project")}
+          />
+        )}
+        {(!fields || fields.includes("kind")) && (
+          <ListRow
+            label={t("tkType")}
+            leading={lead("ListChecks")}
+            detail={t(KIND_KEY[value.kind])}
+            onPress={() => setSheet("kind")}
+          />
+        )}
       </ListGroup>
       {sheet ? <FieldSheet field={sheet} data={data} value={value} onChange={onChange} onClose={close} /> : null}
     </>

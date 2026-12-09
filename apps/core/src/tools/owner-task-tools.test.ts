@@ -1,6 +1,4 @@
-// Task tools for the owner's agents route what used to be refused: progress goes on the plan, a helper's words go in
-// its answer, a second comment joins the first, help asked mid-plan is recorded, and work on another project's task
-// says where. Outsiders keep their fences (DECISIONS.md#d-271).
+// Task work stays in its responsible session; helpers answer their caller and outsiders keep their fences.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { Thread } from "@apx/protocol";
@@ -11,29 +9,23 @@ import { agentTools } from "./agents.ts";
 import { type ToolContext, ToolFailed } from "./types.ts";
 
 const CASES = ["PROGRESS-CASE", "HELPER-CASE", "DONE-CASE"];
-/** The task Scout is asked about: the one whose work asks it. */
-const helperTask = () =>
-  env.core.store.tasks.list({ limit: 50 }).find((t) => t.description.includes("HELPER-CASE"))?.id ?? "";
-
-const llm = scriptedLlm((req, { system, said, afterTool }) => {
+const llm = scriptedLlm((req, { system, said }) => {
   const tools = req.messages.filter((m) => m.role === "tool").length;
-  if (system.startsWith("You are Scout")) {
-    if (!afterTool) return callTool("s0", "task_comment", { task: helperTask(), text: "The hinge is loose." });
-    return say("The hinge on the back door is loose.");
-  }
+  if (system.startsWith("You are Scout")) return say("The hinge on the back door is loose.");
   const latest = req.messages.findLast((m) => m.role === "user" && /Task task_\w+:/.test(String(m.content)));
   const task = /Task (task_\w+):/.exec(String(latest?.content ?? ""))?.[1] ?? "";
   const marker = CASES.find((c) => (env?.core.store.tasks.get(task)?.description ?? "").includes(c));
   if (system.startsWith("You are Vera") && marker === "PROGRESS-CASE") {
     if (tools === 0) return callTool("p0", "plan", { steps: "- [~] Count the shelves\n- [ ] Review the count" });
-    if (tools === 1) return callTool("p1", "task_comment", { task, text: "Half the shelves counted." });
-    return say("Counting.");
+    if (tools === 1)
+      return callTool("p1", "plan", {
+        steps: "- [~] Count the shelves (Half the shelves counted.)\n- [ ] Review the count",
+      });
+    return say("Half the shelves counted.");
   }
   if (system.startsWith("You are Vera") && marker === "DONE-CASE") {
     if (tools === 0) return callTool("d0", "plan", { steps: "- [x] Sort the mail\n- [x] Check the sorting" });
-    if (tools === 1) return callTool("d1", "task_comment", { task, text: "Mail sorted by floor." });
-    if (tools === 2) return callTool("d2", "task_comment", { task, text: "The parcels wait at reception." });
-    return say("Sorted.");
+    return say("Mail sorted by floor.\n\nThe parcels wait at reception.");
   }
   if (system.startsWith("You are Vera") && marker === "HELPER-CASE") {
     if (tools === 0) return callTool("h0", "plan", { steps: "- [~] Fix the doors\n- [ ] Review them" });
@@ -127,7 +119,7 @@ test("an outside app's chat lists and changes only its own project's tasks", asy
   assert.equal(env.core.store.tasks.get(theirs.id)?.priority, "normal");
 });
 
-test("a second comment in the same turn joins the first instead of being refused", async () => {
+test("retired task comment tools cannot write even when called repeatedly in one turn", async () => {
   const task = await env.client.call("tasks.create", { title: "Order paper", project: acme });
   const steps = await owner(
     [
@@ -136,21 +128,20 @@ test("a second comment in the same turn joins the first instead of being refused
     ],
     { project: acme },
   );
-  assert.deepEqual(
-    steps.map((s) => s.state),
-    ["ok", "ok"],
-  );
-  assert.match(steps[1]?.result ?? "", /added to your comment/);
-  const comments = agentComments(task.thread_id);
-  assert.equal(comments.length, 1);
-  assert.match(JSON.stringify(comments[0]?.parts), /Ordered A4 paper\.\\n\\nIt arrives on Friday\./);
+  assert.deepEqual(steps, [], "removed tools never become executable steps");
+  assert.match(String(llm.calls.at(-1)?.messages.at(-1)?.content), /unknown tool.*task_comment/);
+  assert.deepEqual(agentComments(task.thread_id), []);
+  assert.equal(env.core.store.tasks.events(task.id).filter((e) => e.op === "comment").length, 0);
 });
 
-test("progress from the task's own agent goes on its plan's step, not refused and not a comment", async () => {
+test("progress from the responsible agent stays in its session and plan, not a comment", async () => {
   const { task, chat } = await work("Count the shelves", "PROGRESS-CASE");
-  const comment = stepsOf(chat).find((s) => s.tool === "task_comment");
-  assert.equal(comment?.state, "ok");
-  assert.match(comment?.result ?? "", /noted on the plan's step "Count the shelves"/);
+  const updates = stepsOf(chat).filter((s) => s.tool === "plan");
+  assert.deepEqual(
+    updates.map((s) => s.state),
+    ["ok", "ok"],
+  );
+  assert.match(JSON.stringify(env.core.store.messages.list(chat)), /Half the shelves counted/);
   assert.match(
     env.core.store.tasks.get(task.id)?.plan ?? "",
     /- \[~\] Count the shelves \(Half the shelves counted\.\)/,
@@ -158,17 +149,17 @@ test("progress from the task's own agent goes on its plan's step, not refused an
   assert.equal(agentComments(task.thread_id).length, 0);
 });
 
-test("with the plan done, a second comment in the turn joins the report, not the plan's last step", async () => {
+test("with the plan done, the report stays in the working session, not the plan's last step or root", async () => {
   const { task, chat } = await work("Sort the mail", "DONE-CASE");
-  const comments = stepsOf(chat).filter((s) => s.tool === "task_comment");
   assert.deepEqual(
-    comments.map((s) => s.state),
-    ["ok", "ok"],
+    stepsOf(chat).map((s) => s.tool),
+    ["plan"],
   );
-  assert.match(comments[1]?.result ?? "", /added to your comment/);
-  const posted = agentComments(task.thread_id);
-  assert.equal(posted.length, 1);
-  assert.match(JSON.stringify(posted[0]?.parts), /Mail sorted by floor\.\\n\\nThe parcels wait at reception\./);
+  assert.deepEqual(agentComments(task.thread_id), []);
+  const report = agentComments(chat)
+    .flatMap((m) => m.parts)
+    .filter((p) => p.type === "text");
+  assert.ok(report.some((p) => p.text === "Mail sorted by floor.\n\nThe parcels wait at reception."));
   assert.doesNotMatch(env.core.store.tasks.get(task.id)?.plan ?? "", /parcels/);
 });
 
@@ -182,9 +173,9 @@ test("mid-plan, the task's agent may ask a teammate; the task records it, and th
   const [sub] = env.core.store.threads.sessions(done.chat);
   assert.ok(sub, "Scout was asked");
   await env.settle(sub.id);
-  const helper = stepsOf(sub.id).find((s) => s.tool === "task_comment");
-  assert.equal(helper?.state, "ok");
-  assert.match(helper?.result ?? "", /part of your answer to them/);
+  assert.deepEqual(stepsOf(sub.id), []);
+  assert.match(JSON.stringify(agentComments(sub.id)), /The hinge on the back door is loose/);
+  assert.match(JSON.stringify(env.core.store.messages.list(done.chat)), /The hinge on the back door is loose/);
   assert.equal(agentComments(done.task.thread_id).length, 0);
 });
 

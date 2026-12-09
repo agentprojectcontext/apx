@@ -773,6 +773,22 @@ body.is-dragging {
 .taskdetail__asked > .apx-btn {
   justify-self: start;
 }
+.taskdetail__session {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--apx-border);
+  border-radius: var(--apx-radius-md);
+  background: var(--apx-surface);
+}
+.taskdetail__session > .apx-btn {
+  justify-self: start;
+}
+.taskdetail__result {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
 
 /* The description read as formatted text; the pencil opens it to edit. */
 .taskdetail__descview {

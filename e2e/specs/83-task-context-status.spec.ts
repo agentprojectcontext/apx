@@ -163,8 +163,8 @@ test("task context actions keep status live and archived conversations remain re
   const before = await rpc<{ runs: unknown[] }>("runs.list", { agent: agent.id });
   await status.click();
   const panel = page.getByRole("complementary", { name: task.title });
-  await panel.getByRole("button", { name: "Sesiones · 1", exact: true }).click();
-  await panel.locator(".taskwork__chat").click();
+  await panel.getByRole("button", { name: "Abrir sesión principal", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`thread=${detail.sessions[0]?.id}`));
   await expect(header).toContainText("Builder");
   await expect(page.locator(".chat__scroll").first()).toBeVisible();
   expect((await rpc<{ thread: Thread }>("threads.get", { thread: detail.sessions[0]?.id })).thread.archived).toBe(true);
@@ -224,7 +224,7 @@ test("the initial task instruction shows a formatted description without adding 
   const before = await rpc("threads.get", { thread: session });
   const runs = await rpc("runs.list", { agent: "superagent" });
   await open(page, `#thread=${session}`);
-  const block = page.getByRole("region", { name: "Descripción", exact: true });
+  const block = page.getByRole("region", { name: "Resumen de trabajo", exact: true });
   await expect(block).toHaveCount(1);
   await expect(block.locator("p").first()).toHaveText("First line\nSecond line", { useInnerText: true });
   await expect(block.locator("p").first().locator("br")).toHaveCount(1);
@@ -237,7 +237,7 @@ test("the initial task instruction shows a formatted description without adding 
   expect(await rpc("runs.list", { agent: "superagent" })).toEqual(runs);
   await page.locator(".chat__header .chat__taskbtn").click();
   await page.getByRole("button", { name: "Editar la descripción" }).click();
-  await expect(page.getByRole("textbox", { name: "Descripción", exact: true })).toHaveValue(description);
+  await expect(page.getByRole("textbox", { name: "Resumen de trabajo", exact: true })).toHaveValue(description);
   await rpc("tasks.update", { task: task.id, description: "" });
   await expect(block).toHaveCount(0);
   expect(await rpc("runs.list", { agent: "superagent" })).toEqual(runs);
@@ -286,7 +286,7 @@ test("an agent-created task shows its real generic kickoff with the formatted de
     expect(initial.messages[0]?.parts).toEqual([{ type: "text", text: "Work on this task." }]);
     const runs = await env.client.call("runs.list", { agent: "superagent" });
     await page.goto(`${env.core.url}/#thread=${session}`);
-    const block = page.getByRole("region", { name: "Descripción", exact: true });
+    const block = page.getByRole("region", { name: "Resumen de trabajo", exact: true });
     await expect(block).toHaveCount(1);
     await expect(block.locator("p").first()).toHaveText("First line\nSecond line", { useInnerText: true });
     await expect(block.locator("li")).toHaveText(["First item", "Second item"]);
