@@ -523,7 +523,13 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
       c: TaskChange,
       by: string,
       note?: string,
-      from?: { thread: string; run: string; review?: TaskReviewHandoff },
+      from?: {
+        thread: string;
+        run: string;
+        review?: TaskReviewHandoff;
+        call?: string;
+        contact_update?: { summary: string; when?: string; details?: string };
+      },
     ): Task | undefined {
       const cur = repo.get(id);
       if (!cur) return undefined;
@@ -576,6 +582,7 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
         ...(note ? { note } : {}),
         ...(from ? { from_thread: from.thread, from_run: from.run } : {}),
         ...(from?.review ? { review_handoff: from.review } : {}),
+        ...(from?.contact_update ? { contact_update: from.contact_update, from_call: from.call } : {}),
       });
       const task = repo.get(id) as Task;
       emit(task);

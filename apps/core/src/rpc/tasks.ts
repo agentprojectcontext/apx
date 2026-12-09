@@ -9,7 +9,7 @@ import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
 import { linkedOwnerWords, ownerWordsOf } from "../domain/task-asked.ts";
 import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.ts";
-import { taskContactUpdates } from "../domain/task-contact-updates.ts";
+import { contactUpdateOf, taskContactUpdates } from "../domain/task-contact-updates.ts";
 import { manualTaskWait } from "../domain/task-input-wait.ts";
 import { primaryTaskSession, taskResult } from "../domain/task-session.ts";
 import {
@@ -524,6 +524,8 @@ export function taskHandlers(
             ? {
                 thread: ctx.agent.thread_id,
                 run: ctx.agent.run_id,
+                call: ctx.agent.call_id,
+                contact_update: contactUpdateOf(store, cur, ctx.agent, c),
                 ...(!forced && assignment?.verified && assignment.review ? { review: assignment.review } : {}),
               }
             : undefined,

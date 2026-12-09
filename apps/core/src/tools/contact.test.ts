@@ -17,8 +17,12 @@ const llm = scriptedLlm((req, { said, afterTool }) => {
     /<(?:owner_instruction|channel_message)[^>]*>\n([\s\S]*?)\n<\/(?:owner_instruction|channel_message)>/.exec(
       said,
     )?.[1] ?? said;
-  const plan = JSON.parse(text) as { args: Request; choose?: string | null };
+  const plan = JSON.parse(text) as { args: Request; choose?: string | null; updates?: Request[] };
   if (afterTool) {
+    const start = req.messages.findLastIndex((message) => message.role === "user");
+    const index = req.messages.slice(start + 1).filter((message) => message.role === "tool").length - 1;
+    const next = plan.updates?.[index];
+    if (next) return callTool(`update_${index}`, "pass_request", next);
     if (String(req.messages.at(-1)?.content).startsWith("No task changed.") && plan.choose !== undefined)
       return callTool("save", "pass_request", { ...plan.args, task: plan.choose });
     return say("Passed on.");
@@ -50,8 +54,8 @@ async function contact(o: { project?: string; agent?: string } = {}) {
     person,
     thread,
     tasks: () => env.core.store.tasks.list({ person: person.id, state: "open", limit: 200 }),
-    async submit(args: Request, choose?: string | null, inThread = thread.id) {
-      const text = JSON.stringify({ args, choose });
+    async submit(args: Request, choose?: string | null, inThread = thread.id, updates?: Request[]) {
+      const text = JSON.stringify({ args, choose, updates });
       env.core.store.messages.add({ thread_id: inThread, author: { kind: "user" }, parts: [{ type: "text", text }] });
       env.core.engine.admit({
         thread_id: inThread,
@@ -258,6 +262,44 @@ test("a full description keeps owner notes and exposes only explicitly passed-on
     parts: [{ type: "text", text: "Private later conversation" }],
   });
   assert.deepEqual((await env.client.call("tasks.get", { task: original.id })).contact_updates, detail.contact_updates);
+});
+
+test("only the committed overflowing call in a turn becomes a separate update, which survives source deletion", async () => {
+  const c = await contact();
+  await c.submit({ kind: "request", summary: "Quote" });
+  const original = c.tasks()[0];
+  assert.ok(original);
+  await env.client.call("tasks.update", { task: original.id, description: "x".repeat(9980) });
+  const { result } = await c.submit({ task: original.id, kind: "request", summary: "Small" }, undefined, c.thread.id, [
+    { task: original.id, kind: "request", summary: "Revised quote", when: "Tuesday", details: "Include delivery" },
+  ]);
+  assert.match(result, /updated/);
+  const before = await env.client.call("tasks.get", { task: original.id });
+  assert.match(before.task.description, /Update:\nSmall$/);
+  assert.deepEqual(
+    before.contact_updates.map(({ summary, when, details }) => ({ summary, when, details })),
+    [{ summary: "Revised quote", when: "Tuesday", details: "Include delivery" }],
+  );
+  const receipt = env.core.store.tasks.events(original.id).findLast((event) => event.data.contact_update);
+  assert.equal(receipt?.data.from_call, "update_0");
+  const run = String(receipt?.data.from_run);
+  env.core.store.runs.beginStep(run, {
+    effect: "test-uncommitted-request",
+    call_id: "not_committed",
+    tool: "pass_request",
+    args: {
+      task: original.id,
+      kind: "request",
+      summary: "Do not expose",
+      details: "Never committed",
+    },
+  });
+  assert.deepEqual((await env.client.call("tasks.get", { task: original.id })).contact_updates, before.contact_updates);
+  env.core.store.runs.endStep(run, "not_committed", "error", "Not updated");
+  await env.client.call("threads.delete", { thread: c.thread.id });
+  const after = await env.client.call("tasks.get", { task: original.id });
+  assert.deepEqual(after.contact_updates, before.contact_updates);
+  assert.equal(after.task.description, before.task.description);
 });
 
 test("in a chat a project's head answers, a confirmation updates the request it left there", async () => {

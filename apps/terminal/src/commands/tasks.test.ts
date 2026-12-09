@@ -144,6 +144,30 @@ test("show keeps contact updates distinct from the working summary", async () =>
   assert.match(out, /Working summary:\nPrices for the Northwind order/);
 });
 
+test("task text cannot send control sequences to the terminal, while line breaks remain readable", async () => {
+  const { client } = recordingClient({
+    "tasks.get": {
+      task: { ...task, title: "Quote\u001b[2J", description: "Notes\u0008\rHidden" },
+      events: [],
+      sessions: [],
+      contact_updates: [
+        {
+          at: "2026-10-02T12:00:00.000Z",
+          summary: "Delivery\u001b]52;c;YQ==\u0007",
+          when: "Tuesday\u009b2J",
+          details: "First\nSecond\u0000\u0008\r",
+        },
+      ],
+    },
+    "threads.get": { messages: [] },
+  });
+  const out = await printed(() => tasks(client, ["show", "tsk_1"], {}));
+  assert.match(out, /Delivery\nTuesday\nFirst\nSecond/);
+  assert.match(out, /NotesHidden/);
+  assert.ok([...out].every((char) => char === "\n" || char === "\t" || (char.codePointAt(0) ?? 0) >= 32));
+  assert.ok(!out.includes("\u001b") && !out.includes("\u009b") && !out.includes("52;c;"));
+});
+
 test("show prints the goal and the agent's plan as a checklist, or as written when it is not one", async () => {
   const plan = "- [x] Pull the prices\n- [~] Draft the quote\n- [ ] Send it";
   const shown = async (withPlan: string) => {
