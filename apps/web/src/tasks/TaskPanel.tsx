@@ -119,7 +119,7 @@ export function TaskPanel({
           key={`asked-${task.id}`}
           task={detail?.original_requests ? { ...task, asked: detail.original_requests } : task}
         />
-        {detail && <TaskContactUpdates key={task.id} updates={detail.contact_updates} />}
+        {detail && <TaskContactUpdates key={`contact-updates-${task.id}`} updates={detail.contact_updates} />}
         <h3 className="taskdetail__sectionhead">{t("tasks.description")}</h3>
         <TaskDescription task={task} />
         {detail && (

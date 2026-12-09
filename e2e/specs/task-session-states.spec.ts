@@ -92,6 +92,12 @@ for (const width of [1280, 390]) {
     await expect(updates.getByRole("link")).toHaveCount(0);
     await expect(drawer.getByRole("region", { name: "Lo que pediste" })).toHaveCount(0);
     await expect(drawer.getByText("Existing owner notes", { exact: true })).toBeVisible();
+    await rpc("tasks.update", { task: task.id, description: "Refreshed owner notes" });
+    await expect(drawer.getByText("Refreshed owner notes", { exact: true })).toBeVisible();
+    await expect(updates).toHaveCount(1);
+    await page.reload();
+    await expect(drawer.getByText("Refreshed owner notes", { exact: true })).toBeVisible();
+    await expect(updates).toHaveCount(1);
     await expect
       .poll(() => drawer.locator(".taskpanel__body").evaluate((el) => el.scrollWidth - el.clientWidth))
       .toBe(0);

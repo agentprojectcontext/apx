@@ -247,6 +247,7 @@ test("task panel keeps project scope, editable summary, status and read-only leg
     expect(beforeRelease).toHaveLength(1);
     await env.client.call("tasks.update", { task: created.id, status: "todo", awaits_owner: true });
     await expect.poll(async () => (await task()).task.awaits_owner).toBe(true);
+    await expect.poll(async () => (await task()).task.status).toBe("todo");
     const column = drawer.getByRole("combobox", { name: "Columna", exact: true });
     await expect(column).not.toContainText("En curso");
     await column.click();

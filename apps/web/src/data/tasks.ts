@@ -72,6 +72,9 @@ export function ensureTask(id: string): void {
 
 /** A task.updated event. */
 export function taskChanged(task: Task): void {
+  // A mutation reply may arrive after a newer live update from the same task.
+  const current = store.get().tasks[task.id];
+  if (current && task.updated_at < current.updated_at) return;
   store.set((s) => ({ tasks: { ...s.tasks, [task.id]: task } }));
 }
 
