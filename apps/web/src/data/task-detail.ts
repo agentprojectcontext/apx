@@ -18,12 +18,22 @@ export async function taskDetail(task: string): Promise<TaskDetail> {
     return {
       ...detail,
       ...(_t?.asked?.length ? { original_requests: _t.asked } : {}),
+      contact_updates: detail.contact_updates ?? [],
       attachments: detail.attachments ?? [],
       consults: detail.consults ?? [],
       subtasks: detail.subtasks ?? [],
       usage: detail.usage ?? [],
     };
   } catch {
-    return { events: [], sessions: [], consults: [], subtasks: [], usage: [], attachments: [], load_error: true };
+    return {
+      events: [],
+      sessions: [],
+      consults: [],
+      subtasks: [],
+      usage: [],
+      attachments: [],
+      contact_updates: [],
+      load_error: true,
+    };
   }
 }

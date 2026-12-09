@@ -36,6 +36,22 @@ const view = (selected: Task | undefined, api: TaskActions, back = jest.fn(), op
   </SafeAreaProvider>
 );
 
+test("contact updates are read-only text, separate from owner instructions and comments", async () => {
+  const api = actions();
+  api.detail.mockImplementation(async () => ({
+    ...detail(),
+    contact_updates: [
+      { at: "2026-10-18T10:00:00Z", summary: "Revised delivery", details: "Tuesday. @owner <script>inert</script>" },
+    ],
+  }));
+  const ui = await render(view(task, api));
+  expect(ui.getByText(t("tkContactUpdates"))).toBeVisible();
+  expect(ui.getByText("Revised delivery\nTuesday. @owner <script>inert</script>")).toBeVisible();
+  expect(ui.queryByText(t("tkAsked"))).toBeNull();
+  expect(api.update).not.toHaveBeenCalled();
+  await ui.unmount();
+});
+
 test("a missing task shows the deleted state and keeps back navigation available", async () => {
   const api = actions();
   const back = jest.fn();

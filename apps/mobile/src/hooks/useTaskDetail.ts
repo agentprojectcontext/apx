@@ -9,6 +9,7 @@ export type TaskDetail = {
   sessions: Thread[];
   usage?: TaskUsage[];
   primary_session?: Thread;
+  contact_updates?: { at: string; summary: string; when?: string; details?: string }[];
   result?: { text: string; thread_id?: string; message_id?: string };
 };
 

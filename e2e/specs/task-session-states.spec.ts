@@ -55,6 +55,49 @@ test("a failed summary save keeps the draft until a successful retry", async ({ 
 });
 
 for (const width of [1280, 390]) {
+  test(`contact updates stay distinct and inert at ${width}px`, async ({ page }, info) => {
+    await rpc("setup.finish", {});
+    const title = `Contact update layout ${width}`;
+    const task = await rpc<{ id: string }>("tasks.create", { title, description: "Existing owner notes" });
+    await page.route("**/rpc/tasks.get", async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      await route.fulfill({
+        json: {
+          ...body,
+          result: {
+            ...body.result,
+            contact_updates: [
+              {
+                at: "2026-10-18T10:00:00Z",
+                summary: "Revised quote",
+                when: "Tuesday afternoon",
+                details: "Include delivery. @owner <script>inert</script>",
+              },
+            ],
+          },
+        },
+      });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, `#view=tasks&task=${task.id}`);
+    const drawer = page.getByRole("complementary", { name: title });
+    const updates = drawer.getByRole("region", { name: "Actualizaciones del contacto" });
+    await expect(updates).toBeVisible();
+    await expect(
+      updates.getByText("Revised quote\nTuesday afternoon\nInclude delivery. @owner <script>inert</script>", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(updates.getByRole("link")).toHaveCount(0);
+    await expect(drawer.getByRole("region", { name: "Lo que pediste" })).toHaveCount(0);
+    await expect(drawer.getByText("Existing owner notes", { exact: true })).toBeVisible();
+    await expect
+      .poll(() => drawer.locator(".taskpanel__body").evaluate((el) => el.scrollWidth - el.clientWidth))
+      .toBe(0);
+    await page.screenshot({ path: info.outputPath(`contact-updates-${width}.png`), fullPage: true });
+  });
+
   test(`the saved original remains readable when its source cannot open at ${width}px`, async ({ page }, info) => {
     await rpc("setup.finish", {});
     const original = "Keep the original catalog request, without adding a launch target.";

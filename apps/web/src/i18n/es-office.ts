@@ -493,6 +493,7 @@ export const esOffice: Partial<Record<MessageKey, string>> = {
   "tasks.plan": "Plan del agente",
   "tasks.goal": "Objetivo",
   "tasks.goalHint": "Adónde tiene que llegar este trabajo: el resultado que vas a revisar",
+  "tasks.contactUpdates": "Actualizaciones del contacto",
   "tasks.asked": "Lo que pediste",
   "tasks.askedTo": "{when} · a {agent}",
   "tasks.askedAll": "Ver todo ({count})",

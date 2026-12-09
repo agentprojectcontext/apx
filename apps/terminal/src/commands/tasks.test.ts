@@ -129,6 +129,21 @@ test("show prints the task's fields, its summary and read-only legacy comments",
   ]);
 });
 
+test("show keeps contact updates distinct from the working summary", async () => {
+  const { client } = recordingClient({
+    "tasks.get": {
+      task,
+      events: [],
+      sessions: [],
+      contact_updates: [{ at: "2026-10-02T12:00:00.000Z", summary: "Revised delivery", details: "Tuesday. @owner" }],
+    },
+    "threads.get": { messages: [] },
+  });
+  const out = await printed(() => tasks(client, ["show", "tsk_1"], {}));
+  assert.match(out, /Contact update[^\n]*\nRevised delivery\nTuesday\. @owner/);
+  assert.match(out, /Working summary:\nPrices for the Northwind order/);
+});
+
 test("show prints the goal and the agent's plan as a checklist, or as written when it is not one", async () => {
   const plan = "- [x] Pull the prices\n- [~] Draft the quote\n- [ ] Send it";
   const shown = async (withPlan: string) => {

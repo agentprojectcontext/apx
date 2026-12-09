@@ -487,6 +487,7 @@ export const enOffice = {
   "tasks.plan": "Agent's plan",
   "tasks.goal": "Goal",
   "tasks.goalHint": "Where this work must arrive: the result you will check",
+  "tasks.contactUpdates": "Contact updates",
   "tasks.asked": "What you asked",
   "tasks.askedTo": "{when} · to {agent}",
   "tasks.askedAll": "Show all ({count})",

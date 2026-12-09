@@ -9,7 +9,7 @@ import { planSteps, type TaskEvent } from "../protocol";
 import { ErrandPlaceEditor } from "../tasks/ErrandPlaceFields";
 import { columnName, KIND_KEY, PRIORITY_KEY, type TaskPatch, type TaskPriority, taskValues } from "../tasks/fields";
 import { type HistoryLine, historyLines } from "../tasks/history";
-import { TaskAsked } from "../tasks/TaskAsked";
+import { TaskAsked, TaskContactUpdates } from "../tasks/TaskAsked";
 import { Comments } from "../tasks/TaskComments";
 import { TaskFields } from "../tasks/TaskFields";
 import { type CloseState, closeChoices, confirmClose, failAlert, type TaskActions, TaskMenu } from "../tasks/TaskMenu";
@@ -159,6 +159,7 @@ export function TaskDetailPage({
           openThread={openThread}
           agentName={(id) => data.agents.find((agent) => agent.id === id)?.name ?? ""}
         />
+        <TaskContactUpdates key={`contact-updates-${task.id}`} updates={detail?.contact_updates ?? []} />
         <Description key={`description-${task.id}`} task={task} save={(description) => update({ description })} />
         <TaskProperties task={task} data={data} update={update} />
         {hasRelated && (

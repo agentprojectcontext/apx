@@ -531,6 +531,7 @@ export function useWorkspace(creds: Creds) {
         sessions: Thread[];
         consults?: Thread[];
         primary_session?: Thread;
+        contact_updates?: { at: string; summary: string; when?: string; details?: string }[];
         result?: { text: string; thread_id?: string; message_id?: string };
         usage?: TaskUsage[];
       }>(client, "tasks.get", { task: taskId });
@@ -541,6 +542,7 @@ export function useWorkspace(creds: Creds) {
       return {
         events: result.events,
         primary_session: result.primary_session,
+        contact_updates: result.contact_updates ?? [],
         result: result.result,
         comments: taskComments(conversation?.messages ?? []),
         // The teammates asked on it are part of its work too, in the order they happened.

@@ -878,6 +878,7 @@ export const en = {
   tkSourceChat: "Open original chat",
   tkSummary: "Summary and context",
   tkEarlierComments: "Earlier comments",
+  tkContactUpdates: "Contact updates",
   tkAsked: "What you asked",
   tkAskedTo: "{when} · to {agent}",
   tkAskedAll: "Show all ({n})",

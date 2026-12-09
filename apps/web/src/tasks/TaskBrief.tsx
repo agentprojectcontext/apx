@@ -1,4 +1,4 @@
-import type { Task } from "@apx/protocol";
+import type { Result, Task } from "@apx/protocol";
 import { planSteps } from "@apx/protocol/task-plan";
 import { Button, IconButton, Icons, MarkdownView, Textarea } from "@apx/ui";
 import { useEffect, useState } from "react";
@@ -93,6 +93,29 @@ export function TaskAsked({ task }: { task: Task }) {
       {asked.length > shown.length && (
         <Button size="sm" variant="ghost" onClick={() => setAll(true)}>
           {t("tasks.askedAll", { count: asked.length })}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+export function TaskContactUpdates({ updates }: { updates: Result<"tasks.get">["contact_updates"] }) {
+  const t = useT();
+  const [all, setAll] = useState(false);
+  if (!updates.length) return null;
+  const shown = all ? updates : updates.slice(-3);
+  return (
+    <section className="taskdetail__asked" aria-label={t("tasks.contactUpdates")}>
+      <h3 className="taskdetail__sectionhead">{t("tasks.contactUpdates")}</h3>
+      {shown.map((update) => (
+        <blockquote key={`${update.at}-${update.summary}`} className="taskdetail__said">
+          <header>{shortWhen(update.at)}</header>
+          <p>{[update.summary, update.when, update.details].filter(Boolean).join("\n")}</p>
+        </blockquote>
+      ))}
+      {updates.length > shown.length && (
+        <Button size="sm" variant="ghost" onClick={() => setAll(true)}>
+          {t("tasks.askedAll", { count: updates.length })}
         </Button>
       )}
     </section>

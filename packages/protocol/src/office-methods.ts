@@ -114,6 +114,17 @@ export const officeMethods = {
         comments_truncated: z.boolean().default(false),
         sessions: z.array(Thread),
         primary_session: Thread.optional(),
+        /** Explicit updates passed on by the contact, never owner instructions or task comments. */
+        contact_updates: z
+          .array(
+            z.object({
+              at: z.string(),
+              summary: z.string(),
+              when: z.string().optional(),
+              details: z.string().optional(),
+            }),
+          )
+          .default([]),
         result: z.object({ text: z.string(), thread_id: Id.optional(), message_id: Id.optional() }).optional(),
         consults: z.array(Thread).default([]),
         subtasks: z.array(Task).default([]),

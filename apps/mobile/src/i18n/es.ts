@@ -883,6 +883,7 @@ export const es: Record<Key, string> = {
   tkSourceChat: "Abrir chat original",
   tkSummary: "Resumen y contexto",
   tkEarlierComments: "Comentarios anteriores",
+  tkContactUpdates: "Actualizaciones del contacto",
   tkAsked: "Lo que pediste",
   tkAskedTo: "{when} · a {agent}",
   tkAskedAll: "Ver todo ({n})",

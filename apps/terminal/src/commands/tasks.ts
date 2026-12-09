@@ -71,7 +71,13 @@ export async function tasks(client: ApxClient, [sub, id, ...rest]: string[], opt
     return;
   }
   if (sub === "show" && id) {
-    const { task: t, sessions, primary_session, result } = await client.call("tasks.get", { task: id });
+    const {
+      task: t,
+      sessions,
+      primary_session,
+      result,
+      contact_updates,
+    } = await client.call("tasks.get", { task: id });
     console.log(`${t.id}  ${t.title}`);
     const fields: [string, string | undefined][] = [
       [
@@ -92,6 +98,10 @@ export async function tasks(client: ApxClient, [sub, id, ...rest]: string[], opt
     for (const source of t.asked ?? [])
       console.log(
         `\nOriginal request (${when(source.at)}):\n${source.text}${source.thread_id && source.message_id ? `\nSource: ${source.thread_id} / ${source.message_id}` : ""}`,
+      );
+    for (const update of contact_updates ?? [])
+      console.log(
+        `\nContact update (${when(update.at)}):\n${[update.summary, update.when, update.details].filter(Boolean).join("\n")}`,
       );
     if (t.goal) console.log(`\nGoal: ${t.goal}`);
     if (t.description.trim()) console.log(`\nWorking summary:\n${t.description.trim()}`);

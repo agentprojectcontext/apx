@@ -64,6 +64,37 @@ export function TaskAsked({
   );
 }
 
+export function TaskContactUpdates({
+  updates,
+}: {
+  updates: { at: string; summary: string; when?: string; details?: string }[];
+}) {
+  const type = useType();
+  const s = useStyles();
+  const [all, setAll] = useState(false);
+  if (!updates.length) return null;
+  const shown = all ? updates : updates.slice(-3);
+  return (
+    <Card style={s.card}>
+      <Text style={type.meta}>{t("tkContactUpdates")}</Text>
+      {shown.map((update) => (
+        <View key={`${update.at}-${update.summary}`} style={s.said}>
+          <Text style={s.words}>{[update.summary, update.when, update.details].filter(Boolean).join("\n")}</Text>
+          <Text style={type.meta}>{ago(update.at)}</Text>
+        </View>
+      ))}
+      {updates.length > shown.length ? (
+        <Button
+          label={t("tkAskedAll", { n: updates.length })}
+          size="sm"
+          variant="secondary"
+          onPress={() => setAll(true)}
+        />
+      ) : null}
+    </Card>
+  );
+}
+
 const useStyles = makeStyles((theme) => ({
   card: { gap: 8, paddingTop: 4 },
   head: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 32, paddingLeft: 4 },

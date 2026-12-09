@@ -30,7 +30,7 @@ import { useT } from "../i18n/index.ts";
 import { formatCompact } from "./compact.ts";
 import { historyLines } from "./history.ts";
 import { TaskAttachments } from "./TaskAttachments.tsx";
-import { TaskAsked, TaskDescription, TaskGoal, TaskPlan } from "./TaskBrief.tsx";
+import { TaskAsked, TaskContactUpdates, TaskDescription, TaskGoal, TaskPlan } from "./TaskBrief.tsx";
 import {
   DueField,
   KindControl,
@@ -119,6 +119,7 @@ export function TaskPanel({
           key={`asked-${task.id}`}
           task={detail?.original_requests ? { ...task, asked: detail.original_requests } : task}
         />
+        {detail && <TaskContactUpdates key={task.id} updates={detail.contact_updates} />}
         <h3 className="taskdetail__sectionhead">{t("tasks.description")}</h3>
         <TaskDescription task={task} />
         {detail && (
