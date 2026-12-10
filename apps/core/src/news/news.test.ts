@@ -77,6 +77,36 @@ const entry = (id: string, since = "2.7.3"): NewsEntry => ({
   ],
 });
 
+test("retired headline news cannot be listed or replayed even with its model still configured", async () => {
+  const retired = "headline-models-2026-11";
+  for (const seen of [false, true]) {
+    const { store, news, llm, notices, done } = setup({ entries: NEWS, models: ["google/gemini-4-argon"] });
+    try {
+      ownerWrote(store);
+      const history = JSON.stringify(seen ? [retired] : []);
+      store.settings.set("news_seen", history);
+      store.settings.set("news_offered", history);
+      const messages = store.messages.list("home");
+      const listed = news.list();
+      assert.ok(listed.length > 0);
+      assert.equal(
+        listed.some((item) => item.id === retired),
+        false,
+      );
+      assert.doesNotMatch(JSON.stringify(listed), /Argon/i);
+      assert.equal(newsAction(retired, 0), undefined);
+      await assert.rejects(news.tell([retired]), /no such news/);
+      assert.equal(store.settings.get("news_seen"), history);
+      assert.equal(store.settings.get("news_offered"), history);
+      assert.deepEqual(store.messages.list("home"), messages);
+      assert.equal(llm.calls.length, 0);
+      assert.equal(notices.length, 0);
+    } finally {
+      done();
+    }
+  }
+});
+
 test("portable voice is offered only to hosts with the CPU alternative", () => {
   const entry = NEWS.find((item) => item.id === "portable-local-voice");
   assert.ok(entry);
