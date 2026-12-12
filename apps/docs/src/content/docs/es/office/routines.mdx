@@ -70,6 +70,8 @@ Cada rutina hace una de cuatro cosas:
 
 Una corrida que se perdió con el core apagado corre una vez cuando vuelve, nunca dos.
 
+Las rutinas **Con horario** y **Cada** pueden terminar: poné **Termina el** (no empieza ninguna corrida después de ese día) o **Máx. ejecuciones** (se apaga cuando empezaron tantas, también las fallidas y las silenciosas; **Correr ahora** también cuenta y nunca se bloquea). El core apaga la rutina solo, sin conversación y sin llamar al modelo. Una rutina **Una vez** se apaga después de correr. Una rutina apagada por su límite sigue apagada hasta que la vuelvas a encender.
+
 ## Flows
 
 Abrí **Flows** en el sidebar global junto a **Tareas** y **Recursos**.

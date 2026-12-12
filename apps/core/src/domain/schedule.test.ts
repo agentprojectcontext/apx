@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkSchedule, nextRun, parseCron } from "./schedule.ts";
+import { checkSchedule, endOf, nextRun, parseCron } from "./schedule.ts";
 
 const at = (y: number, mo: number, d: number, h = 0, mi = 0) => new Date(y, mo - 1, d, h, mi);
 const next = (cron: string, from: Date) => nextRun({ kind: "cron", cron }, from);
@@ -63,4 +63,21 @@ test("a clock change never sends the next run back in time", () => {
     if (tz === undefined) delete process.env.TZ;
     else process.env.TZ = tz;
   }
+});
+
+test("endOf: a routine ends past its until or when its runs are used up", () => {
+  const until = at(2026, 10, 1, 12).toISOString();
+  const s = { kind: "every" as const, minutes: 30, until, max_runs: 3 };
+  assert.equal(endOf(s, 0, at(2026, 10, 1, 11)), undefined);
+  assert.equal(endOf(s, 0, at(2026, 10, 1, 13)), "until");
+  assert.equal(endOf(s, 3, at(2026, 10, 1, 11)), "max_runs");
+  assert.equal(endOf({ kind: "every", minutes: 30 }, 99, at(2030, 1, 1)), undefined, "no limits, no end");
+  assert.equal(endOf({ kind: "manual" }, 99, at(2030, 1, 1)), undefined);
+});
+
+test("until must be a date, and a next time past until is dropped", () => {
+  assert.throws(() => checkSchedule({ kind: "every", minutes: 30, until: "soon" }), /not a date/);
+  const s = { kind: "cron" as const, cron: "0 9 * * *", until: at(2026, 10, 1, 10).toISOString() };
+  assert.deepEqual(nextRun(s, at(2026, 10, 1, 8)), at(2026, 10, 1, 9));
+  assert.equal(nextRun(s, at(2026, 10, 1, 9, 30)), undefined);
 });

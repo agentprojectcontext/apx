@@ -8,7 +8,7 @@ import type { Store } from "../domain/store.ts";
 import { modeOf, withProjectAutonomy } from "./policy.ts";
 import { defineTool, type Tool } from "./types.ts";
 
-const when = (s: Schedule) =>
+const base = (s: Schedule) =>
   s.kind === "cron"
     ? `cron ${s.cron}`
     : s.kind === "every"
@@ -16,6 +16,11 @@ const when = (s: Schedule) =>
       : s.kind === "once"
         ? s.at
         : s.kind;
+const ends = (s: Schedule) =>
+  s.kind === "cron" || s.kind === "every"
+    ? [s.until ? `until ${s.until.slice(0, 16).replace("T", " ")}` : "", s.max_runs ? `max ${s.max_runs} runs` : ""]
+    : [];
+const when = (s: Schedule) => [base(s), ...ends(s)].filter(Boolean).join(", ");
 
 const at = (iso: string | undefined) => iso?.slice(0, 16).replace("T", " ");
 
@@ -97,6 +102,14 @@ export function routineTools(store: Store): Tool[] {
         cron: z.string().trim().min(9).max(120).optional().describe('five fields, local time: "30 8 * * 1-5"'),
         every_min: z.number().int().min(5).max(44_640).optional(),
         at: z.string().max(40).optional().describe("ISO date: runs once then"),
+        until: z.string().max(40).optional().describe("ISO date: no run after it (cron or every_min)"),
+        max_runs: z
+          .number()
+          .int()
+          .min(1)
+          .max(10_000)
+          .optional()
+          .describe("off after this many runs (cron or every_min)"),
         agent: z.string().trim().min(1).max(120).optional().describe("id or name; default you"),
         autonomy: z.enum(["manual", "auto", "total", "agent"]).optional(),
         enabled: z.boolean().optional(),
@@ -117,18 +130,30 @@ export function routineTools(store: Store): Tool[] {
         if (!ctx.callAsOwner) return "not run: the owner did not approve it";
         const given = [a.cron, a.every_min, a.at].filter((x) => x !== undefined).length;
         if (given > 1) return "give one of cron, every_min or at";
-        const schedule: Schedule | undefined = a.cron
-          ? { kind: "cron", cron: a.cron }
-          : a.every_min
-            ? { kind: "every", minutes: a.every_min }
-            : a.at
-              ? { kind: "once", at: a.at }
-              : undefined;
         let was: Routine | undefined;
         if (a.routine) {
           const found = find(store, a.routine);
           if ("error" in found) return found.error;
           was = found.routine;
+        }
+        const limits = a.until !== undefined || a.max_runs !== undefined;
+        if (limits && a.at) return "until and max_runs go with cron or every_min";
+        const kept = was?.schedule.kind === "cron" || was?.schedule.kind === "every" ? was.schedule : undefined;
+        const end = {
+          ...((a.until ?? kept?.until) ? { until: a.until ?? kept?.until } : {}),
+          ...((a.max_runs ?? kept?.max_runs) ? { max_runs: a.max_runs ?? kept?.max_runs } : {}),
+        };
+        let schedule: Schedule | undefined = a.cron
+          ? { kind: "cron", cron: a.cron, ...end }
+          : a.every_min
+            ? { kind: "every", minutes: a.every_min, ...end }
+            : a.at
+              ? { kind: "once", at: a.at }
+              : undefined;
+        // Only the limits change: the routine keeps its own times.
+        if (!schedule && limits) {
+          if (!kept) return "until and max_runs go with a cron or every routine; give cron or every_min";
+          schedule = { ...kept, ...end };
         }
         let agent = was ? store.agents.get(was.agent_id) : ctx.agent;
         if (a.agent) {

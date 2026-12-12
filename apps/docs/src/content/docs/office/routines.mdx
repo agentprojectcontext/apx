@@ -67,6 +67,8 @@ Each routine does one of four things:
 
 A run missed while the core was off runs once when it comes back, never twice.
 
+**On a schedule** and **Every** routines can end: set **Ends on** (no run starts after that day) or **Max runs** (it turns off once that many have started, failed and quiet ones included; **Run now** counts too and is never blocked). The core turns the routine off by itself, with no chat and no model call. A **Once** routine turns off after it runs. A routine you turned off at its limit stays off until you turn it on again.
+
 ## Flows
 
 Open **Flows** in the global sidebar beside **Tasks** and **Resources**. The list

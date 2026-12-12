@@ -205,3 +205,100 @@ test("an agent cannot touch routines, notices or read marks", async () => {
   ])
     await assert.rejects(call(), (e: unknown) => e instanceof ApxError && /reserved to the owner/.test(e.message));
 });
+
+const enabledOf = async (id: string) => (await env.client.call("routines.list", {})).routines.find((r) => r.id === id);
+
+test("a once routine that ran is turned off, not left on with no next time", async () => {
+  clock = new Date(2026, 9, 8, 7, 0);
+  const r = await env.client.call("routines.set", {
+    name: "Once",
+    agent: "superagent",
+    schedule: { kind: "once", at: new Date(2026, 9, 8, 7, 10).toISOString() },
+    prompt: "anything new?",
+  });
+  assert.equal((await enabledOf(r.id))?.enabled, true);
+  clock = new Date(2026, 9, 8, 7, 11);
+  env.core.scheduler.tick();
+  await ended(r.id, 1);
+  const done = await enabledOf(r.id);
+  assert.equal(done?.enabled, false);
+  assert.equal(done?.next_run_at, undefined);
+});
+
+test("a routine past its until is turned off without a run, a chat or a model call", async () => {
+  clock = new Date(2026, 9, 9, 7, 0);
+  const r = await env.client.call("routines.set", {
+    name: "Watch",
+    agent: "superagent",
+    schedule: { kind: "every", minutes: 30, until: new Date(2026, 9, 9, 9, 0).toISOString() },
+    prompt: "watch the river",
+  });
+  clock = new Date(2026, 9, 9, 10, 0);
+  env.core.scheduler.tick();
+  assert.equal((await runsOf(r.id)).length, 0);
+  assert.ok(!llm.calls.some((c) => String(c.messages.at(-1)?.content).includes("watch the river")), "no model call");
+  const { threads } = await env.client.call("threads.list", { include_archived: true });
+  assert.ok(!threads.some((t) => t.title.startsWith("Watch")), "no chat");
+  assert.equal((await enabledOf(r.id))?.enabled, false);
+  assert.equal((await enabledOf(r.id))?.next_run_at, undefined);
+});
+
+test("max_runs turns a routine off when its last run starts, and a later tick starts nothing", async () => {
+  clock = new Date(2026, 9, 10, 7, 0);
+  const r = await env.client.call("routines.set", {
+    name: "Twice",
+    agent: "superagent",
+    schedule: { kind: "every", minutes: 5, max_runs: 2 },
+    prompt: "anything new?",
+  });
+  for (let n = 1; n <= 2; n++) {
+    clock = new Date(clock.getTime() + 10 * 60_000);
+    env.core.scheduler.tick();
+    await ended(r.id, n);
+  }
+  assert.equal((await enabledOf(r.id))?.enabled, false);
+  clock = new Date(clock.getTime() + 60 * 60_000);
+  env.core.scheduler.tick();
+  assert.equal((await runsOf(r.id)).length, 2);
+});
+
+test("run now counts toward max_runs and is never blocked by it", async () => {
+  clock = new Date(2026, 9, 11, 7, 0);
+  const r = await env.client.call("routines.set", {
+    name: "Counted",
+    agent: "superagent",
+    schedule: { kind: "cron", cron: "0 9 * * *", max_runs: 1 },
+    prompt: "anything new?",
+  });
+  await env.client.call("routines.run", { routine: r.id });
+  await ended(r.id, 1);
+  assert.equal((await enabledOf(r.id))?.enabled, false, "turned off when the run ended");
+  await env.client.call("routines.run", { routine: r.id });
+  await ended(r.id, 2);
+});
+
+test("saving an enabled routine whose end has passed or whose runs are used up is refused", async () => {
+  clock = new Date(2026, 9, 12, 7, 0);
+  const draft = { name: "Spent", agent: "superagent", prompt: "anything new?" };
+  await assert.rejects(
+    env.client.call("routines.set", {
+      ...draft,
+      schedule: { kind: "every", minutes: 30, until: new Date(2026, 9, 12, 6, 0).toISOString() },
+    }),
+    (e: unknown) => e instanceof ApxError && /end date has passed/.test(e.message),
+  );
+  await assert.rejects(
+    env.client.call("routines.set", {
+      ...draft,
+      schedule: { kind: "every", minutes: 30, until: new Date(2026, 9, 12, 7, 10).toISOString() },
+    }),
+    (e: unknown) => e instanceof ApxError && /before its next run/.test(e.message),
+  );
+  const r = await env.client.call("routines.set", { ...draft, schedule: { kind: "every", minutes: 30, max_runs: 1 } });
+  await env.client.call("routines.run", { routine: r.id });
+  await ended(r.id, 1);
+  await assert.rejects(
+    env.client.call("routines.set", { ...draft, id: r.id, schedule: { kind: "every", minutes: 30, max_runs: 1 } }),
+    (e: unknown) => e instanceof ApxError && /already ran/.test(e.message),
+  );
+});
