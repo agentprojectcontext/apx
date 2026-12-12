@@ -149,6 +149,10 @@ test("the usage reported while a turn runs names the window of the model that an
 for (const [model, fallback, measured] of [
   ["openai/gpt-5.6-luna", 1_050_000, 262_144],
   ["openai/gpt-5.6-terra", 1_050_000, 262_144],
+  ["openai/gpt-6.3-astra", 1_050_000, 262_144],
+  ["openrouter/openai/gpt-6.3-astra", 1_050_000, 262_144],
+  ["chatgpt/gpt-6.3-astra", undefined, 500_000],
+  ["codex/gpt-6.3-astra", undefined, 500_000],
   ["cerebras/qwen-3.8-27b", 65_536, 131_072],
 ] as const) {
   for (const reported of [undefined, measured]) {
@@ -172,7 +176,8 @@ for (const [model, fallback, measured] of [
         log() {},
       } as unknown as TurnIO;
       const result = await nativeHarness(llm).run(io);
-      const expected = { input: 5000, output: 3, context: 5000, window: reported ?? fallback };
+      const window = reported ?? fallback;
+      const expected = { input: 5000, output: 3, context: 5000, ...(window ? { window } : {}) };
       assert.deepEqual(seen.at(-1), expected);
       assert.deepEqual(result.usage, expected);
     });

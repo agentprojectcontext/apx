@@ -85,6 +85,67 @@ test("the catalog asks each engine for its models, caches them and keeps the las
   }
 });
 
+test("official OpenRouter Astra batch stays listed but is not an interactive choice, including stale cache", async () => {
+  const folder = tempDir("apx-catalog-batch-");
+  const db = openDb(folder.path);
+  try {
+    const store = createStore(db, createBus());
+    const batch = "openai/gpt-6.3-astra:batch";
+    const base = "openai/gpt-6.3-astra";
+    const ids = [batch, base, "openai/gpt-6.3-astra:free", "acme/batch-chat"];
+    const providers: ProviderConfig[] = [
+      { id: "router", transport: "openai-chat", base_url: "https://openrouter.ai/api/v1/", key: NO_KEY, models: [] },
+      { id: "custom", transport: "openai-chat", base_url: "https://gateway.example/v1", key: NO_KEY, models: [] },
+      {
+        id: "configured",
+        transport: "openai-chat",
+        base_url: "https://openrouter.ai/api/v1",
+        key: NO_KEY,
+        models: ids,
+      },
+    ];
+    store.settings.set("router", JSON.stringify({ model: `router/${batch}` }));
+    let up = true;
+    const catalog = createCatalog({
+      store,
+      secrets: createSecrets(folder.path, "file", {}),
+      providers: () => providers,
+      home: folder.path,
+      harnessLists: { claude: async () => [], codex: async () => [] },
+      acpList: async () => [],
+      fetchImpl: (async () => {
+        if (!up) throw new Error("offline");
+        return new Response(JSON.stringify({ data: ids.map((id) => ({ id, supported_parameters: ["tools"] })) }));
+      }) as typeof fetch,
+    });
+    const refreshed = await catalog.list(true);
+    // Simulate a fresh list cached by an older version which still considered batch interactive.
+    const cacheKey = "catalog.v2:router";
+    const cached = JSON.parse(store.settings.get(cacheKey) ?? "{}");
+    cached.models = cached.models.map((m: { id: string; chat: boolean }) => ({ ...m, chat: true }));
+    store.settings.set(cacheKey, JSON.stringify(cached));
+    const fresh = await catalog.list();
+    up = false;
+    const stale = await catalog.list(true);
+    for (const list of [refreshed, fresh, stale]) {
+      const official = list.find((e) => e.id === "router");
+      assert.deepEqual(
+        official?.models.map((m) => [m.id, m.chat]),
+        ids.map((id) => [id, id !== batch]),
+      );
+      assert.equal(official?.starter, base);
+      for (const id of ["custom", "configured"])
+        assert.equal(list.find((e) => e.id === id)?.models.find((m) => m.id === batch)?.chat, true, id);
+    }
+    assert.match(stale.find((e) => e.id === "router")?.detail ?? "", /could not refresh/);
+    assert.equal(JSON.parse(store.settings.get(cacheKey) ?? "{}").models[0].chat, true, "read does not rewrite cache");
+    assert.equal(store.settings.get("router"), JSON.stringify({ model: `router/${batch}` }), "selection preserved");
+  } finally {
+    db.close();
+    folder.remove();
+  }
+});
+
 test("Anthropic discovery keeps resource type model eligible for chat and starter", async () => {
   const folder = tempDir("apx-catalog-anthropic-");
   const home = folder.path;

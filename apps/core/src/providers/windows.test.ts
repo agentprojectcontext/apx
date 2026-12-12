@@ -37,6 +37,32 @@ test("Groq ALLaM uses only its exact documented context fallback", () => {
     assert.equal(contextWindow(model), undefined, model);
 });
 
+test("Astra 6.3 windows apply only to documented API refs, not plans or other gateways", () => {
+  for (const model of [
+    "openai/gpt-6.3-astra",
+    "openai/gpt-6.3-astra#high",
+    "OPENAI/GPT-6.3-ASTRA",
+    "openrouter/openai/gpt-6.3-astra",
+    "openrouter/openai/gpt-6.3-astra#max",
+    "openrouter/openai/gpt-6.3-astra:batch",
+  ])
+    assert.equal(contextWindow(model), 1_050_000, model);
+  for (const model of [
+    "chatgpt/gpt-6.3-astra",
+    "codex/gpt-6.3-astra#high",
+    "zen/gpt-6.3-astra",
+    "opencode/opencode/gpt-6.3-astra",
+    "acme/gpt-6.3-astra",
+    "gpt-6.3-astra",
+    "openai/gpt-6.3-astra-preview",
+    "openai/gpt-6.3-astra:batch",
+    "openrouter/openai/gpt-6.3-astra:free",
+    "openai/gpt-6.3-astra2",
+    "openai/gpt-6.3-sol",
+  ])
+    assert.equal(contextWindow(model), undefined, model);
+});
+
 test("known model families report their context window; unknown ones do not invent one", () => {
   assert.equal(contextWindow("anthropic/claude-sonnet-4-5"), 200_000);
   assert.equal(contextWindow("google/gemini-2.5-pro"), 1_048_576);

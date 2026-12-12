@@ -82,6 +82,29 @@ The GA `gemini-3.1-flash-lite`, other preview IDs and redirected models keep the
 Custom gateways, local apps, explicit configured lists and external harnesses are not reinterpreted.
 No inference or account entitlement is established by a list or a fixture test.
 
+## Astra 6.3
+
+The exact `openai/gpt-6.3-astra` and `openrouter/openai/gpt-6.3-astra` refs (including an effort suffix)
+use a 1,050,000-token context fallback. OpenAI documents 922,000 maximum input and 128,000 maximum output
+tokens; the context fallback is the combined window, not an input or output allowance. OpenRouter independently
+reports the same window for the base entry and `:batch`. These values do not establish a subscription window
+or a window on Zen, ACP or other gateways. Native usage and turn accounting still prefer a reported `usage.window`.
+No new image/audio/video functionality, transport, catalog ID, entitlement or saved selection follows from this metadata.
+Sources: [OpenAI model card](https://developers.openai.com/api/docs/models/gpt-6.3-astra),
+[OpenRouter endpoints](https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra/endpoints),
+[batch endpoints](https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra:batch/endpoints).
+
+For discovered lists at the exact official `https://openrouter.ai/api/v1` address (optional trailing slash),
+`openai/gpt-6.3-astra:batch` stays listed but is not offered for interactive agent turns or as a starter.
+The [variant contract](https://openrouter.ai/docs/guides/routing/model-variants/overview) identifies `:batch` as
+a catalog entry served by the [asynchronous Batch API](https://openrouter.ai/docs/guides/features/batch-api).
+A batch may contain Chat Completions request bodies and advertise tools, but it is submitted through `/batches`
+and polled later; that does not make the batch catalog entry an interactive Chat Completions route.
+This exact exclusion applies on every read, including fresh and failed-refresh caches, without rewriting the cache
+or saved selections. Base Astra, neighboring IDs, custom gateways, local/configured lists and external harnesses
+retain their source's classification. No blanket `batch` name heuristic is applied. Account access and actual
+inference remain unverified without a separate authorized request.
+
 ## What is kept by hand
 
 | What | Where | Official source |

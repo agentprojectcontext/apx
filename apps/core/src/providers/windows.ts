@@ -21,6 +21,7 @@ export function contextWindow(model: string): number | undefined {
   if (/^cerebras\/qwen-3\.8-27b(?:#|$)/i.test(model)) return 65_536;
   if (/^groq\/allam-2-7b(?:#|$)/i.test(model)) return 4_096;
   if (/^openai\/gpt-5\.6-(?:luna|terra)(?:#|$)/i.test(model)) return 1_050_000;
+  if (/^(?:openai\/gpt-6\.3-astra|openrouter\/openai\/gpt-6\.3-astra(?::batch)?)(?:#|$)/i.test(model)) return 1_050_000;
   const name = (model.split("/").at(-1) ?? model).toLowerCase();
   const window = WINDOWS.find(([re]) => re.test(name))?.[1];
   // Subscription defaults differ from the API; measured usage windows take precedence at callers.
