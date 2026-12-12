@@ -73,6 +73,7 @@ import { SUPER_AGENT_SETUP_NEWS } from "./super-agent-setup.ts";
 import { TASK_COMMENTS_NEWS } from "./task-comments.ts";
 import { TASK_GOALS_NEWS } from "./task-goals.ts";
 import { TASK_REGROUP_NEWS } from "./task-regroup.ts";
+import { TEAMMATE_QUESTIONS_NEWS } from "./teammate-questions.ts";
 import { VOICE_CALLS_NEWS } from "./voice-calls.ts";
 import { VOICE_GREETING_NEWS } from "./voice-greeting.ts";
 import { VOICE_MISSING_NEWS } from "./voice-missing.ts";
@@ -180,6 +181,7 @@ export type NewsEntry = {
 };
 
 export const NEWS: readonly NewsEntry[] = [
+  TEAMMATE_QUESTIONS_NEWS,
   MEMORY_CONFLICTS_NEWS,
   AUDIENCE_CONSULT_NEWS,
   PORTABLE_VOICE_NEWS,

@@ -85,6 +85,8 @@ export function inputPresentation(
   part: InputShown,
   labels: Labels,
   picked: ReadonlySet<number> = new Set(),
+  /** Who asks, when it is not the super-agent whose voice the channel is (DECISIONS.md#d-308). */
+  header?: string,
 ): Presentation {
   const id = part.input_id;
   const options = (part.options ?? []).slice(0, 8);
@@ -103,7 +105,7 @@ export function inputPresentation(
           ...(part.multi && options.length ? [{ id: buttonId.confirm(id), label: labels.send }] : []),
           { id: buttonId.skip(id), label: labels.skip },
         ];
-  const body = [part.prompt, part.tool ? `${part.tool}${part.detail ? `: ${part.detail}` : ""}` : ""]
+  const body = [header, part.prompt, part.tool ? `${part.tool}${part.detail ? `: ${part.detail}` : ""}` : ""]
     .filter(Boolean)
     .join("\n");
   return { text: fitted(body, labels.cut), ...(buttons.length ? { buttons } : {}) };

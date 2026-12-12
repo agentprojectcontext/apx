@@ -11,6 +11,7 @@ import type { Store } from "../domain/store.ts";
 import { previewOf } from "../domain/threads.ts";
 import { untrusted } from "../tools/result.ts";
 import { answersInHome } from "./agent-project.ts";
+import { askerHeader } from "./asker.ts";
 import type { Delivery } from "./delivery.ts";
 import { inputPresentation } from "./notices.ts";
 import { channelTexts } from "./texts.ts";
@@ -160,17 +161,14 @@ export function createOwnerNotices(deps: {
   }
 
   /**
-   * What a question reaches the owner's channel as: the super-agent's own, whole with its buttons; a teammate's, one
-   * line saying who waits and on what, answered in the app where the card is (DECISIONS.md#d-163).
+   * What a question reaches the owner's channel as: whole with its buttons, a teammate's saying who asks in the
+   * super-agent's voice; `shownOn` still decides where the buttons stay (DECISIONS.md#d-308, DECISIONS.md#d-144).
    */
   function cardFor(part: Extract<Part, { type: "input" }>): Presentation {
+    const t = channelTexts(store);
     const asker = store.inputs.get(part.input_id)?.agent_id;
-    const boss = store.agents.list().find((a) => a.kind === "secretary");
-    if (asker && boss && asker !== boss.id) {
-      const what = part.prompt.length > 200 ? `${part.prompt.slice(0, 199)}…` : part.prompt;
-      return { text: channelTexts(store).waiting(store.agents.get(asker)?.name ?? asker, what) };
-    }
-    return { ...inputPresentation(part, channelTexts(store)), input_id: part.input_id };
+    const header = askerHeader(store, { agent_id: asker, kind: part.kind }, t);
+    return { ...inputPresentation(part, t, undefined, header), input_id: part.input_id };
   }
 
   return { notifyOwner, tell, attention, notifyOnChat, shownOn, ownerFallback, cardFor };

@@ -23,6 +23,7 @@ import type { InternalCall } from "../rpc/internal.ts";
 import type { Services } from "../services/registry.ts";
 import { saveUpload } from "../services/uploads.ts";
 import { agentProject, answersInHome, contactAnswerer } from "./agent-project.ts";
+import { askerHeader } from "./asker.ts";
 import { asksToStop } from "./closers.ts";
 import { createContactReporter } from "./contact-reports.ts";
 import type { Delivery } from "./delivery.ts";
@@ -532,9 +533,21 @@ export function createInbound(deps: {
   ): Promise<boolean> {
     const last = store.channels.outbox.last(to.channel, to.conversation);
     const asked = last?.kind === "input" && last.state === "sent" ? last.body.input_id : undefined;
-    const open = (id: string) => store.inputs.pending().find((i) => i.id === id && i.kind === "question");
-    const question =
-      (asked ? open(asked) : undefined) ?? store.inputs.pending(threadId).find((i) => i.kind === "question");
+    // A card only the app answers (a sign-in, a settings change) is never answered by words on a channel
+    // (DECISIONS.md#d-144). Words right after one may be what it asks for, a password: they stop here, not in a
+    // turn, and the owner is told where to answer (DECISIONS.md#d-308).
+    if (asked && store.inputs.pending().some((i) => i.id === asked && i.app_only)) {
+      delivery.enqueue({
+        channel: to.channel,
+        conversation: to.conversation,
+        kind: "notice",
+        body: { text: channelTexts(store).inApp },
+      });
+      return true;
+    }
+    const answerable = (i: { kind: string; app_only?: true | undefined }) => i.kind === "question" && !i.app_only;
+    const open = (id: string) => store.inputs.pending().find((i) => i.id === id && answerable(i));
+    const question = (asked ? open(asked) : undefined) ?? store.inputs.pending(threadId).find(answerable);
     if (!question) return false;
     // Answered on the phone, only Home goes on talking there; another chat keeps its conversation in the app.
     if (store.threads.get(question.thread_id)?.kind === "home") {
@@ -682,7 +695,7 @@ export function createInbound(deps: {
       if (!picked.delete(button.index)) picked.add(button.index);
       if (ticked.size > 200) ticked.clear();
       ticked.set(input.id, picked);
-      const shown = inputPresentation({ ...input, input_id: input.id }, t, picked);
+      const shown = inputPresentation({ ...input, input_id: input.id }, t, picked, askerHeader(store, input, t));
       // A channel that cannot change a sent message's buttons gets the question again, ticked.
       if (!(a.ref && (await deps.setButtons(channel, a.conversation, a.ref, shown.buttons))))
         delivery.enqueue({

@@ -2717,6 +2717,8 @@ context and compact).
 
 <a id="d-163"></a>
 ## D-163 — 2026-10-27 — A teammate's question reaches the owner's chat app as the super-agent saying who waits
+*Amended by [D-308](#d-308) (2026-12-08): the teammate's card comes whole, saying who asks, with its options where the owner acts.*
+
 A card any agent raised used to reach the owner's chat app as a system message with buttons ("Fausto wants to use
 file_edit…"), as if APX itself spoke. Questions and approvals stay with the agent that does the work: its card is in
 its chat, in the app's tray, on the desktop and on paired phones (D-161). On the chat app the owner picked, a
@@ -7365,3 +7367,41 @@ Rejected: keeping per-language lists (they grow with every owner's language and 
 translating the query with a model call (a round trip on every search, when the model writing it can do it for free).
 
 Docs impact: updated rules/PROMPT_SIZE.md; none in apps/docs, which do not describe how tool_search ranks.
+
+<a id="d-308"></a>
+## D-308 — 2026-12-08 — A teammate's card reaches the owner's chat app whole, saying who asks, answerable where the owner acts
+
+*Amends [D-163](#d-163).*
+
+D-163 made a teammate's card one line on the owner's chat app, "Fausto te espera: …", answered in the app. Every
+question a teammate raised then sent the owner to the app, even on Telegram, where they answer the super-agent's own
+cards with a tap. The owner asked to be able to answer their team's questions where those questions reach them.
+
+- **What D-163 keeps:** the channel speaks in the super-agent's voice, so a teammate's card opens with who asks:
+  "Fausto pregunta:" for a question, "Fausto pide permiso:" for a confirmation (`channels/asker.ts`). The
+  super-agent's own card has no such line.
+- **What changes:** the card is whole, built like the super-agent's (`inputPresentation` with the header inside its
+  length cap) and it carries its input id. Its options and approve/deny come with it, so it is answered where the
+  owner acts: a tap, or a written reply to a question (`answerPending`).
+- **What does not move (D-144, D-150):** `shownOn` still takes the buttons off on any channel outside
+  `OWNER_ACTS_ON` (Telegram, WhatsApp, Signal) and on an `app_only` card, and says to answer in the app. A press there
+  is still refused, and `runs.respond` still refuses an `app_only` answer that comes from a channel. A teammate gets
+  exactly what the super-agent already had on those channels, nothing more. The input id is what lets `shownOn` see
+  `app_only`, so a card without it must never carry buttons. Tests on both sides: no buttons on an ntfy account, and
+  none for an `app_only` card on Telegram.
+- **Words after a card only the app answers stay on the channel:** with the id, a teammate's card can be the last
+  card on a chat, and words written after it are tried as its answer (`answerPending`). A question can be `app_only`
+  too (a sign-in card, D-264), and `runs.respond` refused such an answer, so the owner's words failed with an error.
+  Now words written right after an `app_only` card answer nothing and start no turn: the channel says to answer in
+  the app. What follows a sign-in card may be the password it asks for, and it must not reach a model. Older cards
+  waiting elsewhere are passed over as before. This holds for the super-agent's own sign-in cards too.
+- **Side effects of the id:** after a restart, a card that already went out is not sent again (`outbox.hasInput`), and
+  a card answered in the app is taken off the chat app (`input-cards.ts`), as the super-agent's already were.
+- **Plain words:** `ask_owner` asks for plain words for a non-technical person, without jargon (+51 chars of tools:
+  18,645 → 18,696 on a default turn, 21,416 → 21,467 on the realistic one; the system prompt is unchanged).
+
+Rejected: keeping the line and adding a link to the app (one more step for every question, and still no answer from
+the phone); only questions, not confirmations (the super-agent's confirmations already come with buttons on the same
+channels, and a settings change stays `app_only`).
+
+Docs impact: updated rules/PROMPT_SIZE.md and apps/docs office/secretary.mdx, channels/overview.mdx and channels/telegram.mdx (en, es).
