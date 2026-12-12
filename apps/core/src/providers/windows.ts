@@ -18,7 +18,7 @@ const WINDOWS: ReadonlyArray<[RegExp, number]> = [
 /** The context window of a model ref ("provider/model"), when its family is known. */
 export function contextWindow(model: string): number | undefined {
   // Cerebras tiers differ; an unknown account gets the Free Trial floor (see MODEL_CATALOGS.md).
-  if (/^cerebras\/qwen-3\.8-27b(?:#|$)/i.test(model)) return 65_536;
+  if (/^cerebras\/(?:qwen-3\.8-27b|inkling-2-small)(?:#|$)/i.test(model)) return 65_536;
   if (/^groq\/allam-2-7b(?:#|$)/i.test(model)) return 4_096;
   if (/^openai\/gpt-5\.6-(?:luna|terra)(?:#|$)/i.test(model)) return 1_050_000;
   if (/^(?:openai\/gpt-6\.3-astra|openrouter\/openai\/gpt-6\.3-astra(?::batch)?)(?:#|$)/i.test(model)) return 1_050_000;
