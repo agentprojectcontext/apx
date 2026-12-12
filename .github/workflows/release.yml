@@ -271,7 +271,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24.11"
-      - run: node --no-warnings scripts/discord-release.ts
+      - name: Check exact-tag Discord policy
+        id: discord-policy
+        run: node --no-warnings scripts/release-announcement-policy.ts
+      - name: Send Discord announcement
+        if: ${{ steps.discord-policy.outputs.send == 'true' }}
+        run: node --no-warnings scripts/discord-release.ts
 
   # Then each issue a commit of this release names (an `Issue: #N` trailer) is told the version and closed.
   issues:

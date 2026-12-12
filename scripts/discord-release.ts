@@ -5,6 +5,7 @@
 // NOTE is a line said once above the release (a launch, with a video link Discord previews): unset it after.
 import { execFileSync } from "node:child_process";
 import { sentence } from "../apps/core/src/release-notes.ts";
+import { discordAnnouncement } from "./release-announcement-policy.ts";
 import { publishedPrevious } from "./release-previous.ts";
 
 const REPO = "agentprojectcontext/apx";
@@ -65,7 +66,7 @@ export function payload(o: {
   };
 }
 
-if (import.meta.main) {
+if (import.meta.main && discordAnnouncement(process.env.TAG ?? "")) {
   const tag = process.env.TAG ?? "";
   if (!/^v2\.\d+\.\d+$/.test(tag)) throw new Error(`TAG must be a v2 version tag, got "${tag}"`);
   const previous = publishedPrevious(tag);
@@ -95,4 +96,6 @@ if (import.meta.main) {
       else console.log(`::warning::Discord rejected the announcement (HTTP ${res.status}): ${await res.text()}`);
     }
   }
+} else if (import.meta.main) {
+  console.log(`Discord announcement for ${process.env.TAG}: skipped by exact-tag policy`);
 }

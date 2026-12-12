@@ -10,6 +10,15 @@ fit how you use it (see [Updates](/start/install/#updates)). This page keeps tha
 that explains each part. Fixes that only make something work as it already should are left out, and a release that
 only fixed things says so in one line. 2.13.0 was never published: its work shipped in 2.13.1.
 
+## 2.20.0
+
+Changes since 2.19.1. Check the [published releases](https://github.com/agentprojectcontext/apx/releases) for availability.
+
+- Turn on **Alerts in Home** for an individual [Email account](/channels/email/#important-mail-in-home) to hear about important new mail from your super-agent. Quiet hours and sender rules still apply; no old mail is scanned.
+- For [Discord rooms](/channels/overview/#attention-hours), choose an after-hours notice, replies when attention hours begin, or both. Both options start off and apply only where the bot can answer.
+- Fixes: [task failures](/office/tasks/) are visible even when the model cannot answer, and background results stay with the task or delegated conversation that started them, waiting for any needed approval. [Update notices](/start/install/#updates) stay above the page, and account settings keep **Save** within reach on phones.
+- [Model choices](/concepts/models/) exclude retired Gemini previews and batch-only Astra entries, with corrected Astra and Cerebras context limits. [Calls](/office/calls/) distinguish retired OpenAI voices from connection failures without replacing saved services.
+
 ## 2.19.1
 
 Fixes Shared Linux Computer startup, keeps quiet Gmail checks out of Home without hiding important alerts, lets you know during a [call](/office/calls/) if the model returns no answer, warns when [WhatsApp](/channels/whatsapp/) detects delays receiving messages after reconnecting, and keeps new [group chats](/office/chat/#group-chats) in the project where you create them.

@@ -96,6 +96,29 @@ what a person can see or use from that release; a patch that only fixes says so 
 (through `check:since --release`) refuses a release whose section is missing from either page
 ([D-277](DECISIONS.md#d-277)).
 
+### Suppressing Discord for one exact tag
+
+The versioned `scripts/release-announcements.json` file opts individual exact tags out of Discord. An empty
+`skipDiscordTags` list preserves normal announcements; patterns and invalid tags fail closed. The policy does not
+change builds, installers, release publication, Docker or issue replies. Keep the `announce` job successful and skip
+only its send step so dependent issue replies still run. `announce_only` retries obey the same policy, and the sender
+checks it again before reading release data or contacting Discord. No repository variable or secret change is needed.
+
+Before tagging a quiet release, include its exact tag in the candidate's policy, run the behavioral tests and record
+this command's output from the candidate revision (it requires neither a tag nor a webhook):
+
+```bash
+TAG=v2.20.0 node scripts/release-announcement-policy.ts
+node --test scripts/release-announcement-policy.test.ts scripts/discord-release.test.ts
+```
+
+The command must say `skipped by exact-tag policy`. After publication, retain the workflow's **Check exact-tag
+Discord policy** log and job summary for that tag and confirm **Send Discord announcement** is skipped. A green job
+alone is not evidence that Discord was sent or suppressed. The exclusion remains versioned for retries; do not
+remove it merely because publication succeeded. A later tag is announced normally unless separately opted out.
+Manual reruns must use a workflow revision containing this policy; do not dispatch a historical revision that predates it.
+This suppresses only the Discord release webhook, not in-app release news or issue replies.
+
 ## Mandatory minor upgrade proof
 
 Before publishing a new minor, exercise the previous **published** version and the candidate artifacts in an

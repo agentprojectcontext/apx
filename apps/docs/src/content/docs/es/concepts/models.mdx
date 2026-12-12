@@ -61,6 +61,12 @@ en la lista completa de diagnóstico, pero no lo ofrece para nuevas selecciones 
 El modelo GA `gemini-3.1-flash-lite` y los demás modelos no cambian. Esto no modifica gateways personalizados
 ni listas explícitas de modelos.
 
+Para Astra, el contexto documentado de 1.050.000 tokens de la API se aplica a las entradas oficiales de OpenAI y
+OpenRouter, no automáticamente a sesiones del plan ChatGPT. La entrada `openai/gpt-6.3-astra:batch` de OpenRouter no
+se ofrece para agentes interactivos. Cerebras Qwen e Inkling usan un límite conservador de 65.536 tokens si se
+desconoce el nivel de la cuenta; los límites informados por el proveedor tienen prioridad. APX reconoce el soporte
+de imágenes de Inkling en Cerebras. Estas actualizaciones del catálogo nunca eligen otra cuenta o modelo por vos.
+
 Una actualización nunca cambia el modelo que ya usa un agente o el router. Si el proveedor retira ese modelo, el turno
 pasa al siguiente de sus modelos de respaldo y de la cadena del router, y el aviso dice que el modelo ya no se ofrece
 para que elijas otro.
