@@ -5,7 +5,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { ApxError } from "@apx/protocol/client";
 import { realpath } from "../paths.ts";
-import { removeDir, waitFor } from "../testkit/platform.ts";
+import { removeDir, tempDir, waitFor } from "../testkit/platform.ts";
 import { mentioned, taskBlock } from "./office.ts";
 import { pickUpTasks } from "./task-work.ts";
 import { callTool, say, scriptedLlm, startCore, texts } from "./testkit.ts";
@@ -730,4 +730,36 @@ test("a task's chat decides where code work goes without asking the owner, and r
     block,
     /never detached\. Commit your work on its branch before closing, and name the branch in the close note\. Remove it/,
   );
+});
+
+test("code work rules reach a task only in a project that codes: an explicit non-software kind leaves them out", async () => {
+  const blockIn = async (kind?: "personal" | "company" | "other" | "software" | "app") => {
+    const dir = tempDir("apx-kind-");
+    const folder = dir.path;
+    try {
+      fs.writeFileSync(path.join(folder, "AGENTS.md"), "# Kind probe\n");
+      const { project: p } = await env.client.call("projects.register", { path: folder });
+      if (kind) await env.client.call("projects.update", { project: p.id, kind });
+      const t = await env.client.call("tasks.create", { title: "Plan the trip", project: p.id });
+      return taskBlock(env.core.store, { id: "th_kind", task_id: t.id, kind: "loose" }) ?? "";
+    } finally {
+      await dir.remove();
+    }
+  };
+  for (const kind of ["personal", "company", "other"] as const) {
+    const block = await blockIn(kind);
+    assert.doesNotMatch(block, /Where code work goes/, kind);
+    assert.doesNotMatch(block, /worktree/, kind);
+    assert.match(block, /You own this task until it is delivered/, kind);
+  }
+  for (const kind of ["software", "app", undefined] as const) {
+    assert.match(await blockIn(kind), /Where code work goes/, String(kind));
+  }
+});
+
+test("a task's closing line asks what is missing or broken against what was asked, never a 1 to 5 score", async () => {
+  const t = await env.client.call("tasks.create", { title: "Ship the page", project });
+  const block = taskBlock(env.core.store, { id: "th_close", task_id: t.id, kind: "loose" }) ?? "";
+  assert.match(block, /what is missing or broken against what was asked, in plain words and with no score/);
+  assert.doesNotMatch(block, /1 to 5/);
 });

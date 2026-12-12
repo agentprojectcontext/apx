@@ -4336,6 +4336,8 @@ in its role, every teammate it asked answered as a gate, and a plain push of the
 Rejected: a score threshold the core enforces (the score is the agent's word, and what decides is whether a step can
 be undone), and a separate "ready" status (closing with the report already reaches whoever gave the task).
 
+*Amended by [D-308](#d-308) (2026-12-08): the 1-to-5 readiness score is gone; the delivery is checked against what was asked. The publishing and ownership rules stand.*
+
 <a id="d-209"></a>
 ## D-209 — 2026-11-08 — An agent's place in its team is told by APX, not written in its prompt
 Role prompts named people ("You report to Pia", "goes to Lorena, never to Saba") and broke whenever the team changed:
@@ -7365,3 +7367,28 @@ Rejected: keeping per-language lists (they grow with every owner's language and 
 translating the query with a model call (a round trip on every search, when the model writing it can do it for free).
 
 Docs impact: updated rules/PROMPT_SIZE.md; none in apps/docs, which do not describe how tool_search ranks.
+
+<a id="d-308"></a>
+## D-308 — 2026-12-08 — A finished task is checked against what was asked, not scored 1 to 5
+Amends [D-208](#d-208) in one part only: the 1-to-5 readiness score.
+
+D-208 had the agent close with "how ready it is, 1 to 5", and whoever gave the task send it back on 1-2 and let it
+through on 3 or more. No code reads that number: it is only prompt text. In real chats it reached the owner as reports
+like "Preparación 3/5", which they did not understand and could not act on.
+
+- **The agent closes with facts** (`engine/office.ts`): what works, what is left, and what is missing or broken against
+  what was asked, in plain words and with no score.
+- **Whoever gave the task checks that report against what was asked** (`DELIVERY_CHECK` in `engine/context.ts`):
+  something asked that is missing or broken goes back with `task_close state:open, rework:true` and exactly what to fix,
+  without asking the owner; otherwise the rest runs as before, and the owner is told in plain words how it ended.
+- **Kept from D-208, unchanged**: the agent owns the task until it is delivered; publishing a step that can be undone is
+  part of the work and a hard one (a release or tag, a payment, a production migration, a message as the owner) waits
+  for the owner; reviews inform and never gate.
+- **Code work rules follow the project's kind** (`CODE_PLACE` in `engine/office.ts`): they join a task's block only when
+  its project has no kind, or kind `software` or `app`. A project with another explicit kind (personal, company, other)
+  no longer carries worktree rules on every task.
+
+Rejected: keeping the number but hiding it from the owner (the agent still reasons by a number nothing checks); a
+threshold the core enforces (the core cannot measure readiness; checks the program can verify belong to the goal work).
+
+Docs impact: none in apps/docs, which do not describe the closing wording; updated rules/DECISIONS.md.

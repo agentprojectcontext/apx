@@ -94,6 +94,12 @@ const CODE_PLACE = [
   "In a worktree: first git worktree list and the branches on this task's subject, and go on in the one that exists. Only if none, add one under .worktrees/ at the project root (never a parent folder, .apx or .claude) on a named branch (feat/…, fix/…), never detached. Commit your work on its branch before closing, and name the branch in the close note. Remove it and its branch once merged, never with uncommitted changes.",
 ].join("\n");
 
+/** Code work rules go to tasks of projects that code: an explicit kind that is not software or app leaves them out. */
+const keepsCodePlace = (kind?: string) => {
+  const k = kind?.trim();
+  return !k || k === "software" || k === "app";
+};
+
 /** The owner's words behind a task, oldest first, each with when and through whom; the newest kept within the cap. */
 function askedText(store: Store, asked: TaskAsked[]): string {
   const lines: string[] = [];
@@ -185,8 +191,8 @@ export function taskBlock(
     "When it is done, close it with task_close, with no plan or status update first (closing marks the step you were on done): the answer of the turn that closes it is posted as your report to whoever created the task. Put it in review with task_update only when it must be checked before it is done: the owner checks it unless you name a reviewer agent.",
     "Use ask_owner for a blocking question or action in this task: the core tracks the card's wait and its answer. Do not also set awaits_owner for that card. task_update awaits_owner=true is a separate manual blocker; a card's answer cannot clear it. A partial answer needs another question, not a completed task.",
     "Do the work yourself, also when you lead a team: implement, test, fix and deliver it here; never hand the whole task on or only coordinate it. Ask for help (a worker of your own, a teammate on the task) only for an atomic, separable piece with a clear gain, such as independent research: it comes back to you and the task stays yours. Mention @owner in a task_comment or in your answer when you need the owner; an @teammate in a task_comment asks them on the task, and the answer comes back to you.",
-    "You own this task until it is delivered (DECISIONS.md#d-208). Publishing or deploying it, when it asks for that, is part of the work: a step that can be undone (a plain push, a deploy) you do; a hard one (a release or tag, a payment, a production data migration, a message as the owner) waits for the owner. Teammates, reviewers and QA bring findings and evidence, never permission or a stop: you decide what to fix and go on. A failing check, a permission card or the owner's approval still holds you. Close it with what works, what is left, and how ready it is from 1 to 5.",
-    CODE_PLACE,
+    "You own this task until it is delivered (DECISIONS.md#d-208). Publishing or deploying it, when it asks for that, is part of the work: a step that can be undone (a plain push, a deploy) you do; a hard one (a release or tag, a payment, a production data migration, a message as the owner) waits for the owner. Teammates, reviewers and QA bring findings and evidence, never permission or a stop: you decide what to fix and go on. A failing check, a permission card or the owner's approval still holds you. Close it with what works, what is left, and what is missing or broken against what was asked, in plain words and with no score.",
+    keepsCodePlace(store.projects.get(t.project_id ?? "")?.kind) ? CODE_PLACE : "",
   ]
     .filter(Boolean)
     .join("\n");
