@@ -47,7 +47,11 @@ test("task_get returns task fields, history, related work, usage and persisted c
     tags: ["release"],
   });
   await env.client.call("tasks.update", { task: task.id, status: "review" });
-  await env.client.call("tasks.comment", { task: task.id, text: "Runtime proof: request passed" });
+  env.core.store.messages.add({
+    thread_id: task.thread_id,
+    author: { kind: "user" },
+    parts: [{ type: "text", text: "Runtime proof: request passed" }],
+  });
   const { store } = env.core;
   const session = store.threads.create({
     kind: "loose",

@@ -6,7 +6,7 @@ import { after, before, test } from "node:test";
 import type { Message } from "@apx/protocol";
 import { ownerQuestionProblem } from "../domain/owner-question.ts";
 import { realpath } from "../paths.ts";
-import { removeDir } from "../testkit/platform.ts";
+import { removeDir, waitFor } from "../testkit/platform.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 const STAND_INS = [
@@ -160,33 +160,34 @@ test("an agent withdraws its own open question: it ends withdrawn, nothing new r
   assert.match(lastToolResult(), /already withdrawn/);
 });
 
-test("an agent's task comment that asks the owner with a stand-in is refused and nothing is posted", async () => {
+test("retired task comment tools cannot post stand-ins or real questions and never notify the owner", async () => {
   const task = await env.client.call("tasks.create", { title: "Pick the venue", project });
   const t = await env.client.call("threads.create", { kind: "agent", agent_id: "superagent" });
   const commentsBefore = (await env.client.call("threads.get", { thread: task.thread_id })).messages.length;
   for (const text of ["@owner placeholder", "@owner Need update", "@owner DISREGARD: no decision requested"]) {
     await env.client.call("threads.send", { thread: t.id, text: `${COMMENT}${task.id}|${text}` });
     await env.settle(t.id);
-    assert.match(lastToolResult(), /not posted: .*task_update awaits_owner:false/);
+    assert.match(lastToolResult(), /unknown tool.*task_comment/);
   }
   assert.equal((await env.client.call("threads.get", { thread: task.thread_id })).messages.length, commentsBefore);
   assert.equal((await env.client.call("tasks.get", { task: task.id })).task.awaits_owner, false);
   assert.ok(!(await env.client.call("notifications.list", {})).notifications.some((n) => n.ref === task.id));
 
-  // A stand-in without the owner is just a comment; a real question to the owner asks for them.
+  // Neither plain text nor a real question reactivates the removed tool.
   await env.client.call("threads.send", { thread: t.id, text: `${COMMENT}${task.id}|x` });
   await env.settle(t.id);
-  assert.match(lastToolResult(), /commented/);
+  assert.match(lastToolResult(), /unknown tool.*task_comment/);
   await env.client.call("threads.send", {
     thread: t.id,
     text: `${COMMENT}${task.id}|@owner which of the two venues do you prefer, the north or the south one?`,
   });
   await env.settle(t.id);
-  assert.match(lastToolResult(), /commented/);
-  assert.equal((await env.client.call("tasks.get", { task: task.id })).task.awaits_owner, true);
+  assert.match(lastToolResult(), /unknown tool.*task_comment/);
+  assert.equal((await env.client.call("tasks.get", { task: task.id })).task.awaits_owner, false);
+  assert.equal((await env.client.call("threads.get", { thread: task.thread_id })).messages.length, commentsBefore);
 });
 
-test("an agent's final answer in a task with a note to the owner posts but does not ask for them", async () => {
+test("an agent's final answer naming the owner stays in its session and never substitutes for ask_owner", async () => {
   const quiet = await env.client.call("tasks.create", {
     title: "Quiet check",
     description: "Check without asking the owner.",
@@ -199,19 +200,23 @@ test("an agent's final answer in a task with a note to the owner posts but does 
     project,
     assignee: "vera",
   });
-  const settled = async (task: string) => {
-    for (let i = 0; i < 200; i++) {
+  const settled = (task: string) =>
+    waitFor(async () => {
       const { sessions } = await env.client.call("tasks.get", { task });
       const runs = (await Promise.all(sessions.map((s) => env.client.call("threads.get", { thread: s.id })))).flatMap(
         (x) => x.runs,
       );
-      if (runs.length && runs.every((r) => r.ended_at)) return;
-      await new Promise((r) => setTimeout(r, 25));
-    }
-    throw new Error("task work did not settle");
-  };
+      return runs.length > 0 && runs.every((r) => Boolean(r.ended_at));
+    }, "task work settled");
   await settled(quiet.id);
   await settled(loud.id);
   assert.equal((await env.client.call("tasks.get", { task: quiet.id })).task.awaits_owner, false);
-  assert.equal((await env.client.call("tasks.get", { task: loud.id })).task.awaits_owner, true);
+  assert.equal((await env.client.call("tasks.get", { task: loud.id })).task.awaits_owner, false);
+  for (const task of [quiet, loud]) {
+    assert.deepEqual(env.core.store.messages.list(task.thread_id), []);
+    const sessions = env.core.store.threads.byTask(task.id);
+    assert.ok(sessions.length);
+    assert.match(JSON.stringify(sessions.flatMap((s) => env.core.store.messages.list(s.id))), /@owner/);
+    assert.ok(sessions.every((s) => env.core.store.inputs.pending(s.id).length === 0));
+  }
 });

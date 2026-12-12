@@ -18,7 +18,8 @@ function canRewind(thread: Thread): boolean {
     !thread.engine &&
     !isWorking(thread.state) &&
     thread.state !== "input-required" &&
-    thread.kind !== "a2a"
+    thread.kind !== "a2a" &&
+    thread.kind !== "task"
   );
 }
 

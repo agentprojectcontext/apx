@@ -1,70 +1,196 @@
 import fs from "node:fs";
-import net, { type AddressInfo } from "node:net";
 import path from "node:path";
 import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
 import { expect, test } from "./kit.ts";
 
-test("tarea: equipo del proyecto, menciones, respuesta, estados y comentario separado del historial", async ({
+const title = "Review Northwind onboarding";
+const original = [
+  "Create a task to review Northwind onboarding. Keep the invoice and signup checks separate.",
+  ...Array.from({ length: 24 }, (_, i) => `Original requirement ${i + 1}: preserve each customer-facing step.`),
+  "At the end, include the evidence for both checks.",
+].join("\n");
+const summary = "Keep the review focused on signup and invoice evidence.";
+const revision = "Change of plan: check signup only. Leave the invoice for later and close with evidence.";
+const delivery = "Verified signup on the sample account. The invoice was not checked, as requested.";
+
+test("the original chat request survives a summary edit; one responsible session delivers the revised request", async ({
   page,
 }, info) => {
-  const listener = net.createServer();
-  await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
-  const port = (listener.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => listener.close(() => resolve()));
   let taskId = "";
-  const env = await startCore({
-    port,
-    llm: scriptedLlm((_req, { system, afterTool, said }) => {
-      if (system.startsWith("You are Builder")) {
-        if (afterTool) return say("Review completed. @roby please check.");
-        // Assigned, Builder starts in its chat for the task; asked to review, it moves the task and says so.
-        if (said.includes("please review"))
-          return callTool("review", "task_update", { task: taskId, status: "review" });
-        // The next part APX starts on its own while the task is in progress: nothing more to do yet.
-        return say(said.includes("still in progress") ? "Still waiting for the review request." : "On it.");
-      }
-      return say("@owner please approve the review.");
-    }),
+  const llm = scriptedLlm((req, { system, afterTool, said }) => {
+    if (system.startsWith("You are Builder")) {
+      if (!said.includes(revision)) return say("Ready in this session.");
+      if (!afterTool)
+        return callTool("close", "task_close", {
+          task: taskId,
+          state: "done",
+          note: "Verified signup on the sample account.",
+        });
+      if (req.messages.some((m) => m.role === "tool" && String(m.content).includes("now done"))) return say(delivery);
+      return say("The task did not close.");
+    }
+    if (!afterTool && said.includes(original))
+      return callTool("create", "task_create", { title, description: "Review signup and invoices." });
+    return say("Recorded the request.");
   });
+  const env = await startCore({ port: 0, llm });
+  try {
+    await env.client.call("setup.finish", {});
+    const builder = await env.client.call("agents.create", { slug: "builder", name: "Builder" });
+    const source = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
+    await page.goto(`${env.core.url}/#thread=${source.id}`);
+    const box = page.getByRole("textbox", { name: /^Escribile a/ });
+    await box.fill(original);
+    await box.press("Enter");
+    await expect(page.locator(".transcript")).toContainText("Recorded the request.");
+    const sourceMessage = (await env.client.call("threads.get", { thread: source.id })).messages.find(
+      (m) => m.author.kind === "user",
+    );
+    if (!sourceMessage) throw new Error("The owner message is missing from its source chat");
+    const created = (await env.client.call("tasks.list", { state: "open" })).tasks.find((t) => t.title === title);
+    if (!created) throw new Error("The agent did not create the task from the source message");
+    taskId = created.id;
+    const task = () => env.client.call("tasks.get", { task: taskId });
+
+    await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
+    await page.getByText(title, { exact: true }).click();
+    const drawer = page.getByRole("complementary", { name: title });
+    const viewport = page.viewportSize();
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      const link = drawer.getByRole("button", { name: "Abrir mensaje original" });
+      await expect(link).toBeInViewport();
+      const button = await link.boundingBox();
+      const quote = await drawer.locator(".taskdetail__said p").boundingBox();
+      expect(button).not.toBeNull();
+      expect(quote).not.toBeNull();
+      if (!button || !quote) throw new Error("The original source and quote must both be laid out");
+      expect(button.y + button.height).toBeLessThanOrEqual(quote.y);
+      await page.screenshot({ path: info.outputPath(`original-source-${width}.png`) });
+    }
+    if (viewport) await page.setViewportSize(viewport);
+    await drawer.getByRole("button", { name: "Editar la descripción" }).click();
+    const description = drawer.getByRole("textbox", { name: "Resumen de trabajo" });
+    await description.fill(summary);
+    await description.press("Tab");
+    await expect(drawer.getByText(summary, { exact: true })).toBeVisible();
+    await expect.poll(async () => (await task()).task.description).toBe(summary);
+    expect((await task()).task.asked).toEqual([
+      expect.objectContaining({ text: original, thread_id: source.id, message_id: sourceMessage.id }),
+    ]);
+    await expect(drawer.locator(".taskdetail__said")).toHaveCount(1);
+    await expect(drawer.locator(".taskdetail__said p")).toHaveText(original);
+    await drawer.getByRole("button", { name: "Abrir mensaje original" }).click();
+    await expect(page).toHaveURL(new RegExp(`thread=${source.id}`));
+    await expect(page.locator(`[data-msg="${sourceMessage.id}"]`)).toBeFocused();
+
+    await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
+    if (!(await drawer.isVisible())) await page.getByText(title, { exact: true }).click();
+    await drawer.getByRole("combobox", { name: "Agente", exact: true }).click();
+    await page
+      .getByRole("option")
+      .filter({ hasText: /^Builder$/ })
+      .click();
+    await expect.poll(async () => (await task()).primary_session?.agent_ids).toEqual([builder.id]);
+    const primary = (await task()).primary_session;
+    if (!primary) throw new Error("The responsible session is missing");
+    await drawer.getByRole("button", { name: "Abrir sesión principal" }).click();
+    await expect(page).toHaveURL(new RegExp(`thread=${primary.id}`));
+    await expect(page.locator(".transcript")).toContainText("Ready in this session.");
+    const workBox = page.getByRole("textbox", { name: /^Escribile a Builder/ });
+    await workBox.fill(revision);
+    await workBox.press("Enter");
+    await expect(page.locator(".transcript")).toContainText(delivery);
+    await expect.poll(async () => (await task()).result?.text).toBe(delivery);
+
+    const done = await task();
+    expect(done.task).toMatchObject({ state: "done", assignee: builder.id, description: summary });
+    expect(done.sessions.map((s) => s.id)).toEqual([primary.id]);
+    expect(done.consults).toEqual([]);
+    expect(done.comments).toEqual([]);
+    expect(done.result).toEqual({ text: delivery, thread_id: primary.id, message_id: expect.any(String) });
+    expect(done.events).toContainEqual(expect.objectContaining({ op: "done", by: builder.id }));
+    const resumed = llm.calls.find(
+      (r) =>
+        String(r.messages[0]?.content).startsWith("You are Builder") &&
+        r.messages.some((m) => m.role === "user" && String(m.content).includes(revision)),
+    );
+    const received = resumed?.messages.map((m) => String(m.content)).join("\n") ?? "";
+    expect(received).toContain(original);
+    expect(received).toContain(summary);
+    expect(received).toContain(revision);
+
+    await page.locator(".chat__taskbtn").click();
+    await expect(drawer.getByRole("heading", { name: "Resultado" })).toBeVisible();
+    await expect(drawer.getByText(delivery, { exact: true })).toBeVisible();
+    await expect(drawer.getByRole("tab", { name: "Comentarios anteriores" })).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("task-session-result.png") });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(drawer.getByText(delivery, { exact: true })).toBeVisible();
+    await page.screenshot({ path: info.outputPath("task-session-result-phone.png") });
+  } finally {
+    await page.goto("about:blank");
+    await env.core.close();
+    await env.cleanup();
+  }
+});
+
+test("task panel keeps project scope, editable summary, status and read-only legacy history", async ({ page }) => {
+  const env = await startCore({ port: 0, llm: scriptedLlm(() => say("Ready.")) });
   try {
     await env.client.call("setup.finish", {});
     await env.client.call("agents.update", { agent: "superagent", name: "Roby" });
     await env.client.call("owner.set", { name: "Alex" });
     await env.client.call("agents.create", { slug: "andy", name: "Andy" });
-    const folder = path.join(env.home, "northwind");
-    const otherFolder = path.join(env.home, "globex");
-    for (const dir of [folder, otherFolder]) {
+    const register = async (name: string) => {
+      const dir = path.join(env.home, name);
       fs.mkdirSync(dir);
       fs.writeFileSync(path.join(dir, "AGENTS.md"), "# Project\n");
-    }
-    const project = (await env.client.call("projects.register", { path: folder })).project;
-    const otherProject = (await env.client.call("projects.register", { path: otherFolder })).project;
+      return (await env.client.call("projects.register", { path: dir })).project;
+    };
+    const project = await register("northwind");
+    const other = await register("globex");
     const builder = await env.client.call("agents.create", {
       project_id: project.id,
       slug: "builder",
       name: "Builder",
     });
-    await env.client.call("agents.create", { project_id: otherProject.id, slug: "other", name: "Other helper" });
-    const task = await env.client.call("tasks.create", {
-      title: "Review Northwind onboarding",
+    await env.client.call("agents.create", { project_id: other.id, slug: "other", name: "Other helper" });
+    const created = await env.client.call("tasks.create", {
+      title,
       description: Array.from({ length: 10 }, (_, i) => `Review step ${i + 1}`).join("\n"),
       project: project.id,
     });
-    taskId = task.id;
-    await env.client.call("tasks.create", { title: "Second Northwind task", description: "desc", project: project.id });
-    const health = await env.client.call("system.health", {});
-    expect(health.code_sha).toBeTruthy();
+    env.core.store.tasks.heard(created.id, [
+      { text: "Earlier saved request without a source link.", at: created.activity_at, by: "superagent" },
+    ]);
+    const task = () => env.client.call("tasks.get", { task: created.id });
+    const legacy = env.core.store.messages.add({
+      thread_id: created.thread_id,
+      author: { kind: "user" },
+      parts: [{ type: "text", text: "Previous decision: keep the invoice checks separate." }],
+    });
+    await expect(env.client.call("tasks.comment", { task: created.id, text: "A new comment" })).rejects.toThrow(
+      /read-only/,
+    );
+    await expect(env.client.call("tasks.tidy", { task: created.id, remove: [legacy.id] })).rejects.toThrow(/read-only/);
+    await expect(env.client.call("threads.send", { thread: created.thread_id, text: "A new message" })).rejects.toThrow(
+      /task history is read-only/,
+    );
+    expect((await task()).comments.map((m) => m.id)).toEqual([legacy.id]);
+    const secondTitle = "Second Northwind task";
+    await env.client.call("tasks.create", { title: secondTitle, description: "Second summary", project: project.id });
+
     await page.goto(env.core.url);
     await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-    await page.getByText(task.title, { exact: true }).click();
-    const drawer = page.getByRole("complementary", { name: task.title });
-    const body = drawer.locator(".taskpanel__body");
-    const comment = drawer.getByRole("textbox", { name: "Comentario", exact: true });
-    // A written description reads as formatted text; the pencil opens it to edit.
+    await page.getByText(title, { exact: true }).click();
+    const drawer = page.getByRole("complementary", { name: title });
+    await expect(drawer.getByText("Earlier saved request without a source link.", { exact: true })).toBeVisible();
+    await expect(drawer.getByRole("button", { name: "Abrir mensaje original" })).toHaveCount(0);
+    await expect(drawer.getByRole("alert")).toHaveCount(0);
     await drawer.getByRole("button", { name: "Editar la descripción" }).click();
-    const description = drawer.getByRole("textbox", { name: "Descripción", exact: true });
+    const description = drawer.getByRole("textbox", { name: "Resumen de trabajo" });
     expect((await description.boundingBox())?.height).toBeGreaterThanOrEqual(180);
-    // The list moves aside for the open task instead of staying under it.
     await expect
       .poll(async () => {
         const list = await page.locator(".tasks").boundingBox();
@@ -72,16 +198,13 @@ test("tarea: equipo del proyecto, menciones, respuesta, estados y comentario sep
         return list && panel ? list.x + list.width <= panel.x : false;
       })
       .toBe(true);
-    // The description reads like editable text, not a disabled field.
     const colorOf = (el: Element) => getComputedStyle(el).color;
     expect(await description.evaluate(colorOf)).toBe(await drawer.locator(".drawer__title").evaluate(colorOf));
-    // The "?" after the column says what each column is for, and Escape closes only that.
     await drawer.getByRole("button", { name: "Sobre las columnas" }).click();
-    await expect(page.getByRole("dialog", { name: "Sobre las columnas" })).toContainText(
-      "Decidida: es lo próximo a hacer.",
-    );
+    const help = page.getByRole("dialog", { name: "Sobre las columnas" });
+    await expect(help).toContainText("Decidida: es lo próximo a hacer.");
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "Sobre las columnas" })).toHaveCount(0);
+    await expect(help).toHaveCount(0);
     await expect(drawer).toBeVisible();
     await drawer.getByRole("combobox", { name: "Agente", exact: true }).click();
     await expect(page.getByRole("option")).toHaveText(["Nadie", /^Roby/, "Builder"]);
@@ -89,147 +212,64 @@ test("tarea: equipo del proyecto, menciones, respuesta, estados y comentario sep
       .getByRole("option")
       .filter({ hasText: /^Builder$/ })
       .click();
-    await expect
-      .poll(async () => (await env.client.call("tasks.get", { task: task.id })).task.assignee)
-      .toBe(builder.id);
-
+    await expect.poll(async () => (await task()).task.assignee).toBe(builder.id);
     await drawer.getByRole("combobox", { name: "Columna", exact: true }).click();
     await page.getByRole("option", { name: "En curso", exact: true }).click();
-    await expect.poll(async () => (await env.client.call("tasks.get", { task: task.id })).task.status).toBe("doing");
-
-    // The comment belongs to the conversation (in its tab, right under it) and stays at the panel's bottom edge.
-    await expect(drawer.getByRole("tabpanel").getByRole("textbox", { name: "Comentario", exact: true })).toHaveCount(1);
-    await body.evaluate((el) => {
-      el.scrollTop = el.scrollHeight;
-    });
-    const [box, view] = [await comment.boundingBox(), await body.boundingBox()];
-    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual((view?.y ?? 0) + (view?.height ?? 0) + 1);
-    await comment.fill("@missing");
-    await expect(drawer.getByText("Sin agentes coincidentes")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(drawer.getByRole("listbox", { name: "Mencionar agente" })).toHaveCount(0);
-    await expect(drawer).toBeVisible();
-    await comment.fill("@");
-    const mentions = drawer.getByRole("listbox", { name: "Mencionar agente" });
-    await expect(mentions.getByRole("option")).toHaveText(["Roby@superagent", "Builder@builder"]);
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("Enter");
-    await expect(comment).toHaveValue("@builder ");
-    await comment.pressSequentially("please review");
-    await drawer.getByRole("button", { name: "Enviar", exact: true }).click();
-    await expect(drawer.getByText("Review completed. @roby please check.", { exact: true })).toBeVisible();
-    // Mentions read as badges, in the owner's comment and in an agent's answer.
-    await expect(drawer.locator(".apx-msg--user .apx-mention", { hasText: "@builder" }).first()).toBeVisible();
-    await expect(drawer.locator(".apx-msg--agent .apx-mention", { hasText: "@roby" }).first()).toBeVisible();
-    await expect.poll(async () => (await env.client.call("tasks.get", { task: task.id })).task.status).toBe("review");
-    // Builder's @roby asks nobody: an agent asks with delegate (DECISIONS.md#d-078).
-    expect((await env.client.call("tasks.get", { task: task.id })).consults).toHaveLength(0);
-    // The owner's @roby does: Roby answers in a consult, shown as a card on the task.
-    await comment.fill("@roby can you approve it?");
-    await drawer.getByRole("button", { name: "Enviar", exact: true }).click();
-    await expect(drawer.getByText("@owner please approve the review.", { exact: true })).toBeVisible();
-    // Builder, the task's agent, worked in its chat for it; Roby, mentioned, answered in a consult shown as a card.
-    await expect
-      .poll(async () => (await env.client.call("tasks.get", { task: task.id })).sessions.map((s) => s.agent_ids[0]))
-      .toEqual([builder.id]);
-    await expect(drawer.getByRole("button", { name: "Abrir el chat de Roby" })).toBeVisible();
-    // Under its properties, its sessions list Roby's consult beside Builder's chat; the button beside them, its usage.
-    await drawer.getByRole("button", { name: /^Sesiones · 2$/ }).click();
-    await expect(drawer.locator(".taskwork__chat", { hasText: "Consulta" })).toContainText("Roby");
+    await expect.poll(async () => (await task()).task.status).toBe("doing");
+    await expect(drawer.getByText("Alex se la asignó a Builder", { exact: true })).toBeVisible();
+    await drawer.getByRole("tab", { name: "Comentarios anteriores" }).click();
+    await expect(drawer.getByRole("tabpanel")).toContainText("Previous decision: keep the invoice checks separate.");
+    await expect(drawer.getByRole("tabpanel").getByRole("textbox")).toHaveCount(0);
+    await expect(drawer.getByRole("tabpanel").getByRole("button", { name: "Enviar", exact: true })).toHaveCount(0);
+    await page.getByText(secondTitle, { exact: true }).click();
+    const second = page.getByRole("complementary", { name: secondTitle });
+    await expect(second.getByRole("tab", { name: "Comentarios anteriores" })).toHaveCount(0);
+    await expect(second.getByRole("tab", { name: /^Historial/ })).toHaveAttribute("aria-selected", "true");
+    await page.getByText(title, { exact: true }).click();
+    await drawer.getByRole("button", { name: "Hecha", exact: true }).click();
+    await expect.poll(async () => (await task()).task.state).toBe("done");
+    await drawer.getByRole("button", { name: "Reabrir", exact: true }).click();
+    await expect.poll(async () => (await task()).task.state).toBe("open");
+    const work = (await task()).primary_session;
+    if (!work) throw new Error("The assigned session is missing after reopening");
+    // An assignment kickoff may automatically continue in the same session. Count the actual
+    // owner-triggered starts, not the replies from their additional system turns.
+    const kickoffs = async () => {
+      const { runs, messages } = await env.client.call("threads.get", { thread: work.id });
+      return messages.filter(
+        (m) =>
+          runs.some((run) => run.id === m.run_id && run.trigger === "user" && run.state === "completed") &&
+          m.parts.some((p) => p.type === "text" && p.text === "Ready."),
+      );
+    };
+    await env.settle(work.id);
+    const beforeRelease = await kickoffs();
+    expect(beforeRelease).toHaveLength(1);
+    await env.client.call("tasks.update", { task: created.id, status: "todo", awaits_owner: true });
+    await expect.poll(async () => (await task()).task.awaits_owner).toBe(true);
+    await expect.poll(async () => (await task()).task.status).toBe("todo");
+    const column = drawer.getByRole("combobox", { name: "Columna", exact: true });
+    await expect(column).not.toContainText("En curso");
+    await column.click();
+    await page.getByRole("option", { name: "En curso", exact: true }).click();
+    await expect.poll(async () => (await task()).task.awaits_owner).toBe(false);
+    await expect.poll(async () => (await task()).task.status).toBe("doing");
+    const primaryButton = drawer.getByRole("button", { name: "Abrir sesión principal" });
+    await expect(primaryButton).toBeVisible();
     await drawer.getByRole("button", { name: /^Consumo · \d/ }).click();
     await expect(drawer.locator(".taskusage__total")).toContainText(/tokens de entrada · .* turnos/);
-    expect((await env.client.call("threads.get", { thread: task.thread_id })).runs).toHaveLength(0);
-    // Builder's answer when it started stays in its chat: the task shows only what answers the owner or reports.
-    await expect(drawer.getByText("On it.", { exact: true })).toHaveCount(0);
-    await expect(drawer.getByRole("button", { name: "Ver a Builder" }).first()).toBeVisible();
-    // Answering a bubble quotes it and asks its agent again.
-    const answer = drawer.locator(".apx-msg--agent", { hasText: "Review completed. @roby please check." });
-    await answer.hover();
-    await answer.getByRole("button", { name: "Responder", exact: true }).click();
-    await expect(comment).toHaveValue("> Builder: Review completed. @roby please check.\n\n@builder ");
-    await expect(comment).toBeFocused();
-    await comment.fill("");
-    await expect.poll(async () => (await env.client.call("tasks.get", { task: task.id })).task.awaits_owner).toBe(true);
-    expect(
-      (await env.client.call("notifications.list", {})).notifications.some((n) => n.ref === task.id && !n.read_at),
-    ).toBe(true);
-
-    await comment.fill("Draft to keep");
-    await drawer.getByRole("tab", { name: /^Historial/ }).click();
-    await expect(comment).toHaveCount(0);
-    await expect(drawer.locator(".taskhistory__line")).not.toHaveCount(0);
-    // What the owner did reads by their name, like an agent's line.
-    await expect(drawer.getByText("Alex se la asignó a Builder", { exact: true })).toBeVisible();
-    await drawer.getByRole("tab", { name: "Comentarios", exact: true }).click();
-    await expect(comment).toHaveValue("Draft to keep");
-    await expect(drawer.getByText("@owner please approve the review.", { exact: true })).toBeInViewport();
-    await page.screenshot({ path: info.outputPath("task-conversation.png") });
-    // Enter is a new line; Shift+Enter sends.
-    await comment.fill("Approved");
-    await comment.press("Enter");
-    await expect(comment).toHaveValue("Approved\n");
-    await comment.press("Shift+Enter");
-    await expect(comment).toHaveValue("");
-    await expect
-      .poll(async () => (await env.client.call("tasks.get", { task: task.id })).task.awaits_owner)
-      .toBe(false);
-
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(comment).toBeVisible();
-    await comment.fill("@b");
-    await mentions.getByRole("option", { name: /Builder/ }).click();
-    await expect(comment).toHaveValue("@builder ");
-    await page.screenshot({ path: info.outputPath("task-mobile.png") });
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.getByText("Second Northwind task", { exact: true }).click();
-    const second = page.getByRole("complementary", { name: "Second Northwind task" });
-    await expect(second.getByRole("textbox", { name: "Comentario", exact: true })).toHaveValue("");
-    await expect(second.getByRole("tab", { name: "Comentarios", exact: true })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await page.getByText(task.title, { exact: true }).click();
-    await drawer.getByRole("button", { name: "Hecha", exact: true }).click();
-    await expect.poll(async () => (await env.client.call("tasks.get", { task: task.id })).task.state).toBe("done");
-    await drawer.getByRole("button", { name: "Reabrir", exact: true }).click();
-    await expect.poll(async () => (await env.client.call("tasks.get", { task: task.id })).task.state).toBe("open");
-    const workChat = (await env.client.call("tasks.get", { task: task.id })).sessions.find((s) =>
-      s.agent_ids.includes(builder.id),
-    );
-    if (!workChat) throw new Error("The assigned agent's task chat is missing");
-    const starts = async () =>
-      (await env.client.call("threads.get", { thread: workChat.id })).messages.filter((m) =>
-        m.parts.some((p) => p.type === "text" && p.text === "On it."),
-      ).length;
-    expect(await starts()).toBe(1);
-    await env.client.call("tasks.update", { task: task.id, awaits_owner: true });
-    await drawer.getByRole("combobox", { name: "Columna", exact: true }).click();
-    await page.getByRole("option", { name: "En curso", exact: true }).click();
-    await expect
-      .poll(async () => (await env.client.call("tasks.get", { task: task.id })).task.awaits_owner)
-      .toBe(false);
-    await expect.poll(async () => (await env.client.call("tasks.get", { task: task.id })).task.status).toBe("doing");
-
-    // Its sessions list the agents' chats for it; one opens in the inbox and links back to the task.
-    await drawer.getByRole("button", { name: /^Sesiones · / }).click();
-    await page.locator(".taskwork__chat", { hasText: "Builder" }).click();
+    expect((await env.client.call("threads.get", { thread: created.thread_id })).runs).toHaveLength(0);
+    await primaryButton.click();
+    await expect(page).toHaveURL(new RegExp(`thread=${work.id}`));
     await expect(page.locator(".chat__header")).toContainText("Builder");
-    // Releasing the explicit hold restarts its assigned work once, preserving its first answer.
-    await expect.poll(starts).toBe(2);
-    const started = page.getByRole("main").getByText("On it.", { exact: true });
-    await expect(started).toHaveCount(2);
-    await expect(started.last()).toBeVisible();
+    await env.settle(work.id);
+    const started = await kickoffs();
+    expect(started).toHaveLength(2);
+    expect(started[0]?.id).toBe(beforeRelease[0]?.id);
+    await expect(page.locator(`[data-msg="${started[1]?.id}"]`)).toBeVisible();
     await page.locator(".chat__taskbtn").click();
-    await expect(page.getByRole("complementary", { name: task.title })).toBeVisible();
-    // A consult's card opens its chat from the task too, where no chat is open beside it.
-    await page
-      .getByRole("complementary", { name: task.title })
-      .getByRole("button", { name: "Abrir el chat de Roby" })
-      .click();
-    await expect(page.locator(".chat__header")).toContainText("Roby");
+    await expect(drawer).toBeVisible();
   } finally {
-    await page.goto("about:blank");
-    // Detach the browser before stopping its server; reconnect timers must not outlive the fixture.
     await page.goto("about:blank");
     await env.core.close();
     await env.cleanup();

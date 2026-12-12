@@ -17,6 +17,7 @@ for (const width of [1280, 590, 390]) {
     await page.locator(".taskrow").getByText(title, { exact: true }).click();
     const drawer = page.getByRole("complementary", { name: title });
     const body = drawer.locator(".taskpanel__body");
+    await drawer.getByText("Más detalles", { exact: true }).click();
     const parentLink = drawer.locator(".taskprops__value > .taskwork__chat");
     await expect(parentLink).toBeVisible();
     await expect(drawer.getByRole("combobox", { name: "Proyecto", exact: true })).toContainText(name.trim());
@@ -37,12 +38,17 @@ for (const width of [1280, 590, 390]) {
 test("a task's panel shows its scrollbar while the pointer is elsewhere, long enough to grab", async ({ page }) => {
   await rpc("setup.finish", {});
   const { project } = await rpc<{ project: { id: string } }>("projects.create", { name: "Northwind scrolling" });
-  const title = "Read a long task conversation";
-  await rpc("tasks.create", { title, project: project.id });
+  const title = "Read a long task summary";
+  await rpc("tasks.create", {
+    title,
+    project: project.id,
+    description: Array.from({ length: 28 }, (_, i) => `- Verify onboarding step ${i + 1}`).join("\n"),
+  });
   await open(page, `#project=${project.id}&tab=tasks`);
   await page.locator(".taskrow").getByText(title, { exact: true }).click();
   const body = page.getByRole("complementary", { name: title }).locator(".taskpanel__body");
   await expect(body).toBeVisible();
+  await expect.poll(() => body.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
   await page.mouse.move(0, 0);
   const thumb = () =>
     body.evaluate((el) => {

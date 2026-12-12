@@ -1,7 +1,4 @@
-// A task's comments are read by people: agents post when the plan is done or to ask someone, progress is noted where it
-// lives, helpers answer whoever asked them, whoever works a task for the owner may ask a teammate mid-plan (recorded on
-// the task) while an outside app's chat still may not, and the super-agent can clean what piled up before
-// (DECISIONS.md#d-202, DECISIONS.md#d-271).
+// Work, questions and reports belong to sessions; legacy root comments remain readable and immutable.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { AssistantItem } from "../providers/types.ts";
@@ -31,17 +28,14 @@ const llm = scriptedLlm((req, { system, said, afterTool }) => {
   const marker = CASES.find((c) => described.includes(c)) ?? "";
   if (afterTool) results.set(marker, [...(results.get(marker) ?? []), String(req.messages.at(-1)?.content)]);
   const task = taskOf(String(latest?.content ?? ""));
-  if (system.startsWith("You are Scout")) {
-    if (!afterTool) return callTool("s0", "task_comment", { task, text: "Blocked: the hinge is loose." });
-    return say("The hinge on the back door is loose.");
-  }
+  if (system.startsWith("You are Scout")) return say("The hinge on the back door is loose.");
   if (system.startsWith("You are Vera")) {
     if (marker === "NOTE-CASE") {
-      if (tools === 0) return callTool("n0", "task_comment", { task, text: "Step one done: half counted." });
+      if (tools === 0) return callTool("n0", "plan", { steps: "- [~] Count the shelves (half counted)" });
       if (tools === 1)
-        return callTool("n1", "task_comment", {
-          task,
-          text: "@owner should I count the back room too, or only the shop floor?",
+        return callTool("n1", "ask_owner", {
+          question: "Should I count the back room too, or only the shop floor?",
+          can_continue: true,
         });
       return say("Asked the owner.");
     }
@@ -72,8 +66,7 @@ const llm = scriptedLlm((req, { system, said, afterTool }) => {
     }
     if (marker === "DONE-CASE") {
       if (tools === 0) return callTool("d0", "plan", { steps: "- [x] Sweep\n- [x] Check the floor" });
-      if (tools === 1) return callTool("d1", "task_comment", { task, text: "Swept and checked: the floor is clean." });
-      return say("Done.");
+      return say("Swept and checked: the floor is clean.");
     }
     if (marker === "BLANKS-CASE") {
       if (tools === 0) {
@@ -109,10 +102,10 @@ after(async () => {
   await env.cleanup();
 });
 
-const agentComments = (thread: string) =>
+const agentComments = (thread: string, run?: string) =>
   env.core.store.messages
     .list(thread, 100)
-    .filter((m) => m.author.kind === "agent")
+    .filter((m) => m.author.kind === "agent" && (!run || m.run_id === run))
     .map((m) => m.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join(""))
     .filter(Boolean);
 
@@ -125,33 +118,35 @@ async function work(title: string, marker: string) {
   });
   await waitFor(() => env.core.store.threads.byTask(task.id).length > 0, "its work chat");
   const [chat] = env.core.store.threads.byTask(task.id);
-  await env.settle(chat?.id ?? "");
+  if (marker === "NOTE-CASE") {
+    await waitFor(() => env.core.store.inputs.pending(chat?.id ?? "").length === 1, "owner question");
+  } else {
+    await env.settle(chat?.id ?? "");
+  }
   return { task, chat: chat?.id ?? "" };
 }
 
-test("a progress note on a turn APX started goes in the task's history; a question for the owner is posted", async () => {
-  const { task } = await work("Count the shelves", "NOTE-CASE");
-  assert.deepEqual(agentComments(task.thread_id), ["@owner should I count the back room too, or only the shop floor?"]);
-  assert.match(
-    results.get("NOTE-CASE")?.[0] ?? "",
-    /^noted in the task's history, not posted as a comment\. progress lives in your plan/,
-  );
-  const noted = env.core.store.tasks.events(task.id).filter((e) => e.data.note === "Step one done: half counted.");
-  assert.deepEqual(
-    noted.map((e) => [e.op, e.by]),
-    [["update", "vera"]],
-  );
+test("progress goes in the plan and an owner question creates one native card in the working session", async () => {
+  const { task, chat } = await work("Count the shelves", "NOTE-CASE");
+  assert.deepEqual(agentComments(task.thread_id), []);
+  assert.equal(env.core.store.tasks.get(task.id)?.plan, "- [~] Count the shelves (half counted)");
+  const inputs = env.core.store.inputs.pending(chat);
+  assert.equal(inputs.length, 1);
+  const cards = env.core.store.messages
+    .list(chat)
+    .flatMap((m) => m.parts)
+    .filter((p) => p.type === "input");
+  assert.equal(cards.length, 1);
+  assert.match(JSON.stringify(cards), /Should I count the back room/);
+  assert.ok(inputs[0]);
+  await env.client.call("runs.respond", { input: inputs[0].id, text: "Only the shop floor." });
+  await env.settle(chat);
+  assert.equal(env.core.store.inputs.pending(chat).length, 0);
 });
 
 test("a helper answers whoever asked it instead of commenting on the task", async () => {
   const { task, chat } = await work("Fix the doors", "HELPER-CASE");
-  await waitFor(
-    () =>
-      (results.get("HELPER-CASE") ?? []).some((r) =>
-        /^not posted on the task: you are answering Vera, so this is part of your answer to them/.test(r),
-      ),
-    "routed to its answer",
-  );
+  assert.match(String(results.get("HELPER-CASE")), /The hinge on the back door is loose/);
   const [sub] = env.core.store.threads.sessions(chat);
   assert.ok(sub, "Scout was asked, once the rest of the plan was done");
   await env.settle(sub.id);
@@ -186,19 +181,25 @@ test("whoever works a task may use a worker of its own mid-plan: help with the w
   assert.equal(env.core.store.threads.sessions(chat).length, 1, "the worker's session opened");
 });
 
-test("a plan done is worth one comment", async () => {
-  const { task } = await work("Sweep the floor", "DONE-CASE");
-  assert.deepEqual(agentComments(task.thread_id), ["Swept and checked: the floor is clean."]);
+test("a completed plan's report stays in its working session without a root echo", async () => {
+  const { task, chat } = await work("Sweep the floor", "DONE-CASE");
+  assert.deepEqual(agentComments(task.thread_id), []);
+  const execution = env.core.store.runs.list(chat).find((r) => r.input?.origin.kind !== "task_continue");
+  assert.ok(execution);
+  assert.deepEqual(agentComments(chat, execution.id), ["Swept and checked: the floor is clean."]);
 });
 
-test("an answer posted on the task has no run of blank lines where its tool calls were", async () => {
-  const { task } = await work("Order paper", "BLANKS-CASE");
-  assert.deepEqual(agentComments(task.thread_id), [
-    "Checked the stock.\n\n@owner Should I order A4 or Letter paper for the office?",
+test("an answer in the working session preserves text around tool calls without a root echo", async () => {
+  const { task, chat } = await work("Order paper", "BLANKS-CASE");
+  assert.deepEqual(agentComments(task.thread_id), []);
+  const execution = env.core.store.runs.list(chat).find((r) => r.input?.origin.kind !== "task_continue");
+  assert.ok(execution);
+  assert.deepEqual(agentComments(chat, execution.id), [
+    "Checked the stock.@owner Should I order A4 or Letter paper for the office?",
   ]);
 });
 
-test("the super-agent finds tasks that piled up comments, and tidy keeps the owner's words", async () => {
+test("retired comment and tidy writes reject without deleting legacy owner or agent history", async () => {
   const store = env.core.store;
   const task = await env.client.call("tasks.create", { title: "Old noisy task", goal: "Kept short" });
   const notes = Array.from({ length: 16 }, (_, i) =>
@@ -208,25 +209,27 @@ test("the super-agent finds tasks that piled up comments, and tidy keeps the own
       parts: [{ type: "text", text: `Progress ${i + 1}: still going.` }],
     }),
   );
-  const owner = (await env.client.call("tasks.comment", { task: task.id, text: "Keep this in mind." })).message;
-
-  const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-  await env.client.call("threads.send", { thread: t.id, text: "TIDY-CASE" });
-  await env.settle(t.id);
-  const [found, read] = results.get("TIDY-CASE") ?? [];
-  assert.match(found ?? "", new RegExp(`${task.id} · 16 agent messages · Old noisy task`));
-  assert.match(read ?? "", new RegExp(`${notes[0]?.id} · Vera · .* · Progress 1: still going\\.`));
-
-  const r = await env.client.call("tasks.tidy", {
-    task: task.id,
-    remove: [...notes.map((n) => n.id), owner.id],
-    summary: "Sixteen progress notes: still going, nothing decided.",
+  const owner = store.messages.add({
+    thread_id: task.thread_id,
+    author: { kind: "user" },
+    parts: [{ type: "text", text: "Keep this in mind." }],
   });
-  assert.equal(r.removed, 16);
-  assert.deepEqual(r.kept, [owner.id], "the owner's words stay");
-  const left = store.messages.list(task.thread_id, 100).map((m) => m.id);
-  assert.ok(left.includes(owner.id));
-  assert.ok(!notes.some((n) => left.includes(n.id)));
-  assert.deepEqual(agentComments(task.thread_id), [], "the summary is the owner's here: they called it");
-  assert.equal(store.tasks.noisy(15).includes(task.id), false, "no longer offered for cleaning");
+  const before = await env.client.call("tasks.get", { task: task.id });
+  await assert.rejects(
+    env.client.call("tasks.tidy", {
+      task: task.id,
+      remove: [...notes.map((n) => n.id), owner.id],
+      summary: "Sixteen progress notes: still going, nothing decided.",
+    }),
+    /read-only/,
+  );
+  await assert.rejects(env.client.call("tasks.comment", { task: task.id, text: "New comment" }), /read-only/);
+  const after = await env.client.call("tasks.get", { task: task.id });
+  assert.deepEqual(after.comments, before.comments, "all legacy words remain readable unchanged");
+  assert.deepEqual(after.events, before.events, "rejections add no task history");
+  assert.deepEqual(after.task, before.task, "rejections cannot mutate task state");
+  assert.deepEqual(
+    store.messages.list(task.thread_id, 100).map((m) => m.id),
+    [...notes.map((n) => n.id), owner.id],
+  );
 });

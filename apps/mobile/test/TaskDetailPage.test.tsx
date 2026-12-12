@@ -1,5 +1,4 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { Alert } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { emptyWorkspace, type Task } from "../src/hooks/useWorkspace";
 import { t } from "../src/i18n";
@@ -29,14 +28,29 @@ const actions = () => ({
   update: jest.fn(async () => task),
   close: jest.fn(async () => task),
   remove: jest.fn(async () => {}),
-  comment: jest.fn(async () => {}),
 });
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
-const view = (selected: Task | undefined, api: TaskActions, back = jest.fn()) => (
+const view = (selected: Task | undefined, api: TaskActions, back = jest.fn(), openThread = jest.fn()) => (
   <SafeAreaProvider initialMetrics={metrics}>
-    <TaskDetailPage task={selected} data={emptyWorkspace} actions={api} back={back} openThread={jest.fn()} />
+    <TaskDetailPage task={selected} data={emptyWorkspace} actions={api} back={back} openThread={openThread} />
   </SafeAreaProvider>
 );
+
+test("contact updates are read-only text, separate from owner instructions and comments", async () => {
+  const api = actions();
+  api.detail.mockImplementation(async () => ({
+    ...detail(),
+    contact_updates: [
+      { at: "2026-10-18T10:00:00Z", summary: "Revised delivery", details: "Tuesday. @owner <script>inert</script>" },
+    ],
+  }));
+  const ui = await render(view(task, api));
+  expect(ui.getByText(t("tkContactUpdates"))).toBeVisible();
+  expect(ui.getByText("Revised delivery\nTuesday. @owner <script>inert</script>")).toBeVisible();
+  expect(ui.queryByText(t("tkAsked"))).toBeNull();
+  expect(api.update).not.toHaveBeenCalled();
+  await ui.unmount();
+});
 
 test("a missing task shows the deleted state and keeps back navigation available", async () => {
   const api = actions();
@@ -46,6 +60,15 @@ test("a missing task shows the deleted state and keeps back navigation available
   expect(api.detail).not.toHaveBeenCalled();
   await fireEvent.press(ui.getByRole("button", { name: t("back") }));
   expect(back).toHaveBeenCalledTimes(1);
+  await ui.unmount();
+});
+
+test("closing manually without a session does not invent a result or promise that work has started", async () => {
+  const ui = await render(view({ ...task, state: "done" }, actions()));
+  expect(ui.getByText(t("tkNoSession"))).toBeVisible();
+  expect(ui.getByText(t("tkResultEmpty"))).toBeVisible();
+  expect(ui.queryByRole("button", { name: t("tkMainSession") })).toBeNull();
+  expect(ui.queryByText(t("tkWorkNone"))).toBeNull();
   await ui.unmount();
 });
 
@@ -80,7 +103,7 @@ test("the task shows its goal, which the owner can change, and the agent's plan"
   await ui.unmount();
 });
 
-test("the task keeps the owner's own words that asked for it, the newest first in sight", async () => {
+test("the task keeps the original owner's request visible before expanding later additions", async () => {
   const asked = ["one", "two", "three", "four"].map((text, i) => ({
     text: `Words ${text}`,
     at: `2026-11-0${i + 1}T10:00:00Z`,
@@ -88,41 +111,58 @@ test("the task keeps the owner's own words that asked for it, the newest first i
   }));
   const ui = await render(view({ ...task, asked }, actions()));
   expect(ui.getByText(t("tkAsked"))).toBeVisible();
-  expect(ui.queryByText("Words one")).toBeNull();
-  expect(ui.getByText("Words four")).toBeVisible();
+  expect(ui.getByText("Words one")).toBeVisible();
+  expect(ui.queryByText("Words four")).toBeNull();
   await fireEvent.press(ui.getByRole("button", { name: t("tkAskedAll", { n: 4 }) }));
+  expect(ui.getByText("Words four")).toBeVisible();
   expect(ui.getByText("Words one")).toBeVisible();
   await ui.unmount();
 });
 
-test("comments preserve the draft until success, prevent duplicate sends and reload detail", async () => {
+test("the main session replaces comment writing and the result opens its session", async () => {
   const api = actions();
-  const pending = deferred<void>();
-  api.comment.mockReturnValue(pending.promise);
-  const ui = await render(view(task, api));
-  await fireEvent.changeText(ui.getByLabelText(t("tkComment")), "  @april Please review  ");
-  await fireEvent.press(ui.getByRole("button", { name: t("send") }));
-  expect(api.comment).toHaveBeenCalledWith(task.id, "@april Please review");
-  expect(ui.getByRole("button", { name: t("send") })).toBeDisabled();
-  await fireEvent.press(ui.getByRole("button", { name: t("send") }));
-  expect(api.comment).toHaveBeenCalledTimes(1);
-  expect(ui.getByLabelText(t("tkComment"))).toHaveDisplayValue("  @april Please review  ");
-  await act(async () => pending.resolve(undefined));
-  expect(ui.getByLabelText(t("tkComment"))).toHaveDisplayValue("");
-  expect(api.detail).toHaveBeenCalledTimes(2);
+  const openThread = jest.fn();
+  const load: TaskActions["detail"] = async () => ({
+    ...detail(),
+    primary_session: {
+      id: "thr_primary",
+      preview: "The review is complete",
+      kind: "task",
+      title: "Review",
+      agent_ids: ["agent_one"],
+      state: "idle",
+      unread: 0,
+      updated_at: "2026-10-18T10:00:00Z",
+    },
+    result: { text: "The review is complete", thread_id: "thr_primary", message_id: "msg_result" },
+  });
+  const ui = await render(view({ ...task, state: "done" }, { ...api, detail: load }, jest.fn(), openThread));
+  expect(ui.queryByLabelText(t("tkComment"))).toBeNull();
+  expect(ui.queryByRole("button", { name: t("send") })).toBeNull();
+  expect(ui.getByText("The review is complete")).toBeVisible();
+  await fireEvent.press(ui.getByRole("button", { name: t("tkMainSession") }));
+  expect(ui.queryByRole("button", { name: t("tkResultSession") })).toBeNull();
+  expect(ui.queryByRole("button", { name: t("tkWork") })).toBeNull();
+  expect(openThread.mock.calls).toEqual([["thr_primary"]]);
   await ui.unmount();
 });
 
-test("a failed comment keeps its text and shows the error instead of silently losing the draft", async () => {
+test("editing the summary preserves literal source words and their original chat", async () => {
   const api = actions();
-  api.comment.mockRejectedValue(new Error("Core offline"));
-  const alert = jest.spyOn(Alert, "alert");
-  const ui = await render(view(task, api));
-  await fireEvent.changeText(ui.getByLabelText(t("tkComment")), "Keep this comment");
-  await fireEvent.press(ui.getByRole("button", { name: t("send") }));
-  expect(alert).toHaveBeenCalledWith(task.title, "Core offline");
-  expect(ui.getByLabelText(t("tkComment"))).toHaveDisplayValue("Keep this comment");
-  expect(ui.getByRole("button", { name: t("send") })).toBeEnabled();
+  const openThread = jest.fn();
+  const words = "  My exact request\nunchanged  ";
+  const asked = [
+    { text: words, at: "2026-10-18T10:00:00Z", by: "agent_one", thread_id: "thr_source", message_id: "msg_source" },
+  ];
+  const ui = await render(view({ ...task, asked }, api, jest.fn(), openThread));
+  expect(ui.getByText(words, { exact: true })).toBeVisible();
+  await fireEvent.press(ui.getByLabelText(`${t("tkEdit")}: ${t("tkSummary")}`));
+  await fireEvent.changeText(ui.getByLabelText(t("tkSummary")), "New editable context");
+  await fireEvent.press(ui.getByRole("button", { name: t("save") }));
+  expect(api.update).toHaveBeenCalledWith(task.id, { description: "New editable context" });
+  expect(ui.getByText(words, { exact: true })).toBeVisible();
+  await fireEvent.press(ui.getByRole("button", { name: t("tkSourceChat") }));
+  expect(openThread).toHaveBeenCalledWith("thr_source", "msg_source");
   await ui.unmount();
 });
 
@@ -135,6 +175,7 @@ test("an older task detail response cannot replace the comments of the task now 
   );
   const ui = await render(view(task, api));
   await ui.rerender(view({ ...task, id: "tsk_two", title: "Second task" }, api));
+  await fireEvent.press(ui.getByRole("tab", { name: `${t("tkEarlierComments")} · 1` }));
   expect(ui.getByText("Current task comment")).toBeVisible();
   await act(async () => older.resolve(detail([comment("Previous task comment")])));
   expect(ui.getByText("Current task comment")).toBeVisible();
@@ -149,6 +190,7 @@ test("switching tasks hides previous comments while the new detail is loading", 
     detail([{ id: "comment_old", by: "owner", text: "Previous comment", at: "2026-10-18T10:00:00Z" }]),
   );
   const ui = await render(view(task, api));
+  await fireEvent.press(ui.getByRole("tab", { name: `${t("tkEarlierComments")} · 1` }));
   expect(ui.getByText("Previous comment")).toBeVisible();
   api.detail.mockReturnValue(pending.promise);
   await ui.rerender(view({ ...task, id: "tsk_two", title: "Second task" }, api));
@@ -167,6 +209,7 @@ test("a stale same-task refresh cannot replace a newer detail response", async (
     detail([{ id: "comment_new", by: "owner", text: "Latest comment", at: "2026-10-18T11:00:00Z" }]),
   );
   await ui.rerender(view({ ...task, activity_at: "2026-10-18T11:00:00Z" }, api));
+  await fireEvent.press(ui.getByRole("tab", { name: `${t("tkEarlierComments")} · 1` }));
   expect(ui.getByText("Latest comment")).toBeVisible();
   await act(async () => pending.resolve(detail()));
   expect(ui.getByText("Latest comment")).toBeVisible();
@@ -179,22 +222,9 @@ test("a failed same-task refresh preserves the comments already displayed", asyn
     detail([{ id: "comment_saved", by: "owner", text: "Saved comment", at: "2026-10-18T10:00:00Z" }]),
   );
   const ui = await render(view(task, api));
+  await fireEvent.press(ui.getByRole("tab", { name: `${t("tkEarlierComments")} · 1` }));
   api.detail.mockRejectedValue(new Error("Core offline"));
   await ui.rerender(view({ ...task, activity_at: "2026-10-18T11:00:00Z" }, api));
   expect(ui.getByText("Saved comment")).toBeVisible();
-  await ui.unmount();
-});
-
-test("a comment finishing after navigation cannot start a stale task reload", async () => {
-  const api = actions();
-  const pending = deferred<void>();
-  api.comment.mockReturnValue(pending.promise);
-  const ui = await render(view(task, api));
-  await fireEvent.changeText(ui.getByLabelText(t("tkComment")), "Finish later");
-  await fireEvent.press(ui.getByRole("button", { name: t("send") }));
-  await ui.rerender(view({ ...task, id: "tsk_two", title: "Second task" }, api));
-  expect(api.detail.mock.calls.map(([id]) => id)).toEqual(["tsk_one", "tsk_two"]);
-  await act(async () => pending.resolve(undefined));
-  expect(api.detail.mock.calls.map(([id]) => id)).toEqual(["tsk_one", "tsk_two"]);
   await ui.unmount();
 });

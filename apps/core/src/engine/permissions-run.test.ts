@@ -68,7 +68,7 @@ const PLANS: Record<string, Plan[]> = {
       name: "task_create",
       args: { goal: "Done as asked", title: "Check the page", assignee: agents.Free ?? "" },
     }),
-    (last) => ({ name: "task_comment", args: { task: /created (\S+) in/.exec(last)?.[1] ?? "", text: "@free look" } }),
+    () => ({ name: "delegate", args: { agent: "Free", task: "Look at the page." } }),
   ],
   "ask careful": [() => ({ name: "delegate", args: { agent: "Careful", task: "check it, then stamp it" } })],
   "check it, then stamp it": [
@@ -257,12 +257,12 @@ test("auto on the project: an agent with none of its own writes and builds with 
   await env.client.call("projects.update", { project, autonomy: null });
 });
 
-test("standard: with a page in the turn, giving a teammate a task or @mentioning it does not wait, like delegate", async () => {
+test("standard: with a page in the turn, assigning a task and delegating help need no approval", async () => {
   const t = await chat("Steady");
   const sent = await env.client.call("threads.send", { thread: t.id, text: "hand it on" });
   const { messages } = await env.settle(t.id);
   assert.deepEqual(asked(messages), []);
-  assert.deepEqual(ran(sent.run.id), ["read_page", "task_create", "task_comment"]);
+  assert.deepEqual(ran(sent.run.id), ["read_page", "task_create", "delegate"]);
 });
 
 test("a helper asked by an agent on total works in its caller's mode: its commands run with no card", async () => {

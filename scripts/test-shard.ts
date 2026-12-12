@@ -73,7 +73,7 @@ export function suites(root: string): Suite[] {
     const files = parsed.globs.flatMap((g) => fs.globSync(g, { cwd })).sort();
     out.push({ dir, before: parsed.before, flags: parsed.flags, files });
   }
-  return [...out, { dir: ".", whole: 'node --test "scripts/*.test.ts"' }];
+  return [...out, { dir: ".", whole: 'node --test --test-concurrency=1 "scripts/*.test.ts"' }];
 }
 
 const REPORTER = path.join(import.meta.dirname, "failed-files-reporter.ts");

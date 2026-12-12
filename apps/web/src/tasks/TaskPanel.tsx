@@ -1,8 +1,20 @@
-import type { Message, Task, TaskEvent } from "@apx/protocol";
-import { AgentAvatar, Badge, Button, IconButton, Icons, Menu, Select, Skeleton, Tabs, TagInput } from "@apx/ui";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import "@apx/ui/disclosure.css";
+import type { Task, TaskEvent } from "@apx/protocol";
+import {
+  AgentAvatar,
+  Badge,
+  Button,
+  Disclosure,
+  IconButton,
+  Icons,
+  Menu,
+  Select,
+  Skeleton,
+  Tabs,
+  TagInput,
+} from "@apx/ui";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { ErrandPlaceField } from "../car/ErrandPlaceField.tsx";
-import { QuoteContext, quoteBlock } from "../chat/quote.ts";
 import { Transcript } from "../chat/Transcript.tsx";
 import { Drawer } from "../common/Drawer.tsx";
 import { shortWhen } from "../common/format.ts";
@@ -17,10 +29,8 @@ import { acceptTasks, closeTask, settleTask, updateTask, useTasks } from "../dat
 import { useT } from "../i18n/index.ts";
 import { formatCompact } from "./compact.ts";
 import { historyLines } from "./history.ts";
-import { mentionToken } from "./mentions.ts";
 import { TaskAttachments } from "./TaskAttachments.tsx";
-import { TaskAsked, TaskDescription, TaskGoal, TaskPlan } from "./TaskBrief.tsx";
-import { TaskComment } from "./TaskComment.tsx";
+import { TaskAsked, TaskContactUpdates, TaskDescription, TaskGoal, TaskPlan } from "./TaskBrief.tsx";
 import {
   DueField,
   KindControl,
@@ -31,14 +41,12 @@ import {
   ReminderField,
 } from "./TaskFields.tsx";
 import { ColumnDot, ColumnHelp, columnLabel, KindHelp } from "./TaskForms.tsx";
+import { TaskSessionSummary } from "./TaskSessionSummary.tsx";
 import { TaskParent, TaskSubtasks, TaskUsage, TaskWork } from "./TaskWork.tsx";
 import { copyItems } from "./taskActions.tsx";
 import { pickerValue, type Reminder, remindAt, reminderOf } from "./when.ts";
 
-/**
- * One task beside the list (the list stays in view): its state, every property editable in place, what it is about,
- * and its conversation or history; a comment with @agent asks that agent there.
- */
+/** The request stays separate from the editable brief; ongoing work opens in the responsible session. */
 export function TaskPanel({
   task,
   onClose,
@@ -58,41 +66,8 @@ export function TaskPanel({
   const [read, setRead] = useState<TaskDetail & { task: string }>();
   const events = read?.task === task.id ? read.events : undefined;
   const detail = read?.task === task.id ? read : undefined;
-  const [tab, setTab] = useState("chat");
-  const [text, setText] = useState("");
-  const [focus, setFocus] = useState(0);
-  const body = useRef<HTMLDivElement>(null);
-  const chat = useRef<HTMLDivElement>(null);
-  const toEnd = () => requestAnimationFrame(() => body.current?.scrollTo({ top: body.current.scrollHeight }));
-  // The conversation grows inside the panel: while the owner is at its end, new answers stay in view.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the conversation's box is there again with its tab
-  useEffect(() => {
-    const el = body.current;
-    const inner = chat.current;
-    if (!el || !inner) return;
-    let atEnd = false;
-    const onScroll = () => {
-      atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-    };
-    const grew = new ResizeObserver(() => atEnd && el.scrollTo({ top: el.scrollHeight }));
-    el.addEventListener("scroll", onScroll);
-    grew.observe(inner);
-    return () => {
-      el.removeEventListener("scroll", onScroll);
-      grew.disconnect();
-    };
-  }, [tab]);
-  const agents = useData((s) => s.agents);
-  const owner = useOwnerName() || t("tasks.ev.owner");
-  // A bubble quoted (or answered) goes on top of the comment; an answer to an agent asks that agent again.
-  const quote = (m: Message, words: string, reply: boolean) => {
-    const agent = m.author.kind === "agent" ? agents[m.author.id] : undefined;
-    const author = m.author.kind === "user" ? owner : m.author.kind === "person" ? m.author.name : (agent?.name ?? "");
-    const ask = reply && agent ? `@${mentionToken(agent, Object.values(agents), task.project_id)} ` : "";
-    setText((draft) => `${quoteBlock(author, words)}\n\n${draft.trim() ? `${draft.trim()}\n` : ""}${ask}`);
-    setTab("chat");
-    setFocus((n) => n + 1);
-  };
+  const [tab, setTab] = useState("history");
+  const legacyCount = useData((s) => s.messages[task.thread_id]?.length ?? 0);
   useEffect(() => {
     if (load == null) void loadThread(task.thread_id);
   }, [load, task.thread_id]);
@@ -122,12 +97,30 @@ export function TaskPanel({
         </>
       }
     >
-      <div className="taskpanel__body" ref={body}>
+      <div className="taskpanel__body">
         <StateBar task={task} />
-        <Properties task={task} detail={detail} />
-        <TaskActivity task={task} detail={detail} />
-        <TaskGoal task={task} />
-        <TaskAsked task={task} />
+        <dl className="taskprops">
+          <TaskAssignee task={task} />
+        </dl>
+        <TaskSessionSummary
+          task={task}
+          detail={detail}
+          onRetry={() => {
+            setRead(undefined);
+            void taskDetail(task.id).then((detail) => setRead({ task: task.id, ...detail }));
+          }}
+        />
+        {Boolean(detail?.consults.length) && (
+          <Disclosure title={t("tasks.consultations", { count: detail?.consults.length ?? 0 })}>
+            <TaskWork task={task} sessions={[]} consults={detail?.consults} />
+          </Disclosure>
+        )}
+        <TaskAsked
+          key={`asked-${task.id}`}
+          task={detail?.original_requests ? { ...task, asked: detail.original_requests } : task}
+        />
+        {detail && <TaskContactUpdates key={`contact-updates-${task.id}`} updates={detail.contact_updates} />}
+        <h3 className="taskdetail__sectionhead">{t("tasks.description")}</h3>
         <TaskDescription task={task} />
         {detail && (
           <TaskAttachments
@@ -146,32 +139,36 @@ export function TaskPanel({
             }
           />
         )}
-        {task.plan?.trim() && <TaskPlan plan={task.plan} />}
+        <Disclosure title={t("tasks.moreDetails")}>
+          <TaskGoal task={task} />
+          <Properties task={task} detail={detail} />
+          {task.plan?.trim() && <TaskPlan plan={task.plan} />}
+        </Disclosure>
+        <TaskActivity task={task} detail={detail} />
         <Tabs
           variant="pill"
           className="taskpanel__tabs"
           value={tab}
-          onValueChange={(value) => {
-            setTab(value);
-            if (value === "chat") toEnd();
-          }}
+          onValueChange={setTab}
           items={[
-            {
-              value: "chat",
-              label: t("tasks.tab.chat"),
-              content: (
-                <QuoteContext.Provider value={quote}>
-                  <div className="taskdetail__chat" ref={chat}>
-                    {thread && load === "ready" ? (
-                      <Transcript thread={thread} comments />
-                    ) : (
-                      load !== "error" && <ConversationSkeleton />
-                    )}
-                  </div>
-                  <TaskComment task={task} text={text} onChange={setText} focus={focus} onSent={toEnd} />
-                </QuoteContext.Provider>
-              ),
-            },
+            ...(legacyCount
+              ? [
+                  {
+                    value: "chat",
+                    label: t("tasks.legacyHistory"),
+                    content: (
+                      <div className="taskdetail__chat">
+                        <p className="taskwork__none">{t("tasks.legacyHistoryHelp")}</p>
+                        {thread && load === "ready" ? (
+                          <Transcript thread={thread} comments />
+                        ) : (
+                          <ConversationSkeleton />
+                        )}
+                      </div>
+                    ),
+                  },
+                ]
+              : []),
             {
               value: "history",
               label: t("tasks.tab.history"),
@@ -192,21 +189,25 @@ export function TaskPanel({
 function TaskActivity({ task, detail }: { task: Task; detail: TaskDetail | undefined }) {
   const t = useT();
   const [shown, setShown] = useState<"sessions" | "usage">();
-  const count = (detail?.sessions.length ?? 0) + (detail?.consults.length ?? 0);
+  const past = detail?.sessions.filter((s) => s.id !== detail.primary_session?.id);
+  const count = past?.length ?? 0;
   const tokens = detail?.usage.reduce((n, u) => n + u.input + u.output, 0) ?? 0;
   const toggle = (which: "sessions" | "usage") => setShown((s) => (s === which ? undefined : which));
+  if (detail && !count && !detail.usage.length) return null;
   return (
     <div className="taskdetail__activity">
       <div className="taskdetail__activitybar">
-        <Button
-          size="sm"
-          variant={shown === "sessions" ? "secondary" : "ghost"}
-          aria-expanded={shown === "sessions"}
-          leadingIcon={<Icons.MessagesSquare size={14} />}
-          onClick={() => toggle("sessions")}
-        >
-          {detail ? t("tasks.work.count", { count }) : t("tasks.work.label")}
-        </Button>
+        {(!detail || count > 0) && (
+          <Button
+            size="sm"
+            variant={shown === "sessions" ? "secondary" : "ghost"}
+            aria-expanded={shown === "sessions"}
+            leadingIcon={<Icons.MessagesSquare size={14} />}
+            onClick={() => toggle("sessions")}
+          >
+            {t("tasks.pastSessions", { count })}
+          </Button>
+        )}
         <Button
           size="sm"
           variant={shown === "usage" ? "secondary" : "ghost"}
@@ -217,7 +218,7 @@ function TaskActivity({ task, detail }: { task: Task; detail: TaskDetail | undef
           {detail?.usage.length ? t("tasks.usage.count", { tokens: formatCompact(tokens) }) : t("tasks.usage")}
         </Button>
       </div>
-      {shown === "sessions" && <TaskWork task={task} sessions={detail?.sessions} consults={detail?.consults} />}
+      {shown === "sessions" && <TaskWork task={task} sessions={past} />}
       {shown === "usage" &&
         (detail?.usage.length ? (
           <TaskUsage usage={detail.usage} />
@@ -334,6 +335,22 @@ function CommitmentActions({ task }: { task: Task }) {
   );
 }
 
+function TaskAssignee({ task }: { task: Task }) {
+  const t = useT();
+  return (
+    <Prop label={t("tasks.assignee")}>
+      <AgentSelect
+        size="sm"
+        value={task.assignee}
+        projectId={task.project_id}
+        globalAgents={task.project_id ? "secretary" : "all"}
+        none={t("tasks.nobody")}
+        onChange={(id) => id !== task.assignee && void updateTask(task.id, { assignee: id ?? null })}
+      />
+    </Prop>
+  );
+}
+
 /** Every property, editable where it is shown; changes save at once. */
 function Properties({ task, detail }: { task: Task; detail: TaskDetail | undefined }) {
   const t = useT();
@@ -380,16 +397,6 @@ function Properties({ task, detail }: { task: Task; detail: TaskDetail | undefin
           size="sm"
           value={task.project_id}
           onChange={(project) => project !== task.project_id && void updateTask(task.id, { project: project ?? null })}
-        />
-      </Prop>
-      <Prop label={t("tasks.assignee")}>
-        <AgentSelect
-          size="sm"
-          value={task.assignee}
-          projectId={task.project_id}
-          globalAgents={task.project_id ? "secretary" : "all"}
-          none={t("tasks.nobody")}
-          onChange={(id) => id !== task.assignee && void updateTask(task.id, { assignee: id ?? null })}
         />
       </Prop>
       {task.parent_id && (

@@ -187,12 +187,6 @@ export function contactTools(store: Store): Tool[] {
             ? existing.description
             : [existing.description, `Update:\n${update}`].filter(Boolean).join("\n\n");
           const fits = methods["tasks.update"].params.shape.description.safeParse(combined).success;
-          if (!fits)
-            // Quoted contact text cannot trigger task mentions, including requests for the owner's attention.
-            await ctx.call("tasks.comment", {
-              task: existing.id,
-              text: untrusted("contact_request_update", {}, update.replaceAll("@", "&#64;")),
-            });
           await ctx.call("tasks.update", {
             task: existing.id,
             title,

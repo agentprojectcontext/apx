@@ -2,17 +2,18 @@ import { useMemo, useState } from "react";
 import { KeyboardAvoidingView, Pressable, type StyleProp, Text, TextInput, type TextStyle, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ago, dueWhen } from "../format";
-import { useTaskDetail } from "../hooks/useTaskDetail";
+import { type TaskDetail, useTaskDetail } from "../hooks/useTaskDetail";
 import type { Task, Workspace } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
 import { planSteps, type TaskEvent } from "../protocol";
 import { ErrandPlaceEditor } from "../tasks/ErrandPlaceFields";
 import { columnName, KIND_KEY, PRIORITY_KEY, type TaskPatch, type TaskPriority, taskValues } from "../tasks/fields";
 import { type HistoryLine, historyLines } from "../tasks/history";
-import { TaskAsked } from "../tasks/TaskAsked";
-import { CommentBox, Comments } from "../tasks/TaskComments";
+import { TaskAsked, TaskContactUpdates } from "../tasks/TaskAsked";
+import { Comments } from "../tasks/TaskComments";
 import { TaskFields } from "../tasks/TaskFields";
-import { closeChoices, confirmClose, failAlert, type TaskActions, TaskMenu } from "../tasks/TaskMenu";
+import { type CloseState, closeChoices, confirmClose, failAlert, type TaskActions, TaskMenu } from "../tasks/TaskMenu";
+import { TaskSessionSummary } from "../tasks/TaskSessionSummary";
 import { WorkSheet } from "../tasks/TaskWork";
 import { PlanCard } from "../ui/chat/PlanCard";
 import { Icon } from "../ui/Icon";
@@ -64,11 +65,7 @@ const OUTCOME_KEY: Record<NonNullable<Task["outcome"]>, Key> = {
   dropped: "tkOutcomeDropped",
 };
 
-/**
- * One task: its title, the bar that closes or reopens it and opens its work (the agents' chats about it), the
- * description (tap or the pencil to edit), its properties, its comments beside its history, and a box to comment.
- * The "…" holds the rest (delete included).
- */
+/** The original request stays separate from the editable summary and session result. */
 export function TaskDetailPage({
   task,
   data,
@@ -80,7 +77,7 @@ export function TaskDetailPage({
   data: Workspace;
   back: () => void;
   actions: TaskActions;
-  openThread: (id: string) => void;
+  openThread: (id: string, message?: string) => void;
 }) {
   const type = useType();
   const theme = useTheme();
@@ -89,7 +86,6 @@ export function TaskDetailPage({
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState<string>();
   const [menu, setMenu] = useState(false);
-  const [tab, setTab] = useState<"comments" | "history">("comments");
   const { detail, reload } = useTaskDetail(task?.id, task?.activity_at, actions.detail);
   if (!task)
     return (
@@ -111,19 +107,8 @@ export function TaskDetailPage({
   const closedLabel = task.outcome
     ? t(OUTCOME_KEY[task.outcome])
     : t(task.state === "done" ? "tkStateDone" : "tkStateDropped");
-  const comments = detail?.comments;
-  const sessions = detail?.sessions;
-  const comment = (text: string) =>
-    actions
-      .comment(task.id, text)
-      .then(() => {
-        setTab("comments");
-        reload();
-      })
-      .catch((error: unknown) => {
-        fail(error);
-        throw error;
-      });
+  const sessions = detail?.sessions.filter((session) => session.id !== detail.primary_session?.id);
+  const hasRelated = Boolean(sessions?.length || detail?.usage?.some((u) => u.input + u.output > 0));
   return (
     <KeyboardAvoidingView style={s.page} behavior="padding" keyboardVerticalOffset={insets.top}>
       <SubHeader
@@ -159,60 +144,40 @@ export function TaskDetailPage({
             {task.due_at ? ` · ${dueWhen(task.due_at)}` : ""}
           </Text>
         ) : null}
-        <View style={s.bar}>
-          {closeChoices(task).map((choice, i) => (
-            <Button
-              key={choice.state}
-              label={t(choice.label)}
-              icon={choice.icon}
-              size="sm"
-              variant={i === 0 ? "primary" : "secondary"}
-              busy={busy === choice.state}
-              disabled={Boolean(busy)}
-              style={s.barButton}
-              onPress={() =>
-                confirmClose(task, choice, () => run(choice.state, () => actions.close(task, choice.state)))
-              }
-            />
-          ))}
-          <Button
-            label={sessions?.length ? `${t("tkWork")} · ${sessions.length}` : t("tkWork")}
-            icon="MessageCircle"
-            size="sm"
-            variant="secondary"
-            style={s.barButton}
-            onPress={() => setWork(true)}
-          />
-        </View>
-        <Goal key={`goal-${task.id}`} task={task} save={(goal) => update({ goal: goal || null })} />
-        <TaskAsked
-          asked={task.asked ?? []}
-          agentName={(id) => data.agents.find((agent) => agent.id === id)?.name ?? id}
+        <TaskActionsBar task={task} busy={busy} close={(state) => run(state, () => actions.close(task, state))} />
+        <TaskFields
+          data={data}
+          value={taskValues(task)}
+          onChange={update}
+          closed={open ? undefined : task.state}
+          fields={["status", "assignee"]}
         />
+        <TaskSessionSummary task={task} detail={detail} openThread={openThread} />
+        <TaskAsked
+          key={`asked-${task.id}`}
+          asked={task.asked ?? []}
+          openThread={openThread}
+          agentName={(id) => data.agents.find((agent) => agent.id === id)?.name ?? ""}
+        />
+        <TaskContactUpdates key={`contact-updates-${task.id}`} updates={detail?.contact_updates ?? []} />
         <Description key={`description-${task.id}`} task={task} save={(description) => update({ description })} />
-        {task.plan?.trim() ? <Plan plan={task.plan} /> : null}
-        <TaskFields data={data} value={taskValues(task)} onChange={update} closed={open ? undefined : task.state} />
-        {task.kind === "errand" ? (
-          <ErrandPlaceEditor
-            key={`place-${task.id}-${JSON.stringify(task.place ?? null)}`}
-            place={task.place}
-            save={(place) => update({ place })}
-          />
-        ) : null}
-        <ListGroup>
-          <ListRow
-            label={t("tkWork")}
-            leading={<Icon name="MessageCircle" size={18} color={theme.fgMuted} />}
-            detail={
-              sessions?.length
-                ? sessions.length === 1
-                  ? t("tkWorkChat")
-                  : t("tkWorkChats", { n: sessions.length })
-                : t(task.assignee ? "tkWorkNotYetShort" : "tkWorkNoneShort")
-            }
-            onPress={() => setWork(true)}
-          />
-        </ListGroup>
+        <TaskProperties task={task} data={data} update={update} />
+        {hasRelated && (
+          <ListGroup>
+            <ListRow
+              label={t("tkRelatedSessions")}
+              leading={<Icon name="MessageCircle" size={18} color={theme.fgMuted} />}
+              detail={
+                sessions?.length
+                  ? sessions.length === 1
+                    ? t("tkWorkChat")
+                    : t("tkWorkChats", { n: sessions.length })
+                  : t(task.assignee ? "tkWorkNotYetShort" : "tkWorkNoneShort")
+              }
+              onPress={() => setWork(true)}
+            />
+          </ListGroup>
+        )}
         <ListGroup>
           <View style={s.toggleRow}>
             <Text style={[type.rowTitle, { flex: 1 }]}>{t("tkWaits")}</Text>
@@ -224,26 +189,14 @@ export function TaskDetailPage({
             />
           </View>
         </ListGroup>
-        <Segmented
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "comments", label: `${t("tkComments")} · ${comments?.length ?? 0}` },
-            { value: "history", label: t("tkHistory") },
-          ]}
-        />
-        {tab === "comments" ? (
-          <Comments comments={comments} data={data} />
-        ) : (
-          <History events={detail?.events} data={data} />
-        )}
+        <TaskHistory key={task.id} detail={detail} data={data} />
       </Screen>
-      <CommentBox send={comment} />
       {work ? (
         <WorkSheet
           task={task}
           data={data}
           sessions={sessions}
+          emptyText={t("tkNoOtherSessions")}
           {...(detail?.usage ? { usage: detail.usage } : {})}
           load={actions.detail}
           openThread={openThread}
@@ -264,9 +217,74 @@ export function TaskDetailPage({
   );
 }
 
-/**
- * Text that reads as text until a tap (or `edit` from outside) makes it a field; Save keeps it, Cancel puts it back.
- */
+function TaskActionsBar({ task, busy, close }: { task: Task; busy?: string; close: (state: CloseState) => void }) {
+  const s = useStyles();
+  return (
+    <View style={s.bar}>
+      {closeChoices(task).map((choice, i) => (
+        <Button
+          key={choice.state}
+          label={t(choice.label)}
+          icon={choice.icon}
+          size="sm"
+          variant={i === 0 ? "primary" : "secondary"}
+          busy={busy === choice.state}
+          disabled={Boolean(busy)}
+          style={s.barButton}
+          onPress={() => confirmClose(task, choice, () => close(choice.state))}
+        />
+      ))}
+    </View>
+  );
+}
+
+function TaskProperties({ task, data, update }: { task: Task; data: Workspace; update: (patch: TaskPatch) => void }) {
+  return (
+    <>
+      <Goal key={`goal-${task.id}`} task={task} save={(goal) => update({ goal: goal || null })} />
+      {task.plan?.trim() ? <Plan plan={task.plan} /> : null}
+      <TaskFields
+        data={data}
+        value={taskValues(task)}
+        onChange={update}
+        fields={["priority", "kind", "project", "due"]}
+      />
+      {task.kind === "errand" ? (
+        <ErrandPlaceEditor
+          key={`place-${task.id}-${JSON.stringify(task.place ?? null)}`}
+          place={task.place}
+          save={(place) => update({ place })}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function TaskHistory({ detail, data }: { detail?: TaskDetail; data: Workspace }) {
+  const [tab, setTab] = useState<"comments" | "history">("history");
+  const comments = detail?.comments;
+  return (
+    <>
+      <Segmented
+        value={tab}
+        onChange={setTab}
+        options={[
+          ...(comments?.length
+            ? [{ value: "comments" as const, label: `${t("tkEarlierComments")} · ${comments.length}` }]
+            : []),
+          { value: "history", label: t("tkHistory") },
+        ]}
+      />
+      {tab === "comments" ? (
+        <Comments comments={comments} data={data} />
+      ) : (
+        <History events={detail?.events} data={data} />
+      )}
+    </>
+  );
+}
+
+/** Text reads normally until edited; Save keeps the change and Cancel restores it. */
 function EditableText({
   value,
   label,
@@ -362,7 +380,7 @@ function Description({ task, save }: { task: Task; save: (text: string) => void 
   return (
     <Card style={s.descriptionCard}>
       <View style={s.descriptionHead}>
-        <Text style={[type.meta, { flex: 1 }]}>{t("tkDescription")}</Text>
+        <Text style={[type.meta, { flex: 1 }]}>{t("tkSummary")}</Text>
         {editing ? null : (
           <IconButton
             icon="Pencil"
@@ -378,7 +396,7 @@ function Description({ task, save }: { task: Task; save: (text: string) => void 
         // A fresh draft each time the pencil opens it.
         key={editing ? "editing" : "reading"}
         value={task.description ?? ""}
-        label={t("tkDescription")}
+        label={t("tkSummary")}
         placeholder={t("tkAddDescription")}
         maxLength={10_000}
         textStyle={s.description}

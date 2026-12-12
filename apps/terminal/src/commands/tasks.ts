@@ -1,13 +1,26 @@
 // apx tasks: the office board from the terminal.
 import fs from "node:fs";
+import { stripVTControlCharacters } from "node:util";
 import type { ApxClient } from "@apx/protocol/client";
 import { planSteps } from "@apx/protocol/task-plan";
 import { authorOf, messageText, planText } from "./threads.ts";
 
+function print(text: string): void {
+  const plain = stripVTControlCharacters(text);
+  console.log(
+    [...plain]
+      .filter((char) => {
+        const code = char.codePointAt(0) ?? 0;
+        return char === "\n" || char === "\t" || (code >= 32 && (code < 127 || code > 159));
+      })
+      .join(""),
+  );
+}
+
 const USAGE = `apx tasks [--project p]                 Open tasks by column
 apx tasks add <title…> [--project p] [--agent a] [--person name --owed me|them] [--due 2026-10-05]
                          [--start 2026-10-05T09:00]   Its agent starts then, not at once
-apx tasks show <id>                      Its fields, description and comments
+apx tasks show <id>                      Its request, summary, main session and result
 apx tasks edit <id> [--title t] [--desc d | --desc-file f|-] [--agent a] [--due d] [--start d] [--tags a,b]
                     [--reviewer owner|<agent>] [--parent <id>]   Change only what is given; --parent "" detaches
                                          --agent "", --due "", --start "" clear them
@@ -17,7 +30,7 @@ apx tasks settle <id> renegotiated --due <date> [note…]
                                          How a commitment went; renegotiated keeps it open with the new date
 apx tasks move <id> <column>
 apx tasks done|drop|reopen <id>
-apx tasks say <id> <text…>               Comment; @agent asks that agent there`;
+apx tasks say <id> <text…>               Send to the responsible agent's main session`;
 
 type Opts = {
   project?: string | undefined;
@@ -67,12 +80,18 @@ export function taskEditOf(
 
 export async function tasks(client: ApxClient, [sub, id, ...rest]: string[], opts: Opts): Promise<void> {
   if (sub === "help") {
-    console.log(USAGE);
+    print(USAGE);
     return;
   }
   if (sub === "show" && id) {
-    const { task: t, sessions } = await client.call("tasks.get", { task: id });
-    console.log(`${t.id}  ${t.title}`);
+    const {
+      task: t,
+      sessions,
+      primary_session,
+      result,
+      contact_updates,
+    } = await client.call("tasks.get", { task: id });
+    print(`${t.id}  ${t.title}`);
     const fields: [string, string | undefined][] = [
       [
         "Status",
@@ -85,26 +104,35 @@ export async function tasks(client: ApxClient, [sub, id, ...rest]: string[], opt
       ["Reviewer", t.status === "review" ? (t.reviewer ?? "you") : undefined],
       ["Tags", t.tags.join(", ") || undefined],
       ["Person", t.person_name && `${t.person_name} · ${t.owed_by === "person" ? "owed to you" : "you owe it"}`],
-      ["Thread", t.thread_id],
+      ["Main session", primary_session?.id],
       ["Worked in", sessions.map((x) => x.id).join(", ") || undefined],
     ];
-    for (const [label, value] of fields) if (value) console.log(`${`${label}:`.padEnd(11)}${value}`);
-    if (t.goal) console.log(`\nGoal: ${t.goal}`);
-    if (t.description.trim()) console.log(`\n${t.description.trim()}`);
+    for (const [label, value] of fields) if (value) print(`${`${label}:`.padEnd(11)}${value}`);
+    for (const source of t.asked ?? [])
+      print(
+        `\nOriginal request (${when(source.at)}):\n${source.text}${source.thread_id && source.message_id ? `\nSource: ${source.thread_id} / ${source.message_id}` : ""}`,
+      );
+    for (const update of contact_updates ?? [])
+      print(
+        `\nContact update (${when(update.at)}):\n${[update.summary, update.when, update.details].filter(Boolean).join("\n")}`,
+      );
+    if (t.goal) print(`\nGoal: ${t.goal}`);
+    if (t.description.trim()) print(`\nWorking summary:\n${t.description.trim()}`);
+    if (result) print(`\nResult:\n${result.text}`);
     if (t.plan?.trim()) {
       const steps = planSteps(t.plan);
-      console.log(`\n${steps ? planText("Agent's plan", steps) : `Agent's plan\n${t.plan.trim()}`}`);
+      print(`\n${steps ? planText("Agent's plan", steps) : `Agent's plan\n${t.plan.trim()}`}`);
     }
     // Comments live in the task's own conversation.
     const { messages } = await client.call("threads.get", { thread: t.thread_id });
     const comments = messages.filter((m) => m.author.kind !== "system" && messageText(m).trim());
-    console.log(comments.length ? "\nComments" : "\n(no comments)");
-    for (const m of comments) console.log(`  ${when(m.created_at)}  ${authorOf(m.author)}\n    ${messageText(m)}`);
+    if (comments.length) print("\nEarlier comments (read-only)");
+    for (const m of comments) print(`  ${when(m.created_at)}  ${authorOf(m.author)}\n    ${messageText(m)}`);
     return;
   }
   if (sub === "edit" && id) {
     const t = await client.call("tasks.update", taskEditOf(id, opts));
-    console.log(
+    print(
       `${t.id}  saved · ${t.title}${t.assignee ? `  · ${t.assignee}` : ""}${t.due_at ? `  · due ${when(t.due_at)}` : ""}`,
     );
     return;
@@ -120,7 +148,7 @@ export async function tasks(client: ApxClient, [sub, id, ...rest]: string[], opt
       ...(opts.due ? { due_at: opts.due } : {}),
       ...(opts.start ? { start_at: opts.start } : {}),
     });
-    console.log(
+    print(
       `${t.id}  ${t.status}${t.start_at ? `  starts ${when(t.start_at)}` : ""}${t.due_at ? `  due ${new Date(t.due_at).toLocaleString()}` : ""}`,
     );
     return;
@@ -133,13 +161,13 @@ export async function tasks(client: ApxClient, [sub, id, ...rest]: string[], opt
     ] as const) {
       const rows = list.filter((t) => t.owed_by === owed);
       if (!rows.length) continue;
-      console.log(`\n${label}`);
+      print(`\n${label}`);
       for (const t of rows)
-        console.log(
+        print(
           `  ${t.id}  ${t.title}  · ${t.person_name}${t.due_at ? `  · due ${new Date(t.due_at).toLocaleString()}` : ""}`,
         );
     }
-    if (!list.length) console.log("(no open commitments)");
+    if (!list.length) print("(no open commitments)");
     return;
   }
   if (sub === "settle" && id && rest[0]) {
@@ -152,7 +180,7 @@ export async function tasks(client: ApxClient, [sub, id, ...rest]: string[], opt
       ...(opts.due ? { due_at: opts.due } : {}),
       ...(note.length ? { note: note.join(" ") } : {}),
     });
-    console.log(`${t.id}  ${outcome}${t.state === "open" && t.due_at ? `  · due ${when(t.due_at)}` : ""}`);
+    print(`${t.id}  ${outcome}${t.state === "open" && t.due_at ? `  · due ${when(t.due_at)}` : ""}`);
     return;
   }
   if (sub === "move" && id && rest[0]) {
@@ -172,13 +200,12 @@ export async function tasks(client: ApxClient, [sub, id, ...rest]: string[], opt
     return;
   }
   if (sub === "say" && id && rest.length) {
-    // From an agent's command a comment would read as the owner's and reach the task's agent: agents use task_comment.
     if (process.env.APX_AGENT !== undefined)
-      throw new Error(
-        "apx tasks say speaks as the owner, so it does not run inside an agent's command: use task_comment.",
-      );
-    const r = await client.call("tasks.comment", { task: id, text: rest.join(" ") });
-    console.log(r.runs.length ? `${r.runs.length} agent(s) will answer in the task` : "commented");
+      throw new Error("apx tasks say speaks as the owner; continue in your task session instead.");
+    const detail = await client.call("tasks.get", { task: id });
+    if (!detail.primary_session) throw new Error("Assign the task and wait for its main session before sending.");
+    await client.call("threads.send", { thread: detail.primary_session.id, text: rest.join(" "), mode: "queue" });
+    print("Sent to the task's main session");
     return;
   }
   if (sub) throw new Error(USAGE);
@@ -186,11 +213,11 @@ export async function tasks(client: ApxClient, [sub, id, ...rest]: string[], opt
   for (const c of columns) {
     const cards = list.filter((t) => t.status === c.id);
     if (!cards.length) continue;
-    console.log(`\n${c.label}`);
+    print(`\n${c.label}`);
     for (const t of cards)
-      console.log(
+      print(
         `  ${t.id}  ${t.title}${t.assignee ? `  · ${t.assignee}` : ""}${t.awaits_owner ? "  · waiting for you" : ""}${t.state === "open" && t.proposed ? "  · proposed, awaiting acceptance" : ""}`,
       );
   }
-  if (!list.length) console.log(`(no open tasks)\n\n${USAGE}`);
+  if (!list.length) print(`(no open tasks)\n\n${USAGE}`);
 }

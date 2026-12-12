@@ -70,6 +70,7 @@ export function threadAdminHandlers(store: Store, home: string, beforeDelete?: (
     "threads.fork": ({ thread, message, title }) => {
       const t = store.threads.get(thread);
       if (!t) throw notFound(`thread ${thread}`);
+      if (t.kind === "task") throw badRequest("task history is read-only; open its main session");
       if (t.engine) throw conflict("an engine session keeps its own history: it cannot be forked");
       if (t.agent_ids.length !== 1) throw badRequest("a chat of several agents cannot be forked");
       if (store.threads.busy([thread])) throw conflict("a turn is running in this chat: stop it first");

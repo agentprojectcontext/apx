@@ -1,13 +1,15 @@
-import type { Task } from "@apx/protocol";
+import type { Result, Task } from "@apx/protocol";
 import { planSteps } from "@apx/protocol/task-plan";
 import { Button, IconButton, Icons, MarkdownView, Textarea } from "@apx/ui";
 import { useEffect, useState } from "react";
 import { PlanCard } from "../chat/parts/PlanPart.tsx";
 import { shortWhen } from "../common/format.ts";
 import { useMarkdownLabels } from "../common/useMarkdownLabels.ts";
+import { client } from "../data/client.ts";
 import { useData } from "../data/state.ts";
 import { updateTask } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
+import { go } from "../shell/nav.ts";
 
 /** How many of the owner's messages show before "show all": the newest. */
 const ASKED_SHOWN = 3;
@@ -37,14 +39,28 @@ export function TaskGoal({ task }: { task: Task }) {
   );
 }
 
-/** What the owner said that asked for the task, as they said it and to whom: the newest few, the rest on request. */
+/** The original words lead; further owner additions can be expanded without replacing them. */
 export function TaskAsked({ task }: { task: Task }) {
   const t = useT();
   const agents = useData((s) => s.agents);
   const [all, setAll] = useState(false);
+  const [opening, setOpening] = useState<string>();
+  const [sourceError, setSourceError] = useState<string>();
   const asked = task.asked ?? [];
+  const openOriginal = async (thread: string, message: string) => {
+    setOpening(message);
+    setSourceError(undefined);
+    try {
+      await client.call("threads.part", { thread, message, index: 0 });
+      go.message(thread, message);
+    } catch {
+      setSourceError(message);
+    } finally {
+      setOpening(undefined);
+    }
+  };
   if (!asked.length) return null;
-  const shown = all ? asked : asked.slice(-ASKED_SHOWN);
+  const shown = all ? asked : asked.slice(0, ASKED_SHOWN);
   return (
     <section className="taskdetail__asked" aria-label={t("tasks.asked")}>
       <h3 className="taskdetail__sectionhead">
@@ -53,13 +69,53 @@ export function TaskAsked({ task }: { task: Task }) {
       </h3>
       {shown.map((a) => (
         <blockquote key={`${a.at}-${a.message_id ?? a.text.slice(0, 20)}`} className="taskdetail__said">
+          <header>
+            {agents[a.by]?.name
+              ? t("tasks.askedTo", { when: shortWhen(a.at), agent: agents[a.by]?.name ?? "" })
+              : shortWhen(a.at)}
+            {a.thread_id && a.message_id && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={opening === a.message_id}
+                onClick={() => {
+                  if (a.thread_id && a.message_id) void openOriginal(a.thread_id, a.message_id);
+                }}
+              >
+                {t("tasks.openOriginal")}
+              </Button>
+            )}
+          </header>
+          {sourceError && sourceError === a.message_id && <p role="alert">{t("tasks.originalOpenError")}</p>}
           <p>{a.text}</p>
-          <footer>{t("tasks.askedTo", { when: shortWhen(a.at), agent: agents[a.by]?.name ?? a.by })}</footer>
         </blockquote>
       ))}
       {asked.length > shown.length && (
         <Button size="sm" variant="ghost" onClick={() => setAll(true)}>
           {t("tasks.askedAll", { count: asked.length })}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+export function TaskContactUpdates({ updates }: { updates: Result<"tasks.get">["contact_updates"] }) {
+  const t = useT();
+  const [all, setAll] = useState(false);
+  if (!updates.length) return null;
+  const shown = all ? updates : updates.slice(-3);
+  return (
+    <section className="taskdetail__asked" aria-label={t("tasks.contactUpdates")}>
+      <h3 className="taskdetail__sectionhead">{t("tasks.contactUpdates")}</h3>
+      {shown.map((update) => (
+        <blockquote key={`${update.at}-${update.summary}`} className="taskdetail__said">
+          <header>{shortWhen(update.at)}</header>
+          <p>{[update.summary, update.when, update.details].filter(Boolean).join("\n")}</p>
+        </blockquote>
+      ))}
+      {updates.length > shown.length && (
+        <Button size="sm" variant="ghost" onClick={() => setAll(true)}>
+          {t("tasks.askedAll", { count: updates.length })}
         </Button>
       )}
     </section>
@@ -72,6 +128,8 @@ export function TaskDescription({ task }: { task: Task }) {
   const labels = useMarkdownLabels();
   const [draft, setDraft] = useState(task.description);
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   useEffect(() => setDraft(task.description), [task.description]);
   if (!editing && task.description.trim())
     return (
@@ -87,19 +145,32 @@ export function TaskDescription({ task }: { task: Task }) {
       </div>
     );
   return (
-    <Textarea
-      className="taskdetail__desc"
-      aria-label={t("tasks.description")}
-      placeholder={t("tasks.descriptionHint")}
-      rows={Math.min(14, Math.max(6, draft.split("\n").length))}
-      autoFocus={editing}
-      value={draft}
-      onChange={(e) => setDraft(e.currentTarget.value)}
-      onBlur={() => {
-        if (draft !== task.description) void updateTask(task.id, { description: draft });
-        setEditing(false);
-      }}
-    />
+    <>
+      {saveError && <p role="alert">{t("tasks.descriptionSaveError")}</p>}
+      <Textarea
+        disabled={saving}
+        className="taskdetail__desc"
+        aria-label={t("tasks.description")}
+        placeholder={t("tasks.descriptionHint")}
+        rows={Math.min(14, Math.max(6, draft.split("\n").length))}
+        autoFocus={editing}
+        value={draft}
+        onChange={(e) => setDraft(e.currentTarget.value)}
+        onBlur={() => {
+          if (saving) return;
+          if (draft === task.description) {
+            setEditing(false);
+            return;
+          }
+          setSaving(true);
+          void updateTask(task.id, { description: draft }).then((ok) => {
+            setSaving(false);
+            setSaveError(!ok);
+            if (ok) setEditing(false);
+          });
+        }}
+      />
+    </>
   );
 }
 

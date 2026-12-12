@@ -255,6 +255,8 @@ files), reads the import graph backwards from them and runs:
   path in a string) counts; product code that does is not followed. A data file (a skill, fixture, voice line) runs
   the package's tests that name it, its folder or its top folder, or the whole package's when none does; a stylesheet
   no test names is left to `check:ui` and the budgets. The phone app's Jest runs whole when `apps/mobile` changed.
+  Repository scripts run one file at a time within each lane, in full and affected runs: build and service-update
+  fixtures must not multiply Node's default file concurrency by the lane count. Assertions and deadlines stay unchanged.
 - **e2e**: the panel specs that load a changed file under `e2e/`; every spec when the sandbox changed (`e2e/env.ts` and
   what it starts), with `--e2e`, or when the lockfile or `playwright.config.ts` changed, in CI's eight parts one after
   another, each with a core of its own (one core through every spec gathers state no part has, and specs that pass in

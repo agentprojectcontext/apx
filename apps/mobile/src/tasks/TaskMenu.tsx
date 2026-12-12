@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { Alert } from "react-native";
-import type { Task, Thread, Workspace } from "../hooks/useWorkspace";
+import type { TaskDetail } from "../hooks/useTaskDetail";
+import type { Task, Workspace } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
-import type { TaskEvent } from "../protocol";
 import { Icon, type IconName } from "../ui/Icon";
 import { BottomSheet, ListRow, Toggle } from "../ui/kit";
 import { useTheme } from "../ui/theme";
-import type { TaskComment } from "./comments";
 import { columnName, PRIORITY_KEY, type TaskPatch, taskValues } from "./fields";
 import { FieldSheet, type TaskField } from "./TaskFields";
 import { WorkSheet } from "./TaskWork";
@@ -14,11 +13,10 @@ import { WorkSheet } from "./TaskWork";
 export type CloseState = "done" | "dropped" | "open" | "missed";
 
 export type TaskActions = {
-  detail: (taskId: string) => Promise<{ events: TaskEvent[]; comments: TaskComment[]; sessions: Thread[] }>;
+  detail: (taskId: string) => Promise<TaskDetail>;
   update: (taskId: string, patch: TaskPatch) => Promise<Task>;
   close: (task: Task, state: CloseState) => Promise<Task>;
   remove: (taskId: string) => Promise<void>;
-  comment: (taskId: string, text: string) => Promise<void>;
 };
 
 export type CloseChoice = { state: CloseState; label: Key; icon: IconName };

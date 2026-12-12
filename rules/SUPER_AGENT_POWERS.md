@@ -63,8 +63,9 @@ region that came up in the owner's own conversation. It only widens what researc
 instead of a card; a page is dropped when outside content is in the turn. Turning research on or off, its scope and
 limits stay `discovery.configure`, on a card.
 
-`apx_settings`, `agent_set`, `apx_flow` and `task_tidy` stay the super-agent's (`policy.ts:102`): another agent asks
-it, so a project agent never changes the owner's setup on someone else's word.
+`apx_settings`, `agent_set` and `apx_flow` stay the super-agent's: another agent asks
+it, so a project agent never changes the owner's setup on someone else's word. Earlier task comments are
+read-only for every caller; there is no `task_tidy` tool or approval path to rewrite them.
 
 ## B. Keeps asking even in Auto
 

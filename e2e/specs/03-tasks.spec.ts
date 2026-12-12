@@ -29,6 +29,10 @@ test("tasks: imported, created, opened and done", async ({ page }) => {
       return done.tasks.some((t) => t.title === "Call Northwind about the quote");
     })
     .toBe(true);
+  await expect(drawer.getByRole("heading", { name: "Resultado" })).toBeVisible();
+  await expect(drawer.getByText("No se registró un resultado.", { exact: true })).toBeVisible();
+  await expect(drawer.getByText("No se inició una sesión principal.", { exact: true })).toBeVisible();
+  await expect(drawer.getByRole("tab", { name: "Comentarios anteriores" })).toHaveCount(0);
 });
 
 test("a commitment: a new date agreed keeps it open, then it is marked kept", async ({ page }) => {

@@ -765,13 +765,33 @@ body.is-dragging {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.taskdetail__said footer {
-  margin-top: 2px;
+.taskdetail__said header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 2px;
   font-size: var(--apx-text-2xs);
   color: var(--apx-fg-muted);
 }
 .taskdetail__asked > .apx-btn {
   justify-self: start;
+}
+.taskdetail__session {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--apx-border);
+  border-radius: var(--apx-radius-md);
+  background: var(--apx-surface);
+}
+.taskdetail__session > .apx-btn {
+  justify-self: start;
+}
+.taskdetail__result {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
 }
 
 /* The description read as formatted text; the pencil opens it to edit. */

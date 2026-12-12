@@ -1,9 +1,4 @@
-// A task is worked in its agent's own chat for it (listed in the inbox like any chat), never in the task's
-// conversation: that one keeps only comments, the owner's and each work turn's final answer posted back by its agent.
-// Assigning starts the work; the owner's @mention of its agent, or words written in the task's conversation, reach it
-// there (DECISIONS.md#d-101), and an @mention of anyone else opens a short consult
-// (the question and its answer, under the task's conversation, shown there as a card); an hourly pickup starts what was
-// assigned and never began. An agent's @mention on a task is a consult whose answer comes back to it (DECISIONS.md#d-132).
+// The assignee's main session owns the conversation. Earlier task comments and consultation cards stay readable.
 import type { Author, Part, Task, Thread } from "@apx/protocol";
 import { projectOrchestrator } from "../domain/agent-directory.ts";
 import { ownerIdentity } from "../domain/owner.ts";
@@ -11,6 +6,7 @@ import type { Origin, RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { noticeTaskReview } from "../domain/task-attention.ts";
 import { asWritten } from "../domain/task-provenance.ts";
+import { designateTaskSession, primaryTaskSession } from "../domain/task-session.ts";
 import { taskReviewHandoff } from "../domain/tasks.ts";
 import { type HeldTask, previewOf } from "../domain/threads.ts";
 import { badRequest, conflict } from "../errors.ts";
@@ -19,14 +15,15 @@ import { agentTrip, heldNotice, trip } from "./breaker.ts";
 import { REVIEW } from "./context.ts";
 import { actionsOf, failedSteps, reportCard } from "./delegation.ts";
 import type { AdmitFn } from "./engine.ts";
-import { mentioned, mentionsOwner, taskCommentAttention } from "./office.ts";
+import { taskCommentAttention } from "./office.ts";
 import { outcomeOf } from "./run-outcome.ts";
 import { continueTask } from "./task-continue.ts";
 import { type ShareOnTask, showTurnFiles, withFilesNote } from "./task-files.ts";
 import { checkSelfHandoff, markHandoff, runLineage } from "./task-handoff.ts";
-import { answersOwner, ownerTurnEnded } from "./task-inbox.ts";
+import { ownerTurnEnded } from "./task-inbox.ts";
 import { MAX_HANDOFF_DEPTH, MAX_REVIEW_ROUNDS } from "./task-limits.ts";
 import { closedIn, coordinatedTaskSource, reportClose } from "./task-report.ts";
+import { responseMetadata } from "./task-response.ts";
 
 /** How often assigned tasks that never started are looked at, and how many start each time. */
 export const PICKUP_EVERY_MS = 3600_000;
@@ -39,9 +36,14 @@ export type Asker =
 
 /** The agent's chat for this task: its latest one, or a new one. */
 export function sessionFor(store: Store, task: Task, agentId: string, source?: Thread): Thread {
-  const mine = store.threads.byTask(task.id).filter((t) => t.agent_ids[0] === agentId);
-  const last = mine.at(-1);
-  if (last && !source) return last;
+  const mine = store.threads
+    .byTask(task.id)
+    .filter((t) => t.kind === "loose" && !t.engine && t.agent_ids[0] === agentId);
+  const last = agentId === task.assignee ? primaryTaskSession(store, task) : mine.at(-1);
+  if (last && !source) {
+    if (agentId === task.assignee) designateTaskSession(store, task, last.id);
+    return last;
+  }
   if (source) {
     const sessions = store.threads.byTask(task.id).flatMap((t) => store.threads.family(t.id));
     if (source.task_id === task.id || store.threads.busy(sessions))
@@ -55,7 +57,7 @@ export function sessionFor(store: Store, task: Task, agentId: string, source?: T
     task_id: task.id,
     ...(source?.cwd && source.write ? { cwd: source.cwd, write: source.write } : {}),
   });
-  // Lists show how many chats a task has.
+  if (agentId === task.assignee) designateTaskSession(store, task, thread.id);
   store.tasks.touched(task.id, agentId, "update");
   return thread;
 }
@@ -265,94 +267,10 @@ export function reworkTask(store: Store, admit: AdmitFn, task: Task, note: strin
   const author: Author = asker.kind === "owner" ? { kind: "user" } : { kind: "agent", id: asker.id };
   return store.tx(() => {
     const reopened = store.tasks.change(task.id, { state: "open", awaits_owner: false }, by, reason) as Task;
-    addComment(store, reopened, author, `Corrections requested:\n\n${reason}`, by);
     const run = ask(store, admit, reopened, agentId, `Corrections requested:\n\n${reason}`, asker, author);
     store.tasks.reworkStarted(task.id, by, run.id, run.thread_id);
     return store.tasks.get(task.id) as Task;
   });
-}
-
-/**
- * The owner's comment's @mentions. The task's own agent answers in its chat for the task (its answer comes back as a
- * comment); anyone else answers in a consult of its own, so a teammate asked once does not get a whole chat on the task.
- * An agent's @mentions go through `consultFromAgent` instead (DECISIONS.md#d-132).
- */
-export function askMentioned(store: Store, admit: AdmitFn, task: Task, text: string): RunRecord[] {
-  const who = mentioned(store, text, task.project_id);
-  if (!who.length) return [];
-  const asked = ownerWordsSinceReply(store, task.thread_id) || text;
-  const answering = (run: RunRecord) => {
-    answersOwner(store, task, run);
-    return run;
-  };
-  return who.flatMap((a) => {
-    const run =
-      a.id === task.assignee
-        ? answering(ask(store, admit, task, a.id, asked, OWNER, { kind: "user" }))
-        : consult(store, admit, task, a, asked);
-    return run ? [run] : [];
-  });
-}
-
-/**
- * The owner's comments since anyone else last spoke on the task, oldest first: a bare "@name" after a question asks
- * that question, not just the name.
- */
-function ownerWordsSinceReply(store: Store, threadId: string): string {
-  const words: string[] = [];
-  for (const m of store.messages.list(threadId, 20).reverse()) {
-    if (m.author.kind !== "user") break;
-    const text = m.parts
-      .map((p) => (p.type === "text" ? p.text : ""))
-      .join("\n")
-      .trim();
-    if (text) words.unshift(text);
-  }
-  return words.join("\n\n").slice(-4000);
-}
-
-/** Teammates one agent's comment asks at once; more is a fan-out it should hand out as tasks instead. */
-const MAX_COMMENT_ASKS = 2;
-
-/**
- * An agent's comment on a task @mentioning teammates: each is asked in a consult there, and its answer comes back to
- * the asking agent's chat for the task; the task's own agent hears it in its chat for the task instead. Said from
- * inside a consult or a delegation, it asks no one (no chains).
- */
-export function consultFromAgent(
-  store: Store,
-  admit: AdmitFn,
-  task: Task,
-  by: { id: string; run_id: string; thread_id: string },
-  text: string,
-): RunRecord[] {
-  const agent = store.agents.get(by.id);
-  if (!agent || task.state !== "open" || store.threads.get(by.thread_id)?.kind === "a2a") return [];
-  if (trip(store, by.thread_id) || agentTrip(store, by.thread_id, by.id)) return [];
-  const asker: Asker = {
-    kind: "agent",
-    id: agent.id,
-    name: agent.name,
-    thread_id: by.thread_id,
-    run_id: by.run_id,
-    depth: 1,
-  };
-  return mentioned(store, text, task.project_id)
-    .filter((a) => a.id !== agent.id)
-    .slice(0, MAX_COMMENT_ASKS)
-    .flatMap((a) =>
-      // The task's own agent works it in its chat for the task: a teammate's word reaches it there, not on the side.
-      a.id === task.assignee
-        ? [ask(store, admit, task, a.id, text, asker, { kind: "agent", id: agent.id })]
-        : (consult(store, admit, task, a, text, { by: agent.id, asker }) ?? []),
-    );
-}
-
-/** The owner's comment's @mentions of anyone but the task's own agent, each answered in a consult. */
-export function consultMentioned(store: Store, admit: AdmitFn, task: Task, text: string): RunRecord[] {
-  return mentioned(store, text, task.project_id)
-    .filter((a) => a.id !== task.assignee)
-    .flatMap((a) => consult(store, admit, task, a, text) ?? []);
 }
 
 /** The task whose conversation this is, when an agent has it: that agent works it in its own chat, never here. */
@@ -642,28 +560,6 @@ function answerAsker(
   ]);
 }
 
-function responseMetadata(store: Store, task: Task, run: RunRecord, answered: boolean) {
-  const outcome = outcomeOf(run, answered, actionsOf(store, run));
-  const issue =
-    outcome.level === "warn" && (outcome.issue === "no_answer" || outcome.issue === "actions_failed")
-      ? outcome.issue
-      : undefined;
-  const failed = issue === "actions_failed" ? failedSteps(store, run) : [];
-  return {
-    thread_id: run.thread_id,
-    run_id: run.id,
-    task_id: task.id,
-    title: task.title,
-    state: run.state,
-    ...(run.end_reason ? { end_reason: run.end_reason } : {}),
-    ...(issue ? { issue } : {}),
-    ...(failed.length ? { failed } : {}),
-    ...(store.threads.get(run.thread_id)?.project_id
-      ? { project_id: store.threads.get(run.thread_id)?.project_id }
-      : {}),
-  };
-}
-
 /**
  * Reviewers are told to open with this word when nothing must change; one writing in Spanish says it there. "Approved
  * with changes" or "aprobado, pero…" asks for something, so it is a report.
@@ -747,28 +643,7 @@ function textOf(store: Store, run: RunRecord): string {
   return (msg?.parts ?? []).flatMap((p) => (p.type === "text" && p.text.trim() ? [p.text.trim()] : [])).join("\n\n");
 }
 
-/** A comment on the task, by the owner or an agent: the task moved, and an @owner asks for the owner's attention. */
-export function addComment(
-  store: Store,
-  task: Task,
-  author: Author,
-  text: string,
-  by: string,
-  ownerReply = by === "owner",
-) {
-  const message = store.messages.add({ thread_id: task.thread_id, author, parts: [{ type: "text", text }] });
-  if (author.kind === "agent") store.threads.join(task.thread_id, author.id);
-  store.threads.patch(task.thread_id, { preview: previewOf(text) });
-  taskCommentAttention(store, task, text, by, ownerReply);
-  store.tasks.touched(task.id, by);
-  return message;
-}
-
-/**
- * After a turn in a task's chat: the task moved; its answer is posted on the task when the turn closes it (the report;
- * a close reports to the creator), answers the owner, or asks the owner (@owner). Anything else stays in the chat:
- * agents comment on the task on purpose, with task_comment.
- */
+/** Work stays in the main session; closure shares its result with the creator, without a duplicate comment. */
 export function afterWorkTurn(
   store: Store,
   admit: AdmitFn,
@@ -786,16 +661,11 @@ export function afterWorkTurn(
   if (!task) return;
   const text = run.state === "completed" ? textOf(store, run) : "";
   if (run.state !== "completed") store.tasks.touched(task.id, run.agent_id, "update");
-  const owners = ownerTurnEnded(store, task, run);
+  ownerTurnEnded(store, task, run);
   const closed = closedIn(store, store.tasks.get(task.id) ?? task, run);
-  if (text && (closed || owners || mentionsOwner(store, text)))
-    showTurnFiles(
-      store,
-      task,
-      run,
-      addComment(store, task, { kind: "agent", id: run.agent_id }, text, run.agent_id),
-      share,
-    );
+  const message = run.message_id ? store.messages.get(run.message_id) : undefined;
+  if (text && message) showTurnFiles(store, task, run, message, share);
+  store.tasks.touched(task.id, run.agent_id, "update");
   // Closed in this turn: whoever created the task hears now, with the answer just posted as its report.
   if (closed) reportClose(store, admit, task.id);
   else if (!signal?.aborted) continueTask(store, admit, run);

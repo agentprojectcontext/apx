@@ -7,6 +7,7 @@ import { ownerIdentity } from "../domain/owner.ts";
 import { ownerQuestionProblem } from "../domain/owner-question.ts";
 import { worksIn } from "../domain/projects.ts";
 import type { Store } from "../domain/store.ts";
+import { linkedOwnerWords } from "../domain/task-asked.ts";
 import { noticeTaskWaiting } from "../domain/task-attention.ts";
 import { commentTaskWait } from "../domain/task-input-wait.ts";
 import { asWritten } from "../domain/task-provenance.ts";
@@ -18,7 +19,7 @@ import { handoffBrief } from "./task-handoff.ts";
 const MAX_MENTIONS = 3;
 /** As much of a plan as the task block carries: all a plan may hold (tasks.update caps it there). */
 const PLAN_CHARS = 4000;
-/** As much of the owner's words as the task block carries: the newest first to stay. */
+/** The original request leads this bounded excerpt; complete snapshots remain available on the task. */
 const ASKED_CHARS = 6000;
 const MENTIONS = /(?<![\p{L}\p{N}_@])@([\p{L}\p{N}][\p{L}\p{N}_-]*)/gu;
 
@@ -40,32 +41,12 @@ export function mentioned(store: Store, text: string, projectId: string | undefi
   return out;
 }
 
-/** The agents a text @mentions that work outside this project: a task comment never reaches them. */
-export function mentionedElsewhere(store: Store, text: string, projectId: string | undefined): AgentRecord[] {
-  const away = (a: AgentRecord) => !worksIn(store.projects, a.project_id, projectId);
-  return [...text.matchAll(MENTIONS)].flatMap((m) => {
-    const ref = (m[1] ?? "").toLowerCase();
-    const r = store.agents.resolve(ref, projectId);
-    if ("agent" in r) return away(r.agent) ? [r.agent] : [];
-    // A name resolves only in this project: look for it in the others.
-    return store.agents
-      .list()
-      .filter((a) => (a.name.toLowerCase() === ref || a.slug === ref) && away(a))
-      .slice(0, 1);
-  });
-}
-
 /** Whether a text @mentions the owner: as @owner, @human or by their name. */
-export function mentionsOwner(store: Store, text: string): boolean {
+function mentionsOwner(store: Store, text: string): boolean {
   const normalize = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const name = ownerIdentity(store).name;
   const aliases = new Set(["owner", "human", ...name.split(/\s+/), name.replace(/\s+/g, "")].map(normalize));
   return [...text.matchAll(MENTIONS)].some((m) => aliases.has(normalize(m[1] ?? "")));
-}
-
-/** Why an agent's text that @mentions the owner is not something they can act on; undefined when it is (or no mention). */
-export function ownerMentionProblem(store: Store, text: string): string | undefined {
-  return mentionsOwner(store, text) ? ownerQuestionProblem(text) : undefined;
 }
 
 /**
@@ -94,17 +75,23 @@ const CODE_PLACE = [
   "In a worktree: first git worktree list and the branches on this task's subject, and go on in the one that exists. Only if none, add one under .worktrees/ at the project root (never a parent folder, .apx or .claude) on a named branch (feat/…, fix/…), never detached. Commit your work on its branch before closing, and name the branch in the close note. Remove it and its branch once merged, never with uncommitted changes.",
 ].join("\n");
 
-/** The owner's words behind a task, oldest first, each with when and through whom; the newest kept within the cap. */
+/** The original request leads; later additions share the remaining prompt budget. Full snapshots stay on the task. */
 function askedText(store: Store, asked: TaskAsked[]): string {
   const lines: string[] = [];
   let left = ASKED_CHARS;
-  for (const a of [...asked].reverse()) {
-    const via = store.agents.get(a.by)?.name ?? a.by;
-    const line = `- ${a.at.slice(0, 16).replace("T", " ")}, to ${via}: ${a.text.slice(0, left)}`;
+  for (const a of asked) {
+    const via = store.agents.get(a.by)?.name ?? "the owner";
+    const source = a.thread_id && a.message_id ? ` [source ${a.thread_id} / ${a.message_id}]` : "";
+    const prefix = `- ${a.at.slice(0, 16).replace("T", " ")}, to ${via}${source}: `;
+    const available = Math.max(0, left - prefix.length - 80);
+    if (!available) break;
+    const text = a.text.slice(0, available);
+    const line = `${prefix}${text}${text.length < a.text.length ? " [excerpt; task_get request_page=0 reads the complete saved request]" : ""}`;
+    lines.push(line);
     left -= line.length;
-    lines.unshift(line);
-    if (left <= 0) break;
   }
+  if (lines.length < asked.length)
+    lines.push("More owner additions are saved on the task; read them before changing scope.");
   return lines.join("\n");
 }
 
@@ -133,7 +120,9 @@ export function taskBlock(
     : parent
       ? ""
       : "This task has no goal yet: before working on it, set one with task_update goal, from the owner's words.";
-  const asked = t.asked?.length ? `The owner's own words about it, oldest first:\n${askedText(store, t.asked)}` : "";
+  const asked = t.asked?.length
+    ? `The owner's own words about it, oldest first:\n${askedText(store, linkedOwnerWords(store, t.asked))}`
+    : "";
   const writer = asWritten(store, t).created_by;
   const brief = [
     asked && t.created_by !== "owner"
@@ -160,8 +149,8 @@ export function taskBlock(
     : "";
   const head = [
     `Task ${t.id}:`,
-    goal,
     asked,
+    goal,
     `${asked ? `Brief by ${creator}` : "What it is"}:\n${taskWords(asWritten(store, t), words)}`,
     brief,
     state,
@@ -175,16 +164,16 @@ export function taskBlock(
     return [
       ...head,
       `You are helping with this task for ${name(parent.agent_ids[0] ?? "")}, whose chat for it is ${parent.id}. ${lookup}`,
-      "Your answer goes back to them: say it there, not in a task_comment.",
+      "Your answer goes back to them: report there without changing the task.",
     ].join("\n");
   return [
     ...head,
     others.length ? `Worked on before by: ${[...new Set(others)].join(", ")}. ${lookup}` : "",
-    "This is your chat for this task; what you say here stays here. Progress goes in the plan, never in comments. Comment on the task with task_comment only when the whole plan is done or to ask someone (@owner for a decision or a change of direction, a teammate), in short Markdown lines.",
+    "This is the main session for your task. Keep progress, decisions, questions and evidence here, with the plan as your checklist. Earlier task comments are read-only: do not duplicate this conversation there. The owner's original words outrank the editable working summary; do not add goals they did not ask for.",
     "Before working, keep its plan with the plan tool: the steps that reach the goal, as a checklist (- [x] done, - [~] doing, - [ ] next). Your first plan moves the task to doing. Mark steps as you go in the same response as the call that starts the next step, never in a call of its own, and rewrite the plan when the way changes: it is what the next turn reads, whatever this chat forgets. When the way stops leading to the goal, change the plan and try another; tell the owner only what only they can give or decide. No review is required: ask for one only when the change needs a check you cannot do yourself, once the whole change is done.",
     "When it is done, close it with task_close, with no plan or status update first (closing marks the step you were on done): the answer of the turn that closes it is posted as your report to whoever created the task. Put it in review with task_update only when it must be checked before it is done: the owner checks it unless you name a reviewer agent.",
     "Use ask_owner for a blocking question or action in this task: the core tracks the card's wait and its answer. Do not also set awaits_owner for that card. task_update awaits_owner=true is a separate manual blocker; a card's answer cannot clear it. A partial answer needs another question, not a completed task.",
-    "Do the work yourself, also when you lead a team: implement, test, fix and deliver it here; never hand the whole task on or only coordinate it. Ask for help (a worker of your own, a teammate on the task) only for an atomic, separable piece with a clear gain, such as independent research: it comes back to you and the task stays yours. Mention @owner in a task_comment or in your answer when you need the owner; an @teammate in a task_comment asks them on the task, and the answer comes back to you.",
+    "Do the work yourself, also when you lead a team: implement, test, fix and deliver it here; never hand the whole task on or only coordinate it. Use delegate only for a separable piece with a clear gain: its answer comes back here, the helper cannot change this task, and you decide what to do with it. Use ask_owner for a question only the owner can answer.",
     "You own this task until it is delivered (DECISIONS.md#d-208). Publishing or deploying it, when it asks for that, is part of the work: a step that can be undone (a plain push, a deploy) you do; a hard one (a release or tag, a payment, a production data migration, a message as the owner) waits for the owner. Teammates, reviewers and QA bring findings and evidence, never permission or a stop: you decide what to fix and go on. A failing check, a permission card or the owner's approval still holds you. Close it with what works, what is left, and how ready it is from 1 to 5.",
     CODE_PLACE,
   ]

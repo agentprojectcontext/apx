@@ -15,7 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
-import { runFiles, type Suite, suites } from "./test-shard.ts";
+import { parseTestScript, runFiles, type Suite, suites } from "./test-shard.ts";
 
 const CODE = /\.(?:ts|tsx|mts|mjs|js|cjs)$/;
 const EXTENSIONS = [".ts", ".tsx", ".mts", ".mjs", ".js", "/index.ts", "/index.tsx", "/index.js"];
@@ -270,7 +270,12 @@ export type TestPlan = { whole: boolean; suites: Suite[] };
 export function testSuites(root: string): Suite[] {
   return suites(root).map((s) =>
     s.dir === "." && "whole" in s
-      ? { dir: ".", before: [], flags: [], files: fs.globSync("scripts/*.test.ts", { cwd: root }).map(posix).sort() }
+      ? {
+          dir: ".",
+          before: [],
+          flags: parseTestScript(s.whole)?.flags ?? [],
+          files: fs.globSync("scripts/*.test.ts", { cwd: root }).map(posix).sort(),
+        }
       : s,
   );
 }

@@ -70,9 +70,9 @@ import { STORAGE_UPLOADS_NEWS } from "./storage-uploads.ts";
 import { STORE_COMPACT_NEWS } from "./store-compact.ts";
 import { SUBPROJECTS_NEWS } from "./subprojects.ts";
 import { SUPER_AGENT_SETUP_NEWS } from "./super-agent-setup.ts";
-import { TASK_COMMENTS_NEWS } from "./task-comments.ts";
 import { TASK_GOALS_NEWS } from "./task-goals.ts";
 import { TASK_REGROUP_NEWS } from "./task-regroup.ts";
+import { TASK_SESSIONS_NEWS } from "./task-sessions.ts";
 import { VOICE_CALLS_NEWS } from "./voice-calls.ts";
 import { VOICE_GREETING_NEWS } from "./voice-greeting.ts";
 import { VOICE_MISSING_NEWS } from "./voice-missing.ts";
@@ -237,7 +237,7 @@ export const NEWS: readonly NewsEntry[] = [
   WHATSAPP_GROUPS_NEWS,
   CONTACT_AGENT_NEWS,
   ROOM_AGENT_NEWS,
-  TASK_COMMENTS_NEWS,
+  TASK_SESSIONS_NEWS,
   COMPUTER_POINTER_NEWS,
   TASK_REGROUP_NEWS,
   QUEUED_MESSAGES_NEWS,

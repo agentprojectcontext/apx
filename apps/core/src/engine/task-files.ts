@@ -1,5 +1,4 @@
-// Files on a task's conversation: what an agent hands the owner for review shows next to its words, not only in the
-// task's attachments or in the agent's own chat for the task.
+// A delivered file stays where its turn showed it; the task keeps a durable copy for the next agent to read.
 import type { Message, Part, Task } from "@apx/protocol";
 import type { MediaRecord } from "../domain/media.ts";
 import type { RunRecord } from "../domain/runs.ts";
@@ -15,12 +14,6 @@ function partOf(m: MediaRecord): FilePart {
     : { type: "file", media_id: m.id, mime: m.mime, name, bytes: m.bytes };
 }
 
-/** The message with these files shown under its words. */
-export function withFiles(store: Store, message: Message, files: MediaRecord[]): Message {
-  if (!files.length) return message;
-  return store.messages.update({ ...message, parts: [...message.parts, ...files.map(partOf)] });
-}
-
 /** The files and images APX keeps that an answer showed (not pictures from the web), in order, once each. */
 function filesIn(parts: Part[]): FilePart[] {
   const out: FilePart[] = [];
@@ -31,15 +24,7 @@ function filesIn(parts: Part[]): FilePart[] {
   return out;
 }
 
-/** The media a conversation already shows. */
-function shownIn(store: Store, threadId: string): Set<string> {
-  return new Set(store.messages.list(threadId, 500).flatMap((m) => filesIn(m.parts).map((p) => p.media_id)));
-}
-
-/**
- * A line naming the files an answer showed, by id, for the agent it goes back to (a delegation, a consult, a task's
- * report): it opens them with file_read and shows them to the owner with send_file; its words alone carry no file.
- */
+/** The file references an answer carries to its asker, without copying the file into the model's text. */
 export function filesNote(parts: Part[]): string {
   const files = filesIn(parts);
   if (!files.length) return "";
@@ -64,31 +49,51 @@ export function withFilesNote(
 /** Keeps files on a task and returns the task's copy of each (rpc/task-assets.ts share). */
 export type ShareOnTask = (task: Task, sources: MediaRecord[], by: string) => MediaRecord[];
 
-/**
- * The files a turn in the agent's chat for the task showed go with its answer on the task, kept as the task's
- * attachments too; a file the conversation already shows is not shown again, so a retried turn repeats none.
- */
-export function showTurnFiles(store: Store, task: Task, run: RunRecord, comment: Message, share?: ShareOnTask): void {
-  const parts = store.messages.ofRun(run.thread_id, run.id).flatMap((m) => m.parts);
-  const sources = filesIn(parts).flatMap((p) => store.media.get(p.media_id) ?? []);
+/** Replaces this turn's source references in place: no duplicate cards and no private references in a handoff. */
+export function showTurnFiles(store: Store, task: Task, run: RunRecord, delivered: Message, share?: ShareOnTask): void {
+  const messages = store.messages
+    .ofRun(run.thread_id, run.id)
+    .filter((m) => m.author.kind === "agent" && m.author.id === run.agent_id);
+  const sources = filesIn(messages.flatMap((m) => m.parts)).flatMap((p) => store.media.get(p.media_id) ?? []);
   if (!sources.length) return;
-  const shown = shownIn(store, task.thread_id);
-  let files = sources;
+  const current = new Set(messages.map((m) => m.id));
+  const earlier = [
+    ...store.messages.list(run.thread_id, 500).filter((m) => !current.has(m.id)),
+    ...store.messages.list(task.thread_id, 500).filter((m) => !current.has(m.id)),
+  ];
+  const shown = new Set(filesIn(earlier.flatMap((m) => m.parts)).map((p) => p.media_id));
+  let files: MediaRecord[];
   try {
-    if (share) files = share(task, sources, run.agent_id);
+    files = share ? share(task, sources, run.agent_id) : sources;
+    if (files.length !== sources.length) throw new Error("incomplete file snapshots");
   } catch {
+    const privateIds = new Set(sources.map((m) => m.id));
+    for (const message of messages) {
+      const parts = message.parts.filter(
+        (p) => !((p.type === "file" || p.type === "image") && p.media_id && privateIds.has(p.media_id)),
+      );
+      if (parts.length !== message.parts.length) store.messages.update({ ...message, parts });
+    }
+    const final = store.messages.get(delivered.id) ?? delivered;
     store.messages.update({
-      ...comment,
+      ...final,
       parts: [
-        ...comment.parts,
+        ...final.parts,
         { type: "text", text: "The files could not be kept on the task; their delivery is incomplete." },
       ],
     });
     return;
   }
-  withFiles(
-    store,
-    comment,
-    files.filter((f) => !shown.has(f.id)),
-  );
+  const snapshots = new Map(sources.flatMap((s, i) => (files[i] ? [[s.id, files[i]] as const] : [])));
+  for (const message of messages) {
+    if (!filesIn(message.parts).some((p) => snapshots.has(p.media_id))) continue;
+    const parts = message.parts.flatMap((p): Part[] => {
+      const snapshot = (p.type === "file" || p.type === "image") && p.media_id ? snapshots.get(p.media_id) : undefined;
+      if (!snapshot) return [p];
+      if (shown.has(snapshot.id)) return [];
+      shown.add(snapshot.id);
+      return [partOf(snapshot)];
+    });
+    store.messages.update({ ...message, parts });
+  }
 }

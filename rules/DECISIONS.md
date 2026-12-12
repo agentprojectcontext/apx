@@ -7365,3 +7365,27 @@ Rejected: keeping per-language lists (they grow with every owner's language and 
 translating the query with a model call (a round trip on every search, when the model writing it can do it for free).
 
 Docs impact: updated rules/PROMPT_SIZE.md; none in apps/docs, which do not describe how tool_search ranks.
+
+<a id="d-308"></a>
+## D-308 — 2026-12-08 — The assigned agent’s main session is where task work happens
+
+*Supersedes the comment workflow in [D-073](#d-073) and [D-202](#d-202); preserves the close report in [D-076](#d-076).*
+
+The task board used to carry a second conversation. Progress, requests to teammates and decisions could land there
+rather than in the session that actually ran the work. An editable description could also blur what the owner asked
+with requirements added by whoever transcribed it.
+
+- **Keep the source distinct**: record literal owner words with message and thread provenance where available. The
+  editable goal and summary describe the work but cannot add objectives or override the original request. Explicit
+  owner changes in the main session guide subsequent work.
+- **One responsible agent and one main session**: continue there, use `ask_owner` for questions and `delegate` for
+  focused help. Helpers return their answers to the caller without changing the original task. Reassignment, review
+  and native approval controls retain their own paths.
+- **Keep the delivery with its closing turn**: `tasks.get` exposes the main session and the close result, using the
+  final response when available and the close note otherwise. A later message in that session does not replace it.
+- **Preserve the old conversation, not its write surface**: old comments, questions and files stay readable, and
+  queued legacy owner input is delivered once. `tasks.comment` and `tasks.tidy` reject writes. The terminal's
+  `tasks say` sends an owner message to the main session, not an `@mention` consultation.
+
+Docs impact: updated `office/{tasks,chat,routines}.mdx`, `reference/cli.mdx` and `concepts/autonomy.mdx` under
+`apps/docs/src/content/docs/` in English and Spanish, plus `rules/HUMAN_MODEL.md` and `rules/SUPER_AGENT_POWERS.md`.

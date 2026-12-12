@@ -22,16 +22,16 @@ const llm = scriptedLlm(async (req, { system, said, afterTool }) => {
         : callTool("bd", "task_close", { task: taskOf(said), state: "done", note: "both halves shipped" });
     if (afterTool) return say("First half done, I'll continue.");
     await new Promise<void>((r) => (releaseDraft = r));
-    return callTool("bh", "task_comment", { task: taskOf(all), text: "First half shipped." });
+    return callTool("bh", "plan", { steps: "- [x] First half shipped\n- [ ] Ship second half" });
   }
   const task = taskOf(/Task (task_\w+)/.exec(all)?.[0] ?? all);
-  if (all.includes("Scout answered your question")) {
+  if (said.includes("<delegation_result") && said.includes("Yes, final.")) {
     if (!afterTool)
       return callTool("final", "task_close", { task, state: "done", note: "Scout confirmed the numbers" });
     return say("Done.");
   }
   if (all.includes("Ask and wait")) {
-    if (!afterTool) return callTool("ask", "task_comment", { task, text: "@scout are the numbers final?" });
+    if (!afterTool) return callTool("ask", "delegate", { agent: "scout", task: "are the numbers final?", wait_s: 0 });
     return say("Waiting for Scout's answer.");
   }
   if (all.includes("Plan the sum fix")) {
@@ -87,7 +87,7 @@ const llm = scriptedLlm(async (req, { system, said, afterTool }) => {
     if (!afterTool) return callTool("close", "task_close", { task, state: "done", note: "both halves shipped" });
     return say("Done.");
   }
-  if (!afterTool) return callTool("half", "task_comment", { task, text: "First half shipped." });
+  if (!afterTool) return callTool("half", "plan", { steps: "- [x] First half shipped\n- [ ] Ship second half" });
   return say("First half done, I'll continue.");
 });
 
@@ -262,7 +262,10 @@ test("an agent waiting for a teammate it asked on its task is not told to go on:
   // The teammate is still answering when the asker's turn ends; only then does the answer come back.
   await new Promise((r) => setImmediate(r));
   releaseScout?.();
-  await waitFor(() => turnsOn(task.id).some((r) => r.trigger === "a2a" && r.ended_at), "vera hears scout's answer");
+  await waitFor(
+    () => turnsOn(task.id).some((r) => r.input?.origin.kind === "delegation_result" && r.ended_at),
+    "vera hears scout's answer",
+  );
   const origins = turnsOn(task.id).map((r) => r.input?.origin.kind);
   assert.notEqual(origins[1], "task_continue", `no 'go on' while scout was answering; got ${origins.join(", ")}`);
 });

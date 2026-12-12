@@ -2,6 +2,7 @@ import type { Task } from "@apx/protocol";
 import type { InputRecord } from "./inputs.ts";
 import { runsOnComputer } from "./runs.ts";
 import type { Store } from "./store.ts";
+import { primaryTaskSession } from "./task-session.ts";
 import type { ThreadContext } from "./threads.ts";
 
 type WorkRef = Pick<InputRecord, "thread_id" | "agent_id" | "run_id">;
@@ -106,6 +107,23 @@ export function manualTaskWait(store: Store, task: Task, manual: boolean): boole
   const comment = manual ? prior.comment : false;
   store.threads.mergeContext(task.thread_id, { task_input_wait: { ...prior, inputs, manual, comment } });
   return manual || inputs.length > 0 || Boolean(comment);
+}
+
+/** A main-session reply acknowledges an earlier comment question without dismissing cards or manual holds. */
+export function acknowledgeTaskComment(store: Store, threadId: string): string | undefined {
+  const thread = store.threads.get(threadId);
+  const task = thread?.task_id && store.tasks.get(thread.task_id);
+  if (
+    !task ||
+    task.state !== "open" ||
+    primaryTaskSession(store, task)?.id !== threadId ||
+    !store.threads.context(task.thread_id).task_input_wait?.comment ||
+    store.threads.context(threadId).client
+  )
+    return;
+  const awaits_owner = commentTaskWait(store, task, false);
+  if (awaits_owner !== task.awaits_owner) store.tasks.change(task.id, { awaits_owner }, "owner");
+  return awaits_owner ? undefined : task.id;
 }
 
 /** A reply to a task's mention acknowledges that question, not an unrelated manual hold. */

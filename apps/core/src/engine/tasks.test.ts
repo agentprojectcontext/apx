@@ -49,7 +49,8 @@ const llm = scriptedLlm(async (req, { said, afterTool }) => {
       assignee: "vera",
       description: "Edit the tools reel from the brief.",
     });
-  if (said.includes("ask the owner")) return say("@JULIAN please confirm the launch date.");
+  if (said.includes("ask the owner"))
+    return callTool("owner", "ask_owner", { question: "Please confirm the launch date." });
   if (said.includes("hand over subtask"))
     return callTool("t4", "delegate", { agent: "vera", task: "assign a subtask to roby" });
   if (said.includes("assign a subtask to roby")) {
@@ -62,7 +63,7 @@ const llm = scriptedLlm(async (req, { said, afterTool }) => {
     });
   }
   const ping = /ping roby on (task_\w+)/.exec(said);
-  if (ping) return callTool("t3", "task_comment", { task: ping[1], text: "@roby what do you think?" });
+  if (ping) return callTool("t3", "delegate", { agent: "superagent", task: "What do you think?" });
   if (system.startsWith("You are Vera")) return say("Done my part, @roby your turn.");
   if (system.startsWith("You are Roby")) return say("Thanks, back to you @vera.");
   return say("ok");
@@ -133,60 +134,54 @@ test("a task keeps its history: created, moved, assigned, done, reopened", async
   );
 });
 
-test("an @mention of a teammate is a consult shown as a card on the task; the consulted agent asks no one else", async () => {
+test("a retired task comment mentioning a teammate rejects without a consult or mutation of legacy words", async () => {
   const t = await env.client.call("tasks.create", { title: "Plan the launch", project });
-  const r = await env.client.call("tasks.comment", { task: t.id, text: "@vera can you start this?" });
-  assert.equal(r.runs.length, 1);
-  const { sessions, runs } = await settleTask(t.id);
-  // Owner → Vera, and there it stops: her answer mentions Roby, but a consult answers and asks nobody (D-074).
-  assert.deepEqual(sessions, []);
-  assert.equal(runs.length, 1);
-  const consults = env.core.store.threads.children(t.thread_id).map((id) => env.core.store.threads.get(id));
-  assert.deepEqual(
-    consults.map((c) => [c?.kind, c?.agent_ids[0]]),
-    [["a2a", "vera"]],
+  const root = env.core.store.messages.add({
+    thread_id: t.thread_id,
+    author: { kind: "user" },
+    parts: [{ type: "text", text: "Legacy request for a launch plan" }],
+  });
+  await assert.rejects(
+    env.client.call("tasks.comment", { task: t.id, text: "@vera can you start this?" }),
+    /read-only/,
   );
-  const conversation = await env.client.call("threads.get", { thread: t.thread_id });
-  assert.equal(conversation.runs.length, 0);
-  assert.deepEqual(
-    conversation.thread.agent_ids,
-    ["superagent", "vera"],
-    "whoever spoke is listed on the conversation",
-  );
-  // The task shows the owner's comment and the consult's card with its answer: nothing copied twice.
-  assert.deepEqual(await commentsOf(t.thread_id), ["user", "vera"]);
-  const cards = conversation.messages.flatMap((m) => m.parts.filter((p) => p.type === "subthread"));
-  assert.deepEqual(
-    cards.map((c) => c.type === "subthread" && [c.state, c.summary]),
-    [["completed", "Done my part, @roby your turn."]],
-  );
-  // The task lists its consults and adds up what every turn on it took.
+  assert.deepEqual(env.core.store.messages.list(t.thread_id), [root]);
   const detail = await env.client.call("tasks.get", { task: t.id });
-  assert.equal(detail.consults.length, 1);
-  assert.equal(
-    detail.usage.reduce((n, u) => n + u.runs, 0),
-    1,
-    `every consult's turn counts: ${JSON.stringify(detail.usage)}`,
+  assert.deepEqual(
+    detail.comments.map((m) => m.id),
+    [root.id],
   );
-  const input = llm.calls.find((c) => String(c.messages.at(-1)?.content).includes("@vera can you start this?"));
-  assert.match(
-    String(input?.messages.at(-1)?.content),
-    /Asked on task task_\w+, assigned to nobody\.[^\n]*\]\nPlan the launch$/,
+  assert.deepEqual(detail.sessions, []);
+  assert.deepEqual(detail.consults, []);
+  assert.deepEqual(detail.usage, []);
+  assert.deepEqual(env.core.store.threads.children(t.thread_id), []);
+  assert.deepEqual(env.core.store.runs.list(t.thread_id), []);
+  assert.deepEqual(
+    detail.events.map((e) => e.op),
+    ["create"],
   );
+  assert.equal(detail.task.assignee, undefined);
 });
 
-test("a bare @mention after the owner's question asks that question, not just the name", async () => {
+test("a bare mention cannot revive a legacy question as a new comment consultation", async () => {
   const t = await env.client.call("tasks.create", { title: "Check the release notes", project });
-  const quiet = await env.client.call("tasks.comment", { task: t.id, text: "Did the smoke tests pass?" });
-  assert.equal(quiet.runs.length, 0, "a comment with no @mention asks nobody");
-  const r = await env.client.call("tasks.comment", { task: t.id, text: "@vera" });
-  assert.equal(r.runs.length, 1);
-  await settleTask(t.id);
-  const input = llm.calls.find((c) => String(c.messages.at(-1)?.content).includes("Did the smoke tests pass?"));
-  assert.match(String(input?.messages.at(-1)?.content), /\nDid the smoke tests pass\?\n\n@vera\n/);
+  const question = env.core.store.messages.add({
+    thread_id: t.thread_id,
+    author: { kind: "user" },
+    parts: [{ type: "text", text: "Did the smoke tests pass?" }],
+  });
+  await assert.rejects(env.client.call("tasks.comment", { task: t.id, text: "@vera" }), /read-only/);
+  const detail = await env.client.call("tasks.get", { task: t.id });
+  assert.deepEqual(detail.comments, [question]);
+  assert.deepEqual(detail.sessions, []);
+  assert.deepEqual(detail.consults, []);
+  assert.deepEqual(
+    detail.events.map((e) => e.op),
+    ["create"],
+  );
 });
 
-test("an @mention of the task's own agent asks it in its chat for the task, and its answer is a comment", async () => {
+test("words naming the task's agent forwarded from the legacy root continue in its working session", async () => {
   const t = await env.client.call("tasks.create", {
     title: "Pick the colors",
     description: "Choose the light and dark palettes.",
@@ -196,7 +191,7 @@ test("an @mention of the task's own agent asks it in its chat for the task, and 
   await settleTask(t.id);
   const before = (await env.client.call("threads.get", { thread: (await settleTask(t.id)).sessions[0]?.id ?? "" })).runs
     .length;
-  await env.client.call("tasks.comment", { task: t.id, text: "@vera also the dark mode" });
+  await env.client.call("threads.send", { thread: t.thread_id, text: "@vera also the dark mode" });
   const { sessions } = await settleTask(t.id);
   // Vera works in her one chat; Roby, whom her answers mention, is not asked: an agent asks with delegate.
   assert.deepEqual(
@@ -247,19 +242,9 @@ test("the owner writing in a task's conversation reaches its agent's working tur
   const chat = await env.client.call("threads.get", { thread: work });
   assert.ok(texts(chat.messages).includes("@roby check the bridge's tests too, and use the staging config"));
   assert.ok(texts(chat.messages).some((x) => x.startsWith("Steered: @roby check the bridge")));
-  // The words stay on the task as the owner's comment, and the @mention of a teammate is still a consult.
   const conversation = await env.client.call("threads.get", { thread: t.thread_id });
-  assert.ok(
-    conversation.messages.some(
-      (m) =>
-        m.author.kind === "user" &&
-        texts([m]).includes("@roby check the bridge's tests too, and use the staging config"),
-    ),
-  );
-  assert.deepEqual(
-    env.core.store.threads.children(t.thread_id).map((id) => env.core.store.threads.get(id)?.agent_ids[0]),
-    ["superagent"],
-  );
+  assert.deepEqual(conversation.messages, [], "legacy roots never gain a second copy of the owner's words");
+  assert.deepEqual(env.core.store.threads.children(t.thread_id), [], "mentions never start consultations");
 });
 
 /** Vera's runs in a task's work chat, oldest first. */
@@ -362,53 +347,32 @@ test("files the owner attaches on a task reach the work chat's turn", async () =
   );
 });
 
-test("an agent's @mention in a task comment asks that agent, and the answer comes back to the chat it asked from", async () => {
+test("delegated advice returns to the asking session without another owner or comments on an unrelated task", async () => {
   const store = env.core.store;
   const t = await env.client.call("tasks.create", { title: "Name the release", project });
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "vera", project_id: project });
   await env.client.call("threads.send", { thread: chat.id, text: `ping roby on ${t.id}` });
   await env.settle(chat.id);
-  const consult = store.threads.get(store.threads.children(t.thread_id)[0] ?? "");
-  assert.equal(consult?.agent_ids[0], "superagent");
-  assert.deepEqual(store.threads.context(consult?.id ?? "").consult?.asker, { agent: "vera", thread: chat.id });
-  await env.settle(consult?.id ?? "");
-  await env.settle(chat.id);
-  const fromRoby = store.messages
-    .list(chat.id, 50)
-    .filter((m) => m.author.kind === "agent" && m.author.id === "superagent");
-  // Vera's chat shows the consult where she asked (its card), then the answer handed to her.
-  const [card, back] = fromRoby;
-  assert.equal(fromRoby.length, 2);
-  assert.deepEqual(
-    card?.parts.map((p) => p.type === "subthread" && p.thread_id),
-    [consult?.id],
-  );
-  assert.match(JSON.stringify(back?.parts), /Roby (answered|could not answer) your question/);
-  const reply = back?.parts.find((p) => p.type === "text");
-  const child = store.runs.list(consult?.id ?? "")[0];
-  assert.deepEqual(reply?.response, {
-    thread_id: consult?.id,
-    run_id: child?.id,
-    task_id: t.id,
-    title: t.title,
-    state: child?.state,
-    ...(child?.end_reason ? { end_reason: child.end_reason } : {}),
-    ...(consult?.project_id ? { project_id: consult.project_id } : {}),
-  });
+  const child = store.threads.children(chat.id)[0];
+  assert.ok(child);
+  const consult = store.threads.get(child);
+  assert.equal(consult?.kind, "a2a");
+  assert.deepEqual(consult?.agent_ids, ["superagent", "vera"]);
+  await env.settle(child);
+  const loaded = await env.client.call("threads.get", { thread: chat.id });
+  const cards = loaded.messages.flatMap((m) => m.parts).filter((p) => p.type === "subthread");
+  assert.ok(cards.length);
+  assert.ok(cards.every((p) => p.thread_id === child && p.state === "completed"));
+  assert.match(JSON.stringify(cards), /Thanks, back to you @vera/);
+  const result = llm.calls.flatMap((c) => c.messages).find((m) => m.role === "tool" && m.tool_call_id === "t3");
+  assert.match(String(result?.content), /Thanks, back to you @vera/);
   assert.equal(store.threads.get(chat.id)?.kind, "loose");
   assert.deepEqual(store.threads.get(chat.id)?.agent_ids, ["vera"]);
-  const loaded = await env.client.call("threads.get", { thread: chat.id });
-  assert.deepEqual(loaded.messages.find((m) => m.id === back?.id)?.parts, back?.parts);
-  assert.ok(
-    llm.calls.some((c) =>
-      c.messages.some((m) => m.role === "user" && String(m.content).includes("Roby answered your question")),
-    ),
-  );
-  assert.deepEqual(
-    await env.client.call("tasks.get", { task: t.id }).then((d) => d.sessions),
-    [],
-    "no chat of Vera's opens on a task that is not hers",
-  );
+  const detail = await env.client.call("tasks.get", { task: t.id });
+  assert.deepEqual(detail.sessions, []);
+  assert.deepEqual(detail.comments, []);
+  assert.deepEqual(detail.consults, []);
+  assert.equal(detail.task.assignee, undefined);
 });
 
 test("a task an agent makes while working a task is its subtask, listed on it", async () => {
@@ -459,14 +423,20 @@ test("the owner's agent answering a teammate opens the task it was asked for and
   await env.client.call("tasks.close", { task: opened.id, state: "dropped" });
 });
 
-test("an agent the owner consults on a task can create and start the tasks the owner asks for", async () => {
-  const t = await env.client.call("tasks.create", { title: "Plan the reel series", project });
-  await env.client.call("tasks.comment", { task: t.id, text: "@roby open the reel tasks and start them" });
+test("the responsible agent can create and start subtasks from a request in its working session", async () => {
+  const t = await env.client.call("tasks.create", {
+    title: "Plan the reel series",
+    description: "Plan the requested reels.",
+    project,
+    assignee: "vera",
+  });
+  await settleTask(t.id);
+  await env.client.call("threads.send", { thread: t.thread_id, text: "@roby open the reel tasks and start them" });
   await settleTask(t.id);
   const { subtasks } = await env.client.call("tasks.get", { task: t.id });
   assert.deepEqual(
     subtasks.map((s) => [s.title, s.assignee, s.created_by]),
-    [["Cut the tools reel", "vera", "superagent"]],
+    [["Cut the tools reel", "vera", "vera"]],
   );
   const reel = subtasks[0];
   assert.ok(reel);
@@ -614,7 +584,8 @@ test("what an agent wrote in a task reaches other turns as the team's words, not
     (x) => x.title === "Draft the launch post",
   );
   if (!made) throw new Error("no task");
-  await env.client.call("tasks.comment", { task: made.id, text: "@vera please look" });
+  await env.client.call("tasks.update", { task: made.id, assignee: "vera" });
+  await env.client.call("threads.send", { thread: made.thread_id, text: "@vera please look" });
   await settleTask(made.id);
   const input = llm.calls.find((c) => String(c.messages.at(-1)?.content).includes("@vera please look"));
   assert.match(
@@ -635,8 +606,11 @@ test("an agent of one project is not assigned another project's task", async () 
     [milton.id],
   );
   const task = await env.client.call("tasks.create", { title: "Local discussion", project });
-  const comment = await env.client.call("tasks.comment", { task: task.id, text: `@${milton.id} please look` });
-  assert.equal(comment.runs.length, 0);
+  await assert.rejects(
+    env.client.call("tasks.comment", { task: task.id, text: `@${milton.id} please look` }),
+    /read-only/,
+  );
+  assert.deepEqual(env.core.store.threads.children(task.thread_id), []);
   await assert.rejects(
     env.client.call("tasks.create", { title: "Elsewhere", project, assignee: milton.id }),
     (e: unknown) => e instanceof ApxError && /another project/.test(e.message),
@@ -661,36 +635,49 @@ test("long exact ids are mentioned whole and emails never summon an agent", () =
   assert.deepEqual(mentioned(env.core.store, "José@roby example@vera", project), []);
 });
 
-test("an agent mentions the owner by name: one notice per request, no extra turn; replying clears it", async () => {
-  await env.client.call("owner.set", { name: "Julián Ríos" });
-  const task = await env.client.call("tasks.create", { title: "Confirm the launch date", project });
-  await env.client.call("tasks.comment", { task: task.id, text: "@vera ask the owner" });
-  const result = await settleTask(task.id);
-  assert.equal(result.runs.length, 1);
-  assert.equal((await env.client.call("tasks.get", { task: task.id })).task.awaits_owner, true);
-  const notices = (await env.client.call("notifications.list", {})).notifications.filter((n) => n.ref === task.id);
-  assert.equal(notices.length, 1);
-  assert.match(notices[0]?.body ?? "", /@JULIAN please confirm/);
-  await env.client.call("tasks.comment", { task: task.id, text: "@vera ask the owner again" });
+test("a native question creates one notice, no extra working turn, and answering clears the task wait", async () => {
+  const task = await env.client.call("tasks.create", {
+    title: "Confirm the launch date",
+    description: "Check the proposed launch date.",
+    project,
+    assignee: "vera",
+  });
   await settleTask(task.id);
-  assert.equal(
-    (await env.client.call("notifications.list", {})).notifications.filter((n) => n.ref === task.id && !n.read_at)
-      .length,
-    1,
-  );
-  await env.client.call("tasks.comment", { task: task.id, text: "Confirmed for Friday" });
+  const sent = await env.client.call("threads.send", { thread: task.thread_id, text: "@vera ask the owner" });
+  const session = env.core.store.threads.byTask(task.id)[0];
+  assert.ok(session);
+  await waitFor(() => env.core.store.inputs.pending(session.id).length === 1, "owner input");
+  const input = env.core.store.inputs.pending(session.id)[0];
+  assert.ok(input);
+  assert.equal((await env.client.call("tasks.get", { task: task.id })).task.awaits_owner, true);
+  const notices = (await env.client.call("notifications.list", {})).notifications.filter((n) => n.ref === input.id);
+  assert.equal(notices.length, 1);
+  assert.match(notices[0]?.body ?? "", /confirm the launch date/);
+  assert.equal(env.core.store.runs.list(session.id).filter((r) => r.id === sent.run?.id).length, 1);
+  await env.client.call("runs.respond", { input: input.id, text: "Confirmed for Friday" });
+  await settleTask(task.id);
   assert.equal((await env.client.call("tasks.get", { task: task.id })).task.awaits_owner, false);
   assert.ok(
     (await env.client.call("notifications.list", {})).notifications
-      .filter((n) => n.ref === task.id)
+      .filter((n) => n.ref === input.id)
       .every((n) => n.read_at),
   );
+  assert.deepEqual(env.core.store.messages.list(task.thread_id), []);
 });
 
 test("deleting a task takes its history and conversation; subtasks and the agents' chats about it stay", async () => {
-  const t = await env.client.call("tasks.create", { title: "Retire the old landing", project });
+  const t = await env.client.call("tasks.create", {
+    title: "Retire the old landing",
+    description: "Review the legacy landing.",
+    project,
+    assignee: "vera",
+  });
   const sub = await env.client.call("tasks.create", { title: "Redirect the old links", project, parent: t.id });
-  await env.client.call("tasks.comment", { task: t.id, text: "@vera take a look" });
+  env.core.store.messages.add({
+    thread_id: t.thread_id,
+    author: { kind: "user" },
+    parts: [{ type: "text", text: "Legacy history" }],
+  });
   const { sessions } = await settleTask(t.id);
   const seen: string[] = [];
   const off = env.core.bus.on((e) => {

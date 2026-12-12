@@ -257,8 +257,8 @@ test("live agents reuse readable media but cannot export contact, client or a mo
         );
         assert.match(
           comment.ok ? "" : comment.error.message,
-          /media unavailable/,
-          "a comment does not export it either",
+          /comments are read-only/,
+          "retired comments cannot export media either",
         );
       }
     }

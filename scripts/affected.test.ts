@@ -15,9 +15,10 @@ import {
   reach,
   resolveBase,
   reverseGraph,
+  testSuites,
   type Workspace,
 } from "./affected.ts";
-import type { Suite } from "./test-shard.ts";
+import { suites as allSuites, parseTestScript, type Suite } from "./test-shard.ts";
 import { plans } from "./verify.ts";
 
 const repo: Record<string, string> = {
@@ -54,6 +55,19 @@ const packages: Workspace[] = [
 ];
 const graph = () => reverseGraph(Object.keys(repo), packages, (f) => repo[f] ?? "");
 const change = (over: Partial<Change>): Change => ({ global: [], code: [], packageData: [], quiet: [], ...over });
+
+test("script builds keep one file per lane in both full and affected runs", async () => {
+  await using dir = tempDir("apx-script-lanes-");
+  for (const folder of ["apps", "packages", "scripts"]) fs.mkdirSync(path.join(dir.path, folder));
+  for (const file of ["a.test.ts", "b.test.ts"]) fs.writeFileSync(path.join(dir.path, "scripts", file), "");
+  const whole = allSuites(dir.path).at(-1);
+  assert.ok(whole && "whole" in whole);
+  assert.deepEqual(parseTestScript(whole.whole)?.flags, ["--test-concurrency=1"]);
+  const selected = testSuites(dir.path).at(-1);
+  assert.ok(selected && !("whole" in selected));
+  assert.deepEqual(selected.flags, ["--test-concurrency=1"]);
+  assert.deepEqual(selected.files, ["scripts/a.test.ts", "scripts/b.test.ts"]);
+});
 
 test("a change reaches what imports it, through packages, extensionless and dynamic imports", () => {
   const g = graph();

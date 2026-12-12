@@ -20,7 +20,13 @@ test("teammates asked from a task's working chat nest under its row, and their l
     const lorena = await agent("lorena", "Lorena");
     const fausto = await agent("fausto", "Fausto");
     const home = store.threads.create({ kind: "task", title: "Chat continuations", agent_ids: [pia.id] });
-    const task = store.tasks.create({ title: "Chat continuations", status: "doing", thread_id: home.id, by: "owner" });
+    const task = store.tasks.create({
+      title: "Chat continuations",
+      status: "doing",
+      assignee: pia.id,
+      thread_id: home.id,
+      by: "owner",
+    });
     const work = store.threads.create({
       kind: "loose",
       title: "Chat continuations",
@@ -54,6 +60,12 @@ test("teammates asked from a task's working chat nest under its row, and their l
         },
       ],
     });
+
+    const detail = await env.client.call("tasks.get", { task: task.id });
+    expect(detail.primary_session?.id).toBe(work.id);
+    expect(detail.sessions.map((session) => session.id)).toEqual([work.id]);
+    expect(detail.consults.map((consult) => consult.agent_ids[0]).sort()).toEqual([fausto.id, lorena.id].sort());
+    expect(detail.comments).toEqual([]);
 
     await page.goto(`${env.core.url}/#thread=${work.id}`);
     const notice = page.locator(".noticeline").filter({ hasText: "Fausto" });

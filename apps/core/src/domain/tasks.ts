@@ -21,10 +21,6 @@ import { worksIn } from "./projects.ts";
 import { newId, now, opt, qb, type Sql } from "./sql.ts";
 import type { Store } from "./store.ts";
 
-/** How many of the owner's messages a task keeps, and how long each may be: the newest stay. */
-const ASKED_KEPT = 12;
-const ASKED_CHARS = 4000;
-
 const askedOf = (json: string | null): TaskAsked[] => {
   if (!json) return [];
   try {
@@ -57,11 +53,7 @@ const placeJson = (place: ErrandPlace | null | undefined) => {
   return r?.success ? JSON.stringify(r.data) : null;
 };
 
-const keptAsked = (words: TaskAsked[]) =>
-  words
-    .map((w) => ({ ...w, text: w.text.slice(0, ASKED_CHARS) }))
-    .sort((a, b) => a.at.localeCompare(b.at))
-    .slice(-ASKED_KEPT);
+const keptAsked = (words: TaskAsked[]) => [...words].sort((a, b) => a.at.localeCompare(b.at));
 
 export const DEFAULT_COLUMNS: TaskColumn[] = [
   { id: "backlog", label: "Backlog" },
@@ -531,7 +523,13 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
       c: TaskChange,
       by: string,
       note?: string,
-      from?: { thread: string; run: string; review?: TaskReviewHandoff },
+      from?: {
+        thread: string;
+        run: string;
+        review?: TaskReviewHandoff;
+        call?: string;
+        contact_update?: { summary: string; when?: string; details?: string };
+      },
     ): Task | undefined {
       const cur = repo.get(id);
       if (!cur) return undefined;
@@ -584,6 +582,7 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
         ...(note ? { note } : {}),
         ...(from ? { from_thread: from.thread, from_run: from.run } : {}),
         ...(from?.review ? { review_handoff: from.review } : {}),
+        ...(from?.contact_update ? { contact_update: from.contact_update, from_call: from.call } : {}),
       });
       const task = repo.get(id) as Task;
       emit(task);

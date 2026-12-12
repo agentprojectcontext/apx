@@ -97,6 +97,32 @@ test("task board merges open and recent closed lists, and task events update and
   assert.equal(tasks.tasksLoaded(), true);
 });
 
+test("a delayed mutation reply cannot replace a newer task status received live", async (t) => {
+  const older = { ...task("delayed_reopen"), status: "doing", updated_at: "2026-01-01T00:00:01Z" };
+  let reply: ((value: Task) => void) | undefined;
+  const requested = Promise.withResolvers<void>();
+  mockRpc(t, {
+    "tasks.close": () =>
+      new Promise<Task>((resolve) => {
+        reply = resolve;
+        requested.resolve();
+      }),
+  });
+  tasks.taskChanged(older);
+  const reopening = tasks.closeTask(older.id, "open");
+  await requested.promise;
+  assert.ok(reply);
+  const newer = { ...older, status: "todo", awaits_owner: true, updated_at: "2026-01-01T00:00:02Z" };
+  tasks.taskChanged(newer);
+  reply(older);
+  await reopening;
+  assert.deepEqual(boardSnapshot().tasks[older.id], newer);
+  const released = { ...newer, status: "doing", awaits_owner: false, updated_at: "2026-01-01T00:00:03Z" };
+  tasks.taskChanged(released);
+  assert.deepEqual(boardSnapshot().tasks[older.id], released);
+  tasks.taskDeleted(older.id);
+});
+
 test("task mutations send exact fields, update cached state, and report failed destructive operations", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   let response = task("task_1");
@@ -147,13 +173,20 @@ test("one-time task lookup resolves events and detail reads normalize optional c
             sessions: [],
             comments: [{ id: "msg_1" }],
             comments_truncated: true,
+            contact_updates: [{ at, summary: "Revised delivery", details: "Tuesday" }],
           },
   });
   tasks.ensureTask("old");
   tasks.ensureTask("old");
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(calls.length, 1);
-  assert.deepEqual(await taskDetail("old"), { attachments: [], consults: [], subtasks: [], usage: [] });
+  assert.deepEqual(await taskDetail("old"), {
+    attachments: [],
+    consults: [],
+    subtasks: [],
+    usage: [],
+    contact_updates: [],
+  });
   assert.deepEqual(await taskDetail("with-detail"), {
     events: [{ id: "ev_1" }],
     sessions: [],
@@ -161,6 +194,7 @@ test("one-time task lookup resolves events and detail reads normalize optional c
     consults: [],
     subtasks: [],
     usage: [],
+    contact_updates: [{ at, summary: "Revised delivery", details: "Tuesday" }],
   });
 });
 
@@ -168,6 +202,8 @@ test("failed task detail and missing lookups degrade without throwing", async (t
   mockRpc(t, { "tasks.get": new Error("offline") });
   tasks.ensureTask("missing");
   assert.deepEqual(await taskDetail("missing"), {
+    load_error: true,
+    contact_updates: [],
     events: [],
     sessions: [],
     attachments: [],

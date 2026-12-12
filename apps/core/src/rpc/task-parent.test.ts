@@ -26,7 +26,11 @@ test("existing tasks regroup and detach over HTTP/WS without losing history or s
     const session = env.core.store.threads.byTask(child.id)[0];
     assert.ok(session);
     await env.settle(session.id);
-    await env.client.call("tasks.comment", { task: child.id, text: "Keep this evidence." });
+    env.core.store.messages.add({
+      thread_id: child.thread_id,
+      author: { kind: "user" },
+      parts: [{ type: "text", text: "Keep this evidence." }],
+    });
     const before = await env.client.call("tasks.get", { task: child.id });
     const runs = env.core.store.runs.list(session.id).map((r) => r.id);
     const linked = await env.client.call("tasks.update", { task: child.id, parent: parent.id });

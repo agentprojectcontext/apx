@@ -113,6 +113,19 @@ export const officeMethods = {
         comments: z.array(Message).default([]),
         comments_truncated: z.boolean().default(false),
         sessions: z.array(Thread),
+        primary_session: Thread.optional(),
+        /** Explicit updates passed on by the contact, never owner instructions or task comments. */
+        contact_updates: z
+          .array(
+            z.object({
+              at: z.string(),
+              summary: z.string(),
+              when: z.string().optional(),
+              details: z.string().optional(),
+            }),
+          )
+          .default([]),
+        result: z.object({ text: z.string(), thread_id: Id.optional(), message_id: Id.optional() }).optional(),
         consults: z.array(Thread).default([]),
         subtasks: z.array(Task).default([]),
         usage: z
@@ -135,6 +148,8 @@ export const officeMethods = {
           title: z.string().trim().min(1).max(200),
           description: z.string().max(10000).optional(),
           goal: z.string().trim().max(500).optional(),
+          /** An owner's chat message to keep verbatim; agents use their verified turn origin. */
+          source_message: Id.optional(),
           attachments: z.array(Id).max(20).optional(),
           project: Id.optional(),
           assignee: Id.optional(),
@@ -190,6 +205,7 @@ export const officeMethods = {
           /** false accepts a proposal (the owner only): its work starts as if it had just been given. */
           proposed: z.literal(false).optional(),
           awaits_owner: z.boolean().optional(),
+          why: z.string().trim().max(1500).optional(),
           person: z.string().max(80).nullable().optional(),
           owed_by: z.enum(["owner", "person"]).optional(),
         })
@@ -246,10 +262,7 @@ export const officeMethods = {
     effect: true,
     access: "human",
   }),
-  /**
-   * A comment in the task's conversation; an @mentioned agent answers there. `attachments`: media shown with it, kept
-   * on the task too (a file the task already has is shown again, not copied twice).
-   */
+  /** @deprecated Task history is read-only. Send to the main session returned by tasks.get; this method rejects writes. */
   "tasks.comment": deferMethod({
     params: () =>
       z
@@ -266,10 +279,7 @@ export const officeMethods = {
       }),
     effect: true,
   }),
-  /**
-   * Takes the named agents' comments out of a task's conversation; the owner's words and cards stay. A summary is
-   * left in their place when given. `kept`: the named ones that were not removed.
-   */
+  /** @deprecated Task history is preserved read-only; this method rejects removal or replacement. */
   "tasks.tidy": deferMethod({
     params: () =>
       z

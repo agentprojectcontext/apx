@@ -364,21 +364,15 @@ test("saving, toggling, running and listing routine runs preserve commands and s
   await hook.unmount();
 });
 
-test("creating, updating, commenting and deleting a task update local state only after successful calls", async () => {
+test("creating, updating and deleting a task update local state only after successful calls", async () => {
   net.responses["tasks.create"] = task;
   net.responses["tasks.update"] = { ...task, title: "Updated" };
-  net.responses["tasks.comment"] = { ok: true };
   net.responses["tasks.delete"] = { removed: true };
   const hook = await mount();
   await act(() => hook.result.current.createTask({ title: "Review", project: "p_one" }));
   expect(hook.result.current.data.tasks).toEqual([task]);
   await act(() => hook.result.current.updateTask(task.id, { title: "Updated" }));
   expect(hook.result.current.data.tasks).toEqual([{ ...task, title: "Updated" }]);
-  await hook.result.current.commentTask(task.id, "@april Please review");
-  expect(net.calls.at(-1)).toEqual({
-    method: "tasks.comment",
-    params: { task: task.id, text: "@april Please review" },
-  });
   net.responses["tasks.delete"] = new Error("Delete refused");
   await act(async () => {
     await expect(hook.result.current.deleteTask(task.id)).rejects.toThrow("Delete refused");
@@ -394,7 +388,15 @@ test("task detail combines comments and teammate sessions in order and survives 
   const session = { ...thread, id: "thr_session", updated_at: "2026-10-18T12:00:00Z" };
   const consult = { ...thread, id: "thr_consult", updated_at: "2026-10-18T11:00:00Z" };
   const usage = [{ model: "provider/model", runs: 1, input: 12, output: 4 }];
-  net.responses["tasks.get"] = { task, events: [{ id: "event_1" }], sessions: [session], consults: [consult], usage };
+  net.responses["tasks.get"] = {
+    task,
+    events: [{ id: "event_1" }],
+    sessions: [session],
+    consults: [consult],
+    usage,
+    primary_session: session,
+    result: { text: "Completed", thread_id: session.id, message_id: "msg_result" },
+  };
   net.responses["threads.get"] = {
     messages: [
       {
@@ -411,6 +413,9 @@ test("task detail combines comments and teammate sessions in order and survives 
       events: [{ id: "event_1" }],
       comments: [{ id: "msg_comment", by: "owner", text: "Please review", at: "2026-10-18T10:00:00Z" }],
       sessions: [consult, session],
+      primary_session: session,
+      contact_updates: [],
+      result: { text: "Completed", thread_id: session.id, message_id: "msg_result" },
       usage,
     });
   });
@@ -419,6 +424,38 @@ test("task detail combines comments and teammate sessions in order and survives 
   await act(async () => {
     expect((await hook.result.current.taskDetail(task.id)).comments).toEqual([]);
   });
+  await hook.unmount();
+});
+
+test("task detail retains exact contact updates even when its conversation is unavailable", async () => {
+  const updates = [
+    {
+      at: "2026-10-18T10:00:00Z",
+      summary: "Revised quote",
+      when: "Tuesday afternoon",
+      details: "Include delivery. @owner",
+    },
+    { at: "2026-10-18T11:00:00Z", summary: "Confirmed" },
+  ];
+  net.responses["tasks.get"] = { task, events: [], sessions: [], contact_updates: updates };
+  net.responses["threads.get"] = { messages: [] };
+  const hook = await mount();
+  await act(async () => {
+    expect((await hook.result.current.taskDetail(task.id)).contact_updates).toEqual(updates);
+  });
+  net.responses["threads.get"] = new Error("Conversation unavailable");
+  await act(async () => {
+    expect(await hook.result.current.taskDetail(task.id)).toEqual({
+      events: [],
+      sessions: [],
+      comments: [],
+      contact_updates: updates,
+      usage: [],
+      primary_session: undefined,
+      result: undefined,
+    });
+  });
+  expect(net.calls.filter((call) => call.method === "threads.send")).toEqual([]);
   await hook.unmount();
 });
 
