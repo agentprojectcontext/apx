@@ -171,6 +171,20 @@ Groq accepts at most three images per request for this model. If the prepared ca
 APX tries the next model in the chain without silently removing an image; with no suitable fallback it
 asks for fewer images or another model. The Groq-specific cap is not inferred for other providers.
 
+Cerebras's exact `cerebras/inkling-2-small` ref (including an effort suffix) reads images and uses a
+65,536-token Free Trial context fallback. Its [model card](https://inference-docs.cerebras.ai/models/inkling-2-small.md)
+documents a limited preview with 64K Free Trial and 256K Developer windows, text/image input and text output
+through Chat Completions with tools. Listing does not establish account tier or preview entitlement; reported
+`usage.window` still takes precedence in native usage/accounting, not as an entitlement for later preflight calls.
+Neighboring IDs, aliases and other providers are not inferred to have this metadata. Image limits vary by tier
+and dedicated endpoint; this fallback adds no universal image cap and leaves existing image preparation unchanged.
+The existing OpenAI-compatible adapter carries user images and replays assistant reasoning/tool calls, but does
+not send configurable reasoning effort. An effort suffix is recognized for metadata, not proof that its effort
+was applied. Tool-result images and account-specific output budgets are not added by this metadata correction.
+Neither fixture verification nor catalog listing establishes live inference compatibility or account access.
+No launch notice, model selection, credentials or funds change. Public model guides are unchanged: this is
+maintenance of the internal capability fallback, not a new setup or selection workflow.
+
 The documented Claude Opus 4.6/4.7/4.8 and Sonnet 4.6 windows are 1,000,000 tokens; older Claude 4 variants keep
 200,000. These fallbacks describe capabilities, not which models an account can access. Sources:
 [OpenAI GPT-5.6 Sol](https://developers.openai.com/api/docs/models/gpt-5.6-sol) and
