@@ -71,9 +71,18 @@ test("on a phone the chat header's subtitle stops before its tools", async ({ pa
   const header = page.locator(".chat__header");
   const subtitle = header.locator(".chat__crumb .chat__agentbtn");
   await expect(subtitle).toBeVisible();
-  const right = (await subtitle.boundingBox()) ?? { x: 0, width: 0 };
-  const tools = (await header.locator(".chat__tools").boundingBox()) ?? { x: 0 };
-  expect(right.x + right.width).toBeLessThanOrEqual(tools.x);
-  // Cut short, not overflowing: what does not fit ends in an ellipsis.
+  // The lazy call button takes space from the subtitle when it appears. Measure the settled layout together.
+  await expect(header.getByRole("button", { name: /^Llamar a / })).toBeVisible();
+  const { subtitleRight, toolsLeft, isTruncated } = await subtitle.evaluate((label) => {
+    const tools = label.closest(".chat__header")?.querySelector(".chat__tools");
+    if (!tools) throw new Error("The chat header must have tools");
+    return {
+      subtitleRight: label.getBoundingClientRect().right,
+      toolsLeft: tools.getBoundingClientRect().left,
+      isTruncated: label.scrollWidth > label.clientWidth,
+    };
+  });
+  expect(subtitleRight).toBeLessThanOrEqual(toolsLeft);
+  expect(isTruncated).toBe(true);
   await expect(subtitle).toHaveCSS("text-overflow", "ellipsis");
 });
