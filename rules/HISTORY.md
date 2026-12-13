@@ -354,6 +354,16 @@ Agent SDK then made Claude send `options: "red, blue"`, our own check refused it
 option buttons. The shape now comes from `z.fromJSONSchema` of the same schema the tool defines.
 Where: `apps/core/src/harness/claude.ts`.
 
+<a id="claude-did-not-start"></a>
+### "Claude Code native binary … failed to launch" was a removed folder
+On 2026-11-25 seven Claude Code turns of one session failed with the Agent SDK's "native binary … exists but failed to
+launch … does not match this system's libc". The binary was fine: the session's folder was a git worktree removed
+after its branch merged, and spawning a process in a missing folder fails with ENOENT, which the SDK reports as a bad
+binary whenever the file exists. The harness has checked the folder before each turn since then; `startFailure` now
+turns any such SDK message into what the owner can do: the folder one when the folder is gone (it can vanish during the
+turn), else run `claude` in a terminal (an update, a sign-in, or a script whose interpreter is not on the core's PATH).
+Where: `apps/core/src/harness/claude.ts`.
+
 <a id="codex-linked-worktree"></a>
 ### Codex gets a linked worktree's git metadata, not the shared `.git` root
 Codex's `workspace-write` sandbox keeps `.git` read-only, and a linked worktree keeps its index, HEAD and FETCH_HEAD

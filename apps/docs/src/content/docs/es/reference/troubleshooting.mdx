@@ -344,6 +344,17 @@ apx models config     # el predeterminado, la cadena del router y sus reglas
 
 Más en [Modelos](/es/concepts/models/).
 
+## Sesiones de Claude Code o Codex
+
+- **"Claude Code did not start on this computer"**: corré `claude` en una terminal. Si se actualiza, te pide iniciar
+  sesión o falla ahí también, resolvelo y mandá tu mensaje de nuevo. Si ahí anda, reiniciá APX para que lo vuelva a
+  encontrar.
+- **"This session's working folder is not available"**: la carpeta de la sesión se movió o se borró (por ejemplo, un
+  worktree de git que se quitó después del merge). Elegí una carpeta que exista en su proyecto.
+- **La sesión gasta crédito de API en vez de tu plan**: APX deja `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` y similares
+  fuera de Claude Code y Codex, así usan tu propia sesión, salvo que `APX_ENGINE_API_KEYS` nombre ese motor
+  ([Configuración](/es/reference/configuration/)).
+
 ## Falla un servidor MCP
 
 ```bash

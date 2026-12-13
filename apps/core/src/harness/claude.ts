@@ -452,6 +452,32 @@ async function attempt(
   }
 }
 
+const FOLDER_GONE =
+  "This session's working folder is not available. Choose an existing folder in its project before continuing.";
+
+const isFolder = (dir: string): boolean => {
+  try {
+    return fs.statSync(dir).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Claude Code that did not start, said as what the owner can do. The SDK blames the binary for any spawn ENOENT, a
+ * folder removed under the session included. See HISTORY.md#claude-did-not-start
+ */
+function startFailure(err: unknown, cwd: string): Error | undefined {
+  if (
+    !/Claude Code (native binary|executable) (at .* exists but failed to launch|not found at)/.test(errorMessage(err))
+  )
+    return undefined;
+  if (!isFolder(cwd)) return new Error(FOLDER_GONE);
+  return new Error(
+    "Claude Code did not start on this computer. Open a terminal and run `claude`: if it updates, asks you to sign in or fails there too, sort that out, then send your message again.",
+  );
+}
+
 export function claudeHarness(opts: {
   claudePath: () => Promise<string>;
   cwd: (io: TurnIO) => string;
@@ -461,14 +487,7 @@ export function claudeHarness(opts: {
     id: "claude",
     async run(io: TurnIO): Promise<TurnOutcome> {
       const cwd = opts.cwd(io);
-      let available = false;
-      try {
-        available = fs.statSync(cwd).isDirectory();
-      } catch {}
-      if (!available)
-        throw new Error(
-          "This session's working folder is not available. Choose an existing folder in its project before continuing.",
-        );
+      if (!isFolder(cwd)) throw new Error(FOLDER_GONE);
       const base = {
         claudePath: await opts.claudePath(),
         cwd: () => cwd,
@@ -485,12 +504,14 @@ export function claudeHarness(opts: {
         // A stored session can disappear (cleared by the owner): start a fresh one instead of failing the turn,
         // but only for that, and never after any tool ran (ours or Claude's), since a rerun would repeat its effect.
         // See DECISIONS.md#d-007
-        const gone = /session|conversation/i.test(errorMessage(err));
+        const gone = !startFailure(err, cwd) && /session|conversation/i.test(errorMessage(err));
         if (io.sessionId && gone && !io.signal.aborted && counts.apx === 0 && counts.builtins === 0) {
           io.onModel?.(undefined);
-          return attempt(io, { ...base, counts, tally, resume: undefined });
+          return attempt(io, { ...base, counts, tally, resume: undefined }).catch((again) => {
+            throw startFailure(again, cwd) ?? again;
+          });
         }
-        throw err;
+        throw startFailure(err, cwd) ?? err;
       }
     },
   };
