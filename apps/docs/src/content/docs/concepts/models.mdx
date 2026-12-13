@@ -86,10 +86,17 @@ hits remain unverified. OpenAI may discard reasoning after earlier conversation 
 retention after context compaction or prefix edits. Other API gateways keep their existing transport and require
 separate compatibility checks. See the [official migration guide](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.2-astra).
 
+### GPT-6.3 Astra
+
+When a compatible connection lists GPT-6.3 Astra, choose it from an agent’s model picker. Start in **Settings › Engines and models**, connect or refresh **OpenRouter** or **OpenCode Zen**, then open the agent and choose Astra from that connection. The welcome slide’s **Review connections** button opens the same settings. Account access and limits still apply; listing a model does not establish successful inference.
+
+The documented OpenAI and OpenRouter API references use a 1,050,000-token context fallback, overridden when the engine reports its own window. This is not a promise about ChatGPT, Codex or another gateway. OpenRouter’s asynchronous `:batch` entry stays visible for diagnostics but is not offered for interactive agents. Existing selections are not changed.
+
 ### Model launch notices
 
-Important launches can appear in the small notice cards below notifications, never in the notice strip or the
-welcome slideshow. Each links to the provider's official announcement and says when it launched, what it is for,
+Model launches normally appear in the small notice cards below notifications, not in the notice strip or the
+welcome slideshow. GPT‑6.3 Astra is the release-specific exception in 2.20.0: its welcome slide appears first
+once per device and opens your connections without switching a model. Each links to the provider's official announcement and says when it launched, what it is for,
 and any relevant access conditions. **Review models** opens Settings › Engines and models without changing your
 agents, router or costs.
 

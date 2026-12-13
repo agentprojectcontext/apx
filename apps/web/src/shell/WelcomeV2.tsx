@@ -35,11 +35,12 @@ import { useSetup } from "../data/setup.ts";
 import { useLanguage, useT } from "../i18n/index.ts";
 import { enWelcome, type WelcomeKey } from "../i18n/welcome-en.ts";
 import { esWelcome } from "../i18n/welcome-es.ts";
+import { go as navigate } from "./nav.ts";
 import { type SlideKey, seenBefore, slidesToShow, type WelcomeSlide } from "./welcomeFilm.ts";
 
 // Each feature has a clip from the docs site and a local still if playback is unavailable.
 const clip = (lang: "es" | "en", key: string) => `https://apxagent.app/media/whats-new/${lang}/${key}.mp4`;
-const POSTERS: Record<SlideKey, string> = {
+const POSTERS: Record<Exclude<SlideKey, "gpt-6-3-astra">, string> = {
   "phone-calls": phoneCalls,
   "errands-on-the-way": errandsOnTheWay,
   "wake-by-voice": wakeByVoice,
@@ -157,7 +158,21 @@ function Welcome({ slides, onClose }: { slides: WelcomeSlide[]; onClose(): void 
           go(to < from ? 1 : -1);
         }}
       >
-        {failed.includes(at) ? (
+        {slide === "gpt-6-3-astra" ? (
+          <div className="welcome__astra">
+            <Icons.Sparkles size={40} aria-hidden="true" />
+            <strong>GPT‑6.3 Astra</strong>
+            <span>OpenRouter · OpenCode Zen</span>
+            <Button
+              onClick={() => {
+                close();
+                navigate.config("engines");
+              }}
+            >
+              {w["welcome.gpt-6-3-astra.action"]}
+            </Button>
+          </div>
+        ) : failed.includes(at) ? (
           <img src={POSTERS[slide]} alt={title} />
         ) : (
           <>

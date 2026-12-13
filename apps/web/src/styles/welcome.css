@@ -49,3 +49,34 @@
   pointer-events: none;
   z-index: 1000;
 }
+
+.welcome__astra {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--apx-space-4);
+  height: 100%;
+  padding: var(--apx-space-5);
+  text-align: center;
+  color: var(--apx-fg);
+  background: radial-gradient(ellipse at top, var(--apx-brand-soft), var(--apx-bg));
+}
+.welcome__astra > svg {
+  color: var(--apx-brand);
+}
+.welcome__astra > strong {
+  font-size: clamp(1.5rem, 5vw, 3rem);
+  font-weight: var(--apx-weight-semibold);
+  line-height: 1.15;
+}
+.welcome__astra > span {
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+}
+@media (max-width: 480px) {
+  .welcome__astra {
+    gap: var(--apx-space-2);
+    padding: var(--apx-space-3);
+  }
+}

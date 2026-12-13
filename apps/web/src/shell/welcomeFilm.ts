@@ -1,8 +1,6 @@
-/**
- * What's new, newest first: one slide per feature, each playing its own clip from the docs site
- * (media/whats-new/<lang>/<key>.mp4), with the first release that has it. A new feature goes at the top.
- */
+/** What's new, newest first: stable feature keys with the first release that carries them. */
 export const WELCOME_SLIDES = [
+  { key: "gpt-6-3-astra", since: "2.20.0" },
   { key: "phone-calls", since: "2.18.1" },
   { key: "errands-on-the-way", since: "2.18.1" },
   { key: "wake-by-voice", since: "2.18.1" },

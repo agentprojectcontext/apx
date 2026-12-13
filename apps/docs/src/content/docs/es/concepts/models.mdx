@@ -92,10 +92,17 @@ y los aciertos de caché siguen sin verificar. OpenAI puede descartar razonamien
 APX no garantiza conservarlo después de compactar contexto o editar el prefijo. Otros gateways de API conservan
 su transporte actual y requieren verificar compatibilidad por separado. Consultá la [guía oficial de migración](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.2-astra).
 
+### GPT-6.3 Astra
+
+Si una conexión compatible lista GPT-6.3 Astra, podés elegirlo desde el selector de modelos de un agente. Empezá en **Configuración › Engines y modelos**, conectá o actualizá **OpenRouter** u **OpenCode Zen** y después abrí el agente para elegir Astra de esa conexión. El botón **Revisar conexiones** de la bienvenida abre la misma configuración. Se aplican el acceso y los límites de tu cuenta; figurar en la lista no acredita una inferencia exitosa.
+
+Las referencias documentadas de las APIs de OpenAI y OpenRouter usan una ventana de contexto de respaldo de 1.050.000 tokens, reemplazada cuando el motor informa la propia. No promete esa ventana en ChatGPT, Codex ni otros gateways. La variante asíncrona `:batch` de OpenRouter sigue visible para diagnóstico, pero no se ofrece para agentes interactivos. Las selecciones actuales no cambian.
+
 ### Avisos de lanzamientos de modelos
 
-Los lanzamientos importantes pueden aparecer en las tarjetas pequeñas debajo de las notificaciones, nunca en la
-franja de avisos ni en la presentación de bienvenida. Cada aviso enlaza al anuncio oficial del proveedor e indica la
+Los lanzamientos de modelos normalmente aparecen en las tarjetas pequeñas debajo de las notificaciones, no en la
+franja de avisos ni en la presentación de bienvenida. GPT‑6.3 Astra es la excepción de la versión 2.20.0: su slide
+aparece primero una vez por dispositivo y abre tus conexiones sin cambiar el modelo. Cada aviso enlaza al anuncio oficial del proveedor e indica la
 fecha, para qué sirve el modelo y las condiciones de acceso relevantes. **Revisar modelos** abre Configuración ›
 Engines y modelos sin cambiar tus agentes, el router ni los costos.
 

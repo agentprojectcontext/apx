@@ -10,6 +10,14 @@ test("the phone release shows calls, errands and wake clips in order to an updat
   assert.deepEqual(keys("2.18.1", ALL_SLIDES), []);
 });
 
+test("Astra leads an update from 2.19.1 and is not replayed after being seen", () => {
+  const previous = ALL_SLIDES.filter((key) => key !== "gpt-6-3-astra");
+  assert.deepEqual(keys("2.20.0", previous), ["gpt-6-3-astra"]);
+  assert.equal(keys("2.20.0", [])[0], "gpt-6-3-astra");
+  assert.deepEqual(keys("2.20.1", [...previous, "gpt-6-3-astra"]), []);
+  assert.equal(WELCOME_SLIDES.find((slide) => slide.key === "gpt-6-3-astra")?.since, "2.20.0");
+});
+
 test("a device that saw every slide but a new one is shown only the new one", () => {
   const fresh = WELCOME_SLIDES[0].key;
   assert.deepEqual(

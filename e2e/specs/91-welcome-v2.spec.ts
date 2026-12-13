@@ -21,22 +21,49 @@ test("the owner steps through the slides and Skip closes them for good", async (
   await open(page);
   const dialog = page.getByRole("dialog", { name: "Lo nuevo de APX" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("heading", { name: "Hablá con APX desde tu teléfono" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "GPT‑6.3 Astra" })).toBeVisible();
   await expect(dialog.getByText(`1 de ${slides.length}`, { exact: true })).toBeVisible();
-  // The film could not load: the slide's still takes its place.
-  await expect(dialog.getByRole("img", { name: "Hablá con APX desde tu teléfono" })).toBeVisible();
+  await expect(dialog.locator("video")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Revisar conexiones" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Atrás" })).toHaveCount(0);
 
+  await dialog.getByRole("button", { name: "Siguiente" }).click();
+  await expect(dialog.getByRole("heading", { name: "Hablá con APX desde tu teléfono" })).toBeVisible();
+  await expect(dialog.getByRole("img", { name: "Hablá con APX desde tu teléfono" })).toBeVisible();
   await dialog.getByRole("button", { name: "Siguiente" }).click();
   await expect(dialog.getByRole("heading", { name: "Tus recados, de camino" })).toBeVisible();
   await page.keyboard.press("ArrowRight");
   await expect(dialog.getByRole("heading", { name: "Decí su nombre y pedile" })).toBeVisible();
-  await expect(dialog.getByText(`3 de ${slides.length}`, { exact: true })).toBeVisible();
+  await expect(dialog.getByText(`4 de ${slides.length}`, { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Atrás" }).click();
   await expect(dialog.getByRole("heading", { name: "Tus recados, de camino" })).toBeVisible();
 
   await dialog.getByRole("button", { name: "Saltear" }).click();
   await expect(dialog).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Inbox" })).toBeVisible();
+  await expect(dialog).toBeHidden();
+});
+
+test("upgrading from 2.19.1 opens Astra first and its action only reviews connections", async ({ page }, info) => {
+  await keep(page, { welcomeSeen: ALL_SLIDES.filter((key) => key !== "gpt-6-3-astra") });
+  await open(page);
+  const dialog = page.getByRole("dialog", { name: "Lo nuevo de APX" });
+  await expect(dialog.getByRole("heading", { name: "GPT‑6.3 Astra" })).toBeVisible();
+  await expect(dialog.getByText("1 de 1", { exact: true })).toBeVisible();
+  await expect(dialog.locator("video")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("astra-desktop-es.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(dialog.getByRole("button", { name: "Revisar conexiones" })).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("astra-phone-es.png") });
+  const before = await page.request.post("/rpc/models.config", { data: {} });
+  const config = await before.json();
+  expect(config.ok).toBe(true);
+  await dialog.getByRole("button", { name: "Revisar conexiones" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Motores y modelos", exact: true })).toBeVisible();
+  const after = await page.request.post("/rpc/models.config", { data: {} });
+  expect(await after.json()).toEqual(config);
   await page.reload();
   await expect(page.getByRole("button", { name: "Inbox" })).toBeVisible();
   await expect(dialog).toBeHidden();
@@ -119,7 +146,7 @@ test("a device that closed the 2.14.3 welcome sees only what came after it", asy
   await keep(page, { welcome: "whats-new-2.14.3" });
   await open(page);
   const dialog = page.getByRole("dialog", { name: "Lo nuevo de APX" });
-  await expect(dialog.getByRole("heading", { name: "Hablá con APX desde tu teléfono" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "GPT‑6.3 Astra" })).toBeVisible();
   await expect(
     dialog.getByText(`1 de ${slidesToShow(version, seenBefore("whats-new-2.14.3")).length}`, { exact: true }),
   ).toBeVisible();
