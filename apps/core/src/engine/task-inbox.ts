@@ -71,7 +71,19 @@ export function handOwnerComments(store: Store, admit: AdmitFn, now: Date): numb
       .join("\n\n");
     const text = `The owner commented on the task:\n${words}${assignee ? "" : `\n\n${NOBODY_ON_IT}`}`;
     store.tx(() =>
-      answersOwner(store, task, ask(store, admit, task, agent, text, { kind: "owner" }, { kind: "user" })),
+      answersOwner(
+        store,
+        task,
+        ask(
+          store,
+          admit,
+          task,
+          agent,
+          text,
+          { kind: "owner", ...(comments.at(-1) ? { message_id: comments.at(-1)?.id } : {}) },
+          { kind: "user" },
+        ),
+      ),
     );
     handed++;
   }

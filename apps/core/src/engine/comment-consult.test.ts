@@ -138,7 +138,7 @@ test("a responsible agent delegates advice once, keeps ownership and hears the o
   }
 });
 
-test("a delegated teammate may open the separate task it was asked for and tells its caller which task", async () => {
+test("a delegated teammate may propose the separate task it was asked for and tells its caller which task", async () => {
   const llm = scriptedLlm((_req, { system, afterTool }) => {
     if (system.startsWith("You are Scout"))
       return afterTool
@@ -170,14 +170,14 @@ test("a delegated teammate may open the separate task it was asked for and tells
     assert.ok(opened);
     assert.equal(opened.created_by, "scout");
     assert.equal(opened.assignee, "superagent");
+    // The owner did not ask for it in the helper's turn: it waits for them (DECISIONS.md#d-312).
+    assert.equal(opened.proposed, true);
     await waitFor(
       () =>
         llm.calls
           .flatMap((c) => c.messages)
-          .some(
-            (m) => m.role === "tool" && String(m.content).includes(`Say in your answer that you opened ${opened.id}`),
-          ),
-      "helper told to identify opened work",
+          .some((m) => m.role === "tool" && String(m.content).includes(`proposed ${opened.id}`)),
+      "helper told to identify proposed work",
     );
     assert.equal(
       env.core.store.tasks.get(task.id)?.assignee,

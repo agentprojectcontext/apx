@@ -71,6 +71,7 @@ import { STORE_COMPACT_NEWS } from "./store-compact.ts";
 import { SUBPROJECTS_NEWS } from "./subprojects.ts";
 import { SUPER_AGENT_SETUP_NEWS } from "./super-agent-setup.ts";
 import { TASK_GOALS_NEWS } from "./task-goals.ts";
+import { TASK_PROPOSALS_NEWS } from "./task-proposals.ts";
 import { TASK_REGROUP_NEWS } from "./task-regroup.ts";
 import { TASK_SESSIONS_NEWS } from "./task-sessions.ts";
 import { VOICE_CALLS_NEWS } from "./voice-calls.ts";
@@ -238,6 +239,7 @@ export const NEWS: readonly NewsEntry[] = [
   CONTACT_AGENT_NEWS,
   ROOM_AGENT_NEWS,
   TASK_SESSIONS_NEWS,
+  TASK_PROPOSALS_NEWS,
   COMPUTER_POINTER_NEWS,
   TASK_REGROUP_NEWS,
   QUEUED_MESSAGES_NEWS,

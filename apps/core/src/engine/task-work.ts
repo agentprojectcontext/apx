@@ -31,7 +31,8 @@ const PICKUP_AT_ONCE = 3;
 
 /** Who asked for the work: the owner (assigning, commenting) or another agent, at some depth of hand-offs. */
 export type Asker =
-  | { kind: "owner" }
+  /** `message_id`: the owner's own message this work answers (a comment on the task), not only the task's words. */
+  | { kind: "owner"; message_id?: string }
   | { kind: "agent"; id: string; name: string; thread_id: string; run_id: string; depth: number };
 
 /** The agent's chat for this task: its latest one, or a new one. */
@@ -64,7 +65,7 @@ export function sessionFor(store: Store, task: Task, agentId: string, source?: T
 
 const originOf = (asker: Asker): Origin =>
   asker.kind === "owner"
-    ? { kind: "user" }
+    ? { kind: "user", ...(asker.message_id ? { message_id: asker.message_id } : {}) }
     : { kind: "agent", id: asker.id, name: asker.name, thread_id: asker.thread_id, run_id: asker.run_id };
 
 const depthOf = (asker: Asker) => (asker.kind === "owner" ? 0 : asker.depth);

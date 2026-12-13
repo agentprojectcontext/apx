@@ -204,6 +204,10 @@ brief:
 - **Goal** and **Working summary**: editable notes on what to deliver and the context for the work. These notes
   help the agent but do not add requirements to, or override, your request. The agent asks if it cannot tell what
   you meant. A task created directly without a source message may have only the editable brief.
+- **What each turn reads**: the agent working a task reads its title, your words (an excerpt of the first ones),
+  the goal as its "done when", the start of the brief, where it stands and the plan's next steps. History, comments,
+  attachments, other sessions and the rest of a long brief stay on the task; the agent reads them with `task_get`
+  when it needs them, so a long-running task does not fill every turn.
 - **Plan**: before working, the agent writes its steps toward the goal and marks each one pending, under way or done
   as it goes. The drawer shows them as a checklist with how many are done, and so does the task's chat, under the
   agent's message ([The agent's plan](/office/chat/#the-agents-plan)). When the way stops leading to the goal,
@@ -306,13 +310,16 @@ the agent that owns a task carries it end to end, and hands a part to another ag
 
 ### Proposals
 
-When an agent finishes, it may see more work: a QA pass, a review, something for another area. Work its own role
-hands out it creates and starts; the rest it **proposes**. A proposed task waits in **Proposed**, with who proposed
-it, until you accept it (it starts like any assigned task) or drop it. You get one notice per agent with how many it
-has waiting.
+Agents propose tasks; they do not open them on their own. A task an agent creates is a normal one only when you
+asked for it in that same message, or when it comes from a routine you set up or a Flow you built: those speak for you.
+Any other task an agent creates (one it thought of while working, or one a teammate asked it for) is **proposed**. A
+proposed task waits in **Proposed**, with who proposed it, until you accept it (it starts like any assigned task) or
+drop it. You get one notice per agent with how many it has waiting.
 
 To accept just one open proposal, right-click it and choose **Accept**, or use **Accept** in its drawer.
-Opening or dismissing the menu changes nothing.
+Opening or dismissing the menu changes nothing. You can also say yes in chat: when the agent tells you what it
+proposed, answer "yes, go ahead" and it accepts it for you. An agent never accepts a proposal in a turn you did not
+start.
 
 **Accept all** asks you to confirm the number of proposals in the current list, including those behind **See more**.
 Only confirming accepts them and lets assigned agents start; cancelling or closing the dialog changes nothing.
@@ -422,6 +429,8 @@ on the board for Tomás" works in any chat. When the task is in another project,
 - `task_get` includes the original request when captured, task fields, the main session and result when available, history, linked sessions, consults, subtasks, token usage and up to 60 earlier comments. Saved evidence (file references, change patches and consult summaries) stays with its message; it does not fetch attachment bytes or invent missing proof.
 - Detail sections are bounded for the model, with omission markers for long content and older comments. Task and conversation content is returned as data, not instructions.
 - Working for you, any of your agents reads and works on tasks of every project: `task_list` and `task_create` take a `project`, and a result about a task in another project says where it is. A chat for a contact, a room or an outside app reaches only its own project's and global tasks, and there missing and out-of-scope IDs return the same safe error. A project being moved keeps its tasks to itself until the move ends.
+- `task_create` makes a task that starts only when the owner asked for it in this turn, or in a routine or Flow; otherwise the task is a proposal. `task_update` with `accept: true` accepts a proposal when the owner says yes in this turn.
+- The task block a task's turn reads carries its title, an excerpt of the owner's words, the goal as "done when", the start of the brief, its state and the plan's remaining steps. How to work a task is in that chat's system prompt.
 - `task_create`, `task_update` and `task_close` create and maintain tasks; `commitment_settle` records an agreed commitment outcome. In the main session, use `ask_owner` for a question, `delegate` for focused help, and `task_close` with a note followed by a final response for delivery.
 - `plan` keeps the agent's checklist; in a task's chat it is the task's plan. From another chat, `task_update plan` writes it.
 

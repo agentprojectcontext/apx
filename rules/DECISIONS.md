@@ -6259,6 +6259,8 @@ Docs impact: updated office/tasks in English and Spanish and rules/PROMPT_SIZE.m
 
 <a id="d-271"></a>
 ## D-271 — 2026-11-25 — An agent wears a hat: its role guides, never walls; between the owner's agents, rules and records replace walls
+*Amended by [D-312](#d-312) (2026-12-13): a task a helper opens is a proposal unless the owner asked for it in that turn.*
+
 The owner was close to collapsing the team into one super-agent with roles, because the specialists kept stopping at
 walls the super-agent never hit: "an agent can only read its own thread's jobs" while a teammate's gates were running,
 "an agent works only on its own project's tasks", reading nothing outside its own project, a widget "not being its
@@ -7448,3 +7450,45 @@ Rejected: a check in each waker (the scattered checks are what let these through
 would redo the work); thawing on any agent's turn (that is the loop this closes).
 
 Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-312"></a>
+## D-312 — 2026-12-13 — Agents propose tasks; a task's turn reads a light task
+
+*Builds on [D-309](#d-309) and [D-310](#d-310); revisits [D-271](#d-271)'s "a helper may open the work it finds" and
+[D-187](#d-187)'s task block.*
+
+Over one owner's last 30 days, 330 of 353 tasks (93%) were created by agents, 237 by the super-agent; one Android task
+was rewritten 228 times, and every turn on a task carried its whole brief, up to 6,000 characters of the owner's words,
+a 4,000-character plan, transferred findings and about 2,300 characters of how-to, each repeated in the chat's history.
+
+- **Proposed by default** (`ownerOrdered` in `domain/task-asked.ts`, used by `task_create`): an agent's task is a
+  normal one only when the owner's own words started the turn (their message, or their answer in a turn they asked),
+  or the turn runs a routine they set up (a `routine` chat) or a Flow step they built (`flow_step`). Any other, a
+  helper's included, is `proposed`: it starts nothing, and the agent is told to say what it proposed. Work APX starts
+  on a task the owner gave or accepted is not their asking for another (`task_assignment` without their message); their
+  comment on the task is (its `message_id` now rides on the turn). The same title proposed again by the same agent
+  while the first waits is not created twice. The contact
+  request tool keeps its own path (a task waiting for the owner, not work to start).
+- **Accepting**: the board's **Accept**, as before, or the owner's yes in chat: `task_update accept: true` sends
+  `proposed: false`, which `tasks.update` takes from an agent only in a turn the owner's words started (`ownerSaid`),
+  never from an outside app's chat. Accepting thaws the task (D-310) and starts it.
+- **A light task block** (`taskBlock` in `engine/office.ts`): the task's title, an excerpt of the owner's words (900
+  chars, the first ones lead), **Done when** (the existing `goal` field, "what the owner checks to call it done"; no
+  new field), the first 600 chars of the brief, its state, and the plan as the count done, the last step done and
+  what is left (700 chars). History, comments, attachments, other sessions and the rest stay on the task for
+  `task_get`, which the block names. Findings transferred with a self-assigned task open only the session's first turn. How to work a
+  task (`TASK_WORK` in `engine/task-guide.ts`) moved to the task chat's system prompt (`Sections.task`), told once and
+  byte-stable per chat (rule 12).
+- **Measured, and kept so** (`engine/task-context-size.test.ts`): the block a task's turn reads went from 14,786 to
+  3,267 chars on a heavy task (3,000-char brief rewritten 40 times, three 1,500-char owner messages, a 40-step plan, 40
+  comments, three other sessions) and from 4,283 to 1,007 on a typical one; the test fails past 3,400 and 1,200.
+- **`task_comment` stays gone** (removed with [D-308](#d-308)'s main session): no tool, skill, Flow list or review
+  scenario names it for agents; the owner's own comments on a task keep their path in the panel, and stored comments
+  stay readable through `tasks.get` and `task_get`.
+
+Rejected: a new "done when" field (the goal already is it, and two fields would drift); dropping the owner's words
+from the block (they outrank the brief, D-187: an excerpt stays); counting a helper's task as asked because the turn
+that delegated it was the owner's (that chain is the loop this closes; the owner's agent may accept it in that turn).
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish, and the `apx`
+skill's `tasks say` line in `apps/terminal/skills/apx/SKILL.md`.

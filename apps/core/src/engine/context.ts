@@ -19,6 +19,7 @@ import { fromTeam, inlineName, untrusted } from "../tools/result.ts";
 import { actionsNote, endedAs, endNote, REDIRECT_NOTE } from "./delegation.ts";
 import { SKIP_ANSWER } from "./routines.ts";
 import { outcomeNote } from "./run-outcome.ts";
+import { TASK_WORK } from "./task-guide.ts";
 
 export const HISTORY_BUDGET_CHARS = 120_000;
 /** Runs (newest first) whose tool output stays whole; older output is replaced by a stub. */
@@ -394,6 +395,8 @@ export type Sections = {
   write?: NonNullable<Thread["write"]> | undefined;
   /** The agent can change a project's files here: told to look at a visible change running (VISUAL_CHECK). */
   edits?: boolean | undefined;
+  /** This chat works a task: how to work it (TASK_WORK), told once here rather than in each turn's task block. */
+  task?: boolean | undefined;
 };
 
 /** Told to whoever can change files: a change a person sees is checked running, never left to the owner (D-166). */
@@ -418,6 +421,7 @@ export function sectionLines(s: Sections, workspace = ""): string[] {
     ...(s.mode ? ["", `## Permission mode: ${MODE_NAMES[s.mode]}`, `- ${MODES[s.mode]}`, `- ${ASK_RULE}`] : []),
     ...(s.write ? ["", "## Your folder", `- Writes there: ${WRITES[s.write]}.`] : []),
     ...(s.edits ? [...(s.write ? [] : ["", "## Changes people see"]), `- ${VISUAL_CHECK}`, `- ${GIT_ASKED}`] : []),
+    ...(s.task ? ["", "## Your task", ...TASK_WORK.map((l) => `- ${l}`)] : []),
     ...(s.onComputer ? ["", "## The computer", `- ${COMPUTER_WORKSPACE(workspace)}`, `- ${COMPUTER_ASK}`] : []),
     ...(s.computer === "home" ? ["", "## The computer", `- ${HOME_COMPUTER}`] : []),
     ...(s.computer === "chat" && !s.onComputer ? ["", "## The computer", `- ${COMPUTER_ASK}`] : []),

@@ -72,8 +72,8 @@ test("the owner's words travel with the task they asked for, and its agent reads
   assert.ok(work, "Vera has a chat for it");
   const block = taskBlock(env.core.store, work) ?? "";
   const at = (s: string) => block.indexOf(s);
-  assert.ok(at("Goal, where this work must arrive") > 0, block);
-  assert.ok(at("Its cursor moves smoothly and animated") < at("Goal, where this work must arrive"), block);
+  assert.ok(at("Done when:") > 0, block);
+  assert.ok(at("Its cursor moves smoothly and animated") < at("Done when:"), block);
   assert.ok(at("Brief by") > at("Its cursor moves smoothly and animated"), block);
   assert.match(block, /follow the owner and say so on the task/);
   // A brief that asks for less than the owner said (a limit they never set) yields to their words too.
