@@ -72,7 +72,7 @@ test("handing a task to another agent follows the same rule: back up its chain, 
   }
   handing = { task: sub.id, to: "superagent" };
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "vera", title: "Vera" });
-  await env.client.call("threads.send", { thread: chat.id, text: "pass it on" });
+  await env.client.call("threads.send", { thread: chat.id, text: "pass it on to superagent" });
   await env.settle(chat.id);
   const after = store.tasks.get(sub.id);
   assert.equal(after?.assignee, "superagent");

@@ -140,7 +140,7 @@ export function chatTools(store: Store): Tool[] {
           const rows = others.slice(0, a.limit ?? 10).map((t) => `- ${t.title} (chat ${t.id})`);
           return rows.length
             ? untrusted("chats", { query: a.query }, rows.join("\n"))
-            : "no accessible chats match; use list_agents and delegate to ask the named agent for context";
+            : "no accessible chats match; read_chat with an agent's name reads its chat";
         }
         const byId = new Map(chats.map((t) => [t.id, t]));
         const rows = store.messages
@@ -176,7 +176,7 @@ export function chatTools(store: Store): Tool[] {
         const found = [...rows, ...(calls.length ? ["Tool calls:", ...calls] : [])];
         return found.length
           ? untrusted("chats", { query: a.query }, found.join("\n"))
-          : "no message or tool call in accessible chats matches; try fewer topic keywords, or use list_agents and delegate to ask the named agent for context";
+          : "no message or tool call in accessible chats matches; try fewer topic keywords, or read_chat with an agent's name";
       },
     }),
     defineTool({
@@ -203,7 +203,7 @@ export function chatTools(store: Store): Tool[] {
           const known = readableChats(store, ctx.agent, ctx.thread)
             .slice(0, 15)
             .map((x) => `- ${x.title} (chat ${x.id})`);
-          return `no chat named "${a.chat}" that you can read. Use list_agents and delegate to ask the named agent for context. Recent chats:\n${known.join("\n")}`;
+          return `no chat named "${a.chat}" that you can read. Recent chats:\n${known.join("\n")}`;
         }
         const anchor = a.around ? store.messages.get(a.around) : undefined;
         if (a.around && (!anchor || anchor.thread_id !== t.id)) return "message not found in this chat";

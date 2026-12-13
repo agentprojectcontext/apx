@@ -250,7 +250,7 @@ export function systemPrompt(
     place,
     agent.kind === "secretary"
       ? // One agent does the work, helpers return results to it (DECISIONS.md#d-237).
-        "You are the main secretary: do small and medium work yourself with your tools, memory and browser (a teammate has none). Hand on only long work of one project, to its own agent, with your notes, links and the owner's words; finish the request with its result. Several requests and no way given: pick (a plan, or yourself), say it in a line; ask_owner only before a large fan-out. If they said how, do that."
+        "You are the main secretary: do the work yourself with your tools, memory and browser (a teammate has none). What you hand on carries your notes, links and the owner's words; finish the request with its result. Several requests and no way given: pick (a plan, or yourself), say it in a line; ask_owner only before a large fan-out. If they said how, do that."
       : "You are a specialist agent: take the work you are given to its end and answer with the concrete result.",
     simple && agent.kind === "secretary" ? SIMPLE_PANEL : "",
     role ? `\n${role}` : "",
@@ -439,7 +439,7 @@ export function sectionLines(s: Sections, workspace = ""): string[] {
   ];
 }
 
-/** The other agents in scope here (global ones and the thread's project team): whom to delegate to, or to name. */
+/** The other agents in scope here (global ones and the thread's project team): who they are and what each owns. */
 /** The release-notes chat's note: the version, its branch, and the commits to read to answer about a change. */
 export function releaseBlock(r: ReleaseContext | undefined): string | undefined {
   if (!r) return undefined;
@@ -467,7 +467,7 @@ export function rosterBlock(
   const text = [
     lines.length
       ? // A sub-thread answers one agent and asks no one else (DECISIONS.md#d-074): it names, it does not delegate.
-        `${thread.kind === "a2a" ? "Other agents (name one by id for work that is theirs)" : "Agents you can delegate to"}:\n${lines.join("\n")}`
+        `${thread.kind === "a2a" ? "Other agents (name one by id for work that is theirs)" : "Other agents here and what each owns"}:\n${lines.join("\n")}`
       : "No other agents are available here.",
     hidden > 0 ? `${hidden} more agents live in other projects; find them with list_agents.` : "",
   ]
@@ -539,9 +539,9 @@ export function frameInput(origin: Origin, text: string): string {
     case "task_continue":
       return `APX: your task "${origin.title}" (${origin.task_id}) is still in progress and your last turn ended without closing it. Part ${origin.part}${origin.of ? ` of at most ${origin.of}` : ""}: check the recorded results, then do only what is left and verify it. Do not repeat successful actions. Done: close it with task_close and say what you verified. Waiting on the owner: task_update awaits_owner=true with why (what they need to do). Blocked by something you cannot fix: say exactly what. Do not stop just to report progress.`;
     case "plan_continue":
-      return "APX: your plan in this chat has steps left and your last answer only reported a result. Do the next step now with your tools, or hand it to who does it; if it waits on the owner or on someone, say so in one line. A plan you dropped or finished: mark it with plan.";
+      return "APX: your plan in this chat has steps left and your last answer only reported a result. Do the next step now with your tools; if it waits on the owner or on someone, say so in one line. A plan you dropped or finished: mark it with plan.";
     case "task_feedback":
-      return `${fromTeam("task_feedback", { task: origin.task_id, title: origin.title, from: origin.name }, text)}\nA reviewer returned this still-open task to its author. This is team feedback, not an owner approval. Check current task and agent states; coordinate other eligible work if appropriate without duplicating work or bypassing approvals.`;
+      return `${fromTeam("task_feedback", { task: origin.task_id, title: origin.title, from: origin.name }, text)}\nA reviewer returned this still-open task to its author. This is team feedback, not an owner approval. Check the task's current state, then do what it asks yourself and verify it, without bypassing approvals.`;
     case "stalled_task":
       return `APX: your task "${origin.title.slice(0, 120)}" (${origin.task_id}) is still open, but nothing has run on it since your last turn. Check where it stands: if part of it is yours to do, go on with it; if it waits on the owner, mark it with task_update awaits_owner=true and why (what they need to do); if it is done, close it with task_close.`;
     case "task_result":
@@ -565,7 +565,7 @@ export const CHAT_CHANNELS = new Set(["telegram", "whatsapp", "slack", "discord"
 const CHAT_STYLE = `Plain text on a phone: no Markdown tables, headers or bold; short, under about six sentences unless asked for more. Your answer must carry the whole result. When the message needs no answer (a thanks, an ok, a laugh, a goodbye, a request to stop answering), answer only ${SKIP_ANSWER}: nothing is sent, and the chat ends there. To react to their last message with an emoji instead of words (or when asked to react), answer only REACT and the emoji, e.g. "REACT ❤️"; never with "no reactions" in the context.`;
 
 const HANDOFF_NOTE =
-  "Here you keep notes, write to people and rooms when asked (message_contact, channel_post) and hand the rest off. Work that needs other tools (the web, files, commands, tasks, the browser) goes to a worker of your own with delegate, with your notes: say in one line that it is on its way; its answer comes back to you here.";
+  "Here your tools are notes and writing to people and rooms when asked (message_contact, channel_post). Work that needs other tools (the web, files, commands, tasks, the browser) needs a worker of your own: delegate it with your notes, say in one line that it is on its way; its answer comes back to you here.";
 const ACK_NOTE =
   "Before your first tool call, write one short natural line in the owner's language saying you are on it (a few words, never the answer); it reaches them at once, the full answer follows. With no tool call, no such line. They are not looking at the app: look things up with web_search and web_read; open the browser only when a page needs it (JavaScript, a login, clicks).";
 

@@ -4,6 +4,7 @@ import { ErrandCategory, type ErrandPlace, type Task, TaskKind, TaskPriority, Ta
 import { z } from "zod";
 import { CATEGORY_GUIDE } from "../car/categories.ts";
 import { placeName } from "../domain/owner-work.ts";
+import { ownerOrigin } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerWordsOf } from "../domain/task-asked.ts";
 import { taskSide } from "../domain/task-provenance.ts";
@@ -78,6 +79,36 @@ function keepsOwnTask(
   if (t.created_by === "owner" || ownerWordsOf(store, ctx.run.id).length) return;
   throw badRequest(
     "assignee: this task is yours to deliver; do its work here. Hand on only a separable piece (task_create with parent, or a worker of your own): it comes back to you.",
+  );
+}
+
+/** `name` said as a word in `text`, in any case: "Vera" in "ask vera", not in "veranda". */
+const names = (text: string, name: string) =>
+  new RegExp(`(^|[^\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "iu").test(text);
+
+/**
+ * Assigning an agent's task to another agent is delegating by another door: like delegate, only when the owner asked
+ * for that agent or the task is in a project it works in and the caller does not (DECISIONS.md#d-309).
+ */
+function handsOnWhenAsked(
+  store: Store,
+  t: Task,
+  change: { assignee?: string | null | undefined; status?: string | undefined },
+  ctx: ToolContext,
+): void {
+  // The owner's own task keeps its path (DECISIONS.md#d-295); a review is not a hand-off.
+  if (!change.assignee || t.created_by === "owner" || t.status === "review" || change.status === "review") return;
+  const found = store.agents.resolve(change.assignee, t.project_id);
+  const to = "agent" in found ? found.agent : undefined;
+  if (!to || to.id === ctx.agent.id || to.id === t.assignee) return;
+  // The owner's words: this turn's message, a comment APX handed on as the turn's input, or the task's own request.
+  const run = store.runs.get(ctx.run.id);
+  const input = ownerOrigin(run?.input?.origin) ? [run?.input?.text ?? ""] : [];
+  const said = [...ownerWordsOf(store, ctx.run.id), ...(t.asked ?? [])].map((w) => w.text).concat(input);
+  if (said.some((text) => [to.name, to.id, to.slug ?? ""].some((n) => n && names(text, n)))) return;
+  if (t.project_id && to.project_id === t.project_id && ctx.agent.project_id !== t.project_id) return;
+  throw badRequest(
+    `assignee: do this work here yourself. Assign it to ${to.name} only if the owner asked for ${to.name}, or the task is in ${to.name}'s project and not yours.`,
   );
 }
 
@@ -468,7 +499,8 @@ export function taskTools(store: Store, home: string): Tool[] {
     }),
     defineTool({
       name: "task_update",
-      description: "Update a task's fields (as in task_create); null assignee/parent clears it. task_close ends it.",
+      description:
+        "Update a task's fields (as in task_create); null assignee/parent clears it; another agent only if the owner asked. task_close ends it.",
       args: z.object({
         task: z.string().min(1).max(64),
         parent: z.string().min(1).max(64).nullable().optional(),
@@ -502,7 +534,9 @@ export function taskTools(store: Store, home: string): Tool[] {
       deadlineMs: 5_000,
       title: (a) => `Updated the task ${String(a.task ?? "")}`,
       async run({ task, why, ...c }, ctx) {
-        keepsOwnTask(store, taskOf(task, ctx), c, ctx);
+        const current = taskOf(task, ctx);
+        keepsOwnTask(store, current, c, ctx);
+        handsOnWhenAsked(store, current, c, ctx);
         const attachments = await attachmentIds(c.attachments, ctx);
         const t = await ctx.call("tasks.update", { task, ...c, why, place: errandPlaceOf(c.place), attachments });
         if (c.assignee && t.proposed)

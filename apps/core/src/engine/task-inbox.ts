@@ -49,7 +49,7 @@ export function ownerTurnEnded(store: Store, task: Task, run: RunRecord): boolea
 }
 
 const NOBODY_ON_IT =
-  "This task has nobody on it. If the comment asks for something, do it: give the task to the right agent, answer, or plan it. If nothing is needed, say so in one line.";
+  "This task has nobody on it. If the comment asks for something, do it yourself: answer, plan it, or do the work; give the task to an agent only if they name one. If nothing is needed, say so in one line.";
 
 /** Hands each task's waiting owner comments to its agent once the newest is past the pause; returns how many tasks. */
 export function handOwnerComments(store: Store, admit: AdmitFn, now: Date): number {

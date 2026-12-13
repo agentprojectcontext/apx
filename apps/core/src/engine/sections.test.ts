@@ -23,7 +23,7 @@ test("what the system prompt told once, a turn names only as a datum", () => {
     "## Phone chats (channel: whatsapp)",
     "Plain text on a phone",
     "When your owner writes on whatsapp: Their whatsapp and the app are this one chat",
-    "hand the rest off",
+    "needs a worker of your own",
     "When the context says voice: Your first paragraph is sent as a voice note",
     "answer only STICKER",
   ])
@@ -80,7 +80,7 @@ test("a turn opens with one context header: the facts line, then the folder and 
     told: { mode: "auto", write: "auto" },
     workspace: "Folder: ~/work/acme · writes: auto",
     computer: "Computer: off; this chat works on this Mac.",
-    roster: "Agents you can delegate to:\n- Scout (id: scout)",
+    roster: "Other agents here and what each owns:\n- Scout (id: scout)",
   });
   assert.match(
     input,

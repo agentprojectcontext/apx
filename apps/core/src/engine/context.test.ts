@@ -2,7 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { LogEntry } from "../domain/model-log.ts";
 import type { ChatItem } from "../providers/types.ts";
-import { frameInput, projectHistory, repair, systemPrompt, teamPlace, turnInput, workerPrompt } from "./context.ts";
+import {
+  frameInput,
+  projectHistory,
+  repair,
+  rosterBlock,
+  systemPrompt,
+  teamPlace,
+  turnInput,
+  workerPrompt,
+} from "./context.ts";
 
 const call = (id: string, name = "browser_text"): ChatItem => ({
   role: "assistant",
@@ -50,22 +59,34 @@ test("the system prompt has no clock and no roster: same agent and thread, same 
   assert.match(a, /stop only at a rule .* or a choice you cannot infer/);
 });
 
-test("the super-agent does small and medium work itself and finishes what it hands on (DECISIONS.md#d-237)", () => {
+test("the agents block says who else works here and what each owns, not whom to hand work to", () => {
+  // An invitation to delegate in every turn's input undid the shared rule (DECISIONS.md#d-309).
+  type Agent = Parameters<typeof rosterBlock>[0];
+  const me = { id: "superagent", name: "Roby", role: "" } as Agent;
+  const team = [me, { id: "vera", name: "Vera", role: "marketing" } as Agent];
+  const thread = { kind: "home" } as Parameters<typeof rosterBlock>[2];
+  const block = rosterBlock(me, team, thread);
+  assert.equal(block.text, "Other agents here and what each owns:\n- Vera (id: vera): marketing");
+  assert.doesNotMatch(block.text, /delegate/i);
+  // Same team, same bytes: the block is part of the cached prefix of the session.
+  assert.deepEqual(rosterBlock(me, team, thread), block);
+});
+
+test("the super-agent does the work itself and finishes what it hands on (DECISIONS.md#d-237, d-309)", () => {
   const roby = { id: "superagent", name: "Roby", role: "", kind: "secretary", prompt: "" } as Parameters<
     typeof systemPrompt
   >[0];
   const own = systemPrompt(roby, { kind: "home" }, "en");
   // Before: "do it yourself or delegate it to the right agent" sent a quick scrape to a teammate without his notes.
   assert.doesNotMatch(own, /delegate it to the right agent/);
-  assert.match(own, /do small and medium work yourself with your tools, memory and browser \(a teammate has none\)/);
-  assert.match(
-    own,
-    /Hand on only long work of one project, to its own agent, with your notes, links and the owner's words/,
-  );
+  // All work is the secretary's; when to hand on is the shared rule's, never a size of work (DECISIONS.md#d-309).
+  assert.match(own, /do the work yourself with your tools, memory and browser \(a teammate has none\)/);
+  assert.doesNotMatch(own, /small and medium work|Hand on only long work/);
+  assert.match(own, /What you hand on carries your notes, links and the owner's words/);
   assert.match(own, /finish the request with its result/);
   // A specialist keeps its own line; reviews and the shared delegation rule are untouched.
   const helper = systemPrompt({ ...roby, id: "saba", name: "Saba", kind: "agent" }, { kind: "home" }, "en");
-  assert.doesNotMatch(helper, /small and medium work yourself/);
+  assert.doesNotMatch(helper, /You are the main secretary/);
   assert.match(helper, /^- Do the work yourself and finish what you started\./m);
   const result = turnInput({
     origin: {
@@ -315,7 +336,7 @@ test("the owner's channel turn says the channel and the app are one chat, and wh
   // On WhatsApp the agent hands work off: it has no send_file to talk about.
   assert.match(owner("whatsapp"), /whatsapp and the app are this one chat/);
   // Its tool work goes to a worker of its own, which keeps its memory and browser (DECISIONS.md#d-237).
-  assert.match(owner("whatsapp"), /goes to a worker of your own with delegate, with your notes/);
+  assert.match(owner("whatsapp"), /needs a worker of your own: delegate it with your notes/);
   assert.doesNotMatch(owner("whatsapp"), /goes to an agent with delegate/);
   assert.doesNotMatch(owner("whatsapp"), /send_file/);
   assert.doesNotMatch(turnInput({ origin: { kind: "user" }, text: "hola", now: new Date(0) }), /this one chat/);

@@ -7417,11 +7417,33 @@ still needed was the owner's. With `delegate` and `task_create` in every turn's 
 - **Unchanged**: a turn whose tools are named one by one keeps them direct, so WhatsApp's hand-off to a worker
   (D-237) still sees `delegate`; reviews, task assignment and `delegate` as the one way agents talk (AGENTS.md rule 2).
 
-A default turn's tools go from 17,606 to 13,541 chars and its system prompt from 6,073 to 6,026
-(`rules/PROMPT_SIZE.md`). Measured after: the share of `a2a` and `a2a_result` turns, and of tasks created by agents.
+- **One message everywhere**: a review of the prompt after the first change found other texts still saying "capture",
+  "coordinate" or "delegate" as a default move, so the two lines were not alone. They now say what the shared line
+  says. The secretary's line drops "small and medium work yourself… hand on only long work of one project" (a size of
+  work is not a reason): it does the work and what it hands on carries its notes. The secretary profile
+  (`examples/profiles/secretary`) drops "Capture by default", "coordinate the other agents" and "anything owed to the
+  owner becomes a commitment". The `[agents]` block is "Other agents here and what each owns", no longer "Agents you can
+  delegate to"; it is still built once per roster and byte-stable. WhatsApp keeps its hand-off: its tools are notes and
+  sends only, so work needing other tools needs a worker, which is the shared rule's "another agent's tools".
+  `search_chats` and `read_chat` with no match point at `read_chat` by agent instead of `list_agents` and `delegate`;
+  Home's computer note says only a task's chat reaches that computer; a reviewer's return asks the author to do the
+  fix, not to "coordinate other eligible work"; `plan_continue`, an owner's comment on an unassigned task and a
+  delegate's "the rest is another agent's" no longer suggest handing on.
+- **`task_update` with `assignee` is the same door**: giving a task to another agent starts its session, which is
+  delegating. In `task_update` itself, an agent's task goes to another agent only when the owner's words (this turn's
+  message, an owner comment handed on as the turn, or the task's saved request) name that agent, or the task is in a
+  project the target works in and the caller does not. Otherwise it is refused with "do this work here yourself" and
+  when it would go. It stays in the tool, not in `tool_search`: `task_update` stays direct for status, plans and
+  reviews, hiding it would hide those too, and only a check on the call can refuse one argument with a reason. Tasks the
+  owner made keep [D-295](#d-295)'s path, and a hand-off for review or its return is not a transfer.
+
+A default turn's tools went from 17,606 to 14,129 chars (13,541 was written here before; the budget test measures
+14,129 for that commit) and its system prompt from 6,073 to 6,026. After the second pass: system prompt 5,976, tools
+14,168 (`task_update` says "another agent only if the owner asked") (`rules/PROMPT_SIZE.md`). Measured after: the share
+of `a2a` and `a2a_result` turns, of tasks created by agents, and of `task_update` calls refused for a hand-off.
 
 Rejected: removing either tool (long project work and the owner's own "make it a task" need them); a code cap on
 delegations per turn (D-096 already queues past two at once; the problem is the first one, not the third).
 
 Docs impact: updated `rules/PROMPT_SIZE.md` and the Delegation section of `concepts/agents.mdx` under
-`apps/docs/src/content/docs/` in English and Spanish.
+`apps/docs/src/content/docs/` in English and Spanish. The second pass updates the same section and the secretary's card there.

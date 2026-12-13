@@ -10,6 +10,9 @@ const llm = scriptedLlm((req, { said, afterTool }) => {
     const { name, args } = JSON.parse(said.slice(6)) as { name: string; args: object };
     return callTool("task", name, args);
   }
+  // "<words>: <task>" hands the task to Vera, whatever the words; only the owner's words decide if it goes.
+  const hand = /^(unasked|give it to Vera): (task_\w+)$/.exec(said);
+  if (hand) return callTool("hand", "task_update", { task: hand[2], assignee: "vera" });
   if (said.startsWith("create: "))
     return callTool("make", "task_create", { goal: "Done as asked", title: said.slice(8) });
   if (said.startsWith("for ann: "))
@@ -321,4 +324,24 @@ test("an exhaustive page holds up to 25 tasks and never exceeds the list cap", a
   assert.ok(page.length <= 10_000, `${page.length} characters`);
   assert.equal((page.match(/^- \[task_/gm) ?? []).length, 25);
   assert.match(page, /next_cursor: task_/);
+});
+
+test("an agent's task goes to another agent only when the owner asks for that agent", async () => {
+  // task_update with assignee is delegating by another door: it follows delegate's rule (DECISIONS.md#d-309).
+  const store = env.core.store;
+  const made = store.tasks.create({
+    title: "Sort the inbox",
+    description: "Archive what is read.",
+    status: "todo",
+    thread_id: store.threads.create({ kind: "task", title: "Sort the inbox", agent_ids: ["superagent"] }).id,
+    by: "superagent",
+  });
+  const sessions = store.threads.byTask(made.id).length;
+  const refused = await list(`unasked: ${made.id}`);
+  assert.match(refused, /assignee: do this work here yourself\. Assign it to \S+ only if the owner asked for/);
+  assert.equal(store.tasks.get(made.id)?.assignee, undefined, "nobody was handed the task");
+  assert.equal(store.threads.byTask(made.id).length, sessions, "no session started");
+  const given = await list(`give it to Vera: ${made.id}`);
+  assert.match(given, /^updated: /);
+  assert.equal(store.tasks.get(made.id)?.assignee, "vera");
 });
