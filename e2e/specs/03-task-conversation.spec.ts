@@ -116,7 +116,9 @@ test("the original chat request survives a summary edit; one responsible session
         r.messages.some((m) => m.role === "user" && String(m.content).includes(revision)),
     );
     const received = resumed?.messages.map((m) => String(m.content)).join("\n") ?? "";
-    expect(received).toContain(original);
+    // D-312: a turn reads a bounded excerpt that leads with the original request; the complete request is on the task.
+    expect(received).toContain(original.slice(0, 600));
+    expect(received).toContain("task_get request_page=0 reads the complete saved request");
     expect(received).toContain(summary);
     expect(received).toContain(revision);
 

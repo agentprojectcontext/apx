@@ -67,6 +67,7 @@ for (const language of ["en", "es"] as const) {
       engine: "claude",
       cwd: "~/work/acme",
       write: "auto",
+      owner_writes: false,
       model_choice: { model: "claude/requested-model#high", router: false },
     };
     const messages: Message[] = [
