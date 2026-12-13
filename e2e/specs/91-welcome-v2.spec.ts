@@ -45,7 +45,9 @@ test("the owner steps through the slides and Skip closes them for good", async (
   await expect(dialog).toBeHidden();
 });
 
-test("upgrading from 2.19.1 opens Astra first and its action opens agent models without changing selections", async ({ page }, info) => {
+test("upgrading from 2.19.1 opens Astra first and its action opens agent models without changing selections", async ({
+  page,
+}, info) => {
   await keep(page, { welcomeSeen: ALL_SLIDES.filter((key) => key !== "gpt-6-3-astra") });
   await open(page);
   const dialog = page.getByRole("dialog", { name: "Lo nuevo de APX" });
