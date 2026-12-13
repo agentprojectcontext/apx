@@ -14,15 +14,36 @@ const desktop = JSON.parse(readFileSync(new URL("../../apps/desktop/package.json
 const version = process.env.APX_VERSION || buildVersion(desktop.version, fileURLToPath(webDir));
 const slides = slidesToShow(version, []);
 
+// A slide is news for two minor releases, so a build past 2.19 no longer shows the 2.18.1 slides the stepping and clip
+// specs go through. Those two run the welcome as a 2.19.1 build shows it: the panel's baked-in version is swapped on
+// its way to the browser, and the spec fails if it finds none to swap.
+const AS_RELEASE = "2.19.1";
+const shownAsRelease = slidesToShow(AS_RELEASE, []);
+const asRelease = async (page: import("@playwright/test").Page) => {
+  let swapped = 0;
+  const baked = new RegExp(`(["'\`])${version.replace(/[.+]/g, "\\$&")}\\1`, "g");
+  await page.route("**/assets/WelcomeV2-*.js", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(baked, (_, quote: string) => {
+      swapped++;
+      return `${quote}${AS_RELEASE}${quote}`;
+    });
+    await route.fulfill({ response, body });
+  });
+  return () => swapped;
+};
+
 test.use({ welcome: true });
 
 test("the owner steps through the slides and Skip closes them for good", async ({ page }) => {
   await page.route("https://apxagent.app/**", (route) => route.abort("aborted"));
+  const swapped = await asRelease(page);
   await open(page);
   const dialog = page.getByRole("dialog", { name: "Lo nuevo de APX" });
   await expect(dialog).toBeVisible();
+  expect(swapped()).toBeGreaterThan(0);
   await expect(dialog.getByRole("heading", { name: "GPT‑6.3 Astra" })).toBeVisible();
-  await expect(dialog.getByText(`1 de ${slides.length}`, { exact: true })).toBeVisible();
+  await expect(dialog.getByText(`1 de ${shownAsRelease.length}`, { exact: true })).toBeVisible();
   await expect(dialog.locator("video")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Ir a modelos de agentes" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Atrás" })).toHaveCount(0);
@@ -34,7 +55,7 @@ test("the owner steps through the slides and Skip closes them for good", async (
   await expect(dialog.getByRole("heading", { name: "Tus recados, de camino" })).toBeVisible();
   await page.keyboard.press("ArrowRight");
   await expect(dialog.getByRole("heading", { name: "Decí su nombre y pedile" })).toBeVisible();
-  await expect(dialog.getByText(`4 de ${slides.length}`, { exact: true })).toBeVisible();
+  await expect(dialog.getByText(`4 de ${shownAsRelease.length}`, { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Atrás" }).click();
   await expect(dialog.getByRole("heading", { name: "Tus recados, de camino" })).toBeVisible();
 
@@ -118,6 +139,7 @@ test("the last slide ends with Vamos", async ({ page }) => {
 test("the three phone clips play on wide and narrow screens", async ({ page }, info) => {
   const keys = ["phone-calls", "errands-on-the-way", "wake-by-voice"];
   await keep(page, { welcomeSeen: ALL_SLIDES.filter((key) => !keys.includes(key)) });
+  const swapped = await asRelease(page);
   await page.route("https://apxagent.app/media/whats-new/**", async (route) => {
     const file = new URL(route.request().url()).pathname.split("/").at(-1);
     if (!file || !keys.some((key) => file === `${key}.mp4`)) return route.abort();
@@ -128,6 +150,8 @@ test("the three phone clips play on wide and narrow screens", async ({ page }, i
   });
   await open(page);
   const dialog = page.getByRole("dialog", { name: "Lo nuevo de APX" });
+  await expect(dialog).toBeVisible();
+  expect(swapped()).toBeGreaterThan(0);
   for (const [index, key] of keys.entries()) {
     await expect(
       dialog.getByRole("heading", { name: esWelcome[`welcome.${key}.title` as keyof typeof esWelcome] }),
