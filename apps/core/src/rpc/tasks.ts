@@ -531,6 +531,8 @@ export function taskHandlers(
             : undefined,
         ) as Task;
         const released = updated.awaits_owner ? 0 : engine.releaseTaskInputs(updated.id);
+        // The owner changing the task, or its wait ending, lets the turns it held run (engine/task-freeze.ts).
+        engine.thawTask(updated.id, !ctx.agent);
         if (updated.assignee && starting && !released)
           startTaskWork(store, engine.admit, updated, updated.assignee, askerOf(ctx), { transfer: true });
         return {
@@ -569,6 +571,7 @@ export function taskHandlers(
         note,
         ctx.agent ? { thread: ctx.agent.thread_id, run: ctx.agent.run_id } : undefined,
       ) as Task;
+      engine.thawTask(t.id, !ctx.agent);
       return reported(t, ctx);
     },
     "tasks.settle": ({ task, outcome, due_at, note }, ctx) => {
@@ -582,11 +585,14 @@ export function taskHandlers(
         note,
         ctx.agent ? { thread: ctx.agent.thread_id, run: ctx.agent.run_id } : undefined,
       ) as Task;
+      engine.thawTask(closed.id, !ctx.agent);
       return reported(closed, ctx);
     },
     "tasks.delete": async ({ task }, ctx) => {
       const t = writable(task, ctx);
       const ids = store.threads.get(t.thread_id) ? store.threads.family(t.thread_id) : [];
+      // Turns held while it waited never started: they go with it.
+      engine.thawTask(t.id, true, true);
       // Refused rather than canceled, as for a chat: a turn half-way through a tool may still be changing things.
       if (store.threads.busy(ids)) throw conflict("something is running in this task's conversation: stop it first");
       await beforeDelete?.(ids);

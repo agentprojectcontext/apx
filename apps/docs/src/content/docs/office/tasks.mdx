@@ -212,6 +212,11 @@ brief:
   step of its plan (counted since the last step done or since you last wrote), they pause. You see why in the chat,
   with the button to let them go on, and once in your notifications. A step done, or your message, starts the count
   over.
+  While paused, a new result from a helper or a command is still read; reminders to go on are not sent, and other
+  agents' messages wait for you.
+- **Still while it waits for you**: a task in **Waiting for you** does not move on its own. No reminder, follow-up,
+  routine or other agent starts its agent. Results that arrive meanwhile are kept and read first when you act: you
+  answer, write or comment on it, change it, or clear the wait. Closing or deleting it discards them.
 - **One agent is responsible**: the assigned agent owns the work through delivery. It can delegate a narrow
   question or check; the helper reports back to that session and cannot change the original task. A configured
   review still applies. Separately assigned work can have its own subtask.

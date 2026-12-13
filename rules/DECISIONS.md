@@ -7447,3 +7447,31 @@ delegations per turn (D-096 already queues past two at once; the problem is the 
 
 Docs impact: updated `rules/PROMPT_SIZE.md` and the Delegation section of `concepts/agents.mdx` under
 `apps/docs/src/content/docs/` in English and Spanish. The second pass updates the same section and the secretary's card there.
+
+<a id="d-310"></a>
+## D-310 — 2026-12-13 — A task that waits for the owner is frozen; a stuck pause takes only new results
+
+*Builds on [D-162](#d-162), [D-188](#d-188) and [D-206](#d-206).*
+
+A month of one owner's office (2026-11-13 to 12-13, 3,215 turns in task chats) showed tasks marked as waiting for the
+owner still being worked: 130 turns started on 37 such tasks while they waited, none of them by the owner. The stall
+check and task continuation already skipped them; what woke them were other agents' messages (57, most from turns no
+owner started), helpers' results (53), commands ending (18) and closed subtasks (2). Of 18 tasks the stuck limit
+paused, 12 were next woken by something other than the owner, a median of 9 minutes later.
+
+- **One rule, at `admit`** (`engine/task-freeze.ts`): every turn starts there, so the rule holds whatever woke it. A
+  task's own chats (not a helper's session under them) are frozen while the task is in "Waiting for you"
+  (`taskGroupOf` "blocked": a wait for the owner or their review) or still only proposed. A turn that only asks to go
+  on (`stalled_task`, `task_continue`, `plan_continue`, a retry) ends unrun; anything else is created `queued`, held
+  on the task (`frozen_runs` in its context), and never started by `kick`.
+- **The owner acting thaws it**: their words, comment, answer, go on, a connection, an agent's turn they started, or
+  their change to the task. Held turns then run first, in arrival order, so their own turn comes after the results.
+  A task whose wait ends otherwise (an agent clears it) lets them run when a turn ends or at boot. Closing or deleting
+  the task cancels them.
+- **A stuck pause** ([D-188](#d-188)) drops nudges and holds other agents' messages the same way, but still lets a new
+  result (a helper, a subtask, a command, a workflow) start one turn: something new happened.
+
+Rejected: a check in each waker (the scattered checks are what let these through); dropping held results (the agent
+would redo the work); thawing on any agent's turn (that is the loop this closes).
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
