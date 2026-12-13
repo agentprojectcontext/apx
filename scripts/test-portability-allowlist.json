@@ -68,7 +68,6 @@
     "apps/core/src/engine/permissions.test.ts": 2,
     "apps/core/src/engine/profiles.test.ts": 1,
     "apps/core/src/engine/prompt-budget.test.ts": 1,
-    "apps/core/src/engine/result-loop.test.ts": 1,
     "apps/core/src/engine/tasks.test.ts": 3,
     "apps/core/src/engine/tool-titles.test.ts": 1,
     "apps/core/src/engine/workers.test.ts": 2,
