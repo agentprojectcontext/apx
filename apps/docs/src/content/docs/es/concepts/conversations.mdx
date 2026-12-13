@@ -136,11 +136,26 @@ job_5f0b8e2a7c1d9346     agent    completed  Tomás: fix the checkout coupon`}</
 
 ## Compactación
 
-Los chats largos pesan. Cuando un hilo crece, APX resume sus turnos viejos en un resumen fijo de cinco partes y deja
-los más nuevos palabra por palabra, así el agente sigue trabajando con un contexto más chico. Pasa cuando la última
-respuesta del modelo usó el 80 % de su ventana de contexto (según lo que contó el proveedor), o cuando el chat supera
-el historial que APX manda en cada turno, lo que llegue primero; con un modelo cuya ventana APX no conoce, solo vale lo
-segundo. Un resumen de contenido de afuera sigue marcado como de afuera, así las reglas de seguridad no se aflojan.
+Un chat es una sola sesión continua: en cada turno el agente lee sus turnos anteriores tal como pasaron, con lo que
+devolvieron sus herramientas, así sigue desde donde estaba en vez de volver a buscarlo. Cuánto lee depende del modelo:
+hasta el 40 % de su ventana de contexto (como mucho unos 200.000 tokens), y una cantidad fija más chica con un modelo
+cuya ventana APX no conoce. Lo que un turno lleva sobre el chat (su tarea, su plan, la carpeta) se manda una vez y de
+nuevo solo cuando cambia.
+
+Recién cuando un chat se acerca a ese límite, APX resume sus turnos viejos en un resumen fijo de cinco partes (el
+objetivo, qué se decidió y por qué, qué está hecho y qué archivos cambió, qué falta, y referencias) y deja los más
+nuevos palabra por palabra. Pasa cuando el chat supera el 80 % del historial que lee su modelo, o cuando la última
+respuesta del modelo usó el 80 % de su ventana de contexto (según lo que contó el proveedor), lo que llegue primero. El
+resumen lo escribe el modelo del chat, no el modelo auxiliar, así conserva los detalles que necesitan los turnos
+siguientes. Después de un resumen, al agente también se le dice qué hicieron los turnos resumidos: los archivos que
+escribieron y los comandos que corrieron. Una sesión nueva de una tarea lee lo mismo de las otras sesiones de esa
+tarea. Un resumen de contenido de afuera sigue marcado como de afuera, así las reglas de seguridad no se aflojan.
+
+Un chat largo cuesta más por turno con un modelo que pagás por token: casi todo el historial se lee de la caché del
+proveedor, a su precio de caché. Con `/compact` lo achicás cuando quieras.
+
+Cambiar u olvidar una nota borra el resumen de los chats a los que se les mostró esa nota, así nada olvidado sigue
+vivo en un resumen; los demás chats conservan el suyo.
 
 - Pasa solo con **Resumir los chats largos** en Configuración › Memoria (prendido por defecto).
 - Escribí `/compact` en un chat para hacerlo ya, o corré `apx compact <thread>`.

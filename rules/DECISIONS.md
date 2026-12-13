@@ -111,6 +111,7 @@ and an approval that arrives after its turn ended allows exactly one identical c
 <a id="d-013"></a>
 ## D-013 — 2026-10-01 — Memory is scoped notes in the preamble; long threads get a summarized epoch
 *Amended by [D-211](#d-211) (2026-11-09): imported notes are marked, AutoDream also tidies shared notes, shared notes refuse logs, and waiting notes are told.*
+*Amended by [D-314](#d-314) (2026-12-13): a thread is summarized near its model's history budget, by the chat's own model, and a memory change drops only the summaries resting on it.*
 Memory is one table of short notes with a scope: `global` (about the owner, every agent), `project` (agents in a
 thread of that project) or `agent` (one agent's notebook), searched with SQLite FTS5 (accents ignored). Notes never go
 in the system prompt: the first turn of an agent in a thread gets its standing notes (global and its own) plus what
@@ -4059,6 +4060,7 @@ and also telling Codex and ACP agents to call APX's `plan` (two plans for one tu
 
 <a id="d-200"></a>
 ## D-200 — 2026-11-05 — The chats' history is trimmed to what a model can still read, and the file gives space back
+*Amended by [D-314](#d-314) (2026-12-13): a view no longer stubs output by age, so level 2 is no longer given; a run is compacted once it lies behind every view.*
 A heavy user's `apx.db` reached 4 GB and the panel slowed; the owner's was 1.1 GB after a month. Nothing pruned,
 compacted or vacuumed it, and a tool result was kept up to three times: the step's `output` (the whole text, up to
 2 MB, for `read_output`), the step's `result` (its first 4,000 characters, read by recovery, recall, memory procedures
@@ -7601,3 +7603,80 @@ to use APX's plan as well as its own (two plans, the conflict this removes).
 
 Docs impact: updated `office/code.mdx`, `office/chat.mdx`, `reference/configuration.mdx` and
 `reference/troubleshooting.mdx` under `apps/docs/src/content/docs/` in English and Spanish, and `rules/PROMPT_SIZE.md`.
+
+<a id="d-314"></a>
+## D-314 — 2026-12-13 — A chat is one continuous session: history by the model's window, blocks sent when they change
+
+*Amends [D-013](#d-013) and [D-200](#d-200); builds on [D-309](#d-309)–[D-312](#d-312).*
+
+The owner's work went around in circles, and a review of a month of their store found the largest remaining cause: the
+agent lost what it had just done. The model read about 30k tokens of history (`HISTORY_BUDGET_CHARS = 120_000`, 6% of a
+500k window); tool output older than two turns was replaced by a stub; the light helper model (`model_aux`) rewrote a
+chat into a summary every 1.7 turns (2,357 summaries in 30 days); each turn stored its `[task]`, `[memory]` and
+`[agents]` blocks again (about 10.4k characters for a 349-character message), and any memory change dropped the summary
+of every chat. 70% of the owner's turns began by finding their place (`plan`, `search_chats`, `task_get`), while 94% of
+the input was already read from the provider's cache: cost was not what limited the history, the constant was.
+
+- **The history budget follows the model** (`engine/history.ts`, `historyBudget`): 40% of the window the provider
+  reported for the chat's last call, else the catalog's (`providers/windows.ts`), at 4 characters a token and never
+  more than 200k tokens; 120,000 characters, as before, when the window is unknown. The rest of the window is the
+  prompt, the tools, the turn's own work and the answer. The model is known before it is picked
+  (`chatHistoryBudget`): the one the chat or its agent is set to, else the one that read the chat last, else the
+  smallest the router may pick.
+- **Nothing in view changes with age.** Tool output stays as it was logged while its turn is in view: the stub after
+  two turns is gone (it made the agent run its own reads again, and moved the cached prefix every turn). Only a single
+  turn larger than the whole budget has its older output cleared, as before.
+- **A chat is summarized near its limit, by its own model** (`engine/upkeep.ts`): once what the model sees since the
+  last summary passes 80% of its budget, or its last call read 80% of the window. The newest quarter of the budget
+  stays verbatim (half of a chat that is small in characters, or that the owner asked to summarize). The summary is
+  written by the model that read the chat, then the agent's others, then the helper list; never when `model_aux` is
+  `off`. It reads up to 400,000 characters of transcript (1,500 of each tool result), may be 1,500 words, and each of
+  the five fixed sections says what it must keep: decisions with their reason, files changed and the check that proved
+  them, what is left in order, what failed, what waits for the owner.
+- **A turn's blocks are stored once and sent again when they change** (`engine/block-deltas.ts`), as notes
+  ([D-013](#d-013)) and the roster already were. Per agent and chat, the core keeps a hash of each block last sent and
+  the model log seq of the turn that carried it; an unchanged block whose turn is still in view is left out. A state
+  the turn looked up and that ended (a task, a plan, a pairing request) is said once (`[no longer applies: plan]`),
+  since silence now means "unchanged". The clock line and one-event blocks go every turn. The system prompt's line on
+  earlier work says so, and to read the chat above before searching for it. Chosen over keeping the blocks out of the stored history and sending them with the newest call: that changes
+  the bytes of the previous turn's input on the next turn, so every turn would read its whole previous turn again
+  outside the cache (rule 12), and a volatile block after the tool results needs a different order of roles in each
+  provider's format.
+- **A memory change drops only the summaries resting on it** (`summaryStale`, `engine/memory-projection.ts`). A
+  summary keeps the notes (by revision) and chat fragments its turns showed; it is dropped when one of them was
+  changed, forgotten or put out of reach, when memory is turned off, or when the owner forgets something said in a
+  turn of that chat before the summary. A summary written before this decision keeps no such list and is dropped at
+  the first memory change, as before.
+- **Work that is no longer above is told from its tool calls** (`engine/work-state.ts`). A turn whose earlier turns
+  were summarized or left the view, or whose task has other sessions in the same project, reads one block built by the
+  core from those turns' steps: files written, commands run and whether they failed, other tools by count, how the
+  last one ended and its last answer. No new tool (rule 15): the facts were already stored. A task's other sessions
+  stay out of its task block ([D-312](#d-312)): this block names up to three of them once, when the chat starts. While every earlier turn
+  is in view the block is not sent: the history is the warm start. It goes as the team's own words, or as outside data
+  when the summarized stretch held any.
+- **The store keeps what a view reads** ([D-200](#d-200)). With no stub by age, a run older than seven days is
+  compacted (stub, no encrypted reasoning) once it lies behind the chat's summary or further back than two of the
+  largest budget; in between it stays whole. Rows an earlier version stubbed stay stubs.
+
+Measured with `scripts/context-continuity-bench.ts` (20 working turns in a task's chat, six tool reads of 4,000
+characters each, a model with a 1M window), before → after: summaries 8 → 1 (at turn 18, past 640k characters); the
+most history a turn was sent 88,836 characters (3 earlier turns) → 607,469 (all 17 earlier turns, every output whole);
+at turn 20, 38,958 (1 earlier turn, 6 tool outputs) → 219,316 (6 earlier turns, 36 tool outputs, a summary of the
+rest); what a turn stores besides its message 3,005 characters on average (946 on a quiet turn: the task block again,
+and the notes again after each summary) → 568 (77 on a quiet turn: the clock line). The system prompt
+grows by 92 characters, 5,976 to 6,068 ([PROMPT_SIZE](PROMPT_SIZE.md)).
+
+Rejected: a fixed larger constant (a 65k-window model would overflow, a 1M one would stay at a fraction); the whole
+window (a call must still hold the prompt, the tools and the turn's own work, and every call pays the history again:
+the 200k-token cap keeps a long chat's cost bounded for owners who pay by token); a setting for the share (nobody
+asked; the cap and the share are constants in one file); summarizing with the helper model when it is set (it is what
+lost the decisions and paths); dropping encrypted reasoning from the view to save room (it moves the cached prefix);
+a tool for the agent to read its working state (rule 15: the block costs nothing when not needed).
+
+Risks kept in mind: a chat that reaches its budget sends up to 200k tokens per call, most of it from the provider's
+cache, which an owner paying by token still pays at the cached rate; a router that picks a model with a smaller window
+than the one that read the chat last skips it for that turn (`providers/llm.ts` already refuses a model the chat does
+not fit); a store keeps up to one budget per chat whole instead of stubs after two turns.
+
+Docs impact: updated `concepts/conversations.mdx` and `concepts/models.mdx` under `apps/docs/src/content/docs/` in
+English and Spanish, and `rules/PROMPT_SIZE.md`.

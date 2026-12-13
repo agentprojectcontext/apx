@@ -71,6 +71,7 @@ import {
   sealedWeb,
 } from "./audience.ts";
 import { consultationRecord, publicationInstruction } from "./audience-consult-record.ts";
+import { changedBlocks } from "./block-deltas.ts";
 import { gitChanges, gitSnapshot, turnChanges } from "./changes.ts";
 import { memoryQuery, recallChats } from "./chat-recall.ts";
 import {
@@ -79,12 +80,10 @@ import {
   COMPUTER_WORKSPACE,
   flowBotPrompt,
   frameInput,
-  HISTORY_BUDGET_CHARS,
   type InputBlock,
   joinInput,
   orgText,
   type ProjectBrief,
-  project,
   releaseBlock,
   rosterBlock,
   type Sections,
@@ -103,6 +102,7 @@ import { discoveryReplyContext } from "./discovery-reply.ts";
 import { type Display, openDisplay } from "./display.ts";
 import { createExecutor, type Executor } from "./executor.ts";
 import { flowEditorBlock } from "./flow-editor.ts";
+import { chatHistoryBudget, project } from "./history.ts";
 import type { Hooks } from "./hooks.ts";
 import { type Inputs, movesChatOn, retiredBlock } from "./inputs.ts";
 import type { Jobs } from "./jobs.ts";
@@ -121,6 +121,7 @@ import { closeTurnLog, RESUME_NOTE } from "./recovery.ts";
 import { askedPick, type SkillPicker } from "./skill-pick.ts";
 import { markContinuedPart } from "./task-continue.ts";
 import { channelKindOf, reactionsOff, turnTools } from "./turn-tools.ts";
+import { workStateBlock } from "./work-state.ts";
 
 /** How the owner's words written while a turn works reach its model. */
 export const OWNER_ADDS = "[The owner adds, while you work]";
@@ -597,9 +598,8 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
   // A public room's turn reads the room's latest messages instead of a history of its own.
   const room = turn.audience.kind === "contact" ? turn.audience.room : undefined;
   const entries = memoryHistory(store, store.modelLog.list(thread.id), agent.id, thread.project_id);
-  const projected = room
-    ? { items: [] as ChatItem[], from: 0 }
-    : project(entries, HISTORY_BUDGET_CHARS, ctxState.compaction);
+  const budget = chatHistoryBudget(store, thread.id, agent);
+  const projected = room ? { items: [] as ChatItem[], from: 0 } : project(entries, budget, ctxState.compaction);
   const { from } = projected;
   const roster = rosterBlock(agent, store.agents.list(), thread, (a) =>
     worksIn(store.projects, a.project_id, thread.project_id),
@@ -692,7 +692,8 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
     turn.input.resume_of && store.runs.get(turn.input.resume_of)?.end_reason === "provider_limit"
       ? LIMIT_RESUME_NOTE
       : RESUME_NOTE;
-  const blocks: InputBlock[] = turn.input.resume_of
+  const framed = !turn.input.resume_of && !room && !direct;
+  const all: InputBlock[] = turn.input.resume_of
     ? message(String(systemNote(resumeNote).content))
     : room
       ? message(
@@ -718,6 +719,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
             skills: picked?.block || undefined,
             task: taskBlock(store, thread),
             plan: chatPlanBlock(store, thread),
+            work: sealed ? undefined : workStateBlock(store, thread, entries, from, ctxState.compaction),
             flowEditor: ownerTurn ? flowEditorBlock(store, thread.id) : undefined,
             extension: extra ? untrusted("extension_context", { from: extra.from }, extra.text) : undefined,
             waiting: !sealed && ownerTurn && o.kind !== "routine" ? waitingBlock(store, agent.id) : undefined,
@@ -752,6 +754,17 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
                 ? lastTalk(store, thread, new Date(), ownerTimeZone(store), run.id)
                 : undefined,
           });
+  // What the model still reads above unchanged is not sent again (block-deltas.ts); a state it was shown ends aloud.
+  const seen = new Set(entries.flatMap((e) => (e.seq >= from ? [e.seq] : [])));
+  const delta = framed
+    ? changedBlocks(
+        all,
+        ctxState.blocks_shown?.[agent.id],
+        (at) => seen.has(at),
+        new Set(["task", "plan", "computer", ...(ownerTurn ? ["waiting", "flow editor", "driving"] : [])]),
+      )
+    : undefined;
+  const blocks = delta?.blocks ?? all;
   const input: ChatItem & { role: "user" } = turn.input.resume_of
     ? (systemNote(resumeNote) as ChatItem & { role: "user" })
     : {
@@ -763,7 +776,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
     ? []
     : project(
         memoryHistory(store, store.modelLog.list(thread.id), agent.id, thread.project_id),
-        HISTORY_BUDGET_CHARS,
+        budget,
         store.threads.context(thread.id).compaction,
       ).items;
   store.tx(() => {
@@ -773,10 +786,13 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
       [input],
       snapshotOf(store, input.content, memoryBlock, agent.id, thread.project_id),
     );
-    if (rosterChanged || recalled.shown)
+    if (rosterChanged || recalled.shown || delta)
       store.threads.mergeContext(thread.id, {
         ...(rosterChanged ? { roster_hash: roster.hash, roster_agent: agent.id } : {}),
         ...(recalled.shown ? recalled.shown(at) : {}),
+        ...(delta
+          ? { blocks_shown: { ...store.threads.context(thread.id).blocks_shown, [agent.id]: delta.next(at) } }
+          : {}),
       });
   });
   const skills = sealed ? "" : skillCatalog(available);

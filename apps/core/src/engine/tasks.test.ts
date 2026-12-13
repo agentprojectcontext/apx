@@ -471,9 +471,16 @@ test("giving a task to an agent starts it in its chat; another agent gets a new 
       String(c.messages[0]?.content).startsWith("You are Roby") &&
       String(c.messages.at(-1)?.content).includes("Write the release notes\n\nTwo paragraphs."),
   );
-  // Who worked it before is a pointer for task_get, not their sessions in every turn (DECISIONS.md#d-312).
-  assert.match(String(input?.messages.at(-1)?.content), /on the task: 1 other session\(s\), its history and comments/);
-  assert.ok(!String(input?.messages.at(-1)?.content).includes(vera.id));
+  // Who worked it before is a pointer for task_get in the task block, not their sessions in it (DECISIONS.md#d-312).
+  const said = String(input?.messages.at(-1)?.content);
+  const block = /\[task\]\n[\s\S]*?read_chat reads a session\./.exec(said)?.[0] ?? "";
+  assert.match(block, /on the task: 1 other session\(s\), its history and comments/);
+  assert.ok(!block.includes(vera.id));
+  // What that session did is told once, when this chat starts, so it goes on from it (DECISIONS.md#d-314).
+  assert.match(
+    said,
+    new RegExp(`\\[work so far[^\\n]*\\n<work_state[^>]*>\\nAnother session of this task, chat ${vera.id} by Vera`),
+  );
 });
 
 test("the hourly pickup starts only tasks assigned since it began, the most pressing first", async () => {
@@ -592,9 +599,11 @@ test("what an agent wrote in a task reaches other turns as the team's words, not
   await env.client.call("threads.send", { thread: made.thread_id, text: "@vera please look" });
   await settleTask(made.id);
   const input = llm.calls.find((c) => String(c.messages.at(-1)?.content).includes("@vera please look"));
-  assert.match(
-    String(input?.messages.at(-1)?.content),
-    /<task created_by="superagent" trust="team">\nDraft the launch post/,
+  // Vera read the task when she was given it: the block is above this turn, sent once (DECISIONS.md#d-314).
+  const read = (input?.messages ?? []).filter((m) => m.role === "user").map((m) => String(m.content));
+  assert.equal(
+    read.filter((c) => /<task created_by="superagent" trust="team">\nDraft the launch post/.test(c)).length,
+    1,
   );
 });
 

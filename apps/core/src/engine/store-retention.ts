@@ -1,7 +1,7 @@
 // Keeps the store from growing without bound, never changing what a model reads in a live chat. A finished run drops
-// the whole outputs its model log already holds; once enough turns follow it, its long tool output is kept as the stub
-// every view of the chat already shows; once it is behind any view, its encrypted reasoning goes too. See
-// DECISIONS.md#d-200
+// the whole outputs its model log already holds; once it is behind every view of its chat (summarized, or further back
+// than any model's history budget), its long tool output is kept as a stub and its encrypted reasoning goes. See
+// DECISIONS.md#d-200, DECISIONS.md#d-314
 import path from "node:path";
 import { type Db, storeCopy, storeRebuild, storeReclaim, storeSize } from "../db/db.ts";
 import type { LogEntry } from "../domain/model-log.ts";
@@ -10,17 +10,18 @@ import type { Store } from "../domain/store.ts";
 import { REASONING } from "../providers/chatgpt-responses.ts";
 import type { ChatItem } from "../providers/types.ts";
 import type { BackgroundCheck } from "./background.ts";
-import { FULL_OUTPUT_RUNS, HISTORY_BUDGET_CHARS, historyGroups, project, pruneOutput } from "./context.ts";
+import { historyGroups, MAX_HISTORY_CHARS, project, pruneOutput } from "./history.ts";
 
 const DAY = 86_400_000;
 
 const RETENTION = {
   /** A run is compacted only this long after it ended, so rewinding or forking a recent chat reads it whole. */
   keepDays: 7,
-  /** Turns that must follow a run before its long output is kept as the stub (a view shows it whole for the newest). */
-  stubAfterTurns: 2 * FULL_OUTPUT_RUNS,
-  /** How many history budgets back from the newest turn a run must lie: no view of the chat reaches that far. */
-  viewBudgets: 4,
+  /**
+   * How many of the largest history budget back from the newest turn a run must lie: no view of the chat reaches that
+   * far, also when forgotten notes take newer turns out of it.
+   */
+  viewBudgets: 2,
   everyMs: 10 * 60_000,
   /**
    * Work one beat does, so it never holds the core for long: each run it looks at costs 1, and measuring a chat's view
@@ -43,29 +44,29 @@ function withoutReasoning(item: ChatItem): ChatItem {
 }
 
 /**
- * The rows of `runId` in a stretch of one chat's log as a view past the newest turns reads them: long tool output as
- * its stub and, with `reasoning: false`, no encrypted reasoning. Unchanged rows are left out.
+ * The rows of `runId` in a stretch of one chat's log as the store keeps them once no view reads them: long tool output
+ * as its stub and no encrypted reasoning. Unchanged rows are left out.
  */
-function compactedRows(rows: LogRow[], runId: string, o: { reasoning: boolean }): Array<{ seq: number; item: string }> {
+function compactedRows(rows: LogRow[], runId: string): Array<{ seq: number; item: string }> {
   const entries: LogEntry[] = rows.map((r) => ({ seq: r.seq, run_id: r.run_id, item: JSON.parse(r.item) }));
   const out: Array<{ seq: number; item: string }> = [];
   let at = 0;
-  // The same groups the history projection makes, so a stub is the one it would show.
+  // The same groups the history projection makes, so a run is compacted whole.
   for (const group of historyGroups(entries)) {
     const start = at;
     at += group.items.length;
     if (group.run !== runId) continue;
     for (const [k, item] of pruneOutput(group.items).entries()) {
       const row = rows[start + k] as LogRow;
-      const next = JSON.stringify(o.reasoning ? item : withoutReasoning(item));
+      const next = JSON.stringify(withoutReasoning(item));
       if (next !== row.item) out.push({ seq: row.seq, item: next });
     }
   }
   return out;
 }
 
-/** Where a chat's widest view starts, and where each of the groups a view counts starts. */
-type View = { from: number; starts: number[] };
+/** Where a chat's widest view starts. */
+type View = { from: number };
 
 /** The copy `compactNow` writes first: dated to the second, so two compactions never meet the same file. */
 export const compactBackupName = (now: Date): string =>
@@ -89,19 +90,14 @@ export function createRetention(o: { store: Store; db: Db; now?: () => Date }) {
   const measure = (threadId: string): { view: View; rows: number } => {
     const entries = store.modelLog.list(threadId);
     const epoch = store.threads.context(threadId).compaction;
-    const from = project(entries, RETENTION.viewBudgets * HISTORY_BUDGET_CHARS, epoch).from;
-    const seen = epoch ? entries.filter((e) => e.seq > epoch.upto) : entries;
-    return { view: { from, starts: historyGroups(seen).map((g) => g.seq) }, rows: entries.length };
+    const from = project(entries, RETENTION.viewBudgets * MAX_HISTORY_CHARS, epoch).from;
+    return { view: { from }, rows: entries.length };
   };
   // Where the walk over runs not yet compacted stopped: the next beat starts after it, the oldest again at the end.
   let mark: RunMark | undefined;
 
-  /** How far a run's log in one chat may be compacted: behind every view, stubbed, or not yet. */
-  const reach = (v: View, last: number): Trimmed => {
-    if (last < v.from) return TRIMMED.compacted;
-    const after = v.starts.filter((seq) => seq > last).length;
-    return after >= RETENTION.stubAfterTurns ? TRIMMED.stubbed : TRIMMED.outputs;
-  };
+  /** How far a run's log in one chat may be compacted: behind every view, or not yet. */
+  const reach = (v: View, last: number): Trimmed => (last < v.from ? TRIMMED.compacted : TRIMMED.outputs);
 
   /** Drops the whole outputs of finished runs that the model never got cut: its log holds them already. */
   function trimOutputs(budget: number, counts: RetentionCounts): number {
@@ -161,7 +157,7 @@ export function createRetention(o: { store: Store; db: Db; now?: () => Date }) {
     store.tx(() => {
       for (const s of spans) {
         const rows = store.retention.rows(s.thread_id, s.first, s.last);
-        for (const row of compactedRows(rows, r.id, { reasoning: level < TRIMMED.compacted })) {
+        for (const row of compactedRows(rows, r.id)) {
           store.retention.rewrite(s.thread_id, row.seq, row.item);
           counts.rows++;
         }

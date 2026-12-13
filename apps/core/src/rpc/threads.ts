@@ -598,7 +598,11 @@ export function threadHandlers(
       const files = from.parts.flatMap((p) =>
         (p.type === "image" || p.type === "file" || p.type === "audio") && p.media_id ? [p.media_id] : [],
       );
-      store.tx(() => store.modelLog.dropRuns(thread, store.messages.cutFrom(thread, from.seq)));
+      store.tx(() => {
+        store.modelLog.dropRuns(thread, store.messages.cutFrom(thread, from.seq));
+        // The blocks those turns carried left with them: the next turn says them again.
+        store.threads.mergeContext(thread, { blocks_shown: undefined });
+      });
       return post(thread, words, { kind: "user" }, false, {
         agent_id: agent.id,
         trigger: "user",

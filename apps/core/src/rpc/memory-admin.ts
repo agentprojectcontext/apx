@@ -6,13 +6,19 @@ import { ownerTimeZone } from "../domain/owner.ts";
 import type { Store } from "../domain/store.ts";
 import type { MemoryIndex } from "../engine/memory-index.ts";
 import type { MemoryMaintenance } from "../engine/memory-maintenance.ts";
+import { summaryStale } from "../engine/memory-projection.ts";
 import { badRequest, errorMessage, unauthorized, unavailable } from "../errors.ts";
 import type { Handlers } from "./router.ts";
 
+/**
+ * After a memory change: drops the summaries that rest on what changed (a note they were written from, a turn the
+ * owner asked to forget) and leaves every other chat's alone. Call it once the change is stored.
+ */
 export function invalidateMemorySummaries(store: Store): void {
   bumpMemoryGeneration(store);
   for (const thread of store.threads.list({ include_archived: true, include_subthreads: true, limit: null })) {
-    if (store.threads.context(thread.id).compaction)
+    const epoch = store.threads.context(thread.id).compaction;
+    if (epoch && summaryStale(store, thread.id, epoch))
       store.threads.mergeContext(thread.id, {
         compaction: undefined,
         memory_shown: undefined,

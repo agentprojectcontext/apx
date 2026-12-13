@@ -34,8 +34,10 @@ would need a separate explicit owner operation with idle-session and existing-ch
 - **Rooms read a window as data.** A Discord channel or Telegram group (`channels/rooms.ts`, `roomInput`) keeps every
   message, and a turn reads the latest 25 (6,000 characters) as untrusted data instead of a history; whether the agent
   speaks at all is decided first by the mode, a mention, and in "useful" rooms a cheap model's yes or no.
-- **History is cut and pruned.** A chat's history is the newest 120,000 characters (`HISTORY_BUDGET_CHARS`), and
-  tool output older than the newest two runs is a stub (`FULL_OUTPUT_RUNS`, `pruneOutput`).
+- **History follows the model's window.** A chat's history is its newest turns within 40% of the model's window
+  (`historyBudget`, 120,000 characters when the window is unknown), whole, and summarized near that limit
+  ([D-314](DECISIONS.md#d-314)). When this was measured it was a fixed 120,000 characters, with tool output older
+  than the newest two runs as a stub.
 - **The prefix is cached.** The system prompt is byte-stable per chat ([PROMPT_SIZE.md](PROMPT_SIZE.md)), so providers
   read it from their prompt cache from the second call on. Its first line is the agent's name, so two agents share
   no cached prefix.
@@ -69,8 +71,8 @@ search-like lines), the last three asking for facts given earlier (`scripts/grou
 | `split-router-shared` | as `split-router`, with the agent's name moved after the prefix all agents share, and one cache key for the room | router |
 | `summary-router` | a rolling summary (a cheap call every four messages), the latest six lines and its own work on this message | router |
 
-All of them keep the core's rules: the 120,000-character history budget, tool output past the newest two runs as a
-stub, other agents' words never as the `assistant` role. Each agent's prefix is APX's real system prompt and tool
+All of them keep the core's rules as they were then: the 120,000-character history budget, tool output past the newest
+two runs as a stub, other agents' words never as the `assistant` role. Each agent's prefix is APX's real system prompt and tool
 definitions captured from a scratch core (5,812 + 24,094 characters, about 7,800 tokens); in a real turn the tools are
 sent as definitions, here as text, so the replay answers without calling them.
 
