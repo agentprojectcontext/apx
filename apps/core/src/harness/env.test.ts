@@ -6,9 +6,38 @@ import path from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
 import { removeDir } from "../testkit/platform.ts";
-import { commandEnv } from "./env.ts";
+import { commandEnv, harnessEnv } from "./env.ts";
 
 const run = promisify(execFile);
+
+/** Sets variables for one test, restoring them after. */
+function withEnv(t: { after(fn: () => void): void }, vars: Record<string, string | undefined>) {
+  const saved = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]));
+  const put = (v: Record<string, string | undefined>) => {
+    for (const [k, x] of Object.entries(v))
+      if (x === undefined) delete process.env[k];
+      else process.env[k] = x;
+  };
+  put(vars);
+  t.after(() => put(saved));
+}
+
+const KEYS = { ANTHROPIC_API_KEY: "a", ANTHROPIC_AUTH_TOKEN: "b", OPENAI_API_KEY: "c", CODEX_API_KEY: "d" };
+
+test("an engine runs on the owner's own sign-in: its API keys are left out unless the owner chose API billing", (t) => {
+  withEnv(t, { ...KEYS, APX_ENGINE_API_KEYS: undefined });
+  const claude = harnessEnv("claude");
+  assert.equal(claude.ANTHROPIC_API_KEY, undefined);
+  assert.equal(claude.ANTHROPIC_AUTH_TOKEN, undefined);
+  assert.equal(claude.OPENAI_API_KEY, "c", "another engine's key stays for the owner's own commands");
+  const codex = harnessEnv("codex");
+  assert.equal(codex.OPENAI_API_KEY, undefined);
+  assert.equal(codex.CODEX_API_KEY, undefined);
+  assert.equal(codex.ANTHROPIC_API_KEY, "a");
+  process.env.APX_ENGINE_API_KEYS = "Claude";
+  assert.equal(harnessEnv("claude").ANTHROPIC_API_KEY, "a", "the owner chose API billing for Claude Code");
+  assert.equal(harnessEnv("codex").CODEX_API_KEY, undefined);
+});
 
 test("an agent's command is told nobody answers prompts, and the owner's own values win", (t) => {
   const own = process.env.GIT_PAGER;

@@ -127,7 +127,7 @@ async function claudeModels(): Promise<CatalogModel[]> {
   const { query } = await import("@anthropic-ai/claude-agent-sdk");
   const q = query({
     prompt: idle as AsyncIterable<never>,
-    options: { abortController: ac, pathToClaudeCodeExecutable: bin, settingSources: [], env: harnessEnv() },
+    options: { abortController: ac, pathToClaudeCodeExecutable: bin, settingSources: [], env: harnessEnv("claude") },
   });
   try {
     const list = await Promise.race([

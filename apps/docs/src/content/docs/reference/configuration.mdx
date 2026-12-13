@@ -86,6 +86,7 @@ The process environment always wins over the file. The core reads it when it sta
 | `APX_IMESSAGE` | on | `off` hides the iMessage tools (Mac only). |
 | `APX_HEADLESS` | on | `off`: no headless Chrome when no desktop app lends a browser. |
 | `APX_CHROME` | found on its own | The Chrome, Chromium or Edge binary for the headless browser. |
+| `APX_ENGINE_API_KEYS` | none | `claude`, `codex` or both, comma separated: that engine's sessions keep the API keys in the core's environment (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`; `OPENAI_API_KEY`, `CODEX_API_KEY`) and are billed by them. Without it they are left out, so Claude Code and Codex use your own sign-in. |
 | `APX_RUNTIME_SKILLS` | on for the default home | `on` or `off`: keep APX's skills current in Claude Code, Codex, Cursor and `~/.agents` at every start. A core with its own `APX_HOME` doesn't, unless this says `on`. |
 | `APX_WEB_DIST` | the workspace build | The built panel to serve. |
 | `APX_MARKETPLACE_INDEX` | APX's official catalog | The catalog an extension's fingerprint is checked against ([Official or third party](/extend/extensions/#official-or-third-party)): an `https` address, an `http` one on this computer, or `off` (everything shows as third party). |

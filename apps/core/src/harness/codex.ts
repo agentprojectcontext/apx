@@ -171,7 +171,7 @@ export function codexHarness(opts: {
       const gate = opts.gate(io);
       try {
         const apx = { ...gate.command, default_tools_approval_mode: "approve" };
-        const env = harnessEnv(io.agent.id);
+        const env = harnessEnv("codex", io.agent.id);
         // Codex cannot ask mid-turn: it writes only where our own agents would change files on their own in its mode
         // (a code thread's "auto" policy, or the owner's projects outside one), and its OS sandbox keeps commands and
         // edits there. An agent in manual or plan mode keeps it reading (DECISIONS.md#d-106, DECISIONS.md#d-271).

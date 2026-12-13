@@ -59,10 +59,23 @@ const NO_PROMPTS: Readonly<Record<string, string>> = {
   PAGER: "cat",
 };
 
+/** Keys that make an engine CLI bill an API account instead of the owner's own sign-in. See DECISIONS.md#d-313 */
+const API_KEYS = {
+  claude: ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"],
+  codex: ["OPENAI_API_KEY", "CODEX_API_KEY"],
+} as const;
+
+/** Whether the owner chose to bill this engine by API key (`APX_ENGINE_API_KEYS=claude,codex`); none by default. */
+const apiBilled = (engine: string): boolean =>
+  (process.env.APX_ENGINE_API_KEYS ?? "").split(",").some((s) => s.trim().toLowerCase() === engine);
+
 /**
- * An agent harness process (Claude Code, Codex): the environment minus APX's own secrets, and who is calling; `agent`
+ * An agent harness process (Claude Code, Codex): the environment minus APX's own secrets and, unless the owner chose
+ * API billing for that engine, minus the API keys it would prefer over their own sign-in; and who is calling: `agent`
  * marks its own commands as an agent's (APX_AGENT), as ours are.
  */
-export function harnessEnv(agent?: string): Record<string, string> {
-  return { ...childEnv(), CLAUDE_AGENT_SDK_CLIENT_APP: "apx/2", ...(agent ? { APX_AGENT: agent } : {}) };
+export function harnessEnv(engine: keyof typeof API_KEYS, agent?: string): Record<string, string> {
+  const env = childEnv();
+  if (!apiBilled(engine)) for (const k of API_KEYS[engine]) delete env[k];
+  return { ...env, CLAUDE_AGENT_SDK_CLIENT_APP: "apx/2", ...(agent ? { APX_AGENT: agent } : {}) };
 }

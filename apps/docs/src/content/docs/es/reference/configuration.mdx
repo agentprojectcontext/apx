@@ -88,6 +88,7 @@ necesita un reinicio.
 | `APX_IMESSAGE` | prendido | `off` esconde las herramientas de iMessage (solo Mac). |
 | `APX_HEADLESS` | prendido | `off`: sin Chrome sin ventana cuando ninguna app de escritorio presta un navegador. |
 | `APX_CHROME` | lo busca solo | El binario de Chrome, Chromium o Edge para el navegador sin ventana. |
+| `APX_ENGINE_API_KEYS` | ninguno | `claude`, `codex` o los dos, separados por coma: las sesiones de ese motor conservan las claves de API del entorno del core (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`; `OPENAI_API_KEY`, `CODEX_API_KEY`) y se cobran con ellas. Sin esto quedan afuera, y Claude Code y Codex usan tu propia sesión. |
 | `APX_RUNTIME_SKILLS` | prendido en la carpeta por defecto | `on` u `off`: mantener al día las skills de APX en Claude Code, Codex, Cursor y `~/.agents` en cada arranque. Un core con su propio `APX_HOME` no lo hace, salvo que esto diga `on`. |
 | `APX_WEB_DIST` | la compilación del workspace | El panel compilado que sirve. |
 | `APX_MARKETPLACE_INDEX` | el catálogo oficial de APX | El catálogo contra el que se compara la huella de una extensión ([Oficial o de terceros](/es/extend/extensions/#oficial-o-de-terceros)): una dirección `https`, una `http` en esta computadora, u `off` (todas se ven de terceros). |
