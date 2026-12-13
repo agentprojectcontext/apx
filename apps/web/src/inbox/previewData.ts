@@ -39,6 +39,7 @@ export const previewThreads = [
   chat("consult", {
     kind: "a2a",
     parent_id: "caller",
+    owner_writes: false,
     agent_ids: ["researcher"],
     title: "Assistant → Researcher: Supplier comparison",
     unread: 1,
@@ -46,6 +47,7 @@ export const previewThreads = [
   chat("review", {
     kind: "a2a",
     parent_id: "consult",
+    owner_writes: false,
     agent_ids: ["reviewer"],
     title: "Researcher → Reviewer: Check the sources",
   }),
@@ -62,6 +64,7 @@ export const previewThreads = [
   chat("routine-consult", {
     kind: "a2a",
     parent_id: "daily-0",
+    owner_writes: false,
     agent_ids: ["researcher"],
     title: "Assistant → Researcher: Verify the forecast",
   }),
@@ -104,6 +107,7 @@ export const previewThreads = [
   chat("task-consult", {
     kind: "a2a",
     parent_id: "task-dev",
+    owner_writes: false,
     agent_ids: ["researcher"],
     title: "Assistant → Researcher: Check dependencies",
   }),

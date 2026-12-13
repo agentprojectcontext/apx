@@ -106,6 +106,11 @@ export const Thread = z.object(
     release: () => z.string().optional(),
     /** The automatic title, present only while the owner's own name (`title`) stands over it. */
     auto_title: () => z.string().optional(),
+    /**
+     * Whether the owner may write in this chat; the core decides and refuses their words where it is false (an
+     * agent's sub-thread, a consult record). See DECISIONS.md#d-311.
+     */
+    owner_writes: () => z.boolean().optional(),
     /** Pinned by the owner: first within its group in every list. */
     pinned: () => z.boolean().optional(),
     /** Archived by the owner: out of the lists (threads.list `include_archived`) until unarchived. */

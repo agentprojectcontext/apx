@@ -7,11 +7,12 @@ import type { ThreadContext } from "./threads.ts";
 /** What a chat's context shows outside: the model picked in its composer, the release it tells about, a helper's name. */
 function fromContext(
   context: string,
-): Pick<Thread, "model_choice" | "release" | "flow" | "worker" | "mail_mark" | "call"> {
+): Pick<Thread, "model_choice" | "release" | "flow" | "worker" | "mail_mark" | "call"> & { record?: true } {
   try {
     const c = JSON.parse(context) as ThreadContext;
     const flow = c.flow_step?.flow;
     return {
+      ...(c.audience_consult_record ? { record: true as const } : {}),
       ...(c.model_choice ? { model_choice: c.model_choice } : {}),
       ...(c.release ? { release: c.release.version } : {}),
       ...(flow ? { flow: { id: flow, ...(c.flow_step?.node ? { step: c.flow_step.node } : {}) } } : {}),
@@ -24,35 +25,46 @@ function fromContext(
   }
 }
 
-export const toThread = (r: Selectable<ThreadsTable> & { routine_id?: string | null }): Thread => ({
-  id: r.id,
-  kind: r.kind as Thread["kind"],
-  title: r.custom_title ?? r.title,
-  ...(r.custom_title ? { auto_title: r.title } : {}),
-  ...(r.pinned ? { pinned: true } : {}),
-  ...(r.archived ? { archived: true } : {}),
-  agent_ids: JSON.parse(r.agent_ids) as string[],
-  ...opt("project_id", r.project_id),
-  ...opt("parent_id", r.parent_id),
-  ...opt("task_id", r.task_id),
-  ...opt("routine_id", r.routine_id),
-  ...opt("session", r.session),
-  ...opt("cwd", r.cwd),
-  ...opt("engine", r.engine),
-  ...(r.write_policy ? { write: r.write_policy as NonNullable<Thread["write"]> } : {}),
-  ...(r.channel
-    ? {
-        channel: {
-          id: r.channel,
-          conversation: String(r.conversation),
-          ...opt("person_id", r.person_id),
-        },
-      }
-    : {}),
-  ...fromContext(r.context),
-  state: r.state as Thread["state"],
-  preview: r.preview,
-  unread: Number(r.unread),
-  created_at: r.created_at,
-  updated_at: r.updated_at,
-});
+/**
+ * Whether the owner writes in this chat: not in an agent's sub-thread (it answers the chat that opened it) nor in a
+ * consult record. The core refuses their words elsewhere and the apps show the chat read-only (DECISIONS.md#d-311).
+ */
+const ownerWrites = (t: Pick<Thread, "kind" | "parent_id">, record = false): boolean =>
+  !record && t.kind !== "a2a" && !t.parent_id;
+
+export const toThread = (r: Selectable<ThreadsTable> & { routine_id?: string | null }): Thread => {
+  const { record, ...shown } = fromContext(r.context);
+  return {
+    id: r.id,
+    kind: r.kind as Thread["kind"],
+    title: r.custom_title ?? r.title,
+    ...(r.custom_title ? { auto_title: r.title } : {}),
+    ...(r.pinned ? { pinned: true } : {}),
+    ...(r.archived ? { archived: true } : {}),
+    agent_ids: JSON.parse(r.agent_ids) as string[],
+    ...opt("project_id", r.project_id),
+    ...opt("parent_id", r.parent_id),
+    ...opt("task_id", r.task_id),
+    ...opt("routine_id", r.routine_id),
+    ...opt("session", r.session),
+    ...opt("cwd", r.cwd),
+    ...opt("engine", r.engine),
+    ...(r.write_policy ? { write: r.write_policy as NonNullable<Thread["write"]> } : {}),
+    ...(r.channel
+      ? {
+          channel: {
+            id: r.channel,
+            conversation: String(r.conversation),
+            ...opt("person_id", r.person_id),
+          },
+        }
+      : {}),
+    ...shown,
+    owner_writes: ownerWrites({ kind: r.kind as Thread["kind"], parent_id: r.parent_id ?? undefined }, record),
+    state: r.state as Thread["state"],
+    preview: r.preview,
+    unread: Number(r.unread),
+    created_at: r.created_at,
+    updated_at: r.updated_at,
+  };
+};

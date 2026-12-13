@@ -4,10 +4,10 @@ import type { AgentRecord } from "../domain/agents.ts";
 import { ownerActsOn } from "../domain/channels.ts";
 import { canReadChat, canReadOwnScope } from "../domain/chat-access.ts";
 import { mailDisplayPage, mailMessagePage } from "../domain/mail-display.ts";
-import { ownerAgentOf } from "../domain/owner-work.ts";
+import { ownerAgentOf, worksForOwner } from "../domain/owner-work.ts";
 import { OWNER_ID } from "../domain/persons.ts";
 import { engineOf } from "../domain/refs.ts";
-import { type Attachment, ownerOrigin, publicRun, TERMINAL } from "../domain/runs.ts";
+import { type Attachment, ownerAsked, ownerOrigin, publicRun, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { acknowledgeTaskComment } from "../domain/task-input-wait.ts";
 import { previewOf } from "../domain/threads.ts";
@@ -56,7 +56,7 @@ function checkSessionBudget(store: Store, caller: string, agent: { id: string; n
 /** A new chat or code thread. An outside app gets a plain chat, named after it, that only it can use. */
 function createThread(
   store: Store,
-  { kind, agent_id, title, project_id, cwd, write, engine, model }: CreateParams,
+  { kind, agent_id, title, project_id, cwd, write, engine, model, for_owner }: CreateParams,
   ctx: CallContext,
 ) {
   const agent = store.agents.get(agent_id);
@@ -80,8 +80,12 @@ function createThread(
     throw badRequest("a session's model must belong to its external engine");
   const caller = engine && ctx.agent ? store.threads.get(ctx.agent.thread_id) : undefined;
   if (caller) checkSessionBudget(store, caller.id, agent);
-  const folder = kind === "code" ? codeFolder(store, pid, cwd ?? caller?.cwd) : undefined;
-  if (caller?.cwd && folder && !insideReal(caller.cwd, folder))
+  // A session the owner asked for is theirs: no parent, the project's folder and write (DECISIONS.md#d-311).
+  const owners = Boolean(for_owner && caller && ctx.agent);
+  if (owners && !ownerAskedFor(store, ctx))
+    throw unauthorized("only the owner's own request opens a session of theirs");
+  const folder = kind === "code" ? codeFolder(store, pid, cwd ?? (owners ? undefined : caller?.cwd)) : undefined;
+  if (!owners && caller?.cwd && folder && !insideReal(caller.cwd, folder))
     throw unauthorized("an external session must stay inside its caller's folder");
   return store.tx(() => {
     const t = store.threads.create({
@@ -94,14 +98,24 @@ function createThread(
       ...(folder ? { cwd: folder, write: write ?? "ask" } : {}),
       ...(engine ? { engine } : {}),
       // Keep the caller's permissions and spend limits on every turn of a tool-started session.
-      ...(caller ? { parent_id: caller.id } : {}),
+      ...(caller && !owners ? { parent_id: caller.id } : {}),
     });
+    if (owners && caller) store.threads.mergeContext(t.id, { opened_for_owner: caller.id });
     if (ctx.flowEvent?.graph) store.flowGraphRuns.linkThread({ ...ctx.flowEvent, ...ctx.flowEvent.graph }, t.id);
     else if (ctx.flowEvent) store.flows.setThread(ctx.flowEvent.flow, ctx.flowEvent.event, t.id);
     // The engine is the session: it always runs it, never the router.
     if (engine) store.threads.mergeContext(t.id, { model_choice: { model: model ?? engine, router: false } });
     return engine ? (store.threads.get(t.id) ?? t) : t;
   });
+}
+
+/** The calling agent's turn was asked by the owner, in a chat it works in for them. */
+function ownerAskedFor(store: Store, ctx: CallContext): boolean {
+  if (!ctx.agent || ctx.client || ctx.channel) return false;
+  const thread = store.threads.get(ctx.agent.thread_id);
+  const run = store.runs.get(ctx.agent.run_id);
+  const askedIn = (id: string) => store.runs.get(store.inputs.get(id)?.run_id ?? "")?.input?.origin;
+  return Boolean(thread && run && worksForOwner(store, thread) && ownerAsked(run.input?.origin, askedIn));
 }
 
 /** The owner's attachments as a run keeps them: files uploaded to this chat (or to none) that exist, each once. */
@@ -459,6 +473,11 @@ export function threadHandlers(
           queued: store.runs.activeDelegations(target.parent_id) >= MAX_ACTIVE_DELEGATIONS,
         });
       }
+      // Who may write is the core's call, not each app's (DECISIONS.md#d-311).
+      if (ctx.actor === "human" && !ctx.agent && !ctx.channel && !ctx.client && target.owner_writes === false)
+        throw conflict(
+          "This chat belongs to the agent that opened it: you can read it here. To change what it does, write in the chat it came from.",
+        );
       if (groups?.is(thread)) {
         if (ctx.actor !== "human" || ctx.agent || ctx.channel || ctx.client)
           throw unauthorized("only the owner writes in a group chat");
@@ -482,19 +501,23 @@ export function threadHandlers(
       const task = ctx.actor === "agent" ? undefined : assignedTaskOf(store, thread);
       if (task) return toTaskWork(task, text, mode, attachments ?? []);
       if (mode === "interrupt") engine.interrupt(thread);
-      if (ctx.agent && target.engine && target.parent_id === ctx.agent.thread_id) {
+      // The agent that opened an owner's session gives it its first words, then it is the owner's (DECISIONS.md#d-311).
+      const opener =
+        target.parent_id ??
+        (store.runs.list(thread, 1).length ? undefined : store.threads.context(thread).opened_for_owner);
+      if (ctx.agent && target.engine && opener && opener === ctx.agent.thread_id) {
         const parent = store.runs.get(ctx.agent.run_id);
         const from = store.agents.get(ctx.agent.id);
-        if (!parent || !from || parent.agent_id !== from.id || parent.thread_id !== target.parent_id)
+        if (!parent || !from || parent.agent_id !== from.id || parent.thread_id !== opener)
           throw unauthorized("the session's caller is no longer available");
-        checkSessionBudget(store, target.parent_id, agent);
+        checkSessionBudget(store, opener, agent);
         return post(thread, text, { kind: "agent", id: from.id }, false, {
           agent_id: agent.id,
           trigger: "a2a",
           origin: { kind: "agent", id: from.id, name: from.name, thread_id: parent.thread_id, run_id: parent.id },
           parent_run_id: parent.id,
           depth: parent.depth + 1,
-          queued: store.runs.activeDelegations(target.parent_id) >= MAX_ACTIVE_DELEGATIONS,
+          queued: Boolean(target.parent_id) && store.runs.activeDelegations(opener) >= MAX_ACTIVE_DELEGATIONS,
         });
       }
       // A model-driven client (another tool's agent) is not the owner: its text arrives as untrusted data, and it

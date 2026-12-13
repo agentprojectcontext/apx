@@ -312,3 +312,54 @@ test("continue_session sends to the external chat this chat opened, never a new 
   assert.match(await ask("th_missing"), /no session/);
   assert.equal(chats(), count);
 });
+
+test("a session the owner asks for is theirs: no parent, the project's write, and they write in it (DECISIONS.md#d-311)", async () => {
+  // The caller's chat only reads; a helper session from it would read only too.
+  const helper = JSON.parse((await start({}, "read-only")).result) as { thread: string; write: string };
+  await env.settle(helper.thread);
+  assert.equal(helper.write, "read-only");
+  const own = await env.client.call("threads.get", { thread: helper.thread });
+  assert.equal(own.thread.owner_writes, false);
+  const { caller, result } = await start({ owner: true }, "read-only");
+  const started = JSON.parse(result) as { thread: string; write: string; owner: boolean };
+  await env.settle(started.thread);
+  assert.equal(started.owner, true);
+  assert.equal(started.write, "auto", "the project's write, not the caller chat's");
+  const { thread } = await env.client.call("threads.get", { thread: started.thread });
+  assert.equal(thread.parent_id, undefined);
+  assert.equal(thread.owner_writes, true);
+  assert.equal(thread.write, "auto");
+  assert.equal(
+    env.core.store.runs.list(started.thread).at(-1)?.input?.origin.kind,
+    "agent",
+    "its first words are the agent's",
+  );
+  assert.ok(
+    (await env.client.call("threads.list", { project_id: project })).threads.some((t) => t.id === started.thread),
+    "listed in the owner's inbox",
+  );
+  const sent = await env.client.call("threads.send", { thread: started.thread, text: "and now this" });
+  assert.equal(env.core.store.runs.get(sent.run.id)?.input?.origin.kind, "user");
+  await env.settle(started.thread);
+  assert.match(texts((await env.settle(caller.id)).messages).join("\n"), /review complete/);
+});
+
+test("an owner's session keeps the project's ceiling and a write the agent asked below it", async () => {
+  try {
+    await env.client.call("projects.update", { project, autonomy: "manual" });
+    const capped = JSON.parse((await start({ owner: true, write: "auto" })).result) as {
+      thread: string;
+      write: string;
+    };
+    await env.settle(capped.thread);
+    assert.equal(capped.write, "ask");
+    const lower = JSON.parse((await start({ owner: true, write: "read-only" })).result) as {
+      thread: string;
+      write: string;
+    };
+    await env.settle(lower.thread);
+    assert.equal(lower.write, "read-only");
+  } finally {
+    await env.client.call("projects.update", { project, autonomy: null });
+  }
+});

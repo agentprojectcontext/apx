@@ -133,7 +133,8 @@ export function ChatView({
   const agent = (task?.assignee ? agents[task.assignee] : undefined) ?? threadAgent(thread, agents);
   // An archived or deleted agent's old chat still shows who it was.
   const shown = agent ?? threadAgent(thread, former);
-  const readOnly = thread.kind === "a2a" || thread.parent_id != null;
+  // The core decides where the owner writes (DECISIONS.md#d-311).
+  const readOnly = thread.owner_writes === false;
   return (
     <>
       <section className="chat" aria-label={thread.title}>

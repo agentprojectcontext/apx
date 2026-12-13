@@ -325,6 +325,8 @@ export const es: Record<Key, string> = {
   couldNotChangeModel: "No se pudo cambiar el modelo",
   chatOptions: "Más opciones",
   reconnecting: "Reconectando…",
+  readOnlyChat: "Conversación entre agentes · solo lectura",
+  readOnlyEngine: "{engine} trabajando para {name} · solo lectura",
   isWorking: "{name} está trabajando…",
   isAnswering: "{name} está respondiendo…",
   isWaitingForYou: "{name} te espera",
