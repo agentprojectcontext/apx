@@ -160,7 +160,8 @@ function start(kind: "plan" | "run", args: string[]): number {
   const slot = slotOf(branch);
   const { sha, dirty } = snapshot();
   process.stderr.write(`${host}: ${branch} at ${sha.slice(0, 9)}${dirty ? " (with uncommitted edits)" : ""}\n`);
-  const refs = [`${sha}:refs/runs/${slot}`, ...mergedRefspecs()];
+  // Release tags travel too: check:since names the newest one a commit has.
+  const refs = [`${sha}:refs/runs/${slot}`, ...mergedRefspecs(), "refs/tags/v2.*:refs/tags/v2.*"];
   const push = spawnSync("git", ["push", "-q", "--force", `${host}:${dir}/apx.git`, ...refs], {
     cwd: root,
     stdio: "inherit",
@@ -177,7 +178,7 @@ function start(kind: "plan" | "run", args: string[]): number {
     `if [ "$(docker inspect -f '{{.State.Running}}' ${name} 2>/dev/null)" = true ]; then echo "A run for ${branch} is already going: pnpm remote attach ${slot} or pnpm remote stop ${slot}" >&2; exit 3; fi`,
     `docker rm -f ${name} >/dev/null 2>&1 || true`,
     `[ -d ${work}/.git ] || git clone -q --no-checkout $HOME/${dir}/apx.git ${work}`,
-    `cd ${work} && git fetch -q origin refs/runs/${slot} && git checkout -q --force FETCH_HEAD && git clean -qfdx -e node_modules`,
+    `cd ${work} && git fetch -q --tags origin refs/runs/${slot} && git checkout -q --force FETCH_HEAD && git clean -qfdx -e node_modules`,
     `docker run -d -t --init --name ${name} --label apx-remote=${slot} --user "$(id -u):$(id -g)" --cpus ${cpus} --memory ${memory} -e APX_TEST_SHARDS=${shards} -e APX_PERF_TIME_SCALE=${sh(perfScale)}` +
       " --security-opt apparmor=apx-remote --security-opt seccomp=unconfined" +
       ` --shm-size 4g -p 127.0.0.1::6080 -v ${work}:/work -v $HOME/${dir}/cache:/cache apx-remote:latest` +
