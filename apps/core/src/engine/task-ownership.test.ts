@@ -6,6 +6,8 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import type { LlmRequest } from "../providers/llm.ts";
 import { type TempDir, tempDir, waitFor } from "../testkit/platform.ts";
+import { agentTools } from "../tools/agents.ts";
+import { taskTools } from "../tools/tasks.ts";
 import { callTool, inputOrEnd, say, scriptedLlm, startCore } from "./testkit.ts";
 
 const agents: Record<string, string> = {};
@@ -107,7 +109,10 @@ test("a brief says what to solve; its agent delivers it, help and QA come back, 
 
   // The creator is told what a brief holds, and not to hand out the way.
   const creator = llm.calls.find((c) => String(c.messages[0]?.content).startsWith("You are") && c.tools.length);
-  const tool = (name: string) => creator?.tools.find((t) => t.function.name === name)?.function.description ?? "";
+  // Both are found through tool_search, which loads them with these descriptions (DECISIONS.md#d-309).
+  assert.ok(creator, "the creator ran");
+  const own = [...taskTools(store, ""), ...agentTools(store)];
+  const tool = (name: string) => own.find((t) => t.name === name)?.description ?? "";
   assert.match(
     tool("task_create"),
     /the need, result, context, real limits, how done is checked; not how, who does what or reviews, unless the owner said/,

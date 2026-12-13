@@ -12,6 +12,7 @@ const llm = scriptedLlm((_req, { said, afterTool }) => {
   if (said === "load two by name")
     return callTool("s0", "tool_search", { names: ["routine_set", "show_widget", "task_list", "nope"] });
   if (said === "load as select") return callTool("s1", "tool_search", { query: "select:routine_list, edit_widget" });
+  if (said === "make it a task") return callTool("k0", "task_create", { title: "Renew the domain" });
   if (said === "tasks through the bridge") return callTool("t0", "tool_run", { tool: "task_list", args: {} });
   return say("ok");
 });
@@ -39,14 +40,21 @@ test("a turn sends the tools most turns use, and names the rest in tool_search",
   await turn("hello");
   const tools = llm.calls.at(-1)?.tools ?? [];
   const names = tools.map((t) => t.function.name);
-  for (const rare of ["routine_set", "show_widget", "agent_set", "apx_settings"])
-    assert.ok(!names.includes(rare), rare);
-  for (const kept of ["shell", "delegate", "task_create", "plan", "remember"]) assert.ok(names.includes(kept), kept);
+  // Handing work on is found when asked for, not the default move (DECISIONS.md#d-309).
+  const found = ["routine_set", "show_widget", "agent_set", "apx_settings", "delegate", "task_create"];
+  for (const rare of found) assert.ok(!names.includes(rare), rare);
+  for (const kept of ["shell", "file_edit", "plan", "remember", "task_list"]) assert.ok(names.includes(kept), kept);
   const search = tools.find((t) => t.function.name === "tool_search");
   const said = search?.function.description ?? "";
-  for (const rare of ["routine_set", "show_widget", "agent_set", "apx_settings"])
-    assert.match(said, new RegExp(`by use\\. [^.]*\\b${rare}\\b`));
+  for (const rare of found) assert.match(said, new RegExp(`by use\\. [^.]*\\b${rare}\\b`));
   assert.match(said, /Routines: routine_list, routine_set; /, "grouped by what they are for");
+  assert.match(said, /Another agent or a task for later, when the owner asks: delegate, task_create; /);
+});
+
+test("a task the owner asks for is still made by calling task_create by name", async () => {
+  const [made] = await turn("make it a task");
+  assert.equal(made?.tool, "task_create");
+  assert.equal(made?.state, "ok");
 });
 
 test("tool_search loads tools by exact name, several at once, and says which are not here", async () => {

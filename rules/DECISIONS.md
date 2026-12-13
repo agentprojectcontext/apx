@@ -5076,7 +5076,8 @@ Rejected: a search before every deferred call (one more call each time); picking
 picker's embeddings (the prefix would change between turns and break the cache); dropping the tools (capability
 lost).
 
-Amended by [D-299](#d-299): images and video transcripts went back to the turn's own list.
+Amended by [D-299](#d-299): images and video transcripts went back to the turn's own list. Amended by
+[D-309](#d-309): `delegate` and `task_create` are found too.
 
 <a id="d-234"></a>
 ## D-234 — 2026-11-16 — The bridge is tool_search and tool_run, and names APX's tools by use
@@ -7389,3 +7390,33 @@ with requirements added by whoever transcribed it.
 
 Docs impact: updated `office/{tasks,chat,routines}.mdx`, `reference/cli.mdx` and `concepts/autonomy.mdx` under
 `apps/docs/src/content/docs/` in English and Spanish, plus `rules/HUMAN_MODEL.md` and `rules/SUPER_AGENT_POWERS.md`.
+
+<a id="d-309"></a>
+## D-309 — 2026-12-13 — Agents do the work; handing it on is found when the owner asks
+
+*Revisits [D-233](#d-233)'s "delegation stays direct" and builds on [D-237](#d-237) and [D-238](#d-238).*
+
+D-237 and D-238 asked the model, in the prompt, to do small and medium work itself and to open a task only for work
+that outlives the turn. A month of one owner's office after them (2026-11-13 to 12-13, about 7,900 turns) showed the
+lines did not hold: only 1,859 turns were the owner's; 2,449 were agents asked by other agents and 1,292 more woke a
+caller with their result. A delegated turn read about 1.6M input tokens and made 32 tool calls on average, twice an
+owner's turn. 80 of the 114 open tasks had been created by an agent, and a single task gathered 122 turns while what it
+still needed was the owner's. With `delegate` and `task_create` in every turn's list, handing on was the default move.
+
+- **Found, not sent**: `delegate` and `task_create` join APX's tools named in `tool_search` (`OWN_GROUPS` in
+  `tools/mcp-bridge.ts`), under "Another agent or a task for later, when the owner asks". They are called by name as
+  before, with every check, card and confirmation of their own; nothing is lost, the model just stops seeing them as
+  its first option.
+- **The line every agent reads** says "Do the work yourself. Delegate (tool_search) only when the owner asks, or it
+  needs another agent's tools, project or session".
+- **Unchanged**: a turn whose tools are named one by one keeps them direct, so WhatsApp's hand-off to a worker
+  (D-237) still sees `delegate`; reviews, task assignment and `delegate` as the one way agents talk (AGENTS.md rule 2).
+
+A default turn's tools go from 17,606 to 13,541 chars and its system prompt from 6,073 to 6,029
+(`rules/PROMPT_SIZE.md`). Measured after: the share of `a2a` and `a2a_result` turns, and of tasks created by agents.
+
+Rejected: removing either tool (long project work and the owner's own "make it a task" need them); a code cap on
+delegations per turn (D-096 already queues past two at once; the problem is the first one, not the third).
+
+Docs impact: updated `rules/PROMPT_SIZE.md` and the Delegation section of `concepts/agents.mdx` under
+`apps/docs/src/content/docs/` in English and Spanish.

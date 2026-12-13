@@ -26,6 +26,12 @@ const graphOf = (node: Ai): FlowGraph => ({
   layout: [],
 });
 const toolNames = (req: LlmRequest) => req.tools.map((t) => t.function.name);
+/** Sent with the turn or named in tool_search to call by name (DECISIONS.md#d-309). */
+const reaches = (req: LlmRequest, name: string) =>
+  toolNames(req).includes(name) ||
+  new RegExp(`\\b${name}\\b`).test(
+    req.tools.find((t) => t.function.name === "tool_search")?.function.description ?? "",
+  );
 
 async function runOnce(env: Env, id: string, node: Ai) {
   const project = (await env.client.call("projects.create", { name: `Project ${id}` })).project.id;
@@ -70,7 +76,7 @@ test("an agent in a Flow keeps its tools but delegates to no one unless the step
     const offCall = llm.calls.at(-1);
     assert.ok(offCall);
     for (const name of ["delegate", "list_agents", "task_create", "task_comment"])
-      assert.ok(!toolNames(offCall).includes(name), `${name} is left out`);
+      assert.ok(!reaches(offCall, name), `${name} is left out`);
     assert.ok(toolNames(offCall).includes("remember"), "it keeps its memory");
     assert.ok(!String(offCall.messages[0]?.content).includes("[agents]"), "no roster to hand work to");
 
@@ -83,7 +89,7 @@ test("an agent in a Flow keeps its tools but delegates to no one unless the step
     assert.deepEqual(on.context.flow_step, { delegate: true, autonomy: "total", flow: "team", node: "ask" });
     assert.deepEqual(on.context.model_choice, { model: "fake/fake-1", router: false });
     const onCall = llm.calls.at(-1);
-    assert.ok(onCall && toolNames(onCall).includes("delegate"), "the step allowed delegating");
+    assert.ok(onCall && reaches(onCall, "delegate"), "the step allowed delegating");
     assert.equal(onCall.models[0], "fake/fake-1");
     const runs = await env.client.call("flows.events", { flow: "team" });
     const detail = await env.client.call("flows.run_get", { flow: "team", event: runs.events[0]?.event_id ?? "" });

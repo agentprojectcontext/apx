@@ -72,8 +72,10 @@ test("Home never goes on the computer: an allowed super-agent there keeps its to
   const seen: string[][] = [];
   const inputs: string[] = [];
   const systems: string[] = [];
+  const found: string[] = [];
   const llm = scriptedLlm((req) => {
     seen.push(toolNames(req));
+    found.push(req.tools.find((t) => t.function.name === "tool_search")?.function.description ?? "");
     inputs.push(JSON.stringify(req.messages.filter((m) => m.role === "user").at(-1)?.content ?? ""));
     systems.push(String(req.messages[0]?.content ?? ""));
     return say("ok");
@@ -90,8 +92,9 @@ test("Home never goes on the computer: an allowed super-agent there keeps its to
     await env.client.call("threads.send", { thread: "home", text: "Publish APX on three sites" });
     await env.settle("home");
     assert.equal(seen[0]?.includes("computer"), false, "no computer tool in Home");
-    for (const kept of ["task_create", "delegate", "remember", "web_search", "web_read"])
-      assert.ok(seen[0]?.includes(kept), kept);
+    for (const kept of ["remember", "web_search", "web_read"]) assert.ok(seen[0]?.includes(kept), kept);
+    // A task or a teammate is found by name when the work needs one (DECISIONS.md#d-309).
+    for (const kept of ["task_create", "delegate"]) assert.match(found[0] ?? "", new RegExp(`\\b${kept}\\b`), kept);
     assert.match(systems[0] ?? "", /Computer: the shared Linux one is not used from Home/);
     // The owner's own Mac is not that computer: a quick check on their screen stays in Home, not a task (D-238).
     assert.match(systems[0] ?? "", /Their own screen and browser are not it: use them here\./);

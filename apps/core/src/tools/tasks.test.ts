@@ -68,11 +68,12 @@ test("an unassigned capture says nothing started and does not require assignment
 });
 
 test("task_create tells the agent to look for the same open task before making another", async () => {
-  await list("create: Check the board first");
-  const create = llm.calls.at(-1)?.tools.find((tool) => tool.function.name === "task_create");
+  // Found through tool_search, where its description comes with its arguments (DECISIONS.md#d-309).
+  await list(`tool: ${JSON.stringify({ name: "tool_search", args: { names: ["task_create"] } })}`);
+  const loaded = String(llm.calls.at(-1)?.messages.findLast((m) => m.role === "tool")?.content ?? "");
   assert.match(
-    create?.function.description ?? "",
-    /^Not for what the owner waits for here and fits this turn: do it now\. First task_list: if an open task is the same or close, continue that one\./,
+    loaded,
+    /## task_create\nNot for what the owner waits for here and fits this turn: do it now\. First task_list: if an open task is the same or close, continue that one\./,
   );
 });
 

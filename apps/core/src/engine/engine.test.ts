@@ -244,11 +244,12 @@ test("an agent answering another one is not offered delegate: it does the work i
   assert.ok(scout, "Scout ran");
   const names = scout.tools.map((tool) => tool.function.name);
   assert.ok(!names.includes("delegate"), `delegate offered to a delegated run: ${names.join(", ")}`);
+  const found = (tools: typeof scout.tools) =>
+    tools.find((tool) => tool.function.name === "tool_search")?.function.description ?? "";
+  assert.doesNotMatch(found(scout.tools), /\bdelegate\b/, "nor found through tool_search");
   const roby = llm.calls.findLast((c) => String(c.messages.at(-1)?.content).includes("research A2A again"));
-  assert.ok(
-    roby?.tools.some((tool) => tool.function.name === "delegate"),
-    "the owner's own chat may delegate",
-  );
+  // The owner's own chat may delegate: found by name when asked, not sent on every call (DECISIONS.md#d-309).
+  assert.match(found(roby?.tools ?? []), /\bdelegate\b/, "the owner's own chat may delegate");
 });
 
 test("a delegate names who owns the rest instead of guessing it, and the caller asks that agent itself", async () => {

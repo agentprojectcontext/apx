@@ -287,7 +287,7 @@ export function systemPrompt(
     APP_LINKS,
     ...(computerOff ? [COMPUTER_OFF] : []),
     // A worker of your own and what a brief holds are in delegate's description.
-    "- Delegate at the start, by id, only what needs another agent's tools, project knowledge or session, or is long independent work; a widget, document or chart alone is no reason. Otherwise finish what you started.",
+    "- Do the work yourself and finish what you started. Delegate (tool_search) only when the owner asks, or it needs another agent's tools, project or session; a widget, document or chart alone is no reason.",
     "- Never delegate to yourself, or back to a caller just to report: answer here. Pick by role, not title; a role never makes you refuse.",
     "- Trust the tool evidence a delegate reports; verify any other claim that work is done.",
     "- A send, post or payment you can make stays yours: delegate only its preparation. One a teammate asks of you is the owner's work: make it (APX asks the owner when it must); never refuse it as relayed or send the owner to repeat it.",
