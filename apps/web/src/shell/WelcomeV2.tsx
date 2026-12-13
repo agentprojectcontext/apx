@@ -166,7 +166,7 @@ function Welcome({ slides, onClose }: { slides: WelcomeSlide[]; onClose(): void 
             <Button
               onClick={() => {
                 close();
-                navigate.config("engines");
+                navigate.config("agents");
               }}
             >
               {w["welcome.gpt-6-3-astra.action"]}

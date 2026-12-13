@@ -12,7 +12,7 @@ export const enWelcome = {
   "welcome.gpt-6-3-astra.title": "GPT‑6.3 Astra",
   "welcome.gpt-6-3-astra.text":
     "Choose GPT‑6.3 Astra for your agents with a compatible connection, such as OpenRouter or OpenCode Zen. Availability and limits depend on your account. Your current models stay unchanged.",
-  "welcome.gpt-6-3-astra.action": "Review connections",
+  "welcome.gpt-6-3-astra.action": "Go to agent models",
   "welcome.phone-calls.title": "Talk to APX from your phone",
   "welcome.phone-calls.text":
     "Call your super-agent from the APX app. Talk hands-free while it answers and works for you; the conversation stays in your chat.",

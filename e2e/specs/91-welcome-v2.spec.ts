@@ -24,7 +24,7 @@ test("the owner steps through the slides and Skip closes them for good", async (
   await expect(dialog.getByRole("heading", { name: "GPT‑6.3 Astra" })).toBeVisible();
   await expect(dialog.getByText(`1 de ${slides.length}`, { exact: true })).toBeVisible();
   await expect(dialog.locator("video")).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "Revisar conexiones" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Ir a modelos de agentes" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Atrás" })).toHaveCount(0);
 
   await dialog.getByRole("button", { name: "Siguiente" }).click();
@@ -45,7 +45,7 @@ test("the owner steps through the slides and Skip closes them for good", async (
   await expect(dialog).toBeHidden();
 });
 
-test("upgrading from 2.19.1 opens Astra first and its action only reviews connections", async ({ page }, info) => {
+test("upgrading from 2.19.1 opens Astra first and its action opens agent models without changing selections", async ({ page }, info) => {
   await keep(page, { welcomeSeen: ALL_SLIDES.filter((key) => key !== "gpt-6-3-astra") });
   await open(page);
   const dialog = page.getByRole("dialog", { name: "Lo nuevo de APX" });
@@ -54,14 +54,14 @@ test("upgrading from 2.19.1 opens Astra first and its action only reviews connec
   await expect(dialog.locator("video")).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("astra-desktop-es.png") });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(dialog.getByRole("button", { name: "Revisar conexiones" })).toBeInViewport();
+  await expect(dialog.getByRole("button", { name: "Ir a modelos de agentes" })).toBeInViewport();
   await page.screenshot({ path: info.outputPath("astra-phone-es.png") });
   const before = await page.request.post("/rpc/models.config", { data: {} });
   const config = await before.json();
   expect(config.ok).toBe(true);
-  await dialog.getByRole("button", { name: "Revisar conexiones" }).click();
+  await dialog.getByRole("button", { name: "Ir a modelos de agentes" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("heading", { name: "Motores y modelos", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Agentes", exact: true })).toBeVisible();
   const after = await page.request.post("/rpc/models.config", { data: {} });
   expect(await after.json()).toEqual(config);
   await page.reload();
@@ -76,10 +76,10 @@ test("the Astra update is readable in English on desktop and phone", async ({ pa
   const dialog = page.getByRole("dialog", { name: "What's new in APX" });
   await expect(dialog.getByRole("heading", { name: "GPT‑6.3 Astra" })).toBeVisible();
   await expect(dialog.getByText("1 of 1", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Review connections" })).toBeInViewport();
+  await expect(dialog.getByRole("button", { name: "Go to agent models" })).toBeInViewport();
   await page.screenshot({ path: info.outputPath("astra-desktop-en.png") });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(dialog.getByRole("button", { name: "Review connections" })).toBeInViewport();
+  await expect(dialog.getByRole("button", { name: "Go to agent models" })).toBeInViewport();
   await page.screenshot({ path: info.outputPath("astra-phone-en.png") });
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
