@@ -34,6 +34,7 @@ import { roomHandoff } from "./room-handoff.ts";
 import { droppedResult } from "./run-outcome.ts";
 import type { SkillPicker } from "./skill-pick.ts";
 import { ownerTaskAssignment } from "./task-assignment.ts";
+import { byOwner, freezeOf, frozenTurn, heldTasks, taskOfChat, thaw } from "./task-freeze.ts";
 import { OWNER_ADDS, runTurn, type ToolCall, type TurnDeps } from "./turn.ts";
 import { askedIn, beforeTray, editInLine, removeFromLine, reorderLine } from "./waiting.ts";
 import { createWorkflows } from "./workflows.ts";
@@ -381,11 +382,15 @@ export function createEngine(deps: {
         : a.origin;
     // The owner's words from the app wait in line when a turn is ahead of them (DECISIONS.md#d-186).
     const asked = a.trigger === "user" && a.origin.kind === "user" && !a.resume_of ? a.origin.message_id : undefined;
+    const freeze = freezeOf(store, a);
+    const task = taskOfChat(store, a.thread_id);
+    // The owner acting on a frozen task lets what it held run first, so their turn comes after the results.
+    if (!freeze && task && byOwner(store, a)) thawTask(task.id, true);
     const behind = Boolean(asked) && (busy.has(a.thread_id) || Boolean(store.runs.nextQueued(a.thread_id)));
     const run = store.runs.create({
       thread_id: a.thread_id,
       agent_id: a.agent_id,
-      ...(a.queued ? { state: "queued" as const } : {}),
+      ...(a.queued || freeze ? { state: "queued" as const } : {}),
       trigger: a.trigger,
       input: {
         origin,
@@ -400,6 +405,7 @@ export function createEngine(deps: {
       parent_run_id: a.parent_run_id,
       deadline_at: new Date(Date.now() + runLimit(store, a.thread_id, a.trigger, deps).ms).toISOString(),
     });
+    if (freeze && task) return frozenTurn(store, run, task, freeze, ended);
     if (store.threads.get(a.thread_id)?.state !== "working")
       store.threads.patch(a.thread_id, { state: a.queued ? "queued" : "submitted" });
     if (asked && behind) {
@@ -414,6 +420,9 @@ export function createEngine(deps: {
     });
     return run;
   }
+
+  /** Lets a task's held turns run: when the owner acted, or once nothing holds it (task-freeze.ts). */
+  const thawTask = (taskId: string, owner: boolean, dropping?: boolean) => thaw(store, taskId, owner, kick, dropping);
 
   /** Starts the thread's next queued run unless one is already running. */
   function kick(threadId: string): void {
@@ -674,6 +683,9 @@ export function createEngine(deps: {
     delegations.childEnded(run);
     fanout.settle(run);
     relayEnded(store, admit, run);
+    // A turn that made progress or cleared the wait lets what the task held run.
+    const task = taskOfChat(store, run.thread_id);
+    if (task) thawTask(task.id, false);
     // Before the channel posts the room's answer: its HANDOFF line must not reach the room.
     roomHandoff(store, admit, log, run);
   }
@@ -750,6 +762,8 @@ export function createEngine(deps: {
     respond: inputs.respond,
     pending: inputs.pending,
     releaseTaskInputs: inputs.releaseTask,
+    /** After a change to a task: `owner` changed it, else it lets go only once nothing holds it; `dropping` cancels. */
+    thawTask,
     retireTaskInputs: inputs.retireTask,
     jobs,
     workflows,
@@ -776,6 +790,7 @@ export function createEngine(deps: {
     /** Boot: close what a restart interrupted, then pick the durable queue back up. */
     start(): void {
       bootEngine({ store, log, fanout, inputs, jobs, workflows, delegations, admit, ended, kick, requeueWaiting });
+      for (const id of heldTasks(store)) thawTask(id, false);
     },
     /** Shutdown: stops every running turn (left open, so the next boot resumes it) and waits for them to finish writing. */
     async stop(): Promise<void> {
