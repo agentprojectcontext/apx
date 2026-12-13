@@ -11,7 +11,7 @@ export const esWelcome: Record<WelcomeKey, string> = {
   "welcome.soundOff": "Silenciar",
   "welcome.gpt-6-3-astra.title": "GPT‑6.3 Astra",
   "welcome.gpt-6-3-astra.text":
-    "Elegí GPT‑6.3 Astra para tus agentes con una conexión compatible, como OpenRouter u OpenCode Zen. La disponibilidad y los límites dependen de tu cuenta. Tus modelos actuales no cambian.",
+    "Buscá GPT‑6.3 Astra entre los modelos de tus agentes. Podés elegirlo cuando tu conexión lo ofrezca. La disponibilidad y los límites dependen de tu cuenta. Tus modelos actuales no cambian.",
   "welcome.gpt-6-3-astra.action": "Ir a modelos de agentes",
   "welcome.phone-calls.title": "Hablá con APX desde tu teléfono",
   "welcome.phone-calls.text":

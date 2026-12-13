@@ -162,7 +162,6 @@ function Welcome({ slides, onClose }: { slides: WelcomeSlide[]; onClose(): void 
           <div className="welcome__astra">
             <Icons.Sparkles size={40} aria-hidden="true" />
             <strong>GPT‑6.3 Astra</strong>
-            <span>OpenRouter · OpenCode Zen</span>
             <Button
               onClick={() => {
                 close();

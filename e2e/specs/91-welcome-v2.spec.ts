@@ -54,6 +54,8 @@ test("upgrading from 2.19.1 opens Astra first and its action opens agent models 
   await expect(dialog.getByRole("heading", { name: "GPT‑6.3 Astra" })).toBeVisible();
   await expect(dialog.getByText("1 de 1", { exact: true })).toBeVisible();
   await expect(dialog.locator("video")).toHaveCount(0);
+  await expect(dialog.getByText(/OpenRouter|OpenCode Zen/)).toHaveCount(0);
+  await expect(dialog.getByText(/Podés elegirlo cuando tu conexión lo ofrezca/)).toBeVisible();
   await page.screenshot({ path: info.outputPath("astra-desktop-es.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(dialog.getByRole("button", { name: "Ir a modelos de agentes" })).toBeInViewport();
