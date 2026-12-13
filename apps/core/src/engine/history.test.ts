@@ -75,6 +75,16 @@ test("a chat is summarized only near its model's history budget, and the newest 
   assert.ok(planCompaction(working(under.length / 4 + 3, 12_000), undefined, false, undefined, budget));
 });
 
+test("a chat of many short turns is summarized before its oldest ones leave the entries a view reads", () => {
+  const budget = historyBudget("chatgpt/gpt-6-sol");
+  const short = (n: number) => working(n, 20);
+  assert.equal(planCompaction(short(399), undefined, false, undefined, budget), undefined);
+  // 1,600 entries of the 2,000 a view reads: far from the budget in characters, near the end of the view.
+  const plan = planCompaction(short(400), undefined, false, undefined, budget);
+  assert.ok(plan);
+  assert.ok(Math.abs(plan.runs - 200) <= 2, `about half stays verbatim (${plan.runs} of 400 summarized)`);
+});
+
 test("repair starts at a user item, drops orphan results and closes unanswered calls", () => {
   const fixed = repair([
     { role: "tool", tool_call_id: "zz", content: "orphan" },

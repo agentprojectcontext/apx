@@ -7627,10 +7627,11 @@ the input was already read from the provider's cache: cost was not what limited 
   two turns is gone (it made the agent run its own reads again, and moved the cached prefix every turn). Only a single
   turn larger than the whole budget has its older output cleared, as before.
 - **A chat is summarized near its limit, by its own model** (`engine/upkeep.ts`): once what the model sees since the
-  last summary passes 80% of its budget, or its last call read 80% of the window. The newest quarter of the budget
+  last summary passes 80% of its budget, its last call read 80% of the window, or it holds 80% of the 2,000 log
+  entries a view reads (many short turns: older ones would leave unsummarized). The newest quarter of the budget
   stays verbatim (half of a chat that is small in characters, or that the owner asked to summarize). The summary is
   written by the model that read the chat, then the agent's others, then the helper list; never when `model_aux` is
-  `off`. It reads up to 400,000 characters of transcript (1,500 of each tool result), may be 1,500 words, and each of
+  `off`. It reads up to 400,000 characters of transcript, never more than the chat's own budget (1,500 of each tool result), may be 1,500 words, and each of
   the five fixed sections says what it must keep: decisions with their reason, files changed and the check that proved
   them, what is left in order, what failed, what waits for the owner.
 - **A turn's blocks are stored once and sent again when they change** (`engine/block-deltas.ts`), as notes

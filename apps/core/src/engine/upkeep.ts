@@ -1,4 +1,4 @@
-import type { LogEntry } from "../domain/model-log.ts";
+import { LOG_VIEW_ENTRIES, type LogEntry } from "../domain/model-log.ts";
 // Work on a thread after its turns: a title for a new chat, from a cheap auxiliary model, and compaction of a thread
 // near its model's history budget (older turns become one summary in a fixed shape, a new epoch of the context),
 // written by the chat's own model. Without a model the title comes from the first message and a long thread is only
@@ -156,9 +156,12 @@ export function planCompaction(
   const after = groups(epoch ? entries.filter((e) => e.seq > epoch.upto) : entries);
   const total = after.reduce((n, g) => n + g.size, 0);
   const full = fill ? fill.used >= fill.window * COMPACT_AT_SHARE : false;
-  if (!force && !full && total < budget * COMPACT_AT_BUDGET) return undefined;
-  // A chat small in characters that still filled the window (or that the owner asked to summarize) gives up half.
-  const room = Math.min(budget * KEEP_BUDGET, full || force ? total / 2 : Number.POSITIVE_INFINITY);
+  // A chat of many short turns reaches the entries a view reads before its budget: older ones would leave unsummarized.
+  const many = after.reduce((n, g) => n + g.entries.length, 0) >= LOG_VIEW_ENTRIES * COMPACT_AT_BUDGET;
+  if (!force && !full && !many && total < budget * COMPACT_AT_BUDGET) return undefined;
+  // A chat small in characters that still filled the window or the view (or that the owner asked to summarize) gives
+  // up half.
+  const room = Math.min(budget * KEEP_BUDGET, full || force || many ? total / 2 : Number.POSITIVE_INFINITY);
   let keep = 0;
   let kept = 0;
   for (let i = after.length - 1; i >= 0; i--) {
