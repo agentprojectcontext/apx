@@ -737,9 +737,7 @@ export function createExecutor(o: {
   const approve: TurnIO["approve"] = async (req) => {
     const allow = () => {
       const run = o.run();
-      if (handedOff(store, run)) return false;
-      store.threads.mergeContext(thread.id, { external_grant_run: run.id });
-      return true;
+      return !handedOff(store, run);
     };
     if (handedOff(store, o.run())) return false;
     const base = o.workDir;

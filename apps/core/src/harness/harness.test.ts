@@ -50,13 +50,9 @@ const fake = (id: "claude" | "codex"): Harness => ({
     io.onText("thinking…");
     if (String(io.input.content).includes("search the web"))
       io.observe({ callId: `${io.run.id}-w`, title: "Searched news", kind: "fetch", status: "ok" });
-    const r = await io.execute(`${io.run.id}-x1`, "show_widget", {
-      name: "from-claude",
-      title: "From Claude",
-      html: "<i>hi</i>",
-    });
+    const r = await io.execute(`${io.run.id}-x1`, "recall", {});
     return {
-      text: `widget ok=${r.ok}`,
+      text: `recall ok=${r.ok}`,
       model: `${id}/model`,
       sessionId: `sess-${seen.length}`,
       usage: { input: 10, output: 5 },
@@ -111,8 +107,8 @@ test("a Claude Code session runs there, with APX tools, cards, usage and its own
   const t = await env.settle(t0.id);
   const answer = t.messages.at(-1);
   assert.equal(answer?.model, "claude/model");
-  assert.ok(answer?.parts.some((p) => p.type === "tool" && p.tool === "show_widget" && p.status === "ok"));
-  assert.ok(answer?.parts.some((p) => p.type === "text" && p.text === "widget ok=true"));
+  assert.ok(answer?.parts.some((p) => p.type === "tool" && p.tool === "recall" && p.status === "ok"));
+  assert.ok(answer?.parts.some((p) => p.type === "text" && p.text === "recall ok=true"));
   assert.equal(t.runs[0]?.harness, "claude");
   assert.deepEqual(t.runs[0]?.usage, { input: 10, output: 5 });
   assert.match(seen.at(-1)?.io.system ?? "", /running inside APX/);
@@ -120,7 +116,7 @@ test("a Claude Code session runs there, with APX tools, cards, usage and its own
   await env.settle(t0.id);
   assert.equal(seen.at(-1)?.io.sessionId, "sess-1");
   // Its tool calls left step records like the native loop's.
-  assert.equal(env.core.store.runs.steps(t.runs[0]?.id ?? "")[0]?.tool, "show_widget");
+  assert.equal(env.core.store.runs.steps(t.runs[0]?.id ?? "")[0]?.tool, "recall");
 });
 
 test("a CLI is never an agent's model, the router or the install default; one saved by an older APX is skipped", async () => {

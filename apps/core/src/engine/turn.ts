@@ -98,6 +98,7 @@ import {
 } from "./context.ts";
 import { type Caller, type DelegateTo, resultCard } from "./delegation.ts";
 import type { AuxJudge } from "./deletion-judge.ts";
+import { directPrompt } from "./direct-session.ts";
 import { discoveryReplyContext } from "./discovery-reply.ts";
 import { type Display, openDisplay } from "./display.ts";
 import { createExecutor, type Executor } from "./executor.ts";
@@ -356,13 +357,15 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
     return end(failRun(deps, { run, turn, display, signal, err }));
   }
   const { history, input, skills, picked, inView, policy, tools, mcpLate } = prepared;
+  // The plan tool an engine session's own checklist goes through, not offered to its model (direct-session.ts).
+  const mirror = "mirror" in prepared ? prepared.mirror : undefined;
   if (picked) display.upsert((p) => p.type === "skills", picked.part);
   let harness: HarnessId = "native";
   const startedUntrusted = [...history, input].some((m) => String(m.content ?? "").includes(UNTRUSTED_MARK));
   const exec = createExecutor({
     store,
     inputs: deps.inputs,
-    tools,
+    tools: mirror ? [...tools, mirror] : tools,
     late: mcpLate,
     agent: policy.agent,
     thread,
@@ -391,9 +394,10 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
       : {}),
   });
   const sealedConsultDraft = tools.some((tool) => tool.name === AUDIENCE_CONSULT);
+  const directText = thread.engine ? directPrompt(store, thread.project_id) : undefined;
   const system = () =>
-    thread.engine
-      ? { text: DIRECT_NOTE, parts: systemParts(DIRECT_NOTE, []) }
+    directText !== undefined
+      ? { text: directText, parts: systemParts(directText, []) }
       : systemFor(
           store,
           turn,
@@ -417,6 +421,7 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
     input,
     ...(initialNote ? { initialNote } : {}),
     tools: explicitConsult ? [] : tools.map(toSpec),
+    ...(mirror ? { mirrorsPlan: true } : {}),
     steps: stepsFor(store, run),
     models: [],
     signal,
@@ -822,10 +827,6 @@ export function apxBuild(b: { version: string; code_sha: string }): string {
   if (b.version === "0.0.0") return `a development build${sha ? ` (${sha})` : ""}`;
   return `${b.version}${sha ? ` (${sha})` : ""}`;
 }
-
-/** All an engine session adds to the engine's own prompt (Claude Code appends it; the others take nothing). */
-const DIRECT_NOTE =
-  "You are running inside APX, the owner's local assistant app; they talk to you directly in this chat. APX's own tools (mcp__apx__*) are there if useful.";
 
 /** The system prompt and its parts (what the owner or a project wrote in it, and APX's own text: systemParts). */
 function systemFor(

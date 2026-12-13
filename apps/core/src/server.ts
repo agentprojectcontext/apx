@@ -583,7 +583,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     codexImages: createCodexImages({
       codexPath: () => which("codex"),
       signedIn: async () => (await harnesses.status()).some((e) => e.id === "codex" && e.logged_in),
-      env: harnessEnv,
+      env: () => harnessEnv("codex"),
       workDir: path.join(config.home, "codex-images"),
     }),
   });

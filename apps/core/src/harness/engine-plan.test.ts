@@ -10,8 +10,7 @@ import { codexHarness } from "./codex.ts";
 import { engineChecklist } from "./engine-plan.ts";
 import { fakeProgram } from "./fake-program.test-support.ts";
 
-// An outside engine's own checklist is APX's plan, and Claude Code, which has none here, is steered to it
-// (DECISIONS.md#d-199).
+// An outside engine's own checklist is APX's plan (DECISIONS.md#d-199); Claude Code keeps its own (DECISIONS.md#d-313).
 
 let dir: TempDir;
 let env: Awaited<ReturnType<typeof startCore>>;
@@ -151,9 +150,14 @@ test("Codex's own plan is the live checklist under its answer, kept through APX'
   // Codex's plan tool is off unless asked for.
   const args = JSON.parse(fs.readFileSync(codexArgs, "utf8")) as string[];
   assert.ok(args.includes("tools.update_plan.enabled=true"), args.join(" "));
+  // APX's few lines beside Codex's own instructions (DECISIONS.md#d-313).
+  assert.ok(
+    args.some((a) => a.startsWith("developer_instructions=") && a.includes("running inside APX")),
+    args.join(" "),
+  );
 });
 
-test("Claude Code is steered to APX's plan, and its own task list, subagents and questions are not offered", async () => {
+test("Claude Code keeps its own task list and subagents, asking nothing for them; its questions are APX's", async () => {
   const t = await env.client.call("threads.create", {
     kind: "code",
     agent_id: "superagent",
@@ -163,11 +167,17 @@ test("Claude Code is steered to APX's plan, and its own task list, subagents and
   await env.client.call("threads.send", { thread: t.id, text: "hello" });
   await env.settle(t.id);
   const seen = JSON.parse(fs.readFileSync(claudeSeen, "utf8")) as { argv: string[]; init: Record<string, unknown> };
-  assert.match(String(seen.init.appendSystemPrompt), /Your checklist here is mcp__apx__plan/);
-  const tools = (seen.argv[seen.argv.indexOf("--tools") + 1] ?? "").split(",");
-  assert.ok(tools.includes("Bash"), seen.argv.join(" "));
-  for (const own of ["TodoWrite", "TaskCreate", "TaskUpdate", "Task", "Agent", "AskUserQuestion", "ExitPlanMode"])
-    assert.ok(!tools.includes(own), `${own} is offered`);
+  const appended = String(seen.init.appendSystemPrompt);
+  assert.match(appended, /running inside APX/);
+  assert.doesNotMatch(appended, /mcp__apx__plan/, "no second checklist of APX's");
+  const flag = (name: string) => (seen.argv[seen.argv.indexOf(name) + 1] ?? "").split(",");
+  const tools = flag("--tools");
+  for (const own of ["Bash", "Agent", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet"])
+    assert.ok(tools.includes(own), `${own} is offered: ${seen.argv.join(" ")}`);
+  for (const own of ["AskUserQuestion", "ExitPlanMode", "EnterPlanMode"]) assert.ok(!tools.includes(own), `${own}`);
+  const allowed = flag("--allowedTools");
+  assert.ok(allowed.includes("Agent") && allowed.includes("TaskCreate"), "its task list and subagents ask nothing");
+  assert.ok(!allowed.includes("Bash"), "a command still goes through APX's policy");
 });
 
 test("an engine's checklist is cut to what the plan tool takes: one line per step, within its cap", () => {

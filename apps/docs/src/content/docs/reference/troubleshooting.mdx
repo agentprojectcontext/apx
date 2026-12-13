@@ -331,6 +331,16 @@ apx models config     # the install default, the router chain and its rules
 
 More in [Models](/concepts/models/).
 
+## Claude Code or Codex sessions
+
+- **"Claude Code did not start on this computer"**: run `claude` in a terminal. If it updates, asks you to sign in or
+  fails there too, sort that out and send your message again. If it works there, restart APX so it finds it again.
+- **"This session's working folder is not available"**: the session's folder was moved or deleted (a git worktree
+  removed after its merge, for example). Choose an existing folder in its project.
+- **The session uses API credit instead of your plan**: APX leaves `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and the like
+  out of Claude Code and Codex, so they use your own sign-in, unless `APX_ENGINE_API_KEYS` names that engine
+  ([Configuration](/reference/configuration/)).
+
 ## An MCP server fails
 
 ```bash

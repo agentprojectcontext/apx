@@ -15,6 +15,7 @@ Measured on a fresh install: the secretary, a new chat, default settings, no ski
 | A turn's input before the message | — | 264 chars: one `[context]` line (time, channel, mode) and the roster when it changed |
 | A delegated task's input, besides the task | — | the caller and its rules, with the four-line report it asks for (180 chars, about 45 tokens), only in that agent's turn |
 | Browser tools (10, lent by the desktop app) | — | 8,253 chars on 2026-11-23, about 1,960 tokens; `browser_do` is 1,532 of them, its steps one flat object ([D-265](DECISIONS.md#d-265)) |
+| An engine session (Claude Code, Codex, ACP), on top of the engine's own | 600 chars of prompt, 4,000 of tools | 466 and 3,863 (5 tools) on 2026-12-13, measured with an owner name and a project; before, 151 (Claude Code: plus a 161-char plan line) and 15,449 (25 tools) ([D-313](DECISIONS.md#d-313), `engine/direct-session.test.ts`) |
 
 Together the two stay at about 6,400 tokens, half of Hermes and OpenClaw (about 13,000): the room above today's size
 is for what a new owner needs to find their way, not for padding. A channel turned on adds its seven tools (about

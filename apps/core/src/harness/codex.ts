@@ -171,7 +171,7 @@ export function codexHarness(opts: {
       const gate = opts.gate(io);
       try {
         const apx = { ...gate.command, default_tools_approval_mode: "approve" };
-        const env = harnessEnv(io.agent.id);
+        const env = harnessEnv("codex", io.agent.id);
         // Codex cannot ask mid-turn: it writes only where our own agents would change files on their own in its mode
         // (a code thread's "auto" policy, or the owner's projects outside one), and its OS sandbox keeps commands and
         // edits there. An agent in manual or plan mode keeps it reading (DECISIONS.md#d-106, DECISIONS.md#d-271).
@@ -186,7 +186,13 @@ export function codexHarness(opts: {
           // With approval "never" Codex refuses every MCP call unless the server's tools are pre-approved; APX's gate
           // asks the owner itself when a tool needs it. Its plan tool is off unless asked for: the owner sees its
           // checklist through it (DECISIONS.md#d-199).
-          config: { mcp_servers: { apx }, tools: { update_plan: { enabled: true } }, ...sandbox.config },
+          // APX's few lines go beside Codex's own instructions, never in place of them (DECISIONS.md#d-313).
+          config: {
+            mcp_servers: { apx },
+            tools: { update_plan: { enabled: true } },
+            ...(io.system ? { developer_instructions: io.system } : {}),
+            ...sandbox.config,
+          },
           ...(sandbox.overrides.length ? { configOverrides: sandbox.overrides } : {}),
           env,
         });

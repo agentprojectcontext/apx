@@ -5,6 +5,7 @@ import { AUDIENCE_CONSULT, consultAudience } from "../domain/audience-consult.ts
 import { isConsult } from "../domain/contact-consult.ts";
 import { memorySettings } from "../domain/memory-settings.ts";
 import { worksForOwner } from "../domain/owner-work.ts";
+import { harnessOf } from "../domain/refs.ts";
 import type { RunRecord } from "../domain/runs.ts";
 import { answersChecked, chromeReach, type Origin, reachIn, taskOrigin } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
@@ -18,6 +19,7 @@ import { COMPUTER_TOOL } from "../tools/vm.ts";
 import { WEB_TOOLS } from "../tools/web.ts";
 import { callersOf } from "./ancestry.ts";
 import { consultTools } from "./contact-consult.ts";
+import { directTools } from "./direct-session.ts";
 import { MAX_DEPTH } from "./limits.ts";
 import type { Turn, TurnDeps } from "./turn.ts";
 
@@ -223,6 +225,9 @@ export async function turnTools(deps: TurnDeps, turn: Turn, run: RunRecord) {
   if (o.kind === "mail" && o.source === "email") return { policy, tools: [], mcpLate: async () => [] };
   if (consult) return { policy, tools: consultTools(deps.store, turn.thread.id, kept), mcpLate };
   const tools = kept;
+  // An engine's own session brings its own tools: APX adds only what it has none of (DECISIONS.md#d-313).
+  const session = turn.thread.engine ? directTools(harnessOf(turn.thread.engine), tools) : undefined;
+  if (session) return { policy, ...session, mcpLate: async () => [] };
   // A connected app's tools, APX's rarely used ones and those outside the agent's focus are found and run through the
   // bridge, unless the turn's tools were named one by one. A turn with no bridge (on the computer, a contact's, a
   // Flow's bot) keeps APX's own direct.

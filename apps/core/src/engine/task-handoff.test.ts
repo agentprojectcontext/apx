@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ApxClient } from "@apx/protocol/client";
-import type { Harness } from "../harness/index.ts";
 import { createLog } from "../log.ts";
 import type { CallContext } from "../rpc/context.ts";
 import { taskHandlers } from "../rpc/tasks.ts";
-import { assertPath, tempDir, waitFor } from "../testkit/platform.ts";
-import { handedOff } from "./task-handoff.ts";
+import { waitFor } from "../testkit/platform.ts";
+import { checkSelfHandoff, handedOff } from "./task-handoff.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 // The second call in the creation batch must not run after ownership transfers.
@@ -322,58 +320,38 @@ test("assigning an existing draft to self also transfers execution", async () =>
   }
 });
 
-test("external harness handoff refuses further APX and native tools and preserves the source workspace", async () => {
-  const folder = tempDir("apx-handoff-");
-  let approvals: boolean[] = [];
-  let target = "";
-  const claude: Harness = {
-    id: "claude",
-    async run(io) {
-      const result = await io.execute("transfer", "task_create", {
-        goal: "Done as asked",
-        title: "External transfer",
-        description: "Finish once.",
-        assignee: "superagent",
-      });
-      assert.equal(result.ok, true);
-      assert.equal(result.endTurn, true);
-      target = /created (task_\w+)/.exec(result.text)?.[1] ?? "";
-      approvals = [
-        await io.approve({ callId: "read", title: "Read file", kind: "read" }),
-        await io.approve({ callId: "write", title: "Edit file", kind: "edit" }),
-      ];
-      const after = await io.execute("late", "task_list", {});
-      assert.equal(after.ok, false);
-      return { text: "Transferred.", model: "fake/fake-1" };
-    },
-  };
-  const env = await startCore({ llm: scriptedLlm(() => say("Task session ready.")), harnesses: { claude } });
-  const ws = await new ApxClient({ url: env.core.url }).connect();
+// An outside engine cannot pause its own tools where they are: its turn never transfers (DECISIONS.md#d-313).
+test("an outside engine's turn never transfers execution to a task; APX's own loop may", async () => {
+  const env = await startCore({ llm: scriptedLlm(() => say("Ready.")) });
   try {
-    const project = await ws.call("projects.register", { path: folder.path, init: true });
-    const chat = await ws.call("threads.create", {
-      kind: "code",
-      agent_id: "superagent",
-      project_id: project.project.id,
-      cwd: folder.path,
-      write: "read-only",
-      engine: "claude",
+    const store = env.core.store;
+    const chat = store.threads.create({ kind: "loose", title: "Source", agent_ids: ["superagent"] });
+    const source = (harness: "native" | "claude" | "codex" | "acp") => {
+      const run = store.runs.create({
+        thread_id: chat.id,
+        agent_id: "superagent",
+        trigger: "user",
+        input: { text: "Work", origin: { kind: "user" } },
+        deadline_at: new Date(Date.now() + 60_000).toISOString(),
+      });
+      return store.runs.patch(run, { harness });
+    };
+    const asker = (run: { id: string }) => ({
+      kind: "agent" as const,
+      id: "superagent",
+      name: "Super",
+      thread_id: chat.id,
+      run_id: run.id,
+      depth: 1,
     });
-    const sent = await ws.call("threads.send", { thread: chat.id, text: "Transfer once." });
-    await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "external transfer");
-    assert.deepEqual(approvals, [false, false]);
-    const sessions = env.core.store.threads.byTask(target);
-    assert.equal(sessions.length, 1);
-    assert.equal(sessions[0]?.write, "read-only");
-    assertPath(sessions[0]?.cwd, folder.path);
-    assert.deepEqual(
-      env.core.store.runs.steps(sent.run.id).map((s) => s.call_id),
-      ["transfer"],
-    );
+    for (const harness of ["claude", "codex", "acp"] as const) {
+      const run = source(harness);
+      assert.throws(() => checkSelfHandoff(store, asker(run), undefined), /outside engine's turn cannot transfer/);
+      store.runs.setState(run, "completed");
+    }
+    assert.equal(checkSelfHandoff(store, asker(source("native")), undefined), true);
   } finally {
-    ws.close();
     await env.core.close();
     await env.cleanup();
-    await folder.remove();
   }
 });

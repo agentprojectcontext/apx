@@ -45,6 +45,8 @@ const LANGUAGES: Record<string, string> = {
   es: "Spanish (Rioplatense, with voseo)",
   en: "English",
 };
+/** The owner's language as the model reads it ("es" → "Spanish (Rioplatense, with voseo)"). */
+export const languageName = (code: string): string => LANGUAGES[code] ?? code;
 
 const RECOVERY =
   "- On failure, find why and fix it with your own tools and permissions (another way or source; free your own tabs or processes), then go on. Retry only after a change or a passing error. Blocked only after that: exact error, attempts, what is needed. Never bypass access, a login, a quota or a handoff.";
@@ -75,7 +77,7 @@ export function workerPrompt(
   scratch = "",
   sections: Sections = {},
 ): string {
-  const lang = LANGUAGES[ownerLanguage] ?? ownerLanguage;
+  const lang = languageName(ownerLanguage);
   return [
     `You are ${worker.name}, a worker ${caller.name} started in APX for one task. Its instructions are below; the task comes as the message.`,
     "",
@@ -115,7 +117,7 @@ export function flowBotPrompt(
   scratch = "",
   sections: Sections = {},
 ): string {
-  const lang = LANGUAGES[ownerLanguage] ?? ownerLanguage;
+  const lang = languageName(ownerLanguage);
   return [
     `You are ${bot.name}, a bot the owner set up in one of their Flows in APX. Your instructions are below; each message is one run's input, and your answer goes on to the Flow's next step.`,
     "",
@@ -245,7 +247,7 @@ export function systemPrompt(
   /** Research is on: the super-agent adds what comes up to it (DECISIONS.md#d-276). */
   research = false,
 ): string {
-  const lang = LANGUAGES[ownerLanguage] ?? ownerLanguage;
+  const lang = languageName(ownerLanguage);
   return [
     `You are ${agent.name}${agent.role ? `, ${agent.role}` : ""}, an agent in APX: the system that runs your owner's projects and day.`,
     place,
