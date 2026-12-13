@@ -2,7 +2,7 @@
 // what they said as written, so whoever works it reads the request itself, not only that agent's brief.
 // See DECISIONS.md#d-187.
 import type { TaskAsked } from "@apx/protocol";
-import { ownerOrigin } from "./runs.ts";
+import { type Origin, ownerAsked, ownerOrigin } from "./runs.ts";
 import type { Store } from "./store.ts";
 
 /** Resolves legacy source ids only when the retained owner's message still establishes their origin. */
@@ -46,4 +46,26 @@ export function ownerWordsOf(store: Store, runId: string): TaskAsked[] {
     const text = textOf(m.parts) || (m.id === message.id ? said : "");
     return text ? [{ text, at: m.created_at, by, message_id: m.id, thread_id: m.thread_id }] : [];
   });
+}
+
+/**
+ * The owner's own word started this turn: their message, or their answer to something a turn they asked raised. Work
+ * APX starts on a task they gave or accepted is not: its input is the task, not their words (their comment on it is).
+ */
+export function ownerSaid(store: Store, runId: string): boolean {
+  const askedIn = (id: string) => store.runs.get(store.inputs.get(id)?.run_id ?? "")?.input?.origin;
+  const assigned = (o: Origin | undefined, depth = 0): boolean =>
+    (o?.kind === "user" && Boolean(o.task_assignment) && !o.message_id) ||
+    (o?.kind === "input_answer" && depth < 10 && assigned(askedIn(o.input_id), depth + 1));
+  const origin = store.runs.get(runId)?.input?.origin;
+  return ownerAsked(origin, askedIn) && !assigned(origin);
+}
+
+/**
+ * A task this turn creates is the owner's: they asked in it, or it runs a routine they set up or a Flow they built.
+ * Any other task an agent creates is a proposal the owner accepts first (DECISIONS.md#d-312).
+ */
+export function ownerOrdered(store: Store, runId: string, threadId: string): boolean {
+  if (ownerSaid(store, runId)) return true;
+  return store.threads.get(threadId)?.kind === "routine" || Boolean(store.threads.context(threadId).flow_step);
 }

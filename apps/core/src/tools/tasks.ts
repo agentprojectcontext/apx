@@ -6,7 +6,7 @@ import { CATEGORY_GUIDE } from "../car/categories.ts";
 import { placeName } from "../domain/owner-work.ts";
 import { ownerOrigin } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
-import { ownerWordsOf } from "../domain/task-asked.ts";
+import { ownerOrdered, ownerWordsOf } from "../domain/task-asked.ts";
 import { taskSide } from "../domain/task-provenance.ts";
 import {
   boardScope,
@@ -463,7 +463,7 @@ export function taskTools(store: Store, home: string): Tool[] {
     defineTool({
       name: "task_create",
       description:
-        "Not for what the owner waits for here and fits this turn: do it now. First task_list: if an open task is the same or close, continue that one. Only when the owner asks for a task, or to start or track something for later. Capture only: omit assignee; nothing starts. To execute, give assignee, goal and a description in short Markdown lines: the need, result, context, real limits, how done is checked; not how, who does what or reviews, unless the owner said. Assignment starts its session; never also delegate it. Self-assigning transfers execution: end this turn. Another area's work: propose it. A promise: person, owed_by, due_at.",
+        "Not for what the owner waits for here and fits this turn: do it now. First task_list: if an open task is the same or close, continue that one. Only when the owner asks for a task, or to start or track something for later; one they did not ask for in this message is a proposal they accept first. Capture only: omit assignee; nothing starts. To execute, give assignee, goal and a description in short Markdown lines: the need, result, context, real limits, how done is checked; not how, who does what or reviews, unless the owner said. Assignment starts its session; never also delegate it. Self-assigning transfers execution: end this turn. Another area's work: propose it. A promise: person, owed_by, due_at.",
       args: z.object({
         title: z.string().trim().min(3).max(200),
         goal: goalArg,
@@ -489,8 +489,20 @@ export function taskTools(store: Store, home: string): Tool[] {
       deadlineMs: 5_000,
       title: (a) => `Created the task ${String(a.title ?? "").slice(0, 60)}`,
       async run(a, ctx) {
+        // A task the owner did not ask for in this turn waits for them to accept it (DECISIONS.md#d-312).
+        const propose = a.propose || !ownerOrdered(store, ctx.run.id, ctx.thread.id);
+        // The same proposal again (a later turn of the same work) adds nothing for the owner to decide.
+        const same = propose
+          ? store.tasks
+              .list({ state: "open", limit: 200 })
+              .find(
+                (t) => t.proposed && t.proposed_by === ctx.agent.id && t.title.toLowerCase() === a.title.toLowerCase(),
+              )
+          : undefined;
+        if (same) return `already proposed ${same.id}: it starts when the owner accepts it. Do not propose it again.`;
         const t = await ctx.call("tasks.create", {
           ...a,
+          ...(propose ? { propose } : {}),
           place: errandPlaceOf(a.place),
           attachments: await attachmentIds(a.attachments, ctx),
         });
@@ -519,6 +531,7 @@ export function taskTools(store: Store, home: string): Tool[] {
           .describe("awaits_owner: a separate manual blocker, not an ask_owner card"),
         plan: z.string().max(4000).optional().describe("its checklist (- [x], - [~], - [ ]); in its own chat use plan"),
         reviewer: z.string().max(80).optional().describe('"owner" or agent'),
+        accept: z.boolean().optional().describe("the owner said yes to this proposal now: it starts"),
         ...shapeArgs,
         ...commitmentArgs,
       }),
@@ -533,12 +546,19 @@ export function taskTools(store: Store, home: string): Tool[] {
       },
       deadlineMs: 5_000,
       title: (a) => `Updated the task ${String(a.task ?? "")}`,
-      async run({ task, why, ...c }, ctx) {
+      async run({ task, why, accept, ...c }, ctx) {
         const current = taskOf(task, ctx);
         keepsOwnTask(store, current, c, ctx);
         handsOnWhenAsked(store, current, c, ctx);
         const attachments = await attachmentIds(c.attachments, ctx);
-        const t = await ctx.call("tasks.update", { task, ...c, why, place: errandPlaceOf(c.place), attachments });
+        const t = await ctx.call("tasks.update", {
+          task,
+          ...c,
+          ...(accept ? { proposed: false as const } : {}),
+          why,
+          place: errandPlaceOf(c.place),
+          attachments,
+        });
         if (c.assignee && t.proposed)
           return `proposed ${t.id} for ${t.assignee}: it starts when the owner accepts it. Tell them what you proposed and why, in one line.`;
         const pending = t.assignee && !t.description.trim() && t.chats === 0 ? ` ${UNSPECIFIED}` : "";

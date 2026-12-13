@@ -13,7 +13,7 @@
   },
   {
     "ask": "En la tarea del informe, preguntale a Vera si llega el viernes",
-    "expect": ["task_comment", "task_list"]
+    "expect": ["delegate", "task_list"]
   },
   {
     "ask": "Mandale a Alex por WhatsApp que llego 10 minutos tarde",

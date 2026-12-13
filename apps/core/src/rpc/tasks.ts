@@ -7,7 +7,7 @@ import { ownerAgentOf } from "../domain/owner-work.ts";
 import { worksIn } from "../domain/projects.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
-import { linkedOwnerWords, ownerWordsOf } from "../domain/task-asked.ts";
+import { linkedOwnerWords, ownerSaid, ownerWordsOf } from "../domain/task-asked.ts";
 import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.ts";
 import { contactUpdateOf, taskContactUpdates } from "../domain/task-contact-updates.ts";
 import { manualTaskWait } from "../domain/task-input-wait.ts";
@@ -404,7 +404,10 @@ export function taskHandlers(
           throw unauthorized("parent: an agent cannot move a task higher up; the owner can");
         checkAssignee(store, c.assignee, target, Boolean(ctx.agent));
         const checker = reviewerOf(reviewer, target);
-        if (c.proposed === false && agentScope(ctx)) throw unauthorized("only the owner accepts a proposed task");
+        // The owner accepts a proposal: on the board, or by saying yes to their agent in this turn (DECISIONS.md#d-312).
+        const ownerYes = Boolean(ctx.agent && !ctx.client && ownerSaid(store, ctx.agent.run_id));
+        if (c.proposed === false && agentScope(ctx) && !ownerYes)
+          throw unauthorized("only the owner accepts a proposed task: ask them, and accept it when they say yes");
         const accepting = Boolean(cur.proposed) && c.proposed === false;
         // Verified owner-started execution counts actual transfers, not the task's historical hierarchy.
         const assignment =
@@ -532,7 +535,7 @@ export function taskHandlers(
         ) as Task;
         const released = updated.awaits_owner ? 0 : engine.releaseTaskInputs(updated.id);
         // The owner changing the task, or its wait ending, lets the turns it held run (engine/task-freeze.ts).
-        engine.thawTask(updated.id, !ctx.agent);
+        engine.thawTask(updated.id, !ctx.agent || accepting);
         if (updated.assignee && starting && !released)
           startTaskWork(store, engine.admit, updated, updated.assignee, askerOf(ctx), { transfer: true });
         return {

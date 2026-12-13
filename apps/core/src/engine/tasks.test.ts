@@ -6,7 +6,8 @@ import { after, before, test } from "node:test";
 import { ApxError } from "@apx/protocol/client";
 import { realpath } from "../paths.ts";
 import { removeDir, waitFor } from "../testkit/platform.ts";
-import { mentioned, taskBlock } from "./office.ts";
+import { sectionLines } from "./context.ts";
+import { mentioned } from "./office.ts";
 import { pickUpTasks } from "./task-work.ts";
 import { callTool, say, scriptedLlm, startCore, texts } from "./testkit.ts";
 
@@ -384,30 +385,29 @@ test("a task an agent makes while working a task is its subtask, listed on it", 
   });
   await settleTask(t.id);
   const { subtasks } = await env.client.call("tasks.get", { task: t.id });
+  // Proposed (the owner did not ask for it in that turn), and proposed once however many turns the work takes.
   assert.deepEqual(
-    subtasks.map((s) => [s.title, s.parent_id, s.created_by]),
-    [["Draft the launch post", t.id, "vera"]],
+    subtasks.map((s) => [s.title, s.parent_id, s.created_by, s.proposed]),
+    [["Draft the launch post", t.id, "vera", true]],
   );
 });
 
-test("an agent answering in an outside app's chat cannot silently drop a requested assignee and leave an orphan task", async () => {
+test("an agent answering in an outside app's chat starts no task work: what it opens is a proposal with its assignee", async () => {
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", project_id: project });
   outsideChat = chat.id;
   await env.client.call("threads.send", { thread: chat.id, text: "hand over subtask" });
   await env.settle(chat.id);
   outsideChat = "";
   const { tasks } = await env.client.call("tasks.list", { project });
-  assert.equal(
-    tasks.find((x) => x.title === "Proofread the post"),
-    undefined,
-  );
-  const refusal = llm.calls
-    .flatMap((c) => c.messages)
-    .find((m) => m.role === "tool" && /so you start no task work/.test(String(m.content)));
-  assert.match(String(refusal?.content), /the agent that asked you|assigns it/);
+  const proposal = tasks.find((x) => x.title === "Proofread the post");
+  assert.ok(proposal);
+  assert.equal(proposal.proposed, true, "the owner did not ask for it in that turn (DECISIONS.md#d-312)");
+  assert.equal(proposal.assignee, "superagent", "the requested assignee is kept, not dropped");
+  assert.deepEqual(env.core.store.threads.byTask(proposal.id), [], "nothing started");
+  await env.client.call("tasks.close", { task: proposal.id, state: "dropped" });
 });
 
-test("the owner's agent answering a teammate opens the task it was asked for and says so", async () => {
+test("the owner's agent answering a teammate proposes the task it was asked for and says so", async () => {
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", project_id: project });
   await env.client.call("threads.send", { thread: chat.id, text: "hand over subtask" });
   await env.settle(chat.id);
@@ -416,10 +416,12 @@ test("the owner's agent answering a teammate opens the task it was asked for and
   assert.ok(opened);
   assert.equal(opened.assignee, "superagent");
   assert.equal(opened.created_by, "vera");
+  // Only the turn the owner spoke in makes a task that starts; a helper's is a proposal (DECISIONS.md#d-312).
+  assert.equal(opened.proposed, true);
   const told = llm.calls
     .flatMap((c) => c.messages)
-    .find((m) => m.role === "tool" && String(m.content).includes(`Say in your answer that you opened ${opened.id}`));
-  assert.ok(told, "the helper is told to say it opened the task");
+    .find((m) => m.role === "tool" && String(m.content).includes(`proposed ${opened.id}`));
+  assert.ok(told, "the helper is told it proposed the task, to say so");
   await env.client.call("tasks.close", { task: opened.id, state: "dropped" });
 });
 
@@ -469,7 +471,9 @@ test("giving a task to an agent starts it in its chat; another agent gets a new 
       String(c.messages[0]?.content).startsWith("You are Roby") &&
       String(c.messages.at(-1)?.content).includes("Write the release notes\n\nTwo paragraphs."),
   );
-  assert.match(String(input?.messages.at(-1)?.content), new RegExp(`Worked on before by: Vera \\(chat ${vera.id}\\)`));
+  // Who worked it before is a pointer for task_get, not their sessions in every turn (DECISIONS.md#d-312).
+  assert.match(String(input?.messages.at(-1)?.content), /on the task: 1 other session\(s\), its history and comments/);
+  assert.ok(!String(input?.messages.at(-1)?.content).includes(vera.id));
 });
 
 test("the hourly pickup starts only tasks assigned since it began, the most pressing first", async () => {
@@ -698,8 +702,8 @@ test("deleting a task takes its history and conversation; subtasks and the agent
 });
 
 test("a task's chat decides where code work goes without asking the owner, and reuses a worktree before adding one", async () => {
-  const t = await env.client.call("tasks.create", { title: "Fix the export button", project });
-  const block = taskBlock(env.core.store, { id: "th_probe", task_id: t.id, kind: "loose" }) ?? "";
+  // Told once in a task chat's system prompt (DECISIONS.md#d-312).
+  const block = sectionLines({ task: true }).join("\n");
   // The project's own rule or note first; otherwise the agent decides and keeps it for the team.
   assert.match(block, /Where code work goes: as this project's AGENTS\.md or a note says/);
   assert.match(

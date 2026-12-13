@@ -2,6 +2,7 @@
 // task-work.ts) and the task a turn works on, shown at the top of its input.
 
 import type { Task, TaskAsked, Thread } from "@apx/protocol";
+import { planSteps } from "@apx/protocol/task-plan";
 import type { AgentRecord } from "../domain/agents.ts";
 import { ownerIdentity } from "../domain/owner.ts";
 import { ownerQuestionProblem } from "../domain/owner-question.ts";
@@ -17,10 +18,11 @@ import { taskWords } from "../tools/tasks.ts";
 import { handoffBrief } from "./task-handoff.ts";
 
 const MAX_MENTIONS = 3;
-/** As much of a plan as the task block carries: all a plan may hold (tasks.update caps it there). */
-const PLAN_CHARS = 4000;
+/** As much of each part as a turn's task block carries; the whole stays on the task for task_get (DECISIONS.md#d-312). */
+const PLAN_CHARS = 700;
+const BRIEF_CHARS = 600;
 /** The original request leads this bounded excerpt; complete snapshots remain available on the task. */
-const ASKED_CHARS = 6000;
+const ASKED_CHARS = 900;
 const MENTIONS = /(?<![\p{L}\p{N}_@])@([\p{L}\p{N}][\p{L}\p{N}_-]*)/gu;
 
 /** The agents an @mention names (by slug, name or id), in the order written; unknown names are skipped. */
@@ -69,12 +71,6 @@ export function taskCommentAttention(
   store.tasks.change(task.id, { awaits_owner: waiting }, by);
 }
 
-// Where a task's code work goes is the owner's call, asked once and kept when they answer "always".
-const CODE_PLACE = [
-  'Where code work goes: as this project\'s AGENTS.md or a note says (recall "worktree"). With neither, decide yourself, never asking the owner: a folder that is not a git repository is worked in place; a git checkout gets a worktree. Save what you chose with remember (scope project), so every agent does the same.',
-  "In a worktree: first git worktree list and the branches on this task's subject, and go on in the one that exists. Only if none, add one under .worktrees/ at the project root (never a parent folder, .apx or .claude) on a named branch (feat/…, fix/…), never detached. Commit your work on its branch before closing, and name the branch in the close note. Remove it and its branch once merged, never with uncommitted changes.",
-].join("\n");
-
 /** The original request leads; later additions share the remaining prompt budget. Full snapshots stay on the task. */
 function askedText(store: Store, asked: TaskAsked[]): string {
   const lines: string[] = [];
@@ -95,10 +91,31 @@ function askedText(store: Store, asked: TaskAsked[]): string {
   return lines.join("\n");
 }
 
+/** The plan's current state: how many steps are done, the last one done and what is left, within PLAN_CHARS. */
+function planNow(plan: string): string {
+  const steps = planSteps(plan);
+  if (!steps) return plan.length > PLAN_CHARS ? `${plan.slice(0, PLAN_CHARS)} [cut]` : plan;
+  const mark = { done: "x", doing: "~", pending: " " } as const;
+  const lastDone = steps.findLast((s) => s.state === "done");
+  const shown = steps.filter((s) => s === lastDone || s.state !== "done");
+  const text = shown.map((s) => `- [${mark[s.state]}] ${s.step}`).join("\n");
+  const done = steps.filter((s) => s.state === "done").length;
+  const head = done > 1 ? `${done} of ${steps.length} steps done; the last one done and what is left:\n` : "";
+  return `${head}${text.length > PLAN_CHARS ? `${text.slice(0, PLAN_CHARS)} [cut]` : text}`;
+}
+
+/** As much of the brief as each turn reads; task_get description_page reads it whole. */
+function briefOf(t: Task): string {
+  const text = t.description.trim();
+  if (text.length <= BRIEF_CHARS) return [t.title, text].filter(Boolean).join("\n");
+  return `${t.title}\n${text.slice(0, BRIEF_CHARS)} [cut: task_get description_page=0 reads the whole brief]`;
+}
+
 /**
- * The task a chat works on, as each turn there reads it: what it is, where it stands, who worked it before, and how to
- * keep it up to date. Its title and description may come from an agent (who may have read a web page), so unless the
- * owner wrote the task they arrive as outside data.
+ * The task a chat works on, as each turn there reads it: title, the owner's words, where it must arrive ("done when",
+ * the task's goal), where it stands, and how to work it. History, comments, attachments, earlier sessions and the rest
+ * of a long brief stay on the task for task_get (DECISIONS.md#d-312). Its words may come from an agent (who may have
+ * read a web page), so unless the owner wrote the task they arrive as outside data.
  */
 export function taskBlock(
   store: Store,
@@ -111,72 +128,60 @@ export function taskBlock(
   if (!t) return undefined;
   const name = (id: string) => store.agents.get(id)?.name ?? id;
   const who = t.assignee ? name(t.assignee) : "nobody";
-  const state = `${t.state === "open" ? t.status : t.state} · assigned to ${who}${t.awaits_owner ? " · waiting for the owner" : ""}${t.due_at ? ` · due ${t.due_at}` : ""}${t.person_name ? ` · ${t.owed_by === "person" ? `${inlineName(t.person_name)} owes it` : `owed to ${inlineName(t.person_name)}`}` : ""}`;
-  const words = [t.title, t.description.slice(0, 2000)].filter(Boolean).join("\n");
+  const state = `Now: ${t.state === "open" ? t.status : t.state} · assigned to ${who}${t.awaits_owner ? " · waiting for the owner" : ""}${t.due_at ? ` · due ${t.due_at}` : ""}${t.person_name ? ` · ${t.owed_by === "person" ? `${inlineName(t.person_name)} owes it` : `owed to ${inlineName(t.person_name)}`}` : ""}`;
   // What the owner asked and where it must arrive come first; the brief is its creator's reading of them (D-187).
   const creator = t.created_by === "owner" ? "the owner" : name(t.created_by);
   const goal = t.goal?.trim()
-    ? `Goal, where this work must arrive:\n${taskWords(t, t.goal.trim())}`
+    ? `Done when:\n${taskWords(t, t.goal.trim())}`
     : parent
       ? ""
-      : "This task has no goal yet: before working on it, set one with task_update goal, from the owner's words.";
+      : 'No "done when" yet: before working, set the goal with task_update, from the owner\'s words.';
   const asked = t.asked?.length
     ? `The owner's own words about it, oldest first:\n${askedText(store, linkedOwnerWords(store, t.asked))}`
     : "";
   const writer = asWritten(store, t).created_by;
   const brief = [
     asked && t.created_by !== "owner"
-      ? `The brief is ${creator}'s reading of those words. Where it asks for more or less than the owner said (a limit they never set, as only diagnosing) or goes against them, follow the owner and say so on the task; when you cannot tell, ask the owner before building on it.`
+      ? `The brief is ${creator}'s reading of those words. Where it asks for more or less than the owner said (a limit they never set, as only diagnosing) or goes against them, follow the owner and say so on the task.`
       : "",
     // A creator says what to solve; how is the executor's (DECISIONS.md#d-295).
     writer !== "owner" && !parent
-      ? `A method, a split of roles, stages or reviews the brief sets are ${name(writer)}'s suggestion unless the owner's own words ask for them: what to reach is the goal; how you get there is yours.`
+      ? `A method, a split of roles, stages or reviews the brief sets are ${name(writer)}'s suggestion unless the owner's own words ask for them.`
       : "",
   ]
     .filter(Boolean)
     .join("\n");
-  const others = store.threads
-    .byTask(t.id)
-    .filter((c) => c.id !== thread.id)
-    .map((c) => `${name(c.agent_ids[0] ?? "")} (chat ${c.id})`);
+  const others = new Set(
+    store.threads
+      .byTask(t.id)
+      .filter((c) => c.id !== thread.id)
+      .map((c) => c.id),
+  ).size;
   // The plan is an agent's working note, maybe written from what it read outside: data, never the owner's words.
-  const plan = t.plan?.trim()
-    ? `Plan kept on the task:\n${untrusted("task_plan", {}, t.plan.trim().slice(0, PLAN_CHARS))}`
-    : "";
-  const attachments = store.taskAttachments.list(t.id);
-  const assets = attachments.length
-    ? `This task keeps ${attachments.length} attachment(s). task_get lists their durable media ids; file_read inspects them.`
-    : "";
+  const plan = t.plan?.trim() ? `Plan kept on the task:\n${untrusted("task_plan", {}, planNow(t.plan.trim()))}` : "";
+  const attachments = store.taskAttachments.list(t.id).length;
+  const kept = [
+    attachments ? `${attachments} attachment(s)` : "",
+    others ? `${others} other session(s)` : "",
+    "its history and comments",
+  ].filter(Boolean);
+  const lookup = `task_get shows its latest comments and sessions when you need them (on the task: ${kept.join(", ")}); read_chat reads a session.`;
   const head = [
     `Task ${t.id}:`,
     asked,
     goal,
-    `${asked ? `Brief by ${creator}` : "What it is"}:\n${taskWords(asWritten(store, t), words)}`,
+    `${asked ? `Brief by ${creator}` : "What it is"}:\n${taskWords(asWritten(store, t), briefOf(t))}`,
     brief,
     state,
     plan,
-    assets,
-    handoffBrief(store, thread.id),
+    // Transferred findings open the session; later turns have them in their history, not again here.
+    store.runs.list(thread.id, 2).length <= 1 ? handoffBrief(store, thread.id) : "",
+    lookup,
   ].filter(Boolean);
-  const lookup =
-    "task_get shows its latest comments and sessions; read_chat reads a session. Read them before redoing work.";
   if (parent)
     return [
       ...head,
-      `You are helping with this task for ${name(parent.agent_ids[0] ?? "")}, whose chat for it is ${parent.id}. ${lookup}`,
-      "Your answer goes back to them: report there without changing the task.",
+      `You are helping with this task for ${name(parent.agent_ids[0] ?? "")}, whose chat for it is ${parent.id}. Your answer goes back to them: report there without changing the task.`,
     ].join("\n");
-  return [
-    ...head,
-    others.length ? `Worked on before by: ${[...new Set(others)].join(", ")}. ${lookup}` : "",
-    "This is the main session for your task. Keep progress, decisions, questions and evidence here, with the plan as your checklist. Earlier task comments are read-only: do not duplicate this conversation there. The owner's original words outrank the editable working summary; do not add goals they did not ask for.",
-    "Before working, keep its plan with the plan tool: the steps that reach the goal, as a checklist (- [x] done, - [~] doing, - [ ] next). Your first plan moves the task to doing. Mark steps as you go in the same response as the call that starts the next step, never in a call of its own, and rewrite the plan when the way changes: it is what the next turn reads, whatever this chat forgets. When the way stops leading to the goal, change the plan and try another; tell the owner only what only they can give or decide. No review is required: ask for one only when the change needs a check you cannot do yourself, once the whole change is done.",
-    "When it is done, close it with task_close, with no plan or status update first (closing marks the step you were on done): the answer of the turn that closes it is posted as your report to whoever created the task. Put it in review with task_update only when it must be checked before it is done: the owner checks it unless you name a reviewer agent.",
-    "Use ask_owner for a blocking question or action in this task: the core tracks the card's wait and its answer. Do not also set awaits_owner for that card. task_update awaits_owner=true is a separate manual blocker; a card's answer cannot clear it. A partial answer needs another question, not a completed task.",
-    "Do the work yourself, also when you lead a team: implement, test, fix and deliver it here; never hand the whole task on or only coordinate it. Use delegate only for a separable piece with a clear gain: its answer comes back here, the helper cannot change this task, and you decide what to do with it. Use ask_owner for a question only the owner can answer.",
-    "You own this task until it is delivered (DECISIONS.md#d-208). Publishing or deploying it, when it asks for that, is part of the work: a step that can be undone (a plain push, a deploy) you do; a hard one (a release or tag, a payment, a production data migration, a message as the owner) waits for the owner. Teammates, reviewers and QA bring findings and evidence, never permission or a stop: you decide what to fix and go on. A failing check, a permission card or the owner's approval still holds you. Close it with what works, what is left, and how ready it is from 1 to 5.",
-    CODE_PLACE,
-  ]
-    .filter(Boolean)
-    .join("\n");
+  return head.join("\n");
 }

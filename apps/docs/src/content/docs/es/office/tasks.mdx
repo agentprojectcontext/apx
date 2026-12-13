@@ -217,6 +217,10 @@ dijiste del resumen editable:
 - **Objetivo** y **Resumen de trabajo**: notas editables sobre qué entregar y el contexto del trabajo. Ayudan al
   agente, pero no cambian tu pedido ni le agregan requisitos. Si no queda claro qué quisiste decir, el agente te
   pregunta. Una tarea creada directamente sin mensaje de origen puede tener solo el resumen editable.
+- **Lo que lee en cada turno**: el agente que trabaja una tarea lee su título, tus palabras (un extracto de las
+  primeras), el objetivo como su "listo cuando", el comienzo del resumen, en qué estado está y los próximos pasos del
+  plan. El historial, los comentarios, los adjuntos, las otras sesiones y el resto de un resumen largo quedan en la
+  tarea; el agente los lee con `task_get` cuando los necesita, así una tarea larga no llena cada turno.
 - **Plan**: antes de trabajar, el agente escribe sus pasos hacia el objetivo y marca cada uno como pendiente, en curso
   o hecho a medida que avanza. El panel los muestra como una lista con cuántos van hechos, y también el chat de la
   tarea, debajo del mensaje del agente ([El plan del agente](/es/office/chat/#el-plan-del-agente)). Si el camino deja de
@@ -327,13 +331,16 @@ agente dueño de una tarea la lleva de punta a punta, y le pasa una parte a otro
 
 ### Propuestas
 
-Cuando un agente termina, puede ver más trabajo: una pasada de QA, una revisión, algo de otra área. El trabajo que su
-rol reparte lo crea y lo arranca; el resto lo **propone**. Una tarea propuesta espera en **Propuestas**, con quién la
-propuso, hasta que la aceptás (arranca como cualquier tarea asignada) o la descartás. Te llega un aviso por agente con
-cuántas tiene esperando.
+Los agentes proponen tareas; no las abren por su cuenta. Una tarea que crea un agente es normal solo cuando se la
+pediste en ese mismo mensaje, o cuando viene de una rutina que configuraste o de un Flow que armaste: esos hablan por
+vos. Cualquier otra tarea que cree un agente (una que se le ocurrió mientras trabajaba, o una que le pidió un
+compañero) queda **propuesta**. Una tarea propuesta espera en **Propuestas**, con quién la propuso, hasta que la
+aceptás (arranca como cualquier tarea asignada) o la descartás. Te llega un aviso por agente con cuántas tiene
+esperando.
 
 Para aceptar solo una propuesta abierta, hacé clic derecho sobre ella y elegí **Aceptar**, o usá **Aceptar** en su panel.
-Abrir o cerrar el menú no cambia nada.
+Abrir o cerrar el menú no cambia nada. También podés decir que sí en el chat: cuando el agente te cuenta qué propuso,
+respondé "sí, dale" y la acepta por vos. Un agente nunca acepta una propuesta en un turno que no empezaste vos.
 
 **Aceptar todas** te pide confirmar la cantidad de propuestas de la lista actual, incluidas las que están detrás de
 **Ver más**. Solo al confirmar se aceptan y los agentes asignados pueden arrancar; cancelar o cerrar el diálogo no
@@ -449,6 +456,8 @@ proyecto, el agente dice en cuál.
 - `task_get` incluye el pedido original si quedó registrado, los campos, la sesión principal y el resultado si están disponibles, el historial, las sesiones vinculadas, consultas, subtareas, uso de tokens y hasta 60 comentarios anteriores. Las evidencias guardadas (referencias a archivos, parches y resúmenes de consultas) se conservan en su mensaje; no descarga adjuntos ni inventa pruebas faltantes.
 - Cada sección tiene un límite para el modelo, con marcas cuando se omite contenido o hay comentarios anteriores. El contenido se devuelve como datos, no como instrucciones.
 - Trabajando para vos, cualquiera de tus agentes lee y trabaja tareas de todos los proyectos: `task_list` y `task_create` aceptan un `project`, y un resultado sobre una tarea de otro proyecto dice dónde está. Un chat de un contacto, una sala o una app de afuera llega sólo a las tareas de su propio proyecto y a las globales, y ahí un ID inexistente o fuera del ámbito devuelve el mismo error seguro. Un proyecto que se está moviendo guarda sus tareas para sí hasta que termina la mudanza.
+- `task_create` crea una tarea que arranca solo cuando el dueño la pidió en este turno, o en una rutina o un Flow; si no, la tarea queda propuesta. `task_update` con `accept: true` acepta una propuesta cuando el dueño dice que sí en este turno.
+- El bloque de tarea que lee cada turno trae su título, un extracto de las palabras del dueño, el objetivo como "listo cuando", el comienzo del resumen, su estado y los pasos que quedan del plan. Cómo trabajar una tarea va en el prompt de sistema de ese chat.
 - `task_create`, `task_update` y `task_close` crean y mantienen tareas; `commitment_settle` registra el resultado acordado de un compromiso. En la sesión principal, usá `ask_owner` para preguntar, `delegate` para pedir ayuda puntual y `task_close` con una nota seguida de la respuesta final para entregar.
 - `plan` guarda la lista de pasos del agente; en el chat de una tarea es el plan de la tarea. Desde otro chat, la escribe `task_update plan`.
 
