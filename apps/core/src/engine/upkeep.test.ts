@@ -4,9 +4,11 @@ import type { LogEntry } from "../domain/model-log.ts";
 import type { RunRecord } from "../domain/runs.ts";
 import { waitFor } from "../testkit/platform.ts";
 import { UNTRUSTED_MARK, untrusted } from "../tools/result.ts";
-import { projectHistory } from "./context.ts";
+import { DEFAULT_HISTORY_CHARS, projectHistory } from "./history.ts";
 import { say, scriptedLlm, startCore } from "./testkit.ts";
-import { COMPACT_AT_CHARS, contextFill, planCompaction, titleFromText, validSummary, validTitle } from "./upkeep.ts";
+import { COMPACT_AT_BUDGET, contextFill, planCompaction, titleFromText, validSummary, validTitle } from "./upkeep.ts";
+
+const COMPACT_AT_CHARS = DEFAULT_HISTORY_CHARS * COMPACT_AT_BUDGET;
 
 const SUMMARY = [
   "## Goal",
@@ -135,23 +137,6 @@ test("threads.compact folds older turns into a summary the next turn starts from
   assert.ok((aux.find((a) => a.purpose === "summary")?.calls ?? 0) >= 2);
 });
 
-test("old tool output counts as the stub the model sees: long reads alone do not summarize the chat", () => {
-  const huge = "y".repeat(COMPACT_AT_CHARS);
-  const entries: LogEntry[] = [];
-  for (let i = 0; i < 6; i++) {
-    entries.push(entry(i * 3 + 1, `r${i}`, { role: "user", content: "read the log" }));
-    entries.push(
-      entry(i * 3 + 2, `r${i}`, {
-        role: "assistant",
-        content: null,
-        tool_calls: [{ id: `c${i}`, type: "function", function: { name: "file_read", arguments: "{}" } }],
-      }),
-    );
-    entries.push(entry(i * 3 + 3, `r${i}`, { role: "tool", tool_call_id: `c${i}`, content: i < 4 ? huge : "short" }));
-  }
-  assert.equal(planCompaction(entries, undefined, false), undefined, "four huge old outputs are four stubs");
-});
-
 test("a short chat is compacted once its model's last call read 80% of the window", () => {
   const entries: LogEntry[] = [];
   for (let i = 0; i < 6; i++) {
@@ -162,7 +147,7 @@ test("a short chat is compacted once its model's last call read 80% of the windo
   assert.equal(planCompaction(entries, undefined, false, { used: 150_000, window: 200_000 }), undefined);
   const plan = planCompaction(entries, undefined, false, { used: 160_000, window: 200_000 });
   assert.ok(plan, "80% of the window is full");
-  assert.equal(plan.runs, 2, "the newest four turns stay verbatim");
+  assert.equal(plan.runs, 3, "the newest half stays verbatim");
 });
 
 test("the context fill comes from the newest finished native run, measured after the last summary", () => {

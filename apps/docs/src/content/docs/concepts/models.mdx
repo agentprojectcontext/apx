@@ -243,7 +243,8 @@ changes.
 Besides the model that answers each turn, APX keeps a **helper model** for small background jobs, so your agents don't
 spend their main model on them. Find it in **Settings › Helper model** (Memory links to it too). It:
 
-- titles chats and summarizes long ones;
+- titles chats (a long chat is summarized by its own model, with this list as its backup; see
+  [Compaction](/concepts/conversations/#compaction));
 - saves what's worth remembering from each chat and tidies your agents' notes;
 - decides which emails are worth telling you about and which group messages are worth an answer;
 - describes the images and stickers people send you, when it can read images;

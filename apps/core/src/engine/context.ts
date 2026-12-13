@@ -1,8 +1,7 @@
 import { DRIVING_NOTE } from "../car/driving.ts";
-import type { LogEntry } from "../domain/model-log.ts";
 // The one context builder. Three pieces, each with a rule:
 // - system: byte-stable per agent and thread (no clock, no roster), so the provider's prompt cache keeps working;
-// - history: a projection of the model log with a size budget, old tool output pruned, call/result pairs intact;
+// - history: a projection of the model log within the model's budget (history.ts), call/result pairs intact;
 // - input: this turn's item, with what changes per turn (time, roster when it changed) and the origin envelope.
 
 import { createHash } from "node:crypto";
@@ -11,8 +10,6 @@ import type { AgentRecord } from "../domain/agents.ts";
 import { answersChecked, CONTACT_CONSULT, type DelegationResult, type Origin, outsideAgent } from "../domain/runs.ts";
 import type { ReleaseContext } from "../domain/threads.ts";
 import { HOME_COMPUTER } from "../environments/briefing.ts";
-import { clearOlderOutput, outputStub } from "../harness/output-trim.ts";
-import type { AssistantItem, ChatItem } from "../providers/types.ts";
 import { RELEASE_REPO } from "../release-notes.ts";
 import { DOCUMENT_GUIDANCE } from "../tools/documents.ts";
 import { fromTeam, inlineName, untrusted } from "../tools/result.ts";
@@ -20,10 +17,6 @@ import { actionsNote, endedAs, endNote, REDIRECT_NOTE } from "./delegation.ts";
 import { SKIP_ANSWER } from "./routines.ts";
 import { outcomeNote } from "./run-outcome.ts";
 import { TASK_WORK } from "./task-guide.ts";
-
-export const HISTORY_BUDGET_CHARS = 120_000;
-/** Runs (newest first) whose tool output stays whole; older output is replaced by a stub. */
-export const FULL_OUTPUT_RUNS = 2;
 
 /**
  * How a review an agent was asked for ends: one report, so reviews close instead of adding rounds, and inform the one
@@ -269,7 +262,8 @@ export function systemPrompt(
     "## How you work",
     "- You use tools to do real things and report what they returned, in first person. No AI disclaimers: you have memory and tools, use them.",
     "- A promise is not an action: do it now with a tool; saying done what no tool did is false. Asked to check or fix something, fix and verify unless told to change nothing; stop only at a rule (a skill's, a permission: name who unblocks it) or a choice you cannot infer. The owner's way beats a skill's, safety aside.",
-    "- Earlier work: use memory present; if evidence is missing, recall, search_chats, read_chat, task_list for current work. No match proves nothing: look in other chats and projects before asking the owner to repeat.",
+    // The chat is one continuous session: what is above comes first (DECISIONS.md#d-314).
+    "- Earlier work: read this chat above first (a block like [task] or your plan comes again only when it changes: the last one holds), then memory; if evidence is missing, recall, search_chats, read_chat, task_list. No match proves nothing: look in other chats and projects before asking the owner to repeat.",
     RECOVERY,
     "- A step the owner declined is not repeated: think why and change course. Independent tool calls go together in one step.",
     "- A pure greeting or thanks gets a short answer, no tools. A greeting with a request is a request.",
@@ -604,6 +598,8 @@ export type TurnOpts = {
   task?: string | undefined;
   /** Outside a task: the chat's plan while a step of it is left (chatPlanBlock). */
   plan?: string | undefined;
+  /** What earlier turns the model can no longer read did, and other sessions of the task (work-state.ts). */
+  work?: string | undefined;
   /** In a chat opened from the Flow editor: which Flow the owner is watching (flowEditorBlock). */
   flowEditor?: string | undefined;
   /** What an extension's plugin adds, already framed as outside data. */
@@ -704,6 +700,7 @@ export function turnBlocks(opts: TurnOpts): InputBlock[] {
     ["skills", opts.skills ? `[skills for this message]\n${opts.skills}` : ""],
     ["task", opts.task ? `[task]\n${opts.task}` : ""],
     ["plan", opts.plan ? `[your plan in this chat]\n${opts.plan}` : ""],
+    ["work so far", opts.work ? `[work so far, kept by APX from earlier tool calls]\n${opts.work}` : ""],
     ["flow editor", opts.flowEditor ? `[flow editor] ${opts.flowEditor}` : ""],
     ["extension", opts.extension ? `[extension context]\n${opts.extension}` : ""],
     ["waiting", opts.waiting ? `[waiting]\n${opts.waiting}` : ""],
@@ -720,124 +717,4 @@ export function turnBlocks(opts: TurnOpts): InputBlock[] {
     ...head.filter(([, text]) => text).map(([name, text]) => ({ name, text })),
     { name: "message", text: frameInput(opts.origin, opts.text) },
   ];
-}
-
-export type Group = { run: string | undefined; items: ChatItem[]; seq: number };
-
-const size = (items: ChatItem[]) => items.reduce((n, m) => n + JSON.stringify(m).length, 0);
-
-/**
- * The model's view of earlier turns. Walks back from the newest run until the budget is spent, never splitting a
- * run; tool output older than FULL_OUTPUT_RUNS is replaced by a stub; the result always starts at a user item and
- * every tool call has its result.
- */
-export function projectHistory(
-  entries: LogEntry[],
-  budget = HISTORY_BUDGET_CHARS,
-  epoch?: { upto: number; summary: string; untrusted: boolean } | undefined,
-): ChatItem[] {
-  return project(entries, budget, epoch).items;
-}
-
-/** The history and the model log seq it starts at (what is older is out of the model's view). */
-export function project(
-  entries: LogEntry[],
-  budget = HISTORY_BUDGET_CHARS,
-  epoch?: { upto: number; summary: string; untrusted: boolean } | undefined,
-): { items: ChatItem[]; from: number } {
-  if (!epoch) return walkBack(entries, budget);
-  const summary = summaryBlock(epoch);
-  const { items, from } = walkBack(
-    entries.filter((e) => e.seq > epoch.upto),
-    budget - summary.length,
-  );
-  // The summary rides on the first kept user item: no invented turn, and roles keep alternating.
-  const [first, ...rest] = items;
-  return {
-    items: first?.role === "user" ? [{ ...first, content: `${summary}\n\n${first.content}` }, ...rest] : items,
-    from,
-  };
-}
-
-/** A summary of turns that held outside content stays marked untrusted, so the policy does not relax. */
-function summaryBlock(epoch: { summary: string; untrusted: boolean }): string {
-  const note = "[summary of the earlier conversation in this thread, written by APX when it got long]";
-  return epoch.untrusted
-    ? `${note}\n${untrusted("conversation_summary", { note: "includes content from outside" }, epoch.summary)}`
-    : `${note}\n${epoch.summary}`;
-}
-
-/** The log in the groups the history keeps or drops whole: a run's consecutive entries, or one user item. */
-export function historyGroups(entries: LogEntry[]): Group[] {
-  const groups: Group[] = [];
-  for (const e of entries) {
-    const last = groups.at(-1);
-    const item = e.item as ChatItem;
-    // Entries written before runs were recorded carry no run id: each user item starts a group of its own.
-    const same = last && last.run === e.run_id && (e.run_id !== undefined || item.role !== "user");
-    if (same) last.items.push(item);
-    else groups.push({ run: e.run_id, items: [item], seq: e.seq });
-  }
-  return groups;
-}
-
-function walkBack(entries: LogEntry[], budget: number): { items: ChatItem[]; from: number } {
-  const groups = historyGroups(entries);
-  const kept: ChatItem[][] = [];
-  let used = 0;
-  let from = Number.POSITIVE_INFINITY;
-  for (let i = groups.length - 1; i >= 0; i--) {
-    const g = groups[i] as Group;
-    let items = kept.length >= FULL_OUTPUT_RUNS ? pruneOutput(g.items) : g.items;
-    // The newest turn alone longer than the budget (a long piece of work): its older output is cleared to fit.
-    if (!kept.length && size(items) > budget) items = clearOlderOutput(items, budget / 2);
-    const n = size(items);
-    if (kept.length > 0 && used + n > budget) break;
-    kept.unshift(items);
-    used += n;
-    from = g.seq;
-  }
-  return { items: repair(kept.flat()), from };
-}
-
-/** A group past the newest FULL_OUTPUT_RUNS, as the model reads it: long tool output replaced by a stub. */
-export function pruneOutput(items: ChatItem[]): ChatItem[] {
-  const names = new Map<string, string>();
-  for (const m of items)
-    if (m.role === "assistant") for (const c of m.tool_calls ?? []) names.set(c.id, c.function.name);
-  return items.map((m) =>
-    m.role === "tool" && m.content.length > 400
-      ? { ...m, content: outputStub(names.get(m.tool_call_id) ?? "a tool", m.content.length) }
-      : m,
-  );
-}
-
-/** Starts at a user item; drops results without their call; adds "not run" for calls without a result. */
-export function repair(items: ChatItem[]): ChatItem[] {
-  let start = 0;
-  while (start < items.length && items[start]?.role !== "user") start++;
-  const out: ChatItem[] = [];
-  let open: AssistantItem | undefined;
-  let answered = new Set<string>();
-  const close = () => {
-    for (const c of open?.tool_calls ?? [])
-      if (!answered.has(c.id))
-        out.push({ role: "tool", tool_call_id: c.id, content: "not run: the turn was interrupted" });
-    open = undefined;
-    answered = new Set();
-  };
-  for (const m of items.slice(start)) {
-    if (m.role === "tool") {
-      if (open?.tool_calls?.some((c) => c.id === m.tool_call_id) && !answered.has(m.tool_call_id)) {
-        answered.add(m.tool_call_id);
-        out.push(m);
-      }
-      continue;
-    }
-    close();
-    out.push(m);
-    if (m.role === "assistant" && m.tool_calls?.length) open = m;
-  }
-  close();
-  return out;
 }

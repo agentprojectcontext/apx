@@ -208,8 +208,8 @@ export function memoryHandlers(store: Store, index: MemoryIndex, maintenance?: M
       if (view && (m.source === "owner" || !canSee(view, m)))
         throw unauthorized("an agent can only remove notes agents wrote that it can see");
       if (forever && view) throw unauthorized("only the owner deletes a note for good");
-      invalidateMemorySummaries(store);
       const removed = forever ? store.memories.remove(id) : store.memories.forget(id);
+      invalidateMemorySummaries(store);
       if (m.pending) notesSettled(store);
       return { removed };
     },

@@ -199,13 +199,15 @@ test("the plan an agent keeps on the task reaches every turn of its work, whatev
   const chat = store.threads.create({ kind: "loose", title: task.title, agent_ids: ["vera"], task_id: task.id });
   await env.client.call("threads.send", { thread: chat.id, text: "Go on." });
   await env.settle(chat.id);
-  const input = String(
-    llm.calls.findLast((c) => String(c.messages[0]?.content).startsWith("You are Vera"))?.messages.at(-1)?.content,
-  );
-  assert.match(
-    input,
-    /Plan kept on the task:\n<task_plan[^>]*trust="untrusted">\n- \[x\] Export the old table\n- \[ \] Import into the new one/,
-  );
+  // The task block is sent when it changes and stays in the chat's history: each turn reads it once
+  // (DECISIONS.md#d-314). The last call here is a follow-up turn of the same task.
+  const read = (llm.calls.findLast((c) => String(c.messages[0]?.content).startsWith("You are Vera"))?.messages ?? [])
+    .filter((m) => m.role === "user")
+    .map((m) => String(m.content))
+    .join("\n");
+  const plan =
+    /Plan kept on the task:\n<task_plan[^>]*trust="untrusted">\n- \[x\] Export the old table\n- \[ \] Import into the new one/g;
+  assert.equal(read.match(plan)?.length, 1);
 });
 
 test("a new session name for a teammate that already has a free session here goes on in that one", async () => {

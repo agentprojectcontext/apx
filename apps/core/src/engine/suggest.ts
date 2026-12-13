@@ -8,7 +8,7 @@ import { candidates, modelSettings } from "../models/choice.ts";
 import type { Llm } from "../providers/llm.ts";
 import type { ChatItem } from "../providers/types.ts";
 import { audienceOf, contactPrompt } from "./audience.ts";
-import { project } from "./context.ts";
+import { project } from "./history.ts";
 
 /** Less history than a turn: a draft answers the last few messages, not a long task. */
 const DRAFT_HISTORY_CHARS = 30_000;

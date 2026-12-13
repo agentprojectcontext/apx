@@ -10,7 +10,7 @@ import { toInput } from "../providers/chatgpt-responses.ts";
 import type { ChatItem } from "../providers/types.ts";
 import { tempDir } from "../testkit/platform.ts";
 import { recordingStore } from "../testkit/recording-store.ts";
-import { HISTORY_BUDGET_CHARS, project } from "./context.ts";
+import { MAX_HISTORY_CHARS, project } from "./history.ts";
 import { memoryHistory } from "./memory-projection.ts";
 import { compactBackupName, createRetention } from "./store-retention.ts";
 
@@ -58,10 +58,13 @@ function turn(store: Store, thread: string, i: number, o: { output: string; cut?
   return { run: r.id, step };
 }
 
-/** What the next turn of this chat sends as history, and the request bytes a Responses model would get for it. */
+/**
+ * What the next turn of this chat sends as history on the model with the largest budget, and the request bytes a
+ * Responses model would get for it.
+ */
 function view(store: Store, thread: string): string {
   const entries = memoryHistory(store, store.modelLog.list(thread), "superagent");
-  const items = project(entries, HISTORY_BUDGET_CHARS, store.threads.context(thread).compaction).items;
+  const items = project(entries, MAX_HISTORY_CHARS, store.threads.context(thread).compaction).items;
   return JSON.stringify([items, toInput([{ role: "system", content: "s" }, ...(items as ChatItem[])], "gpt-test")]);
 }
 
@@ -71,7 +74,7 @@ const logBytes = (db: DatabaseSync) =>
 test("compacting old turns leaves what the chat's next turn sends byte for byte the same", () => {
   const { home, db, store, thread } = setup();
   try {
-    // Past the newest turns a view counts tool output as its stub: it takes many turns to leave it.
+    // A view shows every turn it holds whole: only what lies behind the largest one is compacted.
     const turns = Array.from({ length: 200 }, (_, i) =>
       turn(store, thread, i, { output: `${i}:${"x".repeat(20_000)}`, cut: i % 2 === 0 }),
     );
@@ -87,18 +90,18 @@ test("compacting old turns leaves what the chat's next turn sends byte for byte 
     assert.match(store.runs.output(newest.step, thread) ?? "", /^198:x/);
     // An old one keeps none: the model can no longer see its ref.
     assert.equal(store.runs.output(turns[0]?.step ?? "", thread), undefined);
-    // Its log is what a view past the newest turns already read: the stub, without the encrypted reasoning.
+    // Its log is what no view reads any more: the stub, without the encrypted reasoning.
     const old = store.modelLog.forRun(turns[0]?.run ?? "") as Array<Record<string, unknown>>;
     assert.match(
       String(old[2]?.content),
       /^\[earlier output of shell omitted: \d+ chars; call it again if you need it\]$/,
     );
     assert.equal("responses_reasoning" in (old[1] ?? {}), false);
-    // Still in view, ten turns back: the stub every view already shows, its reasoning kept for the model.
+    // Still in view, twenty turns back: whole, with its reasoning, as the model read it (DECISIONS.md#d-314).
     const inView = store.modelLog.forRun(turns.at(-20)?.run ?? "") as Array<Record<string, unknown>>;
-    assert.match(String(inView[2]?.content), /^\[earlier output of shell omitted/);
+    assert.match(String(inView[2]?.content), /^180:x/);
     assert.equal("responses_reasoning" in (inView[1] ?? {}), true);
-    // The newest turns, which a view shows whole, are as they were written.
+    // The newest turns are as they were written.
     const recent = store.modelLog.forRun(turns.at(-3)?.run ?? "") as Array<Record<string, unknown>>;
     assert.match(String(recent[2]?.content), /^197:x/);
     // A second pass finds nothing left to do.
@@ -164,9 +167,10 @@ test("turns that ended recently and a chat with a turn running stay as they are"
 test("runs are compacted from seven days after they ended, and a chat with a continuation waiting is not", () => {
   const { home, db, store, thread } = setup();
   try {
-    for (let i = 0; i < 40; i++) turn(store, thread, i, { output: "z".repeat(20_000) });
+    // Long enough that its oldest turns lie behind every view.
+    for (let i = 0; i < 100; i++) turn(store, thread, i, { output: "z".repeat(20_000) });
     const waiting = store.threads.create({ kind: "loose", title: "Waiting", agent_ids: ["superagent"] }).id;
-    for (let i = 0; i < 40; i++) turn(store, waiting, i, { output: "z".repeat(20_000) });
+    for (let i = 0; i < 100; i++) turn(store, waiting, i, { output: "z".repeat(20_000) });
     db.prepare(`INSERT INTO chat_continuations
       (id, thread_id, agent_id, purpose, condition, expires_at, created_at, state, authority)
       VALUES ('cont_1', ?, 'superagent', 'check the build', '{}', '2099-01-01T00:00:00.000Z', ?, 'pending', 'owner')`).run(
@@ -282,11 +286,11 @@ test("turns a chat's summary replaced are compacted, the summary and newer turns
     });
     const before = view(store, thread);
     createRetention({ store, db, now: later(30) }).pass();
-    // The six behind the summary lose their reasoning too; newer ones only get the stub, the newest stay whole.
+    // The six behind the summary are compacted; the ones the summary left in view stay whole.
     const levels = turns.map(
       (t) => (db.prepare("SELECT trimmed FROM runs WHERE id = ?").get(t.run) as { trimmed: number }).trimmed,
     );
-    assert.deepEqual(levels, [3, 3, 3, 3, 3, 3, 2, 2, 1, 1, 1, 1]);
+    assert.deepEqual(levels, [3, 3, 3, 3, 3, 3, 1, 1, 1, 1, 1, 1]);
     assert.equal(view(store, thread), before);
   } finally {
     db.close();

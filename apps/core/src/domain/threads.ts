@@ -11,7 +11,22 @@ import { joinModelLogs, moveChatRows } from "./thread-join.ts";
 import { toThread as projectThread } from "./thread-projection.ts";
 
 /** A summary that stands for the model log up to `upto`: a new epoch of the thread's context (engine/upkeep.ts). */
-export type Epoch = { upto: number; summary: string; untrusted: boolean; runs: number; at: string };
+export type Epoch = {
+  upto: number;
+  summary: string;
+  untrusted: boolean;
+  runs: number;
+  at: string;
+  /** The notes the summarized turns showed, so a memory change drops only the summaries resting on it (D-314). */
+  memory?: EpochMemory[];
+};
+/** Notes (by revision) and chat fragments (by source message) shown to one agent. */
+export type EpochMemory = {
+  agent_id: string;
+  project_id?: string | undefined;
+  notes: Array<{ id: string; revision: number }>;
+  sources: string[];
+};
 
 /** What the context builder, the upkeep and the channels keep per thread. */
 export type ThreadContext = {
@@ -28,6 +43,8 @@ export type ThreadContext = {
   /** A public room of a server (a Discord channel): its turns are sealed, whoever wrote. */
   room?: { name: string };
   compaction?: Epoch;
+  /** A turn's blocks last sent per agent, to send one again only when it changes (engine/block-deltas.ts). */
+  blocks_shown?: Record<string, Record<string, { hash: string; at: number }>>;
   /** The roster last shown to this agent, to show it again only when it changes. */
   roster_hash?: string;
   roster_agent?: string;
@@ -643,6 +660,7 @@ export function threadsRepo({ one, all, run }: Sql, bus: Bus, endSession: (threa
       // A summary counts places in the kept chat's old order: it is made again from the whole history.
       repo.mergeContext(kept.id, {
         compaction: undefined,
+        blocks_shown: undefined,
         // Their last message is the newer chat's, so a reaction goes on what they said last.
         ...(theirs && (!keptTheirs || gone.updated_at > kept.updated_at)
           ? { their_last: { ...theirs, conversation: to } }

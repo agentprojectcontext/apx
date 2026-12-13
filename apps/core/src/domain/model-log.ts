@@ -33,10 +33,13 @@ function readItem(json: string): unknown {
     : { ...rest, content: "content" in rest ? (rest.content ?? "") : "" };
 }
 
+/** How many of a chat's newest log entries a view reads at most. */
+export const LOG_VIEW_ENTRIES = 2000;
+
 export function modelLogRepo({ one, all, run }: Sql) {
   const log = {
     /** Replayable history, oldest first; report-only Email turns stay in forRun for inspection, not future context. */
-    list(threadId: string, limit = 2000): LogEntry[] {
+    list(threadId: string, limit = LOG_VIEW_ENTRIES): LogEntry[] {
       const newest = qb
         .selectFrom("model_log")
         .selectAll()

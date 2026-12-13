@@ -1,8 +1,10 @@
+import type { MemorySettings } from "@apx/protocol";
 import { memoryEligibleChat } from "../domain/chat-access.ts";
 import { canSee } from "../domain/memories.ts";
 import { memorySettings } from "../domain/memory-settings.ts";
 import type { LogEntry, MemorySnapshot } from "../domain/model-log.ts";
 import type { Store } from "../domain/store.ts";
+import type { Epoch, EpochMemory } from "../domain/threads.ts";
 import type { ChatItem } from "../providers/types.ts";
 import { frameInput } from "./context.ts";
 
@@ -98,6 +100,94 @@ function legacySnapshot(
   };
 }
 
+/** Whether notes shown to `agentId` in a chat of `projectId` may no longer be read there as they were shown. */
+function notesStale(
+  store: Store,
+  shown: EpochMemory,
+  agentId: string,
+  projectId: string | undefined,
+  settings: MemorySettings,
+): boolean {
+  const view = { agent_id: agentId, project_id: projectId };
+  const agent = store.agents.get(agentId);
+  return (
+    settings.mode === "off" ||
+    (settings.auto_recall === false && shown.sources.length > 0) ||
+    shown.agent_id !== agentId ||
+    shown.project_id !== projectId ||
+    shown.notes.some((ref) => {
+      const note = store.memories.get(ref.id);
+      return !note || note.forgotten_at || note.revision !== ref.revision || !canSee(view, note);
+    }) ||
+    shown.sources.some((id) => {
+      const message = store.messages.get(id);
+      const thread = message && store.threads.get(message.thread_id);
+      const sourceRun = store.memorySources.runFor(id);
+      return (
+        !agent ||
+        !message ||
+        message.author.kind !== "user" ||
+        !sourceRun ||
+        !thread ||
+        !memoryEligibleChat(store, thread) ||
+        thread.project_id !== projectId ||
+        !thread.agent_ids.includes(agentId) ||
+        store.memories.excluded(view, message.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n"), {
+          message_id: id,
+          ...(sourceRun ? { run_id: sourceRun } : {}),
+        })
+      );
+    })
+  );
+}
+
+/** The notes and chat fragments the turns in `entries` still show, per agent: what a summary of them rests on. */
+export function shownMemory(entries: LogEntry[], before: EpochMemory[] = []): EpochMemory[] {
+  const by = new Map<string, EpochMemory>();
+  const add = (m: EpochMemory) => {
+    const key = `${m.agent_id}\n${m.project_id ?? ""}`;
+    const kept = by.get(key) ?? { agent_id: m.agent_id, project_id: m.project_id, notes: [], sources: [] };
+    for (const n of m.notes)
+      if (!kept.notes.some((k) => k.id === n.id && k.revision === n.revision)) kept.notes.push(n);
+    for (const id of m.sources) if (!kept.sources.includes(id)) kept.sources.push(id);
+    by.set(key, kept);
+  };
+  for (const m of before) add(m);
+  for (const entry of entries) {
+    const item = entry.item as ChatItem;
+    const snapshot = entry.memory;
+    // A block memoryHistory already took out of the turn is not part of what gets summarized.
+    if (snapshot && typeof item.content === "string" && item.content.slice(snapshot.start).startsWith(HEADER))
+      add(snapshot);
+  }
+  return [...by.values()];
+}
+
+/**
+ * Whether a chat's summary may hold what memory no longer allows: it was written from turns that showed a note since
+ * changed, forgotten or out of reach, or from a turn of this chat the owner asked to forget. A summary written before
+ * the notes behind it were kept counts as stale. See DECISIONS.md#d-314
+ */
+export function summaryStale(store: Store, threadId: string, epoch: Epoch): boolean {
+  const thread = store.threads.get(threadId);
+  if (!thread || !epoch.memory) return true;
+  const settings = memorySettings(store);
+  if (epoch.memory.some((m) => !thread.agent_ids.includes(m.agent_id))) return true;
+  if (epoch.memory.some((m) => notesStale(store, m, m.agent_id, thread.project_id, settings))) return true;
+  const here = (at: string | undefined, thread_id: string | undefined) =>
+    thread_id === threadId && at !== undefined && at <= epoch.at;
+  return thread.agent_ids.some((agent_id) =>
+    store.memories.exclusions({ agent_id, project_id: thread.project_id }).some((x) => {
+      const run = x.run_id ? store.runs.get(x.run_id) : undefined;
+      if (here(run?.started_at, run?.thread_id)) return true;
+      return (JSON.parse(x.evidence ?? "[]") as Array<{ message_id?: string }>).some((e) => {
+        const message = e.message_id ? store.messages.get(e.message_id) : undefined;
+        return here(message?.created_at, message?.thread_id);
+      });
+    }),
+  );
+}
+
 /** Remove stale memory and derived replies; keep original owner input unless its source was forgotten. */
 export function memoryHistory(store: Store, entries: LogEntry[], agentId: string, projectId?: string): LogEntry[] {
   const unsafe = new Set<string | undefined>();
@@ -117,38 +207,10 @@ export function memoryHistory(store: Store, entries: LogEntry[], agentId: string
     if (typeof content === "string" && store.memories.excluded(view, content)) banned.add(entry.run_id);
   }
   const stale = new Set<string>();
-  const agent = store.agents.get(agentId);
   for (const entry of entries) {
     const snapshot = entry.memory;
     if (!snapshot || !entry.run_id) continue;
-    const invalid =
-      settings.mode === "off" ||
-      (settings.auto_recall === false && snapshot.sources.length > 0) ||
-      snapshot.agent_id !== agentId ||
-      snapshot.project_id !== projectId ||
-      snapshot.notes.some((ref) => {
-        const note = store.memories.get(ref.id);
-        return !note || note.forgotten_at || note.revision !== ref.revision || !canSee(view, note);
-      }) ||
-      snapshot.sources.some((id) => {
-        const message = store.messages.get(id);
-        const thread = message && store.threads.get(message.thread_id);
-        const sourceRun = store.memorySources.runFor(id);
-        return (
-          !agent ||
-          !message ||
-          message.author.kind !== "user" ||
-          !sourceRun ||
-          !thread ||
-          !memoryEligibleChat(store, thread) ||
-          thread.project_id !== projectId ||
-          !thread.agent_ids.includes(agentId) ||
-          store.memories.excluded(view, message.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n"), {
-            message_id: id,
-            ...(sourceRun ? { run_id: sourceRun } : {}),
-          })
-        );
-      });
+    const invalid = notesStale(store, snapshot, agentId, projectId, settings);
     if (invalid) stale.add(entry.run_id);
   }
   return entries.flatMap((entry) => {

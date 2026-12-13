@@ -44,6 +44,7 @@
     "perf": "pnpm build:web && node --no-warnings scripts/perf.ts",
     "tools:review": "node --no-warnings scripts/tool-review.ts",
     "bench:group-chat": "node --no-warnings scripts/group-chat-bench.ts",
+    "bench:context": "node --no-warnings scripts/context-continuity-bench.ts",
     "verify": "node scripts/verify.ts verify",
     "verify:mac": "node scripts/verify.ts mac",
     "remote": "node scripts/remote.ts",
