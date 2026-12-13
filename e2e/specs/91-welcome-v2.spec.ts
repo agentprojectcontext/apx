@@ -69,6 +69,22 @@ test("upgrading from 2.19.1 opens Astra first and its action only reviews connec
   await expect(dialog).toBeHidden();
 });
 
+test("the Astra update is readable in English on desktop and phone", async ({ page }, info) => {
+  await keep(page, { welcomeSeen: ALL_SLIDES.filter((key) => key !== "gpt-6-3-astra") });
+  await page.addInitScript(() => localStorage.setItem("apx.prefs", JSON.stringify({ language: "en" })));
+  await open(page);
+  const dialog = page.getByRole("dialog", { name: "What's new in APX" });
+  await expect(dialog.getByRole("heading", { name: "GPT‑6.3 Astra" })).toBeVisible();
+  await expect(dialog.getByText("1 of 1", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Review connections" })).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("astra-desktop-en.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(dialog.getByRole("button", { name: "Review connections" })).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("astra-phone-en.png") });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
 test("the last slide ends with Vamos", async ({ page }) => {
   await page.route("https://apxagent.app/**", (route) => route.abort("aborted"));
   await open(page);
