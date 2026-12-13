@@ -349,7 +349,7 @@ export function createCatalog(deps: {
           };
           if (e.starter === "gemini-3.1-flash-lite-preview") delete e.starter;
         }
-        // The batch entry describes asynchronous requests, not interactive turns. See MODEL_CATALOGS.md#astra-63.
+        // Batch catalog variants serve asynchronous requests. See MODEL_CATALOGS.md#openrouter-batch-variants.
         if (
           provider?.transport === "openai-chat" &&
           !provider.local &&
@@ -358,9 +358,9 @@ export function createCatalog(deps: {
         ) {
           e = {
             ...e,
-            models: e.models.map((m) => (m.id === "openai/gpt-6.3-astra:batch" ? { ...m, chat: false } : m)),
+            models: e.models.map((m) => (m.id.split(":").slice(1).includes("batch") ? { ...m, chat: false } : m)),
           };
-          if (e.starter === "openai/gpt-6.3-astra:batch") delete e.starter;
+          if (e.starter?.split(":").slice(1).includes("batch")) delete e.starter;
         }
         // A list the owner gave (a local gateway) is in their order: its first model is the one they use.
         const own = provider?.models.find((id) => e.models.some((m) => m.id === id && m.chat));

@@ -62,8 +62,9 @@ El modelo GA `gemini-3.1-flash-lite` y los demás modelos no cambian. Esto no mo
 ni listas explícitas de modelos.
 
 Para Astra, el contexto documentado de 1.050.000 tokens de la API se aplica a las entradas oficiales de OpenAI y
-OpenRouter, no automáticamente a sesiones del plan ChatGPT. La entrada `openai/gpt-6.3-astra:batch` de OpenRouter no
-se ofrece para agentes interactivos. Cerebras Qwen e Inkling usan un límite conservador de 65.536 tokens si se
+OpenRouter, no automáticamente a sesiones del plan ChatGPT. Las variantes `:batch` de OpenRouter (por ejemplo,
+`openai/gpt-6.3-astra:batch` y `google/gemini-4-neon:batch`) son para su Batch API asíncrona, no para agentes
+interactivos. Siguen en la lista completa de diagnóstico, pero no se sugieren; `:free` y las variantes interactivas no cambian. Cerebras Qwen e Inkling usan un límite conservador de 65.536 tokens si se
 desconoce el nivel de la cuenta; los límites informados por el proveedor tienen prioridad. APX reconoce el soporte
 de imágenes de Inkling en Cerebras. Estas actualizaciones del catálogo nunca eligen otra cuenta o modelo por vos.
 

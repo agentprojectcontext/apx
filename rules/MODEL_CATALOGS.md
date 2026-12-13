@@ -94,15 +94,19 @@ Sources: [OpenAI model card](https://developers.openai.com/api/docs/models/gpt-6
 [OpenRouter endpoints](https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra/endpoints),
 [batch endpoints](https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra:batch/endpoints).
 
+## OpenRouter batch variants
+
 For discovered lists at the exact official `https://openrouter.ai/api/v1` address (optional trailing slash),
-`openai/gpt-6.3-astra:batch` stays listed but is not offered for interactive agent turns or as a starter.
+all `:batch` catalog variants stay listed but are not offered for interactive agent turns or as a starter.
+This includes combined suffixes such as `acme/model:batch:nitro` and `acme/model:floor:batch`.
 The [variant contract](https://openrouter.ai/docs/guides/routing/model-variants/overview) identifies `:batch` as
 a catalog entry served by the [asynchronous Batch API](https://openrouter.ai/docs/guides/features/batch-api).
 A batch may contain Chat Completions request bodies and advertise tools, but it is submitted through `/batches`
 and polled later; that does not make the batch catalog entry an interactive Chat Completions route.
-This exact exclusion applies on every read, including fresh and failed-refresh caches, without rewriting the cache
-or saved selections. Base Astra, neighboring IDs, custom gateways, local/configured lists and external harnesses
-retain their source's classification. No blanket `batch` name heuristic is applied. Account access and actual
+This provider-scoped exclusion applies on every read, including fresh and failed-refresh caches, without rewriting the cache
+or saved selections. Base models, `:free`, interactive routing variants (`:nitro`, `:floor`, `:exacto`), custom gateways,
+local/configured lists and external harnesses retain their source's classification. Only the exact `batch` suffix segment
+is excluded, not names such as `acme/batch-chat` or `acme/model:batching`. Account access and actual
 inference remain unverified without a separate authorized request.
 
 ## What is kept by hand
