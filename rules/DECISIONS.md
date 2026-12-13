@@ -7478,6 +7478,36 @@ would redo the work); thawing on any agent's turn (that is the loop this closes)
 
 Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
 
+<a id="d-311"></a>
+## D-311 — 2026-12-13 — A session the owner asks for is theirs, and the core decides where the owner writes
+
+*Builds on [D-266](#d-266) and [D-274](#d-274).*
+
+The owner asked the super-agent for "a separate session" to work with Codex and got a helper: `start_session` hung the
+new chat from the agent's (`parent_id`) and gave it the strictest write of what was asked, the caller's chat and the
+project. The caller's chat was read-only, so the owner's session was born read-only, and the panel would not let them
+write in it. Separately, which chats the owner may write in was computed by the panel (`a2a` or any parent) and not
+at all by the phone, while the core took the owner's words anywhere (against AGENTS.md rule 3).
+
+- **The owner's session**: `start_session` takes `owner: true` when the owner asks for a session to talk in
+  themselves; the tool's one line says so. It calls `threads.create` with `for_owner: true`, which the core accepts
+  only from a turn the owner asked for in a chat that works for them. The chat has no parent, the project's folder
+  (not the caller's) and the project's write, or the one the agent asked if stricter. The opening agent gives it its
+  first words (kept as `opened_for_owner` in the chat's context, valid only before its first run) and hears back the
+  first answer; after that it is an ordinary owner chat, which `continue_session` does not reach.
+- **Helper sessions are unchanged**: without `owner`, the session still hangs from its caller with no more write than
+  its chat, for the caller's budget, permissions and the answer's way back.
+- **The core decides who writes**: every thread carries `owner_writes` (false in an `a2a` chat, in any chat with a
+  parent, and in a consult record). `threads.send` from the owner into one where it is false is refused with a line
+  that says where to write; continuing a stopped delegated session (`continue_run`) keeps its own check. The panel and
+  the phone show the chat read-only from that field and compute nothing.
+
+Rejected: lifting the read-only rule on every child chat (an agent's helper answers its caller; the owner's words
+there would race the caller's); making the owner's mode the default (a helper session the agent hands itself must not
+outgrow its chat's write).
+
+Docs impact: updated `office/code.mdx` (English and Spanish) under `apps/docs/src/content/docs/`.
+
 <a id="d-312"></a>
 ## D-312 — 2026-12-13 — Agents propose tasks; a task's turn reads a light task
 

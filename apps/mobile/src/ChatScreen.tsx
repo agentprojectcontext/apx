@@ -382,24 +382,36 @@ export function ChatScreen({
       {live.computer ? <ComputerProgress stage={live.computer} /> : null}
       {live.error ? <Text style={s.error}>{live.error}</Text> : null}
       {/* What waits for the agent's next turn sits on the composer, in the order it will run. */}
-      <QueueTray line={line} name={name} actions={live.waiting} />
-      <ChatComposer
-        text={text}
-        onChangeText={setText}
-        onSend={send}
-        onStop={() => void live.stop()}
-        onAttach={() => setSheet("attach")}
-        attachments={files.items}
-        onRemoveAttachment={files.remove}
-        voice={{ ...voice, start: () => void voice.start(), stop: () => void voice.stop() }}
-        onModel={() => setSheet("model")}
-        online={live.online && !making}
-        busy={working}
-        stopping={live.stopping}
-        agentName={name}
-        model={engine ? engineName(engine) : choiceLabel(effective, [], t, t("router"))}
-        usage={usageText(live.usage)}
-      />
+      {thread.owner_writes === false ? (
+        // The core decides where the owner writes (DECISIONS.md#d-311).
+        <View style={[s.readOnly, { paddingBottom: insets.bottom + 10 }]}>
+          <Icon name="Users" size={14} color={theme.fgMuted} />
+          <Text style={s.readOnlyText}>
+            {thread.engine && agent ? t("readOnlyEngine", { engine: name, name: agent.name }) : t("readOnlyChat")}
+          </Text>
+        </View>
+      ) : (
+        <>
+          <QueueTray line={line} name={name} actions={live.waiting} />
+          <ChatComposer
+            text={text}
+            onChangeText={setText}
+            onSend={send}
+            onStop={() => void live.stop()}
+            onAttach={() => setSheet("attach")}
+            attachments={files.items}
+            onRemoveAttachment={files.remove}
+            voice={{ ...voice, start: () => void voice.start(), stop: () => void voice.stop() }}
+            onModel={() => setSheet("model")}
+            online={live.online && !making}
+            busy={working}
+            stopping={live.stopping}
+            agentName={name}
+            model={engine ? engineName(engine) : choiceLabel(effective, [], t, t("router"))}
+            usage={usageText(live.usage)}
+          />
+        </>
+      )}
       {sheet === "attach" ? (
         <BottomSheet title={t("attach")} onClose={() => setSheet(undefined)}>
           {(
@@ -556,4 +568,15 @@ const useStyles = makeStyles((theme) => ({
   routineLabel: { flex: 1, color: theme.fgMuted, fontSize: 13 },
   routineText: { color: theme.fgMuted, fontSize: 13, lineHeight: 19, paddingHorizontal: 12, paddingBottom: 12 },
   error: { color: theme.danger, paddingHorizontal: 16, paddingVertical: 4, fontSize: 12 },
+  readOnly: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: theme.border,
+  },
+  readOnlyText: { color: theme.fgMuted, fontSize: 13, flexShrink: 1 },
 }));

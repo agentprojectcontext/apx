@@ -1,4 +1,4 @@
-import { DEFAULT_AUTONOMY, ModelRef, WritePolicy } from "@apx/protocol";
+import { DEFAULT_AUTONOMY, ModelRef, type Thread, WritePolicy } from "@apx/protocol";
 import { z } from "zod";
 import { placeName, worksForOwner } from "../domain/owner-work.ts";
 import { worksIn } from "../domain/projects.ts";
@@ -8,7 +8,7 @@ import { strictestWrite } from "../domain/threads.ts";
 import { sessionOf } from "../engine/delegation.ts";
 import { readableSession } from "./agents.ts";
 import { modeOf, withProjectAutonomy } from "./policy.ts";
-import { defineTool, type Tool } from "./types.ts";
+import { defineTool, type Tool, type ToolContext } from "./types.ts";
 
 const writeOfMode = (mode: string): z.infer<typeof WritePolicy> =>
   mode === "plan" ? "read-only" : mode === "manual" ? "ask" : "auto";
@@ -18,12 +18,58 @@ const titleOf = (task: string): string => {
   return line.length > 80 ? `${line.slice(0, 79)}…` : line || "Session";
 };
 
+type StartArgs = { engine: string; cwd?: string | undefined; model?: string | undefined; task: string };
+type Write = z.infer<typeof WritePolicy>;
+
+/**
+ * A session the owner asked for: theirs, in their inbox, with the project's write and not the caller's chat's
+ * (DECISIONS.md#d-311). Its first answer still reaches the caller, who can tell the owner.
+ */
+async function ownersSession(
+  a: StartArgs & { write?: Write | undefined },
+  project: { id: string; autonomy?: string | undefined },
+  ctx: ToolContext,
+): Promise<string> {
+  const ceiling = writeOfMode(project.autonomy ?? DEFAULT_AUTONOMY);
+  const write = a.write ? strictestWrite(a.write, ceiling) : ceiling;
+  let thread: Thread;
+  try {
+    thread = await ctx.call("threads.create", {
+      kind: "code",
+      agent_id: ctx.agent.id,
+      project_id: project.id,
+      engine: a.engine,
+      title: titleOf(a.task),
+      write,
+      for_owner: true,
+      ...(a.cwd !== undefined ? { cwd: a.cwd } : {}),
+      ...(a.model ? { model: a.model } : {}),
+    });
+  } catch (err) {
+    return `refused: ${err instanceof Error ? err.message : String(err)}`;
+  }
+  try {
+    const sent = await ctx.call("threads.send", { thread: thread.id, text: a.task });
+    ctx.upsertPart((p) => p.type === "subthread" && p.thread_id === thread.id, {
+      type: "subthread",
+      thread_id: thread.id,
+      agent_id: ctx.agent.id,
+      engine: a.engine,
+      title: thread.title,
+      state: sent.run.state === "queued" ? "queued" : "working",
+    });
+    return JSON.stringify({ thread: thread.id, engine: a.engine, write, owner: true, state: sent.run.state });
+  } catch (err) {
+    return `session ${thread.id} was created but not started: ${err instanceof Error ? err.message : String(err)}; do not create a duplicate`;
+  }
+}
+
 export function externalSessionTools(store: Store): Tool[] {
   return [
     defineTool({
       name: "start_session",
       description:
-        "Start a visible external-engine chat. Omit model for engine default, or use engine/model#effort. Answer arrives later; don't poll.",
+        "Start a visible external-engine chat; owner:true when the owner wants one to talk in. Omit model for engine default, or use engine/model#effort. Answer arrives later; don't poll.",
       args: z.object({
         engine: z.string().min(1).max(80),
         project: z.string().min(1).max(500).optional().describe("id or name; default current"),
@@ -31,6 +77,7 @@ export function externalSessionTools(store: Store): Tool[] {
         model: ModelRef.optional(),
         write: WritePolicy.optional(),
         task: z.string().min(1).max(50_000),
+        owner: z.literal(true).optional(),
       }),
       effect: "external",
       // Its calls pass the same policy in the caller's mode and its write is never more than the caller's: like a
@@ -59,6 +106,7 @@ export function externalSessionTools(store: Store): Tool[] {
         )
           return "refused: this agent cannot start a session in another project";
         if (a.model && engineOf(a.model) !== a.engine) return `refused: model must belong to ${a.engine}`;
+        if (a.owner) return ownersSession(a, project, ctx);
         let write = a.write ?? ctx.thread.write ?? "ask";
         if (
           (ctx.thread.write === "read-only" && write !== "read-only") ||

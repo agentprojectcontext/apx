@@ -320,6 +320,8 @@ export const en = {
   couldNotChangeModel: "Could not change the model",
   chatOptions: "More options",
   reconnecting: "Reconnecting…",
+  readOnlyChat: "Conversation between agents · read only",
+  readOnlyEngine: "{engine} working for {name} · read only",
   isWorking: "{name} is working…",
   isAnswering: "{name} is answering…",
   isWaitingForYou: "{name} is waiting for you",

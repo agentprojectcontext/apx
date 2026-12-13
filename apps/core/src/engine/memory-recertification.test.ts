@@ -207,14 +207,29 @@ test("an ineligible worker edit cannot replace a note's fork boundary with its o
       parent_id: source.id,
     });
     env.core.store.threads.mergeContext(worker.id, { worker: { name: "Helper", instructions: "Update the report" } });
-    const sent = await env.client.call("threads.send", { thread: worker.id, text: "Ready" });
-    await env.settle(worker.id);
+    // A worker's turn is its caller's delegation: the owner does not write in it (DECISIONS.md#d-311).
+    const run = env.core.store.runs.create({
+      thread_id: worker.id,
+      agent_id: "superagent",
+      trigger: "a2a",
+      input: {
+        origin: {
+          kind: "agent",
+          id: "superagent",
+          name: "Roby",
+          thread_id: source.id,
+          run_id: ctx.agent?.run_id ?? "",
+        },
+        text: "Ready",
+      },
+      deadline_at: new Date(Date.now() + 60_000).toISOString(),
+    });
     const saved = handler["memory.add"](
       { scope: "agent", id: note.id, text: fact },
       {
         ...ctx,
         memoryReviewed: undefined,
-        agent: { id: "superagent", thread_id: worker.id, run_id: sent.run.id },
+        agent: { id: "superagent", thread_id: worker.id, run_id: run.id },
       },
     );
     assert.equal(saved.thread_id, source.id);

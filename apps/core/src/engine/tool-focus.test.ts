@@ -78,12 +78,22 @@ test("for an outside app, its helpers or a contact, the same agent's list stays 
   });
   for (const chat of [app, helper, contact]) {
     const before = (await env.client.call("surfaces.list", {})).surfaces.length;
-    const sent = await env.client.call("threads.send", { thread: chat.id, text: "show a chart" });
+    // A helper's turn is its caller's delegation: the owner does not write there (DECISIONS.md#d-311).
+    const run =
+      chat === helper
+        ? env.core.engine.admit({
+            thread_id: chat.id,
+            agent_id: analyst,
+            trigger: "a2a",
+            origin: { kind: "agent", id: analyst, name: "Analyst", thread_id: app.id, run_id: "" },
+            text: "show a chart",
+          })
+        : (await env.client.call("threads.send", { thread: chat.id, text: "show a chart" })).run;
     await env.settle(chat.id);
     const names = (llm.calls.at(-1)?.tools ?? []).map((x) => x.function.name);
     assert.ok(!names.includes("show_widget"), chat.title);
     assert.doesNotMatch(searchOf(), /show_widget|search_chats/, chat.title);
-    assert.equal(store.runs.steps(sent.run.id).length, 0, chat.title);
+    assert.equal(store.runs.steps(run.id).length, 0, chat.title);
     assert.equal(String(llm.calls.at(-1)?.messages.at(-1)?.content), "unknown tool show_widget", chat.title);
     assert.equal((await env.client.call("surfaces.list", {})).surfaces.length, before, chat.title);
   }

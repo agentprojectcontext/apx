@@ -143,6 +143,17 @@ skills or voice. You can read it while it works; what it answers goes back to th
   projects (not one being moved), and its answer says which.
 - It counts against the asking agent's spending limits: when those are reached, the session doesn't start and takes
   no new messages.
+
+#### A session of your own
+
+When you ask for a session to work in yourself ("open me a session with Codex", "a separate session for this"), the
+agent opens it as yours: it is a chat in your inbox like one you started, not one hanging from the agent's chat. It
+takes the project's write policy, not the agent's chat's, so a read-only chat with your agent still gives you a session
+that can change files when the project allows it. The agent sends the first task and hears back the first answer; from
+then on you talk to the engine there, from the panel or your phone.
+
+The sessions an agent opens for its own work stay read-only for you. APX itself decides which chats you can write in,
+and refuses a message to one that is not yours from any app, with a line saying where to write instead.
 - An agent answering another agent can't start sessions; and a session is not a teammate or a shell: it is the engine
   itself, with its own prompt.
 

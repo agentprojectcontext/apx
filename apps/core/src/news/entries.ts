@@ -201,6 +201,23 @@ export const NEWS: readonly NewsEntry[] = [
   CALL_SERVICES_NEWS,
   RETAINED_EMAIL_NEWS,
   {
+    id: "owner-external-session",
+    since: "2.21.0",
+    title: { en: "A coding session of your own", es: "Una sesión de código tuya" },
+    about: {
+      en: "Ask your agent to open you a session with Claude Code or Codex: it lands in your inbox and you write in it from the panel or your phone.",
+      es: "Pedile a tu agente que te abra una sesión con Claude Code o Codex: queda en tu bandeja y le escribís desde el panel o el teléfono.",
+    },
+    applies: (facts) => Boolean(facts.claude || facts.codex),
+    text: "When the owner asks for a session to work in themselves (\"open me a session with Codex\"), start_session with owner:true opens it as the owner's chat: no parent, the project's write policy, listed in their inbox, and they write in it from any app. Its first answer still reaches you. Sessions you open for your own work stay read-only to the owner. Offer it only when they want to talk to the engine themselves.",
+    actions: [
+      {
+        label: { en: "Open me a coding session", es: "Abrime una sesión de código" },
+        prompt: "Open me a coding session of my own in this project, so I can talk to the engine myself.",
+      },
+    ],
+  },
+  {
     id: "email-home-notices",
     since: "2.20.0",
     title: { en: "Important Email in Home", es: "Correo importante en Inicio" },

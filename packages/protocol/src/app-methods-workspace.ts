@@ -400,6 +400,8 @@ export const appWorkspaceMethods = {
             .string()
             .regex(/^(claude|codex|aider|antigravity|acp:[a-z0-9][a-z0-9-]*)$/)
             .optional(),
+          /** An agent opening an outside-engine session the owner asked for: the owner's chat, not hung from the agent's. */
+          for_owner: z.literal(true).optional(),
         })
         .strict(),
     result: () => Thread,
