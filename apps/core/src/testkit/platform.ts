@@ -54,6 +54,22 @@ export async function removeDir(dir: string, ms = 10_000): Promise<void> {
   }
 }
 
+/**
+ * Runs every teardown step in order, each even when an earlier one failed, then fails with the first error. A step
+ * skipped by a throw leaves its server or child holding the test file open, so the runner waits on it forever.
+ */
+export async function teardown(...steps: (() => unknown)[]): Promise<void> {
+  const errors: unknown[] = [];
+  for (const step of steps)
+    try {
+      await step();
+    } catch (err) {
+      errors.push(err);
+    }
+  if (errors.length === 1) throw errors[0];
+  if (errors.length) throw new AggregateError(errors, `${errors.length} teardown steps failed`);
+}
+
 export type TempDir = {
   /** Its real path (links and Windows short names resolved), so it compares equal to what the core reports. */
   path: string;

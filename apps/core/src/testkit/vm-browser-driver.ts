@@ -63,6 +63,8 @@ if (process.argv.includes('/usr/local/bin/apx-browser')) {
             }
           }),
         "the guest transport and browser to exit",
+        // Chromium can take several seconds to quit on a runner busy with other test lanes.
+        { ms: 30_000 },
       );
     },
   };

@@ -7,7 +7,7 @@ import type { ToolApproval } from "@apx/protocol";
 import { ApxClient } from "@apx/protocol/client";
 import { chromium } from "@playwright/test";
 import { callTool, say, scriptedLlm, startCore } from "../engine/testkit.ts";
-import { RUNS_SCRIPTS, tempDir, waitFor } from "../testkit/platform.ts";
+import { RUNS_SCRIPTS, teardown, tempDir, waitFor } from "../testkit/platform.ts";
 import { vmBrowserDriver } from "../testkit/vm-browser-driver.ts";
 
 // Portable: the VM's script transport runs on macOS/Linux; Windows does not run this guest driver.
@@ -144,14 +144,23 @@ if (RUNS_SCRIPTS && fs.existsSync(chromium.executablePath())) {
         } finally {
           held?.end("Stop");
           finish();
-          desktop.close();
-          await desktop.closed;
-          await env.core.close();
-          await driver.closed();
-          await env.cleanup();
-          server.closeAllConnections();
-          await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
-          await dir.remove();
+          // Each step runs though one before it failed: a skipped server.close keeps this file running forever.
+          await teardown(
+            async () => {
+              desktop.close();
+              await desktop.closed;
+            },
+            () => env.core.close(),
+            () => driver.closed(),
+            () => env.cleanup(),
+            () => {
+              server.closeAllConnections();
+              return new Promise<void>((resolve, reject) =>
+                server.close((error) => (error ? reject(error) : resolve())),
+              );
+            },
+            () => dir.remove(),
+          );
         }
       });
     }

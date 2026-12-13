@@ -12,6 +12,7 @@ import {
   scaled,
   sleepOn,
   stopped,
+  teardown,
   tempDir,
   waitFor,
 } from "./platform.ts";
@@ -107,4 +108,43 @@ test("files under a core's home leave out SQLite's locked index and keep every o
   } finally {
     await dir.remove();
   }
+});
+
+test("teardown runs every step though an earlier one fails, and fails with that error", async () => {
+  const ran: string[] = [];
+  await assert.rejects(
+    teardown(
+      () => ran.push("desktop"),
+      () => {
+        throw new Error("the guest did not exit");
+      },
+      async () => ran.push("server"),
+    ),
+    /the guest did not exit/,
+  );
+  assert.deepEqual(ran, ["desktop", "server"]);
+  await assert.rejects(
+    teardown(
+      () => Promise.reject(new Error("a")),
+      () => Promise.reject(new Error("b")),
+    ),
+    (err: unknown) => err instanceof AggregateError && err.errors.length === 2,
+  );
+});
+
+test("a test file whose teardown step fails still exits: the server after it is closed", async () => {
+  // The shape that held a test file open for hours: a failed step used to skip closing the HTTP server.
+  const script = `
+    import http from "node:http";
+    import { teardown } from ${JSON.stringify(new URL("./platform.ts", import.meta.url).href)};
+    const server = http.createServer(() => {});
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    await teardown(
+      () => { throw new Error("slow guest"); },
+      () => new Promise((resolve) => server.close(resolve)),
+    ).catch(() => {});
+  `;
+  const child = spawn(process.execPath, ["--input-type=module", "-e", script], { stdio: "ignore" });
+  await stopped(child, 10_000);
+  assert.equal(child.exitCode, 0);
 });
