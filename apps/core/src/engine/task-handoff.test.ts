@@ -4,7 +4,7 @@ import { createLog } from "../log.ts";
 import type { CallContext } from "../rpc/context.ts";
 import { taskHandlers } from "../rpc/tasks.ts";
 import { waitFor } from "../testkit/platform.ts";
-import { handedOff } from "./task-handoff.ts";
+import { checkSelfHandoff, handedOff } from "./task-handoff.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 // The second call in the creation batch must not run after ownership transfers.
@@ -314,6 +314,42 @@ test("assigning an existing draft to self also transfers execution", async () =>
       env.core.store.runs.steps(sent.run.id).map((s) => s.call_id),
       ["draft", "assign"],
     );
+  } finally {
+    await env.core.close();
+    await env.cleanup();
+  }
+});
+
+// An outside engine cannot pause its own tools where they are: its turn never transfers (DECISIONS.md#d-313).
+test("an outside engine's turn never transfers execution to a task; APX's own loop may", async () => {
+  const env = await startCore({ llm: scriptedLlm(() => say("Ready.")) });
+  try {
+    const store = env.core.store;
+    const chat = store.threads.create({ kind: "loose", title: "Source", agent_ids: ["superagent"] });
+    const source = (harness: "native" | "claude" | "codex" | "acp") => {
+      const run = store.runs.create({
+        thread_id: chat.id,
+        agent_id: "superagent",
+        trigger: "user",
+        input: { text: "Work", origin: { kind: "user" } },
+        deadline_at: new Date(Date.now() + 60_000).toISOString(),
+      });
+      return store.runs.patch(run, { harness });
+    };
+    const asker = (run: { id: string }) => ({
+      kind: "agent" as const,
+      id: "superagent",
+      name: "Super",
+      thread_id: chat.id,
+      run_id: run.id,
+      depth: 1,
+    });
+    for (const harness of ["claude", "codex", "acp"] as const) {
+      const run = source(harness);
+      assert.throws(() => checkSelfHandoff(store, asker(run), undefined), /outside engine's turn cannot transfer/);
+      store.runs.setState(run, "completed");
+    }
+    assert.equal(checkSelfHandoff(store, asker(source("native")), undefined), true);
   } finally {
     await env.core.close();
     await env.cleanup();

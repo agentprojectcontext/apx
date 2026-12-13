@@ -41,15 +41,10 @@ export function checkSelfHandoff(store: Store, asker: Asker, project: string | u
   if (transferred) throw conflict(transferred);
   if (source.project_id !== project && !crossesFreely(store, source, project))
     throw conflict("a self-handoff must stay in the current project");
-  if (run.harness === "codex")
-    throw conflict(
-      "this harness cannot pause its native tools safely: continue the current work here instead of transferring execution",
-    );
+  // Only APX's own loop can pause where it is; an outside engine's session is offered no task tools (DECISIONS.md#d-313).
+  if ((run.harness ?? "native") !== "native")
+    throw conflict("an outside engine's turn cannot transfer execution: continue the current work here");
   const context = store.threads.context(source.id);
-  if (resumes(store, run, context.external_grant_run))
-    throw conflict(
-      "native tool execution was authorized in this turn and cannot be drained safely: continue here instead of transferring execution",
-    );
   if (context.client || context.room || store.settings.read("computer_chats").includes(source.id))
     throw conflict("this chat cannot transfer execution to a separate task session; continue here");
   if (runLineage(store, run).some((id) => store.runs.children(id).length))

@@ -90,8 +90,6 @@ export type ThreadContext = {
   coordination_from?: { thread: string; run: string; work_run: string };
   /** Review returns already reported to the coordinating chat, keyed by the completed reviewer run. */
   coordination_feedback?: string[];
-  /** Native tool permissions cannot be revoked or reliably correlated with completion by every harness. */
-  external_grant_run?: string;
   /**
    * A group chat (engine/group.ts): its members, who answers next, the run answering now and, per member, the last
    * message of the group it has read.

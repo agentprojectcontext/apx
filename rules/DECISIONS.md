@@ -7461,10 +7461,11 @@ in one turn, most of APX's a copy of what the engine already does.
   `APX_ENGINE_API_KEYS` names it (`harness/env.ts`). The other engine's keys stay, for the owner's own commands.
 
 - **No hand-off from a session**: without `delegate` and `task_create` an engine session neither delegates nor moves
-  its own work into a task, so the self-hand-off checks for outside engines (`engine/task-handoff.ts`: Codex refused,
-  a Claude Code permission still pending) are no longer reached from one; they stay as a guard, and their tests
-  (`task-handoff-concurrency.test.ts`, the outside-engine case of `task-handoff.test.ts`, a session reading a delegate's result in `result-loop.test.ts`) went with the
-  tools. A task stays the owner's or their agents' to open.
+  its own work into a task. The self-hand-off guards that existed for outside engines (`engine/task-handoff.ts`: Codex
+  refused, a Claude Code permission still pending through `external_grant_run`) could no longer be reached and are
+  gone, with their tests (`task-handoff-concurrency.test.ts`, the outside-engine case of `task-handoff.test.ts`, a
+  session reading a delegate's result in `result-loop.test.ts`). One guard replaces them: a turn not on APX's own loop
+  never transfers execution (`checkSelfHandoff`, tested directly). A task stays the owner's or their agents' to open.
 
 Measured on a fresh install with an owner name and a project (`engine/direct-session.test.ts`, budget 600 and 4,000):
 an engine session's APX prompt goes from 151 chars (Claude Code: 151 plus a 161-char plan line; Codex: none) to 466,
