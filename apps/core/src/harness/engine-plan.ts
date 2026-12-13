@@ -29,8 +29,8 @@ export function engineChecklist(steps: PlanStep[]): string | undefined {
  * Sends each new state of the engine's checklist through `plan`, in order and once per change. `settled` waits for
  * the ones still on their way, so the answer is written after its plan.
  */
-export function enginePlan(io: Pick<TurnIO, "execute" | "tools" | "run">) {
-  const offered = io.tools.some((t) => t.function.name === "plan");
+export function enginePlan(io: Pick<TurnIO, "execute" | "tools" | "run" | "mirrorsPlan">) {
+  const offered = io.mirrorsPlan === true || io.tools.some((t) => t.function.name === "plan");
   let last = "";
   let n = 0;
   let chain: Promise<unknown> = Promise.resolve();

@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ApxClient } from "@apx/protocol/client";
-import type { Harness } from "../harness/index.ts";
 import { createLog } from "../log.ts";
 import type { CallContext } from "../rpc/context.ts";
 import { taskHandlers } from "../rpc/tasks.ts";
-import { assertPath, tempDir, waitFor } from "../testkit/platform.ts";
+import { waitFor } from "../testkit/platform.ts";
 import { handedOff } from "./task-handoff.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
@@ -319,61 +317,5 @@ test("assigning an existing draft to self also transfers execution", async () =>
   } finally {
     await env.core.close();
     await env.cleanup();
-  }
-});
-
-test("external harness handoff refuses further APX and native tools and preserves the source workspace", async () => {
-  const folder = tempDir("apx-handoff-");
-  let approvals: boolean[] = [];
-  let target = "";
-  const claude: Harness = {
-    id: "claude",
-    async run(io) {
-      const result = await io.execute("transfer", "task_create", {
-        goal: "Done as asked",
-        title: "External transfer",
-        description: "Finish once.",
-        assignee: "superagent",
-      });
-      assert.equal(result.ok, true);
-      assert.equal(result.endTurn, true);
-      target = /created (task_\w+)/.exec(result.text)?.[1] ?? "";
-      approvals = [
-        await io.approve({ callId: "read", title: "Read file", kind: "read" }),
-        await io.approve({ callId: "write", title: "Edit file", kind: "edit" }),
-      ];
-      const after = await io.execute("late", "task_list", {});
-      assert.equal(after.ok, false);
-      return { text: "Transferred.", model: "fake/fake-1" };
-    },
-  };
-  const env = await startCore({ llm: scriptedLlm(() => say("Task session ready.")), harnesses: { claude } });
-  const ws = await new ApxClient({ url: env.core.url }).connect();
-  try {
-    const project = await ws.call("projects.register", { path: folder.path, init: true });
-    const chat = await ws.call("threads.create", {
-      kind: "code",
-      agent_id: "superagent",
-      project_id: project.project.id,
-      cwd: folder.path,
-      write: "read-only",
-      engine: "claude",
-    });
-    const sent = await ws.call("threads.send", { thread: chat.id, text: "Transfer once." });
-    await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "external transfer");
-    assert.deepEqual(approvals, [false, false]);
-    const sessions = env.core.store.threads.byTask(target);
-    assert.equal(sessions.length, 1);
-    assert.equal(sessions[0]?.write, "read-only");
-    assertPath(sessions[0]?.cwd, folder.path);
-    assert.deepEqual(
-      env.core.store.runs.steps(sent.run.id).map((s) => s.call_id),
-      ["transfer"],
-    );
-  } finally {
-    ws.close();
-    await env.core.close();
-    await env.cleanup();
-    await folder.remove();
   }
 });

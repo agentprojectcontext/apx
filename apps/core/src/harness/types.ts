@@ -18,6 +18,8 @@ export type TurnIO = {
   /** A runtime note recorded after this input, before the first native model call. */
   initialNote?: ChatItem;
   tools: ToolSpec[];
+  /** The engine's own checklist is shown through `plan`, which its model is not offered (DECISIONS.md#d-313). */
+  mirrorsPlan?: boolean;
   /** Model calls our own loop may make before it must answer (it raises it for the browser or the computer). */
   steps?: number | undefined;
   /**

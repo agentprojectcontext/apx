@@ -156,8 +156,13 @@ skills or voice. You can read it while it works; what it answers goes back to th
 - Codex never reads APX's own folder. Outside a code chat it writes in your projects as the agent's mode allows, and
   it leaves `AGENTS.md`, `.apx` and Claude Code's settings files alone unless the agent is on Total. An edit to
   `.claude/settings.json` asks you first, whichever agent makes it.
-- The engine's checklist is APX's plan, under its answer (in a task's chat, the task's plan). Claude Code's own task
-  list, subagents and questions are not offered: it uses APX's plan, delegation and questions, with their approvals.
+- The engine works as it does on its own: its own files, commands, web, task list and subagents. APX adds a few
+  lines (who you are, the project, your language) and only the tools the engine has none of: asking you something or
+  telling you on your phone, sending you a file, your channels and devices, and the notes your agents share. Codex's and
+  ACP agents' checklists show as APX's plan under the answer; Claude Code's task list shows as its own steps.
+- Claude Code and Codex run on your own sign-in (your Claude or ChatGPT plan), even when the core's environment has an
+  API key such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`: APX leaves those out. To bill an engine by API key instead,
+  set `APX_ENGINE_API_KEYS` ([Configuration](/reference/configuration/)).
 - Once an engine session reads outside content (a web page, a message), the rest of that session is treated as
   untrusted, as an APX agent's would be.
 </Aside>

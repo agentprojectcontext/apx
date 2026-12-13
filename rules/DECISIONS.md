@@ -4050,6 +4050,9 @@ work with APX's plan, cards and approvals instead of their own.
   says its checklist is `mcp__apx__plan`. In a spike, Sonnet then planned and marked each step; Haiku skipped a
   three-step job with or without the line, and Claude's own task tools went unused when offered.
 
+*Amended by [D-313](#d-313) (2026-12-13): Claude Code keeps its own task list and subagents; `plan` is no longer
+offered to an engine's model, and still shows Codex's and ACP agents' checklists.*
+
 Rejected: offering Claude's task tools and mirroring them (their ids are stateful across turns and resumed sessions, and
 the model did not use them more than APX's plan), aliasing native tools to APX's (`toolAliases`: the arguments differ),
 and also telling Codex and ACP agents to call APX's `plan` (two plans for one turn).
@@ -7425,3 +7428,51 @@ delegations per turn (D-096 already queues past two at once; the problem is the 
 
 Docs impact: updated `rules/PROMPT_SIZE.md` and the Delegation section of `concepts/agents.mdx` under
 `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-313"></a>
+## D-313 — 2026-12-13 — An engine session works as the engine does on its own, on the owner's sign-in
+
+*Revisits [D-199](#d-199) for Claude Code and builds on [D-309](#d-309).*
+
+The owner found that in a Claude Code session "Claude's tools fight APX's", and that it was billed by API instead of
+their plan. An engine session (Claude Code, Codex, an ACP agent; [D-043](#d-043), [D-274](#d-274)) got a short line of
+prompt but all of a default turn's APX tools (25, 15,449 chars: `plan`, `search_chats`, `read_chat`, `task_*`,
+`shell`, `file_*`, `web_*`, `tool_search`…), and Claude Code lost its own task list and subagents: two ways of working
+in one turn, most of APX's a copy of what the engine already does.
+
+- **One place decides** (`engine/direct-session.ts`, `DIRECT_TOOLS`), per harness. Every engine gets APX's tools it
+  has none of: reaching the owner (`ask_owner`, `notify_owner`, `send_file`), their channels (`message_contact`,
+  `channel_post`, `channel_list`, `contact_list`, iMessage), what their devices lend (`phone_photo`,
+  `phone_location`, the desktop app's browser with their logins) and the notes their agents share (`remember`,
+  `recall`). Claude Code also gets `make_image`; Codex has its own image tool. Each still only when the turn offers it
+  (memory on, a channel set up, a device connected). Nothing else, and no `tool_search`: a tool not offered is refused
+  by name. A one-shot CLI keeps the turn's tools as before.
+- **Its own checklist and subagents**: Claude Code keeps `Agent` and its task list (`TaskCreate`, `TaskGet`,
+  `TaskUpdate`, `TaskList`), asking nothing for them; its subagents' own tools still go through APX's policy. Its
+  tasks show as its own steps, not mirrored ([D-199](#d-199) found their ids stateful). `AskUserQuestion` and plan mode
+  stay off: `ask_owner` asks with its card. Codex's and ACP agents' checklists still show as APX's plan: the core runs
+  `plan` for them (`mirrorsPlan`), but their models are not offered it.
+- **A few lines of prompt** (`directPrompt`): APX, who the owner is, the project, their language and what APX's tools
+  are for, byte-stable per chat. Claude Code appends them (with the folder's CLAUDE.md, as before); Codex, which got
+  none, takes them as `developer_instructions`, beside its own. ACP agents take no system prompt.
+- **The owner's sign-in**: Claude Code and Codex prefer an API key in their environment over the login. The harness
+  passes the core's environment, so a key there (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`; `OPENAI_API_KEY`,
+  `CODEX_API_KEY`) billed every session by API. They are now left out of that engine's process unless
+  `APX_ENGINE_API_KEYS` names it (`harness/env.ts`). The other engine's keys stay, for the owner's own commands.
+
+- **No hand-off from a session**: without `delegate` and `task_create` an engine session neither delegates nor moves
+  its own work into a task, so the self-hand-off checks for outside engines (`engine/task-handoff.ts`: Codex refused,
+  a Claude Code permission still pending) are no longer reached from one; they stay as a guard, and their tests
+  (`task-handoff-concurrency.test.ts`, the outside-engine case of `task-handoff.test.ts`, a session reading a delegate's result in `result-loop.test.ts`) went with the
+  tools. A task stays the owner's or their agents' to open.
+
+Measured on a fresh install with an owner name and a project (`engine/direct-session.test.ts`, budget 600 and 4,000):
+an engine session's APX prompt goes from 151 chars (Claude Code: 151 plus a 161-char plan line; Codex: none) to 466,
+and its APX tools from 25 (15,449 chars) to 5 (3,863), for both.
+
+Rejected: an `apx` CLI skill instead of the MCP tools (the turn's cards, policy and run token live in the tool gate);
+keeping `tool_search` for the rest (it brought back the whole catalog the engine competes with); telling Claude Code
+to use APX's plan as well as its own (two plans, the conflict this removes).
+
+Docs impact: updated `office/code.mdx`, `office/chat.mdx`, `reference/configuration.mdx` and
+`reference/troubleshooting.mdx` under `apps/docs/src/content/docs/` in English and Spanish, and `rules/PROMPT_SIZE.md`.

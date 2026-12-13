@@ -19,9 +19,11 @@ export function zodShape(params: object): z.ZodRawShape {
   return s instanceof z.ZodObject ? s.shape : {};
 }
 
-// Claude Code's own web, file and shell tools, each asked through our policy. Its task list, subagents and questions
-// are not offered: APX's plan, delegate and ask_owner do those, with their cards (DECISIONS.md#d-199).
+// Claude Code's own web, file and shell tools, each asked through our policy; its task list and subagents as it has
+// them on its own, asking nothing (their tools ask). Its questions are APX's ask_owner, with its card
+// (DECISIONS.md#d-313).
 const CLAUDE_BUILTINS = ["WebSearch", "WebFetch"];
+const CLAUDE_OWN = ["Agent", "TaskCreate", "TaskGet", "TaskUpdate", "TaskList"];
 const CODE_READ = ["Read", "Glob", "Grep", "LS"];
 const CODE_WRITE = ["Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"];
 /** Claude Code's tool names as the protocol's tool kinds, for our policy. */
@@ -41,15 +43,17 @@ const KIND: Record<string, string> = {
 
 /** What a Claude Code tool call is about, for its card and the owner's question. */
 function subjectOf(input: Record<string, unknown>): string {
-  return String(input.file_path ?? input.path ?? input.command ?? input.url ?? input.query ?? "");
+  return String(
+    input.file_path ??
+      input.path ??
+      input.command ??
+      input.url ??
+      input.query ??
+      input.description ??
+      input.subject ??
+      "",
+  );
 }
-
-/** Claude Code has no task list of its own here: its checklist is APX's plan, as our loop's is. */
-const PLAN_NOTE =
-  "\n\nYour checklist here is mcp__apx__plan, shown to the owner under your answer: work of more than two steps starts with it, sent whole again as each step is done.";
-
-/** The line that steers Claude Code to APX's plan, when the turn offers it. */
-const planNote = (io: Pick<TurnIO, "tools">) => (io.tools.some((t) => t.function.name === "plan") ? PLAN_NOTE : "");
 
 const CLAUDE_MD_CAP = 12_000;
 
@@ -266,8 +270,8 @@ function apxServer({ createSdkMcpServer, tool }: Sdk, io: TurnIO, counts: Counts
 function toolOptions(io: TurnIO, counts: Counts) {
   const ours = io.tools.map((s) => `mcp__apx__${s.function.name}`);
   return {
-    tools: [...CLAUDE_BUILTINS, ...CODE_READ, ...CODE_WRITE],
-    allowedTools: ours,
+    tools: [...CLAUDE_BUILTINS, ...CODE_READ, ...CODE_WRITE, ...CLAUDE_OWN],
+    allowedTools: [...ours, ...CLAUDE_OWN],
     permissionMode: "default" as const,
     canUseTool: async (name: string, input: Record<string, unknown>) => {
       const callId = `${io.run.id}-p${++counts.permissions}`;
@@ -353,7 +357,7 @@ async function attempt(
         cwd,
         // Claude Code itself: its own prompt and the owner's own CLAUDE.md and settings; the folder's settings are a
         // repo's word, not the owner's, so only its CLAUDE.md comes in. See DECISIONS.md#d-057
-        systemPrompt: { type: "preset", preset: "claude_code", append: io.system + planNote(io) + folderClaudeMd(cwd) },
+        systemPrompt: { type: "preset", preset: "claude_code", append: io.system + folderClaudeMd(cwd) },
         ...toolOptions(io, o.counts),
         settingSources: ["user"],
         strictMcpConfig: true,

@@ -161,9 +161,14 @@ voz. Podés leerla mientras trabaja; lo que responde vuelve al agente que la abr
 - Codex nunca lee la carpeta propia de APX. Fuera de un chat de código escribe en tus proyectos según lo permita el
   modo del agente, y no toca `AGENTS.md`, `.apx` ni los archivos de configuración de Claude Code salvo que el agente
   esté en Total. Editar `.claude/settings.json` te pregunta antes, lo haga el agente que lo haga.
-- La lista de pasos del motor es el plan de APX, debajo de su respuesta (en el chat de una tarea, el plan de la tarea).
-  Claude Code no tiene su propia lista de tareas, subagentes ni preguntas: usa el plan, las delegaciones y las preguntas
-  de APX, con sus aprobaciones.
+- El motor trabaja como lo hace solo: sus propios archivos, comandos, web, lista de tareas y subagentes. APX suma unas
+  pocas líneas (quién sos, el proyecto, tu idioma) y solo las herramientas que el motor no tiene: preguntarte algo o
+  avisarte en el teléfono, mandarte un archivo, tus canales y dispositivos, y las notas que comparten tus agentes. La
+  lista de pasos de Codex y de los agentes ACP se ve como el plan de APX debajo de la respuesta; la de Claude Code, como
+  sus propios pasos.
+- Claude Code y Codex usan tu propia sesión (tu plan de Claude o de ChatGPT), aunque el entorno del core tenga una
+  clave de API como `ANTHROPIC_API_KEY` u `OPENAI_API_KEY`: APX las deja afuera. Para que un motor cobre por clave de
+  API, configurá `APX_ENGINE_API_KEYS` ([Configuración](/es/reference/configuration/)).
 - Una vez que una sesión de motor lee contenido de afuera (una página web, un mensaje), el resto de esa sesión se
   trata como no confiable, igual que la de un agente de APX.
 </Aside>

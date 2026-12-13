@@ -186,7 +186,13 @@ export function codexHarness(opts: {
           // With approval "never" Codex refuses every MCP call unless the server's tools are pre-approved; APX's gate
           // asks the owner itself when a tool needs it. Its plan tool is off unless asked for: the owner sees its
           // checklist through it (DECISIONS.md#d-199).
-          config: { mcp_servers: { apx }, tools: { update_plan: { enabled: true } }, ...sandbox.config },
+          // APX's few lines go beside Codex's own instructions, never in place of them (DECISIONS.md#d-313).
+          config: {
+            mcp_servers: { apx },
+            tools: { update_plan: { enabled: true } },
+            ...(io.system ? { developer_instructions: io.system } : {}),
+            ...sandbox.config,
+          },
           ...(sandbox.overrides.length ? { configOverrides: sandbox.overrides } : {}),
           env,
         });

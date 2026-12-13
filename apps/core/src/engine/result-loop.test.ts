@@ -1,14 +1,9 @@
-// A delegated result always closes its loop: the caller reads it framed (Claude Code and Codex sessions too), learns
+// A delegated result always closes its loop: the caller reads it framed, learns
 // when it did not go well, gets a second try when it says nothing, and the owner hears when it still says nothing.
 // A task whose work stopped with nobody on it is asked once to go on, then the owner hears of it.
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { after, before, test } from "node:test";
 import type { Part } from "@apx/protocol";
-import type { Harness, TurnIO } from "../harness/index.ts";
-import { realpath } from "../paths.ts";
 import { waitFor } from "../testkit/platform.ts";
 import { outcomeOf } from "./run-outcome.ts";
 import { reviveStalled, STALL_AFTER_MS } from "./task-stall.ts";
@@ -16,14 +11,12 @@ import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 const mute = { name: "Mute", instructions: "Say nothing." };
 const echo = { name: "Echo", instructions: "Answer with the marker." };
-const slow = { name: "Slow", instructions: "Take a moment, then answer." };
 /** Long enough that a caller with wait_s 0 has moved on: the result comes back as a new turn. */
 const pause = () => new Promise((r) => setTimeout(r, 300));
 
 const llm = scriptedLlm(async (_req, { system, said, afterTool }) => {
   if (system.startsWith("You are Mute")) return say("");
   if (system.startsWith("You are Echo")) return pause().then(() => say("echo-drop: the report"));
-  if (system.startsWith("You are Slow")) return pause().then(() => say("All found."));
   // The caller drops Echo's result every time: it writes nothing and runs no tool.
   if (said.includes("echo-drop")) return say("");
   if (said.includes("<delegation_result")) return say("Noted.");
@@ -33,46 +26,13 @@ const llm = scriptedLlm(async (_req, { system, said, afterTool }) => {
   return say(afterTool ? "Done." : "Hello.");
 });
 
-/** What a Claude Code session was given, turn by turn. */
-const inputs: string[] = [];
-const claude: Harness = {
-  id: "claude",
-  async run(io: TurnIO) {
-    const text = String(io.input.content);
-    inputs.push(text);
-    if (text.includes("delegate please"))
-      await io.execute(`${io.run.id}-d`, "delegate", { worker: slow, task: "find it", wait_s: 0 });
-    return { text: text.includes("<delegation_result") ? "Got the result." : "On it.", model: "claude/model" };
-  },
-};
-
 let env: Awaited<ReturnType<typeof startCore>>;
 before(async () => {
-  env = await startCore({ llm, harnesses: { claude }, unseenAfterMs: 30 });
+  env = await startCore({ llm, unseenAfterMs: 30 });
 });
 after(async () => {
   await env.core.close();
   await env.cleanup();
-});
-
-test("a Claude Code session reads a delegate's late result framed, with what to do with it", async () => {
-  const repo = realpath(fs.mkdtempSync(path.join(os.tmpdir(), "apx-loop-")));
-  const project = (await env.client.call("projects.register", { path: repo, init: true })).project.id;
-  const t = await env.client.call("threads.create", {
-    kind: "code",
-    agent_id: "superagent",
-    project_id: project,
-    engine: "claude",
-  });
-  await env.client.call("threads.send", { thread: t.id, text: "delegate please" });
-  await waitFor(() => inputs.some((i) => i.includes("<delegation_result")), "the result reached the session", {
-    ms: 8000,
-  });
-  const framed = inputs.find((i) => i.includes("<delegation_result")) ?? "";
-  assert.match(framed, /All found\./);
-  assert.match(framed, /This is the result of a task you delegated earlier\. Finish the owner's request with it/);
-  // The owner's own words still reach the session as they are.
-  assert.equal(inputs[0], "delegate please");
 });
 
 test("a delegate that ends without an answer is a warning on its card and in its caller's reply", async () => {

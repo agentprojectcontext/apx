@@ -136,79 +136,72 @@ for (const creator of ["superagent", "vera", "owner"] as const) {
   });
 }
 
-for (const delegated of [false, true]) {
-  test(`a due task does not transfer its still-running creator${delegated ? " after delegation" : ""}`, async () => {
-    const folder = tempDir("apx-handoff-schedule-");
-    let ready = false;
-    const leave = Promise.withResolvers<void>();
-    let task = "";
-    let after = false;
-    const claude: Harness = {
-      id: "claude",
-      async run(io) {
-        const conversation = env.core.store.threads.create({
-          kind: "task",
-          title: "Future work",
-          agent_ids: ["superagent"],
-          project_id: io.thread.project_id,
-        });
-        task = env.core.store.tasks.create({
-          title: "Future work",
-          description: "Start only on the office clock.",
-          status: "todo",
-          assignee: "superagent",
-          project_id: io.thread.project_id,
-          start_at: "2000-01-01T10:00:00.000Z",
-          thread_id: conversation.id,
-          by: "superagent",
-          from: { thread: io.thread.id, run: io.run.id },
-        }).id;
-        if (delegated)
-          await io.execute("existing-helper", "delegate", {
-            worker: { name: "Existing helper", instructions: "Answer once." },
-            task: "Keep existing work.",
-            wait_s: 0,
-          });
-        ready = true;
-        await leave.promise;
-        after = (await io.execute("after-tick", "task_list", {})).ok;
-        return { text: "Scheduled; original work can continue.", model: "fake/fake-1" };
-      },
-    };
-    const env = await startCore({
-      llm: scriptedLlm(() => say("Ready.")),
-      harnesses: { claude },
-      clock: () => new Date("2000-01-01T09:00:00.000Z"),
-    });
-    try {
-      const project = await env.client.call("projects.register", { path: folder.path, init: true });
-      const chat = await env.client.call("threads.create", {
-        kind: "code",
-        agent_id: "superagent",
-        project_id: project.project.id,
-        cwd: folder.path,
-        write: "auto",
-        engine: "claude",
+// An engine session cannot delegate or open a task itself (DECISIONS.md#d-313): the task is the owner's.
+test("a due task does not transfer its still-running creator", async () => {
+  const folder = tempDir("apx-handoff-schedule-");
+  let ready = false;
+  const leave = Promise.withResolvers<void>();
+  let task = "";
+  let after = false;
+  const claude: Harness = {
+    id: "claude",
+    async run(io) {
+      const conversation = env.core.store.threads.create({
+        kind: "task",
+        title: "Future work",
+        agent_ids: ["superagent"],
+        project_id: io.thread.project_id,
       });
-      const sent = await env.client.call("threads.send", {
-        thread: chat.id,
-        text: "Schedule work and keep this turn open.",
-      });
-      await waitFor(() => ready, "scheduled task creation");
-      assert.ok(task);
-      assert.deepEqual(startScheduled(env.core.store, env.core.engine.admit, new Date("2000-01-01T09:59:00.000Z")), []);
-      const started = startScheduled(env.core.store, env.core.engine.admit, new Date("2000-01-01T10:00:00.000Z"));
-      assert.equal(started.length, 1);
-      assert.equal(env.core.store.threads.context(chat.id).task_handoff, undefined);
-      assert.equal(env.core.store.threads.context(started[0]?.thread_id ?? "").handoff_from, undefined);
-      leave.resolve();
-      await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "scheduled creator completion");
-      assert.equal(after, true);
-    } finally {
-      leave.resolve();
-      await env.core.close();
-      await env.cleanup();
-      await folder.remove();
-    }
+      task = env.core.store.tasks.create({
+        title: "Future work",
+        description: "Start only on the office clock.",
+        status: "todo",
+        assignee: "superagent",
+        project_id: io.thread.project_id,
+        start_at: "2000-01-01T10:00:00.000Z",
+        thread_id: conversation.id,
+        by: "superagent",
+        from: { thread: io.thread.id, run: io.run.id },
+      }).id;
+      ready = true;
+      await leave.promise;
+      after = (await io.execute("after-tick", "recall", {})).ok;
+      return { text: "Scheduled; original work can continue.", model: "fake/fake-1" };
+    },
+  };
+  const env = await startCore({
+    llm: scriptedLlm(() => say("Ready.")),
+    harnesses: { claude },
+    clock: () => new Date("2000-01-01T09:00:00.000Z"),
   });
-}
+  try {
+    const project = await env.client.call("projects.register", { path: folder.path, init: true });
+    const chat = await env.client.call("threads.create", {
+      kind: "code",
+      agent_id: "superagent",
+      project_id: project.project.id,
+      cwd: folder.path,
+      write: "auto",
+      engine: "claude",
+    });
+    const sent = await env.client.call("threads.send", {
+      thread: chat.id,
+      text: "Schedule work and keep this turn open.",
+    });
+    await waitFor(() => ready, "scheduled task creation");
+    assert.ok(task);
+    assert.deepEqual(startScheduled(env.core.store, env.core.engine.admit, new Date("2000-01-01T09:59:00.000Z")), []);
+    const started = startScheduled(env.core.store, env.core.engine.admit, new Date("2000-01-01T10:00:00.000Z"));
+    assert.equal(started.length, 1);
+    assert.equal(env.core.store.threads.context(chat.id).task_handoff, undefined);
+    assert.equal(env.core.store.threads.context(started[0]?.thread_id ?? "").handoff_from, undefined);
+    leave.resolve();
+    await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "scheduled creator completion");
+    assert.equal(after, true);
+  } finally {
+    leave.resolve();
+    await env.core.close();
+    await env.cleanup();
+    await folder.remove();
+  }
+});
