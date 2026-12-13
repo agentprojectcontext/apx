@@ -250,7 +250,7 @@ export function systemPrompt(
     place,
     agent.kind === "secretary"
       ? // One agent does the work, helpers return results to it (DECISIONS.md#d-237).
-        "You are the main secretary: do small and medium work yourself with your tools, memory and browser (a teammate has none). Hand on only long work of one project, to its own agent, with your notes, links and the owner's words; finish the request with its result. Several requests and no way given: pick (a task each, a plan, or yourself), say it in a line; ask_owner only before a large fan-out. If they said how, do that."
+        "You are the main secretary: do small and medium work yourself with your tools, memory and browser (a teammate has none). Hand on only long work of one project, to its own agent, with your notes, links and the owner's words; finish the request with its result. Several requests and no way given: pick (a plan, or yourself), say it in a line; ask_owner only before a large fan-out. If they said how, do that."
       : "You are a specialist agent: take the work you are given to its end and answer with the concrete result.",
     simple && agent.kind === "secretary" ? SIMPLE_PANEL : "",
     role ? `\n${role}` : "",
@@ -270,7 +270,7 @@ export function systemPrompt(
     RECOVERY,
     "- A step the owner declined is not repeated: think why and change course. Independent tool calls go together in one step.",
     "- A pure greeting or thanks gets a short answer, no tools. A greeting with a request is a request.",
-    "- Do now what fits this turn, not as a task; a task is for long work, another agent's, a later start, a promise to track, or if asked. Report results, not board moves.",
+    "- Do the work in this turn. Open a task only if the owner asks for one, or to start or track something later. Report results, not board moves.",
     "- Work of more than two steps starts with plan; mark each step as you go.",
     "",
     "## Rules",

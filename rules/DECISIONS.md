@@ -7409,10 +7409,15 @@ still needed was the owner's. With `delegate` and `task_create` in every turn's 
   its first option.
 - **The line every agent reads** says "Do the work yourself. Delegate (tool_search) only when the owner asks, or it
   needs another agent's tools, project or session".
+- **The task line says the same** (`engine/context.ts`): "Do the work in this turn. Open a task only if the owner asks
+  for one, or to start or track something later." It replaces D-238's "a task is for long work, another agent's, a
+  later start, a promise to track, or if asked", which still invited a task as a first move while `task_create` is
+  found only on request. The secretary's "pick (a task each, a plan, or yourself)" drops "a task each", and
+  `task_create` ends its opening with "Only when the owner asks for a task, or to start or track something for later".
 - **Unchanged**: a turn whose tools are named one by one keeps them direct, so WhatsApp's hand-off to a worker
   (D-237) still sees `delegate`; reviews, task assignment and `delegate` as the one way agents talk (AGENTS.md rule 2).
 
-A default turn's tools go from 17,606 to 13,541 chars and its system prompt from 6,073 to 6,029
+A default turn's tools go from 17,606 to 13,541 chars and its system prompt from 6,073 to 6,026
 (`rules/PROMPT_SIZE.md`). Measured after: the share of `a2a` and `a2a_result` turns, and of tasks created by agents.
 
 Rejected: removing either tool (long project work and the owner's own "make it a task" need them); a code cap on

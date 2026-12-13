@@ -99,8 +99,10 @@ test("capture-only records a task without execution or pressure to assign", asyn
 
 test("a simple action needs no task and receives action-first guidance", async () => {
   const llm = scriptedLlm((req, { afterTool, system }) => {
-    assert.match(system, /Do now what fits this turn, not as a task/);
-    assert.match(system, /a task is for long work, another agent's, a later start, a promise to track, or if asked/);
+    assert.match(
+      system,
+      /Do the work in this turn\. Open a task only if the owner asks for one, or to start or track something later/,
+    );
     // task_create is found by name when a task is wanted, not sent as a first move (DECISIONS.md#d-309).
     assert.ok(!req.tools.some((t) => t.function.name === "task_create"), "task_create is not sent");
     return afterTool ? say("The board is empty.") : callTool("read", "task_list", {});
@@ -123,7 +125,7 @@ test("a simple action needs no task and receives action-first guidance", async (
 
 test("a quick check of the owner's own browser asked in Home is done in the turn, not handed to a task", async () => {
   const llm = scriptedLlm((req, { afterTool, system }) => {
-    assert.match(system, /Do now what fits this turn, not as a task/);
+    assert.match(system, /Do the work in this turn\. Open a task only if the owner asks for one/);
     assert.ok(!req.tools.some((t) => t.function.name === "task_create"), "task_create is not sent");
     return afterTool ? say("No notifications.") : callTool("read", "task_list", {});
   });
