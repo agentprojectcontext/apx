@@ -65,14 +65,8 @@
 .welcome__astra > svg {
   color: var(--apx-brand);
 }
-.welcome__astra > strong {
-  font-size: clamp(1.5rem, 5vw, 3rem);
-  font-weight: var(--apx-weight-semibold);
-  line-height: 1.15;
-}
-.welcome__astra > span {
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-sm);
+.welcome__action {
+  margin-top: var(--apx-space-3);
 }
 @media (max-width: 480px) {
   .welcome__astra {

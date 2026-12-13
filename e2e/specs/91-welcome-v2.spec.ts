@@ -56,9 +56,22 @@ test("upgrading from 2.19.1 opens Astra first and its action opens agent models 
   await expect(dialog.locator("video")).toHaveCount(0);
   await expect(dialog.getByText(/OpenRouter|OpenCode Zen/)).toHaveCount(0);
   await expect(dialog.getByText(/Podés elegirlo cuando tu conexión lo ofrezca/)).toBeVisible();
+  await expect(dialog.getByText("GPT‑6.3 Astra", { exact: true })).toHaveCount(1);
+  await expect(dialog.locator(".welcome__video").getByRole("button")).toHaveCount(0);
+  const action = dialog.getByRole("button", { name: "Ir a modelos de agentes" });
+  const assertActionOrder = async () => {
+    const text = await dialog.locator(".welcome__slidetext").boundingBox();
+    const button = await action.boundingBox();
+    const art = await dialog.locator(".welcome__video").boundingBox();
+    if (!text || !button || !art) throw new Error("The slide must be visible");
+    expect(button.y).toBeGreaterThanOrEqual(text.y + text.height);
+    expect(button.y + button.height).toBeLessThanOrEqual(art.y);
+  };
+  await assertActionOrder();
   await page.screenshot({ path: info.outputPath("astra-desktop-es.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(dialog.getByRole("button", { name: "Ir a modelos de agentes" })).toBeInViewport();
+  await assertActionOrder();
   await page.screenshot({ path: info.outputPath("astra-phone-es.png") });
   const before = await page.request.post("/rpc/models.config", { data: {} });
   const config = await before.json();

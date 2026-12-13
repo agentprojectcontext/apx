@@ -144,6 +144,17 @@ function Welcome({ slides, onClose }: { slides: WelcomeSlide[]; onClose(): void 
       <div className="welcome__slide">
         <h3 className="welcome__slidetitle">{title}</h3>
         <p className="welcome__slidetext">{w[`welcome.${slide}.text` as WelcomeKey]}</p>
+        {slide === "gpt-6-3-astra" && (
+          <Button
+            className="welcome__action"
+            onClick={() => {
+              close();
+              navigate.config("agents");
+            }}
+          >
+            {w["welcome.gpt-6-3-astra.action"]}
+          </Button>
+        )}
       </div>
       <div
         className="welcome__video"
@@ -161,15 +172,6 @@ function Welcome({ slides, onClose }: { slides: WelcomeSlide[]; onClose(): void 
         {slide === "gpt-6-3-astra" ? (
           <div className="welcome__astra">
             <Icons.Sparkles size={40} aria-hidden="true" />
-            <strong>GPT‑6.3 Astra</strong>
-            <Button
-              onClick={() => {
-                close();
-                navigate.config("agents");
-              }}
-            >
-              {w["welcome.gpt-6-3-astra.action"]}
-            </Button>
           </div>
         ) : failed.includes(at) ? (
           <img src={POSTERS[slide]} alt={title} />
