@@ -27,6 +27,14 @@ const oneLine = (text: string, max: number) => {
 
 const latest = <T>(list: T[], n: number) => (list.length > n ? list.slice(-n) : list);
 
+/** Files as one line: those of one folder are named once under it, so twelve long paths stay readable. */
+function filesLine(paths: string[]): string {
+  const dir = (p: string) => p.slice(0, Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")) + 1);
+  const shared = dir(paths[0] ?? "");
+  if (paths.length < 2 || !shared || paths.some((p) => dir(p) !== shared)) return paths.join(", ");
+  return `in ${shared} ${paths.map((p) => p.slice(shared.length)).join(", ")}`;
+}
+
 /** What a stretch of runs did, oldest first: one line per kind of trace, none when they called nothing. */
 function digest(store: Store, runs: RunRecord[]): string[] {
   const steps = runs.flatMap((r) => store.runs.steps(r.id)).filter((s) => s.state === "ok" || s.state === "error");
@@ -52,7 +60,7 @@ function digest(store: Store, runs: RunRecord[]): string[] {
     : "";
   const more = (n: number, shown: number) => (n > shown ? ` (the latest ${shown} of ${n})` : "");
   return [
-    files.length ? `- wrote${more(files.length, FILES)}: ${latest(files, FILES).join(", ")}` : "",
+    files.length ? `- wrote${more(files.length, FILES)}: ${filesLine(latest(files, FILES))}` : "",
     commands.length ? `- ran${more(commands.length, COMMANDS)}: ${latest(commands, COMMANDS).join("; ")}` : "",
     tools.length ? `- also called: ${tools.map(([name, n]) => `${name} ×${n}`).join(", ")}` : "",
     answer.trim() ? `- its last answer: "${oneLine(answer, ANSWER_CHARS)}"` : "",

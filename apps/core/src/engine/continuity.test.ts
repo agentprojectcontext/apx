@@ -120,8 +120,9 @@ test("another session of a task, and a chat after its summary, start from what t
   const llm = scriptedLlm((_req, ctx) => {
     if (ctx.system.startsWith("You compress")) return { ...say(SUMMARY), usage: { input: 10, output: 5 } };
     scratch = /your temp folder, (\S+), never/.exec(ctx.system)?.[1] ?? scratch;
-    if (ctx.said === "write the report" && !ctx.afterTool)
-      return callTool("w1", "file_write", { path: path.join(scratch, "report.md"), content: "# Report\n" });
+    const write = (name: string) => callTool(name, "file_write", { path: path.join(scratch, name), content: "#\n" });
+    if (ctx.said === "write the report" && !ctx.afterTool) return write("report.md");
+    if (ctx.said === "write its notes" && !ctx.afterTool) return write("notes.md");
     return say(ctx.said === "write the report" ? "The report is written; the tests are left." : "ok");
   });
   const env = await startCore({ llm, aux: true });
@@ -150,12 +151,13 @@ test("another session of a task, and a chat after its summary, start from what t
     assert.doesNotMatch(await send(second, "and then"), /work so far/, "unchanged: not sent again");
 
     // The first chat is summarized: the turn that wrote the file is no longer above, the note says what it did.
-    for (const said of ["one", "two", "three"]) await send(first, said);
+    for (const said of ["write its notes", "two", "three", "four", "five"]) await send(first, said);
     assert.equal((await env.client.call("threads.compact", { thread: first })).compacted, true);
     const warm = await send(first, "what is left?");
     assert.match(text(turnsOf(llm, "what is left?")[0]), /\[summary of the earlier conversation/);
     assert.match(warm, /This chat, \d earlier turn\(s\) no longer above \(the last ended completed/);
-    assert.match(warm, /- wrote: \S*report\.md/);
+    // Files of one folder are named under it once.
+    assert.match(warm, /- wrote: in \S+[/\\] report\.md, notes\.md\n/);
   } finally {
     await env.core.close();
     await env.cleanup();
