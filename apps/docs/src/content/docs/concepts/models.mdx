@@ -88,7 +88,7 @@ separate compatibility checks. See the [official migration guide](https://develo
 
 ### GPT-6.3 Astra
 
-When a compatible connection lists GPT-6.3 Astra, choose it from an agent’s model picker. Start in **Settings › Engines and models**, connect or refresh **OpenRouter** or **OpenCode Zen**, then open the agent and choose Astra from that connection. The welcome slide’s **Review connections** button opens the same settings. Account access and limits still apply; listing a model does not establish successful inference.
+The welcome slide’s **Go to agent models** button opens **Settings › Agents** without changing existing selections. Open an agent and look for GPT-6.3 Astra in its model picker. Choose it only if your connection lists it. Availability and limits depend on your account; seeing it in the picker does not confirm that a turn will succeed.
 
 The documented OpenAI and OpenRouter API references use a 1,050,000-token context fallback, overridden when the engine reports its own window. This is not a promise about ChatGPT, Codex or another gateway. OpenRouter’s asynchronous `:batch` entry stays visible for diagnostics but is not offered for interactive agents. Existing selections are not changed.
 
