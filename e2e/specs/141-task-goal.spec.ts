@@ -43,9 +43,6 @@ test("a task shows its goal, what the owner asked and its plan as steps", async 
     await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
     await page.getByText("Smooth pointer", { exact: true }).click();
     const drawer = page.getByRole("complementary", { name: "Smooth pointer" });
-    await expect(drawer.getByRole("textbox", { name: "Objetivo", exact: true })).toHaveValue(
-      "Computer use moves like the reference: an animated cursor per agent",
-    );
     const words = drawer.getByRole("region", { name: "Lo que pediste" });
     await expect(words).toContainText(asked);
     await expect(words).toContainText("a Roby");
@@ -54,6 +51,10 @@ test("a task shows its goal, what the owner asked and its plan as steps", async 
     await expect(brief.getByRole("heading", { name: "Context" })).toBeVisible();
     await expect(brief).not.toContainText("##");
     await expect(drawer.locator(".taskdetail__descview li")).toHaveCount(2);
+    await drawer.getByText("Más detalles", { exact: true }).click();
+    await expect(drawer.getByRole("textbox", { name: "Objetivo", exact: true })).toHaveValue(
+      "Computer use moves like the reference: an animated cursor per agent",
+    );
     const plan = drawer.getByRole("region", { name: "Plan del agente" });
     await expect(plan).toContainText("1 de 3 hechos");
     await expect(plan.locator(".apx-steps__row")).toHaveCount(3);
