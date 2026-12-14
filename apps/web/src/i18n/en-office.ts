@@ -438,6 +438,7 @@ export const enOffice = {
   "tasks.help.group.proposed":
     "Tasks an agent proposes: nothing starts until you accept them. Accept the ones worth doing and drop the rest.",
   "tasks.accept": "Accept",
+  "tasks.card.proposed": "Proposed task",
   "tasks.acceptAll": "Accept all",
   "tasks.acceptAll.changed": "These proposals changed. Review the list and try again; nothing was accepted.",
   "tasks.acceptAll.title": "Accept these proposals?",

@@ -34,6 +34,7 @@ import {
   SkillsPart,
   SubthreadPart,
   SurfacePart,
+  TaskPart,
   WorkflowPart,
 } from "../lazy.ts";
 import { go } from "../shell/nav.ts";
@@ -328,6 +329,7 @@ function cardKey(p: Part, i: number): string {
   if (p.type === "browser") return `b:${p.tab}`;
   if (p.type === "input") return `i:${p.input_id}`;
   if (p.type === "flow") return `f:${p.flow}`;
+  if (p.type === "task") return `k:${p.task_id}`;
   if (p.type === "plan") return "plan";
   if (p.type === "workflow") return `w:${p.workflow_id}`;
   return `${p.type}:${i}`;
@@ -405,6 +407,12 @@ function renderCard(p: Part, agent: Agent | undefined, message: Msg, ended: bool
       return (
         <Suspense fallback={null}>
           <FlowCard part={p} />
+        </Suspense>
+      );
+    case "task":
+      return (
+        <Suspense fallback={<span>{p.title}</span>}>
+          <TaskPart part={p} />
         </Suspense>
       );
     default:

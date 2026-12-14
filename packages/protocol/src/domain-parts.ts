@@ -372,6 +372,17 @@ const KnownPart = z.discriminatedUnion("type", [
       name: () => z.string(),
     }),
   ),
+  /**
+   * A task an agent proposed in this chat, which waits for the owner to accept or drop it: the chat shows it as a card
+   * with both (DECISIONS.md#d-315). `title`: as proposed, while the task itself loads.
+   */
+  z.object(
+    schemaFields({
+      type: () => z.literal("task"),
+      task_id: () => Id,
+      title: () => z.string(),
+    }),
+  ),
   /** Something the system says about the turn (interrupted, fallback engine, no answer): never the agent's words. */
   z.object(
     schemaFields({

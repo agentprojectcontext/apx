@@ -182,6 +182,14 @@ test("valid evidence creates only an unassigned proposal and one notice, never a
     assert.match(tasks[0]?.description ?? "", /Acceptance|aceptación/);
     assert.equal(f.store.runs.list(tasks[0]?.thread_id ?? "").length, 0);
     assert.equal(f.store.notifications.list({ unreadOnly: false, limit: 20 }).length, 1);
+    // Said in the chat it came from, by that chat's agent, with its card (DECISIONS.md#d-315).
+    const said = f.store.messages.list(f.thread.id).filter((m) => m.author.kind === "agent");
+    assert.equal(said.length, 1);
+    assert.deepEqual(
+      said[0]?.parts.find((p) => p.type === "task"),
+      { type: "task", task_id: tasks[0]?.id, title: tasks[0]?.title },
+    );
+    assert.deepEqual(said[0]?.author, { kind: "agent", id: "superagent" });
     assert.deepEqual(review.history({ limit: 10 }).runs[0]?.proposals, [
       { task_id: tasks[0]?.id, title: tasks[0]?.title, outcome: "pending" },
     ]);

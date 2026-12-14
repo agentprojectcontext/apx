@@ -151,3 +151,32 @@ test("a task the agent creates while working one the owner gave is a proposal", 
     await env.cleanup();
   }
 });
+
+test("a proposal shows in the chat it was proposed in, as a card; a task that starts does not", async () => {
+  const llm = scriptedLlm((req, { said, afterTool }) => {
+    const last = String(req.messages.at(-1)?.content);
+    if (afterTool) return say(last);
+    if (said.includes("propose it"))
+      return callTool("p", "task_create", { title: "Recount proposed in chat", propose: true });
+    return create("Recount the owner asked for");
+  });
+  const env = await startCore({ llm });
+  try {
+    const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
+    const cards = async () =>
+      (await env.client.call("threads.get", { thread: chat.id })).messages.flatMap((m) =>
+        m.parts.filter((p) => p.type === "task"),
+      );
+    await env.client.call("threads.send", { thread: chat.id, text: "make it a task" });
+    await env.settle(chat.id);
+    assert.deepEqual(await cards(), []);
+    await env.client.call("threads.send", { thread: chat.id, text: "propose it" });
+    await env.settle(chat.id);
+    const proposal = env.core.store.tasks.list({ limit: 50 }).find((t) => t.title === "Recount proposed in chat");
+    assert.ok(proposal?.proposed);
+    assert.deepEqual(await cards(), [{ type: "task", task_id: proposal.id, title: "Recount proposed in chat" }]);
+  } finally {
+    await env.core.close();
+    await env.cleanup();
+  }
+});

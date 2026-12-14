@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
+import type { Task } from "@apx/protocol";
 import { z } from "zod";
 import { redactedJson } from "../log.ts";
 import type { ReviewRuntime } from "./activity-review-state.ts";
+import { postAgentWords } from "./agent-words.ts";
 import { memorySensitive } from "./memories.ts";
 import type { Store } from "./store.ts";
 import { noticeTaskProposed } from "./task-attention.ts";
@@ -73,6 +75,33 @@ function descriptionOf(store: Store, p: ReviewProposal, sources: ReviewSource[])
   ].join("\n\n");
 }
 
+/**
+ * A proposal is said in each chat its evidence came from, by that chat's agent, with the card to accept or drop it:
+ * the owner sees it where they asked, not only in the tray (DECISIONS.md#d-315).
+ */
+function tellInChats(store: Store, task: Task, threads: Set<string>): void {
+  const en = store.settings.get("owner_language") === "en";
+  const text = en
+    ? "From what we talked about here, I proposed a task. Accept it to start it, or drop it."
+    : "Por lo que hablamos acá, propuse una tarea. Aceptala para que empiece, o descartala.";
+  for (const id of threads) {
+    const thread = store.threads.get(id);
+    const agent = thread?.agent_ids[0];
+    if (!thread || thread.archived || !agent) continue;
+    postAgentWords(store, {
+      thread_id: id,
+      agent_id: agent,
+      text,
+      parts: [
+        { type: "text", text },
+        { type: "task", task_id: task.id, title: task.title },
+      ],
+      note: `APX: the activity review read this chat and proposed the task ${JSON.stringify(task.title)} (${task.id}) for what was asked here. It starts only when the owner accepts it; you told them with its card.`,
+      unread: true,
+    });
+  }
+}
+
 /** Proposals and the consumed window commit together; interrupted calls are never replayed. */
 export function commitReviewProposals(deps: {
   store: Store;
@@ -116,6 +145,11 @@ export function commitReviewProposals(deps: {
         by: boss,
       });
       noticeTaskProposed(store, task);
+      tellInChats(
+        store,
+        task,
+        new Set(p.evidence.flatMap((e) => sources.find((s) => s.id === e.message)?.thread ?? [])),
+      );
       made.push({ task: task.id, title: task.title });
       seen.add(key);
       for (const e of p.evidence) used.add(e.message);

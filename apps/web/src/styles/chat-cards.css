@@ -588,3 +588,21 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* ── Task card: a task an agent proposed in the chat ─────────────── */
+.taskcard .inputcard__head {
+  color: var(--apx-fg-muted);
+}
+.taskcard.is-pending .inputcard__head {
+  color: var(--apx-warning-soft-fg);
+}
+.taskcard__title {
+  justify-content: flex-start;
+  height: auto;
+  padding: 0;
+  font-size: var(--apx-text-sm);
+  line-height: 1.45;
+  color: var(--apx-fg);
+  text-align: left;
+  white-space: normal;
+}

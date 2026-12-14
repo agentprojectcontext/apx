@@ -444,6 +444,7 @@ export const esOffice: Partial<Record<MessageKey, string>> = {
   "tasks.help.group.proposed":
     "Tareas que un agente propone: no arrancan hasta que las aceptás. Aceptá las que sirven y descartá el resto.",
   "tasks.accept": "Aceptar",
+  "tasks.card.proposed": "Tarea propuesta",
   "tasks.acceptAll": "Aceptar todas",
   "tasks.acceptAll.changed": "Estas propuestas cambiaron. Revisá la lista y volvé a intentar; no se aceptó ninguna.",
   "tasks.acceptAll.title": "¿Aceptar estas propuestas?",

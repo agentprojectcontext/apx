@@ -506,6 +506,13 @@ export function taskTools(store: Store, home: string): Tool[] {
           place: errandPlaceOf(a.place),
           attachments: await attachmentIds(a.attachments, ctx),
         });
+        // The owner sees it where it was proposed, with Accept and Drop (DECISIONS.md#d-315).
+        if (t.proposed)
+          ctx.upsertPart((p) => p.type === "task" && p.task_id === t.id, {
+            type: "task",
+            task_id: t.id,
+            title: t.title,
+          });
         return `${createdText(t, ctx)}${placeOf(t, ctx)}${openedFor(t, ctx)}`;
       },
     }),
