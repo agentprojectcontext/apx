@@ -92,8 +92,11 @@ test("a chat's plan is told while it changes and called over when it ends", asyn
     "start the plan": "- [~] Draft the page\n- [ ] Publish it",
     "finish the plan": "- [x] Draft the page\n- [x] Publish it",
   };
+  // Asking the owner ends the turn that wrote the plan: no follow-up of its own reads the block first (D-315).
   const llm = scriptedLlm((_req, ctx) =>
-    !ctx.afterTool && plans[ctx.said] ? callTool("p1", "plan", { steps: plans[ctx.said] }) : say("ok"),
+    !ctx.afterTool && plans[ctx.said]
+      ? callTool("p1", "plan", { steps: plans[ctx.said] })
+      : say(ctx.said === "start the plan" ? "Shall I publish it?" : "ok"),
   );
   const env = await startCore({ llm });
   try {

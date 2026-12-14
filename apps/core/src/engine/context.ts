@@ -539,7 +539,9 @@ export function frameInput(origin: Origin, text: string): string {
     case "task_continue":
       return `APX: your task "${origin.title}" (${origin.task_id}) is still in progress and your last turn ended without closing it. Part ${origin.part}${origin.of ? ` of at most ${origin.of}` : ""}: check the recorded results, then do only what is left and verify it. Do not repeat successful actions. Done: close it with task_close and say what you verified. Waiting on the owner: task_update awaits_owner=true with why (what they need to do). Blocked by something you cannot fix: say exactly what. Do not stop just to report progress.`;
     case "plan_continue":
-      return "APX: your plan in this chat has steps left and your last answer only reported a result. Do the next step now with your tools; if it waits on the owner or on someone, say so in one line. A plan you dropped or finished: mark it with plan.";
+      return origin.after === "owner"
+        ? "APX: your plan in this chat has steps left and your last turn ended without finishing them or asking the owner. Go on as the same conversation: do the next open step now with your tools. A step that needs the owner: ask in one line. Blocked: say exactly what blocks it and what else you tried or will try. A plan no longer right: mark it with plan."
+        : "APX: your plan in this chat has steps left and your last answer only reported a result. Do the next step now with your tools; if it waits on the owner or on someone, say so in one line. A plan you dropped or finished: mark it with plan.";
     case "task_feedback":
       return `${fromTeam("task_feedback", { task: origin.task_id, title: origin.title, from: origin.name }, text)}\nA reviewer returned this still-open task to its author. This is team feedback, not an owner approval. Check the task's current state, then do what it asks yourself and verify it, without bypassing approvals.`;
     case "stalled_task":

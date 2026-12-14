@@ -84,6 +84,12 @@ abajo. Cuando el agente escribe un plan nuevo en el chat, reemplaza al anterior:
 aunque un chat largo se haya resumido. En el chat de una tarea el plan es el de la tarea: los mismos pasos aparecen en
 su panel.
 
+Un plan no queda por la mitad. Si el agente termina el turno de tu mensaje con pasos abiertos, sin preguntarte nada y
+sin nada más en camino (un ayudante, un comando, una pregunta), sigue una vez más por su cuenta: hace el paso
+siguiente, te pregunta en una línea si el paso te necesita, o dice qué lo bloquea. Sigue una vez por cada mensaje
+tuyo; si volvés a escribir, va primero lo tuyo. Una sesión de Claude Code, Codex o ACP trabaja hasta el final de su
+propio ciclo.
+
 La app del teléfono muestra la misma lista en el chat y en la página de la tarea, junto con su objetivo. En la terminal,
 `apx chat` imprime el plan cada vez que cambia un paso (`✓` hecho, `▸` en curso, `○` pendiente) y
 `apx tasks show <id>` imprime el objetivo y el plan de la tarea.

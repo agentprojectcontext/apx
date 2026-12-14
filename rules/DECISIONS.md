@@ -5030,6 +5030,8 @@ fixes).
 
 <a id="d-232"></a>
 ## D-232 — 2026-11-15 — A chat's own plan goes on after a result, and "approved with changes" is a report
+
+*Extended by [D-315](#d-315) (2026-12-14): the owner's own turn that wrote the plan and stopped with steps open, asking nothing, goes on once too.*
 An outside study of Claude Code's agent loop against APX (an owner's, with a test through APX's core) reproduced a
 stop: a coordinator in a chat with no task saves a plan, delegates its first step, and when the result comes back
 answers "analysis in, implementation and validation remain; I'll continue", and nothing runs again. The result and
@@ -7681,3 +7683,46 @@ not fit); a store keeps up to one budget per chat whole instead of stubs after t
 
 Docs impact: updated `concepts/conversations.mdx` and `concepts/models.mdx` under `apps/docs/src/content/docs/` in
 English and Spanish, and `rules/PROMPT_SIZE.md`.
+
+<a id="d-315"></a>
+## D-315 — 2026-12-14 — An owner's plan does not stop half done, and a proposal is said in its chat
+
+*Extends [D-232](#d-232); builds on [D-310](#d-310), [D-312](#d-312) and [D-313](#d-313).*
+
+In one owner's Home chat they wrote that the Mac had restarted and an app that keeps it awake had not come back on.
+Their super-agent wrote a three-step plan (check why, open it at login, verify), ran some commands, and ended the turn
+with two steps open and an answer that only reported: no question, no next step. Eleven hours later the activity
+review read that chat and filed the same work as a proposed task, which reached the owner only as a tray notice. The
+owner never saw it in the chat; the work sat. Their words: it should have done it when asked, and a proposal must also
+be said in the chat.
+
+- **The owner's turn goes on once** (`engine/plan-continue.ts`). A turn the owner asked for (their message, as on a
+  channel, or their answer in a turn they asked: `ownerAsked`) that wrote the chat's plan, completed normally on APX's
+  own loop, left steps open, did not end on a question, and leaves nothing to come back (no card waiting, delegation,
+  held or queued turn, background command, breaker) gets one `plan_continue` turn with `after: "owner"`. Unlike the
+  result case it may have used tools. Its input says to go on as the same conversation and do the next open step; to
+  ask in one line when a step needs the owner; when blocked, to say what blocks it and what else it tried or will
+  try; and to mark a plan no longer right (348 chars, the turn's input, not the system prompt). The follow-up is not
+  an owner turn, so it never chains; the owner writing again is queued first and takes its place. A plan written in
+  an earlier turn does not count: an old open checklist would otherwise add a turn to every message. A task's chat
+  still goes on through `continueTask`, and a frozen task (D-310) drops the nudge at `admit`.
+- **Engine sessions are left out**: Claude Code, Codex and ACP sessions run their own loop to its end and keep their own
+  checklist ([D-313](#d-313)); Claude Code's never reaches APX's plan, and a Codex or ACP plan is a mirror of the
+  engine's own. A turn cut by the step limit is not continued either ([D-116](#d-116): the owner decides).
+- **A proposal shows in its chat**: `task_create` that ends `proposed` adds a `task` part to the agent's message
+  (`{task_id, title}`), shown in the panel as a card under the message with **Accept** and **Drop**, then the task's
+  state once decided; its title opens the task. The bell notice stays.
+- **The activity review says its proposal where the evidence came from**: after it files a proposal, each chat its
+  evidence quotes gets one message from that chat's agent (`postAgentWords`, unread) in the owner's language with the
+  same card, and a note in that agent's history of what was proposed. It starts no turn.
+
+Rejected: handing an unfinished owner request back to its chat as a turn from the review (hours later the request may
+be stale, the review's output is a model's reading of the chat, and D-312 makes work the owner did not order wait for
+them; the card's Accept starts it, and the owner's own turn now goes on when it should); continuing engine sessions
+(their loop already ran to its end, and a nudge would be a second loop on top of theirs); continuing on any open plan
+in the chat (an old checklist would add a turn to every message).
+
+Follow-up: the phone app shows the agent's words but not the card yet; its chat skips parts it does not know.
+
+Docs impact: updated `office/chat.mdx`, `office/tasks.mdx` and `office/secretary.mdx` under
+`apps/docs/src/content/docs/` in English and Spanish.
