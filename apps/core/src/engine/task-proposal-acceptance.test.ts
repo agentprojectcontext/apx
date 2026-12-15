@@ -45,11 +45,37 @@ test("acceptance requires a legitimate assignee and starts work once even with f
     assert.ok(session);
     await env.settle(session.id);
     assert.equal(env.core.store.threads.byTask(id).length, 1);
-    assert.equal(env.core.store.runs.list(session.id).length, 1);
+    assert.equal(env.core.store.runs.list(session.id).filter((r) => r.trigger === "user").length, 1);
     assert.equal((await snapshot()).assignee, session.agent_ids[0]);
     assert.equal(repeated.updated_at, accepted.updated_at);
     assert.equal(repeated.assignee, accepted.assignee);
     assert.equal(repeated.description, accepted.description);
+  } finally {
+    await env.core.close();
+    await env.cleanup();
+  }
+});
+
+test("accepting preassigned work keeps its eligible assignee without a second choice", async () => {
+  const env = await startCore({ llm: scriptedLlm(() => say("Reviewed.")) });
+  try {
+    const task = await env.client.call("tasks.create", {
+      title: "Read the export",
+      description: "Check the totals.",
+      assignee: "scout",
+      propose: true,
+      proposal_intent: "work",
+    });
+    assert.deepEqual(env.core.store.threads.byTask(task.id), []);
+    const accepted = await env.client.call("tasks.update", { task: task.id, proposed: false });
+    assert.equal(accepted.assignee, "scout");
+    assert.equal(accepted.proposed, undefined);
+    const [session] = env.core.store.threads.byTask(task.id);
+    assert.ok(session);
+    await env.settle(session.id);
+    assert.equal(session.agent_ids[0], "scout");
+    assert.equal(env.core.store.threads.byTask(task.id).length, 1);
+    assert.equal(env.core.store.runs.list(session.id).filter((r) => r.trigger === "user").length, 1);
   } finally {
     await env.core.close();
     await env.cleanup();
