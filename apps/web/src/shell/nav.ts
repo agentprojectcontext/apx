@@ -543,12 +543,13 @@ export const go = {
   showList() {
     nav.set({ listInFront: true, panel: null });
   },
-  /** A channel's contacts and their chats; `thread` picks one. */
-  channel(channelId: string, thread?: string) {
+  /** A channel's contacts and their chats; `thread` picks one, null goes back to the contacts, none keeps the chat. */
+  channel(channelId: string, thread?: string | null) {
     nav.set((s) => ({
       view: "channel",
       channelId,
-      channelThread: thread ?? (s.channelId === channelId ? s.channelThread : undefined),
+      channelThread:
+        thread === null ? undefined : (thread ?? (s.channelId === channelId ? s.channelThread : undefined)),
     }));
   },
   /** Lights what a notice points at where it shows (see useFlash). */

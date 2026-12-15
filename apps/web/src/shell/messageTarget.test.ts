@@ -50,3 +50,16 @@ test("an engine jump is scoped to its destination and consuming focus clears it"
   nav.set({ focus: undefined });
   assert.equal(nav.get().messageTarget, undefined);
 });
+
+test("back to the contacts leaves the chat; opening the same channel again keeps the one that was open", () => {
+  go.channel("telegram", "thr_nora");
+  go.channel("telegram");
+  assert.equal(nav.get().channelThread, "thr_nora", "the channel reopens on its chat");
+  go.channel("telegram", null);
+  assert.equal(nav.get().view, "channel");
+  assert.equal(nav.get().channelId, "telegram");
+  assert.equal(nav.get().channelThread, undefined, "the contacts show, with no chat selected");
+  go.channel("telegram", "thr_nora");
+  go.channel("whatsapp");
+  assert.equal(nav.get().channelThread, undefined, "another channel starts on its contacts");
+});

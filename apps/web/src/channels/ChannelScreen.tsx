@@ -277,7 +277,7 @@ export function ChannelScreen() {
                 if (consulting) go.panel(null);
                 setCard((c) => !c);
               }}
-              onBack={() => go.channel(channel.id, undefined)}
+              onBack={() => go.channel(channel.id, null)}
             />
             <ContactConversationPanel threadId={current.thread?.id} />
           </div>
