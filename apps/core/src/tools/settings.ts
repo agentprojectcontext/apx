@@ -61,6 +61,7 @@ const AREA: Readonly<Record<string, string>> = {
   services: "the media services",
   embeddings: "memory's embedding engine",
   models: "the models",
+  providers: "a model provider",
   voice: "APX's voice",
   transcription: "transcription",
   surfaces: "a widget",

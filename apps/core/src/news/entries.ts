@@ -337,6 +337,18 @@ export const NEWS: readonly NewsEntry[] = [
     ],
   },
   {
+    id: "keyless-model-provider",
+    since: "2.21.0",
+    title: { en: "Ask APX to add a local model engine", es: "Pedile a APX que agregue un motor local" },
+    about: {
+      en: "APX can add an OpenAI-compatible engine that needs no key. Review its address and models before approving; the default does not change.",
+      es: "APX puede agregar un motor compatible con OpenAI que no necesita clave. Revisá la dirección y los modelos antes de aprobar; el motor predeterminado no cambia.",
+    },
+    applies: () => true,
+    text: "When the owner asks, apx_settings providers.add_keyless adds a new OpenAI-compatible engine with id, label, base_url and models. It keeps a confirmation in every mode, does not accept secrets or replace an engine, and changes no model selection. Use HTTPS or loopback HTTP. Engines with credentials still belong in Settings › Engines and models.",
+    actions: [],
+  },
+  {
     id: "plan-usage-tool",
     since: "2.13.0",
     title: { en: "Ask about your plan quotas", es: "Consultá las cuotas de tus planes" },

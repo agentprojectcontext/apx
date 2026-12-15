@@ -187,6 +187,10 @@ for the source outbox, session, limits, local-state permissions and restart cont
   (Telegram, WhatsApp, Discord, Slack, iMessage, email, Signal, Matrix, Mattermost) and enters through `threads.send`.
 - `apps/*` never import each other; `packages/*` never import `apps/*`.
 
+The super-agent can add a new keyless OpenAI-compatible engine with `apx_settings` (`providers.add_keyless`). The
+owner approves the full destination and model list on a card in every mode. The call cannot replace providers,
+attach credentials or switch models; HTTP is loopback-only. The panel still owns credentialed provider setup.
+
 The top bar's AI usage panel and the super-agent share `engines.usage`. The panel reads the engines the owner turned
 on; the super-agent, when the owner asks, reads every detected engine (`all: true`, through `apx_settings`, so it costs
 the prompt nothing until used). Changing usage preferences remains owner-only. It can filter by engine id or

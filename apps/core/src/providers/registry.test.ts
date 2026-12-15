@@ -65,12 +65,30 @@ test("harness ids cannot be added as providers", async () => {
   }
 });
 
+const keyless = { label: "Test engine", base_url: "http://127.0.0.1:18441/v1", models: ["fixture-model"] };
+
+test("a new keyless provider cannot take a hidden built-in, reserved harness or orphaned credential id", async () => {
+  await env.client.call("providers.set", { id: "fake", provider: null });
+  env.core.secrets.set("credential-only", "test-secret-value");
+  for (const [id, expected] of [
+    ["fake", /already in use/],
+    ["credential-only", /already in use/],
+    ["codex", /reserved/],
+  ] as const) {
+    await assert.rejects(
+      env.client.call("providers.add_keyless", { ...keyless, id }),
+      (e: unknown) => e instanceof ApxError && e.code === "bad_request" && expected.test(e.message),
+    );
+  }
+  assert.equal(env.core.secrets.resolve("secret://credential-only"), "test-secret-value");
+  assert.ok(!(await env.client.call("providers.list", {})).providers.some((p) => p.id === "fake"));
+});
+
 test("only the owner manages providers", async () => {
   const agent = new ApxClient({ url: env.core.url, actor: "agent" });
-  await assert.rejects(
-    agent.call("providers.list", {}),
-    (e: unknown) => e instanceof ApxError && e.code === "unauthorized",
-  );
+  const unauthorized = (e: unknown) => e instanceof ApxError && e.code === "unauthorized";
+  await assert.rejects(agent.call("providers.list", {}), unauthorized);
+  await assert.rejects(agent.call("providers.add_keyless", { ...keyless, id: "unauthorized-provider" }), unauthorized);
 });
 
 test("built-in providers keep their brand's name and kind, even saved back as an older panel did", async () => {
