@@ -39,8 +39,9 @@ test("proposal attribution migration preserves legacy proposals and notices with
   try {
     const after = db.prepare("SELECT * FROM tasks ORDER BY id").all();
     assert.deepEqual(
-      after.map(({ proposed_by, ...row }) => {
+      after.map(({ proposed_by, proposal_intent, ...row }) => {
         assert.equal(proposed_by, null);
+        assert.equal(proposal_intent, null, "do not infer work or capture for a legacy proposal");
         return row;
       }),
       before,
