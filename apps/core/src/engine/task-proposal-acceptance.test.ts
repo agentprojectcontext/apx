@@ -146,7 +146,7 @@ test("an internal trigger cannot accept on the owner's behalf even for the globa
       agent_id: "superagent",
       trigger: "user",
       text: "Review waiting proposals.",
-      origin: { kind: "user", task_assignment: true },
+      origin: { kind: "user", task_assignment: { task: t.id, id: "fixture-assignment" } },
     });
     await env.settle(chat.id);
     const step = env.core.store.runs.steps(run.id).find(({ tool }) => tool === "task_update");
