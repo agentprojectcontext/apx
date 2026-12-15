@@ -3,6 +3,7 @@
 // A native step cap ends a part, not a progressing task. Other unfinished answers have a bounded follow-up.
 import type { Origin, RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
+import { columnsOf } from "../domain/tasks.ts";
 import { agentTrip, tellStuck, trip } from "./breaker.ts";
 import type { AdmitFn } from "./engine.ts";
 import { MAX_AUTO_PARTS, recordVerification, stalled, verifiedCheck } from "./progress.ts";
@@ -40,6 +41,13 @@ export function awaiting(store: Store, threadId: string): boolean {
 /** A subtask someone works on: its close comes back to its parent. A draft nobody holds brings nothing back. */
 const worked = (t: { assignee?: string | null; proposed?: boolean | null }) => Boolean(t.assignee) && !t.proposed;
 
+/** Put back in the board's first column after leaving it: parked until someone starts it again (DECISIONS.md#d-316). */
+export function parked(store: Store, task: { id: string; status: string }): boolean {
+  if (task.status !== columnsOf(store)[0]?.id) return false;
+  const moved = store.tasks.events(task.id).findLast((e) => typeof e.data.status === "string");
+  return Boolean(moved && moved.op !== "create" && moved.data.status === task.status);
+}
+
 /** Starts the next part of `run`'s task when its turn ended with the task in progress and nothing else to come. */
 export function continueTask(store: Store, admit: AdmitFn, run: RunRecord): RunRecord | undefined {
   // A stopped turn is the owner's word; a failed one is the provider's or APX's, told on its own.
@@ -47,8 +55,9 @@ export function continueTask(store: Store, admit: AdmitFn, run: RunRecord): RunR
   const thread = store.threads.get(run.thread_id);
   const task = thread?.task_id ? store.tasks.get(thread.task_id) : undefined;
   if (!thread || !task || thread.agent_ids[0] !== run.agent_id || task.assignee !== run.agent_id) return undefined;
-  // In review it is someone else's turn; otherwise the agent working it is on it, whatever column it sits in.
+  // In review it is someone else's turn; otherwise the agent working it is on it, unless it was parked.
   if (task.state !== "open" || task.status === "review" || task.awaits_owner || task.proposed) return undefined;
+  if (parked(store, task)) return undefined;
   // Something else comes back here on its own: a subtask's close, a teammate's answer, or what `awaiting` names.
   if (
     store.tasks.list({ state: "open", parent: task.id, limit: 50 }).some(worked) ||

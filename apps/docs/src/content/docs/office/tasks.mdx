@@ -270,6 +270,11 @@ its agent once to go on or say what it waits for, and tells you if it stops agai
 100 tasks in progress and asks at most three agents, so in a large office every task gets its turn over several checks.
 A task last worked on more than a day ago is left for you.
 
+If an agent moves its task back to the first column (Backlog), the task is parked: APX starts no next part and does
+not ask the agent to go on, even while it stays assigned, and the reason it gave is kept in the task's history. It
+resumes when you write in its chat or assign it again. A new task that has not left that column
+yet is worked as usual.
+
 ### When an agent's task closes
 
 The assigned agent records a close note and gives its final response in the main session. **Result** shows the

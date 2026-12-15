@@ -83,6 +83,17 @@ const llm = scriptedLlm(async (req, { system, said, afterTool }) => {
     });
   }
   if (all.includes("Spin around")) return afterTool ? say("Still looking.") : callTool("look", "task_list", {});
+  const upstream = /(Park|Queue) upstream/.exec(said.includes("upstream") ? said : all)?.[1];
+  if (upstream) {
+    if (said.includes("Part 2 of at most"))
+      return afterTool
+        ? say("Done.")
+        : callTool("queued", "task_close", { task, state: "done", note: "upstream shipped the package" });
+    const status = upstream === "Park" ? "backlog" : "todo";
+    return afterTool
+      ? say("Nothing to do until upstream ships.")
+      : callTool("park", "task_update", { task, status, why: "waiting for the upstream package" });
+  }
   if (said.includes("Part 2 of at most")) {
     if (!afterTool) return callTool("close", "task_close", { task, state: "done", note: "both halves shipped" });
     return say("Done.");
@@ -121,6 +132,24 @@ test("a task turn that ends with the task in progress goes on at once until the 
   );
   const cont = runs[1]?.input?.origin;
   assert.equal(cont?.kind === "task_continue" ? `${cont.part}/${cont.of}` : "", "2/9");
+});
+
+test("a task its agent puts back in the first column is parked: no next part, and the reason is kept", async () => {
+  const create = (title: string) =>
+    env.client.call("tasks.create", { title, description: "Blocked upstream.", assignee: "vera", status: "doing" });
+  const parkedTask = await create("Park upstream");
+  const queued = await create("Queue upstream");
+  // The control proves a turn that ends in another column still goes on; by then the parked one has settled.
+  await waitFor(() => env.core.store.tasks.get(queued.id)?.state === "done", "the queued task went on and closed");
+  await waitFor(
+    () => turnsOn(parkedTask.id).length > 0 && turnsOn(parkedTask.id).every((r) => r.state === "completed"),
+    "the parked task's turn ended",
+  );
+  assert.equal(turnsOn(queued.id)[1]?.input?.origin.kind, "task_continue");
+  assert.equal(turnsOn(parkedTask.id).length, 1, "no part started after the pause");
+  const { task, events } = await env.client.call("tasks.get", { task: parkedTask.id });
+  assert.equal(`${task.state}/${task.status}/${task.awaits_owner}`, "open/backlog/false");
+  assert.equal(events.findLast((e) => e.data.status === "backlog")?.data.note, "waiting for the upstream package");
 });
 
 test("a native cap continues in the same task after progress, with no replay or stop notice", async () => {

@@ -2691,6 +2691,9 @@ Rejected: a digest of closed tasks once a day (the owner wants to hear when the 
 
 <a id="d-162"></a>
 ## D-162 — 2026-10-27 — Work goes on until it is done, and says what shows it
+
+*Amended by [D-316](#d-316) (2026-12-14): a task put back in the first column is parked and gets no next part.*
+
 Patterns read in an open harness (DeepSeek Harness, MIT, studied as reference; no code taken), adopted where APX's
 agents stopped short. Each answers a stop seen in real work:
 
@@ -7726,3 +7729,23 @@ Follow-up: the phone app shows the agent's words but not the card yet; its chat 
 
 Docs impact: updated `office/chat.mdx`, `office/tasks.mdx` and `office/secretary.mdx` under
 `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-316"></a>
+## D-316 — 2026-12-14 — A task put back in the first column is parked
+
+*Amends [D-162](#d-162).*
+
+A task that waited on an upstream package, with nothing for the owner to do, kept being told to go on: five turns
+nobody asked for and a stall notice. Its agent had no way to stop without claiming the owner was needed.
+
+- **Parked** (`engine/task-continue.ts` `parked`): an open task whose last column change put it in the board's first
+  column (Backlog) after it had been elsewhere gets no next part from `continueTask`, even with its agent still
+  assigned. The stall watch already looks only at tasks in progress. The `why` given with the move stays on the
+  task's history; `awaits_owner` is not set, so it does not show as waiting for the owner.
+- **A task never moved keeps going on**: new tasks start in the first column and their agent's turns continue as
+  before. Starting a parked task again is explicit: the owner writes in its chat or assigns it.
+
+Rejected: stopping every task in the first column (new tasks start there); a new "paused" flag (the column already
+says it, and the board shows it).
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
