@@ -87,6 +87,16 @@ test("filters span accounts independently of the current model and unknown is no
   assert.match(missing.note, /does not mean zero usage/);
 });
 
+test("a query for everything, several names or a whole question still finds the accounts", async () => {
+  const ids = async (query: string) => (await read(query)).engines.map((engine) => engine.id);
+  for (const query of ["all", "All plans", "todos"])
+    assert.deepEqual(await ids(query), ["claude", "codex", "acp:cursor"]);
+  assert.deepEqual(await ids("ChatGPT, Claude"), ["claude", "codex"]);
+  assert.deepEqual(await ids("¿Cuánta cuota me queda en Claude y ChatGPT?"), ["claude", "codex"]);
+  assert.deepEqual(await ids("how much Cursor quota is left"), ["acp:cursor"]);
+  assert.equal((await read("how much quota is left")).matched, false, "a question naming nothing matches nothing");
+});
+
 test("the read asks nobody, is bounded and rejects empty or excessive filters", () => {
   const own = USAGE["engines.usage"]?.own;
   assert.ok(own);

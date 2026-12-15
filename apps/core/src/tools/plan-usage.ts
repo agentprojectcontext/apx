@@ -21,16 +21,31 @@ export function planUsageTools(): Tool[] {
 
 const ARGS = z.object({ query: z.string().trim().min(1).max(100).optional() }).strict();
 
+const wordsOf = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+/** A query for everything, as a model words it, is no filter. */
+const EVERY: ReadonlySet<string> = new Set(["all", "any", "every", "everything", "todo", "todos", "todas"]);
+
+/** The query names it: part of a name, or a sentence or list carrying one of a name's words. */
+function asksFor(query: string, names: string[]): boolean {
+  const needle = query.toLowerCase();
+  const words = wordsOf(query);
+  if (words.some((word) => EVERY.has(word))) return true;
+  return names.some((name) => name.toLowerCase().includes(needle) || wordsOf(name).some((w) => words.includes(w)));
+}
+
 /** Every detected engine's plan quotas, matched by engine id or provider/plan name. */
 export async function planUsage(query: string | undefined, call: ToolContext["call"]): Promise<string> {
   const report = await call("engines.usage", { all: true });
-  const needle = query?.toLowerCase();
   const engines = report.engines.filter((engine) => {
-    if (!needle) return true;
+    if (!query) return true;
     const names = [engine.id, engine.label];
     if (engine.id === "codex") names.push("ChatGPT", "OpenAI");
     if (engine.id === "claude") names.push("Anthropic", "Claude Auto");
-    return names.some((name) => name.toLowerCase().includes(needle));
+    return asksFor(query, names);
   });
   return untrusted(
     "plan_usage",
