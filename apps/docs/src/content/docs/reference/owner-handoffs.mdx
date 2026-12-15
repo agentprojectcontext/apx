@@ -1,0 +1,47 @@
+---
+title: Verified task handoffs
+description: Deliberately create one task from an original owner request and its verified direct delegation.
+---
+
+A teammate's message is not an owner instruction. Quoting your request, naming you or running below a chat you
+started does not authorize new tasks. Teammates still propose work; they cannot approve it for you.
+
+## Create one verified task
+
+An authenticated owner operator can submit the complete task specification to `tasks.create`, together with the
+original request and delegation references:
+
+```json
+{
+  "title": "Repair the export",
+  "description": "Fix the export and add regression tests.",
+  "assignee": "agent_recipient",
+  "owner_handoff": {
+    "source_run": "run_original_owner_request",
+    "delegation_run": "run_completed_direct_delegation"
+  }
+}
+```
+
+This action approves only this task specification. The title, non-empty description and assignee are explicit.
+The assignee must be the delegation's recipient, still active. Project, parent, status, dates and all other task
+fields use the same validation as ordinary owner-created tasks. You cannot combine this action with a proposal,
+a capture or another source message. This operation is available through the owner protocol, not an agent tool or
+a new panel control.
+
+The core verifies your retained original message and the exact direct delegation link. The original must be a
+current request in an active, top-level APX chat, not a channel, external harness, imported chat or task assignment.
+Both source and completed delegation must still be their chats' latest runs. Missing sources, outside-app chats,
+self-handoffs, indirect chains, archived sources and mismatched recipients are rejected without creating work.
+
+The new task keeps your original words and their source links. It starts through the normal assignment path.
+No authority is granted to a teammate's turn: it still cannot create arbitrary non-proposed tasks, accept proposals
+or pass authority to another agent.
+
+## Retries and changes
+
+Reuse the original idempotency key when retrying the same action: APX returns the same task. A persistent receipt
+also prevents fresh keys, changed task specifications or another direct delegation from using the same original
+request a second time, including after task deletion. Validation, consumption, task creation and initial assignment
+commit together. A rejected specification does not consume the request. Start with a new owner request when you
+intend genuinely new work; do not reuse its source to bypass this limit.

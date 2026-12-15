@@ -1,0 +1,48 @@
+---
+title: Traspasos verificados de tareas
+description: Creá deliberadamente una sola tarea desde un pedido original tuyo y su delegación directa verificada.
+---
+
+Un mensaje de un compañero no es una instrucción tuya. Citar tu pedido, nombrarte o trabajar debajo de un chat
+que empezaste no autoriza tareas nuevas. Los compañeros siguen proponiendo trabajo; no pueden aprobarlo por vos.
+
+## Crear una tarea verificada
+
+Un operador autenticado del dueño puede enviar la especificación completa de la tarea a `tasks.create`, junto con
+las referencias al pedido original y su delegación:
+
+```json
+{
+  "title": "Reparar la exportación",
+  "description": "Corregir la exportación y agregar pruebas de regresión.",
+  "assignee": "agent_recipient",
+  "owner_handoff": {
+    "source_run": "run_original_owner_request",
+    "delegation_run": "run_completed_direct_delegation"
+  }
+}
+```
+
+Esta acción aprueba solo esta especificación de tarea. El título, la descripción no vacía y el responsable son
+explícitos. El responsable debe ser el destinatario de la delegación y seguir activo. Proyecto, tarea padre,
+columna, fechas y demás campos usan la misma validación que las tareas que creás normalmente. No se puede combinar
+esta acción con una propuesta, una captura ni otro mensaje fuente. La operación está disponible mediante el
+protocolo del dueño, no como herramienta de un agente ni como un control nuevo en el panel.
+
+El core verifica tu mensaje original conservado y el vínculo exacto de delegación directa. El original debe ser
+un pedido vigente en un chat activo de APX sin padre: no un canal, harness externo, chat importado ni asignación de
+tarea. Tanto el pedido fuente como la delegación completada deben seguir siendo los últimos turnos de sus chats.
+Las fuentes faltantes, chats de aplicaciones externas, traspasos al mismo agente, cadenas indirectas, fuentes
+archivadas y destinatarios distintos se rechazan sin crear trabajo.
+
+La nueva tarea conserva tus palabras originales y los enlaces a su fuente. Arranca por el recorrido normal de
+asignación. El turno de un compañero no recibe autoridad: sigue sin poder crear tareas arbitrarias sin proponerlas,
+aceptar propuestas ni pasarle autoridad a otro agente.
+
+## Reintentos y cambios
+
+Reutilizá la clave de idempotencia original al reintentar la misma acción: APX devuelve la misma tarea. Un registro
+persistente también impide que claves nuevas, especificaciones modificadas u otra delegación directa usen el mismo
+pedido original por segunda vez, incluso después de borrar la tarea. Validación, consumo, creación y asignación
+inicial se confirman juntos. Una especificación rechazada no consume el pedido. Empezá con un pedido nuevo tuyo si
+querés trabajo genuinamente nuevo; no reutilices su fuente para saltear este límite.

@@ -3,6 +3,7 @@
 import { SUPER_AGENT_ID, type Task, type TaskAsked } from "@apx/protocol";
 import { planSteps } from "@apx/protocol/task-plan";
 import { errandPlace } from "../car/errands.ts";
+import { ownerTaskHandoff } from "../domain/owner-handoff.ts";
 import { ownerAgentOf } from "../domain/owner-work.ts";
 import { worksIn } from "../domain/projects.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
@@ -316,6 +317,14 @@ export function taskHandlers(
       };
     },
     "tasks.create": (p, ctx) => {
+      if (p.owner_handoff) {
+        if (ctx.actor !== "human" || ctx.agent || ctx.client || ctx.channel)
+          throw unauthorized("only the owner can create a task from a verified handoff");
+        if (!p.description?.trim() || !p.assignee || p.propose || p.proposal_intent === "capture" || p.source_message)
+          throw badRequest(
+            "a verified task handoff needs an explicit description and assignee, without a proposal or another source",
+          );
+      }
       checkColumn(store, p.status);
       const project = taskProject(store, ctx.agent, p, ctx);
       checkAssignee(store, p.assignee, project, Boolean(ctx.agent));
@@ -347,6 +356,9 @@ export function taskHandlers(
       const agent = p.assignee ?? home?.agent_ids[0] ?? SUPER_AGENT_ID;
       const sources = assets.prepare(p.attachments, ctx);
       const created = assets.write((attach) => {
+        const handoff = p.owner_handoff ? ownerTaskHandoff(store, p.owner_handoff) : undefined;
+        if (handoff && p.assignee !== handoff.delegation.agent_id)
+          throw badRequest("a verified handoff task must be assigned to its verified recipient");
         const thread = store.threads.create({ kind: "task", title: p.title, agent_ids: [agent], project_id: project });
         const task = store.tasks.create({
           title: p.title,
@@ -359,7 +371,9 @@ export function taskHandlers(
           remind_at: remind ?? undefined,
           start_at: start ?? undefined,
           goal: p.goal,
-          asked: sourceWords(p.source_message, ctx),
+          asked: handoff
+            ? ownerWordsOf(store, handoff.source.id).filter((word) => word.message_id === handoff.message.id)
+            : sourceWords(p.source_message, ctx),
           proposed,
           proposal_intent: proposed ? (p.proposal_intent ?? "work") : undefined,
           kind: p.kind,
@@ -373,6 +387,11 @@ export function taskHandlers(
           from: ctx.agent ? { thread: ctx.agent.thread_id, run: ctx.agent.run_id } : undefined,
         });
         attach(task, sources, ctx);
+        if (handoff)
+          store.settings.set(
+            handoff.receipt,
+            JSON.stringify({ task: task.id, source_run: handoff.source.id, delegation_run: handoff.delegation.id }),
+          );
         if (!proposed && task.assignee)
           startTaskWork(store, engine.admit, task, task.assignee, askerOf(ctx), { transfer: true });
         return task;
