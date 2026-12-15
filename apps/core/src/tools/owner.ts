@@ -104,7 +104,7 @@ export function ownerTools(store: Store): Tool[] {
         if (r.state === "pending")
           return `The owner has not answered yet. The question stays open in the chat (id ${r.id}) and their answer will reach you in a new turn; if it is no longer needed, take it back with ask_owner withdraw=${r.id}. End this turn now: say briefly what you are waiting for and do not go on with work that depends on it.`;
         if (r.state === "withdrawn") return "The question was withdrawn. Continue without it.";
-        return "The owner did not answer in time. Continue without it.";
+        return "The owner did not answer in time. Continue without it. The question is closed: they can no longer answer it there, so do not report it as open. If you do need the answer, ask again without can_continue.";
       },
     }),
     defineTool({

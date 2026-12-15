@@ -80,7 +80,11 @@ test("a question the agent can go on without closes when the turn stops waiting"
   const t = await newThread("superagent");
   await env.client.call("threads.send", { thread: t.id, text: "ask me if you like" });
   await env.settle(t.id);
-  assert.match(String(llm.calls.at(-1)?.messages.at(-1)?.content), /did not answer in time\. Continue without it/);
+  const told = String(llm.calls.at(-1)?.messages.at(-1)?.content);
+  assert.match(told, /did not answer in time\. Continue without it/);
+  // The agent is told the card closed, so it neither reports it as open nor waits on it.
+  assert.match(told, /The question is closed: they can no longer answer it there/);
+  assert.match(told, /ask again without can_continue/);
   assert.deepEqual((await env.client.call("runs.pending", { thread: t.id })).inputs, []);
 });
 
