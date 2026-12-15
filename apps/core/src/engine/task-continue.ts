@@ -42,7 +42,7 @@ export function awaiting(store: Store, threadId: string): boolean {
 const worked = (t: { assignee?: string | null; proposed?: boolean | null }) => Boolean(t.assignee) && !t.proposed;
 
 /** Put back in the board's first column after leaving it: parked until someone starts it again (DECISIONS.md#d-316). */
-export function parked(store: Store, task: { id: string; status: string }): boolean {
+function parked(store: Store, task: { id: string; status: string }): boolean {
   if (task.status !== columnsOf(store)[0]?.id) return false;
   const moved = store.tasks.events(task.id).findLast((e) => typeof e.data.status === "string");
   return Boolean(moved && moved.op !== "create" && moved.data.status === task.status);
