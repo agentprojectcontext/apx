@@ -165,6 +165,8 @@ export const officeMethods = {
           start_at: z.string().max(40).optional(),
           /** A proposal: it waits for the owner to accept it before anything starts. */
           propose: z.boolean().optional(),
+          /** Work needs an assignee on acceptance; a capture is saved without dispatch. */
+          proposal_intent: z.enum(["work", "capture"]).optional(),
           /** A commitment: the person (id or exact name) and who owes it (default: the owner). */
           person: z.string().max(80).optional(),
           owed_by: z.enum(["owner", "person"]).optional(),
@@ -204,6 +206,9 @@ export const officeMethods = {
           plan: z.string().max(4000).nullable().optional(),
           /** false accepts a proposal (the owner only): its work starts as if it had just been given. */
           proposed: z.literal(false).optional(),
+          /** Explicit choice to save an old unassigned proposal that had no recorded intent. */
+          save_proposal: z.literal(true).optional(),
+          proposal_updated_at: z.string().max(40).optional(),
           awaits_owner: z.boolean().optional(),
           why: z.string().trim().max(1500).optional(),
           person: z.string().max(80).nullable().optional(),

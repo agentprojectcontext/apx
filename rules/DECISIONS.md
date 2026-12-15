@@ -7749,3 +7749,20 @@ Rejected: stopping every task in the first column (new tasks start there); a new
 says it, and the board shows it).
 
 Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-317"></a>
+## D-317 — 2026-12-15 — Acceptance chooses a responsible agent or saves a capture
+
+*Amends [D-312](#d-312) and builds on [D-315](#d-315).*
+
+- The proposal records its intent. Work cannot be accepted without a brief and an active assignee who belongs to
+  the task's project or can work in it. A capture has no assignee, review or start time: accepting it only saves
+  it. For an old unassigned proposal with no recorded intent, saving instead of assigning is an explicit choice.
+- Chat cards and the board show the same decision. The API may supply missing work fields as part of acceptance.
+  The task's current state is checked in the same transaction as acceptance and assignment. Retrying acceptance
+  does not change the accepted task or dispatch work again. Authority comes from a direct owner or verified owner
+  words in the agent’s current turn, never from unrestricted board access. Scheduled starts and reviews keep their own rules.
+- Rejected: guessing intent from the goal, description or missing assignee; reporting an unassigned proposal as
+  having started; and accepting work first, then writing an assignment in a second call.
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.

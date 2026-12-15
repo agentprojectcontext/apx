@@ -74,6 +74,7 @@ export const Task = z.object(
     proposed: () => z.boolean().optional(),
     /** Recorded proposer; absent for proposals whose provenance is unknown. */
     proposed_by: () => z.string().optional(),
+    proposal_intent: () => z.enum(["work", "capture"]).optional(),
     /** A commitment: the person on the other side, and who owes it (the owner promised it, or the person did). */
     person_id: () => Id.optional(),
     person_name: () => z.string().optional(),

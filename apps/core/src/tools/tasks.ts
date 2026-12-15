@@ -299,8 +299,15 @@ export function taskTools(store: Store, home: string): Tool[] {
   /** What a new task's creator is told: whether it started, waits, or transferred this turn's work. */
   const createdText = (t: Task, ctx: ToolContext): string => {
     const under = t.parent_id ? `, a subtask of ${t.parent_id}` : "";
-    if (t.proposed)
-      return `proposed ${t.id}${under}: it starts when the owner accepts it. Tell them what you proposed and why, in one line each.`;
+    if (t.proposed) {
+      const next =
+        t.proposal_intent === "capture"
+          ? "the owner can save it; no work starts"
+          : t.assignee
+            ? "it starts when the owner accepts it"
+            : "the owner chooses a responsible agent when accepting";
+      return `proposed ${t.id}${under}: ${next}. Tell them what you proposed and why, in one line each.`;
+    }
     // Unassigned tasks are valid capture-only records, not work already in progress.
     if (!t.assignee && t.kind === "task")
       return `created ${t.id} in ${t.status}${under}, unassigned: capture only, no execution started. If the owner only wanted to record it, you are done. Assign with task_update and a description only when execution is wanted.`;
@@ -463,7 +470,7 @@ export function taskTools(store: Store, home: string): Tool[] {
     defineTool({
       name: "task_create",
       description:
-        "Not for what the owner waits for here and fits this turn: do it now. First task_list: if an open task is the same or close, continue that one. Only when the owner asks for a task, or to start or track something for later; one they did not ask for in this message is a proposal they accept first. Capture only: omit assignee; nothing starts. To execute, give assignee, goal and a description in short Markdown lines: the need, result, context, real limits, how done is checked; not how, who does what or reviews, unless the owner said. Assignment starts its session; never also delegate it. Self-assigning transfers execution: end this turn. Another area's work: propose it. A promise: person, owed_by, due_at.",
+        "Not for what the owner waits for here and fits this turn: do it now. First task_list: if an open task is the same or close, continue that one. Only when the owner asks for a task, or to start or track something for later; one they did not ask for in this message is a proposal they accept first. Capture only: set proposal_intent to capture and omit assignee; nothing starts. For proposed work without an assignee, leave intent as work; the owner chooses. To execute, give assignee, goal and a description in short Markdown lines: the need, result, context, real limits, how done is checked; not how, who does what or reviews, unless the owner said. Assignment starts its session; never also delegate it. Self-assigning transfers execution: end this turn. Another area's work: propose it. A promise: person, owed_by, due_at.",
       args: z.object({
         title: z.string().trim().min(3).max(200),
         goal: goalArg,
@@ -476,6 +483,7 @@ export function taskTools(store: Store, home: string): Tool[] {
         ...described(commitmentArgs),
         start_at: z.string().max(40).optional().describe("work begins"),
         propose: z.boolean().optional().describe("a chip the owner accepts before work starts"),
+        proposal_intent: z.enum(["work", "capture"]).optional().describe("capture saves without starting work"),
       }),
       effect: "local",
       outside: outsideAssets,
@@ -538,7 +546,11 @@ export function taskTools(store: Store, home: string): Tool[] {
           .describe("awaits_owner: a separate manual blocker, not an ask_owner card"),
         plan: z.string().max(4000).optional().describe("its checklist (- [x], - [~], - [ ]); in its own chat use plan"),
         reviewer: z.string().max(80).optional().describe('"owner" or agent'),
-        accept: z.boolean().optional().describe("the owner said yes to this proposal now: it starts"),
+        accept: z.boolean().optional().describe("the owner said yes now; pass their chosen assignee if needed"),
+        save_proposal: z
+          .literal(true)
+          .optional()
+          .describe("the owner explicitly chose to only save a legacy unassigned proposal"),
         ...shapeArgs,
         ...commitmentArgs,
       }),
@@ -566,6 +578,7 @@ export function taskTools(store: Store, home: string): Tool[] {
           place: errandPlaceOf(c.place),
           attachments,
         });
+        if (accept && t.proposal_intent === "capture" && !t.assignee) return `saved ${t.id} without starting work`;
         if (c.assignee && t.proposed)
           return `proposed ${t.id} for ${t.assignee}: it starts when the owner accepts it. Tell them what you proposed and why, in one line.`;
         const pending = t.assignee && !t.description.trim() && t.chats === 0 ? ` ${UNSPECIFIED}` : "";

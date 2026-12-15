@@ -25,8 +25,9 @@ import { baseName, blobOf } from "../data/identity.ts";
 import { useOwnerName } from "../data/owner.ts";
 import { useData } from "../data/state.ts";
 import { type TaskDetail, taskDetail } from "../data/task-detail.ts";
-import { acceptTasks, closeTask, settleTask, updateTask, useTasks } from "../data/tasks.ts";
+import { closeTask, settleTask, updateTask, useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
+import { AcceptProposals } from "./AcceptProposals.tsx";
 import { formatCompact } from "./compact.ts";
 import { historyLines } from "./history.ts";
 import { TaskAttachments } from "./TaskAttachments.tsx";
@@ -255,15 +256,13 @@ function StateBar({ task }: { task: Task }) {
       />
       <ColumnHelp />
       <span className="board__spacer" />
-      {task.kind === "commitment" ? (
-        <CommitmentActions task={task} />
-      ) : task.state === "open" && task.proposed ? (
+      {task.state === "open" && task.proposed ? (
         <>
-          <Button size="sm" leadingIcon={<Icons.Check size={14} />} onClick={() => void acceptTasks([task.id])}>
-            {t("tasks.accept")}
-          </Button>
+          <AcceptProposalButton task={task} />
           <DropButton task={task} />
         </>
+      ) : task.kind === "commitment" ? (
+        <CommitmentActions task={task} />
       ) : task.state === "open" ? (
         <>
           <Button
@@ -575,5 +574,18 @@ function HistorySkeleton() {
         <Skeleton key={w} width={`${w}%`} />
       ))}
     </div>
+  );
+}
+
+function AcceptProposalButton({ task }: { task: Task }) {
+  const t = useT();
+  const [reviewing, setReviewing] = useState<Task>();
+  return (
+    <>
+      <Button size="sm" leadingIcon={<Icons.Check size={14} />} onClick={() => setReviewing(task)}>
+        {t(task.proposal_intent === "capture" ? "tasks.proposal.save" : "tasks.accept")}
+      </Button>
+      {reviewing && <AcceptProposals tasks={[reviewing]} onClose={() => setReviewing(undefined)} />}
+    </>
   );
 }

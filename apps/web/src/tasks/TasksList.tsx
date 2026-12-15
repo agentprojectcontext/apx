@@ -173,6 +173,7 @@ export function TasksList({
         drag={bind(task, task.title)}
         onOpen={() => setOpen(task.id === open ? undefined : task.id)}
         onDelete={() => setDeleting(task)}
+        onAccept={(task) => setAccepting([task])}
       />,
       ...(shut ? [] : subs.flatMap((s) => branch(s, groupOf(s, running), depth + 1))),
     ];
@@ -327,6 +328,7 @@ function TaskRow(props: {
   drag: ReturnType<ReturnType<typeof useLongPressDrag<Task>>["bind"]>;
   onOpen(): void;
   onDelete(): void;
+  onAccept(task: Task): void;
 }) {
   const t = useT();
   const { task } = props;
@@ -368,6 +370,7 @@ function TaskRow(props: {
           agents: Object.values(agents),
           archived,
           onOpen: props.onOpen,
+          onAccept: () => props.onAccept(task),
           onDelete: props.onDelete,
         })}
       >
