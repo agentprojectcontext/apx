@@ -17,7 +17,9 @@ export function AcceptProposals({ tasks, onClose }: { tasks: Task[]; onClose(): 
   const rows = tasks.map((task) => {
     const choice = choices[task.id] ?? {};
     const parent = projects.find((p) => p.id === task.project_id)?.parent;
-    const options = availableAgents(Object.values(agents), task.project_id, false, "all", parent);
+    const options = availableAgents(Object.values(agents), task.project_id, false, "all", parent).filter(
+      (agent) => agent.id !== task.reviewer,
+    );
     const existing = options.find((a) => a.id === task.assignee);
     const assignee = options.find((a) => a.id === choice.assignee) ?? existing;
     const legacy =

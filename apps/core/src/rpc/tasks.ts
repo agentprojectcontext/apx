@@ -406,7 +406,13 @@ export function taskHandlers(
       const { changed, forced, requestReview } = assets.write((attach) => {
         const cur = writable(task, ctx);
         // The transactional read is authoritative, including retries with a different idempotency key.
-        const ownerYes = Boolean(ctx.agent && !ctx.client && ownerSaid(store, ctx.agent.run_id));
+        const ownerYes = Boolean(
+          ctx.agent &&
+            !ctx.client &&
+            ctx.channel?.role !== "contact" &&
+            !store.threads.context(ctx.agent.thread_id).client &&
+            ownerSaid(store, ctx.agent.run_id),
+        );
         const ownerDirect =
           ctx.actor === "human" && !ctx.agent && !ctx.client && (!ctx.channel || ctx.channel.role === "owner");
         if (c.proposed === false && !ownerDirect && !ownerYes)
@@ -451,13 +457,14 @@ export function taskHandlers(
             : undefined;
         // Its agent stays only if it can work there.
         const keeper = c.assignee !== undefined ? c.assignee : cur.assignee;
-        if (checker && checker === keeper)
+        const taskReviewer = checker === undefined ? cur.reviewer : checker;
+        if ((accepting || checker !== undefined) && taskReviewer && taskReviewer === keeper)
           throw badRequest("reviewer: the agent doing it does not review its own work");
         const unassign =
           moving && keeper && !worksIn(store.projects, store.agents.get(keeper)?.project_id, target ?? undefined);
         if ((cur.proposed && cur.proposal_intent === "capture") || capturing) {
           const start = start_at === undefined ? cur.start_at : dueOf(start_at);
-          if (keeper || (c.status ?? cur.status) === "review" || start || (checker ?? cur.reviewer))
+          if (keeper || (c.status ?? cur.status) === "review" || start || taskReviewer)
             throw badRequest("a capture has no assignee, review or start time");
         } else if (accepting) {
           if (!keeper || unassign || !store.agents.active(keeper))

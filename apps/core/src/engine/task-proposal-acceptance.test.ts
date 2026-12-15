@@ -23,6 +23,16 @@ test("acceptance requires a legitimate assignee and starts work once even with f
     await assert.rejects(accept(wrong.id, "Read the draft."), /works in another project/);
     await assert.rejects(accept(archived.id, "Read the draft."), /responsible agent/);
     await assert.rejects(accept("scout", "   "), /describe what needs to be done/);
+    await assert.rejects(
+      env.client.call("tasks.update", {
+        task: id,
+        proposed: false,
+        assignee: "scout",
+        description: "Read the draft.",
+        proposal_updated_at: "2020-01-01T00:00:00.000Z",
+      }),
+      /proposal changed/,
+    );
     assert.deepEqual(await snapshot(), task, "invalid attempts do not change the proposal");
     assert.equal(env.core.store.threads.byTask(id).length, 0);
 
