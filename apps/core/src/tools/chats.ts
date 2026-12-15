@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { AgentRecord } from "../domain/agents.ts";
 import { canReadChat, canReadOwnScope } from "../domain/chat-access.ts";
 import { consultReadsChat, isConsult } from "../domain/contact-consult.ts";
+import { currentQuestionResult } from "../domain/inputs.ts";
 import { messageQuery } from "../domain/messages.ts";
 import { placeName, worksForOwner } from "../domain/owner-work.ts";
 import { worksIn } from "../domain/projects.ts";
@@ -170,7 +171,9 @@ export function chatTools(store: Store): Tool[] {
           .map((c) => {
             const t = byId.get(c.thread_id) as Thread;
             const who = store.agents.get(c.agent_id)?.name ?? c.agent_id;
-            const result = c.result ? ` → ${cap(c.result, CALL_CHARS)}` : "";
+            const observed =
+              c.result && c.tool === "ask_owner" ? currentQuestionResult(store.inputs, c.run_id, c.result) : c.result;
+            const result = observed ? ` → ${cap(observed, CALL_CHARS)}` : "";
             return `- [${chatLabel(store, t, ctx.thread)}] ${when(c.started_at)} ${who} called ${c.tool} ${cap(c.args, CALL_CHARS)}${result}`;
           });
         const found = [...rows, ...(calls.length ? ["Tool calls:", ...calls] : [])];
@@ -225,7 +228,21 @@ export function chatTools(store: Store): Tool[] {
                 p.type === "image" || p.type === "file" || p.type === "audio" ? [JSON.stringify(p)] : [],
               )
               .join("\n");
-            const content = [cap(text, MESSAGE_CHARS), cap(attachments, MESSAGE_CHARS)].filter(Boolean).join("\n");
+            const questions = m.parts
+              .flatMap((p) => {
+                if (p.type !== "input" || p.kind !== "question") return [];
+                const input = store.inputs.get(p.input_id);
+                const state = input ? store.inputs.status(input) : p.state;
+                const hidden = forgotten(store, ctx.agent, ctx.thread, t, p.prompt, {
+                  message_id: m.id,
+                  ...(m.run_id ? { run_id: m.run_id } : {}),
+                });
+                return hidden ? [] : [`Question ${p.input_id} (${state === "pending" ? "open" : state}): ${p.prompt}`];
+              })
+              .join("\n");
+            const content = [cap(text, MESSAGE_CHARS), cap(attachments, MESSAGE_CHARS), cap(questions, MESSAGE_CHARS)]
+              .filter(Boolean)
+              .join("\n");
             return content ? [`${when(m.created_at)} ${authorOf(store, m)}: ${content}`] : [];
           });
         // A chat of another project says where it is, so the owner can see where the agent read.

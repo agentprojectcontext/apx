@@ -1,7 +1,7 @@
 // The model's view of a chat's earlier turns: a projection of the model log within a budget that follows the model's
-// window. Nothing in view changes with age, so the sent prefix stays the same bytes until the chat is summarized
-// (upkeep.ts). See DECISIONS.md#d-314
-import type { ModelChoice } from "@apx/protocol";
+// window. Age does not trim results, so the prefix stays stable until compaction (DECISIONS.md#d-314).
+import type { ModelChoice, Thread } from "@apx/protocol";
+import { currentQuestionResult } from "../domain/inputs.ts";
 import type { LogEntry } from "../domain/model-log.ts";
 import { isCliRef } from "../domain/refs.ts";
 import type { Store } from "../domain/store.ts";
@@ -10,6 +10,17 @@ import { modelSettings } from "../models/choice.ts";
 import type { AssistantItem, ChatItem } from "../providers/types.ts";
 import { contextWindow } from "../providers/windows.ts";
 import { untrusted } from "../tools/result.ts";
+import { memoryHistory } from "./memory-projection.ts";
+
+/** Project the recorded question outcome against the card’s current state without rewriting the log. */
+export function visibleHistory(store: Store, thread: Thread, agentId: string) {
+  return memoryHistory(store, store.modelLog.list(thread.id), agentId, thread.project_id).map((entry) => {
+    const item = entry.item as ChatItem;
+    if (!entry.run_id || item.role !== "tool") return entry;
+    const content = currentQuestionResult(store.inputs, entry.run_id, item.content);
+    return content === item.content ? entry : { ...entry, item: { ...item, content } };
+  });
+}
 
 /** The history budget when the model's window is not known. */
 export const DEFAULT_HISTORY_CHARS = 120_000;

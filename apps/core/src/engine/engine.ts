@@ -797,6 +797,7 @@ export function createEngine(deps: {
     /** Shutdown: stops every running turn (left open, so the next boot resumes it) and waits for them to finish writing. */
     async stop(): Promise<void> {
       stopping = true;
+      inputs.stop();
       fanout.stop();
       workflows.close();
       for (const a of active.values()) a.ac.abort(new Shutdown());

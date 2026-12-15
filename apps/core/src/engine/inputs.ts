@@ -122,6 +122,33 @@ export function createInputs(deps: {
   const { store, timers = wallTimers } = deps;
   const waits = deps.waits ?? { turn: INPUT_WAIT_MS, external: EXTERNAL_INPUT_WAIT_MS };
   const waiting = new Map<string, (r: InputRecord, held?: boolean) => void>();
+  let nextExpiry: { at: number; cancel: () => void } | undefined;
+  let stopping = false;
+
+  function expireDue(r: InputRecord): void {
+    if (!taskInputIsCurrent(store, r)) {
+      retireCard(r);
+      return;
+    }
+    const settled = closeCard(r.id, true);
+    if (settled) waiting.get(r.id)?.(settled);
+  }
+
+  // One timer covers all cards, including ones created after boot. A settled card can leave an early wake, never a late one.
+  function watch(deadline: string | undefined): void {
+    if (stopping || !deadline) return;
+    const at = Date.parse(deadline);
+    if (nextExpiry && nextExpiry.at <= at) return;
+    nextExpiry?.cancel();
+    nextExpiry = {
+      at,
+      cancel: timers.after(Math.max(0, Math.min(at - timers.now(), MAX_TIMER_MS)), () => {
+        nextExpiry = undefined;
+        for (const overdue of store.inputs.overdue()) expireDue(overdue);
+        watch(store.inputs.nextDeadline());
+      }),
+    };
+  }
 
   function expireInput(id: string, resume = false): InputRecord | undefined {
     return store.tx(() => {
@@ -291,6 +318,7 @@ export function createInputs(deps: {
       const show = (r: InputRecord) =>
         o.display.upsert((p) => p.type === "input" && p.input_id === r.id, inputPartOf(r));
       show(rec);
+      if (stays) watch(rec.expires_at);
       store.runs.setState(o.run, "input-required");
       store.threads.patch(o.run.thread_id, { state: "input-required" });
       const release = deps.hold(o.run.id);
@@ -338,7 +366,7 @@ export function createInputs(deps: {
         throw unauthorized("public_artifact_review_required");
       if (rec.state === "pending") {
         if (!taskInputIsCurrent(store, rec)) retireCard(rec);
-        else if (rec.expires_at <= new Date().toISOString()) closeCard(id);
+        else if (store.inputs.status(rec) === "expired") expireDue(rec);
       }
       const cur = store.inputs.get(id) as InputRecord;
       if (cur.state === "expired")
@@ -396,6 +424,10 @@ export function createInputs(deps: {
       const rec = store.inputs.get(id);
       const own = rec && rec.agent_id === agentId && (rec.kind === "question" || (!rec.tool && !rec.folders));
       if (!own) throw notFound(`question ${id} of yours`);
+      if (rec.state === "pending" && store.inputs.status(rec) === "expired") {
+        expireDue(rec);
+        throw conflict(`question ${id} is already expired`);
+      }
       const settled = store.tx(() => {
         const input = store.inputs.settle(id, "withdrawn");
         if (input) {
@@ -455,27 +487,18 @@ export function createInputs(deps: {
      * the agent) and close on their own deadline, with their cards saying so.
      */
     restore(): void {
-      const watch = (r: InputRecord) => {
-        const left = Date.parse(r.expires_at) - Date.now();
-        if (left <= 0) {
-          if (!taskInputIsCurrent(store, r)) retireCard(r);
-          else closeCard(r.id, true);
-          return;
-        }
-        setTimeout(
-          () => {
-            const now = store.inputs.get(r.id);
-            if (now?.state === "pending") watch(now);
-          },
-          Math.min(left, MAX_TIMER_MS),
-        ).unref();
-      };
-      for (const r of store.inputs.overdue()) watch(r);
+      for (const r of store.inputs.overdue()) expireDue(r);
       for (const r of store.inputs.pending()) {
-        if (taskInputIsCurrent(store, r)) watch(r);
-        else retireCard(r);
+        if (!taskInputIsCurrent(store, r)) retireCard(r);
       }
+      watch(store.inputs.nextDeadline());
       delivery.restore();
+    },
+
+    stop(): void {
+      stopping = true;
+      nextExpiry?.cancel();
+      nextExpiry = undefined;
     },
 
     releaseTask: delivery.releaseTask,

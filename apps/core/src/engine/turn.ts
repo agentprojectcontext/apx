@@ -102,13 +102,13 @@ import { discoveryReplyContext } from "./discovery-reply.ts";
 import { type Display, openDisplay } from "./display.ts";
 import { createExecutor, type Executor } from "./executor.ts";
 import { flowEditorBlock } from "./flow-editor.ts";
-import { chatHistoryBudget, project } from "./history.ts";
+import { chatHistoryBudget, project, visibleHistory } from "./history.ts";
 import type { Hooks } from "./hooks.ts";
 import { type Inputs, movesChatOn, retiredBlock } from "./inputs.ts";
 import type { Jobs } from "./jobs.ts";
 import { lastTalk, unasked } from "./last-talk.ts";
 import type { MemoryIndex } from "./memory-index.ts";
-import { memoryHistory, snapshotOf, visibleMemoryRuns, windowRuns } from "./memory-projection.ts";
+import { snapshotOf, visibleMemoryRuns, windowRuns } from "./memory-projection.ts";
 import { ratingNote, sentMeanwhile } from "./nudges.ts";
 import { taskBlock } from "./office.ts";
 import type { Permissions } from "./permissions.ts";
@@ -597,7 +597,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
   const remembers = !sealed && !step?.bot && memorySettings(store).mode !== "off";
   // A public room's turn reads the room's latest messages instead of a history of its own.
   const room = turn.audience.kind === "contact" ? turn.audience.room : undefined;
-  const entries = memoryHistory(store, store.modelLog.list(thread.id), agent.id, thread.project_id);
+  const entries = visibleHistory(store, thread, agent.id);
   const budget = chatHistoryBudget(store, thread.id, agent);
   const projected = room ? { items: [] as ChatItem[], from: 0 } : project(entries, budget, ctxState.compaction);
   const { from } = projected;
@@ -774,11 +774,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
       };
   const history = room
     ? []
-    : project(
-        memoryHistory(store, store.modelLog.list(thread.id), agent.id, thread.project_id),
-        budget,
-        store.threads.context(thread.id).compaction,
-      ).items;
+    : project(visibleHistory(store, thread, agent.id), budget, store.threads.context(thread.id).compaction).items;
   store.tx(() => {
     const at = store.modelLog.append(
       thread.id,

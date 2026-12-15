@@ -4,7 +4,7 @@ import { ApxError } from "@apx/protocol/client";
 import { createBus } from "../bus.ts";
 import { openDb } from "../db/db.ts";
 import { createStore } from "../domain/store.ts";
-import { waitFor } from "../testkit/platform.ts";
+import { manualTimers, waitFor } from "../testkit/platform.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 const model = scriptedLlm((_, { afterTool, said }) =>
@@ -188,4 +188,84 @@ test("boot repairs cards that were still pending when an earlier core closed the
     if (!firstClosed) await first.core.close();
     await first.cleanup();
   }
+});
+
+test("the deadline closes a live card in the chat and Inbox without a restart, tap, or new turn", async (t) => {
+  const inputTimers = manualTimers();
+  let source = "";
+  let asked = false;
+  const llm = scriptedLlm((_, { afterTool, said }) => {
+    if (afterTool) return say("Noted.");
+    if (said === "Check the other chat") return callTool("read", "read_chat", { chat: source });
+    if (said === "Find the other question") return callTool("search", "search_chats", { query: "Northwind brochure" });
+    if (said.includes("Check this chat")) return say("I checked the current card.");
+    if (!asked && said.includes("Brochure deadline")) {
+      asked = true;
+      return callTool("brochure", "ask_owner", { question: "Which draft of the Northwind brochure should I use?" });
+    }
+    return say("Ready.");
+  });
+  const env = await startCore({ llm, inputTimers });
+  t.after(async () => {
+    await env.core.close();
+    await env.cleanup();
+  });
+  const task = await env.client.call("tasks.create", {
+    title: "Brochure deadline",
+    description: "Ask which brochure draft to use.",
+    assignee: "superagent",
+    status: "doing",
+  });
+  const pending = () => env.client.call("runs.pending", {});
+  await waitFor(async () => (await pending()).inputs.length === 1, "the task's question");
+  const [input] = (await pending()).inputs;
+  assert.ok(input);
+  source = input.thread_id;
+  const notice = async () =>
+    (await env.client.call("notifications.list", {})).notifications.find((n) => n.ref === input.id);
+  await waitFor(async () => Boolean(await notice()), "the question's Inbox notice");
+  assert.equal((await notice())?.read_at, undefined);
+  assert.equal(env.core.store.tasks.get(task.id)?.awaits_owner, true);
+  inputTimers.tick(15 * 60_000);
+  await env.settle(source);
+  const runCount = env.core.store.runs.list(source).length;
+  const justBefore = Date.parse(input.expires_at) - inputTimers.now() - 1;
+  inputTimers.tick(justBefore);
+  assert.equal((await pending()).inputs[0]?.id, input.id);
+  assert.equal((await notice())?.read_at, undefined);
+
+  inputTimers.tick(1);
+  const chat = () => env.client.call("threads.get", { thread: source });
+  assert.equal(env.core.store.inputs.get(input.id)?.state, "expired");
+  assert.equal((await chat()).thread.state, "idle");
+  assert.ok(
+    (await chat()).messages.some((m) =>
+      m.parts.some((p) => p.type === "input" && p.input_id === input.id && p.state === "expired"),
+    ),
+  );
+  assert.ok((await notice())?.read_at, "Inbox no longer asks for attention");
+  assert.equal(env.core.store.tasks.get(task.id)?.awaits_owner, false);
+  assert.equal(env.core.store.tasks.get(task.id)?.state, "open");
+  assert.equal(env.core.store.runs.list(source).length, runCount, "expiry is not an answer or a new turn");
+  assert.deepEqual((await pending()).inputs, []);
+  await assert.rejects(env.client.call("runs.respond", { input: input.id, text: "Blue" }), (error: unknown) => {
+    assert.ok(error instanceof ApxError);
+    assert.equal(error.code, "conflict");
+    assert.deepEqual(error.detail, { reason: "input_unavailable" });
+    return true;
+  });
+
+  for (const message of ["Check the other chat", "Find the other question"]) {
+    const reader = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: message });
+    await env.client.call("threads.send", { thread: reader.id, text: message });
+    await env.settle(reader.id);
+    const result = String(llm.calls.at(-1)?.messages.at(-1)?.content);
+    assert.match(result, new RegExp(`Question ${input.id} (?:\\(expired\\)|is expired)`));
+    assert.doesNotMatch(result, /question stays open/);
+  }
+  await env.client.call("threads.send", { thread: source, text: "Check this chat" });
+  await env.settle(source);
+  const history = llm.calls.at(-1)?.messages ?? [];
+  assert.ok(history.some((m) => m.role === "tool" && m.content.includes(`${input.id} is expired`)));
+  assert.ok(!history.some((m) => m.role === "tool" && m.content.includes("question stays open")));
 });

@@ -7759,6 +7759,7 @@ The turn's wait for `ask_owner` is not the owner's deadline. A question marked `
 30 days like a blocking question. After the turn wait it does not keep the chat or task waiting; late answers go
 back to the agent under the original task assignment and respect other task waits. A changed assignment or the
 chat moving on still invalidates the card under the existing rules. Sign-in requests and approvals are unchanged.
-Already closed cards are not reopened.
+Already closed cards are not reopened. A question that settles is projected with its current state in later model
+turns and chat lookups; the historical log itself stays unchanged.
 
 Docs impact: updated `concepts/conversations.mdx` and `concepts/autonomy.mdx` in English and Spanish.

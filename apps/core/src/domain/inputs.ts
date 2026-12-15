@@ -11,7 +11,7 @@ import {
 import type { Selectable } from "kysely";
 import type { PendingInputsTable } from "../db/schema.ts";
 import { type ApprovalTarget, approvalScopes } from "./approvals.ts";
-import { newId, now, opt, qb, type Sql } from "./sql.ts";
+import { newId, opt, qb, type Sql } from "./sql.ts";
 
 export type InputRecord = PendingInput & {
   approval?: ApprovalTarget;
@@ -102,7 +102,24 @@ export const publicInput = ({
   return { ...rest, ...(artifact ? { artifact_draft: draft } : {}) };
 };
 
-export function inputsRepo({ one, all, run }: Sql) {
+/** The historical tool result is not evidence that this same card still accepts an answer. */
+export function currentQuestionResult(inputs: ReturnType<typeof inputsRepo>, runId: string, result: string): string {
+  const id =
+    /^The owner has not answered yet\. The (?:optional )?question stays open(?: in the chat)? \(id (inp_[a-f0-9]+)\)/.exec(
+      result,
+    )?.[1];
+  if (!id) return result;
+  const input = inputs.get(id);
+  if (!input || input.run_id !== runId || input.kind !== "question") return result;
+  const state = inputs.status(input);
+  return state === "pending"
+    ? result
+    : `Question ${id} is ${state} and is no longer open. Do not tell the owner to answer that card.`;
+}
+
+export function inputsRepo({ one, all, run }: Sql, clock = Date.now) {
+  const at = () => new Date(clock()).toISOString();
+  const expired = (r: Pick<InputRecord, "state" | "expires_at">) => r.state === "pending" && r.expires_at <= at();
   const repo = {
     create(i: {
       run_id: string;
@@ -126,7 +143,7 @@ export function inputsRepo({ one, all, run }: Sql) {
       nonblocking?: boolean | undefined;
     }): InputRecord {
       const id = newId("inp");
-      const created = Date.now();
+      const created = clock();
       run(
         qb.insertInto("pending_inputs").values({
           id,
@@ -160,13 +177,12 @@ export function inputsRepo({ one, all, run }: Sql) {
       const r = one(qb.selectFrom("pending_inputs").selectAll().where("id", "=", id));
       return r ? toInput(r) : undefined;
     },
+    status(r: Pick<InputRecord, "state" | "expires_at">): InputState {
+      return expired(r) ? "expired" : r.state;
+    },
     /** Still answerable: pending and not past its deadline. */
     pending(threadId?: string): InputRecord[] {
-      let q = qb
-        .selectFrom("pending_inputs")
-        .selectAll()
-        .where("state", "=", "pending")
-        .where("expires_at", ">", now());
+      let q = qb.selectFrom("pending_inputs").selectAll().where("state", "=", "pending").where("expires_at", ">", at());
       if (threadId) q = q.where("thread_id", "=", threadId);
       return all(q.orderBy("created_at")).map(toInput);
     },
@@ -179,7 +195,7 @@ export function inputsRepo({ one, all, run }: Sql) {
             .select("id")
             .where("thread_id", "=", threadId)
             .where("state", "=", "pending")
-            .where("expires_at", ">", now())
+            .where("expires_at", ">", at())
             .where("nonblocking", "=", 0)
             .limit(1),
         ),
@@ -195,17 +211,27 @@ export function inputsRepo({ one, all, run }: Sql) {
       const changes = run(
         qb
           .updateTable("pending_inputs")
-          .set({ state, answer: answer ?? null, answered_at: now(), approval_scope: scope ?? null })
+          .set({ state, answer: answer ?? null, answered_at: at(), approval_scope: scope ?? null })
           .where("id", "=", id)
           .where("state", "=", "pending"),
       );
       return changes ? repo.get(id) : undefined;
     },
     /** Pending inputs past their deadline. */
-    overdue(at = now()): InputRecord[] {
+    overdue(): InputRecord[] {
       return all(
-        qb.selectFrom("pending_inputs").selectAll().where("state", "=", "pending").where("expires_at", "<=", at),
+        qb.selectFrom("pending_inputs").selectAll().where("state", "=", "pending").where("expires_at", "<=", at()),
       ).map(toInput);
+    },
+    nextDeadline(): string | undefined {
+      return (
+        one(
+          qb
+            .selectFrom("pending_inputs")
+            .select((eb) => eb.fn.min<string>("expires_at").as("at"))
+            .where("state", "=", "pending"),
+        )?.at ?? undefined
+      );
     },
   };
   return repo;
