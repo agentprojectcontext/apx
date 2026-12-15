@@ -7,6 +7,7 @@ import { loopbackHost } from "@apx/protocol/browser-urls";
 import { z } from "zod";
 import { untrusted } from "./result.ts";
 import { type Confirm, defineTool, type Tool } from "./types.ts";
+import { pinnedGet } from "./web-egress.ts";
 
 /**
  * A URL that carries values (a query) can send something out to whoever runs that site: after outside content it
@@ -67,15 +68,21 @@ export function blockedAddress(ip: string): boolean {
   return true;
 }
 
-/** A public http(s) address, checked on what its name resolves to (a name can point at this machine). */
-async function publicUrl(raw: string): Promise<URL> {
+/** The network under a read: tests stand in for it; nothing else replaces it. */
+export const egress = {
+  resolve: async (host: string): Promise<string[]> => (await dns.lookup(host, { all: true })).map((a) => a.address),
+  get: pinnedGet,
+};
+
+/** A public http(s) address and what its name resolves to now (a name can point at this machine): all checked. */
+async function publicUrl(raw: string): Promise<{ url: URL; addresses: string[] }> {
   const u = new URL(raw);
   if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("only http(s) pages");
   const host = u.hostname.replace(/^\[|\]$/g, "");
   if (/^metadata\.goog(le\.internal)?\.?$/i.test(host)) throw new Error("that address is not public");
-  const addrs = net.isIP(host) ? [host] : (await dns.lookup(host, { all: true })).map((a) => a.address);
-  if (!addrs.length || addrs.some(blockedAddress)) throw new Error("that address is not public");
-  return u;
+  const addresses = net.isIP(host) ? [host] : await egress.resolve(host);
+  if (!addresses.length || addresses.some(blockedAddress)) throw new Error("that address is not public");
+  return { url: u, addresses };
 }
 
 export class PublicPageScopeError extends Error {
@@ -85,7 +92,10 @@ export class PublicPageScopeError extends Error {
   }
 }
 
-/** GET with redirects followed by hand, each hop authorized before DNS or connection; body cut at MAX_BYTES. */
+/**
+ * GET with redirects followed by hand, each hop authorized and resolved once: the connection goes to the addresses
+ * that were checked, never to a later answer for the same name. Body cut at MAX_BYTES.
+ */
 export async function getPublic(
   raw: string,
   signal: AbortSignal,
@@ -95,36 +105,22 @@ export async function getPublic(
   let url = new URL(raw);
   for (let hop = 0; ; hop++) {
     if (authorize && !authorize(url)) throw new PublicPageScopeError();
-    url = await publicUrl(url.toString());
-    const res = await fetch(url, {
-      redirect: "manual",
-      signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
-      headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml,*/*;q=0.8", ...headers },
-    });
-    const next = res.headers.get("location");
-    if (res.status >= 300 && res.status < 400 && next) {
-      await res.body?.cancel().catch(() => {});
+    const target = await publicUrl(url.toString());
+    url = target.url;
+    const res = await egress.get(
+      url,
+      target.addresses,
+      { "user-agent": UA, accept: "text/html,application/xhtml+xml,*/*;q=0.8", ...headers },
+      AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+      MAX_BYTES,
+    );
+    if (res.location) {
       if (hop >= MAX_REDIRECTS) throw new Error("too many redirects");
-      url = new URL(next, url);
+      url = new URL(res.location, url);
       continue;
     }
-    const type = res.headers.get("content-type") ?? "";
-    const reader = res.body?.getReader();
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    while (reader) {
-      const { done, value } = await reader.read();
-      if (done || !value) break;
-      chunks.push(value);
-      size += value.length;
-      if (size >= MAX_BYTES) {
-        await reader.cancel().catch(() => {});
-        break;
-      }
-    }
-    const bytes = Buffer.concat(chunks);
-    const textual = !type || /^text\/|json|xml|javascript/i.test(type);
-    return { url: url.toString(), type, status: res.status, body: textual ? bytes.toString("utf8") : "" };
+    const textual = !res.type || /^text\/|json|xml|javascript/i.test(res.type);
+    return { url: url.toString(), type: res.type, status: res.status, body: textual ? res.bytes.toString("utf8") : "" };
   }
 }
 

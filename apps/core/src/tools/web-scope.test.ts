@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import dns from "node:dns/promises";
 import http from "node:http";
 import { test } from "node:test";
 import { discoveryWeb, researchDiscoverySource } from "../engine/discovery-research.ts";
-import { getPublic, PublicPageScopeError, searchPublic } from "./web.ts";
+import { egress, getPublic, PublicPageScopeError, searchPublic } from "./web.ts";
+import { pinnedGet } from "./web-egress.ts";
 
 test("a real redirect response cannot connect outside the authorized origin or carry a query", async (t) => {
   let target = "";
@@ -21,11 +21,13 @@ test("a real redirect response cannot connect outside the authorized origin or c
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   assert.ok(address && typeof address !== "string");
-  const realFetch = globalThis.fetch;
-  t.mock.method(globalThis, "fetch", (input: string | URL | Request, init?: RequestInit) => {
-    const url = new URL(input instanceof Request ? input.url : String(input));
-    return realFetch(`http://127.0.0.1:${address.port}${url.pathname}${url.search}`, init);
-  });
+  // The checked address stands for the local server: the request still travels a real connection.
+  t.mock.method(
+    egress,
+    "get",
+    (url: URL, _addresses: readonly string[], ...rest: [Record<string, string>, AbortSignal, number]) =>
+      pinnedGet(new URL(`http://127.0.0.1:${address.port}${url.pathname}${url.search}`), ["127.0.0.1"], ...rest),
+  );
   const origin = "http://93.184.216.34";
   const authorized = (url: URL) => url.origin === origin && !url.search && !url.username && !url.password;
   try {
@@ -50,13 +52,14 @@ test("a real redirect response cannot connect outside the authorized origin or c
 });
 
 test("three failed search engines are unavailable, unlike successful empty searches", async (t) => {
-  t.mock.method(dns, "lookup", async () => [{ address: "93.184.216.34", family: 4 }]);
+  t.mock.method(egress, "resolve", async () => ["93.184.216.34"]);
   let status = 503;
-  t.mock.method(
-    globalThis,
-    "fetch",
-    async () => new Response("<html><body>No matching pages</body></html>", { status }),
-  );
+  t.mock.method(egress, "get", async () => ({
+    status,
+    location: undefined,
+    type: "text/html",
+    bytes: Buffer.from("<html><body>No matching pages</body></html>"),
+  }));
   const signal = new AbortController().signal;
   const failed = await searchPublic("public export announcements", 4, signal);
   assert.equal(failed.available, false);
