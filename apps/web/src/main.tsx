@@ -33,7 +33,7 @@ window.addEventListener("vite:preloadError", (e) => {
 
 // The desktop's About window is on another origin than the panel: the shell passes the panel's language along.
 const lang = new URLSearchParams(window.location.search).get("lang");
-if (isLanguage(lang)) prefs.set({ language: lang });
+if (window.location.pathname !== "/oauth/tiendanube" && isLanguage(lang)) prefs.set({ language: lang });
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root missing");

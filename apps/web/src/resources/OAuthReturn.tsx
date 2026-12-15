@@ -15,10 +15,11 @@ const NAMES: Record<string, string> = {
   openrouter: "OpenRouter",
 };
 
-// Loaded only on /oauth/google, /oauth/openrouter and /oauth/account (the APX account: AccountReturn.tsx). What Google sent is read once: the code leaves the address bar right away, and
-// StrictMode's second mount reuses the same call instead of spending the code twice.
-const params = new URLSearchParams(window.location.search);
-if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+const TIENDANUBE = window.location.pathname === "/oauth/tiendanube";
+const UNEXPECTED = TIENDANUBE && Boolean(window.location.search || window.location.hash);
+// The bridge has already handled its OAuth response. For the other returns, read the code once, even in StrictMode.
+const params = new URLSearchParams(TIENDANUBE ? "" : window.location.search);
+if (window.location.search || UNEXPECTED) window.history.replaceState(null, "", window.location.pathname);
 const ACCOUNT = window.location.pathname === "/oauth/account";
 const DESKTOP_ACCOUNT = ACCOUNT && Boolean(params.get("state")?.startsWith("desktop."));
 let finishing: Promise<{ id: string; also?: string[] | undefined; account?: string | undefined }> | undefined;
@@ -49,8 +50,27 @@ const CLOSE_MS = 1500;
 
 /** Hands the code to the core and says how it went; the panel that started it notices by itself. */
 export function OAuthReturn() {
+  if (TIENDANUBE) return <TiendanubeReturn />;
   const running = ACCOUNT ? finish() : undefined;
   return running ? <AccountReturn running={running} desktop={DESKTOP_ACCOUNT} /> : <IntegrationReturn />;
+}
+
+function TiendanubeReturn() {
+  const t = useT();
+  return (
+    <main className="oauthreturn">
+      <div className="signin-return">
+        <ConnectSignal
+          from={<ApxMark />}
+          to={<IntegrationIcon id="tiendanube" name="Tiendanube" size={30} />}
+          state={UNEXPECTED ? "broken" : "connected"}
+        />
+        <h1>{t(UNEXPECTED ? "oauth.nothing" : "oauth.tiendanubeTitle")}</h1>
+        {!UNEXPECTED && <p>{t("oauth.tiendanubeBody")}</p>}
+        <Button onClick={() => window.location.replace("/")}>{t("oauth.open")}</Button>
+      </div>
+    </main>
+  );
 }
 
 /** The service at the far end of the link: its own mark, or Google's when one sign-in connected several of its parts. */

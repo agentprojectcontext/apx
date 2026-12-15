@@ -401,6 +401,8 @@ export const enResources = {
   "oauth.doneTitle": "{name} is connected",
   "oauth.doneTitleMany": "{names} are connected",
   "oauth.doneBody": "You can close this tab and go back to APX.",
+  "oauth.tiendanubeTitle": "You authorized access to Tiendanube",
+  "oauth.tiendanubeBody": "Go back to APX to see your connection status. You can close this tab.",
   "oauth.failTitle": "The sign-in did not finish",
   "oauth.nothing": "There is no sign-in to finish here.",
   "oauth.closeWindow": "Close window",

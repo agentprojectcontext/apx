@@ -411,6 +411,8 @@ export const esResources: Partial<Record<MessageKey, string>> = {
   "oauth.doneTitle": "{name} está conectado",
   "oauth.doneTitleMany": "{names} están conectados",
   "oauth.doneBody": "Podés cerrar esta pestaña y volver a APX.",
+  "oauth.tiendanubeTitle": "Autorizaste el acceso a Tiendanube",
+  "oauth.tiendanubeBody": "Volvé a APX para ver el estado de la conexión. Podés cerrar esta pestaña.",
   "oauth.failTitle": "No se pudo terminar de iniciar sesión",
   "oauth.nothing": "Acá no hay ningún inicio de sesión para terminar.",
   "oauth.closeWindow": "Cerrar ventana",

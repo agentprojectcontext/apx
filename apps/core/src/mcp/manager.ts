@@ -18,6 +18,7 @@ import { projectSecretName, type Secrets } from "../secrets.ts";
 import { cap, untrusted } from "../tools/result.ts";
 import { type Effect, invalidArguments, type ScopedThread, type Tool } from "../tools/types.ts";
 import { connectionKey, type McpTool, mcpApproval, mcpServerApproval, serverApprovalId } from "./approval.ts";
+import { bridgeArgs } from "./bridge.ts";
 import { ARGS_SECRET, type McpDef, mcpConfig } from "./config.ts";
 import type { Conn, Connected } from "./connection.ts";
 import { connectionErrors } from "./connection-errors.ts";
@@ -65,6 +66,7 @@ export function createMcp(deps: {
   log: Log;
   /** Where a stdio server with no folder of its own starts: what it saves under a relative path lands there. */
   workDir: string;
+  localPanel?: () => { host: string; port: number } | undefined;
   /** The files an agent of a thread may hand to a tool (file-args.ts); without it, references are refused. */
   files?: (thread: ScopedThread) => OpenFile;
 }) {
@@ -161,9 +163,13 @@ export function createMcp(deps: {
         // Windows starts it through cmd, which hides a missing program as a closed connection: say so first.
         const cmd = d.command ?? "";
         if (process.platform === "win32" && !/[\\/]/.test(cmd) && !onPath(cmd)) throw new Error(`spawn ${cmd} ENOENT`);
+        const args =
+          d.extension_id === "tiendanube"
+            ? bridgeArgs(d, deps.store.extensions.get(d.extension_id)?.provenance === "official", deps.localPanel?.())
+            : d.args;
         const stdio = new StdioClientTransport({
-          command: d.command ?? "",
-          args: d.args.map(fill),
+          command: cmd,
+          args: args.map(fill),
           // Only what the definition gives it, on top of an environment without credentials.
           env: { ...commandEnv(), ...env },
           cwd: d.cwd ?? ownDir(d.name),
