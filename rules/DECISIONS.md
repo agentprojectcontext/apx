@@ -7783,8 +7783,9 @@ The core verifies the retained original user message in a top-level, active, non
 direct delegation link: source run, source agent/thread, child parent run and active recipient agent/thread.
 Self-handoffs, quotes, channel/external harness/imported/task-assignment sources, missing links and indirect chains
 fail. Archived or nested sources are ineligible. The source and completed delegation must both still be their chat's
-latest inserted run (`runs.latestId`, including same-timestamp ties). Original owner words and source links are kept
-on the new task.
+latest inserted run (`runs.latestId`, including same-timestamp ties). A delegation cut short, resumed or continued
+is not a completed original direct delegation, even if marked `completed`. Original owner words and source links
+are kept on the new task.
 
 Validation, a durable per-source-run consumption receipt, task creation and its initial assignment commit in one
 transaction. The normal idempotency key returns the same result; a fresh key cannot reuse the original source, even

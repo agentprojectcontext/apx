@@ -51,6 +51,9 @@ export function ownerTaskHandoff(store: Store, proof: { source_run: string; dele
     throw badRequest("the original owner request and direct delegation could not be verified");
   if (
     delegation.state !== "completed" ||
+    (delegation.end_reason !== undefined && delegation.end_reason !== "normal") ||
+    delegation.input.continues ||
+    delegation.input.resume_of ||
     store.runs.latestId(delegation.thread_id) !== delegation.id ||
     store.runs.latestId(source.thread_id) !== source.id
   )

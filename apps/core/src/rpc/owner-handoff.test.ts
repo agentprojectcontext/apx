@@ -184,6 +184,9 @@ for (const reason of [
   "other source",
   "stale",
   "working",
+  "step limit",
+  "deadline",
+  "continued child",
 ] as const) {
   test(`owner task handoff rejects ${reason} before creating work`, async () => {
     const { store } = env.core;
@@ -198,6 +201,23 @@ for (const reason of [
     });
     if (reason === "other source") f.params.owner_handoff.source_run = fixture().run.id;
     if (reason === "working") store.runs.setState(f.delegation, "working");
+    if (reason === "step limit" || reason === "deadline")
+      store.runs.setState(f.delegation, "completed", undefined, {
+        reason: reason === "step limit" ? "step_limit" : "deadline",
+      });
+    if (reason === "continued child") {
+      assert.ok(f.delegation.input);
+      const continuation = store.runs.create({
+        thread_id: f.target.id,
+        agent_id: f.delegation.agent_id,
+        trigger: "a2a",
+        parent_run_id: f.run.id,
+        input: { ...f.delegation.input, continues: f.delegation.id },
+        deadline_at: "9999-01-01T00:00:00Z",
+      });
+      store.runs.setState(continuation, "completed");
+      f.params.owner_handoff.delegation_run = continuation.id;
+    }
     if (reason === "stale") {
       const newer = store.runs.create({
         thread_id: f.target.id,

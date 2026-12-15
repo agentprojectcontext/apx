@@ -31,7 +31,8 @@ protocolo del dueño, no como herramienta de un agente ni como un control nuevo 
 
 El core verifica tu mensaje original conservado y el vínculo exacto de delegación directa. El original debe ser
 un pedido vigente en un chat activo de APX sin padre: no un canal, harness externo, chat importado ni asignación de
-tarea. Tanto el pedido fuente como la delegación completada deben seguir siendo los últimos turnos de sus chats.
+tarea. Tanto el pedido fuente como la delegación original deben seguir siendo los últimos turnos de sus chats.
+La delegación tiene que haber terminado normalmente; no se admiten entregas parciales ni continuaciones.
 Las fuentes faltantes, chats de aplicaciones externas, traspasos al mismo agente, cadenas indirectas, fuentes
 archivadas y destinatarios distintos se rechazan sin crear trabajo.
 
