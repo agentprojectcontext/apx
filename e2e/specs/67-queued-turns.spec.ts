@@ -2,7 +2,7 @@
 // popover and the chat's processes both list it under the working turn, named after the helper, with the same count;
 // in the chat's agents it opens the helper's conversation.
 import type { Agent, Thread } from "../../packages/protocol/src/domain.ts";
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, open, rpc, test, world } from "./kit.ts";
 
 test("a queued delegation result shows, named, with its chat's working turn in the popover and the processes", async ({
   page,
@@ -53,32 +53,67 @@ test("a queued delegation result shows, named, with its chat's working turn in t
   await expect(side.locator(".turns__row")).toHaveCount(0);
 });
 
-test("a working agent stops from the running popover, only once the owner confirms", async ({ page }) => {
+test("a working agent stops from the running popover, only once the owner confirms", async ({ page }, info) => {
   await rpc("setup.finish");
   const { agents } = await rpc<{ agents: Agent[] }>("agents.list");
   const agent = agents.find((a) => a.kind === "secretary");
   if (!agent) throw new Error("Missing super-agent");
   const root = await rpc<Thread>("threads.create", { kind: "loose", agent_id: agent.id, title: "Long audit" });
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await open(page, `#thread=${root.id}`);
-  const composer = page.locator(`[data-chat-pane="${root.id}"] .chat`).getByRole("textbox").last();
-  await composer.fill("start a worker and keep going");
-  await composer.press("Enter");
+  const prompt = "write slowly while the owner reviews stop confirmation";
+  await world.streamGate(prompt, "hold");
+  const captured = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const delivered = Promise.withResolvers<void>();
+  let intercepted = false;
+  try {
+    const initialRead = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/rpc/threads.get") && response.request().postDataJSON()?.thread === root.id,
+    );
+    await open(page, `#thread=${root.id}`);
+    await (await initialRead).finished();
+    await page.route("**/rpc/threads.get", async (route) => {
+      if (intercepted || route.request().postDataJSON()?.thread !== root.id) return route.continue();
+      intercepted = true;
+      const snapshot = await route.fetch();
+      captured.resolve();
+      await release.promise;
+      await route.fulfill({ response: snapshot });
+      delivered.resolve();
+    });
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await captured.promise;
+    const composer = page.locator(`[data-chat-pane="${root.id}"] .chat`).getByRole("textbox").last();
+    await composer.fill(prompt);
+    await composer.press("Enter");
 
-  const working = async () => (await rpc<{ thread: Thread }>("threads.get", { thread: root.id })).thread.state;
-  await page.locator("button.running").click();
-  const line = page.locator(".running__line").filter({ hasText: "Long audit" });
-  await line.hover();
-  await line.getByRole("button", { name: "Detener" }).click();
-  const dialog = page.getByRole("dialog", { name: `¿Detener a ${agent.name}?` });
-  await expect(dialog).toContainText("Long audit");
-  await dialog.getByRole("button", { name: "Cancelar" }).click();
-  await expect(dialog).toBeHidden();
-  expect(await working()).toBe("working");
+    const working = async () => (await rpc<{ thread: Thread }>("threads.get", { thread: root.id })).thread.state;
+    await expect.poll(working).toBe("working");
+    await page.locator("button.running").click();
+    const line = page.locator(".running__line").filter({ hasText: "Long audit" });
+    await expect(line).toBeVisible();
+    release.resolve();
+    await delivered.promise;
+    await line.hover();
+    await page.screenshot({ path: info.outputPath("working-desktop.png") });
+    await line.getByRole("button", { name: "Detener" }).click();
+    const dialog = page.getByRole("dialog", { name: `¿Detener a ${agent.name}?` });
+    await expect(dialog).toContainText("Long audit");
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+    await expect(dialog).toBeHidden();
+    expect(await working()).toBe("working");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: info.outputPath("working-phone.png") });
+    await page.setViewportSize({ width: 1920, height: 1080 });
 
-  await page.locator("button.running").click();
-  await line.hover();
-  await line.getByRole("button", { name: "Detener" }).click();
-  await dialog.getByRole("button", { name: "Detener" }).click();
-  await expect.poll(working).not.toBe("working");
+    await page.locator("button.running").click();
+    await line.hover();
+    await line.getByRole("button", { name: "Detener" }).click();
+    await dialog.getByRole("button", { name: "Detener" }).click();
+    await expect.poll(working).not.toBe("working");
+  } finally {
+    release.resolve();
+    await world.streamGate(prompt, "clear");
+  }
 });
