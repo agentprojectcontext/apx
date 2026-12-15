@@ -22,6 +22,7 @@ export type InputRecord = PendingInput & {
   folders_write?: true;
   /** Answered only in the app (panel, desktop, paired phone), never on a channel (DECISIONS.md#d-144). */
   app_only?: true;
+  nonblocking?: true;
 };
 
 /**
@@ -59,6 +60,7 @@ const toInput = (r: Selectable<PendingInputsTable>): InputRecord => ({
   ...(r.options ? { options: JSON.parse(r.options) as string[] } : {}),
   ...(r.multi ? { multi: true } : {}),
   ...(r.app_only ? { app_only: true as const } : {}),
+  ...(r.nonblocking ? { nonblocking: true as const } : {}),
   state: r.state as InputState,
   ...opt("answer", r.answer),
   created_at: r.created_at,
@@ -86,6 +88,7 @@ export const publicInput = ({
   approval: _p,
   folders_write: _w,
   app_only: _o,
+  nonblocking: _n,
   artifact_draft: _draft,
   ...rest
 }: InputRecord): PendingInput => {
@@ -120,8 +123,10 @@ export function inputsRepo({ one, all, run }: Sql) {
       approval?: ApprovalTarget | undefined;
       folders?: { dirs: string[]; keep: boolean; write?: boolean } | undefined;
       app_only?: boolean | undefined;
+      nonblocking?: boolean | undefined;
     }): InputRecord {
       const id = newId("inp");
+      const created = Date.now();
       run(
         qb.insertInto("pending_inputs").values({
           id,
@@ -143,9 +148,10 @@ export function inputsRepo({ one, all, run }: Sql) {
           multi: i.multi && i.options?.length ? 1 : null,
           folders: i.folders ? JSON.stringify(i.folders) : null,
           app_only: i.app_only ? 1 : null,
+          nonblocking: i.nonblocking ? 1 : 0,
           state: "pending",
-          created_at: now(),
-          expires_at: new Date(Date.now() + i.waitMs).toISOString(),
+          created_at: new Date(created).toISOString(),
+          expires_at: new Date(created + i.waitMs).toISOString(),
         }),
       );
       return repo.get(id) as InputRecord;
@@ -163,6 +169,21 @@ export function inputsRepo({ one, all, run }: Sql) {
         .where("expires_at", ">", now());
       if (threadId) q = q.where("thread_id", "=", threadId);
       return all(q.orderBy("created_at")).map(toInput);
+    },
+    /** An answerable card may be optional and not hold the chat or its work. */
+    blocks(threadId: string): boolean {
+      return Boolean(
+        one(
+          qb
+            .selectFrom("pending_inputs")
+            .select("id")
+            .where("thread_id", "=", threadId)
+            .where("state", "=", "pending")
+            .where("expires_at", ">", now())
+            .where("nonblocking", "=", 0)
+            .limit(1),
+        ),
+      );
     },
     /** Moves a pending input to its final state; undefined when it was no longer pending (someone else won). */
     settle(

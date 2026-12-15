@@ -1108,7 +1108,7 @@ function endRun(
   run = store.runs.setState(run, "completed", undefined, end && { reason: end });
   store.threads.patch(thread.id, {
     // A question or confirmation the turn stopped waiting for is still the owner's to answer.
-    state: store.inputs.pending(thread.id).length ? "input-required" : "idle",
+    state: store.inputs.blocks(thread.id) ? "input-required" : "idle",
     ...(!quietMail || outcome.outOfSteps
       ? {
           preview: previewOf(

@@ -8,7 +8,7 @@ import { type Asked, type InputRecord, publicInput } from "../domain/inputs.ts";
 import type { Origin, RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import {
-  awaitTaskInput,
+  bindTaskInput,
   finishTaskInput,
   settleTaskInput,
   taskInputBoundary,
@@ -17,8 +17,9 @@ import {
 import { badRequest, Canceled, conflict, errorMessage, notFound, Shutdown, unauthorized } from "../errors.ts";
 import { addReadOnly } from "../tools/folders.ts";
 import type { Display } from "./display.ts";
-import type { AdmitFn } from "./engine.ts";
+import type { AdmitFn, RunTimers } from "./engine.ts";
 import { createInputDelivery } from "./input-delivery.ts";
+import { wallTimers } from "./quick-request.ts";
 
 export { folderBinding } from "./input-delivery.ts";
 
@@ -116,8 +117,9 @@ export function createInputs(deps: {
   inputBoundary?: (runId: string) => string | undefined;
   /** How long a turn waits for an answer (tests shorten it). */
   waits?: InputWaits;
+  timers?: RunTimers;
 }) {
-  const { store } = deps;
+  const { store, timers = wallTimers } = deps;
   const waits = deps.waits ?? { turn: INPUT_WAIT_MS, external: EXTERNAL_INPUT_WAIT_MS };
   const waiting = new Map<string, (r: InputRecord, held?: boolean) => void>();
 
@@ -165,7 +167,7 @@ export function createInputs(deps: {
   /** A chat that only waited on the owner goes back to idle once nothing is left to wait on. */
   function idleIfDone(threadId: string): void {
     const th = store.threads.get(threadId);
-    if (th?.state === "input-required" && !store.inputs.pending(th.id).length && !store.threads.busy([th.id]))
+    if (th?.state === "input-required" && !store.inputs.blocks(th.id) && !store.threads.busy([th.id]))
       store.threads.patch(th.id, { state: "idle" });
   }
 
@@ -239,6 +241,8 @@ export function createInputs(deps: {
       external: boolean;
       /** Stays open after the turn stops waiting, instead of counting as no answer. */
       stays: boolean;
+      /** An optional question stays answerable without blocking its task. */
+      nonblocking?: boolean | undefined;
       /** Only the app answers it, never a channel (DECISIONS.md#d-144). */
       appOnly?: boolean | undefined;
       signal: AbortSignal;
@@ -253,6 +257,7 @@ export function createInputs(deps: {
         throw reason;
       }
       const waitMs = o.external ? waits.external : waits.turn;
+      const stays = o.stays || o.nonblocking;
       const rec = store.tx(() => {
         const input = store.inputs.create({
           run_id: o.run.id,
@@ -276,10 +281,11 @@ export function createInputs(deps: {
             keep: !o.write && keepable(o.run.thread_id, o.folders),
             ...(o.write ? { write: true } : {}),
           },
-          waitMs: o.stays ? OPEN_INPUT_MS : waitMs,
+          waitMs: stays ? OPEN_INPUT_MS : waitMs,
+          nonblocking: o.nonblocking,
           app_only: o.appOnly,
         });
-        if (o.stays) awaitTaskInput(store, input);
+        if (stays) bindTaskInput(store, input);
         return input;
       });
       const show = (r: InputRecord) =>
@@ -288,14 +294,14 @@ export function createInputs(deps: {
       store.runs.setState(o.run, "input-required");
       store.threads.patch(o.run.thread_id, { state: "input-required" });
       const release = deps.hold(o.run.id);
-      let timer: ReturnType<typeof setTimeout> | undefined;
+      let cancelTimer: (() => void) | undefined;
       let stop: (() => void) | undefined;
       const expire = () => expireInput(rec.id) ?? (store.inputs.get(rec.id) as InputRecord);
       const current = () => store.inputs.get(rec.id) as InputRecord;
       try {
         const settled = await new Promise<Asked>((resolve) => {
           waiting.set(rec.id, (r, held) => resolve(held ? { ...r, state: "pending", held: true } : r));
-          timer = setTimeout(() => resolve(o.stays ? current() : expire()), waitMs);
+          cancelTimer = timers.after(waitMs, () => resolve(stays ? current() : expire()));
           // A shutdown keeps the input open (the answer wakes the agent after the restart); anything else closes it.
           stop = () => resolve(o.signal.reason instanceof Shutdown && !o.approval?.browser ? current() : expire());
           if (o.signal.aborted) stop();
@@ -304,7 +310,7 @@ export function createInputs(deps: {
         show(settled.held ? current() : settled);
         return settled;
       } finally {
-        clearTimeout(timer);
+        cancelTimer?.();
         if (stop) o.signal.removeEventListener("abort", stop);
         release();
         waiting.delete(rec.id);

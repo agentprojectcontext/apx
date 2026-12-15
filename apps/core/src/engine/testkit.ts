@@ -118,6 +118,7 @@ type StartCoreOptions = {
   followUpTimers?: RunTimers;
   suggestBurstMs?: number;
   inputWaits?: InputWaits;
+  inputTimers?: RunTimers;
   engineIdleMs?: number;
   turnIdleMs?: number;
   a2aCapMs?: number;
@@ -217,6 +218,7 @@ export async function startCore(opts: StartCoreOptions) {
       ...(opts.followUpTimers ? { followUpTimers: opts.followUpTimers } : {}),
       ...(opts.suggestBurstMs !== undefined ? { suggestBurstMs: opts.suggestBurstMs } : {}),
       ...(opts.inputWaits ? { inputWaits: opts.inputWaits } : {}),
+      ...(opts.inputTimers ? { inputTimers: opts.inputTimers } : {}),
       ...(opts.engineIdleMs ? { engineIdleMs: opts.engineIdleMs } : {}),
       ...(opts.turnIdleMs ? { turnIdleMs: opts.turnIdleMs } : {}),
       ...(opts.a2aCapMs ? { a2aCapMs: opts.a2aCapMs } : {}),

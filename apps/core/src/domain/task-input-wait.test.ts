@@ -4,7 +4,7 @@ import { createInputDelivery } from "../engine/input-delivery.ts";
 import { createInputs } from "../engine/inputs.ts";
 import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import {
-  awaitTaskInput,
+  bindTaskInput,
   commentTaskWait,
   manualTaskWait,
   settleTaskInput,
@@ -87,9 +87,9 @@ test("independent native waits settle by identity and repeated events cannot rel
     const first = f.input();
     const second = f.input();
     f.store.tx(() => {
-      awaitTaskInput(f.store, first);
-      awaitTaskInput(f.store, second);
-      awaitTaskInput(f.store, first);
+      bindTaskInput(f.store, first);
+      bindTaskInput(f.store, second);
+      bindTaskInput(f.store, first);
     });
     assert.equal(f.current().awaits_owner, true);
     assert.equal(f.store.threads.context(f.task.thread_id).task_input_wait?.inputs.length, 2);
@@ -122,7 +122,7 @@ test("a manual blocker predating a card survives, and an optional untracked answ
   try {
     f.store.tasks.change(f.task.id, { awaits_owner: true }, "owner");
     const first = f.input();
-    awaitTaskInput(f.store, first);
+    bindTaskInput(f.store, first);
     f.answer(first.id);
     f.answer(f.input().id);
     assert.equal(f.current().awaits_owner, true);
@@ -136,13 +136,13 @@ test("client-owned sessions and consultants cannot attach a task wait", async (t
   const f = await fixture(t);
   try {
     f.store.threads.mergeContext(f.thread.id, { client: "external-app" });
-    awaitTaskInput(f.store, f.input());
+    bindTaskInput(f.store, f.input());
     assert.equal(f.current().awaits_owner, false);
     f.store.threads.mergeContext(f.thread.id, {
       client: undefined,
       consult: { task: f.task.id, card: "consult-card" },
     });
-    awaitTaskInput(f.store, f.input());
+    bindTaskInput(f.store, f.input());
     assert.equal(f.current().awaits_owner, false);
     assert.equal(f.store.threads.context(f.task.thread_id).task_input_wait, undefined);
   } finally {
@@ -154,7 +154,7 @@ test("an answer from a previous assignee cannot release the new assignment's wai
   const f = await fixture(t);
   try {
     const first = f.input();
-    awaitTaskInput(f.store, first);
+    bindTaskInput(f.store, first);
     f.store.tasks.change(f.task.id, { assignee: null }, "owner");
     f.answer(first.id);
     assert.equal(f.current().awaits_owner, true);
@@ -169,7 +169,7 @@ test("a comment reply removes only comment attention, not a native card or manua
     assert.equal(commentTaskWait(f.store, f.current(), true), true);
     f.store.tasks.change(f.task.id, { awaits_owner: true }, "system");
     const first = f.input();
-    awaitTaskInput(f.store, first);
+    bindTaskInput(f.store, first);
     assert.equal(commentTaskWait(f.store, f.current(), false), true);
     f.store.inputs.settle(first.id, "answered", "Blue");
     f.answer(first.id);
@@ -186,7 +186,7 @@ test("a comment reply removes only comment attention, not a native card or manua
 test("reassignment to the same agent invalidates old cards and cannot grant or admit stale work", async (t) => {
   const f = await fixture(t);
   const first = f.input("confirm");
-  awaitTaskInput(f.store, first);
+  bindTaskInput(f.store, first);
   f.store.tasks.change(f.task.id, { assignee: "superagent" }, "owner");
   assert.equal(taskInputIsCurrent(f.store, first), false);
   assert.throws(() => f.core.engine.respond(first.id, { decision: "approve", scope: "always" }), {
@@ -209,11 +209,11 @@ test("reassignment to the same agent invalidates old cards and cannot grant or a
 test("closing and reopening a task starts a fresh wait cycle without reviving an old card", async (t) => {
   const f = await fixture(t);
   const first = f.input();
-  awaitTaskInput(f.store, first);
+  bindTaskInput(f.store, first);
   f.store.tasks.change(f.task.id, { state: "done", awaits_owner: false }, "owner");
   f.store.tasks.change(f.task.id, { state: "open", awaits_owner: false }, "owner");
   const second = f.input();
-  awaitTaskInput(f.store, second);
+  bindTaskInput(f.store, second);
   assert.equal(taskInputIsCurrent(f.store, first), false);
   assert.equal(taskInputIsCurrent(f.store, second), true);
   assert.throws(() => f.core.engine.respond(first.id, { text: "Red" }), /no longer available/);
@@ -229,7 +229,7 @@ test("closing and reopening a task starts a fresh wait cycle without reviving an
 test("deleting a task retires bound inputs in a surviving work chat and clears their attention", async (t) => {
   const f = await fixture(t);
   const input = f.input();
-  awaitTaskInput(f.store, input);
+  bindTaskInput(f.store, input);
   f.store.notifications.add({
     kind: "input",
     level: "warn",
@@ -251,7 +251,7 @@ test("deleting a task retires bound inputs in a surviving work chat and clears t
 test("a listener notification stays durable until consumption, so losing the listener cannot lose the owner's answer", async (t) => {
   const f = await fixture(t);
   const input = f.input();
-  awaitTaskInput(f.store, input);
+  bindTaskInput(f.store, input);
   f.answer(input.id);
   const record = f.store.inputs.get(input.id);
   assert.ok(record);
@@ -284,7 +284,7 @@ test("failed wake admission rolls back both the answer and the task transition, 
   const f = await fixture(t);
   try {
     const first = f.input();
-    awaitTaskInput(f.store, first);
+    bindTaskInput(f.store, first);
     const failed = createInputs({
       store: f.store,
       home: f.home,
