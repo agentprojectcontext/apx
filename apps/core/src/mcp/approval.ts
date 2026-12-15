@@ -13,6 +13,25 @@ export type McpTool = {
 export const serverApprovalId = (d: Pick<McpDef, "scope" | "project_id" | "name">) =>
   JSON.stringify([d.scope, d.project_id ?? "", d.name]);
 
+type Seen = Pick<McpDef, "scope" | "project_id" | "name" | "values_of" | "credential_key">;
+
+/** One connection as the core runs it: scope, project, whose values it uses, their identity when a project's, name. */
+export const connectionKey = (d: Seen) =>
+  `${d.scope}:${d.project_id ?? ""}:${d.values_of ?? ""}${d.credential_key ? `:${d.credential_key}` : ""}:${d.name}`;
+
+/** The connection a `connectionKey` names; a server's name may hold colons, a credential identity is a sha256. */
+export function connectionOf(key: string): Seen {
+  const [scope, project = "", valuesOf = "", ...rest] = key.split(":");
+  const credential = rest.length > 1 && /^[0-9a-f]{64}$/.test(rest[0] ?? "") ? rest.shift() : undefined;
+  return {
+    scope: scope === "project" ? "project" : "global",
+    project_id: project || undefined,
+    values_of: valuesOf || undefined,
+    ...(credential ? { credential_key: credential } : {}),
+    name: rest.join(":"),
+  };
+}
+
 /** The tool name a server-wide grant ("allow all") is stored under. */
 const ALL_TOOLS = "*";
 

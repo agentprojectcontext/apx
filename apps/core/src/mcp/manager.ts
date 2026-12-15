@@ -17,7 +17,7 @@ import { onPath } from "../programs.ts";
 import { projectSecretName, type Secrets } from "../secrets.ts";
 import { cap, untrusted } from "../tools/result.ts";
 import { type Effect, invalidArguments, type ScopedThread, type Tool } from "../tools/types.ts";
-import { type McpTool, mcpApproval, mcpServerApproval, serverApprovalId } from "./approval.ts";
+import { connectionKey, type McpTool, mcpApproval, mcpServerApproval, serverApprovalId } from "./approval.ts";
 import { ARGS_SECRET, type McpDef, mcpConfig } from "./config.ts";
 import type { Conn, Connected } from "./connection.ts";
 import { connectionErrors } from "./connection-errors.ts";
@@ -75,8 +75,7 @@ export function createMcp(deps: {
   const tests = new Map<string, Set<{ abort: () => void; done: Promise<void> }>>();
   const processes = createProcessExits();
   const stderr = createStderrLogs();
-  const keyOf = (d: McpDef) =>
-    `${d.scope}:${d.project_id ?? ""}:${d.values_of ?? ""}${d.credential_key ? `:${d.credential_key}` : ""}:${d.name}`;
+  const keyOf = connectionKey;
 
   /** A project's own values first, then its parent's for a subproject (domain/projects.ts lineage). */
   const valuesIn = (projectId: string | undefined) => lineage(deps.store.projects, projectId);

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { connectionKey, connectionOf, mcpServerApproval } from "../mcp/approval.ts";
 import { settingsCore } from "./settings.test-support.ts";
 
 let h: Awaited<ReturnType<typeof settingsCore>>;
@@ -82,4 +83,26 @@ test("the card shows what the server runs whole, and says which saved variables 
     (await h.ask({ method: "mcp.set", params: remote }, "deny")).detail,
     /Saved variables it gets: ACME_TOKEN \(as header Authorization\), sent to the server at https:\/\/mcp\.acme\.example\/mcp\./,
   );
+});
+
+test("a server running with a project's own credentials lists the permission the core checks, under its own name", async () => {
+  const credential_key = "ab".repeat(32);
+  const connection = { scope: "global" as const, name: "acme:deploys", values_of: "northwind", credential_key };
+  assert.deepEqual(connectionOf(connectionKey(connection)), { ...connection, project_id: undefined });
+  const store = h.env.core.store;
+  const tools = [{ name: "application-one", key: "k-one" }];
+  store.settings.write("mcp_tools_seen", {
+    ...store.settings.read("mcp_tools_seen"),
+    [connectionKey(connection)]: { hash: "h1", tools },
+    // The same server with the shared credentials is another connection: its grant is not this one's.
+    [connectionKey({ scope: "global", name: "acme:deploys" })]: { hash: "h1", tools },
+  });
+  store.approvals.grant(mcpServerApproval({ ...connection, hash: "h1" }), "always", "");
+  const { answer } = await h.ask({ method: "mcp.list" });
+  assert.match(
+    answer,
+    /- acme:deploys \(scope global \(with project northwind's values\)\): every tool allowed, new ones too — application-one/,
+  );
+  assert.match(answer, /- acme:deploys \(scope global\): every tool asks first — application-one/);
+  assert.doesNotMatch(answer, new RegExp(credential_key));
 });

@@ -1,7 +1,7 @@
 // apx_settings' MCP servers: which ones the owner has, what each tool may do, and changing that at the owner's word.
 // A new server allows every tool; the owner, or the super-agent for them, makes the ones they want ask first
 // (DECISIONS.md#d-279, over D-268's "already added").
-import { mcpServerApproval } from "../mcp/approval.ts";
+import { connectionOf, mcpServerApproval } from "../mcp/approval.ts";
 import type { Setting, SettingsDeps } from "./settings-kit.ts";
 import { str } from "./settings-kit.ts";
 import { ownServers, shownValue } from "./settings-work.ts";
@@ -10,15 +10,10 @@ type Seen = { hash: string; tools: Array<{ name: string; key: string }> };
 
 /** One server as it listed its tools last (`mcp_tools_seen`): the params that reach it, and what each tool may do. */
 function permissionLine(key: string, seen: Seen, { store }: SettingsDeps): string {
-  const [scope = "global", project = "", valuesOf = "", ...rest] = key.split(":");
-  const name = rest.join(":");
-  const server = mcpServerApproval({
-    scope: scope === "project" ? "project" : "global",
-    project_id: project || undefined,
-    values_of: valuesOf || undefined,
-    name,
-    hash: seen.hash,
-  });
+  // The same connection the core asks about when the tool runs: a project's own credentials are part of it.
+  const connection = connectionOf(key);
+  const { scope, name, project_id: project = "", values_of: valuesOf = "" } = connection;
+  const server = mcpServerApproval({ ...connection, hash: seen.hash });
   const all = store.approvals.allows(server);
   // Allowed as a new server, not by the owner: while outside content is in a turn its tools still ask.
   const byDefault = all && !store.approvals.allows(server, undefined, undefined, undefined, true);
