@@ -126,6 +126,30 @@ test("bad and rate-limited codes show different failures, preserve no credential
   await hook.unmount();
 });
 
+test("errors belong to the attempted method, including incoming links and manual retry", async () => {
+  jest
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (input) =>
+      String(input).endsWith("/health")
+        ? reply({})
+        : reply({ ok: false, error: { code: "unauthorized", message: "Code expired" } }, false),
+    );
+  const paired = jest.fn();
+  const hook = await renderHook(({ link }: { link: string | undefined }) => usePairing(link, paired), {
+    initialProps: { link: undefined as string | undefined },
+  });
+  await act(() => hook.result.current.pair([core], "123456", "qr"));
+  expect(hook.result.current.error).toBe(t("badCode"));
+  expect(hook.result.current.errorMethod).toBe("qr");
+  await hook.rerender({ link: `apx://pair?c=ABCD2345&u=${encodeURIComponent(core)}` });
+  expect(hook.result.current.error).toBe(t("badCode"));
+  expect(hook.result.current.errorMethod).toBe("link");
+  await act(() => hook.result.current.pair([core], "123456"));
+  expect(hook.result.current.errorMethod).toBe("manual");
+  expect(paired).not.toHaveBeenCalled();
+  await hook.unmount();
+});
+
 test("secure storage failure keeps the app unpaired and reports the error", async () => {
   jest.spyOn(SecureStore, "setItemAsync").mockRejectedValue(new Error("Keystore locked"));
   jest

@@ -18,14 +18,14 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Creds } from "./creds";
 import { GooglePair, googleLinkConfig } from "./GooglePair";
-import { usePairing } from "./hooks/usePairing";
+import { type PairingMethod, usePairing } from "./hooks/usePairing";
 import { t } from "./i18n";
 import { parsePairingLink } from "./pairing";
 import { GoogleMark } from "./ui/GoogleMark";
 import { Icon } from "./ui/Icon";
 import { makeStyles, themes, useTheme } from "./ui/theme";
 
-type Method = "google" | "qr" | "manual" | "link" | null;
+type Method = PairingMethod | "google" | null;
 
 /** Choose a pairing method before opening its camera or form. */
 export function PairScreen({ link, onPaired }: { link: string | undefined; onPaired: (creds: Creds) => void }) {
@@ -38,7 +38,8 @@ export function PairScreen({ link, onPaired }: { link: string | undefined; onPai
   const google = googleLinkConfig();
   const [locked, lock] = useState(false);
   const incoming = locked ? undefined : link;
-  const { busy: pairBusy, error, pair } = usePairing(incoming, onPaired);
+  const { busy: pairBusy, error: pairError, errorMethod, pair } = usePairing(incoming, onPaired);
+  const error = method === errorMethod ? pairError : "";
   const busy = locked || pairBusy;
   const insets = useSafeAreaInsets();
   const back = () => {
@@ -115,7 +116,7 @@ export function PairScreen({ link, onPaired }: { link: string | undefined; onPai
               const value = parsePairingLink(data);
               if (!value || busy) return;
               setScanning(false);
-              void pair(value.urls, value.code);
+              void pair(value.urls, value.code, "qr");
             }}
           />
         ) : null}
@@ -127,6 +128,7 @@ export function PairScreen({ link, onPaired }: { link: string | undefined; onPai
             setCode={setCode}
             busy={busy}
             canSubmit={canSubmit}
+            error={error}
             submit={submit}
           />
         ) : null}
@@ -140,14 +142,14 @@ export function PairScreen({ link, onPaired }: { link: string | undefined; onPai
             accessibilityRole="button"
             onPress={() => {
               const value = link ? parsePairingLink(link) : undefined;
-              if (value) void pair(value.urls, value.code);
+              if (value) void pair(value.urls, value.code, "link");
             }}
             style={s.secondary}
           >
             <Text style={s.secondaryText}>{t("retry")}</Text>
           </Pressable>
         ) : null}
-        {method && method !== "google" && error ? (
+        {method && method !== "google" && method !== "manual" && error ? (
           <Text accessibilityRole="alert" style={s.error}>
             {error}
           </Text>
@@ -276,6 +278,7 @@ function ManualPairForm({
   setCode,
   busy,
   canSubmit,
+  error,
   submit,
 }: {
   url: string;
@@ -284,6 +287,7 @@ function ManualPairForm({
   setCode(value: string): void;
   busy: boolean;
   canSubmit: boolean;
+  error: string;
   submit(): void;
 }) {
   const theme = useTheme();
@@ -325,6 +329,11 @@ function ManualPairForm({
           onSubmitEditing={submit}
         />
       </View>
+      {error ? (
+        <Text accessibilityRole="alert" style={s.error}>
+          {error}
+        </Text>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         disabled={!canSubmit}

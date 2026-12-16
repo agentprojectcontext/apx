@@ -6,15 +6,19 @@ import { t } from "../i18n";
 import { firstReachable, parsePairingLink } from "../pairing";
 import { ApxClient, ApxError } from "../protocol";
 
+export type PairingMethod = "manual" | "qr" | "link";
+
 export function usePairing(link: string | undefined, onPaired: (creds: Creds) => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [errorMethod, setErrorMethod] = useState<PairingMethod>();
   const inFlight = useRef(false);
   const consumedLink = useRef<string | undefined>(undefined);
   const pair = useCallback(
-    async (urls: string[], code: string) => {
+    async (urls: string[], code: string, method: PairingMethod = "manual") => {
       if (inFlight.current) return;
       inFlight.current = true;
+      setErrorMethod(method);
       setBusy(true);
       setError("");
       try {
@@ -47,7 +51,7 @@ export function usePairing(link: string | undefined, onPaired: (creds: Creds) =>
     if (!link || consumedLink.current === link) return;
     consumedLink.current = link;
     const parsed = parsePairingLink(link);
-    if (parsed) void pair(parsed.urls, parsed.code);
+    if (parsed) void pair(parsed.urls, parsed.code, "link");
   }, [link, pair]);
-  return { busy, error, pair };
+  return { busy, error, errorMethod, pair };
 }

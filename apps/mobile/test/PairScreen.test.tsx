@@ -93,17 +93,19 @@ test("denied camera permission opens system settings only after selecting scan",
   await ui.unmount();
 });
 
-function pairingServer() {
+function pairingServer(error?: string) {
   const creds = { url: "https://core.example.com", token: "phone-test-key", device: "dev_phone" };
   jest.spyOn(SecureStore, "setItemAsync").mockResolvedValue(undefined);
   const fetch = jest.spyOn(globalThis, "fetch").mockImplementation(
     async (input) =>
       ({
-        ok: true,
+        ok: !error || String(input).endsWith("/health"),
         json: async () =>
           String(input).endsWith("/health")
             ? {}
-            : { ok: true, result: { token: creds.token, device: { id: creds.device } } },
+            : error
+              ? { ok: false, error: { code: "unauthorized", message: error } }
+              : { ok: true, result: { token: creds.token, device: { id: creds.device } } },
       }) as Response,
   );
   return { creds, fetch };
@@ -163,6 +165,76 @@ test("keyboard submit refuses an incomplete form and a pasted full link needs no
   expect(ui.getByLabelText(t("pairingCode"))).toHaveDisplayValue("");
   await fireEvent(ui.getByLabelText(t("pairingCode")), "submitEditing");
   expect(paired).toHaveBeenCalledWith(creds);
+  await ui.unmount();
+});
+
+async function failedManual() {
+  const { creds } = pairingServer("Code expired");
+  const ui = await screen();
+  await fireEvent.press(ui.getByRole("button", { name: t("pairManual") }));
+  await fireEvent.changeText(ui.getByLabelText(t("serverAddress")), creds.url);
+  await fireEvent.changeText(ui.getByLabelText(t("pairingCode")), "ABCD2345");
+  await fireEvent.press(ui.getByRole("button", { name: t("pair") }));
+  expect(ui.getByRole("alert")).toHaveTextContent(t("badCode"));
+  return { ui, creds };
+}
+
+test("a manual failure stays with its form and never appears in the denied-camera method", async () => {
+  jest
+    .mocked(Camera.useCameraPermissions)
+    .mockReturnValue([
+      { ...permission, canAskAgain: false } as Camera.PermissionResponse,
+      requestCamera as ReturnType<typeof Camera.useCameraPermissions>[1],
+      jest.fn(),
+    ]);
+  const { ui, creds } = await failedManual();
+  await fireEvent.press(ui.getByRole("button", { name: t("back") }));
+  expect(ui.queryByRole("alert")).toBeNull();
+  await fireEvent.press(ui.getByRole("button", { name: t("scan") }));
+  expect(ui.getByText(t("pairCameraSettings"))).toBeVisible();
+  expect(ui.queryByRole("alert")).toBeNull();
+  await fireEvent.press(ui.getByRole("button", { name: t("back") }));
+  await fireEvent.press(ui.getByRole("button", { name: t("pairManual") }));
+  expect(ui.getByLabelText(t("serverAddress"))).toHaveDisplayValue(creds.url);
+  expect(ui.getByLabelText(t("pairingCode"))).toHaveDisplayValue("ABCD2345");
+  expect(ui.getByRole("alert")).toHaveTextContent(t("badCode"));
+  expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+  await ui.unmount();
+});
+
+test("the code error follows its field, before the submit action and final help", async () => {
+  const { ui } = await failedManual();
+  const layout = JSON.stringify(ui.toJSON());
+  const code = layout.indexOf(JSON.stringify(t("pairingCode")));
+  const error = layout.indexOf(JSON.stringify(t("badCode")));
+  const action = layout.indexOf(JSON.stringify(t("pair")));
+  const help = layout.indexOf(JSON.stringify(t("pairHelp")));
+  expect(code).toBeGreaterThanOrEqual(0);
+  expect(error).toBeGreaterThan(code);
+  expect(action).toBeGreaterThan(error);
+  expect(help).toBeGreaterThan(action);
+  await ui.unmount();
+});
+
+test("a QR failure does not become a manual-form error", async () => {
+  jest
+    .mocked(Camera.useCameraPermissions)
+    .mockReturnValue([
+      { ...permission, granted: true } as Camera.PermissionResponse,
+      requestCamera as ReturnType<typeof Camera.useCameraPermissions>[1],
+      jest.fn(),
+    ]);
+  const { creds } = pairingServer("Code expired");
+  const ui = await screen();
+  await fireEvent.press(ui.getByRole("button", { name: t("scan") }));
+  await fireEvent(ui.getByTestId("camera"), "barcodeScanned", {
+    data: `apx://pair?c=ABCD2345&u=${encodeURIComponent(creds.url)}`,
+  });
+  expect(ui.getByRole("alert")).toHaveTextContent(t("badCode"));
+  await fireEvent.press(ui.getByRole("button", { name: t("back") }));
+  await fireEvent.press(ui.getByRole("button", { name: t("pairManual") }));
+  expect(ui.queryByRole("alert")).toBeNull();
+  expect(ui.getByLabelText(t("serverAddress"))).toHaveDisplayValue("");
   await ui.unmount();
 });
 
