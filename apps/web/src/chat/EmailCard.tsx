@@ -58,8 +58,10 @@ export function EmailCard({ mail, messageId }: { mail: EmailBlock; messageId: st
   const key = draftKey(messageId, mail);
   const [routes, setRoutes] = useState<MailRoute[]>();
   const [chosen, setChosen] = useState<string>();
+  const [discarding, setDiscarding] = useState(false);
   const [sent, setSent] = useState<SentDraft>();
   const [sending, setSending] = useState<Sending>();
+  const [askDiscard, setAskDiscard] = useState(false);
   const [confirmRoute, setConfirmRoute] = useState<MailRoute>();
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -111,6 +113,17 @@ export function EmailCard({ mail, messageId }: { mail: EmailBlock; messageId: st
     return () => clearTimeout(id);
   }, [sending]);
 
+  const discard = async () => {
+    if (!client) return;
+    setDiscarding(true);
+    try {
+      setSent(await client.call("mail.discard", { key }));
+    } catch {
+      notify(t("mail.discardFailed"));
+    } finally {
+      setDiscarding(false);
+    }
+  };
   const appLabel: Record<MailApp, string> = {
     mailto: t("mail.app"),
     gmail: t("mail.gmailWeb"),
@@ -170,7 +183,7 @@ export function EmailCard({ mail, messageId }: { mail: EmailBlock; messageId: st
         <div className="mailcard__title">{mail.subject || t("mail.noSubject")}</div>
         <div className="mailcard__tools">
           <CopyButton text={() => emailText(mail)} />
-          {draft && (
+          {draft && !sent && !sending && !discarding && (
             <Menu
               align="end"
               items={opens}
@@ -200,8 +213,16 @@ export function EmailCard({ mail, messageId }: { mail: EmailBlock; messageId: st
         <div className="mailcard__foot">
           {sent ? (
             <span className="mailcard__sent">
-              <Icons.Check size={14} /> {t("mail.sent", { from: sent.via })}
+              {sent.discarded ? (
+                t("mail.discarded")
+              ) : (
+                <>
+                  <Icons.Check size={14} /> {t("mail.sent", { from: sent.via })}
+                </>
+              )}
             </span>
+          ) : discarding ? (
+            <span>…</span>
           ) : sending ? (
             <>
               <span className="mailcard__status">
@@ -250,6 +271,39 @@ export function EmailCard({ mail, messageId }: { mail: EmailBlock; messageId: st
                 {t("mail.openApp")}
               </Button>
             )
+          )}
+          {!sent && !sending && routes && (
+            <div className="mailcard__discard">
+              <Button variant="secondary" size="sm" disabled={discarding} onClick={() => setAskDiscard(true)}>
+                {t("mail.discard")}
+              </Button>
+            </div>
+          )}
+          {askDiscard && (
+            <Dialog
+              open
+              title={t("mail.discard")}
+              description={t("mail.confirmDiscard")}
+              onOpenChange={(o) => !o && setAskDiscard(false)}
+              footer={
+                <>
+                  <Button variant="secondary" onClick={() => setAskDiscard(false)}>
+                    {t("common.cancel")}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    onClick={() => {
+                      setAskDiscard(false);
+                      void discard();
+                    }}
+                  >
+                    {t("mail.discard")}
+                  </Button>
+                </>
+              }
+            >
+              {mail.subject}
+            </Dialog>
           )}
         </div>
       )}

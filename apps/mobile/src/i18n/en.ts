@@ -839,6 +839,11 @@ export const en = {
   inlineSteps: "{done} of {total} done",
   mailNoSubject: "No subject",
   mailConfirmSend: "Send this email from {from} to {to}?",
+  mailDiscard: "Discard",
+  mailDiscarded: "Discarded",
+  mailConfirmDiscard:
+    "Discard this card? The text stays visible, but sending from here is permanently disabled. Your mailbox is unchanged.",
+  mailDiscardFailed: "Could not discard this card.",
   mailSend: "Send",
   mailSendWith: "Send with",
   mailSendingIn: "Sending in {n} s",

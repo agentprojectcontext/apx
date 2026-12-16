@@ -29,6 +29,7 @@ function fakeClient(routes: Array<{ kind: string; id: string; label: string; add
   const sent: unknown[] = [];
   const call = jest.fn(async (method: string, params: Record<string, unknown>) => {
     if (method === "mail.routes") return { routes, sent: [] };
+    if (method === "mail.discard") return { key: params.key, via: "", discarded: true, at: "2026-12-16" };
     if (method === "mail.send") {
       sent.push(params);
       return { key: params.key, at: "2026-10-21T15:00:05.000Z", via: "user@example.com" };
@@ -91,6 +92,23 @@ test("an agent's email draft is a card the owner sends from their Gmail, with se
     }),
   ]);
   expect(await ui.findByText(t("mailSent", { from: "user@example.com" }))).toBeTruthy();
+});
+
+test("discard keeps the card and only disables it after confirmation", async () => {
+  const choose = dialogs();
+  const { client, sent } = fakeClient([{ kind: "gmail", id: "gmail", label: "Gmail" }]);
+  const ui = await render(
+    <ChatMessage message={message(agent, DRAFT)} agents={[]} client={client} respond={async () => {}} />,
+  );
+  await fireEvent.press(await ui.findByText(t("mailDiscard")));
+  await choose(0);
+  expect(ui.getByText(t("mailSend"))).toBeTruthy();
+  await fireEvent.press(ui.getByText(t("mailDiscard")));
+  await choose(1);
+  expect(await ui.findByText(t("mailDiscarded"))).toBeTruthy();
+  expect(ui.queryByText(t("mailSend"))).toBeNull();
+  expect(ui.getByText(/Hello team/)).toBeTruthy();
+  expect(sent).toEqual([]);
 });
 
 test("with nothing connected the draft only opens in a mail app; a mail on the email channel shows as a card", async () => {

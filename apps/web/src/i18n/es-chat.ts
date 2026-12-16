@@ -191,6 +191,11 @@ export const esChat: Partial<Record<MessageKey, string>> = {
   "mail.imagesOff": "Las imágenes están ocultas: si las mostrás, quien lo mandó puede saber que lo abriste.",
   "mail.showImages": "Mostrar imágenes",
   "mail.confirmSend": "¿Enviar este correo desde {from} a {to}?",
+  "mail.discard": "Descartar",
+  "mail.discarded": "Descartado",
+  "mail.confirmDiscard":
+    "¿Descartar esta tarjeta? El texto seguirá visible, pero no podrás enviarlo desde acá. Tu correo no se modifica.",
+  "mail.discardFailed": "No se pudo descartar la tarjeta.",
   "mail.send": "Enviar",
   "mail.sendWith": "Enviar con",
   "mail.sendingIn": "Se envía en {n} s",

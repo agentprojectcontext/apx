@@ -67,6 +67,9 @@
   border-top: 1px solid var(--apx-border);
   background: var(--apx-fill);
 }
+.mailcard__discard {
+  margin-inline-start: auto;
+}
 .mailcard__split {
   display: inline-flex;
   /* Centered, so the margin prose gives a button inside a message can't shift one half. */

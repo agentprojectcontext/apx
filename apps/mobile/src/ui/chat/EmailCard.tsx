@@ -41,6 +41,7 @@ export function EmailCard({ mail }: { mail: EmailBlock }) {
   const key = draftKey(ctx?.messageId ?? "", mail);
   const [routes, setRoutes] = useState<MailRoute[]>();
   const [chosen, setChosen] = useState<string>();
+  const [discarding, setDiscarding] = useState(false);
   const [sent, setSent] = useState<SentDraft>();
   const [sending, setSending] = useState<{ route: MailRoute; left: number }>();
   const [sheet, setSheet] = useState<"open" | "route">();
@@ -96,6 +97,17 @@ export function EmailCard({ mail }: { mail: EmailBlock }) {
     return () => clearTimeout(id);
   }, [sending]);
 
+  const discard = async () => {
+    if (!client) return;
+    setDiscarding(true);
+    try {
+      setSent(await client.call("mail.discard", { key }));
+    } catch {
+      setFailed(t("mailDiscardFailed"));
+    } finally {
+      setDiscarding(false);
+    }
+  };
   const appLabel: Record<MailApp, string> = {
     mailto: t("mailApp"),
     gmail: t("mailGmailWeb"),
@@ -146,7 +158,11 @@ export function EmailCard({ mail }: { mail: EmailBlock }) {
       ) : null}
       {draft ? (
         <View style={s.foot}>
-          {sent ? (
+          {sent?.discarded ? (
+            <Text style={s.statusText}>{t("mailDiscarded")}</Text>
+          ) : discarding ? (
+            <Text>…</Text>
+          ) : sent ? (
             <View style={s.status}>
               <Icon name="Check" size={14} color={theme.fgMuted} />
               <Text style={s.statusText}>{t("mailSent", { from: sent.via })}</Text>
@@ -196,6 +212,21 @@ export function EmailCard({ mail }: { mail: EmailBlock }) {
                   label={t("mailOpen")}
                   onPress={() => setSheet("open")}
                 />
+                {client && routes ? (
+                  <View style={{ marginStart: "auto" }}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      label={t("mailDiscard")}
+                      onPress={() =>
+                        Alert.alert(t("mailDiscard"), t("mailConfirmDiscard"), [
+                          { text: t("cancel"), style: "cancel" },
+                          { text: t("mailDiscard"), style: "destructive", onPress: () => void discard() },
+                        ])
+                      }
+                    />
+                  </View>
+                ) : null}
               </View>
               {route ? (
                 <Pressable
@@ -307,7 +338,7 @@ const useStyles = makeStyles((theme) => ({
     borderTopColor: theme.border,
     backgroundColor: theme.fill,
   },
-  row: { flexDirection: "row", alignItems: "center", gap: 8 },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   via: { flexDirection: "row", alignItems: "center", gap: 6 },
   status: { flexDirection: "row", alignItems: "center", gap: 6 },
   statusText: { color: theme.fgMuted, fontSize: 13 },
