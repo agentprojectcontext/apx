@@ -503,7 +503,11 @@ export function createEngine(deps: {
       const takeSteered = () => {
         const taken = steered.get(run.id) ?? [];
         steered.set(run.id, []);
-        for (const s of taken) if (s.message_id) store.messages.setWaiting(s.message_id, undefined);
+        for (const s of taken) {
+          if (!s.message_id) continue;
+          store.messages.setWaiting(s.message_id, undefined);
+          if (!s.apx) store.runs.tookOwnerMessage(run.id, s.message_id);
+        }
         return taken
           .filter((s) => !s.apx || jobDeliveryMayStart(store, s.apx))
           .map((s) => (s.apx ? s.text : `${OWNER_ADDS}\n${s.text}`));

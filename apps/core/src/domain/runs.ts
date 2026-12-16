@@ -302,6 +302,8 @@ export type RunInput = {
   continues?: string;
   /** A result turn that gave no answer, tried once more (that run's id); never retried again. */
   retry_of?: string;
+  /** The owner's messages this turn took while it worked (steered in), so it answers them too. */
+  owner_messages?: string[];
 };
 export type RunRecord = Run & { input?: RunInput; message_id?: string };
 
@@ -492,6 +494,18 @@ export function runsRepo({ one, all, run }: Sql, bus: Bus) {
           .limit(1),
       );
       return r ? toRun(r) : undefined;
+    },
+    /** The turn took this message of the owner's while it worked: their words reached it (DECISIONS.md#d-317). */
+    tookOwnerMessage(id: string, messageId: string): void {
+      const cur = repo.get(id);
+      if (!cur?.input || cur.input.owner_messages?.includes(messageId)) return;
+      const input: RunInput = { ...cur.input, owner_messages: [...(cur.input.owner_messages ?? []), messageId] };
+      run(
+        qb
+          .updateTable("runs")
+          .set({ input: JSON.stringify(input) })
+          .where("id", "=", id),
+      );
     },
     /** The text an owner's turn that has not started will read (they edited their waiting message). */
     setText(id: string, text: string): RunRecord | undefined {

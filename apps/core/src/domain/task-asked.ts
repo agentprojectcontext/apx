@@ -2,7 +2,7 @@
 // what they said as written, so whoever works it reads the request itself, not only that agent's brief.
 // See DECISIONS.md#d-187.
 import type { TaskAsked } from "@apx/protocol";
-import { type Origin, ownerAsked, ownerOrigin } from "./runs.ts";
+import { type Origin, outsideAgent, ownerAsked, ownerOrigin, type RunRecord } from "./runs.ts";
 import type { Store } from "./store.ts";
 
 /** Resolves legacy source ids only when the retained owner's message still establishes their origin. */
@@ -49,23 +49,70 @@ export function ownerWordsOf(store: Store, runId: string): TaskAsked[] {
 }
 
 /**
- * The owner's own word started this turn: their message, or their answer to something a turn they asked raised. Work
- * APX starts on a task they gave or accepted is not: its input is the task, not their words (their comment on it is).
+ * The owner's own word started this turn: their message, or their answer to something a turn they asked raised, or
+ * their message it took while it worked. Work APX starts on a task they gave or accepted is not: its input is the task,
+ * not their words (their comment on it is).
  */
 export function ownerSaid(store: Store, runId: string): boolean {
   const askedIn = (id: string) => store.runs.get(store.inputs.get(id)?.run_id ?? "")?.input?.origin;
   const assigned = (o: Origin | undefined, depth = 0): boolean =>
     (o?.kind === "user" && Boolean(o.task_assignment) && !o.message_id) ||
     (o?.kind === "input_answer" && depth < 10 && assigned(askedIn(o.input_id), depth + 1));
-  const origin = store.runs.get(runId)?.input?.origin;
-  return ownerAsked(origin, askedIn) && !assigned(origin);
+  const run = store.runs.get(runId);
+  const origin = run?.input?.origin;
+  if (ownerAsked(origin, askedIn) && !assigned(origin)) return true;
+  return (run?.input?.owner_messages ?? []).some((id) => store.messages.get(id)?.author.kind === "user");
+}
+
+/** How many turns up a relay of the owner's order is followed: delegations, their results, background commands. */
+const RELAY_DEPTH = 8;
+
+/**
+ * The turns this one carries on for: the one that delegated to it, the one whose delegation it hears back, or the one
+ * that started the command whose end it hears. A task given to an agent is not followed: working it is not an order.
+ */
+function relayedFrom(store: Store, run: RunRecord): string[] {
+  const o = run.input?.origin;
+  const parent = (id: string) => store.runs.get(id)?.parent_run_id ?? [];
+  switch (o?.kind) {
+    case "agent":
+      return outsideAgent(o.id) || o.task_assignment ? [] : [o.run_id];
+    case "delegation_result":
+      return [parent(o.run_id)].flat();
+    case "delegation_results":
+      return [...new Set(o.results.flatMap((r) => parent(r.run_id)))];
+    case "job":
+      return [store.jobs.get(o.job_id)?.run_id ?? []].flat();
+    default:
+      return [];
+  }
 }
 
 /**
- * A task this turn creates is the owner's: they asked in it, or it runs a routine they set up or a Flow they built.
- * Any other task an agent creates is a proposal the owner accepts first (DECISIONS.md#d-312).
+ * The owner's order reached this turn, directly or relayed: it, or a turn up its chain of delegations and the turns
+ * that hear their results, took the owner's own words (DECISIONS.md#d-317). A chain that starts with a routine, a
+ * background check or an agent's own idea is not the owner's.
+ */
+export function ownerRelayed(store: Store, runId: string): boolean {
+  const seen = new Set<string>();
+  const up = (id: string, depth: number): boolean => {
+    const run = store.runs.get(id);
+    // An outside app's chat never carries the owner's order on, whoever asked in it.
+    if (!run || seen.has(id) || store.threads.context(run.thread_id).client) return false;
+    seen.add(id);
+    if (ownerSaid(store, id)) return true;
+    if (depth >= RELAY_DEPTH) return false;
+    return relayedFrom(store, run).some((next) => up(next, depth + 1));
+  };
+  return up(runId, 0);
+}
+
+/**
+ * A task this turn creates is the owner's: they asked in it or in a turn that relayed their order to it, or it runs a
+ * routine they set up or a Flow they built. Any other task an agent creates is a proposal the owner accepts first
+ * (DECISIONS.md#d-312, DECISIONS.md#d-317).
  */
 export function ownerOrdered(store: Store, runId: string, threadId: string): boolean {
-  if (ownerSaid(store, runId)) return true;
+  if (ownerRelayed(store, runId)) return true;
   return store.threads.get(threadId)?.kind === "routine" || Boolean(store.threads.context(threadId).flow_step);
 }
