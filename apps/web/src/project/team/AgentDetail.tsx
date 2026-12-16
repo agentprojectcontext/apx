@@ -169,7 +169,7 @@ export function AgentDetail({
         <AgentAvatar name={agent.name} blob={blobOf(agent)} size={40} animated={false} />
         <div className="teamdetail__names">
           <div className="teamdetail__name">{agent.name}</div>
-          <div className="teamdetail__slug">{agent.slug ?? agent.id}</div>
+          {!isSuper && <div className="teamdetail__slug">{agent.slug ?? agent.id}</div>}
         </div>
         <IconButton
           size="sm"
