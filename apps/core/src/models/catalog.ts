@@ -345,9 +345,11 @@ export function createCatalog(deps: {
         ) {
           e = {
             ...e,
-            models: e.models.map((m) => (m.id === "gemini-3.1-flash-lite-preview" ? { ...m, chat: false } : m)),
+            models: e.models.map((m) =>
+              m.id === "gemini-3.1-flash-lite-preview" || m.id === "gemini-4-argon" ? { ...m, chat: false } : m,
+            ),
           };
-          if (e.starter === "gemini-3.1-flash-lite-preview") delete e.starter;
+          if (e.starter === "gemini-3.1-flash-lite-preview" || e.starter === "gemini-4-argon") delete e.starter;
         }
         // Batch catalog variants serve asynchronous requests. See MODEL_CATALOGS.md#openrouter-batch-variants.
         if (

@@ -58,8 +58,11 @@ plan con el proveedor.
 
 Si la API oficial de Gemini sigue listando el modelo retirado `gemini-3.1-flash-lite-preview`, APX lo conserva
 en la lista completa de diagnóstico, pero no lo ofrece para nuevas selecciones de agente, incluso desde caché.
-El modelo GA `gemini-3.1-flash-lite` y los demás modelos no cambian. Esto no modifica gateways personalizados
-ni listas explícitas de modelos.
+Lo mismo aplica a `gemini-4-argon`: desde el 15 de diciembre de 2026, Google ya no lo ofrece en AI Studio ni a
+proyectos nuevos de la API; los proyectos existentes se redirigen a Carbon con tarifas Carbon. Ninguno de esos
+dos modelos se usa para iniciar una cadena nueva del router. Las selecciones guardadas de agentes y del router
+se conservan. El modelo GA `gemini-3.1-flash-lite`, Carbon y los demás modelos no cambian. Esto no modifica
+gateways personalizados ni listas explícitas de modelos.
 
 Para Astra, el contexto documentado de 1.050.000 tokens de la API se aplica a las entradas oficiales de OpenAI y
 OpenRouter, no automáticamente a sesiones del plan ChatGPT. Las variantes `:batch` de OpenRouter (por ejemplo,
