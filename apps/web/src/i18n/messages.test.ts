@@ -30,6 +30,8 @@ import { enFlow } from "./flow-en.ts";
 import { esFlow } from "./flow-es.ts";
 import { enIngress } from "./ingress-en.ts";
 import { esIngress } from "./ingress-es.ts";
+import { enLogs } from "./logs-en.ts";
+import { esLogs } from "./logs-es.ts";
 import { enReceived } from "./received-en.ts";
 import { esReceived } from "./received-es.ts";
 import { enSecretary } from "./secretary-en.ts";
@@ -124,6 +126,10 @@ test("activity review details stay off the first screen while its navigation rem
       assert.equal(messages[key], undefined);
     }
     assert.deepEqual(await loadPack("activityReview", lang), lang === "en" ? enActivityReview : esActivityReview);
+    for (const key of Object.keys(enLogs) as (keyof typeof enLogs)[]) {
+      assert.equal(messages[key], undefined);
+    }
+    assert.deepEqual(await loadPack("logs", lang), lang === "en" ? enLogs : esLogs);
   }
 });
 
@@ -240,6 +246,7 @@ const en = {
   ...enTelemetrySettings,
   ...enCloudAccount,
   ...enActivityReview,
+  ...enLogs,
   ...enCar,
   ...enApprovals,
   ...enCall,
@@ -264,6 +271,7 @@ const es = {
   ...esTelemetrySettings,
   ...esCloudAccount,
   ...esActivityReview,
+  ...esLogs,
   ...esCar,
   ...esApprovals,
   ...esCall,

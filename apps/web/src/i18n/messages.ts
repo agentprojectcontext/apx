@@ -48,6 +48,10 @@ const PACKS = {
     en: () => import("./activity-review-en.ts").then((m) => m.enActivityReview),
     es: () => import("./activity-review-es.ts").then((m) => m.esActivityReview),
   },
+  logs: {
+    en: () => import("./logs-en.ts").then((m) => m.enLogs),
+    es: () => import("./logs-es.ts").then((m) => m.esLogs),
+  },
   autoDecisions: {
     en: () => import("./auto-decisions-en.ts").then((m) => m.enAutoDecisions),
     es: () => import("./auto-decisions-es.ts").then((m) => m.esAutoDecisions),

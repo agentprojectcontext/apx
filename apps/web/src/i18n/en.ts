@@ -28,6 +28,7 @@ import type { enFlow } from "./flow-en.ts";
 import type { enGroup } from "./group-en.ts";
 import { enInboxSlim } from "./inbox-slim-en.ts";
 import type { enIngress } from "./ingress-en.ts";
+import type { enLogs } from "./logs-en.ts";
 import type { enMemoryPanel } from "./memory-panel-en.ts";
 import type { enMove } from "./move-en.ts";
 import { enPanelAgents } from "./panel-agents-en.ts";
@@ -1282,31 +1283,6 @@ export const en = {
   "config.storage": "Storage",
   "config.move": "Move or back up",
   "config.logs": "Logs",
-  "logs.lead":
-    "What the core writes while it runs: what it started, what failed and why. Newest first, refreshed every few seconds.",
-  "logs.file": "File",
-  "logs.copyPath": "Copy the path",
-  "logs.copyCall": "Copy last call diagnostics",
-  "logs.noCall": "No recent calls.",
-  "logs.callCopied": "Diagnostics copied.",
-  "logs.callFailed": "Could not copy.",
-  "logs.pathCopied": "Path copied",
-  "logs.level": "Level",
-  "logs.level.all": "All",
-  "logs.level.info": "Info",
-  "logs.level.warn": "Warning",
-  "logs.level.error": "Error",
-  "logs.scope": "Source",
-  "logs.scope.all": "All sources",
-  "logs.scope.core": "Core",
-  "logs.scope.output": "Process output",
-  "logs.search": "Search the log",
-  "logs.none": "No log yet",
-  "logs.noneHint": "The core writes this file once it starts. If it stays empty, restart APX.",
-  "logs.empty": "The log is empty",
-  "logs.noMatch": "No line matches",
-  "logs.showing": "Showing the newest {n} lines",
-  "logs.older": "Show older lines",
   "appearance.textSize": "Text size",
   "appearance.textSizeHint":
     "Interface and chat text on this device. 100% is normal. Images, embedded apps, terminals and browser zoom stay unchanged.",
@@ -2077,6 +2053,7 @@ export type MessageKey =
   | keyof typeof enAccount
   | keyof typeof enGroup
   | keyof typeof enActivityReview
+  | keyof typeof enLogs
   | keyof typeof import("./car-en.ts").enCar
   | keyof typeof enAutoDecisions
   | keyof typeof enDiscovery

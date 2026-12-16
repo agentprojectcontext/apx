@@ -2,7 +2,7 @@ import { Badge, Button, EmptyState, IconButton, Icons, SearchField, SegmentedCon
 import { useCallback, useEffect, useState } from "react";
 import { type CoreLog, readCoreLog } from "../data/logs.ts";
 import { notify } from "../data/notices.ts";
-import { isKey, useT } from "../i18n/index.ts";
+import { isKey, usePack, useT } from "../i18n/index.ts";
 import { callReport } from "./call-report.ts";
 import { SectionHead } from "./SectionHead.tsx";
 
@@ -16,6 +16,10 @@ const LEVEL_TONE = { info: "neutral", warn: "warning", error: "danger" } as cons
 
 /** Logs: the tail of the core's log, newest first, with a level, a source and a text to narrow it. */
 export function LogsSection() {
+  return usePack("logs") ? <Logs /> : <Skeleton height={180} shape="block" />;
+}
+
+function Logs() {
   const t = useT();
   const [level, setLevel] = useState<Level | "all">("all");
   const [scope, setScope] = useState<string | null>(null);
