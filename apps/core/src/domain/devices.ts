@@ -1,4 +1,4 @@
-// The owner's paired devices. A device's token is random and handed over once; only its sha256 is stored.
+// The owner's paired devices. A device's token is random; only its sha256 is stored.
 import { createHash, randomBytes } from "node:crypto";
 import type { Device, DevicePlatform, PushTarget } from "@apx/protocol";
 import { newId, now, opt, qb, type Sql } from "./sql.ts";
@@ -38,6 +38,13 @@ const PAIRING_KEY = "devices:pairing";
 const noPairing = (): PairingState => ({ codes: {}, misses: 0, locked_until: 0 });
 
 export function devicesRepo({ one, all, run }: Sql) {
+  function register(name: string, platform: DevicePlatform, tokenHash: string): Device {
+    const id = newId("dev");
+    run(qb.insertInto("devices").values({ id, name, platform, token_hash: tokenHash, created_at: now() }));
+    const r = one(qb.selectFrom("devices").selectAll().where("id", "=", id));
+    if (!r) throw new Error("device not stored");
+    return toDevice(r);
+  }
   return {
     codeHash: hashOf,
     pairing(): PairingState {
@@ -64,12 +71,17 @@ export function devicesRepo({ one, all, run }: Sql) {
       );
     },
     create(name: string, platform: DevicePlatform): { device: Device; token: string } {
-      const id = newId("dev");
       const token = `apxd_${randomBytes(32).toString("base64url")}`;
-      run(qb.insertInto("devices").values({ id, name, platform, token_hash: hashOf(token), created_at: now() }));
-      const r = one(qb.selectFrom("devices").selectAll().where("id", "=", id));
-      if (!r) throw new Error("device not stored");
-      return { device: toDevice(r), token };
+      return { device: register(name, platform, hashOf(token)), token };
+    },
+    registerAndroid(name: string, tokenHash: string): Device | undefined {
+      // Never resurrect a revoked key or alias an existing phone.
+      if (
+        !/^[0-9a-f]{64}$/.test(tokenHash) ||
+        one(qb.selectFrom("devices").select("id").where("token_hash", "=", tokenHash))
+      )
+        return;
+      return register(name, "android", tokenHash);
     },
     /** The live device a token belongs to (its use noted at most once a minute); undefined when unknown or revoked. */
     byToken(token: string): Device | undefined {

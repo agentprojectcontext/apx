@@ -124,6 +124,8 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "desktop.set": MACHINE,
   "desktop.install": MACHINE,
   "desktop.install_cancel": MACHINE,
+  "devices.link_window": MACHINE,
+  "devices.link_decide": AS_OWNER,
   "devices.pair_start": MACHINE,
   "devices.pair_cancel": MACHINE,
   "devices.revoke": MACHINE,

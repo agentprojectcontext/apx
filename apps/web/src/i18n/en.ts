@@ -1909,8 +1909,22 @@ export const en = {
   "im.onlyMacBody":
     "iMessage lives in the Messages app of a Mac signed in to the account. This core runs on another system.",
   "config.devices": "Devices",
-  "devices.lead":
-    "Your phone or another computer, paired with a QR: each talks to this core with a key of its own, and removing one stops only that one.",
+  "devices.linkTitle": "Pair Android with Google",
+  "devices.linkAccount": "Sign in to your APX account on this computer to allow Google pairing.",
+  "devices.linkExplain":
+    "Let phones signed in to your Google account find {url} for 10 minutes. You approve each request here.",
+  "devices.linkActive": "Choose {url} on your phone. Only approve a request you started.",
+  "devices.linkStart": "Allow for 10 minutes",
+  "devices.linkStop": "Stop pairing",
+  "devices.linkReview": "Review Android request before {time}",
+  "devices.linkCompare":
+    "Approve only if this phrase matches your phone. This gives it access to your APX. Expires at {time}.",
+  "devices.linkDeny": "Reject",
+  "devices.linkApprove": "Phrases match, approve",
+  "devices.linkMissing": "This request is unavailable. Open a current request on the computer running APX.",
+  "devices.linkBack": "Back to devices",
+  "devices.linkError": "Unable to update pairing. Check your account and try again.",
+  "devices.lead": "Connect your phone or another computer to APX. You can remove each device’s access separately.",
   "access.title": "Connection",
   "access.coreHint": "Network access and Tailscale belong to the machine running this core, including a remote server.",
   "access.who": "Who can reach this APX",

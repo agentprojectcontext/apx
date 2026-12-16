@@ -436,6 +436,10 @@ recipient chat, by message identity, so a reply on Telegram does not reintroduce
 - Trust boundaries to remember: web page content (embedded browser), channel messages, outside apps' agents,
   tool output → all untrusted data. The owner's own agents speak for the owner (DECISIONS.md#d-071).
 
+### Optional Android pairing
+
+The mobile SDK exchanges a native Google assertion only with Firebase. Private Firestore discovery carries an HTTPS origin, hashed commitments and expiry. `account/phone-links.ts` owns bounded in-memory enrollment and signs the request, approval and registration with a fresh key per window. It consumes consent before `store.devices.registerAndroid` stores the hash of the phone-generated key. The existing router exposes three unauthenticated methods for proof submission, status and one-time claim or cancellation. Direct local human operators using authenticated HTTP without a device, agent or scoped client identity control the window and decide each request. No other ingress or account sign-in permissions change. See [configuration and trust](../firebase/README.md#optional-android-pairing).
+
 ## 6. External integrations
 
 - LLM: `providers/` speaks OpenAI-compatible chat, Anthropic Messages and the ChatGPT plan's responses API; keys are `secret://` references.

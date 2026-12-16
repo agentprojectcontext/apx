@@ -133,6 +133,11 @@ export type ClientOptions = {
   timeoutMs?: number;
   /** Native runtimes inject their secure UUID source instead of a browser crypto global. */
   requestKey?: () => string;
+  /** A native transport that rejects redirects during device enrollment. */
+  post?: (
+    url: string,
+    request: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal },
+  ) => Promise<Pick<Response, "status" | "json">>;
   /** Native nodes can inject a transport that tears down a revoked connection immediately. */
   socketFactory?: (url: string) => SocketTransport;
   /** "agent" for clients driven by a model (e.g. `apx mcp`): they never get the human's controls. */
@@ -162,6 +167,7 @@ export class ApxClient {
       timeoutMs: 15_000,
       actor: "human",
       requestKey: secureRequestKey,
+      post: (url, request) => fetch(url, request),
       socketFactory: (url) => new WebSocket(url),
       ...opts,
       url: opts.url.replace(/\/$/, ""),
@@ -192,15 +198,15 @@ export class ApxClient {
       body: JSON.stringify(params ?? {}),
       signal: this.#opts.signal ? AbortSignal.any([this.#opts.signal, deadline]) : deadline,
     };
-    let res: Response;
+    let res: Pick<Response, "status" | "json">;
     try {
-      res = await fetch(url, request);
+      res = await this.#opts.post(url, request);
     } catch (error) {
       const code = (error as { cause?: { code?: unknown } } | undefined)?.cause?.code;
       // Only a read is safe to repeat here; effects and one-time results must never be replayed.
       if (!isRepeatableRead(method) || request.signal.aborted || (code !== "ECONNRESET" && code !== "UND_ERR_SOCKET"))
         throw error;
-      res = await fetch(url, request);
+      res = await this.#opts.post(url, request);
     }
     const body = (await res.json()) as { ok: boolean; result?: unknown; error?: ApxErrorShape };
     if (!body.ok || body.error) {

@@ -6,6 +6,10 @@ module.exports = ({ config: base }) => {
   const config = { ...base, version: process.env.APX_VERSION?.trim() || base.version };
   const build = versionCode(config.version);
   const projectId = process.env.APX_EAS_PROJECT_ID?.trim();
+  const project = process.env.APX_PHONE_FIREBASE_PROJECT?.trim();
+  const apiKey = process.env.APX_PHONE_FIREBASE_API_KEY?.trim();
+  const webClientId = process.env.APX_PHONE_GOOGLE_WEB_CLIENT_ID?.trim();
+  const phoneLink = project && apiKey && webClientId ? { project, apiKey, webClientId } : undefined;
   const googleServices = process.env.APX_GOOGLE_SERVICES_FILE?.trim();
   return {
     ...config,
@@ -15,7 +19,11 @@ module.exports = ({ config: base }) => {
       versionCode: build,
       ...(googleServices ? { googleServicesFile: googleServices } : {}),
     },
-    extra: { ...config.extra, ...(projectId ? { eas: { ...config.extra?.eas, projectId } } : {}) },
+    extra: {
+      ...config.extra,
+      ...(phoneLink ? { phoneLink } : {}),
+      ...(projectId ? { eas: { ...config.extra?.eas, projectId } } : {}),
+    },
     plugins: [...(config.plugins ?? []), "./plugins/with-android-abis.js", "./plugins/with-car-mode.js"],
   };
 };

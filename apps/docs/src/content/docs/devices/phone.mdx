@@ -32,6 +32,21 @@ The code under the QR works once, for 10 minutes. While the dialog is open APX r
 closing the dialog voids it. If the core only listens on this computer, the dialog says **Your phone cannot reach
 this core yet** instead of showing a QR.
 
+### From the APX app
+
+On an unpaired phone, choose **Scan QR code** or **Use URL and code**. Only the chosen method opens. Switching between them keeps the address and code you typed. APX asks for camera permission when you choose to scan, not when the app opens. For manual entry, use a reachable computer address and a fresh code from **Settings › Connections › Devices**; you can also paste the complete `apx://pair?…` link into the address field.
+
+### Pair Android with Google
+
+When both installations support Google pairing, Android offers **Continue with Google** first. Otherwise use QR or the address and code. Google pairing needs an existing HTTPS address reachable from your phone.
+
+1. On the computer running APX, sign in to [your APX account](/start/account/). In **Settings › Connections › Devices**, choose **Allow for 10 minutes**. This temporarily lists the computer's HTTPS address for that account.
+2. On Android choose **Continue with Google**, then sign in with the same account. One available computer opens automatically. If several appear, choose the name matching your computer’s address. If none appear, check that pairing is enabled or switch accounts.
+3. On your computer, open the APX notification or the review link under **Devices**. Compare the entire phrase with your phone. Reject unexpected requests or mismatches. Opening the link grants no access.
+4. Approve this request, then confirm the match on your phone. The request expires within three minutes. One successful connection closes the window.
+
+**Stop pairing**, signing out or restarting the computer's APX cancels outstanding requests. Already paired phones keep their own keys until you [remove them](#see-and-revoke-devices). This flow requests no mailbox access.
+
 ### From the phone's browser
 
 You don't need the app to use the panel on a phone. Open the core's address in the phone's browser (the Tailscale

@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./phone-link": "./src/phone-link.ts",
     "./client": "./src/client.ts",
     "./public-copy": "./src/public-copy.ts",
     "./sticker-display": "./src/sticker-display.ts",

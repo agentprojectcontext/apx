@@ -1,0 +1,199 @@
+import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import {
+  linkBinding,
+  linkStatement,
+  phoneBinding,
+  phoneDirectory,
+  phoneOrigin,
+  phonePhrase,
+  phoneProof,
+} from "@apx/protocol/phone-link";
+import type { Store } from "../domain/store.ts";
+import { unauthorized, unavailable } from "../errors.ts";
+import type { Account } from "./session.ts";
+
+const digest = (s: string) => createHash("sha256").update(s).digest("hex");
+const random = () => randomBytes(32).toString("hex");
+const invalid = () => unauthorized("phone_link_closed");
+type Pending = { id: string; proof: string; until: number; phrase: string; approval?: string };
+type Window = {
+  instance: string;
+  identity: ReturnType<typeof windowIdentity>;
+  uid: string;
+  until: number;
+  current: () => boolean;
+  requests: Map<string, Pending>;
+  seen: Set<string>;
+};
+type Options = {
+  account: Account;
+  store: Store;
+  project: string | undefined;
+  url: string | undefined;
+  now: () => number;
+  send: typeof fetch;
+};
+
+async function directory(
+  send: typeof fetch,
+  token: string,
+  path: string,
+  method: "GET" | "PATCH" | "DELETE",
+  body?: unknown,
+) {
+  const res = await send(path, {
+    method,
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    redirect: "error",
+    signal: AbortSignal.timeout(7000),
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  if (!res.ok) throw invalid();
+  return (await res.json()) as { fields?: { until?: { timestampValue?: string } } };
+}
+
+// A fresh key per opt-in binds the directory entry to this running core and this session.
+function windowIdentity(uid: string, origin: string) {
+  const pair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const publicKey = pair.publicKey.export({ type: "spki", format: "der" }).toString("base64");
+  const instance = digest(linkBinding(uid, origin, publicKey));
+  return {
+    instance,
+    publicKey,
+    sign(proof: string, id: string, until: number, purpose: "request" | "approved" | "grant", device?: string) {
+      const message = linkStatement(instance, proof, id, until, purpose, device);
+      return sign("sha256", Buffer.from(message), pair.privateKey).toString("base64");
+    },
+  };
+}
+
+export function createPhoneLinks({ account, store, project, url, now, send }: Options) {
+  const origin = project ? phoneOrigin(url) : undefined;
+  let active: Window | undefined;
+  let revision = 0;
+  const resolve = (r: Pending) => store.notifications.resolve("agent", `phone-link:${r.id}`);
+  const forget = () => {
+    revision++;
+    const old = active;
+    active = undefined;
+    if (old) for (const r of old.requests.values()) resolve(r);
+    return old;
+  };
+  const live = () => {
+    if (active && (active.until <= now() || !active.current())) forget();
+    if (active)
+      for (const [id, r] of active.requests)
+        if (r.until <= now()) {
+          active.requests.delete(id);
+          resolve(r);
+        }
+    return active;
+  };
+  const root = (uid: string) => phoneDirectory(project ?? "", uid);
+  const removeListing = (old: Window) =>
+    account
+      .withSession(async (s) => {
+        if (s.uid === old.uid) await directory(send, s.idToken, `${root(s.uid)}/windows/${old.instance}`, "DELETE");
+      })
+      .catch(() => undefined);
+  const configure = async (enabled: boolean) => {
+    if (!enabled) {
+      const old = forget();
+      if (old) await removeListing(old);
+      return;
+    }
+    if (!origin || live() || account.status().pending) throw invalid();
+    const expected = ++revision;
+    await account
+      .withSession(async (s) => {
+        const identity = windowIdentity(s.uid, origin);
+        const { instance } = identity;
+        const until = now() + 590_000;
+        await directory(send, s.idToken, `${root(s.uid)}/windows/${instance}?currentDocument.exists=false`, "PATCH", {
+          fields: { origin: { stringValue: origin }, until: { timestampValue: new Date(until).toISOString() } },
+        });
+        if (!s.current() || expected !== revision || until <= now()) throw invalid();
+        active = { uid: s.uid, instance, identity, until, current: s.current, requests: new Map(), seen: new Set() };
+      })
+      .catch(() => {
+        throw unavailable("phone_link_unavailable");
+      });
+  };
+  const request = async (instance: string, proof: string) => {
+    if (active?.instance !== instance) throw invalid();
+    const w = live();
+    if (!w || w.seen.size >= 16 || w.seen.has(proof)) throw invalid();
+    // Reserve before I/O. A failed or rejected proof cannot start another comparison.
+    w.seen.add(proof);
+    const expiry = await account
+      .withSession(async (s) => {
+        if (w.uid !== s.uid || w !== live()) throw invalid();
+        const doc = await directory(send, s.idToken, `${root(s.uid)}/windows/${instance}/proofs/${proof}`, "GET");
+        return Date.parse(doc.fields?.until?.timestampValue ?? "");
+      })
+      .catch(() => {
+        throw invalid();
+      });
+    const until = Math.min(expiry, now() + 180_000, w.until);
+    if (!Number.isFinite(until) || until <= now() || w !== live()) throw invalid();
+    const id = random();
+    const phrase = phonePhrase(digest(phoneBinding(instance, proof, id)));
+    w.requests.set(id, { id, proof, phrase, until });
+    const en = store.settings.get("owner_language") === "en";
+    store.notifications.add({
+      kind: "agent",
+      ref: `phone-link:${id}`,
+      title: en ? "Review an Android pairing request" : "Revisá una solicitud de vinculación de Android",
+    });
+    return { id, until, public_key: w.identity.publicKey, signature: w.identity.sign(proof, id, until, "request") };
+  };
+  return {
+    available: () => Boolean(origin && account.status().profile),
+    configure,
+    request,
+    state() {
+      const w = live();
+      return {
+        origin: origin ?? null,
+        signed_in: Boolean(origin && account.status().profile),
+        until: w?.until ?? null,
+        requests: [...(w?.requests.values() ?? [])]
+          .filter((r) => !r.approval)
+          .map(({ id, phrase, until }) => ({ id, phrase, until })),
+      };
+    },
+    decide(id: string, approve: boolean) {
+      const w = live();
+      const r = w?.requests.get(id);
+      if (!r || !w || r.approval) throw invalid();
+      if (approve) r.approval = w.identity.sign(r.proof, id, r.until, "approved");
+      else w.requests.delete(id);
+      resolve(r);
+    },
+    status(id: string) {
+      const r = active?.requests.has(id) ? live()?.requests.get(id) : undefined;
+      if (!r) return { state: "closed" as const };
+      return r.approval ? { state: "approved" as const, signature: r.approval } : { state: "waiting" as const };
+    },
+    finish(id: string, action: "cancel" | "claim", secret: string, deviceHash: string) {
+      if (!active?.requests.has(id)) throw invalid();
+      const w = live();
+      const r = w?.requests.get(id);
+      if (!w || !r) throw invalid();
+      const cancel = action === "cancel" ? secret : digest(secret);
+      if (digest(phoneProof(w.instance, deviceHash, cancel)) !== r.proof) throw invalid();
+      if (action === "cancel") {
+        w.requests.delete(id);
+        resolve(r);
+        return { canceled: true as const };
+      }
+      // The cancel preimage cannot claim. No await between checking consent, consuming it and issuing the key.
+      if (!r.approval) throw invalid();
+      forget();
+      void removeListing(w);
+      const device = store.devices.registerAndroid(`Android · ${r.phrase.slice(-4)}`, deviceHash);
+      if (!device) throw invalid();
+      return { device, signature: w.identity.sign(r.proof, id, r.until, "grant", device.id) };
+    },
+  };
+}

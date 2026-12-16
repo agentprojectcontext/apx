@@ -17,7 +17,11 @@ export function accountClient(
     >;
     if (typeof config.project !== "string" || !/^[a-z][a-z0-9-]{4,62}$/.test(config.project)) return undefined;
     if (typeof config.apiKey !== "string" || !config.apiKey.trim()) return undefined;
-    return { project: config.project, apiKey: config.apiKey };
+    return {
+      project: config.project,
+      apiKey: config.apiKey,
+      ...(config.phoneLink === true ? { phoneLink: true } : {}),
+    };
   } catch {
     return undefined;
   }

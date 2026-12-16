@@ -1,0 +1,453 @@
+import assert from "node:assert/strict";
+import { createHash, createPublicKey, randomBytes, randomUUID, verify } from "node:crypto";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { Readable } from "node:stream";
+import { type TestContext, test } from "node:test";
+import { createPhoneLinks } from "../apps/core/src/account/phone-links.ts";
+import { createAccount } from "../apps/core/src/account/session.ts";
+import { createBus } from "../apps/core/src/bus.ts";
+import { openDb } from "../apps/core/src/db/db.ts";
+import { createStore } from "../apps/core/src/domain/store.ts";
+import { createLog } from "../apps/core/src/log.ts";
+import type { CallContext } from "../apps/core/src/rpc/context.ts";
+import { deviceHandlers } from "../apps/core/src/rpc/devices.ts";
+import { phoneLinkHandlers } from "../apps/core/src/rpc/phone-links.ts";
+import { createRouter, type Handlers } from "../apps/core/src/rpc/router.ts";
+import { APX_ACCOUNT_SESSION } from "../apps/core/src/secret-names.ts";
+import { createSecrets } from "../apps/core/src/secrets.ts";
+import { tempDir } from "../apps/core/src/testkit/platform.ts";
+import { httpHandler } from "../apps/core/src/transport/http.ts";
+import { phoneDirectory, phoneOrigin } from "../packages/protocol/src/phone-link.ts";
+import { discoverPhones } from "../packages/protocol/src/phone-link-client.ts";
+
+const digest = async (text: string) => createHash("sha256").update(text).digest("hex");
+const random = async () => randomBytes(32).toString("hex");
+const config = { project: "demo-account", apiKey: "public-key", webClientId: "web" };
+const origin = "https://apx.example.com";
+const root = phoneDirectory(config.project, "first");
+const owner: CallContext = {
+  transport: "http",
+  role: "operator",
+  actor: "human",
+  local: true,
+  session: undefined,
+  log: createLog("test", true),
+};
+
+// Feed the real HTTP handler request streams without binding a socket.
+function transport(dispatch: ReturnType<typeof createRouter>, store: ReturnType<typeof createStore>) {
+  const token = randomUUID();
+  const gate = {
+    token,
+    allowedOrigins: new Set<string>(),
+    device: (key: string) => Boolean(store.devices.byToken(key)),
+  };
+  const handle = httpHandler(dispatch, owner.log, gate, undefined, undefined, undefined, (key) =>
+    store.devices.byToken(key),
+  );
+  function send(path: string, body: string, headers: Record<string, string>, method = "POST") {
+    const req = Object.assign(Readable.from([Buffer.from(body)]), {
+      url: path,
+      method,
+      headers: { host: "localhost", ...headers },
+      socket: { remoteAddress: "127.0.0.1" },
+    });
+    return new Promise<Response>((resolve) => {
+      let status = 0;
+      const res = {
+        writeHead(code: number) {
+          status = code;
+        },
+        end(data: string) {
+          resolve(new Response(data, { status }));
+        },
+      };
+      handle(req as unknown as IncomingMessage, res as unknown as ServerResponse);
+    });
+  }
+  const local = (
+    method: string,
+    input: unknown,
+    key: string = token,
+    extra: Record<string, string> = {},
+    verb = "POST",
+  ) =>
+    send(
+      `/rpc/devices.${method}`,
+      JSON.stringify(input),
+      { "content-type": "application/json", authorization: `Bearer ${key}`, "idempotency-key": randomUUID(), ...extra },
+      verb,
+    );
+  return { send, local };
+}
+
+function fixture(t: TestContext) {
+  const dir = tempDir();
+  const db = openDb(dir.path);
+  t.after(async () => {
+    db.close();
+    await dir.remove();
+  });
+  const store = createStore(db, createBus());
+  const secrets = createSecrets(dir.path, "file", {});
+  let now = 1_800_000_000_000;
+  const signIn = (uid: string) =>
+    secrets.set(
+      APX_ACCOUNT_SESSION,
+      JSON.stringify({
+        uid,
+        idToken: "core-identity",
+        refreshToken: "core-refresh",
+        expires: now + 3600000,
+        profile: { id: "0123abcd", name: "Acme", photo: "", handle: "" },
+      }),
+    );
+  signIn("first");
+  const account = createAccount({
+    secrets,
+    client: config,
+    origin: () => "http://127.0.0.1:7440",
+    now: () => now,
+    google: { clientId: "example", clientSecret: "desktop-secret" },
+  });
+  const records = new Map<string, string>();
+  let hold: Promise<void> | undefined;
+  const send: typeof fetch = async (input, init) => {
+    const path = String(input).split("?")[0] ?? "";
+    assert.ok(path.startsWith(`${root}/windows/`));
+    assert.equal(init?.redirect, "error");
+    assert.equal(new Headers(init?.headers).get("authorization"), "Bearer core-identity");
+    if (init?.method === "PATCH") records.set(path, String(init.body));
+    if (init?.method === "DELETE") records.delete(path);
+    if (init?.method === "GET" && hold) await hold;
+    const raw = records.get(path);
+    return new Response(raw ?? "{}", { status: raw ? 200 : 404 });
+  };
+  const create = () => createPhoneLinks({ store, account, url: origin, project: config.project, now: () => now, send });
+  const links = create();
+  const handlers: Partial<Handlers> = { ...phoneLinkHandlers(links), ...deviceHandlers(store) };
+  const dispatch = createRouter(handlers as Handlers);
+  const http = transport(dispatch, store);
+  const call = (method: string, params: unknown, ctx: Partial<CallContext> = {}) =>
+    dispatch(`devices.${method}`, params, { ...owner, ...ctx }, randomUUID());
+  const enable = async () => assert.equal((await call("link_window", { enabled: true })).ok, true);
+  const requests: Record<string, string>[] = [];
+  let rewrite = "";
+  let transform = (response: string) => response;
+  const discover = () =>
+    discoverPhones(config, "google-assertion", {
+      hash: digest,
+      random,
+      now: () => now,
+      requestKey: randomUUID,
+      deviceToken: () => `apxd_${randomBytes(32).toString("base64url")}`,
+      verify: async (key, statement, signature) =>
+        verify(
+          "sha256",
+          Buffer.from(statement),
+          createPublicKey({ type: "spki", format: "der", key: Buffer.from(key, "base64") }),
+          Buffer.from(signature, "base64"),
+        ),
+      send: async (url, init) => {
+        assert.equal(init.redirect, "error");
+        assert.equal(init.credentials, "omit");
+        if (url.startsWith("https://identitytoolkit.googleapis.com/")) {
+          assert.match(init.body, /google-assertion/);
+          assert.equal(JSON.parse(init.body).autoCreate, false);
+          return Response.json({ localId: "first", idToken: "mobile-identity", refreshToken: "mobile-refresh" });
+        }
+        if (url.startsWith(root)) {
+          assert.equal(init.headers.authorization, "Bearer mobile-identity");
+          if (url.endsWith(":runQuery"))
+            return Response.json(
+              [...records]
+                .filter(([k]) => !k.includes("/proofs/"))
+                .map(([name, v]) => ({ document: { name, ...JSON.parse(rewrite ? v.replace(origin, rewrite) : v) } })),
+            );
+          records.set(url.split("?")[0] ?? "", init.body);
+          return Response.json({});
+        }
+        assert.equal(new URL(url).origin, rewrite || origin);
+        assert.doesNotMatch(JSON.stringify([url, init]), /identity|assertion|refresh|authorization/i);
+        requests.push(JSON.parse(init.body));
+        const response = await http.send(new URL(url).pathname, init.body, {
+          ...init.headers,
+          "x-forwarded-for": "192.0.2.1",
+        });
+        const raw = await response.text();
+        assert.doesNotMatch(raw + init.body, /apxd_/);
+        return new Response(transform(raw), { status: response.status });
+      },
+    });
+  const begin = async () => {
+    const d = await discover();
+    const target = d.targets[0];
+    assert.ok(target);
+    return d.request(target);
+  };
+  return {
+    links,
+    http,
+    dispatch,
+    store,
+    create,
+    signIn,
+    account,
+    records,
+    requests,
+    discover,
+    begin,
+    enable,
+    call,
+    advance: (ms: number) => {
+      now += ms;
+    },
+    pause: (p: Promise<void>) => {
+      hold = p;
+    },
+    tamper: (edit: typeof transform) => {
+      transform = edit;
+    },
+    rewrite: (v: string) => {
+      rewrite = v;
+    },
+  };
+}
+
+test("Google identity alone grants nothing; explicit local approval issues one revocable device credential", async (t) => {
+  const f = fixture(t);
+  assert.deepEqual((await f.discover()).targets, []);
+  for (const ctx of [
+    { local: false },
+    { actor: "agent" },
+    { device: { id: "dev_other", name: "Other" } },
+    { transport: "internal" },
+    { transport: "ws" },
+  ] as const) {
+    assert.equal((await f.call("link_window", { enabled: true }, ctx)).ok, false);
+  }
+  await f.enable();
+  const p = await f.begin();
+  assert.equal(await p.status(), "waiting");
+  assert.equal(f.links.state().requests[0]?.phrase, p.phrase);
+  assert.equal(f.store.notifications.list({ unreadOnly: true, limit: 5 })[0]?.ref, `phone-link:${p.id}`);
+  await assert.rejects(p.claim());
+  const decision = { id: p.id, approve: true };
+  for (const ctx of [
+    { local: false },
+    { actor: "agent" },
+    { device: { id: "dev_other", name: "Other" } },
+    { transport: "internal" },
+    { transport: "ws" },
+  ] as const) {
+    assert.equal((await f.call("link_decide", decision, ctx)).ok, false);
+  }
+  assert.equal((await f.call("link_decide", decision)).ok, true);
+  assert.equal((await f.call("link_decide", decision)).ok, false);
+  assert.equal(await p.status(), "approved");
+  assert.deepEqual(f.store.devices.list(), []);
+  assert.equal(
+    (await f.call("link_finish", { id: p.id, secret: await random(), device_hash: await random(), action: "claim" }))
+      .ok,
+    false,
+  );
+  const claims = await Promise.allSettled([p.claim(), p.claim()]);
+  assert.deepEqual(
+    claims.map((c) => c.status),
+    ["fulfilled", "rejected"],
+  );
+  const first = claims[0];
+  assert.ok(first?.status === "fulfilled");
+  const { token, device } = first.value;
+  assert.equal(f.store.devices.byToken(token)?.id, device);
+  assert.equal(f.store.devices.list().length, 1);
+  assert.equal((await f.call("revoke", { id: device })).ok, true);
+  assert.equal(f.store.devices.byToken(token), undefined);
+  await assert.rejects(p.claim());
+  assert.doesNotMatch(JSON.stringify([...f.records]), /apxd_|identity|refresh|assertion/);
+  assert.equal(f.links.state().until, null);
+});
+
+for (const reason of ["deny", "cancel", "expire", "switch", "logout", "disable", "restart"]) {
+  test(`no grant after ${reason}`, async (t) => {
+    const f = fixture(t);
+    await f.enable();
+    const p = await f.begin();
+    const proof = f.requests[0];
+    assert.ok(proof);
+    assert.equal((await f.call("link_request", proof)).ok, false);
+    if (reason === "restart") {
+      assert.throws(() => f.create().decide(p.id, true));
+      assert.equal(f.create().status(p.id).state, "closed");
+      return;
+    }
+    f.links.decide(p.id, reason !== "deny");
+    if (reason === "cancel") await p.cancel();
+    if (reason === "expire") f.advance(181000);
+    if (reason === "logout") f.account.logout();
+    if (reason === "switch") f.signIn("second");
+    if (reason === "disable") await f.links.configure(false);
+    assert.equal(await p.status(), "closed");
+    assert.throws(() => f.links.decide(p.id, true));
+    await assert.rejects(p.claim());
+    assert.deepEqual(f.store.devices.list(), []);
+  });
+}
+test("a directory cannot redirect the core signature to another origin or obtain an account bearer", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  f.rewrite("https://other.example.com");
+  await assert.rejects(f.begin(), /unverified/);
+  assert.equal(f.requests.length, 1);
+  assert.deepEqual(f.store.devices.list(), []);
+  for (const u of [
+    "http://acme.example.com",
+    "https://acme.example.com/",
+    "https://user@acme.example.com",
+    "https://127.0.0.1",
+    "https://example.com?x",
+  ])
+    assert.equal(phoneOrigin(u), undefined);
+});
+test("logout while checking a proof cannot restore an old window, even with the same UID", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  const pause = Promise.withResolvers<void>();
+  f.pause(pause.promise);
+  const pending = f.begin();
+  const { waitFor } = await import("../apps/core/src/testkit/platform.ts");
+  await waitFor(() => f.requests.length > 0, "request in flight");
+  f.account.logout();
+  f.signIn("first");
+  pause.resolve();
+  await assert.rejects(pending);
+  assert.equal(f.links.state().until, null);
+});
+test("unknown instance, absent proof and expired window fail closed", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  const target = (await f.discover()).targets[0];
+  assert.ok(target);
+  await assert.rejects(f.links.request(await random(), await random()));
+  await assert.rejects(f.links.request(target.instance, await random()));
+  f.advance(601000);
+  await assert.rejects(f.links.request(target.instance, await random()));
+  assert.equal(f.links.state().until, null);
+});
+
+test("a second request cannot collect another phone's approval or use its secret", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  const first = await f.begin();
+  const second = await f.begin();
+  assert.notEqual(first.id, second.id);
+  f.links.decide(first.id, true);
+  await assert.rejects(second.claim());
+  const other = f.requests.at(-1);
+  assert.ok(other);
+  assert.throws(() => f.links.finish(first.id, "claim", other.secret ?? "", other.device_hash ?? ""));
+  const creds = await first.claim();
+  assert.equal(f.store.devices.byToken(creds.token)?.id, creds.device);
+  assert.equal(await second.status(), "closed");
+  await assert.rejects(second.claim());
+});
+
+test("a concurrent caller with the same idempotency key cannot join a one-time device response", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  const p = await f.begin();
+  await assert.rejects(p.claim());
+  const payload = f.requests.at(-1);
+  assert.ok(payload);
+  f.links.decide(p.id, true);
+  const idem = randomUUID();
+  const claim = (body: unknown) => f.dispatch("devices.link_finish", body, { ...owner, local: false }, idem);
+  const [valid, impostor] = await Promise.all([claim(payload), claim({ ...payload, secret: "f".repeat(64) })]);
+  assert.ok(valid.ok);
+  assert.ok(!impostor.ok);
+  assert.equal(impostor.error.code, "conflict");
+  assert.equal((await claim(payload)).ok, false);
+  assert.equal(f.store.devices.list().length, 1);
+});
+
+test("the request signature binds its lifetime and phone proof", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  let first = "";
+  f.tamper((raw) => {
+    first = raw;
+    return raw;
+  });
+  const p = await f.begin();
+  f.tamper(() => first);
+  await assert.rejects(f.begin(), /unverified/);
+  f.tamper((raw) => raw.replace(String(p.until), String(p.until - 1000)));
+  await assert.rejects(f.begin(), /unverified/);
+  assert.deepEqual(f.store.devices.list(), []);
+});
+
+test("approval commits to this device hash and the server signs its final identity", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  const p = await f.begin();
+  await assert.rejects(p.claim());
+  const payload = f.requests.at(-1);
+  assert.ok(payload);
+  f.links.decide(p.id, true);
+  assert.equal((await f.call("link_finish", { ...payload, device_hash: await random() })).ok, false);
+  f.tamper((raw) => raw.replace(/"id":"dev_[^"]+"/, '"id":"dev_substituted"'));
+  await assert.rejects(p.claim(), /unverified/);
+  assert.equal(f.store.devices.list().length, 1);
+  await assert.rejects(p.claim());
+});
+
+test("local panel approval requires an authenticated POST and a paired device cannot impersonate the owner", async (t) => {
+  const f = fixture(t);
+  const { local } = f.http;
+  assert.equal((await local("link_window", { enabled: true })).status, 200);
+  const phone = await f.begin();
+  const decision = { id: phone.id, approve: true };
+  const other = f.store.devices.create("Tablet", "android");
+  assert.equal((await local("link_decide", decision, "invalid")).status, 403);
+  assert.equal((await local("link_decide", decision, other.token)).status, 401);
+  assert.equal((await local("link_decide", decision, undefined, { "x-forwarded-for": "192.0.2.1" })).status, 401);
+  assert.equal((await local("link_decide", decision, undefined, {}, "GET")).status, 404);
+  assert.equal(await phone.status(), "waiting");
+  assert.equal((await local("link_decide", decision)).status, 200);
+  assert.equal(await phone.status(), "approved");
+  const c = await phone.claim();
+  assert.equal((await local("list", {}, c.token)).status, 200);
+  assert.equal((await local("revoke", { id: c.device })).status, 200);
+  assert.equal((await local("list", {}, c.token)).status, 403);
+  assert.equal(f.store.devices.registerAndroid("New", await digest(c.token)), undefined);
+});
+
+test("a forged approval cannot advance the phone to confirmation", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  const p = await f.begin();
+  f.tamper((raw) => raw.replace('"state":"waiting"', '"state":"approved","signature":"AAAA"'));
+  await assert.rejects(p.status(), /unverified/);
+  assert.deepEqual(f.store.devices.list(), []);
+});
+
+test("a QR or manual code still registers one revocable device alongside a pending Google request", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  const phone = await f.begin();
+  const {
+    result: { code },
+  } = await (await f.http.local("pair_start", {})).json();
+  assert.match(code, /^[A-Z0-9]{8}$/);
+  const pair = () => f.http.local("pair", { code, name: "Tablet", platform: "android" }, "");
+  const {
+    result: { device, token },
+  } = await (await pair()).json();
+  assert.equal(f.store.devices.byToken(token)?.id, device.id);
+  assert.equal((await pair()).status, 401);
+  assert.equal(await phone.status(), "waiting");
+  assert.equal((await f.http.local("revoke", { id: device.id })).status, 200);
+  assert.equal(f.store.devices.byToken(token), undefined);
+  await phone.cancel();
+  assert.deepEqual(f.store.devices.list(), []);
+});
