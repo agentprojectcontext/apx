@@ -112,6 +112,9 @@ function fixture(t: TestContext) {
   });
   const records = new Map<string, string>();
   let hold: Promise<void> | undefined;
+  let reads = 0;
+  let maxReads = 0;
+  let onRead: (() => void) | undefined;
   const send: typeof fetch = async (input, init) => {
     const path = String(input).split("?")[0] ?? "";
     assert.ok(path.startsWith(`${root}/windows/`));
@@ -119,7 +122,16 @@ function fixture(t: TestContext) {
     assert.equal(new Headers(init?.headers).get("authorization"), "Bearer core-identity");
     if (init?.method === "PATCH") records.set(path, String(init.body));
     if (init?.method === "DELETE") records.delete(path);
-    if (init?.method === "GET" && hold) await hold;
+    if (init?.method === "GET") {
+      reads++;
+      maxReads = Math.max(maxReads, reads);
+      onRead?.();
+      try {
+        if (hold) await hold;
+      } finally {
+        reads--;
+      }
+    }
     const raw = records.get(path);
     return new Response(raw ?? "{}", { status: raw ? 200 : 404 });
   };
@@ -205,6 +217,10 @@ function fixture(t: TestContext) {
     pause: (p: Promise<void>) => {
       hold = p;
     },
+    onRead: (callback: () => void) => {
+      onRead = callback;
+    },
+    maxReads: () => maxReads,
     tamper: (edit: typeof transform) => {
       transform = edit;
     },
@@ -278,7 +294,7 @@ for (const reason of ["deny", "cancel", "expire", "switch", "logout", "disable",
     assert.equal((await f.call("link_request", proof)).ok, false);
     if (reason === "restart") {
       assert.throws(() => f.create().decide(p.id, true));
-      assert.equal(f.create().status(p.id).state, "closed");
+      assert.equal(f.create().status(p.id, "0".repeat(64), "0".repeat(64)).state, "closed");
       return;
     }
     f.links.decide(p.id, reason !== "deny");
@@ -323,6 +339,110 @@ test("logout while checking a proof cannot restore an old window, even with the 
   await assert.rejects(pending);
   assert.equal(f.links.state().until, null);
 });
+test("invalid proofs cannot exhaust or poison a valid enrollment", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  const target = (await f.discover()).targets[0];
+  assert.ok(target);
+  for (let i = 0; i < 20; i++) {
+    const proof = i.toString(16).padStart(64, "0");
+    assert.equal((await f.call("link_request", { instance: target.instance, proof })).ok, false);
+  }
+  const proof = "e".repeat(64);
+  assert.equal((await f.call("link_request", { instance: target.instance, proof })).ok, false);
+  f.records.set(
+    `${root}/windows/${target.instance}/proofs/${proof}`,
+    JSON.stringify({
+      fields: { until: { timestampValue: new Date(target.until - 1000).toISOString() } },
+    }),
+  );
+  assert.equal((await f.call("link_request", { instance: target.instance, proof })).ok, true);
+  const phone = await f.begin();
+  assert.equal(await phone.status(), "waiting");
+});
+
+test("a transient directory failure does not consume the accepted proof", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  const outage = Promise.withResolvers<void>();
+  f.pause(outage.promise);
+  f.onRead(() => outage.reject(new Error("directory unavailable")));
+  await assert.rejects(f.begin());
+  const proof = f.requests[0];
+  assert.ok(proof);
+  f.pause(Promise.resolve());
+  assert.equal((await f.call("link_request", proof)).ok, true);
+  const phone = await f.begin();
+  assert.equal(await phone.status(), "waiting");
+});
+
+test("parallel proof checks stay bounded and release failed reservations", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  const target = (await f.discover()).targets[0];
+  assert.ok(target);
+  const held = Promise.withResolvers<void>();
+  const entered = Promise.withResolvers<void>();
+  f.pause(held.promise);
+  f.onRead(() => entered.resolve());
+  const attempts = Array.from({ length: 12 }, (_, i) =>
+    f.call("link_request", {
+      instance: target.instance,
+      proof: i.toString(16).padStart(64, "0"),
+    }),
+  );
+  try {
+    await entered.promise;
+  } finally {
+    held.resolve();
+  }
+  const results = await Promise.all(attempts);
+  assert.ok(results.every((result) => !result.ok));
+  assert.ok(f.maxReads() <= 4, `Observed ${f.maxReads()} concurrent proof reads`);
+  const phone = await f.begin();
+  assert.equal(await phone.status(), "waiting");
+});
+
+test("verified requests retain the sixteen-request cap and accepted proofs cannot replay", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  const first = await f.begin();
+  const proof = f.requests[0];
+  assert.ok(proof);
+  assert.equal((await f.call("link_request", proof)).ok, false);
+  for (let i = 1; i < 16; i++) await f.begin();
+  await assert.rejects(f.begin());
+  assert.equal(f.links.state().requests.length, 16);
+  await f.call("link_decide", { id: first.id, approve: true });
+  assert.equal(await first.status(), "approved");
+  const device = await first.claim();
+  assert.equal(f.store.devices.byToken(device.token)?.id, device.device);
+});
+
+test("a copied review link cannot reveal whether the owner approved", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  const phone = await f.begin();
+  assert.equal((await f.call("link_status", { id: phone.id })).ok, false);
+  assert.equal(await phone.status(), "waiting");
+  const statusProof = f.requests.at(-1);
+  assert.ok(statusProof);
+  assert.deepEqual(await f.call("link_status", { ...statusProof, secret: "f".repeat(64) }), {
+    ok: true,
+    result: { state: "closed" },
+  });
+  await f.call("link_decide", { id: phone.id, approve: true });
+  assert.equal((await f.call("link_status", { id: phone.id })).ok, false);
+  assert.equal(await phone.status(), "approved");
+  assert.deepEqual(await f.call("link_status", { ...statusProof, device_hash: "f".repeat(64) }), {
+    ok: true,
+    result: { state: "closed" },
+  });
+  assert.equal((await f.call("link_finish", { ...statusProof, action: "claim" })).ok, false);
+  const device = await phone.claim();
+  assert.equal(f.store.devices.byToken(device.token)?.id, device.device);
+});
+
 test("unknown instance, absent proof and expired window fail closed", async (t) => {
   const f = fixture(t);
   await f.enable();

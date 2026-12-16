@@ -32,7 +32,7 @@ export function phoneLinkHandlers(links: ReturnType<typeof createPhoneLinks>) {
       return { ok: true as const };
     },
     "devices.link_request": ({ instance, proof }) => links.request(instance, proof),
-    "devices.link_status": ({ id }) => links.status(id),
+    "devices.link_status": ({ id, secret, device_hash }) => links.status(id, secret, device_hash),
     "devices.link_finish": ({ id, action, secret, device_hash }) => links.finish(id, action, secret, device_hash),
   } satisfies Partial<Handlers>;
 }

@@ -131,7 +131,7 @@ export async function discoverPhones(config: LinkConfig, googleId: string, trans
         until,
         phrase: phonePhrase(await hash(phoneBinding(instance, proof, id))),
         status: async () => {
-          const result = await client.call("devices.link_status", { id });
+          const result = await client.call("devices.link_status", { id, secret: cancel, device_hash });
           if (
             result.state === "approved" &&
             !(await verifyStatement(

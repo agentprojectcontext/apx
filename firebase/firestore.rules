@@ -96,29 +96,6 @@ service cloud.firestore {
     function owns(uid) {
       return request.auth != null && request.auth.uid == uid;
     }
-    function phoneOwner(uid) {
-      return owns(uid) && request.auth.token.firebase.sign_in_provider == 'google.com'
-        && request.auth.token.email_verified == true;
-    }
-    function phoneExpiry(seconds) {
-      let until = request.resource.data.until;
-      return until is timestamp && until > request.time && until <= request.time + duration.value(seconds, 's');
-    }
-    match /phoneLinks/{uid}/windows/{instance} {
-      allow create: if phoneOwner(uid) && instance.matches('^[a-f0-9]{64}$')
-        && request.resource.data.keys().hasOnly(['origin', 'until'])
-        && short(request.resource.data.origin, 255)
-        && request.resource.data.origin.matches('^https://[a-z0-9.-]+(:[0-9]+)?$') && phoneExpiry(600);
-      allow get: if phoneOwner(uid) && resource.data.until > request.time;
-      allow list: if phoneOwner(uid) && request.query.limit <= 20 && resource.data.until > request.time;
-      allow delete: if phoneOwner(uid);
-      match /proofs/{proof} {
-        allow create: if phoneOwner(uid) && proof.matches('^[a-f0-9]{64}$')
-          && request.resource.data.keys().hasOnly(['until']) && phoneExpiry(180)
-          && get(/databases/$(database)/documents/phoneLinks/$(uid)/windows/$(instance)).data.until > request.time;
-        allow get: if phoneOwner(uid) && resource.data.until > request.time;
-      }
-    }
     function userAfter(uid) {
       return getAfter(/databases/$(database)/documents/users/$(uid)).data;
     }

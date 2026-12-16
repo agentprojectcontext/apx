@@ -43,7 +43,7 @@ export const phoneLinkMethods = {
   "devices.link_status": deferMethod({
     ...remote,
     effect: false,
-    params: () => z.object({ id: key() }).strict(),
+    params: () => z.object({ id: key(), secret: key(), device_hash: key() }).strict(),
     result: () =>
       z.union([
         z.object({ state: z.enum(["waiting", "closed"]) }),

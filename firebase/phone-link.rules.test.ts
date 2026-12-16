@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, createPublicKey, randomBytes, randomUUID, verify } from "node:crypto";
-import { test } from "node:test";
+import { before, test } from "node:test";
 import { testConfig } from "../apps/core/src/config.ts";
 import { say, scriptedLlm } from "../apps/core/src/engine/testkit.ts";
 import { APX_ACCOUNT_SESSION } from "../apps/core/src/secret-names.ts";
@@ -10,17 +10,74 @@ import { ApxClient } from "../packages/protocol/src/client.ts";
 import { phoneDirectory } from "../packages/protocol/src/phone-link.ts";
 import { discoverPhones } from "../packages/protocol/src/phone-link-client.ts";
 
-const project = "demo-apx-artifacts";
+import { phonePreviewRules } from "./phone-preview.ts";
+
+const project = "demo-apx-phone-preview";
 const host = process.env.FIRESTORE_EMULATOR_HOST;
 if (!host || !/^(127\.0\.0\.1|localhost):[0-9]+$/.test(host)) throw new Error("Local Firestore emulator required");
 const local = (url: string) => url.replace("https://firestore.googleapis.com", `http://${host}`);
-const token = (uid: string, verified = true, provider = "google.com") => {
+const token = (uid: string, verified = true, provider = "google.com", audience = project) => {
   const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  return `${part({ alg: "none", typ: "JWT" })}.${part({ sub: uid, user_id: uid, aud: project, iss: `https://securetoken.google.com/${project}`, iat: 1, exp: 4102444800, email_verified: verified, firebase: { sign_in_provider: provider, identities: {} } })}.`;
+  return `${part({ alg: "none", typ: "JWT" })}.${part({ sub: uid, user_id: uid, aud: audience, iss: `https://securetoken.google.com/${audience}`, iat: 1, exp: 4102444800, email_verified: verified, firebase: { sign_in_provider: provider, identities: {} } })}.`;
 };
 const origin = "https://apx.example.com";
 const config = { project, apiKey: "public-key", phoneLink: true, webClientId: "fixture" };
 const uid = "first";
+const previewRoot = `http://${host}/v1/projects/${project}/databases/(default)/documents`;
+const grant = async (user: string, until: number, root = previewRoot) => {
+  const result = await fetch(`${root}/phoneLinkPreviewAccounts/${user}`, {
+    method: "PATCH",
+    headers: { authorization: "Bearer owner", "content-type": "application/json" },
+    body: JSON.stringify({ fields: { until: { timestampValue: new Date(until).toISOString() } } }),
+  });
+  assert.equal(result.status, 200);
+};
+before(async () => {
+  const result = await fetch(`http://${host}/emulator/v1/projects/${project}:securityRules`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ rules: { files: [{ name: "firestore.rules", content: phonePreviewRules() }] } }),
+  });
+  assert.equal(result.status, 200, await result.text());
+  await grant(uid, Date.now() + 3600000);
+});
+
+test("shared rules deny phone writes and preview accounts cannot grant themselves access", async () => {
+  const fields = {
+    origin: { stringValue: origin },
+    until: { timestampValue: new Date(Date.now() + 60000).toISOString() },
+  };
+  const patch = (url: string, user: string, audience = project, data: Record<string, unknown> = fields) =>
+    fetch(url, {
+      method: "PATCH",
+      headers: {
+        authorization: `Bearer ${token(user, true, "google.com", audience)}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ fields: data }),
+    });
+  const window = (user: string) => `${previewRoot}/phoneLinks/${user}/windows/${"a".repeat(64)}`;
+  const shared = previewRoot.replace(project, "demo-apx-artifacts");
+  await grant(uid, Date.now() + 3600000, shared);
+  assert.equal(
+    (await patch(`${shared}/phoneLinks/${uid}/windows/${"a".repeat(64)}`, uid, "demo-apx-artifacts")).status,
+    403,
+  );
+  assert.equal((await patch(window("unlisted"), "unlisted")).status, 403);
+  for (const user of [uid, "unlisted"]) {
+    const path = `${previewRoot}/phoneLinkPreviewAccounts/${user}`;
+    assert.equal((await patch(path, user, project, { until: fields.until })).status, 403);
+    assert.equal((await fetch(path, { headers: { authorization: `Bearer ${token(user)}` } })).status, 403);
+    assert.equal(
+      (await fetch(path, { method: "DELETE", headers: { authorization: `Bearer ${token(user)}` } })).status,
+      403,
+    );
+  }
+  await grant("expired", Date.now() - 1000);
+  await grant("future", Date.now() + 48 * 3600000);
+  assert.equal((await patch(window("expired"), "expired")).status, 403);
+  assert.equal((await patch(window("future"), "future")).status, 403);
+});
 
 test("private phone directory, verified Google only, local owner decision, one-use APX device and revocation", async () => {
   const dir = tempDir();
@@ -96,7 +153,19 @@ test("private phone directory, verified Google only, local owner decision, one-u
     const pending = await owner.call("devices.link_state", {});
     assert.equal(pending.requests[0]?.phrase, request.phrase);
     await assert.rejects(request.claim());
+    const copiedLinkStatus = async () => {
+      const result = await fetch(`${core.url}/rpc/devices.link_status`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: request.id }),
+      });
+      assert.equal((await result.json()).ok, false);
+    };
+    await copiedLinkStatus();
+    assert.equal(await request.status(), "waiting");
     await owner.call("devices.link_decide", { id: request.id, approve: true });
+    await copiedLinkStatus();
+    assert.equal(await request.status(), "approved");
     const creds = await request.claim();
     await assert.rejects(request.claim());
     const phone = new ApxClient({ url: core.url, token: creds.token });

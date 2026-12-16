@@ -24,6 +24,7 @@ type Window = {
   current: () => boolean;
   requests: Map<string, Pending>;
   seen: Set<string>;
+  checking: Set<string>;
 };
 type Options = {
   account: Account;
@@ -113,7 +114,16 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
           fields: { origin: { stringValue: origin }, until: { timestampValue: new Date(until).toISOString() } },
         });
         if (!s.current() || expected !== revision || until <= now()) throw invalid();
-        active = { uid: s.uid, instance, identity, until, current: s.current, requests: new Map(), seen: new Set() };
+        active = {
+          uid: s.uid,
+          instance,
+          identity,
+          until,
+          current: s.current,
+          requests: new Map(),
+          seen: new Set(),
+          checking: new Set(),
+        };
       })
       .catch(() => {
         throw unavailable("phone_link_unavailable");
@@ -122,20 +132,24 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
   const request = async (instance: string, proof: string) => {
     if (active?.instance !== instance) throw invalid();
     const w = live();
-    if (!w || w.seen.size >= 16 || w.seen.has(proof)) throw invalid();
-    // Reserve before I/O. A failed or rejected proof cannot start another comparison.
-    w.seen.add(proof);
-    const expiry = await account
-      .withSession(async (s) => {
+    if (!w || w.seen.size >= 16 || w.seen.has(proof) || w.checking.has(proof) || w.checking.size >= 4) throw invalid();
+    // Bound unauthenticated I/O separately; only verified proofs consume the one-use allowance.
+    w.checking.add(proof);
+    let expiry: number;
+    try {
+      expiry = await account.withSession(async (s) => {
         if (w.uid !== s.uid || w !== live()) throw invalid();
         const doc = await directory(send, s.idToken, `${root(s.uid)}/windows/${instance}/proofs/${proof}`, "GET");
         return Date.parse(doc.fields?.until?.timestampValue ?? "");
-      })
-      .catch(() => {
-        throw invalid();
       });
+    } catch {
+      throw invalid();
+    } finally {
+      w.checking.delete(proof);
+    }
     const until = Math.min(expiry, now() + 180_000, w.until);
-    if (!Number.isFinite(until) || until <= now() || w !== live()) throw invalid();
+    if (!Number.isFinite(until) || until <= now() || w !== live() || w.seen.size >= 16) throw invalid();
+    w.seen.add(proof);
     const id = random();
     const phrase = phonePhrase(digest(phoneBinding(instance, proof, id)));
     w.requests.set(id, { id, proof, phrase, until });
@@ -170,9 +184,11 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
       else w.requests.delete(id);
       resolve(r);
     },
-    status(id: string) {
-      const r = active?.requests.has(id) ? live()?.requests.get(id) : undefined;
-      if (!r) return { state: "closed" as const };
+    status(id: string, secret: string, deviceHash: string) {
+      const w = active?.requests.has(id) ? live() : undefined;
+      const r = w?.requests.get(id);
+      if (!w || !r || digest(phoneProof(w.instance, deviceHash, secret)) !== r.proof)
+        return { state: "closed" as const };
       return r.approval ? { state: "approved" as const, signature: r.approval } : { state: "waiting" as const };
     },
     finish(id: string, action: "cancel" | "claim", secret: string, deviceHash: string) {
