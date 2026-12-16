@@ -389,7 +389,7 @@ export function taskTools(store: Store, home: string): Tool[] {
     defineTool({
       name: "task_list",
       description:
-        "List this project's tasks by newest activity (default open), with ids, columns, commitments; project: another one's.",
+        "List this project's tasks by newest activity (default open; project: another one's). Open includes backlog (later) and team work. Report these separately from owner to-dos: only concrete actions or decisions needed from the owner, never the open count.",
       args: z.object({
         project: z.string().min(1).max(80).optional().describe("id or name"),
         mine: z.boolean().optional(),
@@ -430,7 +430,7 @@ export function taskTools(store: Store, home: string): Tool[] {
         if (exhaustive) {
           // Fixed-width summaries keep every ID and cursor inside the tool result cap, even for very long titles.
           const rowOf = (t: Task) =>
-            `- [${t.id}] ${Array.from(t.title.slice(0, 120), (c) => (c.charCodeAt(0) < 32 ? " " : c)).join("")} (${(t.state === "open" ? t.status : t.state).slice(0, 80)}, project ${t.project_id ?? "global"}${t.assignee ? `, ${t.assignee}` : ""}${t.state === "open" && t.proposed ? ", proposal: awaits owner acceptance" : ""})`;
+            `- [${t.id}] ${Array.from(t.title.slice(0, 120), (c) => (c.charCodeAt(0) < 32 ? " " : c)).join("")} (${(t.state === "open" ? t.status : t.state).slice(0, 80)}, project ${t.project_id ?? "global"}${t.assignee ? `, ${t.assignee}` : ""}${t.state === "open" && t.proposed ? ", proposal: awaits owner acceptance" : ""}${t.state === "open" && t.awaits_owner ? ", waiting for the owner" : ""})`;
           // Whole rows only: if a page would pass the list cap, it ends earlier and the cursor follows the last row shown.
           const shown: Task[] = [];
           for (const t of r.tasks) {
