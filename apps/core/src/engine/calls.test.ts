@@ -46,13 +46,13 @@ after(async () => {
 });
 
 const quiet = { info() {}, warn() {}, error() {} };
-const callsAt = (clock: { t: number }, models = ["fake/fake-1"]) =>
+const callsAt = (clock: { t: number }, models = ["fake/fake-1"], log: import("../log.ts").Log = quiet) =>
   createCalls({
     store: env.core.store,
     bus: env.core.bus,
     admit: env.core.engine.admit,
     respond: env.core.engine.respond,
-    log: quiet,
+    log,
     llm,
     models: () => models,
     now: () => clock.t,
@@ -597,4 +597,30 @@ test("a quick request said by name is a short back-and-forth the core ends: the 
   assert.deepEqual(manualFrames, [], "manual calls have no quick-request silence or hearing timeout");
   assert.equal(manualHangups, 0);
   calls.end(manual.thread_id);
+});
+
+test("voice diagnostics correlate wait, speech and interruption without conversation content", async () => {
+  const events: { fields: Record<string, unknown>; msg: string }[] = [];
+  const capture = (fields: Record<string, unknown>, msg: string) => {
+    events.push({ fields, msg });
+  };
+  const clock = { t: 100 };
+  const calls = callsAt(clock, undefined, { info: capture, warn: capture, error: capture });
+  const { thread_id, ticket } = calls.start({ voice: "female", locale: "es" });
+  calls.redeem(ticket);
+  calls.hear(thread_id, { type: "heard", text: "PRIVATE_INPUT" });
+  calls.hear(thread_id, { type: "think", id: 7, messages: [{ role: "user", content: "PRIVATE_INPUT" }] });
+  clock.t += 4000;
+  for (const type of ["hold_on", "tts_start", "audio_sent", "interrupted", "tts_empty"] as const)
+    calls.hear(thread_id, { type });
+  await waitFor(async () => events.some((e) => e.msg === "call model completed"), "model finish");
+  calls.end(thread_id);
+  const wait = events.find((e) => e.msg === "call wait phrase");
+  assert.equal(wait?.fields.elapsedMs, 4000);
+  assert.equal(wait?.fields.turn, 1);
+  assert.ok(wait?.fields.call);
+  assert.ok(events.every((e) => e.fields.call === wait.fields.call));
+  for (const stage of ["first model text", "first audio sent", "interrupted", "speech without audio"])
+    assert.equal(events.filter((e) => e.msg === `call ${stage}`).length, 1);
+  assert.doesNotMatch(JSON.stringify(events), /PRIVATE_INPUT|"ok"/);
 });
