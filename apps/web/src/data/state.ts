@@ -124,6 +124,22 @@ export function sameThread(held: Thread | undefined, next: Thread): boolean {
   return held !== undefined && (held === next || JSON.stringify(held) === JSON.stringify(next));
 }
 
+/** A snapshot must not replace changes or deletions received while its read was pending. */
+export function mergeThreadRead(
+  held: Record<string, Thread>,
+  before: Record<string, Thread>,
+  incoming: readonly Thread[],
+  deleted: ReadonlySet<string>,
+): Record<string, Thread> {
+  const out = { ...held };
+  for (const thread of incoming) {
+    const current = held[thread.id];
+    if (!deleted.has(thread.id) && current === before[thread.id])
+      out[thread.id] = current && sameThread(current, thread) ? current : thread;
+  }
+  return out;
+}
+
 /** Fresh copies of chats, keeping each held object that did not change. */
 export function keepUnchanged(held: Record<string, Thread>, next: Record<string, Thread>): Record<string, Thread> {
   const out: Record<string, Thread> = {};
