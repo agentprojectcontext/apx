@@ -117,7 +117,7 @@ const cards = (env: Env, parent: string) =>
 
 async function fanOut(env: Env, done = true) {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "audit" });
-  await env.client.call("threads.send", { thread: t.id, text: "fan out" });
+  await env.client.call("threads.send", { thread: t.id, text: "fan out and delegate it" });
   if (done) await waitFor(() => env.core.store.runs.list(t.id, 1)[0]?.state === "completed", "the caller's turn");
   return t.id;
 }
@@ -270,7 +270,7 @@ test("a turn in a session that no delegation started frees its slot when it ends
       text: "look into side",
     });
     await waitFor(() => g.asked.includes("side"), "the side turn working");
-    await env.client.call("threads.send", { thread: t.id, text: "fan out" });
+    await env.client.call("threads.send", { thread: t.id, text: "fan out and delegate it" });
     await waitFor(() => env.core.store.runs.list(t.id, 1)[0]?.state === "completed", "the caller's turn");
     // The side turn holds one slot: the fan-out gets the rest.
     const working = MAX_ACTIVE_DELEGATIONS - 1;
@@ -339,7 +339,7 @@ function seedCut(store: Store, states: Array<"working" | "input-required" | "que
     thread_id: parentThread.id,
     agent_id: "superagent",
     trigger: "user",
-    input: { origin: { kind: "user" }, text: "fan out" },
+    input: { origin: { kind: "user" }, text: "fan out and delegate it" },
     deadline_at: deadline,
   });
   parent = store.runs.setState(store.runs.setState(parent, "working"), "completed");

@@ -20,7 +20,7 @@ const llm = scriptedLlm((req, { system, said, afterTool }) => {
       });
     return say(last);
   }
-  if (said === "coordinate delivery") {
+  if (said === "coordinate delivery, delegate it") {
     if (!afterTool)
       return callTool("coordinate", "delegate", {
         agent: orchestrator,
@@ -262,7 +262,7 @@ test("global unassigned tasks and same-project assignments keep their existing s
 });
 
 test("the super-agent can choose the project orchestrator to prepare the task, then assign it itself", async () => {
-  const { thread } = await ask("superagent", "coordinate delivery");
+  const { thread } = await ask("superagent", "coordinate delivery, delegate it");
   const task = tasks().find((t) => t.title === "Coordinated delivery");
   assertDestination(task);
   assert.ok(task);

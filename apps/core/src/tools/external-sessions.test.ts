@@ -29,7 +29,7 @@ const harness = (id: "claude" | "codex"): Harness => ({
 let args: Record<string, unknown> = {};
 let continued: Record<string, unknown> = {};
 const llm = scriptedLlm((req, { said, afterTool }) =>
-  said === "start it" && !afterTool
+  said === "start it in a new session" && !afterTool
     ? callTool("session", "start_session", args)
     : said === "continue it" && !afterTool
       ? callTool("again", "continue_session", continued)
@@ -65,7 +65,7 @@ async function start(
   });
   if (write) await env.client.call("threads.update", { thread: caller.id, write });
   await env.client.call("agents.update", { agent, autonomy: mode });
-  await env.client.call("threads.send", { thread: caller.id, text: "start it" });
+  await env.client.call("threads.send", { thread: caller.id, text: "start it in a new session" });
   if (decision) {
     const pending = await inputsOrEnd(env.client, caller.id);
     assert.equal(pending[0]?.tool, "start_session");

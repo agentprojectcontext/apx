@@ -68,8 +68,9 @@ export function ownerSaid(store: Store, runId: string): boolean {
 const RELAY_DEPTH = 8;
 
 /**
- * The turns this one carries on for: the one that delegated to it, the one whose delegation it hears back, or the one
- * that started the command whose end it hears. A task given to an agent is not followed: working it is not an order.
+ * The turns this one carries on for: the one that delegated to it, the one whose delegation it hears back, the one
+ * that started the command whose end it hears, or the owner's turn whose plan it goes on with. A task given to an
+ * agent is not followed: working it is not an order.
  */
 function relayedFrom(store: Store, run: RunRecord): string[] {
   const o = run.input?.origin;
@@ -83,28 +84,48 @@ function relayedFrom(store: Store, run: RunRecord): string[] {
       return [...new Set(o.results.flatMap((r) => parent(r.run_id)))];
     case "job":
       return [store.jobs.get(o.job_id)?.run_id ?? []].flat();
+    case "plan_continue":
+      return o.after === "owner" ? [o.from_run] : [];
     default:
       return [];
   }
 }
 
 /**
- * The owner's order reached this turn, directly or relayed: it, or a turn up its chain of delegations and the turns
- * that hear their results, took the owner's own words (DECISIONS.md#d-317). A chain that starts with a routine, a
- * background check or an agent's own idea is not the owner's.
+ * The turn whose owner's words this one carries on, itself or one up its chain of delegations, the turns that hear
+ * their results and background commands' ends (DECISIONS.md#d-317). A chain that starts with a routine, a background
+ * check or an agent's own idea has none.
  */
-export function ownerRelayed(store: Store, runId: string): boolean {
+export function ownerOrderRun(store: Store, runId: string): RunRecord | undefined {
   const seen = new Set<string>();
-  const up = (id: string, depth: number): boolean => {
+  const up = (id: string, depth: number): RunRecord | undefined => {
     const run = store.runs.get(id);
     // An outside app's chat never carries the owner's order on, whoever asked in it.
-    if (!run || seen.has(id) || store.threads.context(run.thread_id).client) return false;
+    if (!run || seen.has(id) || store.threads.context(run.thread_id).client) return undefined;
     seen.add(id);
-    if (ownerSaid(store, id)) return true;
-    if (depth >= RELAY_DEPTH) return false;
-    return relayedFrom(store, run).some((next) => up(next, depth + 1));
+    if (ownerSaid(store, id)) return run;
+    if (depth >= RELAY_DEPTH) return undefined;
+    for (const next of relayedFrom(store, run)) {
+      const found = up(next, depth + 1);
+      if (found) return found;
+    }
+    return undefined;
   };
   return up(runId, 0);
+}
+
+/** The owner's order reached this turn, directly or relayed (`ownerOrderRun`). */
+export const ownerRelayed = (store: Store, runId: string): boolean => Boolean(ownerOrderRun(store, runId));
+
+/** What the owner said in the turn that took their order: their messages, the ones it took mid-turn, or their answer. */
+export function ownerOrderWords(store: Store, run: RunRecord): string[] {
+  const said = ownerWordsOf(store, run.id).map((w) => w.text);
+  const steered = (run.input?.owner_messages ?? []).flatMap((id) => {
+    const m = store.messages.get(id);
+    return m?.author.kind === "user" ? [textOf(m.parts)] : [];
+  });
+  const typed = said.length ? [] : [run.input?.text ?? ""];
+  return [...said, ...steered, ...typed].filter(Boolean);
 }
 
 /**

@@ -20,8 +20,9 @@ const llm = scriptedLlm(async (_req, { system, said, afterTool }) => {
   // The caller drops Echo's result every time: it writes nothing and runs no tool.
   if (said.includes("echo-drop")) return say("");
   if (said.includes("<delegation_result")) return say("Noted.");
-  if (said.includes("ask mute") && !afterTool) return callTool("m1", "delegate", { worker: mute, task: "do it" });
-  if (said.includes("ask echo") && !afterTool)
+  if (said.includes("delegate to mute") && !afterTool)
+    return callTool("m1", "delegate", { worker: mute, task: "do it" });
+  if (said.includes("delegate to echo") && !afterTool)
     return callTool("e1", "delegate", { worker: echo, task: "report back", wait_s: 0 });
   return say(afterTool ? "Done." : "Hello.");
 });
@@ -37,7 +38,7 @@ after(async () => {
 
 test("a delegate that ends without an answer is a warning on its card and in its caller's reply", async () => {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "mute" });
-  await env.client.call("threads.send", { thread: t.id, text: "ask mute" });
+  await env.client.call("threads.send", { thread: t.id, text: "delegate to mute" });
   const got = await env.settle(t.id);
   const card = got.messages
     .flatMap((m) => m.parts)
@@ -53,7 +54,7 @@ test("a delegate that ends without an answer is a warning on its card and in its
 
 test("a result turn that says nothing is tried once more, then the owner's tray says so as a warning", async () => {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "echo" });
-  await env.client.call("threads.send", { thread: t.id, text: "ask echo" });
+  await env.client.call("threads.send", { thread: t.id, text: "delegate to echo" });
   const results = () =>
     env.core.store.runs.list(t.id).filter((r) => r.input?.origin.kind === "delegation_result" && r.ended_at);
   await waitFor(() => results().length === 2, "the dropped result was tried twice", { ms: 8000 });

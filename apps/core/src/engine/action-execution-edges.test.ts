@@ -25,7 +25,10 @@ for (const capture of ["proposal", "future", "unspecified"] as const) {
     const env = await startCore({ llm });
     try {
       const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-      const sent = await env.client.call("threads.send", { thread: chat.id, text: "Keep this for later and ask now." });
+      const sent = await env.client.call("threads.send", {
+        thread: chat.id,
+        text: "Keep this for later and ask now. Vera does it.",
+      });
       await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "source completion");
       assert.equal(env.core.store.threads.sessions(chat.id).length, 1);
       const tasks = env.core.store.tasks.list({ from_thread: chat.id, limit: 10 });
@@ -58,7 +61,7 @@ test("delegation followed by task assignment cannot open a second executor", asy
   const env = await startCore({ llm });
   try {
     const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-    const sent = await env.client.call("threads.send", { thread: chat.id, text: "Review once." });
+    const sent = await env.client.call("threads.send", { thread: chat.id, text: "Review once. Vera does it." });
     await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "source completion");
     const step = env.core.store.runs.steps(sent.run.id).find((s) => s.call_id === "duplicate");
     assert.match(step?.result ?? "", /already received a delegation/);

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { placeName, worksForOwner } from "../domain/owner-work.ts";
 import { worksIn } from "../domain/projects.ts";
 import { engineOf } from "../domain/refs.ts";
+import { OFFER_INSTEAD, offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
 import { strictestWrite } from "../domain/threads.ts";
 import { sessionOf } from "../engine/delegation.ts";
@@ -87,6 +88,7 @@ export function externalSessionTools(store: Store): Tool[] {
       when: () => store.projects.list().length > 0,
       title: (a) => `Started a ${a.engine} session`,
       async run(a, ctx) {
+        if (offerFirst(store, ctx.agent.id, ctx.run.id)) return OFFER_INSTEAD;
         const matches = store.projects
           .list()
           .filter((p) =>

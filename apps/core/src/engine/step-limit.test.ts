@@ -21,11 +21,12 @@ const llm = scriptedLlm(async (req, { system, said, afterTool }) => {
   if (system.startsWith("You are Quick")) return say("All found.");
   if (said.includes("<delegation_result")) return say("The looper is back.");
   if (said.includes("search everything")) return busy();
-  if (said.includes("ask the looper slowly") && !afterTool)
+  if (said.includes("delegate: ask the looper slowly") && !afterTool)
     return callTool("d2", "delegate", { worker: looper, task: "search slowly", wait_s: 0 });
-  if (said.includes("ask the looper") && !afterTool)
+  if (said.includes("delegate: ask the looper") && !afterTool)
     return callTool("d1", "delegate", { worker: looper, task: "search it all" });
-  if (said.includes("ask quick") && !afterTool) return callTool("d3", "delegate", { worker: quick, task: "find it" });
+  if (said.includes("delegate: ask quick") && !afterTool)
+    return callTool("d3", "delegate", { worker: quick, task: "find it" });
   return say(afterTool ? "Done." : "Hello.");
 });
 
@@ -76,7 +77,7 @@ test("a turn that answered is a normal end", async () => {
 });
 
 test("a caller waiting on a delegate that ran out of steps reads progress, not a result", async () => {
-  const t = await send("ask the looper");
+  const t = await send("delegate: ask the looper");
   const reply = toolResult("d1");
   assert.match(reply, /state="out_of_steps"/);
   assert.match(reply, /ran out of steps before finishing: this is a progress report, not its final result/);
@@ -87,7 +88,7 @@ test("a caller waiting on a delegate that ran out of steps reads progress, not a
 
 test("a delegate's late result carries its end reason, and the caller's framing says it is not the result", async () => {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "late" });
-  await env.client.call("threads.send", { thread: t.id, text: "ask the looper slowly" });
+  await env.client.call("threads.send", { thread: t.id, text: "delegate: ask the looper slowly" });
   const until = Date.now() + 15_000;
   let got = await env.client.call("threads.get", { thread: t.id });
   while (Date.now() < until && !texts(got.messages).some((x) => x.includes("looper is back"))) {
@@ -105,7 +106,7 @@ test("a delegate's late result carries its end reason, and the caller's framing 
 });
 
 test("a delegate that finished reads as completed, with no step-limit note", async () => {
-  await send("ask quick");
+  await send("delegate: ask quick");
   const reply = toolResult("d3");
   assert.match(reply, /state="completed"/);
   assert.doesNotMatch(reply, /ran out of steps/);

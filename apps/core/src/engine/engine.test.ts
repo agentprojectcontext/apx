@@ -213,7 +213,7 @@ test("show_widget creates a pinned surface and a surface card in the answer", as
 });
 
 test("delegate runs the other agent in a sub-thread; its answer comes back as the team's, not outside content", async () => {
-  await env.client.call("threads.send", { thread: "home", text: "research A2A" });
+  await env.client.call("threads.send", { thread: "home", text: "research A2A with scout" });
   const { messages } = await env.settle("home");
   const card = messages.at(-1)?.parts.find((p) => p.type === "subthread");
   assert.ok(card && card.type === "subthread");
@@ -238,7 +238,7 @@ test("delegate runs the other agent in a sub-thread; its answer comes back as th
 });
 
 test("an agent answering another one is not offered delegate: it does the work itself and asks no one else", async () => {
-  await env.client.call("threads.send", { thread: "home", text: "research A2A again" });
+  await env.client.call("threads.send", { thread: "home", text: "research A2A again with scout" });
   await env.settle("home");
   const scout = llm.calls.findLast((c) => String(c.messages[0]?.content).startsWith("You are Scout"));
   assert.ok(scout, "Scout ran");
@@ -254,7 +254,7 @@ test("an agent answering another one is not offered delegate: it does the work i
 
 test("a delegate names who owns the rest instead of guessing it, and the caller asks that agent itself", async () => {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "redirect" });
-  await env.client.call("threads.send", { thread: t.id, text: "notes and version" });
+  await env.client.call("threads.send", { thread: t.id, text: "notes and version, ask vera" });
   const { messages } = await env.settle(t.id);
   // Vera was told to name the owner of what is not hers, and shown whom she may name (she cannot delegate).
   const vera = llm.calls.findLast((c) => String(c.messages[0]?.content).startsWith("You are Vera"));

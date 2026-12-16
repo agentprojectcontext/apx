@@ -8,6 +8,7 @@ import { strictApproval } from "../domain/approvals.ts";
 import { canReadChat } from "../domain/chat-access.ts";
 import { placeName, worksForOwner } from "../domain/owner-work.ts";
 import { type ProjectRecord, worksIn } from "../domain/projects.ts";
+import { OFFER_INSTEAD, offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerWordsOf } from "../domain/task-asked.ts";
 import { budgetLeft } from "../engine/breaker.ts";
@@ -221,6 +222,11 @@ export function agentTools(store: Store): Tool[] {
           if ("error" in found) return found.error;
           agent = found.agent;
         }
+        // Work apart the owner did not ask for is offered, not started; a session already open here goes on.
+        const open = store.threads
+          .sessions(ctx.thread.id)
+          .some((t) => (a.session && t.session === a.session) || (agent && t.agent_ids[0] === agent.id));
+        if (!open && offerFirst(store, ctx.agent.id, ctx.run.id)) return OFFER_INSTEAD;
         const place = placeOf(store, a.project, ctx.agent, forOwner);
         if (typeof place === "string") return place;
         const answer = await ctx.delegate(

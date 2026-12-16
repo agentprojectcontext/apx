@@ -49,7 +49,7 @@ const lastToolResult = () => String(llm.calls.at(-1)?.messages.at(-1)?.content);
 
 test("a delegation opens a named session; delegating to the name continues it with the same agent and context", async () => {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "sessions" });
-  await env.client.call("threads.send", { thread: t.id, text: "start research" });
+  await env.client.call("threads.send", { thread: t.id, text: "delegate: start research" });
   await env.settle(t.id);
   assert.match(lastToolResult(), /earlier turns in this session: 0/);
   assert.match(lastToolResult(), /session "market"/);
@@ -66,7 +66,7 @@ test("a delegation opens a named session; delegating to the name continues it wi
 
 test("continuing a session that does not exist is refused with how to start one", async () => {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "ghost" });
-  await env.client.call("threads.send", { thread: t.id, text: "ghost session" });
+  await env.client.call("threads.send", { thread: t.id, text: "delegate: ghost session" });
   await env.settle(t.id);
   assert.match(lastToolResult(), /no session "ghost" in this thread; give an agent to start one/);
 });
@@ -358,7 +358,7 @@ test("policy follows the thread: every turn in a sub-thread works under the agen
 
 test("a session named with spaces and capitals is found again by the same name", async () => {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "names" });
-  await env.client.call("threads.send", { thread: t.id, text: "start named" });
+  await env.client.call("threads.send", { thread: t.id, text: "delegate: start named" });
   await env.settle(t.id);
   await env.client.call("threads.send", { thread: t.id, text: "continue named" });
   await env.settle(t.id);
@@ -370,12 +370,12 @@ test("a delegation names its project: the session works in that project's folder
   env.core.store.projects.upsert({ id: "p_acme", name: "Acme", path: "/srv/acme" });
   env.core.store.projects.upsert({ id: "p_acme_web", name: "Acme web", path: "/srv/acme/apps" });
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "repo" });
-  await env.client.call("threads.send", { thread: t.id, text: "research the repo" });
+  await env.client.call("threads.send", { thread: t.id, text: "delegate: research the repo" });
   await env.settle(t.id);
   // The deepest project holding the path.
   assert.equal(env.core.store.threads.sessions(t.id)[0]?.project_id, "p_acme_web");
 
-  await env.client.call("threads.send", { thread: t.id, text: "research elsewhere" });
+  await env.client.call("threads.send", { thread: t.id, text: "delegate: research elsewhere" });
   await env.settle(t.id);
   assert.match(lastToolResult(), /no project "Northwind"\. Projects: .*Acme/);
 });
