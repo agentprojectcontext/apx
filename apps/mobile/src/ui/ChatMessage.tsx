@@ -214,7 +214,7 @@ export function ChatMessage({
           </Pressable>
         );
       case "input":
-        return <InputCard key={key} part={part} respond={respond} />;
+        return <InputCard client={client} key={key} part={part} respond={respond} />;
       case "notice":
         if (folded.later.has(part) || (restartSuperseded && isRestartNotice(part))) return null;
         return (

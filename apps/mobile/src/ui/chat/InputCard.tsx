@@ -3,7 +3,7 @@ import { Alert, Pressable, Text, TextInput, View } from "react-native";
 import { needsComputerReview } from "../../approvalReview";
 import { AnswerVisibility } from "../../chat/answerVisibility";
 import { type Key, t } from "../../i18n";
-import type { Answer, Message } from "../../protocol";
+import type { Answer, ApxClient, Message } from "../../protocol";
 import { BrowserHelp, BrowserReview } from "../BrowserReview";
 import { Icon, type IconName } from "../Icon";
 import { Button, Tag } from "../kit";
@@ -34,7 +34,9 @@ const SCOPE: Partial<Record<string, Key>> = {
 const DIFF_LINES = 40;
 
 /** An agent waiting for the owner: approve or decline, or answer. Once settled, one line that opens. */
-export function InputCard({ part, respond }: { part: InputPart; respond: Respond }) {
+export function InputCard({ part, respond, client }: { part: InputPart; respond: Respond; client?: ApxClient }) {
+  if (part.state === "pending" && part.login)
+    return <LoginCard key={part.input_id} part={{ ...part, login: part.login }} client={client} respond={respond} />;
   return part.state === "pending" ? (
     <PendingInput part={part} respond={respond} />
   ) : (
@@ -151,6 +153,97 @@ function Deletion({ deletion }: { deletion: NonNullable<InputPart["deletion"]> }
           {deletion.command}
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+// Credentials never pass through the chat answer or its draft.
+function LoginCard({
+  part,
+  client,
+  respond,
+}: {
+  part: InputPart & { login: NonNullable<InputPart["login"]> };
+  client?: ApxClient;
+  respond: Respond;
+}) {
+  const theme = useTheme();
+  const s = useStyles();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const visibility = useContext(AnswerVisibility);
+  const row = useRef<View>(null);
+  useEffect(() => {
+    const current = row.current;
+    return () => visibility?.blur(current);
+  }, [visibility]);
+  const required = part.login.kind === "username";
+  const ready = !!client && !!password && (!required || !!username.trim());
+  const submit = async (save: boolean | null) => {
+    if (lock.current || (save !== null && !ready)) return;
+    lock.current = true;
+    setBusy(true);
+    setPassword("");
+    try {
+      if (save === null) await respond(part.input_id, { text: t("inputSkipped") });
+      else if (client) await client.call("secrets.provide_login", { input: part.input_id, username, password, save });
+      setUsername("");
+    } catch {
+      lock.current = false;
+      setBusy(false);
+      Alert.alert(t("couldNotAnswer"));
+    }
+  };
+  const field = {
+    style: [s.replyInput, { flex: 0 }],
+    editable: !busy,
+    autoCorrect: false,
+    autoCapitalize: "none" as const,
+    placeholderTextColor: theme.fgSubtle,
+    onFocus: () => visibility?.focus(row.current),
+    onBlur: () => visibility?.blur(row.current),
+  };
+  const user = t(required ? "loginUser" : "loginOptional");
+  return (
+    <View style={s.card}>
+      <Text style={s.prompt}>{part.login.origin}</Text>
+      {client ? (
+        <>
+          <Text style={s.help}>{part.prompt}</Text>
+          <View ref={row} collapsable={false} onLayout={visibility?.reveal} style={{ gap: 8 }}>
+            <TextInput
+              {...field}
+              accessibilityLabel={user}
+              placeholder={user}
+              autoComplete="username"
+              value={username}
+              onChangeText={setUsername}
+            />
+            <TextInput
+              {...field}
+              accessibilityLabel={t("loginPass")}
+              placeholder={t("loginPass")}
+              secureTextEntry
+              autoComplete="current-password"
+              value={password}
+              onChangeText={setPassword}
+            />
+            <Button size="md" label={t("loginOnce")} disabled={!ready || busy} onPress={() => void submit(false)} />
+          </View>
+          <Button
+            size="md"
+            variant="secondary"
+            label={t("loginSave")}
+            disabled={!ready || busy}
+            onPress={() => void submit(true)}
+          />
+        </>
+      ) : (
+        <Text style={s.help}>{t("loginDesktop")}</Text>
+      )}
+      <Button size="md" variant="secondary" label={t("inputSkip")} disabled={busy} onPress={() => void submit(null)} />
     </View>
   );
 }
@@ -321,25 +414,27 @@ function PendingInput({ part, respond }: { part: InputPart; respond: Respond }) 
               onPress={() => answer("skip", { text: t("inputSkipped") })}
             />
           </View>
-          <View ref={replyRow} collapsable={false} style={s.reply} onLayout={visibility?.reveal}>
-            <TextInput
-              value={reply}
-              onFocus={() => visibility?.focus(replyRow.current)}
-              onBlur={() => visibility?.blur(replyRow.current)}
-              onChangeText={setReply}
-              placeholder={t("yourAnswer")}
-              placeholderTextColor={theme.fgSubtle}
-              multiline
-              style={s.replyInput}
-            />
-            <Button
-              size="md"
-              label={t("send")}
-              busy={busy === "text"}
-              disabled={Boolean(busy) || !reply.trim()}
-              onPress={() => answer("text", { text: reply.trim() })}
-            />
-          </View>
+          {part.tool !== "browser_sign_in" && (
+            <View ref={replyRow} collapsable={false} style={s.reply} onLayout={visibility?.reveal}>
+              <TextInput
+                value={reply}
+                onFocus={() => visibility?.focus(replyRow.current)}
+                onBlur={() => visibility?.blur(replyRow.current)}
+                onChangeText={setReply}
+                placeholder={t("yourAnswer")}
+                placeholderTextColor={theme.fgSubtle}
+                multiline
+                style={s.replyInput}
+              />
+              <Button
+                size="md"
+                label={t("send")}
+                busy={busy === "text"}
+                disabled={Boolean(busy) || !reply.trim()}
+                onPress={() => answer("text", { text: reply.trim() })}
+              />
+            </View>
+          )}
         </>
       )}
     </View>
