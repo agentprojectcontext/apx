@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
+import { Alert } from "react-native";
 import { t } from "../src/i18n";
 import type { ApxClient, Message } from "../src/protocol";
 import { ChatMessage } from "../src/ui/ChatMessage";
@@ -44,7 +45,20 @@ beforeEach(() => jest.useFakeTimers());
 const seconds = async (n: number) => {
   for (let i = 0; i < n; i++) await act(async () => jest.advanceTimersByTime(1000));
 };
-afterEach(() => jest.useRealTimers());
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+});
+function dialogs() {
+  const spy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  return async (index: number) => {
+    const buttons = spy.mock.calls.at(-1)?.[2];
+    expect(buttons?.[index]).toBeTruthy();
+    await act(async () => {
+      buttons?.[index]?.onPress?.();
+    });
+  };
+}
 
 test("an agent's email draft is a card the owner sends from their Gmail, with seconds to undo", async () => {
   const { client, sent } = fakeClient([{ kind: "gmail", id: "gmail", label: "Gmail", address: "user@example.com" }]);
@@ -53,13 +67,20 @@ test("an agent's email draft is a card the owner sends from their Gmail, with se
   );
   expect(ui.getByText("Pre-approval inquiry")).toBeTruthy();
   expect(ui.getByText("team@example.com")).toBeTruthy();
+  const choose = dialogs();
   await act(async () => fireEvent.press(await ui.findByText(t("mailSend"))));
+  await choose(0);
+  await seconds(6);
+  expect(sent).toEqual([]);
+  await act(async () => fireEvent.press(await ui.findByText(t("mailSend"))));
+  await choose(1);
   expect(await ui.findByText(t("mailSendingIn", { n: 5 }))).toBeTruthy();
   await act(async () => fireEvent.press(ui.getByText(t("mailUndo"))));
   await seconds(6);
   expect(sent).toEqual([]);
 
   await act(async () => fireEvent.press(await ui.findByText(t("mailSend"))));
+  await choose(1);
   await seconds(6);
   expect(sent).toEqual([
     expect.objectContaining({

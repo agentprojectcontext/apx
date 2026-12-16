@@ -10,7 +10,17 @@ import {
   type MailRoute,
   type SentDraft,
 } from "@apx/protocol";
-import { Button, ChannelIcon, IconButton, Icons, IntegrationIcon, Menu, type MenuEntry, ProjectTile } from "@apx/ui";
+import {
+  Button,
+  ChannelIcon,
+  Dialog,
+  IconButton,
+  Icons,
+  IntegrationIcon,
+  Menu,
+  type MenuEntry,
+  ProjectTile,
+} from "@apx/ui";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { client } from "../data/client.ts";
 import { notify } from "../data/notices.ts";
@@ -50,6 +60,7 @@ export function EmailCard({ mail, messageId }: { mail: EmailBlock; messageId: st
   const [chosen, setChosen] = useState<string>();
   const [sent, setSent] = useState<SentDraft>();
   const [sending, setSending] = useState<Sending>();
+  const [confirmRoute, setConfirmRoute] = useState<MailRoute>();
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!draft) return;
@@ -126,6 +137,34 @@ export function EmailCard({ mail, messageId }: { mail: EmailBlock; messageId: st
   const folded = !open && lines.length > FOLD_LINES;
   return (
     <div className="mailcard">
+      {confirmRoute && (
+        <Dialog
+          open
+          title={t("mail.send")}
+          description={t("mail.confirmSend", {
+            from: confirmRoute.address ?? confirmRoute.label,
+            to: [...mail.to, ...mail.cc].join(", "),
+          })}
+          onOpenChange={(o) => !o && setConfirmRoute(undefined)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setConfirmRoute(undefined)}>
+                {t("common.cancel")}
+              </Button>
+              <Button
+                onClick={() => {
+                  setSending({ route: confirmRoute, left: UNDO_S });
+                  setConfirmRoute(undefined);
+                }}
+              >
+                {t("mail.send")}
+              </Button>
+            </>
+          }
+        >
+          {mail.subject}
+        </Dialog>
+      )}
       <div className="mailcard__head">
         <ProjectTile tone="neutral" size={28} icon={<Icons.Mail size={15} />} />
         <div className="mailcard__title">{mail.subject || t("mail.noSubject")}</div>
@@ -177,11 +216,7 @@ export function EmailCard({ mail, messageId }: { mail: EmailBlock; messageId: st
           ) : route ? (
             <>
               <div className="mailcard__split">
-                <Button
-                  size="sm"
-                  leadingIcon={<Icons.Send size={14} />}
-                  onClick={() => setSending({ route, left: UNDO_S })}
-                >
+                <Button size="sm" leadingIcon={<Icons.Send size={14} />} onClick={() => setConfirmRoute(route)}>
                   {t("mail.send")}
                 </Button>
                 {ways.length > 1 && (

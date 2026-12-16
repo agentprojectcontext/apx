@@ -843,6 +843,7 @@ export const es: Record<Key, string> = {
   widgetGone: "{title} ya no está disponible",
   inlineSteps: "{done} de {total} listos",
   mailNoSubject: "Sin asunto",
+  mailConfirmSend: "¿Enviar este correo desde {from} a {to}?",
   mailSend: "Enviar",
   mailSendWith: "Enviar con",
   mailSendingIn: "Se envía en {n} s",

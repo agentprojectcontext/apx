@@ -190,6 +190,7 @@ export const esChat: Partial<Record<MessageKey, string>> = {
   "mail.noSubject": "Sin asunto",
   "mail.imagesOff": "Las imágenes están ocultas: si las mostrás, quien lo mandó puede saber que lo abriste.",
   "mail.showImages": "Mostrar imágenes",
+  "mail.confirmSend": "¿Enviar este correo desde {from} a {to}?",
   "mail.send": "Enviar",
   "mail.sendWith": "Enviar con",
   "mail.sendingIn": "Se envía en {n} s",

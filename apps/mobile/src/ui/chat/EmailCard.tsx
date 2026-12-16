@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useEffectEvent, useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { Alert, Linking, Pressable, Text, View } from "react-native";
 import { t } from "../../i18n";
 import {
   type ApxClient,
@@ -169,8 +169,23 @@ export function EmailCard({ mail }: { mail: EmailBlock }) {
                     icon="Send"
                     label={t("mailSend")}
                     onPress={() => {
-                      setFailed(undefined);
-                      setSending({ route, left: UNDO_S });
+                      Alert.alert(
+                        t("mailConfirmSend", {
+                          from: route.address ?? route.label,
+                          to: [...mail.to, ...mail.cc].join(", "),
+                        }),
+                        mail.subject,
+                        [
+                          { text: t("cancel"), style: "cancel" },
+                          {
+                            text: t("mailSend"),
+                            onPress: () => {
+                              setFailed(undefined);
+                              setSending({ route, left: UNDO_S });
+                            },
+                          },
+                        ],
+                      );
                     }}
                   />
                 ) : null}

@@ -838,6 +838,7 @@ export const en = {
   widgetGone: "{title} is no longer available",
   inlineSteps: "{done} of {total} done",
   mailNoSubject: "No subject",
+  mailConfirmSend: "Send this email from {from} to {to}?",
   mailSend: "Send",
   mailSendWith: "Send with",
   mailSendingIn: "Sending in {n} s",
