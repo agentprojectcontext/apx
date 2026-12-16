@@ -16,12 +16,15 @@ const create = (title: string) =>
   });
 
 /** A routine whose turn asks Vera, who finds work: no owner's order up that chain. */
-async function routineAsksVera(env: Awaited<ReturnType<typeof startCore>>): Promise<string> {
+async function routineAsksVera(
+  env: Awaited<ReturnType<typeof startCore>>,
+  prompt = "routine asks vera",
+): Promise<string> {
   const routine = await env.client.call("routines.set", {
     name: "Nightly check",
     agent: "superagent",
     schedule: { kind: "manual" },
-    prompt: "routine asks vera",
+    prompt,
   });
   const run = await env.client.call("routines.run", { routine: routine.id });
   await env.settle(run.thread_id);
@@ -35,9 +38,15 @@ function script() {
     if (system.startsWith("You are Scout")) return say("Recounted.");
     if (system.startsWith("You are Vera") && said.includes("Recount the ledger"))
       return afterTool ? say(last) : create("Recount found while working");
+    if (system.startsWith("You are Vera") && said.includes("find unassigned"))
+      return afterTool
+        ? say(last)
+        : callTool("make", "task_create", { title: "Recount nobody holds", description: "Recount the totals." });
     if (system.startsWith("You are Vera")) return afterTool ? say(last) : create("Recount from a helper");
     if (said.includes("routine asks vera") || said.includes("ask vera"))
-      return afterTool ? say(last) : callTool("ask", "delegate", { agent: "vera", task: "x" });
+      return afterTool
+        ? say(last)
+        : callTool("ask", "delegate", { agent: "vera", task: said.includes("unassigned") ? "find unassigned" : "x" });
     if (said.includes("make it a task")) return afterTool ? say(last) : create("Recount the owner asked for");
     if (said.includes("yes, go ahead"))
       return afterTool ? say(last) : callTool("ok", "task_update", { task: accept, accept: true });
@@ -203,6 +212,25 @@ test("a proposal shows in the chat it was proposed in, as a card; a task that st
     const proposal = env.core.store.tasks.list({ limit: 50 }).find((t) => t.title === "Recount proposed in chat");
     assert.ok(proposal?.proposed);
     assert.deepEqual(await cards(), [{ type: "task", task_id: proposal.id, title: "Recount proposed in chat" }]);
+  } finally {
+    await env.core.close();
+    await env.cleanup();
+  }
+});
+
+test("accepting a proposal nobody holds gives it to the agent that proposed it, and it starts", async () => {
+  const { llm } = script();
+  const env = await startCore({ llm });
+  try {
+    await routineAsksVera(env, "routine asks vera, unassigned");
+    const proposal = env.core.store.tasks.list({ limit: 50 }).find((t) => t.title === "Recount nobody holds");
+    assert.ok(proposal?.proposed);
+    assert.equal(proposal.assignee, undefined);
+    await env.client.call("tasks.update", { task: proposal.id, proposed: false });
+    const accepted = await env.client.call("tasks.get", { task: proposal.id });
+    assert.equal(accepted.task.assignee, "vera", "the board and the phone show who has it");
+    await waitFor(() => env.core.store.threads.byTask(proposal.id).length === 1, "accepted task starts");
+    assert.deepEqual(env.core.store.threads.byTask(proposal.id)[0]?.agent_ids, ["vera"]);
   } finally {
     await env.core.close();
     await env.cleanup();

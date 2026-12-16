@@ -12,6 +12,7 @@ import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.
 import { contactUpdateOf, taskContactUpdates } from "../domain/task-contact-updates.ts";
 import { manualTaskWait } from "../domain/task-input-wait.ts";
 import { primaryTaskSession, taskResult } from "../domain/task-session.ts";
+import { acceptedTaker } from "../domain/task-taker.ts";
 import {
   boardScope,
   checkAssignee,
@@ -409,6 +410,11 @@ export function taskHandlers(
         if (c.proposed === false && agentScope(ctx) && !ownerYes)
           throw unauthorized("only the owner accepts a proposed task: ask them, and accept it when they say yes");
         const accepting = Boolean(cur.proposed) && c.proposed === false;
+        // Accepted with nobody on it, it goes to whoever should do it, and starts (DECISIONS.md#d-317).
+        const taker =
+          accepting && c.assignee === undefined && !cur.assignee && cur.kind === "task"
+            ? acceptedTaker(store, cur, target)
+            : undefined;
         // Verified owner-started execution counts actual transfers, not the task's historical hierarchy.
         const assignment =
           ctx.agent && c.assignee && c.assignee !== cur.assignee && !cur.proposed
@@ -421,7 +427,7 @@ export function taskHandlers(
               : proposalReason(store, taskParent, c.assignee, ctx.agent.id)
             : undefined;
         // Its agent stays only if it can work there.
-        const keeper = c.assignee !== undefined ? c.assignee : cur.assignee;
+        const keeper = c.assignee !== undefined ? c.assignee : (taker ?? cur.assignee);
         if (checker && checker === keeper)
           throw badRequest("reviewer: the agent doing it does not review its own work");
         const unassign =
@@ -507,6 +513,7 @@ export function taskHandlers(
           {
             ...c,
             ...(begun ? { status: "doing" } : {}),
+            ...(taker ? { assignee: taker } : {}),
             ...(c.assignee && c.assignee !== cur.assignee ? { status: c.status ?? cur.status } : {}),
             ...(forced ? { proposed: true } : {}),
             ...(moving ? { project_id: target ?? null } : {}),
