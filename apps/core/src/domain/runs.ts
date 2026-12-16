@@ -603,9 +603,13 @@ export function runsRepo({ one, all, run }: Sql, bus: Bus) {
     /**
      * Turns agents started on their own (delegations, results waking callers) in these threads since the owner last
      * wrote (`since`: in the app, or on a channel as the owner, never as a contact), or since `after` when later;
-     * only `agentId`'s turns when given.
+     * only `agentId`'s turns when given. The stall guard counts work, not admitted attempts.
      */
-    unattended(threadIds: string[], after?: string, agentId?: string): { runs: number; tokens: number; since: string } {
+    unattended(
+      threadIds: string[],
+      after?: string,
+      options: { agentId?: string; startedOnly?: boolean } = {},
+    ): { runs: number; tokens: number; since: string } {
       if (!threadIds.length) return { runs: 0, tokens: 0, since: "" };
       const last = one(
         qb
@@ -625,9 +629,10 @@ export function runsRepo({ one, all, run }: Sql, bus: Bus) {
           .select((eb) => [eb.fn.countAll<number>().as("n"), raw<number>`coalesce(sum(${runTokens}), 0)`.as("t")])
           .where("thread_id", "in", threadIds)
           .where("trigger", "in", ["a2a", "a2a_result", "system"])
-          // A queued delegation counts once it starts, when the breaker is checked again.
+          // Turn start records its display id in the same transaction (D-251), even before any model or tool call.
+          .$if(options.startedOnly === true, (q) => q.where("message_id", "is not", null))
           .where("state", "!=", "queued")
-          .$if(agentId !== undefined, (q) => q.where("agent_id", "=", agentId ?? ""))
+          .$if(options.agentId !== undefined, (q) => q.where("agent_id", "=", options.agentId ?? ""))
           .where("created_at", ">", [String(last?.at ?? ""), after ?? ""].sort().at(-1) ?? ""),
       );
       return { runs: Number(r?.n ?? 0), tokens: Number(r?.t ?? 0), since: String(last?.at ?? "") };

@@ -276,9 +276,10 @@ después», la cantidad de intentos sigue teniendo tope. APX no retoma automáti
 permiso o inicio de sesión, o que alcanzó un límite del proveedor. Los permisos temporales del navegador conservan
 su alcance: un turno nuevo no hereda el permiso del turno anterior.
 
-En **Configuración › Agentes**, **Pausar tareas estancadas** es independiente del presupuesto. Una comprobación
-exitosa puede contar como avance entre pasos del plan; repetir comprobaciones o consultas no vuelve a poner el
-contador en cero. Poné ambos umbrales en cero para desactivarla. Aun así, no se reintenta de inmediato un tramo
+En **Configuración › Agentes**, **Pausar tareas estancadas** es independiente del presupuesto. Para el límite de
+turnos de esta pausa solo cuentan los turnos que llegan a empezar. Una comprobación exitosa puede contar como avance
+entre pasos del plan; repetir comprobaciones o consultas no vuelve a poner el contador en cero. Poné ambos umbrales
+en cero para desactivarla. Aun así, no se reintenta de inmediato un tramo
 sin evidencia de avance solo porque llegó al máximo de pasos. Para cerrar su trabajo como
 hecho, el agente tiene que decir qué verificó; si todo lo que hizo en la tarea fue escribir documentos (un plan, notas)
 sin correr ningún comando, se le pregunta una vez si un documento era lo que la tarea pedía, y vuelve a cerrar solo si
