@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { type CoreLog, readCoreLog } from "../data/logs.ts";
 import { notify } from "../data/notices.ts";
 import { isKey, useT } from "../i18n/index.ts";
+import { callReport } from "./call-report.ts";
 import { SectionHead } from "./SectionHead.tsx";
 
 type Level = "info" | "warn" | "error";
@@ -44,6 +45,18 @@ export function LogsSection() {
     return () => clearInterval(id);
   }, [load]);
 
+  const copyCall = async () => {
+    const result = await readCoreLog({ limit: MAX, q: '"call":' });
+    if (!result) return;
+    const report = callReport(result.lines);
+    if (!report) return notify(t("logs.noCall"), "info");
+    try {
+      await navigator.clipboard.writeText(report);
+      notify(t("logs.callCopied"), "info");
+    } catch {
+      notify(t("logs.callFailed"));
+    }
+  };
   const copyPath = () =>
     log &&
     void navigator.clipboard.writeText(log.path).then(
@@ -67,6 +80,9 @@ export function LogsSection() {
           </Button>
         }
       />
+      <Button size="sm" variant="secondary" leadingIcon={<Icons.Copy size={14} />} onClick={() => void copyCall()}>
+        {t("logs.copyCall")}
+      </Button>
       {log && (
         <div className="logs__path">
           <span className="logs__pathlabel">{t("logs.file")}</span>
