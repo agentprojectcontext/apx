@@ -34,6 +34,17 @@ class CallLines(unittest.IsolatedAsyncioTestCase):
         call.hinted = Mock(return_value=False)
         return call
 
+    async def test_audio_markers_are_once_per_line_and_content_free(self):
+        call = self.call()
+        call.ws.send_bytes = AsyncMock()
+        call.show = Mock()
+        call.playback = Mock()
+        for chunks, stage in (([b"ab", b"cd"], "audio_sent"), ([], "tts_empty")):
+            call.send.reset_mock()
+            await self.engine.Call.say(call, "private", ready=chunks)
+            self.assertEqual([c.args[0] for c in call.send.await_args_list],
+                             [{"type": "tts_start"}, {"type": stage}])
+
     async def test_transcribing_is_reported_while_final_words_are_pending(self):
         call = self.call(mode="quick")
         words = concurrent.futures.Future()
@@ -342,6 +353,7 @@ class CallLines(unittest.IsolatedAsyncioTestCase):
                 spoken = [a.args[0] for a in call.say.await_args_list]
                 self.assertEqual(spoken, [self.engine.HOLD_ON[call.lang],
                                           self.engine.FAILED[call.lang] if error else "Hola, ¿cómo estás?"])
+                self.assertEqual(sum(f["type"] == "hold_on" for f in frames), 1)
                 self.assertEqual(sum(f["type"] == "think" for f in frames), 1)
                 self.assertEqual(sum(f["type"] == "heard" for f in frames), 1)
                 self.assertEqual(call.thoughts, {})

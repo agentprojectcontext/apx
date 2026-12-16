@@ -21,9 +21,13 @@ const RECORDED = new Set([
   "answer",
   "think",
   "think_stop",
+  "hold_on",
+  "tts_start",
+  "audio_sent",
+  "tts_empty",
 ]);
 /** Call timing and history observe these while the caller sees them live. */
-const BOTH = new Set(["partial", "state"]);
+const BOTH = new Set(["partial", "state", "interrupted"]);
 
 /**
  * A call's audio both ways between the panel and the voice engine, plus its live state as JSON text frames. The
