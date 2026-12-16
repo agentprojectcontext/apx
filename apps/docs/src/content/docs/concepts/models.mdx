@@ -53,8 +53,11 @@ model the provider says takes no tools) stay listed but are not offered for agen
 can use a model for free; that depends on your plan with the provider.
 
 If the official Gemini API still lists the shut-down `gemini-3.1-flash-lite-preview`, APX keeps it in the
-full diagnostic list but does not offer it for new agent selections, even from a cached list. The GA
-`gemini-3.1-flash-lite` and other models are unchanged. This does not change custom gateways or explicit model lists.
+full diagnostic list but does not offer it for new agent selections, even from a cached list. The same applies
+to `gemini-4-argon`: since December 15, 2026, Google no longer offers it in AI Studio or to new API projects;
+existing projects redirect to Carbon at Carbon rates. Neither model is used to start a new router chain.
+Saved agent and router selections are preserved. The GA `gemini-3.1-flash-lite`, Carbon and other models are
+unchanged. This does not change custom gateways or explicit model lists.
 
 For Astra, the documented 1,050,000-token API context applies to the official OpenAI and OpenRouter API entries,
 not automatically to ChatGPT plan sessions. OpenRouter's `:batch` variants (for example,
