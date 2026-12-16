@@ -59,12 +59,19 @@ test("a plan written and updated in a loose chat is one live checklist under the
   assert.equal(plans.length, 1, "one plan part, updated in place");
   assert.deepEqual(plans[0]?.steps, planSteps(PLANS[1]));
 
-  // The next turn reads the plan it left, though a summary may drop the call that wrote it.
+  // An unchanged plan stays in view without repeating its block (DECISIONS.md#d-314).
   await env.client.call("threads.send", { thread: chat.id, text: "how is it going?" });
   await env.settle(chat.id);
-  const input = String(llm.calls.at(-1)?.messages.findLast((m) => m.role === "user")?.content);
+  const inputs =
+    llm.calls
+      .at(-1)
+      ?.messages.filter((m) => m.role === "user")
+      .map((m) => String(m.content)) ?? [];
+  const input = inputs.findLast((text) => text.includes("[your plan in this chat]")) ?? "";
   assert.match(input, /\[your plan in this chat\][\s\S]*- \[x\] Read the current page\n- \[~\] Write the new copy/);
   assert.doesNotMatch(input, /trust="untrusted"/, "the agent's own plan is not outside content");
+  assert.match(inputs.at(-1) ?? "", /how is it going\?/);
+  assert.doesNotMatch(inputs.at(-1) ?? "", /\[your plan in this chat\]/, "the visible plan is not repeated");
 });
 
 test("a plan that is not a checklist is refused with how to write it", async () => {

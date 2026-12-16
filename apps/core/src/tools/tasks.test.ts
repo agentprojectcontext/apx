@@ -48,6 +48,12 @@ test("an empty filtered task list says what it asked for and what is still open"
   assert.match(mine, /The board has 2 open \((1 doing, 1 backlog|1 backlog, 1 doing)\)/);
   assert.match(await list({ state: "done" }), /no tasks \(done\)\. The board has 2 open/);
   assert.match(await list({}), /Draft the plan[\s\S]*Review the plan|Review the plan[\s\S]*Draft the plan/);
+  await env.client.call("tasks.update", { task: first.id, awaits_owner: true, why: "Choose the launch date" });
+  const page = await list({ cursor: "start" });
+  assert.match(page, /Draft the plan[^\n]*waiting for the owner/);
+  assert.match(page, /Review the plan \(backlog/);
+  assert.doesNotMatch(page, /Review the plan[^\n]*waiting for the owner/);
+  await env.client.call("tasks.update", { task: first.id, awaits_owner: false });
 });
 
 test("task titles by the owner or their agents read plainly; a contact's request is outside data", async () => {

@@ -45,6 +45,28 @@ test("Qwen 3.8 27B reads images without assuming vision for other Qwen models", 
     assert.equal(readsImages(model), undefined, model);
 });
 
+test("DeepSeek Flash and its documented vision alias read images without enabling other DeepSeek models", () => {
+  for (const model of [
+    "deepseek/deepseek-flash",
+    "deepseek/deepseek-flash#high",
+    "deepseek/deepseek-v4-flash-vision-exp",
+    "deepseek/deepseek-v4-flash-vision-exp#high",
+    "DEEPSEEK/DEEPSEEK-FLASH",
+    "openrouter/deepseek/deepseek-flash",
+  ])
+    assert.equal(readsImages(model), true, model);
+  for (const model of [
+    "deepseek/deepseek-chat",
+    "openrouter/deepseek/deepseek-r1",
+    "deepseek/deepseek-v4-pro",
+    "deepseek/deepseek-v4-flash",
+    "deepseek/deepseek-flash-preview",
+    "deepseek/deepseek-flash:latest",
+    "deepseek/deepseek-v4-flash-vision-exp-preview",
+  ])
+    assert.equal(readsImages(model), false, model);
+});
+
 test("models known to read images, known not to, and unknown ones", () => {
   for (const m of [
     "anthropic/claude-sonnet-4-5",
