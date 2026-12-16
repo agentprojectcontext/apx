@@ -8,6 +8,7 @@ import { NO_KEY } from "../providers/llm.ts";
 import { createSecrets } from "../secrets.ts";
 import { tempDir } from "../testkit/platform.ts";
 import { createCatalog } from "./catalog.ts";
+import { modelSettings } from "./choice.ts";
 
 const retiredIds = ["gemini-3.1-flash-lite-preview", "gemini-4-argon"];
 for (const retired of retiredIds) {
@@ -35,7 +36,7 @@ for (const retired of retiredIds) {
       const store = createStore(db, createBus());
       const config = { transport: "openai-chat" as const, key: NO_KEY, models: [] };
       const providers: ProviderConfig[] = [
-        { ...config, id: "renamed-google", base_url: `${official}/` },
+        { ...config, id: "renamed-google", base_url: retired === "gemini-4-argon" ? official : `${official}/` },
         { ...config, id: "gemini", base_url: "https://gateway.example.com/v1" },
         { ...config, id: "configured", base_url: official, models: [retired] },
         { ...config, id: "local", base_url: official, local: true, models: [retired] },
@@ -60,8 +61,9 @@ for (const retired of retiredIds) {
         model_choice: { model: `renamed-google/${retired}`, router: false },
       };
       store.agents.upsert(agent);
-      const router = JSON.stringify({ model: `renamed-google/${retired}`, chain: [`renamed-google/${retired}`] });
-      store.settings.set("router", router);
+      const settings = modelSettings(store);
+      const router = { rules: [], chain: [`renamed-google/${retired}`] };
+      settings.save({ default: agent.model_choice, router });
       let offline = false;
       let calls = 0;
       const catalog = createCatalog({
@@ -94,7 +96,8 @@ for (const retired of retiredIds) {
             `${mode}: ${id}`,
           );
         assert.deepEqual(store.agents.get(agent.id)?.model_choice, agent.model_choice);
-        assert.equal(store.settings.get("router"), router);
+        assert.deepEqual(settings.router(), router);
+        assert.deepEqual(settings.defaultChoice(), agent.model_choice);
         if (mode === "cached" || mode === "offline")
           assert.equal(store.settings.get("catalog.v2:renamed-google"), previous);
         if (mode === "offline") assert.match(engine?.detail ?? "", /could not refresh/);
