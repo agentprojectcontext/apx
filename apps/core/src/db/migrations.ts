@@ -1599,4 +1599,5 @@ export const MIGRATIONS: readonly string[] = [
   `ALTER TABLE jobs ADD COLUMN task_binding TEXT;
    ALTER TABLE jobs ADD COLUMN result_kept INTEGER NOT NULL DEFAULT 0;`,
   `ALTER TABLE pending_inputs ADD COLUMN nonblocking INTEGER NOT NULL DEFAULT 0;`,
+  `ALTER TABLE tasks ADD COLUMN proposal_intent TEXT CHECK (proposal_intent IN ('work', 'capture'));`,
 ];

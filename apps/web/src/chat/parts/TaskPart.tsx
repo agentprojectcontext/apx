@@ -1,11 +1,12 @@
 import "../../styles/chat-cards.css";
-import type { Part } from "@apx/protocol";
+import type { Part, Task } from "@apx/protocol";
 import { Badge, Button, Icons } from "@apx/ui";
 import { useEffect, useState } from "react";
 import { taskStatus, taskStatusTone } from "../../common/taskStatus.ts";
-import { acceptTasks, closeTask, ensureTask, useTasks } from "../../data/tasks.ts";
+import { closeTask, ensureTask, useTasks } from "../../data/tasks.ts";
 import { useT } from "../../i18n/index.ts";
 import { go } from "../../shell/nav.ts";
+import { AcceptProposals } from "../../tasks/AcceptProposals.tsx";
 
 /**
  * A task an agent proposed in this chat: accept it to start it, or drop it, here where it was proposed. Once decided
@@ -16,6 +17,7 @@ export function TaskPart({ part }: { part: Extract<Part, { type: "task" }> }) {
   const task = useTasks((s) => s.tasks[part.task_id]);
   const columns = useTasks((s) => s.columns);
   const [busy, setBusy] = useState(false);
+  const [accepting, setAccepting] = useState<Task>();
   useEffect(() => ensureTask(part.task_id), [part.task_id]);
   const waiting = task?.state === "open" && task.proposed;
   const act = (fn: () => Promise<unknown>) => {
@@ -36,15 +38,11 @@ export function TaskPart({ part }: { part: Extract<Part, { type: "task" }> }) {
       <Button variant="link" size="sm" className="taskcard__title" onClick={() => go.task(part.task_id)}>
         {task?.title ?? part.title}
       </Button>
+      {accepting && <AcceptProposals tasks={[accepting]} onClose={() => setAccepting(undefined)} />}
       {waiting && (
         <div className="inputcard__actions">
-          <Button
-            size="sm"
-            leadingIcon={<Icons.Check size={14} />}
-            disabled={busy}
-            onClick={() => act(() => acceptTasks([part.task_id]))}
-          >
-            {t("tasks.accept")}
+          <Button size="sm" leadingIcon={<Icons.Check size={14} />} disabled={busy} onClick={() => setAccepting(task)}>
+            {t(task.proposal_intent === "capture" ? "tasks.proposal.save" : "tasks.accept")}
           </Button>
           <Button
             size="sm"

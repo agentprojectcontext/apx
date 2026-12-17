@@ -6,7 +6,7 @@ import { taskStateActions } from "../common/taskStateActions.tsx";
 import { blobOf } from "../data/identity.ts";
 import { notify } from "../data/notices.ts";
 import { archiveTaskChats } from "../data/taskChats.ts";
-import { acceptReviewedTasks, closeTask, updateTask } from "../data/tasks.ts";
+import { closeTask, updateTask } from "../data/tasks.ts";
 import type { T } from "../i18n/index.ts";
 import { PRIORITIES, PRIORITY_KEY, PriorityDot } from "./TaskFields.tsx";
 import { type GroupId, moveTo } from "./taskGroups.ts";
@@ -51,6 +51,7 @@ export function taskMenu(
     agents: Agent[];
     archived: boolean;
     onOpen: () => void;
+    onAccept: () => void;
     onDelete: () => void;
   },
 ): MenuEntry[] {
@@ -60,9 +61,9 @@ export function taskMenu(
     ...(task.proposed && task.state === "open"
       ? [
           {
-            label: t("tasks.accept"),
+            label: t(task.proposal_intent === "capture" ? "tasks.proposal.save" : "tasks.accept"),
             icon: <Icons.Check />,
-            onSelect: () => void acceptReviewedTasks([task]),
+            onSelect: o.onAccept,
           },
         ]
       : []),

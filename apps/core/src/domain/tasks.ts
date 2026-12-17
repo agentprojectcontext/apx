@@ -290,6 +290,7 @@ const toTask = (
   ...opt("plan", r.plan),
   ...(r.proposed ? { proposed: true } : {}),
   ...opt("proposed_by", r.proposed_by),
+  ...(r.proposal_intent === "capture" || r.proposal_intent === "work" ? { proposal_intent: r.proposal_intent } : {}),
   // A person removed before this fix left an id behind: shown as no person, never as the id.
   ...(r.person_id && r.person_name
     ? {
@@ -345,6 +346,7 @@ export type TaskChange = Partial<{
   goal: string | null;
   plan: string | null;
   proposed: boolean;
+  proposal_intent: NonNullable<Task["proposal_intent"]>;
   awaits_owner: boolean;
   person_id: string | null;
   owed_by: "owner" | "person";
@@ -460,6 +462,7 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
       asked?: TaskAsked[] | undefined;
       /** An agent's proposal: nothing starts until the owner accepts it. */
       proposed?: boolean | undefined;
+      proposal_intent?: Task["proposal_intent"];
       /** Already reminded (an import: what was due before it arrived is not news). */
       reminded_at?: string | undefined;
       kind?: TaskKind | undefined;
@@ -492,6 +495,7 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
           asked: t.asked?.length ? JSON.stringify(keptAsked(t.asked)) : null,
           proposed: t.proposed ? 1 : 0,
           proposed_by: t.proposed ? t.by : null,
+          proposal_intent: t.proposal_intent ?? (t.proposed ? "work" : null),
           reminded_at: t.reminded_at ?? null,
           kind: t.kind ?? (t.person_id ? "commitment" : "task"),
           place: placeJson(t.place),
@@ -568,6 +572,7 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
             ...(c.goal !== undefined ? { goal: c.goal?.trim() || null } : {}),
             ...(c.plan !== undefined ? { plan: c.plan } : {}),
             ...(c.proposed !== undefined ? { proposed: c.proposed ? 1 : 0, proposed_by: c.proposed ? by : null } : {}),
+            ...(c.proposal_intent !== undefined ? { proposal_intent: c.proposal_intent } : {}),
             updated_at: at,
             activity_at: at,
           })

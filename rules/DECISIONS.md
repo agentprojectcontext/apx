@@ -7787,3 +7787,52 @@ Already closed cards are not reopened. A question that settles is projected with
 turns and chat lookups; the historical log itself stays unchanged.
 
 Docs impact: updated `concepts/conversations.mdx` and `concepts/autonomy.mdx` in English and Spanish.
+
+<a id="d-319"></a>
+## D-319 — 2026-12-15 — Acceptance chooses a responsible agent or saves a capture
+
+*Amends [D-312](#d-312) and builds on [D-315](#d-315).*
+
+- The proposal records its intent. Work cannot be accepted without a brief and an active assignee who belongs to
+  the task's project or can work in it. A capture has no assignee, review or start time: accepting it only saves
+  it. For an old unassigned proposal with no recorded intent, saving instead of assigning is an explicit choice.
+- Chat cards and the board show the same decision. The API may supply missing work fields as part of acceptance.
+  The task's current state is checked in the same transaction as acceptance and assignment. Retrying acceptance
+  does not change the accepted task or dispatch work again. Authority comes from a direct owner or verified owner
+  words in the agent’s current turn, never from unrestricted board access. Scheduled starts and reviews keep their own rules.
+- Rejected: guessing intent from the goal, description or missing assignee; reporting an unassigned proposal as
+  having started; and accepting work first, then writing an assignment in a second call.
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-320"></a>
+## D-320 — 2026-12-15 — An owner verifies one task from a retained direct handoff, never a turn's authority
+
+*Builds on [D-312](#d-312) and [D-319](#d-319).*
+
+A handoff does not make a teammate's turn the owner's. The owner may deliberately create one task with the complete
+`tasks.create` specification and `owner_handoff: { source_run, delegation_run }`. This field is accepted only from
+an authenticated human operator without agent, client or channel context. The title, non-empty description and
+assignee are explicit; every other side-effect field is the owner's same validated request, not an agent's later
+interpretation. The assignee must be the verified delegation recipient. Proposals, captures and alternate source
+messages cannot be combined with this operation.
+
+The core verifies the retained original user message in a top-level, active, non-client APX chat and the exact
+direct delegation link: source run, source agent/thread, child parent run and active recipient agent/thread.
+Self-handoffs, quotes, channel/external harness/imported/task-assignment sources, missing links and indirect chains
+fail. Archived or nested sources are ineligible. The source and completed delegation must both still be their chat's
+latest inserted run (`runs.latestId`, including same-timestamp ties). A delegation cut short, resumed or continued
+is not a completed original direct delegation, even if marked `completed`. Original owner words and source links
+are kept on the new task.
+
+Validation, a durable per-source-run consumption receipt, task creation and its initial assignment commit in one
+transaction. The normal idempotency key returns the same result; a fresh key cannot reuse the original source, even
+with a new direct delegation, another task specification or after task deletion. Failed validation rolls back without consuming it.
+The receipt is internal metadata, not an editable task field. No agent receives reusable authority: `ownerOrdered`,
+`ownerSaid`, task acceptance and all other owner powers remain unchanged.
+
+Rejected: granting a whole delegated turn authority because the owner approved one message; deriving authorization
+from ancestry or free text; and retaining a reusable grant for later task calls. This narrow operation is exposed
+through the owner protocol, not an agent tool, text parser or new panel control.
+
+Docs impact: updated `reference/owner-handoffs.mdx` under `apps/docs/src/content/docs/` in English and Spanish.

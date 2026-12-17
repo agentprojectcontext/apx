@@ -1,19 +1,55 @@
 import type { Task } from "@apx/protocol";
-import { Button, Dialog } from "@apx/ui";
+import { Button, Dialog, Field, Select, Textarea } from "@apx/ui";
 import { useRef, useState } from "react";
-import { acceptReviewedTasks } from "../data/tasks.ts";
+import { availableAgents } from "../common/pickers/agents.ts";
+import { useData } from "../data/state.ts";
+import { type AcceptanceChoice, acceptReviewedTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
+import "./accept-proposals.css";
 
 export function AcceptProposals({ tasks, onClose }: { tasks: Task[]; onClose(): void }) {
   const t = useT();
+  const agents = useData((s) => s.agents);
+  const projects = useData((s) => s.projects);
+  const [choices, setChoices] = useState<Record<string, AcceptanceChoice>>({});
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const rows = tasks.map((task) => {
+    const choice = choices[task.id] ?? {};
+    const parent = projects.find((p) => p.id === task.project_id)?.parent;
+    const options = availableAgents(Object.values(agents), task.project_id, false, "all", parent).filter(
+      (agent) => agent.id !== task.reviewer,
+    );
+    const existing = options.find((a) => a.id === task.assignee);
+    const assignee = options.find((a) => a.id === choice.assignee) ?? existing;
+    const legacy =
+      !task.proposal_intent && !task.assignee && task.status !== "review" && !task.start_at && !task.reviewer;
+    const capture = task.proposal_intent === "capture" || (legacy && choice.save_proposal);
+    return { task, choice, options, existing, assignee, legacy, capture };
+  });
+  const ready = rows.every(
+    ({ task, choice, assignee, capture }) => capture || (assignee && (choice.description ?? task.description).trim()),
+  );
+  const allCaptures = rows.every((r) => r.capture);
+  const one = tasks.length === 1;
+  const change = (id: string, choice: AcceptanceChoice) =>
+    setChoices((prev) => ({ ...prev, [id]: { ...prev[id], ...choice } }));
   const accept = async () => {
-    if (pending.current) return;
+    if (pending.current || !ready) return;
     pending.current = true;
     setBusy(true);
     try {
-      await acceptReviewedTasks(tasks);
+      await acceptReviewedTasks(
+        rows.map(({ task, assignee, capture, choice }) => ({
+          task,
+          choice: capture
+            ? { save_proposal: choice.save_proposal }
+            : {
+                ...(assignee?.id === task.assignee ? {} : { assignee: assignee?.id }),
+                ...(choice.description === undefined ? {} : { description: choice.description.trim() }),
+              },
+        })),
+      );
       onClose();
     } finally {
       pending.current = false;
@@ -24,8 +60,10 @@ export function AcceptProposals({ tasks, onClose }: { tasks: Task[]; onClose(): 
     <Dialog
       open
       size="sm"
-      title={t(tasks.length === 1 ? "tasks.acceptAll.titleOne" : "tasks.acceptAll.title")}
-      description={t(tasks.length === 1 ? "tasks.acceptAll.bodyOne" : "tasks.acceptAll.body", { n: tasks.length })}
+      title={t(
+        one && allCaptures ? "tasks.proposal.saveTitle" : one ? "tasks.acceptAll.titleOne" : "tasks.acceptAll.title",
+      )}
+      description={one ? undefined : t("tasks.acceptAll.body", { n: tasks.length })}
       closeLabel={t("common.close")}
       onOpenChange={(open) => !open && !pending.current && onClose()}
       footer={
@@ -33,11 +71,69 @@ export function AcceptProposals({ tasks, onClose }: { tasks: Task[]; onClose(): 
           <Button autoFocus variant="secondary" disabled={busy} onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button loading={busy} onClick={() => void accept()}>
-            {t(tasks.length === 1 ? "tasks.acceptAll.confirmOne" : "tasks.acceptAll.confirm", { n: tasks.length })}
+          <Button loading={busy} disabled={!ready} onClick={() => void accept()}>
+            {one && allCaptures
+              ? t("tasks.proposal.save")
+              : t(one ? "tasks.acceptAll.confirmOne" : "tasks.acceptAll.confirm", { n: tasks.length })}
           </Button>
         </>
       }
-    />
+    >
+      <ul className="proposal-review">
+        {rows.map(({ task, choice, options, existing, assignee, legacy, capture }) => (
+          <li className="proposal-review__row" key={task.id}>
+            <strong>{task.title}</strong>
+            {legacy && (
+              <Select
+                label={t("tasks.proposal.action")}
+                value={capture ? "capture" : "work"}
+                onValueChange={(value) => change(task.id, { save_proposal: value === "capture" ? true : undefined })}
+                disabled={busy}
+                options={[
+                  { value: "work", label: t("tasks.proposal.run") },
+                  { value: "capture", label: t("tasks.proposal.save") },
+                ]}
+              />
+            )}
+            {capture ? (
+              <p>{t("tasks.proposal.savedOnly")}</p>
+            ) : (
+              <>
+                {existing ? (
+                  <p>{t("tasks.proposal.assigned", { name: existing.name })}</p>
+                ) : options.length ? (
+                  <Field label={t("tasks.proposal.responsible")}>
+                    <Select
+                      label={t("tasks.proposal.responsible")}
+                      placeholder={t("tasks.proposal.choose")}
+                      value={assignee?.id ?? null}
+                      onValueChange={(value) => change(task.id, { assignee: value ?? undefined })}
+                      options={options.map((a) => ({ value: a.id, label: a.name }))}
+                      disabled={busy}
+                    />
+                  </Field>
+                ) : (
+                  <p>{t("tasks.proposal.noAgents")}</p>
+                )}
+                {!task.description.trim() && (
+                  <Field label={t("tasks.proposal.brief")}>
+                    {(id) => (
+                      <Textarea
+                        id={id}
+                        rows={3}
+                        maxLength={10000}
+                        disabled={busy}
+                        value={choice.description ?? ""}
+                        onChange={(e) => change(task.id, { description: e.currentTarget.value })}
+                      />
+                    )}
+                  </Field>
+                )}
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Dialog>
   );
 }

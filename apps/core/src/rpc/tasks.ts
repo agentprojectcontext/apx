@@ -3,6 +3,7 @@
 import { SUPER_AGENT_ID, type Task, type TaskAsked } from "@apx/protocol";
 import { planSteps } from "@apx/protocol/task-plan";
 import { errandPlace } from "../car/errands.ts";
+import { ownerTaskHandoff } from "../domain/owner-handoff.ts";
 import { ownerAgentOf } from "../domain/owner-work.ts";
 import { worksIn } from "../domain/projects.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
@@ -316,6 +317,14 @@ export function taskHandlers(
       };
     },
     "tasks.create": (p, ctx) => {
+      if (p.owner_handoff) {
+        if (ctx.actor !== "human" || ctx.agent || ctx.client || ctx.channel)
+          throw unauthorized("only the owner can create a task from a verified handoff");
+        if (!p.description?.trim() || !p.assignee || p.propose || p.proposal_intent === "capture" || p.source_message)
+          throw badRequest(
+            "a verified task handoff needs an explicit description and assignee, without a proposal or another source",
+          );
+      }
       checkColumn(store, p.status);
       const project = taskProject(store, ctx.agent, p, ctx);
       checkAssignee(store, p.assignee, project, Boolean(ctx.agent));
@@ -333,6 +342,8 @@ export function taskHandlers(
       const start = dueOf(p.start_at);
       const forced = ctx.agent ? proposalReason(store, parent, p.assignee, ctx.agent.id) : undefined;
       const proposed = Boolean(p.propose) || Boolean(forced);
+      if (p.proposal_intent === "capture" && (p.assignee || p.status === "review" || start))
+        throw badRequest("a capture has no assignee, review or start time");
       checkTransfer(ctx, {
         assignee: p.assignee,
         description: p.description,
@@ -345,6 +356,9 @@ export function taskHandlers(
       const agent = p.assignee ?? home?.agent_ids[0] ?? SUPER_AGENT_ID;
       const sources = assets.prepare(p.attachments, ctx);
       const created = assets.write((attach) => {
+        const handoff = p.owner_handoff ? ownerTaskHandoff(store, p.owner_handoff) : undefined;
+        if (handoff && p.assignee !== handoff.delegation.agent_id)
+          throw badRequest("a verified handoff task must be assigned to its verified recipient");
         const thread = store.threads.create({ kind: "task", title: p.title, agent_ids: [agent], project_id: project });
         const task = store.tasks.create({
           title: p.title,
@@ -357,8 +371,11 @@ export function taskHandlers(
           remind_at: remind ?? undefined,
           start_at: start ?? undefined,
           goal: p.goal,
-          asked: sourceWords(p.source_message, ctx),
+          asked: handoff
+            ? ownerWordsOf(store, handoff.source.id).filter((word) => word.message_id === handoff.message.id)
+            : sourceWords(p.source_message, ctx),
           proposed,
+          proposal_intent: proposed ? (p.proposal_intent ?? "work") : undefined,
           kind: p.kind,
           place: p.kind === "errand" ? errandPlace(p.place, p.title, p.description) : p.place,
           priority: p.priority,
@@ -370,6 +387,11 @@ export function taskHandlers(
           from: ctx.agent ? { thread: ctx.agent.thread_id, run: ctx.agent.run_id } : undefined,
         });
         attach(task, sources, ctx);
+        if (handoff)
+          store.settings.set(
+            handoff.receipt,
+            JSON.stringify({ task: task.id, source_run: handoff.source.id, delegation_run: handoff.delegation.id }),
+          );
         if (!proposed && task.assignee)
           startTaskWork(store, engine.admit, task, task.assignee, askerOf(ctx), { transfer: true });
         return task;
@@ -382,11 +404,48 @@ export function taskHandlers(
       return created;
     },
     "tasks.update": (
-      { task, attachments, person, due_at, remind_at, start_at, reviewer, project, parent, tags, why, ...c },
+      {
+        task,
+        attachments,
+        person,
+        due_at,
+        remind_at,
+        start_at,
+        reviewer,
+        project,
+        parent,
+        tags,
+        why,
+        save_proposal,
+        proposal_updated_at,
+        ...c
+      },
       ctx,
     ) => {
       const { changed, forced, requestReview } = assets.write((attach) => {
         const cur = writable(task, ctx);
+        // The transactional read is authoritative, including retries with a different idempotency key.
+        const ownerYes = Boolean(
+          ctx.agent &&
+            !ctx.client &&
+            ctx.channel?.role !== "contact" &&
+            !store.threads.context(ctx.agent.thread_id).client &&
+            ownerSaid(store, ctx.agent.run_id),
+        );
+        const ownerDirect =
+          ctx.actor === "human" && !ctx.agent && !ctx.client && (!ctx.channel || ctx.channel.role === "owner");
+        if (c.proposed === false && !ownerDirect && !ownerYes)
+          throw unauthorized("only the owner accepts a proposed task: ask them, and accept it when they say yes");
+        if (c.proposed === false && !cur.proposed) return { changed: cur, forced: undefined, requestReview: false };
+        const accepting = c.proposed === false;
+        if (accepting && cur.state !== "open") throw conflict("reopen the proposal before accepting it");
+        if (proposal_updated_at !== undefined && (!accepting || proposal_updated_at !== cur.updated_at))
+          throw conflict("the proposal changed; review it before accepting");
+        if (save_proposal && (!accepting || cur.proposal_intent || cur.assignee))
+          throw badRequest(
+            "save_proposal is only for accepting a legacy proposal without an assignee or recorded intent",
+          );
+        const capturing = accepting && (cur.proposal_intent === "capture" || save_proposal);
         if (c.awaits_owner !== undefined) c.awaits_owner = manualTaskWait(store, cur, c.awaits_owner);
         const sources = assets.prepare(attachments, ctx);
         checkColumn(store, c.status);
@@ -404,11 +463,6 @@ export function taskHandlers(
           throw unauthorized("parent: an agent cannot move a task higher up; the owner can");
         checkAssignee(store, c.assignee, target, Boolean(ctx.agent));
         const checker = reviewerOf(reviewer, target);
-        // The owner accepts a proposal: on the board, or by saying yes to their agent in this turn (DECISIONS.md#d-312).
-        const ownerYes = Boolean(ctx.agent && !ctx.client && ownerSaid(store, ctx.agent.run_id));
-        if (c.proposed === false && agentScope(ctx) && !ownerYes)
-          throw unauthorized("only the owner accepts a proposed task: ask them, and accept it when they say yes");
-        const accepting = Boolean(cur.proposed) && c.proposed === false;
         // Verified owner-started execution counts actual transfers, not the task's historical hierarchy.
         const assignment =
           ctx.agent && c.assignee && c.assignee !== cur.assignee && !cur.proposed
@@ -422,10 +476,22 @@ export function taskHandlers(
             : undefined;
         // Its agent stays only if it can work there.
         const keeper = c.assignee !== undefined ? c.assignee : cur.assignee;
-        if (checker && checker === keeper)
+        const taskReviewer = checker === undefined ? cur.reviewer : checker;
+        if ((accepting || checker !== undefined) && taskReviewer && taskReviewer === keeper)
           throw badRequest("reviewer: the agent doing it does not review its own work");
         const unassign =
           moving && keeper && !worksIn(store.projects, store.agents.get(keeper)?.project_id, target ?? undefined);
+        if ((cur.proposed && cur.proposal_intent === "capture") || capturing) {
+          const start = start_at === undefined ? cur.start_at : dueOf(start_at);
+          if (keeper || (c.status ?? cur.status) === "review" || start || taskReviewer)
+            throw badRequest("a capture has no assignee, review or start time");
+        } else if (accepting) {
+          if (!keeper || unassign || !store.agents.active(keeper))
+            throw badRequest("choose a responsible agent before accepting this proposal");
+          checkAssignee(store, keeper, target, Boolean(ctx.agent));
+          if (!(c.description ?? cur.description).trim())
+            throw badRequest("describe what needs to be done before accepting this proposal");
+        }
         const completing =
           cur.state === "open" &&
           !cur.description.trim() &&
@@ -468,6 +534,7 @@ export function taskHandlers(
           !store.threads.busy(store.threads.byTask(cur.id).flatMap((t) => store.threads.family(t.id)));
         const starting =
           !forced &&
+          !capturing &&
           !unassign &&
           keeper &&
           !acceptingReview &&
@@ -508,7 +575,8 @@ export function taskHandlers(
             ...c,
             ...(begun ? { status: "doing" } : {}),
             ...(c.assignee && c.assignee !== cur.assignee ? { status: c.status ?? cur.status } : {}),
-            ...(forced ? { proposed: true } : {}),
+            ...(forced ? { proposed: true, proposal_intent: "work" as const } : {}),
+            ...(accepting ? { proposal_intent: capturing ? "capture" : "work" } : {}),
             ...(moving ? { project_id: target ?? null } : {}),
             ...(parent !== undefined ? { parent_id: parent } : {}),
             ...(unassign ? { assignee: null } : {}),
@@ -537,11 +605,14 @@ export function taskHandlers(
         // The owner changing the task, or its wait ending, lets the turns it held run (engine/task-freeze.ts).
         engine.thawTask(updated.id, !ctx.agent || accepting);
         if (updated.assignee && starting && !released)
-          startTaskWork(store, engine.admit, updated, updated.assignee, askerOf(ctx), { transfer: true });
+          startTaskWork(store, engine.admit, updated, updated.assignee, accepting ? { kind: "owner" } : askerOf(ctx), {
+            transfer: true,
+          });
         return {
           changed: updated,
           forced,
           requestReview:
+            !capturing &&
             updated.state === "open" &&
             updated.status === "review" &&
             !answering(ctx) &&

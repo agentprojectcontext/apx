@@ -15,7 +15,7 @@ test("a proposed task never starts its native reviewer", async () => {
     const store = env.core.store;
     assert.equal(store.tasks.get(task.id)?.proposed, true);
     assert.deepEqual(store.threads.sessions(task.thread_id), [], "a review consultation is work too");
-    await env.client.call("tasks.update", { task: task.id, proposed: false });
+    await env.client.call("tasks.update", { task: task.id, proposed: false, assignee: "vera" });
     const reviews = store.threads.sessions(task.thread_id);
     assert.equal(reviews.length, 1, "the owner's acceptance starts the waiting review exactly once");
     for (const review of reviews) await env.settle(review.id);

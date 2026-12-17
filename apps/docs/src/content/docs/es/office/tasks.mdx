@@ -339,18 +339,19 @@ agente dueño de una tarea la lleva de punta a punta, y le pasa una parte a otro
 Los agentes proponen tareas; no las abren por su cuenta. Una tarea que crea un agente es normal solo cuando se la
 pediste en ese mismo mensaje, o cuando viene de una rutina que configuraste o de un Flow que armaste: esos hablan por
 vos. Cualquier otra tarea que cree un agente (una que se le ocurrió mientras trabajaba, o una que le pidió un
-compañero) queda **propuesta**. Una tarea propuesta espera en **Propuestas**, con quién la propuso, hasta que la
-aceptás (arranca como cualquier tarea asignada) o la descartás. Te llega un aviso por agente con cuántas tiene
-esperando, y una propuesta hecha en un chat aparece ahí como una tarjeta debajo del mensaje del agente, con
-**Aceptar** y **Descartar**; una vez decidida, la tarjeta muestra en qué está la tarea.
+compañero) queda en **Propuestas** hasta que decidas. Te llega un aviso por agente con propuestas pendientes.
 
-Para aceptar solo una propuesta abierta, hacé clic derecho sobre ella y elegí **Aceptar**, o usá **Aceptar** en su panel.
-Abrir o cerrar el menú no cambia nada. También podés decir que sí en el chat: cuando el agente te cuenta qué propuso,
-respondé "sí, dale" y la acepta por vos. Un agente nunca acepta una propuesta en un turno que no empezaste vos.
+Elegí **Aceptar** en la tarjeta del chat, en el panel de la tarea o desde el menú del clic derecho. Si ya tiene un
+agente habilitado, ves quién se ocupa. Si no, elegí un responsable antes de confirmar. Agregá qué hay que hacer si la
+propuesta no lo dice. También podés decir que sí en el chat e indicar quién se va a ocupar si falta. Un agente nunca
+acepta una propuesta en un turno que no empezaste vos.
 
-**Aceptar todas** te pide confirmar la cantidad de propuestas de la lista actual, incluidas las que están detrás de
-**Ver más**. Solo al confirmar se aceptan y los agentes asignados pueden arrancar; cancelar o cerrar el diálogo no
-cambia nada. Las propuestas que llegan mientras el diálogo está abierto no se incluyen. Antes de aceptar, APX vuelve
+Para una captura, elegí **Guardar en el tablero**: queda guardada sin iniciar trabajo. Si una propuesta anterior no
+tiene agente ni intención registrada, podés guardarla o asignar el trabajo. **Descartar** no acepta la propuesta.
+
+**Aceptar todas** te deja revisar las propuestas de la lista actual, incluidas las que están detrás de **Ver más**.
+Completá las decisiones que falten antes de confirmar. Cancelar o cerrar el diálogo no cambia nada.
+Las propuestas que llegan mientras el diálogo está abierto no se incluyen. Antes de aceptar, APX vuelve
 a comprobar las propuestas seleccionadas. Si esa comprobación detecta algún cambio o una propuesta que ya no está
 disponible, la aceptación no empieza: revisá la lista y volvé a intentar.
 La aceptación avanza de a una propuesta. Si se interrumpe o se pierde una respuesta, algunas pueden haberse aceptado;
@@ -473,6 +474,8 @@ Para un pedido largo, usá `task_get` con `request_page: "0"` y después cada `n
 
 - `tasks.get` devuelve `primary_session` (la sesión principal del agente asignado) y `result` cuando están disponibles y se pueden leer. El resultado incluye `text` y, si viene de un mensaje, `thread_id` y `message_id`. Las entradas de `task.asked` pueden incluir ambos ID de origen; las antiguas pueden no tener `thread_id`.
 - En `tasks.create`, solo el dueño puede pasar directamente el ID opcional `source_message`. Debe apuntar a un mensaje válido del dueño con texto. En las tareas que crean los agentes, el pedido se captura del turno verificado del dueño; los agentes no pueden indicar un ID de origen.
+- `tasks.create` registra la intención de una propuesta. Usá `proposal_intent: "capture"` sin responsable, revisión ni fecha de inicio para guardar sin iniciar trabajo; si no, la propuesta es de trabajo.
+- `tasks.update` con `proposed: false` acepta una sola vez. Si faltan, pasá `assignee` y `description` en esa misma llamada; el agente debe estar activo y habilitado para el proyecto. Pasá `proposal_updated_at` para rechazar cambios desde la revisión. `save_proposal: true` guarda explícitamente una propuesta anterior sin responsable ni intención registrada, en vez de iniciar trabajo. Las capturas no se inician al aceptarlas. Reintentar devuelve la propuesta ya aceptada sin modificarla.
 - `tasks.comment` y `tasks.tidy` rechazan escrituras. Leé los comentarios anteriores con `tasks.get` y mandá los mensajes nuevos del dueño a `primary_session` con `threads.send`.
 
 ## Lo que sigue

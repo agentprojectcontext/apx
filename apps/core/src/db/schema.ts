@@ -887,6 +887,7 @@ export interface TasksTable {
   asked: string | null;
   place: string | null;
   proposed_by: string | null;
+  proposal_intent: string | null;
 }
 
 export interface ThreadsTable {
