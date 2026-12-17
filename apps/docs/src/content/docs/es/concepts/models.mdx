@@ -202,8 +202,9 @@ llega derecha, como la ves vos, y una animación grande como su primer cuadro. U
 demasiado grande para reducirla, queda afuera del pedido: el resto del mensaje le llega igual al modelo.
 
 Un modelo que llega al límite de uso de su cuenta (la cuota de un plan, un límite de frecuencia largo) se saltea hasta
-la hora de reinicio que dio el proveedor, o 10 minutos si no dio ninguna: los turnos siguientes van directo al modelo
-siguiente en lugar de volver a preguntarle, y el aviso repite lo que dijo el proveedor cuando lo retuvo. Un pedido que
+5 minutos, o hasta la hora de reinicio que dio el proveedor si es antes: los turnos siguientes van directo al modelo
+siguiente en lugar de volver a preguntarle, y el aviso repite lo que dijo el proveedor cuando lo retuvo. Después se le
+vuelve a preguntar, así que el crédito que cargues o el plan que cambies se usan en minutos, sin reiniciar APX. Un pedido que
 el modelo rechaza (un archivo que no puede leer, por ejemplo) no es un límite de uso: a ese modelo se le vuelve
 a preguntar en el turno siguiente. Si ningún modelo de la cadena puede responder y uno de ellos está en su límite, el turno
 se detiene y dice cuándo se levanta el límite, aunque un modelo de respaldo haya rechazado el pedido; cuando se levanta, APX retoma el turno en el mismo chat, con lo que ya había hecho, y el
@@ -228,8 +229,8 @@ usar `apx agents model <agente> <ref> --fallbacks <ref>,<ref>` o pedírselo a tu
 Gemini de respaldo"), que te muestra el cambio y espera tu sí. Un agente que usa sólo el router no tiene respaldos:
 primero elegí su modelo.
 
-Cada turno prueba primero el modelo del agente. Si ese modelo está en su límite de uso (APX lo retiene hasta el
-reinicio, como se explica arriba) o sigue fallando después de sus reintentos, el turno pasa al primer respaldo libre y
+Cada turno prueba primero el modelo del agente. Si ese modelo está en su límite de uso (APX lo retiene un rato, como se
+explica arriba) o sigue fallando después de sus reintentos, el turno pasa al primer respaldo libre y
 después al siguiente. Si se termina la lista y el agente tiene el router detrás, la cadena del router va al final. APX
 no le vuelve a preguntar a un modelo en su límite antes del reinicio, y cuando se reinicia el límite del modelo
 principal, el turno siguiente vuelve a él solo. Si elegís otro modelo para un chat en el compositor, los respaldos del

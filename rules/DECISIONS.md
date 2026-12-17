@@ -3900,6 +3900,8 @@ per chat and survives restarts).
 
 <a id="d-195"></a>
 ## D-195 — 2026-11-05 — An agent has its own fallback models before the router's chain
+
+*Amended by [D-317](#d-317) (2026-12-17): a held model is passed over for at most five minutes, not until its reset.*
 An agent with a model of its own ran on that model and then, when it allowed, on the router's one general chain. The
 owner wants each agent to have its model and its own fallbacks, with the router's chain still after them, and the agent
 back on its model by itself once its limit resets.
@@ -7749,3 +7751,25 @@ Rejected: stopping every task in the first column (new tasks start there); a new
 says it, and the board shows it).
 
 Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-317"></a>
+## D-317 — 2026-12-17 — A model at its usage limit is asked again within minutes
+
+*Amends [D-195](#d-195).*
+
+The gateway held a model at its usage limit until the reset its provider gave. A plan's weekly limit gives a reset days
+away, and the hold lives only in the core's memory: after the owner added credit, every turn on that model still failed
+without a request, and only a restart of the core let it answer again.
+
+- **Held for a while, not until the reset.** `providers/llm.ts` passes a held model over for at most `HOLD_MAX_MS`
+  (five minutes), or until the provider's reset when that is sooner. The next call after that asks it again: one request,
+  which a model still at its limit refuses at once, and it is held again. Five minutes replaces the old ten for a limit
+  that gave no reset.
+- **The stop still says the provider's reset.** The error a held chain stops with keeps the reset the provider gave, so
+  the owner is told when the plan's limit lifts and `engine/provider-limit.ts` resumes a stopped turn at that time, as
+  before.
+
+Rejected: probing the provider's usage endpoint before each call (not every provider has one, and it costs a request
+anyway); asking a held model again only on the owner's own message (the gateway does not know who started a turn, and
+an agent's work after a refill would still wait); a setting for the interval (one more knob for a case a few minutes
+covers).
