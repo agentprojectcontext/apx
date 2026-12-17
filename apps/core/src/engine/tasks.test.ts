@@ -416,7 +416,7 @@ test("a teammate the owner's agent asked opens the task for it as the owner's, n
   assert.ok(opened);
   assert.equal(opened.assignee, "superagent");
   assert.equal(opened.created_by, "vera");
-  // The owner asked in the turn that delegated to Vera: their order reached her (DECISIONS.md#d-321).
+  // The owner asked in the turn that delegated to Vera: their order reached her (DECISIONS.md#d-320).
   assert.equal(opened.proposed, undefined);
   const told = llm.calls
     .flatMap((c) => c.messages)

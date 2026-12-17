@@ -7410,7 +7410,7 @@ Docs impact: updated `office/{tasks,chat,routines}.mdx`, `reference/cli.mdx` and
 
 *Revisits [D-233](#d-233)'s "delegation stays direct" and builds on [D-237](#d-237) and [D-238](#d-238).*
 
-*Amended by [D-321](#d-321) (2026-12-16): the super-agent offers work apart the owner did not ask for (a card), and the
+*Amended by [D-320](#d-320) (2026-12-16): the super-agent offers work apart the owner did not ask for (a card), and the
 core holds it to that.*
 
 D-237 and D-238 asked the model, in the prompt, to do small and medium work itself and to open a task only for work
@@ -7529,7 +7529,7 @@ Docs impact: updated `office/code.mdx` (English and Spanish) under `apps/docs/sr
 *Builds on [D-309](#d-309) and [D-310](#d-310); revisits [D-271](#d-271)'s "a helper may open the work it finds" and
 [D-187](#d-187)'s task block.*
 
-*Amended by [D-321](#d-321) (2026-12-16): a helper carrying on the owner's order, relayed through delegations, creates
+*Amended by [D-320](#d-320) (2026-12-16): a helper carrying on the owner's order, relayed through delegations, creates
 tasks that start.*
 
 Over one owner's last 30 days, 330 of 353 tasks (93%) were created by agents, 237 by the super-agent; one Android task
@@ -7812,39 +7812,7 @@ Docs impact: updated `concepts/conversations.mdx` and `concepts/autonomy.mdx` in
 Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
 
 <a id="d-320"></a>
-## D-320 — 2026-12-15 — An owner verifies one task from a retained direct handoff, never a turn's authority
-
-*Builds on [D-312](#d-312) and [D-319](#d-319).*
-
-A handoff does not make a teammate's turn the owner's. The owner may deliberately create one task with the complete
-`tasks.create` specification and `owner_handoff: { source_run, delegation_run }`. This field is accepted only from
-an authenticated human operator without agent, client or channel context. The title, non-empty description and
-assignee are explicit; every other side-effect field is the owner's same validated request, not an agent's later
-interpretation. The assignee must be the verified delegation recipient. Proposals, captures and alternate source
-messages cannot be combined with this operation.
-
-The core verifies the retained original user message in a top-level, active, non-client APX chat and the exact
-direct delegation link: source run, source agent/thread, child parent run and active recipient agent/thread.
-Self-handoffs, quotes, channel/external harness/imported/task-assignment sources, missing links and indirect chains
-fail. Archived or nested sources are ineligible. The source and completed delegation must both still be their chat's
-latest inserted run (`runs.latestId`, including same-timestamp ties). A delegation cut short, resumed or continued
-is not a completed original direct delegation, even if marked `completed`. Original owner words and source links
-are kept on the new task.
-
-Validation, a durable per-source-run consumption receipt, task creation and its initial assignment commit in one
-transaction. The normal idempotency key returns the same result; a fresh key cannot reuse the original source, even
-with a new direct delegation, another task specification or after task deletion. Failed validation rolls back without consuming it.
-The receipt is internal metadata, not an editable task field. No agent receives reusable authority: `ownerOrdered`,
-`ownerSaid`, task acceptance and all other owner powers remain unchanged.
-
-Rejected: granting a whole delegated turn authority because the owner approved one message; deriving authorization
-from ancestry or free text; and retaining a reusable grant for later task calls. This narrow operation is exposed
-through the owner protocol, not an agent tool, text parser or new panel control.
-
-Docs impact: updated `reference/owner-handoffs.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
-
-<a id="d-321"></a>
-## D-321 — 2026-12-16 — The owner's order reaches whoever carries it on; work apart they did not ask for is offered
+## D-320 — 2026-12-16 — The owner's order reaches whoever carries it on; work apart they did not ask for is offered
 
 *Amends [D-312](#d-312) and [D-309](#d-309); builds on [D-315](#d-315) and [D-319](#d-319).*
 
@@ -7892,7 +7860,7 @@ or it needs another agent's tools, project or session"): the exception covered n
   task_create propose:true, its agent as assignee, shows them a card to accept." The system prompt is 6,064 chars
   ([PROMPT_SIZE](PROMPT_SIZE.md)).
 
-Rejected: asking with `ask_owner` (a card that blocks the turn, and an answer that starts nothing by itself; the
+Rejected: a protocol-only confirmation that turns one delegated result into one task of the owner's (tried on a branch, with no control the owner could reach, so the CRM case would still stall); asking with `ask_owner` (a card that blocks the turn, and an answer that starts nothing by itself; the
 proposal card starts the work on Accept, D-315); a model call to judge whether the owner asked (a second call per
 hand-off, and the words that ask are few and plain); an argument where the agent quotes the owner's ask (it quoted
 any request as one); following the chain through tasks given to agents (D-312's loop, a task's agent opening tasks

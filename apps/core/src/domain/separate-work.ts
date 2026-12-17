@@ -1,5 +1,5 @@
 // Work apart from the chat (another agent, a task, a session, a fan-out) is the owner's call: the super-agent offers it
-// unless they asked for it. See DECISIONS.md#d-321.
+// unless they asked for it. See DECISIONS.md#d-320.
 import type { Store } from "./store.ts";
 import { ownerOrderRun, ownerOrderWords } from "./task-asked.ts";
 

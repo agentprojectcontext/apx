@@ -499,7 +499,7 @@ export function taskTools(store: Store, home: string): Tool[] {
       title: (a) => `Created the task ${String(a.title ?? "").slice(0, 60)}`,
       async run(a, ctx) {
         // A task the owner did not ask for in this turn waits for them to accept it (DECISIONS.md#d-312); so does work
-        // the super-agent would start apart from the chat when they did not ask for it (DECISIONS.md#d-321).
+        // the super-agent would start apart from the chat when they did not ask for it (DECISIONS.md#d-320).
         const apart = Boolean(a.assignee) && !a.start_at && offerFirst(store, ctx.agent.id, ctx.run.id);
         const propose = a.propose || apart || !ownerOrdered(store, ctx.run.id, ctx.thread.id);
         // The same proposal again (a later turn of the same work) adds nothing for the owner to decide.

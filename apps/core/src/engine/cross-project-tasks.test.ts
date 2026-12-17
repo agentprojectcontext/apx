@@ -28,7 +28,7 @@ const llm = scriptedLlm((req, { system, said, afterTool }) => {
         task: "Create an unassigned task for delivery and return its id. I will assign it.",
       });
     if (req.messages.filter((m) => m.role === "tool").length === 1) {
-      // The owner asked in this turn, so the lead's task is theirs and starts unassigned (DECISIONS.md#d-321).
+      // The owner asked in this turn, so the lead's task is theirs and starts unassigned (DECISIONS.md#d-320).
       const id = /created (task_\w+)/.exec(last)?.[1];
       assert.ok(id, last);
       return callTool("assign", "task_update", { task: id, assignee: worker });

@@ -1,6 +1,6 @@
 // An agent's task the owner did not ask for in that turn is a proposal: it waits until the owner accepts it, on the
 // board or by saying yes in chat. The owner's request, a routine and a Flow still make tasks that start (D-312), and so
-// does a helper carrying on the owner's order; a helper a routine asked proposes (D-321).
+// does a helper carrying on the owner's order; a helper a routine asked proposes (D-320).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createLog } from "../log.ts";

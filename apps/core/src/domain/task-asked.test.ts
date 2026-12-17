@@ -1,5 +1,5 @@
 // A task an agent creates while carrying on the owner's order, relayed through delegations, their results and the
-// owner's words taken mid-turn, is the owner's; a chain that starts anywhere else stays a proposal (D-321).
+// owner's words taken mid-turn, is the owner's; a chain that starts anywhere else stays a proposal (D-320).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createBus } from "../bus.ts";

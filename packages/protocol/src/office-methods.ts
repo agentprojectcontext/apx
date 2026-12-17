@@ -150,8 +150,6 @@ export const officeMethods = {
           goal: z.string().trim().max(500).optional(),
           /** An owner's chat message to keep verbatim; agents use their verified turn origin. */
           source_message: Id.optional(),
-          /** Owner-only: deliberately create this exact task from one completed direct delegation, once. */
-          owner_handoff: z.object({ source_run: Id, delegation_run: Id }).strict().optional(),
           attachments: z.array(Id).max(20).optional(),
           project: Id.optional(),
           assignee: Id.optional(),
