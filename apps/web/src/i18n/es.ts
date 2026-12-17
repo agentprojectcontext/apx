@@ -1062,7 +1062,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "project.autonomy.accept_edits.hint": "Como Auto, pero pregunta antes de cada comando que cambia algo.",
   "project.autonomy.plan.hint": "Lee y propone cambios; no cambia nada hasta que cambies el modo.",
   "project.autonomy.total.hint":
-    "No te pregunta nada, en cualquier carpeta salvo la de APX. Solo para proyectos en los que confiás del todo.",
+    "No te pide permiso, en cualquier carpeta salvo la de APX. Solo para proyectos en los que confiás del todo.",
   "project.settings.folder": "Carpeta",
   "project.settings.folderHint":
     "La usan los chats que trabajan en la carpeta, y su .apx/ guarda los agentes y la configuración.",
@@ -1980,7 +1980,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "routines.autonomyHint.manual": "Cada corrida te pide permiso antes de cada acción que cambia algo.",
   "routines.autonomyHint.auto":
     "Cada corrida trabaja en su proyecto sin preguntar, y pregunta solo mensajes, pagos, borrar y escribir fuera de tus proyectos.",
-  "routines.autonomyHint.total": "Cada corrida hace todo sin preguntarte, aunque su agente suela preguntar.",
+  "routines.autonomyHint.total": "Cada corrida trabaja sin pedirte permiso, aunque su agente suela pedirlo.",
   "routines.autonomyNote":
     "Solo las corridas de esta rutina: su agente mantiene sus propios permisos en todo lo demás.",
   "routines.maxStepsHint":

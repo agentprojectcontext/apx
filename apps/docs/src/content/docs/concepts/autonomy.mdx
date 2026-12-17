@@ -28,7 +28,7 @@ mode you give it later. Agents you already had keep their modes.
 | `auto` | Auto: asks only for strong actions | The default. Reads any folder on the machine but APX's own; writes files and runs commands in the folder it works in and its temp folder without asking, whatever the turn read. It asks before sending messages or posts in your name, paying, deleting, writing outside your projects, and anything marked `always`. |
 | `accept_edits` | Accept edits: edits files, asks before commands | As Auto for files; a shell command that changes something asks first. |
 | `plan` | Plan: reads and proposes, changes nothing | Reads anywhere and answers with a plan. Any call that would change something is refused and the agent is told to propose it instead. |
-| `total` | Total: asks for nothing | Nothing waits for you, in any folder but APX's own. Your explicit choice, for agents you trust to run on their own. |
+| `total` | Total: never asks permission | Nothing waits for your OK, in any folder but APX's own. The agent settles the work's own details and only asks what is yours to decide ([Questions on Total](#questions-on-total)). Your explicit choice, for agents you trust to run on their own. |
 
 Your super-agent changes what you set up in APX (your contacts, agents, profile and other settings) only when you asked
 for it yourself, in your chat or as the answer to its question: if another agent or a contact asks it, nothing changes
@@ -81,13 +81,31 @@ And this is how they meet. "Here" is a file write or a command in the folder the
 | `always` | Asks | Asks | Asks | Refused | Runs |
 
 <Aside type="caution" title="Total means total">
-  An agent on `total` asks for nothing, `always` actions included: destructive commands, messages to contacts.
+  An agent on `total` asks for no permission, `always` actions included: destructive commands, messages to contacts.
   Give it to agents whose work you'd sign without reading. A few things still stop it: the settings listed above
   (letting a contact in, agents' limits, MCP servers, channels…) ask on their card; copying your
   browser login asks until you allow it for that agent for good; the browser never types passwords or card numbers;
   JavaScript in a page goes to Auto's judge, which asks only before a script that deletes, pays, changes an account's
-  security or reads passwords; and screen control still checks in every 60 actions.
+  security or reads passwords; and screen control still checks in every 60 actions. No permission is not no
+  questions: see [Questions on Total](#questions-on-total).
 </Aside>
+
+### Questions on Total
+
+Total is about permission, not about questions. An agent on Total does not ask whether to go on, or to confirm what
+you already asked for. It picks the details of the work that can be changed later (a file's name, a format, the order
+of a report) by itself, and says in its answer what it chose.
+
+It still asks you, in one line, what only you can decide:
+
+- a fact it does not have (which client, which date);
+- a preference you have not told it;
+- and, when you did not ask for it: spending money, sending or publishing something in your name, deleting things of
+  yours, or anything about your accounts and passwords.
+
+What you asked for outright ("send Acme the report", "empty the build folder") it does, with no card and no question:
+that is what Total means. Its question reaches you as it wrote it, and nobody answers it for you. This is an
+instruction the agent follows, not a lock: if it asks you something it could have settled, tell it how you want it.
 
 When one of your agents delegates to another, the helper works in its **caller's mode**, not its own: an agent on
 Total that asks a teammate for help does not see that teammate stop for what it would not. The helper keeps its own
