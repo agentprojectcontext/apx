@@ -290,7 +290,7 @@ for (const language of ["en", "es"] as const) {
       await page.screenshot({ path: info.outputPath(`no-assignee-${language}-${width}.png`) });
       const fill = async () => {
         await select.click();
-        await page.getByRole("option", { name: "Roby", exact: true }).click();
+        await page.getByRole("option", { name: "Scout", exact: true }).click();
         await expect(finish).toBeEnabled();
       };
       await fill();
