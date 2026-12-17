@@ -11,6 +11,7 @@ import {
   mergeCoverage,
   missingParts,
   unitAreas,
+  unitShardAreas,
 } from "./test-coverage.ts";
 
 test("coverage sandboxes use distinct available loopback ports and honor explicit overrides", async () => {
@@ -258,6 +259,31 @@ test("a CI part runs only its suites: the panel's in a Playwright shard; with no
     desktop: true,
   });
   assert.throws(() => coveragePart(["--part=mobile"]), /unit, web or desktop/);
+});
+
+test("unit coverage parts partition whole areas exactly once, with mobile in the part that installs it", () => {
+  const mobile = path.join("apps", "mobile", "src", "m.test.ts");
+  const core = ["a", "b", "c", "d"].map((name) => path.join("apps", "core", "src", `${name}.test.ts`));
+  const web = path.join("apps", "web", "src", "w.test.ts");
+  const areas = unitAreas([...core, web, mobile], 2);
+  const first = coveragePart(["--part=unit", "--shard=1/2"]);
+  const second = coveragePart(["--part=unit", "--shard=2/2"]);
+  assert.deepEqual(first, {
+    name: "unit-1-of-2",
+    unit: true,
+    unitShard: { index: 1, total: 2 },
+    web: false,
+    desktop: false,
+  });
+  assert.equal(second.name, "unit-2-of-2");
+  const files = (part: ReturnType<typeof coveragePart>) =>
+    unitShardAreas(areas, part.unitShard).flatMap((area) => area.files);
+  assert.deepEqual(files(first), [core[0], core[2], web, mobile]);
+  assert.deepEqual(files(second), [core[1], core[3]]);
+  assert.deepEqual([...files(first), ...files(second)].sort(), [...core, web, mobile].sort());
+  assert.deepEqual(files(coveragePart(["--part=unit"])).sort(), [...core, web, mobile].sort());
+  for (const shard of ["", "0/2", "3/2", "1/0", "two", "1/9007199254740992"])
+    assert.throws(() => coveragePart(["--part=unit", `--shard=${shard}`]), /Unit coverage requires --shard/);
 });
 
 test("parts' reports merge into one: a function ran if any part ran it, a file loaded if any part loaded it", () => {

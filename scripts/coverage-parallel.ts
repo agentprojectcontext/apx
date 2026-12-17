@@ -14,7 +14,7 @@ import { WEB_SHARDS } from "./coverage-e2e.ts";
 
 export type Part = { name: string; args: string[] };
 
-/** The same parts as verify.yml's coverage matrix, the longest first. */
+/** The coverage suites in verify.yml, with the unit areas on one machine. */
 export const PARTS: Part[] = [
   { name: "unit", args: ["--part=unit"] },
   ...WEB_SHARDS.map((shard) => ({

@@ -173,15 +173,24 @@ export function coverageMarkdown(report: FileCoverage[]): string {
 }
 
 /** What a run covers: everything (the default), or one part of the --e2e run on a machine of its own in CI. */
-export type CoveragePart = { unit: boolean; web: boolean | string; desktop: boolean };
+type UnitShard = { index: number; total: number };
+export type CoveragePart = { unit: boolean; unitShard?: UnitShard; web: boolean | string; desktop: boolean };
 
-/** `--part=unit|web|desktop` (web takes `--shard=i/n`, Playwright's); without it, every suite the flags ask for. */
+/** `--part=unit|web|desktop` (unit and web take `--shard=i/n`); without it, every suite the flags ask for. */
 export function coveragePart(argv: readonly string[]): CoveragePart & { name?: string } {
   const flag = (name: string) => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
   const part = flag("part");
   if (!part) return { unit: true, web: argv.includes("--e2e"), desktop: argv.includes("--e2e") };
   const shard = flag("shard");
-  if (part === "unit") return { name: "unit", unit: true, web: false, desktop: false };
+  if (part === "unit") {
+    if (shard === undefined) return { name: "unit", unit: true, web: false, desktop: false };
+    const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(shard);
+    const index = Number(match?.[1]);
+    const total = Number(match?.[2]);
+    if (!Number.isSafeInteger(index) || !Number.isSafeInteger(total) || index > total)
+      throw new Error("Unit coverage requires --shard=i/n, with 1 <= i <= n");
+    return { name: `unit-${index}-of-${total}`, unit: true, unitShard: { index, total }, web: false, desktop: false };
+  }
   if (part === "desktop") return { name: "desktop", unit: false, web: false, desktop: true };
   if (part === "web")
     return {
@@ -224,6 +233,15 @@ export function unitAreas(files: readonly string[], max = AREA_FILES): UnitArea[
   });
 }
 
+/** Assign whole areas, retaining each area's existing file concurrency and timeout. */
+export function unitShardAreas(areas: readonly UnitArea[], shard?: UnitShard): readonly UnitArea[] {
+  if (!shard) return areas;
+  // The first part already installs mobile's own dependencies for its Jest suite.
+  return areas.filter((area, i) =>
+    area.dir === path.join("apps", "mobile") ? shard.index === 1 : i % shard.total === shard.index - 1,
+  );
+}
+
 /** The Node unit test files the unit part runs (absolute): every package's own, so verify need not run them again. */
 export function unitTestFiles(root: string): string[] {
   return testFiles(root).filter(
@@ -245,9 +263,11 @@ function runUnitSuites(
   nativeOutput: string,
   snapshot: (directory: string) => void,
   prebuilt: boolean,
+  shard?: UnitShard,
 ) {
   const failedAreas: string[] = [];
   const allTests = unitTestFiles(root);
+  const areas = unitShardAreas(unitAreas(allTests.map((file) => path.relative(root, file))), shard);
   // UI tests consume the public build, including JSX and the design-system export boundary.
   if (!prebuilt) {
     const build = spawnSync(process.execPath, ["scripts/build.mjs"], {
@@ -266,7 +286,7 @@ function runUnitSuites(
     );
     if (worker.status !== 0) failedAreas.push("apps/artifact-worker build");
   }
-  for (const area of unitAreas(allTests.map((file) => path.relative(root, file)))) {
+  for (const area of areas) {
     console.log(`\nCoverage: ${area.name} (${area.files.length} files)`);
     const cwd = area.dir === "scripts" ? root : path.join(root, area.dir);
     const run = spawnSync(
@@ -293,6 +313,19 @@ function runUnitSuites(
       );
     else if (run.error) console.error(run.error.message);
   }
+  // These independent runners execute once, regardless of how many parts run Node's unit areas.
+  if (!shard || shard.index === 1) runSeparateUnitSuites(root, raw, nativeOutput, prebuilt, failedAreas);
+  if (failedAreas.length) console.error(`\nCoverage: unit suites failed in ${failedAreas.join(", ")}`);
+  return failedAreas.length > 0;
+}
+
+function runSeparateUnitSuites(
+  root: string,
+  raw: string,
+  nativeOutput: string,
+  prebuilt: boolean,
+  failedAreas: string[],
+) {
   // The extension's tests open the built panel in Chrome: a part that builds nothing else builds it first.
   if (!prebuilt) {
     const panel = spawnSync(process.platform === "win32" ? "pnpm.cmd" : "pnpm", ["build:web"], {
@@ -327,8 +360,6 @@ function runUnitSuites(
     failedAreas.push("apps/mobile (Jest)");
     if (mobile.error) console.error(mobile.error.message);
   }
-  if (failedAreas.length) console.error(`\nCoverage: unit suites failed in ${failedAreas.join(", ")}`);
-  return failedAreas.length > 0;
 }
 
 type PartStatus = { failed: boolean; suites: string[] };
@@ -472,7 +503,8 @@ async function main() {
   // `--together`: this part runs beside the others on one machine (scripts/coverage-parallel.ts), which built first.
   const together = process.argv.includes("--together");
   let failed = false;
-  if (part.unit) failed = runUnitSuites(root, raw, path.join(output, "mobile"), snapshot, together) || failed;
+  if (part.unit)
+    failed = runUnitSuites(root, raw, path.join(output, "mobile"), snapshot, together, part.unitShard) || failed;
   if (part.web || part.desktop) {
     const e2e = { root, raw, snapshot, ports: sandboxPorts, prebuilt: together };
     const results = together ? path.join(output, "test-results") : undefined;

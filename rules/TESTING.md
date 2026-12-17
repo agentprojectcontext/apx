@@ -440,14 +440,16 @@ start together:
 |---|---|---|
 | Static checks and lightness budgets | commits, `pnpm preflight:static` (private terms, schema, lint, UI controls and tokens, dead code, typecheck, test quality), mobile types, Android bundle; then `pnpm build:web` with coverage maps and `scripts/perf.ts` | 1 Linux |
 | Unit tests | every package's tests, `node scripts/test-shard.ts <i>/2`, plus the POSIX installer onboarding | 2 Linux |
-| Coverage | `node scripts/test-coverage.ts --e2e --part=…`: unit, panel in eight (`--part=web --shard=i/8`), desktop | 10 Linux |
-| Coverage report | merges the parts (`--merge --expect-parts=10`: a function ran if any part ran it; a part that never uploaded fails it) | 1 Linux |
+| Coverage | `node scripts/test-coverage.ts --e2e --part=…`: unit in two (`--part=unit --shard=i/2`), panel in eight (`--part=web --shard=i/8`), desktop | 11 Linux |
+| Coverage report | merges the parts (`--merge --expect-parts=11`: a function ran if any part ran it; a part that never uploaded fails it) | 1 Linux |
 | Unit tests (portability) | the unit tests only, `test-shard.ts` over 4 Windows and 2 macOS machines | 6 |
 
-The unit part runs each package's tests as one `node --test` with a 10-minute limit; a package with more than 160
-test files (the core) runs in parts dealt out in turn (`apps/core 1/3`…), each with its own limit, all into the same
-report. A part that runs out of time is named as such; its files still running show as "still pending", not as
-failures of their own. That job sets `TEST_TIME_SCALE=2`: coverage slows every test.
+Unit coverage runs each package's tests as one `node --test` with a 10-minute limit; a package with more than 160
+test files (the core) is divided into areas dealt out in turn (`apps/core 1/6`…), each with its own limit. CI assigns
+whole areas to two jobs; the first also runs mobile and the Chrome extension. On one machine the remote runner
+keeps both sets of areas together in its unit lane. An area that runs out of time is named as such; its files still
+running show as "still pending", not as failures of their own. Both CI jobs set `TEST_TIME_SCALE=2`: coverage slows
+every test.
 
 Static checks and unit tests together are `pnpm preflight`; coverage does not replace them (it runs the suites
 another way, with instrumentation). The budgets share the static job: a separate one sat in the runner queue for a
