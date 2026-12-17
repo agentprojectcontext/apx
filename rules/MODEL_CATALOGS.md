@@ -78,7 +78,13 @@ Google's [model card](https://aistudio.google.com/docs/models/gemini-3.1-flash-l
 May 25, 2026 shutdown even when the discovery endpoint still returns it. This eligibility override applies
 on every catalog read, including fresh caches and failed-refresh fallback; it does not rewrite the cached
 provider response or any saved selection. A successful refresh still stores the provider's reported listing.
-The GA `gemini-3.1-flash-lite`, other preview IDs and redirected models keep their existing eligibility.
+The exact `gemini-4-argon` ID is also excluded from new selections and starter models on these reads.
+Google's [December 15, 2026 release notes](https://aistudio.google.com/docs/changelog.md#12-15-2026) and
+[Gemini 4 deprecation table](https://aistudio.google.com/docs/deprecations.md#gemini-4-deprecated-models)
+confirm that AI Studio no longer offers it and new API projects cannot call it; existing projects redirect
+to `gemini-4-carbon` at Carbon rates. APX preserves saved agent and router choices and does not replace the
+ID or infer context windows or vision support from that redirect.
+The GA `gemini-3.1-flash-lite`, Carbon, other preview IDs and other redirected models keep their existing eligibility.
 Custom gateways, local apps, explicit configured lists and external harnesses are not reinterpreted.
 No inference or account entitlement is established by a list or a fixture test.
 

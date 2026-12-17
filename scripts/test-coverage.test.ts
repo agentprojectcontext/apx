@@ -278,6 +278,20 @@ test("parts' reports merge into one: a function ran if any part ran it, a file l
   assert.equal(unit[0]?.functions[1]?.covered, false);
 });
 
+test("merging another part does not credit a second same-line anonymous callback", () => {
+  const file = "apps/core/src/a.ts";
+  const callback = (covered: boolean) => ({ name: "(anonymous)", line: 1, covered });
+  const first = [{ file, loaded: true, functions: [callback(false), callback(false)] }];
+  const second = [{ file, loaded: true, functions: [callback(false), callback(true)] }];
+  assert.deepEqual(mergeCoverage([first, second]), second);
+});
+
+test("the merge rejects reports with conflicting function inventories for the same file", () => {
+  const file = "apps/core/src/a.ts";
+  const part = (line: number) => [{ file, loaded: true, functions: [{ name: "start", line, covered: true }] }];
+  assert.throws(() => mergeCoverage([part(1), part(2)]), /Coverage inventory differs: apps\/core\/src\/a\.ts/);
+});
+
 test("the merge fails when fewer parts reported than CI ran, and says so", () => {
   assert.match(missingParts(4, ["--merge", "--expect-parts=5"]) ?? "", /4 of 5 parts/);
   assert.equal(missingParts(5, ["--merge", "--expect-parts=5"]), undefined);
