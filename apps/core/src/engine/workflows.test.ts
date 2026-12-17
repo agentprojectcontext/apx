@@ -48,7 +48,7 @@ const cardOf = (env: Env, thread: string) =>
 
 async function startIn(env: Env): Promise<string> {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "map" });
-  await env.client.call("threads.send", { thread: t.id, text: "run it" });
+  await env.client.call("threads.send", { thread: t.id, text: "run it and delegate the steps" });
   return t.id;
 }
 

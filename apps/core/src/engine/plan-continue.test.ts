@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { waitFor } from "../testkit/platform.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
-const ASK = "Fix the cart: analyze, implement, validate.";
+const ASK = "Fix the cart with Scout: analyze, implement, validate.";
 
 async function coordinate(onResult: string) {
   // Scout answers once the asking turn is over, so its result comes back as a turn of its own.

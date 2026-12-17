@@ -407,7 +407,7 @@ test("an agent answering in an outside app's chat starts no task work: what it o
   await env.client.call("tasks.close", { task: proposal.id, state: "dropped" });
 });
 
-test("the owner's agent answering a teammate proposes the task it was asked for and says so", async () => {
+test("a teammate the owner's agent asked opens the task for it as the owner's, not as a proposal", async () => {
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", project_id: project });
   await env.client.call("threads.send", { thread: chat.id, text: "hand over subtask" });
   await env.settle(chat.id);
@@ -416,12 +416,12 @@ test("the owner's agent answering a teammate proposes the task it was asked for 
   assert.ok(opened);
   assert.equal(opened.assignee, "superagent");
   assert.equal(opened.created_by, "vera");
-  // Only the turn the owner spoke in makes a task that starts; a helper's is a proposal (DECISIONS.md#d-312).
-  assert.equal(opened.proposed, true);
+  // The owner asked in the turn that delegated to Vera: their order reached her (DECISIONS.md#d-321).
+  assert.equal(opened.proposed, undefined);
   const told = llm.calls
     .flatMap((c) => c.messages)
-    .find((m) => m.role === "tool" && String(m.content).includes(`proposed ${opened.id}`));
-  assert.ok(told, "the helper is told it proposed the task, to say so");
+    .find((m) => m.role === "tool" && String(m.content).includes(`created ${opened.id}`));
+  assert.ok(told, "the helper is told it created the task, not that it proposed it");
   await env.client.call("tasks.close", { task: opened.id, state: "dropped" });
 });
 

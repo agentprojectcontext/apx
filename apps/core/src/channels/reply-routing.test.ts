@@ -234,7 +234,7 @@ test("a late delegation result stays in the app after the owner writes there", a
     }
     if (said.includes("<delegation_result")) return say("Research complete");
     if (afterTool) return say("Research started");
-    if (said.includes("research later"))
+    if (said.includes("research later, delegate it"))
       return callTool("delegate", "delegate", {
         worker: { name: "Researcher", instructions: "Return the report." },
         task: "research",
@@ -244,7 +244,7 @@ test("a late delegation result stays in the app after the owner writes there", a
   });
   t.after(release);
   const f = await setup(t, llm, []);
-  f.tg.message(OWNER, "research later");
+  f.tg.message(OWNER, "research later, delegate it");
   await waitFor(() => f.tg.messagesTo(OWNER.id).some((m) => m.body.text === "Research started"), "caller finished", {
     ms: 6000,
   });

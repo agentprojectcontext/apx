@@ -104,7 +104,7 @@ test("an agent answering in an outside app's chat cannot start waiting work by c
   waitingTask = t.id;
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
   outsideChat = chat.id;
-  await env.client.call("threads.send", { thread: chat.id, text: "request completion" });
+  await env.client.call("threads.send", { thread: chat.id, text: "request completion from vera" });
   await env.settle(chat.id);
   outsideChat = "";
   assert.equal(env.core.store.tasks.get(t.id)?.description, "", "refused before persisting the specification");
@@ -123,7 +123,7 @@ test("the owner's agent answering a teammate may complete a waiting task's descr
   });
   waitingTask = t.id;
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-  await env.client.call("threads.send", { thread: chat.id, text: "request completion" });
+  await env.client.call("threads.send", { thread: chat.id, text: "request completion from vera" });
   await env.settle(chat.id);
   assert.equal(env.core.store.tasks.get(t.id)?.description, "Write the implementation plan.");
   await waitFor(() => sessions(t.id).length > 0, "the task's work chat");
@@ -138,7 +138,7 @@ for (const state of ["done", "dropped"] as const) {
     await env.client.call("tasks.close", { task: t.id, state });
     waitingTask = t.id;
     const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-    await env.client.call("threads.send", { thread: chat.id, text: "request completion" });
+    await env.client.call("threads.send", { thread: chat.id, text: "request completion from vera" });
     await env.settle(chat.id);
     assert.equal(env.core.store.tasks.get(t.id)?.description, "Write the implementation plan.");
     assert.equal(env.core.store.tasks.get(t.id)?.state, state);

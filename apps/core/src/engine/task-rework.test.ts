@@ -26,7 +26,7 @@ const llm = scriptedLlm(async (req, { system, said, afterTool }) => {
       rework: true,
       note: "Increase the contrast",
     });
-  if (said.includes("Create delivery"))
+  if (said.includes("Create delivery for Vera"))
     return callTool("create", "task_create", {
       goal: "Done as asked",
       title: "Delivery for rework",
@@ -73,7 +73,7 @@ async function closedTask(title = "Delivery") {
 
 test("a coordinator explicitly requests corrections from the same assignee and gets the second delivery", async () => {
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "Coordinator" });
-  await env.client.call("threads.send", { thread: chat.id, text: "Create delivery" });
+  await env.client.call("threads.send", { thread: chat.id, text: "Create delivery for Vera" });
   await settled(chat.id, 2);
   const task = (await env.client.call("tasks.list", { state: "done" })).tasks.find(
     (t) => t.title === "Delivery for rework",

@@ -31,7 +31,7 @@ for (const independent of [true, false]) {
             })
           : say("Policy summary is incomplete.");
       }
-      if (said !== "Start two analyses.") return say("Results received.");
+      if (said !== "Start two analyses with Vera.") return say("Results received.");
       if (!afterTool)
         return callTool("policy", "delegate", {
           agent: "vera",
@@ -40,7 +40,7 @@ for (const independent of [true, false]) {
           wait_s: 0,
         });
       if (req.messages.filter((m) => m.role === "tool").length === 1) {
-        const source = env.core.store.runs.list(chat).find((r) => r.input?.text === "Start two analyses.");
+        const source = env.core.store.runs.list(chat).find((r) => r.input?.text === "Start two analyses with Vera.");
         assert.ok(source);
         release();
         await waitFor(
@@ -60,7 +60,7 @@ for (const independent of [true, false]) {
     env = await startCore({ llm });
     try {
       chat = (await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" })).id;
-      const sent = await env.client.call("threads.send", { thread: chat, text: "Start two analyses." });
+      const sent = await env.client.call("threads.send", { thread: chat, text: "Start two analyses with Vera." });
       await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "source completion", { ms: 20000 });
       const tasks = env.core.store.tasks.list({ from_thread: chat, limit: 10 });
       assert.equal(tasks.length, independent ? 1 : 0);

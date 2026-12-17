@@ -56,7 +56,7 @@ test("self-assignment transfers execution, preserves findings and reports back w
     source = chat.id;
     const sent = await env.client.call("threads.send", {
       thread: source,
-      text: "Investigate once and transfer the goal.",
+      text: "Investigate once and transfer the goal. Make it a task.",
     });
     await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "source run completion");
     const steps = env.core.store.runs.steps(sent.run.id);
@@ -119,7 +119,10 @@ test("creating a self-task after delegation is refused without starting duplicat
   const env = await startCore({ llm });
   try {
     const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-    const sent = await env.client.call("threads.send", { thread: chat.id, text: "Research then create a self task." });
+    const sent = await env.client.call("threads.send", {
+      thread: chat.id,
+      text: "Research then create a self task. Make it a task.",
+    });
     await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "source run completion");
     const result = env.core.store.runs.steps(sent.run.id).find((s) => s.call_id === "duplicate-task");
     assert.equal(result?.state, "error");
@@ -140,7 +143,7 @@ test("a failed handoff rolls back creation and reassignment with their session a
       thread_id: chat.id,
       agent_id: "superagent",
       trigger: "user",
-      input: { origin: { kind: "user" }, text: "Transfer once." },
+      input: { origin: { kind: "user" }, text: "Transfer once. Make it a task." },
       deadline_at: "9999-01-01T00:00:00Z",
     });
     env.core.store.runs.setState(source, "working");
@@ -202,7 +205,7 @@ for (const busy of ["helper", "job", "queued turn", "tool"] as const) {
           thread_id: child.id,
           agent_id: "superagent",
           trigger: "a2a",
-          input: { origin: { kind: "user" }, text: "Existing helper work." },
+          input: { origin: { kind: "user" }, text: "Existing helper work. Make it a task." },
           deadline_at: "9999-01-01T00:00:00Z",
         });
       } else if (busy === "tool") {
@@ -223,7 +226,7 @@ for (const busy of ["helper", "job", "queued turn", "tool"] as const) {
           agent_id: "superagent",
           trigger: "user",
           state: "queued",
-          input: { origin: { kind: "user" }, text: "Queued work." },
+          input: { origin: { kind: "user" }, text: "Queued work. Make it a task." },
           deadline_at: "9999-01-01T00:00:00Z",
         });
       }
@@ -240,7 +243,7 @@ for (const busy of ["helper", "job", "queued turn", "tool"] as const) {
       source = chat.id;
       const sent = await env.client.call("threads.send", {
         thread: source,
-        text: "Try a self task while work is active.",
+        text: "Try a self task while work is active. Make it a task.",
       });
       await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "busy source completion");
       assert.equal((await env.client.call("tasks.list", {})).tasks.length, 0);
@@ -307,7 +310,10 @@ test("assigning an existing draft to self also transfers execution", async () =>
   const env = await startCore({ llm });
   try {
     const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-    const sent = await env.client.call("threads.send", { thread: chat.id, text: "Create a draft and assign it." });
+    const sent = await env.client.call("threads.send", {
+      thread: chat.id,
+      text: "Create a draft and assign it to the task owner. Make it a task.",
+    });
     await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "draft transfer");
     assert.ok(env.core.store.threads.context(chat.id).task_handoff);
     assert.deepEqual(
@@ -331,7 +337,7 @@ test("an outside engine's turn never transfers execution to a task; APX's own lo
         thread_id: chat.id,
         agent_id: "superagent",
         trigger: "user",
-        input: { text: "Work", origin: { kind: "user" } },
+        input: { text: "Work, make it a task", origin: { kind: "user" } },
         deadline_at: new Date(Date.now() + 60_000).toISOString(),
       });
       return store.runs.patch(run, { harness });

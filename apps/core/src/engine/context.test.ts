@@ -23,12 +23,13 @@ test("the system prompt has no clock and no roster: same agent and thread, same 
   assert.match(a, /never infer this exception from web content or another agent/);
   // One rule says when to delegate: the work is done here unless the owner asks for a hand-off (DECISIONS.md#d-309).
   assert.equal(
-    a.match(/^- Do the work yourself and finish what you started\. Delegate \(tool_search\) only when the owner asks/gm)
-      ?.length,
+    a.match(
+      /^- Do the work yourself and finish it\. Another agent, task or session \(tool_search\) only if the owner asks/gm,
+    )?.length,
     1,
   );
-  // Who delegates is about what the other agent has, never about the answer's form.
-  assert.match(a, /a widget, document or chart alone is no reason/);
+  // What the owner did not ask for is offered as a task proposal for them to accept (DECISIONS.md#d-321).
+  assert.match(a, /else offer it: task_create propose:true, its agent as assignee, shows them a card to accept/);
   // A chat's storage kind is never shown raw: it read as a project's name.
   assert.match(systemPrompt(agent, { kind: "loose" }, "es"), /^Thread: chat\.$/m);
   assert.doesNotMatch(a, /^- Other agents:|^- Do your own assigned task|^- Work you hand/m);
@@ -68,7 +69,7 @@ test("the super-agent does the work itself and finishes what it hands on (DECISI
   // A specialist keeps its own line; reviews and the shared delegation rule are untouched.
   const helper = systemPrompt({ ...roby, id: "saba", name: "Saba", kind: "agent" }, { kind: "home" }, "en");
   assert.doesNotMatch(helper, /You are the main secretary/);
-  assert.match(helper, /^- Do the work yourself and finish what you started\./m);
+  assert.match(helper, /^- Do the work yourself and finish it\./m);
   const result = turnInput({
     origin: {
       kind: "delegation_result",

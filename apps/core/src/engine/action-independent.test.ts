@@ -13,7 +13,7 @@ for (const taskFirst of [true, false]) {
           ? callTool("finish", "task_close", { task, state: "done", note: "Verified report findings." })
           : say("Delivered the independent outcome.");
       }
-      if (!said.includes("Two different goals.")) return say("Results received.");
+      if (!said.includes("Two different goals for Vera.")) return say("Results received.");
       const results = req.messages.filter((m) => m.role === "tool");
       const startTask = () =>
         callTool("task", "task_create", {
@@ -36,7 +36,7 @@ for (const taskFirst of [true, false]) {
     const env = await startCore({ llm });
     try {
       const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-      const sent = await env.client.call("threads.send", { thread: chat.id, text: "Two different goals." });
+      const sent = await env.client.call("threads.send", { thread: chat.id, text: "Two different goals for Vera." });
       await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "independent dispatch");
       const tasks = env.core.store.tasks.list({ from_thread: chat.id, limit: 10 });
       assert.equal(tasks.length, 1);

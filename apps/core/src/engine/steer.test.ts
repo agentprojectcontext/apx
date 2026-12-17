@@ -46,6 +46,9 @@ test("steer puts the owner's text into the running turn at its next step", async
   const answers = messages.filter((m) => m.author.kind === "agent");
   assert.ok(answers.every((m) => m.run_id === first.run.id));
   assert.equal(env.core.store.runs.get(first.run.id)?.message_id, answers.at(-1)?.id);
+  // The turn keeps that the owner's words reached it: what it orders for them is theirs (D-321).
+  const steeredMessage = messages.find((m) => m.author.kind === "user" && said(m) === "use metric units");
+  assert.deepEqual(env.core.store.runs.get(first.run.id)?.input?.owner_messages, [steeredMessage?.id]);
 });
 
 test("with nothing running, steer simply queues a normal turn", async () => {

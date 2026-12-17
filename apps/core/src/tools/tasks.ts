@@ -5,6 +5,7 @@ import { z } from "zod";
 import { CATEGORY_GUIDE } from "../car/categories.ts";
 import { placeName } from "../domain/owner-work.ts";
 import { ownerOrigin } from "../domain/runs.ts";
+import { offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerOrdered, ownerWordsOf } from "../domain/task-asked.ts";
 import { taskSide } from "../domain/task-provenance.ts";
@@ -497,8 +498,10 @@ export function taskTools(store: Store, home: string): Tool[] {
       deadlineMs: 5_000,
       title: (a) => `Created the task ${String(a.title ?? "").slice(0, 60)}`,
       async run(a, ctx) {
-        // A task the owner did not ask for in this turn waits for them to accept it (DECISIONS.md#d-312).
-        const propose = a.propose || !ownerOrdered(store, ctx.run.id, ctx.thread.id);
+        // A task the owner did not ask for in this turn waits for them to accept it (DECISIONS.md#d-312); so does work
+        // the super-agent would start apart from the chat when they did not ask for it (DECISIONS.md#d-321).
+        const apart = Boolean(a.assignee) && !a.start_at && offerFirst(store, ctx.agent.id, ctx.run.id);
+        const propose = a.propose || apart || !ownerOrdered(store, ctx.run.id, ctx.thread.id);
         // The same proposal again (a later turn of the same work) adds nothing for the owner to decide.
         const same = propose
           ? store.tasks
