@@ -568,7 +568,7 @@ test("a usage limit stops the chain with the earliest reset any model gave, what
   assert.equal(err.passing, true);
 });
 
-test("a model at its usage limit is passed over until its reset, then asked again", async () => {
+test("a model at its usage limit is passed over for a while, and answers again past its reset", async () => {
   // The provider's reset is read against real time (an implausible one is dropped): the test's clock starts there.
   let clock = Math.ceil(Date.now() / 1000) * 1000;
   const reset = new Date(clock + 4 * 3600_000).toISOString();
@@ -598,7 +598,7 @@ test("a model at its usage limit is passed over until its reset, then asked agai
   const first = await call(["pa/m1", "pb/m3"]);
   assert.ok(!(first instanceof Error) && first.model === "pb/m3");
   // The next turn goes straight to the backup, and says why the first choice was skipped.
-  clock += 3600_000;
+  clock += 60_000;
   const second = await call(["pa/m1", "pb/m3"]);
   assert.ok(!(second instanceof Error) && second.model === "pb/m3");
   assert.match(second.failed?.[0]?.why ?? "", /usage limit has not lifted yet \(HTTP 429: .*usage_limit_reached/);
@@ -743,6 +743,51 @@ test("a pause to slow down is told apart from a plan that is out, in every wordi
   assert.equal(limitKind("You have exceeded your monthly included credits"), "quota");
   assert.equal(limitKind("insufficient_quota"), "quota");
   assert.equal(limitKind("The image you provided requires 70161 patches, exceeding the limit of 30000."), undefined);
+});
+
+test("a model held for a far reset is asked again within minutes, so credit the owner adds is used at once", async () => {
+  let clock = Math.ceil(Date.now() / 1000) * 1000;
+  // The plan's weekly reset is days away; the owner adds credit soon after.
+  const reset = new Date(clock + 4 * 24 * 3600_000).toISOString();
+  let credit = false;
+  const seen: string[] = [];
+  const llm = createLlm({
+    providers: () => providers,
+    secrets,
+    firstByteMs: 1000,
+    retryDelayMs: 5,
+    now: () => clock,
+    fetchImpl: (async (_url: string, init: RequestInit) => {
+      const model = (JSON.parse(String(init.body)) as { model: string }).model;
+      seen.push(model);
+      if (!credit)
+        return new Response(
+          JSON.stringify({ error: { type: "usage_limit_reached", resets_at: Date.parse(reset) / 1000 } }),
+          { status: 429 },
+        );
+      return sse([{ choices: [{ delta: { content: `from ${model}` } }] }]);
+    }) as typeof fetch,
+  });
+  const call = () =>
+    llm
+      .complete({ models: ["pa/m1"], messages: [], tools: [], signal: new AbortController().signal, onText: () => {} })
+      .then(
+        (out) => out,
+        (e: unknown) => (e instanceof ProviderError ? e : new ProviderError("network", String(e))),
+      );
+  const stopped = await call();
+  assert.ok(stopped instanceof ProviderError && stopped.limit);
+  assert.equal(stopped.resetsAt, reset, "the stop still says when the provider's limit lifts");
+  // Right after, the held model is not asked again.
+  clock += 60_000;
+  assert.ok((await call()) instanceof ProviderError);
+  assert.equal(seen.length, 1);
+  // The owner adds credit; within minutes the model is asked again and answers.
+  credit = true;
+  clock += 5 * 60_000;
+  const back = await call();
+  assert.ok(!(back instanceof Error) && back.model === "pa/m1");
+  assert.equal(seen.length, 2);
 });
 
 test("a request the plan refuses is not its usage limit: the model is asked again next turn; the plan's limit holds it", async () => {

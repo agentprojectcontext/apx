@@ -189,9 +189,10 @@ that size, so no provider refuses it for its size; the chat keeps the original. 
 see it, and a large animation as its first frame. An image that can't be opened, or is too large to scale down, is left
 out of the call: the rest of the message still reaches the model.
 
-A model that hits its account's usage limit (a plan's quota, a long rate limit) is skipped until the time the provider
-gave for its reset, or for 10 minutes when it gave none: later turns go to the next model at once instead of asking it
-again, and the notice repeats what the provider said when it was held. A request the model refuses (a file it cannot
+A model that hits its account's usage limit (a plan's quota, a long rate limit) is skipped for up to 5 minutes, or
+until the time the provider gave for its reset when that is sooner: later turns go to the next model at once instead of
+asking it again, and the notice repeats what the provider said when it was held. After that it is asked again, so credit
+you add or a plan you change is used within minutes, without restarting APX. A request the model refuses (a file it cannot
 read, say) is not a usage limit: that model is asked again on the next turn. When no model of the chain can answer and one
 of them is at its limit, the turn stops and says when the limit lifts, even if a backup refused the request; once it lifts, APX picks
 the turn back up in the same chat, with what it had done, and the agent finishes it. It does this only for the chat's
@@ -216,7 +217,7 @@ under **Model and team › Fallback models**, where you can add, reorder and rem
 fallbacks"), which shows you the change and waits for your yes. An agent that runs only on the router has no
 fallbacks, so pick its model first.
 
-Each turn tries the agent's model first. If that model is at its usage limit (APX holds it until the reset, as described
+Each turn tries the agent's model first. If that model is at its usage limit (APX holds it for a while, as described
 above) or still fails after its retries, the turn moves to the first free fallback, then the next. When the whole list
 is used up and the agent has the router behind it, the router's chain comes last. APX does not ask a model at its limit
 again before the reset, and once the main model's limit resets, the next turn goes back to it on its own. If you pick
