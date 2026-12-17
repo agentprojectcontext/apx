@@ -111,7 +111,6 @@ and an approval that arrives after its turn ended allows exactly one identical c
 <a id="d-013"></a>
 ## D-013 — 2026-10-01 — Memory is scoped notes in the preamble; long threads get a summarized epoch
 *Amended by [D-211](#d-211) (2026-11-09): imported notes are marked, AutoDream also tidies shared notes, shared notes refuse logs, and waiting notes are told.*
-*Amended by [D-314](#d-314) (2026-12-13): a thread is summarized near its model's history budget, by the chat's own model, and a memory change drops only the summaries resting on it.*
 Memory is one table of short notes with a scope: `global` (about the owner, every agent), `project` (agents in a
 thread of that project) or `agent` (one agent's notebook), searched with SQLite FTS5 (accents ignored). Notes never go
 in the system prompt: the first turn of an agent in a thread gets its standing notes (global and its own) plus what
@@ -2691,9 +2690,6 @@ Rejected: a digest of closed tasks once a day (the owner wants to hear when the 
 
 <a id="d-162"></a>
 ## D-162 — 2026-10-27 — Work goes on until it is done, and says what shows it
-
-*Amended by [D-316](#d-316) (2026-12-14): a task put back in the first column is parked and gets no next part.*
-
 Patterns read in an open harness (DeepSeek Harness, MIT, studied as reference; no code taken), adopted where APX's
 agents stopped short. Each answers a stop seen in real work:
 
@@ -3926,6 +3922,13 @@ Rejected: a per-agent chain that replaces the router's (the owner asked for both
 for "answered by a fallback" (the notice already says it); a separate "back to main" timer (the per-call walk already
 returns to the main model once its hold lifts).
 
+**Amended 2026-12-17 (2.20.3).** A model at its usage limit is passed over for at most `HOLD_MAX_MS` (five minutes), or
+until the provider's reset when that is sooner, then asked again: a plan's weekly limit gave a reset days away, and the
+hold lives only in the core's memory, so after the owner added credit every turn on that model failed until the core
+restarted. The error a held chain stops with still carries the provider's reset, so the owner is told when the limit
+lifts and a stopped turn resumes then. Rejected: probing a usage endpoint before each call (not every provider has one),
+and a setting for the interval.
+
 <a id="d-196"></a>
 ## D-196 — 2026-11-05 — Claude Code takes the owner's words mid-turn
 D-189 made Enter stop a Claude Code turn and send, since outside engines were taken to read words only between turns.
@@ -4054,16 +4057,12 @@ work with APX's plan, cards and approvals instead of their own.
   says its checklist is `mcp__apx__plan`. In a spike, Sonnet then planned and marked each step; Haiku skipped a
   three-step job with or without the line, and Claude's own task tools went unused when offered.
 
-*Amended by [D-313](#d-313) (2026-12-13): Claude Code keeps its own task list and subagents; `plan` is no longer
-offered to an engine's model, and still shows Codex's and ACP agents' checklists.*
-
 Rejected: offering Claude's task tools and mirroring them (their ids are stateful across turns and resumed sessions, and
 the model did not use them more than APX's plan), aliasing native tools to APX's (`toolAliases`: the arguments differ),
 and also telling Codex and ACP agents to call APX's `plan` (two plans for one turn).
 
 <a id="d-200"></a>
 ## D-200 — 2026-11-05 — The chats' history is trimmed to what a model can still read, and the file gives space back
-*Amended by [D-314](#d-314) (2026-12-13): a view no longer stubs output by age, so level 2 is no longer given; a run is compacted once it lies behind every view.*
 A heavy user's `apx.db` reached 4 GB and the panel slowed; the owner's was 1.1 GB after a month. Nothing pruned,
 compacted or vacuumed it, and a tool result was kept up to three times: the step's `output` (the whole text, up to
 2 MB, for `read_output`), the step's `result` (its first 4,000 characters, read by recovery, recall, memory procedures
@@ -5033,8 +5032,6 @@ fixes).
 
 <a id="d-232"></a>
 ## D-232 — 2026-11-15 — A chat's own plan goes on after a result, and "approved with changes" is a report
-
-*Extended by [D-315](#d-315) (2026-12-14): the owner's own turn that wrote the plan and stopped with steps open, asking nothing, goes on once too.*
 An outside study of Claude Code's agent loop against APX (an owner's, with a test through APX's core) reproduced a
 stop: a coordinator in a chat with no task saves a plan, delegates its first step, and when the result comes back
 answers "analysis in, implementation and validation remain; I'll continue", and nothing runs again. The result and
@@ -5086,8 +5083,7 @@ Rejected: a search before every deferred call (one more call each time); picking
 picker's embeddings (the prefix would change between turns and break the cache); dropping the tools (capability
 lost).
 
-Amended by [D-299](#d-299): images and video transcripts went back to the turn's own list. Amended by
-[D-309](#d-309): `delegate` and `task_create` are found too.
+Amended by [D-299](#d-299): images and video transcripts went back to the turn's own list.
 
 <a id="d-234"></a>
 ## D-234 — 2026-11-16 — The bridge is tool_search and tool_run, and names APX's tools by use
@@ -6269,8 +6265,6 @@ Docs impact: updated office/tasks in English and Spanish and rules/PROMPT_SIZE.m
 
 <a id="d-271"></a>
 ## D-271 — 2026-11-25 — An agent wears a hat: its role guides, never walls; between the owner's agents, rules and records replace walls
-*Amended by [D-312](#d-312) (2026-12-13): a task a helper opens is a proposal unless the owner asked for it in that turn.*
-
 The owner was close to collapsing the team into one super-agent with roles, because the specialists kept stopping at
 walls the super-agent never hit: "an agent can only read its own thread's jobs" while a teammate's gates were running,
 "an agent works only on its own project's tasks", reading nothing outside its own project, a widget "not being its
@@ -7004,9 +6998,6 @@ Docs impact: updated `ERRANDS_ON_THE_WAY.md` and the errands guide in English an
 
 *Amends [D-165](#d-165) and [D-283](#d-283).*
 
-*Amended by [D-317](#d-317) (2026-12-17): on Total the agent is told what it need not ask; the judge still weighs
-browser scripts only and answers no question for the owner.*
-
 D-283 kept D-165's card for `browser_evaluate` wherever the owner's sessions may be, and the shared profile always
 holds them, so nearly every script still asked in Auto while commands and edits had stopped. The owner: a script
 should go through the judge like the rest, «y solo preguntarme si son cosas como de borrado».
@@ -7034,6 +7025,15 @@ Rejected: keeping the shared profile's card (the case the owner hits every time)
 patterns (a script is read whole by the judge, as a command is).
 
 Docs impact: updated concepts/autonomy and office/browser in English and Spanish, and SUPER_AGENT_POWERS.md.
+
+**Amended 2026-12-17 (2.20.3, issue #167).** Agents on Total still asked in the middle of tasks: an `ask_owner`
+question is the model's own choice and no mode told it when not to ask. For Total, `ASK_RULE_TOTAL`
+(`engine/context.ts`) replaces the shared rule on asking: never ask to continue or confirm; pick reversible technical
+details and say which; `ask_owner`, in one line, only for missing facts, taste or, when the owner did not ask for it,
+money, speaking as them, deleting, accounts. It is no longer than the rule it replaces. No model answers a question for
+the owner, and the judge stays this decision's. The label reads «Total: no pide permisos», "Total: never asks
+permission". "Send now" on an open question closes it: `inputs.ask` gets the step's signal besides the turn's.
+Rejected: a judge that answers `ask_owner` for the owner (each consent review narrowed it until it answered nothing).
 
 <a id="d-295"></a>
 ## D-295 — 2026-11-30 — The agent on a task delivers it; a brief says what, not how or who
@@ -7405,386 +7405,3 @@ with requirements added by whoever transcribed it.
 
 Docs impact: updated `office/{tasks,chat,routines}.mdx`, `reference/cli.mdx` and `concepts/autonomy.mdx` under
 `apps/docs/src/content/docs/` in English and Spanish, plus `rules/HUMAN_MODEL.md` and `rules/SUPER_AGENT_POWERS.md`.
-
-<a id="d-309"></a>
-## D-309 — 2026-12-13 — Agents do the work; handing it on is found when the owner asks
-
-*Revisits [D-233](#d-233)'s "delegation stays direct" and builds on [D-237](#d-237) and [D-238](#d-238).*
-
-D-237 and D-238 asked the model, in the prompt, to do small and medium work itself and to open a task only for work
-that outlives the turn. A month of one owner's office after them (2026-11-13 to 12-13, about 7,900 turns) showed the
-lines did not hold: only 1,859 turns were the owner's; 2,449 were agents asked by other agents and 1,292 more woke a
-caller with their result. A delegated turn read about 1.6M input tokens and made 32 tool calls on average, twice an
-owner's turn. 80 of the 114 open tasks had been created by an agent, and a single task gathered 122 turns while what it
-still needed was the owner's. With `delegate` and `task_create` in every turn's list, handing on was the default move.
-
-- **Found, not sent**: `delegate` and `task_create` join APX's tools named in `tool_search` (`OWN_GROUPS` in
-  `tools/mcp-bridge.ts`), under "Another agent or a task for later, when the owner asks". They are called by name as
-  before, with every check, card and confirmation of their own; nothing is lost, the model just stops seeing them as
-  its first option.
-- **The line every agent reads** says "Do the work yourself. Delegate (tool_search) only when the owner asks, or it
-  needs another agent's tools, project or session".
-- **The task line says the same** (`engine/context.ts`): "Do the work in this turn. Open a task only if the owner asks
-  for one, or to start or track something later." It replaces D-238's "a task is for long work, another agent's, a
-  later start, a promise to track, or if asked", which still invited a task as a first move while `task_create` is
-  found only on request. The secretary's "pick (a task each, a plan, or yourself)" drops "a task each", and
-  `task_create` ends its opening with "Only when the owner asks for a task, or to start or track something for later".
-- **Unchanged**: a turn whose tools are named one by one keeps them direct, so WhatsApp's hand-off to a worker
-  (D-237) still sees `delegate`; reviews, task assignment and `delegate` as the one way agents talk (AGENTS.md rule 2).
-
-- **One message everywhere**: a review of the prompt after the first change found other texts still saying "capture",
-  "coordinate" or "delegate" as a default move, so the two lines were not alone. They now say what the shared line
-  says. The secretary's line drops "small and medium work yourself… hand on only long work of one project" (a size of
-  work is not a reason): it does the work and what it hands on carries its notes. The secretary profile
-  (`examples/profiles/secretary`) drops "Capture by default", "coordinate the other agents" and "anything owed to the
-  owner becomes a commitment". The `[agents]` block is "Other agents here and what each owns", no longer "Agents you can
-  delegate to"; it is still built once per roster and byte-stable. WhatsApp keeps its hand-off: its tools are notes and
-  sends only, so work needing other tools needs a worker, which is the shared rule's "another agent's tools".
-  `search_chats` and `read_chat` with no match point at `read_chat` by agent instead of `list_agents` and `delegate`;
-  Home's computer note says only a task's chat reaches that computer; a reviewer's return asks the author to do the
-  fix, not to "coordinate other eligible work"; `plan_continue`, an owner's comment on an unassigned task and a
-  delegate's "the rest is another agent's" no longer suggest handing on.
-- **`task_update` with `assignee` is the same door**: giving a task to another agent starts its session, which is
-  delegating. In `task_update` itself, an agent's task goes to another agent only when the owner's words (this turn's
-  message, an owner comment handed on as the turn, or the task's saved request) name that agent, or the task is in a
-  project the target works in and the caller does not. Otherwise it is refused with "do this work here yourself" and
-  when it would go. It stays in the tool, not in `tool_search`: `task_update` stays direct for status, plans and
-  reviews, hiding it would hide those too, and only a check on the call can refuse one argument with a reason. Tasks the
-  owner made keep [D-295](#d-295)'s path, and a hand-off for review or its return is not a transfer.
-
-A default turn's tools went from 17,606 to 14,129 chars (13,541 was written here before; the budget test measures
-14,129 for that commit) and its system prompt from 6,073 to 6,026. After the second pass: system prompt 5,976, tools
-14,168 (`task_update` says "another agent only if the owner asked") (`rules/PROMPT_SIZE.md`). Measured after: the share
-of `a2a` and `a2a_result` turns, of tasks created by agents, and of `task_update` calls refused for a hand-off.
-
-Rejected: removing either tool (long project work and the owner's own "make it a task" need them); a code cap on
-delegations per turn (D-096 already queues past two at once; the problem is the first one, not the third).
-
-Docs impact: updated `rules/PROMPT_SIZE.md` and the Delegation section of `concepts/agents.mdx` under
-`apps/docs/src/content/docs/` in English and Spanish. The second pass updates the same section and the secretary's card there.
-
-<a id="d-310"></a>
-## D-310 — 2026-12-13 — A task that waits for the owner is frozen; a stuck pause takes only new results
-
-*Builds on [D-162](#d-162), [D-188](#d-188) and [D-206](#d-206).*
-
-A month of one owner's office (2026-11-13 to 12-13, 3,215 turns in task chats) showed tasks marked as waiting for the
-owner still being worked: 130 turns started on 37 such tasks while they waited, none of them by the owner. The stall
-check and task continuation already skipped them; what woke them were other agents' messages (57, most from turns no
-owner started), helpers' results (53), commands ending (18) and closed subtasks (2). Of 18 tasks the stuck limit
-paused, 12 were next woken by something other than the owner, a median of 9 minutes later.
-
-- **One rule, at `admit`** (`engine/task-freeze.ts`): every turn starts there, so the rule holds whatever woke it. A
-  task's own chats (not a helper's session under them) are frozen while the task is in "Waiting for you"
-  (`taskGroupOf` "blocked": a wait for the owner or their review) or still only proposed. A turn that only asks to go
-  on (`stalled_task`, `task_continue`, `plan_continue`, a retry) ends unrun; anything else is created `queued`, held
-  on the task (`frozen_runs` in its context), and never started by `kick`.
-- **The owner acting thaws it**: their words, comment, answer, go on, a connection, an agent's turn they started, or
-  their change to the task. Held turns then run first, in arrival order, so their own turn comes after the results.
-  A task whose wait ends otherwise (an agent clears it) lets them run when a turn ends or at boot. Closing or deleting
-  the task cancels them.
-- **A stuck pause** ([D-188](#d-188)) drops nudges and holds other agents' messages the same way, but still lets a new
-  result (a helper, a subtask, a command, a workflow) start one turn: something new happened.
-
-Rejected: a check in each waker (the scattered checks are what let these through); dropping held results (the agent
-would redo the work); thawing on any agent's turn (that is the loop this closes).
-
-Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
-
-<a id="d-311"></a>
-## D-311 — 2026-12-13 — A session the owner asks for is theirs, and the core decides where the owner writes
-
-*Builds on [D-266](#d-266) and [D-274](#d-274).*
-
-The owner asked the super-agent for "a separate session" to work with Codex and got a helper: `start_session` hung the
-new chat from the agent's (`parent_id`) and gave it the strictest write of what was asked, the caller's chat and the
-project. The caller's chat was read-only, so the owner's session was born read-only, and the panel would not let them
-write in it. Separately, which chats the owner may write in was computed by the panel (`a2a` or any parent) and not
-at all by the phone, while the core took the owner's words anywhere (against AGENTS.md rule 3).
-
-- **The owner's session**: `start_session` takes `owner: true` when the owner asks for a session to talk in
-  themselves; the tool's one line says so. It calls `threads.create` with `for_owner: true`, which the core accepts
-  only from a turn the owner asked for in a chat that works for them. The chat has no parent, the project's folder
-  (not the caller's) and the project's write, or the one the agent asked if stricter. The opening agent gives it its
-  first words (kept as `opened_for_owner` in the chat's context, valid only before its first run) and hears back the
-  first answer; after that it is an ordinary owner chat, which `continue_session` does not reach.
-- **Helper sessions are unchanged**: without `owner`, the session still hangs from its caller with no more write than
-  its chat, for the caller's budget, permissions and the answer's way back.
-- **The core decides who writes**: every thread carries `owner_writes` (false in an `a2a` chat, in any chat with a
-  parent, and in a consult record). `threads.send` from the owner into one where it is false is refused with a line
-  that says where to write; continuing a stopped delegated session (`continue_run`) keeps its own check. The panel and
-  the phone show the chat read-only from that field and compute nothing.
-
-Rejected: lifting the read-only rule on every child chat (an agent's helper answers its caller; the owner's words
-there would race the caller's); making the owner's mode the default (a helper session the agent hands itself must not
-outgrow its chat's write).
-
-Docs impact: updated `office/code.mdx` (English and Spanish) under `apps/docs/src/content/docs/`.
-
-<a id="d-312"></a>
-## D-312 — 2026-12-13 — Agents propose tasks; a task's turn reads a light task
-
-*Builds on [D-309](#d-309) and [D-310](#d-310); revisits [D-271](#d-271)'s "a helper may open the work it finds" and
-[D-187](#d-187)'s task block.*
-
-Over one owner's last 30 days, 330 of 353 tasks (93%) were created by agents, 237 by the super-agent; one Android task
-was rewritten 228 times, and every turn on a task carried its whole brief, up to 6,000 characters of the owner's words,
-a 4,000-character plan, transferred findings and about 2,300 characters of how-to, each repeated in the chat's history.
-
-- **Proposed by default** (`ownerOrdered` in `domain/task-asked.ts`, used by `task_create`): an agent's task is a
-  normal one only when the owner's own words started the turn (their message, or their answer in a turn they asked),
-  or the turn runs a routine they set up (a `routine` chat) or a Flow step they built (`flow_step`). Any other, a
-  helper's included, is `proposed`: it starts nothing, and the agent is told to say what it proposed. Work APX starts
-  on a task the owner gave or accepted is not their asking for another (`task_assignment` without their message); their
-  comment on the task is (its `message_id` now rides on the turn). The same title proposed again by the same agent
-  while the first waits is not created twice. The contact
-  request tool keeps its own path (a task waiting for the owner, not work to start).
-- **Accepting**: the board's **Accept**, as before, or the owner's yes in chat: `task_update accept: true` sends
-  `proposed: false`, which `tasks.update` takes from an agent only in a turn the owner's words started (`ownerSaid`),
-  never from an outside app's chat. Accepting thaws the task (D-310) and starts it.
-- **A light task block** (`taskBlock` in `engine/office.ts`): the task's title, an excerpt of the owner's words (900
-  chars, the first ones lead), **Done when** (the existing `goal` field, "what the owner checks to call it done"; no
-  new field), the first 600 chars of the brief, its state, and the plan as the count done, the last step done and
-  what is left (700 chars). History, comments, attachments, other sessions and the rest stay on the task for
-  `task_get`, which the block names. Findings transferred with a self-assigned task open only the session's first turn. How to work a
-  task (`TASK_WORK` in `engine/task-guide.ts`) moved to the task chat's system prompt (`Sections.task`), told once and
-  byte-stable per chat (rule 12).
-- **Measured, and kept so** (`engine/task-context-size.test.ts`): the block a task's turn reads went from 14,786 to
-  3,267 chars on a heavy task (3,000-char brief rewritten 40 times, three 1,500-char owner messages, a 40-step plan, 40
-  comments, three other sessions) and from 4,283 to 1,007 on a typical one; the test fails past 3,400 and 1,200.
-- **`task_comment` stays gone** (removed with [D-308](#d-308)'s main session): no tool, skill, Flow list or review
-  scenario names it for agents; the owner's own comments on a task keep their path in the panel, and stored comments
-  stay readable through `tasks.get` and `task_get`.
-
-Rejected: a new "done when" field (the goal already is it, and two fields would drift); dropping the owner's words
-from the block (they outrank the brief, D-187: an excerpt stays); counting a helper's task as asked because the turn
-that delegated it was the owner's (that chain is the loop this closes; the owner's agent may accept it in that turn).
-
-Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish, and the `apx`
-skill's `tasks say` line in `apps/terminal/skills/apx/SKILL.md`.
-
-<a id="d-313"></a>
-## D-313 — 2026-12-13 — An engine session works as the engine does on its own, on the owner's sign-in
-
-*Revisits [D-199](#d-199) for Claude Code and builds on [D-309](#d-309).*
-
-The owner found that in a Claude Code session "Claude's tools fight APX's", and that it was billed by API instead of
-their plan. An engine session (Claude Code, Codex, an ACP agent; [D-043](#d-043), [D-274](#d-274)) got a short line of
-prompt but all of a default turn's APX tools (25, 15,449 chars: `plan`, `search_chats`, `read_chat`, `task_*`,
-`shell`, `file_*`, `web_*`, `tool_search`…), and Claude Code lost its own task list and subagents: two ways of working
-in one turn, most of APX's a copy of what the engine already does.
-
-- **One place decides** (`engine/direct-session.ts`, `DIRECT_TOOLS`), per harness. Every engine gets APX's tools it
-  has none of: reaching the owner (`ask_owner`, `notify_owner`, `send_file`), their channels (`message_contact`,
-  `channel_post`, `channel_list`, `contact_list`, iMessage), what their devices lend (`phone_photo`,
-  `phone_location`, the desktop app's browser with their logins) and the notes their agents share (`remember`,
-  `recall`). Claude Code also gets `make_image`; Codex has its own image tool. Each still only when the turn offers it
-  (memory on, a channel set up, a device connected). Nothing else, and no `tool_search`: a tool not offered is refused
-  by name. A one-shot CLI keeps the turn's tools as before.
-- **Its own checklist and subagents**: Claude Code keeps `Agent` and its task list (`TaskCreate`, `TaskGet`,
-  `TaskUpdate`, `TaskList`), asking nothing for them; its subagents' own tools still go through APX's policy. Its
-  tasks show as its own steps, not mirrored ([D-199](#d-199) found their ids stateful). `AskUserQuestion` and plan mode
-  stay off: `ask_owner` asks with its card. Codex's and ACP agents' checklists still show as APX's plan: the core runs
-  `plan` for them (`mirrorsPlan`), but their models are not offered it.
-- **A few lines of prompt** (`directPrompt`): APX, who the owner is, the project, their language and what APX's tools
-  are for, byte-stable per chat. Claude Code appends them (with the folder's CLAUDE.md, as before); Codex, which got
-  none, takes them as `developer_instructions`, beside its own. ACP agents take no system prompt.
-- **The owner's sign-in**: Claude Code and Codex prefer an API key in their environment over the login. The harness
-  passes the core's environment, so a key there (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`; `OPENAI_API_KEY`,
-  `CODEX_API_KEY`) billed every session by API. They are now left out of that engine's process unless
-  `APX_ENGINE_API_KEYS` names it (`harness/env.ts`). The other engine's keys stay, for the owner's own commands.
-
-- **No hand-off from a session**: without `delegate` and `task_create` an engine session neither delegates nor moves
-  its own work into a task. The self-hand-off guards that existed for outside engines (`engine/task-handoff.ts`: Codex
-  refused, a Claude Code permission still pending through `external_grant_run`) could no longer be reached and are
-  gone, with their tests (`task-handoff-concurrency.test.ts`, the outside-engine case of `task-handoff.test.ts`, a
-  session reading a delegate's result in `result-loop.test.ts`). One guard replaces them: a turn not on APX's own loop
-  never transfers execution (`checkSelfHandoff`, tested directly). A task stays the owner's or their agents' to open.
-
-Measured on a fresh install with an owner name and a project (`engine/direct-session.test.ts`, budget 600 and 4,000):
-an engine session's APX prompt goes from 151 chars (Claude Code: 151 plus a 161-char plan line; Codex: none) to 466,
-and its APX tools from 25 (15,449 chars) to 5 (3,863), for both.
-
-Rejected: an `apx` CLI skill instead of the MCP tools (the turn's cards, policy and run token live in the tool gate);
-keeping `tool_search` for the rest (it brought back the whole catalog the engine competes with); telling Claude Code
-to use APX's plan as well as its own (two plans, the conflict this removes).
-
-Docs impact: updated `office/code.mdx`, `office/chat.mdx`, `reference/configuration.mdx` and
-`reference/troubleshooting.mdx` under `apps/docs/src/content/docs/` in English and Spanish, and `rules/PROMPT_SIZE.md`.
-
-<a id="d-314"></a>
-## D-314 — 2026-12-13 — A chat is one continuous session: history by the model's window, blocks sent when they change
-
-*Amends [D-013](#d-013) and [D-200](#d-200); builds on [D-309](#d-309)–[D-312](#d-312).*
-
-The owner's work went around in circles, and a review of a month of their store found the largest remaining cause: the
-agent lost what it had just done. The model read about 30k tokens of history (`HISTORY_BUDGET_CHARS = 120_000`, 6% of a
-500k window); tool output older than two turns was replaced by a stub; the light helper model (`model_aux`) rewrote a
-chat into a summary every 1.7 turns (2,357 summaries in 30 days); each turn stored its `[task]`, `[memory]` and
-`[agents]` blocks again (about 10.4k characters for a 349-character message), and any memory change dropped the summary
-of every chat. 70% of the owner's turns began by finding their place (`plan`, `search_chats`, `task_get`), while 94% of
-the input was already read from the provider's cache: cost was not what limited the history, the constant was.
-
-- **The history budget follows the model** (`engine/history.ts`, `historyBudget`): 40% of the window the provider
-  reported for the chat's last call, else the catalog's (`providers/windows.ts`), at 4 characters a token and never
-  more than 200k tokens; 120,000 characters, as before, when the window is unknown. The rest of the window is the
-  prompt, the tools, the turn's own work and the answer. The model is known before it is picked
-  (`chatHistoryBudget`): the one the chat or its agent is set to, else the one that read the chat last, else the
-  smallest the router may pick.
-- **Nothing in view changes with age.** Tool output stays as it was logged while its turn is in view: the stub after
-  two turns is gone (it made the agent run its own reads again, and moved the cached prefix every turn). Only a single
-  turn larger than the whole budget has its older output cleared, as before.
-- **A chat is summarized near its limit, by its own model** (`engine/upkeep.ts`): once what the model sees since the
-  last summary passes 80% of its budget, its last call read 80% of the window, or it holds 80% of the 2,000 log
-  entries a view reads (many short turns: older ones would leave unsummarized). The newest quarter of the budget
-  stays verbatim (half of a chat that is small in characters, or that the owner asked to summarize). The summary is
-  written by the model that read the chat, then the agent's others, then the helper list; never when `model_aux` is
-  `off`. It reads up to 400,000 characters of transcript, never more than the chat's own budget (1,500 of each tool result), may be 1,500 words, and each of
-  the five fixed sections says what it must keep: decisions with their reason, files changed and the check that proved
-  them, what is left in order, what failed, what waits for the owner.
-- **A turn's blocks are stored once and sent again when they change** (`engine/block-deltas.ts`), as notes
-  ([D-013](#d-013)) and the roster already were. Per agent and chat, the core keeps a hash of each block last sent and
-  the model log seq of the turn that carried it; an unchanged block whose turn is still in view is left out. A state
-  the turn looked up and that ended (a task, a plan, a pairing request) is said once (`[no longer applies: plan]`),
-  since silence now means "unchanged". The clock line and one-event blocks go every turn. The system prompt's line on
-  earlier work says so, and to read the chat above before searching for it. Chosen over keeping the blocks out of the stored history and sending them with the newest call: that changes
-  the bytes of the previous turn's input on the next turn, so every turn would read its whole previous turn again
-  outside the cache (rule 12), and a volatile block after the tool results needs a different order of roles in each
-  provider's format.
-- **A memory change drops only the summaries resting on it** (`summaryStale`, `engine/memory-projection.ts`). A
-  summary keeps the notes (by revision) and chat fragments its turns showed; it is dropped when one of them was
-  changed, forgotten or put out of reach, when memory is turned off, or when the owner forgets something said in a
-  turn of that chat before the summary. A summary written before this decision keeps no such list and is dropped at
-  the first memory change, as before.
-- **Work that is no longer above is told from its tool calls** (`engine/work-state.ts`). A turn whose earlier turns
-  were summarized or left the view, or whose task has other sessions in the same project, reads one block built by the
-  core from those turns' steps: files written, commands run and whether they failed, other tools by count, how the
-  last one ended and its last answer. No new tool (rule 15): the facts were already stored. A task's other sessions
-  stay out of its task block ([D-312](#d-312)): this block names up to three of them once, when the chat starts. While every earlier turn
-  is in view the block is not sent: the history is the warm start. It goes as the team's own words, or as outside data
-  when the summarized stretch held any.
-- **The store keeps what a view reads** ([D-200](#d-200)). With no stub by age, a run older than seven days is
-  compacted (stub, no encrypted reasoning) once it lies behind the chat's summary or further back than two of the
-  largest budget; in between it stays whole. Rows an earlier version stubbed stay stubs.
-
-Measured with `scripts/context-continuity-bench.ts` (20 working turns in a task's chat, six tool reads of 4,000
-characters each, a model with a 1M window), before → after: summaries 8 → 1 (at turn 18, past 640k characters); the
-most history a turn was sent 88,836 characters (3 earlier turns) → 607,469 (all 17 earlier turns, every output whole);
-at turn 20, 38,958 (1 earlier turn, 6 tool outputs) → 219,316 (6 earlier turns, 36 tool outputs, a summary of the
-rest); what a turn stores besides its message 3,005 characters on average (946 on a quiet turn: the task block again,
-and the notes again after each summary) → 568 (77 on a quiet turn: the clock line). The system prompt
-grows by 92 characters, 5,976 to 6,068 ([PROMPT_SIZE](PROMPT_SIZE.md)).
-
-Rejected: a fixed larger constant (a 65k-window model would overflow, a 1M one would stay at a fraction); the whole
-window (a call must still hold the prompt, the tools and the turn's own work, and every call pays the history again:
-the 200k-token cap keeps a long chat's cost bounded for owners who pay by token); a setting for the share (nobody
-asked; the cap and the share are constants in one file); summarizing with the helper model when it is set (it is what
-lost the decisions and paths); dropping encrypted reasoning from the view to save room (it moves the cached prefix);
-a tool for the agent to read its working state (rule 15: the block costs nothing when not needed).
-
-Risks kept in mind: a chat that reaches its budget sends up to 200k tokens per call, most of it from the provider's
-cache, which an owner paying by token still pays at the cached rate; a router that picks a model with a smaller window
-than the one that read the chat last skips it for that turn (`providers/llm.ts` already refuses a model the chat does
-not fit); a store keeps up to one budget per chat whole instead of stubs after two turns.
-
-Docs impact: updated `concepts/conversations.mdx` and `concepts/models.mdx` under `apps/docs/src/content/docs/` in
-English and Spanish, and `rules/PROMPT_SIZE.md`.
-
-<a id="d-315"></a>
-## D-315 — 2026-12-14 — An owner's plan does not stop half done, and a proposal is said in its chat
-
-*Extends [D-232](#d-232); builds on [D-310](#d-310), [D-312](#d-312) and [D-313](#d-313).*
-
-In one owner's Home chat they wrote that the Mac had restarted and an app that keeps it awake had not come back on.
-Their super-agent wrote a three-step plan (check why, open it at login, verify), ran some commands, and ended the turn
-with two steps open and an answer that only reported: no question, no next step. Eleven hours later the activity
-review read that chat and filed the same work as a proposed task, which reached the owner only as a tray notice. The
-owner never saw it in the chat; the work sat. Their words: it should have done it when asked, and a proposal must also
-be said in the chat.
-
-- **The owner's turn goes on once** (`engine/plan-continue.ts`). A turn the owner asked for (their message, as on a
-  channel, or their answer in a turn they asked: `ownerAsked`) that wrote the chat's plan, completed normally on APX's
-  own loop, left steps open, did not end on a question, and leaves nothing to come back (no card waiting, delegation,
-  held or queued turn, background command, breaker) gets one `plan_continue` turn with `after: "owner"`. Unlike the
-  result case it may have used tools. Its input says to go on as the same conversation and do the next open step; to
-  ask in one line when a step needs the owner; when blocked, to say what blocks it and what else it tried or will
-  try; and to mark a plan no longer right (348 chars, the turn's input, not the system prompt). The follow-up is not
-  an owner turn, so it never chains; the owner writing again is queued first and takes its place. A plan written in
-  an earlier turn does not count: an old open checklist would otherwise add a turn to every message. A task's chat
-  still goes on through `continueTask`, and a frozen task (D-310) drops the nudge at `admit`.
-- **Engine sessions are left out**: Claude Code, Codex and ACP sessions run their own loop to its end and keep their own
-  checklist ([D-313](#d-313)); Claude Code's never reaches APX's plan, and a Codex or ACP plan is a mirror of the
-  engine's own. A turn cut by the step limit is not continued either ([D-116](#d-116): the owner decides).
-- **A proposal shows in its chat**: `task_create` that ends `proposed` adds a `task` part to the agent's message
-  (`{task_id, title}`), shown in the panel as a card under the message with **Accept** and **Drop**, then the task's
-  state once decided; its title opens the task. The bell notice stays.
-- **The activity review says its proposal where the evidence came from**: after it files a proposal, each chat its
-  evidence quotes gets one message from that chat's agent (`postAgentWords`, unread) in the owner's language with the
-  same card, and a note in that agent's history of what was proposed. It starts no turn.
-
-Rejected: handing an unfinished owner request back to its chat as a turn from the review (hours later the request may
-be stale, the review's output is a model's reading of the chat, and D-312 makes work the owner did not order wait for
-them; the card's Accept starts it, and the owner's own turn now goes on when it should); continuing engine sessions
-(their loop already ran to its end, and a nudge would be a second loop on top of theirs); continuing on any open plan
-in the chat (an old checklist would add a turn to every message).
-
-Follow-up: the phone app shows the agent's words but not the card yet; its chat skips parts it does not know.
-
-Docs impact: updated `office/chat.mdx`, `office/tasks.mdx` and `office/secretary.mdx` under
-`apps/docs/src/content/docs/` in English and Spanish.
-
-<a id="d-316"></a>
-## D-316 — 2026-12-14 — A task put back in the first column is parked
-
-*Amends [D-162](#d-162).*
-
-A task that waited on an upstream package, with nothing for the owner to do, kept being told to go on: five turns
-nobody asked for and a stall notice. Its agent had no way to stop without claiming the owner was needed.
-
-- **Parked** (`engine/task-continue.ts` `parked`): an open task whose last column change put it in the board's first
-  column (Backlog) after it had been elsewhere gets no next part from `continueTask`, even with its agent still
-  assigned. The stall watch already looks only at tasks in progress. The `why` given with the move stays on the
-  task's history; `awaits_owner` is not set, so it does not show as waiting for the owner.
-- **A task never moved keeps going on**: new tasks start in the first column and their agent's turns continue as
-  before. Starting a parked task again is explicit: the owner writes in its chat or assigns it.
-
-Rejected: stopping every task in the first column (new tasks start there); a new "paused" flag (the column already
-says it, and the board shows it).
-
-Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
-
-<a id="d-317"></a>
-## D-317 — 2026-12-17 — On Total the agent decides what was delegated and asks only what is the owner's
-
-*Amends [D-294](#d-294).*
-
-An owner with agents on Total, labelled «Total: no pregunta nada», and a helper model set still got questions in the
-middle of tasks (issue #167). Nothing had regressed: Total skips permission cards and its judge weighs only
-`browser_evaluate` (D-294), but an `ask_owner` question is the agent model's own choice, and no mode told it when not
-to ask. The label promised more than the product did.
-
-- **The rule.** For Total, the mode's text (`engine/context.ts`, `ASK_RULE_TOTAL`) replaces the shared rule on asking:
-  never ask to continue or to confirm; pick reversible technical details and say which; `ask_owner`, in one line, only
-  for missing facts, taste or, when the owner did not ask for it, money, speaking as them, deleting, accounts. What
-  they asked for outright is done, as Total always did. It is no longer than the rule it replaces, so a fresh
-  install's turn (the super-agent starts on Total, D-279) does not grow, and the other modes read what they read
-  before.
-- **No model answers for the owner.** A question the agent still asks reaches them as it wrote it: nothing is added to
-  it and it is not recorded as one of Auto's decisions. Total's judge stays D-294's.
-- **The label.** «Total: no pide permisos», "Total: never asks permission"; the agent editor's, a project's and a
-  routine's hints say "permission" as well.
-- **"Send now" on an open question** closes it and the run is at work again: `inputs.ask` gets the step's signal
-  besides the turn's. Before, the card stayed and the run read "waiting for you" while the turn went on. Only APX's
-  own loop has a step to stop: Claude Code reads the message mid-turn without one, so its question stays open.
-
-Rejected: a judge that answers `ask_owner` for the owner on Total, built first for this issue. Each review of consent
-and stale context narrowed what it might answer until it answered nothing in real use, while every question got a
-line added and a record of its own. Whether to ask is the agent's judgment: telling it what was delegated costs no
-second model, and an answer the owner did not give is not theirs.
-
-Known limits: it is an instruction, not a gate, so a model may still ask what it could have settled. The rule no
-longer says "make the call, APX asks" nor "with the action you propose", for room: Total's mode line names the two
-cards left, and `ask_owner` describes its own `action`.
-
-Docs impact: updated `concepts/autonomy.mdx`, `office/routines.mdx` and `office/chat.mdx` under
-`apps/docs/src/content/docs/` in English and Spanish, and `rules/PROMPT_SIZE.md`.

@@ -364,7 +364,7 @@ const ASK_RULE =
 
 /**
  * Total has no card to wait for, so its rule is about questions: none for what the owner delegated or asked for, and
- * what is theirs to decide still asked (DECISIONS.md#d-317). No longer than ASK_RULE, which it replaces (PROMPT_SIZE.md).
+ * what is theirs to decide still asked (DECISIONS.md#d-294). No longer than ASK_RULE, which it replaces (PROMPT_SIZE.md).
  */
 const ASK_RULE_TOTAL =
   "Never ask to continue or confirm. Pick reversible technical details; say which. ask_owner, one line, only missing facts, taste, or, if unasked: money, speaking as them, deleting, accounts.";

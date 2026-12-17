@@ -1,5 +1,5 @@
 // Total delegates the work's own choices: the agent is told not to ask them, and a question it still asks reaches the
-// owner as written, with no helper model answering for them. See DECISIONS.md#d-317
+// owner as written, with no helper model answering for them. See DECISIONS.md#d-294
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Autonomy } from "@apx/protocol";

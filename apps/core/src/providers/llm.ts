@@ -89,7 +89,7 @@ const RETRY_MAX_MS = 8000;
 const RETRY_AFTER_MAX_MS = 30_000;
 /**
  * The longest a model at its usage limit is passed over before it is asked again, whatever reset it gave: the owner may
- * add credit or change plan before then (DECISIONS.md#d-317).
+ * add credit or change plan before then (DECISIONS.md#d-195).
  */
 const HOLD_MAX_MS = 5 * 60_000;
 
