@@ -93,7 +93,7 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "team.autonomy.auto": "Auto: pregunta solo lo fuerte",
   "team.autonomy.accept_edits": "Acepta ediciones: edita archivos, pregunta antes de comandos",
   "team.autonomy.plan": "Plan: lee y propone, no cambia nada",
-  "team.autonomy.total": "Total: no pregunta nada",
+  "team.autonomy.total": "Total: no pide permisos",
   "team.autonomy.project": "Del proyecto: {level}",
   "team.engine": "Modelo",
   "team.file": "Archivo",
@@ -283,7 +283,8 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "agentedit.autonomyPlan": "Plan",
   "agentedit.autonomyPlanHint": "Lee y propone. No cambia nada.",
   "agentedit.autonomyTotal": "Total",
-  "agentedit.autonomyTotalHint": "Actúa sin preguntar, incluso lo que no se puede deshacer, en cualquier carpeta.",
+  "agentedit.autonomyTotalHint":
+    "Actúa sin pedir permiso, incluso lo que no se puede deshacer, en cualquier carpeta. Igual pregunta lo que solo vos podés decidir.",
   "agentedit.fromProjectTag": "Del proyecto",
   "agentedit.summary": "Queda así:",
   "agentedit.adjust": "Ajustar por caso",

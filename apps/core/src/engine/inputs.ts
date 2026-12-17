@@ -273,6 +273,8 @@ export function createInputs(deps: {
       /** Only the app answers it, never a channel (DECISIONS.md#d-144). */
       appOnly?: boolean | undefined;
       signal: AbortSignal;
+      /** The turn's own signal, when `signal` also stops for the owner's "send now": the turn then keeps working. */
+      turnSignal?: AbortSignal | undefined;
     }): Promise<Asked> {
       const boundary = deps.inputBoundary?.(o.run.id);
       if (
@@ -342,7 +344,8 @@ export function createInputs(deps: {
         if (stop) o.signal.removeEventListener("abort", stop);
         release();
         waiting.delete(rec.id);
-        if (!o.signal.aborted)
+        // "Send now" stops the step and closes its question; the turn goes on, so the run is at work again.
+        if (!(o.turnSignal ?? o.signal).aborted)
           store.tx(() => {
             store.runs.setState(o.run, "working");
             store.threads.patch(o.run.thread_id, { state: "working" });

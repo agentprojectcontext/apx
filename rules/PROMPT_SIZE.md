@@ -61,6 +61,8 @@ How to stay within it:
   the system prompt stays byte-stable so the provider's prompt cache keeps it. What differs per chat or per release (the
   chat's temp folder, the APX version) closes the prompt, so every chat shares the cached prefix before it.
 - A tool that needs something set up (a channel, an image service) is offered once it is (`when` on the tool).
+- A mode's own rule stands in for the shared one instead of adding to it: Total's rule on questions is no longer than
+  the rule on asking it replaces ([D-321](DECISIONS.md#d-321), `engine/total-questions.test.ts`).
 - `pnpm tools:review` checks that a model still picks the right tool after a description changes, and prints the
   largest tools.
 

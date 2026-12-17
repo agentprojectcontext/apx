@@ -1077,7 +1077,7 @@ export const en = {
     "Reads any folder, writes and runs commands in the project without asking. Asks before messages, payments, deleting and writing outside your projects.",
   "project.autonomy.accept_edits.hint": "Like Auto, but asks before any command that changes something.",
   "project.autonomy.plan.hint": "Reads and proposes changes; changes nothing until you switch the mode.",
-  "project.autonomy.total.hint": "Asks you nothing, in any folder but APX's. Only for projects you fully trust.",
+  "project.autonomy.total.hint": "Asks no permission, in any folder but APX's. Only for projects you fully trust.",
   "project.settings.folder": "Folder",
   "project.settings.folderHint": "Chats that work in the folder use it, and its .apx/ holds the agents and settings.",
   "project.settings.folderMissing": "The folder is not on disk right now (moved, or a drive that is not mounted).",
@@ -1970,7 +1970,7 @@ export const en = {
   "routines.autonomyHint.manual": "Each run asks you before every action that changes something.",
   "routines.autonomyHint.auto":
     "Each run works in its project without asking, and asks only for messages, payments, deleting and writing outside your projects.",
-  "routines.autonomyHint.total": "Each run does everything without asking you, even if its agent usually asks.",
+  "routines.autonomyHint.total": "Each run works without asking permission, even if its agent usually asks.",
   "routines.autonomyNote": "Only this routine's runs: its agent keeps its own permissions everywhere else.",
   "routines.maxStepsHint": "How many model calls each run may make before it must answer (5 to 200). Empty: {steps}.",
   "routines.anchorHint":
