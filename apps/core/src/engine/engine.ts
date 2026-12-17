@@ -227,6 +227,7 @@ export function createEngine(deps: {
   hooks?: Hooks;
   /** How long a turn waits for the owner's answer (tests shorten it). */
   inputWaits?: InputWaits;
+  inputTimers?: RunTimers;
   /** How long an outside engine may go without an event (tests shorten it). */
   engineIdleMs?: number;
   /** How long a turn on our own loop may go without progress (tests shorten it). */
@@ -359,6 +360,7 @@ export function createEngine(deps: {
       return () => clock?.resume();
     },
     ...(deps.inputWaits ? { waits: deps.inputWaits } : {}),
+    ...(deps.inputTimers ? { timers: deps.inputTimers } : {}),
   });
 
   function admit(a: Admit): RunRecord {
@@ -795,6 +797,7 @@ export function createEngine(deps: {
     /** Shutdown: stops every running turn (left open, so the next boot resumes it) and waits for them to finish writing. */
     async stop(): Promise<void> {
       stopping = true;
+      inputs.stop();
       fanout.stop();
       workflows.close();
       for (const a of active.values()) a.ac.abort(new Shutdown());

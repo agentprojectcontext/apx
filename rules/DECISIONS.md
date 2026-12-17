@@ -538,7 +538,7 @@ checked against its SHASUMS256.txt.
 
 <a id="d-045"></a>
 ## D-045 — 2026-10-07 — A question the owner has not answered stays open; the turn ends and the answer wakes it
-*Amended by [D-282](#d-282) (2026-11-27): once the chat moves on, the agent's next turn there withdraws it and asks again.*
+*Amended by [D-282](#d-282) (2026-11-27): once the chat moves on, the agent's next turn there withdraws it and asks again. Amended by [D-318](#d-318): optional questions stay answerable too.*
 D-012 counted a timeout as a no: after 15 minutes (5 for Claude Code and Codex) a question or a confirmation closed and
 the agent went on without the owner. Now the turn still waits that long, then ends (the model is told to say what it
 waits for and stop) while the input stays answerable for 30 days and the chat shows it waits for the owner
@@ -7773,3 +7773,17 @@ Rejected: probing the provider's usage endpoint before each call (not every prov
 anyway); asking a held model again only on the owner's own message (the gateway does not know who started a turn, and
 an agent's work after a refill would still wait); a setting for the interval (one more knob for a case a few minutes
 covers).
+
+<a id="d-318"></a>
+## D-318 — 2026-12-15 — An optional question remains answerable after the turn wait
+
+*Amends [D-045](#d-045).*
+
+The turn's wait for `ask_owner` is not the owner's deadline. A question marked `can_continue` stays answerable for
+30 days like a blocking question. After the turn wait it does not keep the chat or task waiting; late answers go
+back to the agent under the original task assignment and respect other task waits. A changed assignment or the
+chat moving on still invalidates the card under the existing rules. Sign-in requests and approvals are unchanged.
+Already closed cards are not reopened. A question that settles is projected with its current state in later model
+turns and chat lookups; the historical log itself stays unchanged.
+
+Docs impact: updated `concepts/conversations.mdx` and `concepts/autonomy.mdx` in English and Spanish.

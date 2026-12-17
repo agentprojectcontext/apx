@@ -303,7 +303,8 @@ export function createChannels(deps: {
     if (!after || escalations.has(part.input_id)) return;
     const cancel = followUpTimers.after(Math.max(0, after * 1000 - waited), () => {
       escalations.delete(part.input_id);
-      if (stopped || store.inputs.get(part.input_id)?.state !== "pending" || announced.has(part.input_id)) return;
+      const input = store.inputs.get(part.input_id);
+      if (stopped || !input || store.inputs.status(input) !== "pending" || announced.has(part.input_id)) return;
       if (notifyOwner(cardFor(part), "input", threadId)) announced.add(part.input_id);
     });
     escalations.set(part.input_id, cancel);

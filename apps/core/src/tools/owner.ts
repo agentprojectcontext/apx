@@ -52,7 +52,9 @@ export function ownerTools(store: Store): Tool[] {
           can_continue: z
             .boolean()
             .optional()
-            .describe("true only if you can go on without the answer: a late answer is then not waited for."),
+            .describe(
+              "true only if you can go on without the answer: an optional question stays open without blocking your work.",
+            ),
           action: z
             .string()
             .min(1)
@@ -101,10 +103,12 @@ export function ownerTools(store: Store): Tool[] {
         const r = await ctx.askOwner(a.question ?? "", a.options, a.can_continue, a.multi);
         if (r.held) return HELD_ANSWER;
         if (r.state === "answered") return `The owner answered: ${r.answer ?? ""}`;
+        if (r.state === "pending" && r.nonblocking)
+          return `The owner has not answered yet. The optional question stays open (id ${r.id}) and a late answer reaches you in a new turn. Continue with work that does not need the answer; do not mark the task as waiting. If the question is no longer needed, take it back with ask_owner withdraw=${r.id}.`;
         if (r.state === "pending")
           return `The owner has not answered yet. The question stays open in the chat (id ${r.id}) and their answer will reach you in a new turn; if it is no longer needed, take it back with ask_owner withdraw=${r.id}. End this turn now: say briefly what you are waiting for and do not go on with work that depends on it.`;
         if (r.state === "withdrawn") return "The question was withdrawn. Continue without it.";
-        return "The owner did not answer in time. Continue without it. The question is closed: they can no longer answer it there, so do not report it as open. If you do need the answer, ask again without can_continue.";
+        return "The owner did not answer in time. Continue without it. The question is closed: they can no longer answer it there, so do not report it as open. Ask again only if you still need the answer.";
       },
     }),
     defineTool({

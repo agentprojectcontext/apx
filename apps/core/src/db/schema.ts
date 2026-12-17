@@ -645,6 +645,7 @@ export interface PendingInputsTable {
   folders: string | null;
   app_only: number | null;
   deletion: string | null;
+  nonblocking: Generated<number>;
 }
 
 export interface PersonsTable {

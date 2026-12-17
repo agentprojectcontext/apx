@@ -640,6 +640,7 @@ export function createExecutor(o: {
           ...(appOnly ? { appOnly: true as const } : {}),
           external: o.external(),
           stays: !canContinue,
+          nonblocking: canContinue,
           signal,
         }),
       askSignIn: (prompt, login, options) =>

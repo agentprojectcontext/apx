@@ -31,7 +31,7 @@ function awaitingTeammate(store: Store, taskThread: string, threadId: string): b
 export function awaiting(store: Store, threadId: string): boolean {
   return (
     store.threads.busy([threadId]) ||
-    store.inputs.pending(threadId).length > 0 ||
+    store.inputs.blocks(threadId) ||
     store.runs.activeDelegations(threadId) > 0 ||
     store.runs.held(threadId).length > 0 ||
     store.jobs.running().some((j) => j.thread_id === threadId && j.background)

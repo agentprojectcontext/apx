@@ -212,6 +212,7 @@ export type CoreOptions = {
   suggestBurstMs?: number;
   /** How long a turn waits for the owner's answer before it ends and the input stays open (tests shorten it). */
   inputWaits?: InputWaits;
+  inputTimers?: RunTimers;
   /** How long an outside engine may go without an event before its turn ends (tests shorten it). */
   engineIdleMs?: number;
   /** How long a turn on our own loop may go without progress before it ends (tests shorten it). */
@@ -279,7 +280,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   });
   // The engine exists by the time a command ends.
   const terminals = createTerminals({ bus, commandEnded: (e) => wakeAfterCommand(store, engine.admit, e) });
-  const store = createStore(db, bus);
+  const store = createStore(db, bus, opts.inputTimers?.now);
   // What the chats' history keeps is trimmed on the office clock and by `apx doctor --fix` (storage.compact).
   const retention = createRetention({ store, db });
   // Old command output and compaction copies are removed on the office clock.
@@ -744,6 +745,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     build: { version: identity.version, code_sha: identity.code_sha },
     hooks,
     ...(opts.inputWaits ? { inputWaits: opts.inputWaits } : {}),
+    ...(opts.inputTimers ? { inputTimers: opts.inputTimers } : {}),
     ...(opts.engineIdleMs ? { engineIdleMs: opts.engineIdleMs } : {}),
     ...(opts.turnIdleMs ? { turnIdleMs: opts.turnIdleMs } : {}),
     ...(opts.a2aCapMs ? { a2aCapMs: opts.a2aCapMs } : {}),

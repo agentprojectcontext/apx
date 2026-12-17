@@ -18,7 +18,7 @@ type Stall = { task: Task; thread: Thread; last: RunRecord; ids: string[] };
 
 /** The latest finished turn in these threads, or undefined when one is still running, queued or asking the owner. */
 function lastTurn(store: Store, ids: string[]): RunRecord | undefined {
-  if (store.threads.busy(ids) || ids.some((id) => store.inputs.pending(id).length)) return undefined;
+  if (store.threads.busy(ids) || ids.some((id) => store.inputs.blocks(id))) return undefined;
   return ids
     .flatMap((id) => store.runs.list(id, 1))
     .filter((r) => r.ended_at)

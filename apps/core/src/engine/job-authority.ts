@@ -10,7 +10,7 @@ import type { Admit } from "./engine.ts";
 /** A result carries the authority of the task cycle and delegated request that started its command. */
 function jobMayContinue(store: Store, job: JobRecord): boolean {
   const thread = store.threads.get(job.thread_id);
-  if (!thread || store.inputs.pending(thread.id).length) return false;
+  if (!thread || store.inputs.blocks(thread.id)) return false;
   const scope = jobTaskScope(store, thread.id);
   if (!scope) return !job.task_binding;
   if (!job.task_binding || !currentJobTask(store, job)) return false;
@@ -19,8 +19,8 @@ function jobMayContinue(store: Store, job: JobRecord): boolean {
     !task.proposed &&
     !task.awaits_owner &&
     task.status !== "review" &&
-    !store.inputs.pending(task.thread_id).length &&
-    chain.every((t) => !store.inputs.pending(t.id).length)
+    !store.inputs.blocks(task.thread_id) &&
+    chain.every((t) => !store.inputs.blocks(t.id))
   );
 }
 
