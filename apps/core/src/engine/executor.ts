@@ -388,12 +388,13 @@ export function createExecutor(o: ExecutorOptions): Executor {
     const stepId = store.runs.beginStep(run.id, { call_id: callId, tool: name, args, effect });
     store.runs.setActivity(run.id, title, true);
     const seen: Array<{ media_id: string; mime: string }> = [];
+    const workSignal = step ? AbortSignal.any([signal, step]) : signal;
     const ctx: Omit<ToolContext, "runCommand"> = {
       agent,
       thread: callThread,
       run,
       // Only the tool's own work stops for the owner's words; their cards above still answer to the turn.
-      signal: step ? AbortSignal.any([signal, step]) : signal,
+      signal: workSignal,
       untrusted: () => untrusted,
       ...(here ? { onThisComputer: true as const } : {}),
       ...(o.inView ? { inView: () => o.inView as ReadonlySet<string> } : {}),
@@ -455,7 +456,8 @@ export function createExecutor(o: ExecutorOptions): Executor {
           ...(appOnly ? { appOnly: true as const } : {}),
           external: o.external(),
           stays: !canContinue,
-          signal,
+          signal: workSignal,
+          turnSignal: signal,
         }),
       askSignIn: (prompt, login, options) =>
         o.inputs.ask({
