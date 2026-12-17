@@ -367,8 +367,14 @@ export function mergeCoverage(reports: FileCoverage[][]): FileCoverage[] {
         continue;
       }
       seen.loaded ||= file.loaded;
-      const ran = new Set(file.functions.filter((f) => f.covered).map((f) => `${f.line}:${f.name}`));
-      for (const f of seen.functions) if (ran.has(`${f.line}:${f.name}`)) f.covered = true;
+      // Functions are in source order; several anonymous callbacks can share a name and line.
+      if (file.functions.length !== seen.functions.length) throw new Error(`Coverage inventory differs: ${file.file}`);
+      for (const [i, f] of seen.functions.entries()) {
+        const next = file.functions[i];
+        if (!next || next.line !== f.line || next.name !== f.name)
+          throw new Error(`Coverage inventory differs: ${file.file}`);
+        f.covered ||= next.covered;
+      }
     }
   return [...byFile.values()];
 }
