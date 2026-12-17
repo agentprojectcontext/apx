@@ -131,7 +131,7 @@ test("in the base project the super-agent is on top and a global agent can repor
   // goes as far as its project.
   const autonomy = detail.getByRole("button", { name: "Modo de permisos" });
   const fromProject = "Del proyecto: Auto: pregunta solo lo fuerte";
-  const total = "Total: no pregunta nada";
+  const total = "Total: no pide permisos";
   const own = async () =>
     (await rpc<{ agent: { autonomy?: string } }>("agents.get", { agent: "superagent" })).agent.autonomy;
   await expect(autonomy).toHaveText(total);

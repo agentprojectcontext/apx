@@ -363,11 +363,19 @@ const ASK_RULE =
   "When a call needs the owner's OK, APX asks them: make the call, never ask_owner for permission. A choice only the owner can make (a clash, two ways): ask_owner with the action you propose.";
 
 /**
+ * Total has no card to wait for, so its rule is about questions: none for what the owner delegated or asked for, and
+ * what is theirs to decide still asked (DECISIONS.md#d-317). No longer than ASK_RULE, which it replaces (PROMPT_SIZE.md).
+ */
+const ASK_RULE_TOTAL =
+  "Never ask to continue or confirm. Pick reversible technical details; say which. ask_owner, one line, only missing facts, taste, or, if unasked: money, speaking as them, deleting, accounts.";
+const askRule = (mode: Autonomy) => (mode === "total" ? ASK_RULE_TOTAL : ASK_RULE);
+
+/**
  * What the agent may do on its own in this turn's mode. APX itself shows the owner a card when a call needs their OK,
  * so the agent never asks first (DECISIONS.md#d-106).
  */
 export function modeBlock(mode: Autonomy): string {
-  return `${MODES[mode]} ${ASK_RULE}`;
+  return `${MODES[mode]} ${askRule(mode)}`;
 }
 
 /**
@@ -415,7 +423,7 @@ const COMPUTER_ASK = "Start it only for work the owner wants on it; if they did 
 export function sectionLines(s: Sections, workspace = ""): string[] {
   const others = (s.ownerChats ?? []).filter((c) => c !== "whatsapp");
   return [
-    ...(s.mode ? ["", `## Permission mode: ${MODE_NAMES[s.mode]}`, `- ${MODES[s.mode]}`, `- ${ASK_RULE}`] : []),
+    ...(s.mode ? ["", `## Permission mode: ${MODE_NAMES[s.mode]}`, `- ${MODES[s.mode]}`, `- ${askRule(s.mode)}`] : []),
     ...(s.write ? ["", "## Your folder", `- Writes there: ${WRITES[s.write]}.`] : []),
     ...(s.edits ? [...(s.write ? [] : ["", "## Changes people see"]), `- ${VISUAL_CHECK}`, `- ${GIT_ASKED}`] : []),
     ...(s.onComputer ? ["", "## The computer", `- ${COMPUTER_WORKSPACE(workspace)}`, `- ${COMPUTER_ASK}`] : []),

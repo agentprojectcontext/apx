@@ -3900,8 +3900,6 @@ per chat and survives restarts).
 
 <a id="d-195"></a>
 ## D-195 — 2026-11-05 — An agent has its own fallback models before the router's chain
-
-*Amended by [D-317](#d-317) (2026-12-17): a held model is passed over for at most five minutes, not until its reset.*
 An agent with a model of its own ran on that model and then, when it allowed, on the router's one general chain. The
 owner wants each agent to have its model and its own fallbacks, with the router's chain still after them, and the agent
 back on its model by itself once its limit resets.
@@ -7006,6 +7004,9 @@ Docs impact: updated `ERRANDS_ON_THE_WAY.md` and the errands guide in English an
 
 *Amends [D-165](#d-165) and [D-283](#d-283).*
 
+*Amended by [D-317](#d-317) (2026-12-17): on Total the agent is told what it need not ask; the judge still weighs
+browser scripts only and answers no question for the owner.*
+
 D-283 kept D-165's card for `browser_evaluate` wherever the owner's sessions may be, and the shared profile always
 holds them, so nearly every script still asked in Auto while commands and edits had stopped. The owner: a script
 should go through the judge like the rest, «y solo preguntarme si son cosas como de borrado».
@@ -7753,23 +7754,37 @@ says it, and the board shows it).
 Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
 
 <a id="d-317"></a>
-## D-317 — 2026-12-17 — A model at its usage limit is asked again within minutes
+## D-317 — 2026-12-17 — On Total the agent decides what was delegated and asks only what is the owner's
 
-*Amends [D-195](#d-195).*
+*Amends [D-294](#d-294).*
 
-The gateway held a model at its usage limit until the reset its provider gave. A plan's weekly limit gives a reset days
-away, and the hold lives only in the core's memory: after the owner added credit, every turn on that model still failed
-without a request, and only a restart of the core let it answer again.
+An owner with agents on Total, labelled «Total: no pregunta nada», and a helper model set still got questions in the
+middle of tasks (issue #167). Nothing had regressed: Total skips permission cards and its judge weighs only
+`browser_evaluate` (D-294), but an `ask_owner` question is the agent model's own choice, and no mode told it when not
+to ask. The label promised more than the product did.
 
-- **Held for a while, not until the reset.** `providers/llm.ts` passes a held model over for at most `HOLD_MAX_MS`
-  (five minutes), or until the provider's reset when that is sooner. The next call after that asks it again: one request,
-  which a model still at its limit refuses at once, and it is held again. Five minutes replaces the old ten for a limit
-  that gave no reset.
-- **The stop still says the provider's reset.** The error a held chain stops with keeps the reset the provider gave, so
-  the owner is told when the plan's limit lifts and `engine/provider-limit.ts` resumes a stopped turn at that time, as
+- **The rule.** For Total, the mode's text (`engine/context.ts`, `ASK_RULE_TOTAL`) replaces the shared rule on asking:
+  never ask to continue or to confirm; pick reversible technical details and say which; `ask_owner`, in one line, only
+  for missing facts, taste or, when the owner did not ask for it, money, speaking as them, deleting, accounts. What
+  they asked for outright is done, as Total always did. It is no longer than the rule it replaces, so a fresh
+  install's turn (the super-agent starts on Total, D-279) does not grow, and the other modes read what they read
   before.
+- **No model answers for the owner.** A question the agent still asks reaches them as it wrote it: nothing is added to
+  it and it is not recorded as one of Auto's decisions. Total's judge stays D-294's.
+- **The label.** «Total: no pide permisos», "Total: never asks permission"; the agent editor's, a project's and a
+  routine's hints say "permission" as well.
+- **"Send now" on an open question** closes it and the run is at work again: `inputs.ask` gets the step's signal
+  besides the turn's. Before, the card stayed and the run read "waiting for you" while the turn went on. Only APX's
+  own loop has a step to stop: Claude Code reads the message mid-turn without one, so its question stays open.
 
-Rejected: probing the provider's usage endpoint before each call (not every provider has one, and it costs a request
-anyway); asking a held model again only on the owner's own message (the gateway does not know who started a turn, and
-an agent's work after a refill would still wait); a setting for the interval (one more knob for a case a few minutes
-covers).
+Rejected: a judge that answers `ask_owner` for the owner on Total, built first for this issue. Each review of consent
+and stale context narrowed what it might answer until it answered nothing in real use, while every question got a
+line added and a record of its own. Whether to ask is the agent's judgment: telling it what was delegated costs no
+second model, and an answer the owner did not give is not theirs.
+
+Known limits: it is an instruction, not a gate, so a model may still ask what it could have settled. The rule no
+longer says "make the call, APX asks" nor "with the action you propose", for room: Total's mode line names the two
+cards left, and `ask_owner` describes its own `action`.
+
+Docs impact: updated `concepts/autonomy.mdx`, `office/routines.mdx` and `office/chat.mdx` under
+`apps/docs/src/content/docs/` in English and Spanish, and `rules/PROMPT_SIZE.md`.
