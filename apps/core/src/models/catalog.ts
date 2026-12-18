@@ -61,6 +61,14 @@ const NOT_CHAT =
 
 const DECISION_MODEL = /(^|[/])(?:gpt-6-luna-decision|jev-1\.13(?:-free)?|jev-1\.14)(?::[^/]+)?$/i;
 const WORLD_MODEL = /(^|[/])genie-4$/i;
+const GEMINI_RETIRED = new Set([
+  "gemini-2.5-pro",
+  "gemini-2.5-flash",
+  "gemini-3.1-flash-lite-preview",
+  "gemini-3.5-flash",
+  "gemini-3.7-flash",
+  "gemini-4-argon",
+]);
 
 /** Only world simulation is excluded across sources; discovery heuristics do not override a source's own policy. */
 function classifyModels(models: CatalogModel[]): CatalogModel[] {
@@ -336,7 +344,7 @@ export function createCatalog(deps: {
       return listed.map((e) => {
         if (e.kind !== "provider") return e;
         const provider = deps.providers().find((p) => p.id === e.id);
-        // Apply verified shutdowns on read, including fresh and stale caches. See MODEL_CATALOGS.md#gemini-shutdowns.
+        // Apply Gemini retirements on read, including fresh and stale caches. See MODEL_CATALOGS.md#gemini-shutdowns.
         if (
           provider?.transport === "openai-chat" &&
           !provider.local &&
@@ -345,11 +353,9 @@ export function createCatalog(deps: {
         ) {
           e = {
             ...e,
-            models: e.models.map((m) =>
-              m.id === "gemini-3.1-flash-lite-preview" || m.id === "gemini-4-argon" ? { ...m, chat: false } : m,
-            ),
+            models: e.models.map((m) => (GEMINI_RETIRED.has(m.id) ? { ...m, chat: false } : m)),
           };
-          if (e.starter === "gemini-3.1-flash-lite-preview" || e.starter === "gemini-4-argon") delete e.starter;
+          if (e.starter && GEMINI_RETIRED.has(e.starter)) delete e.starter;
         }
         // Batch catalog variants serve asynchronous requests. See MODEL_CATALOGS.md#openrouter-batch-variants.
         if (

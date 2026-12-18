@@ -59,10 +59,17 @@ plan con el proveedor.
 Si la API oficial de Gemini sigue listando el modelo retirado `gemini-3.1-flash-lite-preview`, APX lo conserva
 en la lista completa de diagnóstico, pero no lo ofrece para nuevas selecciones de agente, incluso desde caché.
 Lo mismo aplica a `gemini-4-argon`: desde el 15 de diciembre de 2026, Google ya no lo ofrece en AI Studio ni a
-proyectos nuevos de la API; los proyectos existentes se redirigen a Carbon con tarifas Carbon. Ninguno de esos
-dos modelos se usa para iniciar una cadena nueva del router. Las selecciones guardadas de agentes y del router
-se conservan. El modelo GA `gemini-3.1-flash-lite`, Carbon y los demás modelos no cambian. Esto no modifica
-gateways personalizados ni listas explícitas de modelos.
+proyectos nuevos de la API; los proyectos existentes se redirigen a Carbon con tarifas Carbon. Google también retiró
+[`gemini-2.5-pro`](https://aistudio.google.com/docs/deprecations.md#gemini-2-5-pro-models) y
+[`gemini-2.5-flash`](https://aistudio.google.com/docs/deprecations.md#gemini-2-5-flash-models) de AI Studio el
+1 de diciembre de 2026. Sus endpoints de API siguen respondiendo a través de `gemini-3.8-flash` y
+`gemini-3.5-flash-lite`, respectivamente, con las tarifas de esos modelos y diferencias en la API. Google también
+retiró [`gemini-3.5-flash` y `gemini-3.7-flash`](https://aistudio.google.com/docs/deprecations.md#gemini-3-models)
+de AI Studio. Sus endpoints siguen activos y se redirigen a `gemini-3.6-flash` y `gemini-3.8-flash`, respectivamente.
+
+APX conserva estos IDs para diagnóstico, pero no los ofrece en nuevas selecciones ni los usa para iniciar
+cadenas nuevas del router. No reemplaza las selecciones guardadas. No cambian `gemini-2.5-flash-lite`, el modelo
+GA `gemini-3.1-flash-lite`, Carbon, los gateways personalizados ni las listas explícitas de modelos.
 
 Para Astra, el contexto documentado de 1.050.000 tokens de la API se aplica a las entradas oficiales de OpenAI y
 OpenRouter, no automáticamente a sesiones del plan ChatGPT. Las variantes `:batch` de OpenRouter (por ejemplo,
@@ -79,9 +86,9 @@ Presets: **OpenCode Zen**, **Gemini**, **Anthropic**, **OpenAI**, **OpenRouter**
 **DeepSeek**, **Mistral**, **Ollama**, **LM Studio**, y **OpenAI-compatible** para cualquier otra cosa que hable esa
 API. Ollama y LM Studio corren en tu máquina y no necesitan key.
 
-### Compatibilidad con GPT-6.2 (sin publicar)
+### Compatibilidad con GPT-6.2
 
-La rama de desarrollo reconoce la ventana de API documentada de 1.050.000 tokens y la entrada de imágenes de
+Desde la v2.17.0, APX reconoce la ventana de API documentada de 1.050.000 tokens y la entrada de imágenes de
 GPT-6.2 Astra y Sol. Para estos identificadores exactos en la dirección oficial de OpenAI, APX usa Responses en
 vez de Chat Completions, porque las herramientas lo requieren. Las instrucciones estables van al principio de
 la conversación; los esfuerzos `none` y `minimal`, incluso en llamadas auxiliares más livianas, usan `low` en
@@ -106,8 +113,9 @@ Las referencias documentadas de las APIs de OpenAI y OpenRouter usan una ventana
 
 Los lanzamientos de modelos normalmente aparecen en las tarjetas pequeñas debajo de las notificaciones, no en la
 franja de avisos ni en la presentación de bienvenida. GPT‑6.3 Astra es la excepción de la versión 2.20.0: su slide
-aparece primero una vez por dispositivo y abre tus conexiones sin cambiar el modelo. Cada aviso enlaza al anuncio oficial del proveedor e indica la
-fecha, para qué sirve el modelo y las condiciones de acceso relevantes. **Revisar modelos** abre Configuración ›
+aparece primero una vez por dispositivo y su botón abre **Configuración › Agentes** sin cambiar el modelo. Cada
+aviso enlaza al anuncio oficial del proveedor e indica la fecha, para qué sirve el modelo y las condiciones de acceso
+relevantes. **Revisar modelos** abre Configuración ›
 Engines y modelos sin cambiar tus agentes, el router ni los costos.
 
 Estos avisos aparecen sólo si una lista actual y utilizable incluye ese modelo de chat exacto. Para APIs,

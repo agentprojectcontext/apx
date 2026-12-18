@@ -84,8 +84,19 @@ Google's [December 15, 2026 release notes](https://aistudio.google.com/docs/chan
 confirm that AI Studio no longer offers it and new API projects cannot call it; existing projects redirect
 to `gemini-4-carbon` at Carbon rates. APX preserves saved agent and router choices and does not replace the
 ID or infer context windows or vision support from that redirect.
-The GA `gemini-3.1-flash-lite`, Carbon, other preview IDs and other redirected models keep their existing eligibility.
-Custom gateways, local apps, explicit configured lists and external harnesses are not reinterpreted.
+The same eligibility override excludes the exact `gemini-2.5-pro` and `gemini-2.5-flash` IDs from new choices
+and starters. Google removed them from AI Studio on December 1, 2026, but did not turn off the API endpoints:
+[2.5 Pro](https://aistudio.google.com/docs/deprecations.md#gemini-2-5-pro-models) redirects to `gemini-3.8-flash`,
+and [2.5 Flash](https://aistudio.google.com/docs/deprecations.md#gemini-2-5-flash-models) redirects to
+`gemini-3.5-flash-lite`, at the respective replacement rates and with API differences. The exact
+`gemini-3.5-flash` and `gemini-3.7-flash` IDs are excluded for the same reason: Google's
+[Gemini 3 deprecation table](https://aistudio.google.com/docs/deprecations.md#gemini-3-models) confirms that
+AI Studio no longer offers them and their endpoints redirect to `gemini-3.6-flash` and `gemini-3.8-flash`,
+respectively, without an endpoint shutdown. APX does not substitute those IDs, alter pricing or change the
+saved selections.
+The GA `gemini-3.1-flash-lite`, `gemini-2.5-flash-lite`, Carbon, other preview IDs and other redirected models
+keep their existing eligibility. Custom gateways, local apps, explicit configured lists and external harnesses
+are not reinterpreted.
 No inference or account entitlement is established by a list or a fixture test.
 
 ## Astra 6.3
