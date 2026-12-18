@@ -20,6 +20,9 @@ test("the owner's words that ask for work apart, in Spanish and English, or nami
     "ask vera",
     "run these in parallel",
     "fan it out",
+    "start two workers",
+    "Consult both helpers",
+    "repartilo entre dos ayudantes",
   ])
     assert.equal(asks(text), true, text);
   for (const text of [
@@ -28,6 +31,7 @@ test("the owner's words that ask for work apart, in Spanish and English, or nami
     "¿Por qué pasó esto?",
     "Exacto",
     "the brunoise is ready",
+    "the helpers.ts file is wrong",
   ])
     assert.equal(asks(text), false, text);
 });

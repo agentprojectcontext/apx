@@ -265,7 +265,7 @@ test("an agent-created task shows its real generic kickoff with the formatted de
   try {
     await env.client.call("setup.finish", {});
     const source = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-    await env.client.call("threads.send", { thread: source.id, text: "Create and work on the task." });
+    await env.client.call("threads.send", { thread: source.id, text: "Create a task and work on it." });
     let taskId = "";
     await expect
       .poll(async () => {

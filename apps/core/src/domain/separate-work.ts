@@ -19,6 +19,7 @@ const ASKS = new RegExp(
     "(crea|crear|crealo|creala|abri|abrir|arma|armar|hace|hacelo|hacela) (una )?(tarea|sesion)",
     "otro agente",
     "sub-?agente",
+    "ayudantes",
     // English
     "subagent",
     "fan (it |this )?out",
@@ -27,6 +28,7 @@ const ASKS = new RegExp(
     "(make|create|open) (it |this )?(a |an )?(task|session)",
     "start (a )?session",
     "(a|another) (helper|worker)",
+    "(helpers|workers)(?!\\w|\\.\\w)",
     "assign (it|this) to",
   ]
     .map((w) => `\\b${w}`)
