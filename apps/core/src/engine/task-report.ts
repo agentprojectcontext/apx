@@ -73,6 +73,22 @@ function reportOf(
   return files ? `${report}\n\n${files}` : report;
 }
 
+/** What the owner reads of a close in Home: the closer's note, else their last words on the task, without the labels
+ * the model's report carries. */
+function ownerReport(store: Store, task: Task, closer: string, note: unknown): string {
+  if (typeof note === "string" && note.trim()) return note.trim();
+  const delivery = taskResult(store, task);
+  const comment =
+    (delivery?.message_id ? store.messages.get(delivery.message_id) : undefined) ??
+    store.messages.list(task.thread_id, 50).findLast((m) => m.author.kind === "agent" && m.author.id === closer);
+  return (
+    comment?.parts
+      .map((p) => (p.type === "text" ? p.text : ""))
+      .join("\n")
+      .trim() ?? ""
+  );
+}
+
 /** `watch`: the super-agent, told of a task it did not create so it tells the owner; `by` is who created it. */
 type Recipient = { agent: AgentRecord; thread: Thread; run?: RunRecord | undefined; by?: string };
 
@@ -180,7 +196,8 @@ export function reportClose(
   for (const { thread, agent, run, by } of targets) {
     // A task Home's agent gave from Home is told there, with no turn and so no delivery check (DECISIONS.md#d-322).
     if (!by && thread.id === HOME_THREAD_ID && agent.id === task.created_by && madeInHome(store, task, createdIn)) {
-      reportTask(store, task, closer.name, state, text, options.notify);
+      const shown = ownerReport(store, task, closer.id, close.event.data.note);
+      reportTask(store, task, closer.name, state, { report: text, shown }, options.notify);
       continue;
     }
     const note = `A task you handed off was closed while agents were paused:\n${frameInput(origin, text)}`;

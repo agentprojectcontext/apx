@@ -98,13 +98,28 @@ export function madeInHome(store: Store, task: Task, createdFrom: unknown): bool
   return Boolean(home && createdFrom === HOME_THREAD_ID && home.agent_ids[0] === task.created_by);
 }
 
-/** Tells Home a task it gave was closed: who closed it, how, and the start of their report. */
+const TASK_ID = /\btask_[a-f0-9]{16}\b/g;
+
+/** Task ids in the closer's words read as the task's name: a link in the chat, the name in quotes elsewhere. */
+function nameTasks(store: Store, text: string, link: boolean): string {
+  return text.replace(TASK_ID, (id) => {
+    const named = store.tasks.get(id);
+    if (!named) return id;
+    const title = oneLine(named.title, 120);
+    return link ? `[${title}](apx:tasks/${id})` : `«${title}»`;
+  });
+}
+
+/**
+ * Tells Home a task it gave was closed: who closed it, how, and the start of what they said. `report` is the full
+ * report for the agent's note; `shown` is what the owner reads.
+ */
 export function reportTask(
   store: Store,
   task: Task,
   closer: string,
   state: "done" | "dropped",
-  report: string,
+  { report, shown }: { report: string; shown: string },
   notify?: NotifyOwner,
 ): string {
   const en = ownerIdentity(store).language === "en";
@@ -117,9 +132,9 @@ export function reportTask(
       : en
         ? `${closer} dropped the task "${name}".`
         : `${closer} dejó la tarea «${name}».`;
-  const body = report.trim() ? `\n\n${excerpt(report)}` : "";
-  const text = `${said(title)}${body}`;
-  const parts: Part[] = [{ type: "text", text: `${said(`[${title}](apx:tasks/${task.id})`)}${body}` }];
+  const body = (link: boolean) => (shown.trim() ? `\n\n${nameTasks(store, excerpt(shown), link)}` : "");
+  const text = `${said(title)}${body(false)}`;
+  const parts: Part[] = [{ type: "text", text: `${said(`[${title}](apx:tasks/${task.id})`)}${body(true)}` }];
   const messageId = postAgentWords(store, {
     thread_id: HOME_THREAD_ID,
     agent_id: task.created_by,
