@@ -7882,8 +7882,11 @@ because the owner wanted their memory, model and face; all three are kept below,
   without an engine, with no parent, the owner writing in it and, in a project, the project's folder, write and
   context. "Do it here" in Home also brings that project's memory and skills into Home's turn. A task is made when the
   owner asks for one or the work needs tracking (a date, a delivery), and sessions are linked to it. The owner's words
-  choose otherwise. *Built so far: a project's work from Home is a task in that project; the session and the
-  project's context in Home come next.*
+  choose otherwise. *Built (2026-12-19): from Home, `task_create` and `delegate` for a project's work open the owner's
+  session there (`homeTaskWay` in `domain/separate-work.ts`), asked on a session card naming the project when unasked
+  and confirmed like `start_session` after outside content; a task stays for one asked in words or one with a date or a
+  delivery. "Do it here" on a card naming a project brings its notes and skills into the one turn those words start
+  (`project_focus` on the run, `engine/project-focus.ts`), never another agent's notes and never a later turn.*
 - **Asked, it starts; unasked, APX asks on a card.** "Start this in its own session?" or "Start this as a task in
   <project>?", the work's title, and two answers. **New session** or **New task** starts it with the agent's
   brief and no model turn. **Do it here** sends the owner's word to the chat and so wakes a turn there; the agent
@@ -7898,9 +7901,9 @@ because the owner wanted their memory, model and face; all three are kept below,
   the brief, and the brief reaches the session as content that is not the owner's words.
 - **A task outside a project is made from Home only when the owner asks for one in words**, or for a dated
   reminder or a commitment with nobody assigned. Otherwise it is refused, with what to do instead.
-- **`delegate` from Home to a project's agent is that project's task for it**, started or asked the same way. A
-  session already open with that agent no longer lets the call through. A worker and a global agent are asked as
-  before.
+- **`delegate` from Home to a project's agent is the owner's session in that project with that agent**, started or
+  asked the same way. A session already open with that agent no longer lets the call through. A worker and a global
+  agent are asked as before.
 - **A task takes the work from Home whatever else Home has running.** Only what this turn itself started holds it.
 - **Home's turn carries no `[agents]` block.** `list_agents` finds them.
 - **Delegated sessions and the owner's are told apart**, in the panel and on the phone, and the owner can make a
@@ -7951,7 +7954,10 @@ agents than with the owner); a "brain" that keeps the agent's id with its memory
 another name: what an agent knew belongs to its project); calling them brains or playbooks (the owner's word, and
 D-271's, is hat); pouring every agent's notes into the owner's global memory (a project's notes would show in Home
 and in other projects); a main session that hands work to other agents; children hidden as helpers (the owner wants
-to see and open each one); a hat that rewrites the core rules; a store of hats before one project has used them.
+to see and open each one); a hat that rewrites the core rules; a store of hats before one project has used them. For
+a project's work from Home: keeping it a task unless the owner asks for a session (a task is for tracking); the
+project's notes in every Home turn after "Do it here" (one project's notes would follow the owner into other talk); its
+skills in Home's system prompt for that turn (the prefix stays byte-stable).
 
 Risks kept in mind: the word list misses some ways of asking and other languages, which now costs one tap; a
 common word that is also an agent's name lets a hand-off through; outside Home the super-agent's task chats still
@@ -7960,8 +7966,8 @@ keeps the name, face and way of working); hats growing back into agents (a hat h
 own); sessions opening sessions without end (budget given at opening, shown in total).
 
 Status (2026-12-19): built: who does the work, whose order it is, work apart outside Home, the cards and "Don't ask
-again", notices back to Home, and making a delegated session the owner's. Not built, in this order: a project's work
-from Home as a session with the project's context; a read-only measure of what memory each view would recall, on a
+again", notices back to Home, making a delegated session the owner's, and a project's work from Home as the owner's
+session there, with the project's context in Home on "Do it here". Not built, in this order: a read-only measure of what memory each view would recall, on a
 copy of a store; hats and the move of one project's agents, behind an option; memory state; a main session with its
 sessions; the skill log, then ranking.
 

@@ -805,6 +805,7 @@ export const es: Record<Key, string> = {
   inputAccept: "Aceptar",
   inputAccepted: "Aceptada",
   workOfferAskSession: "¿Iniciar esto en su propia sesión?",
+  workOfferAskSessionIn: "¿Iniciar esto en su propia sesión en {project}?",
   workOfferAskTask: "¿Iniciar esto como tarea de {project}?",
   workOfferOptions: "Opciones",
   workOfferAskNext: "Preguntar siempre",

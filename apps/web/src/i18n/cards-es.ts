@@ -21,6 +21,7 @@ export const esCards: Record<keyof typeof enCards, string> = {
   "cards.askBooking": "Reservá en {what}: {day} a las {time}, {people}. Confirmame antes de pagar.",
   // The card that asks before starting work apart from Home, and its row in the agents' settings.
   "workOffer.askSession": "¿Iniciar esto en su propia sesión?",
+  "workOffer.askSessionIn": "¿Iniciar esto en su propia sesión en {project}?",
   "workOffer.askTask": "¿Iniciar esto como tarea de {project}?",
   "workOffer.options": "Opciones",
   "workOffer.askNext": "Preguntar siempre",

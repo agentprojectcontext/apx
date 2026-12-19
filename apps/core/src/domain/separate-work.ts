@@ -2,6 +2,7 @@
 // unless they asked for it. See DECISIONS.md#d-322.
 import type { Store } from "./store.ts";
 import { ownerOrderRun, ownerOrderWords } from "./task-asked.ts";
+import { isDoItHere } from "./work-offers.ts";
 
 /** Words that ask for work apart, in the languages owners use most (accents stripped, lower case). */
 const ASKS = new RegExp(
@@ -73,10 +74,10 @@ export const OFFER_INSTEAD =
 /** Words that ask for a task, a to-do or a reminder (accents stripped, lower case). */
 const ASKS_TASK = /\b(tareas?|tasks?|pendientes?|to-?dos?|recordatorios?|reminders?)\b/;
 
-/** The owner's words ask for a task in so many words. */
-const asksForTask = (words: string[]): boolean => ASKS_TASK.test(plain(words.join("\n")));
+/** The owner's words ask for a task in so many words; their "Do it here" on a card never does. */
+const asksForTask = (words: string[]): boolean => ASKS_TASK.test(plain(words.filter((w) => !isDoItHere(w)).join("\n")));
 
-/** What a task names that decides whether Home may make it. */
+/** What a task names that decides whether Home makes it. */
 type TaskShape = {
   project_id?: string | undefined;
   assignee?: string | null | undefined;
@@ -87,23 +88,36 @@ type TaskShape = {
   owed_by?: string | undefined;
 };
 
+/** A date or a delivery someone tracks: what a task is for when nobody asked for one. */
+const tracked = (s: TaskShape): boolean => Boolean(s.due_at || s.remind_at || s.start_at || s.person || s.owed_by);
+
 /** What the super-agent reads when, from Home, it reached for a task with no project the owner did not ask for. */
 const HOME_REFUSES_TASK =
-  "not created: from Home a task is for a project's work, or when the owner asks for one. Do it here; for work apart with no project call start_session.";
+  "not created: from Home a task is for a date or a delivery to track, or when the owner asks for one. Do it here; for work apart call start_session with owner:true.";
+
+type HomeCtx = { thread: { kind: string }; run: { id: string } };
+
+/** The owner's words in the order this turn carries ask for a task. */
+function homeAskedTask(store: Store, ctx: HomeCtx): boolean {
+  const order = ownerOrderRun(store, ctx.run.id);
+  return asksForTask(order ? ownerOrderWords(store, order) : []);
+}
 
 /**
- * From Home a task with no project is made only when the owner asked for one in words, or it is a dated reminder or a
- * commitment with nobody assigned (DECISIONS.md#d-322). Returns the refusal, or undefined when it may be made.
+ * What Home does with a task the super-agent reached for (DECISIONS.md#d-322): a task when the owner asked for one in
+ * words or it has a date or a delivery to track; otherwise a project's work is the owner's session there, and work with
+ * no project is refused with what to do instead. Outside Home a task is a task.
  */
-export function homeRefusesTask(
-  store: Store,
-  ctx: { thread: { kind: string }; run: { id: string } },
-  shape: TaskShape,
-): string | undefined {
-  if (ctx.thread.kind !== "home" || shape.project_id) return undefined;
-  const order = ownerOrderRun(store, ctx.run.id);
-  if (asksForTask(order ? ownerOrderWords(store, order) : [])) return undefined;
-  const reminder =
-    !shape.assignee && Boolean(shape.due_at || shape.remind_at || shape.start_at || shape.person || shape.owed_by);
-  return reminder ? undefined : HOME_REFUSES_TASK;
+export function homeTaskWay(store: Store, ctx: HomeCtx, shape: TaskShape): "task" | "session" | { refused: string } {
+  if (ctx.thread.kind !== "home" || homeAskedTask(store, ctx)) return "task";
+  if (shape.project_id) return tracked(shape) ? "task" : "session";
+  // With no project only a reminder or a commitment nobody is assigned to.
+  return !shape.assignee && tracked(shape) ? "task" : { refused: HOME_REFUSES_TASK };
+}
+
+/** From Home, the refusal for a task with no project the owner did not ask for; undefined when it may be made. */
+export function homeRefusesTask(store: Store, ctx: HomeCtx, shape: TaskShape): string | undefined {
+  if (shape.project_id) return undefined;
+  const way = homeTaskWay(store, ctx, shape);
+  return typeof way === "object" ? way.refused : undefined;
 }

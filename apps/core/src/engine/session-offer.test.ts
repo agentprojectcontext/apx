@@ -1,5 +1,6 @@
 // From Home, work apart the owner did not ask for is asked on a card: "Start this in its own session?" or "Start
-// this as a task in <project>?", answered with New session / New task or Do it here (DECISIONS.md#d-322).
+// this as a task in <project>?", answered with New session / New task or Do it here (DECISIONS.md#d-322). A project's
+// work is a session there; a task card is for work with a date to track.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -19,12 +20,14 @@ import { callTool, pendingInput, say, scriptedLlm, startCore } from "./testkit.t
 
 let project = "";
 const trip = () => ({ owner: true, title: "Trip plan", task: "Plan the trip\nFlights and hotel." });
+/** A project's work with a date to track: from Home it is still a task. */
 const filters = () => ({
   title: "Check the CRM filters",
   description: "They miss closed deals.",
   goal: "Closed deals show",
   project,
   assignee: "superagent",
+  due_at: "2026-12-21",
 });
 let bruno = "";
 const pipeline = () => ({ agent: bruno, task: "Review the pipeline\nStages skip Qualified." });
@@ -38,6 +41,7 @@ const reaches: Record<string, () => [string, Record<string, unknown>]> = {
     { owner: true, project, write: "auto", title: "CRM cleanup", task: "Clean the CRM\nDrop duplicates." },
   ],
   "revisá los filtros del CRM": () => ["task_create", filters()],
+  "revisá los reportes del CRM": () => ["task_create", { ...filters(), title: "Check the CRM reports" }],
   "revisá el pipeline": () => ["delegate", pipeline()],
   "que Bruno revise el pipeline": () => ["delegate", pipeline()],
   "abrí una sesión para el viaje": () => ["start_session", trip()],
@@ -268,7 +272,7 @@ test("a card offered after outside content marks the brief, and the session read
   assert.match(input, /written after reading outside content/);
 });
 
-test("from Home, a project's task nobody asked for is a card; New task accepts it and Do it here drops it", async () => {
+test("from Home, a project's dated task nobody asked for is a card; New task accepts it and Do it here drops it", async () => {
   const { result } = await ask("revisá los filtros del CRM");
   assert.match(result, /^offered:/);
   const card = latest();
@@ -298,25 +302,25 @@ test("Do it here on a task's card closes its proposal", async () => {
   assert.equal(env.core.store.tasks.get(task)?.state, "dropped");
 });
 
-test("delegate from Home to a project's agent offers a task; asked by name it creates and starts it", async () => {
+test("delegate from Home to a project's agent offers its session there; asked by name it opens it", async () => {
   const { result } = await ask("revisá el pipeline");
   assert.match(result, /^offered:/);
   const card = latest();
-  assert.equal(card?.part.kind, "task");
+  assert.equal(card?.part.kind, "session");
   assert.equal(card?.part.title, "Review the pipeline");
   assert.equal(card?.part.agent_id, bruno);
-  assert.equal(env.core.store.tasks.get(card?.part.task_id ?? "")?.proposed, true);
+  assert.equal(card?.part.project_id, project);
+  assert.equal(card?.part.task_id, undefined);
   assert.deepEqual(env.core.store.threads.children(HOME_THREAD_ID), [], "no delegated session");
 
-  // Dropped on the board meanwhile: the card no longer stands for anything.
-  await env.client.call("tasks.close", { task: card?.part.task_id ?? "", state: "dropped" });
+  await ask("hola");
   const asked = await ask("que Bruno revise el pipeline");
-  assert.match(asked.result, /^(created|started) task \S+ for Bruno in project Northwind CRM/);
-  const id = /task (\S+) for/.exec(asked.result)?.[1] ?? "";
-  const t = env.core.store.tasks.get(id);
-  assert.equal(t?.assignee, bruno);
-  assert.equal(t?.proposed, undefined);
+  const session = env.core.store.threads.get((JSON.parse(asked.result) as { thread: string }).thread);
+  assert.equal(session?.project_id, project);
+  assert.equal(session?.parent_id, undefined, "the owner's");
+  assert.deepEqual(session?.agent_ids, [bruno]);
   assert.deepEqual(env.core.store.threads.children(HOME_THREAD_ID), [], "still no delegated session");
+  assert.deepEqual(env.core.store.tasks.list({ limit: 50 }), [], "no task");
 });
 
 test("a session Home already has open with a project's agent no longer lets an unasked delegate through", async () => {
@@ -329,7 +333,7 @@ test("a session Home already has open with a project's agent no longer lets an u
     session: "pipeline",
   });
   assert.match((await ask("revisá el pipeline")).result, /^offered:/);
-  assert.equal(latest()?.part.kind, "task");
+  assert.equal(latest()?.part.kind, "session");
   assert.equal(env.core.store.runs.list(old.id, 10).length, 0, "nothing more asked in the old session");
 });
 
@@ -465,7 +469,7 @@ test("a task decided on the board settles its card in Home without any turn", as
   assert.equal(latest()?.part.state, "started");
   await env.client.call("offers.set_prefs", { task: "ask" });
   await ask("hola");
-  await ask("revisá el pipeline");
+  await ask("revisá los reportes del CRM");
   const dropped = latest();
   assert.equal(dropped?.part.kind, "task");
   await env.client.call("tasks.close", { task: dropped?.part.task_id ?? "", state: "dropped" });

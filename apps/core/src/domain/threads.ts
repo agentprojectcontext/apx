@@ -32,6 +32,8 @@ export type EpochMemory = {
 export type ThreadContext = {
   /** A session an agent opened for the owner from this chat: its first words come from that agent. */
   opened_for_owner?: string;
+  /** "Do it here" on a card naming a project: the owner's words it sent, and that project for the turn they start. */
+  project_focus?: { project: string; text: string };
   /** That session's first result was told in the chat that opened it (DECISIONS.md#d-322). */
   result_told?: boolean;
   /** A delegated session the owner made theirs: the session it goes on in (sessions.promote). */

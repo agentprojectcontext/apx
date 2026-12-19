@@ -98,7 +98,11 @@ function WorkOffer({ part, threadId, messageId }: { part: Offer; threadId: strin
   return (
     <div className="inputcard workoffer">
       <div className="workoffer__head">
-        {session ? t("workOffer.askSession") : t("workOffer.askTask", { project: projectName })}
+        {session
+          ? projectName
+            ? t("workOffer.askSessionIn", { project: projectName })
+            : t("workOffer.askSession")
+          : t("workOffer.askTask", { project: projectName })}
       </div>
       <div className="workoffer__body">
         {brief?.trim() ? (

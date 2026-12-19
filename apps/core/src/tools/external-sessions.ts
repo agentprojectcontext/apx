@@ -110,6 +110,36 @@ async function ownersSession(
 }
 
 /**
+ * From Home, a project's work the super-agent reached for as a task or a delegation: the owner's session in that
+ * project, started when asked and asked on its card when not (DECISIONS.md#d-322).
+ */
+export function homeProjectSession(
+  store: Store,
+  a: StartArgs,
+  projectId: string,
+  ctx: ToolContext,
+): Promise<string> | string {
+  const project = store.projects.get(projectId);
+  if (!project) return `refused: no project ${projectId}`;
+  if (store.projectProtection.list().some((p) => p.project === project.id))
+    return `refused: ${project.name} is being moved; do this once the move is done`;
+  return ownersSession(store, a, project, ctx);
+}
+
+/**
+ * A call from Home that may open the owner's session confirms as start_session does: never when it can only leave a
+ * card (the card is the OK), else when outside content in the turn could have asked for it (DECISIONS.md#d-266).
+ */
+export function homeSessionConfirm(
+  store: Store,
+  ctx: { agent: ToolContext["agent"]; thread: ToolContext["thread"]; run?: ToolContext["run"] | undefined } | undefined,
+): "never" | "untrusted" {
+  return ctx?.run && onlyCard(store, { agent: ctx.agent, thread: ctx.thread, run: ctx.run }, "session")
+    ? "never"
+    : "untrusted";
+}
+
+/**
  * In Home, what to do before starting a session: a string is the call's answer (a card now asks, or the owner keeps it
  * here); otherwise it starts, settling its card if one was open. Outside Home it always starts.
  */
@@ -146,10 +176,7 @@ export function externalSessionTools(store: Store): Tool[] {
       // Its calls pass the same policy in the caller's mode and its write is never more than the caller's: like a
       // delegation it runs in Auto, unless outside content in the turn could have asked for it (DECISIONS.md#d-266).
       // From Home a call that can only leave a card needs no other: the card is the owner's OK (DECISIONS.md#d-322).
-      confirm: (_a, ctx) =>
-        ctx?.run && onlyCard(store, { agent: ctx.agent, thread: ctx.thread, run: ctx.run }, "session")
-          ? "never"
-          : "untrusted",
+      confirm: (_a, ctx) => homeSessionConfirm(store, ctx),
       deadlineMs: 15_000,
       title: (a) => (a.engine ? `Started a ${a.engine} session` : "Started a session"),
       async run(a, ctx) {

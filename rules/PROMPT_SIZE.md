@@ -19,9 +19,12 @@ Measured on a fresh install: the secretary, a new chat, default settings, no ski
 | An engine session (Claude Code, Codex, ACP), on top of the engine's own | 600 chars of prompt, 4,000 of tools | 466 and 3,863 (5 tools) on 2026-12-13, measured with an owner name and a project; before, 151 (Claude Code: plus a 161-char plan line) and 15,449 (25 tools) ([D-313](DECISIONS.md#d-313), `engine/direct-session.test.ts`) |
 
 Home's own turn carries one section more than a chat: `## Home`, the line that says what is done there and how work
-apart leaves it, as a task or a session asked on a card when the owner did not ask ([D-322](DECISIONS.md#d-322), 255
-chars). A fresh install's Home sends 6,348 chars of system prompt on 2026-12-19, 6,093 before; the default turn and the
-realistic owner are measured in other chats, so their numbers do not move (6,064 and 8,239). `start_session`'s new
+apart leaves it, as the owner's session (in its project) asked on a card when the owner did not ask, and a task only
+when asked or to track a date ([D-322](DECISIONS.md#d-322), 256 chars, 243 when it sent a project's work to a task). A
+fresh install's Home sends 6,361 chars of system prompt on 2026-12-19 (6,348 with the task line, 6,093 before it); the
+default turn and the realistic owner are measured in other chats, so their numbers do not move (6,064 and 8,239). The
+turn the owner starts with "Do it here" on a project's card carries a `[project for this turn]` block in its input
+(the project's notes and skills), that turn only. `start_session`'s new
 `title` is behind `tool_search` and adds nothing to the default tools (14,579).
 
 Together the two stay at about 6,400 tokens, half of Hermes and OpenClaw (about 13,000): the room above today's size
