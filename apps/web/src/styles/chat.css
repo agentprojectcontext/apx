@@ -280,6 +280,7 @@
   flex: none;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
   padding: 12px;

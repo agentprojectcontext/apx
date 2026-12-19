@@ -603,7 +603,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "thread.working": "Trabajando…",
   "thread.noMessages": "Sin mensajes todavía",
   "thread.waiting": "Te espera",
-  "thread.a2a": "Agente ↔ agente",
+  "thread.delegated": "Delegada",
   "inbox.preview.title": "Prueba de la lista de chats",
   "inbox.preview.hint":
     "Solo datos de prueba, sin conexión al core. Probá rutinas, citas, tareas y chats grupales en las tres vistas.",

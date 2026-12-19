@@ -622,7 +622,7 @@ export const en = {
   "thread.working": "Working…",
   "thread.noMessages": "No messages yet",
   "thread.waiting": "Waiting for you",
-  "thread.a2a": "Agent ↔ agent",
+  "thread.delegated": "Delegated",
   "inbox.preview.title": "Chat list preview",
   "inbox.preview.hint":
     "Dummy data only. No core connection. Try routines, delegated sessions, tasks and group chats in all three views.",
