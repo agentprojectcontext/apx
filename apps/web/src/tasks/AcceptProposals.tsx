@@ -7,7 +7,19 @@ import { type AcceptanceChoice, acceptReviewedTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
 import "./accept-proposals.css";
 
-export function AcceptProposals({ tasks, onClose }: { tasks: Task[]; onClose(): void }) {
+/**
+ * Accepting proposed tasks: who does each and, when it has none, its brief. `onAccept` takes the reviewed choices in
+ * place of the board's own accept (a card that starts its task another way).
+ */
+export function AcceptProposals({
+  tasks,
+  onClose,
+  onAccept = acceptReviewedTasks,
+}: {
+  tasks: Task[];
+  onClose(): void;
+  onAccept?: (rows: { task: Task; choice: AcceptanceChoice }[]) => Promise<void>;
+}) {
   const t = useT();
   const agents = useData((s) => s.agents);
   const projects = useData((s) => s.projects);
@@ -39,7 +51,7 @@ export function AcceptProposals({ tasks, onClose }: { tasks: Task[]; onClose(): 
     pending.current = true;
     setBusy(true);
     try {
-      await acceptReviewedTasks(
+      await onAccept(
         rows.map(({ task, assignee, capture, choice }) => ({
           task,
           choice: capture
