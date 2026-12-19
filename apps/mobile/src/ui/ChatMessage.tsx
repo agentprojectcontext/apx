@@ -72,6 +72,7 @@ export function ChatMessage({
   continueSession,
   sessionState,
   openThread,
+  movedTo,
   mailChannels,
   channels = [],
   queue,
@@ -97,6 +98,8 @@ export function ChatMessage({
   sessionState?: SessionState;
   /** Opens another chat: the one a sub-thread card stands for. */
   openThread?: (id: string) => void;
+  /** Where a delegated session goes on once the owner made it theirs (DECISIONS.md#d-322). */
+  movedTo?: (id: string) => string | undefined;
   /** The email channels' ids: what a contact wrote on one shows as a mail. */
   mailChannels?: ReadonlySet<string>;
   /** Whether its plan shows: only the chat's newest one does. */
@@ -230,7 +233,16 @@ export function ChatMessage({
           />
         );
       case "subthread":
-        return <SubthreadCard key={key} part={part} agents={agents} from={name} openThread={openThread} />;
+        return (
+          <SubthreadCard
+            key={key}
+            part={part}
+            agents={agents}
+            from={name}
+            openThread={openThread}
+            movedTo={movedTo?.(part.thread_id)}
+          />
+        );
       case "changes":
         return (
           <ChangesCard
