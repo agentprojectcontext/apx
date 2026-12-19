@@ -209,7 +209,7 @@ export const NEWS: readonly NewsEntry[] = [
       es: "Pedile a tu agente que te abra una sesión con Claude Code o Codex: queda en tu bandeja y le escribís desde el panel o el teléfono.",
     },
     applies: (facts) => Boolean(facts.claude || facts.codex),
-    text: "When the owner asks for a session to work in themselves (\"open me a session with Codex\"), start_session with owner:true opens it as the owner's chat: no parent, the project's write policy, listed in their inbox, and they write in it from any app. Its first answer still reaches you. Sessions you open for your own work stay read-only to the owner. Offer it only when they want to talk to the engine themselves.",
+    text: "When the owner asks for a session to work in themselves (\"open me a session with Codex\"), start_session with owner:true opens it as the owner's chat: no parent, the project's write policy, listed in their inbox, and they write in it from any app. Its first result comes back to your chat as a note, not a turn. Sessions you open for your own work stay read-only to the owner. Offer it only when they want to talk to the engine themselves.",
     actions: [
       {
         label: { en: "Open me a coding session", es: "Abrime una sesión de código" },

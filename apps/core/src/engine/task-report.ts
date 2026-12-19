@@ -8,7 +8,9 @@ import type { Store } from "../domain/store.ts";
 import { taskResult } from "../domain/task-session.ts";
 import { keepWhilePaused } from "./breaker.ts";
 import { frameInput } from "./context.ts";
+import type { NotifyOwner } from "./discovery-deliver.ts";
 import type { AdmitFn } from "./engine.ts";
+import { madeInHome, reportTask } from "./session-report.ts";
 import { filesNote } from "./task-files.ts";
 
 /** How much of the closer's report its creator reads. */
@@ -130,21 +132,23 @@ export function reportClose(
   store: Store,
   admit: AdmitFn,
   taskId: string,
-  options: { immediate?: boolean; runStartedAt?: string } = {},
+  options: { immediate?: boolean; runStartedAt?: string | undefined; notify?: NotifyOwner | undefined } = {},
 ): RunRecord | undefined {
   const task = store.tasks.get(taskId);
   const close = task && lastClose(store, task);
   if (!task || !close) return undefined;
   const closer = store.agents.get(close.event.by);
   if (!closer || store.threads.context(task.thread_id).close_reported === close.index) return undefined;
+  const createdIn = close.created?.data.from_thread;
   const targets = recipients(store, task, closer.id, close.created?.data ?? {});
   if (!targets.length) return undefined;
   store.threads.mergeContext(task.thread_id, { close_reported: close.index });
+  const state = task.state === "dropped" ? "dropped" : "done";
   const origin: Origin = {
     kind: "task_result",
     task_id: task.id,
     title: task.title.slice(0, 120),
-    state: task.state === "dropped" ? "dropped" : "done",
+    state,
     agent_id: closer.id,
     name: closer.name,
   };
@@ -164,6 +168,11 @@ export function reportClose(
   );
   let first: RunRecord | undefined;
   for (const { thread, agent, run, by } of targets) {
+    // A task Home's agent gave from Home is told there, with no turn and so no delivery check (DECISIONS.md#d-322).
+    if (!by && thread.id === HOME_THREAD_ID && agent.id === task.created_by && madeInHome(store, task, createdIn)) {
+      reportTask(store, task, closer.name, state, text, options.notify);
+      continue;
+    }
     const note = `A task you handed off was closed while agents were paused:\n${frameInput(origin, text)}`;
     if (keepWhilePaused(store, { thread_id: thread.id, agent_id: agent.id, who: closer.name, note })) continue;
     const reported = admit({

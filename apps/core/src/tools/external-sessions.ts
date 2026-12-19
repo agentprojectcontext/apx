@@ -19,48 +19,68 @@ const titleOf = (task: string): string => {
   return line.length > 80 ? `${line.slice(0, 79)}…` : line || "Session";
 };
 
-type StartArgs = { engine: string; cwd?: string | undefined; model?: string | undefined; task: string };
+type StartArgs = {
+  engine?: string | undefined;
+  agent?: string | undefined;
+  cwd?: string | undefined;
+  model?: string | undefined;
+  task: string;
+};
 type Write = z.infer<typeof WritePolicy>;
 
 /**
  * A session the owner asked for: theirs, in their inbox, with the project's write and not the caller's chat's
- * (DECISIONS.md#d-311). Its first answer still reaches the caller, who can tell the owner.
+ * (DECISIONS.md#d-311). Without an engine one of their agents works in it, the caller by default; with no project it
+ * is a loose chat. Its first result is told in the caller's chat without a turn there (DECISIONS.md#d-322).
  */
 async function ownersSession(
+  store: Store,
   a: StartArgs & { write?: Write | undefined },
-  project: { id: string; autonomy?: string | undefined },
+  project: { id: string; autonomy?: string | undefined } | undefined,
   ctx: ToolContext,
 ): Promise<string> {
-  const ceiling = writeOfMode(project.autonomy ?? DEFAULT_AUTONOMY);
-  const write = a.write ? strictestWrite(a.write, ceiling) : ceiling;
+  const ceiling = project ? writeOfMode(project.autonomy ?? DEFAULT_AUTONOMY) : undefined;
+  const write = ceiling && a.write ? strictestWrite(a.write, ceiling) : ceiling;
+  const found = !a.engine && a.agent ? store.agents.resolve(a.agent, project?.id) : undefined;
+  if (found && "error" in found) return `refused: ${found.error}`;
+  const agentId = found?.agent.id ?? ctx.agent.id;
   let thread: Thread;
   try {
     thread = await ctx.call("threads.create", {
-      kind: "code",
-      agent_id: ctx.agent.id,
-      project_id: project.id,
-      engine: a.engine,
+      kind: project ? "code" : "loose",
+      agent_id: agentId,
+      ...(project ? { project_id: project.id, write } : {}),
+      ...(a.engine ? { engine: a.engine } : {}),
       title: titleOf(a.task),
-      write,
       for_owner: true,
-      ...(a.cwd !== undefined ? { cwd: a.cwd } : {}),
+      ...(project && a.cwd !== undefined ? { cwd: a.cwd } : {}),
       ...(a.model ? { model: a.model } : {}),
     });
   } catch (err) {
     return `refused: ${err instanceof Error ? err.message : String(err)}`;
   }
-  try {
-    const sent = await ctx.call("threads.send", { thread: thread.id, text: a.task });
+  const card = (state: "working" | "failed") =>
     ctx.upsertPart((p) => p.type === "subthread" && p.thread_id === thread.id, {
       type: "subthread",
       thread_id: thread.id,
-      agent_id: ctx.agent.id,
-      engine: a.engine,
+      agent_id: agentId,
+      ...(a.engine ? { engine: a.engine } : {}),
       title: thread.title,
-      state: sent.run.state === "queued" ? "queued" : "working",
+      state,
     });
-    return JSON.stringify({ thread: thread.id, engine: a.engine, write, owner: true, state: sent.run.state });
+  // Shown before its first turn starts: a quick one settles this card itself when it ends.
+  card("working");
+  try {
+    const sent = await ctx.call("threads.send", { thread: thread.id, text: a.task });
+    return JSON.stringify({
+      thread: thread.id,
+      ...(a.engine ? { engine: a.engine } : { agent: agentId }),
+      ...(write ? { write } : {}),
+      owner: true,
+      state: sent.run.state,
+    });
   } catch (err) {
+    card("failed");
     return `session ${thread.id} was created but not started: ${err instanceof Error ? err.message : String(err)}; do not create a duplicate`;
   }
 }
@@ -70,9 +90,10 @@ export function externalSessionTools(store: Store): Tool[] {
     defineTool({
       name: "start_session",
       description:
-        "Start a visible external-engine chat; owner:true when the owner wants one to talk in. Omit model for engine default, or use engine/model#effort. Answer arrives later; don't poll.",
+        "Start a visible chat: an external engine's, or owner:true for the owner's own to talk in (no engine: an APX agent). Model: engine/model#effort. Don't poll.",
       args: z.object({
-        engine: z.string().min(1).max(80),
+        engine: z.string().min(1).max(80).optional(),
+        agent: z.string().max(80).optional().describe("without engine: who works in it; default you"),
         project: z.string().min(1).max(500).optional().describe("id or name; default current"),
         cwd: z.string().max(1024).optional(),
         model: ModelRef.optional(),
@@ -86,9 +107,13 @@ export function externalSessionTools(store: Store): Tool[] {
       confirm: "untrusted",
       deadlineMs: 15_000,
       when: () => store.projects.list().length > 0,
-      title: (a) => `Started a ${a.engine} session`,
+      title: (a) => (a.engine ? `Started a ${a.engine} session` : "Started a session"),
       async run(a, ctx) {
+        if (!a.engine && !a.owner)
+          return "refused: without an engine a session is the owner's (owner:true); to ask another agent for help use delegate";
         if (offerFirst(store, ctx.agent.id, ctx.run.id)) return OFFER_INSTEAD;
+        // The owner's session without an engine needs no project: from a chat with none it is a loose chat of theirs.
+        if (!a.engine && !a.project && !ctx.thread.project_id) return ownersSession(store, a, undefined, ctx);
         const matches = store.projects
           .list()
           .filter((p) =>
@@ -107,8 +132,11 @@ export function externalSessionTools(store: Store): Tool[] {
           (ctx.thread.reach === "fenced" && project.id !== ctx.thread.project_id)
         )
           return "refused: this agent cannot start a session in another project";
-        if (a.model && engineOf(a.model) !== a.engine) return `refused: model must belong to ${a.engine}`;
-        if (a.owner) return ownersSession(a, project, ctx);
+        if (a.model && engineOf(a.model) !== a.engine)
+          return a.engine ? `refused: model must belong to ${a.engine}` : "refused: a model goes with an engine";
+        if (a.owner) return ownersSession(store, a, project, ctx);
+        const engine = a.engine;
+        if (!engine) return "refused: no engine";
         let write = a.write ?? ctx.thread.write ?? "ask";
         if (
           (ctx.thread.write === "read-only" && write !== "read-only") ||
@@ -126,7 +154,7 @@ export function externalSessionTools(store: Store): Tool[] {
           kind: "code",
           agent_id: ctx.agent.id,
           project_id: project.id,
-          engine: a.engine,
+          engine,
           // Named after what it was asked, as a delegation is: the engine's name is its face, not its title.
           title: titleOf(a.task),
           write,
@@ -139,14 +167,14 @@ export function externalSessionTools(store: Store): Tool[] {
             type: "subthread",
             thread_id: thread.id,
             agent_id: ctx.agent.id,
-            engine: a.engine,
+            engine,
             title: thread.title,
             state: sent.run.state === "queued" ? "queued" : "working",
           });
           return JSON.stringify({
             thread: thread.id,
             run: sent.run.id,
-            engine: a.engine,
+            engine,
             model: a.model ?? "default",
             write,
             state: sent.run.state,

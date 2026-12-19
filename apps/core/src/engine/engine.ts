@@ -18,6 +18,7 @@ import { frameInput } from "./context.ts";
 import { continuationCanStart } from "./continuations.ts";
 import { createDelegations } from "./delegation.ts";
 import type { AuxJudge } from "./deletion-judge.ts";
+import type { NotifyOwner } from "./discovery-deliver.ts";
 import type { Display } from "./display.ts";
 import { createFanout, deliverResults } from "./fanout.ts";
 import type { Hooks } from "./hooks.ts";
@@ -32,6 +33,7 @@ import type { Permissions } from "./permissions.ts";
 import type { ProfileRoot } from "./profiles.ts";
 import { roomHandoff } from "./room-handoff.ts";
 import { droppedResult } from "./run-outcome.ts";
+import { isOwnersSession, reportSession } from "./session-report.ts";
 import type { SkillPicker } from "./skill-pick.ts";
 import { ownerTaskAssignment } from "./task-assignment.ts";
 import { byOwner, freezeOf, frozenTurn, heldTasks, taskOfChat, thaw } from "./task-freeze.ts";
@@ -251,6 +253,8 @@ export function createEngine(deps: {
   desktopLinked?: () => boolean;
   /** Work on the thread once a run ended (title, compaction); never blocks the next run. */
   afterRun?: (run: RunRecord, signal?: AbortSignal) => void;
+  /** Sends what APX told in a chat outside a turn on to the owner's chat app. */
+  notifyOwner?: NotifyOwner | undefined;
 }) {
   const { store, log } = deps;
   // What a turn that ended outside its own loop (a crash, a run with nothing behind it) tells.
@@ -310,7 +314,10 @@ export function createEngine(deps: {
     live,
     ended,
     windowMs: (threadId) => runLimit(store, threadId, "a2a", deps).ms,
-    deliver: (parent, child, stopped) => fanout.arrive(parent, child, stopped),
+    // An owner's session is told to its opener without a turn there (DECISIONS.md#d-322).
+    deliver: (parent, child, stopped) => {
+      if (!isOwnersSession(store, child.thread_id)) fanout.arrive(parent, child, stopped);
+    },
     steer: steerResult,
     home: deps.home,
     workflowEnded: (run) => workflows.stepEnded(run),
@@ -687,6 +694,11 @@ export function createEngine(deps: {
     for (const w of waiters.get(run.id) ?? []) w(run);
     waiters.delete(run.id);
     delegations.childEnded(run);
+    reportSession(store, run, deps.notifyOwner);
+    // An owner's session the opener's tool started has no live card: one that ended first settles it now.
+    if (TERMINAL.has(run.state))
+      for (const child of store.runs.children(run.id))
+        if (TERMINAL.has(child.state) && isOwnersSession(store, child.thread_id)) delegations.settle(run, child);
     fanout.settle(run);
     relayEnded(store, admit, run);
     // A turn that made progress or cleared the wait lets what the task held run.
@@ -773,6 +785,7 @@ export function createEngine(deps: {
     retireTaskInputs: inputs.retireTask,
     jobs,
     workflows,
+    notifyOwner: deps.notifyOwner,
     /** Stops only the turn in progress for the owner's new message; queued inputs and what it delegated still run. */
     interrupt: (threadId: string) => stopRunning(threadId, new Superseded()),
     /** Resolves when the run ends, or after `timeoutMs` with the run as it is then. */

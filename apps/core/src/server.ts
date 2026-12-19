@@ -744,6 +744,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     profileRoots,
     build: { version: identity.version, code_sha: identity.code_sha },
     hooks,
+    notifyOwner: (body, threadId, messageId) => channels.notifyOwner(body, "notice", threadId, { messageId }),
     ...(opts.inputWaits ? { inputWaits: opts.inputWaits } : {}),
     ...(opts.inputTimers ? { inputTimers: opts.inputTimers } : {}),
     ...(opts.engineIdleMs ? { engineIdleMs: opts.engineIdleMs } : {}),
@@ -767,6 +768,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
         run,
         (task, sources, by) => taskAssets(store, config.home).write((_, share) => share(task, sources, by)),
         signal,
+        engine.notifyOwner,
       );
       continuePlan(store, engine.admit, run);
       groups.afterRun(run);

@@ -862,6 +862,11 @@ export function createDelegations(deps: {
 
     release,
 
+    /** Settles a card again from its run that already ended: the caller's answer was still being written then. */
+    settle(parent: RunRecord, child: RunRecord): void {
+      settleCard(parent, child, answerOf(child), outcomeFor(child));
+    },
+
     /** Shows on a delegated run's card that its answer waits for the others asked with it, or (none) no longer. */
     mark(parent: RunRecord, child: RunRecord, held?: { got: number; of: number }): void {
       updateCard(parent, child, ({ held: _was, ...p }) => (held ? { ...p, held } : p));

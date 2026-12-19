@@ -30,8 +30,10 @@ export type EpochMemory = {
 
 /** What the context builder, the upkeep and the channels keep per thread. */
 export type ThreadContext = {
-  /** An outside-engine session an agent opened for the owner from this chat: its first words come from that agent. */
+  /** A session an agent opened for the owner from this chat: its first words come from that agent. */
   opened_for_owner?: string;
+  /** That session's first result was told in the chat that opened it (DECISIONS.md#d-322). */
+  result_told?: boolean;
   /** A read-only record of a sealed channel consultation; never an agent turn. */
   audience_consult_record?: boolean;
   /** Mail capture alone leaves an unknown sender under the account's stranger policy. */

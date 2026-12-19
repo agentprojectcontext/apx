@@ -78,7 +78,7 @@ function createThread(
   if (engine && kind !== "code") throw badRequest("an engine session is a code thread: it works in a folder");
   if (model && (!engine || engineOf(model) !== engine))
     throw badRequest("a session's model must belong to its external engine");
-  const caller = engine && ctx.agent ? store.threads.get(ctx.agent.thread_id) : undefined;
+  const caller = (engine || for_owner) && ctx.agent ? store.threads.get(ctx.agent.thread_id) : undefined;
   if (caller) checkSessionBudget(store, caller.id, agent);
   // A session the owner asked for is theirs: no parent, the project's folder and write (DECISIONS.md#d-311).
   const owners = Boolean(for_owner && caller && ctx.agent);
@@ -510,7 +510,7 @@ export function threadHandlers(
       const opener =
         target.parent_id ??
         (store.runs.list(thread, 1).length ? undefined : store.threads.context(thread).opened_for_owner);
-      if (ctx.agent && target.engine && opener && opener === ctx.agent.thread_id) {
+      if (ctx.agent && opener && opener === ctx.agent.thread_id && (target.engine || !target.parent_id)) {
         const parent = store.runs.get(ctx.agent.run_id);
         const from = store.agents.get(ctx.agent.id);
         if (!parent || !from || parent.agent_id !== from.id || parent.thread_id !== opener)
@@ -519,7 +519,15 @@ export function threadHandlers(
         return post(thread, text, { kind: "agent", id: from.id }, false, {
           agent_id: agent.id,
           trigger: "a2a",
-          origin: { kind: "agent", id: from.id, name: from.name, thread_id: parent.thread_id, run_id: parent.id },
+          origin: {
+            kind: "agent",
+            id: from.id,
+            name: from.name,
+            thread_id: parent.thread_id,
+            run_id: parent.id,
+            ...(target.parent_id ? {} : { owner_session: true as const }),
+          },
+          // Kept so the opener's card shows how the first turn went (DECISIONS.md#d-322).
           parent_run_id: parent.id,
           depth: parent.depth + 1,
           queued: Boolean(target.parent_id) && store.runs.activeDelegations(opener) >= MAX_ACTIVE_DELEGATIONS,
