@@ -46,6 +46,6 @@ export const esCards: Record<keyof typeof enCards, string> = {
   "workOffer.settings.task": "Tareas",
   "workOffer.settings.taskHint": "El trabajo de un proyecto, en su tablero.",
   "workOffer.pref.ask": "Preguntar",
-  "workOffer.pref.start": "Iniciar siempre",
-  "workOffer.pref.here": "Hacerlo en el chat",
+  "workOffer.pref.start": "Iniciar",
+  "workOffer.pref.here": "En el chat",
 };

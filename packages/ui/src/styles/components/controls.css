@@ -703,9 +703,6 @@
 .apx-segmented {
   display: inline-flex;
   gap: 2px;
-  /* Long labels on a phone scroll inside the pill instead of running past the screen. */
-  max-width: 100%;
-  overflow-x: auto;
   padding: 3px;
   border-radius: var(--apx-control-radius);
   background: var(--apx-fill);

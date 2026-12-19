@@ -109,7 +109,7 @@ for (const width of [1280, 390]) {
       const settings = page.getByRole("dialog", { name: "Configuración", exact: true });
       await settings.getByRole("button", { name: "Agentes", exact: true }).click();
       const sessions = settings.getByRole("radiogroup", { name: "Sesiones" });
-      await expect(sessions.getByRole("radio", { name: "Hacerlo en el chat" })).toBeChecked();
+      await expect(sessions.getByRole("radio", { name: "En el chat" })).toBeChecked();
       await expect(
         settings.getByRole("radiogroup", { name: "Tareas" }).getByRole("radio", { name: "Preguntar" }),
       ).toBeChecked();

@@ -46,6 +46,6 @@ export const enCards = {
   "workOffer.settings.task": "Tasks",
   "workOffer.settings.taskHint": "A project's work, on its board.",
   "workOffer.pref.ask": "Ask",
-  "workOffer.pref.start": "Always start",
-  "workOffer.pref.here": "Do it in the chat",
+  "workOffer.pref.start": "Start",
+  "workOffer.pref.here": "Here",
 };
