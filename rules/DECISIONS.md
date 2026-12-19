@@ -6226,7 +6226,7 @@ Docs impact: updated office/tasks in English and Spanish and rules/PROMPT_SIZE.m
 
 <a id="d-271"></a>
 ## D-271 — 2026-11-25 — An agent wears a hat: its role guides, never walls; between the owner's agents, rules and records replace walls
-*Amended by [D-322](#d-322) (first in D-312, 2026-12-13): a task a helper opens is a proposal unless the owner's order reached that turn.*
+*Amended by [D-322](#d-322) (first in D-312, 2026-12-13): a task a helper opens is a proposal unless the owner's order reached that turn. And 2026-12-19: APX has one agent and a role becomes a hat it puts on, so "Rejected: one super-agent with roles" below no longer holds.*
 
 The owner was close to collapsing the team into one super-agent with roles, because the specialists kept stopping at
 walls the super-agent never hit: "an agent can only read its own thread's jobs" while a teammate's gates were running,
@@ -7748,11 +7748,12 @@ Docs impact: updated `concepts/autonomy.mdx`, `office/routines.mdx` and `office/
 `apps/docs/src/content/docs/` in English and Spanish, and `rules/PROMPT_SIZE.md`.
 
 <a id="d-322"></a>
-## D-322 — 2026-12-18 — Agents do the work themselves; from Home, work apart is a project's task or the owner's session, asked on a card
+## D-322 — 2026-12-18 — One agent does the work, in projects; roles become hats; from Home, work apart is asked on a card
 
 *Merges [D-237](#d-237), [D-238](#d-238), [D-309](#d-309), [D-320](#d-320) and the first half of [D-312](#d-312): this
 entry is the whole rule on who does the work, and their text as decided is in [HISTORY](HISTORY.md#merged-decisions).
-Amends [D-076](#d-076), [D-208](#d-208), [D-266](#d-266), [D-282](#d-282), [D-311](#d-311) and [D-315](#d-315).*
+Amends [D-076](#d-076), [D-208](#d-208), [D-266](#d-266), [D-271](#d-271), [D-282](#d-282), [D-311](#d-311) and
+[D-315](#d-315). Rewritten 2026-12-19 with the one-agent model; what is built and what is not is under Status.*
 
 Five decisions in a month tried to stop the super-agent from handing work on: prompt lines (D-237, D-238, D-309),
 then code (D-312, D-320). Each patched the one before: D-309 removed D-237's size of work, D-320 reversed what D-312
@@ -7763,6 +7764,53 @@ characters, 23 of them from turns hearing a result; and the check was skipped wh
 open with that agent, which it has with 47. The owner asked their super-agent for "a new session of yours" and got
 three refusals and a task chat: no session of the owner's existed without an outside engine, and a task could not
 take the work while anything else was running under Home. This entry replaces the five with one rule.
+
+**One agent, projects as the axis**
+
+The month before, on the same store, had about 7,900 turns: 1,859 the owner started, 2,449 asks between agents and
+1,292 turns only to hear a result. Agents opened 80 of the 114 open tasks, one task gathered 122 turns, and a
+delegated turn cost about twice one of the owner's. The install had 136 agents. [D-271](#d-271) kept separate agents
+because the owner wanted their memory, model and face; all three are kept below, without the agents.
+
+- **APX has one agent.** Its system prompt is APX's and kept by APX; an owner does not replace it. The super-agent
+  keeps a personality (name, face, tone), never a prompt of the owner's; what the owner prefers is memory. The order
+  is the super-agent, its projects, then their sessions and tasks. A session may have no project.
+- **A project may give the agent a face**: a name and an avatar shown while it works there. It is presentation only:
+  the same agent and prompt, with the project's context (memory, skills, connections, mode).
+- **What an agent was becomes a hat.** A hat is a way of working: instructions (from the agent's prompt, role and
+  personality), its skills, and a preferred model within the ones the owner pinned. The agent puts one on when the
+  work calls for it or the owner asks ("@name", "put on the X hat"), in the same chat, and takes it off at will. Two
+  sessions may wear different hats at once. A hat never calls another hat and never makes the agent ask less. It
+  never changes the core rules: when to finish, whom to ask, what is a wall. It is not loaded until worn, and a
+  project's hats are found like its skills.
+- **Where the rest of an agent goes:**
+  - its notes in a project → the project's memory, marked with the hat they came from. A global agent's notes stay
+    apart until the owner reviews them, never poured into the owner's global memory;
+  - its mode, `tools:` and rules → its hat, where they can only make the agent ask more (a read-only agent gives a
+    read-only hat);
+  - its routines → the project's, run with the hat on;
+  - tasks assigned to it → the project, with the hat shown as who worked;
+  - a mention of it → the agent puts that hat on in that chat;
+  - its chats → kept and readable, under the project;
+  - hand-offs between agents → gone; sessions of the same agent replace them.
+
+  The move is reversible: agents are archived, not deleted, and each move is journaled like an agent's move between
+  projects (`domain/agent-migration-*`). One project goes first, behind an option.
+- **Memory says what kind of thing it knows.** Declarative (`project`, `reference`, `user`) is what is true.
+  Procedural (`procedure`) is steps that worked, which a hat or a skill can carry. A preference is `feedback`. New
+  is state: what is true right now (a version waiting for a test). State expires and never becomes a permanent note.
+- **Sessions do the work; tasks track it.** A task is what the owner does not want to lose sight of: status, dates,
+  review, and one or more sessions linked to it (`thread.task_id`), never copied. Running work needs no task.
+- **The same agent in parallel: a main session and its sessions.** A large piece of work ("prepare the next
+  version") runs in a main session that splits it ("fix Instagram", "review onboarding", "speed it up") into sessions
+  of the same agent, never of another. Each is a real session of the project: listed under the main one with its
+  state, its own chat the owner can open and write in, its own context, goal, folder or worktree, tools and budget.
+  The main one gets each result with its evidence, not the child's whole context, and does the integration and the
+  check itself. A child needs a step and token budget given when it is opened, reports in a fixed form (what it did,
+  what it checked, what failed), and opens no sessions of its own unless it has a reason and budget left. Splitting
+  protects the main context; it does not by itself spend fewer tokens, so the total is shown.
+- **Skills by project.** First, a log of which skills were used in each project and how the work ended. Ranking by
+  meaning, project and success comes only once that log has data.
 
 **Who does the work, in every chat**
 
@@ -7830,11 +7878,12 @@ take the work while anything else was running under Home. This entry replaces th
 
 - **Home is the owner's daily chat.** Agenda, office and quick things are done there. A project's work or a large
   job leaves it, and Home neither goes on with it nor waits for it. One line says so, in Home's prompt only.
-- **Two ways out, two decisions.** A project's work is a task in that project, worked in the task's own chat by the
-  agent named on it. Work with no project is a session of the owner's: `start_session` with `owner: true`, now
-  without an engine too (one of the owner's agents, the caller by default), with no parent, the project's folder
-  and write when it has one, and the owner writing in it. The owner's words choose otherwise: "a session apart" is
-  a session even for a project, "make a task" a task.
+- **Two ways out, two decisions.** Work goes to a session of the owner's: `start_session` with `owner: true`, with or
+  without an engine, with no parent, the owner writing in it and, in a project, the project's folder, write and
+  context. "Do it here" in Home also brings that project's memory and skills into Home's turn. A task is made when the
+  owner asks for one or the work needs tracking (a date, a delivery), and sessions are linked to it. The owner's words
+  choose otherwise. *Built so far: a project's work from Home is a task in that project; the session and the
+  project's context in Home come next.*
 - **Asked, it starts; unasked, APX asks on a card.** "Start this in its own session?" or "Start this as a task in
   <project>?", the work's title, and two answers. **New session** or **New task** starts it with the agent's
   brief and no model turn. **Do it here** sends the owner's word to the chat and so wakes a turn there; the agent
@@ -7882,9 +7931,7 @@ Measured with the per-day counts of the owner's store (turns asked by agents, re
 Home, cards asked, started and done here, sessions of the owner's): pending.
 
 Rejected: one more prompt line alone (the data above); refusing every task from Home unless asked, and leaving a
-self-assigned one to the model as D-238 did (a project's work has steps, review and a board: the owner wants it as
-a task, and sees it first when they did not ask); a session with the project's agent instead of a task (the same
-reason); `ask_owner` for the offer (it retires when the chat moves on, [D-282](#d-282), and its answer only wakes a
+self-assigned one to the model as D-238 did (the owner sees work apart first when they did not ask); `ask_owner` for the offer (it retires when the chat moves on, [D-282](#d-282), and its answer only wakes a
 turn); the task card standing in for a session (two different decisions); Accept and Drop on the card (the owner
 asked for "do it here" as the other answer); a card the agent waits on (it would hold the chat); a refusal that
 points at another tool (a second call the model did not make under D-320); a turn in Home for the result, the full
@@ -7898,11 +7945,25 @@ acting); a model call to judge whether the owner asked (a second call per hand-o
 and plain); an argument where the agent quotes the owner's ask (it quoted any request as one); following the chain
 through tasks given to agents (a task's agent opening tasks without end); a yes counted for an offer made only in
 prose (a "no" reads the same to a pattern: the yes needs an open card to match); giving a session made from a
-delegated one the project's write (a tap must not widen a permission); moving a delegated session in place.
+delegated one the project's write (a tap must not widen a permission); moving a delegated session in place. For the
+one-agent model: separate agents with their own prompt, as [D-271](#d-271) kept (the numbers above: more talk between
+agents than with the owner); a "brain" that keeps the agent's id with its memory and permissions (agents under
+another name: what an agent knew belongs to its project); calling them brains or playbooks (the owner's word, and
+D-271's, is hat); pouring every agent's notes into the owner's global memory (a project's notes would show in Home
+and in other projects); a main session that hands work to other agents; children hidden as helpers (the owner wants
+to see and open each one); a hat that rewrites the core rules; a store of hats before one project has used them.
 
 Risks kept in mind: the word list misses some ways of asking and other languages, which now costs one tap; a
 common word that is also an agent's name lets a hand-off through; outside Home the super-agent's task chats still
-hand work on about twice as often as Home did, under the rule of before.
+hand work on about twice as often as Home did, under the rule of before. Owners attached to their agents (a hat
+keeps the name, face and way of working); hats growing back into agents (a hat has no session, memory or turn of its
+own); sessions opening sessions without end (budget given at opening, shown in total).
+
+Status (2026-12-19): built: who does the work, whose order it is, work apart outside Home, the cards and "Don't ask
+again", notices back to Home, and making a delegated session the owner's. Not built, in this order: a project's work
+from Home as a session with the project's context; a read-only measure of what memory each view would recall, on a
+copy of a store; hats and the move of one project's agents, behind an option; memory state; a main session with its
+sessions; the skill log, then ranking.
 
 Docs impact: updated `office/chat.mdx`, `office/code.mdx`, `office/tasks.mdx`, `office/secretary.mdx` and
 `concepts/agents.mdx` under `apps/docs/src/content/docs/` in English and Spanish, `rules/HUMAN_MODEL.md` and
