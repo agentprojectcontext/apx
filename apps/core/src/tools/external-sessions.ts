@@ -6,7 +6,7 @@ import { engineOf } from "../domain/refs.ts";
 import { OFFER_INSTEAD, offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
 import { strictestWrite, writeOfMode } from "../domain/threads.ts";
-import { sessionOf } from "../engine/delegation.ts";
+import { movedSession, sessionOf } from "../engine/delegation.ts";
 import { readableSession } from "./agents.ts";
 import { cardStarted, type Draft, type HomeDecision, homeDecision, offerCard, onlyCard } from "./home-work.ts";
 import { modeOf, withProjectAutonomy } from "./policy.ts";
@@ -263,6 +263,8 @@ export function externalSessionTools(store: Store): Tool[] {
       async run(a, ctx) {
         const sub = sessionOf(store, ctx.thread.id, a.session) ?? readableSession(store, ctx, a.session);
         if (!sub) return `refused: no session "${a.session}" opened from this chat (see list_sessions)`;
+        const gone = movedSession(store, sub);
+        if (gone) return gone;
         if (sub.kind !== "code" || !sub.engine) return `refused: "${a.session}" is not an external-engine chat`;
         const sent = await ctx.call("threads.send", { thread: sub.id, text: a.task });
         ctx.upsertPart((p) => p.type === "subthread" && p.thread_id === sub.id, {

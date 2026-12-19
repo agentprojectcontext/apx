@@ -120,6 +120,7 @@ import { keepContext } from "./received.ts";
 import { closeTurnLog, RESUME_NOTE } from "./recovery.ts";
 import { askedPick, type SkillPicker } from "./skill-pick.ts";
 import { markContinuedPart } from "./task-continue.ts";
+import { promotedBrief } from "./task-handoff.ts";
 import { channelKindOf, reactionsOff, turnTools } from "./turn-tools.ts";
 import { workStateBlock } from "./work-state.ts";
 
@@ -548,7 +549,7 @@ async function showImage(
 }
 
 /** Kept in an engine thread's log once its session has read outside content, so later turns start untrusted. */
-const OUTSIDE_IN_SESSION = untrusted(
+export const OUTSIDE_IN_SESSION = untrusted(
   "session_note",
   {},
   "This engine session read content from outside APX in an earlier turn; it is still in its context.",
@@ -721,7 +722,11 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
             skills: picked?.block || undefined,
             task: taskBlock(store, thread),
             plan: chatPlanBlock(store, thread),
-            work: sealed ? undefined : workStateBlock(store, thread, entries, from, ctxState.compaction),
+            work: sealed
+              ? undefined
+              : [promotedBrief(store, thread), workStateBlock(store, thread, entries, from, ctxState.compaction)]
+                  .filter(Boolean)
+                  .join("\n") || undefined,
             flowEditor: ownerTurn ? flowEditorBlock(store, thread.id) : undefined,
             extension: extra ? untrusted("extension_context", { from: extra.from }, extra.text) : undefined,
             waiting: !sealed && ownerTurn && o.kind !== "routine" ? waitingBlock(store, agent.id) : undefined,

@@ -146,8 +146,8 @@ export const briefOrigin = (
 
 /**
  * A session of the owner's, opened from the chat `opener`: no parent, the project's folder (never the opener's) and the
- * write given, the owner writing in it (DECISIONS.md#d-311). Both an agent's start_session and the owner's answer on a
- * card open it here.
+ * write given, the owner writing in it (DECISIONS.md#d-311). An agent's start_session, the owner's answer on a card and
+ * sessions.promote open it here; `folder` is one already checked when the delegated session it comes from opened.
  */
 export function ownersThread(
   store: Store,
@@ -160,10 +160,11 @@ export function ownersThread(
     write?: CreateParams["write"];
     engine?: string | undefined;
     model?: string | undefined;
-    opener: string;
+    opener?: string | undefined;
+    folder?: string | undefined;
   },
 ): Thread {
-  const folder = p.kind === "code" ? codeFolder(store, p.project_id, p.cwd) : undefined;
+  const folder = p.kind === "code" ? (p.folder ?? codeFolder(store, p.project_id, p.cwd)) : undefined;
   return store.tx(() => {
     const t = store.threads.create({
       kind: p.kind,
@@ -177,7 +178,7 @@ export function ownersThread(
       ...(folder ? { cwd: folder, write: p.write ?? "ask" } : {}),
       ...(p.engine ? { engine: p.engine } : {}),
     });
-    store.threads.mergeContext(t.id, { opened_for_owner: p.opener });
+    if (p.opener) store.threads.mergeContext(t.id, { opened_for_owner: p.opener });
     if (p.engine) store.threads.mergeContext(t.id, { model_choice: { model: p.model ?? p.engine, router: false } });
     return store.threads.get(t.id) ?? t;
   });
@@ -524,6 +525,12 @@ export function threadHandlers(
       ownClientThread(thread, ctx);
       if (store.threads.context(thread).audience_consult_record)
         throw conflict("This consultation is a read-only record");
+      const movedTo = store.threads.context(thread).moved_to;
+      if (movedTo)
+        throw conflict(`This session moved to the owner's session ${movedTo}: it goes on there.`, {
+          reason: "moved",
+          thread: movedTo,
+        });
       const { agent, thread: target } = threadAgent(thread);
       if (continue_run) {
         if (ctx.actor !== "human" || ctx.client || ctx.channel)

@@ -60,6 +60,7 @@ import { ROOM_AGENT_NEWS } from "./room-agent.ts";
 import { ROOM_HANDOFF_NEWS } from "./room-handoff.ts";
 import { ROUTINE_PERMISSIONS_NEWS } from "./routine-permissions.ts";
 import { SERVER_BROWSER_CONTROL_NEWS } from "./server-browser-control.ts";
+import { SESSION_PROMOTE_NEWS } from "./session-promote.ts";
 import { SIDE_QUESTION_NEWS } from "./side-question.ts";
 import { SIGN_IN_CARDS_NEWS } from "./sign-in-cards.ts";
 import { SIMPLE_PANEL_NEWS } from "./simple-panel.ts";
@@ -259,6 +260,7 @@ export const NEWS: readonly NewsEntry[] = [
   TASK_SESSIONS_NEWS,
   TASK_PROPOSALS_NEWS,
   WORK_OFFERS_NEWS,
+  SESSION_PROMOTE_NEWS,
   COMPUTER_POINTER_NEWS,
   TASK_REGROUP_NEWS,
   QUEUED_MESSAGES_NEWS,

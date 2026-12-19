@@ -34,6 +34,10 @@ export type ThreadContext = {
   opened_for_owner?: string;
   /** That session's first result was told in the chat that opened it (DECISIONS.md#d-322). */
   result_told?: boolean;
+  /** A delegated session the owner made theirs: the session it goes on in (sessions.promote). */
+  moved_to?: string;
+  /** A session of the owner's made from that delegated one (DECISIONS.md#d-322). */
+  promoted_from?: string;
   /** A read-only record of a sealed channel consultation; never an agent turn. */
   audience_consult_record?: boolean;
   /** Mail capture alone leaves an unknown sender under the account's stranger policy. */

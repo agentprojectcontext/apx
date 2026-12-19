@@ -320,6 +320,24 @@ export const appConnectionsMethods = {
     effect: true,
     access: "human",
   }),
+  /**
+   * The owner makes a delegated session (one with `parent_id`) theirs: a new session with no parent, the same agent,
+   * project, folder and engine, and the delegated one's write, never more (DECISIONS.md#d-322). An engine session goes
+   * on in it; otherwise its first turn is told what the delegated one did. The delegated one is archived with
+   * `moved_to`; the new one has `promoted_from`. No model turn runs. Again on the same source: the same new session.
+   * Refusals carry `detail.reason`: `not_delegated`, `record` (bad_request), `busy` (conflict: a turn still runs there).
+   */
+  "sessions.promote": deferMethod({
+    params: () =>
+      z
+        .object({
+          thread: Id,
+        })
+        .strict(),
+    result: () => Thread,
+    effect: true,
+    access: "human",
+  }),
   /** An agent takes an imported chat over: it answers there from now on, and the earlier answers show as its own. */
   "sessions.adopt": deferMethod({
     params: () =>

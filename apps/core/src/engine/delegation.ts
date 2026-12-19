@@ -258,6 +258,14 @@ const slug = (s: string) =>
 export const sessionOf = (store: Store, parentId: string, ref: string): Thread | undefined =>
   store.threads.session(parentId, slug(ref)) ?? store.threads.session(parentId, ref);
 
+/** A session the owner made theirs answers that it moved, and runs nothing more for its caller (DECISIONS.md#d-322). */
+export function movedSession(store: Store, t: Thread): string | undefined {
+  const to = store.threads.context(t.id).moved_to;
+  return to
+    ? `refused: session "${t.session ?? t.id}" moved: the owner made it a session of their own (${to}) and goes on there. Do not ask it again.`
+    : undefined;
+}
+
 /** The caller's message holding a card: its answer spans messages when the owner wrote while it worked. */
 const holding = (store: Store, run: RunRecord, match: (p: Part) => boolean): Message | undefined =>
   store.messages.ofRun(run.thread_id, run.id).find((m) => m.parts.some(match));
@@ -584,6 +592,8 @@ export function createDelegations(deps: {
           ? agentSession(parentThread.id, req.agent.id, from.agent.id)
           : undefined;
     let existing = req.session ? (sessionOf(store, parentThread.id, req.session) ?? own) : own;
+    const gone = existing && movedSession(store, existing);
+    if (gone) return gone;
     const kept = existing ? store.threads.context(existing.id).worker : undefined;
     if (existing && req.worker && !kept)
       return `refused: session "${existing.session ?? existing.id}" is with an agent, not a worker; name a new session.`;
