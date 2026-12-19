@@ -171,6 +171,12 @@ test("the context fill comes from the newest finished native run, measured after
     window: 32_000,
   });
   assert.equal(contextFill([run({ ...done, model: "fake/fake-1", usage: used })]), undefined, "window unknown");
+  const helium = run({ ...done, model: "gemini/gemini-helium", usage: used });
+  const lookup = (model: string) => (model === helium.model ? 1_048_576 : undefined);
+  assert.equal(contextFill([helium]), undefined);
+  assert.deepEqual(contextFill([helium], undefined, lookup), { used: 170_000, window: 1_048_576 });
+  const reported = { ...helium, usage: { ...used, window: 32_000 } };
+  assert.equal(contextFill([reported], undefined, lookup)?.window, 32_000);
   assert.equal(contextFill([run({ ...done, model: "claude/opus", harness: "claude", usage: used })]), undefined);
   assert.equal(contextFill([run({ ...done, model: "x/claude", usage: { input: 1, output: 1 } })]), undefined);
   // A turn still going says nothing yet: the newest finished one counts.

@@ -1,4 +1,5 @@
 import type { Agent, CatalogEngine, Run, Thread } from "@apx/protocol";
+import { draftKeys } from "@apx/protocol/client";
 import { isInMessageQueue } from "@apx/protocol/message-queue";
 import { Composer, EngineIcon, IconButton, Icons, SegmentedControl, Tooltip } from "@apx/ui";
 import { type KeyboardEvent, Suspense, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -134,6 +135,8 @@ export function ChatComposer({
   // A new chat is made once: what is sent while it is being made waits.
   const making = useRef(false);
   const created = useRef<Thread | undefined>(undefined);
+  // Resending a draft a failed send gave back reuses its key, so a message the core did save is not saved twice.
+  const [sendKeys] = useState(draftKeys);
   const submit = (value: string, { queue }: { queue: boolean }) => {
     if (micBusy || making.current) return;
     // A command picked from the menu waits in the field: sent, it runs instead of going as words.
@@ -165,22 +168,25 @@ export function ChatComposer({
       return;
     }
     setText("");
+    const draft = [thread.id, words, ...attachments.map((a) => a.id)].join("\u0000");
+    const key = sendKeys.take(draft);
     // A send that fails gives the words and the files back, so nothing the owner wrote is lost.
     const giveBack = () => {
       if (!att.active()) return;
+      sendKeys.giveBack(draft, key);
       setText((cur) => (cur ? `${value}\n\n${cur}` : value));
       att.restore(attachments);
       restoreRefs(thread.id, added);
     };
     const deliver = (said: string) => {
-      if (!fresh) return void send(thread.id, said, { attachments, queue }).catch(giveBack);
+      if (!fresh) return void send(thread.id, said, { attachments, queue, key }).catch(giveBack);
       making.current = true;
       void (async () => {
         try {
           // Keep the created chat on failure: retry sends the restored files without making another chat.
           const chat = created.current ?? (await makeChat(thread.id));
           created.current = chat;
-          await send(chat.id, said, { attachments, queue });
+          await send(chat.id, said, { attachments, queue, key });
           onMade(chat.id);
         } catch {
           giveBack();

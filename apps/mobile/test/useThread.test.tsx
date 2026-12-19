@@ -442,7 +442,9 @@ test("a failed send removes only its own optimistic message and leaves streamed 
     await expect(sending).rejects.toThrow("Send failed");
   });
   expect(hook.result.current.messages).toEqual([message("msg_answer", 1, "Already working")]);
-  expect(hook.result.current.error).toBe("Send failed");
+  // No answer from the core: it may have saved the message, so the owner is told that instead of a raw error.
+  expect(hook.result.current.error).toBe(t("sendLost"));
+  expect(net.calls.filter((c) => c.method === "threads.send")).toHaveLength(3);
   await hook.unmount();
 });
 

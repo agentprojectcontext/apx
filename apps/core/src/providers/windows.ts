@@ -1,4 +1,22 @@
-// How many tokens a model reads at most, by name, for the composer's "38k / 200k". Unknown models get no figure.
+import type { ProviderConfig } from "../config.ts";
+
+type Endpoint = Pick<ProviderConfig, "base_url" | "transport">;
+export type WindowLookup = (model: string) => number | undefined;
+
+function officialGemini(provider: Endpoint | undefined): boolean {
+  if (provider?.transport !== "openai-chat") return false;
+  const url = URL.parse(provider.base_url);
+  return (
+    url?.origin === "https://generativelanguage.googleapis.com" &&
+    /^\/v1beta\/openai\/?$/.test(url.pathname) &&
+    !url.username &&
+    !url.password &&
+    !url.search &&
+    !url.hash
+  );
+}
+
+// How many tokens a model reads at most, for the composer's "38k / 200k". Unknown models get no figure.
 const WINDOWS: ReadonlyArray<[RegExp, number]> = [
   [/claude-(opus|sonnet|haiku|fable|mythos)-5/, 1_000_000],
   [/^claude-(?:opus-4-[678]|sonnet-4-6)(?:[-#]|$)/, 1_000_000],
@@ -16,10 +34,11 @@ const WINDOWS: ReadonlyArray<[RegExp, number]> = [
 ];
 
 /** The context window of a model ref ("provider/model"), when its family is known. */
-export function contextWindow(model: string): number | undefined {
+export function contextWindow(model: string, endpoint?: () => Endpoint | undefined): number | undefined {
   // Cerebras tiers differ; an unknown account gets the Free Trial floor (see MODEL_CATALOGS.md).
   if (/^cerebras\/(?:qwen-3\.8-27b|inkling-2-small)(?:#|$)/i.test(model)) return 65_536;
   if (/^groq\/allam-2-7b(?:#|$)/i.test(model)) return 4_096;
+  if (/^gemini\/gemini-helium(?:#|$)/i.test(model) && officialGemini(endpoint?.())) return 1_048_576;
   if (/^openai\/gpt-5\.6-(?:luna|terra)(?:#|$)/i.test(model)) return 1_050_000;
   if (/^(?:openai\/gpt-6\.3-astra|openrouter\/openai\/gpt-6\.3-astra(?::batch)?)(?:#|$)/i.test(model)) return 1_050_000;
   const name = (model.split("/").at(-1) ?? model).toLowerCase();

@@ -27,7 +27,7 @@ import { continueSession, sessionState } from "./hooks/continueSession";
 import { useThread } from "./hooks/useThread";
 import type { Thread, Workspace } from "./hooks/useWorkspace";
 import { t } from "./i18n";
-import { type Message, type RoutineRun, supersededRestarts } from "./protocol";
+import { draftKeys, type Message, type RoutineRun, supersededRestarts } from "./protocol";
 import { BrowserConsents } from "./ui/BrowserConsents";
 import { ChatComposer } from "./ui/ChatComposer";
 import { ChatMenu } from "./ui/ChatMenu";
@@ -159,6 +159,7 @@ export function ChatScreen({
   const [freshChoice, setFreshChoice] = useState<ModelChoice>();
   const choice = fresh ? freshChoice : (thread as { model_choice?: ModelChoice }).model_choice;
   const [making, setMaking] = useState(false);
+  const [sendKeys] = useState(draftKeys);
   const effective = choice ?? agent?.model_choice;
   const send = () => {
     if (making) return;
@@ -167,7 +168,14 @@ export function ChatScreen({
     const words = text.trim() || (attachments.length ? t("attachedOnly") : "");
     if (!words) return;
     setText("");
-    if (!fresh) return void live.send(words, attachments).catch(() => setText(words));
+    const draft = [base.id, words, ...attachments].join("\u0000");
+    const key = sendKeys.take(draft);
+    if (!fresh)
+      return void live.send(words, attachments, key).catch(() => {
+        // Sent again as it is, the draft keeps its key: a message the core did save is not saved twice.
+        sendKeys.giveBack(draft, key);
+        setText(words);
+      });
     setMaking(true);
     make(base).then(
       async (made) => {
@@ -177,7 +185,11 @@ export function ChatScreen({
             .catch(() => undefined);
         // The chat is made: words a send then refuses wait in its own draft.
         await live.client
-          .call("threads.send", { thread: made.id, text: words, ...(attachments.length ? { attachments } : {}) })
+          .callOnce(
+            "threads.send",
+            { thread: made.id, text: words, ...(attachments.length ? { attachments } : {}) },
+            key,
+          )
           .catch(() => keepDraft(made.id, words));
         onMade(made);
       },

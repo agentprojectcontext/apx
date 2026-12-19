@@ -42,20 +42,16 @@ test("the owner steps through the slides and Skip closes them for good", async (
   const dialog = page.getByRole("dialog", { name: "Lo nuevo de APX" });
   await expect(dialog).toBeVisible();
   expect(swapped()).toBeGreaterThan(0);
-  await expect(dialog.getByRole("heading", { name: "GPT‑6.3 Astra" })).toBeVisible();
   await expect(dialog.getByText(`1 de ${shownAsRelease.length}`, { exact: true })).toBeVisible();
-  await expect(dialog.locator("video")).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "Ir a modelos de agentes" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Atrás" })).toHaveCount(0);
-
-  await dialog.getByRole("button", { name: "Siguiente" }).click();
+  await expect(dialog.getByRole("heading", { name: "Gemini Helium" })).toHaveCount(0);
   await expect(dialog.getByRole("heading", { name: "Hablá con APX desde tu teléfono" })).toBeVisible();
   await expect(dialog.getByRole("img", { name: "Hablá con APX desde tu teléfono" })).toBeVisible();
   await dialog.getByRole("button", { name: "Siguiente" }).click();
   await expect(dialog.getByRole("heading", { name: "Tus recados, de camino" })).toBeVisible();
   await page.keyboard.press("ArrowRight");
   await expect(dialog.getByRole("heading", { name: "Decí su nombre y pedile" })).toBeVisible();
-  await expect(dialog.getByText(`4 de ${shownAsRelease.length}`, { exact: true })).toBeVisible();
+  await expect(dialog.getByText(`3 de ${shownAsRelease.length}`, { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Atrás" }).click();
   await expect(dialog.getByRole("heading", { name: "Tus recados, de camino" })).toBeVisible();
 
@@ -123,6 +119,48 @@ test("the Astra update is readable in English on desktop and phone", async ({ pa
   await expect(dialog).toBeHidden();
 });
 
+for (const language of ["es", "en"] as const) {
+  test(`Helium is the only new slide on update and works at both widths (${language})`, async ({ page }, info) => {
+    const es = language === "es";
+    await keep(page, { welcomeSeen: ALL_SLIDES.filter((key) => key !== "gemini-helium") });
+    await page.addInitScript((lang) => localStorage.setItem("apx.prefs", JSON.stringify({ language: lang })), language);
+    await page.route("https://apxagent.app/**", (route) => route.abort("aborted"));
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await open(page);
+    const dialog = page.getByRole("dialog", { name: es ? "Lo nuevo de APX" : "What's new in APX" });
+    await expect(dialog.getByRole("heading", { name: "Gemini Helium" })).toBeVisible();
+    await expect(dialog.getByText(es ? "1 de 1" : "1 of 1", { exact: true })).toBeVisible();
+    const capacity = dialog.getByText(es ? "Hasta 1 millón de tokens de contexto" : "Up to 1 million context tokens");
+    const action = dialog.getByRole("button", { name: es ? "Ir a Agentes" : "Go to Agents" });
+    await expect(capacity).toBeVisible();
+    await expect(dialog.locator("video, canvas")).toHaveCount(0);
+    const art = dialog.locator(".welcome-helium__art");
+    await expect(art).toHaveAttribute("aria-hidden", "true");
+    const motion = () => art.evaluate((svg) => svg.getAnimations({ subtree: true }).map((a) => a.playState));
+    await expect.poll(motion).toEqual(["finished", "finished", "finished", "finished"]);
+    await page.screenshot({ path: info.outputPath(`helium-desktop-${language}.png`) });
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(capacity).toBeInViewport({ ratio: 1 });
+    await expect(action).toBeInViewport({ ratio: 1 });
+    expect(await motion()).toEqual([]);
+    await page.screenshot({ path: info.outputPath(`helium-phone-${language}.png`) });
+
+    const modelConfig = async () => (await page.request.post("/rpc/models.config", { data: {} })).json();
+    const before = await modelConfig();
+    expect(before.ok).toBe(true);
+    await action.focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("heading", { name: es ? "Agentes" : "Agents", exact: true })).toBeVisible();
+    expect(await modelConfig()).toEqual(before);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Inbox" })).toBeVisible();
+    await expect(dialog).toBeHidden();
+  });
+}
+
 test("the last slide ends with Vamos", async ({ page }) => {
   await page.route("https://apxagent.app/**", (route) => route.abort("aborted"));
   await open(page);
@@ -177,6 +215,8 @@ test("the three phone clips play on wide and narrow screens", async ({ page }, i
 const keep = (page: import("@playwright/test").Page, corner: object) =>
   page.addInitScript((corner) => {
     try {
+      if (sessionStorage.getItem("welcome-fixture")) return;
+      sessionStorage.setItem("welcome-fixture", "1");
       localStorage.setItem("apx.corner", JSON.stringify({ discord: true, star: true, ...corner }));
     } catch {}
   }, corner);
@@ -203,10 +243,11 @@ test("a device that closed the 2.14.3 welcome sees only what came after it", asy
   await keep(page, { welcome: "whats-new-2.14.3" });
   await open(page);
   const dialog = page.getByRole("dialog", { name: "Lo nuevo de APX" });
-  await expect(dialog.getByRole("heading", { name: "GPT‑6.3 Astra" })).toBeVisible();
-  await expect(
-    dialog.getByText(`1 de ${slidesToShow(version, seenBefore("whats-new-2.14.3")).length}`, { exact: true }),
-  ).toBeVisible();
+  const unseen = slidesToShow(version, seenBefore("whats-new-2.14.3"));
+  const first = unseen[0];
+  if (!first) throw new Error(`No welcome slides for ${version}`);
+  await expect(dialog.getByRole("heading", { name: esWelcome[`welcome.${first.key}.title`] })).toBeVisible();
+  await expect(dialog.getByText(`1 de ${unseen.length}`, { exact: true })).toBeVisible();
 });
 
 // What a device kept after closing an earlier welcome: the v2 one, then the single-film one.

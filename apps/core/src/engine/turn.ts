@@ -47,7 +47,7 @@ import type { Log } from "../log.ts";
 import { candidates, modelSettings } from "../models/choice.ts";
 import type { ChatItem, Usage } from "../providers/types.ts";
 import { ProviderError } from "../providers/types.ts";
-import { contextWindow } from "../providers/windows.ts";
+import { contextWindow, type WindowLookup } from "../providers/windows.ts";
 import { saveLocalAttachment } from "../services/attachment-files.ts";
 import { askedSkill } from "../skills/picker.ts";
 import type { RuntimeHomes } from "../skills/runtimes.ts";
@@ -131,6 +131,7 @@ import { workStateBlock } from "./work-state.ts";
 export const OWNER_ADDS = "[The owner adds, while you work]";
 
 export type TurnDeps = {
+  contextWindow?: WindowLookup | undefined;
   vm?: import("../environments/computer.ts").Computer | undefined;
   store: Store;
   harnesses: Harnesses;
@@ -602,7 +603,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
   // A public room's turn reads the room's latest messages instead of a history of its own.
   const room = turn.audience.kind === "contact" ? turn.audience.room : undefined;
   const entries = visibleHistory(store, thread, agent.id);
-  const budget = chatHistoryBudget(store, thread.id, agent);
+  const budget = chatHistoryBudget(store, thread.id, agent, deps.contextWindow);
   const projected = room ? { items: [] as ChatItem[], from: 0 } : project(entries, budget, ctxState.compaction);
   const { from } = projected;
   const roster = rosterBlock(agent, store.agents.list(), thread, (a) =>

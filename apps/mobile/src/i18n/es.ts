@@ -322,6 +322,7 @@ export const es: Record<Key, string> = {
   effortMax: "Máximo",
   effortUltra: "Ultra",
   couldNotCreateChat: "No se pudo crear el chat",
+  sendLost: "APX tardó en responder. Si tu mensaje no aparece en el chat, volvé a enviarlo.",
   couldNotChangeModel: "No se pudo cambiar el modelo",
   chatOptions: "Más opciones",
   reconnecting: "Reconectando…",

@@ -33,7 +33,7 @@ export {
   UPLOAD_LIMITS,
 } from "./constants.ts";
 
-export { secureRequestKey } from "./request-key.ts";
+export { draftKeys, secureRequestKey } from "./request-key.ts";
 
 export class ApxError extends Error {
   readonly code: ApxErrorShape["code"];
@@ -147,6 +147,9 @@ export type ClientOptions = {
  * Reads safe to send again after the connection reset before an answer: no effect, nothing one-time. Named by
  * convention so the client needs no registry; a test checks that no method with an effect matches.
  */
+/** The call may have reached the core, but its answer never came back: only the same key may ask again. */
+export const answerLost = (error: unknown) => !(error instanceof ApxError);
+
 export const isRepeatableRead = (method: string) => /\.(get|list|pending|status|search)$/.test(method);
 
 export class ApxClient {
@@ -207,6 +210,21 @@ export class ApxClient {
       throw new ApxError(body.error ?? { code: "internal", message: `HTTP ${res.status}` });
     }
     return body.result as Result<M>;
+  }
+
+  /**
+   * An effect call whose answer may be lost on the way (the deadline passed, the connection dropped) is asked again
+   * with the same key: the core joins the call still running or answers from the one that finished, never runs it
+   * twice. A refusal from the core is not repeated.
+   */
+  async callOnce<M extends MethodName>(method: M, params: Params<M>, key: string, tries = 3): Promise<Result<M>> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.call(method, params, key);
+      } catch (error) {
+        if (!answerLost(error) || this.#opts.signal?.aborted || attempt >= tries) throw error;
+      }
+    }
   }
 
   /** Opens a live socket (hello → welcome), then req/res + events over one connection. */

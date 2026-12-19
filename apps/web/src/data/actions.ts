@@ -303,7 +303,7 @@ const inChrome = () =>
 export async function send(
   threadId: string,
   text: string,
-  opts: { attachments?: Attached[]; queue?: boolean } = {},
+  opts: { attachments?: Attached[]; queue?: boolean; key?: string } = {},
 ): Promise<void> {
   const files = opts.attachments ?? [];
   const list = data.get().messages[threadId] ?? [];
@@ -311,6 +311,8 @@ export async function send(
   const busy = state !== undefined && isWorking(state);
   let localId: string | undefined;
   try {
+    // The same key on every try and on a resend of the given-back draft: the core then never saves it twice.
+    const key = opts.key ?? secureRequestKey();
     const local: Message = {
       id: `local_${secureRequestKey()}`,
       thread_id: threadId,
@@ -326,13 +328,17 @@ export async function send(
       threads: busy ? s.threads : patchThread(s.threads, threadId, { state: "submitted" }),
     }));
     localId = local.id;
-    const r = await client.call("threads.send", {
-      thread: threadId,
-      text,
-      mode: opts.queue ? "queue" : "send",
-      ...(files.length ? { attachments: files.map((f) => f.id) } : {}),
-      ...(inChrome() ? { via: "chrome" as const } : {}),
-    });
+    const r = await client.callOnce(
+      "threads.send",
+      {
+        thread: threadId,
+        text,
+        mode: opts.queue ? "queue" : "send",
+        ...(files.length ? { attachments: files.map((f) => f.id) } : {}),
+        ...(inChrome() ? { via: "chrome" as const } : {}),
+      },
+      key,
+    );
     data.set((s) => {
       const without = (s.messages[threadId] ?? []).filter((m) => m.id !== local.id);
       return {
@@ -351,7 +357,7 @@ export async function send(
           ? patchThread(s.threads, threadId, { state: "idle" })
           : s.threads,
     }));
-    notify(t("error.send", { error: errText(e) }));
+    notify(e instanceof ApxError ? t("error.send", { error: errText(e) }) : t("error.sendLost"));
     throw e;
   }
 }

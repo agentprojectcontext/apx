@@ -14,3 +14,22 @@ export function secureRequestKey(source: RandomSource = globalThis.crypto): stri
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
+
+/**
+ * The key a draft is sent with. A send that failed gives its draft back with its key: sending the same draft again
+ * reuses it, so the core answers with the message it may already have saved instead of making a second one.
+ */
+export function draftKeys(make: () => string = secureRequestKey) {
+  let kept: { draft: string; key: string } | undefined;
+  return {
+    /** The key for this draft: the given-back one when it is the same draft, else a new one. */
+    take(draft: string): string {
+      const key = kept?.draft === draft ? kept.key : make();
+      kept = undefined;
+      return key;
+    },
+    giveBack(draft: string, key: string): void {
+      kept = { draft, key };
+    },
+  };
+}

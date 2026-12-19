@@ -15,7 +15,7 @@ import { modelSettings } from "../models/choice.ts";
 import type { Llm } from "../providers/llm.ts";
 import type { ChatItem } from "../providers/types.ts";
 import { readsImages } from "../providers/vision.ts";
-import { contextWindow } from "../providers/windows.ts";
+import { contextWindow, type WindowLookup } from "../providers/windows.ts";
 import { UNTRUSTED_MARK } from "../tools/result.ts";
 import { DEFAULT_HISTORY_CHARS, historyBudget } from "./history.ts";
 import { memoryHistory, shownMemory } from "./memory-projection.ts";
@@ -133,12 +133,16 @@ export type ContextFill = { used: number; window: number };
  * How full the newest finished turn of our own loop left the context; none when it reported no usage, its model's
  * window is unknown, or it was measured before the last summary.
  */
-export function contextFill(runs: readonly RunRecord[], epoch?: Epoch): ContextFill | undefined {
+export function contextFill(
+  runs: readonly RunRecord[],
+  epoch?: Epoch,
+  lookup: WindowLookup = contextWindow,
+): ContextFill | undefined {
   const last = runs.find((r) => r.harness === "native" && r.ended_at);
   const used = last?.usage?.context;
   if (!last || !used) return undefined;
   if (epoch && Date.parse(last.started_at) < Date.parse(epoch.at)) return undefined;
-  const window = last.usage?.window ?? (last.model ? contextWindow(last.model) : undefined);
+  const window = last.usage?.window ?? (last.model ? lookup(last.model) : undefined);
   return window ? { used, window } : undefined;
 }
 
@@ -328,7 +332,8 @@ export function createUpkeep(deps: { store: Store; llm: Llm; log: Log }) {
     const epoch = ctx.compaction;
     // The model that reads this chat decides how much history it holds, and writes its summary.
     const last = runs.find((r) => r.harness === "native" && r.model);
-    const budget = historyBudget(last?.model, last?.usage?.window);
+    const lookup = llm.contextWindow ?? contextWindow;
+    const budget = historyBudget(last?.model, last?.usage?.window, lookup);
     const plan = planCompaction(
       memoryHistory(
         store,
@@ -338,7 +343,7 @@ export function createUpkeep(deps: { store: Store; llm: Llm; log: Log }) {
       ),
       epoch,
       force,
-      contextFill(runs, epoch),
+      contextFill(runs, epoch, lookup),
       budget,
     );
     if (!plan) return { compacted: false, reason: "nothing old enough to summarize" };

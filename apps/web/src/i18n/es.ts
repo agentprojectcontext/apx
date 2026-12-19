@@ -113,6 +113,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   // Errores
   "error.openChat": "No se pudo abrir el chat: {error}",
   "error.send": "No se pudo enviar: {error}",
+  "error.sendLost": "APX no respondió. Si tu mensaje no aparece, envialo de nuevo.",
   "error.stop": "No se pudo detener: {error}",
   "error.createChat": "No se pudo crear el chat: {error}",
   "error.loadWidget": "No se pudo cargar el widget: {error}",

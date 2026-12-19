@@ -552,3 +552,33 @@ test("setting up the public address or remote access waits longer than the core 
   assert.ok((asked[1] ?? 0) > 3 * 5_000, `access.set: ${asked[1]} ms`);
   assert.equal(asked[2], 15_000, "a read keeps the default");
 });
+
+test("an effect is asked again only when its answer was lost, always with the same key", async (t) => {
+  const keys: string[] = [];
+  let reply: () => Response = () => {
+    throw new DOMException("signal timed out", "TimeoutError");
+  };
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    keys.push((init.headers as Record<string, string>)["idempotency-key"] ?? "");
+    return reply();
+  });
+  const client = new ApxClient({ url: "http://core.example.com", requestKey: () => "fresh" });
+  await assert.rejects(client.callOnce("threads.send", { thread: "home", text: "Acme" }, "draft-1"), {
+    name: "TimeoutError",
+  });
+  assert.deepEqual(keys, ["draft-1", "draft-1", "draft-1"], "three tries, one key");
+  keys.length = 0;
+  reply = () => Response.json({ ok: false, error: { code: "not_found", message: "No such chat" } });
+  await assert.rejects(client.callOnce("threads.send", { thread: "gone", text: "Acme" }, "draft-2"), ApxError);
+  assert.deepEqual(keys, ["draft-2"], "a refusal from the core is not repeated");
+  keys.length = 0;
+  const stop = new AbortController();
+  reply = () => {
+    stop.abort();
+    throw new DOMException("aborted", "AbortError");
+  };
+  await assert.rejects(
+    client.withSignal(stop.signal).callOnce("threads.send", { thread: "home", text: "Acme" }, "draft-3"),
+  );
+  assert.deepEqual(keys, ["draft-3"], "a call its caller cancelled is not asked again");
+});
