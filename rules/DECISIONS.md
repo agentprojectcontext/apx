@@ -7856,11 +7856,12 @@ take the work while anything else was running under Home. This entry replaces th
 - **Home's turn carries no `[agents]` block.** `list_agents` finds them.
 - **Delegated sessions and the owner's are told apart**, in the panel and on the phone, and the owner can make a
   delegated one theirs: a new session seeded with what it did, with the delegated one's write and never more
-  ([D-126](#d-126)), the delegated one closed with a link to it. It is a new session, not the same one moved: its
-  turns, budget and the way its result went belong to its caller. (Added 2026-12-19: `sessions.promote`, owner only;
-  an engine's conversation goes on in the new session, APX's own loop gets the seed on its first turn as content
-  from the team, or untrusted when the delegated one read outside content; `delegate` and `continue_session` on the
-  old one answer that it moved.)
+  ([D-126](#d-126)), the delegated one closed with a link to it. It is a new session, not the same one moved: its turns,
+  budget and the way its result went belong to its caller. (Added 2026-12-19: `sessions.promote`, owner only, for a
+  session working for the owner; a tap never makes it ask less: it keeps its chain's mode when stricter than the agent's
+  own, and a write that asks keeps asking; an engine's conversation goes on in the new session, APX's own loop gets the
+  seed on its first turn as content from the team, or untrusted when the delegated one read outside content; `delegate`
+  and `continue_session` on the old one answer that it moved.)
 
 **What comes back to Home**
 

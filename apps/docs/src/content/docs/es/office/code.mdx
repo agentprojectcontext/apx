@@ -166,15 +166,16 @@ Las sesiones que un agente abre para su propio trabajo siguen siendo de sólo le
 qué chats podés escribir, y rechaza un mensaje a uno que no es tuyo desde cualquier app, con una línea que dice dónde
 escribir.
 
-Para seguir vos con una de esas, abrila y elegí **Pasar a sesión**. APX abre una sesión nueva tuya donde quedó, con
-el mismo agente o motor, proyecto y carpeta, y el mismo permiso para cambiar archivos que tenía, nunca más: si querés,
-lo subís vos en la sesión nueva. Con Claude Code, Codex u otro motor, sigue ahí la misma conversación del motor. Con
-uno de tus agentes, el agente empieza la sesión nueva sabiendo qué le pidieron, qué archivos cambió, qué comandos
-corrió y su última respuesta, y puede leer la sesión vieja para el resto. No corre nada hasta que escribís. La sesión
-delegada se cierra con un enlace a la tuya: su resultado ya no vuelve al agente que la pidió, y si ese agente le pide
-algo de nuevo se entera de que se movió. Una sesión que todavía está trabajando no se puede pasar: frenala primero.
-- Un agente que le está respondiendo a otro no puede abrir sesiones; y una sesión no es un compañero ni una terminal:
-  es el motor en persona, con su propio prompt.
+Para seguir vos con una de esas, abrila y elegí **Pasar a sesión**. APX abre una sesión nueva tuya donde quedó, con el
+mismo agente o motor, proyecto y carpeta, y el mismo permiso para cambiar archivos que tenía, nunca más, y te pide el OK
+tan seguido como antes: si querés, lo subís vos en la sesión nueva. Con Claude Code, Codex u otro motor, sigue ahí la
+misma conversación del motor. Con uno de tus agentes, el agente empieza la sesión nueva sabiendo qué le pidieron, qué
+archivos cambió, qué comandos corrió y su última respuesta, y puede leer la sesión vieja para el resto. No corre nada
+hasta que escribís. La sesión delegada se cierra con un enlace a la tuya: su resultado ya no vuelve al agente que la
+pidió, y si ese agente le pide algo de nuevo se entera de que se movió. Una sesión que todavía está trabajando no se
+puede pasar: frenala primero, y tampoco una que trabaja para un contacto o una sala compartida. - Un agente que le está
+respondiendo a otro no puede abrir sesiones; y una sesión no es un compañero ni una terminal: es el motor en persona,
+con su propio prompt.
 
 <Aside type="note" title="Lo que APX controla">
 - Claude Code carga solo tu configuración de usuario, no los archivos `.claude/settings` de un repositorio (que

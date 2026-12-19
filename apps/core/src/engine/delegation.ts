@@ -398,6 +398,7 @@ export function createDelegations(deps: {
       return (
         t.kind === "a2a" &&
         !t.archived &&
+        !ctx.moved_to &&
         t.agent_ids[0] === agentId &&
         t.agent_ids.includes(callerId) &&
         !ctx.worker &&
@@ -414,8 +415,16 @@ export function createDelegations(deps: {
    */
   function workerSession(parentId: string, name: string, callerId: string): Thread | undefined {
     const latest = store.threads.sessions(parentId).find((t) => {
-      const kept = store.threads.context(t.id).worker;
-      return t.kind === "a2a" && !t.archived && t.agent_ids[0] === callerId && kept && slug(kept.name) === slug(name);
+      const ctx = store.threads.context(t.id);
+      const kept = ctx.worker;
+      return (
+        t.kind === "a2a" &&
+        !t.archived &&
+        !ctx.moved_to &&
+        t.agent_ids[0] === callerId &&
+        kept &&
+        slug(kept.name) === slug(name)
+      );
     });
     return latest && !store.threads.busy([latest.id]) ? latest : undefined;
   }

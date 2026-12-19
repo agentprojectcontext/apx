@@ -4,11 +4,14 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import type { Thread } from "@apx/protocol";
 import { ApxClient, type ApxError } from "@apx/protocol/client";
-import { callTool, say, scriptedLlm, startCore } from "../engine/testkit.ts";
+import { z } from "zod";
+import { CONTACT_CONSULT } from "../domain/runs.ts";
+import { callTool, inputOrEnd, say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import type { Harness } from "../harness/index.ts";
 import type { NativeHomes } from "../import/native-sessions.ts";
 import { type TempDir, tempDir, waitFor } from "../testkit/platform.ts";
-import { UNTRUSTED_MARK, untrusted } from "../tools/result.ts";
+import { hasUntrusted, UNTRUSTED_MARK, untrusted } from "../tools/result.ts";
+import { defineTool } from "../tools/types.ts";
 import type { CallContext } from "./context.ts";
 import { type SessionDeps, sessionHandlers } from "./sessions.ts";
 
@@ -17,7 +20,11 @@ const inputs: string[] = [];
 const llm = scriptedLlm(async (req, { said, afterTool }) => {
   inputs.push(String(req.messages.findLast((m) => m.role === "user")?.content ?? ""));
   if (afterTool) return say(String(req.messages.at(-1)?.content));
+  if (said.startsWith("Que Vera lo retome"))
+    return callTool("d", "delegate", { agent: "vera", task: "Pick it up again", wait_s: 0 });
   if (said.startsWith("Que Vera siga")) return callTool("d", "delegate", { session: "research", task: "Go on" });
+  if (said.startsWith("Edit it")) return callTool("e", "file_write", { path: "notes/more.md", content: "more\n" });
+  if (said.startsWith("Send it")) return callTool("s", "send_note", {});
   return say("On it.");
 });
 /** The engine's turns: which of its sessions each one went on with. */
@@ -30,6 +37,17 @@ const claude: Harness = {
   },
 };
 
+/** Something that leaves APX, which only a mode that asks for every change stops. */
+const sendNote = defineTool({
+  name: "send_note",
+  description: "test tool",
+  args: z.object({}),
+  effect: "external",
+  deadlineMs: 5_000,
+  title: () => "Send a note",
+  run: async () => "sent",
+});
+
 let env: Awaited<ReturnType<typeof startCore>>;
 let folder: TempDir;
 let project = "";
@@ -38,7 +56,7 @@ beforeEach(async () => {
   inputs.length = 0;
   resumed.length = 0;
   folder = tempDir("apx-promote-");
-  env = await startCore({ llm, harnesses: { claude } });
+  env = await startCore({ llm, harnesses: { claude }, extraTools: [sendNote] });
   project = (await env.client.call("projects.register", { path: folder.path, init: true })).project.id;
   vera = env.core.store.agents.get("vera")?.id ?? "";
   assert.ok(vera, "a seeded global agent");
@@ -52,9 +70,19 @@ afterEach(async () => {
 const deadline = () => new Date(Date.now() + 60_000).toISOString();
 
 /** A chat of the super-agent's and a session it delegated to Vera, whose one turn wrote a file and answered. */
-function delegated(o: { write?: Thread["write"]; engine?: string; outside?: boolean } = {}) {
+function delegated(
+  o: {
+    write?: Thread["write"];
+    engine?: string;
+    outside?: boolean;
+    /** The mode the owner picked on the caller's chat (a routine's), which its helpers act in. */
+    rootMode?: "manual" | "auto" | "total";
+    session?: string;
+  } = {},
+) {
   const { store } = env.core;
   const root = store.threads.create({ kind: "loose", title: "Report", agent_ids: ["superagent"] });
+  if (o.rootMode) store.threads.mergeContext(root.id, { routine_autonomy: o.rootMode });
   const parent = store.runs.create({
     thread_id: root.id,
     agent_id: "superagent",
@@ -68,7 +96,7 @@ function delegated(o: { write?: Thread["write"]; engine?: string; outside?: bool
     title: "Roby → Vera: check sources",
     agent_ids: [vera, "superagent"],
     parent_id: root.id,
-    session: "research",
+    session: o.session ?? "research",
     project_id: project,
     ...(o.write ? { cwd: folder.path, write: o.write } : {}),
     ...(o.engine ? { engine: o.engine } : {}),
@@ -274,4 +302,112 @@ test("delegate to the moved session answers that it moved, and asks it nothing",
   assert.match(step?.result ?? "", /^refused: session "research" moved/);
   assert.ok(step?.result?.includes(t.id));
   assert.equal(env.core.store.runs.list(sub.id).length, 1, "the old session ran nothing more");
+});
+
+test("an edit in the session made from one that asked before changing files still asks", async () => {
+  await env.client.call("projects.update", { project, autonomy: "auto" });
+  const t = await promote(delegated({ write: "ask", rootMode: "auto" }).sub.id);
+  assert.equal(t.write, "ask");
+  await env.client.call("threads.send", { thread: t.id, text: "Edit it" });
+  const card = await inputOrEnd(env.client, t.id);
+  assert.ok(card, "the edit waits for the owner's OK");
+  await env.client.call("runs.respond", { input: card.id, decision: "deny" });
+  await env.settle(t.id);
+});
+
+test("a send that needed a card in the delegated chain still needs one: the chain's stricter mode stays", async () => {
+  const agent = env.core.store.agents.get(vera);
+  assert.ok(agent);
+  env.core.store.agents.upsert({ ...agent, autonomy: "auto" });
+  const t = await promote(delegated({ rootMode: "manual" }).sub.id);
+  assert.equal(env.core.store.threads.context(t.id).kept_mode, "manual");
+  await env.client.call("threads.send", { thread: t.id, text: "Send it" });
+  const card = await inputOrEnd(env.client, t.id);
+  assert.ok(card, "the send waits for the owner's OK");
+  await env.client.call("runs.respond", { input: card.id, decision: "deny" });
+  await env.settle(t.id);
+  // A chain that asked less than the agent leaves the agent's own mode alone.
+  const freer = await promote(delegated({ rootMode: "total", session: "freer" }).sub.id);
+  assert.equal(env.core.store.threads.context(freer.id).kept_mode, undefined);
+});
+
+test("a session that works for someone other than the owner is refused: a contact's consult", async () => {
+  const { store } = env.core;
+  const chat = store.threads.create({ kind: "loose", title: "Ana", agent_ids: ["superagent"] });
+  const consult = store.threads.create({
+    kind: "a2a",
+    title: "Consult",
+    agent_ids: ["superagent"],
+    parent_id: chat.id,
+    session: CONTACT_CONSULT,
+  });
+  await assert.rejects(promote(consult.id), (e: ApxError) => e.code === "bad_request" && reason(e) === "outside");
+  assert.equal(store.threads.get(consult.id)?.moved_to, undefined);
+});
+
+test("a project being moved or an agent no longer active is refused", async () => {
+  const { sub } = delegated();
+  env.core.store.projectProtection.protect("move_it", project);
+  await assert.rejects(promote(sub.id), (e: ApxError) => e.code === "conflict" && reason(e) === "project_moving");
+  env.core.store.projectProtection.restore("move_it");
+  const other = delegated({ session: "other" }).sub;
+  await env.client.call("agents.archive", { agent: vera });
+  await assert.rejects(promote(other.id), (e: ApxError) => e.code === "conflict" && reason(e) === "agent_inactive");
+});
+
+test("nothing wakes a moved session for its old caller", async () => {
+  const { sub } = delegated();
+  await promote(sub.id);
+  assert.throws(
+    () =>
+      env.core.engine.admit({
+        thread_id: sub.id,
+        agent_id: vera,
+        trigger: "a2a",
+        origin: { kind: "user" },
+        text: "A kept note",
+      }),
+    /moved/,
+  );
+  assert.equal(env.core.store.runs.list(sub.id).length, 1);
+});
+
+test("the seed still comes when the first turn ended before reaching the model", async () => {
+  const { sub } = delegated();
+  const t = await promote(sub.id);
+  const { store } = env.core;
+  const cut = store.runs.create({
+    thread_id: t.id,
+    agent_id: vera,
+    trigger: "user",
+    input: { origin: { kind: "user" }, text: "Go on" },
+    deadline_at: deadline(),
+  });
+  store.runs.setState(cut, "canceled");
+  await env.client.call("threads.send", { thread: t.id, text: "Go on" });
+  await env.settle(t.id);
+  assert.match(inputs.at(-1) ?? "", /the owner made it theirs/);
+  await env.client.call("threads.send", { thread: t.id, text: "More" });
+  await env.settle(t.id);
+  assert.doesNotMatch(inputs.at(-1) ?? "", /the owner made it theirs/);
+});
+
+test("delegate by agent skips a moved session even when it is no longer archived", async () => {
+  const { root, sub } = delegated();
+  await promote(sub.id);
+  env.core.store.threads.arrange(sub.id, { archived: false });
+  const sent = await env.client.call("threads.send", { thread: root.id, text: "Que Vera lo retome" });
+  await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "the caller's turn");
+  const step = env.core.store.runs.steps(sent.run.id).find((s) => s.tool === "delegate");
+  assert.doesNotMatch(step?.result ?? "", /^refused/);
+  assert.equal(env.core.store.threads.children(root.id).length, 2, "a new session with Vera");
+  assert.equal(env.core.store.runs.list(sub.id).length, 1, "the moved one ran nothing");
+});
+
+test("the outside mark is found however many times a stored text escaped it", () => {
+  const mark = untrusted("web_page", {}, "x");
+  assert.ok(hasUntrusted(mark));
+  assert.ok(hasUntrusted(JSON.stringify(mark)));
+  assert.ok(hasUntrusted(JSON.stringify(JSON.stringify(mark))));
+  assert.ok(!hasUntrusted('trust="team"'));
 });

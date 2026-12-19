@@ -23,6 +23,11 @@ export type ConfirmWhy = "always" | "kept" | "untrusted" | "needs_ok" | "asks_ev
 
 /** The mode an agent works in: its own, else its project's (withProjectAutonomy), else the default. */
 export const modeOf = (agent: Pick<AgentRecord, "autonomy">): Autonomy => agent.autonomy ?? DEFAULT_AUTONOMY;
+
+/** How much a mode holds back, least first: Plan changes nothing, Manual asks for every change. */
+const MODE_STRICTNESS: Record<Autonomy, number> = { total: 0, auto: 1, accept_edits: 2, manual: 3, plan: 4 };
+export const strictestMode = (first: Autonomy, ...rest: Autonomy[]): Autonomy =>
+  rest.reduce((m, a) => (MODE_STRICTNESS[a] > MODE_STRICTNESS[m] ? a : m), first);
 export type Decision =
   | { kind: "allow" }
   | { kind: "confirm"; why: ConfirmWhy; reason: string }
@@ -223,12 +228,17 @@ export function decide(
 }
 
 /**
- * A delegated session capped at ask (its caller could do no more) asks before changing files, whichever loop runs it:
- * ours or an outside agent's (DECISIONS.md#d-126). `changes`: the call would change something.
+ * A delegated session capped at ask (its caller could do no more), or the owner's session made from one, asks before
+ * changing files, whichever loop runs it: ours or an outside agent's (DECISIONS.md#d-126, DECISIONS.md#d-322).
+ * `changes`: the call would change something.
  */
-export function sessionGate(thread: Pick<Thread, "kind" | "cwd" | "write">, d: Decision, changes: boolean): Decision {
-  if (d.kind !== "allow" || !changes || thread.kind !== "a2a" || !worksInFolder(thread) || thread.write !== "ask")
-    return d;
+export function sessionGate(
+  thread: Pick<Thread, "kind" | "cwd" | "write" | "promoted_from">,
+  d: Decision,
+  changes: boolean,
+): Decision {
+  const capped = thread.kind === "a2a" || Boolean(thread.promoted_from);
+  if (d.kind !== "allow" || !changes || !capped || !worksInFolder(thread) || thread.write !== "ask") return d;
   return { kind: "confirm", why: "asks_every", reason: "this session asks before changing files" };
 }
 

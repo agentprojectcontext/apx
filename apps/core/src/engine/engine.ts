@@ -374,6 +374,10 @@ export function createEngine(deps: {
   function admit(a: Admit): RunRecord {
     if (store.threads.context(a.thread_id).audience_consult_record)
       throw conflict("This consultation is a read-only record");
+    // A session the owner made theirs goes on in the new one: nothing wakes it for its old caller (DECISIONS.md#d-322).
+    const movedTo = store.threads.context(a.thread_id).moved_to;
+    if (movedTo)
+      throw conflict(`This session moved to ${movedTo}: it goes on there`, { reason: "moved", thread: movedTo });
     if (store.agentMigrationPending.blocked(a.agent_id, a.thread_id))
       throw conflict("Finish recovering this agent's project move before continuing its work");
     if (

@@ -57,7 +57,7 @@ import { harnessDir, readOnlyFolders, scratchDir, workDir } from "../tools/folde
 import { chatPlanBlock } from "../tools/plan.ts";
 import { modeOf } from "../tools/policy.ts";
 import { waitingBlock } from "../tools/requests.ts";
-import { UNTRUSTED_MARK, untrusted } from "../tools/result.ts";
+import { hasUntrusted, untrusted } from "../tools/result.ts";
 import type { ToolMeaning } from "../tools/tool-meaning.ts";
 import { type Tool, toSpec } from "../tools/types.ts";
 import { attachmentsBlock } from "./attachments.ts";
@@ -120,7 +120,7 @@ import { keepContext } from "./received.ts";
 import { closeTurnLog, RESUME_NOTE } from "./recovery.ts";
 import { askedPick, type SkillPicker } from "./skill-pick.ts";
 import { markContinuedPart } from "./task-continue.ts";
-import { promotedBrief } from "./task-handoff.ts";
+import { promotedBrief, seedIn } from "./task-handoff.ts";
 import { channelKindOf, reactionsOff, turnTools } from "./turn-tools.ts";
 import { workStateBlock } from "./work-state.ts";
 
@@ -363,7 +363,7 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
   const mirror = "mirror" in prepared ? prepared.mirror : undefined;
   if (picked) display.upsert((p) => p.type === "skills", picked.part);
   let harness: HarnessId = "native";
-  const startedUntrusted = [...history, input].some((m) => String(m.content ?? "").includes(UNTRUSTED_MARK));
+  const startedUntrusted = [...history, input].some((m) => hasUntrusted(String(m.content ?? "")));
   const exec = createExecutor({
     store,
     inputs: deps.inputs,
@@ -789,8 +789,11 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
       [input],
       snapshotOf(store, input.content, memoryBlock, agent.id, thread.project_id),
     );
-    if (rosterChanged || recalled.shown || delta)
+    // The seed of a session made from a delegated one is in the history now: later turns read it there.
+    const seeded = seedIn(String(input.content ?? ""), store.threads.context(thread.id).promoted_from);
+    if (rosterChanged || recalled.shown || delta || seeded)
       store.threads.mergeContext(thread.id, {
+        ...(seeded ? { promoted_seeded: true } : {}),
         ...(rosterChanged ? { roster_hash: roster.hash, roster_agent: agent.id } : {}),
         ...(recalled.shown ? recalled.shown(at) : {}),
         ...(delta

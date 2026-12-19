@@ -322,10 +322,14 @@ export const appConnectionsMethods = {
   }),
   /**
    * The owner makes a delegated session (one with `parent_id`) theirs: a new session with no parent, the same agent,
-   * project, folder and engine, and the delegated one's write, never more (DECISIONS.md#d-322). An engine session goes
-   * on in it; otherwise its first turn is told what the delegated one did. The delegated one is archived with
-   * `moved_to`; the new one has `promoted_from`. No model turn runs. Again on the same source: the same new session.
-   * Refusals carry `detail.reason`: `not_delegated`, `record` (bad_request), `busy` (conflict: a turn still runs there).
+   * project, folder and engine, and the delegated one's write, never more; it keeps the mode its delegated chain acted
+   * in when stricter than the agent's own (DECISIONS.md#d-322). An engine session goes on in it; otherwise its first
+   * turn is told what the delegated one did. The delegated one is archived with `moved_to`; the new one has
+   * `promoted_from`. No model turn runs. Again on the same source: the same new session. Refusals carry
+   * `detail.reason`: `not_delegated` (no parent), `record` (a consultation record), `outside` (it works for someone
+   * other than the owner: a contact's, a room's, a Flow bot's or a consult's helper), all bad_request; `busy` (a turn,
+   * helper or job still runs there), `agent_inactive`, `project_moving`, all conflict. Writing to or waking a moved
+   * session is a conflict with reason `moved` and `detail.thread`.
    */
   "sessions.promote": deferMethod({
     params: () =>

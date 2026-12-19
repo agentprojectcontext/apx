@@ -1,6 +1,6 @@
 // Threads, what was said in them (messages, for people) and what the model saw (model_log, for the model).
 // Two projections of one conversation: the UI never reads the model log and the model never reads display parts.
-import type { CallMode, MailMark, ModelChoice, RoutineAutonomy, Thread } from "@apx/protocol";
+import type { Autonomy, CallMode, MailMark, ModelChoice, RoutineAutonomy, Thread } from "@apx/protocol";
 import type { Updateable } from "kysely";
 import { sql } from "kysely";
 import type { Bus } from "../bus.ts";
@@ -38,6 +38,10 @@ export type ThreadContext = {
   moved_to?: string;
   /** A session of the owner's made from that delegated one (DECISIONS.md#d-322). */
   promoted_from?: string;
+  /** Its seed (engine/task-handoff.ts promotedBrief) reached the model log: later turns have it in their history. */
+  promoted_seeded?: boolean;
+  /** Its delegated chain's mode, stricter than its agent's own when made: it keeps acting in it (engine/permissions.ts). */
+  kept_mode?: Autonomy;
   /** A read-only record of a sealed channel consultation; never an agent turn. */
   audience_consult_record?: boolean;
   /** Mail capture alone leaves an unknown sender under the account's stranger policy. */

@@ -4,7 +4,7 @@ import type { RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { conflict } from "../errors.ts";
 import { redactSecrets } from "../redact-secrets.ts";
-import { cap, fromTeam, UNTRUSTED_MARK, untrusted } from "../tools/result.ts";
+import { cap, fromTeam, hasUntrusted, untrusted } from "../tools/result.ts";
 import type { Asker } from "./task-work.ts";
 import { digest } from "./work-state.ts";
 
@@ -115,19 +115,21 @@ export function handoffBrief(store: Store, thread: string): string {
 export function readOutside(store: Store, threadId: string): boolean {
   const thread = store.threads.get(threadId);
   if (!thread || !worksForOwner(store, thread) || store.threads.context(threadId).compaction?.untrusted) return true;
-  if (store.modelLog.list(threadId).some((e) => JSON.stringify(e.item).includes(MARK_IN_LOG))) return true;
+  if (store.modelLog.list(threadId).some((e) => hasUntrusted(JSON.stringify(e.item)))) return true;
   return store.runs
     .list(threadId, PROMOTED_RUNS)
     .some(
       (r) =>
         Boolean(r.input?.origin.kind === "agent" && r.input.origin.outside) ||
-        store.runs.steps(r.id).some((s) => s.result?.includes(UNTRUSTED_MARK)),
+        store.runs.steps(r.id).some((s) => hasUntrusted(s.result ?? "")),
     );
 }
 
-/** The mark as a log item holds it: inside a JSON string, its quotes escaped. */
-const MARK_IN_LOG = JSON.stringify(UNTRUSTED_MARK).slice(1, -1);
 const PROMOTED_RUNS = 30;
+const SEED_TAG = "delegated_session";
+/** Whether a turn's input carries the seed from the delegated chat `chat` (its envelope, as promotedBrief opens it). */
+export const seedIn = (input: string, chat: string | undefined): boolean =>
+  Boolean(chat) && input.includes(`<${SEED_TAG} chat="${chat}"`);
 const PROMOTED_CHARS = 1500;
 
 /**
@@ -136,8 +138,9 @@ const PROMOTED_CHARS = 1500;
  * and none for an engine session, which goes on in its own conversation (DECISIONS.md#d-322).
  */
 export function promotedBrief(store: Store, thread: Pick<Thread, "id" | "engine">): string | undefined {
-  const fromId = store.threads.context(thread.id).promoted_from;
-  if (!fromId || thread.engine || store.runs.list(thread.id, 2).length > 1) return undefined;
+  const ctx = store.threads.context(thread.id);
+  const fromId = ctx.promoted_from;
+  if (!fromId || thread.engine || ctx.promoted_seeded) return undefined;
   const source = store.threads.get(fromId);
   if (!source) return undefined;
   const runs = store.runs
@@ -156,7 +159,7 @@ export function promotedBrief(store: Store, thread: Pick<Thread, "id" | "engine"
   const wrap = readOutside(store, source.id) ? untrusted : fromTeam;
   return [
     `This session was work ${caller} delegated (chat ${source.id}); the owner made it theirs. They write here now, and its result no longer goes back to ${caller}. What it did:`,
-    wrap("delegated_session", { chat: source.id }, body),
+    wrap(SEED_TAG, { chat: source.id }, body),
     `read_chat ${source.id} reads all of it.`,
   ].join("\n");
 }
