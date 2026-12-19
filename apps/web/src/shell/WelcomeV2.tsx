@@ -1,4 +1,5 @@
 import "../styles/welcome.css";
+import "../styles/welcome-helium.css";
 import { Button, Dialog, IconButton, Icons } from "@apx/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -35,12 +36,13 @@ import { useSetup } from "../data/setup.ts";
 import { useLanguage, useT } from "../i18n/index.ts";
 import { enWelcome, type WelcomeKey } from "../i18n/welcome-en.ts";
 import { esWelcome } from "../i18n/welcome-es.ts";
+import { HeliumArtwork } from "./HeliumArtwork.tsx";
 import { go as navigate } from "./nav.ts";
 import { type SlideKey, seenBefore, slidesToShow, type WelcomeSlide } from "./welcomeFilm.ts";
 
 // Each feature has a clip from the docs site and a local still if playback is unavailable.
 const clip = (lang: "es" | "en", key: string) => `https://apxagent.app/media/whats-new/${lang}/${key}.mp4`;
-const POSTERS: Record<Exclude<SlideKey, "gpt-6-3-astra">, string> = {
+const POSTERS: Record<Exclude<SlideKey, "gpt-6-3-astra" | "gemini-helium">, string> = {
   "phone-calls": phoneCalls,
   "errands-on-the-way": errandsOnTheWay,
   "wake-by-voice": wakeByVoice,
@@ -95,6 +97,7 @@ function Welcome({ slides, onClose }: { slides: WelcomeSlide[]; onClose(): void 
   const touchX = useRef<number | null>(null);
   const last = slides.length - 1;
   const slide: SlideKey = (slides[at] ?? slides[0])?.key ?? "groups";
+  const helium = slide === "gemini-helium";
   const title = w[`welcome.${slide}.title` as WelcomeKey];
   const close = onClose;
   const go = (step: number) => setAt((i) => Math.max(0, Math.min(last, i + step)));
@@ -132,15 +135,13 @@ function Welcome({ slides, onClose }: { slides: WelcomeSlide[]; onClose(): void 
               {w["welcome.back"]}
             </Button>
           )}
-          {at < last ? (
-            <Button onClick={() => go(1)}>{w["welcome.next"]}</Button>
-          ) : (
-            <Button onClick={close}>{w["welcome.cta"]}</Button>
-          )}
+          <Button variant={helium ? "secondary" : undefined} onClick={at < last ? () => go(1) : close}>
+            {w[at < last ? "welcome.next" : "welcome.cta"]}
+          </Button>
         </>
       }
     >
-      {at === last && <Confetti />}
+      {at === last && !helium && <Confetti />}
       <div className="welcome__slide">
         <h3 className="welcome__slidetitle">{title}</h3>
         <p className="welcome__slidetext">{w[`welcome.${slide}.text` as WelcomeKey]}</p>
@@ -169,7 +170,9 @@ function Welcome({ slides, onClose }: { slides: WelcomeSlide[]; onClose(): void 
           go(to < from ? 1 : -1);
         }}
       >
-        {slide === "gpt-6-3-astra" ? (
+        {slide === "gemini-helium" ? (
+          <HeliumArtwork capacity={w["welcome.gemini-helium.capacity"]} />
+        ) : slide === "gpt-6-3-astra" ? (
           <div className="welcome__astra">
             <Icons.Sparkles size={40} aria-hidden="true" />
           </div>
@@ -199,6 +202,17 @@ function Welcome({ slides, onClose }: { slides: WelcomeSlide[]; onClose(): void 
           </>
         )}
       </div>
+      {helium && (
+        <Button
+          className="welcome__action"
+          onClick={() => {
+            close();
+            navigate.config("agents");
+          }}
+        >
+          {w["welcome.gemini-helium.action"]}
+        </Button>
+      )}
     </Dialog>
   );
 }

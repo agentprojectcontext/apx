@@ -9,6 +9,11 @@ export const enWelcome = {
   "welcome.cta": "Let's go",
   "welcome.soundOn": "Turn sound on",
   "welcome.soundOff": "Turn sound off",
+  "welcome.gemini-helium.title": "Gemini Helium",
+  "welcome.gemini-helium.text":
+    "Bring more reference material into long chats. Try Helium from your agent’s model picker if your Gemini connection offers it.",
+  "welcome.gemini-helium.capacity": "Up to 1 million context tokens",
+  "welcome.gemini-helium.action": "Go to Agents",
   "welcome.gpt-6-3-astra.title": "GPT‑6.3 Astra",
   "welcome.gpt-6-3-astra.text":
     "Check your agent models for GPT‑6.3 Astra. You can select it when your connection offers it. Availability and limits depend on your account. Your current models stay unchanged.",

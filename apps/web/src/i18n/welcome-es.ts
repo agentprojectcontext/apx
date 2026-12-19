@@ -9,6 +9,11 @@ export const esWelcome: Record<WelcomeKey, string> = {
   "welcome.cta": "Vamos",
   "welcome.soundOn": "Activar el sonido",
   "welcome.soundOff": "Silenciar",
+  "welcome.gemini-helium.title": "Gemini Helium",
+  "welcome.gemini-helium.text":
+    "Usá más material de referencia en chats largos. Probá Helium en el selector de modelos de tu agente si tu conexión de Gemini lo ofrece.",
+  "welcome.gemini-helium.capacity": "Hasta 1 millón de tokens de contexto",
+  "welcome.gemini-helium.action": "Ir a Agentes",
   "welcome.gpt-6-3-astra.title": "GPT‑6.3 Astra",
   "welcome.gpt-6-3-astra.text":
     "Buscá GPT‑6.3 Astra entre los modelos de tus agentes. Podés elegirlo cuando tu conexión lo ofrezca. La disponibilidad y los límites dependen de tu cuenta. Tus modelos actuales no cambian.",
