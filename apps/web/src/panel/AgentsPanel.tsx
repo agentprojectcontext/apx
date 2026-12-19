@@ -1,7 +1,7 @@
 import "../styles/panel-parts.css";
 import type { Thread } from "@apx/protocol";
 import { AgentAvatar, Button, EmptyState, EngineIcon, IconButton, Icons, Skeleton, Spinner } from "@apx/ui";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Transcript } from "../chat/Transcript.tsx";
 import { shortWhen } from "../common/format.ts";
 import { ASKED, namedTitle } from "../common/mentionNames.ts";
@@ -15,6 +15,7 @@ import { queuedTurnsOf } from "../data/jobs.ts";
 import { watchEvents } from "../data/live.ts";
 import { data, useData } from "../data/state.ts";
 import { type T, useT } from "../i18n/index.ts";
+import { DelegationActions } from "../lazy.ts";
 import { go, useNav } from "../shell/nav.ts";
 import { QueuedTurns } from "../shell/QueuedTurns.tsx";
 import { closeTab, useOpenTabs } from "./openTabs.ts";
@@ -108,7 +109,13 @@ export function AgentsPanel() {
   const tabs = open.flatMap((id) => {
     const th = threads[id] ?? children?.find((x) => x.id === id);
     return th
-      ? [{ id, label: titleOf(th) || t("thread.a2a"), dot: going(th.state) ? ("busy" as const) : ("idle" as const) }]
+      ? [
+          {
+            id,
+            label: titleOf(th) || t("thread.delegated"),
+            dot: going(th.state) ? ("busy" as const) : ("idle" as const),
+          },
+        ]
       : [];
   });
   /**
@@ -196,7 +203,14 @@ export function AgentsPanel() {
                 </Button>
               </div>
             ) : (
-              <div className="chat__readonly">{t("chat.readOnly")}</div>
+              <div className="chat__readonly">
+                {t("chat.readOnly")}
+                {thread.parent_id && (
+                  <Suspense fallback={null}>
+                    <DelegationActions session={thread.id} move="promote" />
+                  </Suspense>
+                )}
+              </div>
             )}
           </>
         ) : (

@@ -19,6 +19,7 @@ import {
   CallButton,
   CallVoiceTag,
   ChannelFace,
+  DelegationActions,
   EngineModelRequest,
   GroupPart,
   RoomPill,
@@ -103,7 +104,12 @@ export function ChatHeader({
           {project && <ProjectBadge id={project.id} name={project.name} channel={channelKind} />}
           <ChatProcesses thread={thread.id} onOpen={go.processes} />
         </div>
-        <div className={thread.task_id || task !== undefined ? "chat__crumb is-task" : "chat__crumb"}>
+        {/* A task's and a session made the owner's carry more on this line: dotted apart, and on a phone it grows. */}
+        <div
+          className={
+            thread.task_id || thread.promoted_from || task !== undefined ? "chat__crumb is-task" : "chat__crumb"
+          }
+        >
           {thread.task_id && (
             <Suspense fallback={null}>
               <TaskCrumb thread={thread} taskId={thread.task_id} />
@@ -139,7 +145,12 @@ export function ChatHeader({
               <StartedBy agent={agent} from={thread.parent_id} />
             </Suspense>
           )}
-          {sub && !engine && <Tag>{t(fromCall ? "call.from" : "thread.a2a")}</Tag>}
+          {thread.promoted_from && (
+            <Suspense fallback={null}>
+              <DelegationActions session={thread.id} move="back" />
+            </Suspense>
+          )}
+          {sub && !engine && <Tag>{t(fromCall ? "call.from" : "thread.delegated")}</Tag>}
           {thread.flow && (
             <Tooltip content={t("flows.fromFlowHint")}>
               <button type="button" className="chat__task" onClick={() => go.flows(thread.project_id, thread.flow?.id)}>

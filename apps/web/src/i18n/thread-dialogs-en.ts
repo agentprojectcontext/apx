@@ -9,4 +9,15 @@ export const enThreadDialogs = {
   "thread.delete.confirm": "Delete",
   "thread.delete.running": "Something is still running in this chat. Stop it to delete the chat.",
   "thread.delete.stopAndDelete": "Stop and delete",
+  // A delegated session the owner makes theirs: its button, where it goes on, where it came from and why it could not.
+  "thread.promote": "Make it my session",
+  "thread.movedTo": "Continues in your session",
+  "thread.cameFrom": "Comes from a delegated session",
+  "thread.promote.notDelegated": "This session is already yours.",
+  "thread.promote.record": "This is the record of a consultation, so it can't become a session.",
+  "thread.promote.outside": "This session works for someone else, so it can't become yours.",
+  "thread.promote.busy": "It's still working: stop it first.",
+  "thread.promote.agentInactive": "Its agent is no longer active, so this session can't go on.",
+  "thread.promote.projectMoving": "Its project is being moved. Try again when that's done.",
+  "thread.promote.failed": "Couldn't make it your session. Try again.",
 } as const;

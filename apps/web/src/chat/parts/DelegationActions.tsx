@@ -9,12 +9,21 @@ import {
   refreshDelegation,
 } from "../../data/delegation.ts";
 import { notify } from "../../data/notices.ts";
+import { openSubthread } from "../../data/promote.ts";
 import { useData } from "../../data/state.ts";
 import { usePack, useT } from "../../i18n/index.ts";
-import { go } from "../../shell/nav.ts";
+import { SessionMove } from "../SessionMove.tsx";
+
+/**
+ * What can be done with a delegated session: a limit notice's actions or, with `move`, its read-only banner's "Make it
+ * my session" and the owner's session's way back (SessionMove), all in this one chunk.
+ */
+export function DelegationActions({ session, move }: { session: string; move?: "promote" | "back" }) {
+  return move ? <SessionMove id={session} back={move === "back"} /> : <LimitActions session={session} />;
+}
 
 /** The notice records a past limit; its actions always describe the session now. */
-export function DelegationActions({ session }: { session: string }) {
+function LimitActions({ session }: { session: string }) {
   const t = useT();
   // Its words are in the notices pack, loaded once a chat shows one.
   usePack("notices");
@@ -73,7 +82,7 @@ export function DelegationActions({ session }: { session: string }) {
               : `notice.delegation.limit.${state}`,
         )}
       </span>
-      <Button size="sm" variant="ghost" className="noticeline__link" onClick={() => go.subthread(session)}>
+      <Button size="sm" variant="ghost" className="noticeline__link" onClick={() => openSubthread(session)}>
         {t("notice.delegation.limit.open")}
       </Button>
       {state === "working" || state === "queued" || state === "waiting" ? (

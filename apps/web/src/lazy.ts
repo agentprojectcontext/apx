@@ -348,6 +348,7 @@ export const AudioPlayer = lazy(() => import("./chat/parts/AudioPart.tsx").then(
 export const ContinuationNotice = lazy(() =>
   import("./chat/parts/ContinuationNotice.tsx").then((m) => ({ default: m.ContinuationNotice })),
 );
+// A delegated session: a limit notice's actions, its banner's "Make it my session", the way back from the owner's.
 export const DelegationActions = lazy(() =>
   import("./chat/parts/DelegationActions.tsx").then((m) => ({ default: m.DelegationActions })),
 );
