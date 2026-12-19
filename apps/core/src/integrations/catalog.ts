@@ -264,6 +264,12 @@ export const CATALOG: IntegrationEntry[] = [
   open("wolfram", "Wolfram", "Computation and curated data.", "https://agenttools.wolfram.com/mcp"),
   open("aws-knowledge", "AWS Knowledge", "AWS documentation and guidance.", "https://knowledge-mcp.global.api.aws"),
   open("microsoft-learn", "Microsoft Learn", "Microsoft documentation.", "https://learn.microsoft.com/api/mcp"),
+  open(
+    "health-vietnam",
+    "Health Vietnam",
+    "WHO Asia-Pacific clinical tools and guides (read-only).",
+    "https://healthvietnam.com/mcp",
+  ),
   signIn("semgrep", "Semgrep", "Scan code for security issues.", "https://mcp.semgrep.ai/mcp"),
   signIn("circleci", "CircleCI", "Pipelines, builds and their failures.", "https://mcp.circleci.com/v1/mcp"),
   signIn("postman", "Postman", "Collections, requests and APIs.", "https://mcp.postman.com/minimal"),
