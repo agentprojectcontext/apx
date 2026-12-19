@@ -3,7 +3,7 @@
 // a new input. See DECISIONS.md#d-009
 import { DEFAULT_AUTONOMY, type Message, type Part, type Thread, type WritePolicy } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
-import { placeName, worksForOwner } from "../domain/owner-work.ts";
+import { isOwnersSession, placeName, worksForOwner } from "../domain/owner-work.ts";
 import { worksIn } from "../domain/projects.ts";
 import { type DelegationResult, type Origin, type RunRecord, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
@@ -848,7 +848,8 @@ export function createDelegations(deps: {
       if (next) updateCard(parent, child, ({ end_reason: _cut, ...p }) => ({ ...p, state: "working" }));
       else settleCard(parent, child, answer, outcome);
       // A caller still waiting tells the owner in the answer it is writing; a later result may reach nobody watching.
-      if (!waiting && cutShort(child))
+      // An owner's session tells its opener itself, with no turn there to decide (DECISIONS.md#d-322).
+      if (!waiting && cutShort(child) && !isOwnersSession(store, child.thread_id))
         limitNotice(parent, child, answer, next ? "continued" : stopped ? "stopped" : "returned");
       if (from) release(from);
       if (waiting) {

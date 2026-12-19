@@ -141,6 +141,16 @@ export function reportClose(
   if (!closer || store.threads.context(task.thread_id).close_reported === close.index) return undefined;
   const createdIn = close.created?.data.from_thread;
   const targets = recipients(store, task, closer.id, close.created?.data ?? {});
+  // Home's agent closing a task it gave from Home is told there too, unless it closed it in Home (DECISIONS.md#d-322).
+  const home = store.threads.get(HOME_THREAD_ID);
+  if (
+    home &&
+    closer.id === task.created_by &&
+    madeInHome(store, task, createdIn) &&
+    close.event.data.from_thread !== HOME_THREAD_ID &&
+    !targets.some((t) => t.thread.id === HOME_THREAD_ID && t.agent.id === closer.id)
+  )
+    targets.push({ thread: home, agent: closer });
   if (!targets.length) return undefined;
   store.threads.mergeContext(task.thread_id, { close_reported: close.index });
   const state = task.state === "dropped" ? "dropped" : "done";

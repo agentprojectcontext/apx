@@ -510,3 +510,58 @@ test("without an engine and with no project, the owner's session is a loose chat
   assert.equal(thread.write, undefined);
   assert.equal(thread.owner_writes, true);
 });
+
+test("without an engine, another agent named for the session works in it; an archived one is refused", async () => {
+  env.core.store.agents.upsert({
+    id: "named-helper",
+    name: "Helper",
+    role: "reviewer",
+    kind: "agent",
+    source: "local",
+    prompt: "",
+    browser_profile: "shared",
+  });
+  const started = JSON.parse((await start({ ...native, agent: "named-helper" })).result) as { thread: string };
+  await env.settle(started.thread);
+  assert.deepEqual(env.core.store.threads.get(started.thread)?.agent_ids, ["named-helper"]);
+  env.core.store.agents.archive("named-helper");
+  const count = env.core.store.threads.list({ include_subthreads: true, limit: null }).length;
+  assert.match((await start({ ...native, agent: "named-helper" })).result, /refused: Helper is archived/);
+  assert.equal(
+    env.core.store.threads.list({ include_subthreads: true, limit: null }).length,
+    count + 1,
+    "only the caller",
+  );
+});
+
+test("without an engine, another project's agent named for it cannot work in a project being moved, nor from one", async () => {
+  const other = tempDir("apx-named-moving-");
+  try {
+    const otherId = (await env.client.call("projects.register", { path: other.path, init: true })).project.id;
+    env.core.store.agents.upsert({
+      id: "other-team",
+      name: "Outsider",
+      role: "reviewer",
+      kind: "agent",
+      source: "local",
+      project_id: otherId,
+      prompt: "",
+      browser_profile: "shared",
+    });
+    const count = () => env.core.store.threads.list({ include_subthreads: true, limit: null }).length;
+    for (const moved of [project, otherId]) {
+      env.core.store.projectProtection.protect("move_named", moved);
+      const before = count();
+      assert.match(
+        (await start({ ...native, agent: "other-team" })).result,
+        /refused: Outsider cannot work in that project now/,
+        `moving ${moved === project ? "the session's project" : "the agent's own"}`,
+      );
+      assert.equal(count(), before + 1, "only the caller");
+      env.core.store.projectProtection.restore("move_named");
+    }
+  } finally {
+    env.core.store.projectProtection.restore("move_named");
+    await other.remove();
+  }
+});

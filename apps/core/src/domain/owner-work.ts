@@ -42,3 +42,9 @@ export function placeName(store: Store, projectId: string | undefined): string {
   if (!projectId) return "Home";
   return `project ${store.projects.get(projectId)?.name ?? projectId}`;
 }
+
+/** A chat an agent opened for the owner: no parent, and the chat it was opened from on record (DECISIONS.md#d-322). */
+export function isOwnersSession(store: Store, threadId: string): boolean {
+  const thread = store.threads.get(threadId);
+  return Boolean(thread && !thread.parent_id && store.threads.context(threadId).opened_for_owner);
+}

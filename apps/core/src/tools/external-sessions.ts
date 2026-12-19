@@ -43,7 +43,17 @@ async function ownersSession(
   const write = ceiling && a.write ? strictestWrite(a.write, ceiling) : ceiling;
   const found = !a.engine && a.agent ? store.agents.resolve(a.agent, project?.id) : undefined;
   if (found && "error" in found) return `refused: ${found.error}`;
-  const agentId = found?.agent.id ?? ctx.agent.id;
+  const other = found && found.agent.id !== ctx.agent.id ? found.agent : undefined;
+  if (other && !store.agents.active(other.id)) return `refused: ${other.name} is archived`;
+  // Another agent named for it passes the same fence as the caller: a project being moved stays its team's.
+  const moving = (id: string | undefined) => store.projectProtection.list().some((p) => p.project === id);
+  if (
+    other &&
+    !worksIn(store.projects, other.project_id, project?.id) &&
+    (moving(project?.id) || moving(other.project_id))
+  )
+    return `refused: ${other.name} cannot work in that project now`;
+  const agentId = other?.id ?? ctx.agent.id;
   let thread: Thread;
   try {
     thread = await ctx.call("threads.create", {
@@ -106,7 +116,6 @@ export function externalSessionTools(store: Store): Tool[] {
       // delegation it runs in Auto, unless outside content in the turn could have asked for it (DECISIONS.md#d-266).
       confirm: "untrusted",
       deadlineMs: 15_000,
-      when: () => store.projects.list().length > 0,
       title: (a) => (a.engine ? `Started a ${a.engine} session` : "Started a session"),
       async run(a, ctx) {
         if (!a.engine && !a.owner)

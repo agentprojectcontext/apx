@@ -6,6 +6,7 @@ import type { Part } from "@apx/protocol";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Harness } from "../harness/index.ts";
 import { tempDir, waitFor } from "../testkit/platform.ts";
+import { reportSession } from "./session-report.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 let project = "";
@@ -26,6 +27,10 @@ const starts: Record<string, () => [string, Record<string, unknown>]> = {
     "start_session",
     { engine: "claude", project, task: "Review the signup change" },
   ],
+  "pasalo a una tarea del proyecto tuya: cerrar los libros": () => [
+    "task_create",
+    { title: "Close the books", description: "Month end.", goal: "Books closed", project, assignee: "superagent" },
+  ],
   "pasalo a una tarea del proyecto para Vera: los reportes": () => [
     "task_create",
     {
@@ -43,6 +48,12 @@ const llm = scriptedLlm(async (req, { system, said, afterTool }) => {
     if (afterTool) return say("Shipped: totals add up now.");
     const task = /Task (task_\w+):/.exec(JSON.stringify(req.messages))?.[1] ?? "";
     return callTool("v", "task_close", { task, state: "done", note: "all checks green" });
+  }
+  // Its own task's chat: it does the work and closes the task there.
+  if (said.includes("Work on this task.") && JSON.stringify(req.messages).includes("Close the books")) {
+    if (afterTool) return say("Books closed.");
+    const task = env.core.store.tasks.list({ limit: 200 }).find((t) => t.title === "Close the books")?.id;
+    return callTool("b", "task_close", { task, state: "done", note: "Verified: the ledger balances to zero." });
   }
   if (said.includes("<agent_message")) {
     if (said.includes("fail-this")) throw new Error("the provider is down");
@@ -95,12 +106,8 @@ async function ask(text: string, thread = HOME_THREAD_ID) {
   return { run: sent.run.id, result: step?.result ?? "" };
 }
 
-/** Waits for the session's runs to end, then for nothing more to arrive. */
-async function settled(thread: string) {
-  await env.settle(thread);
-  await new Promise((r) => setTimeout(r, 300));
-  return env.settle(thread);
-}
+/** Waits for the session's runs to end: what they tell is posted in the same step, before the next run starts. */
+const settled = (thread: string) => env.settle(thread);
 
 test("a session of the owner's tells Home its first result as the super-agent's words, and no turn runs in Home", async () => {
   const runs = homeRuns() + 1;
@@ -108,7 +115,6 @@ test("a session of the owner's tells Home its first result as the super-agent's 
   const session = (JSON.parse(result) as { thread: string }).thread;
   await settled(session);
   const notice = await waitFor(() => noticesFor(session)[0], "the notice in Home");
-  await new Promise((r) => setTimeout(r, 300));
   assert.equal(homeRuns(), runs, "no turn in Home");
   assert.equal(notice.author.kind === "agent" && notice.author.id, "superagent");
   assert.match(lineOf(notice.parts), /terminó la primera parte de «Plan the trip»\. Sigue en su sesión\./);
@@ -131,7 +137,16 @@ test("a session of the owner's tells Home its first result as the super-agent's 
       (c) => c.includes(`<system_note>`) && c.includes(session) && c.includes("nothing is expected of you here"),
     ),
   );
-  assert.ok(log.some((c) => c.includes("Sigue en su sesión.") && c.includes("Flights booked")));
+  // The session's answer is kept only as team content in the note, never as the super-agent's own words.
+  const items = env.core.store.modelLog.list(HOME_THREAD_ID).map((e) => e.item as { role: string; content?: unknown });
+  const said = items.filter((i) => i.role === "assistant").map((i) => String(i.content));
+  assert.ok(said.some((c) => c.includes("Sigue en su sesión.")));
+  assert.ok(!said.some((c) => c.includes("Flights booked")), "no outside answer in the assistant's words");
+  assert.ok(
+    items.some(
+      (i) => i.role === "user" && /<session_result[^>]*trust="team"[^>]*>[\s\S]*Flights booked/.test(String(i.content)),
+    ),
+  );
   // The owner's next turn in the session tells no one.
   await env.client.call("threads.send", { thread: session, text: "and the hotel?" });
   await settled(session);
@@ -155,7 +170,6 @@ test("a session whose first turn fails tells Home why; a canceled one tells no o
   await env.client.call("threads.cancel", { thread: waiting });
   release();
   await settled(waiting);
-  await new Promise((r) => setTimeout(r, 300));
   assert.equal(noticesFor(waiting).length, 0, "a canceled session tells no one");
   assert.equal(homeRuns(), runs + 1, "only the owner's own turn ran in Home");
 });
@@ -167,7 +181,6 @@ test("an engine session opened for the owner is told the same way, with no turn 
   ).thread;
   await settled(session);
   const notice = await waitFor(() => noticesFor(session)[0], "the notice in Home");
-  await new Promise((r) => setTimeout(r, 300));
   assert.equal(homeRuns(), runs, "no a2a_result turn in Home");
   assert.match(lineOf(notice.parts), /Claude Code terminó la primera parte de «Review the login change»/);
   const told = cardOf(notice.parts, session);
@@ -203,7 +216,6 @@ test("a task given from Home is told there when it closes, with no turn; one giv
         .some((m) => m.parts.some((p) => p.type === "text" && p.text.includes("Vera terminó la tarea"))),
     "the notice in Home",
   );
-  await new Promise((r) => setTimeout(r, 300));
   assert.equal(homeRuns(), runs + 1, "only the owner's own turn ran in Home");
   assert.ok(
     !env.core.store.runs.list(HOME_THREAD_ID).some((r) => r.input?.origin.kind === "task_result"),
@@ -222,4 +234,74 @@ test("a task given from Home is told there when it closes, with no turn; one giv
     () => env.core.store.runs.list(chat.id).some((r) => r.input?.origin.kind === "task_result" && r.ended_at),
     "the project's chat gets its task_result turn",
   );
+});
+
+test("a task Home's agent gave itself from Home is told there when it closes it in the task's chat", async () => {
+  const runs = homeRuns() + 1;
+  const { result } = await ask("pasalo a una tarea del proyecto tuya: cerrar los libros");
+  const task = /created (task_\w+)/.exec(result)?.[1] ?? "";
+  assert.ok(task, result);
+  await waitFor(() => env.core.store.tasks.get(task)?.state === "done", "it closes the task");
+  await waitFor(
+    () => homeMessages().some((m) => !m.run_id && lineOf(m.parts).includes(`apx:tasks/${task}`)),
+    "the notice in Home",
+  );
+  assert.equal(homeRuns(), runs, "only the owner's own turn ran in Home");
+});
+
+/** A session opened from Home with its first run, made in the store. */
+function storeSession(title: string) {
+  const { store } = env.core;
+  const deadline = new Date(Date.now() + 60_000).toISOString();
+  const parent = store.runs.create({
+    thread_id: HOME_THREAD_ID,
+    agent_id: "superagent",
+    trigger: "user",
+    input: { origin: { kind: "user" }, text: "open it" },
+    deadline_at: deadline,
+  });
+  const session = store.threads.create({ kind: "loose", title, agent_ids: ["superagent"] });
+  store.threads.mergeContext(session.id, { opened_for_owner: HOME_THREAD_ID });
+  const child = store.runs.create({
+    thread_id: session.id,
+    agent_id: "superagent",
+    trigger: "a2a",
+    input: {
+      origin: {
+        kind: "agent",
+        id: "superagent",
+        name: "Roby",
+        thread_id: HOME_THREAD_ID,
+        run_id: parent.id,
+        owner_session: true,
+      },
+      text: "brief",
+    },
+    parent_run_id: parent.id,
+    deadline_at: deadline,
+  });
+  return child;
+}
+
+test("the notice goes on to the owner's chat app with the opener's chat and its message", () => {
+  const { store } = env.core;
+  const child = storeSession("Notify check");
+  const sent: Array<{ text: string; thread: string; message: string }> = [];
+  const id = reportSession(store, store.runs.setState(child, "completed"), (body, thread, message) =>
+    sent.push({ text: body.text ?? "", thread, message }),
+  );
+  assert.ok(id);
+  assert.deepEqual(
+    sent.map((n) => [n.thread, n.message]),
+    [[HOME_THREAD_ID, id]],
+  );
+  assert.match(sent[0]?.text ?? "", /«Notify check»/);
+  assert.equal(store.messages.get(id)?.thread_id, HOME_THREAD_ID);
+});
+
+test("a first turn a limit cut short is told as such, not as finished", () => {
+  const { store } = env.core;
+  const child = storeSession("Long audit");
+  const id = reportSession(store, store.runs.setState(child, "completed", undefined, { reason: "step_limit" }));
+  assert.match(lineOf(store.messages.get(id ?? "")?.parts), /se quedó sin pasos en la primera parte de «Long audit»/);
 });

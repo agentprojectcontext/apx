@@ -4,11 +4,13 @@
 import type { Part, Task } from "@apx/protocol";
 import { postAgentWords } from "../domain/agent-words.ts";
 import { ownerIdentity } from "../domain/owner.ts";
+import { isOwnersSession } from "../domain/owner-work.ts";
 import { type RunRecord, TERMINAL } from "../domain/runs.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
 import { engineLabel } from "../harness/labels.ts";
-import { failedSteps, reportCard, resultOf } from "./delegation.ts";
+import { fromTeam } from "../tools/result.ts";
+import { endedAs, failedSteps, reportCard, resultOf } from "./delegation.ts";
 import type { NotifyOwner } from "./discovery-deliver.ts";
 
 /** How much of the answer the notice carries: enough to read on a phone, the rest is in the session. */
@@ -19,12 +21,6 @@ const excerpt = (text: string) => {
   return t.length > TOLD_CHARS ? `${t.slice(0, TOLD_CHARS - 1)}…` : t;
 };
 const oneLine = (text: string, max: number) => text.replace(/\s+/g, " ").trim().slice(0, max);
-
-/** A chat an agent opened for the owner: no parent, and the chat it was opened from on record. */
-export function isOwnersSession(store: Store, threadId: string): boolean {
-  const thread = store.threads.get(threadId);
-  return Boolean(thread && !thread.parent_id && store.threads.context(threadId).opened_for_owner);
-}
 
 /**
  * The first turn of an owner's session ended: the chat that opened it is told how it went, once. Its later turns are
@@ -44,15 +40,22 @@ export function reportSession(store: Store, run: RunRecord, notify?: NotifyOwner
   const { answer, outcome } = resultOf(store, run);
   const en = ownerIdentity(store).language === "en";
   const title = session.title;
+  const ended = endedAs(run);
   const ok = run.state === "completed";
   const why = oneLine(run.error ?? answer, 300);
-  const line = ok
+  const cut = ended === "out_of_steps" || ended === "out_of_time";
+  const limit = ended === "out_of_steps" ? (en ? "steps" : "pasos") : en ? "time" : "tiempo";
+  const line = cut
     ? en
-      ? `${who} finished the first part of "${title}". It goes on in its session.`
-      : `${who} terminó la primera parte de «${title}». Sigue en su sesión.`
-    : en
-      ? `${who} could not finish "${title}": ${why}`
-      : `${who} no pudo terminar «${title}»: ${why}`;
+      ? `${who} ran out of ${limit} on the first part of "${title}". It goes on in its session.`
+      : `${who} se quedó sin ${limit} en la primera parte de «${title}». Sigue en su sesión.`
+    : ok
+      ? en
+        ? `${who} finished the first part of "${title}". It goes on in its session.`
+        : `${who} terminó la primera parte de «${title}». Sigue en su sesión.`
+      : en
+        ? `${who} could not finish "${title}": ${why}`
+        : `${who} no pudo terminar «${title}»: ${why}`;
   const card = reportCard(
     {
       type: "subthread",
@@ -74,7 +77,9 @@ export function reportSession(store: Store, run: RunRecord, notify?: NotifyOwner
       agent_id: teller,
       text,
       parts: [{ type: "text", text: line }, card],
-      note: `<system_note>\nThe session ${session.id} "${oneLine(title, 120)}" you opened for the owner ended its first turn (${run.state}). It goes on there; nothing is expected of you here.\n</system_note>`,
+      // The session's answer is another's words: kept as team content in the note, never as this agent's own.
+      note: `<system_note>\nThe session ${session.id} "${oneLine(title, 120)}" you opened for the owner ended its first turn (${ended}). It goes on there; nothing is expected of you here.\n${fromTeam("session_result", { from: who, session: session.id, state: ended }, excerpt(answer))}\n</system_note>`,
+      said: line,
       unread: true,
     });
     store.threads.mergeContext(session.id, { result_told: true });
@@ -117,7 +122,9 @@ export function reportTask(
     agent_id: task.created_by,
     text,
     parts,
-    note: `<system_note>\nThe task ${task.id} "${title}" you created here was closed by ${closer} (${state}); its report is on the task. Nothing is expected of you here.\n</system_note>`,
+    // The closer's report is another's words: team content in the note, never this agent's own.
+    note: `<system_note>\nThe task ${task.id} "${title}" you created here was closed by ${closer} (${state}); its report is on the task. Nothing is expected of you here.\n${fromTeam("task_result", { task: task.id, from: closer, state }, excerpt(report))}\n</system_note>`,
+    said: said(title),
     unread: true,
   });
   notify?.({ text }, HOME_THREAD_ID, messageId);

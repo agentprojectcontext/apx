@@ -3,6 +3,7 @@
 // See DECISIONS.md#d-009
 
 import type { RunTrigger, Thread } from "@apx/protocol";
+import { isOwnersSession } from "../domain/owner-work.ts";
 import { canInteractAcrossProjects } from "../domain/project-interaction.ts";
 import { type Attachment, type Origin, type RunInput, type RunRecord, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
@@ -33,7 +34,7 @@ import type { Permissions } from "./permissions.ts";
 import type { ProfileRoot } from "./profiles.ts";
 import { roomHandoff } from "./room-handoff.ts";
 import { droppedResult } from "./run-outcome.ts";
-import { isOwnersSession, reportSession } from "./session-report.ts";
+import { reportSession } from "./session-report.ts";
 import type { SkillPicker } from "./skill-pick.ts";
 import { ownerTaskAssignment } from "./task-assignment.ts";
 import { byOwner, freezeOf, frozenTurn, heldTasks, taskOfChat, thaw } from "./task-freeze.ts";
