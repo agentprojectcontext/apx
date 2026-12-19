@@ -725,6 +725,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   });
   const sleep = opts.sleptSince ? undefined : sleepWatch(opts.runTimers);
   const engine = createEngine({
+    contextWindow: llm.contextWindow,
     officeClock: opts.clock,
     sleptSince: opts.sleptSince ?? ((since) => sleep?.sleptSince(since) ?? false),
     vm,

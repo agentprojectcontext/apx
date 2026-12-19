@@ -64,9 +64,29 @@ test("Astra 6.3 windows apply only to documented API refs, not plans or other ga
 });
 
 test("Gemini Helium's documented context fallback applies only to its Gemini API model ref", () => {
-  assert.equal(contextWindow("gemini/gemini-helium"), 1_048_576);
-  assert.equal(contextWindow("gemini/gemini-helium#high"), 1_048_576);
-  assert.equal(contextWindow("GEMINI/GEMINI-HELIUM"), 1_048_576);
+  const canonical = "gemini/gemini-helium";
+  const base_url = "https://generativelanguage.googleapis.com/v1beta/openai";
+  const official = () => ({ transport: "openai-chat" as const, base_url });
+  assert.equal(contextWindow(canonical, official), 1_048_576);
+  assert.equal(contextWindow(`${canonical}#high`, official), 1_048_576);
+  assert.equal(contextWindow(canonical.toUpperCase(), official), 1_048_576);
+  assert.equal(contextWindow(canonical), undefined);
+  for (const url of [
+    "https://gateway.example/v1",
+    "https://generativelanguage.googleapis.com.example/v1beta/openai",
+    "https://generativelanguage.googleapis.com/v1beta/other",
+    "http://generativelanguage.googleapis.com/v1beta/openai",
+  ]) {
+    assert.equal(
+      contextWindow(canonical, () => ({ ...official(), base_url: url })),
+      undefined,
+      url,
+    );
+  }
+  assert.equal(
+    contextWindow(canonical, () => ({ ...official(), transport: "anthropic-messages" })),
+    undefined,
+  );
   for (const model of [
     "gemini-helium",
     "gemini/gemini-helium-preview",
@@ -77,7 +97,7 @@ test("Gemini Helium's documented context fallback applies only to its Gemini API
     "openrouter/google/gemini-helium",
     "acme/gemini-helium",
   ]) {
-    assert.equal(contextWindow(model), undefined, model);
+    assert.equal(contextWindow(model, official), undefined, model);
   }
   assert.equal(contextWindow("gemini/gemini-4-helium"), 1_048_576, "existing numbered-family fallback");
 });

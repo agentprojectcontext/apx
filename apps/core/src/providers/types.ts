@@ -69,6 +69,8 @@ export type Completion = {
   effort?: string | undefined;
   finish: Finish;
   usage?: Usage;
+  /** The fallback for the endpoint used on this call, separate from measured usage. */
+  fallbackWindow?: number;
   failed?: ModelFailure[] | undefined;
 };
 

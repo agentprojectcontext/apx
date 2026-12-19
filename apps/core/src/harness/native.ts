@@ -105,6 +105,7 @@ export function nativeHarness(
       let lastCall = "";
       let streak = 0;
       let model = "";
+      let fallbackWindow: number | undefined;
       let effort: string | undefined;
       const failed = new Map<string, ModelFailure>();
       let text = "";
@@ -150,6 +151,7 @@ export function nativeHarness(
         io.signal.throwIfAborted();
         io.alive?.();
         model = c.model;
+        fallbackWindow = c.fallbackWindow ?? contextWindow(c.model);
         // The turn is named by the effort it was asked for, not a screen step's lighter one.
         if (!onScreen) effort = c.effort;
         for (const f of c.failed ?? []) if (!failed.has(f.model)) failed.set(f.model, f);
@@ -160,7 +162,7 @@ export function nativeHarness(
         if (c.usage?.input) {
           usage.context = c.usage.input;
           // Known while the turn runs, so the chat's context ring never loses its share between calls.
-          const window = c.usage.window ?? contextWindow(c.model);
+          const window = c.usage.window ?? fallbackWindow;
           if (window) usage.window = window;
           else delete usage.window;
         }
@@ -176,7 +178,7 @@ export function nativeHarness(
         for (const t of io.takeSteered?.() ?? []) push({ role: "user", content: t });
         // The owner's "send now" stops this step only: a cut answer is dropped, the loop takes their words next.
         const cut = io.stepSignal?.();
-        const window = usage.window ?? (model ? contextWindow(model) : undefined);
+        const window = usage.window ?? fallbackWindow;
         const budget = Math.min(TURN_OUTPUT_MAX, window ? window * 4 * TURN_OUTPUT_SHARE : TURN_OUTPUT_MAX);
         if (outputChars(messages.slice(start)) > budget) clear(budget / 2);
         const c = await step(true, cut).catch((err: unknown) => {

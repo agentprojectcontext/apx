@@ -103,8 +103,9 @@ No inference or account entitlement is established by a list or a fixture test.
 
 Google's [Gemini Helium model card](https://aistudio.google.com/docs/models/gemini-helium.md) documents a unified
 1,048,576-token input and output window for `gemini-helium`. APX uses it as the context fallback for the exact
-`gemini/gemini-helium` model ref (including an effort suffix). Provider-reported windows still take precedence
-where available. The override does not extend to other provider refs or model variants; `gemini-4-helium` still
+`gemini/gemini-helium` model ref (including an effort suffix) on Google's Gemini API. A custom endpoint under the same
+provider ID does not inherit the fallback. Provider-reported windows still take precedence where available.
+The override does not extend to other provider refs or model variants; `gemini-4-helium` still
 matches the existing numbered Gemini family rule, which does not establish that the IDs are equivalent.
 Image input is already recognized by the existing Gemini vision rule. Discovery, eligibility and saved choices are unchanged.
 
