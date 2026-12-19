@@ -82,6 +82,15 @@ The GA `gemini-3.1-flash-lite`, other preview IDs and redirected models keep the
 Custom gateways, local apps, explicit configured lists and external harnesses are not reinterpreted.
 No inference or account entitlement is established by a list or a fixture test.
 
+## Gemini Helium
+
+Google's [Gemini Helium model card](https://aistudio.google.com/docs/models/gemini-helium.md) documents a unified
+1,048,576-token input and output window for `gemini-helium`. APX uses it as the context fallback for the exact
+`gemini/gemini-helium` model ref (including an effort suffix). Provider-reported windows still take precedence
+where available. The override does not extend to other provider refs or model variants; `gemini-4-helium` still
+matches the existing numbered Gemini family rule, which does not establish that the IDs are equivalent.
+Image input is already recognized by the existing Gemini vision rule. Discovery, eligibility and saved choices are unchanged.
+
 ## Astra 6.3
 
 The exact `openai/gpt-6.3-astra` and `openrouter/openai/gpt-6.3-astra` refs (including an effort suffix)

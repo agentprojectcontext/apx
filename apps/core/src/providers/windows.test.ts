@@ -63,6 +63,25 @@ test("Astra 6.3 windows apply only to documented API refs, not plans or other ga
     assert.equal(contextWindow(model), undefined, model);
 });
 
+test("Gemini Helium's documented context fallback applies only to its Gemini API model ref", () => {
+  assert.equal(contextWindow("gemini/gemini-helium"), 1_048_576);
+  assert.equal(contextWindow("gemini/gemini-helium#high"), 1_048_576);
+  assert.equal(contextWindow("GEMINI/GEMINI-HELIUM"), 1_048_576);
+  for (const model of [
+    "gemini-helium",
+    "gemini/gemini-helium-preview",
+    "gemini/gemini-helium:latest",
+    "gemini/gemini-helium2",
+    "gemini/google/gemini-helium",
+    "google/gemini-helium",
+    "openrouter/google/gemini-helium",
+    "acme/gemini-helium",
+  ]) {
+    assert.equal(contextWindow(model), undefined, model);
+  }
+  assert.equal(contextWindow("gemini/gemini-4-helium"), 1_048_576, "existing numbered-family fallback");
+});
+
 test("known model families report their context window; unknown ones do not invent one", () => {
   assert.equal(contextWindow("anthropic/claude-sonnet-4-5"), 200_000);
   assert.equal(contextWindow("google/gemini-2.5-pro"), 1_048_576);

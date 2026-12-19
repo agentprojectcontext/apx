@@ -93,6 +93,12 @@ The welcome slide’s **Go to agent models** button opens **Settings › Agents*
 
 The documented OpenAI and OpenRouter API references use a 1,050,000-token context fallback, overridden when the engine reports its own window. This is not a promise about ChatGPT, Codex or another gateway. OpenRouter’s asynchronous `:batch` entry stays visible for diagnostics but is not offered for interactive agents. Existing selections are not changed.
 
+### Gemini Helium
+
+For `gemini/gemini-helium`, APX uses [Google's documented window](https://aistudio.google.com/docs/models/gemini-helium.md)
+of 1,048,576 tokens shared between input and output when the provider doesn't report its own limit. This fallback
+is for that model reference only. It doesn't add any model to the picker or change saved selections.
+
 ### Model launch notices
 
 Model launches normally appear in the small notice cards below notifications, not in the notice strip or the

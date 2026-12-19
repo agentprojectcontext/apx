@@ -99,6 +99,12 @@ El botón **Ir a modelos de agentes** de la bienvenida abre **Configuración ›
 
 Las referencias documentadas de las APIs de OpenAI y OpenRouter usan una ventana de contexto de respaldo de 1.050.000 tokens, reemplazada cuando el motor informa la propia. No promete esa ventana en ChatGPT, Codex ni otros gateways. La variante asíncrona `:batch` de OpenRouter sigue visible para diagnóstico, pero no se ofrece para agentes interactivos. Las selecciones actuales no cambian.
 
+### Gemini Helium
+
+Para `gemini/gemini-helium`, APX usa la [ventana documentada por Google](https://aistudio.google.com/docs/models/gemini-helium.md)
+de 1.048.576 tokens compartidos entre la entrada y la salida cuando el proveedor no informa su propio límite.
+Este valor de respaldo se aplica solo a esa referencia. No agrega modelos al selector ni cambia las selecciones guardadas.
+
 ### Avisos de lanzamientos de modelos
 
 Los lanzamientos de modelos normalmente aparecen en las tarjetas pequeñas debajo de las notificaciones, no en la
