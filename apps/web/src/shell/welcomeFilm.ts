@@ -1,5 +1,6 @@
 /** What's new, newest first: stable feature keys with the first release that carries them. */
 export const WELCOME_SLIDES = [
+  { key: "gemini-helium", since: "2.20.4" },
   { key: "gpt-6-3-astra", since: "2.20.0" },
   { key: "phone-calls", since: "2.18.1" },
   { key: "errands-on-the-way", since: "2.18.1" },
@@ -41,23 +42,25 @@ export const ALL_SLIDES: readonly string[] = WELCOME_SLIDES.map((s) => s.key);
 const MINORS_KEPT = 2;
 
 /**
- * What the welcome shows on this device: the slides it has not seen yet, still news for the running version. A build
- * that is not a release (a checkout's, `0.0.0`) shows every slide not seen.
+ * A release only shows shipped, unseen slides still new in its minor. Development builds also preview unshipped slides.
  */
 export function slidesToShow(version: string, seen: readonly string[]): WelcomeSlide[] {
-  const now = minorOf(version);
+  const now = releaseParts(version);
+  const preview = version.includes("-dev.");
   return WELCOME_SLIDES.filter((s) => {
     if (seen.includes(s.key)) return false;
-    const since = minorOf(s.since);
+    const since = releaseParts(s.since);
     if (!now || !since) return true;
-    return now[0] === since[0] ? now[1] - since[1] < MINORS_KEPT : now[0] < since[0];
+    const age = now[0] - since[0] || now[1] - since[1] || now[2] - since[2];
+    if (age < 0) return preview;
+    return now[0] === since[0] && now[1] - since[1] < MINORS_KEPT;
   });
 }
 
-function minorOf(v: string): [number, number] | undefined {
-  const m = /^(\d+)\.(\d+)\.\d+/.exec(v);
+function releaseParts(v: string): [number, number, number] | undefined {
+  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(v);
   if (!m || v.startsWith("0.0.0")) return undefined;
-  return [Number(m[1]), Number(m[2])];
+  return [Number(m[1]), Number(m[2]), Number(m[3])];
 }
 
 /**
