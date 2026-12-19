@@ -495,7 +495,7 @@ export function runsRepo({ one, all, run }: Sql, bus: Bus) {
       );
       return r ? toRun(r) : undefined;
     },
-    /** The turn took this message of the owner's while it worked: their words reached it (DECISIONS.md#d-320). */
+    /** The turn took this message of the owner's while it worked: their words reached it (DECISIONS.md#d-322). */
     tookOwnerMessage(id: string, messageId: string): void {
       const cur = repo.get(id);
       if (!cur?.input || cur.input.owner_messages?.includes(messageId)) return;

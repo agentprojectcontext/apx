@@ -1,5 +1,5 @@
 // The super-agent offers work apart (another agent, a task, a session) the owner did not ask for, as a card in the
-// chat; when the owner asked, or said yes to the offer, it goes ahead (D-320).
+// chat; when the owner asked, or said yes to the offer, it goes ahead (D-322).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { asksSeparateWork } from "../domain/separate-work.ts";

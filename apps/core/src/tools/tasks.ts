@@ -89,7 +89,7 @@ const names = (text: string, name: string) =>
 
 /**
  * Assigning an agent's task to another agent is delegating by another door: like delegate, only when the owner asked
- * for that agent or the task is in a project it works in and the caller does not (DECISIONS.md#d-309).
+ * for that agent or the task is in a project it works in and the caller does not (DECISIONS.md#d-322).
  */
 function handsOnWhenAsked(
   store: Store,
@@ -498,8 +498,8 @@ export function taskTools(store: Store, home: string): Tool[] {
       deadlineMs: 5_000,
       title: (a) => `Created the task ${String(a.title ?? "").slice(0, 60)}`,
       async run(a, ctx) {
-        // A task the owner did not ask for in this turn waits for them to accept it (DECISIONS.md#d-312); so does work
-        // the super-agent would start apart from the chat when they did not ask for it (DECISIONS.md#d-320).
+        // A task the owner did not ask for in this turn waits for them to accept it (DECISIONS.md#d-322); so does work
+        // the super-agent would start apart from the chat when they did not ask for it (DECISIONS.md#d-322).
         const apart = Boolean(a.assignee) && !a.start_at && offerFirst(store, ctx.agent.id, ctx.run.id);
         const propose = a.propose || apart || !ownerOrdered(store, ctx.run.id, ctx.thread.id);
         // The same proposal again (a later turn of the same work) adds nothing for the owner to decide.

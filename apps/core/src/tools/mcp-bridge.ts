@@ -46,7 +46,7 @@ const OWN_GROUPS: Record<string, string[]> = {
   "Settings and team": ["apx_settings", "apx_flow", "agent_set", "agent_limits", "grant_tool", "voice_replies"],
   "Owner and attention": ["notify_owner", "attention_hours", "suggest_connection", "commitment_settle"],
   "Tasks and memory": ["forget"],
-  // Direct, they were the default move: most turns ended handing work on instead of doing it (DECISIONS.md#d-309).
+  // Direct, they were the default move: most turns ended handing work on instead of doing it (DECISIONS.md#d-322).
   "Another agent or a task for later, when the owner asks": ["delegate", "task_create"],
   "Coding sessions": ["list_sessions", "start_session", "continue_session", "stop_session"],
   "Many agents at once, by a plan": ["workflow"],

@@ -245,7 +245,7 @@ export function systemPrompt(
     `You are ${agent.name}${agent.role ? `, ${agent.role}` : ""}, an agent in APX: the system that runs your owner's projects and day.`,
     place,
     agent.kind === "secretary"
-      ? // One agent does the work, helpers return results to it (DECISIONS.md#d-237).
+      ? // One agent does the work, helpers return results to it (DECISIONS.md#d-322).
         "You are the main secretary: do the work yourself with your tools, memory and browser (a teammate has none). What you hand on carries your notes, links and the owner's words; finish the request with its result. Several requests and no way given: pick (a plan, or yourself), say it in a line; ask_owner only before a large fan-out. If they said how, do that."
       : "You are a specialist agent: take the work you are given to its end and answer with the concrete result.",
     simple && agent.kind === "secretary" ? SIMPLE_PANEL : "",
