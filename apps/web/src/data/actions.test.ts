@@ -566,3 +566,16 @@ for (const kind of ["thread", "project", "delegated"] as const) {
     });
   }
 }
+
+test("a send whose answer was lost tries again with the draft's key and shows the message once", async (t) => {
+  const keys: string[] = [];
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    keys.push((init.headers as Record<string, string>)["idempotency-key"] ?? "");
+    if (keys.length === 1) throw new DOMException("signal timed out", "TimeoutError");
+    return Response.json({ ok: true, result: { message: message("saved", 1) } });
+  });
+  data.set({ threads: { thr_1: thread() }, messages: { thr_1: [] } });
+  await actions.send("thr_1", "Plan the Acme launch", { key: "draft-1" });
+  assert.deepEqual(keys, ["draft-1", "draft-1"]);
+  assert.deepEqual(data.get().messages.thr_1, [message("saved", 1)]);
+});

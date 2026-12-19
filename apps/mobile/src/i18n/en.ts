@@ -317,6 +317,7 @@ export const en = {
   effortMax: "Max",
   effortUltra: "Ultra",
   couldNotCreateChat: "Could not create the chat",
+  sendLost: "APX took too long to answer. If your message does not show up in the chat, send it again.",
   couldNotChangeModel: "Could not change the model",
   chatOptions: "More options",
   reconnecting: "Reconnecting…",

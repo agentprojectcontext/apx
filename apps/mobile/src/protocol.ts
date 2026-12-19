@@ -2,10 +2,12 @@
 import { randomUUID } from "expo-crypto";
 import { type ClientOptions, ApxClient as ProtocolClient } from "../../../packages/protocol/src/client.ts";
 import type { Params } from "../../../packages/protocol/src/index.ts";
+import { draftKeys as sharedDraftKeys } from "../../../packages/protocol/src/request-key.ts";
 
 export {
   ApxError,
   type ApxSocket,
+  answerLost,
   DOCUMENT_MAX_BYTES,
   QUIET_HOURS,
   UPLOAD_LIMITS,
@@ -57,3 +59,6 @@ export class ApxClient extends ProtocolClient {
     super({ ...options, requestKey: randomUUID });
   }
 }
+
+/** The key each draft is sent with, kept for a draft a failed send gave back (see request-key.ts). */
+export const draftKeys = () => sharedDraftKeys(randomUUID);

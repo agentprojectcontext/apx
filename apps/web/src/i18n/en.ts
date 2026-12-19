@@ -138,6 +138,7 @@ export const en = {
   // Errors shown as toasts ({error} is the core's message)
   "error.openChat": "Could not open the chat: {error}",
   "error.send": "Could not send: {error}",
+  "error.sendLost": "APX did not answer. If your message is missing, send it again.",
   "error.stop": "Could not stop: {error}",
   "error.createChat": "Could not create the chat: {error}",
   "error.loadWidget": "Could not load the widget: {error}",
