@@ -7885,8 +7885,13 @@ because the owner wanted their memory, model and face; all three are kept below,
   choose otherwise. *Built (2026-12-19): from Home, `task_create` and `delegate` for a project's work open the owner's
   session there (`homeTaskWay` in `domain/separate-work.ts`), asked on a session card naming the project when unasked
   and confirmed like `start_session` after outside content; a task stays for one asked in words or one with a date or a
-  delivery. "Do it here" on a card naming a project brings its notes and skills into the one turn those words start
-  (`project_focus` on the run, `engine/project-focus.ts`), never another agent's notes and never a later turn.*
+  delivery, a promise, an errand with its place, or a note saved without starting work. "Do it here" on a card naming a
+  project adds its notes and skills to the one turn those words start (`project_focus` on the run, kept when that turn
+  is tried again or resumed, `engine/project-focus.ts`), never another agent's notes. Only that turn gets them added;
+  what it read stays in Home's history, as any turn's input does, until the chat is compacted.* An owner session an
+  agent opened in a project (from Home, a card, or `start_session` with `owner: true`) asks before changing files
+  while the project's write is "ask" (Manual), whoever works in it, read from the project as it is at each change
+  (`ownerSessionWrite` in `tools/policy.ts`); a chat the owner opens themselves follows its agent's mode as before.
 - **Asked, it starts; unasked, APX asks on a card.** "Start this in its own session?" or "Start this as a task in
   <project>?", the work's title, and two answers. **New session** or **New task** starts it with the agent's
   brief and no model turn. **Do it here** sends the owner's word to the chat and so wakes a turn there; the agent
@@ -7933,7 +7938,8 @@ No line every agent reads changed; Home's prompt gains one ([PROMPT_SIZE](PROMPT
 Measured with the per-day counts of the owner's store (turns asked by agents, results heard in Home, hand-offs from
 Home, cards asked, started and done here, sessions of the owner's): pending.
 
-Rejected: one more prompt line alone (the data above); refusing every task from Home unless asked, and leaving a
+Rejected: the agent's own mode deciding writes in an owner session it opened in a Manual project ([D-126](#d-126):
+the project's "ask" is the owner's word on that folder); one more prompt line alone (the data above); refusing every task from Home unless asked, and leaving a
 self-assigned one to the model as D-238 did (the owner sees work apart first when they did not ask); `ask_owner` for the offer (it retires when the chat moves on, [D-282](#d-282), and its answer only wakes a
 turn); the task card standing in for a session (two different decisions); Accept and Drop on the card (the owner
 asked for "do it here" as the other answer); a card the agent waits on (it would hold the chat); a refusal that
@@ -7967,7 +7973,8 @@ own); sessions opening sessions without end (budget given at opening, shown in t
 
 Status (2026-12-19): built: who does the work, whose order it is, work apart outside Home, the cards and "Don't ask
 again", notices back to Home, making a delegated session the owner's, and a project's work from Home as the owner's
-session there, with the project's context in Home on "Do it here". Not built, in this order: a read-only measure of what memory each view would recall, on a
+session there, with the project's context in Home on "Do it here". Not built: the project's context when "Don't ask
+again" keeps sessions here (no card is answered, so no project is named); then, in this order, a read-only measure of what memory each view would recall, on a
 copy of a store; hats and the move of one project's agents, behind an option; memory state; a main session with its
 sessions; the skill log, then ranking.
 

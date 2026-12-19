@@ -272,9 +272,30 @@ function descriptionPage(task: Task, page: string, content = task.description, f
   });
 }
 
+/**
+ * The files a task call gave, named for a session's brief: a path as given (the session can read it), a file shared in
+ * the chat by its name, which stays there.
+ */
+const filesNamed = (store: Store, refs: string[] | undefined): string =>
+  (refs ?? [])
+    .map((ref) => {
+      if (!isMediaId(ref)) return `- ${ref}`;
+      const m = store.media.get(ref);
+      return `- ${m?.prompt ?? ref} (shared in the chat this came from; not attached here, ask for it there)`;
+    })
+    .join("\n");
+
 /** A task's words as the brief of the session that does its work instead. */
-const taskBrief = (a: { title: string; goal?: string | undefined; description?: string | undefined }): string =>
-  [a.title, a.goal?.trim() ? `Done when: ${a.goal.trim()}` : "", a.description?.trim() ?? ""]
+const taskBrief = (
+  a: { title: string; goal?: string | undefined; description?: string | undefined },
+  files = "",
+): string =>
+  [
+    a.title,
+    a.goal?.trim() ? `Done when: ${a.goal.trim()}` : "",
+    a.description?.trim() ?? "",
+    files && `Files:\n${files}`,
+  ]
     .filter(Boolean)
     .join("\n\n");
 
@@ -548,12 +569,18 @@ export function taskTools(store: Store, home: string): Tool[] {
         if (way === "session" && project)
           return homeProjectSession(
             store,
-            { task: taskBrief(a), title: a.title, ...(a.assignee ? { agent: a.assignee } : {}) },
+            {
+              task: taskBrief(a, filesNamed(store, a.attachments)),
+              title: a.title,
+              ...(a.assignee ? { agent: a.assignee } : {}),
+            },
             project,
             ctx,
           );
-        // From Home a project's task nobody asked for is asked on its card (DECISIONS.md#d-322).
-        const fromHome = ctx.thread.kind === "home" && project ? homeTask(a, project, ctx) : undefined;
+        // From Home a project's task nobody asked for is asked on its card (DECISIONS.md#d-322); a note with nobody on it
+        // starts nothing, so it is saved as any chat saves it.
+        const note = a.proposal_intent === "capture" && !a.assignee;
+        const fromHome = ctx.thread.kind === "home" && project && !note ? homeTask(a, project, ctx) : undefined;
         if (typeof fromHome === "string") return fromHome;
         if (fromHome?.open?.part.task_id) return acceptOffered(fromHome.open, ctx);
         // A task the owner did not ask for in this turn waits for them to accept it (DECISIONS.md#d-322); so does work

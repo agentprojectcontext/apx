@@ -22,7 +22,14 @@ const READ_ONLY_NOTE =
  * Where Codex's sandbox reaches this turn, from the folder rule for the agent as it acts (index.ts): its folders,
  * how far its files reach, whether the turn works for the owner, and APX's home, which it never reads.
  */
-export type CodexPlace = { home: string; roots: Root[]; reach: Reach; forOwner: boolean };
+/** `opened`: the project's write now, for the owner's session an agent opened there (policy.ts ownerSessionWrite). */
+export type CodexPlace = {
+  home: string;
+  roots: Root[];
+  reach: Reach;
+  forOwner: boolean;
+  opened?: NonNullable<TurnIO["thread"]["write"]> | undefined;
+};
 
 /**
  * Whether Codex may edit and run commands in the folder this turn, for the agent as it acts (TurnIO.agent): Codex never
@@ -32,12 +39,12 @@ export type CodexPlace = { home: string; roots: Root[]; reach: Reach; forOwner: 
  */
 export function codexWrites(
   io: Pick<TurnIO, "thread" | "agent" | "outside">,
-  place?: Pick<CodexPlace, "reach" | "forOwner">,
+  place?: Pick<CodexPlace, "reach" | "forOwner" | "opened">,
 ): boolean {
   if (io.thread.write === "read-only") return false;
   // The same rule as any agent's edit in its folder (its mode, its own rules and a delegated session's cap,
   // DECISIONS.md#d-126); a card it would wait on is a no.
-  if (sessionGate(io.thread, editsInFolder(io.agent, io.outside()), true).kind !== "allow") return false;
+  if (sessionGate(io.thread, editsInFolder(io.agent, io.outside()), true, place?.opened).kind !== "allow") return false;
   if (worksInFolder(io.thread)) return io.thread.write === "auto" || modeOf(io.agent) === "total";
   return place?.forOwner === true && place.reach !== "fenced";
 }

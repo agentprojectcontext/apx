@@ -8,7 +8,15 @@ import type { Store } from "../domain/store.ts";
 import { strictestWrite, writeOfMode } from "../domain/threads.ts";
 import { movedSession, sessionOf } from "../engine/delegation.ts";
 import { readableSession } from "./agents.ts";
-import { cardStarted, type Draft, type HomeDecision, homeDecision, offerCard, onlyCard } from "./home-work.ts";
+import {
+  acceptTaskCard,
+  cardStarted,
+  type Draft,
+  type HomeDecision,
+  homeDecision,
+  offerCard,
+  onlyCard,
+} from "./home-work.ts";
 import { modeOf, withProjectAutonomy } from "./policy.ts";
 import { defineTool, type Tool, type ToolContext } from "./types.ts";
 
@@ -67,6 +75,8 @@ async function ownersSession(
     ...(a.write ? { write: a.write } : {}),
   });
   if (typeof home === "string") return home;
+  const accepted = await acceptTaskCard(store, ctx, home?.open);
+  if (accepted) return accepted;
   let thread: Thread;
   try {
     thread = await ctx.call("threads.create", {
@@ -236,6 +246,8 @@ export function externalSessionTools(store: Store): Tool[] {
           write,
         });
         if (typeof home === "string") return home;
+        const accepted = await acceptTaskCard(store, ctx, home?.open);
+        if (accepted) return accepted;
         const thread = await ctx.call("threads.create", {
           kind: "code",
           agent_id: ctx.agent.id,

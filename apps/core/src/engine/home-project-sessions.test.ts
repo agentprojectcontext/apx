@@ -9,9 +9,10 @@ import type { Part } from "@apx/protocol";
 import { z } from "zod";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import { type TempDir, tempDir, waitFor } from "../testkit/platform.ts";
+import { ownerSessionWrite } from "../tools/policy.ts";
 import { untrusted } from "../tools/result.ts";
 import { defineTool } from "../tools/types.ts";
-import { callTool, pendingInput, say, scriptedLlm, startCore } from "./testkit.ts";
+import { callTool, inputOrEnd, pendingInput, say, scriptedLlm, startCore } from "./testkit.ts";
 
 let project = "";
 let bruno = "";
@@ -32,7 +33,25 @@ const reaches: Record<string, () => [string, Record<string, unknown>]> = {
   ],
   "recordame el lunes revisar los filtros del CRM": () => ["task_create", filters({ due_at: "2026-12-21" })],
   "creá una tarea para los filtros del CRM": () => ["task_create", filters()],
+  "anotá en el CRM que el login hay que mirarlo": () => [
+    "task_create",
+    { title: "Look at the login", proposal_intent: "capture", project },
+  ],
+  "comprá toner para la oficina del CRM": () => [
+    "task_create",
+    { title: "Buy toner", kind: "errand", place: { categories: ["supermarket"] }, project },
+  ],
+  "revisá los filtros del CRM con la planilla": () => ["task_create", filters({ attachments: [attached] })],
+  "sí, dale": () => ["task_create", filters()],
+  "en paralelo, escribí las notas del CRM": () => [
+    "task_create",
+    { title: "Write the CRM notes", description: WRITE_NOTES, project },
+  ],
 };
+/** What makes the agent write a file where it works. */
+const WRITE_NOTES = "WRITE_NOTES: put notes.txt in the project.";
+/** A file the owner shared in Home, by its media id. */
+let attached = "";
 
 const readPage = defineTool({
   name: "read_page",
@@ -48,6 +67,11 @@ const AFTER_PAGE = "leé la página y, en paralelo, revisá los filtros del CRM"
 
 const llm = scriptedLlm(async (req, { system, said, afterTool }) => {
   if (system.startsWith("You are Bruno")) return say("Reviewed.");
+  // In a session or chat of the project: change a file there.
+  if (said.includes(WRITE_NOTES) && !said.startsWith("en paralelo"))
+    return afterTool
+      ? say("Written.")
+      : callTool("w", "file_write", { path: "notes.txt", content: "Filters fixed.\n" });
   const first = said.split("\n")[0]?.trim() ?? "";
   const last = String(req.messages.at(-1)?.content);
   if (first === AFTER_PAGE && afterTool && last.includes("web_page")) return callTool("p", "task_create", filters());
@@ -256,4 +280,174 @@ test("a project's work asked apart after reading outside content still asks the 
   const [session] = titled();
   assert.equal(session?.project_id, project);
   assert.equal(session?.parent_id, undefined);
+});
+
+test("a capture in a project is saved on the board, not a session", async () => {
+  await ask("anotá en el CRM que el login hay que mirarlo");
+  const capture = tasks().find((t) => t.title === "Look at the login");
+  assert.ok(capture, "the capture is saved");
+  assert.equal(capture.proposed, undefined, "saved on the board, no proposal to accept");
+  assert.deepEqual(offers(), [], "no card");
+});
+
+test("an errand with a place in a project stays a task, not a session", async () => {
+  await ask("comprá toner para la oficina del CRM");
+  assert.ok(
+    tasks().some((t) => t.title === "Buy toner"),
+    "the errand is a task",
+  );
+  assert.equal(offers().filter((o) => o.part.kind === "session").length, 0, "no session card");
+});
+
+test("files given with a project's work reach its session's brief", async () => {
+  const media = path.join(folder.path, "sheet.csv");
+  fs.writeFileSync(media, "deal,stage\n");
+  attached = media;
+  await ask("revisá los filtros del CRM con la planilla");
+  const card = offers().at(-1)?.part;
+  assert.equal(card?.kind, "session");
+  assert.match(card?.brief ?? "", /sheet\.csv/);
+});
+
+test("a yes in words to an old task card for the same work accepts that task, with no second card", async () => {
+  // A task card as an earlier version left it: a proposal for this project's work.
+  const t = await env.client.call("tasks.create", {
+    ...filters(),
+    assignee: "superagent",
+    goal: "Closed deals show",
+    propose: true,
+  });
+  env.core.store.messages.add({
+    thread_id: HOME_THREAD_ID,
+    author: { kind: "agent", id: "superagent" },
+    parts: [
+      {
+        type: "work_offer",
+        offer_id: "off_old",
+        kind: "task",
+        title: t.title,
+        project_id: project,
+        task_id: t.id,
+        state: "offered",
+      },
+    ],
+  });
+  const { result } = await ask("sí, dale");
+  assert.match(result, /^accepted /);
+  assert.equal(env.core.store.tasks.get(t.id)?.proposed, undefined);
+  assert.equal(offers().length, 1, "no second card");
+  assert.equal(offers()[0]?.part.state, "started");
+});
+
+/** "Do it here" on a fresh project card; returns the words it sends. */
+async function doItHereOnCard(): Promise<string> {
+  await ask("revisá los filtros del CRM");
+  const card = offers().at(-1);
+  const r = await env.client.call("offers.answer", {
+    thread: HOME_THREAD_ID,
+    message: card?.message ?? "",
+    offer: card?.part.offer_id ?? "",
+    choice: "here",
+  });
+  return r.say ?? "";
+}
+
+test("a forgotten project note is left out of the Do it here turn", async () => {
+  const note = env.core.store.memories.add({
+    scope: "project",
+    project_id: project,
+    source: "owner",
+    text: "Northwind CRM freezes deploys in December.",
+  });
+  env.core.store.memories.add({
+    scope: "project",
+    project_id: project,
+    source: "owner",
+    text: "Northwind CRM deploys only on Fridays.",
+  });
+  env.core.store.memories.forget(note.id);
+  const words = await doItHereOnCard();
+  await ask(words);
+  assert.match(inputOf(words), /deploys only on Fridays/);
+  assert.doesNotMatch(inputOf(words), /freezes deploys/);
+});
+
+test("a routine's turn in Home while a Do it here waits does not get the project", async () => {
+  env.core.store.memories.add({
+    scope: "project",
+    project_id: project,
+    source: "owner",
+    text: "Northwind CRM deploys only on Fridays.",
+  });
+  const words = await doItHereOnCard();
+  const run = env.core.engine.admit({
+    thread_id: HOME_THREAD_ID,
+    agent_id: "superagent",
+    trigger: "routine",
+    origin: { kind: "routine", id: "rtn_digest", name: "Morning digest" },
+    text: "Morning digest",
+  });
+  await waitFor(() => Boolean(env.core.store.runs.get(run.id)?.ended_at), "the routine's turn");
+  assert.equal(env.core.store.runs.get(run.id)?.input?.project_focus, undefined);
+  assert.doesNotMatch(inputOf("Morning digest"), /deploys only on Fridays/);
+  // The owner's own words still bring it.
+  await ask(words);
+  assert.match(inputOf(words), /deploys only on Fridays/);
+});
+
+test("a retried Do it here turn keeps the project", async () => {
+  const words = await doItHereOnCard();
+  const first = await ask(words);
+  assert.equal(env.core.store.runs.get(first.run)?.input?.project_focus, project);
+  const again = env.core.engine.admit({
+    thread_id: HOME_THREAD_ID,
+    agent_id: "superagent",
+    trigger: "user",
+    origin: { kind: "user" },
+    text: words,
+    retry_of: first.run,
+  });
+  await waitFor(() => Boolean(env.core.store.runs.get(again.id)?.ended_at), "the retried turn");
+  assert.equal(env.core.store.runs.get(again.id)?.input?.project_focus, project);
+});
+
+/** The owner's session in the project that a Home request asked apart opens, with its first turn's file write. */
+async function notesSession(): Promise<string> {
+  const { result } = await ask("en paralelo, escribí las notas del CRM");
+  return (JSON.parse(result) as { thread: string }).thread;
+}
+const notes = () => path.join(folder.path, "notes.txt");
+
+test("in a Manual project, the owner's session an agent opened asks before changing files", async () => {
+  await env.client.call("projects.update", { project, autonomy: "manual" });
+  const session = await notesSession();
+  const input = await pendingInput(env.client, session);
+  assert.ok(input, "a card before the write");
+  assert.equal(fs.existsSync(notes()), false, "nothing written before the owner's OK");
+});
+
+test("in an Auto project it writes; once the project is Manual, the same session asks", async () => {
+  const session = await notesSession();
+  assert.equal(await inputOrEnd(env.client, session), undefined, "no card");
+  await waitFor(() => fs.existsSync(notes()), "the file is written");
+  fs.rmSync(notes());
+  // The project's write as it is now, not as it was when the session opened.
+  await env.client.call("projects.update", { project, autonomy: "manual" });
+  await env.client.call("threads.send", { thread: session, text: WRITE_NOTES });
+  assert.ok(await pendingInput(env.client, session), "a card now");
+  assert.equal(fs.existsSync(notes()), false);
+});
+
+test("a chat the owner opened in a Manual project keeps following its agent's mode", async () => {
+  await env.client.call("projects.update", { project, autonomy: "manual" });
+  const own = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", project_id: project });
+  assert.equal(ownerSessionWrite(env.core.store, own), undefined, "not a session an agent opened");
+  await env.client.call("threads.send", { thread: own.id, text: WRITE_NOTES });
+  assert.equal(await inputOrEnd(env.client, own.id), undefined, "the agent's mode decides, no card");
+  await waitFor(() => fs.existsSync(notes()), "the file is written");
+  fs.rmSync(notes());
+  const session = await notesSession();
+  const opened = env.core.store.threads.get(session);
+  assert.ok(opened);
+  assert.equal(ownerSessionWrite(env.core.store, opened), "ask");
 });

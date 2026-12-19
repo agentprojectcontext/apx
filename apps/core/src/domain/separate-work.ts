@@ -86,10 +86,20 @@ type TaskShape = {
   start_at?: string | undefined;
   person?: string | undefined;
   owed_by?: string | undefined;
+  kind?: string | undefined;
+  place?: unknown;
+  proposal_intent?: string | undefined;
 };
 
-/** A date or a delivery someone tracks: what a task is for when nobody asked for one. */
-const tracked = (s: TaskShape): boolean => Boolean(s.due_at || s.remind_at || s.start_at || s.person || s.owed_by);
+/**
+ * What a task is for when nobody asked for one: a date or a delivery someone tracks, a promise, an errand with its
+ * place, or a note saved without starting work.
+ */
+const tracked = (s: TaskShape): boolean =>
+  Boolean(s.due_at || s.remind_at || s.start_at || s.person || s.owed_by) ||
+  s.kind === "commitment" ||
+  (s.kind === "errand" && Boolean(s.place)) ||
+  s.proposal_intent === "capture";
 
 /** What the super-agent reads when, from Home, it reached for a task with no project the owner did not ask for. */
 const HOME_REFUSES_TASK =

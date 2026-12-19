@@ -24,7 +24,8 @@ when asked or to track a date ([D-322](DECISIONS.md#d-322), 256 chars, 243 when 
 fresh install's Home sends 6,361 chars of system prompt on 2026-12-19 (6,348 with the task line, 6,093 before it); the
 default turn and the realistic owner are measured in other chats, so their numbers do not move (6,064 and 8,239). The
 turn the owner starts with "Do it here" on a project's card carries a `[project for this turn]` block in its input
-(the project's notes and skills), that turn only. `start_session`'s new
+(the project's notes and skills). Only that turn adds it; like any turn's input it stays in Home's history until the
+chat is compacted. `start_session`'s new
 `title` is behind `tool_search` and adds nothing to the default tools (14,579).
 
 Together the two stay at about 6,400 tokens, half of Hermes and OpenClaw (about 13,000): the room above today's size

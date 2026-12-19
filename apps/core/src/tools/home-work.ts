@@ -86,7 +86,7 @@ export type HomeDecision =
  */
 export function homeDecision(store: Store, ctx: Ctx, draft: Draft): HomeDecision {
   const cards = offersIn(store, ctx.thread.id)
-    .filter((o) => sameWork(o.part, draft))
+    .filter((o) => sameWork(o.part, draft) || earlierTaskCard(o.part, draft))
     .flatMap((o) => live(store, o));
   const open = cards.find((o) => o.part.state === "offered");
   const latest = cards[0];
@@ -105,6 +105,17 @@ export function homeDecision(store: Store, ctx: Ctx, draft: Draft): HomeDecision
   if (choice === "here") return { way: "done", result: KEEP_HERE };
   return open ? { way: "done", result: WAITS } : { way: "offer" };
 }
+
+/**
+ * A project's work now offered as a session was offered as a task before (DECISIONS.md#d-322): that task card, still in
+ * the chat, stands for the same work, whoever was on it.
+ */
+const earlierTaskCard = (card: WorkOffer, draft: Draft): boolean =>
+  draft.kind === "session" &&
+  card.kind === "task" &&
+  Boolean(draft.project_id) &&
+  card.project_id === draft.project_id &&
+  card.title.trim().toLowerCase() === draft.title.trim().toLowerCase();
 
 const startedIn = (o: OfferAt): HomeDecision => ({
   way: "done",
@@ -157,3 +168,18 @@ export const briefTitle = (brief: string, max = 120): string => {
   const line = brief.trim().split("\n")[0]?.trim() ?? "";
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 };
+
+/**
+ * Starting work whose open card in the chat is an earlier task card: the owner's yes accepts that task, as its button
+ * does, instead of opening a session beside it. Undefined when the card is not one.
+ */
+export async function acceptTaskCard(
+  store: Store,
+  ctx: Pick<ToolContext, "call">,
+  open: OfferAt | undefined,
+): Promise<string | undefined> {
+  if (open?.part.kind !== "task" || !open.part.task_id) return undefined;
+  const t = await ctx.call("tasks.update", { task: open.part.task_id, proposed: false });
+  cardStarted(store, open, t.thread_id);
+  return `accepted ${t.id}: ${t.assignee ? `${t.assignee} works it in its chat; its result is told here` : "saved"}. Do not do this work here.`;
+}

@@ -94,13 +94,13 @@ export function projectFocus(
   return id ? store.projects.get(id) : undefined;
 }
 
-/**
- * The owner's next words in this chat: the project a "Do it here" answer left waiting, when they are the words it
- * sent. Any other words of theirs end the wait, so it never reaches a later turn.
- */
-export function takeProjectFocus(store: Store, threadId: string, text: string): string | undefined {
+/** The project a "Do it here" answer left waiting in this chat, when these are the words it sent. */
+export function waitingFocus(store: Store, threadId: string, text: string): string | undefined {
   const waiting = store.threads.context(threadId).project_focus;
-  if (!waiting) return undefined;
-  store.threads.mergeContext(threadId, { project_focus: undefined });
-  return waiting.text === text ? waiting.project : undefined;
+  return waiting?.text === text ? waiting.project : undefined;
+}
+
+/** The owner's next words in this chat end the wait, theirs or not, so it never reaches a later turn. */
+export function dropWaitingFocus(store: Store, threadId: string): void {
+  if (store.threads.context(threadId).project_focus) store.threads.mergeContext(threadId, { project_focus: undefined });
 }

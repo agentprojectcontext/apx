@@ -10,7 +10,7 @@ import {
 import type { AgentRecord } from "../domain/agents.ts";
 import { inheritsFrom } from "../domain/projects.ts";
 import type { Store } from "../domain/store.ts";
-import { worksInFolder } from "../domain/threads.ts";
+import { worksInFolder, writeOfMode } from "../domain/threads.ts";
 import { SUPER_AGENT_TOOLS } from "./agent-set.ts";
 import type { Reach } from "./folders.ts";
 import type { Confirm, Effect, KeepsCard, Tool, UntrustedWhy } from "./types.ts";
@@ -229,17 +229,37 @@ export function decide(
 
 /**
  * A delegated session capped at ask (its caller could do no more), or the owner's session made from one, asks before
- * changing files, whichever loop runs it: ours or an outside agent's (DECISIONS.md#d-126, DECISIONS.md#d-322).
- * `changes`: the call would change something.
+ * changing files, whichever loop runs it: ours or an outside agent's (DECISIONS.md#d-126, DECISIONS.md#d-322). So does
+ * the owner's session an agent opened in a project whose write is ask now (`opened`, ownerSessionWrite), whoever
+ * works in it. `changes`: the call would change something.
  */
 export function sessionGate(
   thread: Pick<Thread, "kind" | "cwd" | "write" | "promoted_from">,
   d: Decision,
   changes: boolean,
+  opened?: NonNullable<Thread["write"]> | undefined,
 ): Decision {
+  if (d.kind !== "allow" || !changes) return d;
+  if (opened === "read-only") return { kind: "deny", reason: "this session's project only reads now" };
+  if (opened === "ask")
+    return { kind: "confirm", why: "asks_every", reason: "this session asks before changing files" };
   const capped = thread.kind === "a2a" || Boolean(thread.promoted_from);
-  if (d.kind !== "allow" || !changes || !capped || !worksInFolder(thread) || thread.write !== "ask") return d;
+  if (!capped || !worksInFolder(thread) || thread.write !== "ask") return d;
   return { kind: "confirm", why: "asks_every", reason: "this session asks before changing files" };
+}
+
+/**
+ * The owner's session an agent opened in a project (from Home, a card or start_session owner:true): that project's
+ * write as it is now, so a later change to the project counts. Undefined for any other chat, the owner's own included,
+ * which follow their agent's mode (DECISIONS.md#d-322).
+ */
+export function ownerSessionWrite(
+  store: Store,
+  thread: Pick<Thread, "id" | "project_id">,
+): NonNullable<Thread["write"]> | undefined {
+  if (!thread.project_id || !store.threads.context(thread.id).opened_for_owner) return undefined;
+  const project = store.projects.get(thread.project_id);
+  return project ? writeOfMode(project.autonomy ?? DEFAULT_AUTONOMY) : undefined;
 }
 
 /** An edit in the folder the agent works in, as an outside agent's own tool asks for it (engine/executor.ts approve). */
