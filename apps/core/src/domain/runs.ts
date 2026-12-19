@@ -308,6 +308,8 @@ export type RunInput = {
   retry_of?: string;
   /** The owner's messages this turn took while it worked (steered in), so it answers them too. */
   owner_messages?: string[];
+  /** Home's turn the owner started with "Do it here" on a project's card: that project's notes and skills come in. */
+  project_focus?: string;
 };
 export type RunRecord = Run & { input?: RunInput; message_id?: string };
 

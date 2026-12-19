@@ -125,8 +125,9 @@ From the terminal, the same conversation is one command away:
 
 Home is for your day: quick things are done there. To go on with something apart, ask for it: "start a new session of
 yours and let's go on with this apart" opens a session of yours with your secretary (or with Claude Code or Codex, if
-you name one), and "make it a task in the shop" gives the work to that project. See
-[A session of your own](/office/code/#a-session-of-your-own) and [Tasks](/office/tasks/).
+you name one). A project's work goes to a session of yours in that project, with its folder, its permissions and what
+it knows. A task is for what you want to keep track of: "make it a task in the shop", or work with a date or a
+delivery. See [A session of your own](/office/code/#a-session-of-your-own) and [Tasks](/office/tasks/).
 
 Home doesn't wait for that work. When a session's first part ends, or a task made from Home closes, Home gets a short
 note from your secretary: who finished what, the start of the result and a link to open it (or why it could not
@@ -134,12 +135,17 @@ finish). It reaches your phone too. Your secretary doesn't start working on it a
 something done with the result, or go on in the session.
 
 When your secretary wants to take something out of Home that you didn't ask to move, it asks first on a card in the
-chat: **Start this in its own session?**, or **Start this as a task in** the project, with the work's title (open it to
-read the whole brief) and two answers:
+chat: **Start this in its own session?** (**in** the project, when the work is a project's), or **Start this as a task
+in** the project for work with a date to track, with the work's title (open it to read the whole brief) and two
+answers:
 
 - **New session** or **New task** starts it right away with that brief. The card becomes a link to where the work goes
-  on, and Home is told how it went, as above.
-- **Do it here** keeps it in Home: your words go to the chat and your secretary does the work there.
+  on, and Home is told how it went, as above. A session started this way in a project set to **Manual** asks you
+  before changing its files, whichever agent works in it.
+- **Do it here** keeps it in Home: your words go to the chat and your secretary does the work there. When the card
+  names a project, that turn also brings in the project's notes and skills, so your secretary works with what the
+  project knows; the turns after it add nothing more of the project. Work kept in the chat with **Don't ask again**
+  shows no card, so it doesn't bring a project's notes.
 
 Nothing starts until you answer, and the card stays open while the chat goes on. A "yes, start it" written in the chat
 starts it too. Under **Options**, **Don't ask again** keeps the answer you give with it, for sessions and tasks

@@ -38,6 +38,14 @@ for (const width of [1280, 390]) {
             description: "They miss closed deals.",
             goal: "Closed deals show",
             project,
+            // A date to track keeps it a task; a project's other work is a session there (DECISIONS.md#d-322).
+            due_at: "2026-12-21",
+          });
+        if (first === "revisá los reportes del CRM")
+          return callTool("c", "task_create", {
+            title: "Fix the CRM reports",
+            description: "Totals are off.",
+            project,
           });
         const reach = reaches[first];
         return reach ? callTool("c", ...reach) : say("Listo.");
@@ -75,6 +83,13 @@ for (const width of [1280, 390]) {
       const started = env.core.store.threads.list({ include_subthreads: true }).filter((t) => t.title === "Trip plan");
       expect(started).toHaveLength(1);
       await page.screenshot({ path: info.outputPath(`t7-started-${width}.png`) });
+
+      // A project's work: its own session in that project.
+      await ask("revisá los reportes del CRM");
+      const reports = cards.filter({ hasText: "Fix the CRM reports" });
+      await expect(reports.getByText("¿Iniciar esto en su propia sesión en Northwind CRM?")).toBeVisible();
+      await reports.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath(`t7-offered-project-session-${width}.png`) });
 
       // Do it here, with Don't ask again: the owner's words go to the chat and the choice is kept.
       await ask("mirá lo de la boda");

@@ -8,6 +8,7 @@ import { canInteractAcrossProjects } from "../domain/project-interaction.ts";
 import { type Attachment, type Origin, type RunInput, type RunRecord, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { taskInputBoundary } from "../domain/task-input-wait.ts";
+import { dropWaitingFocus, waitingFocus } from "../domain/work-offers.ts";
 import { Canceled, conflict, DeadlineExceeded, notFound, Shutdown, Superseded } from "../errors.ts";
 import type { Harnesses } from "../harness/index.ts";
 import type { Log } from "../log.ts";
@@ -396,6 +397,14 @@ export function createEngine(deps: {
         : a.origin;
     // The owner's words from the app wait in line when a turn is ahead of them (DECISIONS.md#d-186).
     const asked = a.trigger === "user" && a.origin.kind === "user" && !a.resume_of ? a.origin.message_id : undefined;
+    // "Do it here" on a project's card: the turn its words start brings that project in, and so does that turn tried
+    // again or resumed (DECISIONS.md#d-322).
+    const before = a.retry_of ?? a.resume_of;
+    const focus = before
+      ? store.runs.get(before)?.input?.project_focus
+      : asked
+        ? waitingFocus(store, a.thread_id, a.text)
+        : undefined;
     const freeze = freezeOf(store, a);
     const task = taskOfChat(store, a.thread_id);
     // The owner acting on a frozen task lets what it held run first, so their turn comes after the results.
@@ -414,11 +423,14 @@ export function createEngine(deps: {
         ...(a.resume_of ? { resume_of: a.resume_of } : {}),
         ...(a.continues ? { continues: a.continues } : {}),
         ...(a.retry_of ? { retry_of: a.retry_of } : {}),
+        ...(focus ? { project_focus: focus } : {}),
       },
       depth: a.depth ?? 0,
       parent_run_id: a.parent_run_id,
       deadline_at: new Date(Date.now() + runLimit(store, a.thread_id, a.trigger, deps).ms).toISOString(),
     });
+    // Taken only once its turn exists: a refused admit leaves it for the owner's words.
+    if (asked && !before) dropWaitingFocus(store, a.thread_id);
     if (freeze && task) return frozenTurn(store, run, task, freeze, ended);
     if (store.threads.get(a.thread_id)?.state !== "working")
       store.threads.patch(a.thread_id, { state: a.queued ? "queued" : "submitted" });

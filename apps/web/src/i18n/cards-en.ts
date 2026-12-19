@@ -21,6 +21,7 @@ export const enCards = {
   "cards.askBooking": "Book {what} on {day} at {time} for {people}. Confirm with me before paying.",
   // The card that asks before starting work apart from Home, and its row in the agents' settings.
   "workOffer.askSession": "Start this in its own session?",
+  "workOffer.askSessionIn": "Start this in its own session in {project}?",
   "workOffer.askTask": "Start this as a task in {project}?",
   "workOffer.options": "Options",
   "workOffer.askNext": "Always ask",

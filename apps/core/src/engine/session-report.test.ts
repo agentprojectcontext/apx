@@ -6,7 +6,7 @@ import type { Part } from "@apx/protocol";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Harness } from "../harness/index.ts";
 import { tempDir, waitFor } from "../testkit/platform.ts";
-import { reportSession } from "./session-report.ts";
+import { reportSession, reportTask } from "./session-report.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 let project = "";
@@ -224,6 +224,9 @@ test("a task given from Home is told there when it closes, with no turn; one giv
   const notice = homeMessages().at(-1);
   const text = notice?.parts.find((p) => p.type === "text");
   assert.match(text?.type === "text" ? text.text : "", new RegExp(`apx:tasks/${task}`));
+  // The owner reads the closer's note as said, never the labels the agent's report carries.
+  assert.match(lineOf(notice?.parts), /all checks green/);
+  assert.doesNotMatch(lineOf(notice?.parts), /Closing note|answer pending|Earlier comment/);
 
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", project_id: project });
   const other = /created (task_\w+)/.exec(
@@ -304,4 +307,30 @@ test("a first turn a limit cut short is told as such, not as finished", () => {
   const child = storeSession("Long audit");
   const id = reportSession(store, store.runs.setState(child, "completed", undefined, { reason: "step_limit" }));
   assert.match(lineOf(store.messages.get(id ?? "")?.parts), /se quedó sin pasos en la primera parte de «Long audit»/);
+});
+
+test("a task the closer names by id reads as that task's name, linked in the chat", () => {
+  const { store } = env.core;
+  const made = (title: string) =>
+    store.tasks.create({
+      title,
+      status: "todo",
+      thread_id: store.threads.create({ kind: "task", title, agent_ids: ["superagent"] }).id,
+      by: "superagent",
+    });
+  const closed = made("Link the phone");
+  const merged = made("Phone link and store release");
+  const sent: string[] = [];
+  reportTask(
+    store,
+    closed,
+    "Vera",
+    "dropped",
+    { report: "Closing note: merged into the other", shown: `Merged into ${merged.id}.` },
+    (m) => sent.push(m.text),
+  );
+  const notice = store.messages.list(HOME_THREAD_ID, 1000).at(-1);
+  assert.match(lineOf(notice?.parts), new RegExp(`\\[Phone link and store release\\]\\(apx:tasks/${merged.id}\\)`));
+  assert.doesNotMatch(lineOf(notice?.parts), /task_[a-f0-9]{16}\./);
+  assert.match(sent[0] ?? "", /«Phone link and store release»/);
 });

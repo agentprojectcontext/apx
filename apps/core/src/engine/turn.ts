@@ -36,6 +36,7 @@ import type { Store } from "../domain/store.ts";
 import { chatChoice } from "../domain/task-session.ts";
 import { isSkip } from "../domain/text-signals.ts";
 import { previewOf, type Worker, worksInFolder } from "../domain/threads.ts";
+import { projectFocus } from "../domain/work-offers.ts";
 import type { WorkflowAsk } from "../domain/workflow-plan.ts";
 import { computerBriefing, HOME_COMPUTER } from "../environments/briefing.ts";
 import { AGENT_WORKSPACE } from "../environments/worker.ts";
@@ -115,6 +116,7 @@ import { taskBlock } from "./office.ts";
 import type { Permissions } from "./permissions.ts";
 import { POST_AFTER_DEADLINE_MS, routinePipeline, routineWithCommands, stepsFor } from "./pipeline.ts";
 import { type ProfileRoot, profileBlock } from "./profiles.ts";
+import { projectFocusBlock } from "./project-focus.ts";
 import { LIMIT_RESUME_NOTE, resetLabel } from "./provider-limit.ts";
 import { memoryText, recallFor } from "./recall.ts";
 import { keepContext } from "./received.ts";
@@ -658,6 +660,19 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
       })
     : undefined;
   const picked = await picking;
+  // "Do it here" on a project's card: that project's notes and skills, for this turn only (DECISIONS.md#d-322).
+  const focus = sealed ? undefined : projectFocus(store, thread, turn.input);
+  const focused = focus
+    ? await projectFocusBlock(store, {
+        search: deps.memory.search,
+        roots: { home: deps.home, apps: deps.skillApps },
+        agent,
+        thread: thread.id,
+        project: focus,
+        text: turn.input.text,
+        remembers,
+      })
+    : undefined;
   // A plugin's context is for the owner's own turns only (not other agents', apps' or contacts'), as outside data.
   const o = turn.input.origin;
   const ownerTurn =
@@ -720,6 +735,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
             now: new Date(),
             roster: rosterChanged ? roster.text : undefined,
             memory: memoryBlock,
+            project: focused,
             skills: picked?.block || undefined,
             task: taskBlock(store, thread),
             plan: chatPlanBlock(store, thread),

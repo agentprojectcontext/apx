@@ -10,7 +10,7 @@ import { worksInFolder } from "../domain/threads.ts";
 import type { TurnIO } from "../harness/index.ts";
 import { deletionTargets } from "../tools/command-deletions.ts";
 import { foundLater, TOOL_RUN, TOOL_SEARCH, unwrapCall } from "../tools/mcp-bridge.ts";
-import { authorize, decide, keepsCard, modeOf, sessionGate } from "../tools/policy.ts";
+import { authorize, decide, keepsCard, modeOf, ownerSessionWrite, sessionGate } from "../tools/policy.ts";
 import { cap, UNTRUSTED_MARK } from "../tools/result.ts";
 import { commandRisk, deletionRoot, onlyDeletes } from "../tools/shell.ts";
 import type { Confirm, ScopedThread, Tool, ToolContext } from "../tools/types.ts";
@@ -230,7 +230,12 @@ export function createExecutor(o: ExecutorOptions): Executor {
       return { ok: false, text: `refused: this code thread is read-only; ${why}` };
     }
     // The owner's own chats follow the agent's mode (DECISIONS.md#d-106); a delegated session may ask before changes.
-    const gated = sessionGate(thread, decision, level === "ask" || level === "always" || changesFiles);
+    const gated = sessionGate(
+      thread,
+      decision,
+      level === "ask" || level === "always" || changesFiles,
+      ownerSessionWrite(store, thread),
+    );
     const keeps = keepsCard(tool, args, agent);
     // A call that always asks has its own grant, apart from the tool's ordinary one (DECISIONS.md#d-089); one that
     // keeps its card whatever is granted offers none (DECISIONS.md#d-143).
@@ -583,7 +588,12 @@ export function createExecutor(o: ExecutorOptions): Executor {
     const reads = reading || (req.kind === "execute" && level === "never");
     const effect = reads ? "none" : req.kind === "edit" && workspace ? "local" : "external";
     const changes = !reads && (level === "ask" || level === "always" || req.kind === "edit" || req.kind === "execute");
-    const decision = sessionGate(thread, decide(level, effect, agent, untrusted, workspace), changes);
+    const decision = sessionGate(
+      thread,
+      decide(level, effect, agent, untrusted, workspace),
+      changes,
+      ownerSessionWrite(store, thread),
+    );
     if (decision.kind === "deny") return false;
     // In Auto the judge answers this session's cards where it may write, and its commands on another machine
     // (DECISIONS.md#d-283); writing outside its folders keeps the folder card.

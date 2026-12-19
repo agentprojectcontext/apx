@@ -1,5 +1,7 @@
 // The cards that ask before work apart from Home, and the owner's "Don't ask again" for them (DECISIONS.md#d-322).
 import type { Message, Task, WorkOffer, WorkOfferChoice, WorkOfferPrefs } from "@apx/protocol";
+import type { ProjectRecord } from "./projects.ts";
+import type { RunInput } from "./runs.ts";
 import { HOME_THREAD_ID } from "./seed.ts";
 import type { Store } from "./store.ts";
 
@@ -77,4 +79,28 @@ export function settleTaskOffers(store: Store, task: Task): void {
   if (!decided) return;
   for (const o of offersIn(store, HOME_THREAD_ID, 200))
     if (o.part.task_id === task.id && o.part.state === "offered") setOffer(store, o, decided);
+}
+
+/**
+ * The project whose context a Home turn brings in: only the turn the owner started with "Do it here" on a card naming
+ * it (DECISIONS.md#d-322), and only while the project is there.
+ */
+export function projectFocus(
+  store: Store,
+  thread: { kind: string },
+  input: Pick<RunInput, "project_focus"> | undefined,
+): ProjectRecord | undefined {
+  const id = thread.kind === "home" ? input?.project_focus : undefined;
+  return id ? store.projects.get(id) : undefined;
+}
+
+/** The project a "Do it here" answer left waiting in this chat, when these are the words it sent. */
+export function waitingFocus(store: Store, threadId: string, text: string): string | undefined {
+  const waiting = store.threads.context(threadId).project_focus;
+  return waiting?.text === text ? waiting.project : undefined;
+}
+
+/** The owner's next words in this chat end the wait, theirs or not, so it never reaches a later turn. */
+export function dropWaitingFocus(store: Store, threadId: string): void {
+  if (store.threads.context(threadId).project_focus) store.threads.mergeContext(threadId, { project_focus: undefined });
 }

@@ -407,7 +407,7 @@ export type Sections = {
 
 /** Home's line alone: what is done there, and how work apart leaves it (DECISIONS.md#d-322). */
 const HOME_WORK =
-  "This is the owner's daily chat: agenda, office and quick things are done here. A project's work or a large job leaves it: a task in that project (task_create), or with no project a session (start_session); unasked, each shows a card to accept.";
+  "This is the owner's daily chat: agenda, office and quick things are done here. A project's work or a large job leaves it for the owner's session (start_session owner:true, in its project); a task only when they ask or to track a date. Unasked, a card asks.";
 
 /** Told to whoever can change files: a change a person sees is checked running, never left to the owner (D-166). */
 export const VISUAL_CHECK =
@@ -648,6 +648,8 @@ export type TurnOpts = {
   noReactions?: boolean | undefined;
   /** A code thread's folder and what may change there, the project's read-only folders (workspaceBlock). */
   workspace?: string | undefined;
+  /** Home's turn the owner started with "Do it here" on a project's card: that project's notes and skills. */
+  project?: string | undefined;
   /** The computer, for an agent allowed it: its state, the agent's screen and whose hands it is in (computerBriefing). */
   computer?: string | undefined;
   /** The permission mode this turn runs in. */
@@ -705,6 +707,7 @@ export function turnBlocks(opts: TurnOpts): InputBlock[] {
   const head: Array<[string, string]> = [
     ["context", `[context: ${facts.join(" · ")}]`],
     ["workspace", opts.workspace ?? ""],
+    ["project", opts.project ? `[project for this turn]\n${opts.project}` : ""],
     ["computer", opts.computer ?? ""],
     ["channel style", chat && !toldChat ? `[channel style] ${CHAT_STYLE}` : ""],
     [

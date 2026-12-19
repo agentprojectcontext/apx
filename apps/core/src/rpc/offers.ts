@@ -111,7 +111,12 @@ export function offerHandlers(store: Store, admit: AdmitFn, call: InternalCall) 
           { actor: "human" },
         );
       const part = setOffer(store, found, { state: "here" });
-      result = { part, say: doItHere(part.title, ownerIdentity(store).language) };
+      const say = doItHere(part.title, ownerIdentity(store).language);
+      // The turn those words start, and only it, brings the card's project in (DECISIONS.md#d-322).
+      store.threads.mergeContext(a.thread, {
+        project_focus: part.project_id ? { project: part.project_id, text: say } : undefined,
+      });
+      result = { part, say };
     } else {
       const part = found.part.kind === "session" ? startSession(found) : await startTask(found, a.assignee);
       result = answered(part);

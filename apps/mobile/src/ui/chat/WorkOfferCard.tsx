@@ -130,7 +130,13 @@ export function WorkOfferCard({
   return (
     <View style={s.card}>
       <View style={s.head}>
-        <Text style={s.question}>{session ? t("workOfferAskSession") : t("workOfferAskTask", { project })}</Text>
+        <Text style={s.question}>
+          {session
+            ? project
+              ? t("workOfferAskSessionIn", { project })
+              : t("workOfferAskSession")
+            : t("workOfferAskTask", { project })}
+        </Text>
       </View>
       <View style={s.body}>
         {brief ? (

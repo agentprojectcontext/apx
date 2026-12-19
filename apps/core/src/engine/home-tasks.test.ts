@@ -1,5 +1,5 @@
-// From Home a task is a project's work, or one the owner asked for in words, or a dated reminder; a project's task
-// they did not ask apart waits on its card. A project's chat keeps its way (DECISIONS.md#d-322).
+// From Home a task is one the owner asked for in words, or work with a date to track; a project's other work is the
+// owner's session there, asked on its card. A project's chat keeps its way (DECISIONS.md#d-322).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -98,7 +98,7 @@ const homeCards = async () =>
 
 test("from Home, a task with no project the owner did not ask for is refused with what to do instead", async () => {
   const step = await ask("revisá la factura de Northwind");
-  assert.match(step?.result ?? "", /^not created: from Home a task is for a project's work/);
+  assert.match(step?.result ?? "", /^not created: from Home a task is for a date or a delivery to track/);
   assert.match(step?.result ?? "", /start_session/);
   assert.equal(task("Check the Northwind invoice"), undefined);
 });
@@ -111,33 +111,17 @@ test("from Home, the owner asking for a task in words creates it with no project
   assert.equal(t.project_id, undefined);
 });
 
-test("from Home, a project's task the owner did not ask apart is a proposal on its card, its own or unassigned", async () => {
+test("from Home, a project's work the owner did not ask apart is a session card there, the super-agent's when unassigned", async () => {
   for (const [said, title, agent] of [
     ["revisá el pipeline del CRM", "Check the CRM pipeline", "superagent"],
-    ["revisá los filtros del CRM", "Check the CRM filters", undefined],
+    ["revisá los filtros del CRM", "Check the CRM filters", "superagent"],
   ] as const) {
     await ask(said);
-    const t = task(title);
-    assert.equal(t?.proposed, true, title);
-    const cards = (await homeCards()).filter(
-      (p) => (p.type === "work_offer" || p.type === "task") && p.task_id === t.id,
-    );
-    assert.deepEqual(
-      cards,
-      [
-        {
-          type: "work_offer",
-          offer_id: cards[0]?.type === "work_offer" ? cards[0].offer_id : "",
-          kind: "task",
-          title,
-          ...(agent ? { agent_id: agent } : {}),
-          project_id: project,
-          task_id: t.id,
-          state: "offered",
-        },
-      ],
-      `${title}: the card that asks to start it shows in Home, and no proposal card`,
-    );
+    assert.equal(task(title), undefined, `${title}: no task`);
+    const card = (await homeCards()).find((p) => p.type === "work_offer" && p.title === title);
+    assert.equal(card?.type === "work_offer" && card.kind, "session", title);
+    assert.equal(card?.type === "work_offer" && card.project_id, project, title);
+    assert.equal(card?.type === "work_offer" ? card.agent_id : undefined, agent, title);
   }
   assert.equal(env.core.store.threads.context(HOME_THREAD_ID).task_handoff, undefined, "nothing was handed off");
 });
@@ -180,6 +164,6 @@ test("from Home, putting an agent on an agent's task with no project is the same
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
   await ask("creá una tarea para el informe semanal", chat.id);
   const step = await ask("revisá el informe semanal");
-  assert.match(step?.result ?? "", /^not created: from Home a task is for a project's work/);
+  assert.match(step?.result ?? "", /^not created: from Home a task is for a date or a delivery to track/);
   assert.equal(task("Weekly report")?.assignee, undefined);
 });

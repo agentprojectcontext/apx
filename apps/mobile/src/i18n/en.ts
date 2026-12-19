@@ -800,6 +800,7 @@ export const en = {
   inputAccept: "Accept",
   inputAccepted: "Accepted",
   workOfferAskSession: "Start this in its own session?",
+  workOfferAskSessionIn: "Start this in its own session in {project}?",
   workOfferAskTask: "Start this as a task in {project}?",
   workOfferOptions: "Options",
   workOfferAskNext: "Always ask",
