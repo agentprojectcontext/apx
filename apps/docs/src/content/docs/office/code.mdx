@@ -162,8 +162,17 @@ comes back.
 
 The sessions an agent opens for its own work stay read-only for you. APX itself decides which chats you can write in,
 and refuses a message to one that is not yours from any app, with a line saying where to write instead.
-- An agent answering another agent can't start sessions; and a session is not a teammate or a shell: it is the engine
-  itself, with its own prompt.
+
+To go on with one of those yourself, open it and choose **Make it my session**. APX opens a new session of yours where
+it left off, with the same agent or engine, project and folder, and the same permission to change files it had, never
+more, and it asks for your OK as often as it did: raise it yourself in the new session if you want. With Claude Code,
+Codex or another engine, the same engine conversation goes on there. With one of your agents, the agent starts the new
+session knowing what it was asked, which files it changed, which commands it ran and its last answer, and it can read
+the old session for the rest. Nothing runs until you write. The delegated session closes with a link to yours: its
+result no longer goes back to the agent that asked, and if that agent asks it again it is told the session moved. A
+session still working can't be taken over: stop it first, and neither can one working for a contact or a shared room. -
+An agent answering another agent can't start sessions; and a session is not a teammate or a shell: it is the engine
+itself, with its own prompt.
 
 <Aside type="note" title="What APX keeps in check">
 - Claude Code loads only your own user settings, not a repository's `.claude/settings` files (which could allow tools

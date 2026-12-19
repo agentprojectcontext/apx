@@ -1,17 +1,24 @@
 // The owner's own Claude Code and Codex sessions: listed from where those CLIs keep them, gone on with in APX as an
 // engine session (the engine itself, in the session's folder, resuming its own transcript), or brought in as a
-// project whose chats agents take over (import, digest, adopt).
+// project whose chats agents take over (import, digest, adopt). Also where a delegated session becomes the owner's
+// (promote).
 
 import fs from "node:fs";
 import path from "node:path";
+import { DEFAULT_AUTONOMY, type Thread } from "@apx/protocol";
 import { APX_DIR, needsFolderMove } from "../apc/folder.ts";
 import type { ApcSync } from "../apc/sync.ts";
 import { projectOrchestrator } from "../domain/agent-directory.ts";
+import type { AgentRecord } from "../domain/agents.ts";
 import type { AuxAbout } from "../domain/aux-calls.ts";
+import { worksForOwner } from "../domain/owner-work.ts";
 import { worksIn } from "../domain/projects.ts";
 import type { Store } from "../domain/store.ts";
 import { summary } from "../domain/surfaces.ts";
-import { badRequest, errorMessage, notFound } from "../errors.ts";
+import { strictestWrite, writeOfMode } from "../domain/threads.ts";
+import { readOutside } from "../engine/task-handoff.ts";
+import { OUTSIDE_IN_SESSION } from "../engine/turn.ts";
+import { badRequest, conflict, errorMessage, notFound, unauthorized } from "../errors.ts";
 import { applyExtras } from "../import/apply-extras.ts";
 import { digestChat } from "../import/native-digest.ts";
 import { nativeExtras } from "../import/native-extras.ts";
@@ -19,9 +26,12 @@ import { importedThread, importSessions, nativeProjects } from "../import/native
 import { type NativeHomes, nativeSession, nativeSessions, nativeTranscript } from "../import/native-sessions.ts";
 import { pageAsWidget } from "../import/page-widget.ts";
 import { isInside, samePath } from "../paths.ts";
+import { modeOf, strictestMode, withProjectAutonomy } from "../tools/policy.ts";
 import { createProject } from "./app.ts";
+import type { CallContext } from "./context.ts";
 import type { InternalCall } from "./internal.ts";
 import type { Handlers } from "./router.ts";
+import { ownersThread } from "./threads.ts";
 
 /** What bringing a project in needs beyond the store: where APX keeps files, projects, and the auxiliary model. */
 export type SessionDeps = {
@@ -31,6 +41,8 @@ export type SessionDeps = {
   ask(agent: string, about: AuxAbout, system: string, user: string): Promise<string | undefined>;
   /** The router, for what an import brings besides chats (servers, notes, tasks, routines): the owner's own checks. */
   call: InternalCall;
+  /** The agent as it acts in a chat: its mode there, its project's and its callers' (engine/permissions.ts). */
+  agentIn: (agent: AgentRecord, threadId: string) => AgentRecord;
 };
 
 /** What is copied into the APX chat so the owner sees where they left off (the engine has it all already). */
@@ -61,6 +73,63 @@ const pageName = (file: string) =>
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60) || "page";
+
+/**
+ * A delegated session made the owner's (DECISIONS.md#d-322): a new session with no parent, the same agent, project,
+ * folder and engine and the delegated one's write (never more than its project allows now); the delegated one archived
+ * with a link to it. An engine's conversation moves to the new session; APX's own loop is told on its first turn what
+ * the delegated one did (promotedBrief). No model turn runs here.
+ */
+function promote(store: Store, agentIn: SessionDeps["agentIn"], id: string): Thread {
+  const source = store.threads.get(id);
+  if (!source) throw notFound(`thread ${id}`);
+  const done = store.threads.context(source.id).moved_to;
+  const already = done ? store.threads.get(done) : undefined;
+  if (already) return already;
+  if (!source.parent_id) throw badRequest(`${source.title} is not a delegated session`, { reason: "not_delegated" });
+  if (store.threads.context(source.id).audience_consult_record)
+    throw badRequest("a consultation record stays as it is", { reason: "record" });
+  // A helper of a contact's chat, a room, a Flow bot or a consult keeps its walls (DECISIONS.md#d-271).
+  if (!worksForOwner(store, source))
+    throw badRequest("this session works for someone other than you", { reason: "outside" });
+  if (store.threads.busy(store.threads.family(source.id)))
+    throw conflict("it is still working: stop it first", { reason: "busy" });
+  const agent = store.agents.get(source.agent_ids[0] ?? "");
+  if (!agent || !store.agents.active(agent.id))
+    throw conflict("the agent that would go on with it is no longer active", { reason: "agent_inactive" });
+  const project = source.project_id ? store.projects.get(source.project_id) : undefined;
+  if (project && store.projectProtection.list().some((m) => m.project === project.id))
+    throw conflict(`${project.name} is being moved: try again once the move is done`, { reason: "project_moving" });
+  // A tap never makes it ask less: the chain's mode stays when stricter than the agent's own, and the write never
+  // exceeds the delegated one's, that mode's or the project's now (DECISIONS.md#d-322).
+  const chain = modeOf(agentIn(agent, source.id));
+  const own = modeOf(withProjectAutonomy(store, agent));
+  const kept = strictestMode(chain, own) === own ? undefined : chain;
+  const ceiling = project ? writeOfMode(project.autonomy ?? DEFAULT_AUTONOMY) : undefined;
+  const write = source.write && strictestWrite(source.write, writeOfMode(chain), ...(ceiling ? [ceiling] : []));
+  return store.tx(() => {
+    const t = ownersThread(store, {
+      kind: source.cwd ? "code" : "loose",
+      agent,
+      title: source.title,
+      project_id: source.project_id,
+      folder: source.cwd,
+      write,
+      engine: source.engine,
+      model: store.threads.context(source.id).model_choice?.model,
+    });
+    store.threads.mergeContext(t.id, { promoted_from: source.id, ...(kept ? { kept_mode: kept } : {}) });
+    if (source.engine) {
+      store.harnessSessions.move(source.id, t.id);
+      // What the engine read from outside is still in its conversation: its turns here start untrusted too.
+      if (readOutside(store, source.id))
+        store.modelLog.append(t.id, undefined, [{ role: "user", content: OUTSIDE_IN_SESSION }]);
+    }
+    store.threads.mergeContext(source.id, { moved_to: t.id });
+    store.threads.arrange(source.id, { archived: true });
+    return store.threads.patch(t.id, { preview: source.preview });
+  });
+}
 
 export function sessionHandlers(store: Store, homes: NativeHomes, deps: SessionDeps) {
   const superAgent = () => store.agents.list().find((a) => a.kind === "secretary") ?? store.agents.list()[0];
@@ -158,6 +227,12 @@ export function sessionHandlers(store: Store, homes: NativeHomes, deps: SessionD
       const at = new Date().toISOString();
       store.threads.mergeContext(t.id, { digest: { text, at } });
       return { thread: t.id, title: t.title, digest: text, at };
+    },
+    "sessions.promote": ({ thread }, ctx: CallContext) => {
+      // The owner's own hand: never an agent's tool, an outside app, a contact or a Flow.
+      if (ctx.agent || ctx.client || ctx.flowEvent || (ctx.channel && ctx.channel.role !== "owner"))
+        throw unauthorized("only the owner makes a delegated session theirs");
+      return promote(store, deps.agentIn, thread);
     },
     "sessions.adopt": ({ thread, agent: ref }) => {
       const t = imported(thread);

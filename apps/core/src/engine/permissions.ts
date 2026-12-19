@@ -17,7 +17,7 @@ import {
   rootsOf,
   type workDir,
 } from "../tools/folders.ts";
-import { actingAs, reachOf, withProjectAutonomy } from "../tools/policy.ts";
+import { actingAs, modeOf, reachOf, strictestMode, withProjectAutonomy } from "../tools/policy.ts";
 import { judgeCommand } from "../tools/shell.ts";
 import { ancestors } from "./ancestry.ts";
 
@@ -51,7 +51,10 @@ export function createPermissions(o: { store: Store; home: string }) {
     const asIn = (a: AgentRecord, thread: string) => {
       const ctx = store.threads.context(thread);
       const mode = ctx.flow_step?.autonomy ?? ctx.routine_autonomy;
-      return mode ? { ...a, autonomy: mode } : withProjectAutonomy(store, a);
+      if (mode) return { ...a, autonomy: mode };
+      const own = withProjectAutonomy(store, a);
+      // A session made the owner's from a delegated one keeps its chain's mode when stricter (DECISIONS.md#d-322).
+      return ctx.kept_mode ? { ...own, autonomy: strictestMode(modeOf(own), ctx.kept_mode) } : own;
     };
     const callers = ancestors(store, threadId).flatMap((t) => {
       const a = store.agents.get(t.agent_ids[0] ?? "");

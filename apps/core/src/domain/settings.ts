@@ -71,6 +71,10 @@ export function harnessSessionsRepo({ one, all, run }: Sql) {
         ),
       ),
     updatedAt: (threadId: string, harness: string): string | undefined => row(threadId, harness)?.updated_at,
+    /** The outside sessions `from` goes on with now go on in `to` (a delegated session the owner made theirs). */
+    move(from: string, to: string): void {
+      run(qb.updateTable("harness_sessions").set({ thread_id: to }).where("thread_id", "=", from));
+    },
     /** The tokens an outside session had spent by its last turn here, for an engine that only reports its total. */
     total(threadId: string, harness: string, sessionId: string): RunUsage | undefined {
       const r = row(threadId, harness);

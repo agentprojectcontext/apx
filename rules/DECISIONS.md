@@ -7854,6 +7854,14 @@ take the work while anything else was running under Home. This entry replaces th
   before.
 - **A task takes the work from Home whatever else Home has running.** Only what this turn itself started holds it.
 - **Home's turn carries no `[agents]` block.** `list_agents` finds them.
+- **Delegated sessions and the owner's are told apart**, in the panel and on the phone, and the owner can make a
+  delegated one theirs: a new session seeded with what it did, with the delegated one's write and never more
+  ([D-126](#d-126)), the delegated one closed with a link to it. It is a new session, not the same one moved: its turns,
+  budget and the way its result went belong to its caller. (Added 2026-12-19: `sessions.promote`, owner only, for a
+  session working for the owner; a tap never makes it ask less: it keeps its chain's mode when stricter than the agent's
+  own, and a write that asks keeps asking; an engine's conversation goes on in the new session, APX's own loop gets the
+  seed on its first turn as content from the team, or untrusted when the delegated one read outside content; `delegate`
+  and `continue_session` on the old one answer that it moved.)
 
 **What comes back to Home**
 
@@ -7889,7 +7897,8 @@ past two; the problem is the first); a time estimate in "fits this turn" (the mo
 acting); a model call to judge whether the owner asked (a second call per hand-off, and the words that ask are few
 and plain); an argument where the agent quotes the owner's ask (it quoted any request as one); following the chain
 through tasks given to agents (a task's agent opening tasks without end); a yes counted for an offer made only in
-prose (a "no" reads the same to a pattern: the yes needs an open card to match).
+prose (a "no" reads the same to a pattern: the yes needs an open card to match); giving a session made from a
+delegated one the project's write (a tap must not widen a permission); moving a delegated session in place.
 
 Risks kept in mind: the word list misses some ways of asking and other languages, which now costs one tap; a
 common word that is also an agent's name lets a hand-off through; outside Home the super-agent's task chats still

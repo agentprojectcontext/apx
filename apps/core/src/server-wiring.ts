@@ -550,6 +550,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
       apc: d.apc,
       ask: (agent, about, system, user) => d.upkeep.study(agent, system, user, about),
       call: d.internal,
+      agentIn: (agent, thread) => d.permissions.agentIn(agent, thread),
     }),
     ...setupHandlers({
       store: d.store,

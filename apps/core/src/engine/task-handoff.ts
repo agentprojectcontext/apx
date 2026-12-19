@@ -4,8 +4,9 @@ import type { RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { conflict } from "../errors.ts";
 import { redactSecrets } from "../redact-secrets.ts";
-import { cap, untrusted } from "../tools/result.ts";
+import { cap, fromTeam, hasUntrusted, untrusted } from "../tools/result.ts";
 import type { Asker } from "./task-work.ts";
+import { digest } from "./work-state.ts";
 
 export function runLineage(store: Store, run: Pick<RunRecord, "id" | "thread_id">): string[] {
   const visited = new Set<string>();
@@ -108,4 +109,57 @@ export function handoffBrief(store: Store, thread: string): string {
     ].join("\n"),
     12000,
   );
+}
+
+/** Whether a chat's turns read content from outside APX, or worked for someone other than the owner. */
+export function readOutside(store: Store, threadId: string): boolean {
+  const thread = store.threads.get(threadId);
+  if (!thread || !worksForOwner(store, thread) || store.threads.context(threadId).compaction?.untrusted) return true;
+  if (store.modelLog.list(threadId).some((e) => hasUntrusted(JSON.stringify(e.item)))) return true;
+  return store.runs
+    .list(threadId, PROMOTED_RUNS)
+    .some(
+      (r) =>
+        Boolean(r.input?.origin.kind === "agent" && r.input.origin.outside) ||
+        store.runs.steps(r.id).some((s) => hasUntrusted(s.result ?? "")),
+    );
+}
+
+const PROMOTED_RUNS = 30;
+const SEED_TAG = "delegated_session";
+/** Whether a turn's input carries the seed from the delegated chat `chat` (its envelope, as promotedBrief opens it). */
+export const seedIn = (input: string, chat: string | undefined): boolean =>
+  Boolean(chat) && input.includes(`<${SEED_TAG} chat="${chat}"`);
+const PROMOTED_CHARS = 1500;
+
+/**
+ * For the first turn of a session the owner made from a delegated one (sessions.promote): what that one was asked and
+ * did, kept by APX from its turns, as data from the team or, when it read outside content, untrusted. None afterwards,
+ * and none for an engine session, which goes on in its own conversation (DECISIONS.md#d-322).
+ */
+export function promotedBrief(store: Store, thread: Pick<Thread, "id" | "engine">): string | undefined {
+  const ctx = store.threads.context(thread.id);
+  const fromId = ctx.promoted_from;
+  if (!fromId || thread.engine || ctx.promoted_seeded) return undefined;
+  const source = store.threads.get(fromId);
+  if (!source) return undefined;
+  const runs = store.runs
+    .list(source.id, PROMOTED_RUNS)
+    .filter((r) => r.ended_at)
+    .reverse();
+  const caller = store.agents.get(store.threads.get(source.parent_id ?? "")?.agent_ids[0] ?? "")?.name ?? "its caller";
+  const asked = cap(redactSecrets(runs[0]?.input?.text ?? ""), PROMOTED_CHARS);
+  const body = [
+    `Title: ${source.title}`,
+    asked ? `Asked: ${asked}` : "",
+    ...digest(store, runs, PROMOTED_CHARS).map(redactSecrets),
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const wrap = readOutside(store, source.id) ? untrusted : fromTeam;
+  return [
+    `This session was work ${caller} delegated (chat ${source.id}); the owner made it theirs. They write here now, and its result no longer goes back to ${caller}. What it did:`,
+    wrap(SEED_TAG, { chat: source.id }, body),
+    `read_chat ${source.id} reads all of it.`,
+  ].join("\n");
 }
