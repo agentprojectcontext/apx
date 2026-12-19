@@ -1,7 +1,7 @@
 // The office: tasks and commitments, routines and the attention tray (extensions: extensions.ts).
 import { z } from "zod";
 import { ErrandPlace } from "./car.ts";
-import { Id, RunState } from "./domain.ts";
+import { Autonomy, Id, ModelChoice, RunState } from "./domain.ts";
 import { schemaFields } from "./schema-fields.ts";
 
 /**
@@ -37,6 +37,9 @@ export const TaskAsked = z.object(
 );
 export type TaskAsked = z.infer<typeof TaskAsked>;
 export type TaskColumn = z.infer<typeof TaskColumn>;
+/** What outside content a proposal's turn read: a web page or the browser, mail, a contact's message, an outside app. */
+export const ProposalFrom = z.enum(["web", "mail", "contact", "app"]);
+export type ProposalFrom = z.infer<typeof ProposalFrom>;
 export const Task = z.object(
   schemaFields({
     id: () => Id,
@@ -75,6 +78,15 @@ export const Task = z.object(
     /** Recorded proposer; absent for proposals whose provenance is unknown. */
     proposed_by: () => z.string().optional(),
     proposal_intent: () => z.enum(["work", "capture"]).optional(),
+    /**
+     * The proposal came from a turn that read outside content, and from what: a web page or the browser, mail, a
+     * contact's message, or an outside app (DECISIONS.md#d-322).
+     */
+    proposal_from: () => ProposalFrom.optional(),
+    /** The model the owner picked for its turns, over its agents' own (tasks.update; the owner only). */
+    model_choice: () => ModelChoice.optional(),
+    /** The mode the owner picked for its turns, never above what its project allows for writes (DECISIONS.md#d-322). */
+    mode: () => Autonomy.optional(),
     /** A commitment: the person on the other side, and who owes it (the owner promised it, or the person did). */
     person_id: () => Id.optional(),
     person_name: () => z.string().optional(),

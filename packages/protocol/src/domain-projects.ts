@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AUTONOMY_MODES } from "./autonomy.ts";
 import { schemaFields } from "./schema-fields.ts";
 
 export const Id = z.string().min(1).max(128);
@@ -12,10 +13,9 @@ export const ProjectKind = z.enum(["personal", "app", "company", "software", "ot
  * folder it works in and its temp folder, and asks only for strong actions. `accept_edits`: as auto, but a command that
  * changes something asks. `plan`: reads and proposes, changes nothing. `total`: nothing waits (DECISIONS.md#d-047).
  */
-export const Autonomy = z.enum(["manual", "auto", "accept_edits", "plan", "total"]);
+export const Autonomy = z.enum(AUTONOMY_MODES);
 export type Autonomy = z.infer<typeof Autonomy>;
-/** The mode of an agent and a project that set none. */
-export const DEFAULT_AUTONOMY: Autonomy = "auto";
+export { DEFAULT_AUTONOMY } from "./autonomy.ts";
 
 /**
  * What a tool call does, by risk: reads; changes the project (files, memory, delegating); acts outside in the owner's

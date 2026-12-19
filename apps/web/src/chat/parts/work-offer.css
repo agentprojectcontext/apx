@@ -1,4 +1,4 @@
-/* The card that asks before starting work apart from Home (WorkOfferPart); its own file, loaded with it. */
+/* The cards that ask before work starts: work apart from Home (WorkOfferPart) and a proposed task (ProposedTaskCard). */
 .inputcard.workoffer {
   width: 100%;
   max-width: 440px;
@@ -75,4 +75,60 @@
 }
 .workoffer__state {
   color: var(--apx-fg-muted);
+}
+
+/* A proposed task: what will happen, its options in a panel, and the date the primary button schedules it for. */
+.inputcard.taskoffer {
+  min-width: min(100%, 360px);
+}
+.taskoffer__what {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  font-size: var(--apx-text-sm);
+  color: var(--apx-fg-muted);
+}
+.taskoffer .workoffer__options {
+  flex-wrap: nowrap;
+}
+.taskoffer__summary {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.taskoffer__summary .apx-btn__label {
+  display: flex;
+  min-width: 0;
+}
+.taskoffer__summarytext {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.taskoffer__panel {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--apx-radius-md);
+  background: var(--apx-fill);
+  font-size: var(--apx-text-sm);
+}
+.taskoffer__panel dd {
+  min-width: 0;
+  margin: 0;
+}
+.taskoffer__panel dd > * {
+  max-width: 100%;
+}
+.taskoffer__date {
+  font-weight: var(--apx-weight-regular);
+  opacity: 0.85;
+}
+.taskoffer__warn {
+  margin: 4px 0 0;
+  color: var(--apx-warning-soft-fg);
+  font-size: var(--apx-text-xs);
 }

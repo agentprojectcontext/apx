@@ -7,6 +7,7 @@ import { isOwnersSession, placeName, worksForOwner } from "../domain/owner-work.
 import { worksIn } from "../domain/projects.ts";
 import { type DelegationResult, type Origin, type RunRecord, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
+import { taskMode } from "../domain/task-session.ts";
 import { strictestWrite, type Worker, worksInFolder } from "../domain/threads.ts";
 import { agentReply } from "../tools/agents.ts";
 import { folderInProject, ownerFolder, readOnlyFolders } from "../tools/folders.ts";
@@ -66,8 +67,9 @@ type Workspace = { cwd: string; write: WritePolicy };
  */
 function chainReachesAll(store: Store, parent: Thread, agents: AgentRecord[]): boolean {
   const above = [parent, ...ancestors(store, parent.id)];
-  if (above.some((t) => store.threads.context(t.id).flow_step || store.threads.context(t.id).routine_autonomy))
-    return false;
+  const picked = (t: Thread) =>
+    store.threads.context(t.id).flow_step || store.threads.context(t.id).routine_autonomy || taskMode(store, t.id);
+  if (above.some(picked)) return false;
   const chain = [...agents, ...above.flatMap((t) => store.agents.get(t.agent_ids[0] ?? "") ?? [])];
   return chain.every((a) => reachOf(withProjectAutonomy(store, a)) === "all");
 }
@@ -106,12 +108,15 @@ export function workspaceOf(
     return `refused: ${why.startsWith("needs") ? `a folder to work in ${why}` : why}`;
   }
   const own: WritePolicy | undefined = worksInFolder(parent) ? parent.write : undefined;
+  const forTask = taskMode(store, parent.id)?.mode;
   // Never more than the caller may, the callee may, or the project it works in lets anyone (a super-agent in total
   // mode does not lift a project kept to manual). See DECISIONS.md#d-126
   const ceiling = strictestWrite(
     own ?? writeOfMode(modeOf(withProjectAutonomy(store, caller))),
     writeOfMode(modeOf(withProjectAutonomy(store, callee))),
     writeOfMode(store.projects.get(projectId ?? "")?.autonomy ?? DEFAULT_AUTONOMY),
+    // The mode the owner picked for the caller's task narrows it too, never widens it.
+    ...(forTask ? [writeOfMode(forTask)] : []),
   );
   return { cwd, write: strictestWrite(ceiling, req.write ?? ceiling), ...(where ? { where } : {}) };
 }

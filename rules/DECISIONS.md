@@ -7896,6 +7896,18 @@ because the owner wanted their memory, model and face; all three are kept below,
   (mail, checks, routines): there the card still asks ([D-266](#d-266)).
 - **A card may come from a turn that read outside content.** The owner's answer is the confirmation; the card shows
   the brief, and the brief reaches the session as content that is not the owner's words.
+- **A proposed task's card answers like the others** ([D-315](#d-315)): **Create task**, **Schedule task** with its
+  date when it has a start (it waits for it), or **Discard**, with a line saying what will happen. Its **Options**,
+  all prefilled so nothing has to be touched, are the project, the agent (only when more than one could do it), the
+  model, the mode, when it starts and when it is due. A task can carry the owner's model and mode (`tasks.update`
+  `model_choice`, `mode`, the owner only, never an agent's tool): its turns run on that model over the agent's, and in
+  that mode, looser than the agent's own only because the owner chose it, and capped by what its project allows for
+  writes when set and on every turn ([D-126](#d-126)). A looser mode holds only while the task is open and as accepted:
+  an agent that changes who does it, what it asks or where, or reopens it, drops it, and a closed task's chats keep
+  only a stricter one. A scheduled start of an accepted proposal is the owner's order, like Create task. A card from a
+  turn that read outside content (web, mail, a contact, an outside app; not the agent's own commands or files) says
+  so, and a mode looser than the agent's own gets a warning next to it; the owner may still pick it (rejected: refusing
+  looser modes on such cards, which the owner preferred as a warning). The board's Accept all keeps its own review.
 - **A task outside a project is made from Home only when the owner asks for one in words**, or for a dated
   reminder or a commitment with nobody assigned. Otherwise it is refused, with what to do instead.
 - **`delegate` from Home to a project's agent is that project's task for it**, started or asked the same way. A

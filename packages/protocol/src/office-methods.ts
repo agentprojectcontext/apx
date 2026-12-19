@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { ErrandPlace } from "./car.ts";
 import { deferMethod } from "./defer-method.ts";
-import { Id, Message, Nudge, Run, Thread } from "./domain.ts";
+import { Autonomy, Id, Message, ModelChoice, Nudge, Run, Thread } from "./domain.ts";
 import {
   ActiveProfile,
   ApiClient,
@@ -223,6 +223,10 @@ export const officeMethods = {
           /** Explicit choice to save an old unassigned proposal that had no recorded intent. */
           save_proposal: z.literal(true).optional(),
           proposal_updated_at: z.string().max(40).optional(),
+          /** The owner only: the model its turns run on (null: its agents' own again). */
+          model_choice: ModelChoice.nullable().optional(),
+          /** The owner only: the mode its turns work in, capped by its project's (null: its agents' own again). */
+          mode: Autonomy.nullable().optional(),
           awaits_owner: z.boolean().optional(),
           why: z.string().trim().max(1500).optional(),
           person: z.string().max(80).nullable().optional(),
