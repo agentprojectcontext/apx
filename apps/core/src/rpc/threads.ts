@@ -109,13 +109,18 @@ function createThread(
   });
 }
 
-/** The calling agent's turn was asked by the owner, in a chat it works in for them. */
+/** The calling agent's turn was asked by the owner, or took their message while it worked, in a chat it works in for them. */
 function ownerAskedFor(store: Store, ctx: CallContext): boolean {
   if (!ctx.agent || ctx.client || ctx.channel) return false;
   const thread = store.threads.get(ctx.agent.thread_id);
   const run = store.runs.get(ctx.agent.run_id);
   const askedIn = (id: string) => store.runs.get(store.inputs.get(id)?.run_id ?? "")?.input?.origin;
-  return Boolean(thread && run && worksForOwner(store, thread) && ownerAsked(run.input?.origin, askedIn));
+  const tookTheirWords = (run?.input?.owner_messages ?? []).some(
+    (id) => store.messages.get(id)?.author.kind === "user",
+  );
+  return Boolean(
+    thread && run && worksForOwner(store, thread) && (ownerAsked(run.input?.origin, askedIn) || tookTheirWords),
+  );
 }
 
 /** The owner's attachments as a run keeps them: files uploaded to this chat (or to none) that exist, each once. */
