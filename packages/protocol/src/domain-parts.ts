@@ -102,8 +102,11 @@ export const WorkOffer = z.object(
     /** Who would do the work; absent on a task nobody is on yet (New task then asks who, as accepting a proposal does). */
     agent_id: () => Id.optional(),
     project_id: () => Id.optional(),
-    /** `offered` waits for the owner; `started` began it (`thread_id` is its chat); `here` is done in this chat. */
-    state: () => z.enum(["offered", "started", "here"]),
+    /**
+     * `offered` waits for the owner; `started` began it (`thread_id` is its chat); `here` is done in this chat;
+     * `closed`: its task was closed on the board before an answer.
+     */
+    state: () => z.enum(["offered", "started", "here", "closed"]),
     /** The chat the work runs in, once started: the session, or the task's chat. */
     thread_id: () => Id.optional(),
     /** Session: the brief the agent wrote, shown when the owner opens the card and sent to the session as is. */

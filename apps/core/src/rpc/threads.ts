@@ -7,7 +7,7 @@ import { mailDisplayPage, mailMessagePage } from "../domain/mail-display.ts";
 import { ownerAgentOf, worksForOwner } from "../domain/owner-work.ts";
 import { OWNER_ID } from "../domain/persons.ts";
 import { engineOf } from "../domain/refs.ts";
-import { type Attachment, ownerAsked, ownerOrigin, publicRun, TERMINAL } from "../domain/runs.ts";
+import { type Attachment, type Origin, ownerAsked, ownerOrigin, publicRun, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { acknowledgeTaskComment } from "../domain/task-input-wait.ts";
 import { previewOf } from "../domain/threads.ts";
@@ -127,6 +127,22 @@ function linkFlow(store: Store, ctx: CallContext, thread: string): void {
   if (ctx.flowEvent?.graph) store.flowGraphRuns.linkThread({ ...ctx.flowEvent, ...ctx.flowEvent.graph }, thread);
   else if (ctx.flowEvent) store.flows.setThread(ctx.flowEvent.flow, ctx.flowEvent.event, thread);
 }
+
+/** An agent's first words to a chat it opened: who, from which turn of which chat; the owner's session is marked. */
+export const briefOrigin = (
+  from: { id: string; name: string },
+  thread_id: string,
+  run_id: string,
+  o: { session: boolean; outside?: boolean | undefined },
+): Origin => ({
+  kind: "agent",
+  id: from.id,
+  name: from.name,
+  thread_id,
+  run_id,
+  ...(o.session ? { owner_session: true as const } : {}),
+  ...(o.outside ? { outside: true as const } : {}),
+});
 
 /**
  * A session of the owner's, opened from the chat `opener`: no parent, the project's folder (never the opener's) and the
@@ -577,14 +593,7 @@ export function threadHandlers(
         return post(thread, text, { kind: "agent", id: from.id }, false, {
           agent_id: agent.id,
           trigger: "a2a",
-          origin: {
-            kind: "agent",
-            id: from.id,
-            name: from.name,
-            thread_id: parent.thread_id,
-            run_id: parent.id,
-            ...(target.parent_id ? {} : { owner_session: true as const }),
-          },
+          origin: briefOrigin(from, parent.thread_id, parent.id, { session: !target.parent_id }),
           // Kept so the opener's card shows how the first turn went (DECISIONS.md#d-322).
           parent_run_id: parent.id,
           depth: parent.depth + 1,

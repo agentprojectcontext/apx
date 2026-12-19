@@ -1,5 +1,6 @@
 // The cards that ask before work apart from Home, and the owner's "Don't ask again" for them (DECISIONS.md#d-322).
-import type { Message, WorkOffer, WorkOfferChoice, WorkOfferPrefs } from "@apx/protocol";
+import type { Message, Task, WorkOffer, WorkOfferChoice, WorkOfferPrefs } from "@apx/protocol";
+import { HOME_THREAD_ID } from "./seed.ts";
 import type { Store } from "./store.ts";
 
 export function workOfferPrefs(store: Store): WorkOfferPrefs {
@@ -58,3 +59,22 @@ export const sameWork = (
 /** The owner's words "Do it here" sends to the chat, in their language. */
 export const doItHere = (title: string, language: string): string =>
   language === "en" ? `Do it here: "${title}".` : `Hacelo acá: «${title}».`;
+
+/** Words that are the owner's "Do it here" answer, whatever title the card had. */
+export const isDoItHere = (text: string): boolean => /^\s*(Hacelo acá: «.*»\.|Do it here: ".*"\.)\s*$/su.test(text);
+
+/**
+ * A task decided on the board settles its card still waiting in Home: accepted shows started, closed shows closed,
+ * so no app keeps live buttons on it.
+ */
+export function settleTaskOffers(store: Store, task: Task): void {
+  const decided =
+    task.state !== "open"
+      ? ({ state: "closed" } as const)
+      : task.proposed
+        ? undefined
+        : ({ state: "started", thread_id: task.thread_id } as const);
+  if (!decided) return;
+  for (const o of offersIn(store, HOME_THREAD_ID, 200))
+    if (o.part.task_id === task.id && o.part.state === "offered") setOffer(store, o, decided);
+}

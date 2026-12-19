@@ -174,7 +174,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
       args,
       agent,
       untrusted,
-      tool.confirm(args, { agent, thread: o.permissions.scope(agent, thread) }),
+      tool.confirm(args, { agent, thread: o.permissions.scope(agent, thread), run }),
     );
     const here = await onThisComputer(tool, args, agent, untrusted, asked, signal, (method, params) =>
       o.call(method, params, { run, callId }),
@@ -215,7 +215,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
 
     // A read-only code thread refuses anything that would need an OK, and any change to files, before anyone is asked;
     // its temp files are not the code.
-    const level = tool.confirm(args, { agent, thread: callThread });
+    const level = tool.confirm(args, { agent, thread: callThread, run });
     const changesFiles = Boolean(tool.workspace) && !tool.reads?.(args) && !tool.scratch?.(args);
     if (
       worksInFolder(thread) &&

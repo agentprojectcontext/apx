@@ -8,7 +8,7 @@ import type { Store } from "../domain/store.ts";
 import { strictestWrite, writeOfMode } from "../domain/threads.ts";
 import { sessionOf } from "../engine/delegation.ts";
 import { readableSession } from "./agents.ts";
-import { cardStarted, type Draft, type HomeDecision, homeDecision, offerCard } from "./home-work.ts";
+import { cardStarted, type Draft, type HomeDecision, homeDecision, offerCard, onlyCard } from "./home-work.ts";
 import { modeOf, withProjectAutonomy } from "./policy.ts";
 import { defineTool, type Tool, type ToolContext } from "./types.ts";
 
@@ -145,7 +145,11 @@ export function externalSessionTools(store: Store): Tool[] {
       effect: "external",
       // Its calls pass the same policy in the caller's mode and its write is never more than the caller's: like a
       // delegation it runs in Auto, unless outside content in the turn could have asked for it (DECISIONS.md#d-266).
-      confirm: "untrusted",
+      // From Home a call that can only leave a card needs no other: the card is the owner's OK (DECISIONS.md#d-322).
+      confirm: (_a, ctx) =>
+        ctx?.run && onlyCard(store, { agent: ctx.agent, thread: ctx.thread, run: ctx.run }, "session")
+          ? "never"
+          : "untrusted",
       deadlineMs: 15_000,
       title: (a) => (a.engine ? `Started a ${a.engine} session` : "Started a session"),
       async run(a, ctx) {

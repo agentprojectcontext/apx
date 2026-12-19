@@ -188,6 +188,8 @@ export function messagesRepo({ one, all, run }: Sql, bus: Bus) {
           .selectFrom("messages")
           .select("parts")
           .where("thread_id", "=", threadId)
+          // A plain text match first keeps json_each to the few messages that can carry it.
+          .where("parts", "like", `%"${type}"%`)
           .where(
             sql<boolean>`exists (select 1 from json_each(messages.parts) where json_extract(value, '$.type') = ${type})`,
           )
@@ -203,6 +205,8 @@ export function messagesRepo({ one, all, run }: Sql, bus: Bus) {
           .selectFrom("messages")
           .selectAll()
           .where("thread_id", "=", threadId)
+          // A plain text match first keeps json_each to the few messages that can carry it.
+          .where("parts", "like", `%"${type}"%`)
           .where(
             sql<boolean>`exists (select 1 from json_each(messages.parts) where json_extract(value, '$.type') = ${type})`,
           )
@@ -270,6 +274,20 @@ export function messagesRepo({ one, all, run }: Sql, bus: Bus) {
           return [{ part: part as DocumentPart, message }];
         }),
       );
+    },
+    /** The owner's newest message in the chat before `seq` (any, without it). */
+    ownerBefore(threadId: string, seq?: number): Message | undefined {
+      const r = one(
+        qb
+          .selectFrom("messages")
+          .selectAll()
+          .where("thread_id", "=", threadId)
+          .where(sql<string>`json_extract(author, '$.kind')`, "=", "user")
+          .$if(seq !== undefined, (q) => q.where("seq", "<", seq as number))
+          .orderBy("seq", "desc")
+          .limit(1),
+      );
+      return r ? toMessage(r) : undefined;
     },
     /** The newest owner message or agent reply content, outside run `notRun`; placeholders and tool activity are not replies. */
     latestBy(threadIds: string[], kind: "user" | "agent", notRun?: string): Message | undefined {

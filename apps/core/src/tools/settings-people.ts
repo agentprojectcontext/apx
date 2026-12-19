@@ -331,6 +331,8 @@ export const PEOPLE: Readonly<Record<string, Setting>> = {
   "offers.set_prefs": {
     does: 'change it per kind (session, task): "ask" (the card; "ask me again"), "start" or "here"',
     says: () => "Change how work apart from Home is asked",
+    // Always start lets the agent begin work apart unasked: the owner's card, never the agent's own say-so.
+    asks: (p) => (p.session === "start" || p.task === "start" ? "card" : undefined),
     now: (_p, { store }) => workOfferPrefs(store),
     keep: (p, { store }) => merged(workOfferPrefs(store), p),
   },

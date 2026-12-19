@@ -508,7 +508,8 @@ export const appAccountMethods = {
    * The owner's answer on a card that asks before work apart (`work_offer`): `start` begins the session or task with the
    * agent's brief and no model turn; `here` leaves it to this chat and returns `say`, the words the app sends as the
    * owner's message so the agent does it here. An answered card returns its state as it is. `remember` keeps the
-   * choice for that kind of work (offers.prefs).
+   * choice for that kind of work (offers.prefs) once the answer took effect. Refusals carry `detail.reason`:
+   * `needs_assignee` (bad_request), `project_moving`, `agent_inactive`, `task_closed` (conflict).
    */
   "offers.answer": deferMethod({
     params: () =>
@@ -519,6 +520,8 @@ export const appAccountMethods = {
           offer: Id,
           choice: z.enum(["start", "here"]),
           remember: z.literal(true).optional(),
+          /** New task on a card with nobody on it: who does it (else `needs_assignee`). */
+          assignee: Id.optional(),
         })
         .strict(),
     result: () =>

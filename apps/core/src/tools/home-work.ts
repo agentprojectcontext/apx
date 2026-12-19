@@ -5,7 +5,7 @@ import { asksSeparateWork } from "../domain/separate-work.ts";
 import { newId } from "../domain/sql.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerOrderRun, ownerOrderWords, ownerSaid, ownerWordsOf } from "../domain/task-asked.ts";
-import { type OfferAt, offersIn, sameWork, setOffer, workOfferPrefs } from "../domain/work-offers.ts";
+import { isDoItHere, type OfferAt, offersIn, sameWork, setOffer, workOfferPrefs } from "../domain/work-offers.ts";
 import type { ToolContext } from "./types.ts";
 
 /** The work a call reaches for, as its card shows it. */
@@ -22,33 +22,57 @@ const KEEP_HERE = "not started: the owner wants this done here. Do it in this ch
 const CHOSE_HERE = "not started: the owner chose to do this here. Do it in this chat.";
 const WAITS = "already offered: its card waits for the owner. Do not offer it again; say so in one line and stop.";
 
-/**
- * Whether the owner asked: their words in the order this turn carries ask for work apart or name another agent.
- * Else what they kept with "Don't ask again"; always start never covers a turn that read outside content or follows
- * no order of theirs (DECISIONS.md#d-266).
- */
-function way(store: Store, ctx: Ctx, kind: Draft["kind"]): "start" | "offer" | "here" {
+/** The owner's words in the order this turn carries ask for work apart or name another agent. */
+function askedApart(store: Store, ctx: Pick<Ctx, "agent" | "run">): boolean {
   const order = ownerOrderRun(store, ctx.run.id);
+  if (!order) return false;
+  // "Do it here" on a card is never an ask, even with a title that names an agent.
+  const words = ownerOrderWords(store, order).filter((w) => !isDoItHere(w));
+  if (!words.length) return false;
   const others = store.agents
     .list()
     .filter((a) => a.id !== ctx.agent.id)
     .flatMap((a) => [a.name, a.slug ?? ""]);
-  if (order && asksSeparateWork(ownerOrderWords(store, order), others)) return "start";
-  const kept = workOfferPrefs(store)[kind];
-  if (kept === "here") return "here";
-  if (kept === "start" && order && !ctx.untrusted()) return "start";
+  return asksSeparateWork(words, others);
+}
+
+/**
+ * What the owner kept with "Don't ask again"; always start never covers a turn that read outside content or follows
+ * no order of theirs (DECISIONS.md#d-266).
+ */
+function kept(store: Store, ctx: Ctx, kind: Draft["kind"]): "start" | "offer" | "here" {
+  const choice = workOfferPrefs(store)[kind];
+  if (choice === "here") return "here";
+  if (choice === "start" && ownerOrderRun(store, ctx.run.id) && !ctx.untrusted()) return "start";
   return "offer";
 }
 
-/** A yes to start it, at the start of the owner's words ("sí, arrancala", "dale", "ok", "go ahead"); never "Do it here". */
+/** A plain yes: "sí", "si," or "si" alone, "dale", "ok", "arrancala", "go ahead"; never "Do it here". */
 const YES =
-  /^\s*(si|sip|dale|ok|okay|okey|listo|bueno|de una|arranca(la|lo)?|empeza(la|lo)?|yes|yeah|yep|sure|go ahead|start it)\b/;
+  /^\s*(sí(?![\p{L}\p{N}])|sip\b|si\s*([,.!]|$)|(dale|ok|okay|okey|listo|bueno|de una|arranca(la|lo)?|empeza(la|lo)?|yes|yeah|yep|sure|go ahead|start it)\b)/u;
+/** Words that turn a yes into a condition or a no ("ok, pero hacelo acá", "bueno, no"). */
+const BUT = /\b(no|pero|aca|aqui|here)\b/u;
+
+/** Words that are a plain yes to start something. */
+export function saysYes(text: string): boolean {
+  const words = text.normalize("NFC").toLowerCase();
+  const plain = words.normalize("NFD").replace(/\p{M}/gu, "");
+  if (BUT.test(plain)) return false;
+  return YES.test(words) || YES.test(plain);
+}
 
 /** The owner's own words in this turn say yes. Only an open card makes it a yes to something (DECISIONS.md#d-322). */
 function saidYes(store: Store, runId: string): boolean {
   if (!ownerSaid(store, runId)) return false;
-  const words = ownerWordsOf(store, runId).at(-1)?.text ?? store.runs.get(runId)?.input?.text ?? "";
-  return YES.test(words.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase());
+  return saysYes(ownerWordsOf(store, runId).at(-1)?.text ?? store.runs.get(runId)?.input?.text ?? "");
+}
+
+/** The seq of the owner's message before the one this turn answers: cards after it belong to this exchange. */
+function exchangeStart(store: Store, ctx: Pick<Ctx, "thread" | "run">): number {
+  const origin = ctx.run.input?.origin;
+  const id = origin && "message_id" in origin && typeof origin.message_id === "string" ? origin.message_id : undefined;
+  const own = id ? store.messages.get(id) : undefined;
+  return store.messages.ownerBefore(ctx.thread.id, own?.seq)?.seq ?? 0;
 }
 
 export type HomeDecision =
@@ -57,24 +81,45 @@ export type HomeDecision =
   | { way: "done"; result: string };
 
 /**
- * From Home: start (asked, kept as always start, or the owner's yes in words to its card still open), offer it on a
- * card, or what the agent reads instead (done here, already offered or started).
+ * From Home: start (asked now, the owner's yes in words to its card still open, or kept as always start), offer it on
+ * a card, or what the agent reads instead (done here, already offered or started).
  */
 export function homeDecision(store: Store, ctx: Ctx, draft: Draft): HomeDecision {
   const cards = offersIn(store, ctx.thread.id)
     .filter((o) => sameWork(o.part, draft))
     .flatMap((o) => live(store, o));
+  const open = cards.find((o) => o.part.state === "offered");
   const latest = cards[0];
-  if (latest?.part.state === "here") return { way: "done", result: CHOSE_HERE };
-  if (latest?.part.state === "started")
-    return { way: "done", result: `already started in ${latest.part.thread_id}: do not start it again.` };
-  const open = latest?.part.state === "offered" ? latest : undefined;
+  // Started in this very turn: never twice.
+  if (latest?.part.state === "started" && latest.message.run_id === ctx.run.id) return startedIn(latest);
+  if (askedApart(store, ctx)) return { way: "start", open };
+  // An answer stops the same call only in the exchange right after it: the same title weeks later is new work.
+  if (latest && latest.part.state !== "offered" && latest.message.seq > exchangeStart(store, ctx)) {
+    if (latest.part.state === "here") return { way: "done", result: CHOSE_HERE };
+    return startedIn(latest);
+  }
   // The owner's yes in words to the card, in a later turn of theirs, starts it as the card's button does.
   if (open && open.message.run_id !== ctx.run.id && saidYes(store, ctx.run.id)) return { way: "start", open };
-  const chosen = way(store, ctx, draft.kind);
-  if (chosen === "start") return { way: "start", open };
-  if (chosen === "here") return { way: "done", result: KEEP_HERE };
+  const choice = kept(store, ctx, draft.kind);
+  if (choice === "start") return { way: "start", open };
+  if (choice === "here") return { way: "done", result: KEEP_HERE };
   return open ? { way: "done", result: WAITS } : { way: "offer" };
+}
+
+const startedIn = (o: OfferAt): HomeDecision => ({
+  way: "done",
+  result: `already started in ${o.part.thread_id}: do not start it again.`,
+});
+
+/**
+ * Whether a call from Home can only leave a card: not asked apart, no yes in words to an open card, nothing kept as
+ * always start. Its card is then the owner's confirmation, so the call needs no other (DECISIONS.md#d-322).
+ */
+export function onlyCard(store: Store, ctx: Pick<Ctx, "agent" | "thread" | "run">, kind: Draft["kind"]): boolean {
+  if (ctx.thread.kind !== "home" || askedApart(store, ctx)) return false;
+  if (workOfferPrefs(store)[kind] === "start") return false;
+  const open = offersIn(store, ctx.thread.id).some((o) => o.part.kind === kind && o.part.state === "offered");
+  return !(open && saidYes(store, ctx.run.id));
 }
 
 /**
@@ -82,6 +127,7 @@ export function homeDecision(store: Store, ctx: Ctx, draft: Draft): HomeDecision
  * gone (nothing waits on it any more).
  */
 function live(store: Store, o: OfferAt): OfferAt[] {
+  if (o.part.state === "closed") return [];
   if (o.part.kind !== "task" || o.part.state !== "offered" || !o.part.task_id) return [o];
   const task = store.tasks.get(o.part.task_id);
   if (task?.state !== "open") return [];
