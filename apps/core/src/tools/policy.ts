@@ -7,6 +7,7 @@ import {
   type Thread,
   ToolRisk,
 } from "@apx/protocol";
+import { strictestMode } from "@apx/protocol/autonomy";
 import type { AgentRecord } from "../domain/agents.ts";
 import { inheritsFrom } from "../domain/projects.ts";
 import type { Store } from "../domain/store.ts";
@@ -24,10 +25,7 @@ export type ConfirmWhy = "always" | "kept" | "untrusted" | "needs_ok" | "asks_ev
 /** The mode an agent works in: its own, else its project's (withProjectAutonomy), else the default. */
 export const modeOf = (agent: Pick<AgentRecord, "autonomy">): Autonomy => agent.autonomy ?? DEFAULT_AUTONOMY;
 
-/** How much a mode holds back, least first: Plan changes nothing, Manual asks for every change. */
-const MODE_STRICTNESS: Record<Autonomy, number> = { total: 0, auto: 1, accept_edits: 2, manual: 3, plan: 4 };
-export const strictestMode = (first: Autonomy, ...rest: Autonomy[]): Autonomy =>
-  rest.reduce((m, a) => (MODE_STRICTNESS[a] > MODE_STRICTNESS[m] ? a : m), first);
+export { strictestMode };
 export type Decision =
   | { kind: "allow" }
   | { kind: "confirm"; why: ConfirmWhy; reason: string }

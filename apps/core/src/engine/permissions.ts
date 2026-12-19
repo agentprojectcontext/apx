@@ -47,15 +47,19 @@ export function createPermissions(o: { store: Store; home: string }) {
 
   /** The agent as it acts in a thread: its own mode, else its project's; a helper in its callers' (DECISIONS.md#d-106). */
   const agentIn = (agent: AgentRecord, threadId: string): AgentRecord => {
-    // A Flow step's, a routine's or a task's mode is the one the owner picked on it, over the agent's own, and its
-    // helpers work in it too (DECISIONS.md#d-172, DECISIONS.md#d-223, DECISIONS.md#d-322).
+    // A Flow step's or a routine's mode is the one the owner picked on it, over the agent's own, and its helpers work
+    // in it too (DECISIONS.md#d-172, DECISIONS.md#d-223).
     const asIn = (a: AgentRecord, thread: string) => {
       const ctx = store.threads.context(thread);
-      const mode = ctx.flow_step?.autonomy ?? ctx.routine_autonomy ?? taskMode(store, thread);
+      const mode = ctx.flow_step?.autonomy ?? ctx.routine_autonomy;
       if (mode) return { ...a, autonomy: mode };
       const own = withProjectAutonomy(store, a);
+      // A task's mode is the owner's pick while it is open; closed, only a stricter pick still holds (DECISIONS.md#d-322).
+      const forTask = taskMode(store, thread);
+      const picked = forTask && (forTask.open ? forTask.mode : strictestMode(forTask.mode, modeOf(own)));
+      const working = picked ? { ...own, autonomy: picked } : own;
       // A session made the owner's from a delegated one keeps its chain's mode when stricter (DECISIONS.md#d-322).
-      return ctx.kept_mode ? { ...own, autonomy: strictestMode(modeOf(own), ctx.kept_mode) } : own;
+      return ctx.kept_mode ? { ...working, autonomy: strictestMode(modeOf(working), ctx.kept_mode) } : working;
     };
     const callers = ancestors(store, threadId).flatMap((t) => {
       const a = store.agents.get(t.agent_ids[0] ?? "");

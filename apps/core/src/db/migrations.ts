@@ -1603,4 +1603,6 @@ export const MIGRATIONS: readonly string[] = [
   // The model and mode the owner picked for a task's turns (DECISIONS.md#d-322).
   `ALTER TABLE tasks ADD COLUMN model_choice TEXT;
    ALTER TABLE tasks ADD COLUMN mode TEXT;`,
+  // What outside content the turn that proposed a task had read, for its card (DECISIONS.md#d-322).
+  `ALTER TABLE tasks ADD COLUMN proposal_from TEXT CHECK (proposal_from IN ('web', 'mail', 'contact', 'app'));`,
 ];

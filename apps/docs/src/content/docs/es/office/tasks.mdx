@@ -351,7 +351,14 @@ enseguida. Con una fecha de inicio el botón dice **Programar tarea** y la fecha
 si todavía no tiene a nadie, Opciones se abre solo para que elijas), el modelo y el modo de sus turnos, cuándo empieza
 y cuándo vence. Cambiá lo que quieras; no hace falta tocar nada. Un modelo o un modo elegido acá es de la tarea, por
 encima del de su agente, y el modo nunca va más lejos de lo que el proyecto permite cambiar: una tarea de un proyecto
-en Manual sigue preguntando. Agregá qué hay que hacer si la propuesta no lo dice. **Descartar** la deja sin aceptar.
+en Manual sigue preguntando. Un modo más suelto dura mientras la tarea está abierta y tal como se propuso: si su agente
+cambia quién la hace, qué pide o dónde, o la reabre, la tarea vuelve al modo de su agente. Agregá qué hay que hacer si
+la propuesta no lo dice. **Descartar** la deja sin aceptar.
+
+Si el agente la propuso después de leer algo de afuera (una web, un mail, el mensaje de un contacto o una app de
+afuera), la tarjeta lo dice. Elegir un modo que pregunta menos que el del agente muestra un aviso de que no te va a
+preguntar antes de actuar; la decisión sigue siendo tuya, y tu toque es la confirmación. Una tarea programada arranca
+como orden tuya, igual que **Crear tarea**.
 
 En el panel de la tarea o desde el menú del clic derecho, elegí **Aceptar**. Si ya tiene un agente habilitado, ves
 quién se ocupa. Si no, elegí un responsable antes de confirmar. También podés decir que sí en el chat e indicar quién
@@ -505,7 +512,7 @@ Para un pedido largo, usá `task_get` con `request_page: "0"` y después cada `n
 - `tasks.get` devuelve `primary_session` (la sesión principal del agente asignado) y `result` cuando están disponibles y se pueden leer. El resultado incluye `text` y, si viene de un mensaje, `thread_id` y `message_id`. Las entradas de `task.asked` pueden incluir ambos ID de origen; las antiguas pueden no tener `thread_id`.
 - En `tasks.create`, solo el dueño puede pasar directamente el ID opcional `source_message`. Debe apuntar a un mensaje válido del dueño con texto. En las tareas que crean los agentes, el pedido se captura del turno verificado del dueño; los agentes no pueden indicar un ID de origen.
 - `tasks.create` registra la intención de una propuesta. Usá `proposal_intent: "capture"` sin responsable, revisión ni fecha de inicio para guardar sin iniciar trabajo; si no, la propuesta es de trabajo.
-- `tasks.update` con `proposed: false` acepta una sola vez. Si faltan, pasá `assignee` y `description` en esa misma llamada; el agente debe estar activo y habilitado para el proyecto. Pasá `proposal_updated_at` para rechazar cambios desde la revisión. `save_proposal: true` guarda explícitamente una propuesta anterior sin responsable ni intención registrada, en vez de iniciar trabajo. Las capturas no se inician al aceptarlas. Reintentar devuelve la propuesta ya aceptada sin modificarla. `model_choice` y `mode` (solo vos, `null` para quitarlos) fijan el modelo y el modo de permisos de los turnos de la tarea por encima de los de sus agentes; el modo queda dentro de lo que el proyecto de la tarea permite escribir.
+- `tasks.update` con `proposed: false` acepta una sola vez. Si faltan, pasá `assignee` y `description` en esa misma llamada; el agente debe estar activo y habilitado para el proyecto. Pasá `proposal_updated_at` para rechazar cambios desde la revisión. `save_proposal: true` guarda explícitamente una propuesta anterior sin responsable ni intención registrada, en vez de iniciar trabajo. Las capturas no se inician al aceptarlas. Reintentar devuelve la propuesta ya aceptada sin modificarla, salvo un `model_choice` o `mode` enviado con el reintento, que se guarda. `model_choice` y `mode` (solo vos, `null` para quitarlos) fijan el modelo y el modo de permisos de los turnos de la tarea por encima de los de sus agentes; el modo queda dentro de lo que el proyecto de la tarea permite escribir.
 - `tasks.comment` y `tasks.tidy` rechazan escrituras. Leé los comentarios anteriores con `tasks.get` y mandá los mensajes nuevos del dueño a `primary_session` con `threads.send`.
 
 ## Lo que sigue

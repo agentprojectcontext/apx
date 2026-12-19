@@ -83,6 +83,15 @@ for (const width of [1280, 390]) {
         .click();
       await page.keyboard.press("Escape");
       await expect(outline.getByRole("button", { name: /^Opciones/ })).toContainText("acme-2");
+      // From something read outside: the card says so, and a mode that asks less is warned about, still allowed.
+      const outlineId = (await taskOf("Read the revised outline")).id;
+      env.core.store.tasks.change(outlineId, { proposal_from: "web" }, "owner");
+      await expect(outline.getByText("Esto salió de algo que leyó afuera (una web).")).toBeVisible();
+      const warning = outline.getByText("No te va a preguntar antes de actuar.");
+      await expect(warning).toHaveCount(0);
+      await outline.getByRole("combobox", { name: "Modo", exact: true }).click();
+      await page.getByRole("option", { name: "Total", exact: true }).click();
+      await expect(warning).toBeVisible();
       await outline.scrollIntoViewIfNeeded();
       await noSideScroll();
       await page.screenshot({ path: info.outputPath(`t13-options-${width}.png`) });
@@ -90,6 +99,7 @@ for (const width of [1280, 390]) {
       const answered = page.locator(".taskcard").filter({ hasText: "Read the revised outline" });
       await expect(answered.getByRole("button", { name: "Read the revised outline" })).toBeVisible();
       await expect.poll(async () => (await taskOf("Read the revised outline")).model_choice?.model).toBe("acme/acme-2");
+      expect((await taskOf("Read the revised outline")).mode).toBe("total");
       const outlineTask = await taskOf("Read the revised outline");
       expect(outlineTask.proposed).toBeFalsy();
       await expect.poll(() => env.core.store.threads.byTask(outlineTask.id).length).toBe(1);
@@ -105,11 +115,19 @@ for (const width of [1280, 390]) {
       await keys.scrollIntoViewIfNeeded();
       await noSideScroll();
       await page.screenshot({ path: info.outputPath(`t13-scheduled-${width}.png`) });
+      // A mode the owner set before goes back to the agent's own when they pick it on the card.
+      await env.client.call("tasks.update", { task: (await taskOf("Rotate the staging keys")).id, mode: "plan" });
+      await keys.getByRole("button", { name: /^Opciones/ }).click();
+      const keysMode = keys.getByRole("combobox", { name: "Modo", exact: true });
+      await expect(keysMode).toContainText("Plan");
+      await keysMode.click();
+      await page.getByRole("option", { name: /^Como el agente/ }).click();
       await schedule.click();
       await expect(page.locator(".taskcard").filter({ hasText: "Rotate the staging keys" })).toBeVisible();
       await expect.poll(async () => (await taskOf("Rotate the staging keys")).proposed).toBeFalsy();
       const keysTask = await taskOf("Rotate the staging keys");
       expect(keysTask.start_at).toBe(start);
+      expect(keysTask.mode).toBeUndefined();
       expect(env.core.store.threads.byTask(keysTask.id)).toHaveLength(0);
 
       // Discard drops it.

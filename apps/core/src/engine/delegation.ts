@@ -108,7 +108,7 @@ export function workspaceOf(
     return `refused: ${why.startsWith("needs") ? `a folder to work in ${why}` : why}`;
   }
   const own: WritePolicy | undefined = worksInFolder(parent) ? parent.write : undefined;
-  const forTask = taskMode(store, parent.id);
+  const forTask = taskMode(store, parent.id)?.mode;
   // Never more than the caller may, the callee may, or the project it works in lets anyone (a super-agent in total
   // mode does not lift a project kept to manual). See DECISIONS.md#d-126
   const ceiling = strictestWrite(

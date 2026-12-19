@@ -40,22 +40,23 @@ export function taskResult(store: Store, task: Task) {
     : undefined;
 }
 
-const taskOf = (store: Store, threadId: string): Task | undefined => {
+const choiceOf = (store: Store, threadId: string) => {
   const id = store.threads.get(threadId)?.task_id;
-  return id ? store.tasks.get(id) : undefined;
+  return id ? store.tasks.choice(id) : undefined;
 };
 
 /** The model a chat's turns run on when it says: its composer's pick, else the owner's for the task it works on. */
 export const chatChoice = (store: Store, threadId: string): ModelChoice | undefined =>
-  store.threads.context(threadId).model_choice ?? taskOf(store, threadId)?.model_choice;
+  store.threads.context(threadId).model_choice ?? choiceOf(store, threadId)?.model_choice;
 
 /**
  * The mode the owner picked for the task a chat works on, capped now by what its project allows for writes, as a
- * session is (DECISIONS.md#d-322, DECISIONS.md#d-126).
+ * session is (DECISIONS.md#d-322, DECISIONS.md#d-126). `open`: whether the task is still open, where a looser pick
+ * holds; once closed only a stricter one does (engine/permissions.ts).
  */
-export function taskMode(store: Store, threadId: string): Autonomy | undefined {
-  const task = taskOf(store, threadId);
-  return task?.mode && modeInProject(store, task.mode, task.project_id);
+export function taskMode(store: Store, threadId: string): { mode: Autonomy; open: boolean } | undefined {
+  const task = choiceOf(store, threadId);
+  return task?.mode ? { mode: modeInProject(store, task.mode, task.project_id), open: task.open } : undefined;
 }
 
 /** A mode no looser for writes than the project allows now; outside a project, as it is. */

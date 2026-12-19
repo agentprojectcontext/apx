@@ -127,3 +127,8 @@
   font-weight: var(--apx-weight-regular);
   opacity: 0.85;
 }
+.taskoffer__warn {
+  margin: 4px 0 0;
+  color: var(--apx-warning-soft-fg);
+  font-size: var(--apx-text-xs);
+}

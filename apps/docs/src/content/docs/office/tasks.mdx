@@ -331,7 +331,14 @@ right away. With a start date the button says **Schedule task** and the date, an
 nobody on it yet, Options opens by itself so you pick one), the model and the mode its turns use, when it starts and
 when it's due. Change what you want; nothing has to be touched. A model or mode picked here is the task's own, over
 its agent's, and the mode never goes further than the project allows for changes: a task in a project kept to Manual
-keeps asking. Add what's needed if the proposal doesn't describe the work. **Discard** drops it.
+keeps asking. A looser mode lasts while the task is open and as it was proposed: if its agent changes who does it,
+what it asks or where, or reopens it, the task goes back to its agent's mode. Add what's needed if the proposal doesn't
+describe the work. **Discard** drops it.
+
+When the agent proposed it after reading something outside (a web page, an email, a contact's message or an outside
+app), the card says so. Picking a mode that asks less than the agent's own shows a warning that it won't ask before
+acting; it's still your call, and your tap is the confirmation. A scheduled task starts as your order, like **Create
+task**.
 
 In the task drawer or from the right-click menu, choose **Accept**. If it already has an eligible agent, you see who
 will do the work. Otherwise choose a responsible agent before you confirm. You can also say yes in chat and name the
@@ -478,7 +485,7 @@ For a long request, use `task_get` with `request_page: "0"`, then each returned 
 - `tasks.get` returns `primary_session` (the current assignee’s main session) and `result` when available and readable. The result includes `text` and, when backed by a message, `thread_id` and `message_id`. Entries in `task.asked` may include both source IDs; older entries may lack `thread_id`.
 - On `tasks.create`, only a direct owner caller can supply the optional `source_message` ID. It must point to an eligible owner message with text. Agent-created tasks capture the request from the verified owner turn instead; agents cannot provide a source ID.
 - `tasks.create` records the intent of a proposal. Use `proposal_intent: "capture"` with no assignee, review or start time to save without dispatch; otherwise the proposal is for work.
-- `tasks.update` with `proposed: false` accepts once. Pass `assignee` and `description` in that same call if missing; the agent must be active and eligible for the project. Optionally pass `proposal_updated_at` to reject changes since review. `save_proposal: true` explicitly saves an older unassigned proposal with no recorded intent, instead of dispatching it. Capture proposals never start during acceptance. An accepted proposal is returned unchanged on retry. `model_choice` and `mode` (yours only, `null` to clear) set the model and the permission mode the task's turns use over its agents' own; the mode is kept within what the task's project allows for writes.
+- `tasks.update` with `proposed: false` accepts once. Pass `assignee` and `description` in that same call if missing; the agent must be active and eligible for the project. Optionally pass `proposal_updated_at` to reject changes since review. `save_proposal: true` explicitly saves an older unassigned proposal with no recorded intent, instead of dispatching it. Capture proposals never start during acceptance. An accepted proposal is returned unchanged on retry, except a `model_choice` or `mode` sent with it, which is saved. `model_choice` and `mode` (yours only, `null` to clear) set the model and the permission mode the task's turns use over its agents' own; the mode is kept within what the task's project allows for writes.
 - `tasks.comment` and `tasks.tidy` reject writes. Read earlier comments through `tasks.get`; send new owner input to `primary_session` with `threads.send`.
 
 ## Next

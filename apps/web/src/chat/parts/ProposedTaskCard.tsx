@@ -1,6 +1,7 @@
 import "../../styles/chat-cards.css";
 import "./work-offer.css";
 import type { Autonomy, ModelChoice, Task } from "@apx/protocol";
+import { AUTONOMY_MODES, DEFAULT_AUTONOMY, strictestMode } from "@apx/protocol/autonomy";
 import { teamHead } from "@apx/protocol/team-tree";
 import { Button, Field, Icons, Select, Textarea } from "@apx/ui";
 import { type ReactNode, useState } from "react";
@@ -15,10 +16,7 @@ import { useT } from "../../i18n/index.ts";
 import { DueField } from "../../tasks/TaskFields.tsx";
 import { momentOf, pickerValue } from "../../tasks/when.ts";
 
-const MODES: readonly Autonomy[] = ["manual", "auto", "accept_edits", "plan", "total"];
 const AGENT_MODE = "~agent";
-/** How far a mode lets its turns write: a mode is offered only where its project lets it write that far. */
-const WRITES: Record<Autonomy, number> = { total: 0, auto: 0, accept_edits: 0, manual: 1, plan: 2 };
 
 /**
  * A task an agent proposed, waiting for the owner (DECISIONS.md#d-322): what will happen, Options to change its
@@ -35,8 +33,11 @@ export function ProposedTaskCard({ task }: { task: Task }) {
   const [busy, setBusy] = useState<"create" | "drop">();
   const [project, setProject] = useState(task.project_id);
   const [assignee, setAssignee] = useState<string>();
-  const [model, setModel] = useState<ModelChoice | null>(task.model_choice ?? null);
-  const [mode, setMode] = useState<Autonomy | undefined>(task.mode);
+  // What the owner picked here; undefined = untouched (the task's, as it is now), null = back to the agent's own.
+  const [pickedModel, setModel] = useState<ModelChoice | null>();
+  const [pickedMode, setMode] = useState<Autonomy | null>();
+  const model = pickedModel === undefined ? (task.model_choice ?? null) : pickedModel;
+  const mode = pickedMode === undefined ? task.mode : (pickedMode ?? undefined);
   const [start, setStart] = useState(pickerValue(task.start_at));
   const [due, setDue] = useState(pickerValue(task.due_at));
   const [brief, setBrief] = useState("");
@@ -56,9 +57,8 @@ export function ProposedTaskCard({ task }: { task: Task }) {
   // Who does it is asked first when nobody is on it and there is a choice to make: Options opens on its own.
   const shown = options || (!capture && !who && candidates.length > 1);
   const ready = capture || (who && (!needsBrief || brief.trim()));
-  const ownMode: Autonomy = who?.autonomy ?? place?.autonomy ?? "auto";
-  const ceiling = WRITES[place?.autonomy ?? "auto"];
-  const modes = MODES.filter((m) => WRITES[m] >= ceiling);
+  // Every mode is offered: the core keeps a task's mode within what its project allows.
+  const ownMode: Autonomy = who?.autonomy ?? place?.autonomy ?? DEFAULT_AUTONOMY;
   const modeName = (m: Autonomy) => t(`taskCard.mode.${m}`);
   const later = start && momentOf(start) > new Date() ? start : undefined;
 
@@ -67,9 +67,9 @@ export function ProposedTaskCard({ task }: { task: Task }) {
     ? (splitRef(effective.model).model ?? effective.model)
     : choiceLabel(effective, catalog, config);
   const projectName = projectEntries(projects).find((p) => p.id === (project ?? DEFAULT_PID))?.name ?? "";
-  const summary = capture
-    ? projectName
-    : [projectName, modelName, modeName(mode && modes.includes(mode) ? mode : ownMode)].join(" · ");
+  // From outside content, a mode that asks less than its agent's own is the owner's to take, told plainly.
+  const looser = Boolean(task.proposal_from && mode && strictestMode(mode, ownMode) !== mode);
+  const summary = capture ? projectName : [projectName, modelName, modeName(mode ?? ownMode)].join(" · ");
 
   const create = async () => {
     if (busy || !ready) return;
@@ -79,8 +79,9 @@ export function ProposedTaskCard({ task }: { task: Task }) {
           ...(project !== task.project_id ? { project: project ?? null } : {}),
           ...(who && (who.id !== task.assignee || project !== task.project_id) ? { assignee: who.id } : {}),
           ...(needsBrief ? { description: brief.trim() } : {}),
-          ...(model && model !== task.model_choice ? { model_choice: model } : {}),
-          ...(mode && mode !== task.mode && modes.includes(mode) ? { mode } : {}),
+          // Back to the agent's own: null clears what was picked before.
+          ...(pickedModel !== undefined ? { model_choice: pickedModel } : {}),
+          ...(pickedMode !== undefined ? { mode: pickedMode } : {}),
           ...(start !== pickerValue(task.start_at) ? { start_at: start ?? null } : {}),
         };
     if (due !== pickerValue(task.due_at)) choice.due_at = due ?? null;
@@ -119,6 +120,7 @@ export function ProposedTaskCard({ task }: { task: Task }) {
         {open && task.description.trim() && (
           <p className="inputcard__description workoffer__brief">{task.description}</p>
         )}
+        {task.proposal_from && <p className="inputcard__reason">{t(`taskCard.from.${task.proposal_from}`)}</p>}
         <p className="taskoffer__what">
           <span>{line}</span>
           {due && <span>{t("taskCard.dueAt", { when: dueLabel(momentOf(due).toISOString()).text })}</span>}
@@ -198,13 +200,14 @@ export function ProposedTaskCard({ task }: { task: Task }) {
                   <Select
                     size="sm"
                     label={t("taskCard.mode")}
-                    value={mode && modes.includes(mode) ? mode : AGENT_MODE}
-                    onValueChange={(v) => setMode(v && v !== AGENT_MODE ? (v as Autonomy) : undefined)}
+                    value={mode ?? AGENT_MODE}
+                    onValueChange={(v) => setMode(v && v !== AGENT_MODE ? (v as Autonomy) : null)}
                     options={[
                       { value: AGENT_MODE, label: t("taskCard.modeAgent", { mode: modeName(ownMode) }) },
-                      ...modes.map((m) => ({ value: m, label: modeName(m) })),
+                      ...AUTONOMY_MODES.map((m) => ({ value: m, label: modeName(m) })),
                     ]}
                   />
+                  {looser && <p className="taskoffer__warn">{t("taskCard.looser")}</p>}
                 </Row>
                 <Row label={t("taskCard.when")}>
                   <DueField size="sm" label={t("taskCard.now")} value={start} onChange={setStart} />
