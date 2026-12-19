@@ -232,6 +232,10 @@ const WRITE_STRICTNESS: Record<Write, number> = { auto: 0, ask: 1, "read-only": 
 export const strictestWrite = (first: Write, ...rest: Write[]): Write =>
   rest.reduce((m, w) => (WRITE_STRICTNESS[w] > WRITE_STRICTNESS[m] ? w : m), first);
 
+/** The write a permission mode allows in a folder: Plan reads, Manual asks, the rest writes. */
+export const writeOfMode = (mode: string): Write =>
+  mode === "plan" ? "read-only" : mode === "manual" ? "ask" : "auto";
+
 const PREVIEW_CHARS = 160;
 /**
  * A chat's last line in a list; a mail's leading "[subject: …]" (email.ts) shows as its subject, and the note on mail

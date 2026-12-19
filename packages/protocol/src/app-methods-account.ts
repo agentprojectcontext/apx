@@ -22,6 +22,9 @@ import {
   ServiceTest,
   Sticker,
   Thread,
+  WorkOffer,
+  WorkOfferChoice,
+  WorkOfferPrefs,
 } from "./domain.ts";
 
 export const appAccountMethods = {
@@ -498,6 +501,48 @@ export const appAccountMethods = {
   "notices.set": deferMethod({
     params: () => NoticePrefs.strict(),
     result: () => NoticePrefs,
+    effect: true,
+    access: "human",
+  }),
+  /**
+   * The owner's answer on a card that asks before work apart (`work_offer`): `start` begins the session or task with the
+   * agent's brief and no model turn; `here` leaves it to this chat and returns `say`, the words the app sends as the
+   * owner's message so the agent does it here. An answered card returns its state as it is. `remember` keeps the
+   * choice for that kind of work (offers.prefs).
+   */
+  "offers.answer": deferMethod({
+    params: () =>
+      z
+        .object({
+          thread: Id,
+          message: Id,
+          offer: Id,
+          choice: z.enum(["start", "here"]),
+          remember: z.literal(true).optional(),
+        })
+        .strict(),
+    result: () =>
+      z.object({
+        part: WorkOffer,
+        /** The chat the work runs in, once started. */
+        thread: Id.optional(),
+        /** With `here`: the owner's words to send in this chat (offers.answer sends nothing itself). */
+        say: z.string().optional(),
+      }),
+    effect: true,
+    access: "human",
+  }),
+  /** Whether work apart from Home is asked on a card, always started, or always done in the chat, per kind. */
+  "offers.prefs": deferMethod({
+    params: () => z.object({}).strict(),
+    result: () => WorkOfferPrefs,
+    effect: false,
+    access: "human",
+  }),
+  "offers.set_prefs": deferMethod({
+    /** Only what changes; the other kind keeps its choice. */
+    params: () => z.object({ session: WorkOfferChoice.optional(), task: WorkOfferChoice.optional() }).strict(),
+    result: () => WorkOfferPrefs,
     effect: true,
     access: "human",
   }),

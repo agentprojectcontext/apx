@@ -34,6 +34,7 @@ const SETTING_AREA: Record<string, string> = {
   imessage: "iMessage",
   owner: "tu perfil",
   notices: "los avisos",
+  offers: "el trabajo aparte desde Inicio",
   agents: "los agentes",
   routines: "una rutina",
   profiles: "un perfil de agente",

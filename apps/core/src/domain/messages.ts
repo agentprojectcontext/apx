@@ -196,6 +196,20 @@ export function messagesRepo({ one, all, run }: Sql, bus: Bus) {
       );
       return r ? (JSON.parse(r.parts) as Part[]).findLast((p) => p.type === type) : undefined;
     },
+    /** The newest messages of the thread carrying a part of this type, newest first. */
+    withPart(threadId: string, type: Part["type"], limit = 50): Message[] {
+      return all(
+        qb
+          .selectFrom("messages")
+          .selectAll()
+          .where("thread_id", "=", threadId)
+          .where(
+            sql<boolean>`exists (select 1 from json_each(messages.parts) where json_extract(value, '$.type') = ${type})`,
+          )
+          .orderBy("seq", "desc")
+          .limit(limit),
+      ).map(toMessage);
+    },
     /** Agents' messages since `since` with a connect card offering this app or channel, newest first. */
     withConnectOffer(what: "integration" | "channel", id: string, since: string, limit = 20): Message[] {
       return all(

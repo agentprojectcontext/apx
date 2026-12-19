@@ -34,6 +34,7 @@ import {
   USAGE_EXTENSIONS_MAX,
   UsageExtension,
   VoiceQuality,
+  WorkOfferPrefs,
 } from "@apx/protocol";
 import { z } from "zod";
 import { DEFAULT_COLUMNS } from "./tasks.ts";
@@ -124,6 +125,8 @@ export const SETTINGS = {
   ),
   task_columns: entry(z.array(TaskColumn).min(1), DEFAULT_COLUMNS),
   notices: entry(NoticePrefs, NoticePrefs.parse({})),
+  /** Whether work apart from Home is asked on a card, per kind (DECISIONS.md#d-322). */
+  work_offers: entry(WorkOfferPrefs, WorkOfferPrefs.parse({})),
   /**
    * The owner's limits on agents acting on their own; a field unset keeps engine/limits.ts's default. `agents` holds
    * the budgets the owner gave single agents, inside those limits.

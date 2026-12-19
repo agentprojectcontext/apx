@@ -2,7 +2,8 @@
 // chat; when the owner asked, or said yes to the offer, it goes ahead (D-322).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asksSeparateWork } from "../domain/separate-work.ts";
+import { HOME_THREAD_ID } from "../domain/seed.ts";
+import { asksSeparateWork, OFFER_INSTEAD } from "../domain/separate-work.ts";
 import { waitFor } from "../testkit/platform.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
@@ -56,6 +57,8 @@ function core() {
         goal: "Balanced",
         assignee: "vera",
       });
+    if (said.includes("plan the offsite"))
+      return callTool("s", "start_session", { owner: true, title: "Offsite", task: "Plan the offsite" });
     if (said.includes("fix it yourself"))
       return callTool("t", "task_create", {
         title: "Ledger on the side",
@@ -126,6 +129,28 @@ test("when the owner names the agent, or a routine asks, the super-agent delegat
     const run = await env.client.call("routines.run", { routine: routine.id });
     await env.settle(run.thread_id);
     assert.equal(env.core.store.threads.children(run.thread_id).length, 1, "a routine's turn delegates");
+  } finally {
+    await env.core.close();
+    await env.cleanup();
+  }
+});
+
+test("a session nobody asked for is offered in words in a chat, and on its own card in Home", async () => {
+  const env = await startCore({ llm: core() });
+  try {
+    const stepOf = async (thread: string) => {
+      const sent = await env.client.call("threads.send", { thread, text: "plan the offsite" });
+      await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "the turn");
+      return env.core.store.runs.steps(sent.run.id).find((s) => s.tool === "start_session")?.result;
+    };
+    const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
+    assert.equal(await stepOf(chat.id), OFFER_INSTEAD);
+    assert.match((await stepOf(HOME_THREAD_ID)) ?? "", /^offered: a card in this chat asks the owner/);
+    const cards = env.core.store.messages
+      .list(HOME_THREAD_ID, 100)
+      .flatMap((m) => m.parts.filter((p) => p.type === "work_offer"));
+    assert.equal(cards.length, 1);
+    assert.equal(env.core.store.threads.list({}).filter((t) => t.title === "Offsite").length, 0, "nothing started");
   } finally {
     await env.core.close();
     await env.cleanup();

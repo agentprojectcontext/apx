@@ -29,6 +29,8 @@ export type Origin =
       on_task?: string;
       /** The brief that opens a session of the owner's: their chat from now on, not a request to report on. */
       owner_session?: true;
+      /** That brief was written in a turn that read outside content: it reaches the session as untrusted. */
+      outside?: true;
     }
   | { kind: "surface"; id: string; title: string }
   | { kind: "continuation"; id: string }

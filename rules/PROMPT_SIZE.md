@@ -18,6 +18,12 @@ Measured on a fresh install: the secretary, a new chat, default settings, no ski
 | Browser tools (10, lent by the desktop app) | — | 8,253 chars on 2026-11-23, about 1,960 tokens; `browser_do` is 1,532 of them, its steps one flat object ([D-265](DECISIONS.md#d-265)) |
 | An engine session (Claude Code, Codex, ACP), on top of the engine's own | 600 chars of prompt, 4,000 of tools | 466 and 3,863 (5 tools) on 2026-12-13, measured with an owner name and a project; before, 151 (Claude Code: plus a 161-char plan line) and 15,449 (25 tools) ([D-313](DECISIONS.md#d-313), `engine/direct-session.test.ts`) |
 
+Home's own turn carries one section more than a chat: `## Home`, the line that says what is done there and how work
+apart leaves it, as a task or a session asked on a card when the owner did not ask ([D-322](DECISIONS.md#d-322), 255
+chars). A fresh install's Home sends 6,348 chars of system prompt on 2026-12-19, 6,093 before; the default turn and the
+realistic owner are measured in other chats, so their numbers do not move (6,064 and 8,239). `start_session`'s new
+`title` is behind `tool_search` and adds nothing to the default tools (14,579).
+
 Together the two stay at about 6,400 tokens, half of Hermes and OpenClaw (about 13,000): the room above today's size
 is for what a new owner needs to find their way, not for padding. A channel turned on adds its seven tools (about
 3,900 chars) and the rule for them; an image service adds make_image (843) and yt-dlp on the machine adds
