@@ -1,5 +1,5 @@
 import "../../styles/chat-cards.css";
-import type { Part, Task } from "@apx/protocol";
+import type { Message, Part, Task } from "@apx/protocol";
 import { Badge, Button, Icons } from "@apx/ui";
 import { useEffect, useState } from "react";
 import { taskStatus, taskStatusTone } from "../../common/taskStatus.ts";
@@ -7,12 +7,29 @@ import { closeTask, ensureTask, useTasks } from "../../data/tasks.ts";
 import { useT } from "../../i18n/index.ts";
 import { go } from "../../shell/nav.ts";
 import { AcceptProposals } from "../../tasks/AcceptProposals.tsx";
+import { WorkOfferPart } from "./WorkOfferPart.tsx";
+
+/**
+ * A task an agent proposed in this chat, or a card asking before work apart from Home starts (WorkOfferPart): both
+ * load in this one chunk, so the first screen's part switch carries no extra entry.
+ */
+export function TaskPart({
+  part,
+  message,
+}: {
+  part: Extract<Part, { type: "task" | "work_offer" }>;
+  message: Message;
+}) {
+  if (part.type === "work_offer")
+    return <WorkOfferPart part={part} threadId={message.thread_id} messageId={message.id} />;
+  return <ProposedTask part={part} />;
+}
 
 /**
  * A task an agent proposed in this chat: accept it to start it, or drop it, here where it was proposed. Once decided
  * it shows where the task stands and still opens it.
  */
-export function TaskPart({ part }: { part: Extract<Part, { type: "task" }> }) {
+function ProposedTask({ part }: { part: Extract<Part, { type: "task" }> }) {
   const t = useT();
   const task = useTasks((s) => s.tasks[part.task_id]);
   const columns = useTasks((s) => s.columns);

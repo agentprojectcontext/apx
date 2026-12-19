@@ -410,9 +410,10 @@ function renderCard(p: Part, agent: Agent | undefined, message: Msg, ended: bool
         </Suspense>
       );
     case "task":
+    case "work_offer":
       return (
         <Suspense fallback={<span>{p.title}</span>}>
-          <TaskPart part={p} />
+          <TaskPart part={p} message={message} />
         </Suspense>
       );
     default:

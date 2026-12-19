@@ -1,4 +1,5 @@
-// What the answer cards' views say: choosing, comparing, places, booking, a confirmation and a plan. Loaded with them.
+// What the answer cards' views say: choosing, comparing, places, booking, a confirmation and a plan; and the card that
+// asks before starting work apart from Home. Loaded with them.
 export const enCards = {
   "cards.choose": "Choose an option",
   "cards.chooseTime": "Choose a day and time",
@@ -18,4 +19,33 @@ export const enCards = {
   "cards.askChoice": "I want {quantity} × {option} ({price}). Confirm with me before paying.",
   "cards.askCompare": "Let's go with {option}.",
   "cards.askBooking": "Book {what} on {day} at {time} for {people}. Confirm with me before paying.",
+  // The card that asks before starting work apart from Home, and its row in the agents' settings.
+  "workOffer.askSession": "Start this in its own session?",
+  "workOffer.askTask": "Start this as a task in {project}?",
+  "workOffer.options": "Options",
+  "workOffer.askNext": "Always ask",
+  "workOffer.dontAsk": "Don't ask again",
+  "workOffer.here": "Do it here",
+  "workOffer.newSession": "New session",
+  "workOffer.newTask": "New task",
+  "workOffer.openSession": "Open session",
+  "workOffer.openTask": "Open task",
+  "workOffer.startedSession": "Started in its own session",
+  "workOffer.startedTask": "Started as a task in {project}",
+  "workOffer.doneHere": "Done in this chat",
+  "workOffer.closed": "This task was closed",
+  "workOffer.error.project_moving": "The project is being moved. Start it once the move is done.",
+  "workOffer.error.agent_inactive": "The agent that would do this is no longer active.",
+  "workOffer.error.task_closed": "This task was already closed.",
+  "workOffer.error.other": "That didn't work. Try again.",
+  "workOffer.settings.title": "Work apart from Home",
+  "workOffer.settings.lead":
+    "When your super-agent wants to start something you didn't ask for in its own session or as a project's task.",
+  "workOffer.settings.session": "Sessions",
+  "workOffer.settings.sessionHint": "Work with no project, in a chat of its own.",
+  "workOffer.settings.task": "Tasks",
+  "workOffer.settings.taskHint": "A project's work, on its board.",
+  "workOffer.pref.ask": "Ask",
+  "workOffer.pref.start": "Start",
+  "workOffer.pref.here": "Here",
 };

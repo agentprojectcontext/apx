@@ -1,0 +1,78 @@
+/* The card that asks before starting work apart from Home (WorkOfferPart); its own file, loaded with it. */
+.inputcard.workoffer {
+  width: 100%;
+  max-width: 440px;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.workoffer__head {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--apx-border);
+  background: var(--apx-fill);
+  font-size: var(--apx-text-sm);
+  color: var(--apx-fg);
+}
+.workoffer__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+}
+.workoffer__title {
+  justify-content: flex-start;
+  align-self: flex-start;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  font-size: var(--apx-text-sm);
+  line-height: 1.45;
+  color: var(--apx-fg);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.workoffer__brief {
+  margin: 0;
+  max-height: 240px;
+  overflow: auto;
+  color: var(--apx-fg-muted);
+}
+.workoffer__options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: var(--apx-text-sm);
+}
+.workoffer__label {
+  color: var(--apx-fg-muted);
+}
+.workoffer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.inputcard.workoffer--done {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 14px;
+}
+.workoffer__line {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+  font-size: var(--apx-text-sm);
+}
+.workoffer__name {
+  font-weight: var(--apx-weight-medium);
+  overflow-wrap: anywhere;
+}
+.workoffer__state {
+  color: var(--apx-fg-muted);
+}

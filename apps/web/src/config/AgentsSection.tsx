@@ -12,8 +12,9 @@ import { AgentLimitsBlock } from "./AgentLimitsBlock.tsx";
 import { AutoDecisions } from "./AutoDecisions.tsx";
 import { AgentModelPicker } from "./models/AgentModelPicker.tsx";
 import { SectionHead, SubHead } from "./SectionHead.tsx";
+import { WorkApartBlock } from "./WorkApartBlock.tsx";
 
-/** Agents: how far they go on their own, what Auto deleted and the archived ones first, then which model and browser profile each uses. */
+/** Agents: how far they go on their own, what they start apart from Home unasked, what Auto deleted and the archived ones first, then which model and browser profile each uses. */
 export function AgentsSection() {
   const t = useT();
   const agents = useData((s) => s.agents);
@@ -40,6 +41,7 @@ export function AgentsSection() {
     <>
       <SectionHead title={t("config.agents")} />
       <AgentLimitsBlock />
+      <WorkApartBlock />
       <AutoDecisions />
       <ArchivedAgents />
       <SubHead>{t("agents.each")}</SubHead>
