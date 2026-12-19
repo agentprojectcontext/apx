@@ -617,8 +617,10 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
         : undefined;
   // A worker delegates to no one: it needs no roster.
   // Nor does the super-agent answering a contact's agent: the team is not that contact's business.
+  // Home does the work itself and finds a teammate with list_agents (DECISIONS.md#d-322).
   const rosterChanged =
     !sealed &&
+    thread.kind !== "home" &&
     !isConsult(thread) &&
     !turn.worker &&
     (!step || step.delegate) &&

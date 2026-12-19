@@ -40,7 +40,7 @@ test("a turn sends the tools most turns use, and names the rest in tool_search",
   await turn("hello");
   const tools = llm.calls.at(-1)?.tools ?? [];
   const names = tools.map((t) => t.function.name);
-  // Handing work on is found when asked for, not the default move (DECISIONS.md#d-309).
+  // Handing work on is found when asked for, not the default move (DECISIONS.md#d-322).
   const found = ["routine_set", "show_widget", "agent_set", "apx_settings", "delegate", "task_create"];
   for (const rare of found) assert.ok(!names.includes(rare), rare);
   for (const kept of ["shell", "file_edit", "plan", "remember", "task_list"]) assert.ok(names.includes(kept), kept);

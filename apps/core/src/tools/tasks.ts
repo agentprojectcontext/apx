@@ -5,7 +5,7 @@ import { z } from "zod";
 import { CATEGORY_GUIDE } from "../car/categories.ts";
 import { placeName } from "../domain/owner-work.ts";
 import { ownerOrigin } from "../domain/runs.ts";
-import { offerFirst } from "../domain/separate-work.ts";
+import { homeRefusesTask, offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerOrdered, ownerWordsOf } from "../domain/task-asked.ts";
 import { taskSide } from "../domain/task-provenance.ts";
@@ -89,7 +89,7 @@ const names = (text: string, name: string) =>
 
 /**
  * Assigning an agent's task to another agent is delegating by another door: like delegate, only when the owner asked
- * for that agent or the task is in a project it works in and the caller does not (DECISIONS.md#d-309).
+ * for that agent or the task is in a project it works in and the caller does not (DECISIONS.md#d-322).
  */
 function handsOnWhenAsked(
   store: Store,
@@ -498,9 +498,14 @@ export function taskTools(store: Store, home: string): Tool[] {
       deadlineMs: 5_000,
       title: (a) => `Created the task ${String(a.title ?? "").slice(0, 60)}`,
       async run(a, ctx) {
-        // A task the owner did not ask for in this turn waits for them to accept it (DECISIONS.md#d-312); so does work
-        // the super-agent would start apart from the chat when they did not ask for it (DECISIONS.md#d-320).
-        const apart = Boolean(a.assignee) && !a.start_at && offerFirst(store, ctx.agent.id, ctx.run.id);
+        const project = taskProject(store, { id: ctx.agent.id, thread_id: ctx.thread.id }, a);
+        const refused = homeRefusesTask(store, ctx, { ...a, project_id: project });
+        if (refused) return refused;
+        // A task the owner did not ask for in this turn waits for them to accept it (DECISIONS.md#d-322); so does work
+        // the super-agent would start apart from the chat when they did not ask for it, and from Home any project's
+        // work they did not ask apart, even its own or with nobody on it (DECISIONS.md#d-322).
+        const leaves = Boolean(a.assignee) || (ctx.thread.kind === "home" && Boolean(project));
+        const apart = leaves && !a.start_at && offerFirst(store, ctx.agent.id, ctx.run.id);
         const propose = a.propose || apart || !ownerOrdered(store, ctx.run.id, ctx.thread.id);
         // The same proposal again (a later turn of the same work) adds nothing for the owner to decide.
         const same = propose
@@ -570,6 +575,13 @@ export function taskTools(store: Store, home: string): Tool[] {
       title: (a) => `Updated the task ${String(a.task ?? "")}`,
       async run({ task, why, accept, ...c }, ctx) {
         const current = taskOf(task, ctx);
+        // From Home, putting an agent on an agent's task with no project is the same door as task_create; the owner's
+        // own task, their yes and the agent already on it are not (DECISIONS.md#d-322).
+        const found = c.assignee ? store.agents.resolve(c.assignee, current.project_id) : undefined;
+        const onAgent = found && "agent" in found && found.agent.id !== current.assignee;
+        const opens = onAgent && !accept && current.created_by !== "owner";
+        const refused = opens && homeRefusesTask(store, ctx, { project_id: current.project_id, assignee: c.assignee });
+        if (refused) return refused;
         keepsOwnTask(store, current, c, ctx);
         handsOnWhenAsked(store, current, c, ctx);
         const attachments = await attachmentIds(c.attachments, ctx);

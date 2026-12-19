@@ -26,7 +26,7 @@ const graphOf = (node: Ai): FlowGraph => ({
   layout: [],
 });
 const toolNames = (req: LlmRequest) => req.tools.map((t) => t.function.name);
-/** Sent with the turn or named in tool_search to call by name (DECISIONS.md#d-309). */
+/** Sent with the turn or named in tool_search to call by name (DECISIONS.md#d-322). */
 const reaches = (req: LlmRequest, name: string) =>
   toolNames(req).includes(name) ||
   new RegExp(`\\b${name}\\b`).test(

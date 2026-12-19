@@ -109,7 +109,7 @@ test("a brief says what to solve; its agent delivers it, help and QA come back, 
 
   // The creator is told what a brief holds, and not to hand out the way.
   const creator = llm.calls.find((c) => String(c.messages[0]?.content).startsWith("You are") && c.tools.length);
-  // Both are found through tool_search, which loads them with these descriptions (DECISIONS.md#d-309).
+  // Both are found through tool_search, which loads them with these descriptions (DECISIONS.md#d-322).
   assert.ok(creator, "the creator ran");
   const own = [...taskTools(store, ""), ...agentTools(store)];
   const tool = (name: string) => own.find((t) => t.name === name)?.description ?? "";

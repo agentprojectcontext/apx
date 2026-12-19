@@ -1,5 +1,5 @@
 // Work apart from the chat (another agent, a task, a session, a fan-out) is the owner's call: the super-agent offers it
-// unless they asked for it. See DECISIONS.md#d-320.
+// unless they asked for it. See DECISIONS.md#d-322.
 import type { Store } from "./store.ts";
 import { ownerOrderRun, ownerOrderWords } from "./task-asked.ts";
 
@@ -69,3 +69,41 @@ export function offerFirst(store: Store, agentId: string, runId: string): boolea
 /** What the super-agent reads when it reached for work apart the owner did not ask for. */
 export const OFFER_INSTEAD =
   "not started: the owner did not ask for another agent, a task or a session. Do it yourself here, or offer it: task_create with propose:true (the agent that should do it as assignee) puts a card in this chat for them to accept; say so in one line. If they just said yes to your offer, propose it and accept it (task_update accept:true).";
+
+/** Words that ask for a task, a to-do or a reminder (accents stripped, lower case). */
+const ASKS_TASK = /\b(tareas?|tasks?|pendientes?|to-?dos?|recordatorios?|reminders?)\b/;
+
+/** The owner's words ask for a task in so many words. */
+const asksForTask = (words: string[]): boolean => ASKS_TASK.test(plain(words.join("\n")));
+
+/** What a task names that decides whether Home may make it. */
+type TaskShape = {
+  project_id?: string | undefined;
+  assignee?: string | null | undefined;
+  due_at?: string | undefined;
+  remind_at?: string | undefined;
+  start_at?: string | undefined;
+  person?: string | undefined;
+  owed_by?: string | undefined;
+};
+
+/** What the super-agent reads when, from Home, it reached for a task with no project the owner did not ask for. */
+const HOME_REFUSES_TASK =
+  "not created: from Home a task is for a project's work, or when the owner asks for one. Do it here; for work apart with no project call start_session.";
+
+/**
+ * From Home a task with no project is made only when the owner asked for one in words, or it is a dated reminder or a
+ * commitment with nobody assigned (DECISIONS.md#d-322). Returns the refusal, or undefined when it may be made.
+ */
+export function homeRefusesTask(
+  store: Store,
+  ctx: { thread: { kind: string }; run: { id: string } },
+  shape: TaskShape,
+): string | undefined {
+  if (ctx.thread.kind !== "home" || shape.project_id) return undefined;
+  const order = ownerOrderRun(store, ctx.run.id);
+  if (asksForTask(order ? ownerOrderWords(store, order) : [])) return undefined;
+  const reminder =
+    !shape.assignee && Boolean(shape.due_at || shape.remind_at || shape.start_at || shape.person || shape.owed_by);
+  return reminder ? undefined : HOME_REFUSES_TASK;
+}

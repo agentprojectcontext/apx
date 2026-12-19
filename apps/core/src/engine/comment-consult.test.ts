@@ -170,7 +170,7 @@ test("a delegated teammate may propose the separate task it was asked for and te
     assert.ok(opened);
     assert.equal(opened.created_by, "scout");
     assert.equal(opened.assignee, "superagent");
-    // The owner did not ask for it in the helper's turn: it waits for them (DECISIONS.md#d-312).
+    // The owner did not ask for it in the helper's turn: it waits for them (DECISIONS.md#d-322).
     assert.equal(opened.proposed, true);
     await waitFor(
       () =>

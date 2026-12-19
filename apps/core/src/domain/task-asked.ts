@@ -93,7 +93,7 @@ function relayedFrom(store: Store, run: RunRecord): string[] {
 
 /**
  * The turn whose owner's words this one carries on, itself or one up its chain of delegations, the turns that hear
- * their results and background commands' ends (DECISIONS.md#d-320). A chain that starts with a routine, a background
+ * their results and background commands' ends (DECISIONS.md#d-322). A chain that starts with a routine, a background
  * check or an agent's own idea has none.
  */
 export function ownerOrderRun(store: Store, runId: string): RunRecord | undefined {
@@ -131,7 +131,7 @@ export function ownerOrderWords(store: Store, run: RunRecord): string[] {
 /**
  * A task this turn creates is the owner's: they asked in it or in a turn that relayed their order to it, or it runs a
  * routine they set up or a Flow they built. Any other task an agent creates is a proposal the owner accepts first
- * (DECISIONS.md#d-312, DECISIONS.md#d-320).
+ * (DECISIONS.md#d-322).
  */
 export function ownerOrdered(store: Store, runId: string, threadId: string): boolean {
   if (ownerRelayed(store, runId)) return true;

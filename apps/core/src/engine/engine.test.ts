@@ -248,7 +248,7 @@ test("an agent answering another one is not offered delegate: it does the work i
     tools.find((tool) => tool.function.name === "tool_search")?.function.description ?? "";
   assert.doesNotMatch(found(scout.tools), /\bdelegate\b/, "nor found through tool_search");
   const roby = llm.calls.findLast((c) => String(c.messages.at(-1)?.content).includes("research A2A again"));
-  // The owner's own chat may delegate: found by name when asked, not sent on every call (DECISIONS.md#d-309).
+  // The owner's own chat may delegate: found by name when asked, not sent on every call (DECISIONS.md#d-322).
   assert.match(found(roby?.tools ?? []), /\bdelegate\b/, "the owner's own chat may delegate");
 });
 

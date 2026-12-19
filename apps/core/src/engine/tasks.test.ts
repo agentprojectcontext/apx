@@ -401,7 +401,7 @@ test("an agent answering in an outside app's chat starts no task work: what it o
   const { tasks } = await env.client.call("tasks.list", { project });
   const proposal = tasks.find((x) => x.title === "Proofread the post");
   assert.ok(proposal);
-  assert.equal(proposal.proposed, true, "the owner did not ask for it in that turn (DECISIONS.md#d-312)");
+  assert.equal(proposal.proposed, true, "the owner did not ask for it in that turn (DECISIONS.md#d-322)");
   assert.equal(proposal.assignee, "superagent", "the requested assignee is kept, not dropped");
   assert.deepEqual(env.core.store.threads.byTask(proposal.id), [], "nothing started");
   await env.client.call("tasks.close", { task: proposal.id, state: "dropped" });
@@ -416,7 +416,7 @@ test("a teammate the owner's agent asked opens the task for it as the owner's, n
   assert.ok(opened);
   assert.equal(opened.assignee, "superagent");
   assert.equal(opened.created_by, "vera");
-  // The owner asked in the turn that delegated to Vera: their order reached her (DECISIONS.md#d-320).
+  // The owner asked in the turn that delegated to Vera: their order reached her (DECISIONS.md#d-322).
   assert.equal(opened.proposed, undefined);
   const told = llm.calls
     .flatMap((c) => c.messages)

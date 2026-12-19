@@ -102,3 +102,62 @@ test("only a turn the owner asked for opens a session of theirs", async () => {
     await repo.remove();
   }
 });
+
+test("the owner's words taken mid-turn open their session", async () => {
+  const repo = tempDir("apx-owner-session-midturn-");
+  const env = await startCore({
+    llm: scriptedLlm(() => say("ok")),
+    harnesses: { claude: { id: "claude", run: async () => ({ text: "done", model: "claude/test-model" }) } },
+  });
+  try {
+    const { store } = env.core;
+    const project = (await env.client.call("projects.register", { path: repo.path, init: true })).project.id;
+    const caller = store.threads.create({
+      kind: "loose",
+      title: "Caller",
+      agent_ids: ["superagent"],
+      project_id: project,
+    });
+    const said = (kind: "user" | "agent") =>
+      store.messages.add({
+        thread_id: caller.id,
+        author: kind === "user" ? { kind: "user" } : { kind: "agent", id: "other" },
+        parts: [{ type: "text", text: "open a separate session" }],
+      }).id;
+    // A delegation's result, not the owner's turn, that took a message while it worked.
+    const run = (taken: string) => {
+      const r = store.runs.create({
+        thread_id: caller.id,
+        agent_id: "superagent",
+        trigger: "a2a",
+        input: {
+          origin: { kind: "agent", id: "other", name: "Other", thread_id: caller.id, run_id: "r" },
+          text: "the helper is done",
+          owner_messages: [taken],
+        },
+        deadline_at: new Date(Date.now() + 60_000).toISOString(),
+      });
+      store.runs.setState(r, "working");
+      return r;
+    };
+    const params = {
+      kind: "code" as const,
+      agent_id: "superagent",
+      project_id: project,
+      engine: "claude",
+      for_owner: true as const,
+    };
+    const refused = await env.core.dispatch("threads.create", params, agentCtx(caller.id, run(said("agent")).id), "a");
+    assert.equal(refused.ok, false, "another agent's words are not the owner's");
+    const made = await env.core.dispatch("threads.create", params, agentCtx(caller.id, run(said("user")).id), "b");
+    assert.ok(made.ok, made.ok ? "" : JSON.stringify(made));
+    if (!made.ok) return;
+    const thread = made.result as { id: string; parent_id?: string; owner_writes?: boolean };
+    assert.equal(thread.parent_id, undefined);
+    assert.equal(thread.owner_writes, true);
+  } finally {
+    await env.core.close();
+    await env.cleanup();
+    await repo.remove();
+  }
+});

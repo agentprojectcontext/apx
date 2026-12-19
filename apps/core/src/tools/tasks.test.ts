@@ -77,7 +77,7 @@ test("an unassigned capture says nothing started and does not require assignment
 });
 
 test("task_create tells the agent to look for the same open task before making another", async () => {
-  // Found through tool_search, where its description comes with its arguments (DECISIONS.md#d-309).
+  // Found through tool_search, where its description comes with its arguments (DECISIONS.md#d-322).
   await list(`tool: ${JSON.stringify({ name: "tool_search", args: { names: ["task_create"] } })}`);
   const loaded = String(llm.calls.at(-1)?.messages.findLast((m) => m.role === "tool")?.content ?? "");
   assert.match(
@@ -333,7 +333,7 @@ test("an exhaustive page holds up to 25 tasks and never exceeds the list cap", a
 });
 
 test("an agent's task goes to another agent only when the owner asks for that agent", async () => {
-  // task_update with assignee is delegating by another door: it follows delegate's rule (DECISIONS.md#d-309).
+  // task_update with assignee is delegating by another door: it follows delegate's rule (DECISIONS.md#d-322).
   const store = env.core.store;
   const made = store.tasks.create({
     title: "Sort the inbox",
