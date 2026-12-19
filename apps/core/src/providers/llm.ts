@@ -17,7 +17,7 @@ import {
   type Usage,
 } from "./types.ts";
 import { imageLimit, readsImages } from "./vision.ts";
-import { contextWindow } from "./windows.ts";
+import { contextWindow, type WindowLookup } from "./windows.ts";
 
 export type LlmRequest = {
   /**
@@ -58,6 +58,7 @@ function callEffort(own: string | undefined, lighter: string | undefined): strin
 export type Llm = {
   /** Providers that have a key, for health and the UI ("gemini, anthropic"). */
   label(): string;
+  contextWindow?: WindowLookup;
   complete(req: LlmRequest): Promise<Completion>;
 };
 
@@ -150,6 +151,7 @@ export function createLlm(opts: {
   }
 
   return {
+    contextWindow: (ref) => contextWindow(ref, () => opts.providers().find((p) => p.id === parseRef(ref).engine)),
     label() {
       const ids = opts
         .providers()
@@ -205,7 +207,7 @@ export function createLlm(opts: {
           continue;
         }
         held.delete(ref);
-        const window = contextWindow(ref);
+        const window = contextWindow(ref, () => t.provider);
         if (window && need > window) {
           failed.push({
             model: ref,
@@ -268,6 +270,7 @@ export function createLlm(opts: {
             return {
               ...out,
               model: ref,
+              ...(window !== undefined ? { fallbackWindow: window } : {}),
               ...(effort ? { effort } : {}),
               ...(failed.length ? { failed } : {}),
             };
