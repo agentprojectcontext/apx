@@ -11,7 +11,7 @@ import { linkedOwnerWords, ownerSaid, ownerWordsOf } from "../domain/task-asked.
 import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.ts";
 import { contactUpdateOf, taskContactUpdates } from "../domain/task-contact-updates.ts";
 import { manualTaskWait } from "../domain/task-input-wait.ts";
-import { primaryTaskSession, taskResult } from "../domain/task-session.ts";
+import { modeInProject, primaryTaskSession, taskResult } from "../domain/task-session.ts";
 import {
   boardScope,
   checkAssignee,
@@ -54,6 +54,7 @@ export function taskHandlers(
   engine: Engine,
   home: string,
   beforeDelete?: (ids: string[]) => Promise<void>,
+  checkModel: (ref: string) => string | undefined = () => undefined,
 ) {
   const assets = taskAssets(store, home);
   const agentScope = (ctx: CallContext) => boardScope(store, ctx.agent, ctx);
@@ -401,6 +402,8 @@ export function taskHandlers(
         why,
         save_proposal,
         proposal_updated_at,
+        model_choice,
+        mode,
         ...c
       },
       ctx,
@@ -419,6 +422,13 @@ export function taskHandlers(
           ctx.actor === "human" && !ctx.agent && !ctx.client && (!ctx.channel || ctx.channel.role === "owner");
         if (c.proposed === false && !ownerDirect && !ownerYes)
           throw unauthorized("only the owner accepts a proposed task: ask them, and accept it when they say yes");
+        // A task's model and mode are the owner's own choice, never an agent's (DECISIONS.md#d-322).
+        if ((model_choice !== undefined || mode !== undefined) && !ownerDirect)
+          throw unauthorized("only the owner picks the model or the mode a task works in");
+        for (const ref of [model_choice?.model, ...(model_choice?.fallbacks ?? [])]) {
+          const problem = ref ? checkModel(ref) : undefined;
+          if (problem) throw badRequest(problem);
+        }
         if (c.proposed === false && !cur.proposed) return { changed: cur, forced: undefined, requestReview: false };
         const accepting = c.proposed === false;
         if (accepting && cur.state !== "open") throw conflict("reopen the proposal before accepting it");
@@ -571,6 +581,8 @@ export function taskHandlers(
             ...(remind_at !== undefined ? { remind_at: dueOf(remind_at) } : {}),
             ...(start_at !== undefined ? { start_at: dueOf(start_at) } : {}),
             ...(checker !== undefined ? { reviewer: checker } : {}),
+            ...(model_choice !== undefined ? { model_choice } : {}),
+            ...(mode !== undefined ? { mode: mode && modeInProject(store, mode, target) } : {}),
           },
           by(ctx),
           why,

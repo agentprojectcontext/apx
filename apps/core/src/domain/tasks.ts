@@ -1,8 +1,10 @@
 // Tasks: the row is the task as it is now; every change is also an event, so its history can be told. The board's
 // columns are a setting; "done" and "dropped" are states, never columns.
 import {
+  Autonomy,
   type CommitmentOutcome,
   ErrandPlace,
+  ModelChoice,
   type Task,
   type TaskAsked,
   type TaskColumn,
@@ -33,6 +35,15 @@ const askedOf = (json: string | null): TaskAsked[] => {
 const askedField = (json: string | null) => {
   const asked = askedOf(json);
   return asked.length ? { asked } : {};
+};
+/** The owner's model and mode for a task's turns; a stored value that no longer fits the contract is not shown. */
+const choiceFields = (model: string | null, mode: string | null) => {
+  let choice: ModelChoice | undefined;
+  try {
+    choice = model ? ModelChoice.safeParse(JSON.parse(model)).data : undefined;
+  } catch {}
+  const kept = mode ? Autonomy.safeParse(mode).data : undefined;
+  return { ...(choice ? { model_choice: choice } : {}), ...(kept ? { mode: kept } : {}) };
 };
 /** A stored place that no longer fits the contract is dropped, never shown half-read. */
 const placeOf = (json: string | null): ErrandPlace | undefined => {
@@ -291,6 +302,7 @@ const toTask = (
   ...(r.proposed ? { proposed: true } : {}),
   ...opt("proposed_by", r.proposed_by),
   ...(r.proposal_intent === "capture" || r.proposal_intent === "work" ? { proposal_intent: r.proposal_intent } : {}),
+  ...choiceFields(r.model_choice, r.mode),
   // A person removed before this fix left an id behind: shown as no person, never as the id.
   ...(r.person_id && r.person_name
     ? {
@@ -347,6 +359,8 @@ export type TaskChange = Partial<{
   plan: string | null;
   proposed: boolean;
   proposal_intent: NonNullable<Task["proposal_intent"]>;
+  model_choice: ModelChoice | null;
+  mode: Autonomy | null;
   awaits_owner: boolean;
   person_id: string | null;
   owed_by: "owner" | "person";
@@ -573,6 +587,10 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
             ...(c.plan !== undefined ? { plan: c.plan } : {}),
             ...(c.proposed !== undefined ? { proposed: c.proposed ? 1 : 0, proposed_by: c.proposed ? by : null } : {}),
             ...(c.proposal_intent !== undefined ? { proposal_intent: c.proposal_intent } : {}),
+            ...(c.model_choice !== undefined
+              ? { model_choice: c.model_choice ? JSON.stringify(c.model_choice) : null }
+              : {}),
+            ...(c.mode !== undefined ? { mode: c.mode } : {}),
             updated_at: at,
             activity_at: at,
           })

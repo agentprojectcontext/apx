@@ -244,6 +244,10 @@ export const strictestWrite = (first: Write, ...rest: Write[]): Write =>
 export const writeOfMode = (mode: string): Write =>
   mode === "plan" ? "read-only" : mode === "manual" ? "ask" : "auto";
 
+/** A mode that writes no further than a ceiling: itself, else the mode that writes as far as the ceiling lets it. */
+export const modeWithin = (mode: Autonomy, ceiling: Write): Autonomy =>
+  strictestWrite(writeOfMode(mode), ceiling) === writeOfMode(mode) ? mode : ceiling === "read-only" ? "plan" : "manual";
+
 const PREVIEW_CHARS = 160;
 /**
  * A chat's last line in a list; a mail's leading "[subject: …]" (email.ts) shows as its subject, and the note on mail

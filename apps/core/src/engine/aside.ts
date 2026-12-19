@@ -5,6 +5,7 @@
 import type { LogEntry } from "../domain/model-log.ts";
 import { isCliRef } from "../domain/refs.ts";
 import type { Store } from "../domain/store.ts";
+import { chatChoice } from "../domain/task-session.ts";
 import { badRequest, notFound } from "../errors.ts";
 import { candidates, modelSettings } from "../models/choice.ts";
 import type { Llm } from "../providers/llm.ts";
@@ -62,7 +63,7 @@ export function createAside(deps: { store: Store; llm: Llm }) {
     const agent = store.agents.get(agentId);
     const thread = store.threads.get(threadId);
     const settings = modelSettings(store);
-    const choice = store.threads.context(threadId).model_choice ?? agent?.model_choice ?? settings.defaultChoice();
+    const choice = chatChoice(store, threadId) ?? agent?.model_choice ?? settings.defaultChoice();
     return candidates(choice, settings.router(), {
       text: question,
       context_chars: context,

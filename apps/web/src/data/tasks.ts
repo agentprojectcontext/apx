@@ -106,7 +106,11 @@ export async function updateTask(task: string, c: Omit<Params<"tasks.update">, "
   }
 }
 
-export type AcceptanceChoice = Pick<Params<"tasks.update">, "assignee" | "description" | "save_proposal">;
+/** What the owner chose on accepting: who does it and its brief; from its card, also where, when, the model and mode. */
+export type AcceptanceChoice = Pick<
+  Params<"tasks.update">,
+  "assignee" | "description" | "save_proposal" | "project" | "start_at" | "due_at" | "model_choice" | "mode"
+>;
 
 /** Rechecks the reviewed selection before making any acceptance writes. */
 export async function acceptReviewedTasks(rows: { task: Task; choice: AcceptanceChoice }[]): Promise<void> {

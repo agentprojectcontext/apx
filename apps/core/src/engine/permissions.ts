@@ -5,6 +5,7 @@
 import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import type { Store } from "../domain/store.ts";
+import { taskMode } from "../domain/task-session.ts";
 import { withFileReader } from "../services/file-reader.ts";
 import { accessPolicy } from "../tools/folder-policy.ts";
 import {
@@ -46,11 +47,11 @@ export function createPermissions(o: { store: Store; home: string }) {
 
   /** The agent as it acts in a thread: its own mode, else its project's; a helper in its callers' (DECISIONS.md#d-106). */
   const agentIn = (agent: AgentRecord, threadId: string): AgentRecord => {
-    // A Flow step's or a routine's mode is the one the owner picked on it, over the agent's own, and its helpers work
-    // in it too (DECISIONS.md#d-172, DECISIONS.md#d-223).
+    // A Flow step's, a routine's or a task's mode is the one the owner picked on it, over the agent's own, and its
+    // helpers work in it too (DECISIONS.md#d-172, DECISIONS.md#d-223, DECISIONS.md#d-322).
     const asIn = (a: AgentRecord, thread: string) => {
       const ctx = store.threads.context(thread);
-      const mode = ctx.flow_step?.autonomy ?? ctx.routine_autonomy;
+      const mode = ctx.flow_step?.autonomy ?? ctx.routine_autonomy ?? taskMode(store, thread);
       if (mode) return { ...a, autonomy: mode };
       const own = withProjectAutonomy(store, a);
       // A session made the owner's from a delegated one keeps its chain's mode when stricter (DECISIONS.md#d-322).

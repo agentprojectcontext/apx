@@ -1,7 +1,7 @@
 // The office: tasks and commitments, routines and the attention tray (extensions: extensions.ts).
 import { z } from "zod";
 import { ErrandPlace } from "./car.ts";
-import { Id, RunState } from "./domain.ts";
+import { Autonomy, Id, ModelChoice, RunState } from "./domain.ts";
 import { schemaFields } from "./schema-fields.ts";
 
 /**
@@ -75,6 +75,10 @@ export const Task = z.object(
     /** Recorded proposer; absent for proposals whose provenance is unknown. */
     proposed_by: () => z.string().optional(),
     proposal_intent: () => z.enum(["work", "capture"]).optional(),
+    /** The model the owner picked for its turns, over its agents' own (tasks.update; the owner only). */
+    model_choice: () => ModelChoice.optional(),
+    /** The mode the owner picked for its turns, never above what its project allows for writes (DECISIONS.md#d-322). */
+    mode: () => Autonomy.optional(),
     /** A commitment: the person on the other side, and who owes it (the owner promised it, or the person did). */
     person_id: () => Id.optional(),
     person_name: () => z.string().optional(),

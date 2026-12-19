@@ -1,6 +1,6 @@
-import type { Task, Thread } from "@apx/protocol";
+import { type Autonomy, DEFAULT_AUTONOMY, type ModelChoice, type Task, type Thread } from "@apx/protocol";
 import type { Store } from "./store.ts";
-import type { ThreadContext } from "./threads.ts";
+import { modeWithin, type ThreadContext, writeOfMode } from "./threads.ts";
 
 type TaskSessionContext = ThreadContext & { task_session?: string };
 
@@ -38,4 +38,28 @@ export function taskResult(store: Store, task: Task) {
         ...(message ? { thread_id: message.thread_id, message_id: message.id } : {}),
       }
     : undefined;
+}
+
+const taskOf = (store: Store, threadId: string): Task | undefined => {
+  const id = store.threads.get(threadId)?.task_id;
+  return id ? store.tasks.get(id) : undefined;
+};
+
+/** The model a chat's turns run on when it says: its composer's pick, else the owner's for the task it works on. */
+export const chatChoice = (store: Store, threadId: string): ModelChoice | undefined =>
+  store.threads.context(threadId).model_choice ?? taskOf(store, threadId)?.model_choice;
+
+/**
+ * The mode the owner picked for the task a chat works on, capped now by what its project allows for writes, as a
+ * session is (DECISIONS.md#d-322, DECISIONS.md#d-126).
+ */
+export function taskMode(store: Store, threadId: string): Autonomy | undefined {
+  const task = taskOf(store, threadId);
+  return task?.mode && modeInProject(store, task.mode, task.project_id);
+}
+
+/** A mode no looser for writes than the project allows now; outside a project, as it is. */
+export function modeInProject(store: Store, mode: Autonomy, projectId: string | undefined): Autonomy {
+  const project = projectId ? store.projects.get(projectId) : undefined;
+  return project ? modeWithin(mode, writeOfMode(project.autonomy ?? DEFAULT_AUTONOMY)) : mode;
 }

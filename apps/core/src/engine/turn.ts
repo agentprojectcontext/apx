@@ -33,6 +33,7 @@ import { engineOf, harnessOf, isCliRef } from "../domain/refs.ts";
 import { failureOf } from "../domain/run-failure.ts";
 import { inChrome, type RunRecord, runsOnComputer } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
+import { chatChoice } from "../domain/task-session.ts";
 import { isSkip } from "../domain/text-signals.ts";
 import { previewOf, type Worker, worksInFolder } from "../domain/threads.ts";
 import type { WorkflowAsk } from "../domain/workflow-plan.ts";
@@ -942,17 +943,17 @@ function placeOf(store: Store, agent: AgentRecord): string {
  * chat runs our loop over the chosen model and the router's chain; a CLI ref saved before D-043 is skipped.
  */
 function enginePick(deps: TurnDeps, turn: Turn, start: RunRecord, history: ChatItem[]): Engine {
-  // The chat's own model (picked in its composer) first, then the agent's, then the install default. The agent's own
-  // fallbacks back whichever model the chat runs on (DECISIONS.md#d-195).
-  const chatChoice = deps.store.threads.context(turn.thread.id).model_choice;
+  // The chat's own model (picked in its composer, else the owner's for its task) first, then the agent's, then the
+  // install default. The agent's own fallbacks back whichever model the chat runs on (DECISIONS.md#d-195).
+  const chosenHere = chatChoice(deps.store, turn.thread.id);
   const own = turn.thread.engine;
   // The session is the engine, not the agent that opened it: never the agent's model (DECISIONS.md#d-274).
   if (own) {
-    const ref = chatChoice?.model && engineOf(chatChoice.model) === own ? chatChoice.model : own;
+    const ref = chosenHere?.model && engineOf(chosenHere.model) === own ? chosenHere.model : own;
     return { harness: harnessOf(ref), refs: [ref] };
   }
-  const fallbacks = chatChoice?.fallbacks ?? turn.agent.model_choice?.fallbacks;
-  const picked = chatChoice ?? turn.agent.model_choice;
+  const fallbacks = chosenHere?.fallbacks ?? turn.agent.model_choice?.fallbacks;
+  const picked = chosenHere ?? turn.agent.model_choice;
   const chosen = picked && fallbacks ? { ...picked, fallbacks } : picked;
   const settings = modelSettings(deps.store);
   const refs = candidates(chosen ?? settings.defaultChoice(), settings.router(), {

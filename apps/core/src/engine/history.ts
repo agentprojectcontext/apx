@@ -5,6 +5,7 @@ import { currentQuestionResult } from "../domain/inputs.ts";
 import type { LogEntry } from "../domain/model-log.ts";
 import { isCliRef } from "../domain/refs.ts";
 import type { Store } from "../domain/store.ts";
+import { chatChoice } from "../domain/task-session.ts";
 import { clearOlderOutput, outputStub } from "../harness/output-trim.ts";
 import { modelSettings } from "../models/choice.ts";
 import type { AssistantItem, ChatItem } from "../providers/types.ts";
@@ -53,7 +54,7 @@ export function chatHistoryBudget(
   agent: { model_choice?: ModelChoice | undefined },
 ): number {
   const settings = modelSettings(store);
-  const choice = store.threads.context(threadId).model_choice ?? agent.model_choice ?? settings.defaultChoice();
+  const choice = chatChoice(store, threadId) ?? agent.model_choice ?? settings.defaultChoice();
   const last = store.runs.list(threadId, 20).find((r) => r.harness === "native" && r.model && r.ended_at);
   const set = choice.model && !isCliRef(choice.model) ? choice.model : undefined;
   if (set) return historyBudget(set, last?.model === set ? last.usage?.window : undefined);

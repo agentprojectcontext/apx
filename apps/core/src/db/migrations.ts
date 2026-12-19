@@ -1600,4 +1600,7 @@ export const MIGRATIONS: readonly string[] = [
    ALTER TABLE jobs ADD COLUMN result_kept INTEGER NOT NULL DEFAULT 0;`,
   `ALTER TABLE pending_inputs ADD COLUMN nonblocking INTEGER NOT NULL DEFAULT 0;`,
   `ALTER TABLE tasks ADD COLUMN proposal_intent TEXT CHECK (proposal_intent IN ('work', 'capture'));`,
+  // The model and mode the owner picked for a task's turns (DECISIONS.md#d-322).
+  `ALTER TABLE tasks ADD COLUMN model_choice TEXT;
+   ALTER TABLE tasks ADD COLUMN mode TEXT;`,
 ];
