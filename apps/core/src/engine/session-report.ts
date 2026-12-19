@@ -27,12 +27,15 @@ const oneLine = (text: string, max: number) => text.replace(/\s+/g, " ").trim().
  * the owner's and tell no one; a canceled one is the owner's decision and tells no one either.
  */
 export function reportSession(store: Store, run: RunRecord, notify?: NotifyOwner): string | undefined {
-  if (!TERMINAL.has(run.state) || run.state === "canceled" || !run.parent_run_id) return undefined;
+  // The brief's turn: an agent's tool started it (its caller is on record), or the owner's answer on a card did.
+  const origin = run.input?.origin;
+  const brief = origin?.kind === "agent" && origin.owner_session ? origin : undefined;
+  if (!TERMINAL.has(run.state) || run.state === "canceled" || !(run.parent_run_id || brief)) return undefined;
   if (!isOwnersSession(store, run.thread_id)) return undefined;
   const context = store.threads.context(run.thread_id);
   const session = store.threads.get(run.thread_id);
   const opener = context.opened_for_owner ? store.threads.get(context.opened_for_owner) : undefined;
-  const teller = store.runs.get(run.parent_run_id)?.agent_id ?? opener?.agent_ids[0];
+  const teller = store.runs.get(run.parent_run_id ?? "")?.agent_id ?? brief?.id ?? opener?.agent_ids[0];
   if (context.result_told || !session || !opener || !teller || !store.agents.get(teller)) return undefined;
   const who = session.engine
     ? engineLabel(store, session.engine)

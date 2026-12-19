@@ -224,6 +224,8 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "contacts.suggestions.discard": AS_OWNER,
   "notifications.read": AS_OWNER,
   "notices.feedback": AS_OWNER,
+  // The card is the owner's own confirmation of work apart from Home (DECISIONS.md#d-322).
+  "offers.answer": AS_OWNER,
   "telemetry.seen": AS_OWNER,
   "telemetry.note": AS_OWNER,
   "system.news_tell": AS_OWNER,

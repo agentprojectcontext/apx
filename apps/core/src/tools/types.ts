@@ -129,7 +129,11 @@ export type ToolContext = {
 };
 
 /** What a tool's pre-check may look at: who calls, from which chat. */
-export type CheckContext = Pick<ToolContext, "agent" | "thread"> & { signal?: AbortSignal };
+export type CheckContext = Pick<ToolContext, "agent" | "thread"> & {
+  signal?: AbortSignal;
+  /** The turn the call is in, when the executor asks. */
+  run?: ToolContext["run"] | undefined;
+};
 
 export type Tool = {
   approval?: ApprovalTarget;

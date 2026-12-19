@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AutoDecisionNote } from "./auto-decisions.ts";
 import { ApprovalScope, DeletionCard, FileChange, InputKind, InputState } from "./domain-approvals.ts";
 import { Id } from "./domain-projects.ts";
-import { RunEndReason, RunState } from "./domain-threads.ts";
+import { RunEndReason, RunState, WritePolicy } from "./domain-threads.ts";
 import { schemaFields } from "./schema-fields.ts";
 
 /**
@@ -71,6 +71,58 @@ export const WorkflowView = z.object(
   }),
 );
 export type WorkflowView = z.infer<typeof WorkflowView>;
+
+/** What a card asking before work apart does once answered (DECISIONS.md#d-322). */
+export const WorkOfferChoice = z.enum(["ask", "start", "here"]);
+export type WorkOfferChoice = z.infer<typeof WorkOfferChoice>;
+
+/**
+ * The owner's "Don't ask again", per kind of work apart from Home: ask on a card (default), always start it, or always
+ * do it in the chat. Always start never covers a turn that read outside content or follows no order of theirs.
+ */
+export const WorkOfferPrefs = z.object(
+  schemaFields({
+    session: () => WorkOfferChoice.default("ask"),
+    task: () => WorkOfferChoice.default("ask"),
+  }),
+);
+export type WorkOfferPrefs = z.infer<typeof WorkOfferPrefs>;
+
+/**
+ * Work apart the owner did not ask for, asked on a card in Home: "Start this in its own session?" (`session`) or
+ * "Start this as a task in <project>?" (`task`). Answered with `offers.answer` (DECISIONS.md#d-322).
+ */
+export const WorkOffer = z.object(
+  schemaFields({
+    type: () => z.literal("work_offer"),
+    offer_id: () => Id,
+    kind: () => z.enum(["session", "task"]),
+    /** The work's title, one line. */
+    title: () => z.string().max(200),
+    /** Who would do the work; absent on a task nobody is on yet (New task then asks who, as accepting a proposal does). */
+    agent_id: () => Id.optional(),
+    project_id: () => Id.optional(),
+    /**
+     * `offered` waits for the owner; `started` began it (`thread_id` is its chat); `here` is done in this chat;
+     * `closed`: its task was closed on the board before an answer.
+     */
+    state: () => z.enum(["offered", "started", "here", "closed"]),
+    /** The chat the work runs in, once started: the session, or the task's chat. */
+    thread_id: () => Id.optional(),
+    /** Session: the brief the agent wrote, shown when the owner opens the card and sent to the session as is. */
+    brief: () => z.string().max(50_000).optional(),
+    /** Session: the turn that offered it read outside content; the brief reaches the session marked so. */
+    untrusted: () => z.literal(true).optional(),
+    /** Session: an outside engine, its model, folder and write, as the agent asked (write is capped again on start). */
+    engine: () => z.string().max(80).optional(),
+    model: () => z.string().max(200).optional(),
+    cwd: () => z.string().max(1024).optional(),
+    write: () => WritePolicy.optional(),
+    /** Task: the proposed task it starts, whose description is the brief. */
+    task_id: () => Id.optional(),
+  }),
+);
+export type WorkOffer = z.infer<typeof WorkOffer>;
 
 /** What the UI shows. The model's own transcript is stored separately (two projections of one log). */
 const KnownPart = z.discriminatedUnion("type", [
@@ -383,6 +435,7 @@ const KnownPart = z.discriminatedUnion("type", [
       title: () => z.string(),
     }),
   ),
+  WorkOffer,
   /** Something the system says about the turn (interrupted, fallback engine, no answer): never the agent's words. */
   z.object(
     schemaFields({

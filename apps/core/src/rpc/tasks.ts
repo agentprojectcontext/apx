@@ -27,6 +27,7 @@ import {
   taskProject,
   visibleTask,
 } from "../domain/tasks.ts";
+import { settleTaskOffers } from "../domain/work-offers.ts";
 import { ancestors } from "../engine/ancestry.ts";
 import { agentTrip, trip } from "../engine/breaker.ts";
 import type { Engine } from "../engine/engine.ts";
@@ -604,6 +605,7 @@ export function taskHandlers(
       });
       if (forced) noticeTaskProposed(store, changed);
       if (requestReview) reviewRequested(store, engine.admit, changed);
+      settleTaskOffers(store, changed);
       return changed;
     },
     "tasks.close": ({ task, state, note, rework }, ctx) => {
@@ -628,6 +630,7 @@ export function taskHandlers(
         ctx.agent ? { thread: ctx.agent.thread_id, run: ctx.agent.run_id } : undefined,
       ) as Task;
       engine.thawTask(t.id, !ctx.agent);
+      settleTaskOffers(store, t);
       return reported(t, ctx);
     },
     "tasks.settle": ({ task, outcome, due_at, note }, ctx) => {
@@ -642,6 +645,7 @@ export function taskHandlers(
         ctx.agent ? { thread: ctx.agent.thread_id, run: ctx.agent.run_id } : undefined,
       ) as Task;
       engine.thawTask(closed.id, !ctx.agent);
+      settleTaskOffers(store, closed);
       return reported(closed, ctx);
     },
     "tasks.delete": async ({ task }, ctx) => {

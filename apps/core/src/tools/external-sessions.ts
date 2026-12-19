@@ -5,14 +5,12 @@ import { worksIn } from "../domain/projects.ts";
 import { engineOf } from "../domain/refs.ts";
 import { OFFER_INSTEAD, offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
-import { strictestWrite } from "../domain/threads.ts";
+import { strictestWrite, writeOfMode } from "../domain/threads.ts";
 import { sessionOf } from "../engine/delegation.ts";
 import { readableSession } from "./agents.ts";
+import { cardStarted, type Draft, type HomeDecision, homeDecision, offerCard, onlyCard } from "./home-work.ts";
 import { modeOf, withProjectAutonomy } from "./policy.ts";
 import { defineTool, type Tool, type ToolContext } from "./types.ts";
-
-const writeOfMode = (mode: string): z.infer<typeof WritePolicy> =>
-  mode === "plan" ? "read-only" : mode === "manual" ? "ask" : "auto";
 
 const titleOf = (task: string): string => {
   const line = task.trim().split("\n")[0]?.trim() ?? "";
@@ -24,6 +22,7 @@ type StartArgs = {
   agent?: string | undefined;
   cwd?: string | undefined;
   model?: string | undefined;
+  title?: string | undefined;
   task: string;
 };
 type Write = z.infer<typeof WritePolicy>;
@@ -54,6 +53,20 @@ async function ownersSession(
   )
     return `refused: ${other.name} cannot work in that project now`;
   const agentId = other?.id ?? ctx.agent.id;
+  const title = a.title?.trim() || titleOf(a.task);
+  // From Home, a session nobody asked for is asked on a card first (DECISIONS.md#d-322).
+  const home = fromHome(store, ctx, {
+    kind: "session",
+    title,
+    agent_id: agentId,
+    project_id: project?.id,
+    brief: a.task,
+    ...(a.engine ? { engine: a.engine } : {}),
+    ...(a.model ? { model: a.model } : {}),
+    ...(project && a.cwd !== undefined ? { cwd: a.cwd } : {}),
+    ...(a.write ? { write: a.write } : {}),
+  });
+  if (typeof home === "string") return home;
   let thread: Thread;
   try {
     thread = await ctx.call("threads.create", {
@@ -61,7 +74,7 @@ async function ownersSession(
       agent_id: agentId,
       ...(project ? { project_id: project.id, write } : {}),
       ...(a.engine ? { engine: a.engine } : {}),
-      title: titleOf(a.task),
+      title,
       for_owner: true,
       ...(project && a.cwd !== undefined ? { cwd: a.cwd } : {}),
       ...(a.model ? { model: a.model } : {}),
@@ -78,6 +91,7 @@ async function ownersSession(
       title: thread.title,
       state,
     });
+  cardStarted(store, home?.open, thread.id);
   // Shown before its first turn starts: a quick one settles this card itself when it ends.
   card("working");
   try {
@@ -95,6 +109,22 @@ async function ownersSession(
   }
 }
 
+/**
+ * In Home, what to do before starting a session: a string is the call's answer (a card now asks, or the owner keeps it
+ * here); otherwise it starts, settling its card if one was open. Outside Home it always starts.
+ */
+function fromHome(
+  store: Store,
+  ctx: ToolContext,
+  draft: Draft,
+): string | Extract<HomeDecision, { way: "start" }> | undefined {
+  if (ctx.thread.kind !== "home") return undefined;
+  const d = homeDecision(store, ctx, { ...draft, ...(ctx.untrusted() ? { untrusted: true } : {}) });
+  if (d.way === "done") return d.result;
+  if (d.way === "offer") return offerCard(ctx, { ...draft, ...(ctx.untrusted() ? { untrusted: true } : {}) });
+  return d;
+}
+
 export function externalSessionTools(store: Store): Tool[] {
   return [
     defineTool({
@@ -108,19 +138,25 @@ export function externalSessionTools(store: Store): Tool[] {
         cwd: z.string().max(1024).optional(),
         model: ModelRef.optional(),
         write: WritePolicy.optional(),
+        title: z.string().max(80).optional().describe("short name of the work"),
         task: z.string().min(1).max(50_000),
         owner: z.literal(true).optional(),
       }),
       effect: "external",
       // Its calls pass the same policy in the caller's mode and its write is never more than the caller's: like a
       // delegation it runs in Auto, unless outside content in the turn could have asked for it (DECISIONS.md#d-266).
-      confirm: "untrusted",
+      // From Home a call that can only leave a card needs no other: the card is the owner's OK (DECISIONS.md#d-322).
+      confirm: (_a, ctx) =>
+        ctx?.run && onlyCard(store, { agent: ctx.agent, thread: ctx.thread, run: ctx.run }, "session")
+          ? "never"
+          : "untrusted",
       deadlineMs: 15_000,
       title: (a) => (a.engine ? `Started a ${a.engine} session` : "Started a session"),
       async run(a, ctx) {
         if (!a.engine && !a.owner)
           return "refused: without an engine a session is the owner's (owner:true); to ask another agent for help use delegate";
-        if (offerFirst(store, ctx.agent.id, ctx.run.id)) return OFFER_INSTEAD;
+        // From Home a card asks instead (fromHome); elsewhere the super-agent offers it in words (DECISIONS.md#d-322).
+        if (ctx.thread.kind !== "home" && offerFirst(store, ctx.agent.id, ctx.run.id)) return OFFER_INSTEAD;
         // The owner's session without an engine needs no project: from a chat with none it is a loose chat of theirs.
         if (!a.engine && !a.project && !ctx.thread.project_id) return ownersSession(store, a, undefined, ctx);
         const matches = store.projects
@@ -159,19 +195,34 @@ export function externalSessionTools(store: Store): Tool[] {
           ctx.thread.write ?? writeOfMode(modeOf(withProjectAutonomy(store, ctx.agent))),
           writeOfMode(project.autonomy ?? DEFAULT_AUTONOMY),
         );
+        const title = a.title?.trim() || titleOf(a.task);
+        // Started from Home on its card, an engine session is the owner's (DECISIONS.md#d-322).
+        const home = fromHome(store, ctx, {
+          kind: "session",
+          title,
+          agent_id: ctx.agent.id,
+          project_id: project.id,
+          brief: a.task,
+          engine,
+          ...(a.model ? { model: a.model } : {}),
+          ...(a.cwd !== undefined ? { cwd: a.cwd } : {}),
+          write,
+        });
+        if (typeof home === "string") return home;
         const thread = await ctx.call("threads.create", {
           kind: "code",
           agent_id: ctx.agent.id,
           project_id: project.id,
           engine,
           // Named after what it was asked, as a delegation is: the engine's name is its face, not its title.
-          title: titleOf(a.task),
+          title,
           write,
           ...(a.cwd !== undefined ? { cwd: a.cwd } : {}),
           ...(a.model ? { model: a.model } : {}),
         });
         try {
           const sent = await ctx.call("threads.send", { thread: thread.id, text: a.task });
+          cardStarted(store, home?.open, thread.id);
           ctx.upsertPart((p) => p.type === "subthread" && p.thread_id === thread.id, {
             type: "subthread",
             thread_id: thread.id,

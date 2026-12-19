@@ -19,8 +19,10 @@ import {
   taskProject,
   visibleTask,
 } from "../domain/tasks.ts";
+import type { OfferAt } from "../domain/work-offers.ts";
 import { badRequest, CallError } from "../errors.ts";
 import { readsOutside } from "./folders.ts";
+import { cardStarted, homeDecision, offerCard } from "./home-work.ts";
 import { cap, fromTeam, inlineName, untrusted } from "./result.ts";
 import { documentsOnly, uncommittedWork } from "./task-evidence.ts";
 import { type CheckContext, defineTool, type Tool, type ToolContext } from "./types.ts";
@@ -298,6 +300,28 @@ export function taskTools(store: Store, home: string): Tool[] {
     field("due_at", () => dueOf(due));
   };
   /** What a new task's creator is told: whether it started, waits, or transferred this turn's work. */
+  /** From Home, whether a project's task starts, is offered on a card, or what the agent reads instead. */
+  const homeTask = (
+    a: { title: string; assignee?: string | undefined },
+    project: string,
+    ctx: ToolContext,
+  ): string | { way: "start" | "offer"; open?: OfferAt | undefined } => {
+    const found = a.assignee ? store.agents.resolve(a.assignee, project) : undefined;
+    const agent = found && "agent" in found ? found.agent.id : a.assignee;
+    const d = homeDecision(store, ctx, {
+      kind: "task",
+      title: a.title,
+      ...(agent ? { agent_id: agent } : {}),
+      project_id: project,
+    });
+    return d.way === "done" ? d.result : d;
+  };
+  /** The owner's yes to a task's card still open: its proposal is accepted, as the card's button does. */
+  const acceptOffered = async (open: OfferAt, ctx: ToolContext): Promise<string> => {
+    const t = await ctx.call("tasks.update", { task: open.part.task_id ?? "", proposed: false });
+    cardStarted(store, open, t.thread_id);
+    return `accepted ${t.id}: ${t.assignee ? `${t.assignee} works it in its chat; its result is told here` : "saved"}. Do not do this work here.`;
+  };
   const createdText = (t: Task, ctx: ToolContext): string => {
     const under = t.parent_id ? `, a subtask of ${t.parent_id}` : "";
     if (t.proposed) {
@@ -501,12 +525,15 @@ export function taskTools(store: Store, home: string): Tool[] {
         const project = taskProject(store, { id: ctx.agent.id, thread_id: ctx.thread.id }, a);
         const refused = homeRefusesTask(store, ctx, { ...a, project_id: project });
         if (refused) return refused;
+        // From Home a project's task nobody asked for is asked on its card (DECISIONS.md#d-322).
+        const fromHome = ctx.thread.kind === "home" && project ? homeTask(a, project, ctx) : undefined;
+        if (typeof fromHome === "string") return fromHome;
+        if (fromHome?.open?.part.task_id) return acceptOffered(fromHome.open, ctx);
         // A task the owner did not ask for in this turn waits for them to accept it (DECISIONS.md#d-322); so does work
-        // the super-agent would start apart from the chat when they did not ask for it, and from Home any project's
-        // work they did not ask apart, even its own or with nobody on it (DECISIONS.md#d-322).
-        const leaves = Boolean(a.assignee) || (ctx.thread.kind === "home" && Boolean(project));
-        const apart = leaves && !a.start_at && offerFirst(store, ctx.agent.id, ctx.run.id);
-        const propose = a.propose || apart || !ownerOrdered(store, ctx.run.id, ctx.thread.id);
+        // the super-agent would start apart from the chat when they did not ask for it (DECISIONS.md#d-322).
+        const apart = !fromHome && Boolean(a.assignee) && !a.start_at && offerFirst(store, ctx.agent.id, ctx.run.id);
+        const propose =
+          a.propose || fromHome?.way === "offer" || apart || !ownerOrdered(store, ctx.run.id, ctx.thread.id);
         // The same proposal again (a later turn of the same work) adds nothing for the owner to decide.
         const same = propose
           ? store.tasks
@@ -522,7 +549,15 @@ export function taskTools(store: Store, home: string): Tool[] {
           place: errandPlaceOf(a.place),
           attachments: await attachmentIds(a.attachments, ctx),
         });
-        // The owner sees it where it was proposed, with Accept and Drop (DECISIONS.md#d-315).
+        // From Home, on the card that asks to start it; elsewhere with Accept and Drop (DECISIONS.md#d-315).
+        if (t.proposed && fromHome)
+          return offerCard(ctx, {
+            kind: "task",
+            title: t.title,
+            ...(t.assignee ? { agent_id: t.assignee } : {}),
+            project_id: project,
+            task_id: t.id,
+          });
         if (t.proposed)
           ctx.upsertPart((p) => p.type === "task" && p.task_id === t.id, {
             type: "task",

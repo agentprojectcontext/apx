@@ -80,6 +80,7 @@ import { VOICE_MISSING_NEWS } from "./voice-missing.ts";
 import { VOICE_WAKE_NEWS } from "./voice-wake.ts";
 import { VOICE_WAKE_CONVERSATION_NEWS } from "./voice-wake-conversation.ts";
 import { WHATSAPP_GROUPS_NEWS } from "./whatsapp-groups.ts";
+import { WORK_OFFERS_NEWS } from "./work-offers.ts";
 import { WORKFLOWS_NEWS } from "./workflows.ts";
 
 /** What an entry may ask about this install before it is told. */
@@ -257,6 +258,7 @@ export const NEWS: readonly NewsEntry[] = [
   ROOM_AGENT_NEWS,
   TASK_SESSIONS_NEWS,
   TASK_PROPOSALS_NEWS,
+  WORK_OFFERS_NEWS,
   COMPUTER_POINTER_NEWS,
   TASK_REGROUP_NEWS,
   QUEUED_MESSAGES_NEWS,

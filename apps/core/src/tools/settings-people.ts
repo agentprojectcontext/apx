@@ -7,6 +7,7 @@ import { contactBookings } from "../domain/contact-bookings.ts";
 import { noticePrefs } from "../domain/notices.ts";
 import { ownerIdentity, ownerTimeZone } from "../domain/owner.ts";
 import type { Store } from "../domain/store.ts";
+import { workOfferPrefs } from "../domain/work-offers.ts";
 import { hoursText } from "./directory.ts";
 import { inlineName } from "./result.ts";
 import { merged, ownersField, type Params, type Setting, str } from "./settings-kit.ts";
@@ -319,6 +320,21 @@ export const PEOPLE: Readonly<Record<string, Setting>> = {
     says: () => "Change when you are notified",
     now: (_p, { store }) => noticePrefs(store),
     keep: (p, { store }) => merged(noticePrefs(store), p),
+  },
+  "offers.prefs": {
+    does: "whether work apart from Home the owner did not ask for (a session, a project's task) is asked on a card, always started or done in the chat, per kind",
+    read: (_p, { store }) =>
+      Object.entries(workOfferPrefs(store))
+        .map(([k, v]) => `${k}: ${v}`)
+        .join("\n"),
+  },
+  "offers.set_prefs": {
+    does: 'change it per kind (session, task): "ask" (the card; "ask me again"), "start" or "here"',
+    says: () => "Change how work apart from Home is asked",
+    // Always start lets the agent begin work apart unasked: the owner's card, never the agent's own say-so.
+    asks: (p) => (p.session === "start" || p.task === "start" ? "card" : undefined),
+    now: (_p, { store }) => workOfferPrefs(store),
+    keep: (p, { store }) => merged(workOfferPrefs(store), p),
   },
   "stickers.list": {
     does: "the stickers kept from a channel type (platform: whatsapp or telegram), what each means and if you may send it",

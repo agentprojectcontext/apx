@@ -43,6 +43,7 @@ const AREA: Readonly<Record<string, string>> = {
   imessage: "iMessage",
   owner: "the owner's profile",
   notices: "the notices",
+  offers: "work apart from Home",
   agents: "the agents",
   routines: "a routine",
   profiles: "an agent profile",

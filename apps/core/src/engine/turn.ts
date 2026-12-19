@@ -832,6 +832,7 @@ function sectionsFor(deps: TurnDeps, turn: Turn, mode: Autonomy): Sections {
         ? thread.write !== "read-only"
         : !contact && acts && mode !== "plan" && Boolean(thread.project_id ?? agent.project_id),
     task: !contact && !turn.worker && Boolean(thread.task_id),
+    home: !contact && !turn.worker && thread.kind === "home" && agent.kind === "secretary",
   };
 }
 

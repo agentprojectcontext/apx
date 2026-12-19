@@ -90,9 +90,10 @@ async function ask(text: string, thread = HOME_THREAD_ID) {
   return env.core.store.runs.steps(sent.run.id).find((s) => s.tool.startsWith("task_"));
 }
 const task = (title: string) => env.core.store.tasks.list({ limit: 200 }).find((t) => t.title === title);
+/** The cards in Home: the one that asks to start work apart, and the proposal card (which Home no longer shows). */
 const homeCards = async () =>
   (await env.client.call("threads.get", { thread: HOME_THREAD_ID })).messages.flatMap((m) =>
-    m.parts.filter((p) => p.type === "task"),
+    m.parts.filter((p) => p.type === "work_offer" || p.type === "task"),
   );
 
 test("from Home, a task with no project the owner did not ask for is refused with what to do instead", async () => {
@@ -111,16 +112,31 @@ test("from Home, the owner asking for a task in words creates it with no project
 });
 
 test("from Home, a project's task the owner did not ask apart is a proposal on its card, its own or unassigned", async () => {
-  for (const [said, title] of [
-    ["revisá el pipeline del CRM", "Check the CRM pipeline"],
-    ["revisá los filtros del CRM", "Check the CRM filters"],
+  for (const [said, title, agent] of [
+    ["revisá el pipeline del CRM", "Check the CRM pipeline", "superagent"],
+    ["revisá los filtros del CRM", "Check the CRM filters", undefined],
   ] as const) {
     await ask(said);
     const t = task(title);
     assert.equal(t?.proposed, true, title);
-    assert.ok(
-      (await homeCards()).some((p) => p.type === "task" && p.task_id === t.id),
-      `${title}: its card shows in Home`,
+    const cards = (await homeCards()).filter(
+      (p) => (p.type === "work_offer" || p.type === "task") && p.task_id === t.id,
+    );
+    assert.deepEqual(
+      cards,
+      [
+        {
+          type: "work_offer",
+          offer_id: cards[0]?.type === "work_offer" ? cards[0].offer_id : "",
+          kind: "task",
+          title,
+          ...(agent ? { agent_id: agent } : {}),
+          project_id: project,
+          task_id: t.id,
+          state: "offered",
+        },
+      ],
+      `${title}: the card that asks to start it shows in Home, and no proposal card`,
     );
   }
   assert.equal(env.core.store.threads.context(HOME_THREAD_ID).task_handoff, undefined, "nothing was handed off");
