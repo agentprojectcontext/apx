@@ -1,0 +1,147 @@
+import { act, fireEvent, render } from "@testing-library/react-native";
+import * as Crypto from "expo-crypto";
+import { t } from "../src/i18n";
+import { type ApxClient, ApxError, type Message } from "../src/protocol";
+import { ChatMessage } from "../src/ui/ChatMessage";
+
+jest.mock("../src/chat/mediaFiles", () => ({}));
+
+jest.mock("expo-crypto", () => ({ randomUUID: jest.fn() }));
+jest.mock("../src/ui/media/VideoCarousel", () => ({ VideoCarousel: () => null }));
+jest.mock(
+  "react-native-safe-area-context",
+  () => jest.requireActual("react-native-safe-area-context/jest/mock").default,
+);
+
+type Offer = Extract<Message["parts"][number], { type: "work_offer" }>;
+const offer = (extra: Partial<Offer> = {}): Offer => ({
+  type: "work_offer",
+  offer_id: "off_1",
+  kind: "session",
+  title: "Route calls by country",
+  agent_id: "roby",
+  state: "offered",
+  brief: "Pick the trunk by the number's country.",
+  ...extra,
+});
+const message = (part: Offer) =>
+  ({
+    id: "msg_1",
+    thread_id: "th_home",
+    seq: 1,
+    author: { kind: "agent", id: "roby" },
+    created_at: "2026-12-19T15:00:00.000Z",
+    parts: [part],
+  }) as unknown as Message;
+const projects = [{ id: "prj_1", name: "Northwind" }];
+const agents = [
+  { id: "roby", name: "Roby", kind: "secretary" as const },
+  { id: "cody", name: "Cody", project_id: "prj_1", role: "developer" },
+];
+
+const show = (part: Offer, call: jest.Mock = jest.fn(async () => ({})), extra: object = {}) => {
+  const client = { call } as unknown as ApxClient;
+  return render(
+    <ChatMessage
+      message={message(part)}
+      agents={agents}
+      projects={projects}
+      client={client}
+      respond={async () => {}}
+      {...extra}
+    />,
+  );
+};
+let keys = 0;
+beforeEach(() => jest.mocked(Crypto.randomUUID).mockImplementation(() => `key-${++keys}`));
+const press = (node: Parameters<typeof fireEvent.press>[0]) => act(async () => fireEvent.press(node));
+
+test("a session card asks, opens its brief, and New session starts it", async () => {
+  const call = jest.fn(async () => ({ part: offer({ state: "started", thread_id: "th_new" }), thread: "th_new" }));
+  const openThread = jest.fn();
+  const ui = await show(offer(), call, { openThread });
+  expect(ui.getByText(t("workOfferAskSession"))).toBeTruthy();
+  expect(ui.getByText(t("workOfferAskNext"))).toBeTruthy();
+  expect(ui.queryByText("Pick the trunk by the number's country.")).toBeNull();
+  await press(ui.getByText("Route calls by country"));
+  expect(ui.getByText("Pick the trunk by the number's country.")).toBeTruthy();
+  await press(ui.getByText(t("workOfferNewSession")));
+  expect(call).toHaveBeenCalledWith(
+    "offers.answer",
+    { thread: "th_home", message: "msg_1", offer: "off_1", choice: "start" },
+    expect.any(String),
+  );
+  expect(ui.getByText(t("workOfferStartedSession"))).toBeTruthy();
+  await press(ui.getByText(t("workOfferOpenSession")));
+  expect(openThread).toHaveBeenCalledWith("th_new");
+});
+
+test("Don't ask again goes with the answer, and Do it here sends the owner's words", async () => {
+  const call = jest.fn(async () => ({ part: offer({ state: "here" }), say: "Do it here." }));
+  const send = jest.fn(async () => {});
+  const ui = await show(offer(), call, { send });
+  await press(ui.getByText(t("workOfferAskNext")));
+  await press(ui.getByText(t("workOfferDontAsk")));
+  await press(ui.getByText(t("workOfferHere")));
+  expect(call).toHaveBeenCalledWith(
+    "offers.answer",
+    { thread: "th_home", message: "msg_1", offer: "off_1", choice: "here", remember: true },
+    expect.any(String),
+  );
+  expect(send).toHaveBeenCalledWith("Do it here.");
+  expect(ui.getByText(t("workOfferDoneHere"))).toBeTruthy();
+});
+
+test("a task card shows its project and description, and asks who does it when nobody is on it", async () => {
+  const call = jest.fn(async (method: string) =>
+    method === "tasks.get"
+      ? { task: { id: "tsk_1", description: "Write the routing table." } }
+      : { part: offer({ kind: "task", state: "started", thread_id: "th_task" }) },
+  );
+  const ui = await show(offer({ kind: "task", agent_id: undefined, project_id: "prj_1", task_id: "tsk_1" }), call);
+  expect(ui.getByText(t("workOfferAskTask", { project: "Northwind" }))).toBeTruthy();
+  await press(ui.getByText("Route calls by country"));
+  expect(ui.getByText("Write the routing table.")).toBeTruthy();
+  await press(ui.getByText(t("workOfferNewTask")));
+  expect(call).not.toHaveBeenCalledWith("offers.answer", expect.anything(), expect.anything());
+  await press(ui.getByText("Cody"));
+  expect(call).toHaveBeenCalledWith(
+    "offers.answer",
+    { thread: "th_home", message: "msg_1", offer: "off_1", choice: "start", assignee: "cody" },
+    expect.any(String),
+  );
+});
+
+test("a refusal says why, and a lost answer is retried with the same key", async () => {
+  const call = jest
+    .fn()
+    .mockRejectedValueOnce(new Error("socket closed"))
+    .mockRejectedValueOnce(
+      new ApxError({ code: "conflict", message: "moving", detail: { reason: "project_moving" }, retryable: false }),
+    );
+  const ui = await show(offer(), call);
+  await press(ui.getByText(t("workOfferNewSession")));
+  expect(ui.getByText(t("workOfferFailed"))).toBeTruthy();
+  await press(ui.getByText(t("workOfferNewSession")));
+  expect(ui.getByText(t("workOfferProjectMoving"))).toBeTruthy();
+  expect(call.mock.calls[0][2]).toBe(call.mock.calls[1][2]);
+});
+
+test("answered cards are one line each", async () => {
+  const started = await show(
+    offer({ kind: "task", project_id: "prj_1", state: "started", thread_id: "th_task" }),
+    undefined,
+    {
+      openThread: () => {},
+    },
+  );
+  expect(started.getByText(t("workOfferStartedTask", { project: "Northwind" }))).toBeTruthy();
+  expect(started.getByText(t("workOfferOpenTask"))).toBeTruthy();
+  await act(async () => started.unmount());
+  const here = await show(offer({ state: "here" }));
+  expect(here.getByText(t("workOfferDoneHere"))).toBeTruthy();
+  expect(here.queryByText(t("workOfferHere"))).toBeNull();
+  await act(async () => here.unmount());
+  const closed = await show(offer({ kind: "task", state: "closed" }));
+  expect(closed.getByText(t("workOfferClosed"))).toBeTruthy();
+});

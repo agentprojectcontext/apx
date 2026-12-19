@@ -28,6 +28,7 @@ import { SkillsRow } from "./chat/SkillsRow";
 import { SubthreadCard } from "./chat/SubthreadCard";
 import { SurfaceCard } from "./chat/SurfaceCard";
 import { TakenMark, useTaken, type WaitingActions, WaitingControls } from "./chat/WaitingControls";
+import { WorkOfferCard } from "./chat/WorkOfferCard";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
 import { MessageSheet } from "./MessageSheet";
@@ -281,6 +282,20 @@ export function ChatMessage({
         );
       case "surface":
         return <SurfaceCard key={key} part={part} client={client} />;
+      case "work_offer":
+        return (
+          <WorkOfferCard
+            key={key}
+            part={part}
+            threadId={message.thread_id}
+            messageId={message.id}
+            client={client}
+            agents={agents}
+            projects={projects}
+            send={send}
+            openThread={openThread}
+          />
+        );
       default:
         return null;
     }
