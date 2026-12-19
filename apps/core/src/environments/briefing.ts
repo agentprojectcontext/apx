@@ -64,6 +64,6 @@ export function computerBriefing(s: Status, agent: string, thread: string, told 
   return lines.join(" ");
 }
 
-/** Home stays on the Mac (DECISIONS.md#d-154): an agent allowed the computer reaches it through a task's own chat. */
+/** Home stays on the Mac (DECISIONS.md#d-154): an allowed agent reaches the computer from a session or task chat. */
 export const HOME_COMPUTER =
-  "Computer: the shared Linux one is not used from Home. Only a task's own chat reaches it: for work the owner asks on it, open one (yours or an allowed agent's); if they did not say where, ask first. Their own screen and browser are not it: use them here.";
+  "Computer: the shared Linux one is not used from Home. Only a session or task chat reaches it: for work the owner asks on it, open one (yours or an allowed agent's); if they did not say where, ask. Their own screen and browser are not it: use them here.";

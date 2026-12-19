@@ -259,7 +259,8 @@ una tarea nueva, APX transfiere la ejecución al chat de la tarea. El turno orig
 el chat de la tarea recibe un resumen acotado del pedido y los hallazgos recientes para seguir sin repetir la
 investigación. Esto no impide otros chats paralelos con trabajo distinto. Si el turno ya tiene ayudantes u otro
 trabajo activo, o no puede transferirlo con seguridad, APX rechaza la transferencia y el agente debe seguir ahí,
-no iniciar un segundo ejecutor.
+no iniciar un segundo ejecutor. En Home, otros temas en curso (una sesión que abrió antes, un mensaje que mandaste
+después) no frenan la transferencia: solo lo que empezó el turno actual.
 
 ### Seguí en la sesión principal
 
@@ -367,6 +368,17 @@ Tu superagente hace él mismo lo que le pedís. Cuando pasaría el trabajo a otr
 una sesión que no pediste, te lo ofrece: una tarjeta debajo de su mensaje, con el agente que lo haría. **Aceptar** lo
 arranca ahí; decirle "hacelo vos" lo deja en el chat. Si decís "que lo haga Bruno", "en paralelo", "abrí una tarea" o
 nombrás al agente, sigue sin preguntar.
+
+### Tareas desde Home
+
+Home es tu chat de todos los días, así que tu superagente abre una tarea desde ahí solo para el trabajo de un
+proyecto, o cuando le pedís una ("hacé una tarea", "anotalo como pendiente", "poné un recordatorio"). Un recordatorio
+con fecha o una promesa sin nadie asignado también se guardan. Lo demás lo hace ahí mismo en Home; el trabajo aparte
+que no es de ningún proyecto va en una sesión.
+
+Una tarea de proyecto que no pediste como trabajo aparte aparece como una tarjeta en Home, aunque tu superagente la
+fuera a hacer él mismo. No arranca nada hasta que la aceptás. Si decís "pasalo a una tarea del proyecto" o "pasáselo",
+arranca sin preguntar.
 
 Las propuestas:
 
