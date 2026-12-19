@@ -10,7 +10,8 @@ import Shot from "../../../components/Shot.astro";
 import Terminal from "../../../components/Terminal.astro";
 
 Tasks are the office's to-do board, shared by you and your agents. Assign a task to an agent to start work. Open its
-**Main session** to follow progress, change the request or answer questions; open the task again to see the **Result**. **Tasks** in the sidebar shows them from every project; each project has its
+**Main session** to follow progress, change the request or answer questions; the task shows its **Result** once the work is
+delivered, in review and after it closes. **Tasks** in the sidebar shows them from every project; each project has its
 own **Tasks** tab with **New task**.
 
 <Shot name="tasks" alt="The Tasks screen with groups In progress, Pending, In review and Waiting for you, each listing tasks with assignee and due date" caption="Tasks, across every project" />
@@ -42,11 +43,12 @@ it cannot verify that an agent's claim of independent work is correct.
 | **Type** | **Task** (work in a project), **Commitment** (something promised with someone) or **Errand** (something small to do on the way: buy, call, pick up). An errand also says where it is done; see [Errands on the way](/office/errands-on-the-way/). |
 | **Column** | **Backlog** (just arrived, new tasks land here), **To do** (decided, it is next), **Doing** (someone is on it now; an agent's task moves here when it writes its plan), **Review** (finished, waiting for a check). |
 | **Priority** | Urgent, High, Normal, Low. |
-| **Who does it** | An agent, or nobody. Picking a project's agent puts the task in that project. |
+| **Who does it** | An agent, or nobody; in an open task it is **Hat**, under **Details**, and each session shows the hat it works in. Picking a project's agent puts the task in that project. |
 | **Due date and reminder** | When it is due, 1 hour before, 1 day before, another time, or no reminder. |
 | **Tags** | Free words (`client`, `launch`…). |
 
-**Done** and **Drop** close a task; **Reopen** brings it back. The filter at the top switches between **All**,
+At the foot of the task panel, **Mark as done** closes a task (in review, **Approve and close**); **Drop task** is in its
+**⋯** menu, and a proposal has **Accept** and **Drop** at its foot; **Reopen** brings a closed task back. The filter at the top switches between **All**,
 **Tasks**, **Commitments** and **Errands**. On the Tasks screen, the project picker beside it narrows the list to one
 project or shows **All projects**; this browser remembers the choice for the next visit. The state selector beside it shows a
 single group (for example only **In progress**), with every task in it instead of the first five.
@@ -187,10 +189,29 @@ task**. That chat is a normal chat listed in the Inbox: you can open it and watc
 
 </Steps>
 
-Open a task to see who is responsible, its state, your request, the working summary, its linked sessions and the
-result when it closes. **Open main session** takes you to the assigned agent. **More details** keeps other linked
-sessions and earlier comments accessible. If you reassign the task, the new agent gets its own main session; earlier sessions
-remain available.
+### The task panel
+
+Open a task and its panel reads top to bottom, the same in every state:
+
+- Its **project** above the title (it opens the project), then its column, **Waiting for you** or **Proposed** when
+  so, the due date (change it right there) and one time fact: when it started, was delivered, or closed and how
+  long it took. Each column says what it means in the list where you pick it.
+- When it is your turn, a notice at the top: the question the work waits on, with **Answer in the session**; for a
+  proposal, that nothing starts until you accept it.
+- **What you asked**, with **Must end with** (the goal) under your words; the working summary and your attachments
+  fold under them. A proposal nobody asked for in words shows **What it would do** instead.
+- **Result**, once delivered: what it did, what it checked, the evidence it attached (each opens where it was
+  delivered), and who reviews it (**Change** picks another) or who closed it and when.
+- **Sessions**: the main session, with the hat it works in, how it is going and its last line, and **Open**; under
+  it, the other sessions the task was worked in, each with its state. At its foot, the tokens and turns it all took
+  and **Consults** when teammates were asked. With the result showing, the card folds into one row.
+- **Details** (type, project, hat, reviewer, reminder, priority, tags, its parent task, existing subtasks) and
+  **History**, folded. Earlier comments of an older task sit inside History.
+- At the foot, one set of actions for its state: **Mark as done**; **Approve and close** or **Ask for changes**
+  (back to work, and into its session to say what to change) in review; **Accept** or **Drop** for a proposal;
+  **Reopen** once closed. Dropping an open task is **Drop task** in the **⋯** menu.
+
+If you reassign the task, the new agent gets its own main session; earlier sessions stay listed.
 
 ### Goal, what you asked and the plan
 
@@ -201,7 +222,7 @@ brief:
   takes you to the source when it is available. Editing the summary does not change the source. The assigned agent
   reads your request first, including when it resumes; any explicit changes you give in the main session guide the
   remaining work.
-- **Goal** and **Working summary**: editable notes on what to deliver and the context for the work. These notes
+- **Must end with** (the goal) and **Working summary**: editable notes on what to deliver and the context for the work. These notes
   help the agent but do not add requirements to, or override, your request. The agent asks if it cannot tell what
   you meant. A task created directly without a source message may have only the editable brief.
 - **What each turn reads**: the agent working a task reads its title, your words (an excerpt of the first ones),
@@ -280,7 +301,9 @@ yet is worked as usual.
 ### When an agent's task closes
 
 The assigned agent records a close note and gives its final response in the main session. **Result** shows the
-closing turn’s response when available, or the close note otherwise. Later chat messages do not replace it. You can
+closing turn’s response when available, or the close note otherwise; when both exist, the note shows as what it
+checked. A task in review shows, the same way, the turn that handed it over; sent back to work, that round's result
+is no longer shown. Later chat messages do not replace it. You can
 open the linked session for the evidence and any files shared there.
 
 A task one agent created and gave to another reports back when it closes. Your main agent hears of every task its team

@@ -4,11 +4,10 @@ import { useState } from "react";
 import { ErrandPlaceField } from "../car/ErrandPlaceField.tsx";
 import { AgentSelect } from "../common/pickers/AgentSelect.tsx";
 import { ProjectSelect } from "../common/pickers/ProjectSelect.tsx";
-import { columnLabel } from "../common/taskStatus.ts";
 import { realProjectId } from "../data/identity.ts";
 import { useData } from "../data/state.ts";
-import { createTask, deleteTask, useTasks } from "../data/tasks.ts";
-import { type MessageKey, useT } from "../i18n/index.ts";
+import { createTask, deleteTask } from "../data/tasks.ts";
+import { type MessageKey, type T, useT } from "../i18n/index.ts";
 import { useDraftAttachments } from "./draftAttachments.ts";
 import { TaskAttachments } from "./TaskAttachments.tsx";
 import { DueField, KindControl, OwedByControl, PersonSelect, PrioritySelect, ReminderField } from "./TaskFields.tsx";
@@ -35,27 +34,9 @@ const COLUMN_HELP: Record<string, MessageKey> = {
   review: "tasks.help.col.review",
 };
 
-/** What each column of the board means, the owner's own ones included. */
-export function ColumnHelp() {
-  const t = useT();
-  const columns = useTasks((s) => s.columns);
-  return (
-    <Help
-      label={t("tasks.help.columns")}
-      title={t("tasks.help.columnsTitle")}
-      items={columns.map((c) => ({
-        term: (
-          <span className="taskhelp__term">
-            <ColumnDot id={c.id} />
-            {columnLabel(c, t)}
-          </span>
-        ),
-        text: t(COLUMN_HELP[c.id] ?? "tasks.help.col.custom"),
-      }))}
-    >
-      {t("tasks.help.columnsMore")}
-    </Help>
-  );
+/** What a column means, said under it where it is picked. */
+export function columnHint(id: string, t: T): string {
+  return t(COLUMN_HELP[id] ?? "tasks.help.col.custom");
 }
 
 /** When to make a task, a commitment or an errand. */

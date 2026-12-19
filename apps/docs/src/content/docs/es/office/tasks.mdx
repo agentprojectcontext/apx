@@ -11,7 +11,7 @@ import Terminal from "../../../../components/Terminal.astro";
 
 Las tareas son el tablero de pendientes de la oficina, compartido entre vos y tus agentes. Asigná una tarea a un
 agente para que empiece. Abrí su **Sesión principal** para seguir los avances, cambiar el pedido o responder
-preguntas; volvé a la tarea para ver el **Resultado**. **Tareas** en la barra lateral las muestra de todos los
+preguntas; la tarea muestra su **Resultado** en cuanto se entrega el trabajo, en revisión y después de cerrarse. **Tareas** en la barra lateral las muestra de todos los
 proyectos; cada proyecto tiene además su pestaña **Tareas** con **Nueva tarea**.
 
 <Shot name="tasks" alt="La pantalla de Tareas con los grupos En curso, Pendiente, En revisión y Te esperan, cada uno con tareas, responsable y vencimiento" caption="Tareas, de todos los proyectos" />
@@ -44,11 +44,13 @@ declarar que son trabajos independientes.
 | **Tipo** | **Tarea** (trabajo de un proyecto), **Compromiso** (algo prometido con alguien) o **Recado** (algo chico para hacer al pasar: comprar, llamar, retirar). Un recado también dice dónde se hace; mirá [Recados en el camino](/es/office/errands-on-the-way/). |
 | **Columna** | **Por planificar** (recién llegada, las nuevas caen acá), **Para hacer** (decidida, es lo próximo), **En curso** (alguien la está haciendo; la tarea de un agente pasa acá cuando escribe su plan), **Revisión** (terminada, falta revisarla). |
 | **Prioridad** | Urgente, Alta, Normal, Baja. |
-| **Quién la hace** | Un agente, o nadie. Elegir un agente de un proyecto pone la tarea en ese proyecto. |
+| **Quién la hace** | Un agente, o nadie; en una tarea abierta es **Sombrero**, dentro de **Detalles**, y cada sesión muestra el sombrero con que trabaja. Elegir un agente de un proyecto pone la tarea en ese proyecto. |
 | **Vencimiento y recordatorio** | Cuando vence, 1 hora antes, 1 día antes, otro momento o sin recordatorio. |
 | **Etiquetas** | Palabras libres (`cliente`, `lanzamiento`…). |
 
-**Hecha** y **Descartar** cierran una tarea; **Reabrir** la trae de vuelta. El filtro de arriba cambia entre
+Al pie del panel de la tarea, **Marcar como hecha** la cierra (en revisión, **Aprobar y cerrar**); **Descartar tarea**
+está en su menú **⋯**, y una propuesta tiene **Aceptar** y **Descartar** al pie; **Reabrir** trae de vuelta una tarea
+cerrada. El filtro de arriba cambia entre
 **Todas**, **Tareas**, **Compromisos** y **Recados**. En la pantalla Tareas, el selector de proyecto de al lado deja la
 lista en un solo proyecto o muestra **Todos los proyectos**; este navegador recuerda la elección para la próxima vez. El selector de
 estado de al lado muestra un solo grupo (por ejemplo solo **En curso**), con todas sus tareas en vez de las primeras cinco.
@@ -200,10 +202,30 @@ tarea**. Ese chat es uno más del Inbox: podés abrirlo y mirar, o hablar ahí c
 
 </Steps>
 
-Abrí una tarea para ver quién está a cargo, el estado, tu pedido, el resumen de trabajo, las sesiones vinculadas y
-el resultado cuando cierra. **Abrir sesión principal** te lleva al agente asignado. En **Más detalles** quedan las
-otras sesiones vinculadas y los comentarios anteriores. Si reasignás la tarea, el nuevo agente tiene su propia sesión principal y
-las anteriores siguen disponibles.
+### El panel de la tarea
+
+Abrí una tarea y su panel se lee de arriba hacia abajo, igual en todos los estados:
+
+- Su **proyecto** sobre el título (lo abre), después su columna, **Te espera** o **Propuesta** cuando corresponde, el
+  vencimiento (lo cambiás ahí mismo) y un dato de tiempo: cuándo empezó, cuándo se entregó, o cuándo se cerró y
+  cuánto llevó. Cada columna dice qué significa en la lista donde la elegís.
+- Cuando te toca a vos, un aviso arriba: la pregunta por la que espera el trabajo, con **Responder en la sesión**; en
+  una propuesta, que no empieza hasta que la aceptes.
+- **Lo que pediste**, con **Tiene que quedar** (el objetivo) bajo tus palabras; el resumen de trabajo y tus adjuntos
+  se pliegan debajo. Una propuesta que nadie pidió con palabras muestra **Qué haría** en su lugar.
+- **Resultado**, una vez entregado: qué hizo, qué verificó, la evidencia que adjuntó (cada una abre donde la
+  entregó), y quién la revisa (**Cambiar** elige otro) o quién la cerró y cuándo.
+- **Sesiones**: la sesión principal, con el sombrero con que trabaja, cómo va y su última línea, y **Abrir**; debajo,
+  las otras sesiones en que se trabajó la tarea, cada una con su estado. Al pie, los tokens y turnos que llevó todo y
+  **Consultas** cuando se les preguntó a compañeros. Con el resultado a la vista, la tarjeta se pliega en una fila.
+- **Detalles** (tipo, proyecto, sombrero, quién la revisa, recordatorio, prioridad, etiquetas, la tarea madre, las
+  subtareas que existan) e **Historial**, plegados. Los comentarios anteriores de una tarea vieja quedan dentro de
+  Historial.
+- Al pie, las acciones de su estado: **Marcar como hecha**; **Aprobar y cerrar** o **Pedir cambios** (vuelve a En
+  curso y te lleva a su sesión para decir qué cambiar) en revisión; **Aceptar** o **Descartar** en una propuesta;
+  **Reabrir** una vez cerrada. Descartar una tarea abierta es **Descartar tarea**, en el menú **⋯**.
+
+Si reasignás la tarea, el nuevo agente tiene su propia sesión principal y las anteriores siguen en la lista.
 
 ### Objetivo, lo que pediste y el plan
 
@@ -214,7 +236,7 @@ dijiste del resumen editable:
   mensaje original** te lleva a la fuente si está disponible. Editar el resumen no cambia la fuente. El agente
   asignado lee tu pedido primero, también al retomar; los cambios explícitos que des en la sesión principal guían
   el trabajo que falta.
-- **Objetivo** y **Resumen de trabajo**: notas editables sobre qué entregar y el contexto del trabajo. Ayudan al
+- **Tiene que quedar** (el objetivo) y **Resumen de trabajo**: notas editables sobre qué entregar y el contexto del trabajo. Ayudan al
   agente, pero no cambian tu pedido ni le agregan requisitos. Si no queda claro qué quisiste decir, el agente te
   pregunta. Una tarea creada directamente sin mensaje de origen puede tener solo el resumen editable.
 - **Lo que lee en cada turno**: el agente que trabaja una tarea lee su título, tus palabras (un extracto de las
@@ -299,8 +321,9 @@ como siempre.
 ### Cuando se cierra la tarea de un agente
 
 El agente asignado deja una nota de cierre y da su respuesta final en la sesión principal. **Resultado** muestra
-la respuesta del turno de cierre si está disponible, o la nota de cierre si no. Los mensajes posteriores no lo
-reemplazan. Podés abrir la sesión vinculada para ver la evidencia y los archivos que compartió ahí.
+la respuesta del turno de cierre si está disponible, o la nota de cierre si no; si están las dos, la nota se muestra
+como lo que verificó. Una tarea en revisión muestra, igual, el turno que la entregó; si vuelve a En curso, el resultado
+de esa vuelta deja de mostrarse. Los mensajes posteriores no lo reemplazan. Podés abrir la sesión vinculada para ver la evidencia y los archivos que compartió ahí.
 
 Una tarea que un agente creó y le dio a otro avisa cuando se cierra. Tu agente principal se entera de cada tarea que
 cierra su equipo, también las que diste vos u otro agente, la compara con lo que se pidió y te cuenta cómo terminó.

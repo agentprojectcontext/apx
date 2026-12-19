@@ -2055,6 +2055,7 @@ export type MessageKey =
   | keyof typeof enActivityReview
   | keyof typeof enLogs
   | keyof typeof import("./car-en.ts").enCar
+  | keyof typeof import("./task-panel-en.ts").enTaskPanel
   | keyof typeof enAutoDecisions
   | keyof typeof enDiscovery
   | keyof typeof noticeEn

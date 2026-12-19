@@ -69,6 +69,7 @@ test("the original chat request survives a summary edit; one responsible session
       await page.screenshot({ path: info.outputPath(`original-source-${width}.png`) });
     }
     if (viewport) await page.setViewportSize(viewport);
+    await drawer.getByText(/^Resumen de trabajo/).click();
     await drawer.getByRole("button", { name: "Editar la descripción" }).click();
     const description = drawer.getByRole("textbox", { name: "Resumen de trabajo" });
     await description.fill(summary);
@@ -86,7 +87,8 @@ test("the original chat request survives a summary edit; one responsible session
 
     await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
     if (!(await drawer.isVisible())) await page.getByText(title, { exact: true }).click();
-    await drawer.getByRole("combobox", { name: "Agente", exact: true }).click();
+    await drawer.getByText("Detalles", { exact: true }).click();
+    await drawer.getByRole("combobox", { name: "Sombrero", exact: true }).click();
     await page
       .getByRole("option")
       .filter({ hasText: /^Builder$/ })
@@ -94,7 +96,7 @@ test("the original chat request survives a summary edit; one responsible session
     await expect.poll(async () => (await task()).primary_session?.agent_ids).toEqual([builder.id]);
     const primary = (await task()).primary_session;
     if (!primary) throw new Error("The responsible session is missing");
-    await drawer.getByRole("button", { name: "Abrir sesión principal" }).click();
+    await drawer.locator(".taskpanel__main").getByRole("button", { name: "Abrir", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`thread=${primary.id}`));
     await expect(page.locator(".transcript")).toContainText("Ready in this session.");
     const workBox = page.getByRole("textbox", { name: /^Escribile a Builder/ });
@@ -108,7 +110,13 @@ test("the original chat request survives a summary edit; one responsible session
     expect(done.sessions.map((s) => s.id)).toEqual([primary.id]);
     expect(done.consults).toEqual([]);
     expect(done.comments).toEqual([]);
-    expect(done.result).toEqual({ text: delivery, thread_id: primary.id, message_id: expect.any(String) });
+    expect(done.result).toEqual({
+      text: delivery,
+      at: expect.any(String),
+      evidence: [],
+      thread_id: primary.id,
+      message_id: expect.any(String),
+    });
     expect(done.events).toContainEqual(expect.objectContaining({ op: "done", by: builder.id }));
     const resumed = llm.calls.find(
       (r) =>
@@ -190,6 +198,7 @@ test("task panel keeps project scope, editable summary, status and read-only leg
     await expect(drawer.getByText("Earlier saved request without a source link.", { exact: true })).toBeVisible();
     await expect(drawer.getByRole("button", { name: "Abrir mensaje original" })).toHaveCount(0);
     await expect(drawer.getByRole("alert")).toHaveCount(0);
+    await drawer.getByText(/^Resumen de trabajo/).click();
     await drawer.getByRole("button", { name: "Editar la descripción" }).click();
     const description = drawer.getByRole("textbox", { name: "Resumen de trabajo" });
     expect((await description.boundingBox())?.height).toBeGreaterThanOrEqual(180);
@@ -202,13 +211,14 @@ test("task panel keeps project scope, editable summary, status and read-only leg
       .toBe(true);
     const colorOf = (el: Element) => getComputedStyle(el).color;
     expect(await description.evaluate(colorOf)).toBe(await drawer.locator(".drawer__title").evaluate(colorOf));
-    await drawer.getByRole("button", { name: "Sobre las columnas" }).click();
-    const help = page.getByRole("dialog", { name: "Sobre las columnas" });
-    await expect(help).toContainText("Decidida: es lo próximo a hacer.");
+    // Each column says what it means where it is picked.
+    await drawer.getByRole("combobox", { name: "Columna", exact: true }).click();
+    await expect(page.getByRole("option", { name: /^Para hacer/ })).toContainText("Decidida: es lo próximo a hacer.");
     await page.keyboard.press("Escape");
-    await expect(help).toHaveCount(0);
+    await expect(page.getByRole("option")).toHaveCount(0);
     await expect(drawer).toBeVisible();
-    await drawer.getByRole("combobox", { name: "Agente", exact: true }).click();
+    await drawer.getByText("Detalles", { exact: true }).click();
+    await drawer.getByRole("combobox", { name: "Sombrero", exact: true }).click();
     await expect(page.getByRole("option")).toHaveText(["Nadie", /^Roby/, "Builder"]);
     await page
       .getByRole("option")
@@ -216,19 +226,22 @@ test("task panel keeps project scope, editable summary, status and read-only leg
       .click();
     await expect.poll(async () => (await task()).task.assignee).toBe(builder.id);
     await drawer.getByRole("combobox", { name: "Columna", exact: true }).click();
-    await page.getByRole("option", { name: "En curso", exact: true }).click();
+    await page.getByRole("option", { name: /^En curso/ }).click();
     await expect.poll(async () => (await task()).task.status).toBe("doing");
+    // The history folds with its count; the old conversation, read-only, sits inside it.
+    await drawer.getByText("Historial", { exact: true }).click();
     await expect(drawer.getByText("Alex se la asignó a Builder", { exact: true })).toBeVisible();
-    await drawer.getByRole("tab", { name: "Comentarios anteriores" }).click();
-    await expect(drawer.getByRole("tabpanel")).toContainText("Previous decision: keep the invoice checks separate.");
-    await expect(drawer.getByRole("tabpanel").getByRole("textbox")).toHaveCount(0);
-    await expect(drawer.getByRole("tabpanel").getByRole("button", { name: "Enviar", exact: true })).toHaveCount(0);
+    const oldChat = drawer.locator(".taskdetail__chat");
+    await expect(oldChat).toContainText("Previous decision: keep the invoice checks separate.");
+    await expect(oldChat.getByRole("textbox")).toHaveCount(0);
+    await expect(oldChat.getByRole("button", { name: "Enviar", exact: true })).toHaveCount(0);
     await page.getByText(secondTitle, { exact: true }).click();
     const second = page.getByRole("complementary", { name: secondTitle });
-    await expect(second.getByRole("tab", { name: "Comentarios anteriores" })).toHaveCount(0);
-    await expect(second.getByRole("tab", { name: /^Historial/ })).toHaveAttribute("aria-selected", "true");
+    await second.getByText("Historial", { exact: true }).click();
+    await expect(second.locator(".taskdetail__chat")).toHaveCount(0);
+    await expect(second.locator(".taskhistory, .taskhistory__empty").first()).toBeVisible();
     await page.getByText(title, { exact: true }).click();
-    await drawer.getByRole("button", { name: "Hecha", exact: true }).click();
+    await drawer.getByRole("button", { name: "Marcar como hecha", exact: true }).click();
     await expect.poll(async () => (await task()).task.state).toBe("done");
     await drawer.getByRole("button", { name: "Reabrir", exact: true }).click();
     await expect.poll(async () => (await task()).task.state).toBe("open");
@@ -253,13 +266,12 @@ test("task panel keeps project scope, editable summary, status and read-only leg
     const column = drawer.getByRole("combobox", { name: "Columna", exact: true });
     await expect(column).not.toContainText("En curso");
     await column.click();
-    await page.getByRole("option", { name: "En curso", exact: true }).click();
+    await page.getByRole("option", { name: /^En curso/ }).click();
     await expect.poll(async () => (await task()).task.awaits_owner).toBe(false);
     await expect.poll(async () => (await task()).task.status).toBe("doing");
-    const primaryButton = drawer.getByRole("button", { name: "Abrir sesión principal" });
+    const primaryButton = drawer.locator(".taskpanel__main").getByRole("button", { name: "Abrir", exact: true });
     await expect(primaryButton).toBeVisible();
-    await drawer.getByRole("button", { name: /^Consumo · \d/ }).click();
-    await expect(drawer.locator(".taskusage__total")).toContainText(/tokens de entrada · .* turnos/);
+    await expect(drawer.locator(".taskpanel__cardfoot")).toContainText(/tokens · .* turnos/);
     expect((await env.client.call("threads.get", { thread: created.thread_id })).runs).toHaveLength(0);
     await primaryButton.click();
     await expect(page).toHaveURL(new RegExp(`thread=${work.id}`));

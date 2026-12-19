@@ -11,7 +11,7 @@ import { linkedOwnerWords, ownerSaid, ownerWordsOf } from "../domain/task-asked.
 import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.ts";
 import { contactUpdateOf, taskContactUpdates } from "../domain/task-contact-updates.ts";
 import { manualTaskWait } from "../domain/task-input-wait.ts";
-import { primaryTaskSession, taskResult } from "../domain/task-session.ts";
+import { primaryTaskSession, taskDelivery } from "../domain/task-session.ts";
 import {
   boardScope,
   checkAssignee,
@@ -292,7 +292,7 @@ export function taskHandlers(
         .filter((child) => reaches(store, scope, child.project_id))
         .reverse();
       const comments = root.length ? store.messages.list(t.thread_id, 61) : [];
-      const result = taskResult(store, t);
+      const result = taskDelivery(store, t);
       const resultThread = result?.thread_id ? store.threads.get(result.thread_id) : undefined;
       const readableResult = !result?.thread_id || Boolean(resultThread && readable(resultThread));
       let readsAssets = false;

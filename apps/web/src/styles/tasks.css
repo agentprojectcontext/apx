@@ -355,13 +355,7 @@
 .taskhelp__title {
   margin-left: 6px;
 }
-.taskhelp__term {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.taskprops__label .apx-help,
-.taskdetail__bar .apx-help {
+.taskprops__label .apx-help {
   margin-left: 4px;
 }
 
@@ -437,16 +431,6 @@
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-2xs);
 }
-.taskusage {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: var(--apx-text-sm);
-}
-.taskusage__model {
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-xs);
-}
 .taskwork__none {
   color: var(--apx-fg-subtle);
   font-size: var(--apx-text-sm);
@@ -498,16 +482,6 @@
   min-height: 180px;
   line-height: 1.5;
 }
-.taskpanel__body > .taskpanel__tabs {
-  flex: 2 0 auto;
-  display: flex;
-  flex-direction: column;
-}
-.taskpanel__tabs > .apx-tabs__panel:not([hidden]) {
-  flex: 1 0 auto;
-  display: flex;
-  flex-direction: column;
-}
 .taskpanel .taskdetail__chat {
   flex: 1 0 auto;
   min-height: 160px;
@@ -557,10 +531,6 @@
 .taskprops__pair > .apx-select {
   flex: 1;
   min-width: 160px;
-}
-.taskdetail__status {
-  width: auto;
-  min-width: 150px;
 }
 /* Sticks to the panel's bottom edge while the conversation is in view, like the chat's composer. */
 .taskpanel__comment {
@@ -733,7 +703,6 @@ body.is-dragging {
 }
 
 /* Above the description: where the work must arrive, then what the owner said, word for word. */
-.taskdetail__goal,
 .taskdetail__asked {
   display: grid;
   gap: 6px;
@@ -777,22 +746,6 @@ body.is-dragging {
 .taskdetail__asked > .apx-btn {
   justify-self: start;
 }
-.taskdetail__session {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--apx-border);
-  border-radius: var(--apx-radius-md);
-  background: var(--apx-surface);
-}
-.taskdetail__session > .apx-btn {
-  justify-self: start;
-}
-.taskdetail__result {
-  display: grid;
-  gap: 8px;
-  overflow-wrap: anywhere;
-}
 
 /* The description read as formatted text; the pencil opens it to edit. */
 .taskdetail__descview {
@@ -806,18 +759,4 @@ body.is-dragging {
   position: absolute;
   top: 6px;
   right: 6px;
-}
-
-/* Task panel: under the properties, a rule and the buttons that open its sessions and its usage. */
-.taskdetail__activity {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--apx-border);
-}
-.taskdetail__activitybar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
