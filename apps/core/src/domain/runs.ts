@@ -27,6 +27,8 @@ export type Origin =
       task_assignment?: { task: string; id: string };
       /** The task (its id) this turn works on as its owner: it goes on until the task is delivered, no one-off report. */
       on_task?: string;
+      /** The brief that opens a session of the owner's: their chat from now on, not a request to report on. */
+      owner_session?: true;
     }
   | { kind: "surface"; id: string; title: string }
   | { kind: "continuation"; id: string }
