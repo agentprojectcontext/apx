@@ -22,7 +22,7 @@ test("tasks: imported, created, opened and done", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
   await view.getByText("Call Northwind about the quote").click();
-  await page.getByRole("button", { name: "Hecha" }).first().click();
+  await page.getByRole("button", { name: "Marcar como hecha" }).first().click();
   await expect
     .poll(async () => {
       const done = await rpc<{ tasks: Array<{ title: string }> }>("tasks.list", { state: "done" });

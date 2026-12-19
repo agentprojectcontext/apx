@@ -18,6 +18,7 @@ import {
   Task,
   TaskColumn,
   TaskEvent,
+  TaskEvidence,
   TaskKind,
   TaskPriority,
   TaskState,
@@ -125,7 +126,20 @@ export const officeMethods = {
             }),
           )
           .default([]),
-        result: z.object({ text: z.string(), thread_id: Id.optional(), message_id: Id.optional() }).optional(),
+        /**
+         * The delivery: once closed, its closing turn; while in review, the hand-off that put it there. `verified`: the
+         * closer's note when the message carries the delivery; `evidence`: what that message attached.
+         */
+        result: z
+          .object({
+            text: z.string(),
+            at: z.string().optional(),
+            verified: z.string().optional(),
+            evidence: z.array(TaskEvidence).default([]),
+            thread_id: Id.optional(),
+            message_id: Id.optional(),
+          })
+          .optional(),
         consults: z.array(Thread).default([]),
         subtasks: z.array(Task).default([]),
         usage: z

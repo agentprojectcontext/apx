@@ -106,6 +106,18 @@ export const TaskEvent = z.object(
 );
 export type TaskEvent = z.infer<typeof TaskEvent>;
 
+/** One thing a task's delivery carried: a picture, a file, a video, or the changes it left in a folder. */
+export const TaskEvidence = z.object(
+  schemaFields({
+    kind: () => z.enum(["image", "file", "video", "changes"]),
+    name: () => z.string(),
+    media_id: () => z.string().optional(),
+    /** Changes: how many files. */
+    files: () => z.number().int().optional(),
+  }),
+);
+export type TaskEvidence = z.infer<typeof TaskEvidence>;
+
 /** When a routine runs: a five-field cron (local time), every N minutes, once, or only by hand. */
 export const Schedule = z.discriminatedUnion("kind", [
   z.object(

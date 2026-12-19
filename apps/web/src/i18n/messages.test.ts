@@ -42,6 +42,8 @@ import { enStorage } from "./storage-en.ts";
 import { esStorage } from "./storage-es.ts";
 import { enSysUsage } from "./sysusage-en.ts";
 import { esSysUsage } from "./sysusage-es.ts";
+import { enTaskPanel } from "./task-panel-en.ts";
+import { esTaskPanel } from "./task-panel-es.ts";
 import { enTelemetrySettings } from "./telemetry-settings-en.ts";
 import { esTelemetrySettings } from "./telemetry-settings-es.ts";
 import { enThreadDialogs } from "./thread-dialogs-en.ts";
@@ -248,6 +250,7 @@ const en = {
   ...enActivityReview,
   ...enLogs,
   ...enCar,
+  ...enTaskPanel,
   ...enApprovals,
   ...enCall,
   ...enComputer,
@@ -273,6 +276,7 @@ const es = {
   ...esActivityReview,
   ...esLogs,
   ...esCar,
+  ...esTaskPanel,
   ...esApprovals,
   ...esCall,
   ...esComputer,

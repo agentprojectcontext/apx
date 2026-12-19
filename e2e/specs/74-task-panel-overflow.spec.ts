@@ -17,7 +17,7 @@ for (const width of [1280, 590, 390]) {
     await page.locator(".taskrow").getByText(title, { exact: true }).click();
     const drawer = page.getByRole("complementary", { name: title });
     const body = drawer.locator(".taskpanel__body");
-    await drawer.getByText("Más detalles", { exact: true }).click();
+    await drawer.getByText("Detalles", { exact: true }).click();
     const parentLink = drawer.locator(".taskprops__value > .taskwork__chat");
     await expect(parentLink).toBeVisible();
     await expect(drawer.getByRole("combobox", { name: "Proyecto", exact: true })).toContainText(name.trim());

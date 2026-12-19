@@ -153,6 +153,11 @@ const PACKS = {
     en: () => import("@apx/protocol/notices-en").then((m) => m.noticeEn),
     es: () => import("@apx/protocol/notices-es").then((m) => m.noticeEs),
   },
+  // A task's panel, beside the tasks list or a chat.
+  taskPanel: {
+    en: () => import("./task-panel-en.ts").then((m) => m.enTaskPanel),
+    es: () => import("./task-panel-es.ts").then((m) => m.esTaskPanel),
+  },
   // The unsaved-changes bar of Settings screens that save with a button.
   unsaved: {
     en: () => import("./unsaved-en.ts").then((m) => m.enUnsaved),

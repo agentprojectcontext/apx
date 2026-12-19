@@ -14,33 +14,52 @@ import { go } from "../shell/nav.ts";
 /** How many of the owner's messages show before "show all": the newest. */
 const ASKED_SHOWN = 3;
 
-/** Where the work must arrive, in a line or two: what its agent reads first, saved when the owner leaves the box. */
-export function TaskGoal({ task }: { task: Task }) {
+/** Where the work must arrive, beside the owner's words: read as a line, the pencil (or an empty goal) edits it. */
+export function TaskGoalLine({ task }: { task: Task }) {
   const t = useT();
   const [draft, setDraft] = useState(task.goal ?? "");
+  const [editing, setEditing] = useState(false);
   useEffect(() => setDraft(task.goal ?? ""), [task.goal]);
-  return (
-    <section className="taskdetail__goal" aria-label={t("tasks.goal")}>
-      <h3 className="taskdetail__sectionhead">
+  const label = t("taskPanel.goal");
+  if (!editing && task.goal?.trim())
+    return (
+      <p className="taskpanel__goal">
         <Icons.MapPin size={13} />
-        {t("tasks.goal")}
-      </h3>
+        <span>
+          <b>{label}</b>
+          {task.goal}
+        </span>
+        <IconButton
+          size="sm"
+          label={t("taskPanel.goal.edit")}
+          icon={<Icons.Pencil size={12} />}
+          onClick={() => setEditing(true)}
+        />
+      </p>
+    );
+  return (
+    <div className="taskpanel__goal taskpanel__goal--edit">
+      <Icons.MapPin size={13} />
+      <b>{label}</b>
       <Textarea
-        className="taskdetail__goalinput"
-        aria-label={t("tasks.goal")}
-        placeholder={t("tasks.goalHint")}
+        aria-label={label}
+        placeholder={t("taskPanel.goal.hint")}
         rows={1}
         maxLength={500}
+        autoFocus={editing}
         value={draft}
         onChange={(e) => setDraft(e.currentTarget.value.replace(/\n/g, " "))}
-        onBlur={() => draft.trim() !== (task.goal ?? "") && void updateTask(task.id, { goal: draft.trim() || null })}
+        onBlur={() => {
+          setEditing(false);
+          if (draft.trim() !== (task.goal ?? "")) void updateTask(task.id, { goal: draft.trim() || null });
+        }}
       />
-    </section>
+    </div>
   );
 }
 
 /** The original words lead; further owner additions can be expanded without replacing them. */
-export function TaskAsked({ task }: { task: Task }) {
+export function TaskAsked({ task, bare = false }: { task: Task; bare?: boolean }) {
   const t = useT();
   const agents = useData((s) => s.agents);
   const [all, setAll] = useState(false);
@@ -63,10 +82,12 @@ export function TaskAsked({ task }: { task: Task }) {
   const shown = all ? asked : asked.slice(0, ASKED_SHOWN);
   return (
     <section className="taskdetail__asked" aria-label={t("tasks.asked")}>
-      <h3 className="taskdetail__sectionhead">
-        <Icons.Quote size={13} />
-        {t("tasks.asked")}
-      </h3>
+      {!bare && (
+        <h3 className="taskdetail__sectionhead">
+          <Icons.Quote size={13} />
+          {t("tasks.asked")}
+        </h3>
+      )}
       {shown.map((a) => (
         <blockquote key={`${a.at}-${a.message_id ?? a.text.slice(0, 20)}`} className="taskdetail__said">
           <header>
