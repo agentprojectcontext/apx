@@ -243,6 +243,8 @@ task, APX transfers execution to the task's chat. The originating turn stops exe
 bounded handoff of the request and recent findings so it can continue rather than repeat the investigation.
 This does not prohibit unrelated parallel chats. If the current turn already has helpers or other active work,
 or cannot transfer safely, APX refuses the handoff and the agent must continue there, not start a second executor.
+In Home, other topics still going (a session it opened earlier, a message you sent after) don't hold the handoff back:
+only what the current turn started does.
 
 ### Continue in the main session
 
@@ -345,6 +347,16 @@ Your super-agent does what you ask itself. When it would hand the work to anothe
 session you did not ask for, it offers it instead: a card under its message, with the agent that would do it.
 **Accept** starts it there; saying "do it yourself" keeps it in the chat. Say "have Bruno do it", "in parallel", "open
 a task" or name the agent, and it goes ahead without asking.
+
+### Tasks from Home
+
+Home is your daily chat, so your super-agent opens a task from there only for a project's work, or when you ask for
+one ("make it a task", "add a to-do", "set a reminder"). A dated reminder or a promise with nobody assigned is saved
+too. Anything else it does right there in Home; work apart that belongs to no project goes in a session instead.
+
+A project's task you didn't ask for as separate work shows as a card in Home, even when your super-agent would do it
+itself. Nothing starts until you accept it. Say "make it a task in the project" or "hand it over", and it starts
+without asking.
 
 The proposals:
 

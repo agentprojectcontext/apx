@@ -57,7 +57,8 @@ export function checkSelfHandoff(store: Store, asker: Asker, project: string | u
       .some((step) => step.state === "running" && !["task_create", "task_update"].includes(step.tool))
   )
     throw conflict("another tool is still running in this turn: finish it before transferring execution");
-  if (store.threads.busy(store.threads.family(source.id), run.id))
+  // In Home the family is every topic of the owner's, not the work handed on (DECISIONS.md#d-322).
+  if (source.kind !== "home" && store.threads.busy(store.threads.family(source.id), run.id))
     throw conflict(
       "this chat still has active helpers, jobs or queued turns: finish them here before transferring execution",
     );
