@@ -154,6 +154,8 @@ export const InboxRow = memo(function InboxRow({
   // A channel's row says who wrote last before what they said.
   const preview = channel ? `${chatTitle(node.thread)}: ${said}` : said;
   const face = nested ? NESTED_FACE : LIST_FACE;
+  // A session an agent opened says so: delegated or the owner's is how sessions are told apart (DECISIONS.md#d-322).
+  const delegated = node.kind === "thread" && Boolean(node.thread.parent_id || node.thread.kind === "a2a");
   const longPress = bundle
     ? undefined
     : node.kind === "task" && taskMenu
@@ -251,6 +253,7 @@ export const InboxRow = memo(function InboxRow({
             {bundle || (node.kind !== "thread" && members > 1) ? (
               <Count icon={calls ? "Phone" : node.kind === "routine" ? "RefreshCw" : "MessageCircle"} n={members} />
             ) : null}
+            {delegated ? <Text style={s.tag}>{t("delegated")} ·</Text> : null}
             <Text numberOfLines={1} style={[s.preview, unread > 0 && { color: theme.fg }]}>
               {routine
                 ? scheduleText(routine.schedule)
@@ -327,6 +330,7 @@ const useStyles = makeStyles((theme) => ({
   stateDot: { width: 6, height: 6, borderRadius: 3 },
   stateText: { fontSize: 12 },
   countText: { color: theme.fgSubtle, fontSize: 12 },
+  tag: { color: theme.fgSubtle, fontSize: 12, flexShrink: 0 },
   // Under the face of the row above: each chat hangs from one line, like the panel's tree.
   nested: { marginLeft: 30 },
   branch: { paddingLeft: BRANCH },

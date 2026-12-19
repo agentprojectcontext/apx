@@ -167,15 +167,18 @@ export function threadContext(
   const project = data.projects.find((item) => item.id === thread.project_id)?.name ?? tr("defaultProject");
   const channel = thread.channel && data.channels.find((item) => item.id === thread.channel?.id);
   if (thread.kind === "routine") return `${project} · ${tr("routineOf", { name: routineName(thread) })}`;
+  // Delegated or the owner's is what the owner tells sessions apart by (DECISIONS.md#d-322).
   const where = thread.channel
     ? (CHANNEL_NAMES[channel?.type ?? ""] ?? channel?.label ?? thread.channel.id)
-    : thread.engine
-      ? engineName(thread.engine)
-      : thread.flow
-        ? tr("flowStep")
-        : thread.agent_ids.length > 1
-          ? tr("groupOf", { n: thread.agent_ids.length })
-          : tr("inApp");
+    : thread.parent_id || thread.kind === "a2a"
+      ? tr("delegated")
+      : thread.engine
+        ? engineName(thread.engine)
+        : thread.flow
+          ? tr("flowStep")
+          : thread.agent_ids.length > 1
+            ? tr("groupOf", { n: thread.agent_ids.length })
+            : tr("inApp");
   return `${project} · ${where}`;
 }
 

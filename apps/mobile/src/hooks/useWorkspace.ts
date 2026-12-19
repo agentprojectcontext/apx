@@ -62,6 +62,10 @@ export type Thread = {
   engine?: string;
   /** Whether the owner may write here: the core decides (DECISIONS.md#d-311). */
   owner_writes?: boolean;
+  /** A delegated session the owner made theirs: the session it goes on in (DECISIONS.md#d-322). */
+  moved_to?: string;
+  /** The owner's session made from a delegated one: where it came from. */
+  promoted_from?: string;
   call?: { mode: "call" | "quick"; device?: string };
   /** A contact's chat on a channel: the channel instance and the person on the other side. */
   channel?: { id: string; conversation: string; person_id?: string };
