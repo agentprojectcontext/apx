@@ -1,6 +1,7 @@
 import { Alert } from "react-native";
 import type { MediaItem } from "../src/chat/media";
 import { saveMedia, shareMedia } from "../src/chat/mediaFiles";
+import { videoPreview } from "../src/chat/videoPreview";
 import type { ApxClient } from "../src/protocol";
 
 const mockFiles = new Map<string, string>();
@@ -75,6 +76,27 @@ jest.mock("expo-sharing", () => ({ shareAsync: (...args: unknown[]) => mockShare
 jest.mock("../src/ui/Flash", () => ({ flash: (...args: unknown[]) => mockFlash(...args) }));
 
 let nextId = 0;
+jest.mock("expo-modules-core", () => ({
+  ...jest.requireActual("expo-modules-core"),
+  requireOptionalNativeModule: () => ({ previewAuthority: () => "test.preview" }),
+}));
+test("playback can start before the last block; only complete previews are cached separately", async () => {
+  const ready = jest.fn();
+  const downloadMedia = jest.fn(
+    async (_id: string, write: (data: Uint8Array, total: number) => void, variant: string) => {
+      expect(variant).toBe("preview");
+      write(new Uint8Array(3), 5);
+      expect(ready).toHaveBeenCalledWith("content://test.preview/med_test.mp4?bytes=5");
+      expect(mockFiles.has("file:///cache/chat-preview-v1/med_test.mp4")).toBe(false);
+      write(new Uint8Array(2), 5);
+      return { bytes: 5 };
+    },
+  );
+  const apx = { downloadMedia } as unknown as ApxClient;
+  await videoPreview(apx, "med_test", "preview", ready);
+  expect(await videoPreview(apx, "med_test", "preview")).toBe("file:///cache/chat-preview-v1/med_test.mp4");
+  expect(downloadMedia).toHaveBeenCalledTimes(1);
+});
 const item = (overrides: Partial<MediaItem> = {}): MediaItem => ({
   key: `key-${++nextId}`,
   media_id: `med_${nextId}`,

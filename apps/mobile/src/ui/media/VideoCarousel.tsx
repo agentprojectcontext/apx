@@ -1,12 +1,13 @@
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, Text, useWindowDimensions, View } from "react-native";
+import { FlatList, Image, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { type MediaItem, sizeText } from "../../chat/media";
+import { videoPreview } from "../../chat/videoPreview";
 import { t } from "../../i18n";
 import { Icon } from "../Icon";
 import { IconButton, Spinner } from "../kit";
 import { makeStyles } from "../theme";
-import { useMediaUri } from "./context";
+import { useMediaClient, useMediaUri } from "./context";
 
 const GAP = 8;
 
@@ -66,6 +67,22 @@ function VideoSlide({
   onMenu: () => void;
 }) {
   const s = useStyles();
+  const client = useMediaClient();
+  const [cover, setCover] = useState<string>();
+  const id = item.media_id;
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    videoPreview(client, id, "poster").then(
+      (uri) => {
+        if (live) setCover(uri);
+      },
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, id]);
   const [want, setWant] = useState(false);
   // Each press asks for full screen once more; one made before the video is here waits for its first frame.
   const [full, setFull] = useState(0);
@@ -87,6 +104,7 @@ function VideoSlide({
           onLongPress={onMenu}
           style={s.poster}
         >
+          {cover ? <Image source={{ uri: cover }} resizeMode="cover" style={s.cover} /> : null}
           {want && !error ? <Spinner size={22} /> : <PlayBadge />}
           {error ? <Text style={s.error}>{error}</Text> : null}
           <View style={s.posterInfo}>
@@ -171,6 +189,7 @@ function Player({
 const useStyles = makeStyles((theme) => ({
   wrap: { gap: 6 },
   slide: { borderRadius: 16, overflow: "hidden", backgroundColor: "#000" },
+  cover: { position: "absolute", width: "100%", height: "100%", opacity: 0.78 },
   poster: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: "#111" },
   play: {
     width: 56,

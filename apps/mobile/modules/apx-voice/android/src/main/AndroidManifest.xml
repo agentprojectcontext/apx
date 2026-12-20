@@ -9,6 +9,7 @@
   <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <application>
+    <provider android:name="dev.apx.voice.PreviewProvider" android:authorities="${applicationId}.preview" android:exported="false" />
     <service
       android:name="dev.apx.voice.VoiceService"
       android:exported="false"

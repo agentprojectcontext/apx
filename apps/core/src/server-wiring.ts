@@ -451,7 +451,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
     ...bookingHandlers(d.store, d.google, d.channels),
     ...emailSignatureHandlers(d.store, d.google),
     ...mailHandlers(d.store, d.google, d.channels),
-    ...mediaHandlers(d.services, d.store),
+    ...mediaHandlers(d.services, d.store, d.app.home),
     ...transcriptionHandlers(d.services, d.localModels),
     ...callHandlers(d.voice),
     ...embeddingHandlers(d.localEmbeds, () => d.memory.engine()),
