@@ -338,7 +338,7 @@ export function ChatScreen({
               <FlatList
                 ref={list}
                 inverted
-                maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 24 }}
+                maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 1 }}
                 data={rows}
                 keyExtractor={(row) => (row.kind === "day" ? row.key : row.message.id)}
                 // Rows not drawn yet have no size: jump near by the average, then aim again.
@@ -397,6 +397,9 @@ export function ChatScreen({
                   )
                 }
               />
+              {answers.showLatest ? (
+                <IconButton icon="ArrowDown" label={t("goToLatest")} onPress={answers.goToLatest} style={s.latest} />
+              ) : null}
             </View>
           </AnswerVisibility.Provider>
         </MediaClient.Provider>
@@ -585,6 +588,18 @@ const useStyles = makeStyles((theme) => ({
   },
   startedByText: { color: theme.fgMuted, fontSize: 11 },
   messages: { flex: 1 },
+  latest: {
+    position: "absolute",
+    bottom: 12,
+    right: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: theme.bg,
+    borderWidth: 1,
+    borderColor: theme.border,
+    elevation: 4,
+  },
   transcript: { paddingHorizontal: 16, paddingVertical: 12 },
   empty: { flex: 1, justifyContent: "center" },
   activity: { paddingTop: 6 },

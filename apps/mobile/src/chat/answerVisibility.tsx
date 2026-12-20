@@ -1,4 +1,4 @@
-import { createContext, type RefObject, useCallback, useEffect, useMemo, useRef } from "react";
+import { createContext, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type FlatList, Keyboard, type NativeScrollEvent, type NativeSyntheticEvent, type View } from "react-native";
 
 /** Inverted transcripts move toward newer messages when their offset decreases. */
@@ -73,9 +73,14 @@ export function useAnswerVisibility<T>(list: RefObject<FlatList<T> | null>) {
       if (frame.current !== undefined) cancelAnimationFrame(frame.current);
     };
   }, [reveal]);
+  const [showLatest, setShowLatest] = useState(false);
   const onScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      offset.current = event.nativeEvent.contentOffset.y;
+      const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+      offset.current = contentOffset.y;
+      // Ignore rounding at the inverted origin and overscroll on short chats.
+      if (contentSize && layoutMeasurement)
+        setShowLatest(contentOffset.y > 1 && contentSize.height > layoutMeasurement.height);
       // Native focus may scroll again after the keyboard layout.
       if (focused.current && !reading.current) reveal();
     },
@@ -84,5 +89,9 @@ export function useAnswerVisibility<T>(list: RefObject<FlatList<T> | null>) {
   const onScrollBeginDrag = useCallback(() => {
     reading.current = true;
   }, []);
-  return { viewport, focus, reveal, onScroll, onScrollBeginDrag };
+  const goToLatest = useCallback(() => {
+    reading.current = true;
+    list.current?.scrollToOffset({ offset: 0, animated: true });
+  }, [list]);
+  return { viewport, focus, reveal, onScroll, onScrollBeginDrag, showLatest, goToLatest };
 }
