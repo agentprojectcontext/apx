@@ -79,6 +79,19 @@ export function mediaHandlers(services: Services, store: Store) {
           await file.close();
         }
       }
+      if (ctx.mediaJson) {
+        const file = await open(record.path, "r").catch(() => undefined);
+        if (!file) throw notFound("Media unavailable");
+        try {
+          if ((await file.stat()).size !== record.bytes) throw unavailable("Incomplete file");
+          const data = await file.readFile();
+          if (data.length !== record.bytes) throw unavailable("Incomplete file");
+          ctx.mediaJson(data, record.mime);
+          return { mime: record.mime, bytes: data.length, data: "" };
+        } finally {
+          await file.close();
+        }
+      }
       const m = services.read(id);
       if (!m) throw notFound(`media ${id}`);
       return { mime: m.mime, data: m.data.toString("base64"), bytes: m.data.length };

@@ -37,7 +37,20 @@ test("bounded media reads retain media.get authorization and legacy responses", 
     );
   }
   await assert.rejects(client.call("media.get", { id, offset: data.length }), { code: "bad_request" });
+  const legacy = await fetch(`${core.url}/rpc/media.get`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ id }),
+  });
+  const body = await legacy.text();
+  assert.equal(Number(legacy.headers.get("content-length")), Buffer.byteLength(body));
+  assert.equal(legacy.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(JSON.parse(body), {
+    ok: true,
+    result: { mime: "video/mp4", bytes: data.length, data: data.toString("base64") },
+  });
   fs.truncateSync(file, 1);
+  await assert.rejects(client.call("media.get", { id }), /Incomplete file/);
   await assert.rejects(
     client.downloadMedia(id, () => assert.fail()),
     /Incomplete file/,

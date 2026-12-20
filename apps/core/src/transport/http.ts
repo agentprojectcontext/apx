@@ -176,6 +176,13 @@ export function httpHandler(
           body,
           {
             ...(method === "media.get" && header(req, "accept") === "application/octet-stream" ? { mediaChunk } : {}),
+            ...(method === "media.get"
+              ? {
+                  mediaJson: (data: Buffer, mime: string) => {
+                    reply = () => sendMediaJson(res, data, mime);
+                  },
+                }
+              : {}),
             transport: "http",
             local: localRequest(req),
             role: "operator",
@@ -233,6 +240,27 @@ const STATUS: Record<string, number> = {
   unavailable: 503,
   timeout: 504,
 };
+
+// Preserve the single JSON response for older clients without stringifying a whole movie on the event loop.
+function sendMediaJson(res: ServerResponse, data: Buffer, mime: string): void {
+  const prefix = `{"ok":true,"result":{"mime":${JSON.stringify(mime)},"bytes":${data.length},"data":"`;
+  const suffix = '"}}';
+  res.writeHead(200, {
+    "content-type": "application/json",
+    "cache-control": "private, no-store",
+    "content-length": Buffer.byteLength(prefix) + 4 * Math.ceil(data.length / 3) + suffix.length,
+  });
+  let offset = 0;
+  const more = (error?: Error | null) => {
+    if (error || res.destroyed) return;
+    if (offset === data.length) return void res.end(suffix);
+    // Multiples of three keep padding out of the middle. Wait for each write before encoding more.
+    const start = offset;
+    offset = Math.min(data.length, start + 3 * 65536);
+    res.write(data.toString("base64", start, offset), more);
+  };
+  res.write(prefix, more);
+}
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { "content-type": "application/json" });
