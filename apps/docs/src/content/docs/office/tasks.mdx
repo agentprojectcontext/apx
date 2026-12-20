@@ -281,8 +281,9 @@ has bounded follow-ups. APX does not automatically continue a turn that was canc
 sign-in, or reached a provider limit. Temporary browser permissions keep their original scope; a new turn does not
 inherit permission for the previous turn.
 
-In **Settings › Agents**, **Pause stalled tasks** is separate from the unattended budget. One successful check can
-count as progress between completed plan steps; repeated checks and lookups cannot keep renewing that pause timer.
+In **Settings › Agents**, **Pause stalled tasks** is separate from the unattended budget. Only turns that actually
+start count toward the stalled-task turn limit. One successful check can count as progress between completed plan
+steps; repeated checks and lookups cannot keep renewing that pause timer.
 Set both thresholds to zero to turn the guard off. Even then, a part with no evidence of progress is not retried
 immediately just because it reached the step limit. Closing its own
 work as done, an agent must say what it verified; if all its work on the task only wrote documents (a plan, notes) and

@@ -38,7 +38,7 @@ const kTokens = (n: number) => `${Math.round(n / 1000)}k`;
 function spent(store: Store, threadId: string, agentId?: string): Limits | undefined {
   const ids = tree(store, threadId);
   const top = store.threads.context(ids[0] ?? threadId);
-  const u = store.runs.unattended(ids, top.budget_from, agentId);
+  const u = store.runs.unattended(ids, top.budget_from, { agentId });
   // Let go for this round: until the owner writes in the tree again (DECISIONS.md#d-081).
   return top.released_at && top.released_at > u.since ? undefined : u;
 }
@@ -88,7 +88,7 @@ export function stuckTrip(store: Store, threadId: string): Extract<Trip, { limit
   const progress = ctx.progress_at ?? task.created_at;
   const verified = ctx.verified_progress?.milestone === progress ? ctx.verified_progress.at : undefined;
   const after = [progress, verified ?? "", top.budget_from ?? "", top.released_at ?? ""].sort().at(-1) ?? progress;
-  const u = store.runs.unattended(taskChats(store, task), after);
+  const u = store.runs.unattended(taskChats(store, task), after, { startedOnly: true });
   const t = over(max, u);
   return t && { limit: "progress", by: t.limit, spent: t.spent, task, since: [after, u.since].sort().at(-1) ?? after };
 }
