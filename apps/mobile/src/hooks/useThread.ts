@@ -215,10 +215,10 @@ function useThreadFeed(client: ApxClient, threadId: string, onUnpair: () => void
             setMessages((current) => current.filter((message) => !deleted.has(message.id)));
           }
         });
-        // The first load ran beside the handshake; this one, once subscribed, catches what came in between.
-        await load();
-        if (stopped) return;
+        // History can lag behind a healthy socket. Subscribe first so no events fall between snapshots.
+        clearTimeout(fallback);
         setOnline(true);
+        void load();
         await socket.closed;
       } catch (err) {
         if (stopped) return;
@@ -244,10 +244,13 @@ function useThreadFeed(client: ApxClient, threadId: string, onUnpair: () => void
     if (!cached?.thread) setState("idle");
     setError("");
     setOnline(false);
-    // Asked over HTTP at once, not after the socket's handshake: the chat shows sooner.
-    void load();
+    // Keep history available even when a network blocks the socket handshake.
+    const fallback = setTimeout(() => {
+      if (!stopped) void load();
+    }, 500);
     void connect();
     return () => {
+      clearTimeout(fallback);
       stopped = true;
       socket?.close();
       if (retry) clearTimeout(retry);

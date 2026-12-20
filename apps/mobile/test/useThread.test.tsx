@@ -58,6 +58,19 @@ test("a thread subscribes before loading, orders messages and selects the newest
   expect(net.sockets[0]?.readyState).toBe(3);
 });
 
+test("a live socket does not wait for history or fetch it twice", async () => {
+  const pending = deferred<ReturnType<typeof snapshot>>();
+  net.responses["threads.get"] = () => pending.promise;
+  const hook = await mount();
+  expect(net.calls.filter((c) => c.method === "threads.get")).toHaveLength(1);
+  expect(hook.result.current.online).toBe(true);
+  await act(async () => net.sockets[0]?.close());
+  expect(hook.result.current.online).toBe(false);
+  await act(async () => pending.resolve(snapshot()));
+  expect(hook.result.current.online).toBe(false);
+  await hook.unmount();
+});
+
 test("a not-yet-created chat connects without requesting a thread that does not exist", async () => {
   const hook = await mount(newChatId({ agent: "april" }));
   expect(hook.result.current.online).toBe(true);
