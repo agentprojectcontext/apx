@@ -15,6 +15,7 @@ android {
 }
 
 dependencies {
+  compileOnly('com.facebook.react:react-android:0.86.3') { transitive = false }
   // The same OkHttp React Native already ships: the call's socket.
   implementation 'com.squareup.okhttp3:okhttp:4.9.2'
   // Exercise the Android-free cancellation gate without an emulator.

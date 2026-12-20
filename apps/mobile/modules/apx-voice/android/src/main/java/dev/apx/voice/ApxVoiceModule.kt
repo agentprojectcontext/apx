@@ -16,6 +16,7 @@ class ApxVoiceModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ApxVoice")
     Events("onState")
+    OnCreate { WifiRoute.install(context.applicationContext) }
 
     OnStartObserving {
       unlisten = VoiceState.listen { sendEvent("onState", snapshot()) }
