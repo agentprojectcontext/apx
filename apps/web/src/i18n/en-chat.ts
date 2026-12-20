@@ -188,6 +188,12 @@ export const enChat = {
   "mail.noSubject": "No subject",
   "mail.imagesOff": "Pictures are hidden: showing them can tell the sender you opened it.",
   "mail.showImages": "Show pictures",
+  "mail.confirmSend": "Send this email from {from} to {to}?",
+  "mail.discard": "Discard",
+  "mail.discarded": "Discarded",
+  "mail.confirmDiscard":
+    "Discard this card? The text stays visible, but sending from here is permanently disabled. Your mailbox is unchanged.",
+  "mail.discardFailed": "Could not discard this card.",
   "mail.send": "Send",
   "mail.sendWith": "Send with",
   "mail.sendingIn": "Sending in {n} s",

@@ -874,6 +874,12 @@ export const es: Record<Key, string> = {
   widgetGone: "{title} ya no está disponible",
   inlineSteps: "{done} de {total} listos",
   mailNoSubject: "Sin asunto",
+  mailConfirmSend: "¿Enviar este correo desde {from} a {to}?",
+  mailDiscard: "Descartar",
+  mailDiscarded: "Descartado",
+  mailConfirmDiscard:
+    "¿Descartar esta tarjeta? El texto seguirá visible, pero no podrás enviarlo desde acá. Tu correo no se modifica.",
+  mailDiscardFailed: "No se pudo descartar la tarjeta.",
   mailSend: "Enviar",
   mailSendWith: "Enviar con",
   mailSendingIn: "Se envía en {n} s",

@@ -15,12 +15,13 @@ export const MailRoute = z.object(
 );
 export type MailRoute = z.infer<typeof MailRoute>;
 
-/** A draft an agent wrote in a chat that the owner already sent from it. */
+/** A draft an agent wrote in a chat that the owner already sent or discarded. */
 export const SentDraft = z.object(
   schemaFields({
     key: () => z.string(),
     at: () => z.string(),
     via: () => z.string(),
+    discarded: () => z.literal(true).optional(),
   }),
 );
 export type SentDraft = z.infer<typeof SentDraft>;
@@ -43,6 +44,13 @@ export const mailMethods = {
         sent: z.array(SentDraft),
       }),
     effect: false,
+    access: "human",
+  }),
+  /** Close the card permanently without changing the external mailbox. */
+  "mail.discard": deferMethod({
+    params: () => z.object({ key: DraftKey }).strict(),
+    result: () => SentDraft,
+    effect: true,
     access: "human",
   }),
   /** The owner sends a draft an agent wrote, as they reviewed it, through one route. A key already sent is refused. */

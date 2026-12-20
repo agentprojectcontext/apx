@@ -669,6 +669,12 @@ describe("the email channel", () => {
     assert.ok(got?.text.startsWith("Hello team,"));
     assert.ok(smtp.sent.at(-1)?.to.includes("bo@example.org"), "the copy is a recipient");
     const before = smtp.sent.length;
+    const key = "msg_3:discard";
+    const closed = await env.client.call("mail.discard", { key });
+    assert.equal(closed.discarded, true);
+    assert.deepEqual((await env.client.call("mail.routes", { sent: [key] })).sent, [closed]);
+    await assert.rejects(env.client.call("mail.send", { ...draft, key }), /discarded/);
+    assert.deepEqual(await env.client.call("mail.discard", { key: draft.key }), sent);
     await assert.rejects(env.client.call("mail.send", draft), /already sent/);
     assert.equal(smtp.sent.length, before, "the same card never sends twice");
     assert.deepEqual(
