@@ -28,17 +28,36 @@ export function mediaFile(client: ApxClient, item: MediaItem): Promise<string> {
     const dir = new Directory(folder(), (item.media_id ?? `web-${hash(id)}`).replace(/[^\w-]/g, ""));
     if (!dir.exists) dir.create();
     const file = new File(dir, fileName(item));
-    if (file.exists && (file.size ?? 0) > 0) return file.uri;
+    if (file.exists && file.size > 0 && (item.bytes === undefined || file.size === item.bytes)) return file.uri;
+    if (file.exists) file.delete();
     if (item.media_id) {
-      const { data } = await client.call("media.get", { id: item.media_id });
-      if (!file.exists) file.create();
-      file.write(data, { encoding: "base64" });
-      return file.uri;
+      const temp = new File(dir, ".partial");
+      temp.create({ overwrite: true });
+      let handle: ReturnType<File["open"]> | undefined;
+      try {
+        const result = await client
+          .downloadMedia(item.media_id, (chunk) => {
+            if (typeof chunk === "string") temp.write(chunk, { encoding: "base64" });
+            else {
+              handle ??= temp.open();
+              handle.writeBytes(chunk);
+            }
+          })
+          .finally(() => handle?.close());
+        if (temp.size !== result.bytes || (item.bytes !== undefined && item.bytes !== result.bytes))
+          throw new Error(t("mediaUnavailable"));
+        temp.move(file);
+        return file.uri;
+      } catch (error) {
+        if (temp.exists) temp.delete();
+        throw error;
+      }
     }
     if (item.url && /^https?:/i.test(item.url)) return (await File.downloadFileAsync(item.url, file)).uri;
     throw new Error(t("mediaUnavailable"));
   })();
-  p.catch(() => loading.delete(id));
+  const forget = () => loading.delete(id);
+  p.then(forget, forget);
   loading.set(id, p);
   return p;
 }

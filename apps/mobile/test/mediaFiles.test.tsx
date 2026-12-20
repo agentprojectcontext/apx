@@ -44,6 +44,19 @@ jest.mock("expo-file-system", () => ({
     write(data: string) {
       mockFiles.set(this.uri, data);
     }
+    delete() {
+      mockFiles.delete(this.uri);
+    }
+    move(to: { uri: string }) {
+      this.copy(to);
+      this.delete();
+    }
+    open() {
+      return {
+        writeBytes: (chunk: Uint8Array) => this.write((mockFiles.get(this.uri) ?? "") + "x".repeat(chunk.length)),
+        close: () => undefined,
+      };
+    }
     copy(to: { uri: string }) {
       mockFiles.set(to.uri, mockFiles.get(this.uri) ?? "");
     }
@@ -71,7 +84,29 @@ const item = (overrides: Partial<MediaItem> = {}): MediaItem => ({
   ...overrides,
 });
 const call = jest.fn(async () => ({ data: "aW1hZ2U=" }));
-const client = { call } as unknown as ApxClient;
+const client = {
+  downloadMedia: async (_id: string, write: (chunk: Uint8Array) => void) => {
+    await call();
+    write(new Uint8Array(2));
+    write(new Uint8Array(3));
+    return { bytes: 5 };
+  },
+} as unknown as ApxClient;
+
+test("partial cache is replaced and a size mismatch never reaches sharing", async () => {
+  const video = item({ mime: "video/mp4", kind: "video", name: "clip.mp4", bytes: 5 });
+  const uri = `file:///cache/media/${video.media_id}/clip.mp4`;
+  mockFiles.set(uri, "x");
+  await shareMedia(client, video);
+  expect(mockFiles.get(uri)).toBe("xxxxx");
+  await shareMedia(client, video);
+  expect(call).toHaveBeenCalledTimes(1);
+  const alert = jest.spyOn(Alert, "alert");
+  await shareMedia(client, { ...video, bytes: 7 });
+  expect(alert).toHaveBeenCalled();
+  expect(mockFiles.has(uri)).toBe(false);
+  expect(mockShare).toHaveBeenCalledTimes(2);
+});
 
 beforeEach(() => {
   jest.clearAllMocks();

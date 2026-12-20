@@ -69,7 +69,12 @@ function VideoSlide({
   const [want, setWant] = useState(false);
   // Each press asks for full screen once more; one made before the video is here waits for its first frame.
   const [full, setFull] = useState(0);
-  const { uri, error } = useMediaUri(item, want);
+  const [attempt, retry] = useState(0);
+  const request = () => {
+    if (error) retry((n) => n + 1);
+    setWant(true);
+  };
+  const { uri, error } = useMediaUri(item, want, attempt);
   return (
     <View style={[s.slide, { width, height }]}>
       {uri ? (
@@ -78,7 +83,7 @@ function VideoSlide({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("playVideo", { name: item.name })}
-          onPress={() => setWant(true)}
+          onPress={request}
           onLongPress={onMenu}
           style={s.poster}
         >
@@ -100,7 +105,7 @@ function VideoSlide({
           size={17}
           color="#fff"
           onPress={() => {
-            setWant(true);
+            request();
             setFull((n) => n + 1);
           }}
           style={s.tool}

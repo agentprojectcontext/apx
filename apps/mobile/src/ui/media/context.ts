@@ -13,11 +13,12 @@ export function useMediaClient(): ApxClient {
 }
 
 /** The item's local file once `load` is true: undefined while it comes, an error when it could not. */
-export function useMediaUri(item: MediaItem, load = true): { uri?: string; error?: string } {
+export function useMediaUri(item: MediaItem, load = true, attempt = 0): { uri?: string; error?: string } {
   const client = useMediaClient();
   const [state, setState] = useState<{ uri?: string; error?: string }>({});
   useEffect(() => {
     if (!load) return;
+    if (attempt) setState({});
     let live = true;
     mediaFile(client, item).then(
       (uri) => live && setState({ uri }),
@@ -26,6 +27,6 @@ export function useMediaUri(item: MediaItem, load = true): { uri?: string; error
     return () => {
       live = false;
     };
-  }, [client, item, load]);
+  }, [client, item, load, attempt]);
   return state;
 }

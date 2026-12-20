@@ -157,10 +157,25 @@ export function httpHandler(
       const method = url.pathname.slice(5);
       const stop = method === "media.speak" && isLocalSpeechRequest(body) ? speechProgress(res, after) : undefined;
       try {
+        let reply: (() => void) | undefined;
+        const mediaChunk = (data: Buffer, offset: number, total: number, mime: string) => {
+          reply = () => {
+            res.writeHead(200, {
+              "content-type": "application/octet-stream",
+              "content-length": data.length,
+              "cache-control": "private, no-store",
+              "x-apx-offset": offset,
+              "x-apx-size": total,
+              "x-apx-type": encodeURIComponent(mime),
+            });
+            res.end(data);
+          };
+        };
         const out = await dispatch(
           method,
           body,
           {
+            ...(method === "media.get" && header(req, "accept") === "application/octet-stream" ? { mediaChunk } : {}),
             transport: "http",
             local: localRequest(req),
             role: "operator",
@@ -173,6 +188,7 @@ export function httpHandler(
           },
           idem,
         );
+        if (out.ok && reply) return reply();
         return send(res, out.ok ? 200 : statusFor(out.error.code), out);
       } finally {
         stop?.();

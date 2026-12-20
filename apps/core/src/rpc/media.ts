@@ -1,6 +1,7 @@
 // Image and voice services (owner-only settings) and what they make. An agent draws or speaks only into its own
 // thread, through the same methods.
 
+import { open } from "node:fs/promises";
 import { isLocalSpeechRequest, LOCAL_SPEECH_DEADLINE_MS } from "@apx/protocol";
 import type { Store } from "../domain/store.ts";
 import { badRequest, errorMessage, notFound, unavailable } from "../errors.ts";
@@ -60,8 +61,24 @@ export function mediaHandlers(services: Services, store: Store) {
       }
     },
     "media.shared": (query) => store.sharedFiles.list(query),
-    "media.get": ({ id }, ctx) => {
-      readableMedia(store, id, ctx);
+    "media.get": async ({ id, offset }, ctx) => {
+      const record = readableMedia(store, id, ctx);
+      if (offset !== undefined) {
+        const { bytes, mime } = record;
+        if (offset > bytes || (offset === bytes && bytes)) throw badRequest("Invalid media offset");
+        const file = await open(record.path, "r").catch(() => undefined);
+        if (!file) throw notFound("Media unavailable");
+        try {
+          if ((await file.stat()).size !== bytes) throw unavailable("Incomplete file");
+          const block = Buffer.alloc(Math.min(1024 * 1024, bytes - offset));
+          const { bytesRead } = await file.read(block, 0, block.length, offset);
+          if (bytesRead !== block.length) throw unavailable("Incomplete file");
+          ctx.mediaChunk?.(block, offset, bytes, mime);
+          return { mime, bytes, data: ctx.mediaChunk ? "" : block.toString("base64") };
+        } finally {
+          await file.close();
+        }
+      }
       const m = services.read(id);
       if (!m) throw notFound(`media ${id}`);
       return { mime: m.mime, data: m.data.toString("base64"), bytes: m.data.length };

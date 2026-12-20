@@ -67,9 +67,17 @@ test("arrastrar MP4 5,3 MB y PDF grande permite enviar; rechazo muestra motivo c
     await expect(page.locator(".attchip")).toHaveCount(2);
     await page.getByRole("button", { name: "Enviar", exact: true }).click();
     await expect(page.locator(".transcript").getByText("Files received", { exact: true })).toBeVisible();
+    const offsets = new Set<number>();
+    page.on("response", (response) => {
+      if (response.url().endsWith("/rpc/media.get") && response.headers()["x-apx-size"] === String(video.length))
+        offsets.add(Number(response.headers()["x-apx-offset"]));
+    });
     await page.reload();
     const player = page.locator('video[aria-label="clip.mp4"]');
     await expect(player).toBeVisible();
+    expect([...offsets].sort((a, b) => a - b)).toEqual(
+      Array.from({ length: Math.ceil(video.length / 1048576) }, (_, i) => i * 1048576),
+    );
     await expect.poll(() => player.evaluate((el) => (el as HTMLVideoElement).readyState)).toBeGreaterThan(0);
     await player.evaluate((el) => (el as HTMLVideoElement).play());
     await expect.poll(() => player.evaluate((el) => (el as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
