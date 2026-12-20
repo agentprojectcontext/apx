@@ -112,6 +112,13 @@ doesn't apply to custom endpoints, add any models to the picker, or change saved
 The 2.20.4 welcome slide's **Go to Agents** button opens **Settings › Agents**. Look for Helium in an agent's model
 picker; it only appears if your connection offers it.
 
+### GPT-5.5 and GPT-5.6 Terra on OpenRouter and Zen
+
+On the official OpenRouter and OpenCode Zen APIs, these two models have a 1,050,000-token context window shared
+between input and output. APX checks the estimated input against the published 922,000-token input limit, not
+the full window. For chat usage, a window reported by the provider takes precedence over the fallback.
+This does not change which models you can choose or the limits of your subscription or a custom gateway.
+
 ### Model launch notices
 
 Model launches normally appear in the small notice cards below notifications, not in the notice strip or the

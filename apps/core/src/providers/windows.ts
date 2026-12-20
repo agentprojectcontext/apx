@@ -1,7 +1,24 @@
 import type { ProviderConfig } from "../config.ts";
 
 type Endpoint = Pick<ProviderConfig, "base_url" | "transport">;
+type EndpointLookup = () => Endpoint | undefined;
+type ContextLimits = { window: number | undefined; maxInput?: number };
 export type WindowLookup = (model: string) => number | undefined;
+
+function officialGptApiLimits(model: string, endpoint?: EndpointLookup): ContextLimits | undefined {
+  const ref = /^(openrouter\/openai|zen)\/gpt-(?:5\.5|5\.6-terra)(?:#|$)/i.exec(model);
+  if (!ref) return undefined;
+  const provider = endpoint?.();
+  if (provider?.transport !== "openai-chat") return undefined;
+  const base = provider.base_url.replace(/\/$/, "");
+  const official =
+    ref[1]?.toLowerCase() === "zen"
+      ? base === "https://opencode.ai/zen/v1" ||
+        base === "https://opencode.ai/inference/v1" ||
+        base === "https://opencode.ai/inference/openai/v1"
+      : base === "https://openrouter.ai/api/v1";
+  return official ? { window: 1_050_000, maxInput: 922_000 } : undefined;
+}
 
 function officialGemini(provider: Endpoint | undefined): boolean {
   if (provider?.transport !== "openai-chat") return false;
@@ -33,8 +50,16 @@ const WINDOWS: ReadonlyArray<[RegExp, number]> = [
   [/llama|qwen|mistral|deepseek/, 128_000],
 ];
 
-/** The context window of a model ref ("provider/model"), when its family is known. */
-export function contextWindow(model: string, endpoint?: () => Endpoint | undefined): number | undefined {
+/** The total window and, where documented separately, the prompt ceiling for this API route. */
+export function contextLimits(model: string, endpoint?: EndpointLookup): ContextLimits {
+  return officialGptApiLimits(model, endpoint) ?? { window: fallbackWindow(model, endpoint) };
+}
+
+export function contextWindow(model: string, endpoint?: EndpointLookup): number | undefined {
+  return contextLimits(model, endpoint).window;
+}
+
+function fallbackWindow(model: string, endpoint?: EndpointLookup): number | undefined {
   // Cerebras tiers differ; an unknown account gets the Free Trial floor (see MODEL_CATALOGS.md).
   if (/^cerebras\/(?:qwen-3\.8-27b|inkling-2-small)(?:#|$)/i.test(model)) return 65_536;
   if (/^groq\/allam-2-7b(?:#|$)/i.test(model)) return 4_096;

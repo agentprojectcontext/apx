@@ -117,6 +117,14 @@ Este valor de respaldo no se aplica a direcciones personalizadas, no agrega mode
 El botón **Ir a Agentes** de la bienvenida de la versión 2.20.4 abre **Configuración › Agentes**. Buscá Helium en el
 selector de modelos de un agente: solo aparece si tu conexión lo ofrece.
 
+### GPT-5.5 y GPT-5.6 Terra en OpenRouter y Zen
+
+En las APIs oficiales de OpenRouter y OpenCode Zen, estos dos modelos tienen una ventana de contexto de 1.050.000
+tokens compartidos entre entrada y salida. APX comprueba la entrada estimada contra el límite publicado de
+922.000 tokens de entrada, no contra la ventana total. Para el uso del chat, la ventana informada por el proveedor
+tiene prioridad sobre el valor de respaldo. Esto no cambia qué modelos podés elegir ni los límites de tu
+suscripción o de un gateway personalizado.
+
 ### Avisos de lanzamientos de modelos
 
 Los lanzamientos de modelos normalmente aparecen en las tarjetas pequeñas debajo de las notificaciones, no en la

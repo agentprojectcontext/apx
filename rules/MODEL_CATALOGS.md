@@ -176,6 +176,17 @@ existing 400,000-token GPT-5 fallback remains. Window lookup uses the provider/m
 a custom endpoint configured under the `openai` provider ID therefore shares these API fallbacks. Both models already inherit image-input support; these fallback corrections neither
 change catalog eligibility or saved selections nor establish account access or successful inference.
 
+For GPT-5.5 and GPT-5.6 Terra, the exact `openrouter/openai/…` and `zen/…` refs (optionally with an effort suffix)
+use a 1,050,000-token total window and a separate 922,000-token input ceiling. The remaining 128,000 tokens are the
+published maximum output, not a new APX output setting. Sources: OpenRouter’s [GPT-5.5](https://openrouter.ai/api/v1/models/openai/gpt-5.5/endpoints)
+and [Terra](https://openrouter.ai/api/v1/models/openai/gpt-5.6-terra/endpoints) endpoints, and the [Zen catalog](https://opencode.ai/inference/v1/models).
+Unlike the direct OpenAI Luna/Terra fallback, this override requires the OpenAI-compatible transport and the exact
+`https://openrouter.ai/api/v1` or Zen `https://opencode.ai/{zen/v1,inference/v1,inference/openai/v1}` base URL
+(optional trailing slash). Other addresses, Go, routing aliases and subscriptions keep their prior behavior.
+The LLM uses the prompt ceiling for its estimated input check; history budgeting and usage accounting use the total
+window as the fallback, with a provider-reported window still taking precedence. No catalog eligibility, vision
+classification, saved selection or account access is changed or inferred.
+
 The exact `groq/allam-2-7b` ref (including an effort suffix) has a 4,096-token context fallback and is text-only,
 per the [Groq model card](https://console.groq.com/docs/model/allam-2-7b). Neighboring IDs and other providers do
 not inherit these fallbacks. JSON Object Mode is not evidence of tool calling: these metadata do not change

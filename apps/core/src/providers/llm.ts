@@ -17,7 +17,7 @@ import {
   type Usage,
 } from "./types.ts";
 import { imageLimit, readsImages } from "./vision.ts";
-import { contextWindow, type WindowLookup } from "./windows.ts";
+import { contextLimits, contextWindow, type WindowLookup } from "./windows.ts";
 
 export type LlmRequest = {
   /**
@@ -176,6 +176,7 @@ export function createLlm(opts: {
       let refused: ProviderError | undefined;
       const skipped = new Set<string>();
       const failed: ModelFailure[] = [];
+      let overInput = 0;
       // A model that failed for a passing reason may answer when asked again, even while the others are limited.
       let passing = false;
       const need = tokensOf(req);
@@ -207,11 +208,14 @@ export function createLlm(opts: {
           continue;
         }
         held.delete(ref);
-        const window = contextWindow(ref, () => t.provider);
-        if (window && need > window) {
+        const { window, maxInput } = contextLimits(ref, () => t.provider);
+        const inputLimit = maxInput ?? window;
+        if (inputLimit && need > inputLimit) {
+          overInput++;
+          const limit = maxInput ? "input limit" : "context";
           failed.push({
             model: ref,
-            why: `its context (${kTokens(window)}) is smaller than this chat (${kTokens(need)})`,
+            why: `its ${limit} (${kTokens(inputLimit)}) is smaller than this chat (${kTokens(need)})`,
           });
           continue;
         }
@@ -322,7 +326,7 @@ export function createLlm(opts: {
       const reasons = failed.map((f) => `${f.model}: ${f.why}`).join("\n");
       if (limited.length && !broken) throw limitError(limited, reasons, passing);
       // Every model passed over because the chat no longer fits it: the chat must shrink, no key is at fault.
-      const tooLong = failed.length > 0 && failed.every((f) => f.why.startsWith("its context ("));
+      const tooLong = overInput > 0 && overInput === failed.length;
       throw new ProviderError(
         broken?.kind ?? refused?.kind ?? last?.kind ?? (tooLong ? "context" : "auth"),
         reasons || last?.message || "no usable model provider",
