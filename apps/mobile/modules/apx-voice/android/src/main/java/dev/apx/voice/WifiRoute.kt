@@ -33,9 +33,9 @@ internal object WifiRoute {
       override fun lookup(hostname: String): List<InetAddress> {
         if (!tailName.matches(hostname)) return Dns.SYSTEM.lookup(hostname)
         val ip = privateIp(prefs.getString(hostname, null)) ?: return Dns.SYSTEM.lookup(hostname)
-        val net = wifi(ip) ?: return Dns.SYSTEM.lookup(hostname)
+        if (wifi(ip) == null) return Dns.SYSTEM.lookup(hostname)
         return try {
-          net.socketFactory.createSocket().use { it.connect(InetSocketAddress(ip, 17443), 400) }
+          Socket().use { it.connect(InetSocketAddress(ip, 17443), 1200) }
           listOf(InetAddress.getByAddress(hostname, ip.address))
         } catch (_: java.io.IOException) {
           Dns.SYSTEM.lookup(hostname)
@@ -47,9 +47,8 @@ internal object WifiRoute {
         override fun connect(endpoint: SocketAddress, timeout: Int) {
           if (endpoint is InetSocketAddress && endpoint.port == 443 && tailName.matches(endpoint.hostString) &&
               endpoint.address != null && endpoint.address == privateIp(prefs.getString(endpoint.hostString, null))) {
-            val network = wifi(endpoint.address) ?: throw ConnectException("Wi-Fi unavailable")
-            network.bindSocket(this)
-            super.connect(InetSocketAddress(endpoint.address, 17443), if (timeout > 0) minOf(timeout, 500) else 500)
+            if (wifi(endpoint.address) == null) throw ConnectException("Wi-Fi unavailable")
+            super.connect(InetSocketAddress(endpoint.address, 17443), if (timeout > 0) minOf(timeout, 1200) else 1200)
           } else super.connect(endpoint, timeout)
         }
       }
