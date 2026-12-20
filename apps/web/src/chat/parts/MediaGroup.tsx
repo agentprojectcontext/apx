@@ -3,7 +3,7 @@
 import { ContextMenu, Dialog, IconButton, Icons, MediaLoader, Tooltip } from "@apx/ui";
 import { useEffect, useRef, useState } from "react";
 import { formatBytes } from "../../common/format.ts";
-import { mediaUrl } from "../../data/media.ts";
+import { attachmentUrl, mediaUrl } from "../../data/media.ts";
 import { useT } from "../../i18n/index.ts";
 import { useImageMenu } from "./imageMenu.tsx";
 import type { ImageLike, MediaBlock, VideoPart } from "./mediaGroups.ts";
@@ -287,11 +287,42 @@ function VideoCard({ part, root }: { part: VideoPart; root: React.RefObject<HTML
     seen.observe(el);
     return () => seen.disconnect();
   }, [near, root]);
-  const src = useMediaUrl(near ? part.media_id : undefined);
+  const [src, setSrc] = useState<string>();
+  const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
+  const pending = useRef<Promise<string> | undefined>(undefined);
+  useEffect(() => {
+    if (!near || failed) return;
+    let live = true;
+    const request = attachmentUrl(part.media_id);
+    pending.current = request;
+    request.then(
+      (url) => {
+        if (live) setSrc(url);
+      },
+      () => {
+        if (live) setFailed(true);
+      },
+    );
+    return () => {
+      live = false;
+      pending.current = undefined;
+      void request.then(
+        (url) => URL.revokeObjectURL(url),
+        () => undefined,
+      );
+    };
+  }, [near, failed, part.media_id]);
   const save = async () => {
     const a = document.createElement("a");
-    a.href = await mediaUrl(part.media_id);
+    const request = pending.current;
+    try {
+      a.href = await (request ?? attachmentUrl(part.media_id));
+    } catch {
+      setFailed(true);
+      return;
+    }
+    if (!request) setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     a.download = part.name;
     a.click();
   };
@@ -306,10 +337,24 @@ function VideoCard({ part, root }: { part: VideoPart; root: React.RefObject<HTML
             preload="metadata"
             aria-label={part.name}
             onLoadedMetadata={() => setReady(true)}
-            onError={() => setReady(true)}
+            onError={() => {
+              setSrc(undefined);
+              setFailed(true);
+            }}
           />
         )}
-        {!ready && <MediaLoader kind="video" className="mediacarousel__poster" />}
+        {failed ? (
+          <IconButton
+            label={t("common.retry")}
+            icon={<Icons.Play size={18} />}
+            onClick={() => {
+              setReady(false);
+              setFailed(false);
+            }}
+          />
+        ) : (
+          !ready && <MediaLoader kind="video" className="mediacarousel__poster" />
+        )}
       </div>
       <div className="mediacarousel__info">
         <Tooltip content={part.name}>

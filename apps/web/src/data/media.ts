@@ -1,5 +1,24 @@
-// Images and audio APX made: fetched once through media.get and kept as object URLs for the page's life.
 import { client } from "./client.ts";
+
+/** Caller owns the URL. Keep binary blocks out of JS once the browser has them. */
+export async function attachmentUrl(id: string): Promise<string> {
+  const parts: Blob[] = [];
+  const { mime, bytes } = await client.downloadMedia(id, (chunk) => {
+    if (typeof chunk !== "string") {
+      parts.push(new Blob([chunk]));
+      return;
+    }
+    for (let i = 0; i < chunk.length; i += 65536) {
+      const raw = atob(chunk.slice(i, i + 65536));
+      const data = new Uint8Array(raw.length);
+      for (let j = 0; j < raw.length; j++) data[j] = raw.charCodeAt(j);
+      parts.push(new Blob([data]));
+    }
+  });
+  const blob = new Blob(parts, { type: mime });
+  if (blob.size !== bytes) throw new Error("Incomplete download");
+  return URL.createObjectURL(blob);
+}
 
 const cache = new Map<string, Promise<string>>();
 
@@ -7,10 +26,7 @@ const cache = new Map<string, Promise<string>>();
 export function mediaUrl(id: string): Promise<string> {
   let p = cache.get(id);
   if (!p) {
-    p = client.call("media.get", { id }).then(({ mime, data }) => {
-      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-      return URL.createObjectURL(new Blob([bytes], { type: mime }));
-    });
+    p = attachmentUrl(id);
     // A failed load is not cached: the next render can try again.
     p.catch(() => cache.delete(id));
     cache.set(id, p);
