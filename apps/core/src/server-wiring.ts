@@ -148,6 +148,7 @@ import { webTools } from "./tools/web.ts";
 import { workflowTool } from "./tools/workflow.ts";
 import { type Gate, originsFor } from "./transport/guard.ts";
 import { httpHandler } from "./transport/http.ts";
+import { serveLan } from "./transport/lan.ts";
 import { attachVmDisplay } from "./transport/vm-display.ts";
 import { attachVoiceCall } from "./transport/voice-call.ts";
 import { attachWs } from "./transport/ws.ts";
@@ -706,10 +707,18 @@ export async function listen(
   for (const origin of originsFor(`http://${config.host}:${port}`, config.allowedOrigins)) allowedOrigins.add(origin);
   // Known once bound: a test or an APX_PORT=0 core only learns its port here.
   for (const o of exposedOrigins(config, port)) allowedOrigins.add(o);
+  const lan = serveLan(
+    config,
+    server,
+    (key) => Boolean(d.store.devices.byToken(key)),
+    () => d.log.warn({}, "Local TLS unavailable; using remote access"),
+  );
+  gate.lanAddress = lan.address;
   return {
     port,
     url: `http://${config.host}:${port}`,
     async close() {
+      lan.close();
       display?.close();
       calls?.close();
       for (const client of wss.clients) client.terminate();

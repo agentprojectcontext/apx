@@ -149,6 +149,8 @@ export function httpHandler(
       const idem = header(req, "idempotency-key");
       const auth = header(req, "authorization");
       const device = auth?.startsWith("Bearer apxd_") ? deviceOf?.(auth.slice(7)) : undefined;
+      const lan = device && gate.lanAddress?.();
+      if (lan) res.setHeader("X-APX-LAN", lan);
       if (clientToken && !client)
         return send(res, 401, {
           ok: false,

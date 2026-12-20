@@ -4,7 +4,14 @@
 export const CORE_ENV_FILE = "core.env";
 
 /** The only keys the file may set; anything else in it is ignored. */
-export const CORE_ENV_KEYS = ["APX_HOST", "APX_PORT", "APX_TOKEN", "APX_PUBLIC_URL", "APX_ALLOWED_ORIGINS"] as const;
+export const CORE_ENV_KEYS = [
+  "APX_HOST",
+  "APX_PORT",
+  "APX_TOKEN",
+  "APX_PUBLIC_URL",
+  "APX_ALLOWED_ORIGINS",
+  "APX_LAN_INTERFACE",
+] as const;
 export type CoreEnvKey = (typeof CORE_ENV_KEYS)[number];
 
 const HEADER = "# APX core settings (KEY=VALUE). Written by `apx expose`; the process environment wins over this file.";
