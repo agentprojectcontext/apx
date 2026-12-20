@@ -550,6 +550,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     secrets,
     log,
     workDir: path.join(scratchRoot(config.home), "mcp"),
+    localPanel: () => (servedPanel(config) ? { host: config.host, port: listening } : undefined),
     files: (thread) => agentFiles(store, config.home, thread),
   });
   const { hooks, plugins, extensions } = extensionStack({

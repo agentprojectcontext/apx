@@ -91,7 +91,9 @@ function serveStatic(dist: string, pathname: string, res: ServerResponse): boole
     ...(path.extname(file) === ".html"
       ? { "content-security-policy": "frame-ancestors 'self' chrome-extension://jiffjibeffjmombaholpgbnfdajpfigm" }
       : {}),
-    "cache-control": file.endsWith("index.html") ? "no-cache" : "public, max-age=31536000, immutable",
+    ...(decoded === "/oauth/tiendanube"
+      ? { "referrer-policy": "no-referrer", "cache-control": "no-store" }
+      : { "cache-control": file.endsWith("index.html") ? "no-cache" : "public, max-age=31536000, immutable" }),
   });
   fs.createReadStream(file).pipe(res);
   return true;

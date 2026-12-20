@@ -23,8 +23,10 @@ import { go, useNav } from "./shell/nav.ts";
 import { loadPanelMode } from "./shell/panelMode.ts";
 import { Shell } from "./shell/Shell.tsx";
 
-/** The pages Google and OpenRouter send the browser back to after the owner signs in (the core serves the panel there). */
-const OAUTH_RETURN = ["/oauth/google", "/oauth/openrouter", "/oauth/account"].includes(window.location.pathname);
+/** The core serves the panel on the sign-in return pages, even in an unpaired browser. */
+const TIENDANUBE_RETURN = window.location.pathname === "/oauth/tiendanube";
+const OAUTH_RETURN =
+  TIENDANUBE_RETURN || ["/oauth/google", "/oauth/openrouter", "/oauth/account"].includes(window.location.pathname);
 
 /** The desktop app's menu-bar window loads the panel with ?quick: only the quick chat. */
 const QUICK = new URLSearchParams(window.location.search).has("quick");
@@ -42,7 +44,7 @@ const ARTIFACT = new URLSearchParams(window.location.search).get("artifact") ?? 
 const ABOUT = new URLSearchParams(window.location.search).has("about");
 
 export function App() {
-  if (CONNECT || ABOUT)
+  if (!TIENDANUBE_RETURN && (CONNECT || ABOUT))
     return (
       <ApxProvider look="minimal" mode="dark" fill>
         <Suspense fallback={null}>{ABOUT ? <AboutScreen /> : <ConnectScreen />}</Suspense>
@@ -58,9 +60,11 @@ function Main() {
   const textSize = usePrefs((s) => s.textSize);
   const lang = useLanguage();
   const gate = useGate();
-  useEffect(() => listenAccountReturn(() => go.config("account")), []);
   useEffect(() => {
-    void checkAccess();
+    if (!TIENDANUBE_RETURN) return listenAccountReturn(() => go.config("account"));
+  }, []);
+  useEffect(() => {
+    if (!TIENDANUBE_RETURN) void checkAccess();
   }, []);
   useEffect(() => {
     document.documentElement.lang = lang;
