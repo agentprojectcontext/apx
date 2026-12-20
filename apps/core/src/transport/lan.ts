@@ -52,6 +52,7 @@ export function serveLan(config: CoreConfig, server: Server, device: (key: strin
       (
         await promisify(execFile)(bin, ["cert", "--cert-file", "-", "--key-file", "-", host], {
           timeout: 15000,
+          env: { ...process.env, TAILSCALE_BE_CLI: "1" },
           signal: pending.signal,
         })
       ).stdout;

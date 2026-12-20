@@ -550,7 +550,7 @@ try {
       await service(rest[0], { home: values.home, lines: values.lines, follow: values.follow });
       break;
     case "expose":
-      await expose(rest[0]);
+      await expose(rest[0], rest[1]);
       break;
     case "chrome-host": {
       // Frames go to stdout: nothing else may print there.
