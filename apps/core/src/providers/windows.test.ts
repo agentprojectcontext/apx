@@ -158,10 +158,7 @@ test("only the exact GPT-5.5 and Terra API refs at verified OpenRouter and Zen e
   const provider = (base_url: string) => ({ base_url, transport: "openai-chat" as const });
   for (const [prefix, bases] of [
     ["openrouter/openai", ["https://openrouter.ai/api/v1"]],
-    [
-      "zen",
-      ["https://opencode.ai/zen/v1", "https://opencode.ai/inference/v1", "https://opencode.ai/inference/openai/v1"],
-    ],
+    ["zen", ["https://opencode.ai/zen/v1", "https://opencode.ai/inference/openai/v1"]],
   ] as const) {
     for (const name of ["gpt-5.5", "gpt-5.6-terra"]) {
       const ref = `${prefix}/${name}`;
@@ -180,6 +177,7 @@ test("only the exact GPT-5.5 and Terra API refs at verified OpenRouter and Zen e
       const base = bases[0];
       for (const other of [
         "https://gateway.example/v1",
+        "https://opencode.ai/inference/v1",
         "https://opencode.ai/inference/go/openai/v1",
         "https://opencode.ai/inference/anthropic/v1",
         base.replace("https:", "http:"),
@@ -199,7 +197,14 @@ test("only the exact GPT-5.5 and Terra API refs at verified OpenRouter and Zen e
         contextWindow(ref, () => ({ ...provider(base), transport: "chatgpt-responses" })),
         400_000,
       );
-      for (const other of [`${ref}:batch`, `${ref}-preview`, `${prefix}/acme/${name}`, `acme/${name}`]) {
+      for (const other of [
+        `${ref}:batch`,
+        `${ref}-preview`,
+        `${ref}#alias#high`,
+        `${prefix}/${name.toUpperCase()}`,
+        `${prefix}/acme/${name}`,
+        `acme/${name}`,
+      ]) {
         assert.equal(
           contextWindow(other, () => provider(base)),
           400_000,

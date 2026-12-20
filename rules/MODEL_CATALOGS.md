@@ -181,7 +181,7 @@ use a 1,050,000-token total window and a separate 922,000-token input ceiling. T
 published maximum output, not a new APX output setting. Sources: OpenRouter’s [GPT-5.5](https://openrouter.ai/api/v1/models/openai/gpt-5.5/endpoints)
 and [Terra](https://openrouter.ai/api/v1/models/openai/gpt-5.6-terra/endpoints) endpoints, and the [Zen catalog](https://opencode.ai/inference/v1/models).
 Unlike the direct OpenAI Luna/Terra fallback, this override requires the OpenAI-compatible transport and the exact
-`https://openrouter.ai/api/v1` or Zen `https://opencode.ai/{zen/v1,inference/v1,inference/openai/v1}` base URL
+`https://openrouter.ai/api/v1` or Zen `https://opencode.ai/{zen/v1,inference/openai/v1}` base URL
 (optional trailing slash). Other addresses, Go, routing aliases and subscriptions keep their prior behavior.
 The LLM uses the prompt ceiling for its estimated input check; history budgeting and usage accounting use the total
 window as the fallback, with a provider-reported window still taking precedence. No catalog eligibility, vision

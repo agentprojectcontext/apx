@@ -1,21 +1,22 @@
 import type { ProviderConfig } from "../config.ts";
+import { parseRef } from "../domain/refs.ts";
 
 type Endpoint = Pick<ProviderConfig, "base_url" | "transport">;
 type EndpointLookup = () => Endpoint | undefined;
 type ContextLimits = { window: number | undefined; maxInput?: number };
 export type WindowLookup = (model: string) => number | undefined;
 
-function officialGptApiLimits(model: string, endpoint?: EndpointLookup): ContextLimits | undefined {
-  const ref = /^(openrouter\/openai|zen)\/gpt-(?:5\.5|5\.6-terra)(?:#|$)/i.exec(model);
-  if (!ref) return undefined;
+function officialGptApiLimits(ref: string, endpoint?: EndpointLookup): ContextLimits | undefined {
+  const { engine, model } = parseRef(ref);
+  if (engine !== "openrouter" && engine !== "zen") return undefined;
+  const prefix = engine === "openrouter" ? "openai/" : "";
+  if (model !== `${prefix}gpt-5.5` && model !== `${prefix}gpt-5.6-terra`) return undefined;
   const provider = endpoint?.();
   if (provider?.transport !== "openai-chat") return undefined;
   const base = provider.base_url.replace(/\/$/, "");
   const official =
-    ref[1]?.toLowerCase() === "zen"
-      ? base === "https://opencode.ai/zen/v1" ||
-        base === "https://opencode.ai/inference/v1" ||
-        base === "https://opencode.ai/inference/openai/v1"
+    engine === "zen"
+      ? base === "https://opencode.ai/zen/v1" || base === "https://opencode.ai/inference/openai/v1"
       : base === "https://openrouter.ai/api/v1";
   return official ? { window: 1_050_000, maxInput: 922_000 } : undefined;
 }
