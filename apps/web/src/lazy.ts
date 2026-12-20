@@ -432,5 +432,6 @@ export const MoveAgentDialog = lazy(
 
 // Plain modules loaded on first use.
 export const loadOsNotices = () => import("./shell/osNotices.ts");
+export const loadMedia = () => import("./data/mediaLoader.ts");
 export const loadSounds = () => import("./shell/sounds.ts");
 export const loadVoiceMeter = () => import("./chat/composer/voiceMeter.ts");
