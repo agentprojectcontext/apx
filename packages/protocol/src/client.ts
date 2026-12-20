@@ -50,6 +50,7 @@ export class ApxError extends Error {
 
 /** Methods whose server deadline exceeds the default: the client must wait longer than the server (rule 9). */
 function clientDeadline(method: string, params: unknown, fallback: number): number {
+  if (method === "media.get" && (params as { variant?: string })?.variant === "preview") return 75000;
   if (method === "environments.control") return 20_000;
   if (method === "environments.command") return 60_000;
   if (method === "engines.usage") return 35_000;
@@ -219,31 +220,36 @@ export class ApxClient {
   }
 
   /** Only retry the current block, never replay a write to the consumer. */
-  async downloadMedia(id: string, write: (chunk: Uint8Array<ArrayBuffer> | string) => void) {
+  async downloadMedia(
+    id: string,
+    write: (chunk: Uint8Array<ArrayBuffer> | string, total: number) => void,
+    variant?: "poster" | "preview",
+  ) {
     let offset = 0;
     let total: number | undefined;
     for (;;) {
       let part: { chunk: Uint8Array<ArrayBuffer>; bytes: number; mime: string } | undefined;
       try {
-        part = await this.#mediaBlock(id, offset, total);
+        part = await this.#mediaBlock(id, offset, total, variant);
       } catch (error) {
         if (error instanceof ApxError || this.#opts.signal?.aborted) throw error;
-        part = await this.#mediaBlock(id, offset, total);
+        part = await this.#mediaBlock(id, offset, total, variant);
       }
       if (!part) {
+        if (variant) throw new Error("Preview unsupported");
         const legacy = await this.call("media.get", { id });
-        write(legacy.data);
+        write(legacy.data, legacy.bytes);
         return { bytes: legacy.bytes, mime: legacy.mime };
       }
-      write(part.chunk);
+      write(part.chunk, part.bytes);
       offset += part.chunk.length;
       total = part.bytes;
       if (offset === total) return { bytes: total, mime: part.mime };
     }
   }
 
-  async #mediaBlock(id: string, offset: number, total: number | undefined) {
-    const res = await this.#request("media.get", { id, offset }, undefined, true);
+  async #mediaBlock(id: string, offset: number, total: number | undefined, variant?: "poster" | "preview") {
+    const res = await this.#request("media.get", { id, offset, variant }, undefined, true);
     if (!res.ok || res.headers.get("content-type") !== "application/octet-stream") {
       const { error } = (await res.json()) as { error?: ApxErrorShape };
       if (!offset && error?.code === "bad_request" && error.message === "invalid params") return undefined;
@@ -256,7 +262,7 @@ export class ApxClient {
       bytes < offset ||
       (total !== undefined && total !== bytes) ||
       res.headers.get("x-apx-offset") !== String(offset) ||
-      chunk.length !== Math.min(1024 * 1024, bytes - offset)
+      chunk.length !== Math.min(variant ? 256 * 1024 : 1024 * 1024, bytes - offset)
     )
       throw new Error("Incomplete download");
     return { chunk, bytes, mime: decodeURIComponent(res.headers.get("x-apx-type") ?? "application/octet-stream") };

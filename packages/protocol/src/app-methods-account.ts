@@ -450,6 +450,7 @@ export const appAccountMethods = {
       z
         .object({
           id: Id,
+          variant: z.enum(["preview", "poster"]).optional(),
           // A bounded read starting here. bytes remains the total file size.
           offset: z.number().int().nonnegative().optional(),
         })
