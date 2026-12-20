@@ -591,11 +591,11 @@ const useStyles = makeStyles((theme) => ({
   latest: {
     position: "absolute",
     bottom: 12,
-    right: 16,
+    alignSelf: "center",
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: theme.bg,
+    backgroundColor: `${theme.surface}cc`,
     borderWidth: 1,
     borderColor: theme.border,
     elevation: 4,
