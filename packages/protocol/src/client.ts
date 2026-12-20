@@ -178,7 +178,17 @@ export class ApxClient {
 
   /** Request/response over HTTP. Same handlers as the socket: POST /rpc/<method>. */
   async call<M extends MethodName>(method: M, params: Params<M>, idem?: string): Promise<Result<M>> {
+    const res = await this.#request(method, params, idem);
+    const body = (await res.json()) as { ok: boolean; result?: unknown; error?: ApxErrorShape };
+    if (!body.ok || body.error) {
+      throw new ApxError(body.error ?? { code: "internal", message: `HTTP ${res.status}` });
+    }
+    return body.result as Result<M>;
+  }
+
+  async #request<M extends MethodName>(method: M, params: Params<M>, idem?: string, binary = false) {
     const headers: Record<string, string> = { "content-type": "application/json" };
+    if (binary) headers.accept = "application/octet-stream";
     if (this.#opts.token) headers.authorization = `Bearer ${this.#opts.token}`;
     if (this.#opts.actor === "agent") headers["x-apx-actor"] = "agent";
     if (this.#opts.clientToken) headers["x-apx-client"] = this.#opts.clientToken;
@@ -202,11 +212,51 @@ export class ApxClient {
         throw error;
       res = await fetch(url, request);
     }
-    const body = (await res.json()) as { ok: boolean; result?: unknown; error?: ApxErrorShape };
-    if (!body.ok || body.error) {
-      throw new ApxError(body.error ?? { code: "internal", message: `HTTP ${res.status}` });
+    return res;
+  }
+
+  /** Only retry the current block, never replay a write to the consumer. */
+  async downloadMedia(id: string, write: (chunk: Uint8Array<ArrayBuffer> | string) => void) {
+    let offset = 0;
+    let total: number | undefined;
+    for (;;) {
+      let part: { chunk: Uint8Array<ArrayBuffer>; bytes: number; mime: string } | undefined;
+      try {
+        part = await this.#mediaBlock(id, offset, total);
+      } catch (error) {
+        if (error instanceof ApxError || this.#opts.signal?.aborted) throw error;
+        part = await this.#mediaBlock(id, offset, total);
+      }
+      if (!part) {
+        const legacy = await this.call("media.get", { id });
+        write(legacy.data);
+        return { bytes: legacy.bytes, mime: legacy.mime };
+      }
+      write(part.chunk);
+      offset += part.chunk.length;
+      total = part.bytes;
+      if (offset === total) return { bytes: total, mime: part.mime };
     }
-    return body.result as Result<M>;
+  }
+
+  async #mediaBlock(id: string, offset: number, total: number | undefined) {
+    const res = await this.#request("media.get", { id, offset }, undefined, true);
+    if (!res.ok || res.headers.get("content-type") !== "application/octet-stream") {
+      const { error } = (await res.json()) as { error?: ApxErrorShape };
+      if (!offset && error?.code === "bad_request" && error.message === "invalid params") return undefined;
+      throw new ApxError(error ?? { code: "internal", message: "File unavailable" });
+    }
+    const bytes = Number(res.headers.get("x-apx-size") ?? NaN);
+    const chunk = new Uint8Array(await res.arrayBuffer());
+    if (
+      !Number.isSafeInteger(bytes) ||
+      bytes < offset ||
+      (total !== undefined && total !== bytes) ||
+      res.headers.get("x-apx-offset") !== String(offset) ||
+      chunk.length !== Math.min(1024 * 1024, bytes - offset)
+    )
+      throw new Error("Incomplete download");
+    return { chunk, bytes, mime: decodeURIComponent(res.headers.get("x-apx-type") ?? "application/octet-stream") };
   }
 
   /** Opens a live socket (hello → welcome), then req/res + events over one connection. */
