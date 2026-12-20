@@ -1,4 +1,4 @@
-import { createContext, type RefObject, useCallback, useEffect, useMemo, useRef } from "react";
+import { createContext, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type FlatList, Keyboard, type NativeScrollEvent, type NativeSyntheticEvent, type View } from "react-native";
 
 /** Inverted transcripts move toward newer messages when their offset decreases. */
@@ -73,16 +73,42 @@ export function useAnswerVisibility<T>(list: RefObject<FlatList<T> | null>) {
       if (frame.current !== undefined) cancelAnimationFrame(frame.current);
     };
   }, [reveal]);
+  const [showLatest, setShowLatest] = useState(false);
+  const manual = useRef(false);
+  const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hideLatest = useCallback(() => {
+    manual.current = false;
+    clearTimeout(idle.current);
+    setShowLatest(false);
+  }, []);
+  const resetIdle = useCallback(() => {
+    clearTimeout(idle.current);
+    idle.current = setTimeout(hideLatest, 3000);
+  }, [hideLatest]);
+  useEffect(() => () => clearTimeout(idle.current), []);
   const onScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      offset.current = event.nativeEvent.contentOffset.y;
+      const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+      offset.current = contentOffset.y;
+      // Ignore rounding at the inverted origin and overscroll on short chats.
+      if (manual.current && contentSize && layoutMeasurement) {
+        setShowLatest(contentOffset.y > 1 && contentSize.height > layoutMeasurement.height);
+        resetIdle();
+      }
       // Native focus may scroll again after the keyboard layout.
       if (focused.current && !reading.current) reveal();
     },
-    [reveal],
+    [reveal, resetIdle],
   );
   const onScrollBeginDrag = useCallback(() => {
     reading.current = true;
-  }, []);
-  return { viewport, focus, reveal, onScroll, onScrollBeginDrag };
+    manual.current = true;
+    resetIdle();
+  }, [resetIdle]);
+  const goToLatest = useCallback(() => {
+    reading.current = true;
+    hideLatest();
+    list.current?.scrollToOffset({ offset: 0, animated: true });
+  }, [list, hideLatest]);
+  return { viewport, focus, reveal, onScroll, onScrollBeginDrag, showLatest, goToLatest };
 }

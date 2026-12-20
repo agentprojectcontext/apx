@@ -324,6 +324,7 @@ export const es: Record<Key, string> = {
   couldNotCreateChat: "No se pudo crear el chat",
   sendLost: "APX tardó en responder. Si tu mensaje no aparece en el chat, volvé a enviarlo.",
   couldNotChangeModel: "No se pudo cambiar el modelo",
+  goToLatest: "Ir al último mensaje",
   chatOptions: "Más opciones",
   reconnecting: "Reconectando…",
   readOnlyChat: "Conversación entre agentes · solo lectura",
