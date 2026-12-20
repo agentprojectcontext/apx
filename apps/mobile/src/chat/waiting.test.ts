@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Message } from "../protocol";
-import { inLine, movedRuns, outOfLine, wordsOf } from "./waiting.ts";
+import { inLine, movedRuns, pendingChat, wordsOf } from "./waiting.ts";
 
 const msg = (id: string, seq: number, waiting?: Message["waiting"]): Message => ({
   id,
@@ -21,16 +21,16 @@ const chat = [
   msg("later_a", 4, { until: "turn", run: "run_a" }),
 ];
 
-test("messages in line leave the transcript and run in their order; one sent into the turn stays where it was", () => {
+test("messages in line leave the transcript and run in their order; read-only chats retain sent messages", () => {
   assert.deepEqual(
     inLine(chat).map((m) => m.id),
     ["later_a", "later_b"],
   );
   assert.deepEqual(
-    outOfLine(chat).map((m) => m.id),
+    pendingChat(chat, false).transcript.map((m) => m.id),
     ["hello", "steer", "sent"],
   );
-  assert.equal(outOfLine([msg("a", 1)]).length, 1);
+  assert.equal(pendingChat([msg("a", 1)], true).transcript.length, 1);
 });
 
 test("moving one in line swaps it with its neighbour; the ends do not move further", () => {
@@ -51,5 +51,30 @@ test("an edit starts from the message's words", () => {
       ],
     }),
     "one\n\ntwo",
+  );
+});
+
+test("a burst stays pinned while replies arrive and each taken input appears exactly once", () => {
+  const burst = [...chat, msg("reply", 7), msg("last", 8, { until: "step" })];
+  const first = pendingChat(burst, true);
+  assert.deepEqual(
+    first.pending.map((m) => m.id),
+    ["steer", "sent", "last"],
+  );
+  assert.deepEqual(
+    first.transcript.map((m) => m.id),
+    ["hello", "reply"],
+  );
+  const next = pendingChat(
+    burst.map((m) => (m.id === "steer" ? msg("steer", 3) : m)),
+    true,
+  );
+  assert.deepEqual(
+    next.pending.map((m) => m.id),
+    ["sent", "last"],
+  );
+  assert.deepEqual(
+    next.transcript.map((m) => m.id),
+    ["hello", "steer", "reply"],
   );
 });

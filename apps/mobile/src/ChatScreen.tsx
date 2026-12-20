@@ -19,7 +19,7 @@ import { isNewChat } from "./chat/newChat";
 import { showsStartHint, type TranscriptRow, usageText, withDays } from "./chat/transcript";
 import { useAttachments } from "./chat/useAttachments";
 import { useVoiceNote } from "./chat/useVoiceNote";
-import { inLine, outOfLine } from "./chat/waiting";
+import { inLine, pendingChat } from "./chat/waiting";
 import type { Creds } from "./creds";
 import { dayLabel } from "./format";
 import { channelIdentity, engineName, isWorking, routineName, threadContext } from "./hooks/chatSelectors";
@@ -129,7 +129,11 @@ export function ChatScreen({
   }, []);
   // What waits for the agent's next turn sits below the chat, in the order it will run, not where it was written.
   const line = useMemo(() => inLine(live.messages), [live.messages]);
-  const rows = useMemo(() => withDays(outOfLine(live.messages)).reverse(), [live.messages]);
+  const { pending, transcript } = useMemo(
+    () => pendingChat(live.messages, thread.owner_writes !== false),
+    [live.messages, thread.owner_writes],
+  );
+  const rows = useMemo(() => withDays(transcript).reverse(), [transcript]);
   const queue = useMemo(() => ({ actions: live.waiting }), [live.waiting]);
   const planAt = useMemo(() => latestPlan(live.messages), [live.messages]);
   const restarted = useMemo(() => supersededRestarts(live.messages), [live.messages]);
@@ -414,7 +418,7 @@ export function ChatScreen({
         </View>
       ) : (
         <>
-          <QueueTray line={line} name={name} actions={live.waiting} />
+          <QueueTray key={thread.id} pending={pending} line={line} name={name} actions={live.waiting} />
           <ChatComposer
             text={text}
             onChangeText={setText}

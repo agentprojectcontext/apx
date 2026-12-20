@@ -6,9 +6,14 @@ import type { Message } from "../protocol";
 export const inLine = (messages: readonly Message[]): Message[] =>
   messages.filter(isInMessageQueue).sort((a, b) => a.seq - b.seq);
 
-/** What the transcript shows: the line sits below it, in the order it will run, not where it was written. */
-export const outOfLine = (messages: readonly Message[]): Message[] =>
-  messages.some(isInMessageQueue) ? messages.filter((m) => !isInMessageQueue(m)) : [...messages];
+/** Pin already sent inputs separately: they can interrupt, but cannot be edited or reordered. */
+export function pendingChat(messages: readonly Message[], writable: boolean) {
+  const chat = messages.filter((m) => !isInMessageQueue(m));
+  const pending = writable
+    ? chat.filter((m) => m.waiting && m.author.kind === "user").sort((a, b) => a.seq - b.seq)
+    : [];
+  return { pending, transcript: pending.length ? chat.filter((m) => !m.waiting || m.author.kind !== "user") : chat };
+}
 
 /** The line's runs with one message moved a place up (-1) or down (+1); undefined when it cannot move. */
 export function movedRuns(line: readonly Message[], id: string, by: -1 | 1): string[] | undefined {
