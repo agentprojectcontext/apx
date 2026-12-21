@@ -230,9 +230,15 @@ test("the changed files are the branch's commits since it left the base, its edi
   git("switch", "-q", "fix/x");
   write("b.ts", "2");
   write("new.ts", "1");
-  const base = resolveBase(dir.path, "staging");
+  git("update-ref", "refs/remotes/origin/staging", "HEAD");
+  assert.throws(() => resolveBase(dir.path, ""), /no base to compare with/);
+  git("branch", "main", "HEAD");
+  assert.equal(resolveBase(dir.path, ""), git("rev-parse", "HEAD"));
+  git("update-ref", "refs/remotes/origin/main", "staging");
+  const base = resolveBase(dir.path, "");
   assert.equal(base, git("rev-parse", "staging~1"));
-  // staging's own later commit (c.ts) is not the branch's change.
+  assert.equal(resolveBase(dir.path, "origin/staging"), git("rev-parse", "HEAD"));
+  assert.throws(() => resolveBase(dir.path, "missing"), /no base to compare with/);
   assert.deepEqual(changedFiles(dir.path, base), ["a.ts", "b.ts", "new.ts"]);
 });
 

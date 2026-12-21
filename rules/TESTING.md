@@ -235,19 +235,21 @@ duration (`node_modules/.cache/apx-verify/history.json`; none on the first run).
 
 ### Only what changed
 
-`pnpm check` is what runs before a push. CI still runs every check on every push to `staging` and every pull request,
+Run `pnpm check --base origin/main` locally before pushing or opening a PR. Fetch `origin/main` first.
+Report the selected groups and results in the PR. A failed check blocks the PR; a preview is not a test.
+CI still runs every check on every push to `staging` and every pull request,
 and a release cut runs `pnpm preflight` and `pnpm verify` whole ([RELEASE.md](RELEASE.md)), so the local run only has
 to catch what the change itself breaks ([D-304](DECISIONS.md#d-304)).
 ```bash
 pnpm check                         # the gates (check:static, seconds), then typecheck, tests, specs, budgets for what changed
 pnpm check --wide                  # the tests through the hubs too (below): a broad change
 pnpm check --e2e                   # every panel spec, not only those that load a changed e2e file
-pnpm check --base origin/main      # compare with another ref (default: where the branch left origin/staging)
+pnpm check --base origin/main      # pin the PR base even if APX_CHECK_BASE is set
 pnpm check:affected                # what changed and what each step would run; --files a,b asks for given files
 node scripts/affected.ts test --files apps/core/src/tools/folders.ts   # one step by hand
 ```
-`scripts/affected.ts` takes the files changed since the branch left `origin/staging` (its commits, edits and new
-files), reads the import graph backwards from them and runs:
+`scripts/affected.ts` compares the working tree with the merge base of `HEAD` and `origin/main` (local `main`
+if the remote ref is missing). It includes commits, edits and new files, follows imports backwards and runs:
 - **typecheck**: the projects (each package, `e2e`, `prototypes/vm-desktop`, `apps/chrome-extension`, `firebase`) with a
   file that reaches a change, type-only imports included.
 - **unit tests**: the test files that load a change when they run (`import type` does not count), each package's own
@@ -272,9 +274,8 @@ A test that reaches its module only through a hub's harness still runs when it i
 (`inputs-retire.test.ts` for `inputs.ts`, `turn-lifecycle.test.ts` for `turn.ts`) or says so on a line of its own
 (`// covers: recovery.ts`, relative to the test). Give a regression test one of the two when it imports only `testkit.ts`.
 
-`pnpm check` is for iterating on one branch. Before pushing a merge that brings several branches into `staging` at once,
-and before cutting a version, run `pnpm preflight` whole (`pnpm remote preflight` when a remote runner is set), and
-`pnpm verify` for a release candidate.
+Before cutting a version, run `pnpm preflight` whole (`pnpm remote preflight` when a remote runner is set),
+and `pnpm verify` for a release candidate.
 
 ### Remote runner
 
@@ -284,7 +285,7 @@ working tree without touching any ref or the index, pushes it to a bare repo on 
 out in a folder per branch (installs are kept between runs) and starts a container from `scripts/remote/Dockerfile`.
 ```bash
 pnpm remote setup                  # once per machine, and after scripts/remote/ changes: folders, bare repo, image
-pnpm remote check                  # only what changed; the commit the branch left staging goes with the run
+pnpm remote check                  # only what changed; the commit the branch left main goes with the run
 pnpm remote preflight              # the plan with the same live bar; Ctrl-C leaves it running there
 pnpm remote verify
 pnpm remote run -- pnpm perf       # any command in the same box
