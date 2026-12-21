@@ -31,6 +31,7 @@ export {
   ArtifactOrigin,
   ArtifactSecretKey,
   ArtifactSqlParam,
+  McpOAuth,
   McpServerStatus,
   OutboxItem,
   OutboxState,

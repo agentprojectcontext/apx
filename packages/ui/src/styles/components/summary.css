@@ -61,6 +61,7 @@
   background: var(--apx-danger);
   opacity: 0.45;
 }
+.apx-signal__ok,
 .apx-signal__cut {
   position: absolute;
   top: 50%;
@@ -73,6 +74,17 @@
   background: var(--apx-danger);
   color: #fff;
   transform: translate(-50%, -50%);
+}
+.apx-signal__ok {
+  background: var(--apx-brand);
+  box-shadow: 0 0 0 3px var(--apx-bg);
+  animation: apx-signal-pop 0.35s ease-out;
+}
+@keyframes apx-signal-pop {
+  from {
+    transform: translate(-50%, -50%) scale(0.4);
+    opacity: 0;
+  }
 }
 .apx-signal__label {
   display: inline-flex;

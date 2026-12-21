@@ -129,6 +129,26 @@ export const resourceMethodsPart3 = {
     effect: true,
     access: "human",
   }),
+  /**
+   * Where a server's sign-in page sent the browser back (the panel's /oauth/mcp): the state APX made for it, used once,
+   * with the code or the error. Open, like the other sign-in returns: the state and APX's PKCE verifier are the key.
+   */
+  "mcp.oauth_finish": deferMethod({
+    params: () =>
+      z
+        .object({
+          state: z.string().min(1).max(200),
+          code: z.string().min(1).max(4000).optional(),
+          error: z.string().max(200).optional(),
+          error_description: z.string().max(1000).optional(),
+          iss: z.string().max(2000).optional(),
+        })
+        .strict(),
+    result: () => z.object({ name: z.string(), service: z.string().optional() }),
+    effect: true,
+    access: "human",
+    open: true,
+  }),
   "mcp.test": deferMethod({
     params: () =>
       z

@@ -54,6 +54,7 @@ const OWNER = {
 } as const satisfies Record<string, MessageKey>;
 function whereLabel(t: ReturnType<typeof useT>, where: string): string {
   if (where === "public") return t("res.varOwner.public");
+  if (where === "mcp") return t("res.varOwner.mcp");
   const [kind = "", name = ""] = where.split(/:(.*)/);
   return kind in OWNER ? t(OWNER[kind as keyof typeof OWNER], { name }) : where;
 }

@@ -13,6 +13,7 @@ import {
 } from "@apx/protocol";
 import type { ApxClient } from "@apx/protocol/client";
 import type { PlanStep } from "@apx/protocol/task-plan";
+import { signInOutcome, waitForSignIn } from "./mcp-sign-in.ts";
 
 /** Who wrote a message, in one word: the agent's id, or the author's kind. */
 export const authorOf = (a: Author) => (a.kind === "agent" ? a.id : a.kind);
@@ -354,7 +355,13 @@ function pairs(list: string[] | undefined, flag: string): Record<string, string>
 export async function mcps(
   client: ApxClient,
   [sub, a, b, ...rest]: string[],
-  o: { project?: string | undefined; env?: string[] | undefined; header?: string[] | undefined } = {},
+  o: {
+    project?: string | undefined;
+    env?: string[] | undefined;
+    header?: string[] | undefined;
+    scopes?: string | undefined;
+    "client-name"?: string | undefined;
+  } = {},
 ): Promise<void> {
   const where = o.project ? { project: o.project } : {};
   /** One server's definition, the owner's own or (with --project) that project's file's. */
@@ -365,10 +372,29 @@ export async function mcps(
     if (!s.definition) throw new Error(`${name} comes with an extension: it is changed there`);
     return { status: s, def: s.definition };
   };
+  /** --scopes / --client-name: how APX signs in to a url itself, over what it asked before. */
+  const oauthOf = (was?: Record<string, unknown>) =>
+    o.scopes === undefined && o["client-name"] === undefined
+      ? was
+      : {
+          ...(was ?? {}),
+          ...(o.scopes !== undefined ? { scope: o.scopes } : {}),
+          ...(o["client-name"] !== undefined ? { client_name: o["client-name"] } : {}),
+        };
   const save = async (name: string, server: Record<string, unknown>) => {
     const r = await client.call("mcp.set", { name, ...where, server: server as never });
     const s = r.servers.find((x) => x.name === name);
     console.log(`${name}: ${s?.status ?? "saved"} · live from the next message`);
+    return s;
+  };
+  /** A url just saved signs in now when it asks to: its page opens in the browser and this waits for it. */
+  const signInNow = async (name: string) => {
+    const target = { scope: (o.project ? "project" : "global") as "global" | "project", server: name, ...where };
+    const { server: s } = await client.call("mcp.signIn", target);
+    if (s.status === "ready") return console.log(signInOutcome(name, s));
+    const end = await waitForSignIn(client, target, s);
+    console.log(signInOutcome(name, end));
+    if (end.status !== "ready") process.exitCode = 1;
   };
   if (sub === "scope") {
     if (!a || !b || o.project) throw new Error("usage: apx mcps scope <name> global|<project-id>");
@@ -387,7 +413,11 @@ export async function mcps(
     const { def } = await definition(a);
     await save(b, {
       ...(def.url
-        ? { url: def.url, headers: { ...def.headers, ...pairs(o.header, "header") } }
+        ? {
+            url: def.url,
+            headers: { ...def.headers, ...pairs(o.header, "header") },
+            ...(oauthOf(def.oauth) ? { oauth: oauthOf(def.oauth) } : {}),
+          }
         : { command: def.command, args: def.args }),
       env: { ...def.env, ...pairs(o.env, "env") },
     });
@@ -398,7 +428,9 @@ export async function mcps(
     const { status, def } = await definition(a);
     // The new one is saved before the old one goes: nothing is lost if either step fails.
     await save(b, {
-      ...(def.url ? { url: def.url, headers: def.headers } : { command: def.command, args: def.args }),
+      ...(def.url
+        ? { url: def.url, headers: def.headers, ...(def.oauth ? { oauth: def.oauth } : {}) }
+        : { command: def.command, args: def.args }),
       env: def.env,
       enabled: status.enabled,
     });
@@ -407,16 +439,20 @@ export async function mcps(
     return;
   }
   if (sub === "set") {
-    if (!a || (!o.env?.length && !o.header?.length))
-      throw new Error("usage: apx mcps set <name> --env K=V… [--header K=V…]");
+    const signIn = o.scopes !== undefined || o["client-name"] !== undefined;
+    if (!a || (!o.env?.length && !o.header?.length && !signIn))
+      throw new Error('usage: apx mcps set <name> --env K=V… [--header K=V…] [--scopes "a b"] [--client-name N]');
     const { status, def } = await definition(a);
+    if (signIn && !def.url) throw new Error("--scopes and --client-name are for a server at a url");
+    const oauth = def.url ? oauthOf(def.oauth) : undefined;
     await save(a, {
       ...(def.url
-        ? { url: def.url, headers: { ...def.headers, ...pairs(o.header, "header") } }
+        ? { url: def.url, headers: { ...def.headers, ...pairs(o.header, "header") }, ...(oauth ? { oauth } : {}) }
         : { command: def.command, args: def.args }),
       env: { ...def.env, ...pairs(o.env, "env") },
       enabled: status.enabled,
     });
+    if (signIn) await signInNow(a);
     return;
   }
   if (!sub || sub === "list") {
@@ -446,10 +482,14 @@ export async function mcps(
     // apx mcps add <name> <command> [args…]   or   apx mcps add <name> https://…
     if (!a || !b) throw new Error("usage: apx mcps add <name> <command> [args…] | <url>");
     const env = pairs(o.env, "env");
-    const server = /^https?:\/\//.test(b)
-      ? { url: b, headers: pairs(o.header, "header"), env }
+    const url = /^https?:\/\//.test(b);
+    const oauth = url ? oauthOf() : undefined;
+    if (!url && oauth) throw new Error("--scopes and --client-name are for a server at a url");
+    const server = url
+      ? { url: b, headers: pairs(o.header, "header"), env, ...(oauth ? { oauth } : {}) }
       : { command: b, args: rest, env };
     await save(a, server);
+    if (url) await signInNow(a);
     return;
   }
   if (sub === "rm") {

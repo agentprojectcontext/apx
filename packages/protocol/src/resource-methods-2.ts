@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { deferMethod } from "./defer-method.ts";
-import { Id, McpServerStatus } from "./domain.ts";
+import { Id, McpOAuth, McpServerStatus } from "./domain.ts";
 import { McpTarget } from "./resource-methods-schemas.ts";
 
 // Fail closed if credentials changed since the operator picked a server. Null explicitly selects shared credentials.
@@ -161,6 +161,8 @@ export const resourceMethodsPart2 = {
               env: z.record(z.string(), z.string()).optional(),
               url: z.string().url().optional(),
               headers: z.record(z.string(), z.string()).optional(),
+              /** A url's own sign-in, done by APX: the access to ask for; `{}` asks for the server's default. */
+              oauth: McpOAuth.optional(),
               enabled: z.boolean().optional(),
               /** Where one of the owner's servers lives: a project (it runs only there), or null: global. Never saved in a repo. */
               project: Id.nullable().optional(),

@@ -247,10 +247,10 @@ Other channels (WhatsApp, Discord, Slack) are set up in the panel. See [Channels
 | `apx skills save <skill>` | Create or replace a skill: its `SKILL.md` on stdin (`--project <id>`). |
 | `apx skills install-runtimes` | Refresh now the skills that teach Claude Code, Codex, Cursor and `~/.agents` to use APX (the core also does it at every start). `--dry-run` shows what would change. |
 | `apx mcps [list [project]]` | MCP servers, with their state and tool count. |
-| `apx mcps add <name> <command…>` | Add one of your own: a command with its arguments, or a URL. |
+| `apx mcps add <name> <command…>` | Add one of your own: a command with its arguments, or a URL. A URL that asks to sign in opens its page in your browser (`--scopes`, `--client-name`). |
 | `apx mcps rm <name>` | Remove it. |
 | `apx mcps show <name>` | Its definition (variables show as `secret://NAME`, never their values). |
-| `apx mcps set <name> --env K=V` | Change only what you pass (`--env`, `--header`), keeping the rest. |
+| `apx mcps set <name> --env K=V` | Change only what you pass (`--env`, `--header`, `--scopes`, `--client-name`), keeping the rest. |
 | `apx mcps on\|off <server> --project <id>` | Turn one of your servers on or off inside a project. |
 | `apx mcps logs <server>` | What a server printed on stderr since the core started (`--project`, `-n 100`). |
 | `apx sessions projects codex\|claude` | Claude Code or Codex projects and chats on this computer. |

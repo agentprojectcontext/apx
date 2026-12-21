@@ -244,6 +244,7 @@ function argumentsOf() {
       project: { type: "string" },
       env: { type: "string", multiple: true },
       header: { type: "string", multiple: true },
+      "client-name": { type: "string" },
       cron: { type: "string" },
       clear: { type: "boolean" },
       scopes: { type: "string" },

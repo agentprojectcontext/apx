@@ -41,6 +41,7 @@ import { HOME_CHANNEL_SWITCH_NEWS } from "./home-channel-switch.ts";
 import { LOCAL_MODELS_NEWS } from "./local-models.ts";
 import { MARKETPLACE_NEWS } from "./marketplace.ts";
 import { MCP_CONTEXT_NEWS } from "./mcp-context.ts";
+import { MCP_OAUTH_NEWS } from "./mcp-oauth.ts";
 import { MCP_OPEN_NEWS } from "./mcp-open.ts";
 import { MCP_REACH_NEWS } from "./mcp-reach.ts";
 import { MEMORY_CONFLICTS_NEWS } from "./memory-conflicts.ts";
@@ -302,6 +303,7 @@ export const NEWS: readonly NewsEntry[] = [
   AGENTS_REACH_NEWS,
   HELPER_MODEL_NEWS,
   WORKFLOWS_NEWS,
+  MCP_OAUTH_NEWS,
   {
     id: "discord-room-hours",
     since: "2.20.0",

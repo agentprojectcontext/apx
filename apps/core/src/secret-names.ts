@@ -12,6 +12,8 @@ export const ASANA_SECRET = "asana-token";
 export const CHATGPT_SECRET = "chatgpt_login";
 export const APX_ACCOUNT_SESSION = "apx-account-session";
 export const PUBLIC_TOKEN_PREFIX = "public-token-";
+/** The sign-in APX holds for a remote MCP server (mcp/oauth.ts), by a digest of where it is. */
+export const mcpOAuthSecret = (digest: string) => `mcp-oauth-${digest}`;
 export const artifactSecretPrefix = (artifact: string) => `artifact.${artifact}.`;
 
 /** What else names APX keeps a value for: provider ids and the integrations' own secret fields. */
@@ -27,6 +29,7 @@ export function systemSecretOwner(name: string, known: SystemNames): string | un
   if (name === GOOGLE_CLIENT_SECRET) return "integration:google";
   if (name === ASANA_SECRET) return "integration:asana";
   if (name.startsWith(PUBLIC_TOKEN_PREFIX)) return "public";
+  if (name.startsWith("mcp-oauth-")) return "mcp";
   for (const [prefix, kind] of [
     ["channel-", "channel"],
     ["service-", "service"],

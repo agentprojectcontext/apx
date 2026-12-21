@@ -25,6 +25,7 @@ import { connectionErrors } from "./connection-errors.ts";
 import { secretNames } from "./definition-secrets.ts";
 import { fileRefs, fillFileArgs, hasFileRefs, type OpenFile, refOf } from "./file-args.ts";
 import { createStderrLogs } from "./logs.ts";
+import { createMcpOAuth, type McpAuth } from "./oauth.ts";
 import { closePosixTree } from "./posix-process-tree.ts";
 import { createProcessExits } from "./process-exits.ts";
 import { watchSignIn } from "./sign-in.ts";
@@ -67,6 +68,8 @@ export function createMcp(deps: {
   /** Where a stdio server with no folder of its own starts: what it saves under a relative path lands there. */
   workDir: string;
   localPanel?: () => { host: string; port: number } | undefined;
+  /** This core's loopback address: where a server's sign-in page sends the browser back. Without it, no sign-in. */
+  origin?: () => string;
   /** The files an agent of a thread may hand to a tool (file-args.ts); without it, references are refused. */
   files?: (thread: ScopedThread) => OpenFile;
 }) {
@@ -78,6 +81,9 @@ export function createMcp(deps: {
   const processes = createProcessExits();
   const stderr = createStderrLogs();
   const keyOf = connectionKey;
+  const oauth = deps.origin ? createMcpOAuth({ secrets: deps.secrets, origin: deps.origin }) : undefined;
+  /** Set below: a server whose sign-in ran out while in use waits for the owner again. */
+  let lostSignIn: (d: McpDef) => void = () => {};
 
   /** A project's own values first, then its parent's for a subproject (domain/projects.ts lineage). */
   const valuesIn = (projectId: string | undefined) => lineage(deps.store.projects, projectId);
@@ -132,12 +138,14 @@ export function createMcp(deps: {
     const resolve = (values: Record<string, string>) =>
       Object.fromEntries(Object.entries(values).map(([k, v]) => [k, fill(v)]));
     // Loaded with the first server: a core with none never loads the MCP client.
-    const [{ Client }, { StdioClientTransport }, { StreamableHTTPClientTransport }] = await Promise.all([
-      import("@modelcontextprotocol/sdk/client/index.js"),
-      import("@modelcontextprotocol/sdk/client/stdio.js"),
-      import("@modelcontextprotocol/sdk/client/streamableHttp.js"),
-    ]);
-    const client = new Client({ name: "apx", version: "2" });
+    const [{ Client }, { StdioClientTransport }, { StreamableHTTPClientTransport }, { UnauthorizedError }] =
+      await Promise.all([
+        import("@modelcontextprotocol/sdk/client/index.js"),
+        import("@modelcontextprotocol/sdk/client/stdio.js"),
+        import("@modelcontextprotocol/sdk/client/streamableHttp.js"),
+        import("@modelcontextprotocol/sdk/client/auth.js"),
+      ]);
+    let client = new Client({ name: "apx", version: "2" });
     let timer: ReturnType<typeof setTimeout> | undefined;
     let fail!: (err: Error) => void;
     const deadline = new Promise<never>((_, reject) => {
@@ -153,11 +161,27 @@ export function createMcp(deps: {
     };
     let transport: InstanceType<typeof StreamableHTTPClientTransport> | InstanceType<typeof StdioClientTransport>;
     let trackProcess: (() => void) | undefined;
+    let auth: McpAuth | undefined;
+    const http = () => {
+      if (!d.url) throw new Error("no url");
+      const url = fill(d.url);
+      const headers = resolve(d.headers);
+      // A server given its own credential in a header is never sent to a sign-in page for it.
+      const keyed = Object.keys(headers).some((h) => h.toLowerCase() === "authorization");
+      auth ??=
+        oauth && !keyed
+          ? oauth.provider(d, url, (page) => {
+              arm(SIGN_IN_MS, `sign-in not finished in ${SIGN_IN_MS / 60_000} min`);
+              onSignIn?.(page);
+            })
+          : undefined;
+      return new StreamableHTTPClientTransport(new URL(url), {
+        requestInit: { headers },
+        ...(auth ? { authProvider: auth } : {}),
+      });
+    };
     try {
-      if (d.url)
-        transport = new StreamableHTTPClientTransport(new URL(fill(d.url)), {
-          requestInit: { headers: resolve(d.headers) },
-        });
+      if (d.url) transport = http();
       else {
         const env = resolve(d.env);
         // Windows starts it through cmd, which hides a missing program as a closed connection: say so first.
@@ -195,7 +219,20 @@ export function createMcp(deps: {
       // Our deadline ends the start, not the SDK's own minute: a sign-in may take longer.
       const connecting = client.connect(transport, { timeout: SIGN_IN_MS });
       trackProcess?.();
-      await Promise.race([connecting, deadline]);
+      try {
+        await Promise.race([connecting, deadline]);
+      } catch (err) {
+        if (!auth?.asked || !(err instanceof UnauthorizedError)) throw err;
+        // The owner signs in on the page it named; then a new connection carries the tokens.
+        await Promise.race([auth.signedIn(), deadline]);
+        await client.close().catch(() => {});
+        client = new Client({ name: "apx", version: "2" });
+        transport = http();
+        arm(CONNECT_MS, `no answer in ${CONNECT_MS / 1000}s`);
+        await Promise.race([client.connect(transport, { timeout: CONNECT_MS }), deadline]);
+      }
+      // From now on a page asked for means the sign-in ran out (refresh refused): the owner signs in again.
+      if (auth) auth.onRedirect = () => lostSignIn(d);
       arm(CONNECT_MS, `no tool list in ${CONNECT_MS / 1000}s`);
       const { tools } = await Promise.race([client.listTools(undefined, { timeout: CONNECT_MS }), deadline]);
       return { client, tools: tools as McpTool[], errorMessage: errors.message };
@@ -305,6 +342,16 @@ export function createMcp(deps: {
       await finished;
     };
   }
+
+  lostSignIn = (d) => {
+    const c = conns.get(keyOf(d));
+    if (c && c.hash === d.hash && c.status === "ready") {
+      conns.delete(c.key);
+      void closeConn(c);
+    }
+    setWaitsSignIn(d, true);
+    deps.log.info({ mcp: d.name }, "MCP server sign-in ran out: it waits for the owner to sign in again");
+  };
 
   /** Closes a connection, or the start still opening it. */
   function closeConn(c: Conn): Promise<void> {
@@ -620,6 +667,7 @@ export function createMcp(deps: {
               ? "needs-approval"
               : (live?.status ?? (waitsSignIn(d) ? "needs-sign-in" : "off")),
           ...(live?.signInUrl ? { sign_in_url: live.signInUrl } : {}),
+          ...(d.url && oauth?.status(d) ? { oauth: oauth.status(d) } : {}),
           tools: known.length,
           tool_names: known.map((t) => t.name),
           tool_permission_mode: permissionMode(d, known),
@@ -637,6 +685,7 @@ export function createMcp(deps: {
                   env: d.env,
                   ...(d.url ? { url: d.url } : {}),
                   headers: d.headers,
+                  ...(d.oauth ? { oauth: d.oauth } : {}),
                 },
               }
             : {}),
@@ -732,6 +781,27 @@ export function createMcp(deps: {
       deps.store.settings.set(disconnectedKey(d), "");
       setWaitsSignIn(d, false);
       await ensure(d).ready;
+    },
+    /**
+     * The browser came back from a server's sign-in page: the code becomes tokens and the start waiting on it goes on
+     * to ready. What the page shows: the server, and the service's name and mark when it has them.
+     */
+    async oauthFinish(p: {
+      state: string;
+      code?: string | undefined;
+      error?: string | undefined;
+      iss?: string | undefined;
+    }) {
+      if (!oauth) throw unavailable("This core cannot take sign-ins");
+      const { auth } = await import("@modelcontextprotocol/sdk/client/auth.js");
+      return oauth.finish(p, async (provider, serverUrl, code) => {
+        const r = await auth(provider, { serverUrl, authorizationCode: code });
+        if (r !== "AUTHORIZED") throw new Error("no tokens");
+      });
+    },
+    /** A removed server's sign-in goes with it. */
+    forgetSignIn(d: McpDef) {
+      if (d.url) oauth?.forget(d);
     },
     /** The last `n` lines a server printed on stderr while this core ran (started by an agent or a test). */
     logs(d: McpDef, n: number) {
