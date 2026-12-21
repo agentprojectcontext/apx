@@ -457,6 +457,7 @@ export const enResources = {
   "int.desc.wolfram": "Computation and curated data.",
   "int.desc.awsknowledge": "AWS documentation and guidance.",
   "int.desc.microsoftlearn": "Microsoft documentation.",
+  "int.desc.healthvietnam": "WHO Asia-Pacific clinical tools and guides (read-only).",
   "int.desc.semgrep": "Scan code for security issues.",
   "int.desc.circleci": "Pipelines, builds and their failures.",
   "int.desc.postman": "Collections, requests and APIs.",

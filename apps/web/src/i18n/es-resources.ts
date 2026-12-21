@@ -467,6 +467,7 @@ export const esResources: Partial<Record<MessageKey, string>> = {
   "int.desc.wolfram": "Cálculo y datos curados.",
   "int.desc.awsknowledge": "Documentación y guías de AWS.",
   "int.desc.microsoftlearn": "Documentación de Microsoft.",
+  "int.desc.healthvietnam": "Herramientas clínicas OMS Asia-Pacífico y guías médicas (solo lectura).",
   "int.desc.semgrep": "Revisar el código en busca de problemas de seguridad.",
   "int.desc.circleci": "Pipelines, builds y sus fallas.",
   "int.desc.postman": "Colecciones, requests y APIs.",
