@@ -110,7 +110,7 @@ import { createWidgetPages } from "./nodes/widget-pages.ts";
 import { officeScheduler } from "./office-wiring.ts";
 import { createChatgptLogin } from "./providers/chatgpt-login.ts";
 import { createLlm, type Llm, NO_KEY, type SignIn } from "./providers/llm.ts";
-import { createLocalModels, loopbackServer } from "./providers/local-models.ts";
+import { createLocalModels, firstByteBudget, localChat } from "./providers/local-models.ts";
 import { createRefusedKeys } from "./providers/refused-keys.ts";
 import { providerRegistry } from "./providers/registry.ts";
 import { createPublicationService } from "./public-artifacts/service.ts";
@@ -381,8 +381,8 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     createLlm({
       providers: providers.active,
       secrets,
+      firstByteMs: (p, single) => firstByteBudget(p, single, config.llmTimeoutMs),
       keys: refusedKeys,
-      firstByteMs: config.llmTimeoutMs,
       ...(config.llmRetryMs ? { retryDelayMs: config.llmRetryMs } : {}),
       media: (id) => mediaData(store, id),
       signIns,
@@ -781,7 +781,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     compactLocal: (ref) => {
       const { engine, model } = parseRef(ref);
       const p = providers.active().find((item) => item.id === engine);
-      return Boolean(model && p?.transport === "openai-chat" && p.key === NO_KEY && loopbackServer(p.base_url));
+      return Boolean(model && p && localChat(p));
     },
     toolMeaning: toolMeaningIndex,
     profileRoots,

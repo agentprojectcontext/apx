@@ -84,7 +84,7 @@ necesita un reinicio.
 | `APX_TELEMETRY` | prendido | `off` no le manda nada al proyecto APX, ni siquiera los pasos de la instalación. `DO_NOT_TRACK=1` y `CI` hacen lo mismo. Mirá [Privacidad y telemetría](/es/reference/privacy/). |
 | `APX_APP` | `~/.apx/v2/app` | Donde el script de instalación pone el paquete (sus versiones y `current`). |
 | `APX_AGENT_NAME` | uno al azar | El nombre de Home en una instalación nueva. |
-| `APX_LLM_TIMEOUT_MS` | `45000` | Cuánto espera el core el primer byte de la respuesta de un modelo. |
+| `APX_LLM_TIMEOUT_MS` | `45000` o `270000` | Espera del primer byte en milisegundos. El valor mayor se aplica a un único modelo de chat compatible con OpenAI en localhost sin clave, salvo solicitudes de un solo intento. Un valor explícito reemplaza ambos. |
 | `APX_LLM_RETRY_MS` | `800` | Primera espera antes de volver a probar un modelo que falló por algo pasajero; se duplica en cada intento. |
 | `APX_STEP_PATIENCE_MS` | `5000,15000,45000` | Esperas antes de volver a preguntarle a toda la lista de modelos cuando todos fallaron por algo pasajero. |
 | `APX_IMESSAGE` | prendido | `off` esconde las herramientas de iMessage (solo Mac). |

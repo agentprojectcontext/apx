@@ -334,7 +334,7 @@ apx models config     # el predeterminado, la cadena del router y sus reglas
   Motores y modelos**.
 - **El router no pasó al siguiente**: pasa al próximo modelo de la cadena solo cuando un modelo falla **antes de que
   corra alguna herramienta** en ese turno.
-- **Un modelo tarda mucho en empezar a responder**: el core espera 45 segundos el primer byte (`APX_LLM_TIMEOUT_MS`).
+- **Un modelo tarda mucho en empezar a responder**: el core normalmente espera 45 segundos el primer byte. Si usás un único modelo de chat sin clave en localhost, puede esperar hasta 270 segundos mientras lee la entrada. `APX_LLM_TIMEOUT_MS` reemplaza ambas esperas.
 - **HTTP 401, o una tarjeta que dice "La clave ya no sirve"**: el proveedor ya no acepta la clave que guarda APX. En
   **Configuración › Motores y modelos**, hacé clic en **Cambiar clave** en su tarjeta y pegá otra. En la tarjeta de
   OpenRouter, hacé clic en **Reconectar** y aprobá; la clave vieja queda hasta que llega la nueva. La tarjeta vuelve a

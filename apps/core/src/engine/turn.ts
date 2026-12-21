@@ -149,8 +149,9 @@ export type TurnDeps = {
   memory: MemoryIndex;
   /** Skills picked by meaning for this message. */
   skills?: SkillPicker | undefined;
-  /** tool_search's ranking by meaning. */
+  /** Whether this model runs on this computer, where a short prompt is worth finding the tools on demand. */
   compactLocal?: ((ref: string) => boolean) | undefined;
+  /** tool_search's ranking by meaning. */
   toolMeaning?: ToolMeaning | undefined;
   /** Where profiles are found: the running one adds its block to the super-agent's system prompt. */
   profileRoots?: readonly ProfileRoot[] | undefined;

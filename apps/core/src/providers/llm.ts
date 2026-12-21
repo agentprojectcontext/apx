@@ -127,7 +127,7 @@ export function createLlm(opts: {
   secrets: Secrets;
   /** Told which keys a provider refused or took, so the panel can say one no longer works. */
   keys?: RefusedKeys;
-  firstByteMs: number;
+  firstByteMs: number | ((provider: ProviderConfig, single: boolean) => number);
   fetchImpl?: typeof fetch;
   retryDelayMs?: number;
   /** Bytes of an image the log references (base64), read only right before a call. */
@@ -270,7 +270,10 @@ export function createLlm(opts: {
               maxOutputTokens: req.maxOutputTokens,
               onText,
               onThinking: req.onThinking,
-              firstByteMs: opts.firstByteMs,
+              firstByteMs:
+                typeof opts.firstByteMs === "number"
+                  ? opts.firstByteMs
+                  : opts.firstByteMs(t.provider, all.length === 1 && !req.once),
               fetchImpl: opts.fetchImpl ?? fetch,
             });
             if (!signIn && key) opts.keys?.worked(t.provider.id, key);
