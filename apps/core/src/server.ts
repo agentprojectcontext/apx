@@ -110,7 +110,7 @@ import { createWidgetPages } from "./nodes/widget-pages.ts";
 import { officeScheduler } from "./office-wiring.ts";
 import { createChatgptLogin } from "./providers/chatgpt-login.ts";
 import { createLlm, type Llm, NO_KEY, type SignIn } from "./providers/llm.ts";
-import { createLocalModels } from "./providers/local-models.ts";
+import { createLocalModels, loopbackServer } from "./providers/local-models.ts";
 import { createRefusedKeys } from "./providers/refused-keys.ts";
 import { providerRegistry } from "./providers/registry.ts";
 import { createPublicationService } from "./public-artifacts/service.ts";
@@ -778,6 +778,11 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     apxPort: () => listening,
     memory,
     skills,
+    compactLocal: (ref) => {
+      const { engine, model } = parseRef(ref);
+      const p = providers.active().find((item) => item.id === engine);
+      return Boolean(model && p?.transport === "openai-chat" && p.key === NO_KEY && loopbackServer(p.base_url));
+    },
     toolMeaning: toolMeaningIndex,
     profileRoots,
     build: { version: identity.version, code_sha: identity.code_sha },
