@@ -124,7 +124,7 @@ export function createLlm(opts: {
   /** Read on every call: a provider the owner adds or changes applies to the next one. */
   providers: () => ProviderConfig[];
   secrets: Secrets;
-  firstByteMs: number;
+  firstByteMs: number | ((provider: ProviderConfig, single: boolean) => number);
   fetchImpl?: typeof fetch;
   retryDelayMs?: number;
   /** Bytes of an image the log references (base64), read only right before a call. */
@@ -263,7 +263,10 @@ export function createLlm(opts: {
               maxOutputTokens: req.maxOutputTokens,
               onText,
               onThinking: req.onThinking,
-              firstByteMs: opts.firstByteMs,
+              firstByteMs:
+                typeof opts.firstByteMs === "number"
+                  ? opts.firstByteMs
+                  : opts.firstByteMs(t.provider, all.length === 1 && !req.once),
               fetchImpl: opts.fetchImpl ?? fetch,
             });
             if (t.provider.transport === "openai-chat") checkNotCut(out.usage, need);

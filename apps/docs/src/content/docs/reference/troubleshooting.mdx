@@ -321,7 +321,7 @@ apx models config     # the install default, the router chain and its rules
 - **An engine is not available**: usually a missing key or sign-in. Add it in **Settings › Engines and models**.
 - **The router didn't fall back**: it moves to the next model in the chain only when a model fails **before any tool
   ran** in that turn.
-- **A model takes too long to start answering**: the core waits 45 seconds for the first byte (`APX_LLM_TIMEOUT_MS`).
+- **A model takes too long to start answering**: the core normally waits 45 seconds for the first byte. A single keyless chat model on localhost can take up to 270 seconds to read the prompt. `APX_LLM_TIMEOUT_MS` overrides both waits.
 - **HTTP 402 from OpenRouter**: the account's credit is low. OpenRouter holds the longest answer the model could give
   against your credit; when it says how much the credit still covers, APX asks once more for an answer that size. If
   even that is too little, the error says the account is out of credit: add credit on OpenRouter or pick another model.

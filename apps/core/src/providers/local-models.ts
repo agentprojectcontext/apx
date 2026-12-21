@@ -6,6 +6,15 @@ import type { Store } from "../domain/store.ts";
 import type { BackgroundCheck } from "../engine/background.ts";
 import { NO_KEY } from "./llm.ts";
 
+export function localChat(p: ProviderConfig): boolean {
+  return p.transport === "openai-chat" && p.key === NO_KEY && Boolean(loopbackServer(p.base_url));
+}
+
+// A local server may ingest the whole prompt before streaming. Keep failover fast and stay below the turn deadline.
+export function firstByteBudget(p: ProviderConfig, single: boolean, override?: number): number {
+  return override ?? (single && localChat(p) ? 270_000 : 45_000);
+}
+
 const HOST = "127.0.0.1";
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const LOCAL_TIMEOUT_MS = 1500;

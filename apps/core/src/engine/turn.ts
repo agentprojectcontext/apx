@@ -142,6 +142,7 @@ export type TurnDeps = {
   /** Skills picked by meaning for this message. */
   skills?: SkillPicker | undefined;
   /** tool_search's ranking by meaning. */
+  compactLocal?: ((ref: string) => boolean) | undefined;
   toolMeaning?: ToolMeaning | undefined;
   /** Where profiles are found: the running one adds its block to the super-agent's system prompt. */
   profileRoots?: readonly ProfileRoot[] | undefined;

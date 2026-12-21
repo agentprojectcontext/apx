@@ -227,9 +227,22 @@ export async function turnTools(deps: TurnDeps, turn: Turn, run: RunRecord) {
   // bridge, unless the turn's tools were named one by one. A turn with no bridge (on the computer, a contact's, a
   // Flow's bot) keeps APX's own direct.
   const bridgeable = !inVm && !sealed && !step?.bot;
+  const choice = deps.store.threads.context(turn.thread.id).model_choice ?? turn.agent.model_choice;
+  const compact =
+    bridgeable &&
+    !only &&
+    !turn.thread.engine &&
+    choice?.model &&
+    !choice.router &&
+    !(choice.fallbacks ?? turn.agent.model_choice?.fallbacks)?.length &&
+    deps.compactLocal?.(choice.model);
   const apps = only
     ? []
-    : tools.filter((t) => (bridgeable ? foundLater(t.name) || !policy.focus(t.name) : appOf(t.name)));
+    : tools.filter((t) => {
+        if (!bridgeable) return appOf(t.name);
+        if (compact) return ![TOOL_SEARCH, TOOL_RUN, "ask_owner", "make_image", "video_transcript"].includes(t.name);
+        return foundLater(t.name) || !policy.focus(t.name);
+      });
   if (!apps.length) return { policy, tools, mcpLate };
   const late = async () => [...apps, ...(await mcpLate())];
   const found = new Set(apps);
