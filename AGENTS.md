@@ -35,7 +35,7 @@ pnpm --filter @apx/web dev                 # panel on :7441, proxies /rpc, /ws, 
 pnpm check                                 # the gates + only the typecheck, tests, specs and budgets the branch's changes reach — green before push
 pnpm check:affected                        # what changed since origin/main and what `pnpm check` would run (--files a,b: for those files)
 pnpm preflight                             # check:private + decisions + schema + lint + check:ui + check:dead + typecheck + every test
-pnpm verify                                # preflight + e2e (web, desktop) + perf budgets — what CI runs on every push and PR
+pnpm verify                                # preflight + e2e (web, desktop) + perf budgets — what CI runs on pushes and merges to main
 pnpm remote check|preflight|verify         # the same on the Linux box set for this clone (live bar, screen); then pnpm verify:mac here
 pnpm package                               # this OS's installer + daemon bundle in out/ (CI: push a v2.x.y tag)
 pnpm package:linux                         # cross-build Linux or Windows (:win); :mac requires macOS + Xcode tools

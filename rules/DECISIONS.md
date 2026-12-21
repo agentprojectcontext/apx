@@ -7405,3 +7405,10 @@ with requirements added by whoever transcribed it.
 
 Docs impact: updated `office/{tasks,chat,routines}.mdx`, `reference/cli.mdx` and `concepts/autonomy.mdx` under
 `apps/docs/src/content/docs/` in English and Spanish, plus `rules/HUMAN_MODEL.md` and `rules/SUPER_AGENT_POWERS.md`.
+
+<a id="d-309"></a>
+## D-309 — 2026-12-20 — Run automatic verification only on main
+
+Avoid repeating full CI on a branch, its PR and the merge. Require local affected checks before the PR.
+Only pushes to main (including merges) automatically run verify. Windows diagnostics remain available manually.
+Cross-platform failures may surface after merge; never tag until verify passes for that exact commit.

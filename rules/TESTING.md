@@ -237,7 +237,7 @@ duration (`node_modules/.cache/apx-verify/history.json`; none on the first run).
 
 Run `pnpm check --base origin/main` locally before pushing or opening a PR. Fetch `origin/main` first.
 Report the selected groups and results in the PR. A failed check blocks the PR; a preview is not a test.
-CI still runs every check on every push to `staging` and every pull request,
+Automatic verification runs only on pushes to `main`, including merges ([D-309](DECISIONS.md#d-309)),
 and a release cut runs `pnpm preflight` and `pnpm verify` whole ([RELEASE.md](RELEASE.md)), so the local run only has
 to catch what the change itself breaks ([D-304](DECISIONS.md#d-304)).
 ```bash
@@ -432,7 +432,7 @@ the screen waits for it with `usePack`, or its `lazy.ts` loader with `withPacks`
 uses stay in the language (`*-shared-en.ts`), and `messages.test.ts` checks each pack stays out of it.
 
 ## CI
-`.github/workflows/verify.yml` runs on every push to `main` and every pull request. Every job starts from
+`.github/workflows/verify.yml` runs automatically only on pushes to `main`, including merges. Every job starts from
 `.github/actions/setup` (Node, `pnpm install`, and when the job needs them Playwright's Chromium and `apps/mobile`'s
 own install, both cached: the browser by Playwright's version, the mobile `node_modules` by its lockfile). The jobs
 start together:
@@ -459,8 +459,7 @@ other job, so branch protection that requires it waits for all of them; a failed
 Windows: tests that wait scale their waits by `TEST_TIME_SCALE=3`, and a failed file runs once more
 (`--rerun-failed`): passing then, it is reported as flaky (a warning annotation and a row in the job summary) and
 the job stays green; failing again, the job is red ([D-145](DECISIONS.md#d-145)). Linux and macOS never rerun.
-`.github/workflows/windows.yml` runs the same Windows parts on every push to `feat/**` and `fix/**` (or by hand),
-so Windows sees a branch before it merges.
+`.github/workflows/windows.yml` is manual only. Branch pushes and PRs use local affected checks.
 
 Tags: release tags build installers, and publication waits for the verify run of the exact commit on `main`,
 without running the suites again. Tag only a commit that run already passed: `pnpm release:check --tag v2.x.y`
