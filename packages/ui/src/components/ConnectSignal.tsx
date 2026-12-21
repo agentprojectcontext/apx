@@ -14,7 +14,10 @@ export interface ConnectSignalProps {
   className?: string;
 }
 
-/** Two marks joined by dots: the dots move while it connects, turn solid once connected and break when it failed. */
+/**
+ * Two marks joined by dots: the dots move while it connects, turn solid with a check over them once connected, and
+ * break with a cross when it failed.
+ */
 export function ConnectSignal({ from, to, state, label, className }: ConnectSignalProps) {
   return (
     <div className={cx("apx-signal", `apx-signal--${state}`, className)}>
@@ -26,6 +29,11 @@ export function ConnectSignal({ from, to, state, label, className }: ConnectSign
           <i />
           <i />
           <i />
+          {state === "connected" && (
+            <span className="apx-signal__ok">
+              <Icons.Check size={11} />
+            </span>
+          )}
           {state === "broken" && (
             <span className="apx-signal__cut">
               <Icons.X size={10} />

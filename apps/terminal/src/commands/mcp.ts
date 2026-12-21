@@ -1,5 +1,6 @@
 import type { ApxClient } from "@apx/protocol/client";
 import { clean } from "../presentation.ts";
+import { signInOutcome, waitForSignIn } from "./mcp-sign-in.ts";
 import { mcps } from "./threads.ts";
 
 const quote = (s: string) => `'${s.replaceAll("'", "'\"'\"'")}'`;
@@ -11,6 +12,8 @@ type Options = {
   lines?: string | undefined;
   env?: string[] | undefined;
   header?: string[] | undefined;
+  scopes?: string | undefined;
+  "client-name"?: string | undefined;
 };
 
 const MCPS_USAGE = `apx mcps [list [project]]                      MCP servers agents may use, and their state
@@ -21,6 +24,8 @@ apx mcps trust|untrust <project> <server>      Approve a project's server as its
 apx mcps on|off <server> --project p           Turn one of your servers on or off inside a project
 apx mcps show <name> [--project p]             Its definition (secrets show as secret://NAME)
 apx mcps add <name> [--env K=V…] -- <command…|url>   Add one of your own (--header K=V for a url)
+  A url that asks to sign in opens its page in your browser; --scopes "a b" picks the access, --client-name the
+  name the service shows for APX. apx mcps set <name> --scopes … changes them (you sign in again).
 apx mcps copy <from> <to> [--env K=V…]         A copy of one under a new name, with the variables you change
 apx mcps set <name> --env K=V…                 Change variables (or --header) of one, keeping the rest
 apx mcps scope <name> global|<project-id>      Make a private server available everywhere or only in one project
@@ -73,8 +78,17 @@ export async function mcpCommand(client: ApxClient, args: string[], o: Options):
       ...target,
       connection_generation: found.connection_generation,
     });
-    if (o.json) console.log(JSON.stringify(s, null, 2));
-    else if (s.status === "ready") console.log(`${clean(server)}: signed in · ${s.tools} tools`);
+    if (o.json) {
+      console.log(JSON.stringify(s, null, 2));
+      return;
+    }
+    if (s.oauth) {
+      const end = await waitForSignIn(client, target, s);
+      console.log(signInOutcome(server, end));
+      if (end.status !== "ready") process.exitCode = 1;
+      return;
+    }
+    if (s.status === "ready") console.log(`${clean(server)}: signed in · ${s.tools} tools`);
     else if (s.sign_in_url)
       console.log(`${clean(server)}: finish signing in on the page it opened in your browser\n${s.sign_in_url}`);
     else console.log(`${clean(server)}: ${s.status}${s.error ? `\n${clean(s.error)}` : ""}`);
@@ -82,6 +96,16 @@ export async function mcpCommand(client: ApxClient, args: string[], o: Options):
     return;
   }
   if (sub === "check") {
+    // One APX signs in to itself waits for the owner in the browser instead of failing the check.
+    if (found.oauth && (found.status === "needs-sign-in" || !found.oauth.signed_in) && !o.json) {
+      const { server: s } = await client.call("mcp.signIn", target);
+      const end = await waitForSignIn(client, target, s);
+      if (end.status !== "ready") {
+        console.log(signInOutcome(server, end));
+        process.exitCode = 1;
+        return;
+      }
+    }
     const r = await client.call("mcp.test", target);
     console.log(
       o.json

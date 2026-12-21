@@ -551,6 +551,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     log,
     workDir: path.join(scratchRoot(config.home), "mcp"),
     localPanel: () => (servedPanel(config) ? { host: config.host, port: listening } : undefined),
+    origin: () => `http://127.0.0.1:${listening}`,
     files: (thread) => agentFiles(store, config.home, thread),
   });
   const { hooks, plugins, extensions } = extensionStack({

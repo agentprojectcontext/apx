@@ -23,10 +23,9 @@ import { go, useNav } from "./shell/nav.ts";
 import { loadPanelMode } from "./shell/panelMode.ts";
 import { Shell } from "./shell/Shell.tsx";
 
-/** The core serves the panel on the sign-in return pages, even in an unpaired browser. */
+/** The core serves the panel on the sign-in return pages (every /oauth/… path), even in an unpaired browser. */
 const TIENDANUBE_RETURN = window.location.pathname === "/oauth/tiendanube";
-const OAUTH_RETURN =
-  TIENDANUBE_RETURN || ["/oauth/google", "/oauth/openrouter", "/oauth/account"].includes(window.location.pathname);
+const OAUTH_RETURN = window.location.pathname.startsWith("/oauth/");
 
 /** The desktop app's menu-bar window loads the panel with ?quick: only the quick chat. */
 const QUICK = new URLSearchParams(window.location.search).has("quick");

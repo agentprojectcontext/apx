@@ -145,6 +145,7 @@ export function mcpHandlers(mcp: Mcp, store: Store, switchable: (name: string) =
       if (!s) throw new Error("server vanished");
       return { server: s };
     },
+    "mcp.oauth_finish": (p) => mcp.oauthFinish(p),
     "mcp.finishSignIn": async ({ scope, server, project, url }) => {
       const d = mcp.find(scope, server, project);
       if (!d) throw notFound(`MCP server ${server}`);
@@ -176,6 +177,7 @@ export function mcpHandlers(mcp: Mcp, store: Store, switchable: (name: string) =
         const release = mcp.suspend([target]);
         try {
           const before = mcp.config.global().find((d) => d.name === name);
+          if (!server && before?.own) mcp.forgetSignIn(before);
           const was = before && mcp.allowsAll(before);
           await mcp.drop(target, true);
           const { off_in: offIn, ...definition } = server ?? {};
@@ -201,6 +203,7 @@ export function mcpHandlers(mcp: Mcp, store: Store, switchable: (name: string) =
         throw badRequest("a project's .apx/mcps.json cannot use your variables (secret://); use a server of your own");
       const old = mcp.find("project", name, project);
       const was = old && mcp.allowsAll(old);
+      if (!server && old) mcp.forgetSignIn(old);
       if (old) await mcp.drop(old);
       mcp.config.setProject(project, name, server);
       // The owner wrote this definition: it is approved as written, and a new one allows every tool.

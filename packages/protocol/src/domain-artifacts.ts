@@ -24,6 +24,15 @@ export const OutboxItem = z.object(
 );
 export type OutboxItem = z.infer<typeof OutboxItem>;
 
+/** How APX signs in to a remote server itself: the access it asks for and the name the service shows for APX. */
+export const McpOAuth = z
+  .object({
+    scope: z.string().max(1000).optional(),
+    client_name: z.string().min(1).max(100).optional(),
+  })
+  .strict();
+export type McpOAuth = z.infer<typeof McpOAuth>;
+
 /** An MCP server an agent may use: the owner's own, or one a project's `.apx/mcps.json` names. */
 export const McpServerStatus = z.object(
   schemaFields({
@@ -45,6 +54,17 @@ export const McpServerStatus = z.object(
     status: () => z.enum(["off", "needs-approval", "disabled", "starting", "ready", "error", "needs-sign-in"]),
     /** The page it asked the owner to open, while it still waits for them there. */
     sign_in_url: () => z.string().optional(),
+    /** A server APX signs in to itself (OAuth): whether it holds a sign-in, and the access it asks for. */
+    oauth: () =>
+      z
+        .object(
+          schemaFields({
+            signed_in: () => z.boolean(),
+            scope: () => z.string().optional(),
+            client_name: () => z.string().optional(),
+          }),
+        )
+        .optional(),
     tools: () => z.number().int(),
     /** Tool names once it has started. */
     tool_names: () => z.array(z.string()).default([]),
@@ -81,6 +101,7 @@ export const McpServerStatus = z.object(
             env: () => z.record(z.string(), z.string()),
             url: () => z.string().optional(),
             headers: () => z.record(z.string(), z.string()),
+            oauth: () => McpOAuth.optional(),
           }),
         )
         .optional(),

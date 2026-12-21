@@ -12,6 +12,8 @@ export type McpStatus = {
   trusted: boolean;
   status: "off" | "needs-approval" | "disabled" | "starting" | "ready" | "error" | "needs-sign-in";
   sign_in_url?: string;
+  /** A server APX signs in to itself: whether it holds a sign-in, and the access it asks for. */
+  oauth?: { signed_in: boolean; scope?: string; client_name?: string };
   tools: number;
   tool_names: string[];
   tool_permission_mode: "unknown" | "ask" | "all" | "some";
