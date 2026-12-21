@@ -131,7 +131,7 @@ export type CoreConfig = {
   providers: ProviderConfig[];
   secrets: SecretsBackend;
   /** Silence before the first byte of a model answer. */
-  llmTimeoutMs: number;
+  llmTimeoutMs: number | undefined;
   /** The super-agent's name on a fresh install (APX_AGENT_NAME); none = one picked at random. */
   agentName: string | undefined;
   /** How freely the super-agent acts on a fresh install: the most open mode; the owner restricts it in Settings. */
@@ -302,7 +302,7 @@ export function loadConfig(processEnv: NodeJS.ProcessEnv = process.env, readCore
     llmRetryMs: Number(env.APX_LLM_RETRY_MS) > 0 ? Number(env.APX_LLM_RETRY_MS) : undefined,
     providers: [...custom, ...DEFAULT_PROVIDERS],
     secrets: env.APX_SECRETS === "file" ? "file" : systemBackend(),
-    llmTimeoutMs: Number(env.APX_LLM_TIMEOUT_MS ?? 45_000),
+    llmTimeoutMs: env.APX_LLM_TIMEOUT_MS === undefined ? undefined : Number(env.APX_LLM_TIMEOUT_MS),
     agentName: env.APX_AGENT_NAME?.trim() || undefined,
     superAgentAutonomy: "total",
     updates: env.APX_UPDATES === "off" ? "off" : env.APX_UPDATES === "app" ? "app" : "on",
