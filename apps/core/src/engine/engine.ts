@@ -217,6 +217,7 @@ export function createEngine(deps: {
   /** Skills picked by meaning for each turn. */
   skills?: SkillPicker;
   /** tool_search's ranking by meaning. */
+  compactLocal?: (ref: string) => boolean;
   toolMeaning?: ToolMeaning;
   /** Where profiles are found (APX's own and the owner's). */
   profileRoots?: readonly ProfileRoot[];
