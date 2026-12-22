@@ -28,7 +28,7 @@ instalación nueva, y conserva el modo que le des después. Los agentes que ya t
 | `auto` | Auto: pregunta solo lo fuerte | El de por defecto. Lee cualquier carpeta de la máquina salvo la de APX; escribe archivos y corre comandos en la carpeta donde trabaja y en su carpeta temporal sin preguntar, lea lo que lea el turno. Pregunta antes de mandar mensajes o publicar en tu nombre, pagar, borrar, escribir fuera de tus proyectos y lo marcado `always`. |
 | `accept_edits` | Acepta ediciones: edita archivos, pregunta antes de comandos | Como Auto para archivos; un comando de shell que cambia algo pregunta antes. |
 | `plan` | Plan: lee y propone, no cambia nada | Lee en cualquier lado y responde con un plan. Cualquier llamada que cambiaría algo se rechaza y al agente se le dice que lo proponga. |
-| `total` | Total: no pregunta nada | Nada te espera, en cualquier carpeta salvo la de APX. Es tu elección explícita, para agentes en los que confiás para trabajar solos. |
+| `total` | Total: no pide permisos | Nada espera tu OK, en cualquier carpeta salvo la de APX. El agente resuelve los detalles del trabajo y solo pregunta lo que te toca decidir a vos ([Preguntas en Total](#preguntas-en-total)). Es tu elección explícita, para agentes en los que confiás para trabajar solos. |
 
 Tu super-agente cambia lo que configuraste en APX (tus contactos, agentes, perfil y demás ajustes) solo cuando se lo
 pediste vos, en tu chat o respondiendo a su pregunta: si otro agente o un contacto se lo pide, no cambia nada y no se
@@ -84,14 +84,32 @@ Y así se cruzan. "Acá" es escribir un archivo o correr un comando en la carpet
 | `always` | Pregunta | Pregunta | Pregunta | Se rechaza | Corre |
 
 <Aside type="caution" title="Total es total">
-  Un agente en `total` no pregunta nada, ni siquiera las acciones `always`: comandos destructivos, mensajes a
+  Un agente en `total` no pide permiso, ni siquiera para las acciones `always`: comandos destructivos, mensajes a
   contactos. Dáselo a agentes cuyo trabajo firmarías sin leer. Algunas cosas lo frenan igual: los ajustes de la lista
   de arriba (dejar entrar a un contacto, los límites de los agentes, los servidores MCP, los canales…) preguntan en su
   tarjeta; copiar tu sesión del navegador pregunta hasta que se lo permitas a ese agente para siempre; el navegador
   nunca tipea contraseñas ni números de tarjeta; el JavaScript en una página pasa por el juez de Auto, que solo
   pregunta antes de un script que borra, paga, cambia la seguridad de una cuenta o lee contraseñas; y el control de
-  pantalla vuelve a preguntar cada 60 acciones.
+  pantalla vuelve a preguntar cada 60 acciones. Que no pida permiso no quiere decir que no pregunte: mirá
+  [Preguntas en Total](#preguntas-en-total).
 </Aside>
+
+### Preguntas en Total
+
+Total habla de permisos, no de preguntas. Un agente en Total no te pregunta si sigue, ni te pide confirmar lo que ya
+le pediste. Los detalles del trabajo que se pueden cambiar después (el nombre de un archivo, un formato, el orden de
+un informe) los elige solo, y en su respuesta te cuenta qué eligió.
+
+Igual te pregunta, en una línea, lo que solo vos podés decidir:
+
+- un dato que no tiene (qué cliente, qué fecha);
+- una preferencia que todavía no le dijiste;
+- y, cuando no se lo pediste: gastar plata, mandar o publicar algo en tu nombre, borrar cosas tuyas, o cualquier cosa
+  de tus cuentas y contraseñas.
+
+Lo que le pediste directamente ("mandale el informe a Acme", "vaciá la carpeta de build") lo hace, sin tarjeta y sin
+pregunta: eso es Total. Su pregunta te llega como la escribió, y nadie la contesta por vos. Es una instrucción que el
+agente sigue, no un candado: si te pregunta algo que podía resolver solo, decile cómo lo querés.
 
 Cuando uno de tus agentes le delega a otro, el ayudante trabaja en el **modo de quien le pide**, no en el suyo: un
 agente en Total que le pide ayuda a un compañero no lo ve frenarse por lo que él no se frenaría. El ayudante mantiene
@@ -214,8 +232,8 @@ El turno queda en `input-required` mientras espera. Si no respondés dentro de l
 la tarjeta queda abierta **30 días**; si respondés después, arranca un turno nuevo y la llamada aprobada corre una vez
 sin volver a preguntar. Si el chat sigue antes de que respondas (escribís vos u otra persona), el próximo turno del
 agente ahí retira sus tarjetas abiertas y vuelve a preguntar abajo lo que todavía necesite; un turno que se programó
-solo las deja abiertas. Una pregunta que el agente marca como opcional simplemente
-se cierra cuando termina la espera.
+solo las deja abiertas. Una pregunta opcional también queda disponible durante 30 días, pero el agente puede
+seguir trabajando sin tu respuesta.
 
 Desde la terminal, mirá lo que está esperando y respondé:
 

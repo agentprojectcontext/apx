@@ -7,7 +7,7 @@ import { mailDisplayPage, mailMessagePage } from "../domain/mail-display.ts";
 import { ownerAgentOf, worksForOwner } from "../domain/owner-work.ts";
 import { OWNER_ID } from "../domain/persons.ts";
 import { engineOf } from "../domain/refs.ts";
-import { type Attachment, ownerAsked, ownerOrigin, publicRun, TERMINAL } from "../domain/runs.ts";
+import { type Attachment, type Origin, ownerAsked, ownerOrigin, publicRun, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { acknowledgeTaskComment } from "../domain/task-input-wait.ts";
 import { previewOf } from "../domain/threads.ts";
@@ -78,14 +78,30 @@ function createThread(
   if (engine && kind !== "code") throw badRequest("an engine session is a code thread: it works in a folder");
   if (model && (!engine || engineOf(model) !== engine))
     throw badRequest("a session's model must belong to its external engine");
-  const caller = engine && ctx.agent ? store.threads.get(ctx.agent.thread_id) : undefined;
+  const caller = (engine || for_owner) && ctx.agent ? store.threads.get(ctx.agent.thread_id) : undefined;
   if (caller) checkSessionBudget(store, caller.id, agent);
   // A session the owner asked for is theirs: no parent, the project's folder and write (DECISIONS.md#d-311).
   const owners = Boolean(for_owner && caller && ctx.agent);
   if (owners && !ownerAskedFor(store, ctx))
     throw unauthorized("only the owner's own request opens a session of theirs");
-  const folder = kind === "code" ? codeFolder(store, pid, cwd ?? (owners ? undefined : caller?.cwd)) : undefined;
-  if (!owners && caller?.cwd && folder && !insideReal(caller.cwd, folder))
+  if (owners && caller)
+    return store.tx(() => {
+      const t = ownersThread(store, {
+        kind,
+        agent,
+        title,
+        project_id: pid,
+        cwd,
+        write,
+        engine,
+        model,
+        opener: caller.id,
+      });
+      linkFlow(store, ctx, t.id);
+      return t;
+    });
+  const folder = kind === "code" ? codeFolder(store, pid, cwd ?? caller?.cwd) : undefined;
+  if (caller?.cwd && folder && !insideReal(caller.cwd, folder))
     throw unauthorized("an external session must stay inside its caller's folder");
   return store.tx(() => {
     const t = store.threads.create({
@@ -98,24 +114,88 @@ function createThread(
       ...(folder ? { cwd: folder, write: write ?? "ask" } : {}),
       ...(engine ? { engine } : {}),
       // Keep the caller's permissions and spend limits on every turn of a tool-started session.
-      ...(caller && !owners ? { parent_id: caller.id } : {}),
+      ...(caller ? { parent_id: caller.id } : {}),
     });
-    if (owners && caller) store.threads.mergeContext(t.id, { opened_for_owner: caller.id });
-    if (ctx.flowEvent?.graph) store.flowGraphRuns.linkThread({ ...ctx.flowEvent, ...ctx.flowEvent.graph }, t.id);
-    else if (ctx.flowEvent) store.flows.setThread(ctx.flowEvent.flow, ctx.flowEvent.event, t.id);
+    linkFlow(store, ctx, t.id);
     // The engine is the session: it always runs it, never the router.
     if (engine) store.threads.mergeContext(t.id, { model_choice: { model: model ?? engine, router: false } });
     return engine ? (store.threads.get(t.id) ?? t) : t;
   });
 }
 
-/** The calling agent's turn was asked by the owner, in a chat it works in for them. */
+function linkFlow(store: Store, ctx: CallContext, thread: string): void {
+  if (ctx.flowEvent?.graph) store.flowGraphRuns.linkThread({ ...ctx.flowEvent, ...ctx.flowEvent.graph }, thread);
+  else if (ctx.flowEvent) store.flows.setThread(ctx.flowEvent.flow, ctx.flowEvent.event, thread);
+}
+
+/** An agent's first words to a chat it opened: who, from which turn of which chat; the owner's session is marked. */
+export const briefOrigin = (
+  from: { id: string; name: string },
+  thread_id: string,
+  run_id: string,
+  o: { session: boolean; outside?: boolean | undefined },
+): Origin => ({
+  kind: "agent",
+  id: from.id,
+  name: from.name,
+  thread_id,
+  run_id,
+  ...(o.session ? { owner_session: true as const } : {}),
+  ...(o.outside ? { outside: true as const } : {}),
+});
+
+/**
+ * A session of the owner's, opened from the chat `opener`: no parent, the project's folder (never the opener's) and the
+ * write given, the owner writing in it (DECISIONS.md#d-311). An agent's start_session, the owner's answer on a card and
+ * sessions.promote open it here; `folder` is one already checked when the delegated session it comes from opened.
+ */
+export function ownersThread(
+  store: Store,
+  p: {
+    kind: CreateParams["kind"];
+    agent: { id: string; name: string };
+    title?: string | undefined;
+    project_id?: string | undefined;
+    cwd?: string | undefined;
+    write?: CreateParams["write"];
+    engine?: string | undefined;
+    model?: string | undefined;
+    opener?: string | undefined;
+    folder?: string | undefined;
+  },
+): Thread {
+  const folder = p.kind === "code" ? (p.folder ?? codeFolder(store, p.project_id, p.cwd)) : undefined;
+  return store.tx(() => {
+    const t = store.threads.create({
+      kind: p.kind,
+      title:
+        p.title ??
+        (folder
+          ? `${p.engine ? engineLabel(store, p.engine) : p.agent.name} · ${path.basename(folder)}`
+          : p.agent.name),
+      agent_ids: [p.agent.id],
+      project_id: p.project_id,
+      ...(folder ? { cwd: folder, write: p.write ?? "ask" } : {}),
+      ...(p.engine ? { engine: p.engine } : {}),
+    });
+    if (p.opener) store.threads.mergeContext(t.id, { opened_for_owner: p.opener });
+    if (p.engine) store.threads.mergeContext(t.id, { model_choice: { model: p.model ?? p.engine, router: false } });
+    return store.threads.get(t.id) ?? t;
+  });
+}
+
+/** The calling agent's turn was asked by the owner, or took their message while it worked, in a chat it works in for them. */
 function ownerAskedFor(store: Store, ctx: CallContext): boolean {
   if (!ctx.agent || ctx.client || ctx.channel) return false;
   const thread = store.threads.get(ctx.agent.thread_id);
   const run = store.runs.get(ctx.agent.run_id);
   const askedIn = (id: string) => store.runs.get(store.inputs.get(id)?.run_id ?? "")?.input?.origin;
-  return Boolean(thread && run && worksForOwner(store, thread) && ownerAsked(run.input?.origin, askedIn));
+  const tookTheirWords = (run?.input?.owner_messages ?? []).some(
+    (id) => store.messages.get(id)?.author.kind === "user",
+  );
+  return Boolean(
+    thread && run && worksForOwner(store, thread) && (ownerAsked(run.input?.origin, askedIn) || tookTheirWords),
+  );
 }
 
 /** The owner's attachments as a run keeps them: files uploaded to this chat (or to none) that exist, each once. */
@@ -445,6 +525,12 @@ export function threadHandlers(
       ownClientThread(thread, ctx);
       if (store.threads.context(thread).audience_consult_record)
         throw conflict("This consultation is a read-only record");
+      const movedTo = store.threads.context(thread).moved_to;
+      if (movedTo)
+        throw conflict(`This session moved to the owner's session ${movedTo}: it goes on there.`, {
+          reason: "moved",
+          thread: movedTo,
+        });
       const { agent, thread: target } = threadAgent(thread);
       if (continue_run) {
         if (ctx.actor !== "human" || ctx.client || ctx.channel)
@@ -505,7 +591,7 @@ export function threadHandlers(
       const opener =
         target.parent_id ??
         (store.runs.list(thread, 1).length ? undefined : store.threads.context(thread).opened_for_owner);
-      if (ctx.agent && target.engine && opener && opener === ctx.agent.thread_id) {
+      if (ctx.agent && opener && opener === ctx.agent.thread_id && (target.engine || !target.parent_id)) {
         const parent = store.runs.get(ctx.agent.run_id);
         const from = store.agents.get(ctx.agent.id);
         if (!parent || !from || parent.agent_id !== from.id || parent.thread_id !== opener)
@@ -514,7 +600,8 @@ export function threadHandlers(
         return post(thread, text, { kind: "agent", id: from.id }, false, {
           agent_id: agent.id,
           trigger: "a2a",
-          origin: { kind: "agent", id: from.id, name: from.name, thread_id: parent.thread_id, run_id: parent.id },
+          origin: briefOrigin(from, parent.thread_id, parent.id, { session: !target.parent_id }),
+          // Kept so the opener's card shows how the first turn went (DECISIONS.md#d-322).
           parent_run_id: parent.id,
           depth: parent.depth + 1,
           queued: Boolean(target.parent_id) && store.runs.activeDelegations(opener) >= MAX_ACTIVE_DELEGATIONS,

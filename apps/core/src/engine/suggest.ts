@@ -4,6 +4,7 @@
 import type { AgentRecord } from "../domain/agents.ts";
 import { isCliRef } from "../domain/refs.ts";
 import type { Store } from "../domain/store.ts";
+import { chatChoice } from "../domain/task-session.ts";
 import { candidates, modelSettings } from "../models/choice.ts";
 import type { Llm } from "../providers/llm.ts";
 import type { ChatItem } from "../providers/types.ts";
@@ -27,7 +28,7 @@ export function createDrafter(deps: {
   /** The agent's own models, as its turns in this chat would pick them; the API ones only. */
   function modelsFor(threadId: string, agent: AgentRecord, said: string): string[] {
     const settings = modelSettings(store);
-    const chosen = store.threads.context(threadId).model_choice ?? agent.model_choice ?? settings.defaultChoice();
+    const chosen = chatChoice(store, threadId) ?? agent.model_choice ?? settings.defaultChoice();
     const refs = candidates(chosen, settings.router(), {
       text: said,
       context_chars: 0,

@@ -53,8 +53,19 @@ model the provider says takes no tools) stay listed but are not offered for agen
 can use a model for free; that depends on your plan with the provider.
 
 If the official Gemini API still lists the shut-down `gemini-3.1-flash-lite-preview`, APX keeps it in the
-full diagnostic list but does not offer it for new agent selections, even from a cached list. The GA
-`gemini-3.1-flash-lite` and other models are unchanged. This does not change custom gateways or explicit model lists.
+full diagnostic list but does not offer it for new agent selections, even from a cached list. The same applies
+to `gemini-4-argon`: since December 15, 2026, Google no longer offers it in AI Studio or to new API projects;
+existing projects redirect to Carbon at Carbon rates. Google also removed
+[`gemini-2.5-pro`](https://aistudio.google.com/docs/deprecations.md#gemini-2-5-pro-models) and
+[`gemini-2.5-flash`](https://aistudio.google.com/docs/deprecations.md#gemini-2-5-flash-models) from AI Studio on
+December 1, 2026. Their API endpoints still respond through `gemini-3.8-flash` and `gemini-3.5-flash-lite`,
+respectively, at the replacement models' rates and with API differences. Google also removed
+[`gemini-3.5-flash` and `gemini-3.7-flash`](https://aistudio.google.com/docs/deprecations.md#gemini-3-models)
+from AI Studio. Their endpoints stay on and redirect to `gemini-3.6-flash` and `gemini-3.8-flash`, respectively.
+
+APX keeps these IDs for diagnostics, but not for new selections or new router chains. It does not replace
+saved selections. `gemini-2.5-flash-lite`, the GA `gemini-3.1-flash-lite`, Carbon, custom gateways and explicit
+model lists are unchanged.
 
 For Astra, the documented 1,050,000-token API context applies to the official OpenAI and OpenRouter API entries,
 not automatically to ChatGPT plan sessions. OpenRouter's `:batch` variants (for example,
@@ -71,9 +82,9 @@ Presets: **OpenCode Zen**, **Gemini**, **Anthropic**, **OpenAI**, **OpenRouter**
 **DeepSeek**, **Mistral**, **Ollama**, **LM Studio**, and **OpenAI-compatible** for anything else that speaks that
 API. Ollama and LM Studio run on your machine and need no key.
 
-### GPT-6.2 compatibility (unreleased)
+### GPT-6.2 compatibility
 
-The development branch recognizes GPT-6.2 Astra and Sol's documented 1,050,000-token API window and image input.
+Since v2.17.0, APX recognizes GPT-6.2 Astra and Sol's documented 1,050,000-token API window and image input.
 For these exact model IDs at OpenAI's official API address, APX uses Responses rather than Chat Completions,
 because tool calling requires it. Stable guidance goes first in the conversation; reasoning efforts `none` and
 `minimal`, including lighter auxiliary calls, use `low` for that request without changing your saved selection.
@@ -93,12 +104,20 @@ The welcome slide’s **Go to agent models** button opens **Settings › Agents*
 
 The documented OpenAI and OpenRouter API references use a 1,050,000-token context fallback, overridden when the engine reports its own window. This is not a promise about ChatGPT, Codex or another gateway. OpenRouter’s asynchronous `:batch` entry stays visible for diagnostics but is not offered for interactive agents. Existing selections are not changed.
 
+### Gemini Helium
+
+For `gemini/gemini-helium` on Google's Gemini API, APX uses the [documented window](https://aistudio.google.com/docs/models/gemini-helium.md)
+of 1,048,576 tokens shared between input and output when the provider doesn't report its own limit. This fallback
+doesn't apply to custom endpoints, add any models to the picker, or change saved selections.
+The 2.20.4 welcome slide's **Go to Agents** button opens **Settings › Agents**. Look for Helium in an agent's model
+picker; it only appears if your connection offers it.
+
 ### Model launch notices
 
 Model launches normally appear in the small notice cards below notifications, not in the notice strip or the
-welcome slideshow. GPT‑6.3 Astra is the release-specific exception in 2.20.0: its welcome slide appears first
-once per device and opens your connections without switching a model. Each links to the provider's official announcement and says when it launched, what it is for,
-and any relevant access conditions. **Review models** opens Settings › Engines and models without changing your
+welcome slideshow. GPT‑6.3 Astra (2.20.0) and Gemini Helium (2.20.4) have welcome slides instead. Each appears once
+per device and opens **Settings › Agents** without switching a model. Each notice card links to the
+provider's official announcement and says when it launched, what it is for, and any relevant access conditions. **Review models** opens Settings › Engines and models without changing your
 agents, router or costs.
 
 These notices appear only when a fresh, usable list includes that exact chat model. For model APIs, **Review models**
@@ -189,9 +208,10 @@ that size, so no provider refuses it for its size; the chat keeps the original. 
 see it, and a large animation as its first frame. An image that can't be opened, or is too large to scale down, is left
 out of the call: the rest of the message still reaches the model.
 
-A model that hits its account's usage limit (a plan's quota, a long rate limit) is skipped until the time the provider
-gave for its reset, or for 10 minutes when it gave none: later turns go to the next model at once instead of asking it
-again, and the notice repeats what the provider said when it was held. A request the model refuses (a file it cannot
+A model that hits its account's usage limit (a plan's quota, a long rate limit) is skipped for up to 5 minutes, or
+until the time the provider gave for its reset when that is sooner: later turns go to the next model at once instead of
+asking it again, and the notice repeats what the provider said when it was held. After that it is asked again, so credit
+you add or a plan you change is used within minutes, without restarting APX. A request the model refuses (a file it cannot
 read, say) is not a usage limit: that model is asked again on the next turn. When no model of the chain can answer and one
 of them is at its limit, the turn stops and says when the limit lifts, even if a backup refused the request; once it lifts, APX picks
 the turn back up in the same chat, with what it had done, and the agent finishes it. It does this only for the chat's
@@ -216,7 +236,7 @@ under **Model and team › Fallback models**, where you can add, reorder and rem
 fallbacks"), which shows you the change and waits for your yes. An agent that runs only on the router has no
 fallbacks, so pick its model first.
 
-Each turn tries the agent's model first. If that model is at its usage limit (APX holds it until the reset, as described
+Each turn tries the agent's model first. If that model is at its usage limit (APX holds it for a while, as described
 above) or still fails after its retries, the turn moves to the first free fallback, then the next. When the whole list
 is used up and the agent has the router behind it, the router's chain comes last. APX does not ask a model at its limit
 again before the reset, and once the main model's limit resets, the next turn goes back to it on its own. If you pick

@@ -50,6 +50,14 @@ const choiceWords = (v: unknown) => {
 };
 
 export const MODELS: Readonly<Record<string, Setting>> = {
+  "providers.add_keyless": {
+    does: "add a new OpenAI-compatible engine without a key (id, label, base_url, models); never replace an engine or select it as default",
+    says: () =>
+      "Add an engine without credentials. If selected, this engine will receive model requests at the address below.",
+    asks: "card",
+    whole: true,
+    shows: (r) => `added engine ${str((r as Params).id)}; no model selection or credentials changed`,
+  },
   "models.config": {
     does: "the install's default model and the router: its rules and the chain it falls back on",
     read: (_p, d) => JSON.stringify(config(d)),

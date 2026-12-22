@@ -114,7 +114,16 @@ propias. El entorno y los headers se editan en el panel.
 Los servidores no corren todo el tiempo: un servidor está **Listo** y arranca solo cuando un agente lo usa por primera
 vez.
 
-Un servidor que inicia sesión a través de tu navegador (uno que corre con `mcp-remote`, por ejemplo) abre su página
+Un servidor en una URL que te pide iniciar sesión (con OAuth, como los servidores MCP remotos) lo conecta APX
+mismo, sin `mcp-remote` de por medio. `apx mcps add tienda https://mcp.example.com/mcp` abre en tu navegador la página
+de permisos del servicio y espera hasta cinco minutos; cuando los das, la página vuelve a APX, dice que la conexión
+quedó completa y el servidor queda listo con sus tools. APX guarda ese inicio de sesión como una variable propia y lo
+renueva solo, así que no te lo vuelve a pedir. Por defecto pide todos los permisos que ofrece el servidor y elegís en
+su página. `--scopes "read write"` pide menos y `--client-name "APX - Acme"` cambia el nombre con el que el servicio
+muestra a APX; `apx mcps set <name> --scopes …` los cambia después y volvés a iniciar sesión. Si quitás el servidor,
+se olvida su inicio de sesión.
+
+Un servidor que inicia sesión por su cuenta a través de tu navegador (uno que corre con `mcp-remote`, por ejemplo) abre su página
 de inicio de sesión la primera vez que arranca. Si no la terminás, muestra **Necesita que inicies sesión** y APX no
 lo vuelve a arrancar solo, así que tu navegador no se abre una y otra vez. Tocá **Iniciar sesión** en el servidor (o
 corré `apx mcp signin <server>`) cuando quieras, y terminá en la página que abre.
@@ -122,6 +131,9 @@ corré `apx mcp signin <server>`) cuando quieras, y terminá en la página que a
 Mientras espera, el servidor muestra **Abrir la página para iniciar sesión**, e **Iniciar sesión** pasa a ser
 **Empezar de nuevo**: usalo solo si querés una página nueva, porque la que abriste deja de servir. Tenés cinco minutos
 para terminar.
+
+Cuando autorizás la integración oficial de Tiendanube en un navegador de la computadora donde corre el panel de APX,
+APX te confirma que diste acceso. Podés cerrar esa pestaña y consultar la conexión en Marketplace.
 
 ### APX en otra computadora
 

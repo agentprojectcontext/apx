@@ -93,10 +93,10 @@ test("Home never goes on the computer: an allowed super-agent there keeps its to
     await env.settle("home");
     assert.equal(seen[0]?.includes("computer"), false, "no computer tool in Home");
     for (const kept of ["remember", "web_search", "web_read"]) assert.ok(seen[0]?.includes(kept), kept);
-    // A task or a teammate is found by name when the work needs one (DECISIONS.md#d-309).
+    // A task or a teammate is found by name when the work needs one (DECISIONS.md#d-322).
     for (const kept of ["task_create", "delegate"]) assert.match(found[0] ?? "", new RegExp(`\\b${kept}\\b`), kept);
     assert.match(systems[0] ?? "", /Computer: the shared Linux one is not used from Home/);
-    // The owner's own Mac is not that computer: a quick check on their screen stays in Home, not a task (D-238).
+    // The owner's own Mac is not that computer: a quick check on their screen stays in Home, not a task (D-322).
     assert.match(systems[0] ?? "", /Their own screen and browser are not it: use them here\./);
     assert.doesNotMatch(inputs[0] ?? "", /not used from Home/, "said once, in the cached system prompt");
     // Started from Home's panel, the computer comes up and Home stays on this Mac.

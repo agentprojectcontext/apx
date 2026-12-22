@@ -61,7 +61,7 @@ import { tasksRepo } from "./tasks.ts";
 import { threadsRepo } from "./threads.ts";
 import { workflowsRepo } from "./workflows.ts";
 
-export function createStore(db: Db, bus: Bus) {
+export function createStore(db: Db, bus: Bus, inputNow?: () => number) {
   const q = sql(db);
   const approvals = approvalsRepo(q);
   // Agents and projects change in bursts (a project's reindex writes each agent): one event per burst.
@@ -116,7 +116,7 @@ export function createStore(db: Db, bus: Bus) {
     runs: runsRepo(q, bus),
     runContexts: runContextsRepo(q),
     auxCalls: auxCallsRepo(q),
-    inputs: inputsRepo(q),
+    inputs: inputsRepo(q, inputNow),
     approvals,
     jobs: jobsRepo(q, bus),
     jobTasks: jobTaskRepo(q),

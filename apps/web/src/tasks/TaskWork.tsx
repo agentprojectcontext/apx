@@ -1,13 +1,12 @@
-import type { Result, Task, Thread } from "@apx/protocol";
+import type { Task, Thread } from "@apx/protocol";
 import { AgentAvatar, EngineIcon, Icons, Skeleton, Spinner, Tooltip } from "@apx/ui";
-import { formatNumber, shortWhen } from "../common/format.ts";
+import { shortWhen } from "../common/format.ts";
 import { useEngineLabels } from "../common/useEngineLabel.ts";
 import { blobOf, isWorking } from "../data/identity.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
-import { formatCompact } from "./compact.ts";
 
 /**
  * Everything a task was worked in, newest first: the chats of the agents that took it, and the consults of the
@@ -67,36 +66,6 @@ export function TaskWork({
           </Tooltip>
         );
       })}
-    </div>
-  );
-}
-
-/** What every turn on the task took: tokens in and out, summed and by model. */
-export function TaskUsage({ usage }: { usage: Result<"tasks.get">["usage"] }) {
-  const t = useT();
-  const sum = usage.reduce(
-    (a, u) => ({ input: a.input + u.input, output: a.output + u.output, runs: a.runs + u.runs }),
-    {
-      input: 0,
-      output: 0,
-      runs: 0,
-    },
-  );
-  return (
-    <div className="taskusage">
-      <span className="taskusage__total">
-        {t("tasks.usage.value", {
-          input: formatCompact(sum.input),
-          output: formatCompact(sum.output),
-          runs: formatNumber(sum.runs),
-        })}
-      </span>
-      {usage.map((u) => (
-        <span key={u.model} className="taskusage__model">
-          <code>{u.model}</code> ·{" "}
-          {t("tasks.usage.model", { input: formatCompact(u.input), output: formatCompact(u.output) })}
-        </span>
-      ))}
     </div>
   );
 }

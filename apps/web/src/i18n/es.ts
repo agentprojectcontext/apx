@@ -113,6 +113,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   // Errores
   "error.openChat": "No se pudo abrir el chat: {error}",
   "error.send": "No se pudo enviar: {error}",
+  "error.sendLost": "APX no respondió. Si tu mensaje no aparece, envialo de nuevo.",
   "error.stop": "No se pudo detener: {error}",
   "error.createChat": "No se pudo crear el chat: {error}",
   "error.loadWidget": "No se pudo cargar el widget: {error}",
@@ -603,7 +604,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "thread.working": "Trabajando…",
   "thread.noMessages": "Sin mensajes todavía",
   "thread.waiting": "Te espera",
-  "thread.a2a": "Agente ↔ agente",
+  "thread.delegated": "Delegada",
   "inbox.preview.title": "Prueba de la lista de chats",
   "inbox.preview.hint":
     "Solo datos de prueba, sin conexión al core. Probá rutinas, citas, tareas y chats grupales en las tres vistas.",
@@ -1062,7 +1063,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "project.autonomy.accept_edits.hint": "Como Auto, pero pregunta antes de cada comando que cambia algo.",
   "project.autonomy.plan.hint": "Lee y propone cambios; no cambia nada hasta que cambies el modo.",
   "project.autonomy.total.hint":
-    "No te pregunta nada, en cualquier carpeta salvo la de APX. Solo para proyectos en los que confiás del todo.",
+    "No te pide permiso, en cualquier carpeta salvo la de APX. Solo para proyectos en los que confiás del todo.",
   "project.settings.folder": "Carpeta",
   "project.settings.folderHint":
     "La usan los chats que trabajan en la carpeta, y su .apx/ guarda los agentes y la configuración.",
@@ -1271,27 +1272,6 @@ export const es: Partial<Record<MessageKey, string>> = {
   "config.storage": "Almacenamiento",
   "config.move": "Mover o respaldar",
   "config.logs": "Registros",
-  "logs.lead":
-    "Lo que el core escribe mientras corre: qué arrancó, qué falló y por qué. Lo más nuevo primero, se actualiza cada pocos segundos.",
-  "logs.file": "Archivo",
-  "logs.copyPath": "Copiar la ruta",
-  "logs.pathCopied": "Ruta copiada",
-  "logs.level": "Nivel",
-  "logs.level.all": "Todos",
-  "logs.level.info": "Info",
-  "logs.level.warn": "Aviso",
-  "logs.level.error": "Error",
-  "logs.scope": "Origen",
-  "logs.scope.all": "Todos los orígenes",
-  "logs.scope.core": "Core",
-  "logs.scope.output": "Salida del proceso",
-  "logs.search": "Buscar en el registro",
-  "logs.none": "Todavía no hay registro",
-  "logs.noneHint": "El core escribe este archivo cuando arranca. Si sigue vacío, reiniciá APX.",
-  "logs.empty": "El registro está vacío",
-  "logs.noMatch": "Ninguna línea coincide",
-  "logs.showing": "Mostrando las {n} líneas más nuevas",
-  "logs.older": "Ver líneas anteriores",
   "appearance.textSize": "Tamaño del texto",
   "appearance.textSizeHint":
     "Texto de la interfaz y el chat en este dispositivo. 100% es el tamaño normal. No cambia las imágenes, las apps incrustadas, los terminales ni el zoom del navegador.",
@@ -1995,7 +1975,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "routines.autonomyHint.manual": "Cada corrida te pide permiso antes de cada acción que cambia algo.",
   "routines.autonomyHint.auto":
     "Cada corrida trabaja en su proyecto sin preguntar, y pregunta solo mensajes, pagos, borrar y escribir fuera de tus proyectos.",
-  "routines.autonomyHint.total": "Cada corrida hace todo sin preguntarte, aunque su agente suela preguntar.",
+  "routines.autonomyHint.total": "Cada corrida trabaja sin pedirte permiso, aunque su agente suela pedirlo.",
   "routines.autonomyNote":
     "Solo las corridas de esta rutina: su agente mantiene sus propios permisos en todo lo demás.",
   "routines.maxStepsHint":

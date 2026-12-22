@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { ErrandPlace } from "./car.ts";
 import { deferMethod } from "./defer-method.ts";
-import { Id, Message, Nudge, Run, Thread } from "./domain.ts";
+import { Autonomy, Id, Message, ModelChoice, Nudge, Run, Thread } from "./domain.ts";
 import {
   ActiveProfile,
   ApiClient,
@@ -18,6 +18,7 @@ import {
   Task,
   TaskColumn,
   TaskEvent,
+  TaskEvidence,
   TaskKind,
   TaskPriority,
   TaskState,
@@ -125,7 +126,20 @@ export const officeMethods = {
             }),
           )
           .default([]),
-        result: z.object({ text: z.string(), thread_id: Id.optional(), message_id: Id.optional() }).optional(),
+        /**
+         * The delivery: once closed, its closing turn; while in review, the hand-off that put it there. `verified`: the
+         * closer's note when the message carries the delivery; `evidence`: what that message attached.
+         */
+        result: z
+          .object({
+            text: z.string(),
+            at: z.string().optional(),
+            verified: z.string().optional(),
+            evidence: z.array(TaskEvidence).default([]),
+            thread_id: Id.optional(),
+            message_id: Id.optional(),
+          })
+          .optional(),
         consults: z.array(Thread).default([]),
         subtasks: z.array(Task).default([]),
         usage: z
@@ -165,6 +179,8 @@ export const officeMethods = {
           start_at: z.string().max(40).optional(),
           /** A proposal: it waits for the owner to accept it before anything starts. */
           propose: z.boolean().optional(),
+          /** Work needs an assignee on acceptance; a capture is saved without dispatch. */
+          proposal_intent: z.enum(["work", "capture"]).optional(),
           /** A commitment: the person (id or exact name) and who owes it (default: the owner). */
           person: z.string().max(80).optional(),
           owed_by: z.enum(["owner", "person"]).optional(),
@@ -204,6 +220,13 @@ export const officeMethods = {
           plan: z.string().max(4000).nullable().optional(),
           /** false accepts a proposal (the owner only): its work starts as if it had just been given. */
           proposed: z.literal(false).optional(),
+          /** Explicit choice to save an old unassigned proposal that had no recorded intent. */
+          save_proposal: z.literal(true).optional(),
+          proposal_updated_at: z.string().max(40).optional(),
+          /** The owner only: the model its turns run on (null: its agents' own again). */
+          model_choice: ModelChoice.nullable().optional(),
+          /** The owner only: the mode its turns work in, capped by its project's (null: its agents' own again). */
+          mode: Autonomy.nullable().optional(),
           awaits_owner: z.boolean().optional(),
           why: z.string().trim().max(1500).optional(),
           person: z.string().max(80).nullable().optional(),

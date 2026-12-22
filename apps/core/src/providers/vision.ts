@@ -31,6 +31,7 @@ export function readsImages(model: string): boolean | undefined {
   if (/^cerebras\/inkling-2-small(?:#|$)/i.test(model)) return true;
   if (/^groq\/allam-2-7b(?:#|$)/i.test(model)) return false;
   const name = (model.split("/").at(-1) ?? model).toLowerCase();
+  if (/^deepseek-(?:flash|v4-flash-vision-exp)(?:#|$)/.test(name)) return true;
   if (TEXT_ONLY.some((re) => re.test(name))) return false;
   if (READS_IMAGES.some((re) => re.test(name))) return true;
   return undefined;

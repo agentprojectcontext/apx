@@ -33,8 +33,10 @@ import { engineOf, harnessOf, isCliRef } from "../domain/refs.ts";
 import { failureOf } from "../domain/run-failure.ts";
 import { inChrome, type RunRecord, runsOnComputer } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
+import { chatChoice } from "../domain/task-session.ts";
 import { isSkip } from "../domain/text-signals.ts";
 import { previewOf, type Worker, worksInFolder } from "../domain/threads.ts";
+import { projectFocus } from "../domain/work-offers.ts";
 import type { WorkflowAsk } from "../domain/workflow-plan.ts";
 import { computerBriefing, HOME_COMPUTER } from "../environments/briefing.ts";
 import { AGENT_WORKSPACE } from "../environments/worker.ts";
@@ -45,7 +47,7 @@ import type { Log } from "../log.ts";
 import { candidates, modelSettings } from "../models/choice.ts";
 import type { ChatItem, Usage } from "../providers/types.ts";
 import { ProviderError } from "../providers/types.ts";
-import { contextWindow } from "../providers/windows.ts";
+import { contextWindow, type WindowLookup } from "../providers/windows.ts";
 import { saveLocalAttachment } from "../services/attachment-files.ts";
 import { askedSkill } from "../skills/picker.ts";
 import type { RuntimeHomes } from "../skills/runtimes.ts";
@@ -57,7 +59,7 @@ import { harnessDir, readOnlyFolders, scratchDir, workDir } from "../tools/folde
 import { chatPlanBlock } from "../tools/plan.ts";
 import { modeOf } from "../tools/policy.ts";
 import { waitingBlock } from "../tools/requests.ts";
-import { UNTRUSTED_MARK, untrusted } from "../tools/result.ts";
+import { hasUntrusted, untrusted } from "../tools/result.ts";
 import type { ToolMeaning } from "../tools/tool-meaning.ts";
 import { type Tool, toSpec } from "../tools/types.ts";
 import { attachmentsBlock } from "./attachments.ts";
@@ -102,24 +104,26 @@ import { discoveryReplyContext } from "./discovery-reply.ts";
 import { type Display, openDisplay } from "./display.ts";
 import { createExecutor, type Executor } from "./executor.ts";
 import { flowEditorBlock } from "./flow-editor.ts";
-import { chatHistoryBudget, project } from "./history.ts";
+import { chatHistoryBudget, project, visibleHistory } from "./history.ts";
 import type { Hooks } from "./hooks.ts";
 import { type Inputs, movesChatOn, retiredBlock } from "./inputs.ts";
 import type { Jobs } from "./jobs.ts";
 import { lastTalk, unasked } from "./last-talk.ts";
 import type { MemoryIndex } from "./memory-index.ts";
-import { memoryHistory, snapshotOf, visibleMemoryRuns, windowRuns } from "./memory-projection.ts";
+import { snapshotOf, visibleMemoryRuns, windowRuns } from "./memory-projection.ts";
 import { ratingNote, sentMeanwhile } from "./nudges.ts";
 import { taskBlock } from "./office.ts";
 import type { Permissions } from "./permissions.ts";
 import { POST_AFTER_DEADLINE_MS, routinePipeline, routineWithCommands, stepsFor } from "./pipeline.ts";
 import { type ProfileRoot, profileBlock } from "./profiles.ts";
+import { projectFocusBlock } from "./project-focus.ts";
 import { LIMIT_RESUME_NOTE, resetLabel } from "./provider-limit.ts";
 import { memoryText, recallFor } from "./recall.ts";
 import { keepContext } from "./received.ts";
 import { closeTurnLog, RESUME_NOTE } from "./recovery.ts";
 import { askedPick, type SkillPicker } from "./skill-pick.ts";
 import { markContinuedPart } from "./task-continue.ts";
+import { promotedBrief, seedIn } from "./task-handoff.ts";
 import { channelKindOf, reactionsOff, turnTools } from "./turn-tools.ts";
 import { workStateBlock } from "./work-state.ts";
 
@@ -127,6 +131,7 @@ import { workStateBlock } from "./work-state.ts";
 export const OWNER_ADDS = "[The owner adds, while you work]";
 
 export type TurnDeps = {
+  contextWindow?: WindowLookup | undefined;
   vm?: import("../environments/computer.ts").Computer | undefined;
   store: Store;
   harnesses: Harnesses;
@@ -362,7 +367,7 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
   const mirror = "mirror" in prepared ? prepared.mirror : undefined;
   if (picked) display.upsert((p) => p.type === "skills", picked.part);
   let harness: HarnessId = "native";
-  const startedUntrusted = [...history, input].some((m) => String(m.content ?? "").includes(UNTRUSTED_MARK));
+  const startedUntrusted = [...history, input].some((m) => hasUntrusted(String(m.content ?? "")));
   const exec = createExecutor({
     store,
     inputs: deps.inputs,
@@ -548,7 +553,7 @@ async function showImage(
 }
 
 /** Kept in an engine thread's log once its session has read outside content, so later turns start untrusted. */
-const OUTSIDE_IN_SESSION = untrusted(
+export const OUTSIDE_IN_SESSION = untrusted(
   "session_note",
   {},
   "This engine session read content from outside APX in an earlier turn; it is still in its context.",
@@ -597,8 +602,8 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
   const remembers = !sealed && !step?.bot && memorySettings(store).mode !== "off";
   // A public room's turn reads the room's latest messages instead of a history of its own.
   const room = turn.audience.kind === "contact" ? turn.audience.room : undefined;
-  const entries = memoryHistory(store, store.modelLog.list(thread.id), agent.id, thread.project_id);
-  const budget = chatHistoryBudget(store, thread.id, agent);
+  const entries = visibleHistory(store, thread, agent.id);
+  const budget = chatHistoryBudget(store, thread.id, agent, deps.contextWindow);
   const projected = room ? { items: [] as ChatItem[], from: 0 } : project(entries, budget, ctxState.compaction);
   const { from } = projected;
   const roster = rosterBlock(agent, store.agents.list(), thread, (a) =>
@@ -617,8 +622,10 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
         : undefined;
   // A worker delegates to no one: it needs no roster.
   // Nor does the super-agent answering a contact's agent: the team is not that contact's business.
+  // Home does the work itself and finds a teammate with list_agents (DECISIONS.md#d-322).
   const rosterChanged =
     !sealed &&
+    thread.kind !== "home" &&
     !isConsult(thread) &&
     !turn.worker &&
     (!step || step.delegate) &&
@@ -654,6 +661,19 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
       })
     : undefined;
   const picked = await picking;
+  // "Do it here" on a project's card: that project's notes and skills, for this turn only (DECISIONS.md#d-322).
+  const focus = sealed ? undefined : projectFocus(store, thread, turn.input);
+  const focused = focus
+    ? await projectFocusBlock(store, {
+        search: deps.memory.search,
+        roots: { home: deps.home, apps: deps.skillApps },
+        agent,
+        thread: thread.id,
+        project: focus,
+        text: turn.input.text,
+        remembers,
+      })
+    : undefined;
   // A plugin's context is for the owner's own turns only (not other agents', apps' or contacts'), as outside data.
   const o = turn.input.origin;
   const ownerTurn =
@@ -716,10 +736,15 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
             now: new Date(),
             roster: rosterChanged ? roster.text : undefined,
             memory: memoryBlock,
+            project: focused,
             skills: picked?.block || undefined,
             task: taskBlock(store, thread),
             plan: chatPlanBlock(store, thread),
-            work: sealed ? undefined : workStateBlock(store, thread, entries, from, ctxState.compaction),
+            work: sealed
+              ? undefined
+              : [promotedBrief(store, thread), workStateBlock(store, thread, entries, from, ctxState.compaction)]
+                  .filter(Boolean)
+                  .join("\n") || undefined,
             flowEditor: ownerTurn ? flowEditorBlock(store, thread.id) : undefined,
             extension: extra ? untrusted("extension_context", { from: extra.from }, extra.text) : undefined,
             waiting: !sealed && ownerTurn && o.kind !== "routine" ? waitingBlock(store, agent.id) : undefined,
@@ -774,11 +799,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
       };
   const history = room
     ? []
-    : project(
-        memoryHistory(store, store.modelLog.list(thread.id), agent.id, thread.project_id),
-        budget,
-        store.threads.context(thread.id).compaction,
-      ).items;
+    : project(visibleHistory(store, thread, agent.id), budget, store.threads.context(thread.id).compaction).items;
   store.tx(() => {
     const at = store.modelLog.append(
       thread.id,
@@ -786,8 +807,11 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
       [input],
       snapshotOf(store, input.content, memoryBlock, agent.id, thread.project_id),
     );
-    if (rosterChanged || recalled.shown || delta)
+    // The seed of a session made from a delegated one is in the history now: later turns read it there.
+    const seeded = seedIn(String(input.content ?? ""), store.threads.context(thread.id).promoted_from);
+    if (rosterChanged || recalled.shown || delta || seeded)
       store.threads.mergeContext(thread.id, {
+        ...(seeded ? { promoted_seeded: true } : {}),
         ...(rosterChanged ? { roster_hash: roster.hash, roster_agent: agent.id } : {}),
         ...(recalled.shown ? recalled.shown(at) : {}),
         ...(delta
@@ -834,6 +858,7 @@ function sectionsFor(deps: TurnDeps, turn: Turn, mode: Autonomy): Sections {
         ? thread.write !== "read-only"
         : !contact && acts && mode !== "plan" && Boolean(thread.project_id ?? agent.project_id),
     task: !contact && !turn.worker && Boolean(thread.task_id),
+    home: !contact && !turn.worker && thread.kind === "home" && agent.kind === "secretary",
   };
 }
 
@@ -935,17 +960,17 @@ function placeOf(store: Store, agent: AgentRecord): string {
  * chat runs our loop over the chosen model and the router's chain; a CLI ref saved before D-043 is skipped.
  */
 function enginePick(deps: TurnDeps, turn: Turn, start: RunRecord, history: ChatItem[]): Engine {
-  // The chat's own model (picked in its composer) first, then the agent's, then the install default. The agent's own
-  // fallbacks back whichever model the chat runs on (DECISIONS.md#d-195).
-  const chatChoice = deps.store.threads.context(turn.thread.id).model_choice;
+  // The chat's own model (picked in its composer, else the owner's for its task) first, then the agent's, then the
+  // install default. The agent's own fallbacks back whichever model the chat runs on (DECISIONS.md#d-195).
+  const chosenHere = chatChoice(deps.store, turn.thread.id);
   const own = turn.thread.engine;
   // The session is the engine, not the agent that opened it: never the agent's model (DECISIONS.md#d-274).
   if (own) {
-    const ref = chatChoice?.model && engineOf(chatChoice.model) === own ? chatChoice.model : own;
+    const ref = chosenHere?.model && engineOf(chosenHere.model) === own ? chosenHere.model : own;
     return { harness: harnessOf(ref), refs: [ref] };
   }
-  const fallbacks = chatChoice?.fallbacks ?? turn.agent.model_choice?.fallbacks;
-  const picked = chatChoice ?? turn.agent.model_choice;
+  const fallbacks = chosenHere?.fallbacks ?? turn.agent.model_choice?.fallbacks;
+  const picked = chosenHere ?? turn.agent.model_choice;
   const chosen = picked && fallbacks ? { ...picked, fallbacks } : picked;
   const settings = modelSettings(deps.store);
   const refs = candidates(chosen ?? settings.defaultChoice(), settings.router(), {
@@ -1108,7 +1133,7 @@ function endRun(
   run = store.runs.setState(run, "completed", undefined, end && { reason: end });
   store.threads.patch(thread.id, {
     // A question or confirmation the turn stopped waiting for is still the owner's to answer.
-    state: store.inputs.pending(thread.id).length ? "input-required" : "idle",
+    state: store.inputs.blocks(thread.id) ? "input-required" : "idle",
     ...(!quietMail || outcome.outOfSteps
       ? {
           preview: previewOf(

@@ -4,6 +4,7 @@ import type { IncomingMessage } from "node:http";
 import { type DevicePlatform, PHONE_CAPS } from "@apx/protocol";
 
 export type Gate = {
+  lanAddress?: () => string | undefined;
   allowedOrigins: ReadonlySet<string>;
   token: string | undefined;
   /** Whether a token is a paired device's own (it stands in for the core's token, as the owner). */

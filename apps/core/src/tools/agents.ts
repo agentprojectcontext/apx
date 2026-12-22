@@ -8,14 +8,17 @@ import { strictApproval } from "../domain/approvals.ts";
 import { canReadChat } from "../domain/chat-access.ts";
 import { placeName, worksForOwner } from "../domain/owner-work.ts";
 import { type ProjectRecord, worksIn } from "../domain/projects.ts";
+import { OFFER_INSTEAD, offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerWordsOf } from "../domain/task-asked.ts";
 import { budgetLeft } from "../engine/breaker.ts";
 import { sessionOf } from "../engine/delegation.ts";
 import { isInside } from "../paths.ts";
 import { SUPER_AGENT_TOOLS } from "./agent-set.ts";
+import { homeProjectSession, homeSessionConfirm } from "./external-sessions.ts";
+import { briefTitle } from "./home-work.ts";
 import { cap, fromTeam } from "./result.ts";
-import { defineTool, type Tool, ToolFailed } from "./types.ts";
+import { defineTool, type Tool, type ToolContext, ToolFailed } from "./types.ts";
 
 /** A session in one of these states is still at work: its caller may stop it. */
 const AT_WORK = new Set(["submitted", "working", "queued", "input-required"]);
@@ -207,6 +210,13 @@ export function agentTools(store: Store): Tool[] {
         })
         .refine((a) => !(a.agent && a.worker), { message: "give agent or worker, not both; omit the unused field" }),
       effect: "message",
+      // From Home a project's agent opens the owner's session: it confirms as start_session does (DECISIONS.md#d-266).
+      confirm: (a, ctx) => {
+        if (!ctx?.run || ctx.thread.kind !== "home" || a.worker) return "never";
+        const found = a.agent ? store.agents.resolve(a.agent, ctx.thread.project_id) : undefined;
+        const work = homeWork(store, ctx, a, found && "agent" in found ? found.agent : undefined);
+        return typeof work === "object" ? homeSessionConfirm(store, ctx) : "never";
+      },
       // The wait itself is bounded by wait_s; this covers the bookkeeping around it.
       deadlineMs: 130_000,
       cut: "The teammate keeps working; its answer comes back in a new turn: do not delegate it again.",
@@ -221,6 +231,16 @@ export function agentTools(store: Store): Tool[] {
           if ("error" in found) return found.error;
           agent = found.agent;
         }
+        // From Home, a project's agent works in the owner's session there, started or asked on its card
+        // (DECISIONS.md#d-322).
+        const home = homeWork(store, ctx, a, agent);
+        if (typeof home === "string") return home;
+        if (home) return homeSession(store, ctx, home, a.task);
+        // Work apart the owner did not ask for is offered, not started; a session already open here goes on.
+        const open = store.threads
+          .sessions(ctx.thread.id)
+          .some((t) => (a.session && t.session === a.session) || (agent && t.agent_ids[0] === agent.id));
+        if (!open && offerFirst(store, ctx.agent.id, ctx.run.id)) return OFFER_INSTEAD;
         const place = placeOf(store, a.project, ctx.agent, forOwner);
         if (typeof place === "string") return place;
         const answer = await ctx.delegate(
@@ -283,6 +303,42 @@ export function agentTools(store: Store): Tool[] {
       },
     }),
   ];
+}
+
+type HomeWork = { agent: AgentRecord; project: string; old?: string | undefined };
+
+/** From Home, the project's agent and project a delegation names, when it names both; a string: why not. */
+function homeWork(
+  store: Store,
+  ctx: Pick<ToolContext, "agent" | "thread">,
+  a: { agent?: string | undefined; worker?: unknown; session?: string | undefined; project?: string | undefined },
+  agent: AgentRecord | undefined,
+): HomeWork | string | undefined {
+  if (ctx.thread.kind !== "home" || a.worker) return undefined;
+  const old = !agent && a.session ? sessionOf(store, ctx.thread.id, a.session) : undefined;
+  const target = agent ?? (old ? store.agents.get(old.agent_ids[0] ?? "") : undefined);
+  const named = placeOf(store, a.project, ctx.agent, worksForOwner(store, ctx.thread));
+  if (typeof named === "string") return named;
+  const project = named.project ?? target?.project_id;
+  return target && project ? { agent: target, project, old: old?.id } : undefined;
+}
+
+/**
+ * `delegate` from Home to a project's agent: the owner's session in that project with that agent, which the owner
+ * opens and writes in; its first result is told here as a notice (DECISIONS.md#d-322).
+ */
+function homeSession(store: Store, ctx: ToolContext, work: HomeWork, brief: string): Promise<string> | string {
+  return homeProjectSession(
+    store,
+    {
+      // An old session with the agent goes on in this one: its id says where the work was.
+      task: work.old ? `${brief}\n\n(Goes on from the session ${work.old}.)` : brief,
+      title: briefTitle(brief, 80) || `Work for ${work.agent.name}`,
+      agent: work.agent.id,
+    },
+    work.project,
+    ctx,
+  );
 }
 
 /** Working for the owner, a session of another of the owner's chats, by its id, when this agent may read it. */

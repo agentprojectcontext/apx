@@ -42,6 +42,61 @@ test("models: the router changes in Auto with no card; an engine not connected o
   assert.deepEqual((await config()).router, { rules: before.router.rules, chain: ["fake/fake-2", "fake/fake-1"] });
 });
 
+test("adding a keyless provider needs an owner card even in Total and does not select or replace a model", async () => {
+  const params = {
+    id: "local-test-engine",
+    label: "Local test engine",
+    base_url: "http://127.0.0.1:18441/v1",
+    models: ["fixture-model"],
+  };
+  const change = { method: "providers.add_keyless", params };
+  const before = await config();
+  const list = async () => (await h.env.client.call("providers.list", {})).providers;
+  const beforeProviders = await list();
+  await h.inMode("total", async () => {
+    const denied = await h.ask(change, "deny");
+    assert.ok(denied.detail?.includes(params.base_url));
+    assert.ok(denied.detail?.includes("fixture-model"));
+    assert.deepEqual(await list(), beforeProviders);
+    const approved = await h.ask(change, "approve");
+    assert.match(approved.answer, /added engine local-test-engine/);
+    assert.ok(approved.detail?.includes(params.base_url));
+    const added = (await list()).find((p) => p.id === params.id);
+    assert.equal(added?.enabled, true);
+    assert.equal(added?.needs_key, false);
+    assert.deepEqual(added?.models, params.models);
+    assert.equal(added?.base_url, params.base_url);
+    assert.deepEqual(await config(), before);
+    const overwrite = { ...change, params: { ...params, base_url: "https://other.example.test/v1" } };
+    assert.match((await h.ask(overwrite, "approve")).answer, /already in use/);
+    assert.deepEqual(
+      (await list()).find((p) => p.id === params.id),
+      added,
+    );
+  });
+});
+
+test("the keyless provider setting rejects secret fields and unsafe destinations before presenting a card", async () => {
+  const base = {
+    id: "other-test-engine",
+    label: "Test engine",
+    base_url: "https://model.example.test/v1",
+    models: ["m"],
+  };
+  for (const params of [
+    { ...base, api_key: "not-a-real-key" },
+    { ...base, base_url: "https://user@model.example.test/v1" },
+    { ...base, base_url: "https://model.example.test/v1?key=not-a-real-key" },
+    { ...base, base_url: "http://model.example.test/v1" },
+  ]) {
+    const result = await h.ask({ method: "providers.add_keyless", params });
+    assert.match(result.answer, /api_key|Use HTTPS or loopback HTTP/);
+    assert.equal(result.detail, "");
+  }
+  assert.equal(await pending(), 0);
+  assert.ok(!(await h.env.client.call("providers.list", {})).providers.some((p) => p.id === base.id));
+});
+
 test("models: one chat's model changes in Auto, and a model of an engine not connected is refused", async () => {
   const chat = await h.env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "Acme" });
   const set = {

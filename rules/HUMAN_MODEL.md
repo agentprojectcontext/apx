@@ -187,6 +187,10 @@ for the source outbox, session, limits, local-state permissions and restart cont
   (Telegram, WhatsApp, Discord, Slack, iMessage, email, Signal, Matrix, Mattermost) and enters through `threads.send`.
 - `apps/*` never import each other; `packages/*` never import `apps/*`.
 
+The super-agent can add a new keyless OpenAI-compatible engine with `apx_settings` (`providers.add_keyless`). The
+owner approves the full destination and model list on a card in every mode. The call cannot replace providers,
+attach credentials or switch models; HTTP is loopback-only. The panel still owns credentialed provider setup.
+
 The top bar's AI usage panel and the super-agent share `engines.usage`. The panel reads the engines the owner turned
 on; the super-agent, when the owner asks, reads every detected engine (`all: true`, through `apx_settings`, so it costs
 the prompt nothing until used). Changing usage preferences remains owner-only. It can filter by engine id or
@@ -377,8 +381,9 @@ notice when there is no text. Tools that touch core state call protocol methods 
   presented as explicit configuration. `list_agents` and the terminal's MCP directory display these distinctions.
 - **Task work lives in the assigned agent’s main session** (`domain/task-session.ts`, `engine/task-work.ts`,
   `rpc/tasks.ts`). `tasks.get` exposes the current `primary_session` and a readable `result` from the turn that
-  closed the task, falling back to the close note when no closing response is available. Later conversation
-  does not replace the result. Progress, decisions and evidence go to the main session; blocking questions use
+  closed the task, or, while it waits in review, the turn that moved it there (`taskDelivery`), falling back to the
+  note when no response is available; with both, the note is `verified`, and the message's pictures, files and
+  changes are `evidence`. A round sent back to work is no longer the result. Later conversation does not replace it. Progress, decisions and evidence go to the main session; blocking questions use
   `ask_owner` and native action cards retain their approval rules. Helpers report through `delegate` and cannot
   mutate the parent task. Explicit reassignment and configured review are separate control paths.
 - **Original request is not the working summary** (`domain/task-asked.ts`, `engine/task-work.ts`): `task.asked`

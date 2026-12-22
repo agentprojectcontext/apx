@@ -3,10 +3,11 @@
 // a new input. See DECISIONS.md#d-009
 import { DEFAULT_AUTONOMY, type Message, type Part, type Thread, type WritePolicy } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
-import { placeName, worksForOwner } from "../domain/owner-work.ts";
+import { isOwnersSession, placeName, worksForOwner } from "../domain/owner-work.ts";
 import { worksIn } from "../domain/projects.ts";
 import { type DelegationResult, type Origin, type RunRecord, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
+import { taskMode } from "../domain/task-session.ts";
 import { strictestWrite, type Worker, worksInFolder } from "../domain/threads.ts";
 import { agentReply } from "../tools/agents.ts";
 import { folderInProject, ownerFolder, readOnlyFolders } from "../tools/folders.ts";
@@ -66,8 +67,9 @@ type Workspace = { cwd: string; write: WritePolicy };
  */
 function chainReachesAll(store: Store, parent: Thread, agents: AgentRecord[]): boolean {
   const above = [parent, ...ancestors(store, parent.id)];
-  if (above.some((t) => store.threads.context(t.id).flow_step || store.threads.context(t.id).routine_autonomy))
-    return false;
+  const picked = (t: Thread) =>
+    store.threads.context(t.id).flow_step || store.threads.context(t.id).routine_autonomy || taskMode(store, t.id);
+  if (above.some(picked)) return false;
   const chain = [...agents, ...above.flatMap((t) => store.agents.get(t.agent_ids[0] ?? "") ?? [])];
   return chain.every((a) => reachOf(withProjectAutonomy(store, a)) === "all");
 }
@@ -106,12 +108,15 @@ export function workspaceOf(
     return `refused: ${why.startsWith("needs") ? `a folder to work in ${why}` : why}`;
   }
   const own: WritePolicy | undefined = worksInFolder(parent) ? parent.write : undefined;
+  const forTask = taskMode(store, parent.id)?.mode;
   // Never more than the caller may, the callee may, or the project it works in lets anyone (a super-agent in total
   // mode does not lift a project kept to manual). See DECISIONS.md#d-126
   const ceiling = strictestWrite(
     own ?? writeOfMode(modeOf(withProjectAutonomy(store, caller))),
     writeOfMode(modeOf(withProjectAutonomy(store, callee))),
     writeOfMode(store.projects.get(projectId ?? "")?.autonomy ?? DEFAULT_AUTONOMY),
+    // The mode the owner picked for the caller's task narrows it too, never widens it.
+    ...(forTask ? [writeOfMode(forTask)] : []),
   );
   return { cwd, write: strictestWrite(ceiling, req.write ?? ceiling), ...(where ? { where } : {}) };
 }
@@ -258,6 +263,14 @@ const slug = (s: string) =>
 export const sessionOf = (store: Store, parentId: string, ref: string): Thread | undefined =>
   store.threads.session(parentId, slug(ref)) ?? store.threads.session(parentId, ref);
 
+/** A session the owner made theirs answers that it moved, and runs nothing more for its caller (DECISIONS.md#d-322). */
+export function movedSession(store: Store, t: Thread): string | undefined {
+  const to = store.threads.context(t.id).moved_to;
+  return to
+    ? `refused: session "${t.session ?? t.id}" moved: the owner made it a session of their own (${to}) and goes on there. Do not ask it again.`
+    : undefined;
+}
+
 /** The caller's message holding a card: its answer spans messages when the owner wrote while it worked. */
 const holding = (store: Store, run: RunRecord, match: (p: Part) => boolean): Message | undefined =>
   store.messages.ofRun(run.thread_id, run.id).find((m) => m.parts.some(match));
@@ -390,6 +403,7 @@ export function createDelegations(deps: {
       return (
         t.kind === "a2a" &&
         !t.archived &&
+        !ctx.moved_to &&
         t.agent_ids[0] === agentId &&
         t.agent_ids.includes(callerId) &&
         !ctx.worker &&
@@ -406,8 +420,16 @@ export function createDelegations(deps: {
    */
   function workerSession(parentId: string, name: string, callerId: string): Thread | undefined {
     const latest = store.threads.sessions(parentId).find((t) => {
-      const kept = store.threads.context(t.id).worker;
-      return t.kind === "a2a" && !t.archived && t.agent_ids[0] === callerId && kept && slug(kept.name) === slug(name);
+      const ctx = store.threads.context(t.id);
+      const kept = ctx.worker;
+      return (
+        t.kind === "a2a" &&
+        !t.archived &&
+        !ctx.moved_to &&
+        t.agent_ids[0] === callerId &&
+        kept &&
+        slug(kept.name) === slug(name)
+      );
     });
     return latest && !store.threads.busy([latest.id]) ? latest : undefined;
   }
@@ -584,6 +606,8 @@ export function createDelegations(deps: {
           ? agentSession(parentThread.id, req.agent.id, from.agent.id)
           : undefined;
     let existing = req.session ? (sessionOf(store, parentThread.id, req.session) ?? own) : own;
+    const gone = existing && movedSession(store, existing);
+    if (gone) return gone;
     const kept = existing ? store.threads.context(existing.id).worker : undefined;
     if (existing && req.worker && !kept)
       return `refused: session "${existing.session ?? existing.id}" is with an agent, not a worker; name a new session.`;
@@ -848,7 +872,8 @@ export function createDelegations(deps: {
       if (next) updateCard(parent, child, ({ end_reason: _cut, ...p }) => ({ ...p, state: "working" }));
       else settleCard(parent, child, answer, outcome);
       // A caller still waiting tells the owner in the answer it is writing; a later result may reach nobody watching.
-      if (!waiting && cutShort(child))
+      // An owner's session tells its opener itself, with no turn there to decide (DECISIONS.md#d-322).
+      if (!waiting && cutShort(child) && !isOwnersSession(store, child.thread_id))
         limitNotice(parent, child, answer, next ? "continued" : stopped ? "stopped" : "returned");
       if (from) release(from);
       if (waiting) {
@@ -861,6 +886,11 @@ export function createDelegations(deps: {
     },
 
     release,
+
+    /** Settles a card again from its run that already ended: the caller's answer was still being written then. */
+    settle(parent: RunRecord, child: RunRecord): void {
+      settleCard(parent, child, answerOf(child), outcomeFor(child));
+    },
 
     /** Shows on a delegated run's card that its answer waits for the others asked with it, or (none) no longer. */
     mark(parent: RunRecord, child: RunRecord, held?: { got: number; of: number }): void {

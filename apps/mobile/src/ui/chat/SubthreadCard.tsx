@@ -16,11 +16,14 @@ export function SubthreadCard({
   agents,
   from,
   openThread,
+  movedTo,
 }: {
   part: SubthreadPart;
   agents: Agent[];
   from: string;
   openThread?: ((id: string) => void) | undefined;
+  /** The owner made the session theirs: the card opens where it goes on. */
+  movedTo?: string | undefined;
 }) {
   const s = useStyles();
   const name = part.engine
@@ -68,7 +71,7 @@ export function SubthreadCard({
         <Pressable
           accessibilityRole="link"
           accessibilityLabel={t("openSubthread", { name })}
-          onPress={() => openThread(part.thread_id)}
+          onPress={() => openThread(movedTo ?? part.thread_id)}
           style={s.source}
         >
           <Text style={s.link}>{t("openSubthread", { name })}</Text>

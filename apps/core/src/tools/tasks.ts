@@ -5,6 +5,7 @@ import { z } from "zod";
 import { CATEGORY_GUIDE } from "../car/categories.ts";
 import { placeName } from "../domain/owner-work.ts";
 import { ownerOrigin } from "../domain/runs.ts";
+import { homeRefusesTask, homeTaskWay, offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerOrdered, ownerWordsOf } from "../domain/task-asked.ts";
 import { taskSide } from "../domain/task-provenance.ts";
@@ -18,8 +19,11 @@ import {
   taskProject,
   visibleTask,
 } from "../domain/tasks.ts";
+import type { OfferAt } from "../domain/work-offers.ts";
 import { badRequest, CallError } from "../errors.ts";
+import { homeProjectSession, homeSessionConfirm } from "./external-sessions.ts";
 import { readsOutside } from "./folders.ts";
+import { cardStarted, homeDecision, offerCard } from "./home-work.ts";
 import { cap, fromTeam, inlineName, untrusted } from "./result.ts";
 import { documentsOnly, uncommittedWork } from "./task-evidence.ts";
 import { type CheckContext, defineTool, type Tool, type ToolContext } from "./types.ts";
@@ -88,7 +92,7 @@ const names = (text: string, name: string) =>
 
 /**
  * Assigning an agent's task to another agent is delegating by another door: like delegate, only when the owner asked
- * for that agent or the task is in a project it works in and the caller does not (DECISIONS.md#d-309).
+ * for that agent or the task is in a project it works in and the caller does not (DECISIONS.md#d-322).
  */
 function handsOnWhenAsked(
   store: Store,
@@ -268,6 +272,33 @@ function descriptionPage(task: Task, page: string, content = task.description, f
   });
 }
 
+/**
+ * The files a task call gave, named for a session's brief: a path as given (the session can read it), a file shared in
+ * the chat by its name, which stays there.
+ */
+const filesNamed = (store: Store, refs: string[] | undefined): string =>
+  (refs ?? [])
+    .map((ref) => {
+      if (!isMediaId(ref)) return `- ${ref}`;
+      const m = store.media.get(ref);
+      return `- ${m?.prompt ?? ref} (shared in the chat this came from; not attached here, ask for it there)`;
+    })
+    .join("\n");
+
+/** A task's words as the brief of the session that does its work instead. */
+const taskBrief = (
+  a: { title: string; goal?: string | undefined; description?: string | undefined },
+  files = "",
+): string =>
+  [
+    a.title,
+    a.goal?.trim() ? `Done when: ${a.goal.trim()}` : "",
+    a.description?.trim() ?? "",
+    files && `Files:\n${files}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
 export function taskTools(store: Store, home: string): Tool[] {
   const outsideAssets = (a: { attachments?: string[] }, ctx: CheckContext) =>
     readsOutside(
@@ -297,10 +328,39 @@ export function taskTools(store: Store, home: string): Tool[] {
     field("due_at", () => dueOf(due));
   };
   /** What a new task's creator is told: whether it started, waits, or transferred this turn's work. */
+  /** From Home, whether a project's task starts, is offered on a card, or what the agent reads instead. */
+  const homeTask = (
+    a: { title: string; assignee?: string | undefined },
+    project: string,
+    ctx: ToolContext,
+  ): string | { way: "start" | "offer"; open?: OfferAt | undefined } => {
+    const found = a.assignee ? store.agents.resolve(a.assignee, project) : undefined;
+    const agent = found && "agent" in found ? found.agent.id : a.assignee;
+    const d = homeDecision(store, ctx, {
+      kind: "task",
+      title: a.title,
+      ...(agent ? { agent_id: agent } : {}),
+      project_id: project,
+    });
+    return d.way === "done" ? d.result : d;
+  };
+  /** The owner's yes to a task's card still open: its proposal is accepted, as the card's button does. */
+  const acceptOffered = async (open: OfferAt, ctx: ToolContext): Promise<string> => {
+    const t = await ctx.call("tasks.update", { task: open.part.task_id ?? "", proposed: false });
+    cardStarted(store, open, t.thread_id);
+    return `accepted ${t.id}: ${t.assignee ? `${t.assignee} works it in its chat; its result is told here` : "saved"}. Do not do this work here.`;
+  };
   const createdText = (t: Task, ctx: ToolContext): string => {
     const under = t.parent_id ? `, a subtask of ${t.parent_id}` : "";
-    if (t.proposed)
-      return `proposed ${t.id}${under}: it starts when the owner accepts it. Tell them what you proposed and why, in one line each.`;
+    if (t.proposed) {
+      const next =
+        t.proposal_intent === "capture"
+          ? "the owner can save it; no work starts"
+          : t.assignee
+            ? "it starts when the owner accepts it"
+            : "the owner chooses a responsible agent when accepting";
+      return `proposed ${t.id}${under}: ${next}. Tell them what you proposed and why, in one line each.`;
+    }
     // Unassigned tasks are valid capture-only records, not work already in progress.
     if (!t.assignee && t.kind === "task")
       return `created ${t.id} in ${t.status}${under}, unassigned: capture only, no execution started. If the owner only wanted to record it, you are done. Assign with task_update and a description only when execution is wanted.`;
@@ -389,7 +449,7 @@ export function taskTools(store: Store, home: string): Tool[] {
     defineTool({
       name: "task_list",
       description:
-        "List this project's tasks by newest activity (default open), with ids, columns, commitments; project: another one's.",
+        "List this project's tasks by newest activity (default open; project: another one's). Open includes backlog (later) and team work. Report these separately from owner to-dos: only concrete actions or decisions needed from the owner, never the open count.",
       args: z.object({
         project: z.string().min(1).max(80).optional().describe("id or name"),
         mine: z.boolean().optional(),
@@ -430,7 +490,7 @@ export function taskTools(store: Store, home: string): Tool[] {
         if (exhaustive) {
           // Fixed-width summaries keep every ID and cursor inside the tool result cap, even for very long titles.
           const rowOf = (t: Task) =>
-            `- [${t.id}] ${Array.from(t.title.slice(0, 120), (c) => (c.charCodeAt(0) < 32 ? " " : c)).join("")} (${(t.state === "open" ? t.status : t.state).slice(0, 80)}, project ${t.project_id ?? "global"}${t.assignee ? `, ${t.assignee}` : ""}${t.state === "open" && t.proposed ? ", proposal: awaits owner acceptance" : ""})`;
+            `- [${t.id}] ${Array.from(t.title.slice(0, 120), (c) => (c.charCodeAt(0) < 32 ? " " : c)).join("")} (${(t.state === "open" ? t.status : t.state).slice(0, 80)}, project ${t.project_id ?? "global"}${t.assignee ? `, ${t.assignee}` : ""}${t.state === "open" && t.proposed ? ", proposal: awaits owner acceptance" : ""}${t.state === "open" && t.awaits_owner ? ", waiting for the owner" : ""})`;
           // Whole rows only: if a page would pass the list cap, it ends earlier and the cursor follows the last row shown.
           const shown: Task[] = [];
           for (const t of r.tasks) {
@@ -463,7 +523,7 @@ export function taskTools(store: Store, home: string): Tool[] {
     defineTool({
       name: "task_create",
       description:
-        "Not for what the owner waits for here and fits this turn: do it now. First task_list: if an open task is the same or close, continue that one. Only when the owner asks for a task, or to start or track something for later; one they did not ask for in this message is a proposal they accept first. Capture only: omit assignee; nothing starts. To execute, give assignee, goal and a description in short Markdown lines: the need, result, context, real limits, how done is checked; not how, who does what or reviews, unless the owner said. Assignment starts its session; never also delegate it. Self-assigning transfers execution: end this turn. Another area's work: propose it. A promise: person, owed_by, due_at.",
+        "Not for what the owner waits for here and fits this turn: do it now. First task_list: if an open task is the same or close, continue that one. Only when the owner asks for a task, or to start or track something for later; one they did not ask for in this message is a proposal they accept first. Capture only: set proposal_intent to capture and omit assignee; nothing starts. For proposed work without an assignee, leave intent as work; the owner chooses. To execute, give assignee, goal and a description in short Markdown lines: the need, result, context, real limits, how done is checked; not how, who does what or reviews, unless the owner said. Assignment starts its session; never also delegate it. Self-assigning transfers execution: end this turn. Another area's work: propose it. A promise: person, owed_by, due_at.",
       args: z.object({
         title: z.string().trim().min(3).max(200),
         goal: goalArg,
@@ -476,10 +536,23 @@ export function taskTools(store: Store, home: string): Tool[] {
         ...described(commitmentArgs),
         start_at: z.string().max(40).optional().describe("work begins"),
         propose: z.boolean().optional().describe("a chip the owner accepts before work starts"),
+        proposal_intent: z.enum(["work", "capture"]).optional().describe("capture saves without starting work"),
       }),
       effect: "local",
       outside: outsideAssets,
-      confirm: handsOff,
+      // From Home a project's work opens the owner's session: it confirms as start_session does (DECISIONS.md#d-266).
+      confirm: (a, ctx) => {
+        if (!ctx?.run || ctx.thread.kind !== "home") return handsOff;
+        // A project out of reach is refused by check; here it only means no session opens.
+        let project: string | undefined;
+        try {
+          project = taskProject(store, { id: ctx.agent.id, thread_id: ctx.thread.id }, a);
+        } catch {
+          return handsOff;
+        }
+        const way = homeTaskWay(store, { thread: ctx.thread, run: ctx.run }, { ...a, project_id: project });
+        return way === "session" ? homeSessionConfirm(store, ctx) : handsOff;
+      },
       check: (a, ctx) => {
         checkNamed(a, a.due_at, taskProject(store, { id: ctx.agent.id, thread_id: ctx.thread.id }, a));
         // Work handed on needs its arrival point, or whoever does it cannot tell when it drifts (DECISIONS.md#d-187).
@@ -489,8 +562,32 @@ export function taskTools(store: Store, home: string): Tool[] {
       deadlineMs: 5_000,
       title: (a) => `Created the task ${String(a.title ?? "").slice(0, 60)}`,
       async run(a, ctx) {
-        // A task the owner did not ask for in this turn waits for them to accept it (DECISIONS.md#d-312).
-        const propose = a.propose || !ownerOrdered(store, ctx.run.id, ctx.thread.id);
+        const project = taskProject(store, { id: ctx.agent.id, thread_id: ctx.thread.id }, a);
+        // From Home a project's work is the owner's session there; a task is what they ask for or a date to track.
+        const way = homeTaskWay(store, ctx, { ...a, project_id: project });
+        if (typeof way === "object") return way.refused;
+        if (way === "session" && project)
+          return homeProjectSession(
+            store,
+            {
+              task: taskBrief(a, filesNamed(store, a.attachments)),
+              title: a.title,
+              ...(a.assignee ? { agent: a.assignee } : {}),
+            },
+            project,
+            ctx,
+          );
+        // From Home a project's task nobody asked for is asked on its card (DECISIONS.md#d-322); a note with nobody on it
+        // starts nothing, so it is saved as any chat saves it.
+        const note = a.proposal_intent === "capture" && !a.assignee;
+        const fromHome = ctx.thread.kind === "home" && project && !note ? homeTask(a, project, ctx) : undefined;
+        if (typeof fromHome === "string") return fromHome;
+        if (fromHome?.open?.part.task_id) return acceptOffered(fromHome.open, ctx);
+        // A task the owner did not ask for in this turn waits for them to accept it (DECISIONS.md#d-322); so does work
+        // the super-agent would start apart from the chat when they did not ask for it (DECISIONS.md#d-322).
+        const apart = !fromHome && Boolean(a.assignee) && !a.start_at && offerFirst(store, ctx.agent.id, ctx.run.id);
+        const propose =
+          a.propose || fromHome?.way === "offer" || apart || !ownerOrdered(store, ctx.run.id, ctx.thread.id);
         // The same proposal again (a later turn of the same work) adds nothing for the owner to decide.
         const same = propose
           ? store.tasks
@@ -506,7 +603,15 @@ export function taskTools(store: Store, home: string): Tool[] {
           place: errandPlaceOf(a.place),
           attachments: await attachmentIds(a.attachments, ctx),
         });
-        // The owner sees it where it was proposed, with Accept and Drop (DECISIONS.md#d-315).
+        // From Home, on the card that asks to start it; elsewhere with Accept and Drop (DECISIONS.md#d-315).
+        if (t.proposed && fromHome)
+          return offerCard(ctx, {
+            kind: "task",
+            title: t.title,
+            ...(t.assignee ? { agent_id: t.assignee } : {}),
+            project_id: project,
+            task_id: t.id,
+          });
         if (t.proposed)
           ctx.upsertPart((p) => p.type === "task" && p.task_id === t.id, {
             type: "task",
@@ -538,7 +643,11 @@ export function taskTools(store: Store, home: string): Tool[] {
           .describe("awaits_owner: a separate manual blocker, not an ask_owner card"),
         plan: z.string().max(4000).optional().describe("its checklist (- [x], - [~], - [ ]); in its own chat use plan"),
         reviewer: z.string().max(80).optional().describe('"owner" or agent'),
-        accept: z.boolean().optional().describe("the owner said yes to this proposal now: it starts"),
+        accept: z.boolean().optional().describe("the owner said yes now; pass their chosen assignee if needed"),
+        save_proposal: z
+          .literal(true)
+          .optional()
+          .describe("the owner explicitly chose to only save a legacy unassigned proposal"),
         ...shapeArgs,
         ...commitmentArgs,
       }),
@@ -555,6 +664,13 @@ export function taskTools(store: Store, home: string): Tool[] {
       title: (a) => `Updated the task ${String(a.task ?? "")}`,
       async run({ task, why, accept, ...c }, ctx) {
         const current = taskOf(task, ctx);
+        // From Home, putting an agent on an agent's task with no project is the same door as task_create; the owner's
+        // own task, their yes and the agent already on it are not (DECISIONS.md#d-322).
+        const found = c.assignee ? store.agents.resolve(c.assignee, current.project_id) : undefined;
+        const onAgent = found && "agent" in found && found.agent.id !== current.assignee;
+        const opens = onAgent && !accept && current.created_by !== "owner";
+        const refused = opens && homeRefusesTask(store, ctx, { project_id: current.project_id, assignee: c.assignee });
+        if (refused) return refused;
         keepsOwnTask(store, current, c, ctx);
         handsOnWhenAsked(store, current, c, ctx);
         const attachments = await attachmentIds(c.attachments, ctx);
@@ -566,6 +682,7 @@ export function taskTools(store: Store, home: string): Tool[] {
           place: errandPlaceOf(c.place),
           attachments,
         });
+        if (accept && t.proposal_intent === "capture" && !t.assignee) return `saved ${t.id} without starting work`;
         if (c.assignee && t.proposed)
           return `proposed ${t.id} for ${t.assignee}: it starts when the owner accepts it. Tell them what you proposed and why, in one line.`;
         const pending = t.assignee && !t.description.trim() && t.chats === 0 ? ` ${UNSPECIFIED}` : "";

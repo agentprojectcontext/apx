@@ -2,14 +2,18 @@
 import type { Thread, WritePolicy } from "@apx/protocol";
 import { Icons, type MenuEntry } from "@apx/ui";
 import { compactThread, markRead } from "../data/actions.ts";
+import { makeMySession } from "../data/promote.ts";
 import { openThreadDialog, updateThread } from "../data/threadAdmin.ts";
-import type { T } from "../i18n/index.ts";
+import { addPack, type T } from "../i18n/index.ts";
 import { openChatBeside } from "../lazy.ts";
 import { BREAKPOINTS } from "../shell/layout.ts";
 import { go, nav, showsChat } from "../shell/nav.ts";
 import { splitChats } from "../shell/splitChats.ts";
 import { MAX_CHAT_PANES } from "../shell/splitLayout.ts";
 import type { ThreadMenuOptions } from "./useThreadMenu.ts";
+
+// The menu's own words (threads pack) are there before it first shows.
+await addPack("threads");
 
 /** Why a chat cannot be archived or deleted (Home, a task's chat), or undefined when it can. */
 function lockedBy(thread: Thread, t: T): string | undefined {
@@ -119,6 +123,9 @@ export function threadMenu(thread: Thread, o: ThreadMenuOptions): MenuEntry[] {
             onSelect: () => go.thread(thread.parent_id as string),
           },
         ]
+      : []),
+    ...(thread.parent_id && !thread.moved_to
+      ? [{ label: t("thread.promote"), icon: <Icons.UserRound />, onSelect: () => void makeMySession(thread.id) }]
       : []),
     ...(o.header ? headerActions(thread, t, o.header) : []),
     ...(o.extra ?? []),

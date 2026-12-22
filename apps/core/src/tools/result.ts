@@ -21,6 +21,9 @@ export function cap(text: string, max = RESULT_CAP): string {
 
 /** What every untrusted envelope carries: finding it in a turn's context means outside content is there. */
 export const UNTRUSTED_MARK = 'trust="untrusted"';
+/** The mark as it is, or inside JSON strings (once or twice escaped), as stored results and log items hold it. */
+const UNTRUSTED_IN_TEXT = /trust=\\*"untrusted\\*"/;
+export const hasUntrusted = (text: string): boolean => UNTRUSTED_IN_TEXT.test(text);
 
 // Tags only APX writes: outside text that carries them is defused.
 const RESERVED_TAGS = "system_note|owner_instruction";

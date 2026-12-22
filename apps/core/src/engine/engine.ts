@@ -3,10 +3,12 @@
 // See DECISIONS.md#d-009
 
 import type { RunTrigger, Thread } from "@apx/protocol";
+import { isOwnersSession } from "../domain/owner-work.ts";
 import { canInteractAcrossProjects } from "../domain/project-interaction.ts";
 import { type Attachment, type Origin, type RunInput, type RunRecord, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { taskInputBoundary } from "../domain/task-input-wait.ts";
+import { dropWaitingFocus, waitingFocus } from "../domain/work-offers.ts";
 import { Canceled, conflict, DeadlineExceeded, notFound, Shutdown, Superseded } from "../errors.ts";
 import type { Harnesses } from "../harness/index.ts";
 import type { Log } from "../log.ts";
@@ -18,6 +20,7 @@ import { frameInput } from "./context.ts";
 import { continuationCanStart } from "./continuations.ts";
 import { createDelegations } from "./delegation.ts";
 import type { AuxJudge } from "./deletion-judge.ts";
+import type { NotifyOwner } from "./discovery-deliver.ts";
 import type { Display } from "./display.ts";
 import { createFanout, deliverResults } from "./fanout.ts";
 import type { Hooks } from "./hooks.ts";
@@ -32,6 +35,7 @@ import type { Permissions } from "./permissions.ts";
 import type { ProfileRoot } from "./profiles.ts";
 import { roomHandoff } from "./room-handoff.ts";
 import { droppedResult } from "./run-outcome.ts";
+import { reportSession } from "./session-report.ts";
 import type { SkillPicker } from "./skill-pick.ts";
 import { ownerTaskAssignment } from "./task-assignment.ts";
 import { byOwner, freezeOf, frozenTurn, heldTasks, taskOfChat, thaw } from "./task-freeze.ts";
@@ -199,6 +203,7 @@ export type Admit = {
 export type AdmitFn = (a: Admit) => RunRecord;
 
 export function createEngine(deps: {
+  contextWindow?: TurnDeps["contextWindow"];
   vm?: import("../environments/computer.ts").Computer | undefined;
   store: Store;
   harnesses: Harnesses;
@@ -227,6 +232,7 @@ export function createEngine(deps: {
   hooks?: Hooks;
   /** How long a turn waits for the owner's answer (tests shorten it). */
   inputWaits?: InputWaits;
+  inputTimers?: RunTimers;
   /** How long an outside engine may go without an event (tests shorten it). */
   engineIdleMs?: number;
   /** How long a turn on our own loop may go without progress (tests shorten it). */
@@ -250,6 +256,8 @@ export function createEngine(deps: {
   desktopLinked?: () => boolean;
   /** Work on the thread once a run ended (title, compaction); never blocks the next run. */
   afterRun?: (run: RunRecord, signal?: AbortSignal) => void;
+  /** Sends what APX told in a chat outside a turn on to the owner's chat app. */
+  notifyOwner?: NotifyOwner | undefined;
 }) {
   const { store, log } = deps;
   // What a turn that ended outside its own loop (a crash, a run with nothing behind it) tells.
@@ -309,7 +317,10 @@ export function createEngine(deps: {
     live,
     ended,
     windowMs: (threadId) => runLimit(store, threadId, "a2a", deps).ms,
-    deliver: (parent, child, stopped) => fanout.arrive(parent, child, stopped),
+    // An owner's session is told to its opener without a turn there (DECISIONS.md#d-322).
+    deliver: (parent, child, stopped) => {
+      if (!isOwnersSession(store, child.thread_id)) fanout.arrive(parent, child, stopped);
+    },
     steer: steerResult,
     home: deps.home,
     workflowEnded: (run) => workflows.stepEnded(run),
@@ -359,11 +370,16 @@ export function createEngine(deps: {
       return () => clock?.resume();
     },
     ...(deps.inputWaits ? { waits: deps.inputWaits } : {}),
+    ...(deps.inputTimers ? { timers: deps.inputTimers } : {}),
   });
 
   function admit(a: Admit): RunRecord {
     if (store.threads.context(a.thread_id).audience_consult_record)
       throw conflict("This consultation is a read-only record");
+    // A session the owner made theirs goes on in the new one: nothing wakes it for its old caller (DECISIONS.md#d-322).
+    const movedTo = store.threads.context(a.thread_id).moved_to;
+    if (movedTo)
+      throw conflict(`This session moved to ${movedTo}: it goes on there`, { reason: "moved", thread: movedTo });
     if (store.agentMigrationPending.blocked(a.agent_id, a.thread_id))
       throw conflict("Finish recovering this agent's project move before continuing its work");
     if (
@@ -382,6 +398,14 @@ export function createEngine(deps: {
         : a.origin;
     // The owner's words from the app wait in line when a turn is ahead of them (DECISIONS.md#d-186).
     const asked = a.trigger === "user" && a.origin.kind === "user" && !a.resume_of ? a.origin.message_id : undefined;
+    // "Do it here" on a project's card: the turn its words start brings that project in, and so does that turn tried
+    // again or resumed (DECISIONS.md#d-322).
+    const before = a.retry_of ?? a.resume_of;
+    const focus = before
+      ? store.runs.get(before)?.input?.project_focus
+      : asked
+        ? waitingFocus(store, a.thread_id, a.text)
+        : undefined;
     const freeze = freezeOf(store, a);
     const task = taskOfChat(store, a.thread_id);
     // The owner acting on a frozen task lets what it held run first, so their turn comes after the results.
@@ -400,11 +424,14 @@ export function createEngine(deps: {
         ...(a.resume_of ? { resume_of: a.resume_of } : {}),
         ...(a.continues ? { continues: a.continues } : {}),
         ...(a.retry_of ? { retry_of: a.retry_of } : {}),
+        ...(focus ? { project_focus: focus } : {}),
       },
       depth: a.depth ?? 0,
       parent_run_id: a.parent_run_id,
       deadline_at: new Date(Date.now() + runLimit(store, a.thread_id, a.trigger, deps).ms).toISOString(),
     });
+    // Taken only once its turn exists: a refused admit leaves it for the owner's words.
+    if (asked && !before) dropWaitingFocus(store, a.thread_id);
     if (freeze && task) return frozenTurn(store, run, task, freeze, ended);
     if (store.threads.get(a.thread_id)?.state !== "working")
       store.threads.patch(a.thread_id, { state: a.queued ? "queued" : "submitted" });
@@ -503,7 +530,11 @@ export function createEngine(deps: {
       const takeSteered = () => {
         const taken = steered.get(run.id) ?? [];
         steered.set(run.id, []);
-        for (const s of taken) if (s.message_id) store.messages.setWaiting(s.message_id, undefined);
+        for (const s of taken) {
+          if (!s.message_id) continue;
+          store.messages.setWaiting(s.message_id, undefined);
+          if (!s.apx) store.runs.tookOwnerMessage(run.id, s.message_id);
+        }
         return taken
           .filter((s) => !s.apx || jobDeliveryMayStart(store, s.apx))
           .map((s) => (s.apx ? s.text : `${OWNER_ADDS}\n${s.text}`));
@@ -681,6 +712,11 @@ export function createEngine(deps: {
     for (const w of waiters.get(run.id) ?? []) w(run);
     waiters.delete(run.id);
     delegations.childEnded(run);
+    reportSession(store, run, deps.notifyOwner);
+    // An owner's session the opener's tool started has no live card: one that ended first settles it now.
+    if (TERMINAL.has(run.state))
+      for (const child of store.runs.children(run.id))
+        if (TERMINAL.has(child.state) && isOwnersSession(store, child.thread_id)) delegations.settle(run, child);
     fanout.settle(run);
     relayEnded(store, admit, run);
     // A turn that made progress or cleared the wait lets what the task held run.
@@ -767,6 +803,7 @@ export function createEngine(deps: {
     retireTaskInputs: inputs.retireTask,
     jobs,
     workflows,
+    notifyOwner: deps.notifyOwner,
     /** Stops only the turn in progress for the owner's new message; queued inputs and what it delegated still run. */
     interrupt: (threadId: string) => stopRunning(threadId, new Superseded()),
     /** Resolves when the run ends, or after `timeoutMs` with the run as it is then. */
@@ -795,6 +832,7 @@ export function createEngine(deps: {
     /** Shutdown: stops every running turn (left open, so the next boot resumes it) and waits for them to finish writing. */
     async stop(): Promise<void> {
       stopping = true;
+      inputs.stop();
       fanout.stop();
       workflows.close();
       for (const a of active.values()) a.ac.abort(new Shutdown());

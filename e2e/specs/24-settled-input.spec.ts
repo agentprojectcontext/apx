@@ -1,5 +1,6 @@
 // An agent's request for the owner's OK: a card while it waits, one quiet line once answered (that opens on click).
 import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
+import { manualTimers } from "../../apps/core/src/testkit/platform.ts";
 import { expect, open, rpc, test } from "./kit.ts";
 
 test("an approved request shrinks to one line saying what was asked and how it ended", async ({ page }) => {
@@ -207,3 +208,69 @@ movedOn(
     }
   },
 );
+
+for (const [width, layout] of [
+  [1280, "desktop"],
+  [390, "narrow"],
+] as const) {
+  test(`a task question reaches its deadline while open in the ${layout} panel`, async ({ page }, info) => {
+    const inputTimers = manualTimers();
+    const question = "Which draft goes to the Northwind review?";
+    const env = await startCore({
+      port: 0,
+      inputTimers,
+      llm: scriptedLlm((_, { afterTool }) =>
+        afterTool ? say("Noted.") : callTool("draft", "ask_owner", { question }),
+      ),
+    });
+    try {
+      await env.client.call("setup.finish", {});
+      const task = await env.client.call("tasks.create", {
+        title: "Choose a draft for the review",
+        description: "Ask which draft goes to the review.",
+        status: "doing",
+        assignee: "superagent",
+      });
+      const pending = () => env.client.call("runs.pending", {});
+      await expect.poll(async () => (await pending()).inputs.length).toBe(1);
+      const [input] = (await pending()).inputs;
+      if (!input) throw new Error("The task did not ask a question");
+      inputTimers.tick(15 * 60_000);
+      await env.settle(input.thread_id);
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`${env.core.url}/#thread=${input.thread_id}`);
+      const waiting = page.getByText(/ te espera$/);
+      const card = page.locator(".inputcard.is-pending");
+      await expect(waiting).toBeVisible();
+      await expect(card).toContainText(question);
+      await info.attach(`open-question-${layout}`, {
+        body: await page.screenshot({ animations: "disabled" }),
+        contentType: "image/png",
+      });
+
+      inputTimers.tick(Date.parse(input.expires_at) - inputTimers.now());
+      const line = page.locator(".inputline");
+      await expect(line).toContainText("Venció");
+      await expect(card).toHaveCount(0);
+      await expect(waiting).toHaveCount(0);
+      expect(env.core.store.tasks.get(task.id)?.awaits_owner).toBe(false);
+      expect((await pending()).inputs).toHaveLength(0);
+      await line.getByRole("button").click();
+      await expect(line.getByText(question)).toBeVisible();
+      await info.attach(`expired-question-${layout}`, {
+        body: await page.screenshot({ animations: "disabled" }),
+        contentType: "image/png",
+      });
+      if (width === 1280) {
+        await page.locator("button.attention").click();
+        const notice = page.locator(".attention__row").filter({ hasText: question });
+        await expect(notice).toBeVisible();
+        await expect(notice).not.toHaveClass(/is-unread/);
+      }
+    } finally {
+      if (!page.isClosed()) await page.goto("about:blank");
+      await env.core.close();
+      await env.cleanup();
+    }
+  });
+}

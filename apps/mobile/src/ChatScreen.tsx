@@ -19,7 +19,7 @@ import { isNewChat } from "./chat/newChat";
 import { showsStartHint, type TranscriptRow, usageText, withDays } from "./chat/transcript";
 import { useAttachments } from "./chat/useAttachments";
 import { useVoiceNote } from "./chat/useVoiceNote";
-import { inLine, outOfLine } from "./chat/waiting";
+import { inLine, pendingChat } from "./chat/waiting";
 import type { Creds } from "./creds";
 import { dayLabel } from "./format";
 import { channelIdentity, engineName, isWorking, routineName, threadContext } from "./hooks/chatSelectors";
@@ -27,7 +27,7 @@ import { continueSession, sessionState } from "./hooks/continueSession";
 import { useThread } from "./hooks/useThread";
 import type { Thread, Workspace } from "./hooks/useWorkspace";
 import { t } from "./i18n";
-import { type Message, type RoutineRun, supersededRestarts } from "./protocol";
+import { draftKeys, type Message, type RoutineRun, supersededRestarts } from "./protocol";
 import { BrowserConsents } from "./ui/BrowserConsents";
 import { ChatComposer } from "./ui/ChatComposer";
 import { ChatMenu } from "./ui/ChatMenu";
@@ -35,6 +35,7 @@ import { ChatMessage } from "./ui/ChatMessage";
 import { ComputerProgress } from "./ui/chat/ComputerProgress";
 import { QueueTray } from "./ui/chat/QueueTray";
 import { RoutineRunsSheet, runWhen } from "./ui/chat/RoutineRunsSheet";
+import { CameFrom, SessionMove } from "./ui/chat/SessionMove";
 import { EngineIcon } from "./ui/EngineIcon";
 import { Icon } from "./ui/Icon";
 import { ActivityPill, AgentAvatar, BottomSheet, EmptyState, IconButton, ListRow, Spinner } from "./ui/kit";
@@ -128,7 +129,11 @@ export function ChatScreen({
   }, []);
   // What waits for the agent's next turn sits below the chat, in the order it will run, not where it was written.
   const line = useMemo(() => inLine(live.messages), [live.messages]);
-  const rows = useMemo(() => withDays(outOfLine(live.messages)).reverse(), [live.messages]);
+  const { pending, transcript } = useMemo(
+    () => pendingChat(live.messages, thread.owner_writes !== false),
+    [live.messages, thread.owner_writes],
+  );
+  const rows = useMemo(() => withDays(transcript).reverse(), [transcript]);
   const queue = useMemo(() => ({ actions: live.waiting }), [live.waiting]);
   const planAt = useMemo(() => latestPlan(live.messages), [live.messages]);
   const restarted = useMemo(() => supersededRestarts(live.messages), [live.messages]);
@@ -136,6 +141,7 @@ export function ChatScreen({
     () => new Set(data.channels.filter((c) => c.type === "email").map((c) => c.id)),
     [data.channels],
   );
+  const movedTo = useCallback((id: string) => data.threads.find((item) => item.id === id)?.moved_to, [data.threads]);
   const [flash, setFlash] = useState<string>();
   const focused = useRef(false);
   useEffect(() => {
@@ -157,6 +163,7 @@ export function ChatScreen({
   const [freshChoice, setFreshChoice] = useState<ModelChoice>();
   const choice = fresh ? freshChoice : (thread as { model_choice?: ModelChoice }).model_choice;
   const [making, setMaking] = useState(false);
+  const [sendKeys] = useState(draftKeys);
   const effective = choice ?? agent?.model_choice;
   const send = () => {
     if (making) return;
@@ -165,7 +172,14 @@ export function ChatScreen({
     const words = text.trim() || (attachments.length ? t("attachedOnly") : "");
     if (!words) return;
     setText("");
-    if (!fresh) return void live.send(words, attachments).catch(() => setText(words));
+    const draft = [base.id, words, ...attachments].join("\u0000");
+    const key = sendKeys.take(draft);
+    if (!fresh)
+      return void live.send(words, attachments, key).catch(() => {
+        // Sent again as it is, the draft keeps its key: a message the core did save is not saved twice.
+        sendKeys.giveBack(draft, key);
+        setText(words);
+      });
     setMaking(true);
     make(base).then(
       async (made) => {
@@ -175,7 +189,11 @@ export function ChatScreen({
             .catch(() => undefined);
         // The chat is made: words a send then refuses wait in its own draft.
         await live.client
-          .call("threads.send", { thread: made.id, text: words, ...(attachments.length ? { attachments } : {}) })
+          .callOnce(
+            "threads.send",
+            { thread: made.id, text: words, ...(attachments.length ? { attachments } : {}) },
+            key,
+          )
           .catch(() => keepDraft(made.id, words));
         onMade(made);
       },
@@ -260,6 +278,9 @@ export function ChatScreen({
                   </Text>
                 </Pressable>
               ) : null}
+              {thread.promoted_from && !working ? (
+                <CameFrom from={thread.promoted_from} openThread={onOpenThread} />
+              ) : null}
             </View>
           </View>
         </Pressable>
@@ -317,7 +338,7 @@ export function ChatScreen({
               <FlatList
                 ref={list}
                 inverted
-                maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 24 }}
+                maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 1 }}
                 data={rows}
                 keyExtractor={(row) => (row.kind === "day" ? row.key : row.message.id)}
                 // Rows not drawn yet have no size: jump near by the average, then aim again.
@@ -365,6 +386,7 @@ export function ChatScreen({
                         continueSession={(session) => continueSession(live.client, session)}
                         sessionState={(session) => sessionState(live.client, session)}
                         {...(onOpenThread ? { openThread: onOpenThread } : {})}
+                        movedTo={movedTo}
                         mailChannels={mailChannels}
                         channels={data.channels}
                         queue={queue}
@@ -375,6 +397,9 @@ export function ChatScreen({
                   )
                 }
               />
+              {answers.showLatest ? (
+                <IconButton icon="ArrowDown" label={t("goToLatest")} onPress={answers.goToLatest} style={s.latest} />
+              ) : null}
             </View>
           </AnswerVisibility.Provider>
         </MediaClient.Provider>
@@ -385,14 +410,18 @@ export function ChatScreen({
       {thread.owner_writes === false ? (
         // The core decides where the owner writes (DECISIONS.md#d-311).
         <View style={[s.readOnly, { paddingBottom: insets.bottom + 10 }]}>
-          <Icon name="Users" size={14} color={theme.fgMuted} />
-          <Text style={s.readOnlyText}>
-            {thread.engine && agent ? t("readOnlyEngine", { engine: name, name: agent.name }) : t("readOnlyChat")}
-          </Text>
+          <View style={s.readOnlyLine}>
+            <Icon name="Users" size={14} color={theme.fgMuted} />
+            <Text style={s.readOnlyText}>
+              {thread.engine && agent ? t("readOnlyEngine", { engine: name, name: agent.name }) : t("readOnlyChat")}
+            </Text>
+          </View>
+          {/* A delegated session's "Make it my session", or where it goes on (DECISIONS.md#d-322). */}
+          <SessionMove thread={thread} client={live.client} onMade={onMade} openThread={onOpenThread} />
         </View>
       ) : (
         <>
-          <QueueTray line={line} name={name} actions={live.waiting} />
+          <QueueTray key={thread.id} pending={pending} line={line} name={name} actions={live.waiting} />
           <ChatComposer
             text={text}
             onChangeText={setText}
@@ -559,6 +588,18 @@ const useStyles = makeStyles((theme) => ({
   },
   startedByText: { color: theme.fgMuted, fontSize: 11 },
   messages: { flex: 1 },
+  latest: {
+    position: "absolute",
+    bottom: 12,
+    alignSelf: "center",
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: `${theme.surface}cc`,
+    borderWidth: 1,
+    borderColor: theme.border,
+    elevation: 4,
+  },
   transcript: { paddingHorizontal: 16, paddingVertical: 12 },
   empty: { flex: 1, justifyContent: "center" },
   activity: { paddingTop: 6 },
@@ -569,14 +610,13 @@ const useStyles = makeStyles((theme) => ({
   routineText: { color: theme.fgMuted, fontSize: 13, lineHeight: 19, paddingHorizontal: 12, paddingBottom: 12 },
   error: { color: theme.danger, paddingHorizontal: 16, paddingVertical: 4, fontSize: 12 },
   readOnly: {
-    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
+    gap: 8,
     paddingHorizontal: 16,
     paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: theme.border,
   },
+  readOnlyLine: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   readOnlyText: { color: theme.fgMuted, fontSize: 13, flexShrink: 1 },
 }));

@@ -1,0 +1,71 @@
+// What outside content the turn that proposes a task had read, for its card (DECISIONS.md#d-322). Narrow on purpose:
+// the agent's own commands, files and chats are its work, not outside content.
+import type { ProposalFrom } from "@apx/protocol";
+import { type Origin, outsideAgent } from "./runs.ts";
+import type { Store } from "./store.ts";
+
+/** Each untrusted envelope that counts, by its tag; any other (command output, files, chats…) does not. */
+const KINDS: Record<string, ProposalFrom> = {
+  web_page: "web",
+  web_search: "web",
+  web_snapshot: "web",
+  web_text: "web",
+  web_javascript: "web",
+  video: "web",
+  email: "mail",
+  emails: "mail",
+  channel_message: "contact",
+  channel_question: "contact",
+  contact_question: "contact",
+  contact_request: "contact",
+  contact_requests: "contact",
+  room_message: "contact",
+  room_messages: "contact",
+  imessages: "contact",
+  widget_message: "contact",
+  mcp_result: "app",
+  extension_context: "app",
+  asana: "app",
+  calendar: "app",
+  spreadsheet: "app",
+  files: "app",
+  flow_event: "app",
+};
+const ORDER: readonly ProposalFrom[] = ["contact", "mail", "web", "app"];
+const ENVELOPE = /<([a-z_]+)\b[^>]*trust=\\*"untrusted\\*"/g;
+/** Earlier turns of the chat still in the proposing turn's context. */
+const EARLIER_RUNS = 10;
+
+const fromOrigin = (o: Origin | undefined): ProposalFrom | undefined => {
+  if (!o) return undefined;
+  if (o.kind === "mail") return "mail";
+  if ((o.kind === "channel" && o.role === "contact") || o.kind === "hours_began") return "contact";
+  if (o.kind === "agent" && outsideAgent(o.id)) return "app";
+  return undefined;
+};
+
+/** The kind of outside content the run `runId` (and the turns before it in its chat) read, or undefined for none. */
+export function proposalFrom(store: Store, runId: string, depth = 0): ProposalFrom | undefined {
+  const run = store.runs.get(runId);
+  if (!run) return undefined;
+  const found = new Set<ProposalFrom>();
+  // Newest first: this run and the ones before it, never a later one.
+  const recent = store.runs.list(run.thread_id, EARLIER_RUNS * 2);
+  const at = recent.findIndex((r) => r.id === run.id);
+  for (const r of at < 0 ? [run] : recent.slice(at, at + EARLIER_RUNS)) {
+    const origin = r.input?.origin;
+    const kind = fromOrigin(origin);
+    if (kind) found.add(kind);
+    // A brief from a turn that read outside content: what that turn read.
+    if (origin?.kind === "agent" && origin.outside && depth < 3) {
+      const above = proposalFrom(store, origin.run_id, depth + 1);
+      if (above) found.add(above);
+    }
+    for (const text of [r.input?.text ?? "", ...store.runs.steps(r.id).map((s) => s.result ?? "")])
+      for (const [, tag] of text.matchAll(ENVELOPE)) {
+        const k = tag ? KINDS[tag] : undefined;
+        if (k) found.add(k);
+      }
+  }
+  return ORDER.find((k) => found.has(k));
+}

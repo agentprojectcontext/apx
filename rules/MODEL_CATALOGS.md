@@ -78,9 +78,36 @@ Google's [model card](https://aistudio.google.com/docs/models/gemini-3.1-flash-l
 May 25, 2026 shutdown even when the discovery endpoint still returns it. This eligibility override applies
 on every catalog read, including fresh caches and failed-refresh fallback; it does not rewrite the cached
 provider response or any saved selection. A successful refresh still stores the provider's reported listing.
-The GA `gemini-3.1-flash-lite`, other preview IDs and redirected models keep their existing eligibility.
-Custom gateways, local apps, explicit configured lists and external harnesses are not reinterpreted.
+The exact `gemini-4-argon` ID is also excluded from new selections and starter models on these reads.
+Google's [December 15, 2026 release notes](https://aistudio.google.com/docs/changelog.md#12-15-2026) and
+[Gemini 4 deprecation table](https://aistudio.google.com/docs/deprecations.md#gemini-4-deprecated-models)
+confirm that AI Studio no longer offers it and new API projects cannot call it; existing projects redirect
+to `gemini-4-carbon` at Carbon rates. APX preserves saved agent and router choices and does not replace the
+ID or infer context windows or vision support from that redirect.
+The same eligibility override excludes the exact `gemini-2.5-pro` and `gemini-2.5-flash` IDs from new choices
+and starters. Google removed them from AI Studio on December 1, 2026, but did not turn off the API endpoints:
+[2.5 Pro](https://aistudio.google.com/docs/deprecations.md#gemini-2-5-pro-models) redirects to `gemini-3.8-flash`,
+and [2.5 Flash](https://aistudio.google.com/docs/deprecations.md#gemini-2-5-flash-models) redirects to
+`gemini-3.5-flash-lite`, at the respective replacement rates and with API differences. The exact
+`gemini-3.5-flash` and `gemini-3.7-flash` IDs are excluded for the same reason: Google's
+[Gemini 3 deprecation table](https://aistudio.google.com/docs/deprecations.md#gemini-3-models) confirms that
+AI Studio no longer offers them and their endpoints redirect to `gemini-3.6-flash` and `gemini-3.8-flash`,
+respectively, without an endpoint shutdown. APX does not substitute those IDs, alter pricing or change the
+saved selections.
+The GA `gemini-3.1-flash-lite`, `gemini-2.5-flash-lite`, Carbon, other preview IDs and other redirected models
+keep their existing eligibility. Custom gateways, local apps, explicit configured lists and external harnesses
+are not reinterpreted.
 No inference or account entitlement is established by a list or a fixture test.
+
+## Gemini Helium
+
+Google's [Gemini Helium model card](https://aistudio.google.com/docs/models/gemini-helium.md) documents a unified
+1,048,576-token input and output window for `gemini-helium`. APX uses it as the context fallback for the exact
+`gemini/gemini-helium` model ref (including an effort suffix) on Google's Gemini API. A custom endpoint under the same
+provider ID does not inherit the fallback. Provider-reported windows still take precedence where available.
+The override does not extend to other provider refs or model variants; `gemini-4-helium` still
+matches the existing numbered Gemini family rule, which does not establish that the IDs are equivalent.
+Image input is already recognized by the existing Gemini vision rule. Discovery, eligibility and saved choices are unchanged.
 
 ## Astra 6.3
 

@@ -1,0 +1,24 @@
+.proposal-review {
+  display: grid;
+  gap: 16px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.proposal-review__row {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.proposal-review__row + .proposal-review__row {
+  border-top: 1px solid var(--apx-border);
+  padding-top: 16px;
+}
+
+.proposal-review__row p {
+  margin: 0;
+  color: var(--apx-fg-muted);
+}

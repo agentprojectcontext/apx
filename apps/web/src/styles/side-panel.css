@@ -83,6 +83,23 @@
   font-weight: var(--apx-weight-semibold);
   overflow-wrap: anywhere;
 }
+/* Its actions stay at the bottom edge, full width on a phone. */
+.drawer__foot {
+  position: sticky;
+  bottom: -16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: auto -16px -16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--apx-border);
+  background: var(--apx-surface-raised);
+}
+@media (max-width: 767px) {
+  .drawer__foot > * {
+    flex: 1;
+  }
+}
 /* The page under an open drawer makes room for it, so the list sits beside the detail; a narrow page keeps ~480px
    of list and lets the drawer cover the rest. */
 @media (min-width: 768px) {

@@ -46,6 +46,46 @@ test("Groq Qwen 3.8 dispatches images above 128K and rejects chats above 131,072
   }
 });
 
+test("Gemini Helium's official limit is not applied when the Gemini provider points at a gateway", async () => {
+  const home = tempDir("apx-helium-context-");
+  try {
+    const model = "gemini/gemini-helium";
+    const official = "https://generativelanguage.googleapis.com/v1beta/openai";
+    const gateway = "https://gateway.example/v1";
+    const seen: string[] = [];
+    let base_url = official;
+    const llm = createLlm({
+      firstByteMs: 1_000,
+      providers: () => [{ id: "gemini", transport: "openai-chat", base_url, key: "none", models: [] }],
+      secrets: createSecrets(home.path, "file", {}),
+      fetchImpl: async (url) => {
+        seen.push(String(url));
+        base_url = official;
+        return Response.json({ choices: [{ message: { content: "Fits" }, finish_reason: "stop" }] });
+      },
+    });
+    const request = {
+      models: [`${model}#high`],
+      messages: [{ role: "user" as const, content: "x".repeat(4_000_000) }],
+      tools: [],
+      signal: new AbortController().signal,
+    };
+    assert.equal(llm.contextWindow?.(model), 1_048_576);
+    assert.equal((await llm.complete(request)).fallbackWindow, 1_048_576);
+    const oversized = { ...request, messages: [{ role: "user" as const, content: "x".repeat(4_200_000) }] };
+    await assert.rejects(
+      llm.complete(oversized),
+      (error: unknown) => error instanceof ProviderError && error.kind === "context",
+    );
+    base_url = gateway;
+    assert.equal(llm.contextWindow?.(model), undefined);
+    assert.equal((await llm.complete(oversized)).fallbackWindow, undefined, "the response follows the endpoint called");
+    assert.deepEqual(seen, [`${official}/chat/completions`, `${gateway}/chat/completions`]);
+  } finally {
+    await home.remove();
+  }
+});
+
 for (const name of ["gpt-5.6-luna", "gpt-5.6-terra"]) {
   test(`${name} dispatches above 400K only on OpenAI and refuses above 1,050,000`, async () => {
     const home = tempDir("apx-context-");

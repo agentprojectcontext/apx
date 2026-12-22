@@ -39,8 +39,12 @@ test("proposal attribution migration preserves legacy proposals and notices with
   try {
     const after = db.prepare("SELECT * FROM tasks ORDER BY id").all();
     assert.deepEqual(
-      after.map(({ proposed_by, ...row }) => {
+      after.map(({ proposed_by, proposal_intent, model_choice, mode, proposal_from, ...row }) => {
         assert.equal(proposed_by, null);
+        assert.equal(proposal_intent, null, "do not infer work or capture for a legacy proposal");
+        assert.equal(model_choice, null, "an older task keeps its agents' model");
+        assert.equal(mode, null, "an older task keeps its agents' mode");
+        assert.equal(proposal_from, null, "an older proposal is not said to come from outside");
         return row;
       }),
       before,

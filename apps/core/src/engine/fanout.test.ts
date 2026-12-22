@@ -96,7 +96,7 @@ const AT_ONCE = Math.min(3, MAX_ACTIVE_DELEGATIONS);
 
 async function fanOut(env: Env, n: number) {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "audit" });
-  await env.client.call("threads.send", { thread: t.id, text: "fan out" });
+  await env.client.call("threads.send", { thread: t.id, text: "fan out and delegate it" });
   await waitFor(() => env.core.store.runs.list(t.id, 1)[0]?.state === "completed", "the caller's turn");
   await waitFor(() => env.core.store.threads.sessions(t.id).length === n, "its sessions");
   return t.id;

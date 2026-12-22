@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { InputRecord } from "../domain/inputs.ts";
-import { unanswered } from "./executor.ts";
+import { unanswered } from "./executor-support.ts";
 
 const card = (state: InputRecord["state"]) => ({ state, answer: undefined }) as unknown as InputRecord;
 

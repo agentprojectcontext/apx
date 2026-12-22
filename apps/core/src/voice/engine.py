@@ -260,6 +260,7 @@ class Call:
 
     async def say(self, text, ready=None):
         """Speaks one line: its audio goes down as it is made (or as `ready` holds it), its words show as it plays."""
+        await self.send({"type": "tts_start"})
         loop, q = asyncio.get_running_loop(), asyncio.Queue()
         self.stop = threading.Event()
         if ready is not None:
@@ -274,17 +275,22 @@ class Call:
         try:
             while (b := await q.get()) is not None:
                 now = time.monotonic()
-                if not started:
+                first_chunk = not started
+                if first_chunk:
                     started = True
                     self.show(text, max(now, self.playing_until), line)
                 self.playing_until = max(now, self.playing_until) + len(b) / 2 / SR_OUT
                 self.playback.record(b, SR_OUT, self.playing_until)
                 await self.ws.send_bytes(b)
+                if first_chunk:
+                    await self.send({"type": "audio_sent"})
         finally:
             self.stop.set()
             speech.last_use = time.monotonic()
             line["end"] = self.playing_until
             self.said.append((set(WORD.findall(text.lower())), self.playing_until))
+        if not started:
+            await self.send({"type": "tts_empty"})
         return started
 
     def turn_end(self):
@@ -442,6 +448,7 @@ class Call:
     async def hold_on(self, holding):
         await asyncio.sleep(HOLD_ON_S)
         holding["speaking"] = True
+        await self.send({"type": "hold_on"})
         await self.send({"type": "state", "state": "speaking"})
         await self.say(HOLD_ON[self.lang])
 

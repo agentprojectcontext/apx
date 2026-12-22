@@ -68,3 +68,43 @@ test("action confirmations remain accept/decline, not readiness answers", async 
   expect(ui.queryByPlaceholderText(t("yourAnswer"))).toBeNull();
   expect(respond).not.toHaveBeenCalled();
 });
+
+const loginQuestion = {
+  ...question,
+  tool: "browser_sign_in",
+  options: undefined,
+  login: { origin: "https://example.org", kind: "username" as const },
+};
+test.each([true, false])("login uses only the dedicated RPC, save=%s", async (save) => {
+  const call = jest.fn(async () => ({}));
+  const respond = jest.fn();
+  const ui = await render(
+    <InputCard
+      part={loginQuestion}
+      respond={respond}
+      client={{ call } as unknown as import("../src/protocol").ApxClient}
+    />,
+  );
+  expect(ui.queryByPlaceholderText(t("yourAnswer"))).toBeNull();
+  const field = ui.getByPlaceholderText(t("loginPass"));
+  expect(field.props.secureTextEntry).toBe(true);
+  await fireEvent.changeText(field, "fixture");
+  const button = ui.getByText(t(save ? "loginSave" : "loginOnce"));
+  await fireEvent.press(button);
+  expect(call).not.toHaveBeenCalled();
+  await fireEvent.changeText(ui.getByPlaceholderText(t("loginUser")), "test");
+  await fireEvent.press(button);
+  expect(call).toHaveBeenCalledWith("secrets.provide_login", {
+    input: "ready",
+    username: "test",
+    password: "fixture",
+    save,
+  });
+  expect(respond).not.toHaveBeenCalled();
+  expect(ui.queryByDisplayValue("fixture")).toBeNull();
+});
+test("sign-in choices never offer a free text reply", async () => {
+  const ui = await render(<InputCard part={{ ...question, tool: "browser_sign_in" }} respond={jest.fn()} />);
+  expect(ui.queryByPlaceholderText(t("yourAnswer"))).toBeNull();
+  expect(ui.getByText("Ya está")).toBeTruthy();
+});

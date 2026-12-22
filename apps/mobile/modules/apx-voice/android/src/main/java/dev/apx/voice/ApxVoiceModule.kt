@@ -16,6 +16,8 @@ class ApxVoiceModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ApxVoice")
     Events("onState")
+    Function("previewAuthority") { if (Build.VERSION.SDK_INT >= 26) "${context.packageName}.preview" else null }
+    OnCreate { WifiRoute.install(context.applicationContext) }
 
     OnStartObserving {
       unlisten = VoiceState.listen { sendEvent("onState", snapshot()) }

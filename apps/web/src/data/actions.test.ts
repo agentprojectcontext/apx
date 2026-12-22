@@ -519,3 +519,63 @@ test("a reload keeps a sent copy until its message is stored, and never shows bo
   assert.deepEqual(actions.pendingCopies([copy], [older, sent("msg_5", 5, "Is the Acme folder there?")]), []);
   assert.deepEqual(actions.pendingCopies([older, copy], [sent("msg_5", 5, "Something else")]), [copy]);
 });
+
+for (const kind of ["thread", "project", "delegated"] as const) {
+  for (const [from, to] of [
+    ["idle", "working"],
+    ["working", "idle"],
+    ["working", "input-required"],
+  ]) {
+    test(`${kind} reads cannot replace a live ${to} state with an older ${from} snapshot`, async (t) => {
+      const old = thread("thr_1", from);
+      const live = thread("thr_1", to);
+      const pending = Promise.withResolvers<unknown>();
+      data.set({ threads: { thr_1: old } });
+      rpc(t, { [kind === "thread" ? "threads.get" : "threads.list"]: () => pending.promise });
+      const loading =
+        kind === "thread"
+          ? actions.loadThread("thr_1")
+          : kind === "project"
+            ? actions.loadProjectThreads("read-project")
+            : actions.loadDelegated("parent");
+      data.set({ threads: { thr_1: live } });
+      pending.resolve(kind === "thread" ? { thread: old, messages: [], runs: [], more: false } : { threads: [old] });
+      await loading;
+      assert.equal(data.get().threads.thr_1, live);
+    });
+  }
+  for (const loaded of [false, true]) {
+    test(`${kind} reads cannot resurrect a deleted ${loaded ? "loaded" : "unloaded"} thread`, async (t) => {
+      const old = thread();
+      const pending = Promise.withResolvers<unknown>();
+      data.set({ threads: loaded ? { thr_1: old } : {} });
+      rpc(t, { [kind === "thread" ? "threads.get" : "threads.list"]: () => pending.promise });
+      const loading =
+        kind === "thread"
+          ? actions.loadThread("thr_1")
+          : kind === "project"
+            ? actions.loadProjectThreads("read-project")
+            : actions.loadDelegated("parent");
+      (await import("./threadAdmin.ts")).forgetThreads(["thr_1"]);
+      pending.resolve(
+        kind === "thread" ? { thread: old, messages: [message("gone", 1)], runs: [], more: false } : { threads: [old] },
+      );
+      await loading;
+      assert.equal(data.get().threads.thr_1, undefined);
+      assert.equal(data.get().messages.thr_1, undefined);
+    });
+  }
+}
+
+test("a send whose answer was lost tries again with the draft's key and shows the message once", async (t) => {
+  const keys: string[] = [];
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    keys.push((init.headers as Record<string, string>)["idempotency-key"] ?? "");
+    if (keys.length === 1) throw new DOMException("signal timed out", "TimeoutError");
+    return Response.json({ ok: true, result: { message: message("saved", 1) } });
+  });
+  data.set({ threads: { thr_1: thread() }, messages: { thr_1: [] } });
+  await actions.send("thr_1", "Plan the Acme launch", { key: "draft-1" });
+  assert.deepEqual(keys, ["draft-1", "draft-1"]);
+  assert.deepEqual(data.get().messages.thr_1, [message("saved", 1)]);
+});

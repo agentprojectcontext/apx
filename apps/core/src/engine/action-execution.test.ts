@@ -103,7 +103,7 @@ test("a simple action needs no task and receives action-first guidance", async (
       system,
       /Do the work in this turn\. Open a task only if the owner asks for one, or to start or track something later/,
     );
-    // task_create is found by name when a task is wanted, not sent as a first move (DECISIONS.md#d-309).
+    // task_create is found by name when a task is wanted, not sent as a first move (DECISIONS.md#d-322).
     assert.ok(!req.tools.some((t) => t.function.name === "task_create"), "task_create is not sent");
     return afterTool ? say("The board is empty.") : callTool("read", "task_list", {});
   });

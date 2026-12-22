@@ -3,6 +3,8 @@ import type { Log } from "../log.ts";
 
 /** Who is calling. Every handler gets it explicitly — no ambient/implicit identity. */
 export type CallContext = {
+  mediaJson?: (data: Buffer, mime: string) => void;
+  mediaChunk?: (data: Buffer, offset: number, total: number, mime: string) => void;
   transport: "http" | "ws" | "internal";
   role: ClientRole;
   /** A human operator, or a model-driven client; methods marked `access: "human"` refuse the latter. */

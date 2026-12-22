@@ -1,6 +1,6 @@
 // Threads, what was said in them (messages, for people) and what the model saw (model_log, for the model).
 // Two projections of one conversation: the UI never reads the model log and the model never reads display parts.
-import type { CallMode, MailMark, ModelChoice, RoutineAutonomy, Thread } from "@apx/protocol";
+import type { Autonomy, CallMode, MailMark, ModelChoice, RoutineAutonomy, Thread } from "@apx/protocol";
 import type { Updateable } from "kysely";
 import { sql } from "kysely";
 import type { Bus } from "../bus.ts";
@@ -30,8 +30,20 @@ export type EpochMemory = {
 
 /** What the context builder, the upkeep and the channels keep per thread. */
 export type ThreadContext = {
-  /** An outside-engine session an agent opened for the owner from this chat: its first words come from that agent. */
+  /** A session an agent opened for the owner from this chat: its first words come from that agent. */
   opened_for_owner?: string;
+  /** "Do it here" on a card naming a project: the owner's words it sent, and that project for the turn they start. */
+  project_focus?: { project: string; text: string };
+  /** That session's first result was told in the chat that opened it (DECISIONS.md#d-322). */
+  result_told?: boolean;
+  /** A delegated session the owner made theirs: the session it goes on in (sessions.promote). */
+  moved_to?: string;
+  /** A session of the owner's made from that delegated one (DECISIONS.md#d-322). */
+  promoted_from?: string;
+  /** Its seed (engine/task-handoff.ts promotedBrief) reached the model log: later turns have it in their history. */
+  promoted_seeded?: boolean;
+  /** Its delegated chain's mode, stricter than its agent's own when made: it keeps acting in it (engine/permissions.ts). */
+  kept_mode?: Autonomy;
   /** A read-only record of a sealed channel consultation; never an agent turn. */
   audience_consult_record?: boolean;
   /** Mail capture alone leaves an unknown sender under the account's stranger policy. */
@@ -229,6 +241,14 @@ const WRITE_STRICTNESS: Record<Write, number> = { auto: 0, ask: 1, "read-only": 
 /** The strictest of these write policies: what a folder allows when several say how far it may go. */
 export const strictestWrite = (first: Write, ...rest: Write[]): Write =>
   rest.reduce((m, w) => (WRITE_STRICTNESS[w] > WRITE_STRICTNESS[m] ? w : m), first);
+
+/** The write a permission mode allows in a folder: Plan reads, Manual asks, the rest writes. */
+export const writeOfMode = (mode: string): Write =>
+  mode === "plan" ? "read-only" : mode === "manual" ? "ask" : "auto";
+
+/** A mode that writes no further than a ceiling: itself, else the mode that writes as far as the ceiling lets it. */
+export const modeWithin = (mode: Autonomy, ceiling: Write): Autonomy =>
+  strictestWrite(writeOfMode(mode), ceiling) === writeOfMode(mode) ? mode : ceiling === "read-only" ? "plan" : "manual";
 
 const PREVIEW_CHARS = 160;
 /**

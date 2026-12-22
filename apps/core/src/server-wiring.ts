@@ -78,6 +78,7 @@ import { mediaHandlers } from "./rpc/media.ts";
 import { memoryHandlers } from "./rpc/memory.ts";
 import { noticeHandlers } from "./rpc/notices.ts";
 import { notificationHandlers } from "./rpc/notifications.ts";
+import { offerHandlers } from "./rpc/offers.ts";
 import { panelModeHandlers } from "./rpc/panel-mode.ts";
 import { phoneHandlers } from "./rpc/phone.ts";
 import { phoneLinkHandlers } from "./rpc/phone-links.ts";
@@ -148,6 +149,7 @@ import { webTools } from "./tools/web.ts";
 import { workflowTool } from "./tools/workflow.ts";
 import { type Gate, originsFor } from "./transport/guard.ts";
 import { httpHandler } from "./transport/http.ts";
+import { serveLan } from "./transport/lan.ts";
 import { attachVmDisplay } from "./transport/vm-display.ts";
 import { attachVoiceCall } from "./transport/voice-call.ts";
 import { attachWs } from "./transport/ws.ts";
@@ -452,7 +454,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
     ...bookingHandlers(d.store, d.google, d.channels),
     ...emailSignatureHandlers(d.store, d.google),
     ...mailHandlers(d.store, d.google, d.channels),
-    ...mediaHandlers(d.services, d.store),
+    ...mediaHandlers(d.services, d.store, d.app.home),
     ...transcriptionHandlers(d.services, d.localModels),
     ...callHandlers(d.voice),
     ...embeddingHandlers(d.localEmbeds, () => d.memory.engine()),
@@ -464,11 +466,12 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
       voice: d.voice,
       chatgpt: () => d.chatgpt.login.has(),
     }),
-    ...taskHandlers(d.store, d.engine, d.app.home, d.vm?.beforeDelete),
+    ...taskHandlers(d.store, d.engine, d.app.home, d.vm?.beforeDelete, (ref) => refProblem(ref, d.engines, undefined)),
     ...routineHandlers(d.store, d.scheduler, d.profileRoots),
     ...continuationHandlers(d.store, d.clock),
     ...flowHandlers(d.store, d.flows, d.publicCredentials, d.flowModel, d.bus),
     ...noticeHandlers(d.store, d.nudges),
+    ...offerHandlers(d.store, d.engine.admit, d.internal),
     ...notificationHandlers(d.store),
     ...clientHandlers(d.store),
     ...deviceHandlers(d.store, { addresses: d.addresses, onRevoke: (id) => d.vm?.revokeDevice(id) }),
@@ -551,6 +554,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
       apc: d.apc,
       ask: (agent, about, system, user) => d.upkeep.study(agent, system, user, about),
       call: d.internal,
+      agentIn: (agent, thread) => d.permissions.agentIn(agent, thread),
     }),
     ...setupHandlers({
       store: d.store,
@@ -706,10 +710,18 @@ export async function listen(
   for (const origin of originsFor(`http://${config.host}:${port}`, config.allowedOrigins)) allowedOrigins.add(origin);
   // Known once bound: a test or an APX_PORT=0 core only learns its port here.
   for (const o of exposedOrigins(config, port)) allowedOrigins.add(o);
+  const lan = serveLan(
+    config,
+    server,
+    (key) => Boolean(d.store.devices.byToken(key)),
+    () => d.log.warn({}, "Local TLS unavailable; using remote access"),
+  );
+  gate.lanAddress = lan.address;
   return {
     port,
     url: `http://${config.host}:${port}`,
     async close() {
+      lan.close();
       display?.close();
       calls?.close();
       for (const client of wss.clients) client.terminate();

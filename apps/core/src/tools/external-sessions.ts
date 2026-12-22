@@ -3,65 +3,166 @@ import { z } from "zod";
 import { placeName, worksForOwner } from "../domain/owner-work.ts";
 import { worksIn } from "../domain/projects.ts";
 import { engineOf } from "../domain/refs.ts";
+import { OFFER_INSTEAD, offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
-import { strictestWrite } from "../domain/threads.ts";
-import { sessionOf } from "../engine/delegation.ts";
+import { strictestWrite, writeOfMode } from "../domain/threads.ts";
+import { movedSession, sessionOf } from "../engine/delegation.ts";
 import { readableSession } from "./agents.ts";
+import {
+  acceptTaskCard,
+  cardStarted,
+  type Draft,
+  type HomeDecision,
+  homeDecision,
+  offerCard,
+  onlyCard,
+} from "./home-work.ts";
 import { modeOf, withProjectAutonomy } from "./policy.ts";
 import { defineTool, type Tool, type ToolContext } from "./types.ts";
-
-const writeOfMode = (mode: string): z.infer<typeof WritePolicy> =>
-  mode === "plan" ? "read-only" : mode === "manual" ? "ask" : "auto";
 
 const titleOf = (task: string): string => {
   const line = task.trim().split("\n")[0]?.trim() ?? "";
   return line.length > 80 ? `${line.slice(0, 79)}…` : line || "Session";
 };
 
-type StartArgs = { engine: string; cwd?: string | undefined; model?: string | undefined; task: string };
+type StartArgs = {
+  engine?: string | undefined;
+  agent?: string | undefined;
+  cwd?: string | undefined;
+  model?: string | undefined;
+  title?: string | undefined;
+  task: string;
+};
 type Write = z.infer<typeof WritePolicy>;
 
 /**
  * A session the owner asked for: theirs, in their inbox, with the project's write and not the caller's chat's
- * (DECISIONS.md#d-311). Its first answer still reaches the caller, who can tell the owner.
+ * (DECISIONS.md#d-311). Without an engine one of their agents works in it, the caller by default; with no project it
+ * is a loose chat. Its first result is told in the caller's chat without a turn there (DECISIONS.md#d-322).
  */
 async function ownersSession(
+  store: Store,
   a: StartArgs & { write?: Write | undefined },
-  project: { id: string; autonomy?: string | undefined },
+  project: { id: string; autonomy?: string | undefined } | undefined,
   ctx: ToolContext,
 ): Promise<string> {
-  const ceiling = writeOfMode(project.autonomy ?? DEFAULT_AUTONOMY);
-  const write = a.write ? strictestWrite(a.write, ceiling) : ceiling;
+  const ceiling = project ? writeOfMode(project.autonomy ?? DEFAULT_AUTONOMY) : undefined;
+  const write = ceiling && a.write ? strictestWrite(a.write, ceiling) : ceiling;
+  const found = !a.engine && a.agent ? store.agents.resolve(a.agent, project?.id) : undefined;
+  if (found && "error" in found) return `refused: ${found.error}`;
+  const other = found && found.agent.id !== ctx.agent.id ? found.agent : undefined;
+  if (other && !store.agents.active(other.id)) return `refused: ${other.name} is archived`;
+  // Another agent named for it passes the same fence as the caller: a project being moved stays its team's.
+  const moving = (id: string | undefined) => store.projectProtection.list().some((p) => p.project === id);
+  if (
+    other &&
+    !worksIn(store.projects, other.project_id, project?.id) &&
+    (moving(project?.id) || moving(other.project_id))
+  )
+    return `refused: ${other.name} cannot work in that project now`;
+  const agentId = other?.id ?? ctx.agent.id;
+  const title = a.title?.trim() || titleOf(a.task);
+  // From Home, a session nobody asked for is asked on a card first (DECISIONS.md#d-322).
+  const home = fromHome(store, ctx, {
+    kind: "session",
+    title,
+    agent_id: agentId,
+    project_id: project?.id,
+    brief: a.task,
+    ...(a.engine ? { engine: a.engine } : {}),
+    ...(a.model ? { model: a.model } : {}),
+    ...(project && a.cwd !== undefined ? { cwd: a.cwd } : {}),
+    ...(a.write ? { write: a.write } : {}),
+  });
+  if (typeof home === "string") return home;
+  const accepted = await acceptTaskCard(store, ctx, home?.open);
+  if (accepted) return accepted;
   let thread: Thread;
   try {
     thread = await ctx.call("threads.create", {
-      kind: "code",
-      agent_id: ctx.agent.id,
-      project_id: project.id,
-      engine: a.engine,
-      title: titleOf(a.task),
-      write,
+      kind: project ? "code" : "loose",
+      agent_id: agentId,
+      ...(project ? { project_id: project.id, write } : {}),
+      ...(a.engine ? { engine: a.engine } : {}),
+      title,
       for_owner: true,
-      ...(a.cwd !== undefined ? { cwd: a.cwd } : {}),
+      ...(project && a.cwd !== undefined ? { cwd: a.cwd } : {}),
       ...(a.model ? { model: a.model } : {}),
     });
   } catch (err) {
     return `refused: ${err instanceof Error ? err.message : String(err)}`;
   }
-  try {
-    const sent = await ctx.call("threads.send", { thread: thread.id, text: a.task });
+  const card = (state: "working" | "failed") =>
     ctx.upsertPart((p) => p.type === "subthread" && p.thread_id === thread.id, {
       type: "subthread",
       thread_id: thread.id,
-      agent_id: ctx.agent.id,
-      engine: a.engine,
+      agent_id: agentId,
+      ...(a.engine ? { engine: a.engine } : {}),
       title: thread.title,
-      state: sent.run.state === "queued" ? "queued" : "working",
+      state,
     });
-    return JSON.stringify({ thread: thread.id, engine: a.engine, write, owner: true, state: sent.run.state });
+  cardStarted(store, home?.open, thread.id);
+  // Shown before its first turn starts: a quick one settles this card itself when it ends.
+  card("working");
+  try {
+    const sent = await ctx.call("threads.send", { thread: thread.id, text: a.task });
+    return JSON.stringify({
+      thread: thread.id,
+      ...(a.engine ? { engine: a.engine } : { agent: agentId }),
+      ...(write ? { write } : {}),
+      owner: true,
+      state: sent.run.state,
+    });
   } catch (err) {
+    card("failed");
     return `session ${thread.id} was created but not started: ${err instanceof Error ? err.message : String(err)}; do not create a duplicate`;
   }
+}
+
+/**
+ * From Home, a project's work the super-agent reached for as a task or a delegation: the owner's session in that
+ * project, started when asked and asked on its card when not (DECISIONS.md#d-322).
+ */
+export function homeProjectSession(
+  store: Store,
+  a: StartArgs,
+  projectId: string,
+  ctx: ToolContext,
+): Promise<string> | string {
+  const project = store.projects.get(projectId);
+  if (!project) return `refused: no project ${projectId}`;
+  if (store.projectProtection.list().some((p) => p.project === project.id))
+    return `refused: ${project.name} is being moved; do this once the move is done`;
+  return ownersSession(store, a, project, ctx);
+}
+
+/**
+ * A call from Home that may open the owner's session confirms as start_session does: never when it can only leave a
+ * card (the card is the OK), else when outside content in the turn could have asked for it (DECISIONS.md#d-266).
+ */
+export function homeSessionConfirm(
+  store: Store,
+  ctx: { agent: ToolContext["agent"]; thread: ToolContext["thread"]; run?: ToolContext["run"] | undefined } | undefined,
+): "never" | "untrusted" {
+  return ctx?.run && onlyCard(store, { agent: ctx.agent, thread: ctx.thread, run: ctx.run }, "session")
+    ? "never"
+    : "untrusted";
+}
+
+/**
+ * In Home, what to do before starting a session: a string is the call's answer (a card now asks, or the owner keeps it
+ * here); otherwise it starts, settling its card if one was open. Outside Home it always starts.
+ */
+function fromHome(
+  store: Store,
+  ctx: ToolContext,
+  draft: Draft,
+): string | Extract<HomeDecision, { way: "start" }> | undefined {
+  if (ctx.thread.kind !== "home") return undefined;
+  const d = homeDecision(store, ctx, { ...draft, ...(ctx.untrusted() ? { untrusted: true } : {}) });
+  if (d.way === "done") return d.result;
+  if (d.way === "offer") return offerCard(ctx, { ...draft, ...(ctx.untrusted() ? { untrusted: true } : {}) });
+  return d;
 }
 
 export function externalSessionTools(store: Store): Tool[] {
@@ -69,24 +170,32 @@ export function externalSessionTools(store: Store): Tool[] {
     defineTool({
       name: "start_session",
       description:
-        "Start a visible external-engine chat; owner:true when the owner wants one to talk in. Omit model for engine default, or use engine/model#effort. Answer arrives later; don't poll.",
+        "Start a visible chat: an external engine's, or owner:true for the owner's own to talk in (no engine: an APX agent). Model: engine/model#effort. Don't poll.",
       args: z.object({
-        engine: z.string().min(1).max(80),
+        engine: z.string().min(1).max(80).optional(),
+        agent: z.string().max(80).optional().describe("without engine: who works in it; default you"),
         project: z.string().min(1).max(500).optional().describe("id or name; default current"),
         cwd: z.string().max(1024).optional(),
         model: ModelRef.optional(),
         write: WritePolicy.optional(),
+        title: z.string().max(80).optional().describe("short name of the work"),
         task: z.string().min(1).max(50_000),
         owner: z.literal(true).optional(),
       }),
       effect: "external",
       // Its calls pass the same policy in the caller's mode and its write is never more than the caller's: like a
       // delegation it runs in Auto, unless outside content in the turn could have asked for it (DECISIONS.md#d-266).
-      confirm: "untrusted",
+      // From Home a call that can only leave a card needs no other: the card is the owner's OK (DECISIONS.md#d-322).
+      confirm: (_a, ctx) => homeSessionConfirm(store, ctx),
       deadlineMs: 15_000,
-      when: () => store.projects.list().length > 0,
-      title: (a) => `Started a ${a.engine} session`,
+      title: (a) => (a.engine ? `Started a ${a.engine} session` : "Started a session"),
       async run(a, ctx) {
+        if (!a.engine && !a.owner)
+          return "refused: without an engine a session is the owner's (owner:true); to ask another agent for help use delegate";
+        // From Home a card asks instead (fromHome); elsewhere the super-agent offers it in words (DECISIONS.md#d-322).
+        if (ctx.thread.kind !== "home" && offerFirst(store, ctx.agent.id, ctx.run.id)) return OFFER_INSTEAD;
+        // The owner's session without an engine needs no project: from a chat with none it is a loose chat of theirs.
+        if (!a.engine && !a.project && !ctx.thread.project_id) return ownersSession(store, a, undefined, ctx);
         const matches = store.projects
           .list()
           .filter((p) =>
@@ -105,8 +214,11 @@ export function externalSessionTools(store: Store): Tool[] {
           (ctx.thread.reach === "fenced" && project.id !== ctx.thread.project_id)
         )
           return "refused: this agent cannot start a session in another project";
-        if (a.model && engineOf(a.model) !== a.engine) return `refused: model must belong to ${a.engine}`;
-        if (a.owner) return ownersSession(a, project, ctx);
+        if (a.model && engineOf(a.model) !== a.engine)
+          return a.engine ? `refused: model must belong to ${a.engine}` : "refused: a model goes with an engine";
+        if (a.owner) return ownersSession(store, a, project, ctx);
+        const engine = a.engine;
+        if (!engine) return "refused: no engine";
         let write = a.write ?? ctx.thread.write ?? "ask";
         if (
           (ctx.thread.write === "read-only" && write !== "read-only") ||
@@ -120,31 +232,48 @@ export function externalSessionTools(store: Store): Tool[] {
           ctx.thread.write ?? writeOfMode(modeOf(withProjectAutonomy(store, ctx.agent))),
           writeOfMode(project.autonomy ?? DEFAULT_AUTONOMY),
         );
+        const title = a.title?.trim() || titleOf(a.task);
+        // Started from Home on its card, an engine session is the owner's (DECISIONS.md#d-322).
+        const home = fromHome(store, ctx, {
+          kind: "session",
+          title,
+          agent_id: ctx.agent.id,
+          project_id: project.id,
+          brief: a.task,
+          engine,
+          ...(a.model ? { model: a.model } : {}),
+          ...(a.cwd !== undefined ? { cwd: a.cwd } : {}),
+          write,
+        });
+        if (typeof home === "string") return home;
+        const accepted = await acceptTaskCard(store, ctx, home?.open);
+        if (accepted) return accepted;
         const thread = await ctx.call("threads.create", {
           kind: "code",
           agent_id: ctx.agent.id,
           project_id: project.id,
-          engine: a.engine,
+          engine,
           // Named after what it was asked, as a delegation is: the engine's name is its face, not its title.
-          title: titleOf(a.task),
+          title,
           write,
           ...(a.cwd !== undefined ? { cwd: a.cwd } : {}),
           ...(a.model ? { model: a.model } : {}),
         });
         try {
           const sent = await ctx.call("threads.send", { thread: thread.id, text: a.task });
+          cardStarted(store, home?.open, thread.id);
           ctx.upsertPart((p) => p.type === "subthread" && p.thread_id === thread.id, {
             type: "subthread",
             thread_id: thread.id,
             agent_id: ctx.agent.id,
-            engine: a.engine,
+            engine,
             title: thread.title,
             state: sent.run.state === "queued" ? "queued" : "working",
           });
           return JSON.stringify({
             thread: thread.id,
             run: sent.run.id,
-            engine: a.engine,
+            engine,
             model: a.model ?? "default",
             write,
             state: sent.run.state,
@@ -173,6 +302,8 @@ export function externalSessionTools(store: Store): Tool[] {
       async run(a, ctx) {
         const sub = sessionOf(store, ctx.thread.id, a.session) ?? readableSession(store, ctx, a.session);
         if (!sub) return `refused: no session "${a.session}" opened from this chat (see list_sessions)`;
+        const gone = movedSession(store, sub);
+        if (gone) return gone;
         if (sub.kind !== "code" || !sub.engine) return `refused: "${a.session}" is not an external-engine chat`;
         const sent = await ctx.call("threads.send", { thread: sub.id, text: a.task });
         ctx.upsertPart((p) => p.type === "subthread" && p.thread_id === sub.id, {

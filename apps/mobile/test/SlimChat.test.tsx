@@ -140,3 +140,16 @@ test("a notice with no chat to open shows one button to clear it", async () => {
   expect(ui.getAllByRole("button", { name: t("done") })).toHaveLength(1);
   await ui.unmount();
 });
+
+test("pending chat actions target the selected input and never dispatch a queued draft", async () => {
+  const actions = waitingActions();
+  const pending: Message[] = [1, 2].map((n) => ({ ...queued(`pending${n}`, n), waiting: { until: "step" } }));
+  const ui = await mount(<QueueTray pending={pending} line={[queued("draft", 3)]} name="Roby" actions={actions} />);
+  expect(ui.getByText("3")).toBeVisible();
+  await fireEvent.press(ui.getAllByText(t("waitingSendNow"))[1] as never);
+  expect(actions.sendNow).toHaveBeenCalledWith(pending[1]);
+  await fireEvent.press(ui.getAllByLabelText(t("waitingRemove"))[0] as never);
+  expect(actions.unsend).toHaveBeenCalledWith(pending[0]);
+  expect(actions.dispatchQueued).not.toHaveBeenCalled();
+  await ui.unmount();
+});

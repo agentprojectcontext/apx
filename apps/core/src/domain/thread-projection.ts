@@ -7,7 +7,10 @@ import type { ThreadContext } from "./threads.ts";
 /** What a chat's context shows outside: the model picked in its composer, the release it tells about, a helper's name. */
 function fromContext(
   context: string,
-): Pick<Thread, "model_choice" | "release" | "flow" | "worker" | "mail_mark" | "call"> & { record?: true } {
+): Pick<
+  Thread,
+  "model_choice" | "release" | "flow" | "worker" | "mail_mark" | "call" | "moved_to" | "promoted_from"
+> & { record?: true } {
   try {
     const c = JSON.parse(context) as ThreadContext;
     const flow = c.flow_step?.flow;
@@ -19,6 +22,8 @@ function fromContext(
       ...(c.worker ? { worker: c.worker.name } : {}),
       ...(c.mail_mark ? { mail_mark: c.mail_mark } : {}),
       ...(c.call ? { call: c.call } : {}),
+      ...(c.moved_to ? { moved_to: c.moved_to } : {}),
+      ...(c.promoted_from ? { promoted_from: c.promoted_from } : {}),
     };
   } catch {
     return {};

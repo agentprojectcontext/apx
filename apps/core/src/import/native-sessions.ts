@@ -95,8 +95,10 @@ const short = (s: string) => {
 const newest = <T extends { mtime: number }>(xs: T[], limit: number) =>
   xs.sort((a, b) => b.mtime - a.mtime).slice(0, limit);
 
-function files(dir: string, depth: number, match: (name: string) => boolean): Array<{ file: string; mtime: number }> {
-  const out: Array<{ file: string; mtime: number }> = [];
+type Found = { file: string; mtime: number; size: number };
+
+function files(dir: string, depth: number, match: (name: string) => boolean): Found[] {
+  const out: Found[] = [];
   const walk = (d: string, left: number) => {
     let entries: fs.Dirent[];
     try {
@@ -109,12 +111,27 @@ function files(dir: string, depth: number, match: (name: string) => boolean): Ar
       if (e.isDirectory() && left > 0) walk(p, left - 1);
       else if (e.isFile() && match(e.name))
         try {
-          out.push({ file: p, mtime: fs.statSync(p).mtimeMs });
+          const st = fs.statSync(p);
+          out.push({ file: p, mtime: st.mtimeMs, size: st.size });
         } catch {}
     }
   };
   walk(dir, depth);
   return out;
+}
+
+/** What a transcript was found to be, until it changes: panels and phones list these on every reload. */
+const claudeSeen = new Map<string, { mtime: number; size: number; session: NativeSession | undefined }>();
+const SEEN_MAX = 5000;
+
+function claudeSessionCached(f: Found): NativeSession | undefined {
+  const hit = claudeSeen.get(f.file);
+  if (hit && hit.mtime === f.mtime && hit.size === f.size) return hit.session;
+  const session = claudeSession(f.file, f.mtime);
+  claudeSeen.delete(f.file);
+  claudeSeen.set(f.file, { mtime: f.mtime, size: f.size, session });
+  if (claudeSeen.size > SEEN_MAX) claudeSeen.delete(claudeSeen.keys().next().value as string);
+  return session;
 }
 
 /** Claude Code: ~/.claude/projects/<folder>/<session>.jsonl. Titled by its name (if renamed) or first prompt. */
@@ -179,7 +196,7 @@ export function nativeSessions(homes: NativeHomes, engine: NativeEngine, limit: 
       files(path.join(homes.claude, "projects"), 1, (n) => n.endsWith(".jsonl")),
       limit * 2,
     );
-    return found.flatMap((f) => claudeSession(f.file, f.mtime) ?? []).slice(0, limit);
+    return found.flatMap((f) => claudeSessionCached(f) ?? []).slice(0, limit);
   }
   const state = codexState(homes.codex);
   if (state)

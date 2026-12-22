@@ -16,6 +16,7 @@ import { jobsChanged } from "./jobs.ts";
 import { loadCatalog, models } from "./models.ts";
 import { loadNotifications, notificationChanged } from "./notifications.ts";
 import { denied } from "./pairing.ts";
+import { refreshWhileLive } from "./refreshWhileLive.ts";
 import { routineRunChanged } from "./routines.ts";
 import { setLiveSocket } from "./socketCall.ts";
 import { data, sameThread, upsertMessage } from "./state.ts";
@@ -81,16 +82,17 @@ async function connect(): Promise<void> {
     lastSeq.clear();
     s.onEvent(onFrame);
     // Subscribe first, then read: nothing that happens in between is lost.
-    await bootstrap();
-    await refetchLoaded();
-    void loadNotifications();
-    void loadUpdates();
-    void loadDiskStatus();
-    if (tasksLoaded()) void loadTasks();
-    routineRunChanged();
     data.set({ connection: "online", error: undefined });
-    attempt = 0;
-    await s.closed;
+    if (await refreshWhileLive(s.closed, bootstrap, refetchLoaded)) {
+      if (gen !== generation) return;
+      void loadNotifications();
+      void loadUpdates();
+      void loadDiskStatus();
+      if (tasksLoaded()) void loadTasks();
+      routineRunChanged();
+      attempt = 0;
+      await s.closed;
+    }
     if (socket === s) setLiveSocket(undefined);
     if (gen !== generation) return;
     data.set({ connection: "offline", error: t("offline.lost") });

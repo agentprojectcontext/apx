@@ -1,17 +1,18 @@
 // Assigned work stays in the responsible agent's session; the root keeps read-only history.
 // Owner agents can reach other projects; scoped callers retain their boundary (DECISIONS.md#d-271).
-import { SUPER_AGENT_ID, type Task, type TaskAsked } from "@apx/protocol";
+import { DEFAULT_AUTONOMY, type ProposalFrom, SUPER_AGENT_ID, type Task, type TaskAsked } from "@apx/protocol";
 import { planSteps } from "@apx/protocol/task-plan";
 import { errandPlace } from "../car/errands.ts";
 import { ownerAgentOf } from "../domain/owner-work.ts";
 import { worksIn } from "../domain/projects.ts";
+import { proposalFrom } from "../domain/proposal-source.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
 import { linkedOwnerWords, ownerSaid, ownerWordsOf } from "../domain/task-asked.ts";
 import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.ts";
 import { contactUpdateOf, taskContactUpdates } from "../domain/task-contact-updates.ts";
 import { manualTaskWait } from "../domain/task-input-wait.ts";
-import { primaryTaskSession, taskResult } from "../domain/task-session.ts";
+import { modeInProject, primaryTaskSession, taskDelivery } from "../domain/task-session.ts";
 import {
   boardScope,
   checkAssignee,
@@ -27,6 +28,7 @@ import {
   taskProject,
   visibleTask,
 } from "../domain/tasks.ts";
+import { settleTaskOffers } from "../domain/work-offers.ts";
 import { ancestors } from "../engine/ancestry.ts";
 import { agentTrip, trip } from "../engine/breaker.ts";
 import type { Engine } from "../engine/engine.ts";
@@ -36,12 +38,14 @@ import { reportClose } from "../engine/task-report.ts";
 import {
   type Asker,
   proposalReason,
+  RESCOPING,
   reviewRequested,
   reworkTask,
   startsLater,
   startTaskWork,
 } from "../engine/task-work.ts";
 import { badRequest, conflict, notFound, unauthorized } from "../errors.ts";
+import { modeOf, strictestMode, withProjectAutonomy } from "../tools/policy.ts";
 import type { CallContext } from "./context.ts";
 import { assetCaller } from "./media-access.ts";
 import type { Handlers } from "./router.ts";
@@ -53,10 +57,30 @@ export function taskHandlers(
   engine: Engine,
   home: string,
   beforeDelete?: (ids: string[]) => Promise<void>,
+  checkModel: (ref: string) => string | undefined = () => undefined,
 ) {
   const assets = taskAssets(store, home);
   const agentScope = (ctx: CallContext) => boardScope(store, ctx.agent, ctx);
   const by = (ctx: CallContext) => ctx.agent?.id ?? "owner";
+  /** What outside content a proposal comes from: what its agent's turn read, or who called (DECISIONS.md#d-322). */
+  const outsideOf = (ctx: CallContext): ProposalFrom | undefined =>
+    ctx.agent
+      ? proposalFrom(store, ctx.agent.run_id)
+      : ctx.client || ctx.flowEvent
+        ? "app"
+        : ctx.channel?.role === "contact"
+          ? "contact"
+          : undefined;
+  /**
+   * A task's mode looser than its agent's own was the owner's yes to the task as it was: an agent that re-scopes it
+   * (who, what, where) or reopens it for rework drops it (DECISIONS.md#d-322).
+   */
+  const looserThanOwn = (cur: Task, assignee: string | null | undefined): boolean => {
+    if (!cur.mode) return false;
+    const agent = assignee ? store.agents.get(assignee) : undefined;
+    const own = agent ? modeOf(withProjectAutonomy(store, agent)) : DEFAULT_AUTONOMY;
+    return strictestMode(cur.mode, own) !== cur.mode;
+  };
   /** Who is asking for work: the owner, or an agent one hop further than the turn it calls from. */
   const askerOf = (ctx: CallContext): Asker =>
     ctx.agent
@@ -174,6 +198,7 @@ export function taskHandlers(
     const working = ctx.agent && store.threads.get(ctx.agent.thread_id)?.task_id === t.id;
     if (t.state !== "open" && !working)
       reportClose(store, engine.admit, t.id, {
+        notify: engine.notifyOwner,
         immediate: true,
         runStartedAt: ctx.agent ? store.runs.get(ctx.agent.run_id)?.started_at : undefined,
       });
@@ -290,7 +315,7 @@ export function taskHandlers(
         .filter((child) => reaches(store, scope, child.project_id))
         .reverse();
       const comments = root.length ? store.messages.list(t.thread_id, 61) : [];
-      const result = taskResult(store, t);
+      const result = taskDelivery(store, t);
       const resultThread = result?.thread_id ? store.threads.get(result.thread_id) : undefined;
       const readableResult = !result?.thread_id || Boolean(resultThread && readable(resultThread));
       let readsAssets = false;
@@ -333,6 +358,8 @@ export function taskHandlers(
       const start = dueOf(p.start_at);
       const forced = ctx.agent ? proposalReason(store, parent, p.assignee, ctx.agent.id) : undefined;
       const proposed = Boolean(p.propose) || Boolean(forced);
+      if (p.proposal_intent === "capture" && (p.assignee || p.status === "review" || start))
+        throw badRequest("a capture has no assignee, review or start time");
       checkTransfer(ctx, {
         assignee: p.assignee,
         description: p.description,
@@ -359,6 +386,8 @@ export function taskHandlers(
           goal: p.goal,
           asked: sourceWords(p.source_message, ctx),
           proposed,
+          proposal_intent: proposed ? (p.proposal_intent ?? "work") : undefined,
+          proposal_from: proposed ? outsideOf(ctx) : undefined,
           kind: p.kind,
           place: p.kind === "errand" ? errandPlace(p.place, p.title, p.description) : p.place,
           priority: p.priority,
@@ -382,11 +411,71 @@ export function taskHandlers(
       return created;
     },
     "tasks.update": (
-      { task, attachments, person, due_at, remind_at, start_at, reviewer, project, parent, tags, why, ...c },
+      {
+        task,
+        attachments,
+        person,
+        due_at,
+        remind_at,
+        start_at,
+        reviewer,
+        project,
+        parent,
+        tags,
+        why,
+        save_proposal,
+        proposal_updated_at,
+        model_choice,
+        mode,
+        ...c
+      },
       ctx,
     ) => {
       const { changed, forced, requestReview } = assets.write((attach) => {
         const cur = writable(task, ctx);
+        // The transactional read is authoritative, including retries with a different idempotency key.
+        const ownerYes = Boolean(
+          ctx.agent &&
+            !ctx.client &&
+            ctx.channel?.role !== "contact" &&
+            !store.threads.context(ctx.agent.thread_id).client &&
+            ownerSaid(store, ctx.agent.run_id),
+        );
+        const ownerDirect =
+          ctx.actor === "human" &&
+          !ctx.agent &&
+          !ctx.client &&
+          !ctx.flowEvent &&
+          (!ctx.channel || ctx.channel.role === "owner");
+        if (c.proposed === false && !ownerDirect && !ownerYes)
+          throw unauthorized("only the owner accepts a proposed task: ask them, and accept it when they say yes");
+        // A task's model and mode are the owner's own choice, never an agent's (DECISIONS.md#d-322).
+        if ((model_choice !== undefined || mode !== undefined) && !ownerDirect)
+          throw unauthorized("only the owner picks the model or the mode a task works in");
+        for (const ref of [model_choice?.model, ...(model_choice?.fallbacks ?? [])]) {
+          const problem = ref ? checkModel(ref) : undefined;
+          if (problem) throw badRequest(problem);
+        }
+        const choice = (project: string | undefined) => ({
+          ...(model_choice !== undefined ? { model_choice } : {}),
+          ...(mode !== undefined ? { mode: mode && modeInProject(store, mode, project) } : {}),
+        });
+        // Accepted already: a retry changes nothing, but a model or mode sent with it is still the owner's to keep.
+        if (c.proposed === false && !cur.proposed) {
+          if (model_choice === undefined && mode === undefined)
+            return { changed: cur, forced: undefined, requestReview: false };
+          const kept = store.tasks.change(task, choice(cur.project_id), by(ctx)) as Task;
+          return { changed: kept, forced: undefined, requestReview: false };
+        }
+        const accepting = c.proposed === false;
+        if (accepting && cur.state !== "open") throw conflict("reopen the proposal before accepting it");
+        if (proposal_updated_at !== undefined && (!accepting || proposal_updated_at !== cur.updated_at))
+          throw conflict("the proposal changed; review it before accepting");
+        if (save_proposal && (!accepting || cur.proposal_intent || cur.assignee))
+          throw badRequest(
+            "save_proposal is only for accepting a legacy proposal without an assignee or recorded intent",
+          );
+        const capturing = accepting && (cur.proposal_intent === "capture" || save_proposal);
         if (c.awaits_owner !== undefined) c.awaits_owner = manualTaskWait(store, cur, c.awaits_owner);
         const sources = assets.prepare(attachments, ctx);
         checkColumn(store, c.status);
@@ -404,11 +493,6 @@ export function taskHandlers(
           throw unauthorized("parent: an agent cannot move a task higher up; the owner can");
         checkAssignee(store, c.assignee, target, Boolean(ctx.agent));
         const checker = reviewerOf(reviewer, target);
-        // The owner accepts a proposal: on the board, or by saying yes to their agent in this turn (DECISIONS.md#d-312).
-        const ownerYes = Boolean(ctx.agent && !ctx.client && ownerSaid(store, ctx.agent.run_id));
-        if (c.proposed === false && agentScope(ctx) && !ownerYes)
-          throw unauthorized("only the owner accepts a proposed task: ask them, and accept it when they say yes");
-        const accepting = Boolean(cur.proposed) && c.proposed === false;
         // Verified owner-started execution counts actual transfers, not the task's historical hierarchy.
         const assignment =
           ctx.agent && c.assignee && c.assignee !== cur.assignee && !cur.proposed
@@ -422,10 +506,22 @@ export function taskHandlers(
             : undefined;
         // Its agent stays only if it can work there.
         const keeper = c.assignee !== undefined ? c.assignee : cur.assignee;
-        if (checker && checker === keeper)
+        const taskReviewer = checker === undefined ? cur.reviewer : checker;
+        if ((accepting || checker !== undefined) && taskReviewer && taskReviewer === keeper)
           throw badRequest("reviewer: the agent doing it does not review its own work");
         const unassign =
           moving && keeper && !worksIn(store.projects, store.agents.get(keeper)?.project_id, target ?? undefined);
+        if ((cur.proposed && cur.proposal_intent === "capture") || capturing) {
+          const start = start_at === undefined ? cur.start_at : dueOf(start_at);
+          if (keeper || (c.status ?? cur.status) === "review" || start || taskReviewer)
+            throw badRequest("a capture has no assignee, review or start time");
+        } else if (accepting) {
+          if (!keeper || unassign || !store.agents.active(keeper))
+            throw badRequest("choose a responsible agent before accepting this proposal");
+          checkAssignee(store, keeper, target, Boolean(ctx.agent));
+          if (!(c.description ?? cur.description).trim())
+            throw badRequest("describe what needs to be done before accepting this proposal");
+        }
         const completing =
           cur.state === "open" &&
           !cur.description.trim() &&
@@ -468,6 +564,7 @@ export function taskHandlers(
           !store.threads.busy(store.threads.byTask(cur.id).flatMap((t) => store.threads.family(t.id)));
         const starting =
           !forced &&
+          !capturing &&
           !unassign &&
           keeper &&
           !acceptingReview &&
@@ -502,13 +599,26 @@ export function taskHandlers(
           c.status === undefined &&
           cur.state === "open" &&
           columns.indexOf(cur.status) < columns.indexOf("doing");
+        // Who does it, where and what it asks: the fields a held start reads, and its title and goal.
+        const rescoped =
+          Boolean(ctx.agent) &&
+          ([...RESCOPING, "title", "goal"] as const).some((k) =>
+            k === "project_id"
+              ? moving
+              : k === "assignee"
+                ? ((unassign ? null : keeper) ?? null) !== (cur.assignee ?? null)
+                : c[k] !== undefined && c[k] !== cur[k],
+          );
         const updated = store.tasks.change(
           task,
           {
             ...c,
             ...(begun ? { status: "doing" } : {}),
             ...(c.assignee && c.assignee !== cur.assignee ? { status: c.status ?? cur.status } : {}),
-            ...(forced ? { proposed: true } : {}),
+            ...(forced
+              ? { proposed: true, proposal_intent: "work" as const, proposal_from: outsideOf(ctx) ?? null }
+              : {}),
+            ...(accepting ? { proposal_intent: capturing ? "capture" : "work" } : {}),
             ...(moving ? { project_id: target ?? null } : {}),
             ...(parent !== undefined ? { parent_id: parent } : {}),
             ...(unassign ? { assignee: null } : {}),
@@ -520,6 +630,8 @@ export function taskHandlers(
             ...(remind_at !== undefined ? { remind_at: dueOf(remind_at) } : {}),
             ...(start_at !== undefined ? { start_at: dueOf(start_at) } : {}),
             ...(checker !== undefined ? { reviewer: checker } : {}),
+            ...choice(target),
+            ...(rescoped && looserThanOwn(cur, unassign ? null : keeper) ? { mode: null } : {}),
           },
           by(ctx),
           why,
@@ -537,11 +649,14 @@ export function taskHandlers(
         // The owner changing the task, or its wait ending, lets the turns it held run (engine/task-freeze.ts).
         engine.thawTask(updated.id, !ctx.agent || accepting);
         if (updated.assignee && starting && !released)
-          startTaskWork(store, engine.admit, updated, updated.assignee, askerOf(ctx), { transfer: true });
+          startTaskWork(store, engine.admit, updated, updated.assignee, accepting ? { kind: "owner" } : askerOf(ctx), {
+            transfer: true,
+          });
         return {
           changed: updated,
           forced,
           requestReview:
+            !capturing &&
             updated.state === "open" &&
             updated.status === "review" &&
             !answering(ctx) &&
@@ -551,6 +666,7 @@ export function taskHandlers(
       });
       if (forced) noticeTaskProposed(store, changed);
       if (requestReview) reviewRequested(store, engine.admit, changed);
+      settleTaskOffers(store, changed);
       return changed;
     },
     "tasks.close": ({ task, state, note, rework }, ctx) => {
@@ -559,7 +675,10 @@ export function taskHandlers(
         if (state !== "open") throw badRequest("rework requires state:open");
         refuseHandOn(ctx);
         checkAssignee(store, cur.assignee, cur.project_id);
-        return reworkTask(store, engine.admit, cur, note, askerOf(ctx));
+        const reworked = reworkTask(store, engine.admit, cur, note, askerOf(ctx));
+        return ctx.agent && looserThanOwn(reworked, reworked.assignee)
+          ? (store.tasks.change(task, { mode: null }, by(ctx)) as Task)
+          : reworked;
       }
       // Done by its agent: the step it was on is done too, so no plan call of its own precedes the close.
       const steps =
@@ -569,12 +688,20 @@ export function taskHandlers(
         : undefined;
       const t = store.tasks.change(
         task,
-        { state, ...(state !== "open" ? { awaits_owner: false } : {}), ...(finished ? { plan: finished } : {}) },
+        {
+          state,
+          ...(state !== "open" ? { awaits_owner: false } : {}),
+          ...(finished ? { plan: finished } : {}),
+          ...(ctx.agent && state === "open" && cur.state !== "open" && looserThanOwn(cur, cur.assignee)
+            ? { mode: null }
+            : {}),
+        },
         by(ctx),
         note,
         ctx.agent ? { thread: ctx.agent.thread_id, run: ctx.agent.run_id } : undefined,
       ) as Task;
       engine.thawTask(t.id, !ctx.agent);
+      settleTaskOffers(store, t);
       return reported(t, ctx);
     },
     "tasks.settle": ({ task, outcome, due_at, note }, ctx) => {
@@ -589,6 +716,7 @@ export function taskHandlers(
         ctx.agent ? { thread: ctx.agent.thread_id, run: ctx.agent.run_id } : undefined,
       ) as Task;
       engine.thawTask(closed.id, !ctx.agent);
+      settleTaskOffers(store, closed);
       return reported(closed, ctx);
     },
     "tasks.delete": async ({ task }, ctx) => {

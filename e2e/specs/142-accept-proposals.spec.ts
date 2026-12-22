@@ -5,7 +5,13 @@ test("accept all proposals requires confirmation and preserves the reviewed sele
   await rpc("setup.finish", {});
   const { project } = await rpc<{ project: { id: string } }>("projects.create", { name: "Proposal confirmation" });
   const create = (title: string) =>
-    rpc<Task>("tasks.create", { title, description: "Review before starting.", project: project.id, propose: true });
+    rpc<Task>("tasks.create", {
+      title,
+      description: "Review before starting.",
+      project: project.id,
+      propose: true,
+      proposal_intent: "capture",
+    });
   const outside = await rpc<Task>("tasks.create", {
     title: "Proposal from another project",
     description: "Not part of the filtered list.",
@@ -74,8 +80,18 @@ for (const language of ["en", "es"] as const) {
     const { project } = await rpc<{ project: { id: string } }>("projects.create", { name: `Accept one ${language}` });
     // Other specs in the same world propose a task with this title too: each language keeps its own.
     const name = `Review the draft (${language})`;
-    const first = await rpc<Task>("tasks.create", { title: name, project: project.id, propose: true });
-    const second = await rpc<Task>("tasks.create", { title: "Check the figures", project: project.id, propose: true });
+    const first = await rpc<Task>("tasks.create", {
+      title: name,
+      project: project.id,
+      propose: true,
+      proposal_intent: "capture",
+    });
+    const second = await rpc<Task>("tasks.create", {
+      title: "Check the figures",
+      project: project.id,
+      propose: true,
+      proposal_intent: "capture",
+    });
     await page.addInitScript(
       ({ language, project }) => {
         localStorage.setItem("apx.prefs", JSON.stringify({ language, tasksProject: project }));
@@ -89,7 +105,10 @@ for (const language of ["en", "es"] as const) {
     await open(page, "#view=tasks");
     const title = page.getByText(name, { exact: true });
     await title.click({ button: "right" });
-    const accept = page.getByRole("menuitem", { name: language === "es" ? "Aceptar" : "Accept", exact: true });
+    const accept = page.getByRole("menuitem", {
+      name: language === "es" ? "Guardar en el tablero" : "Save to board",
+      exact: true,
+    });
     await expect(accept).toBeVisible();
     expect(writes).toHaveLength(0);
     await page.screenshot({ path: info.outputPath(`context-accept-${language}.png`) });
@@ -97,6 +116,10 @@ for (const language of ["en", "es"] as const) {
     expect((await rpc<{ task: Task }>("tasks.get", { task: first.id })).task.proposed).toBe(true);
     await title.click({ button: "right" });
     await accept.click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: language === "es" ? "Guardar en el tablero" : "Save to board" })
+      .click();
     await expect
       .poll(async () => (await rpc<{ task: Task }>("tasks.get", { task: first.id })).task.proposed)
       .toBeUndefined();
@@ -127,7 +150,8 @@ for (const change of ["modified", "dropped", "accepted", "deleted"] as const) {
     const { project } = await rpc<{ project: { id: string } }>("projects.create", {
       name: `Changed proposal ${change}`,
     });
-    const create = (title: string) => rpc<Task>("tasks.create", { title, project: project.id, propose: true });
+    const create = (title: string) =>
+      rpc<Task>("tasks.create", { title, project: project.id, propose: true, proposal_intent: "capture" });
     const first = await create("Review the draft");
     const second = await create("Check the figures");
     await page.addInitScript((project) => {
@@ -142,7 +166,9 @@ for (const change of ["modified", "dropped", "accepted", "deleted"] as const) {
     if (change === "accepted") await rpc("tasks.update", { task: first.id, proposed: false });
     if (change === "deleted") {
       await rpc("tasks.delete", { task: first.id });
-      await expect(page.getByText("Review the draft", { exact: true })).toHaveCount(0);
+      await expect(
+        page.getByRole("region", { name: "Tareas", exact: true }).getByText("Review the draft", { exact: true }),
+      ).toHaveCount(0);
     }
     const writes: string[] = [];
     page.on("request", (request) => {
@@ -158,8 +184,18 @@ for (const change of ["modified", "dropped", "accepted", "deleted"] as const) {
 
 test("partial acceptance leaves a visible error and the failed proposal available", async ({ page }, info) => {
   const { project } = await rpc<{ project: { id: string } }>("projects.create", { name: "Partial acceptance" });
-  const first = await rpc<Task>("tasks.create", { title: "First proposal", project: project.id, propose: true });
-  const second = await rpc<Task>("tasks.create", { title: "Second proposal", project: project.id, propose: true });
+  const first = await rpc<Task>("tasks.create", {
+    title: "First proposal",
+    project: project.id,
+    propose: true,
+    proposal_intent: "capture",
+  });
+  const second = await rpc<Task>("tasks.create", {
+    title: "Second proposal",
+    project: project.id,
+    propose: true,
+    proposal_intent: "capture",
+  });
   await page.addInitScript((project) => {
     localStorage.setItem("apx.prefs", JSON.stringify({ language: "es", tasksProject: project }));
   }, project.id);
@@ -186,7 +222,12 @@ test("partial acceptance leaves a visible error and the failed proposal availabl
 
 test("a lost response after acceptance reports uncertainty instead of failure", async ({ page }) => {
   const { project } = await rpc<{ project: { id: string } }>("projects.create", { name: "Uncertain acceptance" });
-  const proposal = await rpc<Task>("tasks.create", { title: "Review proposal", project: project.id, propose: true });
+  const proposal = await rpc<Task>("tasks.create", {
+    title: "Review proposal",
+    project: project.id,
+    propose: true,
+    proposal_intent: "capture",
+  });
   await page.addInitScript((project) => {
     localStorage.setItem("apx.prefs", JSON.stringify({ language: "es", tasksProject: project }));
   }, project.id);
@@ -199,7 +240,7 @@ test("a lost response after acceptance reports uncertainty instead of failure", 
     await route.abort("aborted");
   });
   await page.getByRole("button", { name: "Aceptar todas", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Aceptar 1 propuesta", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Guardar en el tablero", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(
     page.getByText("No pudimos confirmar si se aceptó. Revisá las propuestas antes de volver a intentar.", {
@@ -237,7 +278,22 @@ for (const language of ["en", "es"] as const) {
         exact: true,
       });
       await expect(dialog).toBeVisible();
-      await expect(dialog).toContainText(language === "es" ? "1 propuesta" : "1 proposal");
+      const finish = dialog.getByRole("button", {
+        name: language === "es" ? "Aceptar propuesta" : "Accept proposal",
+        exact: true,
+      });
+      const select = dialog.getByRole("combobox", {
+        name: language === "es" ? "Responsable" : "Responsible agent",
+        exact: true,
+      });
+      await expect(finish).toBeDisabled();
+      await page.screenshot({ path: info.outputPath(`no-assignee-${language}-${width}.png`) });
+      const fill = async () => {
+        await select.click();
+        await page.getByRole("option", { name: "Scout", exact: true }).click();
+        await expect(finish).toBeEnabled();
+      };
+      await fill();
       const bounds = await dialog.boundingBox();
       if (!bounds) throw new Error("Confirmation dialog has no bounds");
       expect(bounds.x).toBeGreaterThanOrEqual(0);
@@ -249,9 +305,8 @@ for (const language of ["en", "es"] as const) {
         route.fulfill({ json: { ok: false, error: { code: "unavailable", message: "Proposal acceptance refused" } } }),
       );
       await page.getByRole("button", { name: language === "es" ? "Aceptar todas" : "Accept all", exact: true }).click();
-      await dialog
-        .getByRole("button", { name: language === "es" ? "Aceptar 1 propuesta" : "Accept 1 proposal", exact: true })
-        .click();
+      await fill();
+      await finish.click();
       const failure = page.getByText(
         language === "es"
           ? "No pudimos confirmar si se aceptó. Revisá las propuestas antes de volver a intentar."

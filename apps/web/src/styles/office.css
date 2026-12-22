@@ -20,12 +20,6 @@
 .board__spacer {
   flex: 1;
 }
-.taskdetail__bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
 .taskdetail__desc {
   margin: 0;
   font-size: var(--apx-text-sm);

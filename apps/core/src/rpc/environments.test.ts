@@ -42,6 +42,8 @@ const KEPT = [
   "read_output",
   "recall",
   "remember",
+  // Offered with no project too: a session of the owner's needs none (DECISIONS.md#d-322).
+  "start_session",
   "task_close",
   "task_create",
   "task_get",

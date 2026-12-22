@@ -163,7 +163,9 @@ test("task context actions keep status live and archived conversations remain re
   const before = await rpc<{ runs: unknown[] }>("runs.list", { agent: agent.id });
   await status.click();
   const panel = page.getByRole("complementary", { name: task.title });
-  await panel.getByRole("button", { name: "Abrir sesión principal", exact: true }).click();
+  // Reopened, it is back in review: its result shows and its sessions fold into one row.
+  await panel.getByText(/^Sesiones · 1/).click();
+  await panel.locator(".taskpanel__main").getByRole("button", { name: "Abrir", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`thread=${detail.sessions[0]?.id}`));
   await expect(header).toContainText("Builder");
   await expect(page.locator(".chat__scroll").first()).toBeVisible();
@@ -265,7 +267,7 @@ test("an agent-created task shows its real generic kickoff with the formatted de
   try {
     await env.client.call("setup.finish", {});
     const source = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-    await env.client.call("threads.send", { thread: source.id, text: "Create and work on the task." });
+    await env.client.call("threads.send", { thread: source.id, text: "Create a task and work on it." });
     let taskId = "";
     await expect
       .poll(async () => {

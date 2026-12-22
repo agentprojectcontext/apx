@@ -33,7 +33,7 @@ export {
   UPLOAD_LIMITS,
 } from "./constants.ts";
 
-export { secureRequestKey } from "./request-key.ts";
+export { draftKeys, secureRequestKey } from "./request-key.ts";
 
 export class ApxError extends Error {
   readonly code: ApxErrorShape["code"];
@@ -50,6 +50,7 @@ export class ApxError extends Error {
 
 /** Methods whose server deadline exceeds the default: the client must wait longer than the server (rule 9). */
 function clientDeadline(method: string, params: unknown, fallback: number): number {
+  if (method === "media.get" && (params as { variant?: string })?.variant === "preview") return 75000;
   if (method === "environments.control") return 20_000;
   if (method === "environments.command") return 60_000;
   if (method === "engines.usage") return 35_000;
@@ -152,6 +153,9 @@ export type ClientOptions = {
  * Reads safe to send again after the connection reset before an answer: no effect, nothing one-time. Named by
  * convention so the client needs no registry; a test checks that no method with an effect matches.
  */
+/** The call may have reached the core, but its answer never came back: only the same key may ask again. */
+export const answerLost = (error: unknown) => !(error instanceof ApxError);
+
 export const isRepeatableRead = (method: string) => /\.(get|list|pending|status|search)$/.test(method);
 
 export class ApxClient {
@@ -184,7 +188,17 @@ export class ApxClient {
 
   /** Request/response over HTTP. Same handlers as the socket: POST /rpc/<method>. */
   async call<M extends MethodName>(method: M, params: Params<M>, idem?: string): Promise<Result<M>> {
+    const res = await this.#request(method, params, idem);
+    const body = (await res.json()) as { ok: boolean; result?: unknown; error?: ApxErrorShape };
+    if (!body.ok || body.error) {
+      throw new ApxError(body.error ?? { code: "internal", message: `HTTP ${res.status}` });
+    }
+    return body.result as Result<M>;
+  }
+
+  async #request<M extends MethodName>(method: M, params: Params<M>, idem?: string, binary = false) {
     const headers: Record<string, string> = { "content-type": "application/json" };
+    if (binary) headers.accept = "application/octet-stream";
     if (this.#opts.token) headers.authorization = `Bearer ${this.#opts.token}`;
     if (this.#opts.actor === "agent") headers["x-apx-actor"] = "agent";
     if (this.#opts.clientToken) headers["x-apx-client"] = this.#opts.clientToken;
@@ -208,11 +222,71 @@ export class ApxClient {
         throw error;
       res = await this.#opts.post(url, request);
     }
-    const body = (await res.json()) as { ok: boolean; result?: unknown; error?: ApxErrorShape };
-    if (!body.ok || body.error) {
-      throw new ApxError(body.error ?? { code: "internal", message: `HTTP ${res.status}` });
+    return res;
+  }
+
+  /** Only retry the current block, never replay a write to the consumer. */
+  async downloadMedia(
+    id: string,
+    write: (chunk: Uint8Array<ArrayBuffer> | string, total: number) => void,
+    variant?: "poster" | "preview",
+  ) {
+    let offset = 0;
+    let total: number | undefined;
+    for (;;) {
+      let part: { chunk: Uint8Array<ArrayBuffer>; bytes: number; mime: string } | undefined;
+      try {
+        part = await this.#mediaBlock(id, offset, total, variant);
+      } catch (error) {
+        if (error instanceof ApxError || this.#opts.signal?.aborted) throw error;
+        part = await this.#mediaBlock(id, offset, total, variant);
+      }
+      if (!part) {
+        if (variant) throw new Error("Preview unsupported");
+        const legacy = await this.call("media.get", { id });
+        write(legacy.data, legacy.bytes);
+        return { bytes: legacy.bytes, mime: legacy.mime };
+      }
+      write(part.chunk, part.bytes);
+      offset += part.chunk.length;
+      total = part.bytes;
+      if (offset === total) return { bytes: total, mime: part.mime };
     }
-    return body.result as Result<M>;
+  }
+
+  async #mediaBlock(id: string, offset: number, total: number | undefined, variant?: "poster" | "preview") {
+    const res = await this.#request("media.get", { id, offset, variant }, undefined, true);
+    if (!res.ok || res.headers.get("content-type") !== "application/octet-stream") {
+      const { error } = (await res.json()) as { error?: ApxErrorShape };
+      if (!offset && error?.code === "bad_request" && error.message === "invalid params") return undefined;
+      throw new ApxError(error ?? { code: "internal", message: "File unavailable" });
+    }
+    const bytes = Number(res.headers.get("x-apx-size") ?? NaN);
+    const chunk = new Uint8Array(await res.arrayBuffer());
+    if (
+      !Number.isSafeInteger(bytes) ||
+      bytes < offset ||
+      (total !== undefined && total !== bytes) ||
+      res.headers.get("x-apx-offset") !== String(offset) ||
+      chunk.length !== Math.min(variant ? 256 * 1024 : 1024 * 1024, bytes - offset)
+    )
+      throw new Error("Incomplete download");
+    return { chunk, bytes, mime: decodeURIComponent(res.headers.get("x-apx-type") ?? "application/octet-stream") };
+  }
+
+  /**
+   * An effect call whose answer may be lost on the way (the deadline passed, the connection dropped) is asked again
+   * with the same key: the core joins the call still running or answers from the one that finished, never runs it
+   * twice. A refusal from the core is not repeated.
+   */
+  async callOnce<M extends MethodName>(method: M, params: Params<M>, key: string, tries = 3): Promise<Result<M>> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.call(method, params, key);
+      } catch (error) {
+        if (!answerLost(error) || this.#opts.signal?.aborted || attempt >= tries) throw error;
+      }
+    }
   }
 
   /** Opens a live socket (hello → welcome), then req/res + events over one connection. */

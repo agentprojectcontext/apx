@@ -20,6 +20,7 @@ export function planExposure(
   const vars = { ...current };
   delete vars.APX_HOST;
   delete vars.APX_PUBLIC_URL;
+  delete vars.APX_LAN_INTERFACE;
   if (mode === "off") return { vars };
   let generatedToken: string | undefined;
   if (!vars.APX_TOKEN) {

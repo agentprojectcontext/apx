@@ -72,6 +72,7 @@ The process environment always wins over the file. The core reads it when it sta
 | `APX_PORT` | `7440` | The core's port. |
 | `APX_HOST` | `127.0.0.1` | The address it listens on. Anything other than loopback needs `APX_TOKEN`, or the core refuses to start. |
 | `APX_TOKEN` | none | The core's token. Without one, the core only accepts this computer. |
+| `APX_LAN_INTERFACE` | off | Trusted network interface for paired devices over local TLS (TCP 17443, `apx expose wifi INTERFACE` / `apx expose wifi off`, same IPv4 subnet). Requires a loopback core with a token, a Tailscale HTTPS public URL and permission to obtain its certificate. Restart after address changes. |
 | `APX_PUBLIC_URL` | none | The address devices reach this core on from outside (a VPS or a Tailscale name). It goes first in a pairing QR. |
 | `APX_ALLOWED_ORIGINS` | none | Extra origins allowed to call the core, comma separated. |
 | `APX_SECRETS` | the system's store | `file` keeps secrets in `<home>/secrets.json` on any system. |

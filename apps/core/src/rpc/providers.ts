@@ -73,10 +73,20 @@ export function providerHandlers(
       return { ok: true as const };
     },
     "providers.list": () => ({ providers: list() }),
-    "providers.set": ({ id, provider, api_key }) => {
-      if (provider && ["claude", "codex", "native", "acp", "aider", "antigravity"].includes(id)) {
-        throw badRequest(`Provider id ${id} is reserved for a harness`);
+    "providers.add_keyless": ({ id, label, base_url, models }) => {
+      assertNotHarness(id);
+      if (providers.hasEntry(id) || secrets.has(`secret://${id}`)) {
+        throw badRequest(`Provider id ${id} is already in use; choose a new id`);
       }
+      save(
+        id,
+        { label, base_url, models: [...new Set(models)], transport: "openai-chat", needs_key: false },
+        undefined,
+      );
+      return { id };
+    },
+    "providers.set": ({ id, provider, api_key }) => {
+      if (provider) assertNotHarness(id);
       if (!provider) {
         providers.set(id, null);
         return { providers: list() };
@@ -106,6 +116,12 @@ export function providerHandlers(
       preset: provider.preset,
       enabled: provider.enabled ?? true,
     });
+  }
+}
+
+function assertNotHarness(id: string): void {
+  if (["claude", "codex", "native", "acp", "aider", "antigravity"].includes(id)) {
+    throw badRequest(`Provider id ${id} is reserved for a harness`);
   }
 }
 

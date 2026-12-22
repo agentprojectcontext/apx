@@ -55,6 +55,11 @@ export function providerRegistry(store: Store, builtIn: ProviderConfig[], found?
     /** What can run now: present and not switched off. */
     active: (): ProviderConfig[] => all().filter((p) => p.enabled !== false),
     has: (id: string) => all().some((p) => p.id === id && p.enabled !== false),
+    /** Includes hidden entries: an agent-requested addition must not resurrect or replace one. */
+    hasEntry: (id: string) => {
+      const list = own();
+      return [...list, ...base(list)].some((p) => p.id === id);
+    },
     /** Saves the owner's version of one provider; null removes it (a built-in or found one is hidden instead). */
     set(id: string, p: Omit<ProviderEntry, "id"> | null): void {
       if (!ID.test(id)) throw new Error(`invalid provider id "${id}" (lowercase letters, digits and -)`);

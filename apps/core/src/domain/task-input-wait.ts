@@ -57,17 +57,18 @@ function waitOf(store: Store, task: Task): NonNullable<ThreadContext["task_input
   return prior?.assignment === assignment && prior ? prior : { inputs: [], manual: task.awaits_owner, assignment };
 }
 
-/** Called in the transaction that creates a blocking card, never for an optional question. */
-export function awaitTaskInput(store: Store, input: InputRecord): void {
+/** Bind the answer to this assignment; only a blocking card makes the task wait. */
+export function bindTaskInput(store: Store, input: InputRecord): void {
   const task = taskOf(store, input);
   if (!task) return;
-  const prior = waitOf(store, task);
-  const inputs = [...new Set([...prior.inputs, input.id])];
-  store.threads.mergeContext(task.thread_id, { task_input_wait: { ...prior, inputs } });
   const bindings = store.threads.context(input.thread_id).task_inputs ?? {};
   store.threads.mergeContext(input.thread_id, {
     task_inputs: { ...bindings, [input.id]: { task: task.id, assignment: taskExecutionBoundary(store, task) } },
   });
+  if (input.nonblocking) return;
+  const prior = waitOf(store, task);
+  const inputs = [...new Set([...prior.inputs, input.id])];
+  store.threads.mergeContext(task.thread_id, { task_input_wait: { ...prior, inputs } });
   if (!task.awaits_owner) store.tasks.change(task.id, { awaits_owner: true }, "system");
 }
 

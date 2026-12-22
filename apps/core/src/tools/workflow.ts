@@ -1,6 +1,7 @@
 // The `workflow` tool: a plan of delegations that code runs, shown on one live card (DECISIONS.md#d-273).
 import { z } from "zod";
 import { worksForOwner } from "../domain/owner-work.ts";
+import { OFFER_INSTEAD, offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
 import { Item, MAX_ITEMS, MAX_PARALLEL, MAX_STAGES, Stage, WorkflowPlan } from "../domain/workflow-plan.ts";
 import { midPlan } from "./agents.ts";
@@ -30,6 +31,7 @@ export function workflowTool(store: Store): Tool {
       if (early && !worksForOwner(store, ctx.thread)) throw new ToolFailed(early);
       const waitMs = (a.wait_s ?? 60) * 1000;
       if (a.resume) return ctx.workflow({ resume: a.resume }, waitMs, ctx.signal);
+      if (offerFirst(store, ctx.agent.id, ctx.run.id)) return OFFER_INSTEAD;
       const plan = WorkflowPlan.safeParse({
         name: a.name,
         items: a.items,

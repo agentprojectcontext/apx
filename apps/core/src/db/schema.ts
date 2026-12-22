@@ -645,6 +645,7 @@ export interface PendingInputsTable {
   folders: string | null;
   app_only: number | null;
   deletion: string | null;
+  nonblocking: Generated<number>;
 }
 
 export interface PersonsTable {
@@ -886,6 +887,10 @@ export interface TasksTable {
   asked: string | null;
   place: string | null;
   proposed_by: string | null;
+  proposal_intent: string | null;
+  model_choice: string | null;
+  mode: string | null;
+  proposal_from: string | null;
 }
 
 export interface ThreadsTable {

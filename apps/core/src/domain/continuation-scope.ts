@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { ChatContinuation } from "@apx/protocol";
 import { worksForOwner } from "./owner-work.ts";
 import type { Store } from "./store.ts";
+import { taskMode } from "./task-session.ts";
 
 /** Chats an agent can return to later; a voice request stays open as a chat the owner reads and types in. */
 export const FOLLOWUP_CHAT_KINDS: readonly string[] = ["home", "agent", "loose", "code", "channel", "call"];
@@ -75,6 +76,7 @@ function fingerprint(store: Store, threadId: string, agentId: string, legacy: bo
         cwd: thread.cwd,
         flow: context.flow_step,
         routine: context.routine_autonomy,
+        task_mode: legacy ? undefined : taskMode(store, threadId),
       }),
     )
     .digest("hex");

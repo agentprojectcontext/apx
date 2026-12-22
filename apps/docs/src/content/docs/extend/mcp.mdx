@@ -112,13 +112,25 @@ options. Environment and headers are edited in the panel.
 
 Servers don't run all the time: a server is **Ready** and starts only when an agent first uses it.
 
-A server that signs in through your browser (one run with `mcp-remote`, for example) opens its sign-in page the
+A server at a URL that asks you to sign in (with OAuth, as remote MCP servers do) is signed in by APX itself, with
+no `mcp-remote` in between. `apx mcps add shop https://mcp.example.com/mcp` opens the service's permission page in
+your browser and waits up to five minutes; when you allow it, the page comes back to APX, says the connection is
+complete, and the server is ready with its tools. APX keeps that sign-in as one of its own variables and renews it by
+itself, so it doesn't ask again. By default it asks for every permission the server offers and you choose on its page.
+`--scopes "read write"` asks for fewer and `--client-name "APX - Acme"` sets the name the service shows for APX;
+`apx mcps set <name> --scopes …` changes them later, and you sign in once more. Removing the server forgets its
+sign-in.
+
+A server that signs in through your browser on its own (one run with `mcp-remote`, for example) opens its sign-in page the
 first time it starts. If you don't finish, it shows **Needs you to sign in** and APX doesn't start it again by
 itself, so your browser doesn't keep opening. Click **Sign in** on the server (or run `apx mcp signin <server>`) when
 you are ready, and finish on the page it opens.
 
 While it waits, the server shows **Open the sign-in page**, and **Sign in** becomes **Start over**: use it only if
 you want a new page, since the one you opened stops working. You have five minutes to finish.
+
+When you authorize the official Tiendanube integration in a browser on the computer running the APX panel, APX
+confirms that you granted access. You can close that tab and check the connection in Marketplace.
 
 ### APX on another computer
 

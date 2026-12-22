@@ -7,6 +7,7 @@ import {
   ApxClient,
   ApxError,
   type ApxSocket,
+  answerLost,
   type CoreEvent,
   isInMessageQueue,
   type Message,
@@ -24,6 +25,7 @@ import { APP_CLIENT } from "../appInfo";
 import { isNewChat } from "../chat/newChat";
 import { movedRuns } from "../chat/waiting";
 import { textOrder } from "../format";
+import { t } from "../i18n";
 import type { ComputerStage } from "../ui/chat/ComputerProgress";
 import { isWorking } from "./chatSelectors";
 import { respondToInput } from "./respondToInput";
@@ -213,10 +215,10 @@ function useThreadFeed(client: ApxClient, threadId: string, onUnpair: () => void
             setMessages((current) => current.filter((message) => !deleted.has(message.id)));
           }
         });
-        // The first load ran beside the handshake; this one, once subscribed, catches what came in between.
-        await load();
-        if (stopped) return;
+        // History can lag behind a healthy socket. Subscribe first so no events fall between snapshots.
+        clearTimeout(fallback);
         setOnline(true);
+        void load();
         await socket.closed;
       } catch (err) {
         if (stopped) return;
@@ -242,10 +244,13 @@ function useThreadFeed(client: ApxClient, threadId: string, onUnpair: () => void
     if (!cached?.thread) setState("idle");
     setError("");
     setOnline(false);
-    // Asked over HTTP at once, not after the socket's handshake: the chat shows sooner.
-    void load();
+    // Keep history available even when a network blocks the socket handshake.
+    const fallback = setTimeout(() => {
+      if (!stopped) void load();
+    }, 500);
     void connect();
     return () => {
+      clearTimeout(fallback);
       stopped = true;
       socket?.close();
       if (retry) clearTimeout(retry);
@@ -306,7 +311,7 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
     return { messages: moving.length ? [...messages.filter((m) => !ids.has(m.id)), ...moving] : messages, ids };
   }, [dispatches, messages]);
   const send = useCallback(
-    async (text: string, attachments: string[] = []) => {
+    async (text: string, attachments: string[] = [], key = randomUUID()) => {
       const local: Message = {
         id: `local_${randomUUID()}`,
         thread_id: threadId,
@@ -318,12 +323,12 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
       };
       setMessages((current) => upsert(current, local));
       try {
-        const result = await client.call("threads.send", {
-          thread: threadId,
-          text,
-          mode: "send",
-          ...(attachments.length ? { attachments } : {}),
-        });
+        // Asked again with the same key when the answer is lost, so a slow core never saves it twice.
+        const result = await client.callOnce(
+          "threads.send",
+          { thread: threadId, text, mode: "send", ...(attachments.length ? { attachments } : {}) },
+          key,
+        );
         setMessages((current) => {
           const without = current.filter((message) => message.id !== local.id);
           return without.some((m) => m.id === result.message.id) ? without : upsert(without, result.message, false);
@@ -332,7 +337,7 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
         setError("");
       } catch (err) {
         setMessages((current) => current.filter((message) => message.id !== local.id));
-        setError(err instanceof Error ? err.message : String(err));
+        setError(answerLost(err) ? t("sendLost") : err instanceof Error ? err.message : String(err));
         throw err;
       }
     },

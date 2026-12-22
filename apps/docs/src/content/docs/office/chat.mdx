@@ -103,7 +103,8 @@ You don't have to wait for the agent to finish, and you don't have to stop it:
   the chat, ahead of messages still in line, without interrupting the active turn.
 - **Send now**, under a waiting message in the chat, is the way to interrupt for that message. When the agent can
   read it mid-turn, it stops its current step; when it can only read between turns (such as Codex), it stops the
-  turn and starts that message next. Teammates already working keep going.
+  turn and starts that message next. Teammates already working keep going. A question the agent was waiting for
+  you to answer closes too, unless it runs as Claude Code: put the answer in your message.
 - **Stop** (the square that replaces send) stops everything: the turn at work and the messages in line.
 
 What is in line survives a restart of APX, in its order. Messages that come on a channel (WhatsApp, Telegram) keep
@@ -119,6 +120,44 @@ A quick example. Lucía is Acme Store's PM:
 From the terminal, the same conversation is one command away:
 
 <Terminal command={`apx chat "What's blocking the spring launch?" --agent <lucia-id>`}>{`# without --agent it goes to Home, your secretary`}</Terminal>
+
+### Work that leaves Home
+
+Home is for your day: quick things are done there. To go on with something apart, ask for it: "start a new session of
+yours and let's go on with this apart" opens a session of yours with your secretary (or with Claude Code or Codex, if
+you name one). A project's work goes to a session of yours in that project, with its folder, its permissions and what
+it knows. A task is for what you want to keep track of: "make it a task in the shop", or work with a date or a
+delivery. See [A session of your own](/office/code/#a-session-of-your-own) and [Tasks](/office/tasks/).
+
+Home doesn't wait for that work. When a session's first part ends, or a task made from Home closes, Home gets a short
+note from your secretary: who finished what, the start of the result and a link to open it (or why it could not
+finish). It reaches your phone too. Your secretary doesn't start working on it again by itself: ask in Home if you want
+something done with the result, or go on in the session.
+
+When your secretary wants to take something out of Home that you didn't ask to move, it asks first on a card in the
+chat: **Start this in its own session?** (**in** the project, when the work is a project's), or **Start this as a task
+in** the project for work with a date to track, with the work's title (open it to read the whole brief) and two
+answers:
+
+- **New session** or **New task** starts it right away with that brief. The card becomes a link to where the work goes
+  on, and Home is told how it went, as above. A session started this way in a project set to **Manual** asks you
+  before changing its files, whichever agent works in it.
+- **Do it here** keeps it in Home: your words go to the chat and your secretary does the work there. When the card
+  names a project, that turn also brings in the project's notes and skills, so your secretary works with what the
+  project knows; the turns after it add nothing more of the project. Work kept in the chat with **Don't ask again**
+  shows no card, so it doesn't bring a project's notes.
+
+Nothing starts until you answer, and the card stays open while the chat goes on. A "yes, start it" written in the chat
+starts it too. Under **Options**, **Don't ask again** keeps the answer you give with it, for sessions and tasks
+separately: from then on that kind of work starts on its own, or stays in the chat. Even then, work your secretary
+came up with after reading something from outside (a page, an email) or outside your own request, such as a routine,
+still asks on its card. To be asked again, tell your secretary "ask me again before starting work apart", or pick
+**Ask** in **Settings › Agents › Work apart from Home**, where each kind has its own row: **Ask**, **Start** or
+**Here**.
+
+In any chat, a task an agent proposes shows as a **Proposed task** card: what will happen, **Options** (its project,
+agent, model, mode and dates, all filled in) and **Create task**, or **Schedule task** with the date when it has one.
+**Discard** drops it. See [Proposals](/office/tasks/#proposals).
 
 ## Group chats
 
@@ -198,7 +237,8 @@ assigned to the chat.
 
 A delegated reply appears as an expandable block with its agent, status and a link to the source chat. It is not
 another participant in this conversation. An interrupted, failed or unanswered delegation does not mean the work
-was completed.
+was completed. To go on with a delegated session yourself, open it and choose **Make it my session**
+([A session of your own](/office/code/#a-session-of-your-own)).
 
 ### While an image is being generated
 

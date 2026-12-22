@@ -106,8 +106,15 @@ export async function updateTask(task: string, c: Omit<Params<"tasks.update">, "
   }
 }
 
+/** What the owner chose on accepting: who does it and its brief; from its card, also where, when, the model and mode. */
+export type AcceptanceChoice = Pick<
+  Params<"tasks.update">,
+  "assignee" | "description" | "save_proposal" | "project" | "start_at" | "due_at" | "model_choice" | "mode"
+>;
+
 /** Rechecks the reviewed selection before making any acceptance writes. */
-export async function acceptReviewedTasks(tasks: Task[]): Promise<void> {
+export async function acceptReviewedTasks(rows: { task: Task; choice: AcceptanceChoice }[]): Promise<void> {
+  const tasks = rows.map((r) => r.task);
   let accepted = 0;
   try {
     if (tasks.some((task) => !store.get().tasks[task.id])) {
@@ -121,14 +128,16 @@ export async function acceptReviewedTasks(tasks: Task[]): Promise<void> {
       notify(t("tasks.acceptAll.changed"));
       return;
     }
-    for (const task of tasks) {
-      await client.call("tasks.update", { task: task.id, proposed: false }).then(
-        (updated) => {
-          taskChanged(updated);
-          accepted++;
-        },
-        () => undefined,
-      );
+    for (const { task, choice } of rows) {
+      await client
+        .call("tasks.update", { task: task.id, proposed: false, proposal_updated_at: task.updated_at, ...choice })
+        .then(
+          (updated) => {
+            taskChanged(updated);
+            accepted++;
+          },
+          () => undefined,
+        );
     }
     if (accepted < tasks.length) reportAcceptanceFailure(accepted, tasks.length);
   } catch {
@@ -142,11 +151,6 @@ function reportAcceptanceFailure(accepted: number, total: number): void {
       ? t("tasks.acceptAll.partial", { n: accepted, total })
       : t(total === 1 ? "tasks.acceptAll.failedOne" : "tasks.acceptAll.failed"),
   );
-}
-
-/** Accepts an agent's proposed tasks: each starts as if it had just been given. */
-export async function acceptTasks(tasks: string[]) {
-  for (const task of tasks) await updateTask(task, { proposed: false });
 }
 
 export async function closeTask(task: string, state: TaskState) {

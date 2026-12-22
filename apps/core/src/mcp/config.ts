@@ -31,6 +31,8 @@ export type McpDef = {
   env: Record<string, string>;
   url?: string | undefined;
   headers: Record<string, string>;
+  /** A url APX signs in to itself (OAuth): the access it asks for and the name the service shows for APX. */
+  oauth?: { scope?: string | undefined; client_name?: string | undefined } | undefined;
   /** Extension settings explicitly marked optional can be empty without blocking the server. */
   optionalSecrets?: string[] | undefined;
   /** Plain extension values substituted only after secret resolution, never interpreted as templates. */
@@ -58,6 +60,7 @@ type Raw = {
   url?: unknown;
   type?: unknown;
   headers?: unknown;
+  oauth?: unknown;
   enabled?: unknown;
   disabled?: unknown;
   project?: unknown;
@@ -79,6 +82,16 @@ function parse(text: string | undefined): Record<string, Raw> {
   }
 }
 
+/** The scope (space-separated, sorted, deduplicated) and client name a definition asks for, or nothing. */
+function oauthOf(v: unknown): McpDef["oauth"] {
+  if (!v || typeof v !== "object") return undefined;
+  const o = v as Record<string, unknown>;
+  const scope =
+    typeof o.scope === "string" ? [...new Set(o.scope.split(/\s+/).filter(Boolean))].sort().join(" ") : undefined;
+  const client = typeof o.client_name === "string" ? o.client_name.trim().slice(0, 100) : undefined;
+  return { ...(scope ? { scope } : {}), ...(client ? { client_name: client } : {}) };
+}
+
 function toDef(name: string, r: Raw, base: Pick<McpDef, "scope" | "project_id" | "cwd">): McpDef | undefined {
   if (!NAME.test(name)) return undefined;
   // A repo's file must not be able to send the owner's stored secrets anywhere: only the owner's servers use them.
@@ -90,8 +103,10 @@ function toDef(name: string, r: Raw, base: Pick<McpDef, "scope" | "project_id" |
   const args = Array.isArray(r.args) ? r.args.map(String) : [];
   const env = strings(r.env);
   const headers = strings(r.headers);
+  const oauth = url ? oauthOf(r.oauth) : undefined;
+  // Without `oauth` the fingerprint stays what it was, so no existing approval or sign-in is lost.
   const hash = createHash("sha256")
-    .update(JSON.stringify({ command, args, env, url, headers }))
+    .update(JSON.stringify({ command, args, env, url, headers, ...(oauth ? { oauth } : {}) }))
     .digest("hex")
     .slice(0, 16);
   return {
@@ -102,6 +117,7 @@ function toDef(name: string, r: Raw, base: Pick<McpDef, "scope" | "project_id" |
     env,
     url,
     headers,
+    ...(oauth ? { oauth } : {}),
     enabled: r.enabled !== false && r.disabled !== true,
     hash,
   };

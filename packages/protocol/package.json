@@ -34,7 +34,8 @@
     "./flow-methods": "./src/flow-methods.ts",
     "./flow-history": "./src/flow-history.ts",
     "./table-cells": "./src/table-cells.ts",
-    "./team-tree": "./src/team-tree.ts"
+    "./team-tree": "./src/team-tree.ts",
+    "./autonomy": "./src/autonomy.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

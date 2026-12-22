@@ -48,6 +48,10 @@ const PACKS = {
     en: () => import("./activity-review-en.ts").then((m) => m.enActivityReview),
     es: () => import("./activity-review-es.ts").then((m) => m.esActivityReview),
   },
+  logs: {
+    en: () => import("./logs-en.ts").then((m) => m.enLogs),
+    es: () => import("./logs-es.ts").then((m) => m.esLogs),
+  },
   autoDecisions: {
     en: () => import("./auto-decisions-en.ts").then((m) => m.enAutoDecisions),
     es: () => import("./auto-decisions-es.ts").then((m) => m.esAutoDecisions),
@@ -148,6 +152,11 @@ const PACKS = {
   notices: {
     en: () => import("@apx/protocol/notices-en").then((m) => m.noticeEn),
     es: () => import("@apx/protocol/notices-es").then((m) => m.noticeEs),
+  },
+  // A task's panel, beside the tasks list or a chat.
+  taskPanel: {
+    en: () => import("./task-panel-en.ts").then((m) => m.enTaskPanel),
+    es: () => import("./task-panel-es.ts").then((m) => m.esTaskPanel),
   },
   // The unsaved-changes bar of Settings screens that save with a button.
   unsaved: {

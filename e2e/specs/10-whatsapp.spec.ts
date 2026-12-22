@@ -1,5 +1,6 @@
 // WhatsApp, emulated: a line of its own linked with the QR from Channels › New channel, the owner's phone linked by writing to it, strangers asked
 // about on the owner's phone, and the line turned into the owner's own phone ("Message yourself").
+import { readFileSync } from "node:fs";
 import { ACCOUNT_NAME, expect, open, rpc, test, until, world } from "./kit.ts";
 
 // Done with the setup wizard: this spec must not depend on an earlier one having finished it.
@@ -105,7 +106,7 @@ test("strangers 'ask me': whoever writes is an unreviewed contact, the owner hea
 });
 
 test("a contact's video plays in the chat's own player, and a document of any type downloads", async ({ page }) => {
-  const mp4 = Buffer.concat([Buffer.from("000000186674797069736f6d", "hex"), Buffer.alloc(64 * 1024, 1)]);
+  const mp4 = readFileSync(new URL("../fixtures/media/preview.mp4", import.meta.url));
   await world.whatsapp.media(FRIEND, {
     videoMessage: { caption: "Mirá cómo quedó", mimetype: "video/mp4", fileLength: mp4.length },
     bytes: mp4.toString("base64"),
@@ -128,7 +129,7 @@ test("a contact's video plays in the chat's own player, and a document of any ty
 test("a video kept only as a placeholder: 'Recover files' asks the phone again and it plays in the chat", async ({
   page,
 }) => {
-  const mp4 = Buffer.concat([Buffer.from("000000186674797069736f6d", "hex"), Buffer.alloc(32 * 1024, 2)]);
+  const mp4 = readFileSync(new URL("../fixtures/media/preview.mp4", import.meta.url));
   // What APX kept of a video before it read media: the words only. The phone still has the video.
   const answers = (await world.whatsapp.sentTo(FRIEND.phone)).length;
   const id = await world.whatsapp.message(FRIEND, "[video — APX cannot read this kind of message yet]");

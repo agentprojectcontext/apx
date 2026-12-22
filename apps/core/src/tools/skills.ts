@@ -1,6 +1,7 @@
 // load_skill: an agent reads the know-how a skill brings, when a task matches its one-line description.
 import { z } from "zod";
 import type { Store } from "../domain/store.ts";
+import { projectFocus } from "../domain/work-offers.ts";
 import { canonicalSkillName, readSkillFile, type SkillRoots, skillFiles, skillsFor } from "../skills/skills.ts";
 import { artifactSources } from "./folders.ts";
 import { cap } from "./result.ts";
@@ -20,9 +21,9 @@ export function skillTools(store: Store, roots: SkillRoots): Tool[] {
           ? `Read ${String(a.file).split(/[\\/]/).at(-1)} from the skill ${a.name}`
           : `Loaded the skill ${String(a.name)}`,
       async run(a, ctx) {
-        const skill = skillsFor(store, roots, ctx.thread.project_id).find(
-          (s) => s.name.toLowerCase() === canonicalSkillName(a.name),
-        );
+        // In Home, the turn "Do it here" started on a project's card reads that project's skills too (DECISIONS.md#d-322).
+        const project = ctx.thread.project_id ?? projectFocus(store, ctx.thread, ctx.run.input)?.id;
+        const skill = skillsFor(store, roots, project).find((s) => s.name.toLowerCase() === canonicalSkillName(a.name));
         if (!skill) return `no skill named ${a.name}`;
         // Paths a skill names by placeholder: where this chat's artifact sources live, and the skill's own folder.
         const text = readSkillFile(skill, a.file)

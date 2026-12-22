@@ -2,7 +2,8 @@ import { Badge, Button, EmptyState, IconButton, Icons, SearchField, SegmentedCon
 import { useCallback, useEffect, useState } from "react";
 import { type CoreLog, readCoreLog } from "../data/logs.ts";
 import { notify } from "../data/notices.ts";
-import { isKey, useT } from "../i18n/index.ts";
+import { isKey, usePack, useT } from "../i18n/index.ts";
+import { callReport } from "./call-report.ts";
 import { SectionHead } from "./SectionHead.tsx";
 
 type Level = "info" | "warn" | "error";
@@ -15,6 +16,10 @@ const LEVEL_TONE = { info: "neutral", warn: "warning", error: "danger" } as cons
 
 /** Logs: the tail of the core's log, newest first, with a level, a source and a text to narrow it. */
 export function LogsSection() {
+  return usePack("logs") ? <Logs /> : <Skeleton height={180} shape="block" />;
+}
+
+function Logs() {
   const t = useT();
   const [level, setLevel] = useState<Level | "all">("all");
   const [scope, setScope] = useState<string | null>(null);
@@ -44,6 +49,18 @@ export function LogsSection() {
     return () => clearInterval(id);
   }, [load]);
 
+  const copyCall = async () => {
+    const result = await readCoreLog({ limit: MAX, q: '"call":' });
+    if (!result) return;
+    const report = callReport(result.lines);
+    if (!report) return notify(t("logs.noCall"), "info");
+    try {
+      await navigator.clipboard.writeText(report);
+      notify(t("logs.callCopied"), "info");
+    } catch {
+      notify(t("logs.callFailed"));
+    }
+  };
   const copyPath = () =>
     log &&
     void navigator.clipboard.writeText(log.path).then(
@@ -67,6 +84,9 @@ export function LogsSection() {
           </Button>
         }
       />
+      <Button size="sm" variant="secondary" leadingIcon={<Icons.Copy size={14} />} onClick={() => void copyCall()}>
+        {t("logs.copyCall")}
+      </Button>
       {log && (
         <div className="logs__path">
           <span className="logs__pathlabel">{t("logs.file")}</span>

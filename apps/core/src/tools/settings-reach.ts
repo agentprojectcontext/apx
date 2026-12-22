@@ -79,6 +79,7 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "integrations.oauth_finish": SECRET,
   "mcp.signIn": SECRET,
   "mcp.finishSignIn": SECRET,
+  "mcp.oauth_finish": SECRET,
   "extensions.disconnect": "the owner clears a connector's saved sign-in, as for integrations.disconnect",
   "extensions.set_secret": SECRET,
   "extensions.settings": SECRET,
@@ -210,6 +211,8 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
     "the owner explicitly imports private mailbox history with apx channels email-history; agents must not import it unasked",
   "surfaces.import": PANEL,
   "sessions.resume": PANEL,
+  // A tap takes the work from its caller and never widens its write (DECISIONS.md#d-322).
+  "sessions.promote": AS_OWNER,
   "runs.respond": AS_OWNER,
   // The owner's messages waiting for their agent (DECISIONS.md#d-186): an agent never changes what the owner said.
   "runs.update_queued": AS_OWNER,
@@ -220,12 +223,15 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "runs.unsend": AS_OWNER,
   "channels.send": AS_OWNER,
   // Agents send mail with gmail_send or a contact message, behind their own card.
+  "mail.discard": AS_OWNER,
   "mail.send": AS_OWNER,
   "email.signatures_set": "the owner's identity appended to outgoing mail is configured only by the owner",
   "contacts.suggestions.send": AS_OWNER,
   "contacts.suggestions.discard": AS_OWNER,
   "notifications.read": AS_OWNER,
   "notices.feedback": AS_OWNER,
+  // The card is the owner's own confirmation of work apart from Home (DECISIONS.md#d-322).
+  "offers.answer": AS_OWNER,
   "telemetry.seen": AS_OWNER,
   "telemetry.note": AS_OWNER,
   "system.news_tell": AS_OWNER,

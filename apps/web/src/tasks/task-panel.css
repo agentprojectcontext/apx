@@ -1,0 +1,372 @@
+/* A task's panel: project chip over its title, a state line, what waits on the owner, the request, the result, the
+   sessions card, folded details and history, and its actions at the foot (Drawer `footer`). */
+.taskpanel .drawer__title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.taskpanel .taskpanel__project {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--apx-radius-pill);
+  background: var(--apx-fill);
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+  font-weight: var(--apx-weight-medium);
+  line-height: 1;
+}
+.taskpanel .taskpanel__project:hover {
+  background: var(--apx-fill-hover);
+  color: var(--apx-fg);
+}
+.taskpanel__project--none {
+  background: transparent;
+  border: 1px dashed var(--apx-border-strong);
+}
+
+.taskpanel__body {
+  gap: 16px;
+}
+.taskpanel__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.taskpanel__column {
+  width: auto;
+  min-width: 132px;
+}
+.taskpanel__due .apx-datewrap,
+.taskpanel__due .apx-datefield {
+  width: auto;
+}
+.taskpanel__ended {
+  gap: 4px;
+}
+.taskpanel__since {
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+
+/* It is the owner's turn: the ask, where it came from, and the way into it. */
+.taskpanel__notice {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--apx-radius-md);
+  background: var(--apx-tone-soft);
+}
+.taskpanel__notice p {
+  margin: 0;
+}
+.taskpanel__noticehead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--apx-tone-soft-fg);
+  font-size: var(--apx-text-xs);
+  font-weight: 600;
+}
+.taskpanel__noticeask {
+  font-size: var(--apx-text-md);
+  font-weight: var(--apx-weight-medium);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.taskpanel__noticetext {
+  font-size: var(--apx-text-sm);
+}
+.taskpanel__noticefoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+
+.taskpanel__section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.taskpanel__aside {
+  margin-left: auto;
+  font-weight: var(--apx-weight-regular);
+}
+.taskpanel__goal {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--apx-text-sm);
+  overflow-wrap: anywhere;
+}
+.taskpanel__goal > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--apx-fg-subtle);
+}
+.taskpanel__goal > span {
+  flex: 1;
+  min-width: 0;
+}
+.taskpanel__goal b {
+  margin-right: 6px;
+  font-weight: var(--apx-weight-medium);
+  color: var(--apx-fg-muted);
+}
+.taskpanel__goal > .apx-iconbtn {
+  margin-top: -4px;
+}
+.taskpanel__goal--edit {
+  align-items: center;
+}
+.taskpanel__goal--edit b {
+  flex: none;
+}
+.taskpanel__goal--edit .apx-textarea {
+  flex: 1;
+  min-width: 0;
+}
+.taskpanel__brief > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+  cursor: pointer;
+  list-style: none;
+}
+.taskpanel__brief > summary::-webkit-details-marker {
+  display: none;
+}
+.taskpanel__brief > summary:hover {
+  color: var(--apx-fg);
+}
+.taskpanel__brief[open] .taskpanel__briefchev {
+  transform: rotate(90deg);
+}
+.taskpanel__briefbody {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.taskpanel__card {
+  border: 1px solid var(--apx-border);
+  border-radius: var(--apx-radius-md);
+  background: var(--apx-surface);
+  min-width: 0;
+}
+.taskpanel__error {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 12px;
+}
+.taskpanel__error p {
+  margin: 0;
+}
+
+/* Sessions: the main one, and the ones that hang from it (the guide starts under its avatar). */
+.taskpanel__main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.taskpanel__kidmain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-align: left;
+}
+.taskpanel__kidtitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--apx-text-sm);
+  font-weight: var(--apx-weight-medium);
+  overflow-wrap: anywhere;
+}
+.taskpanel__kidline {
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+  font-weight: var(--apx-weight-regular);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.taskpanel__kidline .apx-spinner {
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+.taskpanel__kidline.is-warning {
+  color: var(--apx-warning-soft-fg);
+}
+.taskpanel__kidline.is-danger {
+  color: var(--apx-danger-soft-fg);
+}
+.taskpanel__hat {
+  font-weight: var(--apx-weight-regular);
+}
+.taskpanel__kids {
+  list-style: none;
+  margin: 0 12px 6px 25px;
+  padding: 0 0 0 9px;
+  border-left: 1px solid var(--apx-border-strong);
+  display: grid;
+  gap: 2px;
+}
+.taskpanel__kids--flat {
+  margin: 4px;
+  padding: 0;
+  border: 0;
+}
+.taskpanel__kid.apx-pickrow {
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 0;
+  padding: 6px 8px;
+  border-radius: var(--apx-radius-sm);
+  text-align: left;
+}
+.taskpanel__kid .apx-pickrow__lead {
+  margin-top: 2px;
+}
+.taskpanel__kid .apx-pickrow__title,
+.taskpanel__kid .apx-pickrow__desc {
+  overflow: visible;
+  white-space: normal;
+}
+.taskpanel__kid .apx-pickrow__trail {
+  align-self: center;
+}
+.taskpanel__waitmark {
+  color: var(--apx-warning);
+}
+.taskpanel__cardfoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 2px 6px 2px 12px;
+  border-top: 1px solid var(--apx-border);
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.taskpanel__consults {
+  padding: 4px 8px 8px;
+}
+.taskpanel__fold .apx-disclosure__body > .taskpanel__card {
+  border: 0;
+  background: transparent;
+}
+
+/* The result: what it did and checked, its evidence, and its review. */
+.taskpanel__result {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.taskpanel__report {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.taskpanel__report dt {
+  font-size: var(--apx-text-xs);
+  font-weight: 600;
+  color: var(--apx-fg-muted);
+}
+.taskpanel__report dd {
+  margin: 0;
+  font-size: var(--apx-text-sm);
+}
+.taskpanel__evhead {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--apx-border);
+  font-size: var(--apx-text-xs);
+  font-weight: 600;
+  color: var(--apx-fg-muted);
+}
+.taskpanel__evlist {
+  list-style: none;
+  margin: 0 -4px;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.taskpanel__ev.apx-pickrow {
+  gap: 8px;
+  min-height: 0;
+  padding: 4px;
+  border-radius: var(--apx-radius-sm);
+  color: var(--apx-fg);
+}
+.taskpanel__evicon {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--apx-radius-sm);
+  background: var(--apx-fill);
+  color: var(--apx-fg-muted);
+}
+.taskpanel__evmeta {
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.taskpanel__review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--apx-border);
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+}
+.taskpanel__review > .apx-btn,
+.taskpanel__review > [aria-haspopup] {
+  margin-left: auto;
+}
+.taskpanel__review.is-approved {
+  color: var(--apx-brand-soft-fg);
+  font-weight: var(--apx-weight-medium);
+}
+.taskpanel__result > .taskwork__none {
+  margin: 0;
+}
+
+.taskpanel__folds {
+  display: grid;
+  gap: 8px;
+}
+.taskpanel__folds .apx-disclosure,
+.taskpanel__fold {
+  border-radius: var(--apx-radius-md);
+}
+.taskpanel__folds .taskdetail__chat {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}

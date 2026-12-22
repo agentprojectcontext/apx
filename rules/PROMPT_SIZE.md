@@ -10,13 +10,23 @@ Measured on a fresh install: the secretary, a new chat, default settings, no ski
 
 | Part | Budget | Now (2026-10-25) |
 |---|---|---|
-| System prompt | 10,000 chars (about 2,300 tokens) | 6,068 chars on 2026-12-13 ([D-314](DECISIONS.md#d-314): the line on earlier work says to read the chat above first and that a block comes again only when it changes, 92 chars more; 5,976 with [D-309](DECISIONS.md#d-309): the secretary's line leaves when to hand on to the shared rule; 6,026 before, a task only when the owner asks); 6,223 with contextual research on (its one line, 247 chars, about 57 tokens, [D-276](DECISIONS.md#d-276), [D-278](DECISIONS.md#d-278); the test measures both) (every agent told its reach across the owner's projects and chats, paid for by shorter delegation lines, [D-271](DECISIONS.md#d-271); what fits the turn is done in it, a task only for work that outlives it, [D-238](DECISIONS.md#d-238); the permission mode's text said here once instead of in every turn; the delegate and web rules short, their details in their tools; the secretary's line says what it does itself and what it hands on, [D-237](DECISIONS.md#d-237)) |
+| System prompt | 10,000 chars (about 2,300 tokens) | 6,064 chars on 2026-12-16 ([D-320](DECISIONS.md#d-320): the rule on handing work on says to offer it as a card when the owner did not ask, 4 chars less; 6,068 on 2026-12-13 with [D-314](DECISIONS.md#d-314): the line on earlier work says to read the chat above first and that a block comes again only when it changes, 92 chars more; 5,976 with [D-309](DECISIONS.md#d-309): the secretary's line leaves when to hand on to the shared rule; 6,026 before, a task only when the owner asks); 6,223 with contextual research on (its one line, 247 chars, about 57 tokens, [D-276](DECISIONS.md#d-276), [D-278](DECISIONS.md#d-278); the test measures both) (every agent told its reach across the owner's projects and chats, paid for by shorter delegation lines, [D-271](DECISIONS.md#d-271); what fits the turn is done in it, a task only for work that outlives it, [D-238](DECISIONS.md#d-238); the permission mode's text said here once instead of in every turn; the delegate and web rules short, their details in their tools; the secretary's line says what it does itself and what it hands on, [D-237](DECISIONS.md#d-237)) |
 | Tool definitions (25, without the browser) | 30,000 chars (about 7,100 tokens) | 14,263 chars on 2026-12-13, about 3,400 tokens (`task_create` and `task_update` say a task the owner did not ask for is a proposal they accept, [D-312](DECISIONS.md#d-312); 14,168 with `task_update` saying another agent only if the owner asked; 14,129 with `delegate` and `task_create` found through `tool_search`, [D-309](DECISIONS.md#d-309), written 13,541 here by mistake; 16,332 on 2026-11-17, `task_create` opens with when not to use it, [D-238](DECISIONS.md#d-238); APX's rarely used tools named in `tool_search` by use and called by name, [D-233](DECISIONS.md#d-233), [D-234](DECISIONS.md#d-234); before, 24,094 with 41; the channel and contact tools and make_image only once a channel or an image service is on; 18,599 on 2026-12-02 on a machine with yt-dlp, which brings `video_transcript` direct, [D-299](DECISIONS.md#d-299); 18,607 with `tool_search` asking for English words, [D-307](DECISIONS.md#d-307)) |
-| A turn's input before the message | — | 264 chars: one `[context]` line (time, channel, mode) and the roster when it changed; a standing block (the task, the plan, the folder) only on the turn it changed, not stored again each turn ([D-314](DECISIONS.md#d-314): a task chat's quiet turn stores 77 chars besides the message, 946 before) |
+| A turn's input before the message | — | 264 chars: one `[context]` line (time, channel, mode) and the roster when it changed (not in Home, [D-322](DECISIONS.md#d-322)); a standing block (the task, the plan, the folder) only on the turn it changed, not stored again each turn ([D-314](DECISIONS.md#d-314): a task chat's quiet turn stores 77 chars besides the message, 946 before) |
 | The history of earlier turns | 40% of the model's window, at most 200k tokens (800,000 chars); 120,000 chars when the window is unknown | read from the provider's cache after the first call; summarized at 80% of it by the chat's own model (`engine/history.ts`, [D-314](DECISIONS.md#d-314)) |
 | A delegated task's input, besides the task | — | the caller and its rules, with the four-line report it asks for (180 chars, about 45 tokens), only in that agent's turn |
 | Browser tools (10, lent by the desktop app) | — | 8,253 chars on 2026-11-23, about 1,960 tokens; `browser_do` is 1,532 of them, its steps one flat object ([D-265](DECISIONS.md#d-265)) |
 | An engine session (Claude Code, Codex, ACP), on top of the engine's own | 600 chars of prompt, 4,000 of tools | 466 and 3,863 (5 tools) on 2026-12-13, measured with an owner name and a project; before, 151 (Claude Code: plus a 161-char plan line) and 15,449 (25 tools) ([D-313](DECISIONS.md#d-313), `engine/direct-session.test.ts`) |
+
+Home's own turn carries one section more than a chat: `## Home`, the line that says what is done there and how work
+apart leaves it, as the owner's session (in its project) asked on a card when the owner did not ask, and a task only
+when asked or to track a date ([D-322](DECISIONS.md#d-322), 256 chars, 243 when it sent a project's work to a task). A
+fresh install's Home sends 6,361 chars of system prompt on 2026-12-19 (6,348 with the task line, 6,093 before it); the
+default turn and the realistic owner are measured in other chats, so their numbers do not move (6,064 and 8,239). The
+turn the owner starts with "Do it here" on a project's card carries a `[project for this turn]` block in its input
+(the project's notes and skills). Only that turn adds it; like any turn's input it stays in Home's history until the
+chat is compacted. `start_session`'s new
+`title` is behind `tool_search` and adds nothing to the default tools (14,579).
 
 Together the two stay at about 6,400 tokens, half of Hermes and OpenClaw (about 13,000): the room above today's size
 is for what a new owner needs to find their way, not for padding. A channel turned on adds its seven tools (about
@@ -25,8 +35,8 @@ video_transcript (633), both direct rather than behind `tool_search` ([D-299](DE
 
 A realistic owner has its own budget in the same test: a WhatsApp channel with stickers, the computer allowed,
 instructions of their own, an "about" and a project with a 20,000-character AGENTS.md. Its project chat sends 8,249 (2026-11-25, [D-270](DECISIONS.md#d-270), [D-271](DECISIONS.md#d-271))
-chars of system prompt besides that AGENTS.md, which goes whole (budget 8,250: the super-agent is told to do small and
-medium work itself and what it hands on, [D-237](DECISIONS.md#d-237); an agent that can change a project's
+chars of system prompt besides that AGENTS.md, which goes whole (budget 8,250: the super-agent is told to do the work
+itself and that what it hands on carries its notes, [D-322](DECISIONS.md#d-322); an agent that can change a project's
 files is told to look at a visible change running, [D-166](DECISIONS.md#d-166), to commit, pull, merge or push only
 when asked or a project rule says so, [D-210](DECISIONS.md#d-210), and to delete in a command of its own,
 [D-281](DECISIONS.md#d-281), one character shorter than the line it replaced), and 28,998 of tools on 2026-11-12 (21,370 on 2026-12-02 with yt-dlp installed, 21,378 with `tool_search` asking for English words; 29,000; `recall` lists the newest notes with no words,
@@ -61,6 +71,8 @@ How to stay within it:
   the system prompt stays byte-stable so the provider's prompt cache keeps it. What differs per chat or per release (the
   chat's temp folder, the APX version) closes the prompt, so every chat shares the cached prefix before it.
 - A tool that needs something set up (a channel, an image service) is offered once it is (`when` on the tool).
+- A mode's own rule stands in for the shared one instead of adding to it: Total's rule on questions is no longer than
+  the rule on asking it replaces ([D-321](DECISIONS.md#d-321), `engine/total-questions.test.ts`).
 - `pnpm tools:review` checks that a model still picks the right tool after a description changes, and prints the
   largest tools.
 

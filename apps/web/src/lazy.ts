@@ -348,6 +348,7 @@ export const AudioPlayer = lazy(() => import("./chat/parts/AudioPart.tsx").then(
 export const ContinuationNotice = lazy(() =>
   import("./chat/parts/ContinuationNotice.tsx").then((m) => ({ default: m.ContinuationNotice })),
 );
+// A delegated session: a limit notice's actions, its banner's "Make it my session", the way back from the owner's.
 export const DelegationActions = lazy(() =>
   import("./chat/parts/DelegationActions.tsx").then((m) => ({ default: m.DelegationActions })),
 );
@@ -433,5 +434,6 @@ export const MoveAgentDialog = lazy(
 
 // Plain modules loaded on first use.
 export const loadOsNotices = () => import("./shell/osNotices.ts");
+export const loadMedia = () => import("./data/mediaLoader.ts");
 export const loadSounds = () => import("./shell/sounds.ts");
 export const loadVoiceMeter = () => import("./chat/composer/voiceMeter.ts");

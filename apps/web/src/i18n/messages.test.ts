@@ -30,6 +30,8 @@ import { enFlow } from "./flow-en.ts";
 import { esFlow } from "./flow-es.ts";
 import { enIngress } from "./ingress-en.ts";
 import { esIngress } from "./ingress-es.ts";
+import { enLogs } from "./logs-en.ts";
+import { esLogs } from "./logs-es.ts";
 import { enReceived } from "./received-en.ts";
 import { esReceived } from "./received-es.ts";
 import { enSecretary } from "./secretary-en.ts";
@@ -40,6 +42,8 @@ import { enStorage } from "./storage-en.ts";
 import { esStorage } from "./storage-es.ts";
 import { enSysUsage } from "./sysusage-en.ts";
 import { esSysUsage } from "./sysusage-es.ts";
+import { enTaskPanel } from "./task-panel-en.ts";
+import { esTaskPanel } from "./task-panel-es.ts";
 import { enTelemetrySettings } from "./telemetry-settings-en.ts";
 import { esTelemetrySettings } from "./telemetry-settings-es.ts";
 import { enThreadDialogs } from "./thread-dialogs-en.ts";
@@ -124,6 +128,10 @@ test("activity review details stay off the first screen while its navigation rem
       assert.equal(messages[key], undefined);
     }
     assert.deepEqual(await loadPack("activityReview", lang), lang === "en" ? enActivityReview : esActivityReview);
+    for (const key of Object.keys(enLogs) as (keyof typeof enLogs)[]) {
+      assert.equal(messages[key], undefined);
+    }
+    assert.deepEqual(await loadPack("logs", lang), lang === "en" ? enLogs : esLogs);
   }
 });
 
@@ -240,7 +248,9 @@ const en = {
   ...enTelemetrySettings,
   ...enCloudAccount,
   ...enActivityReview,
+  ...enLogs,
   ...enCar,
+  ...enTaskPanel,
   ...enApprovals,
   ...enCall,
   ...enComputer,
@@ -264,7 +274,9 @@ const es = {
   ...esTelemetrySettings,
   ...esCloudAccount,
   ...esActivityReview,
+  ...esLogs,
   ...esCar,
+  ...esTaskPanel,
   ...esApprovals,
   ...esCall,
   ...esComputer,

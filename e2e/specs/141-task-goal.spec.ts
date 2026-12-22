@@ -47,21 +47,23 @@ test("a task shows its goal, what the owner asked and its plan as steps", async 
     await expect(words).toContainText(asked);
     await expect(words).toContainText("a Roby");
     // The description reads formatted; the plan, as steps with how many are done.
+    await drawer.getByText(/^Resumen de trabajo/).click();
     const brief = drawer.locator(".taskdetail__descview");
     await expect(brief.getByRole("heading", { name: "Context" })).toBeVisible();
     await expect(brief).not.toContainText("##");
     await expect(drawer.locator(".taskdetail__descview li")).toHaveCount(2);
-    await drawer.getByText("Más detalles", { exact: true }).click();
-    await expect(drawer.getByRole("textbox", { name: "Objetivo", exact: true })).toHaveValue(
+    await expect(drawer.locator(".taskpanel__goal")).toContainText(
       "Computer use moves like the reference: an animated cursor per agent",
     );
+    await drawer.getByText("Detalles", { exact: true }).click();
     const plan = drawer.getByRole("region", { name: "Plan del agente" });
     await expect(plan).toContainText("1 de 3 hechos");
     await expect(plan.locator(".apx-steps__row")).toHaveCount(3);
     await expect(plan.locator(".apx-steps__row.is-running")).toHaveText("Draw the cursor");
 
     // The owner sets a goal of their own: it is what the task keeps.
-    const goal = drawer.getByRole("textbox", { name: "Objetivo", exact: true });
+    await drawer.getByRole("button", { name: "Editar lo que tiene que quedar" }).click();
+    const goal = drawer.getByRole("textbox", { name: "Tiene que quedar", exact: true });
     await goal.fill("The cursor glides like the reference");
     await goal.blur();
     await expect

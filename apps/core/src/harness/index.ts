@@ -14,6 +14,7 @@ import { modelSettings } from "../models/choice.ts";
 import type { Llm } from "../providers/llm.ts";
 import { mediaData } from "../services/uploads.ts";
 import { harnessDir, harnessRoots } from "../tools/folders.ts";
+import { ownerSessionWrite } from "../tools/policy.ts";
 import { acpAgents, acpEngine } from "./acp/agents.ts";
 import { acpHarness } from "./acp/harness.ts";
 import { claudeHarness } from "./claude.ts";
@@ -42,7 +43,8 @@ export function codexPlaceFor(store: Store, home: string): (io: Pick<TurnIO, "ag
     const scope = permissions.scope(io.agent, io.thread);
     const reach = scope.reach === "all" ? "read" : scope.reach;
     const roots = harnessRoots(store, home, { ...scope, reach, granted: undefined, lent: undefined });
-    return { home, roots, reach: scope.reach, forOwner: ownersTurn(io.thread.id) };
+    const opened = ownerSessionWrite(store, io.thread);
+    return { home, roots, reach: scope.reach, forOwner: ownersTurn(io.thread.id), ...(opened ? { opened } : {}) };
   };
 }
 

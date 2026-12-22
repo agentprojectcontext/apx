@@ -10,7 +10,8 @@ import Shot from "../../../components/Shot.astro";
 import Terminal from "../../../components/Terminal.astro";
 
 Tasks are the office's to-do board, shared by you and your agents. Assign a task to an agent to start work. Open its
-**Main session** to follow progress, change the request or answer questions; open the task again to see the **Result**. **Tasks** in the sidebar shows them from every project; each project has its
+**Main session** to follow progress, change the request or answer questions; the task shows its **Result** once the work is
+delivered, in review and after it closes. **Tasks** in the sidebar shows them from every project; each project has its
 own **Tasks** tab with **New task**.
 
 <Shot name="tasks" alt="The Tasks screen with groups In progress, Pending, In review and Waiting for you, each listing tasks with assignee and due date" caption="Tasks, across every project" />
@@ -42,11 +43,12 @@ it cannot verify that an agent's claim of independent work is correct.
 | **Type** | **Task** (work in a project), **Commitment** (something promised with someone) or **Errand** (something small to do on the way: buy, call, pick up). An errand also says where it is done; see [Errands on the way](/office/errands-on-the-way/). |
 | **Column** | **Backlog** (just arrived, new tasks land here), **To do** (decided, it is next), **Doing** (someone is on it now; an agent's task moves here when it writes its plan), **Review** (finished, waiting for a check). |
 | **Priority** | Urgent, High, Normal, Low. |
-| **Who does it** | An agent, or nobody. Picking a project's agent puts the task in that project. |
+| **Who does it** | An agent, or nobody; in an open task it is **Hat**, under **Details**, and each session shows the hat it works in. Picking a project's agent puts the task in that project. |
 | **Due date and reminder** | When it is due, 1 hour before, 1 day before, another time, or no reminder. |
 | **Tags** | Free words (`client`, `launch`…). |
 
-**Done** and **Drop** close a task; **Reopen** brings it back. The filter at the top switches between **All**,
+At the foot of the task panel, **Mark as done** closes a task (in review, **Approve and close**); **Drop task** is in its
+**⋯** menu, and a proposal has **Accept** and **Drop** at its foot; **Reopen** brings a closed task back. The filter at the top switches between **All**,
 **Tasks**, **Commitments** and **Errands**. On the Tasks screen, the project picker beside it narrows the list to one
 project or shows **All projects**; this browser remembers the choice for the next visit. The state selector beside it shows a
 single group (for example only **In progress**), with every task in it instead of the first five.
@@ -187,10 +189,29 @@ task**. That chat is a normal chat listed in the Inbox: you can open it and watc
 
 </Steps>
 
-Open a task to see who is responsible, its state, your request, the working summary, its linked sessions and the
-result when it closes. **Open main session** takes you to the assigned agent. **More details** keeps other linked
-sessions and earlier comments accessible. If you reassign the task, the new agent gets its own main session; earlier sessions
-remain available.
+### The task panel
+
+Open a task and its panel reads top to bottom, the same in every state:
+
+- Its **project** above the title (it opens the project), then its column, **Waiting for you** or **Proposed** when
+  so, the due date (change it right there) and one time fact: when it started, was delivered, or closed and how
+  long it took. Each column says what it means in the list where you pick it.
+- When it is your turn, a notice at the top: the question the work waits on, with **Answer in the session**; for a
+  proposal, that nothing starts until you accept it.
+- **What you asked**, with **Must end with** (the goal) under your words; the working summary and your attachments
+  fold under them. A proposal nobody asked for in words shows **What it would do** instead.
+- **Result**, once delivered: what it did, what it checked, the evidence it attached (each opens where it was
+  delivered), and who reviews it (**Change** picks another) or who closed it and when.
+- **Sessions**: the main session, with the hat it works in, how it is going and its last line, and **Open**; under
+  it, the other sessions the task was worked in, each with its state. At its foot, the tokens and turns it all took
+  and **Consults** when teammates were asked. With the result showing, the card folds into one row.
+- **Details** (type, project, hat, reviewer, reminder, priority, tags, its parent task, existing subtasks) and
+  **History**, folded. Earlier comments of an older task sit inside History.
+- At the foot, one set of actions for its state: **Mark as done**; **Approve and close** or **Ask for changes**
+  (back to work, and into its session to say what to change) in review; **Accept** or **Drop** for a proposal;
+  **Reopen** once closed. Dropping an open task is **Drop task** in the **⋯** menu.
+
+If you reassign the task, the new agent gets its own main session; earlier sessions stay listed.
 
 ### Goal, what you asked and the plan
 
@@ -201,7 +222,7 @@ brief:
   takes you to the source when it is available. Editing the summary does not change the source. The assigned agent
   reads your request first, including when it resumes; any explicit changes you give in the main session guide the
   remaining work.
-- **Goal** and **Working summary**: editable notes on what to deliver and the context for the work. These notes
+- **Must end with** (the goal) and **Working summary**: editable notes on what to deliver and the context for the work. These notes
   help the agent but do not add requirements to, or override, your request. The agent asks if it cannot tell what
   you meant. A task created directly without a source message may have only the editable brief.
 - **What each turn reads**: the agent working a task reads its title, your words (an excerpt of the first ones),
@@ -243,6 +264,8 @@ task, APX transfers execution to the task's chat. The originating turn stops exe
 bounded handoff of the request and recent findings so it can continue rather than repeat the investigation.
 This does not prohibit unrelated parallel chats. If the current turn already has helpers or other active work,
 or cannot transfer safely, APX refuses the handoff and the agent must continue there, not start a second executor.
+In Home, other topics still going (a session it opened earlier, a message you sent after) don't hold the handoff back:
+only what the current turn started does.
 
 ### Continue in the main session
 
@@ -258,8 +281,9 @@ has bounded follow-ups. APX does not automatically continue a turn that was canc
 sign-in, or reached a provider limit. Temporary browser permissions keep their original scope; a new turn does not
 inherit permission for the previous turn.
 
-In **Settings › Agents**, **Pause stalled tasks** is separate from the unattended budget. One successful check can
-count as progress between completed plan steps; repeated checks and lookups cannot keep renewing that pause timer.
+In **Settings › Agents**, **Pause stalled tasks** is separate from the unattended budget. Only turns that actually
+start count toward the stalled-task turn limit. One successful check can count as progress between completed plan
+steps; repeated checks and lookups cannot keep renewing that pause timer.
 Set both thresholds to zero to turn the guard off. Even then, a part with no evidence of progress is not retried
 immediately just because it reached the step limit. Closing its own
 work as done, an agent must say what it verified; if all its work on the task only wrote documents (a plan, notes) and
@@ -278,7 +302,9 @@ yet is worked as usual.
 ### When an agent's task closes
 
 The assigned agent records a close note and gives its final response in the main session. **Result** shows the
-closing turn’s response when available, or the close note otherwise. Later chat messages do not replace it. You can
+closing turn’s response when available, or the close note otherwise; when both exist, the note shows as what it
+checked. A task in review shows, the same way, the turn that handed it over; sent back to work, that round's result
+is no longer shown. Later chat messages do not replace it. You can
 open the linked session for the evidence and any files shared there.
 
 A task one agent created and gave to another reports back when it closes. Your main agent hears of every task its team
@@ -316,19 +342,39 @@ the agent that owns a task carries it end to end, and hands a part to another ag
 ### Proposals
 
 Agents propose tasks; they do not open them on their own. A task an agent creates is a normal one only when you
-asked for it in that same message, or when it comes from a routine you set up or a Flow you built: those speak for you.
-Any other task an agent creates (one it thought of while working, or one a teammate asked it for) is **proposed**. A
-proposed task waits in **Proposed**, with who proposed it, until you accept it (it starts like any assigned task) or
-drop it. You get one notice per agent with how many it has waiting, and a proposal made in a chat shows there as a
-card under the agent's message, with **Accept** and **Drop**; once decided, the card shows where the task stands.
+asked for it in that same message, when it comes from a routine you set up or a Flow you built (those speak for you),
+or when an agent creates it while carrying on something you asked: a teammate your super-agent passed your request to
+opens the tasks it needs as yours. Any other task an agent creates (one it thought of on its own, or one that came from
+a routine's or a check's request to a teammate) is **proposed**. A proposed task waits in **Proposed**, with who
+proposed it, until you accept it or drop it. You get one notice per agent with how many it has waiting, and a proposal
+made in a chat shows there as a card under the agent's message.
 
-To accept just one open proposal, right-click it and choose **Accept**, or use **Accept** in its drawer.
-Opening or dismissing the menu changes nothing. You can also say yes in chat: when the agent tells you what it
-proposed, answer "yes, go ahead" and it accepts it for you. An agent never accepts a proposal in a turn you did not
-start.
+On the card in chat, the line under the title says what will happen, and **Create task** does it: the work starts
+right away. With a start date the button says **Schedule task** and the date, and the work waits until then.
+**Options** shows what the task will use, all filled in: its project, its agent (when more than one could do it; with
+nobody on it yet, Options opens by itself so you pick one), the model and the mode its turns use, when it starts and
+when it's due. Change what you want; nothing has to be touched. A model or mode picked here is the task's own, over
+its agent's, and the mode never goes further than the project allows for changes: a task in a project kept to Manual
+keeps asking. A looser mode lasts while the task is open and as it was proposed: if its agent changes who does it,
+what it asks or where, or reopens it, the task goes back to its agent's mode. Add what's needed if the proposal doesn't
+describe the work. **Discard** drops it.
 
-**Accept all** asks you to confirm the number of proposals in the current list, including those behind **See more**.
-Only confirming accepts them and lets assigned agents start; cancelling or closing the dialog changes nothing.
+When the agent proposed it after reading something outside (a web page, an email, a contact's message or an outside
+app), the card says so. Picking a mode that asks less than the agent's own shows a warning that it won't ask before
+acting; it's still your call, and your tap is the confirmation. A scheduled task starts as your order, like **Create
+task**.
+
+In the task drawer or from the right-click menu, choose **Accept**. If it already has an eligible agent, you see who
+will do the work. Otherwise choose a responsible agent before you confirm. You can also say yes in chat and name the
+agent if one is missing. An agent never accepts a proposal in a turn you did not start, and never picks a task's model
+or mode.
+
+For a capture, the card says it stays on the board without starting, and **Create task** saves it; in the drawer,
+choose **Save to board**. If an old proposal has neither an agent nor a recorded intent, you can choose to save it or
+assign the work. **Drop** leaves a proposal unaccepted.
+
+**Accept all** reviews the proposals in the current list, including those behind **See more**. Make any missing choices
+before confirming. Cancelling or closing the dialog changes nothing.
 Proposals that arrive while the dialog is open are not included. Before accepting, APX checks the selected proposals
 again. If that check finds one changed or no longer available, acceptance does not start: review the list and try again.
 Acceptance runs one proposal at a time. If it stops or a response is lost, some proposals may already be accepted;
@@ -336,6 +382,23 @@ check the updated list before trying again. An error message counts only accepta
 
 Some tasks are proposals whatever the agent asks for. When you ask your super-agent for several things without saying how, it asks
 you first (a plan, one task each, or doing it itself); once you said how, it goes ahead.
+
+Your super-agent does what you ask itself. When it would hand the work to another agent, open a task or start a
+session you did not ask for, it offers it instead: a card under its message, with the agent that would do it.
+**Accept** starts it there; saying "do it yourself" keeps it in the chat. Say "have Bruno do it", "in parallel", "open
+a task" or name the agent, and it goes ahead without asking.
+
+### Tasks from Home
+
+Home is your daily chat, so your super-agent opens a task from there only when you ask for one ("make it a task",
+"add a to-do", "set a reminder") or for work with a date or a delivery to keep track of. A dated reminder, a promise,
+an errand with its place, or a note in a project ("note in the shop that the login needs a look") is saved too. A project's other work goes to a session of yours in that project, and anything
+else it does right there in Home.
+
+A project's task with a date that you didn't ask for as separate work shows as a card in Home, even when your
+super-agent would do it itself: **Start this as a task in** the project, with **New task** to start it and **Do it
+here** to drop the proposal and have it done in Home ([Work that leaves Home](/office/chat/#work-that-leaves-home)).
+Nothing starts until you answer. Say "make it a task in the project" or "hand it over", and it starts without asking.
 
 The proposals:
 
@@ -446,6 +509,8 @@ For a long request, use `task_get` with `request_page: "0"`, then each returned 
 
 - `tasks.get` returns `primary_session` (the current assignee’s main session) and `result` when available and readable. The result includes `text` and, when backed by a message, `thread_id` and `message_id`. Entries in `task.asked` may include both source IDs; older entries may lack `thread_id`.
 - On `tasks.create`, only a direct owner caller can supply the optional `source_message` ID. It must point to an eligible owner message with text. Agent-created tasks capture the request from the verified owner turn instead; agents cannot provide a source ID.
+- `tasks.create` records the intent of a proposal. Use `proposal_intent: "capture"` with no assignee, review or start time to save without dispatch; otherwise the proposal is for work.
+- `tasks.update` with `proposed: false` accepts once. Pass `assignee` and `description` in that same call if missing; the agent must be active and eligible for the project. Optionally pass `proposal_updated_at` to reject changes since review. `save_proposal: true` explicitly saves an older unassigned proposal with no recorded intent, instead of dispatching it. Capture proposals never start during acceptance. An accepted proposal is returned unchanged on retry, except a `model_choice` or `mode` sent with it, which is saved. `model_choice` and `mode` (yours only, `null` to clear) set the model and the permission mode the task's turns use over its agents' own; the mode is kept within what the task's project allows for writes.
 - `tasks.comment` and `tasks.tidy` reject writes. Read earlier comments through `tasks.get`; send new owner input to `primary_session` with `threads.send`.
 
 ## Next

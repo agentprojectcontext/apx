@@ -8,10 +8,8 @@ import { gmailApi } from "../integrations/gmail.ts";
 import type { Google } from "../integrations/google.ts";
 import type { Handlers } from "./router.ts";
 
-/** Sent keys remembered: far more than the cards any chat shows. */
-const KEEP = 500;
-
 export function mailHandlers(store: Store, google: Google, channels: Pick<Channels, "mailboxes" | "compose">) {
+  const pending = new Set<string>();
   const routes = (): MailRoute[] => [
     ...(google.connected("gmail")
       ? [{ kind: "gmail" as const, id: "gmail", label: "Gmail", address: google.account("gmail") }]
@@ -23,19 +21,33 @@ export function mailHandlers(store: Store, google: Google, channels: Pick<Channe
       const asked = new Set(sent);
       return { routes: routes(), sent: store.settings.read("mail_sent").filter((s) => asked.has(s.key)) };
     },
+    "mail.discard": ({ key }) => {
+      const records = store.settings.read("mail_sent");
+      const existing = records.find((s) => s.key === key);
+      if (existing) return existing;
+      if (pending.has(key)) throw conflict("Send in progress");
+      const done = { key, at: new Date().toISOString(), via: "", discarded: true as const };
+      store.settings.write("mail_sent", [done, ...records]);
+      return done;
+    },
     "mail.send": async ({ route, key, to, cc, subject, body }) => {
-      if (store.settings.read("mail_sent").some((s) => s.key === key)) throw conflict("This email was already sent");
+      const closed = store.settings.read("mail_sent").find((s) => s.key === key);
+      if (closed) throw conflict(closed.discarded ? "This card was discarded" : "This email was already sent");
+      if (pending.has(key)) throw conflict("Send in progress");
       const via = routes().find((r) => r.kind === route.kind && r.id === route.id);
       if (!via) throw badRequest("That way of sending is not connected now");
+      pending.add(key);
       try {
         if (via.kind === "gmail") await gmailApi(google).send({ to, cc, subject, body });
         else await channels.compose(via.id, { to, cc, subject, body });
       } catch (err) {
         throw badRequest(`The email was not sent: ${errorMessage(err, 200)}`);
+      } finally {
+        pending.delete(key);
       }
       const done = { key, at: new Date().toISOString(), via: via.address ?? via.label };
-      store.settings.write("mail_sent", [done, ...store.settings.read("mail_sent")].slice(0, KEEP));
+      store.settings.write("mail_sent", [done, ...store.settings.read("mail_sent")]);
       return done;
     },
-  } satisfies Pick<Handlers, "mail.routes" | "mail.send">;
+  } satisfies Pick<Handlers, "mail.routes" | "mail.send" | "mail.discard">;
 }

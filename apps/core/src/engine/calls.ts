@@ -37,6 +37,7 @@ const ASK = {
 
 /** What the engine tells about the call (the rest of its frames go to the panel untouched). */
 export type EngineEvent =
+  | { type: "interrupted" | "hold_on" | "tts_start" | "audio_sent" | "tts_empty" }
   | Extract<CallFrame, { type: "state" }>
   | { type: "hearing"; active: boolean }
   /** `whole` replaces the pending words; `accepted: false` transcribes an acknowledgement without starting history. */
@@ -90,6 +91,9 @@ type Ask = {
   lastInput?: string;
 };
 type Live = {
+  callId: string;
+  startedAt: number;
+  turn: number;
   thread: string;
   agent: string;
   lang: "es" | "en";
@@ -377,25 +381,44 @@ export function createCalls(deps: {
     }
   }
 
+  function trace(l: Live, stage: string, turn = l.turn, warning = false) {
+    const fields = { call: l.callId, turn, elapsedMs: now() - l.startedAt };
+    if (warning) log.warn(fields, `call ${stage}`);
+    else log.info(fields, `call ${stage}`);
+  }
+
   /** One spoken reply from the call's model, streamed to the engine as it comes. */
   async function think(l: Live, id: number, raw: unknown) {
     const ac = new AbortController();
+    const turn = ++l.turn;
+    trace(l, "model requested", turn);
+    let first = true;
+    const timeout = AbortSignal.timeout(THINK_MS);
+    let failure = "provider error";
     l.thinking.set(id, ac);
     l.quick?.thinking(true);
     let sent = 0;
     const send = (f: ToEngine) => {
-      if (live === l) l.send?.(f);
+      if (live !== l || ac.signal.aborted) return;
+      if (first && f.type === "thought" && f.text) {
+        first = false;
+        trace(l, "first model text", turn);
+      }
+      l.send?.(f);
     };
     try {
       const models = deps.models();
-      if (!models.length) throw new Error("no model to talk with");
+      if (!models.length) {
+        failure = "no model";
+        throw new Error(failure);
+      }
       const r = await deps.llm.complete({
         models,
         messages: spoken(raw),
         tools: [],
         cacheKey: l.thread,
         maxOutputTokens: THINK_MAX_TOKENS,
-        signal: AbortSignal.any([ac.signal, AbortSignal.timeout(THINK_MS)]),
+        signal: AbortSignal.any([ac.signal, timeout]),
         onText: (soFar) => {
           // A model that failed over starts again from nothing: only what is new goes down.
           if (soFar.length < sent) sent = 0;
@@ -411,16 +434,21 @@ export function createCalls(deps: {
           r.model,
           r.usage,
         );
-      if (!full.trim()) throw new Error(`call model returned no reply (${r.finish})`);
+      if (!full.trim()) {
+        failure = "empty reply";
+        throw new Error(failure);
+      }
+      if (!ac.signal.aborted) trace(l, "model completed", turn);
       send({ type: "thought_end", id });
-    } catch (err) {
+    } catch {
       if (!ac.signal.aborted) {
-        log.warn({ err: err instanceof Error ? err.message : String(err) }, "call model failed");
+        trace(l, timeout.aborted ? "model timeout" : `model failed: ${failure}`, turn, true);
         // A quick request cannot go on without its model: the voice says it did not get it and hangs up.
         if (l.quick && live === l) l.quick.failed();
         else send({ type: "thought_end", id, error: "the model did not answer" });
       }
     } finally {
+      if (ac.signal.aborted) trace(l, "model cancelled", turn);
       l.thinking.delete(id);
       l.quick?.thinking(false);
     }
@@ -458,12 +486,12 @@ export function createCalls(deps: {
 
   function endLive(thread: string) {
     if (live?.thread !== thread) return;
-    const { hangUp, thinking, quick } = live;
+    const { hangUp, thinking, quick, callId, startedAt } = live;
     quick?.stop();
     for (const ac of thinking.values()) ac.abort();
     live = undefined;
     previews.flush(thread);
-    log.info({ thread }, "call ended");
+    log.info({ thread, call: callId, elapsedMs: now() - startedAt }, "call ended");
     hangUp?.();
   }
 
@@ -568,6 +596,9 @@ export function createCalls(deps: {
       const agent = callable(t.agent);
       const lang = t.locale === "en-US" ? "en" : "es";
       const l: Live = {
+        callId: crypto.randomUUID(),
+        startedAt: now(),
+        turn: 0,
         thread: t.thread,
         agent: agent.id,
         lang,
@@ -582,7 +613,7 @@ export function createCalls(deps: {
       };
       if (t.mode === "quick") l.quick = quickEnding(l, t.locale, agent.name);
       live = l;
-      log.info({ thread: t.thread, agent: agent.id, mode: t.mode, device: t.device }, "call started");
+      log.info({ call: l.callId, thread: t.thread, agent: agent.id, mode: t.mode, device: t.device }, "call started");
       const owner = callName(store);
       l.salutations = {
         hello: greetingLine(t.mode, t.locale, owner, t.helloIndex ?? callLineIndex(store, "hello", t.mode, t.locale)),
@@ -632,6 +663,15 @@ export function createCalls(deps: {
     hear(thread: string, e: EngineEvent) {
       const l = live;
       if (!l || l.thread !== thread) return;
+      // Only fixed labels, never transcripts, audio, provider errors or arbitrary frame fields.
+      if (e.type === "heard") trace(l, e.accepted === false ? "transcript ignored" : "transcript received", l.turn + 1);
+      if (e.type === "state" && e.state === "transcribing") trace(l, "transcribing", l.turn + 1);
+      if (e.type === "hold_on") trace(l, "wait phrase");
+      if (e.type === "tts_start") trace(l, "speech requested");
+      if (e.type === "audio_sent") trace(l, "first audio sent");
+      if (e.type === "tts_empty") trace(l, "speech without audio", l.turn, true);
+      if (e.type === "interrupted") trace(l, "interrupted");
+      if (e.type === "turn_end") trace(l, "turn ended");
       if (e.type === "said") rotateSpokenLine(l, e.text);
       if (l.quick)
         follow(

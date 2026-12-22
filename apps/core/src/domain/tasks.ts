@@ -1,8 +1,11 @@
 // Tasks: the row is the task as it is now; every change is also an event, so its history can be told. The board's
 // columns are a setting; "done" and "dropped" are states, never columns.
 import {
+  Autonomy,
   type CommitmentOutcome,
   ErrandPlace,
+  ModelChoice,
+  ProposalFrom,
   type Task,
   type TaskAsked,
   type TaskColumn,
@@ -33,6 +36,19 @@ const askedOf = (json: string | null): TaskAsked[] => {
 const askedField = (json: string | null) => {
   const asked = askedOf(json);
   return asked.length ? { asked } : {};
+};
+/** The owner's model and mode for a task's turns; a stored value that no longer fits the contract is not shown. */
+const choiceFields = (model: string | null, mode: string | null) => {
+  let choice: ModelChoice | undefined;
+  try {
+    choice = model ? ModelChoice.safeParse(JSON.parse(model)).data : undefined;
+  } catch {}
+  const kept = mode ? Autonomy.safeParse(mode).data : undefined;
+  return { ...(choice ? { model_choice: choice } : {}), ...(kept ? { mode: kept } : {}) };
+};
+const fromField = (from: string | null) => {
+  const kept = from ? ProposalFrom.safeParse(from).data : undefined;
+  return kept ? { proposal_from: kept } : {};
 };
 /** A stored place that no longer fits the contract is dropped, never shown half-read. */
 const placeOf = (json: string | null): ErrandPlace | undefined => {
@@ -290,6 +306,9 @@ const toTask = (
   ...opt("plan", r.plan),
   ...(r.proposed ? { proposed: true } : {}),
   ...opt("proposed_by", r.proposed_by),
+  ...(r.proposal_intent === "capture" || r.proposal_intent === "work" ? { proposal_intent: r.proposal_intent } : {}),
+  ...fromField(r.proposal_from),
+  ...choiceFields(r.model_choice, r.mode),
   // A person removed before this fix left an id behind: shown as no person, never as the id.
   ...(r.person_id && r.person_name
     ? {
@@ -345,6 +364,10 @@ export type TaskChange = Partial<{
   goal: string | null;
   plan: string | null;
   proposed: boolean;
+  proposal_intent: NonNullable<Task["proposal_intent"]>;
+  model_choice: ModelChoice | null;
+  mode: Autonomy | null;
+  proposal_from: ProposalFrom | null;
   awaits_owner: boolean;
   person_id: string | null;
   owed_by: "owner" | "person";
@@ -360,6 +383,17 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
     get(id: string): Task | undefined {
       const r = one(tasksQuery().where("tasks.id", "=", id));
       return r ? toTask(r) : undefined;
+    },
+    /** The owner's model and mode for a task's turns, with its project and state: what each permission check reads. */
+    choice(
+      id: string,
+    ): { model_choice?: ModelChoice; mode?: Autonomy; project_id?: string; open: boolean } | undefined {
+      const r = one(
+        qb.selectFrom("tasks").select(["model_choice", "mode", "project_id", "state"]).where("id", "=", id),
+      );
+      return r
+        ? { ...choiceFields(r.model_choice, r.mode), ...opt("project_id", r.project_id), open: r.state === "open" }
+        : undefined;
     },
     byThread(threadId: string): Task | undefined {
       const r = one(tasksQuery().where("tasks.thread_id", "=", threadId));
@@ -460,6 +494,9 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
       asked?: TaskAsked[] | undefined;
       /** An agent's proposal: nothing starts until the owner accepts it. */
       proposed?: boolean | undefined;
+      proposal_intent?: Task["proposal_intent"];
+      /** What outside content the proposing turn read. */
+      proposal_from?: ProposalFrom | undefined;
       /** Already reminded (an import: what was due before it arrived is not news). */
       reminded_at?: string | undefined;
       kind?: TaskKind | undefined;
@@ -492,6 +529,8 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
           asked: t.asked?.length ? JSON.stringify(keptAsked(t.asked)) : null,
           proposed: t.proposed ? 1 : 0,
           proposed_by: t.proposed ? t.by : null,
+          proposal_intent: t.proposal_intent ?? (t.proposed ? "work" : null),
+          proposal_from: (t.proposed && t.proposal_from) || null,
           reminded_at: t.reminded_at ?? null,
           kind: t.kind ?? (t.person_id ? "commitment" : "task"),
           place: placeJson(t.place),
@@ -568,6 +607,12 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
             ...(c.goal !== undefined ? { goal: c.goal?.trim() || null } : {}),
             ...(c.plan !== undefined ? { plan: c.plan } : {}),
             ...(c.proposed !== undefined ? { proposed: c.proposed ? 1 : 0, proposed_by: c.proposed ? by : null } : {}),
+            ...(c.proposal_intent !== undefined ? { proposal_intent: c.proposal_intent } : {}),
+            ...(c.proposal_from !== undefined ? { proposal_from: c.proposal_from } : {}),
+            ...(c.model_choice !== undefined
+              ? { model_choice: c.model_choice ? JSON.stringify(c.model_choice) : null }
+              : {}),
+            ...(c.mode !== undefined ? { mode: c.mode } : {}),
             updated_at: at,
             activity_at: at,
           })

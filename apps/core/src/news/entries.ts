@@ -42,6 +42,7 @@ import { HOME_CHANNEL_SWITCH_NEWS } from "./home-channel-switch.ts";
 import { LOCAL_MODELS_NEWS } from "./local-models.ts";
 import { MARKETPLACE_NEWS } from "./marketplace.ts";
 import { MCP_CONTEXT_NEWS } from "./mcp-context.ts";
+import { MCP_OAUTH_NEWS } from "./mcp-oauth.ts";
 import { MCP_OPEN_NEWS } from "./mcp-open.ts";
 import { MCP_REACH_NEWS } from "./mcp-reach.ts";
 import { MEMORY_CONFLICTS_NEWS } from "./memory-conflicts.ts";
@@ -61,6 +62,7 @@ import { ROOM_AGENT_NEWS } from "./room-agent.ts";
 import { ROOM_HANDOFF_NEWS } from "./room-handoff.ts";
 import { ROUTINE_PERMISSIONS_NEWS } from "./routine-permissions.ts";
 import { SERVER_BROWSER_CONTROL_NEWS } from "./server-browser-control.ts";
+import { SESSION_PROMOTE_NEWS } from "./session-promote.ts";
 import { SIDE_QUESTION_NEWS } from "./side-question.ts";
 import { SIGN_IN_CARDS_NEWS } from "./sign-in-cards.ts";
 import { SIMPLE_PANEL_NEWS } from "./simple-panel.ts";
@@ -71,6 +73,7 @@ import { STORAGE_UPLOADS_NEWS } from "./storage-uploads.ts";
 import { STORE_COMPACT_NEWS } from "./store-compact.ts";
 import { SUBPROJECTS_NEWS } from "./subprojects.ts";
 import { SUPER_AGENT_SETUP_NEWS } from "./super-agent-setup.ts";
+import { TASK_CARD_OPTIONS_NEWS } from "./task-card-options.ts";
 import { TASK_GOALS_NEWS } from "./task-goals.ts";
 import { TASK_PROPOSALS_NEWS } from "./task-proposals.ts";
 import { TASK_REGROUP_NEWS } from "./task-regroup.ts";
@@ -81,6 +84,7 @@ import { VOICE_MISSING_NEWS } from "./voice-missing.ts";
 import { VOICE_WAKE_NEWS } from "./voice-wake.ts";
 import { VOICE_WAKE_CONVERSATION_NEWS } from "./voice-wake-conversation.ts";
 import { WHATSAPP_GROUPS_NEWS } from "./whatsapp-groups.ts";
+import { WORK_OFFERS_NEWS } from "./work-offers.ts";
 import { WORKFLOWS_NEWS } from "./workflows.ts";
 
 /** What an entry may ask about this install before it is told. */
@@ -212,7 +216,7 @@ export const NEWS: readonly NewsEntry[] = [
       es: "Pedile a tu agente que te abra una sesión con Claude Code o Codex: queda en tu bandeja y le escribís desde el panel o el teléfono.",
     },
     applies: (facts) => Boolean(facts.claude || facts.codex),
-    text: "When the owner asks for a session to work in themselves (\"open me a session with Codex\"), start_session with owner:true opens it as the owner's chat: no parent, the project's write policy, listed in their inbox, and they write in it from any app. Its first answer still reaches you. Sessions you open for your own work stay read-only to the owner. Offer it only when they want to talk to the engine themselves.",
+    text: "When the owner asks for a session to work in themselves (\"open me a session with Codex\"), start_session with owner:true opens it as the owner's chat: no parent, the project's write policy, listed in their inbox, and they write in it from any app. Its first result comes back to your chat as a note, not a turn. Sessions you open for your own work stay read-only to the owner. Offer it only when they want to talk to the engine themselves.",
     actions: [
       {
         label: { en: "Open me a coding session", es: "Abrime una sesión de código" },
@@ -260,6 +264,9 @@ export const NEWS: readonly NewsEntry[] = [
   ROOM_AGENT_NEWS,
   TASK_SESSIONS_NEWS,
   TASK_PROPOSALS_NEWS,
+  WORK_OFFERS_NEWS,
+  SESSION_PROMOTE_NEWS,
+  TASK_CARD_OPTIONS_NEWS,
   COMPUTER_POINTER_NEWS,
   TASK_REGROUP_NEWS,
   QUEUED_MESSAGES_NEWS,
@@ -299,6 +306,7 @@ export const NEWS: readonly NewsEntry[] = [
   AGENTS_REACH_NEWS,
   HELPER_MODEL_NEWS,
   WORKFLOWS_NEWS,
+  MCP_OAUTH_NEWS,
   {
     id: "discord-room-hours",
     since: "2.20.0",
@@ -338,6 +346,18 @@ export const NEWS: readonly NewsEntry[] = [
         prompt: "Tell me in two lines where I see how much disk APX uses and what Free up space removes.",
       },
     ],
+  },
+  {
+    id: "keyless-model-provider",
+    since: "2.21.0",
+    title: { en: "Ask APX to add a local model engine", es: "Pedile a APX que agregue un motor local" },
+    about: {
+      en: "APX can add an OpenAI-compatible engine that needs no key. Review its address and models before approving; the default does not change.",
+      es: "APX puede agregar un motor compatible con OpenAI que no necesita clave. Revisá la dirección y los modelos antes de aprobar; el motor predeterminado no cambia.",
+    },
+    applies: () => true,
+    text: "When the owner asks, apx_settings providers.add_keyless adds a new OpenAI-compatible engine with id, label, base_url and models. It keeps a confirmation in every mode, does not accept secrets or replace an engine, and changes no model selection. Use HTTPS or loopback HTTP. Engines with credentials still belong in Settings › Engines and models.",
+    actions: [],
   },
   {
     id: "plan-usage-tool",

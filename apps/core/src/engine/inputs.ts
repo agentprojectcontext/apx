@@ -8,7 +8,7 @@ import { type Asked, type InputRecord, publicInput } from "../domain/inputs.ts";
 import type { Origin, RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import {
-  awaitTaskInput,
+  bindTaskInput,
   finishTaskInput,
   settleTaskInput,
   taskInputBoundary,
@@ -17,8 +17,9 @@ import {
 import { badRequest, Canceled, conflict, errorMessage, notFound, Shutdown, unauthorized } from "../errors.ts";
 import { addReadOnly } from "../tools/folders.ts";
 import type { Display } from "./display.ts";
-import type { AdmitFn } from "./engine.ts";
+import type { AdmitFn, RunTimers } from "./engine.ts";
 import { createInputDelivery } from "./input-delivery.ts";
+import { wallTimers } from "./quick-request.ts";
 
 export { folderBinding } from "./input-delivery.ts";
 
@@ -116,10 +117,38 @@ export function createInputs(deps: {
   inputBoundary?: (runId: string) => string | undefined;
   /** How long a turn waits for an answer (tests shorten it). */
   waits?: InputWaits;
+  timers?: RunTimers;
 }) {
-  const { store } = deps;
+  const { store, timers = wallTimers } = deps;
   const waits = deps.waits ?? { turn: INPUT_WAIT_MS, external: EXTERNAL_INPUT_WAIT_MS };
   const waiting = new Map<string, (r: InputRecord, held?: boolean) => void>();
+  let nextExpiry: { at: number; cancel: () => void } | undefined;
+  let stopping = false;
+
+  function expireDue(r: InputRecord): void {
+    if (!taskInputIsCurrent(store, r)) {
+      retireCard(r);
+      return;
+    }
+    const settled = closeCard(r.id, true);
+    if (settled) waiting.get(r.id)?.(settled);
+  }
+
+  // One timer covers all cards, including ones created after boot. A settled card can leave an early wake, never a late one.
+  function watch(deadline: string | undefined): void {
+    if (stopping || !deadline) return;
+    const at = Date.parse(deadline);
+    if (nextExpiry && nextExpiry.at <= at) return;
+    nextExpiry?.cancel();
+    nextExpiry = {
+      at,
+      cancel: timers.after(Math.max(0, Math.min(at - timers.now(), MAX_TIMER_MS)), () => {
+        nextExpiry = undefined;
+        for (const overdue of store.inputs.overdue()) expireDue(overdue);
+        watch(store.inputs.nextDeadline());
+      }),
+    };
+  }
 
   function expireInput(id: string, resume = false): InputRecord | undefined {
     return store.tx(() => {
@@ -165,7 +194,7 @@ export function createInputs(deps: {
   /** A chat that only waited on the owner goes back to idle once nothing is left to wait on. */
   function idleIfDone(threadId: string): void {
     const th = store.threads.get(threadId);
-    if (th?.state === "input-required" && !store.inputs.pending(th.id).length && !store.threads.busy([th.id]))
+    if (th?.state === "input-required" && !store.inputs.blocks(th.id) && !store.threads.busy([th.id]))
       store.threads.patch(th.id, { state: "idle" });
   }
 
@@ -239,9 +268,13 @@ export function createInputs(deps: {
       external: boolean;
       /** Stays open after the turn stops waiting, instead of counting as no answer. */
       stays: boolean;
+      /** An optional question stays answerable without blocking its task. */
+      nonblocking?: boolean | undefined;
       /** Only the app answers it, never a channel (DECISIONS.md#d-144). */
       appOnly?: boolean | undefined;
       signal: AbortSignal;
+      /** The turn's own signal, when `signal` also stops for the owner's "send now": the turn then keeps working. */
+      turnSignal?: AbortSignal | undefined;
     }): Promise<Asked> {
       const boundary = deps.inputBoundary?.(o.run.id);
       if (
@@ -253,6 +286,7 @@ export function createInputs(deps: {
         throw reason;
       }
       const waitMs = o.external ? waits.external : waits.turn;
+      const stays = o.stays || o.nonblocking;
       const rec = store.tx(() => {
         const input = store.inputs.create({
           run_id: o.run.id,
@@ -276,26 +310,28 @@ export function createInputs(deps: {
             keep: !o.write && keepable(o.run.thread_id, o.folders),
             ...(o.write ? { write: true } : {}),
           },
-          waitMs: o.stays ? OPEN_INPUT_MS : waitMs,
+          waitMs: stays ? OPEN_INPUT_MS : waitMs,
+          nonblocking: o.nonblocking,
           app_only: o.appOnly,
         });
-        if (o.stays) awaitTaskInput(store, input);
+        if (stays) bindTaskInput(store, input);
         return input;
       });
       const show = (r: InputRecord) =>
         o.display.upsert((p) => p.type === "input" && p.input_id === r.id, inputPartOf(r));
       show(rec);
+      if (stays) watch(rec.expires_at);
       store.runs.setState(o.run, "input-required");
       store.threads.patch(o.run.thread_id, { state: "input-required" });
       const release = deps.hold(o.run.id);
-      let timer: ReturnType<typeof setTimeout> | undefined;
+      let cancelTimer: (() => void) | undefined;
       let stop: (() => void) | undefined;
       const expire = () => expireInput(rec.id) ?? (store.inputs.get(rec.id) as InputRecord);
       const current = () => store.inputs.get(rec.id) as InputRecord;
       try {
         const settled = await new Promise<Asked>((resolve) => {
           waiting.set(rec.id, (r, held) => resolve(held ? { ...r, state: "pending", held: true } : r));
-          timer = setTimeout(() => resolve(o.stays ? current() : expire()), waitMs);
+          cancelTimer = timers.after(waitMs, () => resolve(stays ? current() : expire()));
           // A shutdown keeps the input open (the answer wakes the agent after the restart); anything else closes it.
           stop = () => resolve(o.signal.reason instanceof Shutdown && !o.approval?.browser ? current() : expire());
           if (o.signal.aborted) stop();
@@ -304,11 +340,12 @@ export function createInputs(deps: {
         show(settled.held ? current() : settled);
         return settled;
       } finally {
-        clearTimeout(timer);
+        cancelTimer?.();
         if (stop) o.signal.removeEventListener("abort", stop);
         release();
         waiting.delete(rec.id);
-        if (!o.signal.aborted)
+        // "Send now" stops the step and closes its question; the turn goes on, so the run is at work again.
+        if (!(o.turnSignal ?? o.signal).aborted)
           store.tx(() => {
             store.runs.setState(o.run, "working");
             store.threads.patch(o.run.thread_id, { state: "working" });
@@ -332,7 +369,7 @@ export function createInputs(deps: {
         throw unauthorized("public_artifact_review_required");
       if (rec.state === "pending") {
         if (!taskInputIsCurrent(store, rec)) retireCard(rec);
-        else if (rec.expires_at <= new Date().toISOString()) closeCard(id);
+        else if (store.inputs.status(rec) === "expired") expireDue(rec);
       }
       const cur = store.inputs.get(id) as InputRecord;
       if (cur.state === "expired")
@@ -390,6 +427,10 @@ export function createInputs(deps: {
       const rec = store.inputs.get(id);
       const own = rec && rec.agent_id === agentId && (rec.kind === "question" || (!rec.tool && !rec.folders));
       if (!own) throw notFound(`question ${id} of yours`);
+      if (rec.state === "pending" && store.inputs.status(rec) === "expired") {
+        expireDue(rec);
+        throw conflict(`question ${id} is already expired`);
+      }
       const settled = store.tx(() => {
         const input = store.inputs.settle(id, "withdrawn");
         if (input) {
@@ -449,27 +490,18 @@ export function createInputs(deps: {
      * the agent) and close on their own deadline, with their cards saying so.
      */
     restore(): void {
-      const watch = (r: InputRecord) => {
-        const left = Date.parse(r.expires_at) - Date.now();
-        if (left <= 0) {
-          if (!taskInputIsCurrent(store, r)) retireCard(r);
-          else closeCard(r.id, true);
-          return;
-        }
-        setTimeout(
-          () => {
-            const now = store.inputs.get(r.id);
-            if (now?.state === "pending") watch(now);
-          },
-          Math.min(left, MAX_TIMER_MS),
-        ).unref();
-      };
-      for (const r of store.inputs.overdue()) watch(r);
+      for (const r of store.inputs.overdue()) expireDue(r);
       for (const r of store.inputs.pending()) {
-        if (taskInputIsCurrent(store, r)) watch(r);
-        else retireCard(r);
+        if (!taskInputIsCurrent(store, r)) retireCard(r);
       }
+      watch(store.inputs.nextDeadline());
       delivery.restore();
+    },
+
+    stop(): void {
+      stopping = true;
+      nextExpiry?.cancel();
+      nextExpiry = undefined;
     },
 
     releaseTask: delivery.releaseTask,

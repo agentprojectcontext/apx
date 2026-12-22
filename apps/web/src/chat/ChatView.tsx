@@ -12,7 +12,7 @@ import { isNewChat, useNewChat } from "../data/newChat.ts";
 import { useData } from "../data/state.ts";
 import { useConversationTask } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
-import { ComputerProgress, ContactChat, GroupPart, RoomPanel, ScreenLive } from "../lazy.ts";
+import { ComputerProgress, ContactChat, DelegationActions, GroupPart, RoomPanel, ScreenLive } from "../lazy.ts";
 import { go, useNav } from "../shell/nav.ts";
 import { ChatHeader } from "./ChatHeader.tsx";
 import { ChatComposer } from "./composer/ChatComposer.tsx";
@@ -160,6 +160,10 @@ export function ChatView({
             {thread.engine && shown
               ? t("chat.readOnlyEngine", { engine: engineLabel ?? thread.engine, name: shown.name })
               : t("chat.readOnly")}
+            {/* A delegated session's "Make it my session", or where it goes on (nothing for any other). */}
+            <Suspense fallback={null}>
+              <DelegationActions session={thread.id} move="promote" />
+            </Suspense>
           </div>
         ) : (
           <>

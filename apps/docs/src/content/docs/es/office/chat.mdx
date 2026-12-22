@@ -108,7 +108,9 @@ No hace falta esperar a que el agente termine, ni cortarlo:
   siguen en cola, sin interrumpir el turno en curso.
 - **Enviar ahora**, debajo de un mensaje en espera en el chat, es la forma de interrumpir para ese mensaje.
   Si el agente puede leerlo durante el turno, corta el paso actual. Si solo puede leer entre turnos (como Codex),
-  corta el turno y arranca con ese mensaje. Los compañeros que ya estaban trabajando siguen.
+  corta el turno y arranca con ese mensaje. Los compañeros que ya estaban trabajando siguen. Una pregunta que el
+  agente te había hecho y esperaba también se cierra, salvo que corra como Claude Code: poné la respuesta en tu
+  mensaje.
 - **Detener** (el cuadrado que reemplaza a enviar) corta todo: el turno en curso y los mensajes en cola.
 
 Lo que está en cola sobrevive a un reinicio de APX, en su orden. Los mensajes que llegan por un canal (WhatsApp,
@@ -124,6 +126,44 @@ Un ejemplo. Lucía es la PM de Acme Store:
 Desde la terminal, la misma conversación está a un comando:
 
 <Terminal command={`apx chat "¿Qué está trabando el lanzamiento de primavera?" --agent <id-de-lucia>`}>{`# sin --agent va a Home, tu secretaria`}</Terminal>
+
+### Trabajo que sale de Home
+
+Home es para tu día: ahí se hacen las cosas rápidas. Para seguir algo aparte, pedilo: "abrí una sesión nueva tuya y
+seguimos esto aparte" abre una sesión tuya con tu secretaria (o con Claude Code o Codex, si nombrás uno). El trabajo
+de un proyecto va a una sesión tuya en ese proyecto, con su carpeta, sus permisos y lo que sabe. Una tarea es para lo
+que querés seguir: "pasalo a una tarea de la tienda", o trabajo con una fecha o una entrega. Mirá
+[Una sesión tuya](/es/office/code/#una-sesión-tuya) y [Tareas](/es/office/tasks/).
+
+Home no espera ese trabajo. Cuando termina la primera parte de una sesión, o se cierra una tarea creada desde Home,
+Home recibe un aviso corto de tu secretaria: quién terminó qué, el comienzo del resultado y un enlace para abrirlo (o
+por qué no pudo terminar). Te llega también al teléfono. Tu secretaria no se pone a trabajar en eso por su cuenta:
+pedíselo en Home si querés hacer algo con el resultado, o seguí en la sesión.
+
+Cuando tu secretaria quiere llevar algo fuera de Home y vos no pediste moverlo, primero te pregunta con un cartel en el
+chat: **¿Iniciar esto en su propia sesión?** (**en** el proyecto, cuando el trabajo es de un proyecto) o **¿Iniciar
+esto como tarea de** el proyecto para trabajo con una fecha que seguir, con el título del trabajo (abrilo para leer el
+encargo completo) y dos respuestas:
+
+- **Nueva sesión** o **Nueva tarea** lo empieza enseguida con ese encargo. El cartel queda como un enlace a donde sigue
+  el trabajo, y Home recibe cómo le fue, como arriba. Una sesión que empieza así en un proyecto en **Manual** te
+  pregunta antes de cambiar sus archivos, trabaje el agente que trabaje.
+- **Hacelo acá** lo deja en Home: tus palabras van al chat y tu secretaria hace el trabajo ahí. Cuando el cartel nombra
+  un proyecto, ese turno también trae las notas y las habilidades del proyecto, así tu secretaria trabaja con lo que el
+  proyecto sabe; los turnos siguientes no suman nada más del proyecto. El trabajo que queda en el chat con **No volver
+  a preguntar** no muestra cartel, así que no trae las notas de un proyecto.
+
+Nada empieza hasta que contestás, y el cartel queda abierto aunque el chat siga. Un "sí, arrancala" escrito en el chat
+también lo empieza. En **Opciones**, **No volver a preguntar** guarda la respuesta que des junto con esa opción, para
+sesiones y tareas por separado: desde ahí ese tipo de trabajo empieza solo, o queda en el chat. Aun así, el trabajo que
+a tu secretaria se le ocurrió después de leer algo de afuera (una página, un mail) o fuera de un pedido tuyo, como una
+rutina, sigue preguntando con su cartel. Para que te vuelva a preguntar, decile a tu secretaria "volvé a preguntarme
+antes de empezar trabajo aparte", o elegí **Preguntar** en **Configuración › Agentes › Trabajo aparte desde Home**,
+donde cada tipo tiene su fila: **Preguntar**, **Iniciar** o **En el chat**.
+
+En cualquier chat, una tarea que propone un agente aparece como una tarjeta **Tarea propuesta**: qué va a pasar,
+**Opciones** (su proyecto, agente, modelo, modo y fechas, ya completos) y **Crear tarea**, o **Programar tarea** con la
+fecha cuando tiene una. **Descartar** la deja sin aceptar. Mirá [Propuestas](/es/office/tasks/#propuestas).
 
 ## Chats grupales
 
@@ -209,7 +249,8 @@ no cambia el agente asignado al chat.
 
 Una respuesta delegada aparece en un bloque desplegable con su agente, estado y un enlace al chat de origen. No es
 otro participante de esta conversación. Una delegación interrumpida, fallida o sin respuesta no implica que el
-trabajo se haya completado.
+trabajo se haya completado. Para seguir vos con una sesión delegada, abrila y elegí **Pasar a sesión**
+([Una sesión tuya](/es/office/code/#una-sesión-tuya)).
 
 ### Mientras se genera una imagen
 

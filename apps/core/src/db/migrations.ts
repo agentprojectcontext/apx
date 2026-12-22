@@ -1598,4 +1598,11 @@ export const MIGRATIONS: readonly string[] = [
   `CREATE INDEX outbox_message ON outbox(message_id, created_at, id) WHERE message_id IS NOT NULL;`,
   `ALTER TABLE jobs ADD COLUMN task_binding TEXT;
    ALTER TABLE jobs ADD COLUMN result_kept INTEGER NOT NULL DEFAULT 0;`,
+  `ALTER TABLE pending_inputs ADD COLUMN nonblocking INTEGER NOT NULL DEFAULT 0;`,
+  `ALTER TABLE tasks ADD COLUMN proposal_intent TEXT CHECK (proposal_intent IN ('work', 'capture'));`,
+  // The model and mode the owner picked for a task's turns (DECISIONS.md#d-322).
+  `ALTER TABLE tasks ADD COLUMN model_choice TEXT;
+   ALTER TABLE tasks ADD COLUMN mode TEXT;`,
+  // What outside content the turn that proposed a task had read, for its card (DECISIONS.md#d-322).
+  `ALTER TABLE tasks ADD COLUMN proposal_from TEXT CHECK (proposal_from IN ('web', 'mail', 'contact', 'app'));`,
 ];

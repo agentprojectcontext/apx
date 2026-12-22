@@ -6,7 +6,9 @@ Durable architectural choices. Code points here with `See DECISIONS.md#d-NNN`. P
 Each entry is `## D-NNN — date — title` under its own `d-NNN` anchor, in number order; a number is never reused.
 A later entry that amends or supersedes one says so, and the older one carries a pointer to it under its title. Two
 numbers were taken twice by parallel branches and stay so: the second entry of each keeps a suffixed anchor
-(`#d-059-routines`, `#d-182-news`). Number 146 was never used. `pnpm check:decisions` checks all of this.
+(`#d-059-routines`, `#d-182-news`). Number 146 was never used.
+An entry merged whole into a later one keeps its anchor and title and one line that says where its rule now is;
+its text as decided is in [HISTORY](HISTORY.md#merged-decisions). `pnpm check:decisions` checks all of this.
 
 <a id="d-001"></a>
 ## D-001 — 2026-09-30 — TypeScript everywhere, run natively on Node 24
@@ -538,7 +540,7 @@ checked against its SHASUMS256.txt.
 
 <a id="d-045"></a>
 ## D-045 — 2026-10-07 — A question the owner has not answered stays open; the turn ends and the answer wakes it
-*Amended by [D-282](#d-282) (2026-11-27): once the chat moves on, the agent's next turn there withdraws it and asks again.*
+*Amended by [D-282](#d-282) (2026-11-27): once the chat moves on, the agent's next turn there withdraws it and asks again. Amended by [D-318](#d-318): optional questions stay answerable too.*
 D-012 counted a timeout as a no: after 15 minutes (5 for Claude Code and Codex) a question or a confirmation closed and
 the agent went on without the owner. Now the turn still waits that long, then ends (the model is told to say what it
 waits for and stop) while the input stays answerable for 30 days and the chat shows it waits for the owner
@@ -927,6 +929,7 @@ Claude Code, Codex, ACP agents). Running `apx` from a shell still asks the owner
 
 <a id="d-076"></a>
 ## D-076 — 2026-10-14 — A task an agent gave to another reports back to it when it closes
+*Amended by [D-322](#d-322) (2026-12-18): a task made from Home tells its close there as a notice, with no turn.*
 Since D-074 an agent working for another one cannot delegate, so handing a whole goal to an orchestrator that runs
 its own team goes through the board: the owner's agent creates a task assigned to the orchestrator, which works it
 in its own durable task chat and may delegate from there. But a close woke nobody: the creator learned of it only by
@@ -3900,6 +3903,8 @@ per chat and survives restarts).
 
 <a id="d-195"></a>
 ## D-195 — 2026-11-05 — An agent has its own fallback models before the router's chain
+
+*Amended by [D-317](#d-317) (2026-12-17): a held model is passed over for at most five minutes, not until its reset.*
 An agent with a model of its own ran on that model and then, when it allowed, on the router's one general chain. The
 owner wants each agent to have its model and its own fallbacks, with the router's chain still after them, and the agent
 back on its model by itself once its limit resets.
@@ -4313,6 +4318,7 @@ and trusting `coordination_from` without checking the runs (a task chat's contex
 
 <a id="d-208"></a>
 ## D-208 — 2026-11-08 — A task's agent carries it to delivery; publishing is medium, a release is hard
+*Amended by [D-322](#d-322) (2026-12-18): the giver's delivery check does not run for a task made from Home; its close is a notice there, and its own review checks it.*
 A blog the owner asked to publish sat finished on a branch for a day: its agent read "do not push unless authorized"
 in its role, every teammate it asked answered as a gate, and a plain push of the site waited for the owner like an
 `rm -rf`. The owner's rule: easy things that can be undone are published, hard ones are asked.
@@ -5087,7 +5093,7 @@ picker's embeddings (the prefix would change between turns and break the cache);
 lost).
 
 Amended by [D-299](#d-299): images and video transcripts went back to the turn's own list. Amended by
-[D-309](#d-309): `delegate` and `task_create` are found too.
+[D-322](#d-322) (first in D-309): `delegate` and `task_create` are found too.
 
 <a id="d-234"></a>
 ## D-234 — 2026-11-16 — The bridge is tool_search and tool_run, and names APX's tools by use
@@ -5150,63 +5156,13 @@ asking the owner to install it (the failure this fixes).
 
 <a id="d-237"></a>
 ## D-237 — 2026-11-16 — The super-agent does the work; helpers bring results back to it
-Tasks already have one agent that owns the work, with workers of its own and teammates who only review (D-131). The
-super-agent's chat did not: its line said "do it yourself or delegate it to the right agent", and each hand-off lost
-something on the way. A teammate cannot see the super-agent's own memory, its access to the owner's browser or the
-conversation: the owner wrote "insta scrap", the super-agent read the scraper, handed it to a teammate, and the note
-that already had a tested way to do it stayed in its own memory; another teammate got blocked on a login the
-super-agent then did itself.
-
-- **Small and medium work it does itself** (`systemPrompt`, the secretary's line in `engine/context.ts`): with its
-  own tools, memory and browser. It hands on only long work that belongs to one project, to that project's own agent,
-  with its notes, links and the owner's words, and finishes the request with what comes back. Several requests with no
-  way given still get its pick in a line (a task each, a plan, or itself).
-- **A result is the caller's to finish**: a `delegation_result(s)` turn says to finish the owner's request with it,
-  what is left being the caller's, before telling the owner what matters.
-- **WhatsApp's hand-off goes to a worker of its own**: the owner's WhatsApp turn keeps only note and message tools
-  (`turn-tools.ts`), so tool work is handed on; it now goes to a worker (the caller itself under a brief, with its
-  memory and browser) instead of a teammate.
-- **Unchanged**: reviews by teammates, task assignment, `delegate` as the one way agents talk (AGENTS.md rule 2), and
-  the shared rule every agent reads (now "long" instead of "substantial" independent work).
-- **The secretary profile** says the same ("do the work yourself; hand only long project work to that project's
-  agent").
-
-The realistic owner's prompt budget goes from 8,150 to 8,250 chars (8,222 now); the default turn's system prompt is
-6,047 (`rules/PROMPT_SIZE.md`).
-
-Rejected: copying the super-agent's notes into every delegated brief by code (it chooses which notes matter; a blanket
-copy costs tokens on every hand-off); taking `delegate` away from the
-super-agent (long project work and a worker on WhatsApp still need it).
+*Merged into [D-322](#d-322): the super-agent does the work with its own tools, memory and browser, and finishes
+what it hands on. [Text as decided](HISTORY.md#merged-d-237).*
 
 <a id="d-238"></a>
 ## D-238 — 2026-11-17 — What fits this turn is done in it; a task is for work that outlives it
-The owner wrote in Home "open my Chrome, go to Instagram, TikTok and LinkedIn and check if I have notifications". The
-super-agent ran `task_list` and `task_create` (self-assigned) instead of acting: the task's run took about 70 s, the
-answer came back to Home afterwards, and the hand-off added about 20 s and a second run to a one-minute check. Other
-times it acted directly on the same kind of request, so the owner could not predict which. Two causes:
-
-- **Home's computer line read as "no screen in Home".** The line an allowed agent reads in Home said "Computer: not
-  used from Home… create a task". It means the shared Linux computer (D-154), but the owner's own Mac (`screen_` tools,
-  their browser) is called "computer" too, and the task's brief said so: "use screen_* in a task session, not Home".
-  The line only shows when the agent is allowed the Linux computer, which is why the behaviour changed between owners
-  and days. It now names the shared Linux one and ends "Their own screen and browser are not it: use them here."
-- **The rule was a slogan, not a test.** "An action request gets action… Track and start long work" left "long" to the
-  model. The rule is now one line every agent reads, and the first clause of `task_create`:
-
-**Do now what fits this turn, not as a task.** A task is for long work, another agent's work, a later start, a
-promise to track, or when the owner asks for one. `task_create` opens with "Not for what the owner waits for here and
-fits this turn: do it now." (before its `task_list` check, so a quick request no longer reads the board first).
-
-Unchanged: self-assignment still moves the current work into the task's chat (2.11.1), long project work still goes to
-its agent (D-237), WhatsApp's narrow turn still hands tool work to a worker, and a task's own agent still carries it to
-delivery (D-208).
-
-The realistic owner's system prompt is 8,249 chars (budget 8,250, not raised: the line was shortened to fit); the
-default turn's is 6,074 and its tools 16,332 (`rules/PROMPT_SIZE.md`).
-
-Rejected: blocking a self-assigned `task_create` in Home by code (a long check, or one the owner asked to track, is a
-fair task); a time estimate in the rule (the model cannot measure it before acting, and "fits this turn" is what the
-owner sees).
+*Merged into [D-322](#d-322): what fits this turn is done in it, a task is for later or when asked, and Home's
+computer line names the shared Linux computer. [Text as decided](HISTORY.md#merged-d-238).*
 
 <a id="d-239"></a>
 ## D-239 — 2026-11-17 — A contact may book on the owner's calendar, inside limits APX checks
@@ -6070,6 +6026,7 @@ PROMPT_SIZE.md (browser tools), and news.
 <a id="d-266"></a>
 ## D-266 — 2026-11-23 — Agents delete only when asked; heredoc data is not shell words; start_session runs in Auto
 *Amended by [D-281](#d-281) (2026-11-27): in Auto a deletion that is plainly the agent's own, or that a small model finds the work asked for, runs without a card.*
+*Amended by [D-322](#d-322) (2026-12-18): from Home a session nobody asked for is asked on its own card, whose answer is the confirmation; a kept "always start" never covers a turn that read outside content.*
 In Auto an external Claude Code session producing a video in a git worktree of the owner's project stopped four times
 on "a high-impact action that needs your OK even in Auto" for ordinary work, and one card expired unanswered. Three
 of those commands were high-impact only because `commandRisk`'s static reading (D-097) scanned a heredoc's body as
@@ -6269,7 +6226,7 @@ Docs impact: updated office/tasks in English and Spanish and rules/PROMPT_SIZE.m
 
 <a id="d-271"></a>
 ## D-271 — 2026-11-25 — An agent wears a hat: its role guides, never walls; between the owner's agents, rules and records replace walls
-*Amended by [D-312](#d-312) (2026-12-13): a task a helper opens is a proposal unless the owner asked for it in that turn.*
+*Amended by [D-322](#d-322) (first in D-312, 2026-12-13): a task a helper opens is a proposal unless the owner's order reached that turn. And 2026-12-19: APX has one agent and a role becomes a hat it puts on, so "Rejected: one super-agent with roles" below no longer holds.*
 
 The owner was close to collapsing the team into one super-agent with roles, because the specialists kept stopping at
 walls the super-agent never hit: "an agent can only read its own thread's jobs" while a teammate's gates were running,
@@ -6651,6 +6608,7 @@ cards, nothing new to act on.
 ## D-282 — 2026-11-27 — A card left open stops asking once the chat moves on; the agent asks again below
 *Amended by [D-299](#d-299) (2026-12-02): only a turn someone else started withdraws them; one the agent set up itself
 leaves them open.*
+*Amended by [D-322](#d-322) (2026-12-18): the card that asks before work apart is not one of these: it stays open when the chat moves on.*
 
 D-045 kept an unanswered card answerable for 30 days after its turn ended. When the chat went on without it (the owner
 wrote something else, another agent wrote in), the card stayed above the newer messages with live buttons, and the
@@ -7003,6 +6961,9 @@ Docs impact: updated `ERRANDS_ON_THE_WAY.md` and the errands guide in English an
 ## D-294 — 2026-11-30 — In Auto and Total, every browser script goes to the judge
 
 *Amends [D-165](#d-165) and [D-283](#d-283).*
+
+*Amended by [D-321](#d-321) (2026-12-17): on Total the agent is told what it need not ask; the judge still weighs
+browser scripts only and answers no question for the owner.*
 
 D-283 kept D-165's card for `browser_evaluate` wherever the owner's sessions may be, and the shared profile always
 holds them, so nearly every script still asked in Auto while commands and edits had stopped. The owner: a script
@@ -7405,60 +7366,8 @@ Docs impact: updated `office/{tasks,chat,routines}.mdx`, `reference/cli.mdx` and
 
 <a id="d-309"></a>
 ## D-309 — 2026-12-13 — Agents do the work; handing it on is found when the owner asks
-
-*Revisits [D-233](#d-233)'s "delegation stays direct" and builds on [D-237](#d-237) and [D-238](#d-238).*
-
-D-237 and D-238 asked the model, in the prompt, to do small and medium work itself and to open a task only for work
-that outlives the turn. A month of one owner's office after them (2026-11-13 to 12-13, about 7,900 turns) showed the
-lines did not hold: only 1,859 turns were the owner's; 2,449 were agents asked by other agents and 1,292 more woke a
-caller with their result. A delegated turn read about 1.6M input tokens and made 32 tool calls on average, twice an
-owner's turn. 80 of the 114 open tasks had been created by an agent, and a single task gathered 122 turns while what it
-still needed was the owner's. With `delegate` and `task_create` in every turn's list, handing on was the default move.
-
-- **Found, not sent**: `delegate` and `task_create` join APX's tools named in `tool_search` (`OWN_GROUPS` in
-  `tools/mcp-bridge.ts`), under "Another agent or a task for later, when the owner asks". They are called by name as
-  before, with every check, card and confirmation of their own; nothing is lost, the model just stops seeing them as
-  its first option.
-- **The line every agent reads** says "Do the work yourself. Delegate (tool_search) only when the owner asks, or it
-  needs another agent's tools, project or session".
-- **The task line says the same** (`engine/context.ts`): "Do the work in this turn. Open a task only if the owner asks
-  for one, or to start or track something later." It replaces D-238's "a task is for long work, another agent's, a
-  later start, a promise to track, or if asked", which still invited a task as a first move while `task_create` is
-  found only on request. The secretary's "pick (a task each, a plan, or yourself)" drops "a task each", and
-  `task_create` ends its opening with "Only when the owner asks for a task, or to start or track something for later".
-- **Unchanged**: a turn whose tools are named one by one keeps them direct, so WhatsApp's hand-off to a worker
-  (D-237) still sees `delegate`; reviews, task assignment and `delegate` as the one way agents talk (AGENTS.md rule 2).
-
-- **One message everywhere**: a review of the prompt after the first change found other texts still saying "capture",
-  "coordinate" or "delegate" as a default move, so the two lines were not alone. They now say what the shared line
-  says. The secretary's line drops "small and medium work yourself… hand on only long work of one project" (a size of
-  work is not a reason): it does the work and what it hands on carries its notes. The secretary profile
-  (`examples/profiles/secretary`) drops "Capture by default", "coordinate the other agents" and "anything owed to the
-  owner becomes a commitment". The `[agents]` block is "Other agents here and what each owns", no longer "Agents you can
-  delegate to"; it is still built once per roster and byte-stable. WhatsApp keeps its hand-off: its tools are notes and
-  sends only, so work needing other tools needs a worker, which is the shared rule's "another agent's tools".
-  `search_chats` and `read_chat` with no match point at `read_chat` by agent instead of `list_agents` and `delegate`;
-  Home's computer note says only a task's chat reaches that computer; a reviewer's return asks the author to do the
-  fix, not to "coordinate other eligible work"; `plan_continue`, an owner's comment on an unassigned task and a
-  delegate's "the rest is another agent's" no longer suggest handing on.
-- **`task_update` with `assignee` is the same door**: giving a task to another agent starts its session, which is
-  delegating. In `task_update` itself, an agent's task goes to another agent only when the owner's words (this turn's
-  message, an owner comment handed on as the turn, or the task's saved request) name that agent, or the task is in a
-  project the target works in and the caller does not. Otherwise it is refused with "do this work here yourself" and
-  when it would go. It stays in the tool, not in `tool_search`: `task_update` stays direct for status, plans and
-  reviews, hiding it would hide those too, and only a check on the call can refuse one argument with a reason. Tasks the
-  owner made keep [D-295](#d-295)'s path, and a hand-off for review or its return is not a transfer.
-
-A default turn's tools went from 17,606 to 14,129 chars (13,541 was written here before; the budget test measures
-14,129 for that commit) and its system prompt from 6,073 to 6,026. After the second pass: system prompt 5,976, tools
-14,168 (`task_update` says "another agent only if the owner asked") (`rules/PROMPT_SIZE.md`). Measured after: the share
-of `a2a` and `a2a_result` turns, of tasks created by agents, and of `task_update` calls refused for a hand-off.
-
-Rejected: removing either tool (long project work and the owner's own "make it a task" need them); a code cap on
-delegations per turn (D-096 already queues past two at once; the problem is the first one, not the third).
-
-Docs impact: updated `rules/PROMPT_SIZE.md` and the Delegation section of `concepts/agents.mdx` under
-`apps/docs/src/content/docs/` in English and Spanish. The second pass updates the same section and the secretary's card there.
+*Merged into [D-322](#d-322): handing work on is found through `tool_search`, no text invites it, and giving a task
+to another agent is the same door. [Text as decided](HISTORY.md#merged-d-309).*
 
 <a id="d-310"></a>
 ## D-310 — 2026-12-13 — A task that waits for the owner is frozen; a stuck pause takes only new results
@@ -7493,6 +7402,8 @@ Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in E
 
 *Builds on [D-266](#d-266) and [D-274](#d-274).*
 
+*Amended by [D-322](#d-322) (2026-12-18): a session of the owner's needs no engine; words they say while a turn works open one too; its first answer reaches the chat that opened it as a notice, with no turn there.*
+
 The owner asked the super-agent for "a separate session" to work with Codex and got a helper: `start_session` hung the
 new chat from the agent's (`parent_id`) and gave it the strictest write of what was asked, the caller's chat and the
 project. The caller's chat was read-only, so the owner's session was born read-only, and the panel would not let them
@@ -7521,24 +7432,15 @@ Docs impact: updated `office/code.mdx` (English and Spanish) under `apps/docs/sr
 <a id="d-312"></a>
 ## D-312 — 2026-12-13 — Agents propose tasks; a task's turn reads a light task
 
-*Builds on [D-309](#d-309) and [D-310](#d-310); revisits [D-271](#d-271)'s "a helper may open the work it finds" and
-[D-187](#d-187)'s task block.*
+*Builds on [D-310](#d-310); revisits [D-187](#d-187)'s task block.*
 
-Over one owner's last 30 days, 330 of 353 tasks (93%) were created by agents, 237 by the super-agent; one Android task
-was rewritten 228 times, and every turn on a task carried its whole brief, up to 6,000 characters of the owner's words,
-a 4,000-character plan, transferred findings and about 2,300 characters of how-to, each repeated in the chat's history.
+*Its first half (an agent's task is a proposal unless the owner ordered it, and how one is accepted) is merged into
+[D-322](#d-322); what stays here is the task block. [Text as decided](HISTORY.md#merged-d-312).*
 
-- **Proposed by default** (`ownerOrdered` in `domain/task-asked.ts`, used by `task_create`): an agent's task is a
-  normal one only when the owner's own words started the turn (their message, or their answer in a turn they asked),
-  or the turn runs a routine they set up (a `routine` chat) or a Flow step they built (`flow_step`). Any other, a
-  helper's included, is `proposed`: it starts nothing, and the agent is told to say what it proposed. Work APX starts
-  on a task the owner gave or accepted is not their asking for another (`task_assignment` without their message); their
-  comment on the task is (its `message_id` now rides on the turn). The same title proposed again by the same agent
-  while the first waits is not created twice. The contact
-  request tool keeps its own path (a task waiting for the owner, not work to start).
-- **Accepting**: the board's **Accept**, as before, or the owner's yes in chat: `task_update accept: true` sends
-  `proposed: false`, which `tasks.update` takes from an agent only in a turn the owner's words started (`ownerSaid`),
-  never from an outside app's chat. Accepting thaws the task (D-310) and starts it.
+Over one owner's last 30 days every turn on a task carried its whole brief, up to 6,000 characters of the owner's
+words, a 4,000-character plan, transferred findings and about 2,300 characters of how-to, each repeated in the
+chat's history.
+
 - **A light task block** (`taskBlock` in `engine/office.ts`): the task's title, an excerpt of the owner's words (900
   chars, the first ones lead), **Done when** (the existing `goal` field, "what the owner checks to call it done"; no
   new field), the first 600 chars of the brief, its state, and the plan as the count done, the last step done and
@@ -7554,8 +7456,7 @@ a 4,000-character plan, transferred findings and about 2,300 characters of how-t
   stay readable through `tasks.get` and `task_get`.
 
 Rejected: a new "done when" field (the goal already is it, and two fields would drift); dropping the owner's words
-from the block (they outrank the brief, D-187: an excerpt stays); counting a helper's task as asked because the turn
-that delegated it was the owner's (that chain is the loop this closes; the owner's agent may accept it in that turn).
+from the block (they outrank the brief, D-187: an excerpt stays).
 
 Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish, and the `apx`
 skill's `tasks say` line in `apps/terminal/skills/apx/SKILL.md`.
@@ -7692,6 +7593,8 @@ English and Spanish, and `rules/PROMPT_SIZE.md`.
 
 *Extends [D-232](#d-232); builds on [D-310](#d-310), [D-312](#d-312) and [D-313](#d-313).*
 
+*Amended by [D-322](#d-322) (2026-12-18): in Home a proposal shows on the card that asks, with Do it here and New task, and the phone draws that card. Elsewhere the card with Accept and Drop stays.*
+
 In one owner's Home chat they wrote that the Mac had restarted and an app that keeps it awake had not come back on.
 Their super-agent wrote a three-step plan (check why, open it at login, verify), ran some commands, and ended the turn
 with two steps open and an answer that only reported: no question, no next step. Eleven hours later the activity
@@ -7749,3 +7652,344 @@ Rejected: stopping every task in the first column (new tasks start there); a new
 says it, and the board shows it).
 
 Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-317"></a>
+## D-317 — 2026-12-17 — A model at its usage limit is asked again within minutes
+
+*Amends [D-195](#d-195).*
+
+The gateway held a model at its usage limit until the reset its provider gave. A plan's weekly limit gives a reset days
+away, and the hold lives only in the core's memory: after the owner added credit, every turn on that model still failed
+without a request, and only a restart of the core let it answer again.
+
+- **Held for a while, not until the reset.** `providers/llm.ts` passes a held model over for at most `HOLD_MAX_MS`
+  (five minutes), or until the provider's reset when that is sooner. The next call after that asks it again: one request,
+  which a model still at its limit refuses at once, and it is held again. Five minutes replaces the old ten for a limit
+  that gave no reset.
+- **The stop still says the provider's reset.** The error a held chain stops with keeps the reset the provider gave, so
+  the owner is told when the plan's limit lifts and `engine/provider-limit.ts` resumes a stopped turn at that time, as
+  before.
+
+Rejected: probing the provider's usage endpoint before each call (not every provider has one, and it costs a request
+anyway); asking a held model again only on the owner's own message (the gateway does not know who started a turn, and
+an agent's work after a refill would still wait); a setting for the interval (one more knob for a case a few minutes
+covers).
+
+<a id="d-318"></a>
+## D-318 — 2026-12-15 — An optional question remains answerable after the turn wait
+
+*Amends [D-045](#d-045).*
+
+The turn's wait for `ask_owner` is not the owner's deadline. A question marked `can_continue` stays answerable for
+30 days like a blocking question. After the turn wait it does not keep the chat or task waiting; late answers go
+back to the agent under the original task assignment and respect other task waits. A changed assignment or the
+chat moving on still invalidates the card under the existing rules. Sign-in requests and approvals are unchanged.
+Already closed cards are not reopened. A question that settles is projected with its current state in later model
+turns and chat lookups; the historical log itself stays unchanged.
+
+Docs impact: updated `concepts/conversations.mdx` and `concepts/autonomy.mdx` in English and Spanish.
+
+<a id="d-319"></a>
+## D-319 — 2026-12-15 — Acceptance chooses a responsible agent or saves a capture
+
+*Amends [D-312](#d-312) and builds on [D-315](#d-315).*
+
+- The proposal records its intent. Work cannot be accepted without a brief and an active assignee who belongs to
+  the task's project or can work in it. A capture has no assignee, review or start time: accepting it only saves
+  it. For an old unassigned proposal with no recorded intent, saving instead of assigning is an explicit choice.
+- Chat cards and the board show the same decision. The API may supply missing work fields as part of acceptance.
+  The task's current state is checked in the same transaction as acceptance and assignment. Retrying acceptance
+  does not change the accepted task or dispatch work again. Authority comes from a direct owner or verified owner
+  words in the agent’s current turn, never from unrestricted board access. Scheduled starts and reviews keep their own rules.
+- Rejected: guessing intent from the goal, description or missing assignee; reporting an unassigned proposal as
+  having started; and accepting work first, then writing an assignment in a second call.
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-320"></a>
+## D-320 — 2026-12-16 — The owner's order reaches whoever carries it on; work apart they did not ask for is offered
+*Merged into [D-322](#d-322): the owner's order reaches whoever carries it on, their words mid-turn count, and work
+apart they did not ask for is offered. [Text as decided](HISTORY.md#merged-d-320).*
+
+<a id="d-321"></a>
+## D-321 — 2026-12-17 — On Total the agent decides what was delegated and asks only what is the owner's
+
+*Amends [D-294](#d-294).*
+
+An owner with agents on Total, labelled «Total: no pregunta nada», and a helper model set still got questions in the
+middle of tasks (issue #167). Nothing had regressed: Total skips permission cards and its judge weighs only
+`browser_evaluate` (D-294), but an `ask_owner` question is the agent model's own choice, and no mode told it when not
+to ask. The label promised more than the product did.
+
+- **The rule.** For Total, the mode's text (`engine/context.ts`, `ASK_RULE_TOTAL`) replaces the shared rule on asking:
+  never ask to continue or to confirm; pick reversible technical details and say which; `ask_owner`, in one line, only
+  for missing facts, taste or, when the owner did not ask for it, money, speaking as them, deleting, accounts. What
+  they asked for outright is done, as Total always did. It is no longer than the rule it replaces, so a fresh
+  install's turn (the super-agent starts on Total, D-279) does not grow, and the other modes read what they read
+  before.
+- **No model answers for the owner.** A question the agent still asks reaches them as it wrote it: nothing is added to
+  it and it is not recorded as one of Auto's decisions. Total's judge stays D-294's.
+- **The label.** «Total: no pide permisos», "Total: never asks permission"; the agent editor's, a project's and a
+  routine's hints say "permission" as well.
+- **"Send now" on an open question** closes it and the run is at work again: `inputs.ask` gets the step's signal
+  besides the turn's. Before, the card stayed and the run read "waiting for you" while the turn went on. Only APX's
+  own loop has a step to stop: Claude Code reads the message mid-turn without one, so its question stays open.
+
+Rejected: a judge that answers `ask_owner` for the owner on Total, built first for this issue. Each review of consent
+and stale context narrowed what it might answer until it answered nothing in real use, while every question got a
+line added and a record of its own. Whether to ask is the agent's judgment: telling it what was delegated costs no
+second model, and an answer the owner did not give is not theirs.
+
+Known limits: it is an instruction, not a gate, so a model may still ask what it could have settled. The rule no
+longer says "make the call, APX asks" nor "with the action you propose", for room: Total's mode line names the two
+cards left, and `ask_owner` describes its own `action`.
+
+Docs impact: updated `concepts/autonomy.mdx`, `office/routines.mdx` and `office/chat.mdx` under
+`apps/docs/src/content/docs/` in English and Spanish, and `rules/PROMPT_SIZE.md`.
+
+<a id="d-322"></a>
+## D-322 — 2026-12-18 — One agent does the work, in projects; roles become hats; from Home, work apart is asked on a card
+
+*Merges [D-237](#d-237), [D-238](#d-238), [D-309](#d-309), [D-320](#d-320) and the first half of [D-312](#d-312): this
+entry is the whole rule on who does the work, and their text as decided is in [HISTORY](HISTORY.md#merged-decisions).
+Amends [D-076](#d-076), [D-208](#d-208), [D-266](#d-266), [D-271](#d-271), [D-282](#d-282), [D-311](#d-311) and
+[D-315](#d-315). Rewritten 2026-12-19 with the one-agent model; what is built and what is not is under Status.*
+
+Five decisions in a month tried to stop the super-agent from handing work on: prompt lines (D-237, D-238, D-309),
+then code (D-312, D-320). Each patched the one before: D-309 removed D-237's size of work, D-320 reversed what D-312
+had rejected, and D-320's offer was a text asking the model for a second call. Measured on one owner's store
+(2026-12-06 to 12-18): the tool answered with that text once and no card came of it; no proposal card ever showed in
+Home; every one of Home's 38 delegations since 12-14 went to a project's agent with a brief of 400 to 3,700
+characters, 23 of them from turns hearing a result; and the check was skipped whenever Home already had a session
+open with that agent, which it has with 47. The owner asked their super-agent for "a new session of yours" and got
+three refusals and a task chat: no session of the owner's existed without an outside engine, and a task could not
+take the work while anything else was running under Home. This entry replaces the five with one rule.
+
+**One agent, projects as the axis**
+
+The month before, on the same store, had about 7,900 turns: 1,859 the owner started, 2,449 asks between agents and
+1,292 turns only to hear a result. Agents opened 80 of the 114 open tasks, one task gathered 122 turns, and a
+delegated turn cost about twice one of the owner's. The install had 136 agents. [D-271](#d-271) kept separate agents
+because the owner wanted their memory, model and face; all three are kept below, without the agents.
+
+- **APX has one agent.** Its system prompt is APX's and kept by APX; an owner does not replace it. The super-agent
+  keeps a personality (name, face, tone), never a prompt of the owner's; what the owner prefers is memory. The order
+  is the super-agent, its projects, then their sessions and tasks. A session may have no project.
+- **A project may give the agent a face**: a name and an avatar shown while it works there. It is presentation only:
+  the same agent and prompt, with the project's context (memory, skills, connections, mode).
+- **What an agent was becomes a hat.** A hat is a way of working: instructions (from the agent's prompt, role and
+  personality), its skills, and a preferred model within the ones the owner pinned. The agent puts one on when the
+  work calls for it or the owner asks ("@name", "put on the X hat"), in the same chat, and takes it off at will. Two
+  sessions may wear different hats at once. A hat never calls another hat and never makes the agent ask less. It
+  never changes the core rules: when to finish, whom to ask, what is a wall. It is not loaded until worn, and a
+  project's hats are found like its skills.
+- **Where the rest of an agent goes:**
+  - its notes in a project → the project's memory, marked with the hat they came from. A global agent's notes stay
+    apart until the owner reviews them, never poured into the owner's global memory;
+  - its mode, `tools:` and rules → its hat, where they can only make the agent ask more (a read-only agent gives a
+    read-only hat);
+  - its routines → the project's, run with the hat on;
+  - tasks assigned to it → the project, with the hat shown as who worked;
+  - a mention of it → the agent puts that hat on in that chat;
+  - its chats → kept and readable, under the project;
+  - hand-offs between agents → gone; sessions of the same agent replace them.
+
+  The move is reversible: agents are archived, not deleted, and each move is journaled like an agent's move between
+  projects (`domain/agent-migration-*`). One project goes first, behind an option.
+- **Memory says what kind of thing it knows.** Declarative (`project`, `reference`, `user`) is what is true.
+  Procedural (`procedure`) is steps that worked, which a hat or a skill can carry. A preference is `feedback`. New
+  is state: what is true right now (a version waiting for a test). State expires and never becomes a permanent note.
+- **Sessions do the work; tasks track it.** A task is what the owner does not want to lose sight of: status, dates,
+  review, and one or more sessions linked to it (`thread.task_id`), never copied. Running work needs no task.
+- **The same agent in parallel: a main session and its sessions.** A large piece of work ("prepare the next
+  version") runs in a main session that splits it ("fix Instagram", "review onboarding", "speed it up") into sessions
+  of the same agent, never of another. Each is a real session of the project: listed under the main one with its
+  state, its own chat the owner can open and write in, its own context, goal, folder or worktree, tools and budget.
+  The main one gets each result with its evidence, not the child's whole context, and does the integration and the
+  check itself. A child needs a step and token budget given when it is opened, reports in a fixed form (what it did,
+  what it checked, what failed), and opens no sessions of its own unless it has a reason and budget left. Splitting
+  protects the main context; it does not by itself spend fewer tokens, so the total is shown.
+- **Skills by project.** First, a log of which skills were used in each project and how the work ended. Ranking by
+  meaning, project and success comes only once that log has data.
+
+**Who does the work, in every chat**
+
+- **Every agent does the work itself and finishes it.** Another agent, a task or a session only when the owner asks
+  (the line all agents read, `systemPrompt` in `engine/context.ts`). The super-agent does it with its own tools,
+  memory and browser, which a teammate does not have; what it hands on carries its notes, links and the owner's
+  words, and it finishes the request with the result. Several requests with no way given get its pick in a line (a
+  plan, or itself). A size of work is never the reason to hand on.
+- **What fits this turn is done in it.** A task is opened only when the owner asks for one, or to start or track
+  something later; the answer reports results, not board moves. `task_create` opens the same way.
+- **Handing on is found, not sent.** `delegate`, `task_create`, the session tools and `workflow` are named in
+  `tool_search` (`OWN_GROUPS` in `tools/mcp-bridge.ts`) and called by name, with every check, card and confirmation
+  of their own. A turn whose tools are named one by one keeps them direct: the owner's WhatsApp turn has only notes
+  and sends (`turn-tools.ts`), so its tool work goes to a worker of its own, the caller itself under a brief, with
+  its memory and browser.
+- **No other text invites a hand-off.** The secretary profile, the `[agents]` block ("Other agents here and what
+  each owns", built once per roster and byte-stable), `search_chats` and `read_chat` with no match, a reviewer's
+  return, `plan_continue` and an owner's comment on an unassigned task say nothing of capturing, coordinating or
+  delegating as a first move.
+- **A helper's result is its caller's to finish.** A `delegation_result(s)` turn finishes the owner's request with
+  it, what is left being the caller's, then tells the owner what matters.
+- **`task_update` with `assignee` is the same door as `delegate`.** An agent's task goes to another agent only when
+  the owner's words (this turn's message, a comment handed on as the turn, or the task's saved request) name that
+  agent, or the task is in a project the target works in and the caller does not; otherwise it is refused with "do
+  this work here yourself". The check is in the tool, which stays direct for status, plans and reviews. Tasks the
+  owner made keep [D-295](#d-295)'s path; a hand-off for review and its return are not a transfer.
+- **Home's computer line names the shared Linux computer** ([D-154](#d-154)). The owner's own screen and browser
+  are not it and are used in Home.
+
+**Whose order it is**
+
+- **An agent's task is a proposal unless the owner ordered it** (`ownerOrdered` in `domain/task-asked.ts`, used by
+  `task_create`). It is a normal task when the owner's own words started the turn (their message, or their answer
+  in a turn they asked), or the turn runs a routine they set up or a Flow step they built. Any other is `proposed`:
+  it starts nothing, and the agent is told to say what it proposed. Work APX starts on a task the owner gave or
+  accepted is not their asking for another (`task_assignment` without their message); their comment on the task is.
+  The same title proposed again by the same agent while the first waits is not created twice. The contact request
+  tool keeps its own path.
+- **An order relayed is the owner's** (`ownerOrderRun`). The turn that creates the task, or one up its chain, took
+  the owner's words: the turn that delegated to it, the turn whose delegation result it hears, the turn that
+  started the background command whose end it hears, and the owner's turn whose plan it goes on with. At most eight
+  turns up, each once. Never through an outside app's chat, and never through a task given to an agent: working a
+  task is not an order. A chain that starts at a routine, a check, mail or the agent's own idea has no owner's
+  words: a helper's task there stays a proposal.
+- **Words the owner says while a turn works are theirs** (`input.owner_messages` on the run). `ownerSaid` counts
+  them, so a yes said mid-turn accepts a proposal, and so does opening a session of the owner's ([D-311](#d-311)).
+- **Accepting** is the board's Accept, the card's answer, or the owner's yes in chat: `task_update accept: true`
+  sends `proposed: false`, which `tasks.update` takes from an agent only in a turn the owner's words reached, never
+  from an outside app's chat. It names who does the work or saves a capture ([D-319](#d-319)), thaws the task
+  ([D-310](#d-310)) and starts it.
+
+**Work apart, outside Home**
+
+- **Offered unless asked** (`offerFirst` in `domain/separate-work.ts`). In a turn carrying on the owner's order,
+  the super-agent's `delegate`, `start_session` and `workflow` do not start when the owner's words in that order
+  (their message and up to two before it, what they said mid-turn, or their answer) neither ask for work apart
+  ("delegalo", "que lo haga…", "en paralelo", "una tarea/sesión aparte", "hand it over", "a new session"…, accents
+  and case ignored) nor name another of their agents. The tool answers how to offer it: `task_create` with
+  `propose: true` and the agent as assignee, whose card ([D-315](#d-315)) starts it on Accept. A `task_create` with
+  an assignee and no later start in such a turn is a proposal on its own. Asking an agent again whose session is
+  open in the chat goes on, and so does a resumed workflow. Routines, Flows, checks and tasks the super-agent was
+  given keep their way, and so do other agents: a project's lead hands work to its team.
+
+**From Home**
+
+- **Home is the owner's daily chat.** Agenda, office and quick things are done there. A project's work or a large
+  job leaves it, and Home neither goes on with it nor waits for it. One line says so, in Home's prompt only.
+- **Two ways out, two decisions.** Work goes to a session of the owner's: `start_session` with `owner: true`, with or
+  without an engine, with no parent, the owner writing in it and, in a project, the project's folder, write and
+  context. "Do it here" in Home also brings that project's memory and skills into Home's turn. A task is made when the
+  owner asks for one or the work needs tracking (a date, a delivery), and sessions are linked to it. The owner's words
+  choose otherwise. *Built (2026-12-19): from Home, `task_create` and `delegate` for a project's work open the owner's
+  session there (`homeTaskWay` in `domain/separate-work.ts`), asked on a session card naming the project when unasked
+  and confirmed like `start_session` after outside content; a task stays for one asked in words or one with a date or a
+  delivery, a promise, an errand with its place, or a note saved without starting work. "Do it here" on a card naming a
+  project adds its notes and skills to the one turn those words start (`project_focus` on the run, kept when that turn
+  is tried again or resumed, `engine/project-focus.ts`), never another agent's notes. Only that turn gets them added;
+  what it read stays in Home's history, as any turn's input does, until the chat is compacted.* An owner session an
+  agent opened in a project (from Home, a card, or `start_session` with `owner: true`) asks before changing files
+  while the project's write is "ask" (Manual), whoever works in it, read from the project as it is at each change
+  (`ownerSessionWrite` in `tools/policy.ts`); a chat the owner opens themselves follows its agent's mode as before.
+- **Asked, it starts; unasked, APX asks on a card.** "Start this in its own session?" or "Start this as a task in
+  <project>?", the work's title, and two answers. **New session** or **New task** starts it with the agent's
+  brief and no model turn. **Do it here** sends the owner's word to the chat and so wakes a turn there; the agent
+  was not waiting, and a call to start the same work apart in that turn is refused. The card is what the tool
+  returns, not a second call: the word list above only chooses between starting and asking, so a miss costs a tap.
+  An unanswered card stays open when the chat moves on, and the owner's yes in words starts it too.
+- **"Don't ask again" keeps the answer given with it, per kind** (sessions and tasks apart, for the owner as a
+  whole): always start, or always here. The owner sets it back to asking in Settings or by telling the
+  super-agent. Always start never covers a turn that read outside content or that follows no order of the owner's
+  (mail, checks, routines): there the card still asks ([D-266](#d-266)).
+- **A card may come from a turn that read outside content.** The owner's answer is the confirmation; the card shows
+  the brief, and the brief reaches the session as content that is not the owner's words.
+- **A proposed task's card answers like the others** ([D-315](#d-315)): **Create task**, **Schedule task** with its
+  date when it has a start (it waits for it), or **Discard**, with a line saying what will happen. Its **Options**,
+  all prefilled so nothing has to be touched, are the project, the agent (only when more than one could do it), the
+  model, the mode, when it starts and when it is due. A task can carry the owner's model and mode (`tasks.update`
+  `model_choice`, `mode`, the owner only, never an agent's tool): its turns run on that model over the agent's, and in
+  that mode, looser than the agent's own only because the owner chose it, and capped by what its project allows for
+  writes when set and on every turn ([D-126](#d-126)). A looser mode holds only while the task is open and as accepted:
+  an agent that changes who does it, what it asks or where, or reopens it, drops it, and a closed task's chats keep
+  only a stricter one. A scheduled start of an accepted proposal is the owner's order, like Create task. A card from a
+  turn that read outside content (web, mail, a contact, an outside app; not the agent's own commands or files) says
+  so, and a mode looser than the agent's own gets a warning next to it; the owner may still pick it (rejected: refusing
+  looser modes on such cards, which the owner preferred as a warning). The board's Accept all keeps its own review.
+- **A task outside a project is made from Home only when the owner asks for one in words**, or for a dated
+  reminder or a commitment with nobody assigned. Otherwise it is refused, with what to do instead.
+- **`delegate` from Home to a project's agent is the owner's session in that project with that agent**, started or
+  asked the same way. A session already open with that agent no longer lets the call through. A worker and a global
+  agent are asked as before.
+- **A task takes the work from Home whatever else Home has running.** Only what this turn itself started holds it.
+- **Home's turn carries no `[agents]` block.** `list_agents` finds them.
+- **Delegated sessions and the owner's are told apart**, in the panel and on the phone, and the owner can make a
+  delegated one theirs: a new session seeded with what it did, with the delegated one's write and never more
+  ([D-126](#d-126)), the delegated one closed with a link to it. It is a new session, not the same one moved: its turns,
+  budget and the way its result went belong to its caller. (Added 2026-12-19: `sessions.promote`, owner only, for a
+  session working for the owner; a tap never makes it ask less: it keeps its chain's mode when stricter than the agent's
+  own, and a write that asks keeps asking; an engine's conversation goes on in the new session, APX's own loop gets the
+  seed on its first turn as content from the team, or untrusted when the delegated one read outside content; `delegate`
+  and `continue_session` on the old one answer that it moved.)
+
+**What comes back to Home**
+
+- **A notice, and no turn.** When the first turn of a session opened from Home ends, or a task made from Home
+  closes, APX posts it in Home as the super-agent's words (`postAgentWords`): a line, the card with the result and
+  the way in. It goes on to the owner's chat app and into the super-agent's history, so it knows what happened when
+  asked. Nothing in Home waits for the result and nothing starts from it. This holds for an engine session of
+  [D-311](#d-311) too, and it means the giver's delivery check ([D-208](#d-208)) does not run for a task made from
+  Home: the task's own review is where it is checked.
+
+Unchanged: engine sessions get no hand-off tools ([D-313](#d-313)); a task's turn reads a light task
+([D-312](#d-312)); permissions ([D-126](#d-126), [D-266](#d-266)): a session never gets more write than its project
+allows, and one the owner asked for in a turn that read outside content still asks first.
+
+No line every agent reads changed; Home's prompt gains one ([PROMPT_SIZE](PROMPT_SIZE.md)).
+
+Measured with the per-day counts of the owner's store (turns asked by agents, results heard in Home, hand-offs from
+Home, cards asked, started and done here, sessions of the owner's): pending.
+
+Rejected: the agent's own mode deciding writes in an owner session it opened in a Manual project ([D-126](#d-126):
+the project's "ask" is the owner's word on that folder); one more prompt line alone (the data above); refusing every task from Home unless asked, and leaving a
+self-assigned one to the model as D-238 did (the owner sees work apart first when they did not ask); `ask_owner` for the offer (it retires when the chat moves on, [D-282](#d-282), and its answer only wakes a
+turn); the task card standing in for a session (two different decisions); Accept and Drop on the card (the owner
+asked for "do it here" as the other answer); a card the agent waits on (it would hold the chat); a refusal that
+points at another tool (a second call the model did not make under D-320); a turn in Home for the result, the full
+one of before or one told only to report (a turn can still act); no word back to Home at all (the owner wants to
+hear how it went); "don't ask again" that only stops the offer (the card pairs it with either answer); blocking
+writes to a project's folder from Home in code (a quick fix or a pull is fair there); copying the super-agent's
+notes into every brief by code (it chooses which matter); removing `delegate` or `task_create` (the owner's own
+"make it a task" and a worker on WhatsApp need them); a cap on delegations per turn ([D-096](#d-096) already queues
+past two; the problem is the first); a time estimate in "fits this turn" (the model cannot measure it before
+acting); a model call to judge whether the owner asked (a second call per hand-off, and the words that ask are few
+and plain); an argument where the agent quotes the owner's ask (it quoted any request as one); following the chain
+through tasks given to agents (a task's agent opening tasks without end); a yes counted for an offer made only in
+prose (a "no" reads the same to a pattern: the yes needs an open card to match); giving a session made from a
+delegated one the project's write (a tap must not widen a permission); moving a delegated session in place. For the
+one-agent model: separate agents with their own prompt, as [D-271](#d-271) kept (the numbers above: more talk between
+agents than with the owner); a "brain" that keeps the agent's id with its memory and permissions (agents under
+another name: what an agent knew belongs to its project); calling them brains or playbooks (the owner's word, and
+D-271's, is hat); pouring every agent's notes into the owner's global memory (a project's notes would show in Home
+and in other projects); a main session that hands work to other agents; children hidden as helpers (the owner wants
+to see and open each one); a hat that rewrites the core rules; a store of hats before one project has used them. For
+a project's work from Home: keeping it a task unless the owner asks for a session (a task is for tracking); the
+project's notes in every Home turn after "Do it here" (one project's notes would follow the owner into other talk); its
+skills in Home's system prompt for that turn (the prefix stays byte-stable).
+
+Risks kept in mind: the word list misses some ways of asking and other languages, which now costs one tap; a
+common word that is also an agent's name lets a hand-off through; outside Home the super-agent's task chats still
+hand work on about twice as often as Home did, under the rule of before. Owners attached to their agents (a hat
+keeps the name, face and way of working); hats growing back into agents (a hat has no session, memory or turn of its
+own); sessions opening sessions without end (budget given at opening, shown in total).
+
+Status (2026-12-19): built: who does the work, whose order it is, work apart outside Home, the cards and "Don't ask
+again", notices back to Home, making a delegated session the owner's, and a project's work from Home as the owner's
+session there, with the project's context in Home on "Do it here". Not built: the project's context when "Don't ask
+again" keeps sessions here (no card is answered, so no project is named); then, in this order, a read-only measure of what memory each view would recall, on a
+copy of a store; hats and the move of one project's agents, behind an option; memory state; a main session with its
+sessions; the skill log, then ranking.
+
+Docs impact: updated `office/chat.mdx`, `office/code.mdx`, `office/tasks.mdx`, `office/secretary.mdx` and
+`concepts/agents.mdx` under `apps/docs/src/content/docs/` in English and Spanish, `rules/HUMAN_MODEL.md` and
+`rules/PROMPT_SIZE.md`.

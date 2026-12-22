@@ -48,6 +48,12 @@ test("an empty filtered task list says what it asked for and what is still open"
   assert.match(mine, /The board has 2 open \((1 doing, 1 backlog|1 backlog, 1 doing)\)/);
   assert.match(await list({ state: "done" }), /no tasks \(done\)\. The board has 2 open/);
   assert.match(await list({}), /Draft the plan[\s\S]*Review the plan|Review the plan[\s\S]*Draft the plan/);
+  await env.client.call("tasks.update", { task: first.id, awaits_owner: true, why: "Choose the launch date" });
+  const page = await list({ cursor: "start" });
+  assert.match(page, /Draft the plan[^\n]*waiting for the owner/);
+  assert.match(page, /Review the plan \(backlog/);
+  assert.doesNotMatch(page, /Review the plan[^\n]*waiting for the owner/);
+  await env.client.call("tasks.update", { task: first.id, awaits_owner: false });
 });
 
 test("task titles by the owner or their agents read plainly; a contact's request is outside data", async () => {
@@ -71,7 +77,7 @@ test("an unassigned capture says nothing started and does not require assignment
 });
 
 test("task_create tells the agent to look for the same open task before making another", async () => {
-  // Found through tool_search, where its description comes with its arguments (DECISIONS.md#d-309).
+  // Found through tool_search, where its description comes with its arguments (DECISIONS.md#d-322).
   await list(`tool: ${JSON.stringify({ name: "tool_search", args: { names: ["task_create"] } })}`);
   const loaded = String(llm.calls.at(-1)?.messages.findLast((m) => m.role === "tool")?.content ?? "");
   assert.match(
@@ -327,7 +333,7 @@ test("an exhaustive page holds up to 25 tasks and never exceeds the list cap", a
 });
 
 test("an agent's task goes to another agent only when the owner asks for that agent", async () => {
-  // task_update with assignee is delegating by another door: it follows delegate's rule (DECISIONS.md#d-309).
+  // task_update with assignee is delegating by another door: it follows delegate's rule (DECISIONS.md#d-322).
   const store = env.core.store;
   const made = store.tasks.create({
     title: "Sort the inbox",

@@ -62,6 +62,10 @@ export type Thread = {
   engine?: string;
   /** Whether the owner may write here: the core decides (DECISIONS.md#d-311). */
   owner_writes?: boolean;
+  /** A delegated session the owner made theirs: the session it goes on in (DECISIONS.md#d-322). */
+  moved_to?: string;
+  /** The owner's session made from a delegated one: where it came from. */
+  promoted_from?: string;
   call?: { mode: "call" | "quick"; device?: string };
   /** A contact's chat on a channel: the channel instance and the person on the other side. */
   channel?: { id: string; conversation: string; person_id?: string };
@@ -302,7 +306,6 @@ export function useWorkspace(creds: Creds) {
 
   useEffect(() => {
     gate.start();
-    void gate.now();
     // Away from the screen the lists wait: coming back reloads them once.
     const timer = setInterval(() => {
       if (!away()) gate.later();
@@ -321,6 +324,8 @@ export function useWorkspace(creds: Creds) {
     let socket: ApxSocket | undefined;
     let stopped = false;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    // Subscribe before loading, but keep HTTP usable on a slow handshake.
+    const fallback = setTimeout(() => void refresh().catch(() => undefined), 500);
     let attempt = 0;
     const connect = async (): Promise<void> => {
       try {
@@ -378,7 +383,8 @@ export function useWorkspace(creds: Creds) {
           )
             gate.later();
         });
-        await refresh();
+        clearTimeout(fallback);
+        void refresh().catch(() => undefined);
         await socket.closed;
         if (!stopped) setOnline(false);
       } catch {
@@ -393,6 +399,7 @@ export function useWorkspace(creds: Creds) {
     void connect();
     return () => {
       stopped = true;
+      clearTimeout(fallback);
       socket?.close();
       if (retryTimer) clearTimeout(retryTimer);
     };

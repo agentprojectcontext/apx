@@ -36,7 +36,7 @@ function filesLine(paths: string[]): string {
 }
 
 /** What a stretch of runs did, oldest first: one line per kind of trace, none when they called nothing. */
-function digest(store: Store, runs: RunRecord[]): string[] {
+export function digest(store: Store, runs: RunRecord[], answerChars = ANSWER_CHARS): string[] {
   const steps = runs.flatMap((r) => store.runs.steps(r.id)).filter((s) => s.state === "ok" || s.state === "error");
   const arg = (s: Step, key: string) => (typeof s.args[key] === "string" ? (s.args[key] as string) : "");
   const files = [
@@ -63,7 +63,7 @@ function digest(store: Store, runs: RunRecord[]): string[] {
     files.length ? `- wrote${more(files.length, FILES)}: ${filesLine(latest(files, FILES))}` : "",
     commands.length ? `- ran${more(commands.length, COMMANDS)}: ${latest(commands, COMMANDS).join("; ")}` : "",
     tools.length ? `- also called: ${tools.map(([name, n]) => `${name} ×${n}`).join(", ")}` : "",
-    answer.trim() ? `- its last answer: "${oneLine(answer, ANSWER_CHARS)}"` : "",
+    answer.trim() ? `- its last answer: "${oneLine(answer, answerChars)}"` : "",
   ].filter(Boolean);
 }
 

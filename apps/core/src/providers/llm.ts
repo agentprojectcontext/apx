@@ -17,7 +17,7 @@ import {
   type Usage,
 } from "./types.ts";
 import { imageLimit, readsImages } from "./vision.ts";
-import { contextWindow } from "./windows.ts";
+import { contextWindow, type WindowLookup } from "./windows.ts";
 
 export type LlmRequest = {
   /**
@@ -58,6 +58,7 @@ function callEffort(own: string | undefined, lighter: string | undefined): strin
 export type Llm = {
   /** Providers that have a key, for health and the UI ("gemini, anthropic"). */
   label(): string;
+  contextWindow?: WindowLookup;
   complete(req: LlmRequest): Promise<Completion>;
 };
 
@@ -87,8 +88,11 @@ const RETRY_BASE_MS = 800;
 const RETRY_MAX_MS = 8000;
 /** A Retry-After this short is waited for on the same model; a longer one moves on. */
 const RETRY_AFTER_MAX_MS = 30_000;
-/** A model whose limit did not say when it lifts is passed over this long before it is asked again. */
-const UNSAID_HOLD_MS = 10 * 60_000;
+/**
+ * The longest a model at its usage limit is passed over before it is asked again, whatever reset it gave: the owner may
+ * add credit or change plan before then (DECISIONS.md#d-317).
+ */
+const HOLD_MAX_MS = 5 * 60_000;
 
 /** How long to wait before trying the same model again, or undefined when its limit lifts too late to wait for. */
 export function retryWait(err: ProviderError, attempt: number, baseMs: number, now = Date.now()): number | undefined {
@@ -133,7 +137,7 @@ export function createLlm(opts: {
   const now = opts.now ?? Date.now;
   /**
    * Models whose usage limit has not lifted, by ref: later calls go to the next model at once instead of asking it
-   * again on every turn, and a chain of held models only stops with the reset (engine/provider-limit.ts).
+   * again on every turn, for at most HOLD_MAX_MS; the stop still carries the provider's reset (engine/provider-limit.ts).
    */
   const held = new Map<string, { until: number; error: ProviderError }>();
 
@@ -147,6 +151,7 @@ export function createLlm(opts: {
   }
 
   return {
+    contextWindow: (ref) => contextWindow(ref, () => opts.providers().find((p) => p.id === parseRef(ref).engine)),
     label() {
       const ids = opts
         .providers()
@@ -202,7 +207,7 @@ export function createLlm(opts: {
           continue;
         }
         held.delete(ref);
-        const window = contextWindow(ref);
+        const window = contextWindow(ref, () => t.provider);
         if (window && need > window) {
           failed.push({
             model: ref,
@@ -265,6 +270,7 @@ export function createLlm(opts: {
             return {
               ...out,
               model: ref,
+              ...(window !== undefined ? { fallbackWindow: window } : {}),
               ...(effort ? { effort } : {}),
               ...(failed.length ? { failed } : {}),
             };
@@ -298,7 +304,10 @@ export function createLlm(opts: {
         if (last) failed.push({ model: ref, why: last.message.slice(ref.length + 2, ref.length + 302) });
         if (last?.limit) {
           limited.push(last);
-          const until = last.resetsAt ? Date.parse(last.resetsAt) : now() + UNSAID_HOLD_MS;
+          const until = Math.min(
+            last.resetsAt ? Date.parse(last.resetsAt) : Number.POSITIVE_INFINITY,
+            now() + HOLD_MAX_MS,
+          );
           held.set(ref, { until, error: new ProviderError(last.kind, last.message, last.resetsAt) });
         }
         if (last?.retryable && !last.limit) passing = true;

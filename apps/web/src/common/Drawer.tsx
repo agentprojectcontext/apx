@@ -12,6 +12,7 @@ const OPEN_POPUP = '[role="dialog"][data-open], [role="menu"][data-open], [role=
  * `inset` floats it over its positioned parent instead of the page (a canvas), and as a bottom sheet on a phone.
  * `peek` sits it beside the open chat, under its header, and a wide chat steps aside for it.
  * `docked` makes it a column of its parent's row instead (a tab's body): the header and tabs above stay in place.
+ * `footer` stays at the bottom edge while the body scrolls: what the person does with the thing shown.
  */
 export function Drawer(props: {
   label: string;
@@ -23,6 +24,7 @@ export function Drawer(props: {
   inset?: boolean;
   peek?: boolean;
   docked?: boolean;
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   const t = useT();
@@ -75,6 +77,7 @@ export function Drawer(props: {
         <IconButton size="sm" label={t("common.close")} icon={<Icons.X size={14} />} onClick={props.onClose} />
       </header>
       {props.children}
+      {props.footer && <footer className="drawer__foot">{props.footer}</footer>}
     </aside>
   );
 }

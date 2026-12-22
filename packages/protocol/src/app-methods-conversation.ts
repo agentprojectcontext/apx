@@ -80,6 +80,35 @@ export const appConversationMethods = {
     effect: false,
     access: "human",
   }),
+  /** Adds a new OpenAI-compatible endpoint without a key. Never changes an existing provider. */
+  "providers.add_keyless": deferMethod({
+    params: () =>
+      z
+        .object({
+          id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/),
+          label: z.string().trim().min(1).max(60),
+          base_url: z
+            .string()
+            .max(500)
+            .url()
+            .refine((value) => {
+              const url = URL.parse(value);
+              if (!url || url.username || url.password || /[?#\s]/.test(value)) return false;
+              return (
+                url.protocol === "https:" ||
+                (url.protocol === "http:" && ["127.0.0.1", "[::1]", "localhost"].includes(url.hostname))
+              );
+            }, "Use HTTPS or loopback HTTP, without credentials, query or fragment"),
+          models: z
+            .array(z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,199}$/))
+            .min(1)
+            .max(20),
+        })
+        .strict(),
+    result: () => z.object({ id: z.string() }),
+    effect: true,
+    access: "human",
+  }),
   /**
    * Adds or changes a model API (null removes it). `api_key` is stored as a secret named after the provider and
    * never returned; `needs_key: false` is for local servers.

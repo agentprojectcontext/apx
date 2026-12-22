@@ -28,6 +28,7 @@ import { SkillsRow } from "./chat/SkillsRow";
 import { SubthreadCard } from "./chat/SubthreadCard";
 import { SurfaceCard } from "./chat/SurfaceCard";
 import { TakenMark, useTaken, type WaitingActions, WaitingControls } from "./chat/WaitingControls";
+import { WorkOfferCard } from "./chat/WorkOfferCard";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
 import { MessageSheet } from "./MessageSheet";
@@ -71,6 +72,7 @@ export function ChatMessage({
   continueSession,
   sessionState,
   openThread,
+  movedTo,
   mailChannels,
   channels = [],
   queue,
@@ -96,6 +98,8 @@ export function ChatMessage({
   sessionState?: SessionState;
   /** Opens another chat: the one a sub-thread card stands for. */
   openThread?: (id: string) => void;
+  /** Where a delegated session goes on once the owner made it theirs (DECISIONS.md#d-322). */
+  movedTo?: (id: string) => string | undefined;
   /** The email channels' ids: what a contact wrote on one shows as a mail. */
   mailChannels?: ReadonlySet<string>;
   /** Whether its plan shows: only the chat's newest one does. */
@@ -214,7 +218,7 @@ export function ChatMessage({
           </Pressable>
         );
       case "input":
-        return <InputCard key={key} part={part} respond={respond} />;
+        return <InputCard client={client} key={key} part={part} respond={respond} />;
       case "notice":
         if (folded.later.has(part) || (restartSuperseded && isRestartNotice(part))) return null;
         return (
@@ -229,7 +233,16 @@ export function ChatMessage({
           />
         );
       case "subthread":
-        return <SubthreadCard key={key} part={part} agents={agents} from={name} openThread={openThread} />;
+        return (
+          <SubthreadCard
+            key={key}
+            part={part}
+            agents={agents}
+            from={name}
+            openThread={openThread}
+            movedTo={movedTo?.(part.thread_id)}
+          />
+        );
       case "changes":
         return (
           <ChangesCard
@@ -281,6 +294,20 @@ export function ChatMessage({
         );
       case "surface":
         return <SurfaceCard key={key} part={part} client={client} />;
+      case "work_offer":
+        return (
+          <WorkOfferCard
+            key={key}
+            part={part}
+            threadId={message.thread_id}
+            messageId={message.id}
+            client={client}
+            agents={agents}
+            projects={projects}
+            send={send}
+            openThread={openThread}
+          />
+        );
       default:
         return null;
     }

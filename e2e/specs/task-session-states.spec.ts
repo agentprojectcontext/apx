@@ -14,10 +14,10 @@ test("a task reports a detail-load failure instead of inventing an empty session
   await expect(drawer.getByRole("alert").locator("p")).toHaveText(
     "No se pudieron cargar las sesiones y el resultado de la tarea.",
   );
-  await expect(drawer.getByText("Elegí un responsable para iniciar una sesión.")).toHaveCount(0);
+  await expect(drawer.getByText("Elegí un sombrero en Detalles para que empiece.")).toHaveCount(0);
   await page.unroute("**/rpc/tasks.get");
   await drawer.getByRole("button", { name: "Reintentar", exact: true }).click();
-  await expect(drawer.getByText("Elegí un responsable para iniciar una sesión.")).toBeVisible();
+  await expect(drawer.getByText("Elegí un sombrero en Detalles para que empiece.")).toBeVisible();
   await expect(drawer.getByRole("alert")).toHaveCount(0);
 });
 
@@ -35,7 +35,7 @@ test("a failed summary save keeps the draft until a successful retry", async ({ 
   await drawer.getByRole("button", { name: "Editar la descripción" }).click();
   const editor = drawer.getByRole("textbox", { name: "Resumen de trabajo", exact: true });
   await editor.fill("The unsaved working summary");
-  await drawer.getByRole("heading", { name: "Resumen de trabajo" }).click();
+  await drawer.getByRole("heading", { name: "Lo que pediste" }).click();
   await expect(drawer.getByRole("alert")).toHaveText(
     "No se guardó el resumen. Tu borrador sigue acá; intentá de nuevo.",
   );
@@ -46,7 +46,7 @@ test("a failed summary save keeps the draft until a successful retry", async ({ 
   );
   await page.unroute("**/rpc/tasks.update");
   await editor.focus();
-  await drawer.getByRole("heading", { name: "Resumen de trabajo" }).click();
+  await drawer.getByRole("heading", { name: "Lo que pediste" }).click();
   await expect(editor).toHaveCount(0);
   await expect(drawer.getByText("The unsaved working summary", { exact: true })).toBeVisible();
   expect((await rpc<{ task: { description: string } }>("tasks.get", { task: task.id })).task.description).toBe(

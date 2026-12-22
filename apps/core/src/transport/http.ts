@@ -91,7 +91,9 @@ function serveStatic(dist: string, pathname: string, res: ServerResponse): boole
     ...(path.extname(file) === ".html"
       ? { "content-security-policy": "frame-ancestors 'self' chrome-extension://jiffjibeffjmombaholpgbnfdajpfigm" }
       : {}),
-    "cache-control": file.endsWith("index.html") ? "no-cache" : "public, max-age=31536000, immutable",
+    ...(decoded === "/oauth/tiendanube"
+      ? { "referrer-policy": "no-referrer", "cache-control": "no-store" }
+      : { "cache-control": file.endsWith("index.html") ? "no-cache" : "public, max-age=31536000, immutable" }),
   });
   fs.createReadStream(file).pipe(res);
   return true;
@@ -147,6 +149,8 @@ export function httpHandler(
       const idem = header(req, "idempotency-key");
       const auth = header(req, "authorization");
       const device = auth?.startsWith("Bearer apxd_") ? deviceOf?.(auth.slice(7)) : undefined;
+      const lan = device && gate.lanAddress?.();
+      if (lan) res.setHeader("X-APX-LAN", lan);
       if (clientToken && !client)
         return send(res, 401, {
           ok: false,
@@ -155,10 +159,32 @@ export function httpHandler(
       const method = url.pathname.slice(5);
       const stop = method === "media.speak" && isLocalSpeechRequest(body) ? speechProgress(res, after) : undefined;
       try {
+        let reply: (() => void) | undefined;
+        const mediaChunk = (data: Buffer, offset: number, total: number, mime: string) => {
+          reply = () => {
+            res.writeHead(200, {
+              "content-type": "application/octet-stream",
+              "content-length": data.length,
+              "cache-control": "private, no-store",
+              "x-apx-offset": offset,
+              "x-apx-size": total,
+              "x-apx-type": encodeURIComponent(mime),
+            });
+            res.end(data);
+          };
+        };
         const out = await dispatch(
           method,
           body,
           {
+            ...(method === "media.get" && header(req, "accept") === "application/octet-stream" ? { mediaChunk } : {}),
+            ...(method === "media.get"
+              ? {
+                  mediaJson: (data: Buffer, mime: string) => {
+                    reply = () => sendMediaJson(res, data, mime);
+                  },
+                }
+              : {}),
             transport: "http",
             local: localRequest(req),
             role: "operator",
@@ -171,6 +197,7 @@ export function httpHandler(
           },
           idem,
         );
+        if (out.ok && reply) return reply();
         return send(res, out.ok ? 200 : statusFor(out.error.code), out);
       } finally {
         stop?.();
@@ -215,6 +242,27 @@ const STATUS: Record<string, number> = {
   unavailable: 503,
   timeout: 504,
 };
+
+// Preserve the single JSON response for older clients without stringifying a whole movie on the event loop.
+function sendMediaJson(res: ServerResponse, data: Buffer, mime: string): void {
+  const prefix = `{"ok":true,"result":{"mime":${JSON.stringify(mime)},"bytes":${data.length},"data":"`;
+  const suffix = '"}}';
+  res.writeHead(200, {
+    "content-type": "application/json",
+    "cache-control": "private, no-store",
+    "content-length": Buffer.byteLength(prefix) + 4 * Math.ceil(data.length / 3) + suffix.length,
+  });
+  let offset = 0;
+  const more = (error?: Error | null) => {
+    if (error || res.destroyed) return;
+    if (offset === data.length) return void res.end(suffix);
+    // Multiples of three keep padding out of the middle. Wait for each write before encoding more.
+    const start = offset;
+    offset = Math.min(data.length, start + 3 * 65536);
+    res.write(data.toString("base64", start, offset), more);
+  };
+  res.write(prefix, more);
+}
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { "content-type": "application/json" });

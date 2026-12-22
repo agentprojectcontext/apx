@@ -28,6 +28,7 @@ import type { enFlow } from "./flow-en.ts";
 import type { enGroup } from "./group-en.ts";
 import { enInboxSlim } from "./inbox-slim-en.ts";
 import type { enIngress } from "./ingress-en.ts";
+import type { enLogs } from "./logs-en.ts";
 import type { enMemoryPanel } from "./memory-panel-en.ts";
 import type { enMove } from "./move-en.ts";
 import { enPanelAgents } from "./panel-agents-en.ts";
@@ -137,6 +138,7 @@ export const en = {
   // Errors shown as toasts ({error} is the core's message)
   "error.openChat": "Could not open the chat: {error}",
   "error.send": "Could not send: {error}",
+  "error.sendLost": "APX did not answer. If your message is missing, send it again.",
   "error.stop": "Could not stop: {error}",
   "error.createChat": "Could not create the chat: {error}",
   "error.loadWidget": "Could not load the widget: {error}",
@@ -621,7 +623,7 @@ export const en = {
   "thread.working": "Working…",
   "thread.noMessages": "No messages yet",
   "thread.waiting": "Waiting for you",
-  "thread.a2a": "Agent ↔ agent",
+  "thread.delegated": "Delegated",
   "inbox.preview.title": "Chat list preview",
   "inbox.preview.hint":
     "Dummy data only. No core connection. Try routines, delegated sessions, tasks and group chats in all three views.",
@@ -1076,7 +1078,7 @@ export const en = {
     "Reads any folder, writes and runs commands in the project without asking. Asks before messages, payments, deleting and writing outside your projects.",
   "project.autonomy.accept_edits.hint": "Like Auto, but asks before any command that changes something.",
   "project.autonomy.plan.hint": "Reads and proposes changes; changes nothing until you switch the mode.",
-  "project.autonomy.total.hint": "Asks you nothing, in any folder but APX's. Only for projects you fully trust.",
+  "project.autonomy.total.hint": "Asks no permission, in any folder but APX's. Only for projects you fully trust.",
   "project.settings.folder": "Folder",
   "project.settings.folderHint": "Chats that work in the folder use it, and its .apx/ holds the agents and settings.",
   "project.settings.folderMissing": "The folder is not on disk right now (moved, or a drive that is not mounted).",
@@ -1282,27 +1284,6 @@ export const en = {
   "config.storage": "Storage",
   "config.move": "Move or back up",
   "config.logs": "Logs",
-  "logs.lead":
-    "What the core writes while it runs: what it started, what failed and why. Newest first, refreshed every few seconds.",
-  "logs.file": "File",
-  "logs.copyPath": "Copy the path",
-  "logs.pathCopied": "Path copied",
-  "logs.level": "Level",
-  "logs.level.all": "All",
-  "logs.level.info": "Info",
-  "logs.level.warn": "Warning",
-  "logs.level.error": "Error",
-  "logs.scope": "Source",
-  "logs.scope.all": "All sources",
-  "logs.scope.core": "Core",
-  "logs.scope.output": "Process output",
-  "logs.search": "Search the log",
-  "logs.none": "No log yet",
-  "logs.noneHint": "The core writes this file once it starts. If it stays empty, restart APX.",
-  "logs.empty": "The log is empty",
-  "logs.noMatch": "No line matches",
-  "logs.showing": "Showing the newest {n} lines",
-  "logs.older": "Show older lines",
   "appearance.textSize": "Text size",
   "appearance.textSizeHint":
     "Interface and chat text on this device. 100% is normal. Images, embedded apps, terminals and browser zoom stay unchanged.",
@@ -2004,7 +1985,7 @@ export const en = {
   "routines.autonomyHint.manual": "Each run asks you before every action that changes something.",
   "routines.autonomyHint.auto":
     "Each run works in its project without asking, and asks only for messages, payments, deleting and writing outside your projects.",
-  "routines.autonomyHint.total": "Each run does everything without asking you, even if its agent usually asks.",
+  "routines.autonomyHint.total": "Each run works without asking permission, even if its agent usually asks.",
   "routines.autonomyNote": "Only this routine's runs: its agent keeps its own permissions everywhere else.",
   "routines.maxStepsHint": "How many model calls each run may make before it must answer (5 to 200). Empty: {steps}.",
   "routines.anchorHint":
@@ -2087,7 +2068,9 @@ export type MessageKey =
   | keyof typeof enAccount
   | keyof typeof enGroup
   | keyof typeof enActivityReview
+  | keyof typeof enLogs
   | keyof typeof import("./car-en.ts").enCar
+  | keyof typeof import("./task-panel-en.ts").enTaskPanel
   | keyof typeof enAutoDecisions
   | keyof typeof enDiscovery
   | keyof typeof noticeEn

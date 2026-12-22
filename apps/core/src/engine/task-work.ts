@@ -14,6 +14,7 @@ import { taskWords } from "../tools/tasks.ts";
 import { agentTrip, heldNotice, trip } from "./breaker.ts";
 import { REVIEW } from "./context.ts";
 import { actionsOf, failedSteps, reportCard } from "./delegation.ts";
+import type { NotifyOwner } from "./discovery-deliver.ts";
 import type { AdmitFn } from "./engine.ts";
 import { taskCommentAttention } from "./office.ts";
 import { outcomeOf } from "./run-outcome.ts";
@@ -133,11 +134,7 @@ export function startHeld(store: Store, admit: AdmitFn, threadIds: readonly stri
         store.tasks
           .events(task.id)
           .slice(h.prior_events)
-          .some((e) =>
-            ["assignee", "status", "state", "proposed", "description", "start_at", "project_id"].some((k) =>
-              Object.hasOwn(e.data, k),
-            ),
-          )
+          .some((e) => [...RESCOPING, "status", "state", "proposed", "start_at"].some((k) => Object.hasOwn(e.data, k)))
       )
         continue;
       const name = store.agents.get(asker.agent_id)?.name ?? asker.agent_id;
@@ -147,6 +144,9 @@ export function startHeld(store: Store, admit: AdmitFn, threadIds: readonly stri
   }
   return started;
 }
+
+/** The fields that change who does a task, what it asks or where: a start or a choice made before them no longer holds. */
+export const RESCOPING = ["assignee", "description", "project_id"] as const;
 
 /** The latest run in each existing chat of a task: what a held start was waiting on. */
 function taskRunHeads(store: Store, task: string): string[] {
@@ -418,10 +418,18 @@ function startLater(store: Store, admit: AdmitFn, task: Task, now?: Date): RunRe
   return startTaskWork(store, admit, task, task.assignee ?? "", askerOfCreation(store, task), now ? { now } : {});
 }
 
-/** Who gave the task, for a start that comes later: the owner, or the agent and chat it was created from. */
+/**
+ * Who gave the task, for a start that comes later: the owner, or the agent and chat it was created from. A proposal the
+ * owner accepted is the owner's order, as "Create task" is, until an agent re-scopes it (DECISIONS.md#d-322).
+ */
 function askerOfCreation(store: Store, task: Task): Asker {
   if (task.created_by === "owner") return OWNER;
-  const from = store.tasks.events(task.id).find((e) => e.op === "create")?.data;
+  const events = store.tasks.events(task.id);
+  const accepted = events.findLastIndex((e) => e.data.proposed === false);
+  const rescoped = (e: (typeof events)[number]) =>
+    e.by !== "owner" && [...RESCOPING, "start_at"].some((k) => Object.hasOwn(e.data, k));
+  if (accepted >= 0 && !events.slice(accepted + 1).some(rescoped)) return OWNER;
+  const from = events.find((e) => e.op === "create")?.data;
   const thread = typeof from?.from_thread === "string" ? from.from_thread : undefined;
   const run = typeof from?.from_run === "string" ? from.from_run : undefined;
   const agent = store.agents.get(task.created_by);
@@ -651,6 +659,7 @@ export function afterWorkTurn(
   run: RunRecord,
   share?: ShareOnTask,
   signal?: AbortSignal,
+  notify?: NotifyOwner,
 ): void {
   const thread = store.threads.get(run.thread_id);
   const consulted = thread?.kind === "a2a" ? store.threads.context(thread.id).consult : undefined;
@@ -668,7 +677,7 @@ export function afterWorkTurn(
   if (text && message) showTurnFiles(store, task, run, message, share);
   store.tasks.touched(task.id, run.agent_id, "update");
   // Closed in this turn: whoever created the task hears now, with the answer just posted as its report.
-  if (closed) reportClose(store, admit, task.id);
+  if (closed) reportClose(store, admit, task.id, { notify });
   else if (!signal?.aborted) continueTask(store, admit, run);
 }
 

@@ -8,9 +8,9 @@ import { useMarkdownLabels } from "../../common/useMarkdownLabels.ts";
 import { refreshDelegation } from "../../data/delegation.ts";
 import { blobOf } from "../../data/identity.ts";
 import { useOwnerName } from "../../data/owner.ts";
+import { openSubthread } from "../../data/promote.ts";
 import { useData } from "../../data/state.ts";
 import { useT } from "../../i18n/index.ts";
-import { go } from "../../shell/nav.ts";
 import { failedLine, responseStatus } from "../responseStatus.ts";
 import { useUnfolded } from "../unfolded.ts";
 
@@ -77,7 +77,7 @@ export function SubthreadPart({
           size="sm"
           className="chan__consult-link"
           leadingIcon={<Icons.MessageCircle size={12} />}
-          onClick={() => go.subthread(part.thread_id)}
+          onClick={() => openSubthread(part.thread_id)}
         >
           {label}
         </Button>
@@ -126,7 +126,7 @@ export function SubthreadPart({
       open={open}
       onOpenChange={setOpen}
       openLabel={t("subthread.open", { name })}
-      onOpen={() => go.subthread(part.thread_id)}
+      onOpen={() => openSubthread(part.thread_id)}
     />
   );
 }

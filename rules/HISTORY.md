@@ -2,7 +2,7 @@
 
 The long *why* behind rules the code enforces: quirks, fixes and workarounds that someone could undo by
 "simplifying". Not a changelog. Each entry: **Rule**, **Why**, **Where**; code points here with
-`See HISTORY.md#<anchor>`.
+`See HISTORY.md#<anchor>`. The last section keeps, as decided, the text of decisions later merged into another one.
 
 ## Runtime
 
@@ -805,3 +805,249 @@ fridge; the only sign was the receipt far up the chat changing to "Couldn't cont
 what the agent may do. `legacyContinuationAuthority` keeps the old hash so follow-ups saved before the change are stamped
 anew instead of blocked; follow-ups wait at most 7 days, so it can go once 2.20 ships.
 
+<a id="merged-decisions"></a>
+## Decisions merged into a later one
+
+The text of each, as decided. The rule in force is the entry it was merged into, in
+[DECISIONS.md](DECISIONS.md); nothing here is current.
+
+<a id="merged-d-237"></a>
+### D-237 — 2026-11-16 — The super-agent does the work; helpers bring results back to it
+
+*Merged into [D-322](DECISIONS.md#d-322) on 2026-12-18.*
+
+Tasks already have one agent that owns the work, with workers of its own and teammates who only review (D-131). The
+super-agent's chat did not: its line said "do it yourself or delegate it to the right agent", and each hand-off lost
+something on the way. A teammate cannot see the super-agent's own memory, its access to the owner's browser or the
+conversation: the owner wrote "insta scrap", the super-agent read the scraper, handed it to a teammate, and the note
+that already had a tested way to do it stayed in its own memory; another teammate got blocked on a login the
+super-agent then did itself.
+
+- **Small and medium work it does itself** (`systemPrompt`, the secretary's line in `engine/context.ts`): with its
+  own tools, memory and browser. It hands on only long work that belongs to one project, to that project's own agent,
+  with its notes, links and the owner's words, and finishes the request with what comes back. Several requests with no
+  way given still get its pick in a line (a task each, a plan, or itself).
+- **A result is the caller's to finish**: a `delegation_result(s)` turn says to finish the owner's request with it,
+  what is left being the caller's, before telling the owner what matters.
+- **WhatsApp's hand-off goes to a worker of its own**: the owner's WhatsApp turn keeps only note and message tools
+  (`turn-tools.ts`), so tool work is handed on; it now goes to a worker (the caller itself under a brief, with its
+  memory and browser) instead of a teammate.
+- **Unchanged**: reviews by teammates, task assignment, `delegate` as the one way agents talk (AGENTS.md rule 2), and
+  the shared rule every agent reads (now "long" instead of "substantial" independent work).
+- **The secretary profile** says the same ("do the work yourself; hand only long project work to that project's
+  agent").
+
+The realistic owner's prompt budget goes from 8,150 to 8,250 chars (8,222 now); the default turn's system prompt is
+6,047 (`rules/PROMPT_SIZE.md`).
+
+Rejected: copying the super-agent's notes into every delegated brief by code (it chooses which notes matter; a blanket
+copy costs tokens on every hand-off); taking `delegate` away from the
+super-agent (long project work and a worker on WhatsApp still need it).
+
+<a id="merged-d-238"></a>
+### D-238 — 2026-11-17 — What fits this turn is done in it; a task is for work that outlives it
+
+*Merged into [D-322](DECISIONS.md#d-322) on 2026-12-18.*
+
+The owner wrote in Home "open my Chrome, go to Instagram, TikTok and LinkedIn and check if I have notifications". The
+super-agent ran `task_list` and `task_create` (self-assigned) instead of acting: the task's run took about 70 s, the
+answer came back to Home afterwards, and the hand-off added about 20 s and a second run to a one-minute check. Other
+times it acted directly on the same kind of request, so the owner could not predict which. Two causes:
+
+- **Home's computer line read as "no screen in Home".** The line an allowed agent reads in Home said "Computer: not
+  used from Home… create a task". It means the shared Linux computer (D-154), but the owner's own Mac (`screen_` tools,
+  their browser) is called "computer" too, and the task's brief said so: "use screen_* in a task session, not Home".
+  The line only shows when the agent is allowed the Linux computer, which is why the behaviour changed between owners
+  and days. It now names the shared Linux one and ends "Their own screen and browser are not it: use them here."
+- **The rule was a slogan, not a test.** "An action request gets action… Track and start long work" left "long" to the
+  model. The rule is now one line every agent reads, and the first clause of `task_create`:
+
+**Do now what fits this turn, not as a task.** A task is for long work, another agent's work, a later start, a
+promise to track, or when the owner asks for one. `task_create` opens with "Not for what the owner waits for here and
+fits this turn: do it now." (before its `task_list` check, so a quick request no longer reads the board first).
+
+Unchanged: self-assignment still moves the current work into the task's chat (2.11.1), long project work still goes to
+its agent (D-237), WhatsApp's narrow turn still hands tool work to a worker, and a task's own agent still carries it to
+delivery (D-208).
+
+The realistic owner's system prompt is 8,249 chars (budget 8,250, not raised: the line was shortened to fit); the
+default turn's is 6,074 and its tools 16,332 (`rules/PROMPT_SIZE.md`).
+
+Rejected: blocking a self-assigned `task_create` in Home by code (a long check, or one the owner asked to track, is a
+fair task); a time estimate in the rule (the model cannot measure it before acting, and "fits this turn" is what the
+owner sees).
+
+<a id="merged-d-309"></a>
+### D-309 — 2026-12-13 — Agents do the work; handing it on is found when the owner asks
+
+*Merged into [D-322](DECISIONS.md#d-322) on 2026-12-18.*
+
+*Revisits [D-233](DECISIONS.md#d-233)'s "delegation stays direct" and builds on [D-237](DECISIONS.md#d-237) and [D-238](DECISIONS.md#d-238).*
+
+*Amended by [D-320](DECISIONS.md#d-320) (2026-12-16): the super-agent offers work apart the owner did not ask for (a card), and the
+core holds it to that.*
+
+D-237 and D-238 asked the model, in the prompt, to do small and medium work itself and to open a task only for work
+that outlives the turn. A month of one owner's office after them (2026-11-13 to 12-13, about 7,900 turns) showed the
+lines did not hold: only 1,859 turns were the owner's; 2,449 were agents asked by other agents and 1,292 more woke a
+caller with their result. A delegated turn read about 1.6M input tokens and made 32 tool calls on average, twice an
+owner's turn. 80 of the 114 open tasks had been created by an agent, and a single task gathered 122 turns while what it
+still needed was the owner's. With `delegate` and `task_create` in every turn's list, handing on was the default move.
+
+- **Found, not sent**: `delegate` and `task_create` join APX's tools named in `tool_search` (`OWN_GROUPS` in
+  `tools/mcp-bridge.ts`), under "Another agent or a task for later, when the owner asks". They are called by name as
+  before, with every check, card and confirmation of their own; nothing is lost, the model just stops seeing them as
+  its first option.
+- **The line every agent reads** says "Do the work yourself. Delegate (tool_search) only when the owner asks, or it
+  needs another agent's tools, project or session".
+- **The task line says the same** (`engine/context.ts`): "Do the work in this turn. Open a task only if the owner asks
+  for one, or to start or track something later." It replaces D-238's "a task is for long work, another agent's, a
+  later start, a promise to track, or if asked", which still invited a task as a first move while `task_create` is
+  found only on request. The secretary's "pick (a task each, a plan, or yourself)" drops "a task each", and
+  `task_create` ends its opening with "Only when the owner asks for a task, or to start or track something for later".
+- **Unchanged**: a turn whose tools are named one by one keeps them direct, so WhatsApp's hand-off to a worker
+  (D-237) still sees `delegate`; reviews, task assignment and `delegate` as the one way agents talk (AGENTS.md rule 2).
+
+- **One message everywhere**: a review of the prompt after the first change found other texts still saying "capture",
+  "coordinate" or "delegate" as a default move, so the two lines were not alone. They now say what the shared line
+  says. The secretary's line drops "small and medium work yourself… hand on only long work of one project" (a size of
+  work is not a reason): it does the work and what it hands on carries its notes. The secretary profile
+  (`examples/profiles/secretary`) drops "Capture by default", "coordinate the other agents" and "anything owed to the
+  owner becomes a commitment". The `[agents]` block is "Other agents here and what each owns", no longer "Agents you can
+  delegate to"; it is still built once per roster and byte-stable. WhatsApp keeps its hand-off: its tools are notes and
+  sends only, so work needing other tools needs a worker, which is the shared rule's "another agent's tools".
+  `search_chats` and `read_chat` with no match point at `read_chat` by agent instead of `list_agents` and `delegate`;
+  Home's computer note says only a task's chat reaches that computer; a reviewer's return asks the author to do the
+  fix, not to "coordinate other eligible work"; `plan_continue`, an owner's comment on an unassigned task and a
+  delegate's "the rest is another agent's" no longer suggest handing on.
+- **`task_update` with `assignee` is the same door**: giving a task to another agent starts its session, which is
+  delegating. In `task_update` itself, an agent's task goes to another agent only when the owner's words (this turn's
+  message, an owner comment handed on as the turn, or the task's saved request) name that agent, or the task is in a
+  project the target works in and the caller does not. Otherwise it is refused with "do this work here yourself" and
+  when it would go. It stays in the tool, not in `tool_search`: `task_update` stays direct for status, plans and
+  reviews, hiding it would hide those too, and only a check on the call can refuse one argument with a reason. Tasks the
+  owner made keep [D-295](DECISIONS.md#d-295)'s path, and a hand-off for review or its return is not a transfer.
+
+A default turn's tools went from 17,606 to 14,129 chars (13,541 was written here before; the budget test measures
+14,129 for that commit) and its system prompt from 6,073 to 6,026. After the second pass: system prompt 5,976, tools
+14,168 (`task_update` says "another agent only if the owner asked") (`rules/PROMPT_SIZE.md`). Measured after: the share
+of `a2a` and `a2a_result` turns, of tasks created by agents, and of `task_update` calls refused for a hand-off.
+
+Rejected: removing either tool (long project work and the owner's own "make it a task" need them); a code cap on
+delegations per turn (D-096 already queues past two at once; the problem is the first one, not the third).
+
+Docs impact: updated `rules/PROMPT_SIZE.md` and the Delegation section of `concepts/agents.mdx` under
+`apps/docs/src/content/docs/` in English and Spanish. The second pass updates the same section and the secretary's card there.
+
+<a id="merged-d-312"></a>
+### D-312 — 2026-12-13 — Agents propose tasks; a task's turn reads a light task
+
+*Its first half was merged into [D-322](DECISIONS.md#d-322) on 2026-12-18; the task block is still
+[D-312](DECISIONS.md#d-312). The whole entry as decided:*
+
+*Builds on [D-309](DECISIONS.md#d-309) and [D-310](DECISIONS.md#d-310); revisits [D-271](DECISIONS.md#d-271)'s "a helper may open the work it finds" and
+[D-187](DECISIONS.md#d-187)'s task block.*
+
+*Amended by [D-320](DECISIONS.md#d-320) (2026-12-16): a helper carrying on the owner's order, relayed through delegations, creates
+tasks that start.*
+
+Over one owner's last 30 days, 330 of 353 tasks (93%) were created by agents, 237 by the super-agent; one Android task
+was rewritten 228 times, and every turn on a task carried its whole brief, up to 6,000 characters of the owner's words,
+a 4,000-character plan, transferred findings and about 2,300 characters of how-to, each repeated in the chat's history.
+
+- **Proposed by default** (`ownerOrdered` in `domain/task-asked.ts`, used by `task_create`): an agent's task is a
+  normal one only when the owner's own words started the turn (their message, or their answer in a turn they asked),
+  or the turn runs a routine they set up (a `routine` chat) or a Flow step they built (`flow_step`). Any other, a
+  helper's included, is `proposed`: it starts nothing, and the agent is told to say what it proposed. Work APX starts
+  on a task the owner gave or accepted is not their asking for another (`task_assignment` without their message); their
+  comment on the task is (its `message_id` now rides on the turn). The same title proposed again by the same agent
+  while the first waits is not created twice. The contact
+  request tool keeps its own path (a task waiting for the owner, not work to start).
+- **Accepting**: the board's **Accept**, as before, or the owner's yes in chat: `task_update accept: true` sends
+  `proposed: false`, which `tasks.update` takes from an agent only in a turn the owner's words started (`ownerSaid`),
+  never from an outside app's chat. Accepting thaws the task (D-310) and starts it.
+- **A light task block** (`taskBlock` in `engine/office.ts`): the task's title, an excerpt of the owner's words (900
+  chars, the first ones lead), **Done when** (the existing `goal` field, "what the owner checks to call it done"; no
+  new field), the first 600 chars of the brief, its state, and the plan as the count done, the last step done and
+  what is left (700 chars). History, comments, attachments, other sessions and the rest stay on the task for
+  `task_get`, which the block names. Findings transferred with a self-assigned task open only the session's first turn. How to work a
+  task (`TASK_WORK` in `engine/task-guide.ts`) moved to the task chat's system prompt (`Sections.task`), told once and
+  byte-stable per chat (rule 12).
+- **Measured, and kept so** (`engine/task-context-size.test.ts`): the block a task's turn reads went from 14,786 to
+  3,267 chars on a heavy task (3,000-char brief rewritten 40 times, three 1,500-char owner messages, a 40-step plan, 40
+  comments, three other sessions) and from 4,283 to 1,007 on a typical one; the test fails past 3,400 and 1,200.
+- **`task_comment` stays gone** (removed with [D-308](DECISIONS.md#d-308)'s main session): no tool, skill, Flow list or review
+  scenario names it for agents; the owner's own comments on a task keep their path in the panel, and stored comments
+  stay readable through `tasks.get` and `task_get`.
+
+Rejected: a new "done when" field (the goal already is it, and two fields would drift); dropping the owner's words
+from the block (they outrank the brief, D-187: an excerpt stays); counting a helper's task as asked because the turn
+that delegated it was the owner's (that chain is the loop this closes; the owner's agent may accept it in that turn).
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish, and the `apx`
+skill's `tasks say` line in `apps/terminal/skills/apx/SKILL.md`.
+
+<a id="merged-d-320"></a>
+### D-320 — 2026-12-16 — The owner's order reaches whoever carries it on; work apart they did not ask for is offered
+
+*Merged into [D-322](DECISIONS.md#d-322) on 2026-12-18.*
+
+*Amends [D-312](DECISIONS.md#d-312) and [D-309](DECISIONS.md#d-309); builds on [D-315](DECISIONS.md#d-315) and [D-319](DECISIONS.md#d-319).*
+
+Three things the owner found in one evening of CRM work. They told their super-agent "let's do all the pending ones";
+it handed the work to the project's lead, whose result turn handed a part to a QA agent, whose task landed as a
+proposal (`proposed`) because only the turn's own origin was read. The owner accepted three such proposals that night
+and nothing ran: none had an assignee. And, over the last days, the super-agent never once asked before handing work
+on or opening a session; it just did.
+
+Evidence, from the owner's store, 2026-12-13 to 2026-12-16 (read-only): 461 runs of the super-agent, 203 started by the
+owner. 44 runs called `delegate` (62 calls): 10 from the owner's own turns, 25 from turns hearing a delegation's
+result, 6 from turns hearing several, 2 from a background command's end, 1 from a task's result. `start_session` ran
+in 2 owner turns, `task_create` in 6 runs (5 the owner's), creating 7 tasks of which only one was a proposal (from a
+check, not an offer). Of the 16 owner turns that opened work apart (delegate, session or task), 2 asked for it in
+words ("una sesión aparte, una tarea aparte"; naming the lead). The other 14 were requests like "can you check it and
+make it work?", "why did this happen?", "go with all the fixes". The super-agent's 6 `ask_owner` calls were about the
+work itself; none offered a session or a task. The rule was already in its prompt ("Delegate only when the owner asks,
+or it needs another agent's tools, project or session"): the exception covered nearly every project request, and
+`delegate` sat one `tool_search` away (D-309; 189 searches in those days, 118 runs).
+
+- **An order relayed is the owner's** (`ownerOrderRun` in `domain/task-asked.ts`). A task is the owner's
+  (`ownerOrdered`) when the turn creating it, or one up its chain, took the owner's own words: the turn that delegated
+  to it (`agent` origin), the turn whose delegation result it hears (the result's run's parent), the turn that started
+  the background command whose end it hears (`job`), and the owner's turn whose plan it goes on with
+  (`plan_continue` with `after: "owner"`). At most eight turns up, each once. Never through an outside app's chat, and
+  never through a task given to an agent (`task_assignment`): working a task is not an order, as in D-312. A chain
+  that starts at a routine, a check, mail or the agent's own idea has no owner's words: a helper's task there stays a
+  proposal. The owner's messages a running turn takes mid-turn (steered) are now kept on the run
+  (`input.owner_messages`): in the incident the owner's order went into a turn a background command had started, and
+  nothing durable said so. `ownerSaid` counts them too, so a yes said mid-turn accepts a proposal.
+- **Accepting needs someone, as [D-319](DECISIONS.md#d-319) says.** The owner accepted three proposals with nobody on them and
+  nothing ran. D-319 already makes acceptance name who does the work (or save a capture), so an accepted proposal is
+  never left with nobody; guessing the agent from who proposed it was dropped in favour of that choice.
+- **Work apart is offered unless asked** (`offerFirst` in `domain/separate-work.ts`). In a turn carrying on the owner's
+  order, the super-agent's `delegate`, `start_session` and `workflow` do not start when the owner's words in that
+  order (their message and up to two before it, what they said mid-turn, or their answer) neither ask for work apart
+  ("delegalo", "que lo haga…", "en paralelo", "una tarea/sesión aparte", "hand it over", "a new session"…, accents and
+  case ignored) nor name another of their agents. The tool answers how to offer instead: `task_create` with
+  `propose: true` and the agent as assignee, the D-315 card, whose **Accept** is the owner's "new session"; and that
+  a yes to the offer is `task_update accept: true` in that turn. A `task_create` with an assignee and no later start
+  in such a turn is a proposal on its own. Asking an agent again whose session is open in the chat goes on, so does
+  a resumed workflow. Routines, Flows, checks and tasks the super-agent was given keep their way (no owner's order up
+  their chain), and so do other agents (a project's lead hands work to its team).
+- **One line of prompt changed**, 4 chars shorter: "Another agent, task or session only if the owner asks; else offer it:
+  task_create propose:true, its agent as assignee, shows them a card to accept." The system prompt is 6,064 chars
+  ([PROMPT_SIZE](PROMPT_SIZE.md)).
+
+Rejected: a protocol-only confirmation that turns one delegated result into one task of the owner's (tried on a branch, with no control the owner could reach, so the CRM case would still stall); asking with `ask_owner` (a card that blocks the turn, and an answer that starts nothing by itself; the
+proposal card starts the work on Accept, D-315); a model call to judge whether the owner asked (a second call per
+hand-off, and the words that ask are few and plain); an argument where the agent quotes the owner's ask (it quoted
+any request as one); following the chain through tasks given to agents (D-312's loop, a task's agent opening tasks
+without end); counting a short "yes" after an offer written in prose (a "no" reads the same to a pattern: the offer
+goes as a card, or is proposed and accepted in that turn).
+
+Risks kept in mind: a word list misses some ways of asking and other languages (the tool's answer says how to offer,
+and the owner's Accept or a named agent goes ahead); a common word that is also an agent's name lets a hand-off
+through, as before this change.
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish, and
+`rules/PROMPT_SIZE.md`.

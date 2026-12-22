@@ -146,16 +146,36 @@ skills or voice. You can read it while it works; what it answers goes back to th
 
 #### A session of your own
 
-When you ask for a session to work in yourself ("open me a session with Codex", "a separate session for this"), the
-agent opens it as yours: it is a chat in your inbox like one you started, not one hanging from the agent's chat. It
-takes the project's write policy, not the agent's chat's, so a read-only chat with your agent still gives you a session
-that can change files when the project allows it. The agent sends the first task and hears back the first answer; from
-then on you talk to the engine there, from the panel or your phone.
+When you ask for a session to work in yourself ("open me a session with Codex", "start a new session of yours and
+let's go on with this apart"), the agent opens it as yours: it is a chat in your inbox like one you started, not one
+hanging from the agent's chat. With Claude Code, Codex or another engine you talk to the engine there. With no engine,
+one of your own agents works in it: the one you asked, or another you name, with its memory, notes and tools. In a
+project it takes the project's write policy, not the agent's chat's, so a read-only chat with your agent still gives
+you a session that can change files when the project allows it; asked from a chat with no project, it is a plain chat
+of yours.
+
+The agent sends the first task with what it knows, and leaves it there. When that first part ends, the chat you asked
+from gets a short note from the agent: who finished what, the start of the answer and the session's card to open it,
+or why it could not finish. The note reaches your phone too, like the agent's other messages. The agent does not pick
+the work up again in that chat: from then on you talk in the session, from the panel or your phone, and nothing more
+comes back.
 
 The sessions an agent opens for its own work stay read-only for you. APX itself decides which chats you can write in,
 and refuses a message to one that is not yours from any app, with a line saying where to write instead.
-- An agent answering another agent can't start sessions; and a session is not a teammate or a shell: it is the engine
-  itself, with its own prompt.
+
+In your chat lists they say **Delegated**, where your own sessions show their agent's role.
+To go on with one of those yourself, open it and choose **Make it my session** (or choose it from the session's menu
+in the list). APX opens a new session of yours where
+it left off, with the same agent or engine, project and folder, and the same permission to change files it had, never
+more, and it asks for your OK as often as it did: raise it yourself in the new session if you want. With Claude Code,
+Codex or another engine, the same engine conversation goes on there. With one of your agents, the agent starts the new
+session knowing what it was asked, which files it changed, which commands it ran and its last answer, and it can read
+the old session for the rest. Nothing runs until you write. The delegated session closes with a link to yours (**Continues in your session**), and yours
+links back to it (**Comes from a delegated session**): its
+result no longer goes back to the agent that asked, and if that agent asks it again it is told the session moved. A
+session still working can't be taken over: stop it first, and neither can one working for a contact or a shared room. -
+An agent answering another agent can't start sessions; and a session is not a teammate or a shell: it is the engine
+itself, with its own prompt.
 
 <Aside type="note" title="What APX keeps in check">
 - Claude Code loads only your own user settings, not a repository's `.claude/settings` files (which could allow tools

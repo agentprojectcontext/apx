@@ -48,6 +48,25 @@ const routine: Routine = {
 };
 const mount = () => renderHook(() => useWorkspace(credentials));
 
+test("a pending workspace read cannot delay socket recovery", async () => {
+  const held = deferred<{ threads: Thread[] }>();
+  net.responses["threads.list"] = held.promise;
+  const hook = await mount();
+  await act(async () => net.sockets[0]?.close());
+  expect(hook.result.current.online).toBe(false);
+  await act(() => jest.advanceTimersByTimeAsync(1000));
+  expect(net.sockets).toHaveLength(2);
+  await act(async () => held.resolve({ threads: [] }));
+  await hook.unmount();
+});
+
+test("a fast welcome only loads the workspace once", async () => {
+  const hook = await mount();
+  await act(() => jest.advanceTimersByTimeAsync(5000));
+  expect(net.calls.filter((call) => call.method === "threads.list")).toHaveLength(1);
+  await hook.unmount();
+});
+
 test("workspace loads primary and secondary data, including supported native sessions", async () => {
   net.responses["threads.list"] = { threads: [thread] };
   net.responses["projects.list"] = { projects: [{ id: "p_one", name: "Acme" }] };

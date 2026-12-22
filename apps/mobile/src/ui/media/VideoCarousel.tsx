@@ -1,12 +1,13 @@
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, Text, useWindowDimensions, View } from "react-native";
+import { FlatList, Image, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { type MediaItem, sizeText } from "../../chat/media";
+import { videoPreview } from "../../chat/videoPreview";
 import { t } from "../../i18n";
 import { Icon } from "../Icon";
 import { IconButton, Spinner } from "../kit";
 import { makeStyles } from "../theme";
-import { useMediaUri } from "./context";
+import { useMediaClient, useMediaUri } from "./context";
 
 const GAP = 8;
 
@@ -66,10 +67,31 @@ function VideoSlide({
   onMenu: () => void;
 }) {
   const s = useStyles();
+  const client = useMediaClient();
+  const [cover, setCover] = useState<string>();
+  const id = item.media_id;
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    videoPreview(client, id, "poster").then(
+      (uri) => {
+        if (live) setCover(uri);
+      },
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, id]);
   const [want, setWant] = useState(false);
   // Each press asks for full screen once more; one made before the video is here waits for its first frame.
   const [full, setFull] = useState(0);
-  const { uri, error } = useMediaUri(item, want);
+  const [attempt, retry] = useState(0);
+  const request = () => {
+    if (error) retry((n) => n + 1);
+    setWant(true);
+  };
+  const { uri, error } = useMediaUri(item, want, attempt);
   return (
     <View style={[s.slide, { width, height }]}>
       {uri ? (
@@ -78,10 +100,11 @@ function VideoSlide({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("playVideo", { name: item.name })}
-          onPress={() => setWant(true)}
+          onPress={request}
           onLongPress={onMenu}
           style={s.poster}
         >
+          {cover ? <Image source={{ uri: cover }} resizeMode="cover" style={s.cover} /> : null}
           {want && !error ? <Spinner size={22} /> : <PlayBadge />}
           {error ? <Text style={s.error}>{error}</Text> : null}
           <View style={s.posterInfo}>
@@ -100,7 +123,7 @@ function VideoSlide({
           size={17}
           color="#fff"
           onPress={() => {
-            setWant(true);
+            request();
             setFull((n) => n + 1);
           }}
           style={s.tool}
@@ -166,6 +189,7 @@ function Player({
 const useStyles = makeStyles((theme) => ({
   wrap: { gap: 6 },
   slide: { borderRadius: 16, overflow: "hidden", backgroundColor: "#000" },
+  cover: { position: "absolute", width: "100%", height: "100%", opacity: 0.78 },
   poster: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: "#111" },
   play: {
     width: 56,

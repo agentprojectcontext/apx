@@ -58,8 +58,18 @@ plan con el proveedor.
 
 Si la API oficial de Gemini sigue listando el modelo retirado `gemini-3.1-flash-lite-preview`, APX lo conserva
 en la lista completa de diagnóstico, pero no lo ofrece para nuevas selecciones de agente, incluso desde caché.
-El modelo GA `gemini-3.1-flash-lite` y los demás modelos no cambian. Esto no modifica gateways personalizados
-ni listas explícitas de modelos.
+Lo mismo aplica a `gemini-4-argon`: desde el 15 de diciembre de 2026, Google ya no lo ofrece en AI Studio ni a
+proyectos nuevos de la API; los proyectos existentes se redirigen a Carbon con tarifas Carbon. Google también retiró
+[`gemini-2.5-pro`](https://aistudio.google.com/docs/deprecations.md#gemini-2-5-pro-models) y
+[`gemini-2.5-flash`](https://aistudio.google.com/docs/deprecations.md#gemini-2-5-flash-models) de AI Studio el
+1 de diciembre de 2026. Sus endpoints de API siguen respondiendo a través de `gemini-3.8-flash` y
+`gemini-3.5-flash-lite`, respectivamente, con las tarifas de esos modelos y diferencias en la API. Google también
+retiró [`gemini-3.5-flash` y `gemini-3.7-flash`](https://aistudio.google.com/docs/deprecations.md#gemini-3-models)
+de AI Studio. Sus endpoints siguen activos y se redirigen a `gemini-3.6-flash` y `gemini-3.8-flash`, respectivamente.
+
+APX conserva estos IDs para diagnóstico, pero no los ofrece en nuevas selecciones ni los usa para iniciar
+cadenas nuevas del router. No reemplaza las selecciones guardadas. No cambian `gemini-2.5-flash-lite`, el modelo
+GA `gemini-3.1-flash-lite`, Carbon, los gateways personalizados ni las listas explícitas de modelos.
 
 Para Astra, el contexto documentado de 1.050.000 tokens de la API se aplica a las entradas oficiales de OpenAI y
 OpenRouter, no automáticamente a sesiones del plan ChatGPT. Las variantes `:batch` de OpenRouter (por ejemplo,
@@ -76,9 +86,9 @@ Presets: **OpenCode Zen**, **Gemini**, **Anthropic**, **OpenAI**, **OpenRouter**
 **DeepSeek**, **Mistral**, **Ollama**, **LM Studio**, y **OpenAI-compatible** para cualquier otra cosa que hable esa
 API. Ollama y LM Studio corren en tu máquina y no necesitan key.
 
-### Compatibilidad con GPT-6.2 (sin publicar)
+### Compatibilidad con GPT-6.2
 
-La rama de desarrollo reconoce la ventana de API documentada de 1.050.000 tokens y la entrada de imágenes de
+Desde la v2.17.0, APX reconoce la ventana de API documentada de 1.050.000 tokens y la entrada de imágenes de
 GPT-6.2 Astra y Sol. Para estos identificadores exactos en la dirección oficial de OpenAI, APX usa Responses en
 vez de Chat Completions, porque las herramientas lo requieren. Las instrucciones estables van al principio de
 la conversación; los esfuerzos `none` y `minimal`, incluso en llamadas auxiliares más livianas, usan `low` en
@@ -99,12 +109,21 @@ El botón **Ir a modelos de agentes** de la bienvenida abre **Configuración ›
 
 Las referencias documentadas de las APIs de OpenAI y OpenRouter usan una ventana de contexto de respaldo de 1.050.000 tokens, reemplazada cuando el motor informa la propia. No promete esa ventana en ChatGPT, Codex ni otros gateways. La variante asíncrona `:batch` de OpenRouter sigue visible para diagnóstico, pero no se ofrece para agentes interactivos. Las selecciones actuales no cambian.
 
+### Gemini Helium
+
+Para `gemini/gemini-helium` en la API de Gemini de Google, APX usa la [ventana documentada](https://aistudio.google.com/docs/models/gemini-helium.md)
+de 1.048.576 tokens compartidos entre la entrada y la salida cuando el proveedor no informa su propio límite.
+Este valor de respaldo no se aplica a direcciones personalizadas, no agrega modelos al selector ni cambia las selecciones guardadas.
+El botón **Ir a Agentes** de la bienvenida de la versión 2.20.4 abre **Configuración › Agentes**. Buscá Helium en el
+selector de modelos de un agente: solo aparece si tu conexión lo ofrece.
+
 ### Avisos de lanzamientos de modelos
 
 Los lanzamientos de modelos normalmente aparecen en las tarjetas pequeñas debajo de las notificaciones, no en la
-franja de avisos ni en la presentación de bienvenida. GPT‑6.3 Astra es la excepción de la versión 2.20.0: su slide
-aparece primero una vez por dispositivo y abre tus conexiones sin cambiar el modelo. Cada aviso enlaza al anuncio oficial del proveedor e indica la
-fecha, para qué sirve el modelo y las condiciones de acceso relevantes. **Revisar modelos** abre Configuración ›
+franja de avisos ni en la presentación de bienvenida. GPT‑6.3 Astra (2.20.0) y Gemini Helium (2.20.4) tienen su propio
+slide de bienvenida. Cada uno aparece una vez por dispositivo y abre **Configuración › Agentes** sin cambiar el modelo.
+Cada tarjeta enlaza al anuncio oficial del proveedor e indica la fecha, para qué sirve el modelo y las condiciones de acceso
+relevantes. **Revisar modelos** abre Configuración ›
 Engines y modelos sin cambiar tus agentes, el router ni los costos.
 
 Estos avisos aparecen sólo si una lista actual y utilizable incluye ese modelo de chat exacto. Para APIs,
@@ -202,8 +221,9 @@ llega derecha, como la ves vos, y una animación grande como su primer cuadro. U
 demasiado grande para reducirla, queda afuera del pedido: el resto del mensaje le llega igual al modelo.
 
 Un modelo que llega al límite de uso de su cuenta (la cuota de un plan, un límite de frecuencia largo) se saltea hasta
-la hora de reinicio que dio el proveedor, o 10 minutos si no dio ninguna: los turnos siguientes van directo al modelo
-siguiente en lugar de volver a preguntarle, y el aviso repite lo que dijo el proveedor cuando lo retuvo. Un pedido que
+5 minutos, o hasta la hora de reinicio que dio el proveedor si es antes: los turnos siguientes van directo al modelo
+siguiente en lugar de volver a preguntarle, y el aviso repite lo que dijo el proveedor cuando lo retuvo. Después se le
+vuelve a preguntar, así que el crédito que cargues o el plan que cambies se usan en minutos, sin reiniciar APX. Un pedido que
 el modelo rechaza (un archivo que no puede leer, por ejemplo) no es un límite de uso: a ese modelo se le vuelve
 a preguntar en el turno siguiente. Si ningún modelo de la cadena puede responder y uno de ellos está en su límite, el turno
 se detiene y dice cuándo se levanta el límite, aunque un modelo de respaldo haya rechazado el pedido; cuando se levanta, APX retoma el turno en el mismo chat, con lo que ya había hecho, y el
@@ -228,8 +248,8 @@ usar `apx agents model <agente> <ref> --fallbacks <ref>,<ref>` o pedírselo a tu
 Gemini de respaldo"), que te muestra el cambio y espera tu sí. Un agente que usa sólo el router no tiene respaldos:
 primero elegí su modelo.
 
-Cada turno prueba primero el modelo del agente. Si ese modelo está en su límite de uso (APX lo retiene hasta el
-reinicio, como se explica arriba) o sigue fallando después de sus reintentos, el turno pasa al primer respaldo libre y
+Cada turno prueba primero el modelo del agente. Si ese modelo está en su límite de uso (APX lo retiene un rato, como se
+explica arriba) o sigue fallando después de sus reintentos, el turno pasa al primer respaldo libre y
 después al siguiente. Si se termina la lista y el agente tiene el router detrás, la cadena del router va al final. APX
 no le vuelve a preguntar a un modelo en su límite antes del reinicio, y cuando se reinicia el límite del modelo
 principal, el turno siguiente vuelve a él solo. Si elegís otro modelo para un chat en el compositor, los respaldos del

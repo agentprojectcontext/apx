@@ -149,7 +149,7 @@ export const enTeam = {
   "team.autonomy.auto": "Auto: asks only for strong actions",
   "team.autonomy.accept_edits": "Accept edits: edits files, asks before commands",
   "team.autonomy.plan": "Plan: reads and proposes, changes nothing",
-  "team.autonomy.total": "Total: asks for nothing",
+  "team.autonomy.total": "Total: never asks permission",
   "team.autonomy.project": "The project's: {level}",
   "team.engine": "Model",
   "team.file": "File",
@@ -338,7 +338,8 @@ export const enTeam = {
   "agentedit.autonomyPlan": "Plan",
   "agentedit.autonomyPlanHint": "Reads and proposes. Changes nothing.",
   "agentedit.autonomyTotal": "Total",
-  "agentedit.autonomyTotalHint": "Acts without asking, even what cannot be undone, in any folder.",
+  "agentedit.autonomyTotalHint":
+    "Acts without asking permission, even what cannot be undone, in any folder. Still asks what only you can decide.",
   "agentedit.fromProjectTag": "The project's",
   "agentedit.summary": "It ends up:",
   "agentedit.adjust": "Adjust by case",

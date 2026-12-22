@@ -14,7 +14,7 @@ import { isNewChat, parseNewChat, takeNewChatModel } from "./newChat.ts";
 import { notify } from "./notices.ts";
 import { hasNoticesFor, loadNotifications } from "./notifications.ts";
 import { socketCall } from "./socketCall.ts";
-import { data, keepUnchanged, sameThread, upsertMessage } from "./state.ts";
+import { data, keepUnchanged, mergeThreadRead, upsertMessage } from "./state.ts";
 import { openMarkReadDialog, trackThreadRead } from "./threadAdmin.ts";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -90,24 +90,32 @@ const opened = new Set<string>();
  */
 export async function loadProjectThreads(projectId: string): Promise<void> {
   opened.add(projectId);
+  const before = data.get().threads;
+  const read = trackThreadRead();
   try {
     const { threads } = await client.call("threads.list", { project_id: projectId, include_archived: true });
-    data.set((s) => ({ threads: { ...s.threads, ...Object.fromEntries(threads.map((t) => [t.id, t])) } }));
+    data.set((s) => ({ threads: mergeThreadRead(s.threads, before, threads, read.deleted) }));
   } catch {
     // The base space has no chats of its own to load; the global list stays as it is.
+  } finally {
+    read.close();
   }
 }
 
 /** Every chat `parent` delegated, past the few the list loads with it. */
 export async function loadDelegated(parent: string): Promise<void> {
+  const before = data.get().threads;
+  const read = trackThreadRead();
   try {
     const { threads } = await client.call("threads.list", { root_thread: parent });
     data.set((s) => ({
-      threads: { ...s.threads, ...Object.fromEntries(threads.map((t) => [t.id, t])) },
+      threads: mergeThreadRead(s.threads, before, threads, read.deleted),
       delegated: { ...s.delegated, [parent]: threads.filter((t) => t.parent_id === parent && isDelegated(t)).length },
     }));
   } catch (e) {
     notify(t("error.openChat", { error: errText(e) }));
+  } finally {
+    read.close();
   }
 }
 
@@ -168,16 +176,19 @@ export async function loadThread(id: string): Promise<void> {
   touch(id);
   if (load !== "ready")
     data.set((s) => ({ threadLoad: { ...s.threadLoad, [id]: s.messages[id] ? "ready" : "loading" } }));
+  const beforeThreads = data.get().threads;
+  const read = trackThreadRead();
   try {
     const before = data.get().messages[id] ?? [];
     const r = await client.call("threads.get", { thread: id, limit: FIRST_PAGE, trim: true });
+    if (read.deleted.has(id)) return;
     data.set((s) => {
       const here = s.messages[id] ?? [];
       const { [id]: was, ...older } = s.older;
       // Older pages already read and still joined: what waits before them is what was known.
       const next = !r.more ? undefined : reaches(here, r.messages[0]?.seq ?? 0) ? was : "more";
       return {
-        threads: sameThread(s.threads[id], r.thread) ? s.threads : { ...s.threads, [id]: r.thread },
+        threads: mergeThreadRead(s.threads, beforeThreads, [r.thread], read.deleted),
         messages: { ...s.messages, [id]: mergeTranscript(r.messages, before, here, r.more) },
         runs: { ...s.runs, ...Object.fromEntries(r.runs.map((run) => [run.id, run])) },
         threadLoad: { ...s.threadLoad, [id]: "ready" },
@@ -189,6 +200,7 @@ export async function loadThread(id: string): Promise<void> {
     data.set((s) => ({ threadLoad: { ...s.threadLoad, [id]: s.messages[id] ? "ready" : "error" } }));
     notify(t("error.openChat", { error: errText(e) }));
   } finally {
+    read.close();
     reading.delete(id);
   }
 }
@@ -291,7 +303,7 @@ const inChrome = () =>
 export async function send(
   threadId: string,
   text: string,
-  opts: { attachments?: Attached[]; queue?: boolean } = {},
+  opts: { attachments?: Attached[]; queue?: boolean; key?: string } = {},
 ): Promise<void> {
   const files = opts.attachments ?? [];
   const list = data.get().messages[threadId] ?? [];
@@ -299,6 +311,8 @@ export async function send(
   const busy = state !== undefined && isWorking(state);
   let localId: string | undefined;
   try {
+    // The same key on every try and on a resend of the given-back draft: the core then never saves it twice.
+    const key = opts.key ?? secureRequestKey();
     const local: Message = {
       id: `local_${secureRequestKey()}`,
       thread_id: threadId,
@@ -314,13 +328,17 @@ export async function send(
       threads: busy ? s.threads : patchThread(s.threads, threadId, { state: "submitted" }),
     }));
     localId = local.id;
-    const r = await client.call("threads.send", {
-      thread: threadId,
-      text,
-      mode: opts.queue ? "queue" : "send",
-      ...(files.length ? { attachments: files.map((f) => f.id) } : {}),
-      ...(inChrome() ? { via: "chrome" as const } : {}),
-    });
+    const r = await client.callOnce(
+      "threads.send",
+      {
+        thread: threadId,
+        text,
+        mode: opts.queue ? "queue" : "send",
+        ...(files.length ? { attachments: files.map((f) => f.id) } : {}),
+        ...(inChrome() ? { via: "chrome" as const } : {}),
+      },
+      key,
+    );
     data.set((s) => {
       const without = (s.messages[threadId] ?? []).filter((m) => m.id !== local.id);
       return {
@@ -339,7 +357,7 @@ export async function send(
           ? patchThread(s.threads, threadId, { state: "idle" })
           : s.threads,
     }));
-    notify(t("error.send", { error: errText(e) }));
+    notify(e instanceof ApxError ? t("error.send", { error: errText(e) }) : t("error.sendLost"));
     throw e;
   }
 }

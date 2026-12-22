@@ -1,15 +1,27 @@
 // The model's view of a chat's earlier turns: a projection of the model log within a budget that follows the model's
-// window. Nothing in view changes with age, so the sent prefix stays the same bytes until the chat is summarized
-// (upkeep.ts). See DECISIONS.md#d-314
-import type { ModelChoice } from "@apx/protocol";
+// window. Age does not trim results, so the prefix stays stable until compaction (DECISIONS.md#d-314).
+import type { ModelChoice, Thread } from "@apx/protocol";
+import { currentQuestionResult } from "../domain/inputs.ts";
 import type { LogEntry } from "../domain/model-log.ts";
 import { isCliRef } from "../domain/refs.ts";
 import type { Store } from "../domain/store.ts";
+import { chatChoice } from "../domain/task-session.ts";
 import { clearOlderOutput, outputStub } from "../harness/output-trim.ts";
 import { modelSettings } from "../models/choice.ts";
 import type { AssistantItem, ChatItem } from "../providers/types.ts";
-import { contextWindow } from "../providers/windows.ts";
+import { contextWindow, type WindowLookup } from "../providers/windows.ts";
 import { untrusted } from "../tools/result.ts";
+import { memoryHistory } from "./memory-projection.ts";
+
+/** Project the recorded question outcome against the card’s current state without rewriting the log. */
+export function visibleHistory(store: Store, thread: Thread, agentId: string) {
+  return memoryHistory(store, store.modelLog.list(thread.id), agentId, thread.project_id).map((entry) => {
+    const item = entry.item as ChatItem;
+    if (!entry.run_id || item.role !== "tool") return entry;
+    const content = currentQuestionResult(store.inputs, entry.run_id, item.content);
+    return content === item.content ? entry : { ...entry, item: { ...item, content } };
+  });
+}
 
 /** The history budget when the model's window is not known. */
 export const DEFAULT_HISTORY_CHARS = 120_000;
@@ -26,8 +38,12 @@ export const MAX_HISTORY_CHARS = HISTORY_MAX_TOKENS * CHARS_PER_TOKEN;
  * How many characters of history a turn on `model` ("provider/model") carries. `window` is the one its provider
  * reported for an earlier call, which stands over the catalog's.
  */
-export function historyBudget(model: string | undefined, window?: number): number {
-  const tokens = window ?? (model ? contextWindow(model) : undefined);
+export function historyBudget(
+  model: string | undefined,
+  window?: number,
+  lookup: WindowLookup = contextWindow,
+): number {
+  const tokens = window ?? (model ? lookup(model) : undefined);
   if (!tokens) return DEFAULT_HISTORY_CHARS;
   return Math.floor(Math.min(tokens * HISTORY_SHARE, HISTORY_MAX_TOKENS) * CHARS_PER_TOKEN);
 }
@@ -40,16 +56,17 @@ export function chatHistoryBudget(
   store: Store,
   threadId: string,
   agent: { model_choice?: ModelChoice | undefined },
+  lookup: WindowLookup = contextWindow,
 ): number {
   const settings = modelSettings(store);
-  const choice = store.threads.context(threadId).model_choice ?? agent.model_choice ?? settings.defaultChoice();
+  const choice = chatChoice(store, threadId) ?? agent.model_choice ?? settings.defaultChoice();
   const last = store.runs.list(threadId, 20).find((r) => r.harness === "native" && r.model && r.ended_at);
   const set = choice.model && !isCliRef(choice.model) ? choice.model : undefined;
-  if (set) return historyBudget(set, last?.model === set ? last.usage?.window : undefined);
-  if (last?.model) return historyBudget(last.model, last.usage?.window);
+  if (set) return historyBudget(set, last?.model === set ? last.usage?.window : undefined, lookup);
+  if (last?.model) return historyBudget(last.model, last.usage?.window, lookup);
   const router = settings.router();
   const refs = [...router.rules.map((r) => r.model), ...router.chain].filter((r) => !isCliRef(r));
-  return refs.length ? Math.min(...refs.map((r) => historyBudget(r))) : DEFAULT_HISTORY_CHARS;
+  return refs.length ? Math.min(...refs.map((r) => historyBudget(r, undefined, lookup))) : DEFAULT_HISTORY_CHARS;
 }
 
 export type Group = { run: string | undefined; items: ChatItem[]; seq: number };

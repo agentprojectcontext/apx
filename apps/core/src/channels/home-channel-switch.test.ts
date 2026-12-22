@@ -68,7 +68,7 @@ function homeLlm(onResult: string) {
       return afterTool
         ? say("Sent it there")
         : callTool("m", "message_contact", { to: "me", channel: "tgb", text: "The quote" });
-    if (said.includes("research later"))
+    if (said.includes("research later, delegate it"))
       return afterTool
         ? say("Research started")
         : callTool("d", "delegate", {
@@ -111,7 +111,7 @@ test("a delegated result reaches the chat app the owner moved to, not the one th
   const { llm, release } = homeLlm("Research complete");
   t.after(release);
   const f = await setup(t, llm);
-  f.a.message(OWNER, "research later");
+  f.a.message(OWNER, "research later, delegate it");
   await waitFor(() => f.said.a().includes("Research started"), "the delegation", { ms: 6000 });
   f.a.message(OWNER, "let's go on in tgb");
   await waitFor(() => f.said.b().includes("I'll continue here"), "the move", { ms: 6000 });
@@ -125,7 +125,7 @@ test("a delegated result follows the chat app the owner last wrote on", async (t
   const { llm, release } = homeLlm("Research complete");
   t.after(release);
   const f = await setup(t, llm);
-  f.a.message(OWNER, "research later");
+  f.a.message(OWNER, "research later, delegate it");
   await waitFor(() => f.said.a().includes("Research started"), "the delegation", { ms: 6000 });
   f.b.message(OWNER, "hello from the other app");
   await waitFor(() => f.said.b().some((s) => s.startsWith("Answer to:")), "the answer there", { ms: 6000 });
@@ -139,7 +139,7 @@ test("SKIP for a delegated result is never sent to a chat app", async (t) => {
   const { llm, release } = homeLlm("SKIP");
   t.after(release);
   const f = await setup(t, llm);
-  f.a.message(OWNER, "research later");
+  f.a.message(OWNER, "research later, delegate it");
   await waitFor(() => f.said.a().includes("Research started"), "the delegation", { ms: 6000 });
   release();
   await waitFor(

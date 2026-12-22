@@ -18,25 +18,19 @@ test("Astra leads an update from 2.19.1 and is not replayed after being seen", (
   assert.equal(WELCOME_SLIDES.find((slide) => slide.key === "gpt-6-3-astra")?.since, "2.20.0");
 });
 
-test("a device that saw every slide but a new one is shown only the new one", () => {
-  const fresh = WELCOME_SLIDES[0].key;
-  assert.deepEqual(
-    keys(
-      "2.14.4",
-      ALL_SLIDES.filter((k) => k !== fresh),
-    ),
-    [fresh],
-  );
-  assert.deepEqual(keys("2.14.4", ALL_SLIDES), []);
+test("Helium leads the patch update and does not replay earlier slides or appear before it ships", () => {
+  const previous = ALL_SLIDES.filter((key) => key !== "gemini-helium");
+  assert.deepEqual(keys("2.20.3", previous), []);
+  assert.deepEqual(keys("2.20.4", previous), ["gemini-helium"]);
+  assert.equal(keys("2.20.4", [])[0], "gemini-helium");
+  assert.deepEqual(keys("2.20.4", ALL_SLIDES), []);
+  assert.deepEqual(keys("2.22.0", previous), []);
 });
 
 test("a slide stops showing two minor releases after the one it shipped in", () => {
-  const since = (v: string): string[] => WELCOME_SLIDES.filter((s) => s.since.startsWith(v)).map((s) => s.key);
-  assert.deepEqual(keys("2.15.3", []), [...ALL_SLIDES]);
-  assert.deepEqual(
-    keys("2.16.0", []),
-    ALL_SLIDES.filter((k) => !since("2.14.").includes(k)),
-  );
+  const lastTwo = WELCOME_SLIDES.filter((s) => /^2\.1[56]\./.test(s.since)).map((s) => s.key);
+  assert.ok(keys("2.15.3", []).includes("sidebar"));
+  assert.deepEqual(keys("2.16.0", []), lastTwo);
   assert.deepEqual(keys("3.0.0", []), []);
 });
 
@@ -46,8 +40,15 @@ test("a build that is not a release shows every slide not seen", () => {
 });
 
 test("a device that closed the single-film welcome of 2.14.3 is shown only what came after it", () => {
-  const after = WELCOME_SLIDES.filter((s) => s.since !== "2.14.0").map((s) => s.key);
-  assert.deepEqual(keys("2.14.4", seenBefore("whats-new-2.14.3")), after);
+  assert.deepEqual(keys("2.15.0", seenBefore("whats-new-2.14.3")), [
+    "voice",
+    "calls",
+    "call-work",
+    "call-chats",
+    "groups",
+    "group-answers",
+    "group-card",
+  ]);
   assert.deepEqual(seenBefore("whats-new-2.14"), []);
   assert.deepEqual(seenBefore(true), []);
 });
