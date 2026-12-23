@@ -1,5 +1,5 @@
 // threads.send about_task: the owner writes about a task from another chat, and the agent there reads how it stands
-// (DECISIONS.md#d-323).
+// (DECISIONS.md#d-326).
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { ownerAccepts, proposalCards } from "../domain/owner-yes.ts";

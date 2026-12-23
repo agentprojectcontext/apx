@@ -1,5 +1,5 @@
 // Which of the owner's lists an entry belongs to, and where an agent's task stands: read from what is stored, never kept
-// (DECISIONS.md#d-323).
+// (DECISIONS.md#d-326).
 import type { Task } from "@apx/protocol";
 
 type Entry = Omit<Task, "list" | "view">;

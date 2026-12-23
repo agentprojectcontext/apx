@@ -8100,7 +8100,8 @@ starts with none. Deleting the agent for good deletes it.
 
 Docs impact: updated `channels/overview.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
 
-## D-324 — 2026-12-23 — A task is a goal its agent keeps, in stages
+<a id="d-326"></a>
+## D-326 — 2026-12-23 — A task is a goal its agent keeps, in stages
 
 The owner asked for tasks that the agent makes and keeps: a title, where it stands, and stages that are done, under way
 or still to do. They look at them, delete them, and talk to an agent to change them. Built in steps; this entry says

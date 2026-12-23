@@ -183,7 +183,7 @@ export function contactTools(store: Store): Tool[] {
           if (!existing || !submitted || submitted.kind !== a.kind)
             throw new Error("not updated: choose an open request of the same kind submitted in this contact's chat");
           // Never the task's own title or description: what the contact adds is kept beside it, as theirs
-          // (DECISIONS.md#d-323).
+          // (DECISIONS.md#d-326).
           await ctx.call("tasks.update", { task: existing.id, awaits_owner: true });
           return `passed on to your owner beside their task (${existing.id}); they will confirm.`;
         }

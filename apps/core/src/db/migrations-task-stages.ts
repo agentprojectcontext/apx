@@ -1,4 +1,4 @@
-// A task's stages, its line on where it stands and its icon (DECISIONS.md#d-323). Only adds: a task keeps its `plan`,
+// A task's stages, its line on where it stands and its icon (DECISIONS.md#d-326). Only adds: a task keeps its `plan`,
 // so `undoTaskStages` gives the store back to the version before without losing it.
 import type { DatabaseSync } from "node:sqlite";
 import { TASK_HOLD, TASK_HOLD_UNDO } from "./migrations-task-hold.ts";
@@ -23,7 +23,7 @@ export const TASK_STAGES = `
   ALTER TABLE tasks ADD COLUMN icon TEXT;
 `;
 
-/** Takes the migrations of D-323 back off a store where they are the last ones applied; `version` is the store's. */
+/** Takes the migrations of D-326 back off a store where they are the last ones applied; `version` is the store's. */
 export function undoTaskStages(db: DatabaseSync, migrations: readonly string[], version: number): number {
   const held = migrations[version - 1] === TASK_HOLD;
   const before = version - (held ? 2 : 1);

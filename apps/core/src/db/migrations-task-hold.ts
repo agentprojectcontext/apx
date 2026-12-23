@@ -1,4 +1,4 @@
-// A task the owner stopped, and one they deleted but may still bring back (DECISIONS.md#d-323).
+// A task the owner stopped, and one they deleted but may still bring back (DECISIONS.md#d-326).
 export const TASK_HOLD = `
   ALTER TABLE tasks ADD COLUMN paused_at TEXT;
   ALTER TABLE tasks ADD COLUMN deleted_at TEXT;

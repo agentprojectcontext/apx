@@ -646,7 +646,7 @@ export function tasksRepo(q: Sql, bus: Bus) {
           })
           .where("id", "=", id),
       );
-      // The plan and the stages are one: whoever still writes the plan writes them (DECISIONS.md#d-323).
+      // The plan and the stages are one: whoever still writes the plan writes them (DECISIONS.md#d-326).
       if (c.plan !== undefined) syncPlan(q, id, c.plan, { by, at, run_id: from?.run });
       event(id, opOf(cur, c), by, {
         ...c,

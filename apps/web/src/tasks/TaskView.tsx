@@ -21,7 +21,7 @@ import { standing, viewWord } from "./taskWords.ts";
 
 /**
  * A task an agent keeps: where it stands, what waits for the owner, its stages, and a box to write about it. Nothing
- * here is edited by hand: the owner asks (DECISIONS.md#d-323).
+ * here is edited by hand: the owner asks (DECISIONS.md#d-326).
  */
 export function TaskView({
   task,

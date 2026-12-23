@@ -1,5 +1,5 @@
 // The two halves of the Tasks screen: what an agent keeps, and what the owner has pending (ideas, errands,
-// commitments). Pure, so it is tested on its own (DECISIONS.md#d-323).
+// commitments). Pure, so it is tested on its own (DECISIONS.md#d-326).
 import type { Task } from "@apx/protocol";
 
 export const PENDING_LISTS = ["ideas", "errands", "commitments"] as const;

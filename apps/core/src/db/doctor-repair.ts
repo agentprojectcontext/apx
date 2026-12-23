@@ -51,7 +51,7 @@ export function repairOfflineDatabase(home: string): { repaired: boolean; versio
   }
 }
 
-/** Gives a stopped core's store back to the version before task stages, with a full copy first (DECISIONS.md#d-323). */
+/** Gives a stopped core's store back to the version before task stages, with a full copy first (DECISIONS.md#d-326). */
 export function undoStagesOffline(home: string): { version: number; backup: string } {
   const file = path.join(home, "apx.db");
   if (!fs.existsSync(file)) throw new Error("No existing database. Check APX_HOME; no database was created.");

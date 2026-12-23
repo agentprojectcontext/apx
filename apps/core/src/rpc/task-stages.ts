@@ -1,5 +1,5 @@
 // tasks.stages: an agent working for the owner keeps a task's stages, summary and icon. The owner looks at them and
-// talks to an agent; nobody outside writes them (DECISIONS.md#d-323).
+// talks to an agent; nobody outside writes them (DECISIONS.md#d-326).
 import type { TaskStageLink } from "@apx/protocol";
 import { canReadChat } from "../domain/chat-access.ts";
 import { ownerAgentOf } from "../domain/owner-work.ts";

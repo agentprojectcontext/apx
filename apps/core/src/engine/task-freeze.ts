@@ -1,6 +1,6 @@
 // A task that waits for the owner is frozen: only the owner starts a turn in its chats. What reaches it meanwhile (a
 // helper's result, a command's end, another agent's words) is kept and runs once the owner acts; a nudge to go on is
-// dropped. The same holds for one the owner stopped (DECISIONS.md#d-323). A task its stuck limit paused takes new results only, and keeps the rest the same way (DECISIONS.md#d-310).
+// dropped. The same holds for one the owner stopped (DECISIONS.md#d-326). A task its stuck limit paused takes new results only, and keeps the rest the same way (DECISIONS.md#d-310).
 import type { Task } from "@apx/protocol";
 import { taskGroupOf } from "@apx/protocol/task-groups";
 import type { Origin, RunRecord } from "../domain/runs.ts";

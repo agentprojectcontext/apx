@@ -666,7 +666,7 @@ export function taskTools(store: Store, home: string): Tool[] {
         const accepted = await acceptTaskCard(store, ctx, start);
         if (accepted) return accepted;
         // A saved idea, the owner's own included, is no work yet: only their asking for it apart starts it, not any
-        // message of theirs (DECISIONS.md#d-323).
+        // message of theirs (DECISIONS.md#d-326).
         const idea = Boolean(onAgent && !accept && !current.proposed && current.list === "ideas");
         const wanted = ownerOrdered(store, ctx.run.id, ctx.thread.id) && askedApart(store, ctx.agent.id, ctx.run.id);
         const propose = (idea && !start && !wanted) || (begins && (fromHome ? fromHome.way === "offer" : unasked(ctx)));

@@ -1,4 +1,4 @@
-// How agents keep a task's stages: arguments of task_create and task_update (DECISIONS.md#d-323).
+// How agents keep a task's stages: arguments of task_create and task_update (DECISIONS.md#d-326).
 import { TaskIcon, type TaskStage } from "@apx/protocol";
 import { z } from "zod";
 import type { ToolContext } from "./types.ts";
