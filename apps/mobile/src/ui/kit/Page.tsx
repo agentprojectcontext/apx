@@ -48,7 +48,7 @@ export function PageHead({ children }: { children: ReactNode }) {
   const s = useStyles();
   return (
     <View style={s.head}>
-      {children}
+      <View style={s.lists}>{children}</View>
       <Fade edge="under" />
     </View>
   );
@@ -69,5 +69,6 @@ const useStyles = makeStyles((theme) => ({
     backgroundColor: theme.bg,
   },
   body: { flex: 1 },
-  head: { zIndex: 1, paddingTop: 12, backgroundColor: theme.bg },
+  head: { zIndex: 1, backgroundColor: theme.bg },
+  lists: { paddingTop: 12 },
 }));

@@ -8,12 +8,13 @@ export const FADE = 32;
 /** The content dissolves into the background at this edge of its box, with no line to cut it. */
 export function Fade({ edge }: { edge: "under" | "bottom" }) {
   const theme = useTheme();
-  // `under` hangs from what is above the content (the top bar); `bottom` closes the content's own box.
+  // `under` hangs from what is above the content (the top bar); `bottom` closes the content's own box. The parent of
+  // `under` takes no padding: React Native leaves it out of the 100%, and the fade would cover the content's end.
   const place = edge === "under" ? { top: "100%" as const, height: 18 } : { bottom: 0, height: FADE };
   const [from, to] = edge === "under" ? [1, 0] : [0, 1];
   const id = `fade-${edge}-${theme.scheme}`;
   return (
-    <View pointerEvents="none" style={[{ position: "absolute", left: 0, right: 0 }, place]}>
+    <View testID={`fade-${edge}`} pointerEvents="none" style={[{ position: "absolute", left: 0, right: 0 }, place]}>
       <Svg width="100%" height="100%" accessible={false}>
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
