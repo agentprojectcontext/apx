@@ -206,9 +206,9 @@ const useStyles = makeStyles((theme) => ({
   words: { flex: 1, minWidth: 0 },
   title: { color: theme.fg, fontSize: 19, lineHeight: 24, fontWeight: "700" },
   group: { flexDirection: "row" },
-  action: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
-  dot: { position: "absolute", top: 9, right: 9 },
+  action: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: "center", justifyContent: "center" },
+  dot: { position: "absolute", top: 10, right: 10 },
   search: { flex: 1, height: SIZE, flexDirection: "row", alignItems: "center" },
   input: { flex: 1, color: theme.fg, fontSize: 16, paddingVertical: 0 },
-  close: { width: 42, height: 42, alignItems: "center", justifyContent: "center" },
+  close: { width: SIZE, height: SIZE, alignItems: "center", justifyContent: "center" },
 }));

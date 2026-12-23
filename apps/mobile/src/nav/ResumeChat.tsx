@@ -43,13 +43,13 @@ export function ResumeChat({ thread, data, open }: { thread: Thread; data: Works
 
 const useStyles = makeStyles((theme) => ({
   row: {
-    height: 40,
+    height: 44,
     marginHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     paddingHorizontal: 14,
-    borderRadius: 20,
+    borderRadius: 22,
     backgroundColor: theme.fill,
   },
   title: { flex: 1, color: theme.fg, fontSize: 13 },
