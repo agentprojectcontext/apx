@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Store } from "../domain/store.ts";
 import { badRequest } from "../errors.ts";
 import { fromTeam } from "./result.ts";
+import { STAGE_ENDS } from "./task-stages.ts";
 import { defineTool, type Tool } from "./types.ts";
 
 /** All a plan may hold: the same cap a task's plan has (tasks.update). */
@@ -52,7 +53,9 @@ export function planTools(): Tool[] {
         const part: Part = { type: "plan", steps };
         ctx.upsertPart((p) => p.type === "plan", part, { last: true });
         const left = steps.filter((s) => s.state !== "done").length;
-        return left ? `plan kept: ${left} step(s) left.` : "plan kept: every step done.";
+        // A stage's end is where its chat ends too (engine/task-next-stage.ts).
+        const next = ctx.thread.task_id && steps.some((s) => s.state === "done") ? STAGE_ENDS : "";
+        return left ? `plan kept: ${left} step(s) left.${next}` : "plan kept: every step done.";
       },
     }),
   ];

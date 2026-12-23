@@ -28,6 +28,7 @@ export function ownerTaskAssignment(store: Store, threadId: string, agentId: str
 
 function assignmentRun(store: Store, current: RunRecord, task: Task): RunRecord | undefined {
   let run: RunRecord | undefined = current;
+  let chat = current.thread_id;
   const seen = new Set<string>();
   while (run?.input && seen.size < 32 && !seen.has(run.id)) {
     seen.add(run.id);
@@ -37,6 +38,9 @@ function assignmentRun(store: Store, current: RunRecord, task: Task): RunRecord 
       if (run.trigger !== "system" || origin.task_id !== task.id) return undefined;
       prior = origin.from_run;
       if (!prior) return undefined;
+      // A stage opened a chat of its own: the authority comes from the chat before it, on the same task.
+      const before = origin.stage ? store.runs.get(prior)?.thread_id : undefined;
+      if (before && store.threads.get(before)?.task_id === task.id) chat = before;
     }
     if (!prior && origin.kind === "input_answer") {
       const answer = store.inputs.get(origin.input_id);
@@ -48,7 +52,7 @@ function assignmentRun(store: Store, current: RunRecord, task: Task): RunRecord 
     const previous = store.runs.get(prior);
     if (
       !previous ||
-      previous.thread_id !== current.thread_id ||
+      previous.thread_id !== chat ||
       previous.agent_id !== current.agent_id ||
       previous.started_at > run.started_at
     )

@@ -39,6 +39,10 @@ export const stageArgs = {
     .describe("only the ones that change"),
 };
 
+/** What marking a stage done says while others are left. */
+export const STAGE_ENDS =
+  " If a stage just ended and the next one is real work, end this turn now with what it needs to know: APX opens it in a clean chat.";
+
 type Kept = { [K in keyof typeof stageArgs]?: z.output<(typeof stageArgs)[K]> };
 
 const STATE: Record<TaskStage["state"], string> = { pending: "to do", doing: "under way", done: "done" };
@@ -76,5 +80,6 @@ export async function keepStages(
   const kept = stages.length
     ? `kept. Stages now:\n${stages.map((s) => `- ${s.title} (${s.id}, ${STATE[s.state]})`).join("\n")}`
     : "kept.";
-  return [told, kept].filter(Boolean).join("\n");
+  const ended = a.stages?.some((s) => s.state === "done") && stages.some((s) => s.state !== "done");
+  return [told, ended ? `${kept}\n${STAGE_ENDS.trim()}` : kept].filter(Boolean).join("\n");
 }

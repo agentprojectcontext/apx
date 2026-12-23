@@ -351,10 +351,22 @@ mostrar **Comentarios anteriores** como referencia, con sus preguntas y archivos
 Los mensajes del dueño que ya estaban en cola en la conversación anterior todavía le llegan una vez al agente a
 cargo; lo que quieras decir ahora va en el cuadro al pie de la tarea.
 
+### Una sesión corta por etapa
+
+Una tarea no es una sola conversación sin fin. Cuando termina una etapa, su agente deja una nota corta (qué salió, qué
+falta) y APX abre sola la etapa siguiente en una sesión nueva. Esa sesión arranca con tus palabras, el objetivo, las
+etapas y esas notas, y puede leer las anteriores si necesita más. Sigue con el mismo agente, la misma carpeta y el mismo
+modelo, y con lo que ya le permitiste en esa sesión. Las etapas cortas pueden compartir una, y una tarea sin etapas
+tiene una sola.
+
+Vos ves siempre una sola tarea: su progreso y **Ver el trabajo** de cada etapa. Lo que escribís le llega a la sesión que
+está trabajando. La **sesión principal** es la última. Las tareas que ya se estaban trabajando cuando actualizaste
+terminan como empezaron.
+
 ### Un agente trabaja una tarea hasta terminarla
 
 Si el agente integrado de APX llega al máximo de pasos de un turno mientras avanza, arranca otro tramo en la
-misma conversación. Eso no es una pausa por presupuesto ni el fin de la tarea. Si el agente solo dice «sigo
+misma sesión. Eso no es una pausa por presupuesto ni el fin de la tarea. Si el agente solo dice «sigo
 después», la cantidad de intentos sigue teniendo tope. APX no retoma automáticamente un turno cancelado, que espera
 permiso o inicio de sesión, o que alcanzó un límite del proveedor. Los permisos temporales del navegador conservan
 su alcance: un turno nuevo no hereda el permiso del turno anterior.

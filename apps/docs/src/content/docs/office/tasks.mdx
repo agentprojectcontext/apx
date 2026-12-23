@@ -333,10 +333,20 @@ for reference, including previous questions and their files. This history is rea
 queued in the old conversation still reach the responsible agent once; what you want to say now goes in the box at the
 foot of the task.
 
+### One short session per stage
+
+A task is not one endless conversation. When a stage ends, its agent leaves a short note (what came out, what is left)
+and APX opens the next stage in a new session, by itself. That session starts with your words, the goal, the stages and
+those notes, and can read the earlier ones if it needs more. It keeps the same agent, folder and model, and what you
+allowed for that session. Short stages may share one, and a task with no stages has only one.
+
+You see one task all along: its progress, and **See the work** of each stage. What you write reaches the session at work.
+The **main session** is the latest one. Tasks that were already being worked when you updated finish as they started.
+
 ### An agent works a task until it is done
 
 When APX's built-in agent reaches its per-turn step limit while making progress, it starts the next part in the same
-conversation. That is not a budget pause or the end of the task. A turn that simply stops at “I'll continue” still
+session. That is not a budget pause or the end of the task. A turn that simply stops at “I'll continue” still
 has bounded follow-ups. APX does not automatically continue a turn that was canceled, is waiting on permission or
 sign-in, or reached a provider limit. Temporary browser permissions keep their original scope; a new turn does not
 inherit permission for the previous turn.

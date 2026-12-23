@@ -64,6 +64,9 @@ export function TaskCrumb({ thread, taskId }: { thread: Thread; taskId: string }
   const said = useSaid(chats);
   const name = (th: Thread) => (th.engine ? engineLabel(th.engine) : (agents[th.agent_ids[0] ?? ""]?.name ?? th.title));
   const who = [...new Set(chats.map(name))];
+  const task = useTasks((s) => s.tasks[taskId]);
+  // A stage has a chat of its own, named after it.
+  const label = (th: Thread) => (task && th.title && th.title !== task.title ? th.title : name(th));
   return (
     <>
       <span>{t("tasks.header.task")}</span>
@@ -81,7 +84,7 @@ export function TaskCrumb({ thread, taskId }: { thread: Thread; taskId: string }
           ...chats.map((th) => ({
             label: (
               <span className="tasksess">
-                <span className="tasksess__name">{name(th)}</span>
+                <span className="tasksess__name">{label(th)}</span>
                 <span className="tasksess__said">
                   {said(th)
                     .split("\n")

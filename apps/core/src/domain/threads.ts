@@ -134,6 +134,10 @@ export type ThreadContext = {
   owner_check?: { thread: string; agent_id: string; reply_to?: { channel: string; conversation: string } };
   /** A task chat an agent's turn started: the chat it came from, whose unattended limits its turns count against. */
   asked_from?: string;
+  /** A task's chat that leaves its next stage to a chat of its own (engine/task-next-stage.ts). */
+  by_stage?: true;
+  /** The chat and turn this stage's chat goes on from. */
+  stage_from?: { thread: string; run: string };
   /** An immediate self-task takes execution from this run only; later owner turns stay independent. */
   task_handoff?: { task: string; run: string };
   /** One execution channel per teammate in a turn, including work started through task assignment. */

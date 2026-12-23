@@ -128,6 +128,7 @@ import { closeTurnLog, RESUME_NOTE } from "./recovery.ts";
 import { askedPick, type SkillPicker } from "./skill-pick.ts";
 import { markContinuedPart } from "./task-continue.ts";
 import { promotedBrief, seedIn } from "./task-handoff.ts";
+import { stageBrief } from "./task-next-stage.ts";
 import { channelKindOf, reactionsOff, turnTools } from "./turn-tools.ts";
 import { workStateBlock } from "./work-state.ts";
 
@@ -765,6 +766,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
               ? undefined
               : [
                   promotedBrief(store, thread),
+                  stageBrief(store, thread),
                   followsBrief(store, thread),
                   workStateBlock(store, thread, entries, from, ctxState.compaction),
                 ]

@@ -7351,7 +7351,8 @@ Docs impact: updated rules/PROMPT_SIZE.md; none in apps/docs, which do not descr
 <a id="d-308"></a>
 ## D-308 — 2026-12-08 — The assigned agent’s main session is where task work happens
 
-*Supersedes the comment workflow in [D-073](#d-073) and [D-202](#d-202); preserves the close report in [D-076](#d-076).*
+*Supersedes the comment workflow in [D-073](#d-073) and [D-202](#d-202); preserves the close report in [D-076](#d-076).
+Amended by [D-334](#d-334) (2026-12-23): the main session is the one of the stage at work, not one for the whole task.*
 
 The task board used to carry a second conversation. Progress, requests to teammates and decisions could land there
 rather than in the session that actually ran the work. An editable description could also blur what the owner asked
@@ -8533,5 +8534,31 @@ check before closing, a reviewer and the owner's review stay, as D-322 already h
 
 Rejected: a turn of the super-agent per close (it needs a model, and wrote a second version of the report); expiring
 stopped tasks (the owner stopped them); a daily digest (D-161).
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-334"></a>
+## D-334 — 2026-12-23 — Each stage of a task is worked in a short session of its own
+
+A task worked in one session carried its whole history into every turn: long tasks cost more at each step, were
+summarized over and over, and read to the owner as a pile of sessions. Amends [D-308](#d-308) and [D-162](#d-162).
+
+- **A stage's end is its session's end** (`engine/task-next-stage.ts`). When a turn ends having marked a stage done, with
+  nothing worked after it and a stage left, the next part starts in a new session named after that stage, and that one
+  is the task's main session from then on. What still comes back to a session (a helper, a subtask, a command left
+  running, a question, a time it asked to be woken at) keeps the task in it.
+- **It starts from what is kept, not from the history**: the owner's words, the goal, the stages, the notes of those
+  done, the last session's final words and what APX recorded of its tool calls. Under a page. The rest is one
+  `read_chat` away.
+- **The agent decides what is worth a session.** The guide and the answer to marking a stage ask it to end the turn
+  there; short stages done in one turn share a session. Nothing cuts a turn that goes on working.
+- **Same work, same terms.** The new session keeps the agent, hat, folder, model, a stricter mode, and what the owner
+  allowed "for this chat": it is one task to them. Browser consents never carry. Its turns count against the same
+  unattended limits (`asked_from`), and the stuck guard still counts over all the task's sessions. A hand-over the
+  owner authorized is traced through the stages.
+- **Work that began in one long session ends in it**: only sessions opened since carry `by_stage`.
+
+Rejected: a session per stage forced by the core (cutting a turn loses what it had in hand, and small steps would each
+pay for a fresh start); the super-agent starting each stage (a turn of it per stage, and none with no model left).
 
 Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
