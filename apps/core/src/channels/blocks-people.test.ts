@@ -287,4 +287,12 @@ test("only the owner: an agent, a chat on a channel, a flow and an outside app a
   }
   assert.ok((await list()).some((b) => b.id === id));
   assert.ok(!(await list()).some((b) => b.address === "@dave_acme"));
+  // Nor may an outside app read who is blocked, or how an agent is told to treat people.
+  for (const [method, params] of [
+    ["channels.blocks", { channel: "tg" }],
+    ["channels.guide", { agent: "superagent" }],
+  ] as const) {
+    await assert.rejects(app.call(method, params as never), /outside what Acme app may do/, method);
+    await env.client.call(method, params as never);
+  }
 });
