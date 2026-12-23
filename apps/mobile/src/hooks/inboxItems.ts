@@ -66,13 +66,15 @@ export function inboxItems(data: Data): InboxItem[] {
   const projectOf = (threadId?: string) => {
     const thread = data.threads.find((item) => item.id === threadId);
     const project = data.projects.find((item) => item.id === thread?.project_id);
-    return { thread, name: project?.name };
+    // A task's session is named after its stage: what the owner knows it by is the task.
+    const task = thread?.task_id ? data.tasks.find((item) => item.id === thread.task_id) : undefined;
+    return { thread, name: project?.name, about: task?.title ?? thread?.title };
   };
   const ctx = (...parts: Array<string | undefined>) => parts.filter(Boolean).join(" · ");
   const inputs = data.inputs
     .filter((input) => input.state === "pending")
     .map((input): InboxItem => {
-      const { thread, name } = projectOf(input.thread_id);
+      const { thread, name, about } = projectOf(input.thread_id);
       const notice = data.notices.find((item) => item.kind === "input" && item.ref === input.id);
       const confirm = input.kind === "confirm";
       const reviewOnComputer = needsComputerReview(input);
@@ -104,7 +106,7 @@ export function inboxItems(data: Data): InboxItem[] {
         id: `input:${input.id}`,
         label: confirm ? "inboxApproval" : "inboxQuestion",
         tone: confirm ? "violet" : "info",
-        context: ctx(name, thread?.title),
+        context: ctx(name, about),
         at: notice?.created_at ?? "",
         title: input.prompt,
         body: input.deletion ? input.deletion.items.join("\n") : input.detail,
@@ -138,10 +140,10 @@ function addressOf(address: string): string {
 function noticeItem(
   notice: Notice,
   data: Data,
-  projectOf: (threadId?: string) => { thread?: Workspace["threads"][number]; name?: string },
+  projectOf: (threadId?: string) => { thread?: Workspace["threads"][number]; name?: string; about?: string },
   ctx: (...parts: Array<string | undefined>) => string,
 ): InboxItem {
-  const { thread, name } = projectOf(notice.thread_id);
+  const { thread, name, about } = projectOf(notice.thread_id);
   const base = {
     id: `notice:${notice.id}`,
     at: notice.created_at,
@@ -196,7 +198,7 @@ function noticeItem(
       ...base,
       label: blocked ? "inboxBlocked" : "inboxDue",
       tone: "warning",
-      context: ctx(name, task?.title ?? thread?.title),
+      context: ctx(name, task?.title ?? about),
       agentId: task?.assignee ?? base.agentId,
       icon: blocked ? undefined : "Clock",
       primary: reply
@@ -218,7 +220,7 @@ function noticeItem(
       ...base,
       label: failed ? "inboxFailed" : "inboxFinished",
       tone: failed ? "danger" : "brand",
-      context: ctx(name, thread?.title),
+      context: ctx(name, about),
       icon: failed ? "TriangleAlert" : session ? "Terminal" : base.agentId ? undefined : "CircleCheck",
       primary:
         to.open === "task" ? { label: "view", action: { kind: "task", task: to.task } } : viewOr(notice.thread_id),
@@ -266,7 +268,7 @@ function noticeItem(
       ...base,
       label: "inboxStopped",
       tone: "warning",
-      context: ctx(name, thread?.title),
+      context: ctx(name, about),
       primary: { label: "delegationContinue", action: { kind: "continue", session: notice.ref } },
       secondary: { label: "view", action: { kind: "open", thread: notice.ref } },
     };
@@ -277,7 +279,7 @@ function noticeItem(
     ...base,
     label: notice.level === "error" ? "inboxFailed" : channel ? "inboxMessage" : "inboxNotice",
     tone: notice.level === "error" ? "danger" : channel ? "brand" : notice.level === "warn" ? "warning" : "neutral",
-    context: ctx(name, thread?.title),
+    context: ctx(name, about),
     icon: channel ? "MessageCircle" : known && base.agentId ? undefined : "Bell",
     primary: viewOr(notice.thread_id),
     secondary: DONE,

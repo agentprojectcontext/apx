@@ -69,8 +69,10 @@ export function TaskWorkPage({
   const several = new Set(entries.map((e) => e.by)).size > 1;
   const nameOf = (by: string) =>
     by === "owner" ? t("tkYou") : (data.agents.find((agent) => agent.id === by)?.name ?? by);
+  // The foot reaches the bar whole: only what scrolls dissolves there.
+  const foot = Boolean(task && entries.length);
   return (
-    <Page>
+    <Page fade={!foot}>
       <TopBar title={t("tkTheWork")} back={back} />
       <Screen gap={0}>
         {task ? <Text style={[type.muted, s.task]}>{task.title}</Text> : null}
@@ -110,7 +112,7 @@ export function TaskWorkPage({
           </View>
         ) : null}
       </Screen>
-      {task && entries.length ? <TaskToChat task={task} data={data} take={take} openThread={openThread} /> : null}
+      {task && foot ? <TaskToChat task={task} data={data} take={take} openThread={openThread} /> : null}
     </Page>
   );
 }

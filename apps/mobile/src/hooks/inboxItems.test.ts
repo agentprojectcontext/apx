@@ -66,6 +66,17 @@ test("a pending confirmation is an approval card that approves in place, ahead o
   assert.equal(approval?.notice?.id, "n-input");
 });
 
+test("a question from a task's session says the task, not the stage the session is named after", () => {
+  const [item] = inboxItems(
+    data({
+      inputs: [input("i1")],
+      threads: [thread("t1", { title: "Pick the cover", project_id: "p1", task_id: "task-1" })],
+      tasks: [{ id: "task-1", title: "Renew the catalog" }] as Workspace["tasks"],
+    }),
+  );
+  assert.equal(item?.context, "Acme · Renew the catalog");
+});
+
 test("public copies never offer inbox approval, including longer scopes", () => {
   for (const extra of [
     { artifact_draft: "00000000-0000-4000-8000-000000000001" },

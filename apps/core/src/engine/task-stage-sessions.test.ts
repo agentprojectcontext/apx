@@ -65,6 +65,7 @@ test("a finished stage ends its chat, and the next one starts in a clean chat wi
   assert.ok(first && second && !more.length, "one chat per stage");
   assert.deepEqual([first.title, second.title], ["Check the photos", "Write the sheets"]);
   assert.equal(primaryTaskSession(env.core.store, env.core.store.tasks.get(task.id) as typeof task)?.id, second.id);
+  assert.equal(first.unread, 0, "a stage that ended while the task goes on is no news for the owner");
   const start = inputs.find((i) => i.said.includes("next stage of your task") && i.all.includes(task.id));
   assert.ok(start);
   assert.match(start.all, /Renew the catalog: photos and sheets\./, "the owner's words");
