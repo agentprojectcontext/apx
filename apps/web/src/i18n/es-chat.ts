@@ -112,6 +112,7 @@ export const esChat: Partial<Record<MessageKey, string>> = {
   "usage.aux.mail": "Filtro de correo",
   "usage.aux.deletion": "Borrados en Auto",
   "usage.aux.action": "Acciones en Auto",
+  "usage.aux.hatWords": "Instrucciones de sombreros",
   "usage.aux.commit": "Mensajes de commit",
   "usage.aux.suggestion": "Respuestas sugeridas",
   "usage.aux.news": "Novedades",

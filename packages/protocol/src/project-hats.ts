@@ -160,8 +160,38 @@ export const projectHatsMethods = {
   "projects.hats": deferMethod({
     params: () => z.object({ project: z.string().min(1) }).strict(),
     result: () =>
-      z.object({ on: z.boolean(), agent: Named.optional(), hats: z.array(Hat), move: HatsReceipt.optional() }).strict(),
+      z
+        .object({
+          on: z.boolean(),
+          agent: Named.optional(),
+          hats: z.array(Hat),
+          move: HatsReceipt.optional(),
+          /** Who has something left out of their instructions: what spoke of the team they had. */
+          trimmed: z.array(z.string()),
+        })
+        .strict(),
     effect: false,
+    access: "human",
+  }),
+  /** The instructions of a hat or of a project's one agent, as written, with the parts it no longer works with marked. */
+  "projects.hat_words": deferMethod({
+    params: () => z.object({ agent: z.string().min(1) }).strict(),
+    result: () =>
+      z
+        .object({
+          parts: z.array(z.object({ text: z.string(), cut: z.literal(true).optional() }).strict()),
+          /** The owner chose to work with all of it. */
+          original: z.boolean(),
+        })
+        .strict(),
+    effect: false,
+    access: "human",
+  }),
+  /** Works with the instructions as written (`original`), or without the marked parts again. */
+  "projects.hat_words_set": deferMethod({
+    params: () => z.object({ agent: z.string().min(1), original: z.boolean() }).strict(),
+    result: () => z.object({}).strict(),
+    effect: true,
     access: "human",
   }),
   /** What the switch would change now, without changing it. `agent`: who stays; absent, the one APX proposes. */

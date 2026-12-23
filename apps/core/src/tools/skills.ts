@@ -35,7 +35,7 @@ export function skillTools(store: Store, roots: SkillRoots): Tool[] {
               (p) => p.type === "notice" && p.code.startsWith("hat.") && p.vars?.call === ctx.callId,
               line,
             );
-          return hat ? hatText(hat) : HAT_OFF;
+          return hat ? hatText(store, hat) : HAT_OFF;
         }
         // In Home, the turn "Do it here" started on a project's card reads that project's skills too (DECISIONS.md#d-322).
         const project = ctx.thread.project_id ?? projectFocus(store, ctx.thread, ctx.run.input)?.id;

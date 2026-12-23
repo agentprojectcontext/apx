@@ -31,6 +31,7 @@ import { flowSchedulesRepo } from "./flow-schedules.ts";
 import { flowSendsRepo } from "./flow-sends.ts";
 import { flowTablesRepo } from "./flow-tables.ts";
 import { flowsRepo } from "./flows.ts";
+import { hatWordsRepo } from "./hat-words.ts";
 import { hatsSwitchRepo } from "./hats-switch.ts";
 import { inputsRepo } from "./inputs.ts";
 import { jobTaskRepo } from "./job-task.ts";
@@ -117,6 +118,7 @@ export function createStore(db: Db, bus: Bus, inputNow?: () => number) {
     projects: projectsRepo(q, teamChanged),
     projectHats: projectHatsRepo(q, teamChanged),
     hatsSwitch: hatsSwitchRepo(q, teamChanged),
+    hatWords: hatWordsRepo(q, teamChanged),
     agents: agentsRepo(q, teamChanged),
     threads: threadsRepo(q, bus, approvals.endSession, () => ownerTimeZone({ settings: settingsRepo(q) })),
     messages: messagesRepo(q, bus),

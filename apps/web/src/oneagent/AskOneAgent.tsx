@@ -100,6 +100,7 @@ export function AskOneAgent({
     ...(asks.length
       ? [["asks", <Icons.Bell key="i" size={16} />, t("oneagent.asks", { names: names(asks) })] as const]
       : []),
+    ["words", <Icons.Eraser key="i" size={16} />, t("oneagent.words")],
     ["back", <Icons.RotateCcw key="i" size={16} />, t("oneagent.back")],
   ].map(([k, i, s]) => [k as string, i, s as string]);
   const more = seen.length - FIRST;

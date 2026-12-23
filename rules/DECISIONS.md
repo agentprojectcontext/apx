@@ -8069,6 +8069,13 @@ How it is built:
   single agent works with one from then on, so an agent added to it is a hat. One switched under the older rule for
   chats is renewed after the copy: they become read-only in their agent's voice, from the journal. Undoing lasts 30
   days (`until` in the journal).
+- **Their instructions lose the old team** (`engine/hat-words.ts`, added 2026-12-23): once that switch ends, each agent
+  that was in a team is read once by the owner's own models. The text is split into numbered sentences and the model
+  answers with numbers, so it cannot write. What may go is decided in code (`domain/hat-words.ts`), since a light model
+  picked whole texts that named nobody: a sentence needs a teammate's name or a word for a team, and one with a limit, a
+  request for permission, a figure, a link or code has no number. Only where the cuts fall is kept, in `meta`, with the
+  hash of the text; the file is never written, an edited text counts whole, and the owner can keep the original. An
+  agent that answers people outside as itself, and any agent after an undo, uses its whole text.
 - **Putting it on** (`engine/hats.ts`): for the chat, and until it is changed or taken off: the agent with `load_skill
   hat:<name>` or `hat:none`, the owner with "@name" in their own words (the agent's own name takes it off) or
   `threads.hat`. Quotes and code name none. A routine's and a task's come from the agent it was given to. A hat's text

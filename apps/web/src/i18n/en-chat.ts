@@ -110,6 +110,7 @@ export const enChat = {
   "usage.aux.mail": "Mail filter",
   "usage.aux.deletion": "Deletions in Auto",
   "usage.aux.action": "Actions in Auto",
+  "usage.aux.hatWords": "Hats' instructions",
   "usage.aux.commit": "Commit messages",
   "usage.aux.suggestion": "Suggested replies",
   "usage.aux.news": "Release news",

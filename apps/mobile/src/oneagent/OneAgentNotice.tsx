@@ -55,8 +55,19 @@ export function OneAgentNotice({
   const step = state && hatsStep(state);
   const last = state?.switch;
   const known = { agents, projects };
+  if (!step || (step !== "ask" && !last)) return null;
+  if (step === "going" && hidden === last?.id) return null;
+  const hide = () => setHidden(last?.id);
+  const seen = () => {
+    if (!last) return;
+    setState({ due: [], switch: { ...last, seen: true } });
+    client.call("projects.hats_seen", { id: last.id }, randomUUID()).catch(() => undefined);
+  };
+  // Android's Back: the question is answered, not closed.
+  const back = { ask: () => undefined, going: hide, done: seen }[step];
+  let page: ReactNode;
   if (step === "ask")
-    return (
+    page = (
       <Ask
         key={state?.due.join()}
         {...known}
@@ -66,50 +77,46 @@ export function OneAgentNotice({
         onStarted={(s) => setState({ due: [], switch: s })}
       />
     );
-  if (!step || !last) return null;
-  if (step === "going")
-    return hidden === last.id ? null : <Going {...known} now={last} onHide={() => setHidden(last.id)} />;
-  const seen = () => {
-    setState({ due: [], switch: { ...last, seen: true } });
-    client.call("projects.hats_seen", { id: last.id }, randomUUID()).catch(() => undefined);
-  };
-  return <Done {...known} client={client} now={last} onSeen={seen} openRoutines={openRoutines} />;
+  else if (last && step === "going") page = <Going {...known} now={last} onHide={hide} />;
+  else if (last) page = <Done {...known} client={client} now={last} onSeen={seen} openRoutines={openRoutines} />;
+  // One window for the three: iOS goes black when one closes while the next opens.
+  return (
+    <Modal animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={back}>
+      {page}
+    </Modal>
+  );
 }
 
-/** The whole screen: a title, what scrolls and the button that answers it. `onBack`: Android's Back, if it closes. */
+/** The whole screen: a title, what scrolls and the button that answers it. */
 function Sheet({
   title,
   lead,
   note,
   action,
-  onBack,
   children,
 }: {
   title: string;
   lead: string;
   note?: string;
   action: ReactNode;
-  onBack?: () => void;
   children: ReactNode;
 }) {
   const s = useStyles();
   const insets = useSafeAreaInsets();
   return (
-    <Modal animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => onBack?.()}>
-      <View style={[s.root, { paddingTop: insets.top + 16 }]}>
-        <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-          <Text accessibilityRole="header" style={s.title}>
-            {title}
-          </Text>
-          <Text style={s.muted}>{lead}</Text>
-          {children}
-        </ScrollView>
-        <View style={[s.foot, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>
-          {note ? <Text style={s.note}>{note}</Text> : null}
-          {action}
-        </View>
+    <View style={[s.root, { paddingTop: insets.top + 16 }]}>
+      <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
+        <Text accessibilityRole="header" style={s.title}>
+          {title}
+        </Text>
+        <Text style={s.muted}>{lead}</Text>
+        {children}
+      </ScrollView>
+      <View style={[s.foot, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>
+        {note ? <Text style={s.note}>{note}</Text> : null}
+        {action}
       </View>
-    </Modal>
+    </View>
   );
 }
 
@@ -183,6 +190,7 @@ function Ask({
     ...(answers.length ? [["Users", t("oaAnswers", { names: namesOf(answers) })] as [IconName, string]] : []),
     ...(limits.length ? [["KeyRound", t("oaLimits", { names: namesOf(limits) })] as [IconName, string]] : []),
     ...(asks.length ? [["Bell", t("oaAsks", { names: namesOf(asks) })] as [IconName, string]] : []),
+    ["Pencil", t("oaWords")],
     ["RotateCcw", t("oaBack")],
   ];
   const more = seen.length - FIRST;
@@ -192,7 +200,7 @@ function Ask({
       title={t("oaTitle")}
       lead={t("oaLead")}
       note={t("oaNote")}
-      action={<Button label={t("oaStart")} busy={busy} onPress={() => void start()} />}
+      action={<Button style={s.wide} label={t("oaStart")} busy={busy} onPress={() => void start()} />}
     >
       {problem ? (
         <Text accessibilityRole="alert" style={s.alert}>
@@ -219,7 +227,13 @@ function Ask({
         ))}
       </View>
       {!all && more > 0 ? (
-        <Button variant="ghost" size="sm" label={t("oaMore", { n: more })} onPress={() => setAll(true)} />
+        <Button
+          style={s.wide}
+          variant="ghost"
+          size="sm"
+          label={t("oaMore", { n: more })}
+          onPress={() => setAll(true)}
+        />
       ) : null}
       {facts.map(([icon, text]) => (
         <View key={icon} style={s.fact}>
@@ -277,8 +291,7 @@ function Going({ now, onHide, agents, projects }: Known & { now: HatsSwitch; onH
       title={t("oaGoing")}
       lead={t(now.state === "copying" ? "oaCopying" : "oaGoingLead")}
       note={t("oaCount", { done: rows.filter((p) => p.state !== "waiting").length, all: rows.length })}
-      onBack={onHide}
-      action={<Button variant="secondary" label={t("oaKeepUsing")} onPress={onHide} />}
+      action={<Button style={s.wide} variant="secondary" label={t("oaKeepUsing")} onPress={onHide} />}
     >
       <View>
         {rows.map((p, i) => (
@@ -330,8 +343,7 @@ function Done({
     <Sheet
       title={t("oaDoneTitle")}
       lead={t("oaDoneLead")}
-      onBack={onSeen}
-      action={<Button label={t("oaOk")} onPress={onSeen} />}
+      action={<Button style={s.wide} label={t("oaOk")} onPress={onSeen} />}
     >
       {rows
         .filter((p) => p.state === "done" && p.asks_more?.length)
@@ -431,6 +443,7 @@ const useStyles = makeStyles((theme) => ({
   askedTitle: { color: theme.tones.warning.fg, fontSize: 15, fontWeight: "600" },
   askedText: { color: theme.fg, fontSize: 14, lineHeight: 20 },
   start: { alignSelf: "flex-start", marginTop: 4 },
+  wide: { alignSelf: "stretch" },
   foot: { gap: 10, paddingHorizontal: 18, paddingTop: 14, borderTopWidth: 1, borderColor: theme.border },
   note: { color: theme.fgMuted, fontSize: 13, textAlign: "center" },
 }));
