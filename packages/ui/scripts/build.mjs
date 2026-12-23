@@ -16,10 +16,10 @@ const components = Object.fromEntries(
     .filter((f) => f.endsWith(".tsx"))
     .map((f) => [`components/${f.slice(0, -4)}`, `src/components/${f}`]),
 );
-// The ACP agents', model APIs' and integrations' marks are an entry of their own: the panel loads them after its
-// first screen.
+// The ACP agents', model APIs' and integrations' marks are an entry of their own, and so are the hats: the panel loads
+// them after its first screen.
 await build({
-  entryPoints: { index: "src/index.ts", marks: "src/marks.ts", ...components },
+  entryPoints: { index: "src/index.ts", marks: "src/marks.ts", hats: "src/hats.tsx", ...components },
   outdir: "dist",
   bundle: true,
   splitting: true,
@@ -47,6 +47,8 @@ const sheets = [...readFileSync("src/styles/components.css", "utf8").matchAll(/@
 );
 const css = ["tokens.css", ...sheets].map((f) => readFileSync(`src/styles/${f}`, "utf8")).join("\n");
 writeFileSync("dist/styles.css", css);
+// Hats are drawn once somebody has one on.
+writeFileSync("dist/hats.css", readFileSync("src/styles/components/hats.css", "utf8"));
 // Flow steps and run bars are only on the Flows screens, which load late: their sheet stays off the first load.
 writeFileSync("dist/flow.css", readFileSync("src/styles/components/flow.css", "utf8"));
 // Disclosure and catalog rows are only on the Marketplace, which loads late too.
@@ -59,5 +61,5 @@ writeFileSync("dist/live-browser.css", readFileSync("src/styles/components/live-
 // The unsaved-changes bar is only on screens that load late (Settings).
 writeFileSync("dist/unsaved-bar.css", readFileSync("src/styles/components/unsaved-bar.css", "utf8"));
 console.log(
-  "built dist/ (index.js, index.d.ts, styles.css, flow.css, disclosure.css, catalog-row.css, summary.css, live-browser.css, unsaved-bar.css)",
+  "built dist/ (index.js, index.d.ts, styles.css, hats.css, flow.css, disclosure.css, catalog-row.css, summary.css, live-browser.css, unsaved-bar.css)",
 );

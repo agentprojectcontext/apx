@@ -35,9 +35,12 @@ The switch waits while:
 
 - The project's agent puts one on when the work calls for it, changes it and takes it off, in the same chat.
 - To choose it yourself, write `@` in a chat with that agent and pick a hat, or write its `@name`. It stays on in that
-  chat, whose header says which one it is. The agent's own `@name` takes it off. Names in quotes or code do nothing.
-- You can also change it or take it off in the chat's header, or with `apx threads hat <thread> <hat>`. The mobile app
-  does not show the hat of a chat; `@name` works there too.
+  chat. The agent's own `@name` takes it off. Names in quotes or code do nothing.
+- You can also use the hat button at the top of the chat, on your computer or in the mobile app. It says which hat is
+  on, or "No hat", and lets you pick another or take it off. In a terminal, use `apx threads hat <thread> <hat>`.
+- Each hat has its own drawing and color. The agent's face wears it in the chat and in your list of chats, so you can
+  tell what it is working as before you open one.
+- When the agent changes hats by itself, the chat says so at that point.
 - A chat has one hat at a time, and two chats can wear different hats at once. A task or a routine can name one: the
   agent does that work with it on.
 

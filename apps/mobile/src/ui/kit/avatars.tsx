@@ -1,6 +1,7 @@
 import { Image, Text, View } from "react-native";
 import { blobEyes } from "../blobEyes";
 import { makeStyles, useTheme } from "../theme";
+import { type HatLook, WornHat } from "./hats";
 
 const BLOBS: Record<string, number> = {
   menta: require("../../../../../packages/ui/src/blobs/bodies/menta.webp"),
@@ -66,12 +67,15 @@ export function AgentAvatar({
   id,
   size = 34,
   online = false,
+  hat,
 }: {
   name: string;
   blob?: string;
   id?: string;
   size?: number;
   online?: boolean;
+  /** The hat it has on; null where it may put one on and has none, so the next one drops on. */
+  hat?: HatLook | null | undefined;
 }) {
   const t = useTheme();
   const s = useStyles();
@@ -88,8 +92,8 @@ export function AgentAvatar({
   const blobName = blob || Object.keys(BLOBS)[hash % Object.keys(BLOBS).length];
   const hue = hash % 8;
   const colors = INITIALS_BG[t.scheme];
-  return (
-    <View style={{ width: size, height: size, flexShrink: 0 }}>
+  const face = (
+    <>
       {blobName && BLOBS[blobName] ? (
         <Image source={BLOBS[blobName]} resizeMode="contain" style={{ width: size, height: size }} />
       ) : (
@@ -114,6 +118,19 @@ export function AgentAvatar({
             />
           ))
         : null}
+    </>
+  );
+  return (
+    <View style={{ width: size, height: size, flexShrink: 0 }}>
+      {hat === undefined ? (
+        face
+      ) : (
+        // The head makes room, so the hat stays inside the avatar's square.
+        <View style={{ width: size, height: size, transformOrigin: "bottom", transform: [{ scale: hat ? 0.84 : 1 }] }}>
+          {face}
+          <WornHat look={hat} blob={blobName} size={size} />
+        </View>
+      )}
       {online ? <View style={s.onlineDot} /> : null}
     </View>
   );

@@ -1,6 +1,5 @@
 import type { Hat, HatsLimit } from "@apx/protocol";
-import { AgentAvatar } from "@apx/ui";
-import { blobOf } from "../../data/identity.ts";
+import { HatMark } from "../../common/Hats.tsx";
 import type { T } from "../../i18n/index.ts";
 
 /** A hat as a row: whose it is, and what held that agent back and will not hold the one that wears it. */
@@ -11,7 +10,7 @@ export function HatRow({ hat, t, lost = [], agent = "" }: { hat: Hat; t: T; lost
   ];
   return (
     <li className="hats__row">
-      <AgentAvatar name={hat.name} blob={blobOf(hat)} size={28} animated={false} />
+      {hat.look && <HatMark look={hat.look} size={34} />}
       <span className="hats__name">
         <b>{hat.name}</b>
         {hat.role && <span>{hat.role}</span>}

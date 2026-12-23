@@ -65,6 +65,9 @@ export const AttachChips = lazy(() =>
 export const HatChip = lazy(
   withPacks(["team"], () => import("./chat/HatChip.tsx").then((m) => ({ default: m.HatChip }))),
 );
+// A hat as it is drawn, on its own and on an agent's head: only a project with one agent has any.
+export const HatMark = lazy(() => import("./common/Hats.tsx").then((m) => ({ default: m.HatMark })));
+export const WornHat = lazy(() => import("./common/Hats.tsx").then((m) => ({ default: m.WornHat })));
 export const RoomPill = lazy(() => import("./chat/RoomPill.tsx").then((m) => ({ default: m.RoomPill })));
 export const StartedBy = lazy(() => import("./common/StartedBy.tsx").then((m) => ({ default: m.StartedBy })));
 export const EngineModelRequest = lazy(() =>

@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { Autonomy, SUPER_AGENT_ID, type Thread } from "@apx/protocol";
+import { offersHats } from "@apx/protocol/hat-place";
 import type { AgentRecord } from "../domain/agents.ts";
 import { contactProjectReading } from "../domain/contact-project-reading.ts";
 import { planFlowAiStep } from "../flow-ai-step.ts";
@@ -83,6 +84,41 @@ test("the agent puts a hat on, changes it and takes it off in the same chat, lik
   assert.match(answered(await h.send(thread, load("hat:nobody"))), /hat nobody \(here: reviewer, writer\)/);
   assert.match(answered(await h.send(thread, load("hat:none"))), /No hat is on/);
   assert.equal(hatOf(thread), undefined);
+});
+
+test("the chat says which hat the agent put on by itself, once, and with its drawing", async () => {
+  const thread = await h.chat();
+  const lines = async (text: string) =>
+    (await h.send(thread, text)).messages.at(-1)?.parts.flatMap((p) => (p.type === "notice" ? [p] : [])) ?? [];
+  const [on, ...rest] = await lines(load("hat:writer"));
+  assert.equal(rest.length, 0);
+  assert.equal(on?.code, "hat.on");
+  const look = h.store.agents.hats([h.project]).find((a) => a.id === h.writer)?.look;
+  assert.ok(look);
+  const { call, agent, ...said } = on.vars ?? {};
+  assert.ok(call);
+  assert.ok(agent);
+  assert.deepEqual(said, { hat: "Writer", ...look });
+  assert.deepEqual(await lines(load("hat:writer")), [], "it already had it on");
+  assert.equal((await lines(load("hat:reviewer")))[0]?.code, "hat.changed");
+  assert.equal((await lines(load("hat:none")))[0]?.code, "hat.off");
+  assert.deepEqual(await lines(load("hat:none")), []);
+  assert.deepEqual(await lines(load("hat:nobody")), []);
+  assert.deepEqual(await lines("@writer hello"), [], "the owner put it on: nothing to tell");
+});
+
+test("a chat where someone besides the owner speaks says it takes no hat, and takes none", async () => {
+  const offered = async (thread: string) => {
+    const { projects } = await h.call("projects.list", {});
+    return offersHats((await h.call("threads.get", { thread })).thread, projects);
+  };
+  assert.equal(await offered(await h.chat()), true);
+  for (const outside of [{ client: "Acme tool" }, { flow_step: { flow: "f", node: "n", bot: true } }]) {
+    const thread = await h.chat();
+    h.store.threads.setContext(thread, { ...h.store.threads.context(thread), ...outside } as never);
+    assert.equal(await offered(thread), false, JSON.stringify(outside));
+    await assert.rejects(h.call("threads.hat", { thread, hat: "writer" }), /owner's own work/);
+  }
 });
 
 test("a hat changes nothing the agent may do, in any mode it or the hat has", async () => {

@@ -42,7 +42,7 @@ export function useSecondaryWorkspace(client: ApxClient, setData: Dispatch<SetSt
       disk,
     ] = await Promise.all([
       get<{ projects: Project[] }>("projects.list", { include_unregistered: true }),
-      get<{ agents: Agent[] }>("agents.list", {}),
+      get<{ agents: Agent[]; former?: Agent[] }>("agents.list", {}),
       get<{ tasks: Task[]; columns: TaskColumn[] }>("tasks.list", { state: "open", limit: 200 }),
       get<{ tasks: Task[] }>("tasks.list", { state: "done", limit: 25 }),
       get<{ tasks: Task[] }>("tasks.list", { state: "dropped", limit: 25 }),
@@ -76,6 +76,7 @@ export function useSecondaryWorkspace(client: ApxClient, setData: Dispatch<SetSt
             ...d,
             projects: projects?.projects ?? d.projects,
             agents: agents?.agents ?? d.agents,
+            former: agents?.former ?? d.former,
             tasks: open ? [...open.tasks, ...(done?.tasks ?? []), ...(dropped?.tasks ?? [])] : d.tasks,
             columns: open?.columns.length ? open.columns : d.columns,
             notices: inbox?.notifications ?? d.notices,

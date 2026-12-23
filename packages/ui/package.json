@@ -17,7 +17,12 @@
       "types": "./dist/marks.d.ts",
       "import": "./dist/marks.js"
     },
+    "./hats": {
+      "types": "./dist/hats.d.ts",
+      "import": "./dist/hats.js"
+    },
     "./styles.css": "./dist/styles.css",
+    "./hats.css": "./dist/hats.css",
     "./flow.css": "./dist/flow.css",
     "./disclosure.css": "./dist/disclosure.css",
     "./catalog-row.css": "./dist/catalog-row.css",

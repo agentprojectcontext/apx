@@ -4,6 +4,8 @@ import type { Message } from "../../protocol.ts";
 type Part = Message["parts"][number];
 const isChip = (part: Part) =>
   part.type === "notice" && (part.code === "memory.saved" || part.code === "research.updated");
+/** The agent put a hat on, changed it or took it off (DECISIONS.md#d-322). */
+export const isHatLine = (part: Part): boolean => part.type === "notice" && part.code.startsWith("hat.");
 const fields: Record<string, Key> = {
   interests: "researchInterest",
   projects: "researchProject",
@@ -18,6 +20,8 @@ export function chipFold(parts: readonly Part[]) {
   const later = new Set<Part>();
   const calls = new Set<string>();
   for (const part of parts) {
+    // Each change of hat is a line where it happened: only its step goes.
+    if (isHatLine(part) && part.type === "notice" && typeof part.vars?.call === "string") calls.add(part.vars.call);
     if (part.type !== "notice" || !isChip(part)) continue;
     if (
       typeof part.vars?.call === "string" &&

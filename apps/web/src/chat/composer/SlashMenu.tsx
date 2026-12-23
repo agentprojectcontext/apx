@@ -89,6 +89,7 @@ export function useSlashMenu(o: {
           kind: o.members ? ("agent" as const) : ("hat" as const),
           name: a.name,
           description: a.role ?? "",
+          look: a.look,
           // How the core finds it: its name when it is one word, else its file name or id.
           tag: /^[\p{L}\p{N}][\p{L}\p{N}_-]*$/u.test(a.name) ? a.name : (a.slug ?? a.id),
         })),

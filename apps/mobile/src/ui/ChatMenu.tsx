@@ -3,7 +3,7 @@ import { Alert, TextInput, View } from "react-native";
 import type { Thread } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { Icon, type IconName } from "./Icon";
-import { BottomSheet, Button, ListRow, type SheetDismiss } from "./kit";
+import { BottomSheet, Button, type HatLook, HatMark, ListRow, type SheetDismiss } from "./kit";
 import { makeStyles, useTheme } from "./theme";
 
 export type ThreadPatch = { title?: string | null; pinned?: boolean; archived?: boolean };
@@ -17,6 +17,7 @@ export function ChatMenu({
   onClose,
   onSwitch,
   onBrowser,
+  hat,
   onRead,
   update,
   remove,
@@ -26,6 +27,8 @@ export function ChatMenu({
   onSwitch?: () => void;
   /** What its agents may do in the browser for this chat, and taking it back. */
   onBrowser?: () => void;
+  /** Its agent has hats to put on: what the one shown looks like, and how to pick another. */
+  hat?: { look: HatLook | undefined; name: string; pick: () => void } | undefined;
   /** Marks it read; offered only while it has unread messages. */
   onRead?: () => Promise<void>;
   update: (patch: ThreadPatch) => Promise<void>;
@@ -97,6 +100,16 @@ export function ChatMenu({
         : item(thread.archived ? "unarchiveChat" : "archiveChat", thread.archived ? "ArchiveRestore" : "Archive", () =>
             act({ archived: !thread.archived }),
           ),
+      hat ? (
+        <ListRow
+          key="hat"
+          label={t("hatChange")}
+          detail={hat.name}
+          leading={<View style={s.hat}>{hat.look ? <HatMark look={hat.look} size={24} /> : null}</View>}
+          chevron={false}
+          onPress={() => dismiss(hat.pick)}
+        />
+      ) : null,
       onSwitch ? item("switchChat", "MessageCircle", () => dismiss(onSwitch)) : null,
       onBrowser ? item("browserPermissions", "Globe", () => dismiss(onBrowser)) : null,
       thread.kind === "home"
@@ -125,6 +138,7 @@ export function ChatMenu({
 }
 
 const useStyles = makeStyles((theme) => ({
+  hat: { width: 18, alignItems: "center", overflow: "visible" },
   input: {
     height: 48,
     margin: 4,

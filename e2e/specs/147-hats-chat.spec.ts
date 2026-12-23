@@ -16,7 +16,9 @@ test('a chat shows the hat it has on, "@" offers them and its header changes it'
     const input = page.getByRole("textbox", { name: /^Escribile a/ });
     const header = page.locator(".chat__header");
     await expect(input).toBeVisible();
-    await expect(header.getByRole("button", { name: /^Sombrero/ })).toHaveCount(0);
+    // The project has hats to put on and this chat goes without one: its header says so.
+    await expect(header.getByRole("button", { name: "Sombrero de este chat: Sin sombrero" })).toBeVisible();
+    await expect(header.locator(".apx-hat")).toHaveCount(0);
 
     await input.fill("@");
     const rows = page.getByRole("option");
@@ -31,7 +33,10 @@ test('a chat shows the hat it has on, "@" offers them and its header changes it'
     await input.press("Enter");
 
     const chip = header.getByRole("button", { name: "Sombrero de este chat: Writer" });
-    await expect(chip).toContainText("como Writer");
+    await expect(chip).toContainText("Writer");
+    // Its drawing, on the button and on the agent's head.
+    await expect(chip.locator(".apx-hat")).toBeVisible();
+    await expect(header.locator(".apx-hat--worn")).toBeVisible();
     await h.env.settle(chat);
     await chip.click();
     await expect(page.getByRole("menuitem", { name: /Reviewer/ })).toBeEnabled();
@@ -46,16 +51,17 @@ test('a chat shows the hat it has on, "@" offers them and its header changes it'
     await input.fill("");
     const phone = page.getByRole("button", { name: "Sombrero de este chat: Reviewer" });
     await phone.click();
-    await expect(page.getByRole("menuitem", { name: "Quitar el sombrero" })).toBeEnabled();
+    await expect(page.getByRole("menuitem", { name: "Sacarse el sombrero" })).toBeEnabled();
     await shot("menu-390");
-    await page.getByRole("menuitem", { name: "Quitar el sombrero" }).click();
-    await expect(phone).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "Sacarse el sombrero" }).click();
+    await expect(page.getByRole("button", { name: "Sombrero de este chat: Sin sombrero" })).toBeVisible();
     expect(h.store.threads.context(chat).hat).toBeUndefined();
 
     // The super-agent keeps its own way of working: no hats in its chats, here or anywhere.
     await page.goto(`${h.env.core.url}/#thread=${await h.chat(h.project, "superagent")}`);
     await input.fill("@");
     await expect(rows).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Sombrero/ })).toHaveCount(0);
 
     // A project that did not switch offers no hats.
     const plain = await h.register("Northwind", {});

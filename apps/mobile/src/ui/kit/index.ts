@@ -1,6 +1,7 @@
 export { AgentAvatar, AgentPair, agentBlob, ProjectAvatar } from "./avatars";
 export { Drawer, type DrawerControl, useDrawer } from "./Drawer";
 export { FADE, Fade } from "./Fade";
+export { type HatLook, HatMark } from "./hats";
 export {
   BottomSheet,
   Fab,

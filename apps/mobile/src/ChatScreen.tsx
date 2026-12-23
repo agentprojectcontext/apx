@@ -16,12 +16,13 @@ import { continueSession, sessionState } from "./hooks/continueSession";
 import { useThread } from "./hooks/useThread";
 import type { Thread, Workspace } from "./hooks/useWorkspace";
 import { t } from "./i18n";
-import { draftKeys, type Message, type RoutineRun, supersededRestarts } from "./protocol";
+import { draftKeys, hatsOf, type Message, offersHats, type RoutineRun, supersededRestarts } from "./protocol";
 import { BrowserConsents } from "./ui/BrowserConsents";
 import { ChatComposer } from "./ui/ChatComposer";
 import { ChatMenu } from "./ui/ChatMenu";
 import { ChatMessage } from "./ui/ChatMessage";
 import { ComputerProgress } from "./ui/chat/ComputerProgress";
+import { HatPill, HatSheet } from "./ui/chat/HatSheet";
 import { QueueTray } from "./ui/chat/QueueTray";
 import { RoutineRunsSheet, runWhen } from "./ui/chat/RoutineRunsSheet";
 import { CameFrom, SessionMove } from "./ui/chat/SessionMove";
@@ -92,6 +93,9 @@ export function ChatScreen({
   const thread = (live.thread as Thread | undefined) ?? base;
   const agent = data.agents.find((item) => item.id === thread.agent_ids[0]);
   const contact = channelIdentity(thread, data);
+  const hats = thread.hat || offersHats(thread, data.projects) ? hatsOf(data.former, thread.project_id) : [];
+  const hat = thread.hat ? data.former.find((item) => item.id === thread.hat) : undefined;
+  const hatName = hat?.name ?? t(thread.hat ? "hatGone" : "hatNone");
   // An engine session speaks as its engine; the agent that opened it is only who started it (DECISIONS.md#d-274).
   const name = thread.engine ? engineName(thread.engine) : (agent?.name ?? thread.title);
   const startedBy = thread.engine && thread.parent_id && agent ? { agent, from: thread.parent_id } : undefined;
@@ -107,7 +111,7 @@ export function ChatScreen({
     keepDraft(base.id, value);
     setTextNow(value);
   };
-  const [sheet, setSheet] = useState<"model" | "menu" | "attach" | "runs" | "browser">();
+  const [sheet, setSheet] = useState<"model" | "menu" | "attach" | "runs" | "browser" | "hat">();
   // Files and voice notes of a new chat are uploaded to no chat yet; they go with its first message.
   const files = useAttachments(live.client, fresh ? undefined : base.id);
   const voice = useVoiceNote({
@@ -217,11 +221,13 @@ export function ChatScreen({
         ? t("waitsForYourAnswer")
         : routineId
           ? runWhen(thread.updated_at)
-          : threadContext(thread, data);
+          : // The hat beside it says enough of where it is.
+            (hats.length && data.projects.find((item) => item.id === thread.project_id)?.name) ||
+            threadContext(thread, data);
   const avatar = engine ? (
     <EngineIcon engine={engine} size={22} />
   ) : (
-    <AgentAvatar name={name} blob={agent?.blob} id={agent?.id} size={22} />
+    <AgentAvatar name={name} blob={agent?.blob} id={agent?.id} size={22} hat={hat?.look} />
   );
   const actions: TopAction[] = [
     routineId
@@ -235,7 +241,9 @@ export function ChatScreen({
       <TopBar title={title} back={onBack} actions={actions}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={routineId ? t("rtPickRun", { name: title }) : name}
+          accessibilityLabel={
+            routineId ? t("rtPickRun", { name: title }) : hat ? t("agentInHat", { name, hat: hat.name }) : name
+          }
           onPress={routineId ? () => setSheet("runs") : onSwitch}
           style={s.who}
         >
@@ -245,7 +253,13 @@ export function ChatScreen({
             ) : contact ? (
               <PersonAvatar person={contact.person} name={contact.name} size={30} channel={contact.type} />
             ) : (
-              <AgentAvatar name={name} blob={agent?.blob} id={agent?.id} size={30} />
+              <AgentAvatar
+                name={name}
+                blob={agent?.blob}
+                id={agent?.id}
+                size={30}
+                hat={hat?.look ?? (hats.length ? null : undefined)}
+              />
             )}
             {live.online ? <View style={s.dot} /> : null}
           </View>
@@ -277,6 +291,9 @@ export function ChatScreen({
                     {t("startedBy", { name: startedBy.agent.name })}
                   </Text>
                 </Pressable>
+              ) : null}
+              {(thread.hat || (hats.length && !fresh)) && !working ? (
+                <HatPill look={hat?.look} name={hatName} onPress={() => setSheet("hat")} />
               ) : null}
               {thread.promoted_from && !working ? (
                 <CameFrom from={thread.promoted_from} openThread={onOpenThread} />
@@ -427,6 +444,17 @@ export function ChatScreen({
           ))}
         </BottomSheet>
       ) : null}
+      {sheet === "hat" ? (
+        <HatSheet
+          agent={name}
+          hats={hats}
+          current={thread.hat}
+          onClose={() => setSheet(undefined)}
+          onPick={(hat) =>
+            void live.client.call("threads.hat", { thread: thread.id, hat }).catch(() => Alert.alert(t("hatFailed")))
+          }
+        />
+      ) : null}
       {sheet === "browser" ? (
         <BrowserConsents
           client={live.client}
@@ -471,6 +499,7 @@ export function ChatScreen({
           onClose={() => setSheet(undefined)}
           onSwitch={onSwitch}
           onBrowser={() => setSheet("browser")}
+          hat={hats.length ? { look: (hat ?? hats[0])?.look, name: hatName, pick: () => setSheet("hat") } : undefined}
           update={async (patch) => {
             await live.client.call("threads.update", { thread: thread.id, ...patch });
           }}

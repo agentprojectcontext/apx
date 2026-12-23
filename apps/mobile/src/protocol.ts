@@ -25,6 +25,7 @@ export {
   parseEmailBlock,
   receivedMail,
 } from "../../../packages/protocol/src/email-block.ts";
+export { hatsOf, offersHats } from "../../../packages/protocol/src/hat-place.ts";
 export type {
   CoreEvent,
   Message,

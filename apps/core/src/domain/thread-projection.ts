@@ -9,7 +9,16 @@ function fromContext(
   context: string,
 ): Pick<
   Thread,
-  "model_choice" | "release" | "flow" | "worker" | "mail_mark" | "call" | "moved_to" | "promoted_from" | "hat"
+  | "model_choice"
+  | "release"
+  | "flow"
+  | "worker"
+  | "mail_mark"
+  | "call"
+  | "moved_to"
+  | "promoted_from"
+  | "hat"
+  | "no_hats"
 > & { record?: true } {
   try {
     const c = JSON.parse(context) as ThreadContext;
@@ -17,6 +26,7 @@ function fromContext(
     return {
       ...(c.audience_consult_record ? { record: true as const } : {}),
       ...(c.hat ? { hat: c.hat } : {}),
+      ...(c.client || c.flow_step?.bot ? { no_hats: true } : {}),
       ...(c.model_choice ? { model_choice: c.model_choice } : {}),
       ...(c.release ? { release: c.release.version } : {}),
       ...(flow ? { flow: { id: flow, ...(c.flow_step?.node ? { step: c.flow_step.node } : {}) } } : {}),

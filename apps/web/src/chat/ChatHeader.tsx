@@ -1,4 +1,5 @@
 import type { Agent, Thread } from "@apx/protocol";
+import { offersHats } from "@apx/protocol/hat-place";
 import { EngineIcon, IconButton, Icons, Menu, Tag, Tooltip } from "@apx/ui";
 import { Suspense } from "react";
 import { useAgentHint } from "../common/AgentFace.tsx";
@@ -81,6 +82,13 @@ export function ChatHeader({
     header: { folder: Boolean(project?.path && project.present), tools },
   });
 
+  // A new chat is not made yet: a hat goes on it by name, with its first message.
+  const hatChip = (thread.hat || (offersHats(thread, projects) && !isNewChat(thread.id))) && (
+    <Suspense fallback={null}>
+      <HatChip thread={thread} agent={agent?.name ?? ""} />
+    </Suspense>
+  );
+
   return (
     <header className={compact ? "chat__header chat__header--compact" : "chat__header"}>
       {compact && !(sub && thread.parent_id) && (
@@ -135,11 +143,7 @@ export function ChatHeader({
               </button>
             </Tooltip>
           )}
-          {thread.hat && (
-            <Suspense fallback={null}>
-              <HatChip thread={thread} agent={agent?.name ?? ""} />
-            </Suspense>
-          )}
+          {compact && hatChip}
           {thread.call && (
             <Suspense fallback={null}>
               <CallVoiceTag thread={thread} />
@@ -191,6 +195,7 @@ export function ChatHeader({
         )}
       </div>
       <div className="chat__tools">
+        {!compact && hatChip}
         <Suspense fallback={null}>
           {callable && agent && <CallButton agent={agent} />}
           {thread.kind === "call" && <CallAgain thread={thread.id} agent={thread.agent_ids[0]} />}

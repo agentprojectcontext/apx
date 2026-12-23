@@ -4,6 +4,7 @@ import { type Agent, type AgentRules, Autonomy, type ModelChoice, RulePolicy, To
 import type { Selectable } from "kysely";
 import type { AgentsTable } from "../db/schema.ts";
 import { revokeContactProjectReading } from "./contact-project-permission.ts";
+import { hatLooks } from "./hat-looks.ts";
 import { harnessOf } from "./refs.ts";
 import { now, opt, qb, type Sql } from "./sql.ts";
 
@@ -114,6 +115,27 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
     const how = `hat:${hat.slug ?? hat.id}`;
     return `${hat.name} is a hat, not another agent: ${wearer ? `ask ${wearer.name} (${wearer.id}) to work with ${how}; if that is you, load_skill ${how}` : `load_skill ${how}`}`;
   };
+  /** What each agent of these projects looks like as a hat: worked out from all of them, so none that goes redraws the rest. */
+  const looksIn = (projects: readonly string[]) =>
+    hatLooks(
+      projects.length
+        ? all(
+            qb
+              .selectFrom("agents")
+              .select(["id", "project_id", "created_at"])
+              .where("project_id", "in", [...projects]),
+          )
+        : [],
+    );
+  /** Agents that left their teams, with the look of each whose project works with one agent: a chat may still wear it. */
+  const withLooks = (rows: Selectable<AgentsTable>[]): AgentRecord[] => {
+    const projects = all(qb.selectFrom("projects").select("id").where("hats", "is not", null)).map((p) => p.id);
+    const looks = looksIn(projects);
+    return rows.map((r) => {
+      const look = looks.get(r.id);
+      return { ...toAgent(r), ...(look ? { look } : {}), ...(r.archived === AGENT_HAT ? { is_hat: true } : {}) };
+    });
+  };
   const repo = {
     /** Active agents (an agent whose file was removed from its project is archived and not listed). */
     list(): AgentRecord[] {
@@ -171,15 +193,19 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
     /** The hats of these projects: what their other agents became when each went to one (project-hats-move.ts). */
     hats(projects: readonly string[]): AgentRecord[] {
       if (!projects.length) return [];
-      return all(
-        qb
-          .selectFrom("agents")
-          .selectAll()
-          .where("archived", "=", AGENT_HAT)
-          .where("project_id", "in", [...projects])
-          .orderBy("name"),
-      ).map(toAgent);
+      return withLooks(
+        all(
+          qb
+            .selectFrom("agents")
+            .selectAll()
+            .where("archived", "=", AGENT_HAT)
+            .where("project_id", "in", [...projects])
+            .orderBy("name"),
+        ),
+      );
     },
+    /** What each agent of a project looks like as a hat. */
+    looks: (project: string) => looksIn([project]),
     isHat(id: string): boolean {
       return !!one(qb.selectFrom("agents").select("id").where("id", "=", id).where("archived", "=", AGENT_HAT));
     },
@@ -296,7 +322,7 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
     /** Archived agents (all, or one project's): the owner can bring each back or delete it for good. */
     /** Agents archived or deleted for good: kept only for the name and face their chats show. */
     former(): AgentRecord[] {
-      return all(qb.selectFrom("agents").selectAll().where("archived", "!=", 0).orderBy("name")).map(toAgent);
+      return withLooks(all(qb.selectFrom("agents").selectAll().where("archived", "!=", 0).orderBy("name")));
     },
     archived(projectId?: string): AgentRecord[] {
       let q = qb.selectFrom("agents").selectAll().where("archived", "=", 1);

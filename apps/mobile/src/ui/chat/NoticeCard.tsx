@@ -4,10 +4,11 @@ import type { DelegationState } from "../../hooks/continueSession";
 import { lang, t } from "../../i18n";
 import { type ApxClient, isRestartNotice, type Message, noticeText } from "../../protocol";
 import { Icon } from "../Icon";
-import { Button } from "../kit";
+import { Button, HatMark } from "../kit";
 import { makeStyles, useTheme } from "../theme";
 import { CompactRow } from "./CompactRow";
 import { ContinuationNotice } from "./ContinuationNotice";
+import { isHatLine } from "./chips";
 
 type NoticePart = Extract<Message["parts"][number], { type: "notice" }>;
 /** Lets a conversation the breaker paused go on: a fresh budget, or no limit until the owner writes there again. */
@@ -36,6 +37,16 @@ export function NoticeCard({
   const theme = useTheme();
   const s = useStyles();
   if (part.code === "continuation.receipt") return <ContinuationNotice part={part} client={client} />;
+  if (isHatLine(part)) {
+    const { shape, color } = part.vars ?? {};
+    return (
+      <CompactRow
+        compact
+        title={noticeText(part, lang)}
+        leading={shape ? <HatMark look={{ shape: String(shape), color: String(color) }} size={22} /> : undefined}
+      />
+    );
+  }
   const actionable = Boolean(
     (goOn && part.code.startsWith("breaker.") && typeof part.vars?.thread === "string") ||
       (continueSession && part.code === "delegation.limit" && typeof part.vars?.subthread === "string"),

@@ -18,6 +18,8 @@ const EASE = {
   in: Easing.in(Easing.cubic),
   // Picks up speed for a moment and stops softly.
   page: Easing.bezier(0.25, 0.1, 0.25, 1),
+  // Lands and settles.
+  bounce: Easing.bounce,
 } as const;
 
 /** Takes `value` there on the UI thread, so a busy list never slows it down; at once when motion is reduced. */

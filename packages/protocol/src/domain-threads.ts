@@ -113,6 +113,8 @@ export const Thread = z.object(
      * agent's sub-thread, a consult record). See DECISIONS.md#d-311.
      */
     owner_writes: () => z.boolean().optional(),
+    /** Someone besides the owner speaks here (an outside app, a Flow's bot): its agent puts on no hat. */
+    no_hats: () => z.boolean().optional(),
     /** A delegated session the owner made theirs (sessions.promote): the session it goes on in. */
     moved_to: () => Id.optional(),
     /** A session of the owner's made from a delegated one (sessions.promote): that one. */
