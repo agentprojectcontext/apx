@@ -64,7 +64,7 @@ export const enTeam = {
   "team.hats.offNote":
     "Your super-agent does all the work here, and puts on what each of these agents is when it is needed.",
   "team.hats.onNote":
-    "Your super-agent does all the work here. Write @ and a name to have it work as one of these. A message with only its own @ name ends that.",
+    "Your super-agent does all the work here. Write @ and a name to have it work as one of these. To end that, send only @ and your super-agent's name.",
   "team.hats.review": "See what would change",
   "team.hats.undo": "Bring the agents back",
   "team.hats.undoTitle": "Bring back the agents of {name}?",

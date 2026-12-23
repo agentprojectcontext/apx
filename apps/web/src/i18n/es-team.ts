@@ -8,7 +8,7 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "team.hats.offNote":
     "Tu superagente hace todo el trabajo acá, y toma la forma de trabajar de cada uno de estos agentes cuando hace falta.",
   "team.hats.onNote":
-    "Tu superagente hace todo el trabajo acá. Escribí @ y un nombre para que trabaje como uno de estos. Un mensaje solo con su propio @nombre lo termina.",
+    "Tu superagente hace todo el trabajo acá. Escribí @ y un nombre para que trabaje como uno de estos. Para terminar, mandá solo @ y el nombre de tu superagente.",
   "team.hats.review": "Ver qué cambiaría",
   "team.hats.undo": "Traer de vuelta a los agentes",
   "team.hats.undoTitle": "¿Traer de vuelta a los agentes de {name}?",
