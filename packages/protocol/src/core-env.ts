@@ -11,6 +11,7 @@ export const CORE_ENV_KEYS = [
   "APX_PUBLIC_URL",
   "APX_ALLOWED_ORIGINS",
   "APX_LAN_INTERFACE",
+  "APX_LAN_NETWORK",
 ] as const;
 export type CoreEnvKey = (typeof CORE_ENV_KEYS)[number];
 

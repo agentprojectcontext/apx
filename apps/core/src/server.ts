@@ -284,13 +284,24 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   // What the chats' history keeps is trimmed on the office clock and by `apx doctor --fix` (storage.compact).
   const retention = createRetention({ store, db });
   // Old command output and compaction copies are removed on the office clock.
-  const diskUpkeep = createDiskUpkeep({ home: config.home, log, changed: () => storage.changed() });
+  const diskUpkeep = createDiskUpkeep({
+    home: config.home,
+    log,
+    mediaKept: (id) => store.media.get(id) !== undefined,
+    changed: () => storage.changed(),
+  });
+  bus.on((e) => {
+    if (e.type === "thread.deleted") void diskUpkeep.mediaDeleted().catch(() => {});
+  });
   // The owner's cleanup by age, and once a day the same for received files nothing holds past 90 days.
   const oldFiles = createOldFiles({
     home: config.home,
     store: store.mediaAging,
     log,
-    changed: () => storage.changed(),
+    changed: () => {
+      storage.changed();
+      void diskUpkeep.mediaDeleted().catch(() => {});
+    },
     auto: {
       on: () => store.settings.get(UPLOAD_AGEING_OFF) !== "1",
       set: (on) => store.settings.set(UPLOAD_AGEING_OFF, on ? "0" : "1"),

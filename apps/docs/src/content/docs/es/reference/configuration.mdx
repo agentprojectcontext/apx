@@ -74,7 +74,8 @@ necesita un reinicio.
 | `APX_PORT` | `7440` | El puerto del core. |
 | `APX_HOST` | `127.0.0.1` | La dirección donde escucha. Cualquier cosa que no sea loopback necesita `APX_TOKEN`, o el core no arranca. |
 | `APX_TOKEN` | ninguno | El token del core. Sin token, el core solo acepta esta compu. |
-| `APX_LAN_INTERFACE` | desactivada | Interfaz de confianza para dispositivos vinculados por TLS local (TCP 17443, `apx expose wifi INTERFACE` / `apx expose wifi off`, misma subred IPv4). Requiere Core en loopback con token, URL pública HTTPS de Tailscale y permiso para obtener su certificado. Reiniciá si cambia la dirección. |
+| `APX_LAN_INTERFACE` | desactivada | Interfaz de confianza para dispositivos vinculados por TLS local (TCP 17443, `apx expose wifi INTERFACE` / `apx expose wifi off`, misma subred IPv4). Requiere Core en loopback con token, URL pública HTTPS de Tailscale y permiso para obtener su certificado. |
+| `APX_LAN_NETWORK` | ninguna | La red en la que tiene que estar esa interfaz, como `192.168.1.0/24`; `apx expose wifi` guarda la red en la que está cuando lo corrés. En cualquier otra red el core no escucha, y lo revisa cada 30 segundos. Sin este valor el TLS local queda apagado. Dos redes que usan el mismo rango se ven iguales. |
 | `APX_PUBLIC_URL` | ninguna | La dirección por la que los dispositivos llegan a este core desde afuera (un VPS o un nombre de Tailscale). Va primera en el QR de vinculación. |
 | `APX_ALLOWED_ORIGINS` | ninguno | Orígenes extra que pueden llamar al core, separados por comas. |
 | `APX_SECRETS` | el almacén del sistema | `file` guarda los secretos en `<home>/secrets.json` en cualquier sistema. |

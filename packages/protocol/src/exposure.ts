@@ -21,6 +21,7 @@ export function planExposure(
   delete vars.APX_HOST;
   delete vars.APX_PUBLIC_URL;
   delete vars.APX_LAN_INTERFACE;
+  delete vars.APX_LAN_NETWORK;
   if (mode === "off") return { vars };
   let generatedToken: string | undefined;
   if (!vars.APX_TOKEN) {
@@ -53,3 +54,19 @@ export function tailscaleDnsName(statusJson: string): string | undefined {
 }
 
 export const isLoopback = (h: string) => ["127.0.0.1", "::1", "localhost"].includes(h);
+
+/**
+ * The private IPv4 network of an address written with its prefix (`192.168.1.23/24` is on `192.168.1.0/24`);
+ * undefined for a public one, IPv6 or anything else.
+ */
+export function networkOf(cidr: string): string | undefined {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/.exec(cidr);
+  if (!m) return undefined;
+  const [a = 0, b = 0, c = 0, d = 0, bits = 0] = m.slice(1).map(Number);
+  if ([a, b, c, d].some((n) => n > 255) || bits > 32) return undefined;
+  const least = a === 10 ? 8 : a === 172 && b >= 16 && b <= 31 ? 12 : a === 192 && b === 168 ? 16 : undefined;
+  // A prefix wider than the private range itself would take in public addresses.
+  if (least === undefined || bits < least) return undefined;
+  const net = (((a << 24) | (b << 16) | (c << 8) | d) & (-1 << (32 - bits))) >>> 0;
+  return `${[24, 16, 8, 0].map((s) => (net >>> s) & 255).join(".")}/${bits}`;
+}
