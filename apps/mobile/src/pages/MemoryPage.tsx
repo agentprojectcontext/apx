@@ -186,7 +186,6 @@ const MemoryCard = memo(function MemoryCard({
       </Text>
       <View style={s.meta}>
         <Tag tone={memory.scope === "global" ? "brand" : memory.scope === "project" ? "violet" : "info"}>{scope}</Tag>
-        {memory.tainted ? <Tag tone="warning">{t("memOutside")}</Tag> : null}
         <Text numberOfLines={1} style={[type.meta, { flex: 1 }]}>
           {author} · {listWhen(memory.updated_at)}
         </Text>

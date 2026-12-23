@@ -44,7 +44,7 @@ function seedNotes(store: Store) {
     owner: store.memories.add({ scope: "global", text: "dale, terminá esa tarea", source: "owner" }),
     edited: (() => {
       const note = captured(store, "dale, mirá el ticket de Acme ahora");
-      return store.memories.edit(note.id, note.text, { tainted: false, pending: false }) as Memory;
+      return store.memories.edit(note.id, note.text, { tainted: false }) as Memory;
     })(),
     procedure: captured(
       store,

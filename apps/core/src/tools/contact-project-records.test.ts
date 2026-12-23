@@ -41,7 +41,7 @@ test("discovered document data awaits review; accept writes only a private proje
   const h = await fixture();
   try {
     const original = fs.readFileSync(h.file, "utf8");
-    const beforeMemories = h.store.memories.list({ scope: "global", pending: false, limit: 100 });
+    const beforeMemories = h.store.memories.list({ scope: "global", limit: 100 });
     const proposed = await h.propose();
     assert.equal(proposed.state, "pending");
     assert.equal(proposed.message, "incoming-update");
@@ -65,7 +65,7 @@ test("discovered document data awaits review; accept writes only a private proje
         .some((f) => f.cite.startsWith("Private project record") && f.text.includes("Wednesday")),
     );
     assert.equal(fs.readFileSync(h.file, "utf8"), original);
-    assert.deepEqual(h.store.memories.list({ scope: "global", pending: false, limit: 100 }), beforeMemories);
+    assert.deepEqual(h.store.memories.list({ scope: "global", limit: 100 }), beforeMemories);
     const next = await h.propose(proposed.replacement, "The pallets now ship Thursday.");
     assert.equal((await h.resolve(next.id, false)).state, "rejected");
     assert.equal((await h.propose(proposed.replacement, next.replacement)).id, next.id);

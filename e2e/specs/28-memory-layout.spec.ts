@@ -25,88 +25,54 @@ test("a project's memory with many notes scrolls its list only; search and Add n
   expect((await search.boundingBox())?.height).toBe(height);
 });
 
-test("what agents learned about the owner waits first in the list and is confirmed in one go", async ({ page }) => {
+test("notes agents saved about the owner are plain notes: nothing to confirm, on screen or in the tray", async ({
+  page,
+}) => {
   await rpc("setup.finish", {});
-  const at = "2026-11-01T10:00:00.000Z";
-  const note = (id: string, text: string, pending: boolean) => ({
+  const note = (id: string, text: string, by: "agent" | "owner", day: string) => ({
     id,
     scope: "global",
     text,
-    source: pending ? "agent" : "owner",
-    ...(pending ? { author_agent: "superagent" } : {}),
-    pending,
-    tainted: pending,
-    created_at: at,
-    updated_at: at,
+    source: by,
+    ...(by === "agent" ? { author_agent: "superagent" } : {}),
+    pending: false,
+    tainted: by === "agent",
+    created_at: `2026-11-${day}T10:00:00.000Z`,
+    updated_at: `2026-11-${day}T10:00:00.000Z`,
   });
-  let confirmed: string[] | undefined;
   await page.route("**/rpc/memory.list", async (route) => {
-    const params = route.request().postDataJSON() ?? {};
-    if (params.scope !== "global") return route.fallback();
-    const waiting = !confirmed;
+    if (route.request().postDataJSON()?.scope !== "global") return route.fallback();
     await route.fulfill({
       json: {
         ok: true,
         result: {
           memories: [
-            note("mem_own", "Northwind invoices go out on the first Monday.", false),
-            note("mem_a", "The owner prefers short answers in the morning.", waiting),
-            note("mem_b", "The owner signs emails with their first name.", waiting),
+            note("mem_own", "Northwind invoices go out on the first Monday.", "owner", "20"),
+            note("mem_a", "The owner prefers short answers in the morning.", "agent", "12"),
+            note("mem_b", "The owner signs emails with their first name.", "agent", "05"),
           ],
         },
       },
     });
   });
-  await page.route("**/rpc/memory.confirm_all", async (route) => {
-    confirmed = route.request().postDataJSON()?.ids;
-    await route.fulfill({ json: { ok: true, result: { confirmed: confirmed?.length ?? 0 } } });
-  });
 
   await open(page, "#project=~default&tab=memory");
   const rows = page.locator(".memory__row");
-  await expect(rows.first()).toContainText("short answers");
-  await expect(rows.nth(1)).toContainText("signs emails");
-  await expect(rows.nth(2)).toContainText("invoices");
-  await expect(page.getByText("Con contenido de afuera")).toHaveCount(0);
-  await expect(page.getByText("2 para confirmar", { exact: false })).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath("memory-pending-desktop.png") });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: test.info().outputPath("memory-pending-phone.png") });
-
-  await page.getByRole("button", { name: "Confirmar todas" }).click();
-  await expect(page.getByRole("button", { name: "Confirmar todas" })).toHaveCount(0);
-  expect(confirmed).toEqual(["mem_a", "mem_b"]);
-  await expect(page.getByText("Para confirmar", { exact: true })).toHaveCount(0);
-});
-
-test("the tray tells the owner an agent learned something about them, and opens where to confirm it", async ({
-  page,
-}) => {
-  await rpc("setup.finish", {});
-  const at = new Date().toISOString();
-  await page.route("**/rpc/notifications.list", (route) =>
-    route.fulfill({
-      json: {
-        ok: true,
-        result: {
-          unread: 1,
-          notifications: [
-            {
-              id: "ntf_memory",
-              kind: "memory",
-              level: "info",
-              title: "Roby",
-              body: "The owner signs emails with their first name.",
-              ref: "pending",
-              created_at: at,
-            },
-          ],
-        },
-      },
-    }),
-  );
-  await open(page);
-  await page.getByRole("button", { name: "1 avisos para vos" }).click();
-  await page.getByText("Aprendió algo sobre vos", { exact: false }).click();
-  await expect(page.getByText("Lo que todos tus agentes saben de vos", { exact: false })).toBeVisible();
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText("invoices");
+  const asks = page.locator(".memory").getByText(/confirmar/i);
+  await expect(asks).toHaveCount(0);
+  await rows.nth(1).click();
+  await expect(page.getByRole("button", { name: "Editar nota" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /confirmar/i })).toHaveCount(0);
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const [device, width, height] of [
+      ["desktop", 1280, 800],
+      ["phone", 390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.screenshot({ path: test.info().outputPath(`memory-${device}-${scheme}.png`) });
+    }
+  }
 });

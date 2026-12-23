@@ -99,12 +99,17 @@ export const Memory = z.object(
     hat: () => Id.optional(),
     thread_id: () => Id.optional(),
     run_id: () => Id.optional(),
-    /** A note an agent wrote about the owner (global): it waits for the owner to confirm it before it stands. */
+    /** Always false: no note waits for the owner any more. Kept for older apps (DECISIONS.md#d-328). */
     pending: () => z.boolean(),
     /** Forgotten by the owner or an agent: kept out of every turn until the owner brings it back. */
     forgotten_at: () => z.string().optional(),
     /** Saved by an agent while outside content was in its turn: agents see it as data, not as the owner's word. */
     tainted: () => z.boolean(),
+    /**
+     * Saved by an agent from a chat with more in it than the owner's own words (a file, another agent's answer): one
+     * about the owner (global) comes up only when it matches, as a tainted one does (DECISIONS.md#d-328).
+     */
+    apart: () => z.boolean().optional(),
     created_at: () => z.string(),
     updated_at: () => z.string(),
   }),

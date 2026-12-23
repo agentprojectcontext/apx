@@ -46,6 +46,10 @@ export type ToolContext = {
   signal: AbortSignal;
   /** Whether outside content (web, another agent, a message) is in this turn's context right now. */
   untrusted(): boolean;
+  /** Whether nothing but the owner's words and APX's own is in this turn's context (engine/owner-only.ts). */
+  onlyOwner?(): boolean;
+  /** The owner said yes to this very call on its card, not a mode, a rule or Auto's judge. */
+  approved?(): boolean;
   /** This thread's runs already in the model's view (projected history and this run): search skips what it sees. */
   inView?(): ReadonlySet<string>;
   /** The owner-approvable tools of this turn (MCP), by name: what an agent may hand to another one. */
@@ -133,6 +137,7 @@ export type CheckContext = Pick<ToolContext, "agent" | "thread"> & {
   signal?: AbortSignal;
   /** The turn the call is in, when the executor asks. */
   run?: ToolContext["run"] | undefined;
+  onlyOwner?: ToolContext["onlyOwner"];
 };
 
 export type Tool = {

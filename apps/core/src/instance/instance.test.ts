@@ -77,6 +77,12 @@ before(async () => {
   flow = (await c.call("flows.create", { project, name: "Enroll", graph })).flow.id;
   await c.call("memory.add", { scope: "global", text: "The owner prefers short answers." });
   await c.call("memory.add", { scope: "agent", agent: nora.id, text: "Northwind buys in spring." });
+  source.core.store.memories.add({
+    scope: "global",
+    text: "The owner pays Northwind by card.",
+    source: "agent",
+    tainted: true,
+  });
 });
 
 after(async () => {
@@ -150,7 +156,13 @@ test("the preview says what an import does, and the import does just that; what 
   assert.equal(t.projects.get(project)?.autonomy, "plan");
   assert.equal(t.routines.list().find((r) => r.name === "Morning brief")?.enabled, true);
   assert.deepEqual(t.flowTables.read(project, "leads", ["l1"]), { l1: { email: "user@example.com", seats: 3 } });
-  assert.ok(t.memories.standing(100).some((m) => m.text === "Northwind buys in spring."));
+  const notes = t.memories.live(100);
+  assert.equal(notes.find((m) => m.text === "Northwind buys in spring.")?.tainted, false);
+  assert.equal(
+    notes.find((m) => /by card/.test(m.text))?.tainted,
+    true,
+    "a move does not make outside words the owner's",
+  );
   const nora = t.agents.list().find((a) => a.name === "Nora");
   assert.match(nora?.prompt ?? "", /secret:\/\/acme_key/);
   assert.ok(nora);
@@ -338,7 +350,7 @@ test("a file over the usual request size previews and imports", async () => {
   const preview = await target.client.call("instance.preview_import", { file: big });
   assert.equal(preview.items.filter((i) => i.section === "memory" && i.label.startsWith("Note ")).length, 100);
   await target.client.call("instance.import", { file: big });
-  assert.ok(target.core.store.memories.standing(1000).some((m) => m.text.startsWith("Note 99: ")));
+  assert.ok(target.core.store.memories.live(1000).some((m) => m.text.startsWith("Note 99: ")));
 });
 
 test("an agent never arrives with Total: a new one takes its project's, one here keeps its own", async () => {

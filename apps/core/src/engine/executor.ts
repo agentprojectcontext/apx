@@ -30,6 +30,7 @@ import {
   unanswered,
 } from "./executor-support.ts";
 import { folderBinding } from "./inputs.ts";
+import { bringsOthersWords, ownerText } from "./owner-only.ts";
 import { confirmPrompt, deletePrompt, deletionCard, folderPrompt, ownerCardPrompt } from "./owner-words.ts";
 import { guarded, inGitFolder, namesAgentFiles, pathsOf } from "./paths.ts";
 import { taskTouched } from "./step-task.ts";
@@ -56,6 +57,8 @@ export type Executor = {
   readonly toolsRan: number;
   /** Whether outside content is in the turn so far. */
   readonly untrusted: boolean;
+  /** Text from someone other than the owner reached the running turn (a command's end, another agent's result). */
+  othersSpoke(): void;
 };
 
 /** Tool kinds (Agent Client Protocol's names) that only read: inside the agent's folder they run without asking. */
@@ -75,6 +78,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
     for (const t of await o.late()) if (!byName.has(t.name)) byName.set(t.name, t);
   };
   let untrusted = o.untrusted;
+  let onlyOwner = Boolean(o.onlyOwner);
   let toolsRan = 0;
 
   /**
@@ -172,7 +176,9 @@ export function createExecutor(o: ExecutorOptions): Executor {
       return { ok: false, text: `${parsed.error}${schema}` };
     }
     const args = parsed.args;
-    const where = { agent, thread: o.permissions.scope(agent, thread), run };
+    // An engine's own tools read what APX never sees: its turns do not count.
+    const ownerAlone = () => onlyOwner && !o.external();
+    const where = { agent, thread: o.permissions.scope(agent, thread), run, onlyOwner: ownerAlone };
     const asked = authorize(tool, args, agent, untrusted, tool.confirm(args, where), where);
     const here = await onThisComputer(tool, args, agent, untrusted, asked, signal, (method, params) =>
       o.call(method, params, { run, callId }),
@@ -313,13 +319,19 @@ export function createExecutor(o: ExecutorOptions): Executor {
     const judged = !!choice?.runs;
     // A command that would run unasked waits for the owner when the judge says so.
     const gate = choice && !choice.runs && gated.kind === "allow" ? JUDGE_ASKS : gated;
+    let approved = false;
+    // Their yes may have come after the turn that asked had ended.
+    const saidYes = () => {
+      approved = o.inputs.takeGrant(thread.id, agent.id, name, raw, target?.key);
+      return approved;
+    };
     if (
       !judged &&
       gate.kind === "confirm" &&
       // The owner just said yes to this very call on its folder card: manual's ask for every change is answered.
       !(lent.asked && gate.why === "asks_every" && !keeps) &&
       !granted &&
-      (target?.browser || !o.inputs.takeGrant(thread.id, agent.id, name, raw, target?.key))
+      (target?.browser || !saidYes())
     ) {
       const gone = deleted && deletionCard(store, deleted, lastWords(display), String(args.command ?? ""));
       const answer = await o.inputs.ask({
@@ -352,6 +364,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
         card("error", no.card);
         return { ok: false, text: no.text };
       }
+      approved = true;
       if (target?.browser) {
         try {
           const prepared = await prepareBrowserConsent({
@@ -399,6 +412,8 @@ export function createExecutor(o: ExecutorOptions): Executor {
       // Only the tool's own work stops for the owner's words; their cards above still answer to the turn.
       signal: workSignal,
       untrusted: () => untrusted,
+      onlyOwner: ownerAlone,
+      approved: () => approved,
       ...(here ? { onThisComputer: true as const } : {}),
       ...(o.inView ? { inView: () => o.inView as ReadonlySet<string> } : {}),
       approvalFor: (n) => byName.get(n)?.approval,
@@ -527,6 +542,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
     const out = await runTool(tool, args, { ...ctx, runCommand: (c) => runCommand(o, c, run) }).finally(release);
     const images = out.ok && seen.length ? { images: seen } : {};
     if (out.text.includes(UNTRUSTED_MARK) && !tool.local?.(args)) untrusted = true;
+    if (bringsOthersWords(name) || !ownerText(out.text)) onlyOwner = false;
     // The model gets a capped copy; only a cut text is kept whole for read_output, as the model log holds the rest.
     const shown = cap(out.text);
     const full = shown === out.text ? undefined : out.text.slice(0, STORED_OUTPUT_CHARS);
@@ -747,6 +763,9 @@ export function createExecutor(o: ExecutorOptions): Executor {
     },
     get untrusted() {
       return untrusted;
+    },
+    othersSpoke: () => {
+      onlyOwner = false;
     },
   };
 }

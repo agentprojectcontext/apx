@@ -223,7 +223,6 @@ export function contactTools(store: Store): Tool[] {
                 query: a.query,
                 scope: "project",
                 project: initial.project,
-                pending: false,
                 limit: 40,
               })
             ).memories
@@ -235,7 +234,6 @@ export function contactTools(store: Store): Tool[] {
                 scope: "agent",
                 project: initial.project,
                 agent: ctx.agent.id,
-                pending: false,
                 limit: 40,
               })
             ).memories
@@ -246,11 +244,11 @@ export function contactTools(store: Store): Tool[] {
         const mine = [
           ...projectNotes.filter((m) => m.project_id === live.project),
           ...agentNotes.filter((m) => m.project_id === live.project && m.agent_id === ctx.agent.id),
-          ...memories.filter((m) => m.source === "owner" && !m.tainted && !m.pending),
+          ...memories.filter((m) => m.source === "owner" && !m.tainted),
         ]
           .filter((m) => {
             const current = store.memories.get(m.id);
-            return current && !current.forgotten_at && !current.pending && current.revision === m.revision;
+            return current && !current.forgotten_at && current.revision === m.revision;
           })
           .slice(0, 8);
         return mine.length

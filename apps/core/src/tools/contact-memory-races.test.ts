@@ -15,7 +15,6 @@ const changes = [
   "migration pending",
   "note edited",
   "note forgotten",
-  "note pending",
 ] as const;
 for (const change of changes) {
   test(`a notes lookup held in flight excludes stale data when ${change}`, { timeout: 15_000 }, async () => {
@@ -97,9 +96,8 @@ for (const change of changes) {
           threads: [thread.id],
         });
       if (change === "note edited")
-        env.core.store.memories.edit(note.id, "Delivery replacement marker", { tainted: true, pending: false });
+        env.core.store.memories.edit(note.id, "Delivery replacement marker", { tainted: true });
       if (change === "note forgotten") await env.client.call("memory.remove", { id: note.id });
-      if (change === "note pending") env.core.store.memories.edit(note.id, note.text, { tainted: true, pending: true });
       released.resolve();
       const answer = await outcome;
       if (change.startsWith("note ")) {

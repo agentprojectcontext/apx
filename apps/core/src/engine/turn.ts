@@ -114,6 +114,7 @@ import type { MemoryIndex } from "./memory-index.ts";
 import { snapshotOf, visibleMemoryRuns, windowRuns } from "./memory-projection.ts";
 import { ratingNote, sentMeanwhile } from "./nudges.ts";
 import { aboutTaskBlock, taskBlock } from "./office.ts";
+import { ownerOnly, ownerText } from "./owner-only.ts";
 import type { Permissions } from "./permissions.ts";
 import { POST_AFTER_DEADLINE_MS, routinePipeline, routineWithCommands, stepsFor } from "./pipeline.ts";
 import { type ProfileRoot, profileBlock } from "./profiles.ts";
@@ -382,6 +383,7 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
     display,
     signal,
     untrusted: startedUntrusted,
+    onlyOwner: "onlyOwner" in prepared && prepared.onlyOwner,
     inView,
     external: () => harness !== "native",
     call: deps.call,
@@ -461,6 +463,7 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
     showImage: (file) => showImage(deps, { thread, run, display, owner: audience.kind === "owner" }, file),
     takeSteered: () => {
       const taken = deps.takeSteered();
+      if (taken.some((t) => !t.startsWith(OWNER_ADDS) || !ownerText(t))) exec.othersSpoke();
       // The owner's words sit in the chat below what the agent said so far: its next words go below them.
       if (taken.some((t) => t.startsWith(OWNER_ADDS))) run = store.runs.patch(run, { message_id: display.below().id });
       return taken;
@@ -830,7 +833,9 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
   const skills = sealed ? "" : [skillCatalog(available), hatCatalog(hats)].filter(Boolean).join("\n\n");
   // A room's turn has no history of its own: only its run is in view.
   const inView = room ? new Set([run.id]) : windowRuns(entries, from, run.id);
-  return { history, input, blocks, skills, picked, inView, told };
+  const onlyOwner =
+    !room && ownerOnly(store, { run, thread, history, input, entries: entries.filter((e) => e.seq >= from) });
+  return { history, input, blocks, skills, picked, inView, told, onlyOwner };
 }
 
 /** The fixed instructions this chat's turns call for, told once in its system prompt (context.ts sectionLines). */

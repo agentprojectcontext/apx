@@ -338,7 +338,6 @@ test("the index lists the agent's own notes once per thread, within its cap, and
     await tick();
     env.core.store.memories.edit(old.id, "Northwind ledger entries now close with a short review.", {
       tainted: false,
-      pending: false,
     });
     await env.client.call("threads.send", { thread: chat.id, text: "y eso?" });
     await env.settle(chat.id);

@@ -7,7 +7,7 @@ import { canUseChatMemory } from "../domain/chat-access.ts";
 import { canSee, NOTEBOOK_TARGET, sharedWords } from "../domain/memories.ts";
 import type { Store } from "../domain/store.ts";
 import type { ThreadContext } from "../domain/threads.ts";
-import { hookLine, notesText, TAINTED_WRAP } from "../tools/memory.ts";
+import { hookLine, NOTES_WRAP, notesText } from "../tools/memory.ts";
 import type { NoteSearch } from "./memory-index.ts";
 
 const STANDING = 8;
@@ -84,9 +84,17 @@ export async function recallFor(
   if (!before) {
     // What came over from v1 is reached by search only: it may be stale, and nobody vouched for it since.
     const sources: Memory["source"][] = ["owner", "agent"];
+    const global = (source: Memory["source"], limit: number) =>
+      store.memories.list({ view, scope: "global", standing: true, sources: [source], limit });
     if (delegated && thread.project_id)
       add(store.memories.list({ view, scope: "project", project_id: thread.project_id, sources, limit: STANDING }));
-    else if (!delegated) add(store.memories.list({ view, scope: "global", pending: false, sources, limit: STANDING }));
+    // A note about the owner saved with outside content is reached by search only too: a page must not get a line into
+    // every chat, nor make each one count as outside content (DECISIONS.md#d-328). The owner's own go first: however
+    // many notes agents save, they never push one of theirs out.
+    else if (!delegated) {
+      const own = global("owner", STANDING);
+      add([...own, ...global("agent", STANDING - own.length)]);
+    }
     if (delegated !== "project") add(store.memories.list({ view, scope: "agent", agent_id: agentId, limit: STANDING }));
   }
   // The owner's turns also get a hook per own note not shown yet in this thread, so a note phrased unlike the message
@@ -114,8 +122,8 @@ export async function recallFor(
       });
     const matches = notesText(live(notes.slice(0, matched)), matched ? 1800 : 2400);
     const profile = notesText(live(notes.slice(matched)), matches.ids.length ? 600 : 2400);
-    // The cap holds with the untrusted envelope too, when a hook came from outside content.
-    const index = notesText(live(hooks), INDEX_CHARS - INDEX_HEADER.length - 1 - TAINTED_WRAP, hookLine);
+    // The cap holds with the envelopes too, when a hook needs one.
+    const index = notesText(live(hooks), INDEX_CHARS - INDEX_HEADER.length - 1 - NOTES_WRAP, hookLine);
     return {
       text:
         [matches.text, profile.text, index.text ? `${INDEX_HEADER}\n${index.text}` : ""].filter(Boolean).join("\n") ||

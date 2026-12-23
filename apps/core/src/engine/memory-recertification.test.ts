@@ -121,7 +121,6 @@ for (const action of ["edit", "forget"] as const)
       if (action === "edit")
         env.core.store.memories.edit(note.id, "I always prefer AMBAR for internal reports.", {
           tainted: false,
-          pending: false,
         });
       else env.core.store.memories.forget(note.id);
       const changed = env.core.store.memories.get(note.id);

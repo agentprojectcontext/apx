@@ -46,7 +46,7 @@ test("an owner's turn whose recalled notes hold a conflicting note is told to sa
   assert.ok(first.indexOf(CONFLICT_NOTE) > at, "the line comes after the notes it is about");
 
   // Once the note changes, the turn that showed it loses its whole memory block, the line with it.
-  env.core.store.memories.edit(note.id, "Dishwasher: prewash, then automatic.", { tainted: false, pending: false });
+  env.core.store.memories.edit(note.id, "Dishwasher: prewash, then automatic.", { tainted: false });
   await env.client.call("threads.send", { thread: t.id, text: "thanks" });
   await env.settle(t.id);
   const history = (llm.calls.at(-1)?.messages ?? []).slice(1, -1) as ChatItem[];

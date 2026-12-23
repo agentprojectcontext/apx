@@ -44,9 +44,6 @@ test("notes the v1 import saved as the owner's are marked as brought over, once,
     const asked = await recallFor(store, byWords, "superagent", {}, "when does Northwind ship", {}, 0);
     assert.match(asked.text ?? "", /Fridays/, "it is still found when it comes up");
     assert.match(asked.text ?? "", /from APX v1, may be outdated/);
-
-    const vouched = store.memories.confirm(imported.id);
-    assert.equal(vouched?.source, "owner", "the owner's OK makes it theirs");
   } finally {
     db.close();
   }

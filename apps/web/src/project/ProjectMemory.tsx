@@ -62,8 +62,7 @@ function MemoryBody({ project }: { project: ProjectEntry }) {
           : await list();
       const ids = new Set(team.map((a) => a.id));
       const shown = filter === "agents" ? memories.filter((m) => m.agent_id && ids.has(m.agent_id)) : memories;
-      // What waits for the owner comes first, so it is seen before the notes that already stand.
-      setNotes([...shown].sort((a, b) => Number(Boolean(b.pending)) - Number(Boolean(a.pending))));
+      setNotes(shown);
     } catch (e) {
       setNotes([]);
       notify(t("error.memory", { error: errText(e) }));
@@ -154,8 +153,6 @@ function MemoryBody({ project }: { project: ProjectEntry }) {
           </div>
         )}
 
-        {filter !== "forgotten" && <PendingBar notes={notes} onConfirmed={load} />}
-
         <SearchField
           size="sm"
           placeholder={t("memory.search")}
@@ -212,33 +209,6 @@ function MemoryBody({ project }: { project: ProjectEntry }) {
           onRestart={() => void review(side.of, true)}
         />
       )}
-    </div>
-  );
-}
-
-/** The notes agents learned about the owner that wait for them, confirmed in one go. */
-function PendingBar({ notes, onConfirmed }: { notes: Memory[] | undefined; onConfirmed: () => void }) {
-  const t = useT();
-  const [busy, setBusy] = useState(false);
-  const ids = (notes ?? []).filter((m) => m.pending && !m.forgotten_at).map((m) => m.id);
-  if (!ids.length) return null;
-  const confirm = async () => {
-    setBusy(true);
-    try {
-      await client.call("memory.confirm_all", { ids });
-      onConfirmed();
-    } catch (e) {
-      notify(t("error.memory", { error: errText(e) }));
-    }
-    setBusy(false);
-  };
-  return (
-    <div className="memory__file memory__pending">
-      <Icons.Brain size={14} />
-      <span className="memory__pending-text">{t("memory.pendingBar", { n: ids.length })}</span>
-      <Button size="sm" loading={busy} onClick={() => void confirm()}>
-        {t("memory.confirmAll")}
-      </Button>
     </div>
   );
 }

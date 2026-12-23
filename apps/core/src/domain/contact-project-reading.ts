@@ -323,12 +323,11 @@ export function contactProjectReading(store: Store, readDrive?: DriveReader) {
       const refs = (origin: Origin, text: string) =>
         targetsIn(text, a.project).map((t) => handleFor(store, a, origin, t));
       const notes = [
-        ...store.memories.list({ scope: "project", project_id: a.project.id, pending: false, query, limit: 20 }),
+        ...store.memories.list({ scope: "project", project_id: a.project.id, query, limit: 20 }),
         ...store.memories.list({
           scope: "agent",
           agent_id: a.agent.id,
           project_id: a.project.id,
-          pending: false,
           query,
           limit: 20,
         }),

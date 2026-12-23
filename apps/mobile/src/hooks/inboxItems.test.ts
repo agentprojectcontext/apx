@@ -293,13 +293,8 @@ test("someone whose address is not known cannot be approved, only ignored", () =
   assert.deepEqual(item?.secondary, ignore);
 });
 
-test("notes waiting to be confirmed open the memory", () => {
-  const [item] = inboxItems(data({ notices: [notice("n1", { kind: "memory", ref: "pending" })] }));
-  assert.deepEqual(item?.primary.action, { kind: "place", place: "memory" });
-});
-
 test("no card offers to open a conversation its notice does not have", () => {
-  const kinds = ["task", "due", "routine", "channel", "agent", "run", "memory", "engine"];
+  const kinds = ["task", "due", "routine", "channel", "agent", "run", "engine"];
   for (const kind of kinds)
     for (const level of ["info", "warn", "error"] as const)
       for (const ref of [undefined, "x", "task_1"]) {

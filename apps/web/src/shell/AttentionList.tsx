@@ -5,7 +5,7 @@ import { shortWhen } from "../common/format.ts";
 import { useEngineLabel } from "../common/useEngineLabel.ts";
 import { pairingChannel } from "../data/channels.ts";
 import { client } from "../data/client.ts";
-import { blobOf, DEFAULT_PID, projectName, threadAgent } from "../data/identity.ts";
+import { blobOf, projectName, threadAgent } from "../data/identity.ts";
 import { notify } from "../data/notices.ts";
 import { readNotifications, useAttention } from "../data/notifications.ts";
 import { useData } from "../data/state.ts";
@@ -21,7 +21,6 @@ const KIND_ICON: Record<Notification["kind"], typeof Icons.Bell> = {
   channel: Icons.Send,
   agent: Icons.Bell,
   run: Icons.Activity,
-  memory: Icons.Brain,
 };
 
 /** Opens what a notice is about. A question stays in the tray until it is answered. */
@@ -43,8 +42,6 @@ function openNotice(n: Notification): void {
     go.channel(pairingChannel(n.ref.slice(8)) ?? "telegram", undefined);
     go.focus(n.ref);
   } else if (n.kind === "channel") go.view("channels");
-  // What agents learned about the owner is confirmed in the base project's Memory tab, which opens on "About you".
-  else if (n.kind === "memory") go.project(DEFAULT_PID, "memory");
 }
 
 /** The bell's list, loaded when it first opens: the newest notices, unread first. */
