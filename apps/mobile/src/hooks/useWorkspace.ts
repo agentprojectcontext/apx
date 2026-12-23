@@ -282,6 +282,8 @@ export function useWorkspace(creds: Creds) {
   const [client] = useState(() => new ApxClient({ url: creds.url, token: creds.token, client: APP_CLIENT }));
   const [data, setData] = useState(emptyWorkspace);
   const [loading, setLoading] = useState(true);
+  /** The core said which chats there are at least once: only then an empty list means there are none. */
+  const [answered, setAnswered] = useState(false);
   const [online, setOnline] = useState(false);
   const [error, setError] = useState("");
   /** Pages that follow a core event of their own (car mode's trip). */
@@ -302,6 +304,7 @@ export function useWorkspace(creds: Creds) {
         include_archived: true,
       });
       setData((d) => keepSame(d, { ...d, threads: r.threads ?? [] }));
+      setAnswered(true);
       setOnline(true);
       setError("");
       setLoading(false);
@@ -813,6 +816,7 @@ export function useWorkspace(creds: Creds) {
   return {
     data,
     loading,
+    answered,
     online,
     error,
     client,

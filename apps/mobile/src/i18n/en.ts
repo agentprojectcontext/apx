@@ -161,6 +161,7 @@ export const en = {
   message: "Message",
   send: "Send",
   unpair: "Unpair",
+  connecting: "Connecting to your computer…",
   offline: "No connection to your computer…",
   connNoInternetTitle: "No internet",
   connNoInternet: "This phone has no internet. Turn on Wi-Fi or mobile data, then try again.",

@@ -166,6 +166,7 @@ export const es: Record<Key, string> = {
   message: "Mensaje",
   send: "Enviar",
   unpair: "Desvincular",
+  connecting: "Conectando con tu computadora…",
   offline: "Sin conexión con tu computadora…",
   connNoInternetTitle: "Sin internet",
   connNoInternet: "Este teléfono no tiene internet. Activá el Wi-Fi o los datos móviles y probá de nuevo.",

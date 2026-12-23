@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Offline } from "../connectivity";
 import { type Key, t } from "../i18n";
 import { Icon } from "./Icon";
-import { Button, EmptyState, Spinner } from "./kit";
+import { Button, EmptyState, Spinner, useType } from "./kit";
 import { makeStyles, useTheme } from "./theme";
 
 const BODY: Record<Offline, Key> = {
@@ -18,6 +18,18 @@ const BANNER: Record<Offline, Key> = {
   localNetwork: "connBannerLocal",
   server: "connBannerServer",
 };
+
+/** In place of the workspace until the computer answers for the first time. */
+export function Connecting() {
+  const s = useStyles();
+  const type = useType();
+  return (
+    <View style={[s.screen, s.connecting]} accessibilityLiveRegion="polite">
+      <Spinner size={22} />
+      <Text style={type.muted}>{t("connecting")}</Text>
+    </View>
+  );
+}
 
 /** In place of the workspace when nothing could be loaded: why, and what to check. */
 export function ConnectionEmpty({
@@ -76,6 +88,7 @@ export function ConnectionBanner({
 
 const useStyles = makeStyles((theme) => ({
   screen: { flex: 1, justifyContent: "center", backgroundColor: theme.sidebar },
+  connecting: { alignItems: "center", gap: 12 },
   banner: {
     flexDirection: "row",
     alignItems: "center",
