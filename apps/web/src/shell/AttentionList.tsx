@@ -27,6 +27,11 @@ const KIND_ICON: Record<Notification["kind"], typeof Icons.Bell> = {
 /** Opens what a notice is about. A question stays in the tray until it is answered. */
 function openNotice(n: Notification): void {
   if (n.kind !== "input") void readNotifications([n.id]);
+  if (n.kind === "agent" && /^phone-link:[a-f0-9]{64}$/.test(n.ref ?? "") && n.ref) {
+    go.config("devices");
+    go.focus(n.ref);
+    return;
+  }
   const task = noticeTask(n);
   if (task) go.task(task);
   // A calendar reminder has nothing to open here: reading it is all.

@@ -126,6 +126,11 @@ export interface SocketTransport {
   addEventListener(type: "open" | "error" | "close", listener: () => void, options?: { once?: boolean }): void;
 }
 
+/** What the client reads from an HTTP answer, so a native transport can stand in for `fetch`. */
+export type ClientReply = Pick<Response, "status" | "json" | "ok" | "arrayBuffer"> & {
+  headers: Pick<Headers, "get">;
+};
+
 export type ClientOptions = {
   /** Base URL of the core, e.g. http://127.0.0.1:7440 */
   url: string;
@@ -134,6 +139,11 @@ export type ClientOptions = {
   timeoutMs?: number;
   /** Native runtimes inject their secure UUID source instead of a browser crypto global. */
   requestKey?: () => string;
+  /** A native transport that rejects redirects during device enrollment. */
+  post?: (
+    url: string,
+    request: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal },
+  ) => Promise<ClientReply>;
   /** Native nodes can inject a transport that tears down a revoked connection immediately. */
   socketFactory?: (url: string) => SocketTransport;
   /** "agent" for clients driven by a model (e.g. `apx mcp`): they never get the human's controls. */
@@ -166,6 +176,7 @@ export class ApxClient {
       timeoutMs: 15_000,
       actor: "human",
       requestKey: secureRequestKey,
+      post: (url, request) => fetch(url, request),
       socketFactory: (url) => new WebSocket(url),
       ...opts,
       url: opts.url.replace(/\/$/, ""),
@@ -212,15 +223,15 @@ export class ApxClient {
       body: JSON.stringify(params ?? {}),
       signal: this.#opts.signal ? AbortSignal.any([this.#opts.signal, deadline]) : deadline,
     };
-    let res: Response;
+    let res: ClientReply;
     try {
-      res = await fetch(url, request);
+      res = await this.#opts.post(url, request);
     } catch (error) {
       const code = (error as { cause?: { code?: unknown } } | undefined)?.cause?.code;
       // Only a read is safe to repeat here; effects and one-time results must never be replayed.
       if (!isRepeatableRead(method) || request.signal.aborted || (code !== "ECONNRESET" && code !== "UND_ERR_SOCKET"))
         throw error;
-      res = await fetch(url, request);
+      res = await this.#opts.post(url, request);
     }
     return res;
   }

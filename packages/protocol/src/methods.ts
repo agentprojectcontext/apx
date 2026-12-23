@@ -26,6 +26,7 @@ import { flowMethods } from "./flow-methods.ts";
 import { hermesMethods } from "./hermes-methods.ts";
 import { instanceMethods } from "./instance-methods.ts";
 import { mailMethods } from "./mail-methods.ts";
+import { phoneLinkMethods } from "./phone-link-methods.ts";
 import { publicArtifactMethods } from "./public-artifacts.ts";
 import { schemaFields } from "./schema-fields.ts";
 import { storageMethods } from "./storage-methods.ts";
@@ -143,6 +144,7 @@ export const methods = {
   ...publicArtifactMethods,
   ...asanaMethods,
   ...deviceMethods,
+  ...phoneLinkMethods,
   ...environmentMethods,
   ...callMethods,
   ...flowMethods,

@@ -34,6 +34,7 @@ import { EVENT_MUTE_NEWS } from "./event-mute.ts";
 import { EXTENSION_EVENTS_NEWS } from "./extension-events.ts";
 import { EXTENSION_SESSIONS_NEWS } from "./extension-sessions.ts";
 import { EXTERNAL_SESSIONS_NEWS } from "./external-sessions.ts";
+import { GOOGLE_PHONE_NEWS } from "./google-phone.ts";
 import { GOOGLE_SHEETS_NEWS } from "./google-sheets.ts";
 import { GROUP_CHATS_NEWS } from "./group-chats.ts";
 import { HELPER_MODEL_NEWS } from "./helper-model.ts";
@@ -127,6 +128,7 @@ export type NewsFacts = {
   desktop?: boolean;
   /** Devices paired to reach this core from elsewhere (a desktop app by address, a phone, a browser). */
   devices?: number;
+  googlePhone?: boolean;
   /** A phone (Android or iOS) is paired: it lends its location and camera while its app is open. */
   phone?: boolean;
   /** A paired Android phone can show the errands home-screen widget. */
@@ -189,6 +191,7 @@ export type NewsEntry = {
 export const NEWS: readonly NewsEntry[] = [
   BLOCKED_LIST_NEWS,
   OTHERS_ANSWERED_NEWS,
+  GOOGLE_PHONE_NEWS,
   MEMORY_CONFLICTS_NEWS,
   AUDIENCE_CONSULT_NEWS,
   PORTABLE_VOICE_NEWS,

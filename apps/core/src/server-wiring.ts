@@ -81,6 +81,7 @@ import { notificationHandlers } from "./rpc/notifications.ts";
 import { offerHandlers } from "./rpc/offers.ts";
 import { panelModeHandlers } from "./rpc/panel-mode.ts";
 import { phoneHandlers } from "./rpc/phone.ts";
+import { phoneLinkHandlers } from "./rpc/phone-links.ts";
 import { providerHandlers } from "./rpc/providers.ts";
 import { publicArtifactHandlers } from "./rpc/public-artifacts.ts";
 import { resourceHandlers } from "./rpc/resources.ts";
@@ -295,6 +296,7 @@ export function builtinTools(
 }
 
 type HandlerDeps = {
+  phoneLinks: Parameters<typeof phoneLinkHandlers>[0];
   account: Parameters<typeof accountHandlers>[0];
   publications: Parameters<typeof publicArtifactHandlers>[0]["publications"];
   store: Store;
@@ -404,6 +406,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
   });
   const channelsH = channelHandlers(d.store, d.channels, d.nudges, d.clock);
   return {
+    ...phoneLinkHandlers(d.phoneLinks),
     ...accountHandlers(d.account),
     ...agentMigrationHandlers(d.agentMigration),
     ...publicArtifactHandlers({ store: d.store, publications: d.publications }),

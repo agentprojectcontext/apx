@@ -204,6 +204,8 @@ const marketSectionFrom = (v: string | null): MarketSection =>
 /** Deep links: #thread=<id>&panel=<kind>, #app=<id>, #project=<id>&tab=<tab>, #view=tasks&task=<id>. */
 function fromHash(): Partial<NavState> {
   const h = new URLSearchParams(window.location.hash.slice(1));
+  const phone = /^#phone-link=([a-f0-9]{64})$/.exec(window.location.hash)?.[1];
+  if (phone) return { config: "devices", focus: `phone-link:${phone}` };
   const panel = h.get("panel");
   const app = h.get("app");
   const project = h.get("project");
@@ -426,6 +428,10 @@ function syncHash(s: NavState): void {
   if (s.panel && showsChat(s)) h.set("panel", s.panel);
   if (s.panel === "document" && showsChat(s) && s.panelDocument) h.set("document", s.panelDocument);
   if (s.panel === "widget" && showsChat(s) && s.panelWidget) h.set("widget", s.panelWidget);
+  if (s.config === "devices" && s.focus?.startsWith("phone-link:")) {
+    history.replaceState(null, "", `#phone-link=${s.focus.slice(11)}`);
+    return;
+  }
   const next = `#${h.toString()}`;
   if (window.location.hash !== next) history.replaceState(null, "", next);
 }
@@ -463,7 +469,15 @@ nav.subscribe(() => {
 
 // A deep link followed in place (a link in a message, the address bar); replaceState above never fires this. What it
 // names comes to the front, on a phone too.
-window.addEventListener("hashchange", () => nav.set({ view: "inbox", panel: null, listInFront: false, ...fromHash() }));
+window.addEventListener("hashchange", () => {
+  nav.set({
+    view: "inbox",
+    panel: null,
+    listInFront: false,
+    ...(nav.get().focus?.startsWith("phone-link:") ? { config: null, focus: undefined } : {}),
+    ...fromHash(),
+  });
+});
 
 /** Inbox, or a project's Chats tab: the list + chat + side panel layout. */
 export function showsChat(s: Pick<NavState, "view" | "projectTab">): boolean {
@@ -633,7 +647,7 @@ export const go = {
     }));
   },
   config(section: ConfigSection | null = "account") {
-    nav.set({ config: section });
+    nav.set({ config: section, ...(nav.get().focus?.startsWith("phone-link:") ? { focus: undefined } : {}) });
   },
   /** The super-agent's editor on one of its pages (its profile, how it reaches the owner); null closes it. */
   superEdit(page: SuperEditPage | null = "identity") {

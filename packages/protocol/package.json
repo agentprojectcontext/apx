@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./phone-link": "./src/phone-link.ts",
     "./client": "./src/client.ts",
     "./media-download": "./src/media-download.ts",
     "./public-copy": "./src/public-copy.ts",

@@ -8,6 +8,7 @@ import { notify } from "../data/notices.ts";
 import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { AccessBlock } from "./AccessBlock.tsx";
+import { GooglePhoneLink } from "./GooglePhoneLink.tsx";
 import { PublicAddress } from "./PublicAddress.tsx";
 import { PublicEndpoints } from "./PublicEndpoints.tsx";
 import { SectionHead, SubHead } from "./SectionHead.tsx";
@@ -107,6 +108,7 @@ export function DevicesSection() {
           {t("phone.open")}
         </Button>
       </div>
+      <GooglePhoneLink refresh={load} />
       <div className="devices__head">
         <SubHead>{t("devices.paired")}</SubHead>
         <Button

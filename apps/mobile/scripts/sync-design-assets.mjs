@@ -25,6 +25,15 @@ function out(file, content) {
   if (!existsSync(file) || !readFileSync(file).equals(Buffer.from(text))) behind.push(relative(root, file));
 }
 mkdirSync(target, { recursive: true });
+const googleMark = readFileSync(resolve(shared, "src/components/GoogleMark.tsx"), "utf8")
+  .replaceAll("<svg", "<Svg")
+  .replaceAll("</svg>", "</Svg>")
+  .replaceAll("<path", "<Path")
+  .replace('aria-hidden="true" focusable="false"', "accessible={false}");
+out(
+  resolve(target, "GoogleMark.tsx"),
+  `// Synced from packages/ui/src/components/GoogleMark.tsx; do not edit.\nimport Svg, { Path } from "react-native-svg";\n${googleMark}`,
+);
 const names = [
   "MessageCircle",
   "Inbox",
