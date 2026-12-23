@@ -4,22 +4,15 @@ import { mkdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { MediaRecord } from "../domain/media.ts";
+import { receivedVideo } from "./received-video.ts";
 
 const run = promisify(execFile);
 type Variant = "poster" | "preview";
+/** A longer video gets no preview: cut short it would pass for the whole one, so the phone opens the original. */
+const PREVIEW_S = 10 * 60;
 async function encode(input: string, out: string, variant: Variant) {
   const args = [
-    "-nostdin",
-    "-v",
-    "error",
-    "-protocol_whitelist",
-    "file",
-    "-format_whitelist",
-    "mov,matroska,webm,avi,mpegts,mpeg,flv,ogg",
-    "-threads",
-    "2",
-    "-i",
-    input,
+    ...receivedVideo(input, variant === "preview" ? ["-t", String(PREVIEW_S + 10)] : []),
     "-map",
     "0:V:0",
     "-map_metadata",
@@ -47,10 +40,12 @@ async function encode(input: string, out: string, variant: Variant) {
     const sharp = (await import("sharp")).default;
     await sharp(stdout).webp({ quality: 74 }).toFile(out);
   } else {
-    await run(
+    const { stdout } = await run(
       "ffmpeg",
       [
         ...args,
+        "-progress",
+        "pipe:1",
         "-map",
         "0:a:0?",
         "-vf",
@@ -85,6 +80,8 @@ async function encode(input: string, out: string, variant: Variant) {
       ],
       { timeout: 60000, killSignal: "SIGKILL" },
     );
+    const seconds = Number(/.*^out_time_us=(\d+)/ms.exec(stdout)?.[1] ?? 0) / 1e6;
+    if (seconds > PREVIEW_S) throw new Error("Video too long for a preview");
   }
 }
 
