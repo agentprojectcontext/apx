@@ -228,20 +228,30 @@ export function WorkspaceScreen({
     },
     [viewing, push, replace, readThreads, chatOpened],
   );
+  const { close: closeMenu } = drawer;
+  /** A chat asked for from outside the app: the menu and the list of sections would cover it. */
+  const bringUp = useCallback(
+    (thread: Thread) => {
+      closeMenu();
+      setMore(false);
+      showChat(thread);
+    },
+    [closeMenu, showChat],
+  );
   useEffect(() => {
     const found = workspace.data.threads.find((item) => item.id === noticeThread);
     if (!found) return;
     setNoticeThread(undefined);
-    showChat(found);
-  }, [noticeThread, workspace.data.threads, showChat]);
+    bringUp(found);
+  }, [noticeThread, workspace.data.threads, bringUp]);
   const { openThread: openOnCore } = workspace;
   useEffect(() => {
     if (!focus) return;
     onFocused?.();
     void openOnCore(focus)
-      .then((result) => showChat(result.thread as Thread))
+      .then((result) => bringUp(result.thread as Thread))
       .catch(() => undefined);
-  }, [focus, onFocused, openOnCore, showChat]);
+  }, [focus, onFocused, openOnCore, bringUp]);
   // Android's back button climbs out of the open page before it leaves the app.
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {

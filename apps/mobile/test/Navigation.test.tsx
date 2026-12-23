@@ -19,8 +19,13 @@ jest.mock("../src/hooks/useNotifications", () => ({
 }));
 jest.mock("../src/notifications", () => ({ setViewingThread: jest.fn() }));
 jest.mock("expo-video", () => ({ useVideoPlayer: jest.fn(), VideoView: () => null }));
+let mockTapped: (response: object) => void = () => {};
 jest.mock("expo-notifications", () => ({
-  addNotificationResponseReceivedListener: () => ({ remove: () => {} }),
+  addNotificationResponseReceivedListener: (listener: typeof mockTapped) => {
+    mockTapped = listener;
+    return { remove: () => {} };
+  },
+  clearLastNotificationResponse: () => {},
   getLastNotificationResponseAsync: async () => null,
 }));
 const mockStored = new Map<string, string>();
@@ -170,6 +175,25 @@ test("a screen reader does not reach the bar nor the way back to a chat behind t
   expect(ui.getByText("Conversation: Launch planning")).toBeVisible();
   expect(resume()).toBeNull();
   expect(ui.queryAllByRole("tab")).toEqual([]);
+  await ui.unmount();
+});
+
+test("a tapped notification and a scanned link show their chat, not the menu that was open over it", async () => {
+  const { ui, openMenu, closed, press } = await mount();
+  const shown = () => ui.queryByText("Conversation: Launch planning");
+  await openMenu();
+  await act(async () => mockTapped({ notification: { request: { content: { data: { thread_id: "home" } } } } }));
+  await closed();
+  await waitFor(() => expect(shown()).toBeVisible());
+  await press("button", "Leave the chat");
+  await waitFor(() => expect(shown()).toBeNull());
+  await openMenu();
+  const [home] = inboxFixtures().threads.filter((thread) => thread.id === "home");
+  net.responses["threads.read"] = {};
+  net.responses["threads.get"] = { thread: home, messages: [], runs: [] };
+  await ui.rerender(<WorkspaceScreen creds={credentials} onUnpair={jest.fn()} focus="home" onFocused={jest.fn()} />);
+  await closed();
+  await waitFor(() => expect(shown()).toBeVisible());
   await ui.unmount();
 });
 
