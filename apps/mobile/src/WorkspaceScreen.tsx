@@ -11,6 +11,7 @@ import { isNewChat, newChatThread } from "./chat/newChat";
 import type { Creds } from "./creds";
 import { inboxThreads } from "./hooks/chatSelectors";
 import { inboxItems } from "./hooks/inboxItems";
+import { useCallsReady } from "./hooks/useCallsReady";
 import { useConnection } from "./hooks/useConnection";
 import { useNotifications } from "./hooks/useNotifications";
 import type { Routine, Thread } from "./hooks/useWorkspace";
@@ -129,20 +130,7 @@ export function WorkspaceScreen({
   const tripNow = tripSummary(trip.view, car.status);
   useNotifications(creds);
   const lead = boss(workspace.data.agents);
-  // Whether the computer can carry a call now; asked again each time the core comes back.
-  const [callsReady, setCallsReady] = useState<boolean>();
-  const { client, online } = workspace;
-  useEffect(() => {
-    if (!hasNativeVoice || !online) return;
-    let live = true;
-    client
-      .call("calls.status", {})
-      .then((result) => live && setCallsReady(result.ready === true))
-      .catch(() => live && setCallsReady(false));
-    return () => {
-      live = false;
-    };
-  }, [client, online]);
+  const callsReady = useCallsReady(workspace.client, workspace.online);
   const lastChat = useLastChat(workspace.data.threads);
   const { place, from, section, go } = usePlaces();
   const [visited, setVisited] = useState<ReadonlySet<Place>>(() => new Set(["chats"]));
