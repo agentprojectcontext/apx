@@ -3,6 +3,7 @@ import type { ApxClient } from "../protocol";
 import type { TaskColumn } from "../tasks/fields";
 import { keepSame } from "./keepSame";
 import type {
+  Account,
   Agent,
   Channel,
   Engine,
@@ -16,6 +17,9 @@ import type {
   Task,
   Workspace,
 } from "./useWorkspace";
+
+const profileOf = (p: Account | null): Account | undefined =>
+  p ? { name: p.name, photo: p.photo, handle: p.handle } : undefined;
 
 export function useSecondaryWorkspace(client: ApxClient, setData: Dispatch<SetStateAction<Workspace>>) {
   const latest = useRef(0);
@@ -40,6 +44,7 @@ export function useSecondaryWorkspace(client: ApxClient, setData: Dispatch<SetSt
       contacts,
       pairing,
       disk,
+      account,
     ] = await Promise.all([
       get<{ projects: Project[] }>("projects.list", { include_unregistered: true }),
       get<{ agents: Agent[] }>("agents.list", {}),
@@ -57,6 +62,7 @@ export function useSecondaryWorkspace(client: ApxClient, setData: Dispatch<SetSt
       get<{ persons: Person[] }>("contacts.list", {}),
       get<{ requests: Pairing[] }>("pairing.list", {}),
       get<Workspace["disk"]>("storage.status", {}),
+      get<{ profile: Account | null }>("account.get", {}),
     ]);
     let native: Array<[string, NativeSession[] | undefined]> | undefined;
     if (engines?.engines) {
@@ -93,6 +99,8 @@ export function useSecondaryWorkspace(client: ApxClient, setData: Dispatch<SetSt
             pairings: pairing?.requests ?? d.pairings,
             memories: memory?.total ?? d.memories,
             disk: disk ?? d.disk,
+            // An answer without a profile is a sign-out; no answer keeps who was there.
+            account: account ? profileOf(account.profile) : d.account,
           }),
     );
   }, [client, setData]);

@@ -1,5 +1,16 @@
-import { useEffect, useRef } from "react";
-import { Animated, Easing, Pressable, type StyleProp, Text, type TextStyle, View, type ViewStyle } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+  Animated,
+  Easing,
+  Image,
+  Pressable,
+  type StyleProp,
+  StyleSheet,
+  Text,
+  type TextStyle,
+  View,
+  type ViewStyle,
+} from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { initials } from "../../format";
 import { Icon, type IconName } from "../Icon";
@@ -353,10 +364,24 @@ export function IconTile({ icon, tone = "neutral", size = 34 }: { icon: IconName
   );
 }
 
-/** The owner's initials (a person, while the core has no name), with the green dot while the phone is connected. */
-export function OwnerAvatar({ name, size = 32, online }: { name: string; size?: number; online?: boolean }) {
+/**
+ * The owner's initials (a person, while the core has no name), with the green dot while the phone is connected.
+ * `photo` covers them once it loads: until then, or if it fails, the initials stay.
+ */
+export function OwnerAvatar({
+  name,
+  photo = "",
+  size = 32,
+  online,
+}: {
+  name: string;
+  photo?: string;
+  size?: number;
+  online?: boolean;
+}) {
   const t = useTheme();
   const s = useStyles();
+  const [broken, setBroken] = useState("");
   const letters = initials(name);
   return (
     <View style={[s.owner, { width: size, height: size, borderRadius: size / 2 }]}>
@@ -365,6 +390,15 @@ export function OwnerAvatar({ name, size = 32, online }: { name: string; size?: 
       ) : (
         <Icon name="UserRound" size={Math.round(size * 0.5)} color={t.violetSoftFg} />
       )}
+      {photo.startsWith("https://") && photo !== broken ? (
+        <Image
+          testID="owner-photo"
+          source={{ uri: photo }}
+          fadeDuration={0}
+          onError={() => setBroken(photo)}
+          style={[StyleSheet.absoluteFill, { borderRadius: size / 2 }]}
+        />
+      ) : null}
       {online ? <View style={s.ownerDot} /> : null}
     </View>
   );

@@ -3,11 +3,13 @@ import { useState } from "react";
 import { Text } from "react-native";
 import { hasNativeVoice } from "../../modules/apx-voice";
 import { type AppearancePref, currentAppearance, saveAppearance } from "../appearance";
+import { ownerFace } from "../hooks/ownerFace";
 import type { Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { useSoundPrefs } from "../sounds";
 import { GroupLabel, IconTile, ListGroup, ListRow, OwnerAvatar, Page, Screen, TopBar, useType } from "../ui/kit";
 import { OptionSheet } from "../ui/OptionSheet";
+import { OwnerName } from "../ui/OwnerName";
 import { makeStyles } from "../ui/theme";
 import type { SettingsTopic } from "./SettingsTopicPage";
 
@@ -32,6 +34,7 @@ export function SettingsPage({
   const [look, setLook] = useState(currentAppearance);
   const [picking, setPicking] = useState(false);
   const sounds = useSoundPrefs();
+  const face = ownerFace(data);
   const pickLook = (pref: AppearancePref) => {
     setLook(pref);
     saveAppearance(pref).catch(() => undefined);
@@ -42,9 +45,9 @@ export function SettingsPage({
       <Screen gap={8}>
         <ListGroup>
           <ListRow
-            label={data.owner || t("you")}
+            label={<OwnerName data={data} />}
             sub={t("connectedTo", { host })}
-            leading={<OwnerAvatar name={data.owner} size={34} />}
+            leading={<OwnerAvatar name={face.name} photo={face.photo} size={34} />}
             onPress={() => open("connection")}
           />
         </ListGroup>

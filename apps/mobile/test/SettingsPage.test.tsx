@@ -2,7 +2,7 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { Alert } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { NoticePrefs } from "../../../packages/protocol/src/domain";
-import { emptyWorkspace } from "../src/hooks/useWorkspace";
+import { emptyWorkspace, type Workspace } from "../src/hooks/useWorkspace";
 import { t } from "../src/i18n";
 import { SettingsPage } from "../src/pages/SettingsPage";
 import { type SettingsTopic, SettingsTopicPage } from "../src/pages/SettingsTopicPage";
@@ -25,6 +25,7 @@ const view = (
   save: (p: NoticePrefs) => Promise<NoticePrefs>,
   disconnect = jest.fn(),
   topic: SettingsTopic = "notifications",
+  data: Workspace = emptyWorkspace,
 ) => (
   <SafeAreaProvider initialMetrics={metrics}>
     <SettingsTopicPage
@@ -34,7 +35,7 @@ const view = (
       voice={jest.fn(async () => ({ state: "loading" as const }))}
       saveWakeWords={jest.fn(async (wake_words: string[]) => ({ wake_words }))}
       creds={credentials}
-      data={emptyWorkspace}
+      data={data}
       host="Acme"
       disconnect={disconnect}
       load={load}
@@ -199,4 +200,27 @@ test("the settings list a row per topic, each opening its own page, and change t
   await fireEvent.press(ui.getByText(t("setLook")));
   expect(ui.getByText(t("setLookDark"))).toBeVisible();
   await ui.unmount();
+});
+
+test("Settings and its connection page show the account signed in on the computer", async () => {
+  const account = { name: "Alex Acme", photo: "https://example.com/alex.png", handle: "alex" };
+  const data = { ...emptyWorkspace, owner: "Alex", account };
+  const pages = [
+    <SafeAreaProvider key="settings" initialMetrics={metrics}>
+      <SettingsPage data={data} host="Acme" open={jest.fn()} openCar={jest.fn()} />
+    </SafeAreaProvider>,
+    view(
+      async () => prefs,
+      async (p) => p,
+      jest.fn(),
+      "connection",
+      data,
+    ),
+  ];
+  for (const page of pages) {
+    const ui = await render(page);
+    expect(ui.getByText("Alex Acme @alex")).toBeVisible();
+    expect(ui.getByTestId("owner-photo", { includeHiddenElements: true }).props.source).toEqual({ uri: account.photo });
+    await ui.unmount();
+  }
 });

@@ -1,4 +1,5 @@
 import { act, renderHook } from "@testing-library/react-native";
+import { AppState, type AppStateStatus } from "react-native";
 import { NoticePrefs } from "../../../packages/protocol/src/index.ts";
 import { type Notice, type Routine, type Task, type Thread, useWorkspace } from "../src/hooks/useWorkspace";
 import { t } from "../src/i18n";
@@ -110,6 +111,48 @@ test("secondary failures keep the previous data while primary failures stop load
   expect(hook.result.current.online).toBe(false);
   expect(hook.result.current.loading).toBe(false);
   expect(hook.result.current.error).toBe("Core unavailable");
+  await hook.unmount();
+});
+
+test("the signed-in account follows the computer when the app comes back, and stays while it cannot be read", async () => {
+  const listeners = new Set<(state: AppStateStatus) => void>();
+  jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
+    listeners.add(listener as (state: AppStateStatus) => void);
+    return { remove: () => void listeners.delete(listener as (state: AppStateStatus) => void) } as never;
+  });
+  const comeBack = () =>
+    act(async () => {
+      for (const listener of listeners) listener("active");
+      await jest.advanceTimersByTimeAsync(5000);
+    });
+  const answer = (profile: Record<string, string> | null) => ({
+    available: true,
+    profile,
+    pending: false,
+    unreadable: false,
+  });
+  // A core from before accounts does not know the method: the owner's name alone, and no error.
+  net.faults["account.get"] = { code: "not_found", message: "unknown method", status: 404 };
+  const hook = await mount();
+  await act(() => hook.result.current.refresh());
+  expect(hook.result.current.data).toEqual(expect.objectContaining({ owner: "Alex" }));
+  expect(hook.result.current.data.account).toBeUndefined();
+  expect(hook.result.current.error).toBe("");
+
+  delete net.faults["account.get"];
+  const profile = { id: "0123abcd", name: "Alex Acme", photo: "https://example.com/a.png", handle: "alex" };
+  net.responses["account.get"] = answer(profile);
+  await comeBack();
+  const account = { name: "Alex Acme", photo: "https://example.com/a.png", handle: "alex" };
+  expect(hook.result.current.data.account).toEqual(account);
+
+  net.responses["account.get"] = new Error("Core unavailable");
+  await comeBack();
+  expect(hook.result.current.data.account).toEqual(account);
+
+  net.responses["account.get"] = answer(null);
+  await comeBack();
+  expect(hook.result.current.data.account).toBeUndefined();
   await hook.unmount();
 });
 

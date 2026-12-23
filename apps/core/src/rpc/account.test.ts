@@ -3,6 +3,9 @@ import { test } from "node:test";
 import { ApxClient } from "@apx/protocol/client";
 import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import { createLog } from "../log.ts";
+import { APX_ACCOUNT_SESSION } from "../secret-names.ts";
+import { createSecrets } from "../secrets.ts";
+import { tempDir } from "../testkit/platform.ts";
 import { createRouter, type Handlers } from "./router.ts";
 
 test("account authorization start and finish reject nonlocal callers before entering a handler", async () => {
@@ -57,6 +60,33 @@ test("the account is optional, sign-out is offline, and agents cannot inspect or
     await assert.rejects(env.client.call("account.finish", { code: "code", state: "forged-state" }), /sign_in_expired/);
     assert.equal((await env.client.call("account.get", {})).profile, null);
     assert.equal((await env.client.call("owner.get", {})).name, "");
+  } finally {
+    await env.core.close();
+    await env.cleanup();
+  }
+});
+
+test("a paired phone reads who is signed in and nothing of the session", async () => {
+  const home = tempDir("apx-account-phone-").path;
+  const profile = { id: "0123abcd", name: "Acme", photo: "https://example.com/acme.png", handle: "acme" };
+  createSecrets(home, "file", {}).set(
+    APX_ACCOUNT_SESSION,
+    JSON.stringify({ uid: "person", idToken: "id-secret", refreshToken: "refresh-secret", expires: 1, profile }),
+  );
+  const env = await startCore({ home, token: "core-token", llm: scriptedLlm(() => say("ok")) });
+  try {
+    const { code } = await env.client.call("devices.pair_start", {});
+    const { token } = await new ApxClient({ url: env.core.url }).call("devices.pair", {
+      code,
+      name: "Test phone",
+      platform: "android",
+    });
+    const phone = new ApxClient({ url: env.core.url, token });
+    // The whole answer: a field added to the session must not reach the phone unnoticed.
+    const signedOut = { available: false, profile: null, pending: false, unreadable: false };
+    assert.deepEqual(await phone.call("account.get", {}), { ...signedOut, profile });
+    await env.client.call("account.logout", {});
+    assert.deepEqual(await phone.call("account.get", {}), signedOut);
   } finally {
     await env.core.close();
     await env.cleanup();
