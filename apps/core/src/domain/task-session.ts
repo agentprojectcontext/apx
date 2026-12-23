@@ -105,6 +105,13 @@ export function taskMode(store: Store, threadId: string): { mode: Autonomy; open
   return task?.mode ? { mode: modeInProject(store, task.mode, task.project_id), open: task.open } : undefined;
 }
 
+/** The hat a chat's work is done with: its own, else its task's; none once it was taken off here (DECISIONS.md#d-322). */
+export function workHat(store: Store, threadId: string): string | undefined {
+  const { hat, hat_off } = store.threads.context(threadId);
+  const task = hat || hat_off ? undefined : store.threads.get(threadId)?.task_id;
+  return hat ?? (task ? store.tasks.get(task)?.hat : undefined);
+}
+
 /** A mode no looser for writes than the project allows now; outside a project, as it is. */
 export function modeInProject(store: Store, mode: Autonomy, projectId: string | undefined): Autonomy {
   const project = projectId ? store.projects.get(projectId) : undefined;

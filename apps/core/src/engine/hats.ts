@@ -8,6 +8,7 @@ import { worksForOwner } from "../domain/owner-work.ts";
 import { lineage } from "../domain/projects.ts";
 import type { RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
+import { workHat } from "../domain/task-session.ts";
 import { badRequest, notFound } from "../errors.ts";
 import { inlineName } from "../tools/result.ts";
 
@@ -89,6 +90,10 @@ function wear(store: Store, thread: Thread, hat: string | null, by = "owner"): v
 
 /** Puts on the hat `ref` names, or takes off the one a chat has (null). */
 export function wearNamed(store: Store, thread: Thread, ref: string | null, by?: string): AgentRecord | undefined {
+  const worn = by && workHat(store, thread.id);
+  // Its work only reads (engine/permissions.ts): the agent does not lift that itself.
+  if (worn && store.agents.purged(worn))
+    throw badRequest("the hat on here was an agent's that is deleted for good: only the owner takes it off");
   if (ref === null) {
     wear(store, thread, null, by);
     return undefined;

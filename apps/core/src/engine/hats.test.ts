@@ -284,6 +284,47 @@ test("so does the work of an agent deleted for good where nothing has hats", asy
   assert.equal(permissions.agentIn(clerk, thread).autonomy, "plan");
 });
 
+test("work with the hat of one deleted for good only reads, until the owner takes it off", () =>
+  apart(async (own) => {
+    const { store } = own;
+    const permissions = createPermissions({ store, home: own.env.home });
+    const mode = (thread: string) => permissions.agentIn(store.agents.get(own.lead) as AgentRecord, thread).autonomy;
+    const chat = await own.chat();
+    await own.call("threads.hat", { thread: chat, hat: "reviewer" });
+    const thread_id = await own.chat();
+    const task = store.tasks.create({
+      title: "Late",
+      status: "todo",
+      project_id: own.project,
+      assignee: own.reviewer,
+      thread_id,
+      by: "owner",
+    });
+    const session = store.threads.create({
+      kind: "loose",
+      title: "Late",
+      agent_ids: [own.lead],
+      project_id: own.project,
+      task_id: task.id,
+    });
+    const helper = store.threads.create({
+      kind: "loose",
+      title: "Part",
+      agent_ids: [own.lead],
+      project_id: own.project,
+      parent_id: chat,
+    });
+    assert.deepEqual([chat, session.id, helper.id].map(mode), ["total", "total", "total"], "a hat holds nobody");
+    await own.call("agents.archive", { agent: own.reviewer });
+    await own.call("agents.delete", { agent: own.reviewer });
+    assert.deepEqual([chat, session.id, helper.id].map(mode), ["plan", "plan", "plan"]);
+    for (const name of ["hat:none", "hat:writer"])
+      assert.match(answered(await own.send(chat, load(name))), /only the owner/, name);
+    assert.equal(mode(chat), "plan", "it does not free itself");
+    await own.call("threads.hat", { thread: chat, hat: null });
+    assert.equal(mode(chat), "total");
+  }));
+
 test("a task given to a hat is its agent's with it on, and its session and card say so", async () => {
   const task = await h.call("tasks.create", {
     title: "Home page",
