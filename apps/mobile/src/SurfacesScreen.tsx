@@ -2,22 +2,14 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { t } from "./i18n";
 import type { ApxClient, Surface } from "./protocol";
-import { EmptyState, IconButton, IconTile, ListGroup, ListRow, Screen, Spinner, SubHeader } from "./ui/kit";
+import { EmptyState, IconTile, ListGroup, ListRow, Screen, Spinner, TopBar } from "./ui/kit";
 import { SurfaceWeb, turnScreen, useTurnable } from "./ui/SurfaceWeb";
 import { makeStyles } from "./ui/theme";
 
 type Summary = Omit<Surface, "html">;
 
 /** The owner's pinned widgets and apps, live from the core; `open` gets the one picked, to show it full screen. */
-export function SurfacesScreen({
-  client,
-  onBack,
-  open,
-}: {
-  client: ApxClient;
-  onBack: () => void;
-  open: (surface: Surface) => void;
-}) {
+export function SurfacesScreen({ client, open }: { client: ApxClient; open: (surface: Surface) => void }) {
   const styles = useStyles();
   const [list, setList] = useState<Summary[]>();
   useEffect(() => {
@@ -29,7 +21,7 @@ export function SurfacesScreen({
 
   return (
     <View style={styles.root}>
-      <SubHeader title={t("apps")} back={onBack} />
+      <TopBar title={t("apps")} />
       <Screen>
         {list === undefined ? (
           <View style={styles.loading}>
@@ -62,12 +54,10 @@ export function SurfaceView({ surface, client, onBack }: { surface: Surface; cli
   useTurnable(true);
   return (
     <View style={styles.root}>
-      <SubHeader
+      <TopBar
         title={surface.title}
         back={onBack}
-        right={
-          <IconButton icon="RotateCcw" label={t("widgetTurn")} onPress={() => void turnScreen().catch(() => {})} />
-        }
+        actions={[{ icon: "RotateCcw", label: t("widgetTurn"), onPress: () => void turnScreen().catch(() => {}) }]}
       />
       <SurfaceWeb surface={surface} client={client} />
     </View>

@@ -1,4 +1,4 @@
-// Where the app can be: the chats, the inbox and the sections behind More. Every one keeps the bar at the bottom.
+// Where the app can be: the chats, the inbox and the sections, all in the menu. Every one keeps the bar at the bottom.
 import type { Workspace } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
 import type { IconName } from "../ui/Icon";
@@ -29,10 +29,15 @@ export const SECTIONS: readonly Section[] = [
   { id: "shared", label: "placeShared", icon: "Paperclip", tone: "neutral" },
 ];
 
+/** Left to right, as the bar and the menu have them: a place slides in from its side. */
+const ORDER: readonly Place[] = ["chats", "inbox", ...SECTIONS.map((section) => section.id), "settings", "about"];
+export const sideOf = (next: Place, now: Place): -1 | 0 | 1 =>
+  Math.sign(ORDER.indexOf(next) - ORDER.indexOf(now)) as -1 | 0 | 1;
+
 export const sectionOf = (place: string | null | undefined): Section | undefined =>
   SECTIONS.find((section) => section.id === place);
 
-/** What a section's tile says beside its icon, and whether it reads as a problem. */
+/** What a section's row says at its end, and whether it reads as a problem. */
 export function sectionDetail(id: SectionId, data: Workspace): { text?: string; bad?: boolean } {
   switch (id) {
     case "routines": {

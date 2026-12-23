@@ -1,3 +1,5 @@
+import { Animated } from "react-native";
+
 // Hardware boundaries absent in Jest's process; app state and media decisions remain real.
 jest.mock("expo", () => ({
   ...jest.requireActual("expo"),
@@ -37,3 +39,14 @@ jest.mock("expo-screen-orientation", () => ({
   lockAsync: jest.fn().mockResolvedValue(undefined),
   getOrientationAsync: jest.fn().mockResolvedValue(1),
 }));
+
+// The phone's animation driver tells JS the value it ended on; the one React Native fakes for tests does not, and what
+// moved would stay where it started. The product asks for that driver, and the tests run the same moves in JS.
+for (const kind of ["timing", "spring"] as const) {
+  const real = Animated[kind] as unknown as (value: unknown, config: object) => Animated.CompositeAnimation;
+  Object.defineProperty(Animated, kind, {
+    configurable: true,
+    writable: true,
+    value: (value: unknown, config: object) => real(value, { ...config, useNativeDriver: false }),
+  });
+}

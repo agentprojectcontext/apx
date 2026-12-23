@@ -15,7 +15,6 @@ export type ThreadPatch = { title?: string | null; pinned?: boolean; archived?: 
 export function ChatMenu({
   thread,
   onClose,
-  onPlaces,
   onSwitch,
   onBrowser,
   onRead,
@@ -24,8 +23,6 @@ export function ChatMenu({
 }: {
   thread: Thread;
   onClose: () => void;
-  /** Leaves the chat for another section (tasks, routines…). */
-  onPlaces?: () => void;
   onSwitch?: () => void;
   /** What its agents may do in the browser for this chat, and taking it back. */
   onBrowser?: () => void;
@@ -100,7 +97,6 @@ export function ChatMenu({
         : item(thread.archived ? "unarchiveChat" : "archiveChat", thread.archived ? "ArchiveRestore" : "Archive", () =>
             act({ archived: !thread.archived }),
           ),
-      onPlaces ? item("morePlaces", "LayoutGrid", () => dismiss(onPlaces)) : null,
       onSwitch ? item("switchChat", "MessageCircle", () => dismiss(onSwitch)) : null,
       onBrowser ? item("browserPermissions", "Globe", () => dismiss(onBrowser)) : null,
       thread.kind === "home"

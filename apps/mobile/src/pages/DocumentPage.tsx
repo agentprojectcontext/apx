@@ -5,7 +5,7 @@ import type { DocumentRef } from "../chat/documents";
 import { mediaFile } from "../chat/mediaFiles";
 import { type Key, t } from "../i18n";
 import { type ApxClient, ApxError, DOCUMENT_MAX_BYTES } from "../protocol";
-import { Button, EmptyState, Spinner, SubHeader } from "../ui/kit";
+import { Button, EmptyState, Spinner, TopBar } from "../ui/kit";
 import { Markdown } from "../ui/Markdown";
 import { makeStyles } from "../ui/theme";
 
@@ -80,7 +80,7 @@ export function DocumentPage({
   }, [load]);
   return (
     <View style={s.root}>
-      <SubHeader title={document.title} back={back} />
+      <TopBar title={document.title} back={back} />
       {error ? (
         <View style={s.state}>
           <EmptyState icon="FileText" title={t("documentUnavailable")} body={t(error.body)} />

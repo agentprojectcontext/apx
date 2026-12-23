@@ -38,12 +38,10 @@ function PreviewPanel({ exit }: { exit: () => void }) {
       </View>
       <ChatsPage
         data={data}
-        online={false}
         filter={filter}
         setFilter={setFilter}
         open={(thread) => setMessage(t("previewOpened", { name: `${thread.title} (${thread.id})` }))}
         create={() => setMessage(t("previewCreate"))}
-        account={() => setMessage(t("previewAccount"))}
         refresh={async () => {
           setMessage(t("previewRefresh"));
         }}

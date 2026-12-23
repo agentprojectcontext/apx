@@ -4,7 +4,7 @@ import { listWhen } from "../format";
 import type { Memory, MemoryQuery, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { Icon } from "../ui/Icon";
-import { BottomSheet, Button, Chip, EmptyState, Fab, Screen, Spinner, SubHeader, Tag, useType } from "../ui/kit";
+import { BottomSheet, Button, Chip, EmptyState, Screen, Spinner, Tag, TopBar, useType } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
 
 export type MemoryActions = {
@@ -14,11 +14,11 @@ export type MemoryActions = {
 };
 
 /** What the office remembers: everyone's notes, or one project's; searchable, and the owner adds or removes them. */
-export function MemoryPage({ data, back, actions }: { data: Workspace; back: () => void; actions: MemoryActions }) {
+export function MemoryPage({ data, actions }: { data: Workspace; actions: MemoryActions }) {
   const theme = useTheme();
   const s = useStyles();
   const [scope, setScope] = useState<"all" | "global" | string>("all");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState<string>();
   const [items, setItems] = useState<Memory[]>();
   const [refreshing, setRefreshing] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -26,7 +26,7 @@ export function MemoryPage({ data, back, actions }: { data: Workspace; back: () 
   const [loading, setLoading] = useState(false);
   const request = useRef(0);
   const load = useCallback(async () => {
-    const words = query.trim() || undefined;
+    const words = query?.trim() || undefined;
     const params: MemoryQuery =
       scope === "all"
         ? { query: words }
@@ -74,40 +74,28 @@ export function MemoryPage({ data, back, actions }: { data: Workspace; back: () 
   );
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SubHeader
+      <TopBar
         title={t("memory")}
-        back={back}
-        right={data.memories === undefined ? undefined : t("memCount", { n: data.memories })}
+        sub={data.memories === undefined ? undefined : t("memCount", { n: data.memories })}
+        search={{ value: query, set: setQuery, label: t("memSearch"), busy: loading && items !== undefined }}
+        actions={[{ icon: "Plus", label: t("memNew"), onPress: () => setWriting(true) }]}
+        below={
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+            <Chip label={t("memAll")} selected={scope === "all"} onPress={() => setScope("all")} />
+            <Chip label={t("memGlobal")} selected={scope === "global"} onPress={() => setScope("global")} />
+            {projects.map((project) => (
+              <Chip
+                key={project.id}
+                label={project.name}
+                selected={scope === project.id}
+                onPress={() => setScope(project.id)}
+              />
+            ))}
+          </ScrollView>
+        }
       />
-      <View style={s.search}>
-        <Icon name="Search" size={16} color={theme.fgSubtle} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder={t("memSearch")}
-          placeholderTextColor={theme.fgSubtle}
-          returnKeyType="search"
-          style={s.searchInput}
-        />
-        {loading && items !== undefined ? <Spinner size={14} /> : null}
-      </View>
-      <View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-          <Chip label={t("memAll")} selected={scope === "all"} onPress={() => setScope("all")} />
-          <Chip label={t("memGlobal")} selected={scope === "global"} onPress={() => setScope("global")} />
-          {projects.map((project) => (
-            <Chip
-              key={project.id}
-              label={project.name}
-              selected={scope === project.id}
-              onPress={() => setScope(project.id)}
-            />
-          ))}
-        </ScrollView>
-      </View>
       <Screen
         gap={10}
-        bottom={96}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -139,7 +127,6 @@ export function MemoryPage({ data, back, actions }: { data: Workspace; back: () 
           <EmptyState title={t("memEmpty")} body={t("memEmptyBody")} icon="Brain" />
         )}
       </Screen>
-      <Fab icon="Plus" label={t("memNew")} onPress={() => setWriting(true)} />
       {writing ? (
         <NewMemory
           scopeLabel={
@@ -248,18 +235,6 @@ function NewMemory({
 }
 
 const useStyles = makeStyles((theme) => ({
-  search: {
-    height: 40,
-    marginHorizontal: 16,
-    marginBottom: 10,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    backgroundColor: theme.fill,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  searchInput: { flex: 1, color: theme.fg, fontSize: 15, paddingVertical: 0 },
   chips: { gap: 8, paddingHorizontal: 16, paddingBottom: 12 },
   loading: { padding: 40, alignItems: "center" },
   card: {

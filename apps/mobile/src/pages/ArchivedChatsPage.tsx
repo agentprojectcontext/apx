@@ -2,7 +2,7 @@ import { ScrollView, View } from "react-native";
 import { inboxTree } from "../hooks/inboxTree";
 import type { Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
-import { EmptyState, SubHeader } from "../ui/kit";
+import { EmptyState, TopBar } from "../ui/kit";
 import { makeStyles } from "../ui/theme";
 import { InboxRow } from "./InboxRows";
 
@@ -22,7 +22,7 @@ export function ArchivedChatsPage({
   const rows = inboxTree(data.threads, { routines: true, archived: true }, data.tasks);
   return (
     <View style={s.root}>
-      <SubHeader title={t("archivedChats")} back={back} />
+      <TopBar title={t("archivedChats")} back={back} />
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
         {rows.length ? (
           rows.map((node) => <InboxRow key={node.key} node={node} data={data} open={open} menu={menu} />)

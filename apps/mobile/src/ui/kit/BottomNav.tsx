@@ -10,8 +10,6 @@ export type NavItem<T extends string> = {
   label: string;
   icon: IconName;
   badge?: number;
-  /** It opens a sheet over the screen instead of going somewhere. */
-  sheet?: boolean;
 };
 
 /**
@@ -27,6 +25,7 @@ export function BottomNav<T extends string>({
   joined = false,
 }: {
   items: Array<NavItem<T>>;
+  /** None of them is on when the owner is somewhere the bar does not list. */
   value: T;
   onChange: (id: T) => void;
   /** A long press on a tab: its quick actions (Chats: mark all read). */
@@ -43,7 +42,7 @@ export function BottomNav<T extends string>({
     return (
       <Pressable
         key={item.id}
-        accessibilityRole={item.sheet ? "button" : "tab"}
+        accessibilityRole="tab"
         accessibilityLabel={item.badge ? `${item.label}, ${item.badge}` : item.label}
         accessibilityState={{ selected: on }}
         onPress={() => onChange(item.id)}

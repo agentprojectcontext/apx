@@ -29,9 +29,9 @@ import {
   Screen,
   Segmented,
   Spinner,
-  SubHeader,
   Tag,
   Toggle,
+  TopBar,
   useType,
 } from "../ui/kit";
 import { Markdown } from "../ui/Markdown";
@@ -90,7 +90,7 @@ export function TaskDetailPage({
   if (!task)
     return (
       <View style={s.page}>
-        <SubHeader title={t("navTasks")} back={back} />
+        <TopBar title={t("navTasks")} back={back} />
         <EmptyState title={t("tkGone")} body="" icon="ListChecks" />
       </View>
     );
@@ -111,19 +111,17 @@ export function TaskDetailPage({
   const hasRelated = Boolean(sessions?.length || detail?.usage?.some((u) => u.input + u.output > 0));
   return (
     <KeyboardAvoidingView style={s.page} behavior="padding" keyboardVerticalOffset={insets.top}>
-      <SubHeader
+      <TopBar
         title={t(KIND_KEY[task.kind])}
         back={back}
         right={
-          <View style={s.headerRight}>
-            {busy === "update" ? (
-              <Spinner size={16} />
-            ) : open ? null : (
-              <Tag tone={task.state === "done" ? "brand" : "neutral"}>{closedLabel}</Tag>
-            )}
-            <IconButton icon="MoreHorizontal" label={t("tkMore")} onPress={() => setMenu(true)} />
-          </View>
+          busy === "update" ? (
+            <Spinner size={16} />
+          ) : open ? null : (
+            <Tag tone={task.state === "done" ? "brand" : "neutral"}>{closedLabel}</Tag>
+          )
         }
+        actions={[{ icon: "MoreHorizontal", label: t("tkMore"), onPress: () => setMenu(true) }]}
       />
       <Screen>
         <EditableText

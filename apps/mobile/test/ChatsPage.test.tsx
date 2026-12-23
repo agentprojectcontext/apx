@@ -22,10 +22,8 @@ function required<T>(value: T | undefined): T {
 const mount = async (patch: Partial<React.ComponentProps<typeof ChatsPage>> = {}) => {
   const props = {
     data: inboxFixtures(),
-    online: false,
     open: jest.fn(),
     create: jest.fn(),
-    account: jest.fn(),
     refresh: jest.fn(async () => {}),
     filter: ALL_CHATS,
     setFilter: jest.fn(),
@@ -95,7 +93,7 @@ test("calls fold together without double-counting and distinguish manual calls f
 
 test("a routine is one row that opens its latest run; same-name routines and legacy runs stay apart", async () => {
   const ui = await mount();
-  await showTab(ui, t("routines"));
+  await showTab(ui, t("chatsOfRoutines"));
   const rows = ui.getAllByRole("button", { name: "Daily review" });
   expect(rows).toHaveLength(2);
   const first = required(rows[0]);
@@ -128,7 +126,7 @@ test("chat sessions expand recursively, keep independent open actions, unread to
 
 test("a task is its latest chat's row; its other chats nest under it by who works them", async () => {
   const ui = await mount();
-  await showTab(ui, t("navTasks"));
+  await showTab(ui, t("chatsOfTasks"));
   const task = ui.getByRole("button", { name: "Prepare launch" });
   expect(within(task).getByText("2")).toBeVisible();
   await fireEvent.press(task);
@@ -145,7 +143,7 @@ test("a task is its latest chat's row; its other chats nest under it by who work
 test("a long press on a task's row gives the task's options", async () => {
   const taskMenu = jest.fn();
   const ui = await mount({ taskMenu });
-  await showTab(ui, t("navTasks"));
+  await showTab(ui, t("chatsOfTasks"));
   await fireEvent(ui.getByRole("button", { name: "Prepare launch" }), "longPress");
   // With every chat the row holds, so the menu can read or archive them all.
   expect(taskMenu).toHaveBeenCalledWith("task_a", [
@@ -177,10 +175,10 @@ test("chats, tasks and routines each have a tab, as in the panel", async () => {
   expect(ui.getByRole("button", { name: "Launch planning" })).toBeVisible();
   expect(ui.queryByRole("button", { name: "Prepare launch" })).toBeNull();
   expect(ui.queryByRole("button", { name: "Daily review" })).toBeNull();
-  await showTab(ui, t("navTasks"));
+  await showTab(ui, t("chatsOfTasks"));
   expect(ui.getByRole("button", { name: "Prepare launch" })).toBeVisible();
   expect(ui.queryByRole("button", { name: "Launch planning" })).toBeNull();
-  await showTab(ui, t("routines"));
+  await showTab(ui, t("chatsOfRoutines"));
   expect(ui.getAllByRole("button", { name: "Daily review" }).length).toBeGreaterThan(0);
   expect(ui.queryByRole("button", { name: "Prepare launch" })).toBeNull();
   await ui.unmount();
@@ -255,15 +253,15 @@ test("a group pair takes a little more than one face; a delegation pair shows th
   await row.unmount();
 });
 
-test("a long press opens a chat's actions, holding Chats offers the archived and a filter shows its dot", async () => {
+test("a long press opens a chat's actions, holding the first list offers the archived and a filter shows its dot", async () => {
   const menu = jest.fn();
   const openArchived = jest.fn();
   const ui = await mount({ menu, openArchived });
   await fireEvent(ui.getByRole("button", { name: "Launch planning" }), "longPress");
   expect(menu).toHaveBeenLastCalledWith(expect.objectContaining({ id: "home" }));
-  // The archived chats leave the list: holding the Chats tab opens them.
+  // The archived chats leave the list: holding the first list opens them.
   expect(ui.queryByText(t("archivedChats"))).toBeNull();
-  await act(async () => fireEvent(ui.getByRole("tab", { name: t("navChats") }), "longPress"));
+  await act(async () => fireEvent(ui.getByRole("tab", { name: t("chatsDirect") }), "longPress"));
   await act(async () => fireEvent.press(ui.getByText(t("seeArchived"))));
   await waitFor(() => expect(openArchived).toHaveBeenCalledTimes(1));
   expect(ui.queryByRole("button", { name: t("filterChatsOn") })).toBeNull();
@@ -335,7 +333,7 @@ test("channel accounts group under one row that unfolds, and the filter hides an
 test("holding a tab marks only that tab's chats read", async () => {
   const readThreads = jest.fn(async () => {});
   const ui = await mount({ readThreads });
-  await act(async () => fireEvent(ui.getByRole("tab", { name: t("routines") }), "longPress"));
+  await act(async () => fireEvent(ui.getByRole("tab", { name: t("chatsOfRoutines") }), "longPress"));
   expect(ui.queryByText(t("seeArchived"))).toBeNull();
   await act(async () => fireEvent.press(ui.getByText(t("markAllRead"))));
   await waitFor(() => expect(readThreads).toHaveBeenCalledWith(["run_today"]));
@@ -356,7 +354,7 @@ test("the engines' sessions are a tab of Chats, and the lists come back as they 
   // Search and filters are for the lists.
   expect(ui.queryByRole("button", { name: t("filterChats") })).toBeNull();
   expect(ui.queryByRole("button", { name: "Launch planning" })).toBeNull();
-  await showTab(ui, t("navChats"));
+  await showTab(ui, t("chatsDirect"));
   expect(ui.getByRole("button", { name: "Launch planning" })).toBeVisible();
   await ui.unmount();
 });
@@ -376,19 +374,27 @@ test("every row keeps one line for the title and one for the last message, whate
 
 test("a list that is not open says what waits in it", async () => {
   const ui = await mount();
-  expect(ui.getByRole("tab", { name: t("routines") }).props.accessibilityValue).toEqual({
+  expect(ui.getByRole("tab", { name: t("chatsOfRoutines") }).props.accessibilityValue).toEqual({
     text: t("unreadChats", { n: 1 }),
   });
   await ui.unmount();
   const data = inboxFixtures();
   const read = await mount({ data: { ...data, threads: data.threads.map((thread) => ({ ...thread, unread: 0 })) } });
-  expect(read.getByRole("tab", { name: t("routines") }).props.accessibilityValue?.text).toBeUndefined();
+  expect(read.getByRole("tab", { name: t("chatsOfRoutines") }).props.accessibilityValue?.text).toBeUndefined();
   await read.unmount();
 });
 
-test("the avatar beside the lists opens the owner's settings", async () => {
-  const ui = await mount();
-  await fireEvent.press(ui.getByRole("button", { name: t("settings") }));
-  expect(ui.props.account).toHaveBeenCalledTimes(1);
+test("the top buttons are the page's own, and the menu's search opens in the first list", async () => {
+  const ui = await mount({ sessions: { create: jest.fn(), resume: jest.fn() } });
+  await showTab(ui, t("navSessions"));
+  expect(ui.queryByRole("button", { name: t("searchChats") })).toBeNull();
+  await ui.rerender(<ChatsPage {...ui.props} find={1} />);
+  await fireEvent.changeText(ui.getByPlaceholderText(t("searchChats")), "Launch planning");
+  expect(ui.getByRole("tab", { name: t("chatsDirect") }).props.accessibilityState).toEqual({ selected: true });
+  expect(ui.getByRole("button", { name: "Launch planning" })).toBeVisible();
+  // Closing it gives the title back, with the whole list.
+  await fireEvent.press(ui.getByRole("button", { name: t("closeSearch") }));
+  expect(ui.getByRole("header", { name: t("navChats") })).toBeVisible();
+  expect(ui.getByRole("button", { name: "Launch team" })).toBeVisible();
   await ui.unmount();
 });

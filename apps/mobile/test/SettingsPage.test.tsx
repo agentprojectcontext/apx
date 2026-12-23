@@ -29,7 +29,6 @@ const view = (
       creds={credentials}
       data={emptyWorkspace}
       host="Acme"
-      back={jest.fn()}
       disconnect={disconnect}
       load={load}
       save={save}

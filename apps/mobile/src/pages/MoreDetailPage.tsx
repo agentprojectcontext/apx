@@ -4,21 +4,19 @@ import { channelName, listedThreads } from "../hooks/chatSelectors";
 import type { Agent, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import type { SectionId } from "../nav/places";
-import { AgentAvatar, Button, Dot, EmptyState, IconTile, ListGroup, ListRow, Screen, SubHeader } from "../ui/kit";
+import { AgentAvatar, Dot, EmptyState, IconTile, ListGroup, ListRow, Screen, TopBar } from "../ui/kit";
 import { useTheme } from "../ui/theme";
 
-/** The plain lists behind More: agents (tap to chat), projects (and a new one) and channels. */
+/** The plain lists of the menu: agents (tap to chat), projects (and a new one) and channels. */
 export function MoreDetailPage({
   id,
   data,
-  back,
   chatWith,
   openProject,
   newProject,
 }: {
   id: Extract<SectionId, "agents" | "projects" | "channels">;
   data: Workspace;
-  back: () => void;
   chatWith: (agent: Agent) => void;
   openProject: (id: string) => void;
   newProject: () => void;
@@ -79,10 +77,9 @@ export function MoreDetailPage({
   };
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SubHeader
+      <TopBar
         title={t(id)}
-        back={back}
-        right={id === "projects" ? <Button label={t("pjNewShort")} size="sm" onPress={newProject} /> : undefined}
+        actions={id === "projects" ? [{ icon: "Plus", label: t("pjNew"), onPress: newProject }] : []}
       />
       <Screen>{body()}</Screen>
     </View>

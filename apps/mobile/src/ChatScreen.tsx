@@ -38,7 +38,17 @@ import { RoutineRunsSheet, runWhen } from "./ui/chat/RoutineRunsSheet";
 import { CameFrom, SessionMove } from "./ui/chat/SessionMove";
 import { EngineIcon } from "./ui/EngineIcon";
 import { Icon } from "./ui/Icon";
-import { ActivityPill, AgentAvatar, BottomSheet, EmptyState, IconButton, ListRow, Spinner } from "./ui/kit";
+import {
+  ActivityPill,
+  AgentAvatar,
+  BottomSheet,
+  EmptyState,
+  IconButton,
+  ListRow,
+  Spinner,
+  type TopAction,
+  TopBar,
+} from "./ui/kit";
 import { ModelSheet } from "./ui/ModelSheet";
 import { MediaClient } from "./ui/media/context";
 import { PersonAvatar } from "./ui/PersonAvatar";
@@ -48,7 +58,6 @@ import { callAgent } from "./voice";
 export function ChatScreen({
   creds,
   onUnpair,
-  onPlaces,
   base,
   focus,
   data,
@@ -65,8 +74,6 @@ export function ChatScreen({
 }: {
   creds: Creds;
   onUnpair: () => void;
-  /** Opens the sections (tasks, routines…) over the chat. */
-  onPlaces: () => void;
   /** The chat as the list knows it, until the live one loads. */
   base: Thread;
   /** A message to scroll to and light for a moment once it is loaded (a shared file's). */
@@ -224,6 +231,22 @@ export function ChatScreen({
   ) : (
     <AgentAvatar name={name} blob={agent?.blob} id={agent?.id} size={22} />
   );
+  const actions: TopAction[] = [
+    ...(hasNativeVoice && agent && !engine && !contact && !routineId
+      ? [
+          {
+            icon: "Phone" as const,
+            label: t("voiceCall", { name }),
+            onPress: () => void callAgent(agent.id, thread.kind === "call" ? thread.id : undefined),
+          },
+        ]
+      : []),
+    routineId
+      ? { icon: "History", label: t("rtPickRun", { name: title }), onPress: () => setSheet("runs") }
+      : { icon: "SquarePen", label: t("newChat"), onPress: onNewChat },
+    // A new chat has nothing to rename, archive or delete until its first message makes it.
+    ...(fresh ? [] : [{ icon: "MoreHorizontal" as const, label: t("chatOptions"), onPress: () => setSheet("menu") }]),
+  ];
   return (
     <KeyboardAvoidingView
       style={s.root}
@@ -232,8 +255,7 @@ export function ChatScreen({
       // The screen starts below the status bar; the keyboard is measured from the top of the device.
       keyboardVerticalOffset={insets.top}
     >
-      <View style={s.header}>
-        <IconButton icon="ChevronLeft" label={t("back")} size={20} onPress={onBack} style={s.headerButton} />
+      <TopBar title={title} back={onBack} actions={actions}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={routineId ? t("rtPickRun", { name: title }) : name}
@@ -285,47 +307,7 @@ export function ChatScreen({
             </View>
           </View>
         </Pressable>
-        {hasNativeVoice && agent && !engine && !contact && !routineId ? (
-          <IconButton
-            icon="Phone"
-            label={t("voiceCall", { name })}
-            size={17}
-            color={theme.fgMuted}
-            style={s.headerButton}
-            onPress={() => void callAgent(agent.id, thread.kind === "call" ? thread.id : undefined)}
-          />
-        ) : null}
-        {routineId ? (
-          <IconButton
-            icon="History"
-            label={t("rtPickRun", { name: title })}
-            size={17}
-            color={theme.fgMuted}
-            style={s.headerButton}
-            onPress={() => setSheet("runs")}
-          />
-        ) : (
-          <IconButton
-            icon="SquarePen"
-            label={t("newChat")}
-            size={17}
-            color={theme.fgMuted}
-            style={s.headerButton}
-            onPress={onNewChat}
-          />
-        )}
-        {/* A new chat has nothing to rename, archive or delete until its first message makes it. */}
-        {fresh ? null : (
-          <IconButton
-            icon="MoreHorizontal"
-            label={t("chatOptions")}
-            size={17}
-            color={theme.fgMuted}
-            style={s.headerButton}
-            onPress={() => setSheet("menu")}
-          />
-        )}
-      </View>
+      </TopBar>
       {!settled ? (
         <View style={s.empty} />
       ) : showsStartHint({ rows: rows.length, working, fresh, loaded: Boolean(live.thread) }) ? (
@@ -433,7 +415,6 @@ export function ChatScreen({
             onRemoveAttachment={files.remove}
             voice={{ ...voice, start: () => void voice.start(), stop: () => void voice.stop() }}
             onModel={() => setSheet("model")}
-            onPlaces={onPlaces}
             online={live.online && !making}
             busy={working}
             stopping={live.stopping}
@@ -507,7 +488,6 @@ export function ChatScreen({
         <ChatMenu
           thread={thread}
           onClose={() => setSheet(undefined)}
-          onPlaces={onPlaces}
           onSwitch={onSwitch}
           onBrowser={() => setSheet("browser")}
           update={async (patch) => {
@@ -552,17 +532,6 @@ const useStyles = makeStyles((theme) => ({
   root: { flex: 1, backgroundColor: theme.bg },
   // The message a shared file led to, lit for a moment.
   flash: { borderRadius: theme.radiusMd, backgroundColor: theme.brandSoft },
-  header: {
-    height: 52,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    paddingLeft: 2,
-    paddingRight: 4,
-    borderBottomWidth: 1,
-    borderColor: theme.border,
-  },
-  headerButton: { width: 40, height: 40 },
   who: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 9 },
   dot: {
     position: "absolute",
@@ -573,9 +542,9 @@ const useStyles = makeStyles((theme) => ({
     borderRadius: 5,
     backgroundColor: theme.brand,
     borderWidth: 2,
-    borderColor: theme.bg,
+    borderColor: theme.sidebar,
   },
-  title: { color: theme.fg, fontSize: 15, fontWeight: "600" },
+  title: { color: theme.fg, fontSize: 16, fontWeight: "600" },
   status: { flexDirection: "row", alignItems: "center", gap: 4 },
   statusText: { color: theme.fgSubtle, fontSize: 12, flexShrink: 1 },
   startedBy: {

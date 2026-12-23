@@ -7,7 +7,7 @@ import { ErrandPlaceFields } from "../tasks/ErrandPlaceFields";
 import { applyPatch, type TaskPatch, type TaskValues } from "../tasks/fields";
 import { TaskFields } from "../tasks/TaskFields";
 import { momentOf } from "../tasks/when";
-import { Button, Card, Screen, SubHeader } from "../ui/kit";
+import { Button, Card, Screen, TopBar } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
 
 /** A task the owner writes on the phone: title, description and the same rows as a task's page. */
@@ -59,7 +59,7 @@ export function NewTaskPage({
   };
   return (
     <View style={s.page}>
-      <SubHeader
+      <TopBar
         title={t("tkNew")}
         back={back}
         right={<Button label={t("tkCreate")} size="sm" busy={busy} disabled={!title.trim()} onPress={submit} />}

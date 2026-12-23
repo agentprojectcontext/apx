@@ -4,7 +4,7 @@ import type { Routine, Workspace } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
 import { flowText, routineStatus, runOutcome, scheduleText } from "../routines/view";
 import { Icon } from "../ui/Icon";
-import { Card, IconButton, ListGroup, Screen, Spinner, SubHeader, useType } from "../ui/kit";
+import { Card, ListGroup, Screen, Spinner, TopBar, useType } from "../ui/kit";
 import { type ColorKey, makeStyles, useTheme } from "../ui/theme";
 import { Bars, type RoutineActions, RoutineToggle, RunNow, useRoutineRuns } from "./RoutinesPage";
 
@@ -41,15 +41,11 @@ export function RoutineDetailPage({
   const status = routineStatus(routine, runs);
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SubHeader
+      <TopBar
         title={routine.name}
         back={back}
-        right={
-          <View style={s.row}>
-            <IconButton icon="Pencil" label={t("rtEdit")} size={18} onPress={edit} />
-            <RoutineToggle routine={routine} toggle={actions.toggle} />
-          </View>
-        }
+        right={<RoutineToggle routine={routine} toggle={actions.toggle} />}
+        actions={[{ icon: "Pencil", label: t("rtEdit"), onPress: edit }]}
       />
       <Screen>
         <Card style={s.card}>

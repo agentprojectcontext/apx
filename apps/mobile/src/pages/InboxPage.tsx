@@ -8,7 +8,7 @@ import { t } from "../i18n";
 import type { Answer } from "../protocol";
 import { EngineIcon } from "../ui/EngineIcon";
 import { Icon } from "../ui/Icon";
-import { AgentAvatar, Button, Card, EmptyState, PageTitle, Screen, Tag, useType } from "../ui/kit";
+import { AgentAvatar, Button, Card, EmptyState, Screen, Tag, TopBar, useType } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
 
 export function InboxPage({
@@ -30,6 +30,7 @@ export function InboxPage({
   continueSession: (session: string) => Promise<void>;
   muteEvent: (series: string, title: string) => Promise<void>;
 }) {
+  const s = useStyles();
   const act = async (item: InboxItem, action: InboxAction) => {
     if (action.kind === "approve") {
       const input = data.inputs.find((input) => input.id === action.input);
@@ -49,13 +50,16 @@ export function InboxPage({
         ? t("inboxOneWaiting")
         : t("inboxWaiting", { n: items.length });
   return (
-    <Screen header={<PageTitle title={t("navInbox")} subtitle={subtitle} />}>
-      {items.length ? (
-        items.map((item) => <InboxCard key={item.id} item={item} data={data} act={act} />)
-      ) : (
-        <EmptyState title={t("inboxEmpty")} body={t("inboxEmptyBody")} />
-      )}
-    </Screen>
+    <View style={s.root}>
+      <TopBar title={t("navInbox")} sub={subtitle} />
+      <Screen>
+        {items.length ? (
+          items.map((item) => <InboxCard key={item.id} item={item} data={data} act={act} />)
+        ) : (
+          <EmptyState title={t("inboxEmpty")} body={t("inboxEmptyBody")} />
+        )}
+      </Screen>
+    </View>
   );
 }
 
@@ -145,6 +149,7 @@ function InboxCard({
 }
 
 const useStyles = makeStyles((theme) => ({
+  root: { flex: 1, backgroundColor: theme.bg },
   card: { gap: 10 },
   top: { flexDirection: "row", alignItems: "center", gap: 8 },
   body: { flexDirection: "row", alignItems: "flex-start", gap: 12 },

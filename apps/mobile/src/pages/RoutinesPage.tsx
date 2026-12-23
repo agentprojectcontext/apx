@@ -7,7 +7,7 @@ import type { RoutineRun } from "../protocol";
 import { activationSlots } from "../routines/slots";
 import { flowText, routineStatus, runOutcome, scheduleText } from "../routines/view";
 import { Icon } from "../ui/Icon";
-import { AgentAvatar, EmptyState, Screen, Spinner, SubHeader, Toggle, useType } from "../ui/kit";
+import { AgentAvatar, EmptyState, Screen, Spinner, Toggle, TopBar, useType } from "../ui/kit";
 import { type ColorKey, makeStyles, useTheme } from "../ui/theme";
 
 export type RoutineActions = {
@@ -29,12 +29,10 @@ export { useRoutineRuns } from "../hooks/useRoutineRuns";
 
 export function RoutinesPage({
   data,
-  back,
   open,
   actions,
 }: {
   data: Workspace;
-  back: () => void;
   open: (routine: Routine) => void;
   actions: RoutineActions;
 }) {
@@ -45,7 +43,7 @@ export function RoutinesPage({
   );
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SubHeader title={t("routines")} back={back} right={t("rtSummary", { on: active, all: data.routines.length })} />
+      <TopBar title={t("routines")} sub={t("rtSummary", { on: active, all: data.routines.length })} />
       <Screen>
         {routines.length ? (
           routines.map((routine) => (

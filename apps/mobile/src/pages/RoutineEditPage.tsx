@@ -12,7 +12,7 @@ import { assignableAgents } from "../tasks/fields";
 import { momentOf, pickerValue } from "../tasks/when";
 import { DateSheet } from "../ui/DateSheet";
 import { Icon } from "../ui/Icon";
-import { AgentAvatar, Button, Card, Chip, ListGroup, ListRow, Screen, Segmented, SubHeader, useType } from "../ui/kit";
+import { AgentAvatar, Button, Card, Chip, ListGroup, ListRow, Screen, Segmented, TopBar, useType } from "../ui/kit";
 import { OptionSheet } from "../ui/OptionSheet";
 import { makeStyles, useTheme } from "../ui/theme";
 
@@ -65,7 +65,7 @@ export function RoutineEditPage({
   };
   return (
     <View style={s.page}>
-      <SubHeader
+      <TopBar
         title={t("rtEdit")}
         back={back}
         right={<Button label={t("save")} size="sm" busy={busy} disabled={!ready} onPress={submit} />}

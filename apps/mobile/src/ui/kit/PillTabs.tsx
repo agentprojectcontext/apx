@@ -1,9 +1,9 @@
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { makeStyles } from "../theme";
+import { Pressable, ScrollView, Text } from "react-native";
+import { makeStyles, useTheme } from "../theme";
 import { Dot } from "./primitives";
 
-/** A page's lists as its title: the open one stands out, the rest wait beside it. One line instead of a title and tabs. */
-export function TitleTabs<T extends string>({
+/** The lists of one page, a pill each; the open one is filled. */
+export function PillTabs<T extends string>({
   value,
   options,
   onChange,
@@ -16,6 +16,7 @@ export function TitleTabs<T extends string>({
   /** Holding one: its own options. */
   onLongPress?: (value: T) => void;
 }) {
+  const theme = useTheme();
   const s = useStyles();
   return (
     <ScrollView
@@ -34,18 +35,15 @@ export function TitleTabs<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             {...(option.news ? { accessibilityValue: { text: option.news } } : {})}
+            hitSlop={{ top: 6, bottom: 6 }}
             onPress={() => onChange(option.value)}
             {...(onLongPress ? { onLongPress: () => onLongPress(option.value), delayLongPress: 350 } : {})}
-            style={s.tab}
+            style={({ pressed }) => [s.tab, (on || pressed) && { backgroundColor: theme.fillStrong }]}
           >
             <Text numberOfLines={1} style={[s.label, on && s.labelOn]}>
               {option.label}
             </Text>
-            {option.news && !on ? (
-              <View style={s.dot}>
-                <Dot size={6} />
-              </View>
-            ) : null}
+            {option.news && !on ? <Dot size={6} color={theme.brand} /> : null}
           </Pressable>
         );
       })}
@@ -54,10 +52,9 @@ export function TitleTabs<T extends string>({
 }
 
 const useStyles = makeStyles((theme) => ({
-  scroll: { flex: 1 },
-  tabs: { paddingLeft: 8 },
-  tab: { height: 48, paddingHorizontal: 9, justifyContent: "center" },
-  label: { color: theme.fgSubtle, fontSize: 17, fontWeight: "500" },
-  labelOn: { color: theme.fg, fontWeight: "700" },
-  dot: { position: "absolute", top: 13, right: 2 },
+  scroll: { flexGrow: 0 },
+  tabs: { gap: 6, paddingHorizontal: 14, paddingBottom: 10 },
+  tab: { height: 34, paddingHorizontal: 13, borderRadius: 17, flexDirection: "row", alignItems: "center", gap: 6 },
+  label: { color: theme.fgMuted, fontSize: 14, fontWeight: "500" },
+  labelOn: { color: theme.fg, fontWeight: "600" },
 }));

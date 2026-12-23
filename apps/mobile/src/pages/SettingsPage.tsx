@@ -10,7 +10,7 @@ import { t } from "../i18n";
 import type { NoticeSound } from "../noticeSound";
 import type { NoticePrefs } from "../protocol";
 import { previewSound, setSoundPrefs, useSoundPrefs } from "../sounds";
-import { Button, Chip, IconTile, ListGroup, ListRow, OwnerAvatar, Screen, SubHeader, Toggle, useType } from "../ui/kit";
+import { Button, Chip, IconTile, ListGroup, ListRow, OwnerAvatar, Screen, Toggle, TopBar, useType } from "../ui/kit";
 import { NoticePreferences } from "../ui/NoticePreferences";
 import { NotificationCard } from "../ui/NotificationCard";
 import { PrivacySettings } from "../ui/PrivacySettings";
@@ -36,7 +36,6 @@ export function SettingsPage({
   creds,
   data,
   host,
-  back,
   disconnect,
   load,
   save,
@@ -50,7 +49,6 @@ export function SettingsPage({
   call?: (method: string, params: Record<string, unknown>) => Promise<unknown>;
   data: Workspace;
   host: string;
-  back: () => void;
   disconnect: () => void;
   load: () => Promise<NoticePrefs>;
   save: (prefs: NoticePrefs) => Promise<NoticePrefs>;
@@ -74,7 +72,7 @@ export function SettingsPage({
   };
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SubHeader title={t("settings")} back={back} />
+      <TopBar title={t("settings")} />
       <Screen gap={12}>
         <NotificationCard status={notifications.status} enable={notifications.enable} />
         <Text style={s.label}>{t("setSounds")}</Text>

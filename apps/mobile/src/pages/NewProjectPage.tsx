@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Alert, Text, TextInput, View } from "react-native";
 import type { Project } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
-import { Button, Card, IconTile, ListGroup, ListRow, Screen, SubHeader, useType } from "../ui/kit";
+import { Button, Card, IconTile, ListGroup, ListRow, Screen, TopBar, useType } from "../ui/kit";
 import { OptionSheet } from "../ui/OptionSheet";
 import { makeStyles, useTheme } from "../ui/theme";
 
@@ -57,7 +57,7 @@ export function NewProjectPage({
   };
   return (
     <View style={s.page}>
-      <SubHeader
+      <TopBar
         title={t("pjNew")}
         back={back}
         right={<Button label={t("tkCreate")} size="sm" busy={busy} disabled={!name.trim()} onPress={submit} />}

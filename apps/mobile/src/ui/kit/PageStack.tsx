@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, Easing, StyleSheet, useWindowDimensions } from "react-native";
+import { Animated, StyleSheet, useWindowDimensions } from "react-native";
+import { glide, MOVE } from "../motion";
 import { makeStyles } from "../theme";
 
 /** A page opened over the tabs; `leaving` while it slides away. */
@@ -54,18 +55,13 @@ export function StackSlide({
   const { width } = useWindowDimensions();
   const x = useRef(new Animated.Value(width)).current;
   useEffect(() => {
-    Animated.timing(x, { toValue: 0, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    glide(x, 0, MOVE.page).start();
   }, [x]);
   const gone = useRef(onGone);
   gone.current = onGone;
   useEffect(() => {
     if (!leaving) return;
-    Animated.timing(x, {
-      toValue: width,
-      duration: 200,
-      easing: Easing.in(Easing.cubic),
-      useNativeDriver: false,
-    }).start(() => gone.current());
+    glide(x, width, MOVE.leave, "in").start(() => gone.current());
   }, [leaving, x, width]);
   return (
     <Animated.View

@@ -60,7 +60,7 @@ test("a model without levels picks in one tap, and the chat's own model shows it
   await ui.unmount();
 });
 
-test("the composer's model chip does not reach up over the send button", async () => {
+test("the composer's model chip does not reach over the words nor towards the mic and send", async () => {
   const ui = await mount(
     <ChatComposer
       text="hello"
@@ -81,6 +81,6 @@ test("the composer's model chip does not reach up over the send button", async (
   );
   const chip = ui.getByRole("button", { name: t("modelForChat") });
   expect(chip).toHaveTextContent("chatgpt/gpt-6 · High");
-  expect(chip.props.hitSlop).toMatchObject({ top: 0 });
+  expect(chip.props.hitSlop).toMatchObject({ top: 0, right: 0 });
   await ui.unmount();
 });

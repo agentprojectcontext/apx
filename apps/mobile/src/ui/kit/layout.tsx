@@ -11,7 +11,6 @@ import {
 } from "react";
 import {
   Animated,
-  Easing,
   KeyboardAvoidingView,
   Modal,
   PanResponder,
@@ -28,30 +27,26 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t as tr } from "../../i18n";
 import { Icon, type IconName } from "../Icon";
+import { glide, MOVE } from "../motion";
 import { makeStyles, useTheme } from "../theme";
-import { IconButton, useType } from "./primitives";
+import { useType } from "./primitives";
 
-/**
- * A tab's body: a fixed `header` (title, filters) and the content that scrolls under it — only the list moves.
- * `inset` pads the sides (cards); lists that run edge to edge leave it off.
- */
+/** A page's scrolling body. `inset` pads the sides (cards); lists that run edge to edge leave it off. */
 export function Screen({
   children,
-  header,
   inset = true,
   gap = 12,
   bottom = 24,
   refreshControl,
 }: {
   children: React.ReactNode;
-  header?: React.ReactNode;
   inset?: boolean;
   gap?: number;
   bottom?: number;
   refreshControl?: React.ReactElement<RefreshControlProps>;
 }) {
   const s = useStyles();
-  const body = (
+  return (
     <ScrollView
       style={s.screen}
       refreshControl={refreshControl}
@@ -59,67 +54,13 @@ export function Screen({
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{
         paddingHorizontal: inset ? 16 : 0,
-        paddingTop: header ? 4 : 0,
+        paddingTop: 14,
         paddingBottom: bottom,
         gap,
       }}
     >
       {children}
     </ScrollView>
-  );
-  if (!header) return body;
-  return (
-    <View style={s.screen}>
-      <View style={{ paddingHorizontal: inset ? 16 : 0, paddingBottom: 8, gap: 8 }}>{header}</View>
-      {body}
-    </View>
-  );
-}
-
-/** A tab's large title, with an optional line under it and actions on the right. */
-export function PageTitle({
-  title,
-  subtitle,
-  right,
-  inset = false,
-}: {
-  title: string;
-  subtitle?: string;
-  right?: React.ReactNode;
-  /** Inside an edge-to-edge list: pad like the rows (20). */
-  inset?: boolean;
-}) {
-  const type = useType();
-  const s = useStyles();
-  return (
-    <View style={[s.pageTitle, { paddingHorizontal: inset ? 20 : 4 }]}>
-      <View style={{ flex: 1 }}>
-        <Text accessibilityRole="header" style={type.largeTitle}>
-          {title}
-        </Text>
-        {subtitle ? <Text style={type.muted}>{subtitle}</Text> : null}
-      </View>
-      {right}
-    </View>
-  );
-}
-
-/** A pushed page's header: back, a 20pt title and a short summary on the right. */
-export function SubHeader({ title, back, right }: { title: string; back: () => void; right?: React.ReactNode }) {
-  const type = useType();
-  const s = useStyles();
-  return (
-    <View style={s.subHeader}>
-      <IconButton icon="ChevronLeft" label={tr("back")} size={22} onPress={back} />
-      <Text accessibilityRole="header" numberOfLines={1} style={[type.title, { flex: 1 }]}>
-        {title}
-      </Text>
-      {typeof right === "string" ? (
-        <Text style={[type.meta, { marginRight: 12 }]}>{right}</Text>
-      ) : right ? (
-        <View style={{ marginRight: 16 }}>{right}</View>
-      ) : null}
-    </View>
   );
 }
 
@@ -210,18 +151,18 @@ export function GroupLabel({ label, color, inset = 20 }: { label: string; color?
   );
 }
 
-/** The floating "new" action at the bottom right of a tab. */
+/** The floating "new" action at the bottom right of a page: round, at the thumb's reach. */
 export function Fab({ label, icon, onPress }: { label: string; icon: IconName; onPress: () => void }) {
   const t = useTheme();
   const s = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [s.fab, pressed && { opacity: 0.9 }]}
+      style={({ pressed }) => [s.fab, pressed && { backgroundColor: t.accentHover }]}
     >
-      <Icon name={icon} size={18} color={t.accentFg} />
-      <Text style={s.fabText}>{label}</Text>
+      <Icon name={icon} size={22} color={t.accentFg} />
     </Pressable>
   );
 }
@@ -271,24 +212,15 @@ export function BottomSheet({
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(dim, { toValue: 1, duration: 220, useNativeDriver: false }),
-      Animated.timing(rise, { toValue: 0, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
-    ]).start();
+    Animated.parallel([glide(dim, 1, 220), glide(rise, 0, 280)]).start();
   }, [dim, rise]);
   const dismiss = useCallback<SheetDismiss>(
     (then) => {
       if (closing.current) return;
       closing.current = true;
-      Animated.parallel([
-        Animated.timing(dim, { toValue: 0, duration: 180, useNativeDriver: false }),
-        Animated.timing(rise, {
-          toValue: height,
-          duration: 200,
-          easing: Easing.in(Easing.cubic),
-          useNativeDriver: false,
-        }),
-      ]).start(() => mounted.current && close.current());
+      Animated.parallel([glide(dim, 0, 180), glide(rise, height, MOVE.leave, "in")]).start(
+        () => mounted.current && close.current(),
+      );
       then?.();
     },
     [dim, rise, height],
@@ -300,7 +232,7 @@ export function BottomSheet({
         onPanResponderMove: (_, g) => rise.setValue(Math.max(0, g.dy)),
         onPanResponderRelease: (_, g) => {
           if (g.dy > 90 || g.vy > 0.9) dismiss();
-          else Animated.spring(rise, { toValue: 0, bounciness: 4, useNativeDriver: false }).start();
+          else Animated.spring(rise, { toValue: 0, bounciness: 4, useNativeDriver: true }).start();
         },
       }),
     [rise, dismiss],
@@ -341,8 +273,6 @@ export function BottomSheet({
 
 const useStyles = makeStyles((t) => ({
   screen: { flex: 1, backgroundColor: t.bg },
-  pageTitle: { flexDirection: "row", alignItems: "center", paddingTop: 12, paddingBottom: 4 },
-  subHeader: { height: 56, flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 4 },
   group: {
     borderRadius: t.radiusLg,
     backgroundColor: t.surface,
@@ -366,21 +296,18 @@ const useStyles = makeStyles((t) => ({
     position: "absolute",
     right: 16,
     bottom: 16,
+    width: 56,
     height: 56,
-    paddingLeft: 16,
-    paddingRight: 20,
-    borderRadius: 18,
-    backgroundColor: t.accent,
-    flexDirection: "row",
+    borderRadius: 28,
     alignItems: "center",
-    gap: 10,
+    justifyContent: "center",
+    backgroundColor: t.accent,
     elevation: 6,
     shadowColor: "#000",
     shadowOpacity: 0.4,
     shadowRadius: 15,
     shadowOffset: { width: 0, height: 8 },
   },
-  fabText: { color: t.accentFg, fontSize: 14, fontWeight: "500" },
   sheetRoot: { flex: 1, justifyContent: "flex-end" },
   backdrop: { backgroundColor: "rgba(0, 0, 0, 0.45)" },
   grip: { paddingBottom: 2 },

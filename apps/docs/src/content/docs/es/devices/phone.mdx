@@ -136,7 +136,7 @@ Lo que hace una vez vinculada:
   un lector de pantalla o texto grande. El plan del chat muestra cuántos pasos están hechos y se abre para verlos
   todos. Los seguimientos muestran su estado actual y el botón Cancelar mientras están pendientes; abrí la fila
   para leer los detalles. Las aprobaciones y los demás pedidos que necesitan tu respuesta siguen visibles.
-- **Lista las superficies fijadas y todas las apps** (**Más › Apps**), incluso una app sin fijar. Abrí una a pantalla
+- **Lista las superficies fijadas y todas las apps** (**Menú › Apps**), incluso una app sin fijar. Abrí una a pantalla
   completa. Consultá [Apps y artefactos](/es/apps/overview/) para entender su uso; la WebView nativa no promete todas
   las integraciones ni funciones del bridge del panel web.
 - **Le presta el teléfono al core como nodo**: los agentes tienen `phone_location` y `phone_photo`, pero solo mientras
@@ -166,40 +166,47 @@ asumas que esas capacidades siguen disponibles porque conserva la llave de vincu
 
 ## Navegá la app Android
 
-La app nativa no es solo Inicio. La navegación inferior ofrece **Chats**, **Bandeja**, el botón de tu superagente en
-el medio, la última sección que usaste (al principio, **Tareas**) y **Más**. Queda a la vista en todas las secciones, así
-tus chats están siempre a un toque. **Más** abre un panel sobre lo que estabas haciendo, con tareas, rutinas, apps,
-proyectos, agentes, canales, memoria, archivos y compartidos; tocá una para saltar ahí, y pasa a ocupar el cuarto lugar
-de la barra. Tu nombre arriba del panel, igual que tu imagen arriba de Chats, abre los ajustes. Algunas secciones
-muestran resúmenes y pantallas de detalle, no todos los controles del escritorio; el mismo core conserva los datos.
+La app nativa no es solo Inicio. Dos cosas están siempre:
+
+- **El menú**, el botón redondo de arriba a la izquierda, o un deslizamiento hacia la derecha (no desde el borde
+  mismo, que es el atrás de Android). Tiene tus últimos chats con lo que pide cada uno (una mano: te espera), todas las secciones
+  (tareas, rutinas, apps, proyectos, agentes, canales, memoria, archivos y compartidos) y, abajo, los ajustes, la
+  búsqueda y un chat nuevo. Para cerrarlo tocá afuera, deslizalo a la izquierda o usá el botón atrás de Android.
+- **La barra de abajo**: **Chats**, **Bandeja**, el botón de tu superagente en el medio y las dos últimas secciones que
+  usaste (al principio, **Tareas** y **Rutinas**). Queda a la vista en todas las secciones, así tus chats están siempre a
+  un toque.
+
+Los demás botones de arriba son de cada página: buscar y filtrar en Chats, buscar y **+** en Tareas y Memoria. Dentro de
+un chat, o de cualquier página abierta sobre una sección, el primer botón es para volver en lugar del menú. Si tu
+teléfono tiene quitadas las animaciones, la app pasa de un lugar a otro sin ellas. Algunas secciones muestran resúmenes y
+pantallas de detalle, no todos los controles del escritorio; el mismo core conserva los datos.
 
 - **Chats** abre tus conversaciones. **Bandeja** reúne elementos que necesitan atención. Un turno encolado, en espera
   o interrumpido no es un resultado terminado. En un chat, **Enviar** (el rayo) pasa un mensaje de la cola a la
   conversación sin interrumpir al agente. **Enviar ahora**, en un mensaje en espera, interrumpe para atenderlo.
-- **De un chat a una sección, y de vuelta.** Dentro de un chat, el botón de cuadraditos debajo del campo de mensaje abre
-  el mismo panel. En la sección que elijas, una fila arriba de la barra, **Volver a** con el nombre del chat, te devuelve
-  a ese chat. El botón atrás de Android va de cualquier sección a Chats.
+- **De una sección a tu chat.** En todas las secciones, una fila arriba de la barra, **Volver a** con el nombre del chat, te
+  devuelve al último que abriste. El botón atrás de Android va de cualquier sección a Chats.
 - **El botón del medio** lleva el nombre de tu superagente. Cuando las llamadas funcionan (la computadora tiene lista la
   voz de APX), un toque lo llama. Si no, muestra un micrófono: mantenelo apretado para grabar una nota de voz, soltalo
   para enviarla o deslizá el dedo para descartarla. La nota va a tu chat fijado con el superagente; si no fijaste
   ninguno, a su chat Inicio.
 - **En Chats**, como en la Bandeja del escritorio, tus conversaciones, los chats de tareas y las ejecuciones de rutinas
-  tienen cada uno su pestaña: **Chats**, **Tareas** y **Rutinas**. **Sesiones**, la cuarta pestaña, muestra las CLIs de
+  tienen cada uno su lista: **Directos**, **De tareas** y **De rutinas**. **Sesiones**, la cuarta, muestra las CLIs de
   tu computadora (Claude Code, Codex) con sus sesiones y su estado real, y empieza o retoma una. Un punto junto al
-  nombre de una pestaña avisa que tiene algo sin leer. Abajo, al alcance del pulgar, filtrás, buscás en la pestaña
-  abierta y empezás un chat nuevo. El filtro (muestra un punto mientras oculta algo) lista cada cuenta de canal con chats
+  nombre de una lista avisa que tiene algo sin leer. Arriba buscás en la lista abierta y filtrás; el botón redondo de
+  abajo empieza un chat nuevo. El filtro (muestra un punto mientras oculta algo) lista cada cuenta de canal con chats
   (Email, cada línea de WhatsApp o Telegram…) con un interruptor para mostrar u ocultar sus chats, y después deja solo
   los agentes y los proyectos que marques. Un chat se abre sobre la lista y **atrás** vuelve al mismo lugar de ella. Los
   chats de cada cuenta vienen juntos en una fila con la marca de la app: tocala para desplegarlos, o apagá **Agrupar
   por canal** en el filtro para verlos uno por uno. **Mantené apretado** un chat para marcarlo como leído,
   renombrarlo, fijarlo, archivarlo o borrarlo, y mantené apretado **Chats** en la barra de abajo para marcar todo como
-  leído. Mantené apretada **Chats**, **Tareas** o **Rutinas** arriba para marcar como leídos solo los chats de esa
-  pestaña; en **Chats** también ofrece **Ver archivados**: todos los chats, tareas y ejecuciones de rutinas archivados
+  leído. Mantené apretada **Directos**, **De tareas** o **De rutinas** para marcar como leídos solo los chats de esa
+  lista; en **Directos** también ofrece **Ver archivados**: todos los chats, tareas y ejecuciones de rutinas archivados
   en una página aparte (atrás vuelve a la lista). El chat de un contacto en un canal muestra su foto con la marca de la
   app (Telegram, WhatsApp…).
 - **Lo más nuevo arriba.** Una tarea es una fila, su chat más reciente: la flecha junto al título despliega sus otros
   chats, con el nombre de quién trabaja en cada uno, y mantenerla apretada da las opciones de la tarea, entre ellas
-  marcar sus chats como leídos y archivar la tarea. **Tareas** muestra primero lo que te necesita: en espera, con
+  marcar sus chats como leídos y archivar la tarea. **De tareas** muestra primero lo que te necesita: en espera, con
   error, corriendo, pendientes, después descartadas y al final las listas, lo más nuevo primero dentro de cada una. Una rutina
   también es una fila; al abrirla muestra su última ejecución, y el botón del reloj (o tocar su título) lista sus
   ejecuciones anteriores y sus ajustes. Cada chat ocupa dos
@@ -215,17 +222,17 @@ muestran resúmenes y pantallas de detalle, no todos los controles del escritori
 - **Tareas:** tocá **+** para crear una tarea con título, descripción y los campos disponibles de proyecto/asignación.
   Abrila para actualizar sus campos, comentar, ver historial o trabajo adjunto y usar sus acciones disponibles de
   cierre/reapertura. Consultá [Tareas](/es/office/tasks/) para el modelo compartido.
-- **Más › Rutinas:** abrí una rutina existente para editar instrucciones, agente y horario; su tarjeta permite
+- **Menú › Rutinas:** abrí una rutina existente para editar instrucciones, agente y horario; su tarjeta permite
   activar/desactivar, ejecutar ahora y consultar ejecuciones recientes. Cambiar el horario no prueba que se ejecutó bien.
-- **Más › Proyectos:** recorré proyectos registrados, abrí sus conversaciones o creá un proyecto. **Archivos** recorre
+- **Menú › Proyectos:** recorré proyectos registrados, abrí sus conversaciones o creá un proyecto. **Archivos** recorre
   carpetas de proyectos y previsualiza archivos compatibles; no es un editor general ni muestra todos los archivos del teléfono.
-- **Más › Compartidos:** cada foto, video, audio y documento que se mandó en un chat, como tarjeta con su
+- **Menú › Compartidos:** cada foto, video, audio y documento que se mandó en un chat, como tarjeta con su
   proyecto, su chat, quién lo mandó y cuándo; los videos muestran su primer cuadro. Filtrá por tipo o buscá por
   nombre. Tocá una tarjeta para verla en pantalla completa o reproducirla; **Ir al chat** abre el chat en el mensaje
   donde se mandó, y los otros botones la guardan en la galería o la comparten.
-- **Más › Memoria:** filtrá notas por alcance, agregá una o borrala. **Agentes** abre el chat de un agente; **Canales**
+- **Menú › Memoria:** filtrá notas por alcance, agregá una o borrala. **Agentes** abre el chat de un agente; **Canales**
   lista conexiones configuradas y su estado, sin los controles completos de configuración de canales del panel.
-- **Más › Ajustes:** revisá permiso/registro de notificaciones, sonidos de avisos y de fin de audio, elegí apariencia
+- **Menú › Ajustes:** revisá permiso/registro de notificaciones, sonidos de avisos y de fin de audio, elegí apariencia
   del sistema/clara/oscura y ajustá preferencias de avisos. **Desconectar** quita la vinculación de esta app tras
   confirmar; no apaga el core ni desconecta todos los dispositivos.
 

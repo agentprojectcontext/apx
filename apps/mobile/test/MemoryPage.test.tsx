@@ -24,10 +24,10 @@ const data: Workspace = {
   memories: 1,
 };
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
-const mount = (actions: MemoryActions, back = jest.fn()) =>
+const mount = (actions: MemoryActions) =>
   render(
     <SafeAreaProvider initialMetrics={metrics}>
-      <MemoryPage data={data} actions={actions} back={back} />
+      <MemoryPage data={data} actions={actions} />
     </SafeAreaProvider>,
   );
 const actions = () => ({
@@ -65,6 +65,7 @@ test("memory searches debounce typing and ignore an older answer that arrives af
   const api = { ...actions(), list };
   const ui = await mount(api);
   await act(() => jest.advanceTimersByTimeAsync(0));
+  await fireEvent.press(ui.getByRole("button", { name: t("memSearch") }));
   await fireEvent.changeText(ui.getByPlaceholderText(t("memSearch")), "older");
   await act(() => jest.advanceTimersByTimeAsync(299));
   expect(list).toHaveBeenCalledTimes(1);

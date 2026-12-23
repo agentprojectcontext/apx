@@ -83,17 +83,14 @@ test("run now blocks duplicate runs and becomes available again after completion
 test("the routine list sorts enabled routines first and opens the selected routine", async () => {
   const api = actions();
   const open = jest.fn();
-  const back = jest.fn();
   const second = { ...routine, id: "rt_two", name: "Disabled", enabled: false };
   const ui = await mount(
-    <RoutinesPage data={{ ...emptyWorkspace, routines: [second, routine] }} actions={api} open={open} back={back} />,
+    <RoutinesPage data={{ ...emptyWorkspace, routines: [second, routine] }} actions={api} open={open} />,
   );
   expect(ui.getAllByText(/^(Review|Disabled)$/).map((node) => node.props.children)).toEqual(["Review", "Disabled"]);
   expect(ui.getByText(t("rtSummary", { on: 1, all: 2 }))).toBeVisible();
   await fireEvent.press(ui.getByText("Review"));
   expect(open).toHaveBeenCalledWith(routine);
-  await fireEvent.press(ui.getByRole("button", { name: t("back") }));
-  expect(back).toHaveBeenCalledTimes(1);
   await ui.unmount();
 });
 
@@ -180,7 +177,7 @@ test("a stale same-routine run list cannot overwrite a newer run transition", as
 
 test("empty routine lists explain the empty state without requesting run histories", async () => {
   const api = actions();
-  const ui = await mount(<RoutinesPage data={emptyWorkspace} actions={api} open={jest.fn()} back={jest.fn()} />);
+  const ui = await mount(<RoutinesPage data={emptyWorkspace} actions={api} open={jest.fn()} />);
   expect(ui.getByText(t("rtNone"))).toBeVisible();
   expect(ui.getByText(t("rtNoneBody"))).toBeVisible();
   expect(api.runs).not.toHaveBeenCalled();

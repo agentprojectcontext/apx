@@ -20,8 +20,8 @@ import {
   ListGroup,
   ListRow,
   Screen,
-  SubHeader,
   Toggle,
+  TopBar,
   useType,
 } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
@@ -34,7 +34,7 @@ export function CarModePage({ creds, call, back }: { creds: Creds; call: Call; b
   if (!carNative.available)
     return (
       <View style={s.page}>
-        <SubHeader title={t("carMode")} back={back} />
+        <TopBar title={t("carMode")} back={back} />
         <Screen>
           <Text style={[s.muted, s.inset]}>{t("carUnavailable")}</Text>
         </Screen>
@@ -163,7 +163,7 @@ function CarModeSettings({ creds, call, back }: { creds: Creds; call: Call; back
   const testing = status?.trip?.source === "manual";
   return (
     <View style={s.page}>
-      <SubHeader title={t("carMode")} back={back} />
+      <TopBar title={t("carMode")} back={back} />
       <Screen gap={12}>
         <ListGroup>
           <ListRow

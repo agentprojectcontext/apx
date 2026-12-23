@@ -13,7 +13,9 @@ jest.mock(
 );
 // Boundaries of the phone this screen does not exercise here: the gallery, notifications, the car and the voice.
 jest.mock("../src/chat/mediaFiles", () => ({}));
-jest.mock("../src/hooks/useNotifications", () => ({ useNotifications: jest.fn() }));
+jest.mock("../src/hooks/useNotifications", () => ({
+  useNotifications: () => ({ status: { state: "push" }, enable: jest.fn() }),
+}));
 jest.mock("../src/notifications", () => ({ setViewingThread: jest.fn() }));
 jest.mock("expo-video", () => ({ useVideoPlayer: jest.fn(), VideoView: () => null }));
 jest.mock("expo-notifications", () => ({
@@ -26,14 +28,14 @@ jest.mock("expo-secure-store", () => ({
   setItemAsync: jest.fn(async (key: string, value: string) => void mockStored.set(key, value)),
   deleteItemAsync: jest.fn(async (key: string) => void mockStored.delete(key)),
 }));
-// The conversation itself has tests of its own; here it is a page that names its chat and opens the sections.
+// The conversation itself has tests of its own; here it is a page that names its chat and goes back.
 jest.mock("../src/ChatScreen", () => {
   const { Pressable, Text } = jest.requireActual("react-native");
   return {
-    ChatScreen: ({ base, onPlaces }: { base: { title: string }; onPlaces: () => void }) => (
+    ChatScreen: ({ base, onBack }: { base: { title: string }; onBack: () => void }) => (
       <>
         <Text>{`Conversation: ${base.title}`}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Sections from the chat" onPress={onPlaces} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Leave the chat" onPress={onBack} />
       </>
     ),
   };
@@ -64,44 +66,93 @@ const mount = async () => {
     act(async () => fireEvent.press(ui.getByRole(role, { name })));
   /** The bar's own tab: the lists over the chats have a Chats and a Tasks too. */
   const bar = () => within(ui.getByTestId("bottom-nav"));
+  const openMenu = () => press("button", t("menu"));
+  const closed = () => waitFor(() => expect(ui.queryByTestId("menu")).toBeNull());
   const toSection = async (name: string) => {
-    await act(async () => fireEvent.press(bar().getByRole("button", { name: t("navMore") })));
-    await act(async () => fireEvent.press(within(ui.getByTestId("more-sheet")).getByRole("button", { name })));
-    await waitFor(() => expect(ui.queryByTestId("more-sheet")).toBeNull());
+    await openMenu();
+    await act(async () => fireEvent.press(within(ui.getByTestId("menu")).getByRole("button", { name })));
+    await closed();
   };
-  return { ui, press, bar, toSection };
+  return { ui, press, bar, toSection, openMenu, closed };
 };
+/** A place fades in, so its first frame does not count as visible yet. */
+const seen = (find: () => unknown) => waitFor(() => expect(find()).toBeVisible(), { timeout: 10_000 });
 const chats = new RegExp(`^${t("navChats")}`);
 
-test("a section opens from More under the bar, keeps its place there, and Chats is one tap back", async () => {
+test("a section opens from the menu, keeps its place in the bar, and Chats is one tap back", async () => {
   const { ui, bar, toSection } = await mount();
   expect(bar().getByRole("tab", { name: t("navTasks") })).toBeVisible();
-  await toSection(t("routines"));
-  expect(ui.getByRole("header", { name: t("routines") })).toBeVisible();
-  // The bar now offers the section in use instead of the last one, and marks it.
-  expect(bar().getByRole("tab", { name: t("routines") }).props.accessibilityState).toEqual({ selected: true });
-  expect(bar().queryByRole("tab", { name: t("navTasks") })).toBeNull();
+  await toSection(t("agents"));
+  await seen(() => ui.getByRole("header", { name: t("agents") }));
+  // The bar offers the section in use instead of the one used the longest ago, and marks it.
+  expect(bar().getByRole("tab", { name: t("agents") }).props.accessibilityState).toEqual({ selected: true });
+  expect(bar().getByRole("tab", { name: t("navTasks") })).toBeVisible();
+  expect(bar().queryByRole("tab", { name: t("routines") })).toBeNull();
   await act(async () => fireEvent.press(bar().getByRole("tab", { name: chats })));
-  expect(ui.queryByRole("header", { name: t("routines") })).toBeNull();
-  expect(ui.getByRole("button", { name: "Launch planning" })).toBeVisible();
-  // And one tap there again.
-  await act(async () => fireEvent.press(bar().getByRole("tab", { name: t("routines") })));
-  expect(ui.getByRole("header", { name: t("routines") })).toBeVisible();
+  expect(ui.queryByRole("header", { name: t("agents") })).toBeNull();
+  await seen(() => ui.getByRole("button", { name: "Launch planning" }));
+  // And one tap there again; the next section takes the place of the tasks, not of this one.
+  await act(async () => fireEvent.press(bar().getByRole("tab", { name: t("agents") })));
+  await toSection(t("memory"));
+  expect(bar().getByRole("tab", { name: t("agents") })).toBeVisible();
+  expect(bar().queryByRole("tab", { name: t("navTasks") })).toBeNull();
   await ui.unmount();
 });
 
-test("from a conversation to a section and back to that conversation, one tap each way", async () => {
-  const { ui, press } = await mount();
-  await press("button", "Launch planning");
-  expect(ui.getByText("Conversation: Launch planning")).toBeVisible();
-  await press("button", "Sections from the chat");
+test("every place has the menu, and a page over them has the way back in its place", async () => {
+  const { ui, press, toSection } = await mount();
+  const places = [
+    t("navTasks"),
+    t("routines"),
+    t("placeApps"),
+    t("projects"),
+    t("agents"),
+    t("channels"),
+    t("memory"),
+    t("files"),
+    t("placeShared"),
+    t("settings"),
+  ];
+  for (const name of places) {
+    await toSection(name);
+    expect(ui.getAllByRole("button", { name: t("menu") })).toHaveLength(1);
+    expect(ui.queryByRole("button", { name: t("back") })).toBeNull();
+  }
+  await toSection(t("navTasks"));
+  await press("button", t("tkNew"));
+  await seen(() => ui.getByRole("button", { name: t("back") }));
+  expect(ui.queryByRole("button", { name: t("menu") })).toBeNull();
+  await ui.unmount();
+});
+
+test("a conversation opens from the menu's recent ones and is one tap away from a section", async () => {
+  const { ui, press, openMenu, closed, toSection } = await mount();
+  await openMenu();
+  // What is behind the menu is out of reach.
+  expect(ui.queryByRole("button", { name: t("menu") })).toBeNull();
   await act(async () =>
-    fireEvent.press(within(ui.getByTestId("more-sheet")).getByRole("button", { name: t("projects") })),
+    fireEvent.press(within(ui.getByTestId("menu")).getByRole("button", { name: "Launch planning" })),
   );
-  expect(ui.queryByText("Conversation: Launch planning")).toBeNull();
-  expect(ui.getByRole("header", { name: t("projects") })).toBeVisible();
+  await closed();
+  expect(ui.getByText("Conversation: Launch planning")).toBeVisible();
+  await press("button", "Leave the chat");
+  await waitFor(() => expect(ui.queryByText("Conversation: Launch planning")).toBeNull());
+  await toSection(t("projects"));
   await press("button", t("backToChat", { title: "Launch planning" }));
   expect(ui.getByText("Conversation: Launch planning")).toBeVisible();
+  await ui.unmount();
+});
+
+test("the menu's search lands on the chats with the words ready to type", async () => {
+  const { ui, openMenu, closed, toSection } = await mount();
+  await toSection(t("agents"));
+  await openMenu();
+  await act(async () =>
+    fireEvent.press(within(ui.getByTestId("menu")).getByRole("button", { name: t("searchChats") })),
+  );
+  await closed();
+  await seen(() => ui.getByPlaceholderText(t("searchChats")));
+  expect(ui.queryByRole("header", { name: t("agents") })).toBeNull();
   await ui.unmount();
 });
 

@@ -46,9 +46,12 @@ the core on loopback; `apx pair` creates the one-time code. Network settings alw
   date, project, type, waiting for the owner), closes as done or dropped (a commitment as kept, missed or released),
   reopens, and shows its history; the Tasks section writes new ones. A routine's page edits its name, prompt, agent,
   schedule and commands, turns it on or off and runs it now.
-- **Keeps the chats one tap away**: `src/nav` holds the places of the bottom bar (Chats, Inbox, the section used last)
-  and the More sheet that jumps to any other; a chat opens the same sheet, and a row above the bar leads back to it.
-- **Shows the pinned widgets and apps** (More › Apps): each opens full screen in a WebView with the panel's strict CSP
+- **Keeps the chats one tap away**: `src/nav` holds the places of the bottom bar (Chats, Inbox, the two sections used last)
+  and the menu that jumps to any other, which slides in from the left (`ui/kit/Drawer.tsx`) with its button or a swipe.
+  `ui/kit/TopBar.tsx` is the top of every screen: the menu, or the way back on a page opened over a section, then the
+  page's own buttons. A row above the bar leads back to the last chat. Every move goes through `ui/motion.ts`: on the
+  UI thread, and none for whoever asked the phone to remove animations.
+- **Shows the pinned widgets and apps** (menu › Apps): each opens full screen in a WebView with the panel's strict CSP
   (inline code only, no network, no navigation) and the phone's light or dark colors; a widget's `sendPrompt()` after
   a real touch goes to its thread, as in the panel.
 
@@ -64,7 +67,7 @@ in the kit changes here after a sync) along with the icons, blob eyes, engine ma
 due dates and task history (`src/tasks/when.ts`, `history.ts`); never edit
 those files by hand. A change to the kit, `packages/ui` or those panel files runs the sync in the same change; `pnpm
 check:design-sync` (in `preflight`) fails while one is behind. Screens are built from `src/ui/kit` (buttons, chips, tags, cards, list groups, the switch,
-segmented control, spinner, headers, bottom sheet, tab bar), so a style changes in one place. Every word on screen
+segmented control, spinner, top bar, menu drawer, bottom sheet, tab bar), so a style changes in one place. Every word on screen
 goes through `src/i18n` (English, Spanish).
 
 Metro watches files only outside CI mode: start it without `CI=1`, or saved changes never reach the phone.

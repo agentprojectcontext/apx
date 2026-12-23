@@ -31,6 +31,8 @@ const names = [
   "ListChecks",
   "Terminal",
   "LayoutGrid",
+  "Menu",
+  "ArrowLeft",
   "RefreshCw",
   "Bot",
   "Folder",
