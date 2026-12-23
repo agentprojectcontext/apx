@@ -179,6 +179,10 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
     isHat(id: string): boolean {
       return !!one(qb.selectFrom("agents").select("id").where("id", "=", id).where("archived", "=", AGENT_HAT));
     },
+    /** Whether it was deleted for good: only its name and face are left (`purge`). */
+    purged(id: string): boolean {
+      return !!one(qb.selectFrom("agents").select("id").where("id", "=", id).where("archived", "=", 2));
+    },
     /** Whether its project works with one agent, so its work is done under it as a hat: also once its file is gone. */
     worksAsHat(id: string): boolean {
       return !!one(

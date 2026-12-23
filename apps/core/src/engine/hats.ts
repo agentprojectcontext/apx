@@ -16,13 +16,23 @@ const MENTIONS = /(?<![\p{L}\p{N}_@])@([\p{L}\p{N}][\p{L}\p{N}_-]*)/gu;
 /** As much of a hat's instructions as a turn carries; an agent's prompt has no limit of its own. */
 const HAT_CHARS = 30_000;
 
+/**
+ * A hat by its id, whatever became of it since (its file gone, the project's agents back): what it held the agent to
+ * still holds. Of one deleted for good nobody knows any more what that was, so it lets the agent read only.
+ */
+function hatById(store: Store, id: string): AgentRecord {
+  const hat = store.agents.get(id);
+  if (hat && !store.agents.purged(id)) return hat;
+  const gone: AgentRecord = hat ?? { id, name: id, role: "", kind: "agent", browser_profile: "isolated", prompt: "" };
+  return { ...gone, autonomy: "plan" };
+}
+
 /** The hat a chat has on: the one put on it, else the one its agent put on for the turn it is in. */
 export function hatOn(store: Store, threadId: string): AgentRecord | undefined {
   const { hat, hat_turn } = store.threads.context(threadId);
   const forTurn = hat_turn && !store.runs.get(hat_turn.run)?.ended_at ? hat_turn.id : undefined;
   const id = hat ?? forTurn;
-  // Whatever became of it since (its file gone, the project's agents back): what it held the agent to still holds.
-  return id ? store.agents.get(id) : undefined;
+  return id ? hatById(store, id) : undefined;
 }
 
 /** Every hat that holds in a chat: its own, then those of the chats it was opened from. */

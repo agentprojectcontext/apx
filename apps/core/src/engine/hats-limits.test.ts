@@ -107,3 +107,20 @@ test("with the project's agents back, an archived one is an archived agent again
   const run = await h.call("routines.run", { routine: routine.id });
   assert.equal((await h.env.settle(run.thread_id)).runs[0]?.agent_id, h.reviewer);
 });
+
+test("a hat deleted for good leaves its chats and routines able to read only, until the owner takes it off", async () => {
+  const chat = await chatWith("reviewer");
+  const loose = await chatWith("writer");
+  const routine = await reviewerRoutine();
+  assert.equal(await tries(loose, write("before.txt")), "ran");
+  for (const agent of [h.reviewer, h.writer]) {
+    await h.call("agents.archive", { agent });
+    await h.call("agents.delete", { agent });
+  }
+  assert.equal(await tries(chat, write("a.txt")), "refused");
+  assert.equal(await tries(loose, write("b.txt")), "refused", "what it held the agent to is not known any more");
+  await runRoutine(routine.id);
+  assert.ok(!exists("a.txt") && !exists("b.txt") && !exists("routine.txt"));
+  await h.call("threads.hat", { thread: loose, hat: null });
+  assert.equal(await tries(loose, write("c.txt")), "ran");
+});
