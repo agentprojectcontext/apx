@@ -41,6 +41,37 @@ test("an agent's task shows where it stands, stops and goes on, and takes the ow
   await expect(page).toHaveURL(/thread=home/);
 });
 
+test("words about a task sent again after a lost answer reach Home once", async ({ page }) => {
+  await rpc("setup.finish", {});
+  const { id } = await rpc<Task>("tasks.create", {
+    title: "Quote for Northwind",
+    assignee: "superagent",
+    start_at: later,
+  });
+  await open(page, "#view=tasks");
+  await page.getByRole("list", { name: "Tareas" }).getByText("Quote for Northwind").click();
+  const keys: Array<string | undefined> = [];
+  await page.route("**/rpc/threads.send", async (route) => {
+    keys.push(route.request().headers()["idempotency-key"]);
+    if (keys.length > 1) return route.continue();
+    await route.fetch();
+    await route.abort("aborted");
+  });
+  const box = page.getByRole("textbox", { name: /sobre esta tarea$/ });
+  await box.fill("Use the old price");
+  await box.press("Enter");
+  await expect.poll(() => keys.length).toBe(1);
+  await expect(box).toHaveValue("Use the old price");
+  await expect(page.getByRole("button", { name: "Enviar", exact: true })).toBeEnabled();
+  await box.press("Enter");
+  await expect(page).toHaveURL(/thread=home/);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
+  const { messages } = await rpc<{ messages: Array<{ parts: unknown[] }> }>("threads.get", { thread: "home" });
+  expect(messages.filter((m) => JSON.stringify(m.parts).includes("Use the old price"))).toHaveLength(1);
+  expect(id).toBeTruthy();
+});
+
 test("pending things: an errand is done from its row, an idea becomes a task, a deleted one comes back", async ({
   page,
 }, info) => {

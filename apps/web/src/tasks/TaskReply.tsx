@@ -1,4 +1,5 @@
 import type { Task } from "@apx/protocol";
+import { draftKeys } from "@apx/protocol/client";
 import { IconButton, Icons, Textarea } from "@apx/ui";
 import { useState } from "react";
 import { send } from "../data/actions.ts";
@@ -11,17 +12,22 @@ export function TaskReply({ task }: { task: Task }) {
   const t = useT();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  // Sending again what a failed send left in the box reuses its key: a message the core did save is not saved twice.
+  const [keys] = useState(draftKeys);
   const name = useData((s) => Object.values(s.agents).find((a) => a.kind === "secretary")?.name ?? "APX");
   const submit = async () => {
     const said = text.trim();
     if (!said || busy) return;
     setBusy(true);
+    const draft = `${task.id}\u0000${said}`;
+    const key = keys.take(draft);
     try {
-      await send("home", said, { aboutTask: task.id });
+      await send("home", said, { aboutTask: task.id, key });
       setText("");
       go.thread("home");
     } catch {
       // Sending already said why; the words stay in the box.
+      keys.giveBack(draft, key);
     } finally {
       setBusy(false);
     }
@@ -34,7 +40,10 @@ export function TaskReply({ task }: { task: Task }) {
         placeholder={label}
         rows={1}
         value={text}
-        onChange={(e) => setText(e.currentTarget.value)}
+        onChange={(e) => {
+          keys.edited();
+          setText(e.currentTarget.value);
+        }}
         onKeyDown={(e) => {
           if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
           e.preventDefault();
