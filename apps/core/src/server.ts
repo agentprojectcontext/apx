@@ -54,6 +54,7 @@ import { createDiskUpkeep } from "./engine/disk-upkeep.ts";
 import { emailHomeCheck } from "./engine/email-home.ts";
 import { createEngine, type RunTimers } from "./engine/engine.ts";
 import { createGroups } from "./engine/group.ts";
+import { createHatWords } from "./engine/hat-words.ts";
 import { createAllHats } from "./engine/hats-switch.ts";
 import type { InputWaits } from "./engine/inputs.ts";
 import { mailCheck } from "./engine/mail-check.ts";
@@ -535,6 +536,14 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     { source: "v1", dir: path.join(config.v1.home, "agents") },
   ];
   const upkeep = createUpkeep({ store, llm, log });
+  const hatWords = createHatWords({
+    store,
+    bus,
+    log,
+    asks: config.oneAgent,
+    models: upkeep.auxModels,
+    ask: upkeep.study,
+  });
   const tools = builtinTools(
     store,
     config.home,
@@ -969,6 +978,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       storage.check,
       retention.check,
       allHats.check,
+      hatWords.check,
       {
         id: "deleted-tasks",
         everyMs: PURGE_EVERY_MS,
@@ -1263,6 +1273,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       aside.stop();
       await upkeep.stop();
       await allHats.close();
+      hatWords.close();
       await memoryMaintenance.stop();
       await memory.stop();
       services.close();

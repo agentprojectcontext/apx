@@ -48,6 +48,7 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "projects.hats_apply": HATS,
   "projects.hats_start": HATS,
   "projects.hats_restore": HATS,
+  "projects.hat_words_set": "the owner reads what was left out of a hat's instructions and picks the text themselves",
   "projects.hats_seen": "the owner closes what they read",
   "threads.hat": "the owner's own pick for a chat; its agent puts a hat on or takes it off with load_skill",
   "email.signature_import": "it only fills the owner's signature editor with Gmail's; saving it is theirs",

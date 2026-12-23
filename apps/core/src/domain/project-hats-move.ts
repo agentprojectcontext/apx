@@ -79,6 +79,12 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
       const j = readJournal(q, project);
       return j && receiptOf(j);
     },
+    /** The agents that worked together in a project before its switch, the one that stayed included. */
+    team(project: string): string[] {
+      const row = q.one(qb.selectFrom("projects").select("hats").where("id", "=", project));
+      const j = row?.hats ? readJournal(q, project) : undefined;
+      return row?.hats && j?.state === "on" ? [row.hats, ...j.hats] : [];
+    },
     /** Applies what the owner previewed, whole or not at all; the same id again answers what it did. */
     apply(project: string, pick: HatsPick, id: string, revision: string): HatsReceipt {
       const done = q.tx(() => {

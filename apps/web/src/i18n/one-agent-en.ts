@@ -13,6 +13,8 @@ export const enOneAgent = {
   "oneagent.answers": "{names} will go on answering other people.",
   "oneagent.limits": "{names} had fewer permissions. As hats, the ones of the agent that stays count.",
   "oneagent.asks": "These routines will ask for your OK: {names}.",
+  "oneagent.words":
+    "Your AI takes out of their instructions what was about the team. What they may not do stays, and you can go back to the original.",
   "oneagent.back": "A copy is saved first, and you can go back for 30 days.",
   "oneagent.note": "They will no longer hand work to each other.",
   "oneagent.start": "Start",

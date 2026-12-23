@@ -183,6 +183,7 @@ function Ask({
     ...(answers.length ? [["Users", t("oaAnswers", { names: namesOf(answers) })] as [IconName, string]] : []),
     ...(limits.length ? [["KeyRound", t("oaLimits", { names: namesOf(limits) })] as [IconName, string]] : []),
     ...(asks.length ? [["Bell", t("oaAsks", { names: namesOf(asks) })] as [IconName, string]] : []),
+    ["Pencil", t("oaWords")],
     ["RotateCcw", t("oaBack")],
   ];
   const more = seen.length - FIRST;

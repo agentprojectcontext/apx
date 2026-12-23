@@ -1153,6 +1153,8 @@ export const en = {
   oaAnswers: "{names} will go on answering other people.",
   oaLimits: "{names} had fewer permissions. As hats, the ones of the agent that stays count.",
   oaAsks: "These routines will ask for your OK: {names}.",
+  oaWords:
+    "Your AI takes out of their instructions what was about the team. What they may not do stays, and you can go back to the original.",
   oaBack: "A copy is saved first, and you can go back for 30 days.",
   oaNote: "They will no longer hand work to each other.",
   oaStart: "Start",

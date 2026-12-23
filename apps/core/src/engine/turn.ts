@@ -105,7 +105,7 @@ import { type Display, openDisplay } from "./display.ts";
 import { createExecutor, type Executor } from "./executor.ts";
 import { flowEditorBlock } from "./flow-editor.ts";
 import { briefIn, followsBrief } from "./former-chats.ts";
-import { HAT_OFF, hatCatalog, hatLine, hatOn, hatsFor, hatText, noHatsHere } from "./hats.ts";
+import { HAT_OFF, hatCatalog, hatLine, hatOn, hatsFor, hatText, noHatsHere, ownWords } from "./hats.ts";
 import { chatHistoryBudget, project, visibleHistory } from "./history.ts";
 import type { Hooks } from "./hooks.ts";
 import { type Inputs, movesChatOn, retiredBlock } from "./inputs.ts";
@@ -748,7 +748,11 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
             roster: rosterChanged ? roster.text : undefined,
             memory: memoryBlock,
             project: focused,
-            hat: worn ? hatText(worn) : !sealed && store.threads.context(thread.id).hat_off ? HAT_OFF : undefined,
+            hat: worn
+              ? hatText(store, worn)
+              : !sealed && store.threads.context(thread.id).hat_off
+                ? HAT_OFF
+                : undefined,
             skills: picked?.block || undefined,
             task: taskBlock(store, thread),
             aboutTask: o.kind === "user" && o.about_task ? aboutTaskBlock(store, o.about_task) : undefined,
@@ -931,7 +935,9 @@ function systemFor(
   // Answering a contact's agent, the super-agent works from the project alone: none of its own profile, personality,
   // instructions or place in the team, nor what the owner wrote about themselves (DECISIONS.md#d-269).
   const consult = isConsult(turn.thread);
-  const agent = consult ? { ...turn.agent, personality: undefined, prompt: "" } : turn.agent;
+  const agent = consult
+    ? { ...turn.agent, personality: undefined, prompt: "" }
+    : { ...turn.agent, prompt: ownWords(store, turn.agent) };
   const role = turn.agent.kind === "secretary" && !consult ? profileBlock(store, roots) : "";
   const project = projectBrief(store, projectId);
   const identity = ownerIdentity(store);

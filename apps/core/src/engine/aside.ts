@@ -10,6 +10,7 @@ import { badRequest, notFound } from "../errors.ts";
 import { candidates, modelSettings } from "../models/choice.ts";
 import type { Llm } from "../providers/llm.ts";
 import type { ChatItem } from "../providers/types.ts";
+import { ownWords } from "./hats.ts";
 import { memoryHistory } from "./memory-projection.ts";
 import { transcriptOf } from "./upkeep.ts";
 
@@ -92,7 +93,12 @@ export function createAside(deps: { store: Store; llm: Llm }) {
       const earlier = p.earlier ?? [];
       const asked = (q: string, i: number) => (i === 0 ? `<chat>\n${chat}\n</chat>\n\nSide question: ${q}` : q);
       const messages: ChatItem[] = [
-        { role: "system", content: [rules(agent.name), persona(agent)].filter(Boolean).join("\n\n") },
+        {
+          role: "system",
+          content: [rules(agent.name), persona({ ...agent, prompt: ownWords(store, agent) })]
+            .filter(Boolean)
+            .join("\n\n"),
+        },
         ...earlier.flatMap((t, i): ChatItem[] => [
           { role: "user", content: asked(t.question, i) },
           { role: "assistant", content: t.answer },

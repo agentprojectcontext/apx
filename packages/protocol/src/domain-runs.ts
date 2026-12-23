@@ -27,6 +27,8 @@ export const AuxPurpose = z.enum([
   "deletion",
   /** Whether another call in Auto runs or asks the owner (DECISIONS.md#d-283). */
   "action",
+  /** Which sentences of an agent's instructions only spoke of the team it had (DECISIONS.md#d-322). */
+  "hat_words",
 ]);
 export type AuxPurpose = z.infer<typeof AuxPurpose>;
 

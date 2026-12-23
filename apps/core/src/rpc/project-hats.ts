@@ -72,6 +72,14 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
     ];
   }
 
+  /** A hat, or the one agent of a project that has them. */
+  function oneOf(id: string): AgentRecord {
+    const a = store.agents.get(id);
+    if (!a || !(store.agents.isHat(id) || (a.project_id && store.projects.get(a.project_id)?.hats === id)))
+      throw notFound(`hat ${id}`);
+    return a;
+  }
+
   function preview(project: string, asked?: string): HatsPreview {
     if (store.projectHats.on(project)) throw conflict("the project already works with one agent");
     const team = teamOf(project);
@@ -133,12 +141,27 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
       const move = store.projectHats.receipt(project);
       const on = store.projectHats.on(project);
       const agent = store.agents.get(store.projects.get(project)?.hats ?? "");
+      const hats = store.agents.hats([project]);
+      const trimmed = [...(agent ? [agent] : []), ...hats].filter((a) =>
+        store.hatWords.shown(a.id, a.prompt).parts.some((p) => p.cut),
+      );
       return {
         on,
         ...(agent ? { agent: { id: agent.id, name: agent.name } } : {}),
-        hats: store.agents.hats([project]).map(hatOf),
+        hats: hats.map(hatOf),
         ...(move ? { move } : {}),
+        trimmed: trimmed.map((a) => a.id),
       };
+    },
+    "projects.hat_words": ({ agent }, ctx) => {
+      owner(ctx);
+      const a = oneOf(agent);
+      return store.hatWords.shown(a.id, a.prompt);
+    },
+    "projects.hat_words_set": ({ agent, original }, ctx) => {
+      owner(ctx);
+      store.hatWords.useOriginal(oneOf(agent).id, original);
+      return {};
     },
     "projects.hats_preview": ({ project, agent }, ctx) => {
       owner(ctx);
@@ -198,6 +221,8 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
     },
   } satisfies Pick<
     Handlers,
+    | "projects.hat_words"
+    | "projects.hat_words_set"
     | "projects.hats"
     | "projects.hats_all"
     | "projects.hats_apply"
