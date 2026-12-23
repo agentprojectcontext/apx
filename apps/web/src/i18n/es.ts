@@ -1236,6 +1236,8 @@ export const es: Partial<Record<MessageKey, string>> = {
   "providers.add": "Agregar proveedor",
   "providers.active": "Activo",
   "providers.noKey": "Sin clave",
+  "providers.keyRefused": "La clave ya no sirve",
+  "providers.changeKey": "Cambiar clave",
   "providers.off": "Apagado",
   "providers.url": "URL base",
   "providers.key": "Clave de API",

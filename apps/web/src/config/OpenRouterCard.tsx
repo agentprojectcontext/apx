@@ -22,6 +22,7 @@ export function OpenRouterCard({
   // Signed in (it has its key); active is that and switched on.
   const signedIn = Boolean(p?.key_set);
   const connected = signedIn && Boolean(p?.enabled);
+  const refused = connected && Boolean(p?.key_refused);
   const { waiting, connect } = useOpenRouterConnect(p);
   const off = p && !p.enabled;
   return (
@@ -32,16 +33,21 @@ export function OpenRouterCard({
           <div className="pcard__name">OpenRouter</div>
           <div className="pcard__plan">{t("providers.openrouterKind")}</div>
         </div>
-        <Badge tone={waiting ? "info" : connected ? "brand" : off ? "neutral" : "warning"} dot={!waiting}>
+        <Badge
+          tone={waiting ? "info" : refused ? "danger" : connected ? "brand" : off ? "neutral" : "warning"}
+          dot={!waiting}
+        >
           {waiting && <Spinner size={10} />}
           {t(
             waiting
               ? "providers.connecting"
-              : connected
-                ? "providers.active"
-                : off
-                  ? "providers.off"
-                  : "plans.notConnected",
+              : refused
+                ? "providers.keyRefused"
+                : connected
+                  ? "providers.active"
+                  : off
+                    ? "providers.off"
+                    : "plans.notConnected",
           )}
         </Badge>
       </div>
@@ -63,7 +69,7 @@ export function OpenRouterCard({
         <Button size="sm" variant="secondary" onClick={onConfigure}>
           {t("providers.configure")}
         </Button>
-        <Button size="sm" variant={signedIn ? "secondary" : "primary"} loading={waiting} onClick={connect}>
+        <Button size="sm" variant={signedIn && !refused ? "secondary" : "primary"} loading={waiting} onClick={connect}>
           {t(signedIn ? "plans.reconnect" : "plans.connect")}
         </Button>
       </div>

@@ -81,7 +81,9 @@ export function ProvidersGrid({ compact = false, onlyReady = false }: { compact?
   }, []);
   // A setup lists only what works already: the rest is one click away under "Add provider".
   // OpenRouter has its own fixed card, second: it connects by signing in, like the plan.
-  const openrouter = list.find((p) => !p.sign_in && (p.id === "openrouter" || p.preset === "openrouter"));
+  // Signing in saves its key under its own id, so that one comes before another of the same kind.
+  const openrouter =
+    list.find((p) => p.id === "openrouter") ?? list.find((p) => !p.sign_in && p.preset === "openrouter");
   const apis = list
     .filter((p) => !p.sign_in && p !== openrouter && (!onlyReady || (p.enabled && p.key_set)))
     .sort((a, b) => rank(a) - rank(b));
@@ -175,7 +177,7 @@ function ProviderPicker({
   onClose: () => void;
 }) {
   const t = useT();
-  const ready = new Set(list.filter((p) => p.enabled && p.key_set).flatMap((p) => [p.id, kindOf(p)]));
+  const ready = new Set(list.filter((p) => p.enabled && p.key_set && !p.key_refused).flatMap((p) => [p.id, kindOf(p)]));
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} size="lg" title={t("providers.newTitle")}>
       <div className="ppick">
@@ -208,7 +210,8 @@ function ProviderPicker({
 
 function ProviderCard({ p, onEdit, compact }: { p: ProviderInfo; onEdit: () => void; compact: boolean }) {
   const t = useT();
-  const ready = p.enabled && p.key_set;
+  const refused = p.enabled && Boolean(p.key_refused);
+  const ready = p.enabled && p.key_set && !refused;
   return (
     <div className={p.enabled ? "pcard" : "pcard is-off"}>
       <div className="pcard__top">
@@ -217,8 +220,16 @@ function ProviderCard({ p, onEdit, compact }: { p: ProviderInfo; onEdit: () => v
           <div className="pcard__name">{p.label}</div>
           <div className="pcard__id">{p.id}</div>
         </div>
-        <Badge tone={ready ? "brand" : p.enabled ? "warning" : "neutral"} dot>
-          {ready ? t("providers.active") : !p.enabled ? t("providers.off") : t("providers.noKey")}
+        <Badge tone={refused ? "danger" : ready ? "brand" : p.enabled ? "warning" : "neutral"} dot>
+          {t(
+            refused
+              ? "providers.keyRefused"
+              : ready
+                ? "providers.active"
+                : p.enabled
+                  ? "providers.noKey"
+                  : "providers.off",
+          )}
         </Badge>
       </div>
       <dl className="pcard__rows">
@@ -248,7 +259,13 @@ function ProviderCard({ p, onEdit, compact }: { p: ProviderInfo; onEdit: () => v
           />
         )}
         <span className="pcard__spacer" />
-        <IconButton size="sm" label={t("providers.edit")} icon={<Icons.Pencil size={14} />} onClick={onEdit} />
+        {refused ? (
+          <Button size="sm" onClick={onEdit}>
+            {t("providers.changeKey")}
+          </Button>
+        ) : (
+          <IconButton size="sm" label={t("providers.edit")} icon={<Icons.Pencil size={14} />} onClick={onEdit} />
+        )}
         <IconButton
           size="sm"
           label={t("providers.remove")}

@@ -111,6 +111,7 @@ import { officeScheduler } from "./office-wiring.ts";
 import { createChatgptLogin } from "./providers/chatgpt-login.ts";
 import { createLlm, type Llm, NO_KEY, type SignIn } from "./providers/llm.ts";
 import { createLocalModels } from "./providers/local-models.ts";
+import { createRefusedKeys } from "./providers/refused-keys.ts";
 import { providerRegistry } from "./providers/registry.ts";
 import { createPublicationService } from "./public-artifacts/service.ts";
 import { createPublicCredentials } from "./public-credentials.ts";
@@ -371,11 +372,16 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   const providers = providerRegistry(store, config.providers, localApps);
   const chatgpt = createChatgptLogin({ secrets });
   const signIns = { [OAUTH_CHATGPT]: chatgpt };
+  const refusedKeys = createRefusedKeys({
+    current: (id) => secrets.resolve(providers.all().find((p) => p.id === id)?.key),
+    onChange: () => bus.emit({ type: "models.changed" }),
+  });
   const llm =
     opts.llm ??
     createLlm({
       providers: providers.active,
       secrets,
+      keys: refusedKeys,
       firstByteMs: config.llmTimeoutMs,
       ...(config.llmRetryMs ? { retryDelayMs: config.llmRetryMs } : {}),
       media: (id) => mediaData(store, id),
@@ -1083,6 +1089,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       secrets,
       signIn,
       chatgpt: { login: chatgpt, v1Home: config.v1.home },
+      refusedKeys,
       localModels,
       localEmbeds,
       voice,

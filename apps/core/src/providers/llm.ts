@@ -7,6 +7,7 @@ import { anthropicMessages } from "./anthropic-messages.ts";
 import { chatgptResponses } from "./chatgpt-responses.ts";
 import { isGpt62, officialGpt62 } from "./gpt-62.ts";
 import { openaiChat } from "./openai-chat.ts";
+import type { RefusedKeys } from "./refused-keys.ts";
 import {
   type ChatItem,
   type Completion,
@@ -124,6 +125,8 @@ export function createLlm(opts: {
   /** Read on every call: a provider the owner adds or changes applies to the next one. */
   providers: () => ProviderConfig[];
   secrets: Secrets;
+  /** Told which keys a provider refused or took, so the panel can say one no longer works. */
+  keys?: RefusedKeys;
   firstByteMs: number;
   fetchImpl?: typeof fetch;
   retryDelayMs?: number;
@@ -270,6 +273,7 @@ export function createLlm(opts: {
               firstByteMs: opts.firstByteMs,
               fetchImpl: opts.fetchImpl ?? fetch,
             });
+            if (!signIn && key) opts.keys?.worked(t.provider.id, key);
             if (t.provider.transport === "openai-chat") checkNotCut(out.usage, need);
             return {
               ...out,
@@ -282,6 +286,8 @@ export function createLlm(opts: {
             if (req.signal.aborted) throw req.signal.reason ?? err;
             last = err instanceof ProviderError ? err : new ProviderError("network", String(err));
             last.message = `${ref}: ${last.message}`;
+            // Only a 401 says the key is no good: a 403 can be one request a good key may not make.
+            if (last.status === 401 && !signIn && key) opts.keys?.refused(t.provider.id, key);
             // A plan's token can be refused before it says it expires: renew it once and try again.
             if (last.kind === "auth" && signIn?.renew && !renewedToken && !req.once) {
               renewedToken = true;

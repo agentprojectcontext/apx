@@ -341,6 +341,7 @@ type HandlerDeps = {
   /** Starts the owner's Chrome when a turn asks for it closed. */
   ownersChrome?: OwnersChrome;
   chatgpt: Parameters<typeof providerHandlers>[2];
+  refusedKeys: Parameters<typeof providerHandlers>[3];
   localModels: Parameters<typeof transcriptionHandlers>[1];
   localEmbeds: Parameters<typeof embeddingHandlers>[0];
   /** Voice calls: the engine that hears and speaks, and the calls it writes down. */
@@ -519,7 +520,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
       runtimeHomes: d.runtimeHomes,
       providerIds: () => d.providers.all().map((p) => p.id),
     }),
-    ...providerHandlers(d.providers, d.secrets, d.chatgpt),
+    ...providerHandlers(d.providers, d.secrets, d.chatgpt, d.refusedKeys),
     ...instanceHandlers({
       store: d.store,
       secrets: d.secrets,

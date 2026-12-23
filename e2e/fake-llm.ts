@@ -448,6 +448,11 @@ export async function fakeLlm() {
       calls.push({ model: body.model ?? "", said });
       // The provider out of reach: the connection drops before any answer (a routine run that fails for it).
       if (/^lose the connection/i.test(said)) return req.socket.destroy();
+      // A key the provider no longer accepts.
+      if (req.headers.authorization?.startsWith("Bearer refused-")) {
+        res.writeHead(401, { "content-type": "application/json" });
+        return res.end(JSON.stringify({ error: { message: "User not found" } }));
+      }
       // A plan out of its usage limit: an agent with fallbacks goes on with the next model.
       if (body.model === "fake-limited") {
         res.writeHead(429, { "content-type": "application/json" });

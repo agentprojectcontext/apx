@@ -41,6 +41,8 @@ export const ProviderInfo = z.object(
     base_url: () => z.string(),
     /** Whether a key is stored (or none is needed); for a signed-in plan, whether it is signed in. */
     key_set: () => z.boolean(),
+    /** The provider answered that the key it has now is not valid (HTTP 401); gone once a call works or it changes. */
+    key_refused: () => z.boolean().optional(),
     /** Signed in rather than keyed: the sign-in it uses ("chatgpt"). */
     sign_in: () => z.string().optional(),
     needs_key: () => z.boolean(),

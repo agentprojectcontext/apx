@@ -219,7 +219,10 @@ export const CoreEvent = z.discriminatedUnion("type", [
       total: () => z.number().int(),
     }),
   ),
-  /** A model app on this computer (Ollama, LM Studio) was found, opened or closed: read `models.list` again. */
+  /**
+   * A model app on this computer (Ollama, LM Studio) was found, opened or closed, or a provider refused its key or took
+   * it again: read `models.list` and `providers.list` again.
+   */
   z.object(
     schemaFields({
       type: () => z.literal("models.changed"),

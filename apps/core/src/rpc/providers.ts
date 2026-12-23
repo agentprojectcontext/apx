@@ -7,6 +7,7 @@ import { badRequest } from "../errors.ts";
 import type { ChatgptLogin } from "../providers/chatgpt-login.ts";
 import { NO_KEY } from "../providers/llm.ts";
 import { createOpenRouterLogin, type OpenRouterLogin } from "../providers/openrouter-login.ts";
+import type { RefusedKeys } from "../providers/refused-keys.ts";
 import type { ProviderRegistry } from "../providers/registry.ts";
 import type { Secrets } from "../secrets.ts";
 import type { Handlers } from "./router.ts";
@@ -15,6 +16,7 @@ export function providerHandlers(
   providers: ProviderRegistry,
   secrets: Secrets,
   chatgpt: { login: ChatgptLogin; v1Home: string },
+  keys: RefusedKeys,
   openrouter: OpenRouterLogin = createOpenRouterLogin(),
 ) {
   /** APX v1's own ChatGPT sign-in file (only read). */
@@ -36,6 +38,7 @@ export function providerHandlers(
       base_url: p.base_url,
       key_set: p.key === NO_KEY || secrets.has(p.key),
       key_hint: keyHint(p.key),
+      ...(keys.has(p.id) ? { key_refused: true } : {}),
       needs_key: p.key !== NO_KEY,
       models: p.models,
       enabled: p.enabled !== false,
@@ -89,6 +92,7 @@ export function providerHandlers(
       if (provider) assertNotHarness(id);
       if (!provider) {
         providers.set(id, null);
+        keys.forget(id);
         return { providers: list() };
       }
       save(id, provider, api_key);
@@ -116,6 +120,9 @@ export function providerHandlers(
       preset: provider.preset,
       enabled: provider.enabled ?? true,
     });
+    // Another key or another address: what was refused says nothing about them.
+    const moved = current?.base_url !== provider.base_url.replace(/\/$/, "");
+    if (moved || !keys.has(id)) keys.forget(id);
   }
 }
 

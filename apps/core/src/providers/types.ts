@@ -96,6 +96,8 @@ export class ProviderError extends Error {
   readonly resetsAt: string | undefined;
   /** A limit of the chain while some model in it failed for a passing reason (an empty stream, an overload). */
   readonly passing: boolean;
+  /** The HTTP status it came with, when the provider answered one. */
+  status: number | undefined;
   constructor(kind: ErrorKind, message: string, resetsAt?: string, passing = false) {
     super(message);
     this.name = "ProviderError";
@@ -263,7 +265,7 @@ function wireJson(body: unknown): string {
  * Returns the response and a `touch` to call on every chunk, plus `done` to clear the timer.
  */
 export async function post(
-  req: Pick<TransportRequest, "signal" | "firstByteMs" | "fetchImpl">,
+  req: Pick<TransportRequest, "signal" | "firstByteMs" | "fetchImpl" | "key">,
   url: string,
   headers: Record<string, string>,
   body: unknown,
@@ -283,9 +285,12 @@ export async function post(
       signal: AbortSignal.any([req.signal, deadline.signal]),
     });
     if (!res.ok) {
-      const text = await res.text().catch(() => "");
+      const body = await res.text().catch(() => "");
       done();
-      throw classifyHttp(res.status, text, res.headers);
+      // Some providers repeat the key they refuse: out before the message is cut, or half of it would stay.
+      const failure = classifyHttp(res.status, req.key ? body.replaceAll(req.key, "[key]") : body, res.headers);
+      failure.status = res.status;
+      throw failure;
     }
     return { res, touch, done };
   } catch (err) {
