@@ -16,7 +16,7 @@ import { effortPart, type Harness, modelPart, type TurnIO, type TurnOutcome } fr
 import { linkedWorktreeWritableDirs } from "./worktree.ts";
 
 const READ_ONLY_NOTE =
-  "[APX: this turn is read-only: this agent works in manual or plan mode, or the thread does not let it write. Say so if a change is needed: the owner can make it, change the agent's mode or let the session write.]";
+  "[APX: this turn is read-only: this agent works in manual or plan mode, a hat it has on leaves changes out, or the thread does not let it write. Say so if a change is needed: the owner can make it, change the agent's mode or let the session write.]";
 
 /**
  * Where Codex's sandbox reaches this turn, from the folder rule for the agent as it acts (index.ts): its folders,
@@ -38,10 +38,10 @@ export type CodexPlace = {
  * fenced agent or a turn that does not work for the owner (DECISIONS.md#d-271).
  */
 export function codexWrites(
-  io: Pick<TurnIO, "thread" | "agent" | "outside">,
+  io: Pick<TurnIO, "thread" | "agent" | "outside" | "heldBack">,
   place?: Pick<CodexPlace, "reach" | "forOwner" | "opened">,
 ): boolean {
-  if (io.thread.write === "read-only") return false;
+  if (io.thread.write === "read-only" || io.heldBack?.()) return false;
   // The same rule as any agent's edit in its folder (its mode, its own rules and a delegated session's cap,
   // DECISIONS.md#d-126); a card it would wait on is a no.
   if (sessionGate(io.thread, editsInFolder(io.agent, io.outside()), true, place?.opened).kind !== "allow") return false;

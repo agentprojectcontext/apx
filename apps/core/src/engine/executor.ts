@@ -10,15 +10,15 @@ import { worksForOwner } from "../domain/owner-work.ts";
 import { ownerAsked, type RunRecord } from "../domain/runs.ts";
 import { worksInFolder } from "../domain/threads.ts";
 import type { TurnIO } from "../harness/index.ts";
-import { isInside } from "../paths.ts";
 import { deletionTargets } from "../tools/command-deletions.ts";
-import { hatSays, limitsOf, strictest } from "../tools/hat-policy.ts";
+import { limitsOf, strictest } from "../tools/hat-policy.ts";
 import { foundLater, TOOL_RUN, TOOL_SEARCH, unwrapCall } from "../tools/mcp-bridge.ts";
-import { authorize, decide, keepsCard, modeOf, ownerSessionWrite, reachOf, sessionGate } from "../tools/policy.ts";
+import { authorize, decide, keepsCard, modeOf, ownerSessionWrite, sessionGate } from "../tools/policy.ts";
 import { cap, UNTRUSTED_MARK } from "../tools/result.ts";
 import { commandRisk, deletionRoot, onlyDeletes } from "../tools/shell.ts";
 import type { Confirm, ScopedThread, Tool, ToolContext } from "../tools/types.ts";
 import { actionRuns, judgeReasons, judgesIn, outsideReasons } from "./action-judge.ts";
+import { answersOf } from "./answers.ts";
 import { prepareBrowserConsent } from "./browser-consent.ts";
 import { deletionRuns } from "./deletion-judge.ts";
 import {
@@ -54,6 +54,7 @@ const CUT_SHORT =
 export type Executor = {
   execute: TurnIO["execute"];
   approve: TurnIO["approve"];
+  heldBack: NonNullable<TurnIO["heldBack"]>;
   refusal: NonNullable<TurnIO["refusal"]>;
   observe: TurnIO["observe"];
   readonly toolsRan: number;
@@ -68,31 +69,14 @@ const LOOKING = new Set([...READING, "fetch"]);
 
 export function createExecutor(o: ExecutorOptions): Executor {
   const { store, display, signal, thread } = o;
-  /** Who a call answers to, asked for each one: a hat put on part way through the turn holds from the next call. */
-  const acting = () => o.permissions.asNow(o.agent, thread.id);
-  /** What each of them let this call do; a hat also says which tools are its own (DECISIONS.md#d-322). */
-  const walled = !worksForOwner(store, thread);
-  const known = o.known ?? o.tools.map((t) => t.name);
-  /** Whether the owner's grants cover it: with a hat on, both the agent's and the hat's, unless one needs none. */
-  const grantedTo = (
-    agent: AgentRecord,
-    a: ApprovalTarget,
-    needs: (limit: AgentRecord) => boolean = () => true,
-    args?: Record<string, unknown>,
-    ownersOnly?: boolean,
-    chat: string | undefined = thread.id,
-  ) =>
-    // A browser consent is this run's agent's alone, given for the call the owner saw.
-    (a.browser ? [agent] : limitsOf(agent)).every(
-      (l) => !needs(l) || store.approvals.allows(a, chat, l.id, args, ownersOnly),
-    );
-  /** Whose folders fall short of these: those let everywhere, or already in them for good, did not ask. */
-  const lacking = (agent: AgentRecord, folders: readonly string[]) =>
-    limitsOf(agent).filter(
-      (l) =>
-        reachOf(l) !== "all" &&
-        folders.some((dir) => !store.approvals.writeFolders(l.id).some((root) => isInside(root, dir))),
-    );
+  const { acting, ofTool, ofKind, grantedTo, lacking, heldBack } = answersOf({
+    store,
+    permissions: o.permissions,
+    agent: o.agent,
+    threadId: thread.id,
+    known: o.known ?? o.tools.map((t) => t.name),
+    walled: !worksForOwner(store, thread),
+  });
   const now = o.now ?? (() => performance.now());
   const byName = new Map(o.tools.map((t) => [t.name, t]));
   const offered = new Set(byName.keys());
@@ -203,10 +187,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
     const args = parsed.args;
     const callLevel = tool.confirm(args, { agent, thread: o.permissions.scope(agent, thread), run });
     const said = limitsOf(agent).map((a) =>
-      strictest([
-        authorize(tool, args, a, untrusted, callLevel),
-        hatSays(tool, args, a, { known, walled, agent: agent.id }),
-      ]),
+      strictest([authorize(tool, args, a, untrusted, callLevel), ofTool(tool, args, a, agent)]),
     );
     const asked = strictest(said);
     const here = await onThisComputer(tool, args, agent, untrusted, asked, signal, (method, params) =>
@@ -449,8 +430,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
         const t = byName.get(n);
         if (!t) return false;
         const mayAsk = (a: AgentRecord) =>
-          strictest([authorize(t, {} as never, a, false), hatSays(t, {}, a, { known, walled, agent: agent.id })])
-            .kind !== "allow";
+          strictest([authorize(t, {} as never, a, false), ofTool(t, {}, a, agent)]).kind !== "allow";
         if (!limitsOf(agent).some(mayAsk)) return true;
         return (
           !!t.approval &&
@@ -636,7 +616,8 @@ export function createExecutor(o: ExecutorOptions): Executor {
     const reads = reading || (req.kind === "execute" && level === "never");
     const effect = reads ? "none" : req.kind === "edit" && workspace ? "local" : "external";
     const changes = !reads && (level === "ask" || level === "always" || req.kind === "edit" || req.kind === "execute");
-    const says = (a: AgentRecord) => decide(level, effect, a, untrusted, workspace);
+    const says = (a: AgentRecord) =>
+      strictest([decide(level, effect, a, untrusted, workspace), ofKind(req.kind, reads, a, agent)]);
     const decision = sessionGate(
       thread,
       strictest(limitsOf(agent).map(says)),
@@ -789,6 +770,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
   return {
     execute,
     approve,
+    heldBack,
     refusal: (callId) => refused.get(callId),
     observe,
     get toolsRan() {

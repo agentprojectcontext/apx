@@ -455,6 +455,7 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
       return { ...out, text: publicationInstruction(out.text) };
     },
     approve: mailAnnouncement ? async () => false : exec.approve,
+    heldBack: exec.heldBack,
     refusal: exec.refusal,
     observe: exec.observe,
     showImage: (file) => showImage(deps, { thread, run, display, owner: audience.kind === "owner" }, file),

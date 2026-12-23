@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { SUPER_AGENT_ID } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
+import { codexWrites } from "../harness/codex.ts";
 import type { Harness } from "../harness/index.ts";
 import { tempDir } from "../testkit/platform.ts";
 import { hatsProject } from "./hats.test-support.ts";
@@ -15,6 +16,7 @@ type Ask = { kind: string; command?: string; path?: string };
 const claude: Harness = {
   id: "claude",
   async run(io) {
+    seen = String(codexWrites(io, { reach: "all", forOwner: true }));
     const asked = JSON.parse(/probe (\[.*\])/.exec(String(io.input.content))?.[1] ?? "[]") as Ask[];
     const said: boolean[] = [];
     for (const [i, a] of asked.entries())
@@ -25,11 +27,19 @@ const claude: Harness = {
 
 let h: Awaited<ReturnType<typeof hatsProject>>;
 let chat = "";
+/** Whether Codex would write in the last turn (codexWrites): as it is asked at the start of each. */
+let seen = "";
 beforeEach(async () => {
   h = await hatsProject({ harnesses: { claude } });
   await h.apply();
   chat = (
-    await h.call("threads.create", { kind: "code", agent_id: SUPER_AGENT_ID, project_id: h.project, engine: "claude" })
+    await h.call("threads.create", {
+      kind: "code",
+      agent_id: SUPER_AGENT_ID,
+      project_id: h.project,
+      engine: "claude",
+      write: "auto",
+    })
   ).id;
   await h.call("threads.hat", { thread: chat, hat: h.writer });
 });
@@ -56,4 +66,36 @@ test("a folder opened for good on a hat's card is the hat's, not the agent's", a
   assert.deepEqual(h.store.approvals.writeFolders(SUPER_AGENT_ID), []);
   const again = await probe(edit);
   assert.deepEqual([again.card, again.said], [undefined, "[true]"], "it answers for the hat");
+});
+
+test("another app's own tools are held to the hat's list as ours are", async () => {
+  const edit = { kind: "edit", path: path.join(h.root, "page.txt") };
+  const command = { kind: "execute", command: "touch made.txt" };
+  assert.equal((await probe(edit)).said, "[true]", "a hat with no list says nothing of tools");
+  change({ tools: ["file_read"] });
+  for (const ask of [edit, command, { kind: "fetch" }, { kind: "delete" }]) {
+    const { card, said } = await probe(ask);
+    assert.ok(card, `${ask.kind} asks`);
+    assert.equal(said, "[false]", ask.kind);
+  }
+  const read = await probe({ kind: "read", path: path.join(h.root, "AGENTS.md") });
+  assert.deepEqual([read.card, read.said], [undefined, "[true]"]);
+  assert.equal((await probe(edit, { decision: "approve" })).said, "[true]", "the owner lets it");
+  change({ tools: ["file_read", "files"] });
+  assert.equal((await probe(edit)).said, "[true]");
+  assert.ok((await probe(command)).card, "commands are still not its own");
+});
+
+test("an engine that never asks only reads under a hat whose list leaves changes out", async () => {
+  const writes = async () => {
+    await h.send(chat, "Hello");
+    return seen === "true";
+  };
+  assert.equal(await writes(), true);
+  change({ tools: ["file_read"] });
+  assert.equal(await writes(), false);
+  change({ tools: ["files"] });
+  assert.equal(await writes(), false, "it runs commands with no say of ours");
+  change({ tools: ["files", "shell"] });
+  assert.equal(await writes(), true);
 });

@@ -74,3 +74,27 @@ export function hatSays(
   if (!out || tool.effect === "none" || tool.reads?.(args) || tool.scratch?.(args)) return { kind: "allow" };
   return { kind: "confirm", why: "rule", reason: `the hat ${limit.name} does not name ${tool.name} among its tools` };
 }
+
+/** Our tools that do what another app's own tool of each kind does: a hat that names one of them names it. */
+const LIKE: Record<string, readonly string[]> = {
+  edit: ["file_edit", "file_write"],
+  execute: ["shell"],
+  fetch: ["web_read", "web_search"],
+};
+
+/**
+ * The same for a tool of another agent app's own (Claude Code, Codex), by its kind. One that does something none of
+ * ours is known to do is outside any list. `reads`: the call only reads here.
+ */
+export function hatSaysOfKind(
+  kind: string,
+  reads: boolean,
+  limit: AgentRecord,
+  o: { known: readonly string[]; walled: boolean; agent: string },
+): Decision {
+  if (limit.id === o.agent || reads) return { kind: "allow" };
+  if (!(LIKE[kind] ?? [`${kind} (not ours)`]).every((name) => outsideList(limit, name, o.known)))
+    return { kind: "allow" };
+  const reason = `the hat ${limit.name} does not name this among its tools`;
+  return o.walled ? { kind: "deny", reason } : { kind: "confirm", why: "rule", reason };
+}

@@ -74,6 +74,11 @@ export type TurnIO = {
     /** The tool's raw input when the agent sends it (a command to run, a file and its diff). */
     input?: unknown;
   }): Promise<boolean>;
+  /**
+   * Whether a hat on the agent keeps edits or commands of the engine's own from running unasked: an engine that asks
+   * for each goes through `approve`; one that never asks only reads then.
+   */
+  heldBack?(): boolean;
   /** Why `approve` said no to that call, for the external agent to read (the owner declined, or did not answer in time). */
   refusal?(callId: string): string | undefined;
   /** An external agent's own tool call, shown as a card and recorded as a step (effects are not ours to know). */
