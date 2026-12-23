@@ -1610,6 +1610,4 @@ export const MIGRATIONS: readonly string[] = [
   `ALTER TABLE projects ADD COLUMN hats TEXT;
    ALTER TABLE tasks ADD COLUMN hat TEXT;
    ALTER TABLE memories ADD COLUMN hat TEXT;`,
-  // Unused: a hat asks for nothing of its own.
-  "ALTER TABLE pending_inputs ADD COLUMN asked_for TEXT;",
 ];
