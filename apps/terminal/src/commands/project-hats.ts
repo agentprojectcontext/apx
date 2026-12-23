@@ -16,6 +16,8 @@ const WHY: Record<HatsBlocker, string> = {
   flow_binding: "a Flow uses one of its agents; change the Flow first",
 };
 
+const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
 const hatLine = (h: Hat): string =>
   [
     `  ${h.slug.padEnd(20)} ${h.name}${h.role ? ` · ${h.role}` : ""}`,
@@ -29,7 +31,7 @@ function previewText(p: HatsPreview): string {
     `${p.project_name}: ${p.agent?.name ?? "one agent"} would work alone there, with these hats:`,
     ...p.hats.map(hatLine),
     `Notes that become the project's: ${p.notes}${p.notes_apart ? ` · ${p.notes_apart} of agents shared by all projects stay apart` : ""}`,
-    `Tasks: ${p.tasks} · chats: ${p.chats}${p.chats_read_only ? ` · ${p.chats_read_only} chats kept only to read` : ""}`,
+    `Tasks: ${p.tasks} · chats: ${p.chats}${p.chats_read_only ? ` · ${count(p.chats_read_only, "chat")} kept only to read` : ""}`,
     `Routines: ${p.routines.length}, each run with its hat on${more.length ? ` · now ask more: ${more.map((r) => r.name).join(", ")}` : ""}`,
     ...(p.blockers.length
       ? [
@@ -51,7 +53,7 @@ export async function projectHats(client: ApxClient, args: string[], o: Options 
     console.log(
       o.json
         ? JSON.stringify(r, null, 2)
-        : `Undone: ${r.hats} agents are back${r.kept ? ` · ${r.kept} things changed since and stay as they are now` : ""}`,
+        : `Undone: ${count(r.hats, "agent is", "agents are")} back${r.kept ? ` · ${count(r.kept, "change made since stays", "changes made since stay")}` : ""}`,
     );
     return;
   }
@@ -63,7 +65,7 @@ export async function projectHats(client: ApxClient, args: string[], o: Options 
     console.log(
       o.json
         ? JSON.stringify(r, null, 2)
-        : `Done: ${r.hats} hats, ${r.notes} notes, ${r.tasks} tasks, ${r.chats} chats. Undo: apx projects hats undo ${project}`,
+        : `Done: ${count(r.hats, "hat")}, ${count(r.notes, "note")}, ${count(r.tasks, "task")}, ${count(r.chats, "chat")}. Undo: apx projects hats undo ${project}`,
     );
     return;
   }

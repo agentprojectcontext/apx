@@ -57,7 +57,10 @@ test("applying takes the reviewed id and revision, and undo is its own command",
   await assert.rejects(projectHats(client, ["undo"]), /usage:/);
   assert.equal(calls.length, 0);
   await printed(() => projectHats(client, ["p_acme"], { apply: true, id, revision: "rev" }));
-  assert.match(await printed(() => projectHats(client, ["undo", "p_acme"])), /1 agents are back · 1 things/);
+  assert.match(
+    await printed(() => projectHats(client, ["undo", "p_acme"])),
+    /1 agent is back · 1 change made since stays/,
+  );
   assert.deepEqual(calls, [
     ["projects.hats_apply", { project: "p_acme", id, revision: "rev" }],
     ["projects.hats_restore", { project: "p_acme" }],
