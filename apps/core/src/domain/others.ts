@@ -1,10 +1,9 @@
-// Whether the super-agent answers people who are not the owner (DECISIONS.md#d-324). Off, only an agent the owner
-// chose answers them; where none was, what they send is kept, unanswered, and the owner hears it.
+// Whether people who are not the owner are answered (DECISIONS.md#d-324).
 import type { Store } from "./store.ts";
 
-/** Whether this agent may answer a contact or a room's people. One that no longer exists answers nobody. */
-export function answersOthers(store: Store, agentId: string): boolean {
-  if (store.settings.read("others").super_agent) return true;
-  const agent = store.agents.get(agentId);
-  return agent !== undefined && agent.kind !== "secretary";
-}
+/**
+ * Whether other people are answered where an account, or its rooms, may answer only the owner (`owner_only`): a contact
+ * or a room the owner gave an agent of its own (`custom`) still is.
+ */
+export const answersOthers = (store: Store, owner_only: boolean | undefined, custom: string | undefined): boolean =>
+  owner_only !== true || (custom !== undefined && store.agents.active(custom));

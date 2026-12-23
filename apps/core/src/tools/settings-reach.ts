@@ -201,7 +201,6 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "environments.display": PANEL,
   "channels.block": BLOCK,
   "channels.unblock": BLOCK,
-  "channels.others.set": BLOCK,
   "channels.guide.set": BLOCK,
   "contacts.block": BLOCK,
   "environments.screen": PANEL,

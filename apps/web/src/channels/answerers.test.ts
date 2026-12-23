@@ -6,7 +6,6 @@ import { answerersOf, answersLine, chatAgentId } from "./answerers.ts";
 
 const texts: Record<string, string> = {
   "ch.answersBy": "{agent} answers",
-  "ch.answersYouOnly": "{agent} answers only you",
   "ch.answersSplit": "You talk to {agent} · {contacts} answers your contacts",
   "ch.agentGone": "an agent that no longer exists",
 };
@@ -37,15 +36,4 @@ test("a contact's chat is answered by its own agent, not the account's", () => {
   assert.equal(chatAgentId(ch, { agent_id: "a3" }, undefined), "a3");
   // Once handed over, the chat's own agent wins.
   assert.equal(chatAgentId(ch, { agent_id: "a3" }, { agent_ids: ["a4"] }), "a4");
-});
-
-test("with the super-agent kept to its owner, an account it answers says it answers only them", () => {
-  const all = { ...agents, s: { id: "s", name: "Roby", kind: "secretary" } } as unknown as Record<string, Agent>;
-  assert.equal(answersLine(answerersOf(account("s"), all), t, true), "Roby answers");
-  assert.equal(answersLine(answerersOf(account("s"), all), t, false), "Roby answers only you");
-  assert.equal(
-    answersLine(answerersOf(account("s", "a2"), all), t, false),
-    "You talk to Roby · Bruno answers your contacts",
-  );
-  assert.equal(answersLine(answerersOf(account("a1", "s"), all), t, false), "Ada answers only you");
 });

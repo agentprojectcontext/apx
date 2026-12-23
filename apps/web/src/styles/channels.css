@@ -928,42 +928,6 @@
   align-items: center;
   gap: 6px;
 }
-.chs__others {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.chs__othershead {
-  margin: 0;
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-xs);
-}
-.chs__otherslist {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.chs__otherslist li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.chs__otherswho {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font-size: var(--apx-text-sm);
-}
-.chs__otherswho span {
-  overflow: hidden;
-  color: var(--apx-fg-subtle);
-  font-size: var(--apx-text-xs);
-  text-overflow: ellipsis;
-}
 .chs__hint {
   margin: 0;
   color: var(--apx-fg-subtle);

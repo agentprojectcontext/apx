@@ -51,14 +51,15 @@ export function createHeld(deps: {
         const cfg = deps.configs().find((c) => c.id === h.channel);
         const person = store.persons.get(h.person_id);
         const thread = store.threads.get(h.thread_id);
-        // Its channel gone or off, the person silenced or blocked: nothing is answered, so nothing waits.
-        if (!cfg?.enabled || !person || person.muted || person.role === "blocked" || !thread) {
-          store.channels.held.clear(h.thread_id);
-          continue;
-        }
-        const agent = thread.agent_ids[0] ?? contactAgentOf(cfg);
-        // Left without anyone to answer while they waited: it stays in their chat, unread.
-        if (!answersOthers(store, agent)) {
+        // Its channel gone or off, or answering only the owner now, the person silenced or blocked: nothing waits.
+        if (
+          !cfg?.enabled ||
+          !person ||
+          person.muted ||
+          person.role === "blocked" ||
+          !thread ||
+          !answersOthers(store, cfg.owner_only, person.agent_id)
+        ) {
           store.channels.held.clear(h.thread_id);
           continue;
         }
@@ -70,7 +71,7 @@ export function createHeld(deps: {
         }
         admit({
           thread_id: thread.id,
-          agent_id: agent,
+          agent_id: thread.agent_ids[0] ?? contactAgentOf(cfg),
           trigger: "channel",
           origin: {
             kind: "hours_began",

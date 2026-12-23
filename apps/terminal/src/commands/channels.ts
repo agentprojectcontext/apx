@@ -8,7 +8,6 @@ apx channels rm <id>                            Remove a channel (and its token)
 apx channels blocked [<channel>]                Who is blocked, and how many of their messages were dropped
 apx channels block <channel> <address…>         Block by number, @username, email, @domain or id, even before they write
 apx channels unblock <channel> <address…>       Let them in again (an address or an id from the list)
-apx channels others [on|off]                    Whether your super-agent answers other people, and who has nobody without it
 apx channels outbox                             What was sent lately and how it went
 apx channels send <channel> <contact> <text…>   Write to a contact yourself, in their chat on that channel
                                                 (contact: an id or name from apx contacts)
@@ -60,26 +59,11 @@ async function blocking(client: ApxClient, sub: "block" | "unblock" | "blocked",
   await blockedList(client, channel);
 }
 
-/** Whether the super-agent answers other people, and where that decides if anyone does. */
-async function othersAnswered(client: ApxClient, to?: string) {
-  if (to !== undefined && to !== "on" && to !== "off") throw new Error(USAGE.channels);
-  const { super_agent, unattended } = to
-    ? await client.call("channels.others.set", { super_agent: to === "on" })
-    : await client.call("channels.others", {});
-  console.log(super_agent ? "your super-agent answers other people" : "your super-agent answers only you");
-  if (unattended.length) console.log(super_agent ? "it answers in:" : "nobody answers in:");
-  for (const u of unattended) {
-    const who = [u.everyone ? "everyone who writes" : `${u.people} contacts`, ...u.rooms.map((r) => `#${r}`)];
-    console.log(`  ${u.channel.padEnd(14)} ${u.label}: ${who.join(", ")}`);
-  }
-}
-
 export async function channels(client: ApxClient, [sub, ...rest]: string[], opts: { agent?: string | undefined }) {
   if (sub === "help") {
     console.log(USAGE.channels);
     return;
   }
-  if (sub === "others") return othersAnswered(client, rest[0]);
   if (sub === "add") {
     const [type, id] = rest;
     // The token comes in the environment, never on the command line (it would stay in the shell history).

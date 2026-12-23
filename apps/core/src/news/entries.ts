@@ -187,8 +187,8 @@ export type NewsEntry = {
 };
 
 export const NEWS: readonly NewsEntry[] = [
-  OTHERS_ANSWERED_NEWS,
   BLOCKED_LIST_NEWS,
+  OTHERS_ANSWERED_NEWS,
   MEMORY_CONFLICTS_NEWS,
   AUDIENCE_CONSULT_NEWS,
   PORTABLE_VOICE_NEWS,

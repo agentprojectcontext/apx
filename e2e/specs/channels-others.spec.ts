@@ -1,34 +1,36 @@
-// The switch that keeps the super-agent to its owner, at the bottom of Channels: who would have nobody is listed and
-// the account says so; at desktop and phone width.
+// Whether an account answers other people, beside who answers there, and how an agent serves them; at desktop and phone
+// width.
 import { ACCOUNT_NAME, expect, open, rpc, test, until } from "./kit.ts";
 
-type Others = { super_agent: boolean; unattended: Array<{ channel: string; label: string }> };
-const TITLE = "Tu super-agente les contesta a otras personas";
+type Channels = { channels: Array<{ id: string; owner_only?: boolean }> };
+const TITLE = "Atiende a otras personas";
+const ownerOnly = async () =>
+  (await rpc<Channels>("channels.list")).channels.find((c) => c.id === "telegram")?.owner_only === true;
 
-test("the owner keeps the super-agent to themself and sees where nobody answers", async ({ page }) => {
+test("the owner turns off answering other people on one account, and on again", async ({ page }) => {
   await open(page, "#view=channels");
-  const section = page.getByRole("region", { name: TITLE });
-  await section.scrollIntoViewIfNeeded();
-  await expect(section.getByText("Contesta en", { exact: true })).toBeVisible();
-  await page.screenshot({ path: "test-results/others-on.png" });
+  await page.getByRole("button", { name: `Configuración de ${ACCOUNT_NAME.telegram}` }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: /^Comportamiento/ }).click();
+  const attends = dialog.getByRole("switch", { name: TITLE });
+  await expect(attends).toBeChecked();
+  await expect(dialog.getByText("Quién responde a tus contactos", { exact: true })).toBeVisible();
+  await page.screenshot({ path: "test-results/others-on.png", animations: "disabled" });
 
-  await section.getByRole("switch", { name: TITLE }).click();
-  await expect(section.getByText("Nadie contesta en", { exact: true })).toBeVisible();
-  const now = await rpc<Others>("channels.others");
-  expect(now.super_agent).toBe(false);
-  expect(now.unattended.some((u) => u.channel === "telegram")).toBe(true);
-  await page.screenshot({ path: "test-results/others-off.png" });
+  await attends.click();
+  await expect(attends).not.toBeChecked();
+  await expect(dialog.getByText("Quién responde a tus contactos", { exact: true })).toHaveCount(0);
+  await page.screenshot({ path: "test-results/others-off.png", animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 844 });
-  await section.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "test-results/others-phone.png" });
+  await attends.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/others-phone.png", animations: "disabled" });
   await page.setViewportSize({ width: 1440, height: 900 });
+  await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
+  await until(ownerOnly);
 
-  await section.getByRole("button", { name: `Elegir quién contesta en ${ACCOUNT_NAME.telegram}` }).click();
-  await expect(page.getByRole("dialog").getByText(/Nadie les responde: .* te contesta solo a vos/)).toBeVisible();
-  await page.screenshot({ path: "test-results/others-account.png" });
-
-  await rpc("channels.others.set", { super_agent: true });
-  await until(async () => (await rpc<Others>("channels.others")).super_agent);
+  await attends.click();
+  await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
+  await until(async () => !(await ownerOnly()));
 });
 
 test("the owner tells an agent how to serve other people, and it is kept", async ({ page }) => {

@@ -135,7 +135,6 @@ export function createRooms(deps: {
   const replies = new Map<string, number[]>();
   const checks = new Map<string, number[]>();
   const reported = new Map<string, number>();
-  const toldUnanswered = new Map<string, number>();
 
   const inHour = (map: Map<string, number[]>, key: string) => {
     const now = clock();
@@ -158,22 +157,6 @@ export function createRooms(deps: {
     });
     store.threads.mergeContext(t.id, { room: { name: room.name || room.id } });
     return t;
-  }
-
-  const answererOf = (cfg: ChannelConfig, room: ChannelRooms["rooms"][number], thread: Thread) =>
-    thread.agent_ids[0] ?? roomAnswerer(store, cfg, room);
-
-  /** Someone called the agent in a room nobody answers: the owner hears it once an hour for each room. */
-  function unanswered(cfg: ChannelConfig, room: { id: string; name: string }, thread: Thread, name: string): void {
-    const key = `${cfg.id}|${room.id}`;
-    const at = clock();
-    if (at - (toldUnanswered.get(key) ?? Number.NEGATIVE_INFINITY) < HOUR_MS) return;
-    toldUnanswered.set(key, at);
-    const label = `#${room.name || room.id}`;
-    deps.tell(
-      { text: channelTexts(store).roomUnanswered(label, name) },
-      { title: label, thread_id: thread.id, channel: cfg.id },
-    );
   }
 
   const authorOf = (cfg: ChannelConfig, m: Inbound) => {
@@ -297,10 +280,11 @@ export function createRooms(deps: {
     m: Inbound,
     rowId: string,
   ): Promise<void> {
+    // Turned off while their words waited for the burst or for the hours.
+    if (!who.owner && !answersOthers(store, cfg.owner_only || cfg.rooms?.owner_only, room.agent_id))
+      return keep(cfg, thread, m);
     lastReply.set(`${cfg.id}|${room.id}|${m.sender.id}`, clock());
     inHour(replies, `${cfg.id}|${room.id}`).push(clock());
-    // Turned off while their words waited for the burst or for the hours (DECISIONS.md#d-324).
-    if (!who.owner && !answersOthers(store, answererOf(cfg, room, thread))) return keep(cfg, thread, m);
     await deps.call(
       "threads.send",
       { thread: thread.id, text: m.text, mode: "queue" },
@@ -338,13 +322,6 @@ export function createRooms(deps: {
       const who = authorOf(cfg, m);
       const called = Boolean(m.room?.called) || calledByName(m.text, settings.names);
       const closed = Boolean(cfg.hours && !withinHours(cfg.hours, new Date(clock()), ownerTimeZone(store)));
-      // The owner is answered there too; anyone else only by an agent chosen for others.
-      if (!who.owner && !who.blocked && !answersOthers(store, answererOf(cfg, room, thread))) {
-        keep(cfg, thread, m);
-        if (called && room.mode !== "read" && !settings.owner_only && !cfg.owner_only)
-          unanswered(cfg, room, thread, who.name);
-        return Promise.resolve("done");
-      }
       if (closed && !who.owner && deps.captureClosed?.(cfg, m, rowId, thread.id))
         return Promise.resolve("room_waiting");
       const decision = who.blocked
@@ -353,7 +330,7 @@ export function createRooms(deps: {
             mode: roomsReadOnly(cfg) ? "read" : room.mode,
             called,
             owner: who.owner,
-            ownerOnly: settings.owner_only || cfg.owner_only === true,
+            ownerOnly: !answersOthers(store, cfg.owner_only || settings.owner_only, room.agent_id),
             closed,
           });
       if (decision === "keep") {

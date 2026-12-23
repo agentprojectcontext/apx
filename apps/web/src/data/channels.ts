@@ -1,14 +1,5 @@
 // Channels the owner runs (channels.*), the people on them (contacts.*) and who waits for approval (pairing.*).
-import type {
-  ChannelInfo,
-  NoticePrefs,
-  OthersAnswered,
-  OutboxItem,
-  PairingRequest,
-  Person,
-  Sticker,
-  Thread,
-} from "@apx/protocol";
+import type { ChannelInfo, NoticePrefs, OutboxItem, PairingRequest, Person, Sticker, Thread } from "@apx/protocol";
 import { ApxError } from "@apx/protocol/client";
 import { type MessageKey, t } from "../i18n/index.ts";
 import { loadThread } from "./actions.ts";
@@ -25,8 +16,6 @@ type State = {
   notices: NoticePrefs | undefined;
   /** iMessage as tools on this Mac: whether this machine has it, and whether the owner turned it on. */
   imessage: { available: boolean; on: boolean } | undefined;
-  /** Whether the super-agent answers other people, and who has nobody without it. */
-  others: OthersAnswered | undefined;
   ready: boolean;
 };
 const store = createStore<State>({
@@ -36,7 +25,6 @@ const store = createStore<State>({
   outbox: [],
   notices: undefined,
   imessage: undefined,
-  others: undefined,
   ready: false,
 });
 
@@ -49,14 +37,13 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export async function loadChannels(): Promise<void> {
   try {
-    const [c, p, r, o, n, im, others] = await Promise.all([
+    const [c, p, r, o, n, im] = await Promise.all([
       client.call("channels.list", {}),
       client.call("contacts.list", {}),
       client.call("pairing.list", {}),
       client.call("channels.outbox", { limit: 20 }),
       client.call("notices.get", {}),
       client.call("imessage.get", {}),
-      client.call("channels.others", {}),
     ]);
     store.set({
       channels: c.channels,
@@ -65,7 +52,6 @@ export async function loadChannels(): Promise<void> {
       outbox: o.items,
       notices: n,
       imessage: im,
-      others,
       ready: true,
     });
   } catch (e) {

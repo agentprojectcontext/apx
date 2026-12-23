@@ -46,9 +46,7 @@ export {
   ChannelRooms,
   ChannelStrangers,
   ChannelType,
-  OthersAnswered,
   RoomMode,
-  Unattended,
 } from "./domain-channels.ts";
 export {
   ChatgptStatus,

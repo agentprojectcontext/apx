@@ -8,7 +8,6 @@ import { pairingRef } from "../channels/inbound.ts";
 import type { Channels } from "../channels/manager.ts";
 import { countryOf, whatsappDigits } from "../channels/phone.ts";
 import { autoApproves } from "../channels/stickers.ts";
-import { unattended } from "../channels/unattended.ts";
 import { normalJid } from "../channels/whatsapp-address.ts";
 import { publicOutbox } from "../domain/channels.ts";
 import { composeDiscoveryReport } from "../domain/discovery-report.ts";
@@ -75,10 +74,6 @@ export function channelHandlers(
     if (channels.blocks.blocked(channel, address))
       throw conflict(`${address.split("@s.whatsapp.net")[0]} is blocked on this channel: take it off the list first`);
   };
-  const others = () => ({
-    super_agent: store.settings.read("others").super_agent,
-    unattended: unattended(store, store.settings.read("channels")),
-  });
   const orRefuse = <T>(work: () => T): T => {
     try {
       return work();
@@ -87,12 +82,6 @@ export function channelHandlers(
     }
   };
   return {
-    "channels.others": () => others(),
-    "channels.others.set": ({ super_agent }, ctx) => {
-      ownerOnly(ctx, "only the owner decides who answers other people");
-      store.settings.write("others", { super_agent });
-      return others();
-    },
     "channels.guide": ({ agent }) => {
       if (!store.agents.get(agent)) throw notFound(`agent ${agent}`);
       return { text: store.settings.read("others_guide")[agent] ?? "" };

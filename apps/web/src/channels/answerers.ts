@@ -25,18 +25,9 @@ export const agentName = (agent: Agent | undefined, t: T): string => agent?.name
 /** A text that may start with a placeholder name, with its first letter capital. */
 export const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** Whether this agent leaves other people unanswered: the super-agent, while it answers only the owner. */
-export const onlyForOwner = (agent: Agent | undefined, forOthers: boolean | undefined): boolean =>
-  forOthers === false && agent?.kind === "secretary";
-
-/**
- * One line: who answers, or who the owner talks to and who answers the contacts. `forOthers`: whether the super-agent
- * answers people other than the owner.
- */
-export function answersLine(a: Answerers, t: T, forOthers?: boolean): string {
+/** One line: who answers, or who the owner talks to and who answers the contacts. */
+export function answersLine(a: Answerers, t: T): string {
   const agent = agentName(a.owner, t);
-  if (onlyForOwner(a.contacts ? a.contacts.agent : a.owner, forOthers))
-    return sentence(t("ch.answersYouOnly", { agent }));
   if (!a.contacts) return sentence(t("ch.answersBy", { agent }));
   return sentence(t("ch.answersSplit", { agent, contacts: agentName(a.contacts.agent, t) }));
 }

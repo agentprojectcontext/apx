@@ -209,18 +209,3 @@ test("unblock finds the address or the id on the list, and lets nobody in when o
   assert.ok(calls.some(([m, p]) => m === "channels.unblock" && p.id === "blk_1"));
   await assert.rejects(channels(client, ["block", "tg"], {}), /apx channels block/);
 });
-
-test("others says whether the super-agent answers other people and who has nobody, and changes it", async () => {
-  const unattended = [{ channel: "tg", label: "Acme shop", everyone: true, people: 2, rooms: ["team"] }];
-  const { client, calls } = recordingClient({
-    "channels.others": { super_agent: true, unattended },
-    "channels.others.set": { super_agent: false, unattended },
-  });
-  assert.match(await printed(() => channels(client, ["others"], {})), /answers other people\nit answers in:\n {2}tg/);
-  assert.match(
-    await printed(() => channels(client, ["others", "off"], {})),
-    /answers only you\nnobody answers in:\n {2}tg .*Acme shop: everyone who writes, #team/,
-  );
-  assert.deepEqual(calls.at(-1), ["channels.others.set", { super_agent: false }]);
-  await assert.rejects(channels(client, ["others", "maybe"], {}), /apx channels others/);
-});

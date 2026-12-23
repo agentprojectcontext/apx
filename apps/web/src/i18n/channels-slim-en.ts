@@ -10,8 +10,6 @@ export const enChannelsSlim = {
   "ch.answers.pick": "Agent that answers {name}",
   "ch.answers.otherHint": "This agent answers {name} on every account.",
   "ch.answersBy": "{agent} answers",
-  "ch.answersYouOnly": "{agent} answers only you",
-  "ch.nobodyAnswers": "Nobody answers",
   "ch.acctFlag.ownerOnly": "Only answers you",
   "ch.acctFlag.quiet": "Its notices are silenced",
   "ch.acctFlag.hours": "Answers contacts in its attention hours",

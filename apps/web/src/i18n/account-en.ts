@@ -2,17 +2,6 @@
 export const enAccount = {
   "ch.blockHint":
     "What they send is thrown away unread, on every account you know them on. Their chat waits in the archive.",
-  "chs.others.title": "Your super-agent answers other people",
-  "chs.others.on": "Where no other agent answers an account, a contact or a group, it does.",
-  "chs.others.off": "It answers only you. What others send without an agent waits in their chat, and you get a notice.",
-  "chs.others.answersIn": "It answers in",
-  "chs.others.nobodyIn": "Nobody answers in",
-  "chs.others.everyone": "Everyone who writes",
-  "chs.others.people.one": "{n} contact",
-  "chs.others.people.other": "{n} contacts",
-  "chs.others.choose": "Choose agent",
-  "chs.others.chooseFor": "Choose who answers in {name}",
-  "tg.contactsAgentNobody": "Nobody answers them: {agent} answers only you. Choose another agent.",
   "acct.newTitle": "New {kind} channel",
   "acct.notConnected": "Not connected",
   "acct.group.general": "General",
@@ -109,8 +98,10 @@ export const enAccount = {
     "To book them, connect Google Calendar and set the account's attention hours. Until then they are noted for you to confirm.",
   "acct.appointmentMinutes": "Each appointment lasts",
   "acct.minutes": "{n} minutes",
-  "acct.ownerOnly": "Only answers you",
-  "acct.ownerOnlyHint": "On the whole account: everyone else's messages are kept, but only you get answers.",
+  "acct.answersOthers": "Answers other people",
+  "acct.answersOthersOn": "Whoever writes to it is answered. Off, their messages are kept and only you get answers.",
+  "acct.answersOthersOff":
+    "Only you get answers; what others send is kept. A contact or a room you gave an agent of its own is still answered.",
   "acct.limits": "Limits",
   "acct.limitsHint":
     "How many messages it answers on its own each hour. Past that, they wait for you and you hear it once.",

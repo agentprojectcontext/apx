@@ -8060,31 +8060,25 @@ Docs impact: updated `channels/overview.mdx` and `reference/cli.mdx` under `apps
 Spanish.
 
 <a id="d-324"></a>
-## D-324 — 2026-12-23 — The super-agent may answer only the owner; others need an agent chosen for them
+## D-324 — 2026-12-23 — Each account says whether it answers other people; an agent chosen for one of them wins
 
-An account answers its contacts with `contacts_agent_id`, and without one with `agent_id`, which starts as the
-super-agent. So unless the owner changed it, the agent with the most reach was the one strangers talked to. Its turn with
-them is sealed ([D-014](#d-014)), but the owner wants it to serve nobody else.
+`owner_only` already made an account answer only its owner, but the switch sat apart from who answers, and it silenced
+even a contact or a room the owner had given an agent of its own.
 
-- **One switch for the whole office** (`settings.others.super_agent`), on by default, so nothing changes until the owner
-  turns it off. Rejected: one per account, since a new account would fall back to the super-agent unnoticed; and handing
-  the chats to an agent APX picks, since who speaks for the owner is theirs to choose.
-- **Off, nobody answers where none was chosen.** `domain/others.ts` `answersOthers` says whether an agent may answer
-  others; the entry for contacts and rooms, a chat waiting for its hours, a draft and `threads.send` from a channel all
-  ask it. The message is kept in the chat, with no turn, transcription or draft, and the owner gets a notice, at most one
-  an hour for each chat. Mail goes through its importance check as before.
-- **Nothing is moved.** Each account, contact and room keeps the agent it has, so turning it on again restores
-  everything. `channels.others` lists who has nobody without the super-agent, before and after.
-- **The owner's own orders still work**: they write to a contact themself, tell the agent in that chat what to answer, or
-  ask the super-agent to write to someone. It answers them in a room too. The consult of [D-269](#d-269) stays: there it
-  answers the contact's agent, never the contact.
-- **Only the owner changes it**, as with [D-323](#d-323).
+- **One switch per account**, **Answers other people**, beside who answers and on by default. It is `owner_only` read
+  the other way, for whichever agent answers there. Rejected: a switch for the whole office about the super-agent alone.
+- **What was chosen by hand wins.** `domain/others.ts` `answersOthers`: a contact or a room with an agent of its own is
+  answered with the account off, and such a room also with `rooms.owner_only`. An archived agent counts as none. A
+  silenced or blocked person stays unanswered.
+- **Every way to an answer asks it**: the entry, a room's burst, a chat or a room waiting for the hours, a consult. A
+  chat waiting for the hours used to be answered when they began even if the account had been turned off meanwhile.
 
-Limits: a turn already queued when it is turned off still finishes. A stranger may still get the pairing code, which is
-APX asking for approval and not an answer. The phone app does not show the switch.
+This changes accounts that were already off: a contact or a room there with its own agent begins to be answered.
 
-Docs impact: updated `channels/overview.mdx` and `reference/cli.mdx` under `apps/docs/src/content/docs/` in English and
-Spanish.
+Limits: a turn already started when it is turned off still finishes. The phone app does not show the switch.
+
+Docs impact: updated `channels/overview.mdx` and `channels/discord-slack.mdx` under `apps/docs/src/content/docs/` in
+English and Spanish.
 
 <a id="d-325"></a>
 ## D-325 — 2026-12-23 — An agent has words of its own for people who are not the owner
