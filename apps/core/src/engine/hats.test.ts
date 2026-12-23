@@ -10,7 +10,7 @@ import { contactProjectReading } from "../domain/contact-project-reading.ts";
 import { waitFor } from "../testkit/wait.ts";
 import { authorize } from "../tools/policy.ts";
 import { asCall, hatsProject } from "./hats.test-support.ts";
-import { hatCatalog, hatText } from "./hats.ts";
+import { hatCatalog, hatOn, hatText } from "./hats.ts";
 import { createPermissions } from "./permissions.ts";
 import { texts } from "./testkit.ts";
 
@@ -176,6 +176,25 @@ test("only the owner's own words change a hat: not a quote, code, another agent'
   await h.callAs("threads.send", { thread, text: "@reviewer look", mode: "queue" }, { actor: "agent" });
   await h.env.settle(thread);
   assert.equal(hatOf(thread), undefined);
+});
+
+test("a chat that gets somebody else in it reads its hat no more", async () => {
+  const { store } = h;
+  const thread = await h.chat();
+  await h.call("threads.hat", { thread, hat: "writer" });
+  const on = () => hatOn(store, store.threads.get(thread) as Thread)?.id;
+  assert.equal(on(), h.writer);
+  const row = h.db.prepare("SELECT context, channel, person_id FROM threads WHERE id = ?").get(thread) as Record<
+    string,
+    string | null
+  >;
+  store.threads.mergeContext(thread, { group: { by: "owner" } as never });
+  assert.equal(on(), undefined, "a group");
+  h.db.prepare("UPDATE threads SET context = ? WHERE id = ?").run(row.context ?? "{}", thread);
+  assert.equal(on(), h.writer);
+  const { id } = await h.call("contacts.set", { name: "Ana Contoso", role: "contact" });
+  h.db.prepare("UPDATE threads SET kind = 'channel', channel = 'test', person_id = ? WHERE id = ?").run(id, thread);
+  assert.equal(on(), undefined, "a contact's");
 });
 
 test("a contact is not given to a hat", async () => {

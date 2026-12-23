@@ -32,10 +32,8 @@ const called = (hats: readonly AgentRecord[], ref: string): AgentRecord | undefi
 
 const agentOf = (store: Store, thread: Thread): AgentRecord | undefined => store.agents.get(thread.agent_ids[0] ?? "");
 
-/** Why no hat is worn in a chat, or undefined where its agent may put one on. */
-export function noHatsHere(store: Store, thread: Thread): string | undefined {
-  const agent = agentOf(store, thread);
-  if (!agent || !hatsFor(store, agent).length) return "this chat's agent has no hats";
+/** Why a chat is no place for a hat, whoever answers there: read again each turn, since a chat may become one. */
+function noPlace(store: Store, thread: Thread): string | undefined {
   const context = store.threads.context(thread.id);
   if (context.group || context.member_of) return "a group chat has no hat of its own";
   if (context.worker) return "this chat does one part of another one's work";
@@ -45,10 +43,16 @@ export function noHatsHere(store: Store, thread: Thread): string | undefined {
   return undefined;
 }
 
+/** Why no hat is worn in a chat, or undefined where its agent may put one on. */
+export function noHatsHere(store: Store, thread: Thread): string | undefined {
+  const agent = agentOf(store, thread);
+  return agent && hatsFor(store, agent).length ? noPlace(store, thread) : "this chat's agent has no hats";
+}
+
 /** The hat an agent has on in a chat, also once its file is gone; none of one deleted for good, whose text is too. */
 export function hatOn(store: Store, thread: Thread, agent = agentOf(store, thread)): AgentRecord | undefined {
-  const { hat: id, worker } = store.threads.context(thread.id);
-  if (!id || worker || thread.engine || !agent || agent.id !== thread.agent_ids[0] || !oneAgent(store, agent))
+  const { hat: id } = store.threads.context(thread.id);
+  if (!id || !agent || agent.id !== thread.agent_ids[0] || !oneAgent(store, agent) || noPlace(store, thread))
     return undefined;
   const hat = store.agents.get(id);
   return hat?.project_id === agent.project_id && !store.agents.purged(id) ? hat : undefined;
