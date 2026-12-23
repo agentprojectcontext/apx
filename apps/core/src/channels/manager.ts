@@ -244,6 +244,7 @@ export function createChannels(deps: {
     draft: deps.draft,
     post: poster.post,
     sendAsOwner: outgoing.sendAsOwner,
+    silenced: blocks.silenced,
     burstMs: deps.suggestBurstMs,
   });
   const held = createHeld({ store, configs, suggestions, now: clock });

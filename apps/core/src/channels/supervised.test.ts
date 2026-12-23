@@ -15,12 +15,18 @@ const ACME = { id: 2202, name: "Acme Buyer" };
 
 const DRAFT_NOTE = "Write the message you would send";
 let drafts = 0;
-const llm = scriptedLlm((req, { said }) => {
+/** A draft for words that say "slow-draft" waits here until it is let go. */
+const slow = { go: () => {}, gate: Promise.resolve(), writing: false };
+const llm = scriptedLlm(async (req, { said }) => {
   const last = String(req.messages.at(-1)?.content ?? "");
   if (last.includes(DRAFT_NOTE)) {
     drafts++;
     const theirs = req.messages.filter((m) => m.role === "user" && String(m.content).includes("channel_message"));
     if (String(theirs.at(-1)?.content).includes("thanks for nothing")) return say("SKIP");
+    if (String(theirs.at(-1)?.content).includes("slow-draft")) {
+      slow.writing = true;
+      await slow.gate;
+    }
     return say(`Draft ${drafts}: tomorrow works`);
   }
   return say(`Reply: ${said.slice(0, 80)}`);
@@ -252,4 +258,36 @@ test("past the hourly cap of drafts their messages are only kept, and the owner 
   assert.equal(llm.calls.length, calls, "no more model calls");
   assert.equal(toOwner().filter((b) => /Acme Buyer escribe mucho seguido/.test(String(b.text))).length, 1);
   assert.deepEqual(tg.messagesTo(ACME.id), []);
+});
+
+test("someone blocked before their draft is written, or while it is, gets none, and the owner no notice", async () => {
+  const contact = async (id: number, name: string) => {
+    const person = (await env.client.call("contacts.set", { name, supervised: true })).id;
+    await env.client.call("contacts.address", { channel: "tg", address: String(id), person });
+    return { person, from: { id, name } };
+  };
+  const block = (person: string) => env.client.call("contacts.block", { person, blocked: true });
+  const kept = (id: number) =>
+    waitFor(() => Boolean(env.core.store.threads.byConversation("tg", String(id))), "their message kept");
+  const early = await contact(2203, "Mallory");
+  const late = await contact(2204, "Trent");
+  const other = await contact(2205, "Peggy");
+  const written = drafts;
+  tg.message(early.from, "blocked before the draft");
+  await kept(2203);
+  await block(early.person);
+
+  slow.gate = new Promise((go) => {
+    slow.go = go;
+  });
+  tg.message(late.from, "slow-draft please");
+  await waitFor(() => slow.writing, "a draft being written");
+  await block(late.person);
+  slow.go();
+  // Another contact's draft, asked for later, is the proof that theirs had their time.
+  await noticeFor(other.from, "still there?");
+  assert.ok(!JSON.stringify(llm.calls).includes("blocked before the draft"), "no model read it");
+  assert.equal(drafts, written + 2, "the one cut short and the other contact's");
+  assert.deepEqual([await pending(early.person), await pending(late.person)], [[], []]);
+  assert.ok(!toOwner().some((b) => /slow-draft|blocked before/.test(String(b.text))), "nothing is told");
 });

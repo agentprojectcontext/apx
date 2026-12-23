@@ -8037,7 +8037,7 @@ list they can fill beforehand, and for nothing at all to be made of what those p
   a stranger that someone reads there.
 - **Only a counter is kept**: how many, and when the last one came. Never the words, a preview or a file.
 - **What was there is archived, not deleted.** The chat goes to the archive, its queued messages and suggestions are
-  withdrawn, its running turn stops, and a waiting request closes. Unblocking brings back the chats the block archived,
+  withdrawn (one still being drafted is not offered), its running turn stops, and a waiting request closes. Unblocking brings back the chats the block archived,
   and only those. Rejected: deleting them, since a block is often a mistake or a pause, and the owner can delete a chat
   apart.
 - **Rooms**: the blocked person's messages are neither kept nor answered; the room goes on. An answer to them already
