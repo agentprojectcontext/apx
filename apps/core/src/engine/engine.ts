@@ -23,7 +23,7 @@ import type { AuxJudge } from "./deletion-judge.ts";
 import type { NotifyOwner } from "./discovery-deliver.ts";
 import type { Display } from "./display.ts";
 import { createFanout, deliverResults } from "./fanout.ts";
-import { dress, HAT_RECORD, passHat, workerFor } from "./hats.ts";
+import { dress, HAT_RECORD, hatsOwed, mayTakeIn, workerFor } from "./hats.ts";
 import type { Hooks } from "./hooks.ts";
 import { createInputs, type InputWaits } from "./inputs.ts";
 import { jobDeliveryMayStart, jobRunMayStart } from "./job-authority.ts";
@@ -307,7 +307,7 @@ export function createEngine(deps: {
    */
   const steerResult = (a: Admit, framed?: string): RunRecord | undefined => {
     const run = steerable(a.thread_id, a.agent_id);
-    if (!run) return undefined;
+    if (!run || !mayTakeIn(store, a)) return undefined;
     steered.set(run.id, [...(steered.get(run.id) ?? []), { text: framed ?? frameInput(a.origin, a.text), apx: a }]);
     return run;
   };
@@ -413,7 +413,7 @@ export function createEngine(deps: {
       : asked
         ? waitingFocus(store, a.thread_id, a.text)
         : undefined;
-    const hatFrom = a.origin.kind === "agent" ? passHat(store, a.origin.thread_id, a.thread_id, a.origin.id) : [];
+    const hatFrom = hatsOwed(store, a);
     const freeze = freezeOf(store, a);
     const task = taskOfChat(store, a.thread_id);
     // The owner acting on a frozen task lets what it held run first, so their turn comes after the results.

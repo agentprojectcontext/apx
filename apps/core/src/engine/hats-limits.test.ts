@@ -173,3 +173,59 @@ test("work asked with a read-only hat on stays read-only in a chat that has a lo
   assert.ok(!exists("via-writer.txt"));
   assert.equal(h.store.tasks.get(task)?.hat, h.writer, "the task keeps its own hat");
 });
+
+const origins = (thread: string) => h.store.runs.list(thread, 50).map((r) => r.input?.origin.kind);
+
+test("the parts that follow a turn asked under a hat are held to it too", async () => {
+  // The title is what each part APX starts reads, so every part tries the write.
+  const task = await closedTask(write("escaped.txt"), SUPER_AGENT_ID);
+  assert.ok(exists("escaped.txt"), "alone, the agent writes it");
+  fs.rmSync(path.join(h.root, "escaped.txt"));
+  const session = await rework(await chatWith("reviewer"), task, "Please look again");
+  assert.equal(origins(session)[0], "task_continue", "APX went on with it");
+  assert.ok(!exists("escaped.txt"));
+});
+
+test("what a turn left running comes back under the hat that turn was held to", async () => {
+  const chat = await h.chat();
+  await h.send(chat, "Hello");
+  const asked = h.env.core.engine.admit({
+    thread_id: chat,
+    agent_id: SUPER_AGENT_ID,
+    trigger: "a2a",
+    origin: { kind: "agent", id: SUPER_AGENT_ID, name: "Roby", thread_id: await chatWith("reviewer"), run_id: "run_x" },
+    text: "Look at the page",
+  });
+  await quiet(chat);
+  assert.deepEqual(h.store.runs.get(asked.id)?.input?.hat_from, [h.reviewer]);
+  const job = h.store.jobs.create({
+    thread_id: chat,
+    run_id: asked.id,
+    agent_id: SUPER_AGENT_ID,
+    title: "pnpm build",
+    cwd: h.root,
+    background: true,
+  });
+  const after = (text: string, more: object) => {
+    const run = h.env.core.engine.admit({
+      thread_id: chat,
+      agent_id: SUPER_AGENT_ID,
+      trigger: "system",
+      text,
+      ...more,
+    } as never);
+    return h.store.runs.get(run.id)?.input?.hat_from;
+  };
+  // The owner's own words are theirs: the hat of someone else's request does not hold them.
+  assert.equal(await tries(chat, write("owner.txt")), "ran");
+  const ended = { kind: "job", job_id: job.id, command: "pnpm build", state: "completed", exit_code: 0 };
+  assert.deepEqual(after(write("job.txt"), { origin: ended }), [h.reviewer], "though the owner spoke in between");
+  await quiet(chat);
+  assert.ok(!exists("job.txt"));
+  assert.deepEqual(after("go on", { origin: { kind: "plan_continue", from_run: asked.id } }), [h.reviewer]);
+  await quiet(chat);
+  assert.deepEqual(after("again", { origin: { kind: "user" }, trigger: "user", retry_of: asked.id }), [h.reviewer]);
+  await quiet(chat);
+  assert.deepEqual(after("still open", { origin: { kind: "stalled_task", task_id: "t", title: "T" } }), [h.reviewer]);
+  await quiet(chat);
+});

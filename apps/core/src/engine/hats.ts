@@ -6,11 +6,12 @@ import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import { worksForOwner } from "../domain/owner-work.ts";
 import { lineage } from "../domain/projects.ts";
-import type { RunRecord } from "../domain/runs.ts";
+import type { Origin, RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { badRequest, conflict, notFound } from "../errors.ts";
 import { inlineName } from "../tools/result.ts";
 import { ancestors } from "./ancestry.ts";
+import type { Admit } from "./engine.ts";
 
 const MENTIONS = /(?<![\p{L}\p{N}_@])@([\p{L}\p{N}][\p{L}\p{N}_-]*)/gu;
 /** As much of a hat's instructions as a turn carries; an agent's prompt has no limit of its own. */
@@ -141,6 +142,47 @@ export function passHat(store: Store, from: string, to: string, by = "owner"): s
   if (own || (!thread.parent_id && store.runs.latestId(to))) return [first, ...rest];
   wear(store, thread, first, by);
   return rest;
+}
+
+/** What starts work anew: someone's words or a schedule of the owner's. Every other turn goes on with earlier work. */
+const ASKS: ReadonlySet<Origin["kind"]> = new Set(["user", "channel", "agent", "routine", "mail", "hours_began"]);
+
+/** The turns the work of a new one comes from: the one it picks up, the one that left it running, and the last here. */
+function goesOnFrom(store: Store, a: Admit): string[] {
+  const o = a.origin;
+  const parentOf = (run: string) => store.runs.get(run)?.parent_run_id;
+  const left =
+    o.kind === "job"
+      ? [store.jobs.get(o.job_id)?.run_id]
+      : o.kind === "input_answer"
+        ? [store.inputs.get(o.input_id)?.run_id]
+        : o.kind === "delegation_result"
+          ? [parentOf(o.run_id)]
+          : o.kind === "delegation_results"
+            ? o.results.map((r) => parentOf(r.run_id))
+            : o.kind === "workflow_result"
+              ? [store.workflows.get(o.workflow_id)?.run_id]
+              : "from_run" in o
+                ? [o.from_run]
+                : [];
+  const last = ASKS.has(o.kind) ? undefined : store.runs.latestId(a.thread_id);
+  return [a.retry_of, a.resume_of, a.continues, ...left, last].flatMap((id) => id ?? []);
+}
+
+/**
+ * The hats a turn is held to beside its chat's own: those of the chat that asks for it, and those the work it goes on
+ * with was already held to, however many turns ago it was asked.
+ */
+export function hatsOwed(store: Store, a: Admit): string[] {
+  const asked = a.origin.kind === "agent" ? passHat(store, a.origin.thread_id, a.thread_id, a.origin.id) : [];
+  const earlier = goesOnFrom(store, a).flatMap((run) => store.runs.get(run)?.input?.hat_from ?? []);
+  return [...new Set([...asked, ...earlier])];
+}
+
+/** Whether a turn at work may take in what another one left: only when it is held to the same hats already. */
+export function mayTakeIn(store: Store, a: Admit): boolean {
+  const on = new Set(hatsOver(store, a.thread_id).map((h) => h.id));
+  return goesOnFrom(store, a).every((run) => (store.runs.get(run)?.input?.hat_from ?? []).every((id) => on.has(id)));
 }
 
 /** A turn starts: the hat the owner's words named goes on (or off), or the one that comes with who asked. */
