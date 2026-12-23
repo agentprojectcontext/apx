@@ -51,10 +51,12 @@ export function answersOf(o: {
           reachOf(l) !== "all" &&
           folders.some((dir) => !store.approvals.writeFolders(l.id).some((root) => isInside(root, dir))),
       ),
-    /** Whether a hat keeps an edit or a command of another app's own for the owner's yes, or out of its hands. */
-    heldBack: () => {
+    /** Whether a hat keeps changes of another app's own, or its web, for the owner's yes, or out of its hands. */
+    heldBack: (what: "changes" | "web") => {
       const agent = acting();
-      return ["edit", "execute"].some((k) => limitsOf(agent).some((l) => ofKind(k, false, l, agent).kind !== "allow"));
+      return (what === "web" ? ["fetch"] : ["edit", "execute"]).some((k) =>
+        limitsOf(agent).some((l) => ofKind(k, false, l, agent).kind !== "allow"),
+      );
     },
   };
 }

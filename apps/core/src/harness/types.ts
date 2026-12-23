@@ -75,10 +75,10 @@ export type TurnIO = {
     input?: unknown;
   }): Promise<boolean>;
   /**
-   * Whether a hat on the agent keeps edits or commands of the engine's own from running unasked: an engine that asks
-   * for each goes through `approve`; one that never asks only reads then.
+   * Whether a hat on the agent keeps the engine's own edits and commands, or its web, from running unasked: an engine
+   * that asks for each goes through `approve`; one that never asks goes without them then.
    */
-  heldBack?(): boolean;
+  heldBack?(what: "changes" | "web"): boolean;
   /** Why `approve` said no to that call, for the external agent to read (the owner declined, or did not answer in time). */
   refusal?(callId: string): string | undefined;
   /** An external agent's own tool call, shown as a card and recorded as a step (effects are not ours to know). */

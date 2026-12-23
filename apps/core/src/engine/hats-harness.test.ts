@@ -17,6 +17,7 @@ const claude: Harness = {
   id: "claude",
   async run(io) {
     seen = String(codexWrites(io, { reach: "all", forOwner: true }));
+    searches = io.heldBack?.("web") !== true;
     const asked = JSON.parse(/probe (\[.*\])/.exec(String(io.input.content))?.[1] ?? "[]") as Ask[];
     const said: boolean[] = [];
     for (const [i, a] of asked.entries())
@@ -29,6 +30,8 @@ let h: Awaited<ReturnType<typeof hatsProject>>;
 let chat = "";
 /** Whether Codex would write in the last turn (codexWrites): as it is asked at the start of each. */
 let seen = "";
+/** Whether it would let Codex search the web. */
+let searches = false;
 beforeEach(async () => {
   h = await hatsProject({ harnesses: { claude } });
   await h.apply();
@@ -98,4 +101,17 @@ test("an engine that never asks only reads under a hat whose list leaves changes
   assert.equal(await writes(), false, "it runs commands with no say of ours");
   change({ tools: ["files", "shell"] });
   assert.equal(await writes(), true);
+});
+
+test("a hat's list decides whether an app that cannot ask searches the web", async () => {
+  const command = { kind: "execute", command: "touch made.txt" };
+  const under = async (tools: string[] | undefined) => {
+    change({ autonomy: "total", tools });
+    await probe(command);
+    return searches;
+  };
+  assert.deepEqual(
+    [await under(undefined), await under(["file_read"]), await under(["web_search"])],
+    [true, false, true],
+  );
 });

@@ -9,14 +9,16 @@ import { worksInFolder } from "../domain/threads.ts";
 import { isInside, real, samePath } from "../paths.ts";
 import { codexImageDir, imagesIn } from "../services/codex-images.ts";
 import type { Reach, Root } from "../tools/folders.ts";
+import { limitsOf } from "../tools/hat-policy.ts";
 import { decide, editsInFolder, modeOf, sessionGate } from "../tools/policy.ts";
 import { enginePlan } from "./engine-plan.ts";
 import { harnessEnv } from "./env.ts";
 import { effortPart, type Harness, modelPart, type TurnIO, type TurnOutcome } from "./types.ts";
 import { linkedWorktreeWritableDirs } from "./worktree.ts";
 
-const READ_ONLY_NOTE =
-  "[APX: this turn is read-only: this agent works in manual or plan mode, a hat it has on leaves changes out, or the thread does not let it write. Say so if a change is needed: the owner can make it, change the agent's mode or let the session write.]";
+/** Why it only reads this turn; a hat is named only to an agent that has one on (rule 23). */
+const readOnlyNote = (hat: boolean) =>
+  `[APX: this turn is read-only: this agent works in manual or plan mode${hat ? ", a hat it has on leaves changes out" : ""}, or the thread does not let it write. Say so if a change is needed: the owner can make it, change the agent's mode or let the session write.]`;
 
 /**
  * Where Codex's sandbox reaches this turn, from the folder rule for the agent as it acts (index.ts): its folders,
@@ -41,7 +43,7 @@ export function codexWrites(
   io: Pick<TurnIO, "thread" | "agent" | "outside" | "heldBack">,
   place?: Pick<CodexPlace, "reach" | "forOwner" | "opened">,
 ): boolean {
-  if (io.thread.write === "read-only" || io.heldBack?.()) return false;
+  if (io.thread.write === "read-only" || io.heldBack?.("changes")) return false;
   // The same rule as any agent's edit in its folder (its mode, its own rules and a delegated session's cap,
   // DECISIONS.md#d-126); a card it would wait on is a no.
   if (sessionGate(io.thread, editsInFolder(io.agent, io.outside()), true, place?.opened).kind !== "allow") return false;
@@ -209,6 +211,8 @@ export function codexHarness(opts: {
           skipGitRepoCheck: true,
           ...sandbox.thread,
           approvalPolicy: "never" as const,
+          // It would search with nobody asked, where our own agents ask under this hat.
+          ...(io.heldBack?.("web") ? { webSearchMode: "disabled" as const } : {}),
           ...(chosen ? { model: chosen } : {}),
           ...(effort ? { modelReasoningEffort: effort as ModelReasoningEffort } : {}),
         };
@@ -217,7 +221,7 @@ export function codexHarness(opts: {
           : codex.startThread(threadOptions);
         const held = !writes && (worksInFolder(io.thread) ? io.thread.write === "auto" : place !== undefined);
         const { events } = await thread.runStreamed(
-          held ? `${READ_ONLY_NOTE}\n\n${io.input.content}` : io.input.content,
+          held ? `${readOnlyNote(limitsOf(io.agent).length > 1)}\n\n${io.input.content}` : io.input.content,
           {
             signal: io.signal,
           },

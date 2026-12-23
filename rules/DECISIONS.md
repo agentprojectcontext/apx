@@ -8029,7 +8029,7 @@ it. How it is built:
   stands. The super-agent's own tools are refused under a hat; a tool the hat's `tools:` does not name asks when it
   changes something, and is refused in work that is not the owner's ([D-271](#d-271)). Another app's own tools
   (Claude Code, Codex) are held to that list by what they do; Codex never asks, so it only reads under a hat that
-  leaves editing or commands out. A kept yes is needed from each that would ask, and one given is kept only for those
+  leaves editing or commands out, and its web search is off under one that leaves the web out. A kept yes is needed from each that would ask, and one given is kept only for those
   the card asked for (`pending_inputs.asked_for`): a yes to what only the hat asked is no permission of the
   super-agent's elsewhere. A hat put on part way through a turn holds from the next call.
 - **It follows the work** (`engine/hats.ts` `hatsOwed`): a chat may be held to several at once: its own, and for one
