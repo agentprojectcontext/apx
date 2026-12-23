@@ -12,6 +12,7 @@ export const enEngines = {
   "plans.models": "Models",
   "plans.modelsCount": "{count} available",
   "plans.connect": "Connect",
+  "plans.reconnect": "Reconnect",
   "plans.manage": "Manage",
   "plan.login.title": "Connect ChatGPT",
   "plan.login.lead":

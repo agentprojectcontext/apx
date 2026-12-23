@@ -24,12 +24,11 @@ export function BrainChoice() {
   const [more, setMore] = useState(false);
   const on = (id: string) => list.some((p) => p.id === id && p.enabled && p.key_set);
   const local = list.find((p) => p.local && p.enabled && p.key_set);
-  const openRouterOn = on("openrouter");
   // What is connected already (a model app on this computer, a sign-in from before) shows from the start.
   useEffect(() => {
     void loadProviders();
   }, []);
-  const { waiting, connect: openRouter } = useOpenRouterConnect(openRouterOn);
+  const { waiting, connect: openRouter } = useOpenRouterConnect(list.find((p) => p.id === "openrouter"));
 
   return (
     <>
