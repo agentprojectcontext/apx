@@ -21,6 +21,7 @@ type Entry = {
   activity_at: string;
   list?: string | undefined;
   view?: string | undefined;
+  outcome?: string | undefined;
   paused_at?: string | undefined;
   awaits_owner?: boolean | undefined;
   proposed?: boolean | undefined;
@@ -28,7 +29,6 @@ type Entry = {
   remind_at?: string | undefined;
   assignee?: string | undefined;
   summary?: string | undefined;
-  outcome?: string | undefined;
   goal?: string | undefined;
   description?: string | undefined;
   person_name?: string | undefined;

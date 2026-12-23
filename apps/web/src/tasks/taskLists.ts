@@ -20,6 +20,7 @@ type Entry = {
   activity_at: string;
   list?: string | undefined;
   view?: string | undefined;
+  outcome?: string | undefined;
   paused_at?: string | undefined;
   awaits_owner?: boolean | undefined;
   proposed?: boolean | undefined;
