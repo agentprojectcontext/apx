@@ -8037,7 +8037,8 @@ How it is built:
   leaves nothing half done and no recovery step is needed; the same id answers the same. `projects.hats` holds the id
   of the one agent; the others stay in their table (`agents.archived = 3`) under their ids, so routines, mentions and
   the history of who worked still point at them, out of every list of agents. Their files stay in `.apx/agents/`.
-  Restoring puts back each row that still is as the switch left it and leaves the rest, counted in `kept`.
+  Restoring puts back each row that still is as the switch left it and leaves the rest, counted in `kept`; it waits
+  while any chat it gives back is at work, and takes the hats off what was made meanwhile.
 - **Putting it on** (`engine/hats.ts`): for the chat, and until it is changed or taken off: the agent with `load_skill
   hat:<name>` or `hat:none`, the owner with "@name" in their own words (the agent's own name takes it off) or
   `threads.hat`. Quotes and code name none. A routine's and a task's come from the agent it was given to. A hat's text
@@ -8051,8 +8052,8 @@ How it is built:
   owner's yes cannot change it.
 - **What was another agent's stays from contacts**: a contact of the one agent who may read the project gets neither
   the notes marked with a hat nor the chats the others had (`was_with` in the chat's context).
-- **An agent deleted for good**, in any project: nobody knows what it was held to, so a routine or task still in its
-  name only reads.
+- **An agent deleted for good**, in any project: nobody knows what it was held to, so a routine, task or chat still in
+  its name, or with its hat on, only reads (`workHat`), and only the owner takes that hat off.
 - **Read-only chats**: between agents, groups, and with a contact, a room or an outside app. An agent a channel or a
   Flow uses blocks the switch, unless it is the one that stays.
 - **Owner only**: the methods are `access: "human"`, in no client scope, and refused to a turn even when it acts for
