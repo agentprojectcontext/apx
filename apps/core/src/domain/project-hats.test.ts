@@ -5,7 +5,6 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { after, before, beforeEach, test } from "node:test";
-import { SUPER_AGENT_ID } from "@apx/protocol";
 import { APX_DIR } from "../apc/folder.ts";
 import { hatsProject, TEAM } from "../engine/hats.test-support.ts";
 
@@ -25,6 +24,7 @@ async function build() {
   const { root, project } = await h.register(name, TEAM);
   const { store } = h;
   const id = (slug: string) => store.agents.list().find((a) => a.project_id === project && a.slug === slug)?.id ?? "";
+  const lead = id("lead");
   const writer = id("writer");
   const reviewer = id("reviewer");
   const chat = store.threads.create({ kind: "agent", title: "Copy", agent_ids: [writer], project_id: project });
@@ -77,7 +77,15 @@ async function build() {
     call_model: "always",
     anchor: false,
   });
-  return { root, project, writer, reviewer, chat, asked, talk, task, note, apart, routine };
+  const audit = store.tasks.create({
+    title: "Audit",
+    status: "todo",
+    project_id: project,
+    assignee: reviewer,
+    thread_id: store.threads.create({ kind: "task", title: "Audit", agent_ids: [reviewer], project_id: project }).id,
+    by: "owner",
+  });
+  return { audit, root, project, lead, writer, reviewer, chat, asked, talk, task, note, apart, routine };
 }
 beforeEach(async () => {
   p = await build();
@@ -104,18 +112,25 @@ test("the preview counts what moves, says what blocks it, and changes nothing", 
   const was = rows();
   const seen = await h.call("projects.hats_preview", { project: p.project });
   assert.deepEqual(
-    seen.hats.map((x) => [x.slug, x.mode, x.tools, x.skills]),
+    seen.hats.map((x) => [x.slug, x.skills]),
     [
-      ["reviewer", "plan", ["file_read"], undefined],
-      ["writer", undefined, undefined, ["house-style"]],
+      ["reviewer", undefined],
+      ["writer", ["house-style"]],
     ],
   );
-  assert.equal(seen.agent?.id, SUPER_AGENT_ID);
+  assert.equal(seen.agent?.id, p.lead, "the project's head is the one proposed");
+  assert.deepEqual(seen.agents.map((a) => a.name).sort(), ["Reviewer", "Rosa", "Writer"]);
+  assert.deepEqual(seen.limits, [
+    { hat: p.reviewer, lost: ["mode", "tools"] },
+    { hat: p.writer, lost: ["mode"] },
+  ]);
   assert.deepEqual(
     { notes: seen.notes, apart: seen.notes_apart, tasks: seen.tasks, chats: seen.chats, read: seen.chats_read_only },
-    { notes: 1, apart: 1, tasks: 1, chats: 2, read: 1 },
+    { notes: 1, apart: 1, tasks: 2, chats: 3, read: 1 },
   );
-  assert.deepEqual(seen.routines, [{ id: p.routine.id, name: "Weekly review", hat: p.reviewer, asks_more: false }]);
+  assert.deepEqual(seen.routines, [
+    { id: p.routine.id, name: "Weekly review", hat: p.reviewer, asks_more: false, keeps: "plan" },
+  ]);
   assert.deepEqual(seen.blockers, []);
   assert.doesNotMatch(JSON.stringify(seen), /exclamation|A draft|moved to Monday/);
   assert.deepEqual(rows(), was);
@@ -123,16 +138,19 @@ test("the preview counts what moves, says what blocks it, and changes nothing", 
 
 test("each agent becomes a hat under its own id and what was its goes to the project, marked", async () => {
   const receipt = await h.apply(p.project);
-  assert.deepEqual([receipt.state, receipt.hats, receipt.notes, receipt.tasks, receipt.chats], ["on", 2, 1, 1, 2]);
+  assert.deepEqual([receipt.state, receipt.hats, receipt.notes, receipt.tasks, receipt.chats], ["on", 2, 1, 2, 3]);
   const { store } = h;
-  assert.ok(!store.agents.list().some((a) => a.project_id === p.project), "no agent of the project is left at work");
+  const own = store.agents.list().filter((a) => a.project_id === p.project);
   assert.deepEqual(
-    (await h.call("projects.hats", { project: p.project })).hats.map((x) => x.id).sort(),
-    [p.reviewer, p.writer].sort(),
+    own.map((a) => a.id),
+    [p.lead],
+    "one agent is left at work, as it was",
   );
+  const now = await h.call("projects.hats", { project: p.project });
+  assert.deepEqual([now.agent?.id, now.hats.map((x) => x.id).sort()], [p.lead, [p.reviewer, p.writer].sort()]);
 
   const task = store.tasks.get(p.task.id);
-  assert.deepEqual([task?.assignee, task?.hat, task?.reviewer], [SUPER_AGENT_ID, p.writer, undefined]);
+  assert.deepEqual([task?.assignee, task?.hat, task?.reviewer], [p.lead, p.writer, undefined]);
   assert.ok(task?.agents?.includes(p.writer), "who worked still points at it");
 
   const note = store.memories.get(p.note.id);
@@ -143,10 +161,14 @@ test("each agent becomes a hat under its own id and what was its goes to the pro
   assert.equal(store.memories.get(p.apart.id)?.agent_id, "vera", "a global agent's note stays apart");
 
   const chat = store.threads.get(p.chat.id);
-  assert.deepEqual([chat?.agent_ids, chat?.hat], [[SUPER_AGENT_ID], p.writer]);
+  assert.deepEqual([chat?.agent_ids, chat?.hat], [[p.lead], p.writer]);
   const { messages } = await h.call("threads.get", { thread: p.chat.id });
   assert.deepEqual(messages[0]?.author, { kind: "agent", id: p.writer }, "what was said keeps its author");
-  assert.equal(store.routines.get(p.routine.id)?.agent_id, p.reviewer);
+  const routine = store.routines.get(p.routine.id);
+  assert.deepEqual([routine?.agent_id, routine?.autonomy], [p.reviewer, "plan"], "what only read goes on only reading");
+  const audit = store.tasks.get(p.audit.id);
+  assert.deepEqual([audit?.assignee, audit?.hat, audit?.mode], [p.lead, p.reviewer, "plan"]);
+  assert.equal(task?.mode, "auto", "nor does the writer's task get the looser mode of who works it now");
 
   await assert.rejects(h.call("threads.send", { thread: p.asked.id, text: "Go on" }), /kept to read/);
   assert.ok(fs.existsSync(path.join(p.root, APX_DIR, "agents", "writer.md")), "its file stays where it was");
@@ -173,7 +195,7 @@ test("undoing leaves what changed since as it is now", async () => {
 
 test("the same yes twice is one switch, an old one is refused, and so is one of a project that changed", async () => {
   const seen = await h.call("projects.hats_preview", { project: p.project });
-  const yes = { project: p.project, id: seen.id, revision: seen.revision };
+  const yes = { project: p.project, agent: p.lead, id: seen.id, revision: seen.revision };
   const other = h.store.threads.create({ kind: "agent", title: "New", agent_ids: [p.writer], project_id: p.project });
   await assert.rejects(h.call("projects.hats_apply", yes), /changed since the preview/);
   h.store.threads.remove([other.id]);
@@ -214,14 +236,14 @@ test("work under way holds the switch, and holds the undo", async () => {
   const seen = await h.call("projects.hats_preview", { project: p.project });
   assert.deepEqual(seen.blockers, [{ code: "active_work", names: ["Writer"] }]);
   await assert.rejects(
-    h.call("projects.hats_apply", { project: p.project, id: seen.id, revision: seen.revision }),
+    h.call("projects.hats_apply", { project: p.project, agent: p.lead, id: seen.id, revision: seen.revision }),
     /not possible yet/,
   );
   h.store.runs.setState(run, "completed");
   await h.apply(p.project);
   const later = h.store.runs.create({
     thread_id: p.chat.id,
-    agent_id: SUPER_AGENT_ID,
+    agent_id: p.lead,
     trigger: "user",
     input: { origin: { kind: "user" }, text: "Go" },
     deadline_at: new Date(Date.now() + 60_000).toISOString(),
@@ -249,7 +271,7 @@ test("an agent that answers people outside is not a hat until the owner picks wh
     const seen = await h.call("projects.hats_preview", { project: p.project });
     assert.deepEqual(seen.blockers, [{ code: "answers_channel", names: ["Acme support"] }]);
     await assert.rejects(
-      h.call("projects.hats_apply", { project: p.project, id: seen.id, revision: seen.revision }),
+      h.call("projects.hats_apply", { project: p.project, agent: p.lead, id: seen.id, revision: seen.revision }),
       /Acme support/,
     );
   } finally {
@@ -263,7 +285,13 @@ test("reading the project's files again keeps its hats, adds a new one, and drop
   fs.writeFileSync(path.join(dir, "designer.md"), "---\nname: Designer\nrole: Draws\n---\n\nDraw it.\n");
   fs.rmSync(path.join(dir, "reviewer.md"));
   await h.call("projects.register", { path: p.root });
-  assert.ok(!h.store.agents.list().some((a) => a.project_id === p.project));
+  assert.deepEqual(
+    h.store.agents
+      .list()
+      .filter((a) => a.project_id === p.project)
+      .map((a) => a.slug),
+    ["lead"],
+  );
   assert.deepEqual(
     (await h.call("projects.hats", { project: p.project })).hats.map((x) => x.slug),
     ["designer", "writer"],
@@ -275,7 +303,7 @@ test("reading the project's files again keeps its hats, adds a new one, and drop
       .filter((a) => a.project_id === p.project)
       .map((a) => a.slug)
       .sort(),
-    ["designer", "writer"],
+    ["designer", "lead", "writer"],
   );
 });
 
@@ -292,6 +320,59 @@ test("another project is not touched", async () => {
   await h.apply(p.project);
   assert.deepEqual(own(), was);
   assert.deepEqual(await h.call("projects.hats", { project: other.project }), { on: false, hats: [] });
+});
+
+test("the owner picks who stays, and undoing gives each agent its own again", async () => {
+  const was = rows();
+  const seen = await h.call("projects.hats_preview", { project: p.project, agent: p.writer });
+  assert.deepEqual([seen.agent?.id, seen.hats.map((x) => x.slug)], [p.writer, ["reviewer", "lead"]]);
+  await assert.rejects(
+    h.call("projects.hats_apply", { project: p.project, agent: p.lead, id: seen.id, revision: seen.revision }),
+    /changed since the preview/,
+    "a yes is for the agent it was read with",
+  );
+  await h.call("projects.hats_apply", { project: p.project, agent: p.writer, id: seen.id, revision: seen.revision });
+  assert.equal(h.store.memories.get(p.note.id)?.agent_id, p.writer, "its own notes stay its own");
+  assert.deepEqual(h.store.threads.get(p.chat.id)?.agent_ids, [p.writer]);
+  assert.equal(h.store.threads.get(p.chat.id)?.hat, undefined);
+  assert.equal(h.store.tasks.get(p.task.id)?.assignee, p.writer);
+  await assert.rejects(h.call("agents.archive", { agent: p.writer }), /the one agent its project works with/);
+  await h.call("projects.hats_restore", { project: p.project });
+  assert.deepEqual(rows(), was);
+});
+
+test("the preview names only the limits that are lost, and a routine keeps only a stricter mode", async () => {
+  const { store } = h;
+  const set = (id: string, autonomy: "auto" | "accept_edits" | "total" | "manual") => {
+    const a = store.agents.get(id);
+    assert.ok(a);
+    store.agents.upsert({ ...a, autonomy, tools: undefined });
+  };
+  const seen = async () => {
+    const r = await h.call("projects.hats_preview", { project: p.project, agent: p.lead });
+    const [routine] = r.routines;
+    return [r.limits.find((l) => l.hat === p.reviewer)?.lost, routine?.keeps, routine?.asks_more];
+  };
+  const cases = [
+    ["auto", "accept_edits", undefined, undefined, false],
+    ["accept_edits", "auto", undefined, undefined, false],
+    ["total", "accept_edits", ["mode"], "auto", false],
+    ["auto", "manual", ["mode"], "manual", false],
+    ["manual", "auto", undefined, undefined, true],
+  ] as const;
+  for (const [mine, its, lost, keeps, asks] of cases) {
+    set(p.lead, mine);
+    set(p.reviewer, its);
+    assert.deepEqual(await seen(), [lost, keeps, asks], `${mine} ${its}`);
+  }
+});
+
+test("a chat goes back to its agent whatever hats it had on since", async () => {
+  await h.apply(p.project);
+  await h.call("threads.hat", { thread: p.chat.id, hat: "reviewer" });
+  await h.call("projects.hats_restore", { project: p.project });
+  const chat = h.store.threads.get(p.chat.id);
+  assert.deepEqual([chat?.agent_ids, chat?.hat], [[p.writer], undefined]);
 });
 
 test("a move of an agent into a project with hats is refused", async () => {
@@ -322,7 +403,7 @@ test("only the owner reads, switches or undoes it", async () => {
   for (const [method, params] of [
     ["projects.hats", { project: p.project }],
     ["projects.hats_preview", { project: p.project }],
-    ["projects.hats_apply", { project: p.project, id: randomUUID(), revision: "x" }],
+    ["projects.hats_apply", { project: p.project, agent: p.lead, id: randomUUID(), revision: "x" }],
     ["projects.hats_restore", { project: p.project }],
     ["threads.hat", { thread: p.chat.id, hat: null }],
   ] as const)

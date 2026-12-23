@@ -23,8 +23,6 @@ export type ExecutorOptions = {
   tools: Tool[];
   /** Tools that join on first use (MCP's): tool_run names one, and grant_tool may grant one. */
   late?: () => Promise<Tool[]>;
-  /** Every tool APX has, offered here or not: what a hat's `tools:` list is read against. */
-  known?: readonly string[];
   agent: AgentRecord;
   thread: Thread;
   run: () => RunRecord;

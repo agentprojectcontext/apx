@@ -32,12 +32,6 @@ export function continuationHandlers(store: Store, clock: () => Date = () => new
       const { thread, agent, authority } = scope(params.thread, ctx);
       if (ctx.agent && store.runs.get(ctx.agent.run_id)?.input?.origin.kind === "continuation")
         throw badRequest("A follow-up cannot schedule another follow-up");
-      // The hat of the chat that asked holds for this work, not for the chat: days later nobody would remember it.
-      const own = store.threads.context(thread.id).hat;
-      if (ctx.agent && store.runs.get(ctx.agent.run_id)?.input?.hat_from?.some((id) => id !== own))
-        throw badRequest(
-          "This work is under a hat its chat does not have: it leaves no follow-up here; tell the owner",
-        );
       const at = clock();
       const expires = new Date(params.expires_at);
       const condition =

@@ -169,8 +169,8 @@ Two tasks are open in Acme Store: the spring catalog (in progress, Lucía) and t
 | `apx projects set <project>` | Change `--name`, `--kind`, `--desc`, `--autonomy manual\|auto\|accept_edits\|plan\|total` (how far its agents go without asking) or `--parent <project>\|base\|none` (whose subproject it is; `none` makes it a project of its own). |
 | `apx projects detach <project>` | Make a subproject a project of its own; it keeps its folder, agents, chats and memory. |
 | `apx projects folders list\|add\|rm <project> [folder]` | Folders its agents may read and never change (another checkout, docs): `file_read` and `shell` read there, nothing writes. |
-| `apx projects hats <project>` | [One agent in a project](/concepts/hats/): what the switch would change, or its hats once it is on. `--json` for scripts. |
-| `apx projects hats <project> --apply --id <id> --revision <revision>` | Switch the project exactly as previewed; refused if anything changed since. |
+| `apx projects hats <project> [--agent <id>]` | [One agent in a project](/concepts/hats/): what the switch would change with that agent staying (by default, the head of its team), or its hats once it is on. `--json` for scripts. |
+| `apx projects hats <project> --apply --agent <id> --id <id> --revision <revision>` | Switch the project exactly as previewed; refused if anything changed since. |
 | `apx projects hats undo <project>` | Bring the project's agents back with what was theirs. |
 | `apx projects rm <project>` | Forget it in APX; its folder and files are never deleted. |
 | `apx init [folder]` | Make a folder (this one by default) an APC project and register it; writes only what is missing (`AGENTS.md`, `.apx/`). |

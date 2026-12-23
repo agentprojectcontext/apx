@@ -1,9 +1,6 @@
 // Append-only. Never edit a shipped migration; add the next one.
 import { ARCHIVE_MODEL_CONTEXT } from "./migrations-agent-context.ts";
 
-/** Who a card with a hat on asked for (DECISIONS.md#d-322). */
-export const ASKED_FOR = "ALTER TABLE pending_inputs ADD COLUMN asked_for TEXT;";
-
 export const MIGRATIONS: readonly string[] = [
   `
   CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, blob TEXT, path TEXT, created_at TEXT NOT NULL);
@@ -1608,10 +1605,11 @@ export const MIGRATIONS: readonly string[] = [
    ALTER TABLE tasks ADD COLUMN mode TEXT;`,
   // What outside content the turn that proposed a task had read, for its card (DECISIONS.md#d-322).
   `ALTER TABLE tasks ADD COLUMN proposal_from TEXT CHECK (proposal_from IN ('web', 'mail', 'contact', 'app'));`,
-  // One agent per project: the move that turned a project's agents into hats (null: its own agents), and the hat a task
+  // One agent per project: the one it works with, whose hats the others are (null: its own agents), and the hat a task
   // is worked with or a note came from (DECISIONS.md#d-322).
   `ALTER TABLE projects ADD COLUMN hats TEXT;
    ALTER TABLE tasks ADD COLUMN hat TEXT;
    ALTER TABLE memories ADD COLUMN hat TEXT;`,
-  ASKED_FOR,
+  // Unused: a hat asks for nothing of its own.
+  "ALTER TABLE pending_inputs ADD COLUMN asked_for TEXT;",
 ];

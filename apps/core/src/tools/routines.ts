@@ -5,7 +5,7 @@ import type { Routine, Schedule } from "@apx/protocol";
 import { z } from "zod";
 import type { AgentRecord } from "../domain/agents.ts";
 import type { Store } from "../domain/store.ts";
-import { hatsOver } from "../engine/hats.ts";
+import { hatOn, workerFor, workerNamed } from "../engine/hats.ts";
 import { modeOf, withProjectAutonomy } from "./policy.ts";
 import { defineTool, type Tool } from "./types.ts";
 
@@ -30,24 +30,10 @@ function find(store: Store, ref: string): { routine: Routine } | { error: string
   return { error: `no routine "${ref}"; routine_list shows them` };
 }
 
-/**
- * Why a turn with a hat on does not touch this routine: it would run with no hat, or another one. It makes, changes and
- * runs its hat's own alone (DECISIONS.md#d-322); with two on, none (run).
- */
-function otherThanHat(store: Store, thread: string, a: { routine?: string; agent?: string }): string | undefined {
-  const [on, second] = hatsOver(store, thread);
-  if (!on || second) return undefined;
-  const found = a.routine ? find(store, a.routine) : undefined;
-  const named = a.agent?.toLowerCase();
-  const own =
-    (!found || "error" in found || found.routine.agent_id === on.id) &&
-    (!named || [on.id, on.slug, on.name].some((x) => x?.toLowerCase() === named));
-  return own ? undefined : `with the hat ${on.name} on, routines are ${on.name}'s only; the owner sets the others`;
-}
-
 /** Whether an agent already works on Total, by its own mode or its project's (never a routine run's mode over it). */
 const onTotal = (store: Store, id: string | undefined) => {
-  const agent = id ? store.agents.get(id) : undefined;
+  // One given to a hat is run by its project's agent, on that agent's own mode.
+  const agent = id ? store.agents.get(workerFor(store, id).agent) : undefined;
   return !!agent && modeOf(withProjectAutonomy(store, agent)) === "total";
 };
 
@@ -61,7 +47,7 @@ function sameTotal(store: Store, a: { routine?: string; agent?: string; autonomy
   if (found && "error" in found) return false;
   const was = found?.routine;
   if (was?.autonomy && was.autonomy !== "total") return false;
-  const named = a.agent ? store.agents.resolve(a.agent, caller.project_id) : undefined;
+  const named = a.agent ? workerNamed(store, a.agent, caller.project_id) : undefined;
   if (named && "error" in named) return false;
   return onTotal(store, named?.agent.id ?? was?.agent_id ?? caller.id);
 }
@@ -123,8 +109,6 @@ export function routineTools(store: Store): Tool[] {
       // Only an agent on Total may ask for Total, and giving it to an agent that lacks it is the owner's own choice,
       // whatever this agent's mode (DECISIONS.md#d-223).
       check: (a, ctx) => {
-        const other = otherThanHat(store, ctx.thread.id, a);
-        if (other) throw new Error(other);
         if (a.autonomy === "total" && !onTotal(store, ctx.agent.id))
           throw new Error("only the owner sets a routine to total, in its editor; leave autonomy out");
       },
@@ -149,15 +133,12 @@ export function routineTools(store: Store): Tool[] {
           was = found.routine;
         }
         // Made with a hat on, it runs with that hat on.
-        const on = hatsOver(store, ctx.thread.id);
-        if (on.length > 1)
-          return `not saved: ${on.map((h) => h.name).join(" and ")} both hold here, and a routine runs with one; the owner creates it`;
-        let agent = was ? store.agents.get(was.agent_id) : (on[0] ?? ctx.agent);
-        // With a hat on, the agent named can only be that hat (check).
-        if (a.agent && !on.length) {
-          const found = store.agents.resolve(a.agent, ctx.thread.project_id);
+        const thread = store.threads.get(ctx.thread.id);
+        let agent = was ? store.agents.get(was.agent_id) : ((thread && hatOn(store, thread)) ?? ctx.agent);
+        if (a.agent) {
+          const found = workerNamed(store, a.agent, ctx.thread.project_id);
           if ("error" in found) return found.error;
-          agent = found.agent;
+          agent = ("hat" in found && found.hat) || found.agent;
         }
         if (!agent) return `no agent ${was?.agent_id ?? ""}`;
         const autonomy = sameTotal(store, a, ctx.agent) ? undefined : a.autonomy;

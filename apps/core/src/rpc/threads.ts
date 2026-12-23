@@ -19,7 +19,7 @@ import { agentTripped, tree, tripped } from "../engine/breaker.ts";
 import type { Admit, Engine } from "../engine/engine.ts";
 import { goOn } from "../engine/go-on.ts";
 import { createGroup, type Groups } from "../engine/group.ts";
-import { HAT_RECORD, hatInWords, hatNamed, isHatRecord, noHatsHere, wear, workerFor } from "../engine/hats.ts";
+import { HAT_RECORD, hatInWords, isHatRecord, noHatsHere, wearNamed, workerFor } from "../engine/hats.ts";
 import { MAX_ACTIVE_DELEGATIONS } from "../engine/limits.ts";
 import { relayOwnerWords } from "../engine/owner-relay.ts";
 import { answersOwner } from "../engine/task-inbox.ts";
@@ -63,7 +63,7 @@ function createThread(
   ctx: CallContext,
 ) {
   const named = store.agents.get(agent_id);
-  // A chat with a hat is one with the super-agent, with that hat on, in the hat's project.
+  // A chat with a hat is one with its project's agent, with that hat on.
   const worker = workerFor(store, agent_id);
   const agent = store.agents.get(worker.agent);
   if (!named || !agent) throw notFound(`agent ${agent_id}`);
@@ -72,9 +72,7 @@ function createThread(
   const pid = project_id ?? named.project_id;
   const opened = (t: Thread): Thread => {
     if (!worker.hat) return t;
-    const why = noHatsHere(store, t);
-    if (why) throw badRequest(why);
-    wear(store, t, hatNamed(store, worker.hat, t.project_id).id);
+    wearNamed(store, t, worker.hat);
     return store.threads.get(t.id) ?? t;
   };
   if (ctx.client) {
@@ -310,10 +308,10 @@ export function threadHandlers(
         if (released) engine.releaseTaskInputs(released);
       }
       store.threads.patch(threadId, { preview: previewOf(text) });
-      // Words that name another hat start with it on, so they get a turn of their own (DECISIONS.md#d-322).
+      // Words that change its hat start with that done, so they get a turn of their own (DECISIONS.md#d-322).
       const thread = store.threads.get(threadId);
       const names = Boolean(thread && ownerOrigin(admit.origin) && !noHatsHere(store, thread));
-      const swaps = Boolean(names && thread && hatInWords(store, thread, text, !files.length));
+      const swaps = Boolean(names && thread && hatInWords(store, thread, text) !== undefined);
       // Attachments need a turn of their own: a steer only carries words.
       // The owner's words from the app show they wait until the turn takes them; a channel's are not shown so.
       const into =
@@ -636,8 +634,6 @@ export function threadHandlers(
           const sent = post(thread, text, { kind: "system" }, false, {
             agent_id: agent.id,
             trigger: "channel",
-            // An agent of ours writing in another chat is still held to the hats its turn has on (DECISIONS.md#d-322).
-            sent_by: ctx.agent,
             origin: {
               kind: "agent",
               id: ctx.extensionEvent

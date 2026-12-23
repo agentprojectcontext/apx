@@ -23,7 +23,7 @@ import type { AuxJudge } from "./deletion-judge.ts";
 import type { NotifyOwner } from "./discovery-deliver.ts";
 import type { Display } from "./display.ts";
 import { createFanout, deliverResults } from "./fanout.ts";
-import { dress, HAT_RECORD, hatsOwed, mayTakeIn, workerFor } from "./hats.ts";
+import { dress, HAT_RECORD, workerFor } from "./hats.ts";
 import type { Hooks } from "./hooks.ts";
 import { createInputs, type InputWaits } from "./inputs.ts";
 import { jobDeliveryMayStart, jobRunMayStart } from "./job-authority.ts";
@@ -201,8 +201,6 @@ export type Admit = {
   retry_of?: string | undefined;
   /** The owner's own words, which may name a hat for this chat (engine/hats.ts). */
   names_hat?: boolean | undefined;
-  /** The turn of an agent's whose words these are, when the origin does not say it: its hats hold here too. */
-  sent_by?: { thread_id: string; run_id: string } | undefined;
 };
 
 export type AdmitFn = (a: Admit) => RunRecord;
@@ -309,7 +307,7 @@ export function createEngine(deps: {
    */
   const steerResult = (a: Admit, framed?: string): RunRecord | undefined => {
     const run = steerable(a.thread_id, a.agent_id);
-    if (!run || !mayTakeIn(store, a)) return undefined;
+    if (!run) return undefined;
     steered.set(run.id, [...(steered.get(run.id) ?? []), { text: framed ?? frameInput(a.origin, a.text), apx: a }]);
     return run;
   };
@@ -379,7 +377,7 @@ export function createEngine(deps: {
   });
 
   function admit(given: Admit): RunRecord {
-    // Work left for an agent that became a hat is the super-agent's, in the chats that went with it.
+    // Work left for an agent that became a hat is its project's agent's, in the chats that went with it.
     const worker = workerFor(store, given.agent_id);
     if (worker.hat && !store.threads.get(given.thread_id)?.agent_ids.includes(worker.agent)) throw conflict(HAT_RECORD);
     const a = worker.hat ? { ...given, agent_id: worker.agent } : given;
@@ -415,7 +413,6 @@ export function createEngine(deps: {
       : asked
         ? waitingFocus(store, a.thread_id, a.text)
         : undefined;
-    const hatFrom = hatsOwed(store, a);
     const freeze = freezeOf(store, a);
     const task = taskOfChat(store, a.thread_id);
     // The owner acting on a frozen task lets what it held run first, so their turn comes after the results.
@@ -436,7 +433,6 @@ export function createEngine(deps: {
         ...(a.retry_of ? { retry_of: a.retry_of } : {}),
         ...(focus ? { project_focus: focus } : {}),
         ...(a.names_hat ? { names_hat: true as const } : {}),
-        ...(hatFrom.length ? { hat_from: hatFrom } : {}),
       },
       depth: a.depth ?? 0,
       parent_run_id: a.parent_run_id,

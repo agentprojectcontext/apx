@@ -1,10 +1,9 @@
-// A project with two agents, for the tests of one agent with hats (DECISIONS.md#d-322).
+// A project with a lead and two more agents, for the tests of one agent with hats (DECISIONS.md#d-322).
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { SUPER_AGENT_ID } from "@apx/protocol";
 import { APX_DIR } from "../apc/folder.ts";
 import type { CallContext } from "../rpc/context.ts";
 import { tempDir } from "../testkit/platform.ts";
@@ -21,6 +20,7 @@ const callingLlm = () =>
   });
 
 export const TEAM = {
+  lead: "---\nname: Rosa\nrole: Runs the project\norchestrator: true\nautonomy: total\n---\n\nYou look after the page.\n",
   writer:
     "---\nname: Writer\nrole: Writes the copy\nskills: [house-style]\nmodel: fake:fake-2\n---\n\nWrite in short sentences.\n",
   reviewer:
@@ -59,6 +59,7 @@ export async function hatsProject(o: Partial<Parameters<typeof startCore>[0]> = 
     db,
     call: env.client.call.bind(env.client),
     ...acme,
+    lead: idOf("lead"),
     writer: idOf("writer"),
     reviewer: idOf("reviewer"),
     register,
@@ -71,10 +72,10 @@ export async function hatsProject(o: Partial<Parameters<typeof startCore>[0]> = 
     },
     /** Applies the switch as the owner does: read it, then say yes to what they read. */
     async apply(project = acme.project) {
-      const { id, revision } = await env.client.call("projects.hats_preview", { project });
-      return env.client.call("projects.hats_apply", { project, id, revision });
+      const { id, revision, agent } = await env.client.call("projects.hats_preview", { project });
+      return env.client.call("projects.hats_apply", { project, agent: agent?.id ?? "", id, revision });
     },
-    chat: async (project_id = acme.project, agent_id: string = SUPER_AGENT_ID) =>
+    chat: async (project_id = acme.project, agent_id = idOf("lead")) =>
       (await env.client.call("threads.create", { kind: "loose", agent_id, project_id })).id,
     /** The owner writes and the turn ends. */
     async send(thread: string, text: string) {

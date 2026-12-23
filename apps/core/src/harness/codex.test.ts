@@ -45,12 +45,7 @@ after(() => tmp.remove());
 
 /** A `codex` that records its arguments and answers like `codex exec --experimental-json`; `makes` are files its
  * image_gen would leave in its thread's folder under CODEX_HOME. */
-function fakeCodex(makes: string[] = []): {
-  bin: string;
-  env: Record<string, string>;
-  args(): string[];
-  said(): string;
-} {
+function fakeCodex(makes: string[] = []): { bin: string; env: Record<string, string>; args(): string[] } {
   const dir = fs.mkdtempSync(path.join(fx.root, "bin-"));
   const out = path.join(dir, "args.json");
   const events = [
@@ -64,29 +59,16 @@ function fakeCodex(makes: string[] = []): {
 fs.writeFileSync(${JSON.stringify(out)}, JSON.stringify(argv));
 const made = require("node:path").join(process.env.CODEX_HOME || "/nonexistent", "generated_images", "thread-1");
 for (const f of ${JSON.stringify(makes)}) { fs.mkdirSync(made, { recursive: true }); fs.writeFileSync(made + "/" + f, "x"); }
-let said = "";
-process.stdin.on("data", (d) => { said += d; });
-process.stdin.on("end", () => { fs.writeFileSync(${JSON.stringify(`${out}.in`)}, said); process.stdout.write(${JSON.stringify(events.map((e) => JSON.stringify(e)).join("\n"))} + "\\n"); });`,
+process.stdin.resume();
+process.stdin.on("end", () => process.stdout.write(${JSON.stringify(events.map((e) => JSON.stringify(e)).join("\n"))} + "\\n"));`,
   );
-  return {
-    ...fake,
-    args: () => JSON.parse(fs.readFileSync(out, "utf8")),
-    said: () => fs.readFileSync(`${out}.in`, "utf8"),
-  };
+  return { ...fake, args: () => JSON.parse(fs.readFileSync(out, "utf8")) };
 }
 
 /** One Codex turn in `cwd`, as an auto code thread: the agent's autonomy decides whether it writes. */
 async function turn(
   cwd: string,
-  opts: {
-    autonomy?: string;
-    sessionId?: string;
-    makes?: string[];
-    shown?: string[];
-    limits?: object[];
-    heldBack?: string[];
-    said?: string[];
-  } = {},
+  opts: { autonomy?: string; sessionId?: string; makes?: string[]; shown?: string[] } = {},
 ): Promise<string[]> {
   const codex = fakeCodex(opts.makes);
   const harness = codexHarness({
@@ -96,8 +78,7 @@ async function turn(
   });
   const io = {
     thread: { cwd, write: "auto" },
-    agent: { autonomy: opts.autonomy ?? "auto", ...(opts.limits ? { limits: opts.limits } : {}) },
-    heldBack: (what: string) => opts.heldBack?.includes(what) ?? false,
+    agent: { autonomy: opts.autonomy ?? "auto" },
     outside: () => false,
     models: ["codex"],
     tools: [],
@@ -117,7 +98,6 @@ async function turn(
     if (saved === undefined) delete process.env.NODE_OPTIONS;
     else process.env.NODE_OPTIONS = saved;
   }
-  opts.said?.push(codex.said());
   return codex.args();
 }
 
@@ -185,19 +165,4 @@ test("the images Codex made in this turn show in the chat, not earlier ones or o
     if (saved === undefined) delete process.env.CODEX_HOME;
     else process.env.CODEX_HOME = saved;
   }
-});
-
-test("a read-only turn speaks of a hat only with one on", async () => {
-  const said: string[] = [];
-  await turn(fx.main, { autonomy: "manual", said });
-  await turn(fx.main, { autonomy: "manual", said, limits: [{}, {}] });
-  assert.match(said[0] ?? "", /this turn is read-only/);
-  assert.doesNotMatch(said[0] ?? "", /\bhat\b/);
-  assert.match(said[1] ?? "", /read-only.*\bhat\b/);
-});
-
-test("Codex, which cannot ask, does not search the web under a hat that leaves the web out", async () => {
-  const web = (args: string[]) => values(args, "--config").filter((c) => c.startsWith("web_search="));
-  assert.deepEqual(web(await turn(fx.main)), [], "its own setting otherwise");
-  assert.deepEqual(web(await turn(fx.main, { heldBack: ["web"] })), ['web_search="disabled"']);
 });

@@ -499,10 +499,10 @@ checkout.
 - **Node type stripping** only works for erasable syntax and for files **not** under `node_modules` — workspace
   packages resolve through symlinks to their real path, which is why `@apx/protocol` can ship `.ts`.
 - **`packages/ui` ↔ Claude Design**: `dist/` is what design-sync reads; formatting or API changes need a re-sync.
-- **Hats** ([D-322](DECISIONS.md#d-322)): a project may work with one agent, whose former agents are hats
-  (`agents.archived = 3`, `projects.hats`). `domain/project-hats-move.ts` switches and undoes it; `engine/hats.ts`
-  knows which hats are over a chat; `tools/hat-policy.ts` only ever adds limits. Anything that decides for an agent
-  reads it through `permissions.agentIn`, never `store.agents.get` alone.
+- **Hats** ([D-322](DECISIONS.md#d-322)): a project may work with one of its agents (`projects.hats` is its id), whose
+  teammates are hats (`agents.archived = 3`): instructions and skills it puts on in a chat, never a permission.
+  `domain/project-hats-move.ts` switches and undoes it; `engine/hats.ts` is everything about wearing one. An id kept
+  for some work may be a hat's: `workerFor` says who does it.
 - **Protocol version**: a client with another `PROTOCOL_VERSION` is closed at `hello`. Bump only with a migration
   plan for every client.
 

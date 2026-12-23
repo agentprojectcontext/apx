@@ -407,6 +407,7 @@ así que las conexiones propias de un proyecto no están.
 | Opción | Cada corrida |
 |---|---|
 | **Como su agente** | Te pide lo que su agente te pediría en un chat con vos. Es la opción por defecto. |
+| **Solo leer** | Lee y contesta, y no cambia nada. Una rutina de un agente que solo leía lo mantiene cuando su proyecto [pasa a un solo agente](/es/concepts/hats/). |
 | **Manual** | Te pide permiso antes de cada acción que cambia algo. |
 | **Auto** | Trabaja en su proyecto sin preguntar, y pregunta solo mensajes, pagos, borrar y escribir fuera de tus proyectos. |
 | **Total** | Trabaja sin pedirte permiso, aunque su agente suela pedirlo. Para agentes que tienen que correr solos. |
@@ -444,9 +445,9 @@ reinició**. Apoyá el puntero encima para leer la frase completa; el chat de la
 <Terminal command="apx routines help">{`apx routines                                   Routines and when they run next
 apx routines add <name> <prompt…> --agent a [--project p] (--cron "30 8 * * 1-5" | --every 60 | --at <ISO date>)
                  [--pre "<command>"] [--call always|output|fails|never] [--post "<command>"]
-                 [--max-steps 5-200] [--autonomy manual|auto|total]
+                 [--max-steps 5-200] [--autonomy manual|auto|total|plan]
                                                 The pre-command's output reaches the prompt at {{pre_output}}
-apx routines edit <id> [--autonomy manual|auto|total|default] …
+apx routines edit <id> [--autonomy manual|auto|total|plan|default] …
                                                 Change only what is given
 apx routines run <id>                          Run now
 apx routines on|off <id>

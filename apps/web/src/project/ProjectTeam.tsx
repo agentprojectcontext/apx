@@ -71,7 +71,7 @@ function ProjectTeam({ project, switcher }: { project: ProjectEntry; switcher?: 
   const leads = (a: Agent) => a.id === lead?.id || a.orchestrator === true;
   const { info, live } = useTeamInfo(lead?.id, lead ? leadLabel(lead, t) : "");
   const current = team.find((a) => a.id === selected);
-  const hats = useData((s) => s.projects.find((p) => p.id === project.id)?.hats === true);
+  const hats = useData((s) => s.projects.find((p) => p.id === project.id)?.hats !== undefined);
   const org = useOrg(project.id);
   const canCall = useCanCall();
   const actions: AgentActions = {

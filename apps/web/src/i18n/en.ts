@@ -1964,10 +1964,12 @@ export const en = {
   "routines.maxSteps": "Steps per run",
   "routines.autonomy": "Permissions",
   "routines.autonomy.agent": "As its agent",
+  "routines.autonomy.plan": "Only read",
   "routines.autonomy.manual": "Manual",
   "routines.autonomy.auto": "Auto",
   "routines.autonomy.total": "Total",
   "routines.autonomyHint.agent": "Each run asks you what its agent would ask in a chat with you.",
+  "routines.autonomyHint.plan": "Each run reads and answers, and changes nothing.",
   "routines.autonomyHint.manual": "Each run asks you before every action that changes something.",
   "routines.autonomyHint.auto":
     "Each run works in its project without asking, and asks only for messages, payments, deleting and writing outside your projects.",

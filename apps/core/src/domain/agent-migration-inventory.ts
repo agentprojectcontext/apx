@@ -50,8 +50,8 @@ export function agentMigrationInventory(q: Sql, agentId: string, destinationId: 
   const projects = projectsRepo(q, () => {});
   if (lineage(projects, source.id).includes(destinationId) || lineage(projects, destinationId).includes(source.id))
     blockers.push("inherited_scope");
-  // A project that works with one agent takes no other: the mover would leave this one's work with nobody.
-  if (destination.hats) blockers.push("hats_project");
+  // A project that works with one agent takes no other, and does not give that one away.
+  if (destination.hats || source.hats) blockers.push("hats_project");
   if (resources.flow_bindings.length) blockers.push("flow_binding");
   if (resources.attachments.some((a) => !resources.media.some((m) => m.id === a.media_id)))
     blockers.push("missing_attachment");

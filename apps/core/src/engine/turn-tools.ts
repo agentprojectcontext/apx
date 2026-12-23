@@ -20,7 +20,6 @@ import { WEB_TOOLS } from "../tools/web.ts";
 import { callersOf } from "./ancestry.ts";
 import { consultTools } from "./contact-consult.ts";
 import { directTools } from "./direct-session.ts";
-import { granteesIn } from "./hats.ts";
 import { MAX_DEPTH } from "./limits.ts";
 import type { Turn, TurnDeps } from "./turn.ts";
 
@@ -148,10 +147,7 @@ export async function turnTools(deps: TurnDeps, turn: Turn, run: RunRecord) {
   );
   const chrome = reach === "all" || (reach === "asked" && Boolean(deps.hasCap?.(CHROME_CAP)));
   // Offered only to an agent the owner allowed: one without it never asks to use it (DECISIONS.md#d-154).
-  const computerOn = Boolean(
-    deps.vm?.serves(turn.thread.id) &&
-      granteesIn(deps.store, turn.thread.id, turn.agent.id).every((id) => deps.vm?.permitted(id, turn.thread.id)),
-  );
+  const computerOn = Boolean(deps.vm?.serves(turn.thread.id) && deps.vm.permitted(turn.agent.id, turn.thread.id));
   const sealed = turn.audience.kind === "contact";
   // The super-agent answering a contact's agent reads that project and asks the owner, nothing more (DECISIONS.md#d-269).
   const consult = isConsult(turn.thread);

@@ -1,7 +1,8 @@
 // What a project's switch to one agent with hats would change (DECISIONS.md#d-322): references and counts, never the
 // text of a message, a note or a prompt.
 import { createHash } from "node:crypto";
-import { type HatsBlocker, SUPER_AGENT_ID } from "@apx/protocol";
+import { type Autonomy, type HatsBlocker, SUPER_AGENT_ID } from "@apx/protocol";
+import { strictestMode } from "@apx/protocol/autonomy";
 import type { Selectable } from "kysely";
 import type { MemoriesTable, TasksTable, ThreadsTable } from "../db/schema.ts";
 import { notFound } from "../errors.ts";
@@ -14,10 +15,14 @@ type Blocker = { code: HatsBlocker; names: string[] };
 
 export type HatsPlan = {
   project: { id: string; name: string };
+  /** Who stays: the project's one agent. The rest become its hats. */
+  agent: { id: string; name: string } | undefined;
   hats: Array<{ id: string; name: string }>;
-  tasks: Array<Pick<Selectable<TasksTable>, "id" | "assignee" | "hat" | "reviewer" | "state">>;
-  /** The chats the one agent goes on in; `hat`: the one that answered there. */
-  threads: Array<Pick<Selectable<ThreadsTable>, "id" | "agent_ids"> & { hat?: string }>;
+  /** The stricter mode a hat's tasks and routines go on with: the agent that wears it works in a looser one. */
+  keeps: Record<string, "manual" | "auto" | "plan">;
+  tasks: Array<Pick<Selectable<TasksTable>, "id" | "assignee" | "hat" | "reviewer" | "state" | "mode">>;
+  /** The chats the one agent goes on in: who they were with, and that one's hat where its instructions counted. */
+  threads: Array<Pick<Selectable<ThreadsTable>, "id" | "agent_ids"> & { was: string; hat?: string }>;
   /** Chats between agents and groups: a record from then on. */
   records: string[];
   memories: Array<Pick<Selectable<MemoriesTable>, "id" | "scope" | "project_id" | "agent_id" | "hat">>;
@@ -41,7 +46,17 @@ const isRecord = (t: Pick<Selectable<ThreadsTable>, "kind" | "engine" | "context
   );
 };
 
-export function hatsPlan(q: Sql, projectId: string): HatsPlan {
+/** Who the owner picked to stay, and the mode each agent works in now, its project's included. */
+export type HatsPick = { agent: string | undefined; mode(id: string): Autonomy };
+
+/** What a stricter agent's work keeps: a mode a routine and a task can both hold. */
+function kept(hat: Autonomy, agent: Autonomy): "manual" | "auto" | "plan" | undefined {
+  if (hat === "total" || strictestMode(agent, hat) === agent) return undefined;
+  // One that accepts edits is "auto" in APX, the name a routine and a task know it by.
+  return hat === "accept_edits" ? "auto" : hat;
+}
+
+export function hatsPlan(q: Sql, projectId: string, pick: HatsPick): HatsPlan {
   const project = q.one(qb.selectFrom("projects").selectAll().where("id", "=", projectId));
   if (!project?.registered) throw notFound(`project ${projectId}`);
   // A project's agents work in its subprojects too: what they left there goes with them.
@@ -49,7 +64,7 @@ export function hatsPlan(q: Sql, projectId: string): HatsPlan {
     projectId,
     ...q.all(qb.selectFrom("projects").select("id").where("parent_id", "=", projectId)).map((p) => p.id),
   ];
-  const agents = q.all(
+  const team = q.all(
     qb
       .selectFrom("agents")
       .selectAll()
@@ -59,13 +74,15 @@ export function hatsPlan(q: Sql, projectId: string): HatsPlan {
       .orderBy("name")
       .orderBy("id"),
   );
+  const agent = team.find((a) => a.id === pick.agent);
+  const agents = team.filter((a) => a !== agent);
   const ids = agents.map((a) => a.id);
   const named = new Set(ids);
   const some = ids.length ? ids : [""];
   const tasks = q.all(
     qb
       .selectFrom("tasks")
-      .select(["id", "assignee", "hat", "reviewer", "state"])
+      .select(["id", "assignee", "hat", "reviewer", "state", "mode"])
       .where((eb) => eb.or([eb("assignee", "in", some), eb("reviewer", "in", some)]))
       .orderBy("id"),
   );
@@ -75,10 +92,12 @@ export function hatsPlan(q: Sql, projectId: string): HatsPlan {
     .filter((t) => t.members.some((id) => named.has(id)));
   const threads = chats
     .filter((t) => !isRecord(t))
-    .map(({ id, agent_ids, members }) => ({
+    .map(({ id, agent_ids, members, engine }) => ({
       id,
       agent_ids,
-      ...(members[0] && named.has(members[0]) ? { hat: members[0] } : {}),
+      was: members.find((m) => named.has(m)) ?? "",
+      // An outside engine's session never read its agent's instructions: it goes on without a hat.
+      ...(members[0] && named.has(members[0]) && !engine ? { hat: members[0] } : {}),
     }));
   const notes = q.all(
     qb
@@ -100,9 +119,7 @@ export function hatsPlan(q: Sql, projectId: string): HatsPlan {
 
   const blockers: Blocker[] = [];
   const block = (code: HatsBlocker, names: string[] = []) => blockers.push({ code, names });
-  if (!ids.length) block("no_agents");
-  if (q.one(qb.selectFrom("agents").select("archived").where("id", "=", SUPER_AGENT_ID))?.archived !== 0)
-    block("no_super_agent");
+  if (!agent || !ids.length) block("no_agents");
   if (!project.path || !project.present) block("folder_missing");
   const chatIds = new Set(chats.map((t) => t.id));
   const nameOf = (id: string | null) => agents.find((a) => a.id === id)?.name;
@@ -145,7 +162,14 @@ export function hatsPlan(q: Sql, projectId: string): HatsPlan {
 
   const plan = {
     project: { id: project.id, name: project.name },
+    agent: agent && { id: agent.id, name: agent.name },
     hats: agents.map((a) => ({ id: a.id, name: a.name })),
+    keeps: Object.fromEntries(
+      ids.flatMap((id) => {
+        const mode = agent && kept(pick.mode(id), pick.mode(agent.id));
+        return mode ? [[id, mode]] : [];
+      }),
+    ),
     tasks,
     threads,
     records: chats.filter(isRecord).map((t) => t.id),
@@ -154,13 +178,14 @@ export function hatsPlan(q: Sql, projectId: string): HatsPlan {
       (m) =>
         !m.forgotten_at &&
         m.agent_id !== SUPER_AGENT_ID &&
+        m.agent_id !== agent?.id &&
         (mine(m) ? !here(m) : !!m.project_id && family.includes(m.project_id)),
     ).length,
     routines,
     blockers,
   };
-  // The definitions too: an agent edited since the preview is not the hat the owner read about.
-  const definitions = agents.map(({ created_at: _c, ...a }) => a);
+  // The definitions too: an agent edited since the preview is not the one the owner read about.
+  const definitions = team.map(({ created_at: _c, ...a }) => a);
   const revision = createHash("sha256").update(JSON.stringify({ plan, definitions })).digest("hex");
   return { ...plan, revision };
 }

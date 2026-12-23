@@ -9,15 +9,7 @@ import { notify } from "./notices.ts";
 import { data } from "./state.ts";
 
 /** Why the core refused, when it said; any other failure is "other". */
-type PromoteRefusal =
-  | "not_delegated"
-  | "record"
-  | "outside"
-  | "busy"
-  | "two_hats"
-  | "agent_inactive"
-  | "project_moving"
-  | "other";
+type PromoteRefusal = "not_delegated" | "record" | "outside" | "busy" | "agent_inactive" | "project_moving" | "other";
 
 /** The line each refusal shows (threads pack). */
 const PROMOTE_REFUSED: Record<PromoteRefusal, MessageKey> = {
@@ -25,7 +17,6 @@ const PROMOTE_REFUSED: Record<PromoteRefusal, MessageKey> = {
   record: "thread.promote.record",
   outside: "thread.promote.outside",
   busy: "thread.promote.busy",
-  two_hats: "thread.promote.twoHats",
   agent_inactive: "thread.promote.agentInactive",
   project_moving: "thread.promote.projectMoving",
   other: "thread.promote.failed",

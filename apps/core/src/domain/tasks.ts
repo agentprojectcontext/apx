@@ -6,7 +6,6 @@ import {
   ErrandPlace,
   ModelChoice,
   ProposalFrom,
-  SUPER_AGENT_ID,
   type Task,
   type TaskAsked,
   type TaskColumn,
@@ -384,20 +383,27 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
     run(qb.insertInto("task_events").values({ task_id: taskId, at: now(), op, by, data: JSON.stringify(data) }));
 
   /**
-   * Who works a task: a hat is worked by the super-agent with it on. `cur`: the same assignee again, with no hat said,
-   * keeps the task's.
+   * Who works a task: one given to a hat is its project's agent's, with that hat on. `cur`: the same assignee again,
+   * with no hat said, keeps the task's.
    */
   const workerOf = (
     assignee: string | null,
     hat: string | null | undefined,
     cur?: Task,
   ): { assignee: string | null; hat?: string | null } => {
-    const named =
+    const wearer =
       assignee &&
-      one(qb.selectFrom("agents").select("id").where("id", "=", assignee).where("archived", "=", AGENT_HAT));
-    if (named) return { assignee: SUPER_AGENT_ID, hat: named.id };
+      one(
+        qb
+          .selectFrom("agents")
+          .innerJoin("projects", "projects.id", "agents.project_id")
+          .select("projects.hats")
+          .where("agents.id", "=", assignee)
+          .where("agents.archived", "=", AGENT_HAT),
+      )?.hats;
+    if (wearer) return { assignee: wearer, hat: assignee };
     if (hat === undefined && (!cur?.hat || cur.assignee === assignee)) return { assignee };
-    return { assignee, hat: (assignee === SUPER_AGENT_ID && hat) || null };
+    return { assignee, hat: hat ?? null };
   };
   const repo = {
     get(id: string): Task | undefined {

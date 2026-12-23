@@ -7,8 +7,7 @@ import { revokeContactProjectReading } from "./contact-project-permission.ts";
 import { harnessOf } from "./refs.ts";
 import { now, opt, qb, type Sql } from "./sql.ts";
 
-/** `limits`: with a hat on, everyone its calls answer to (tools/hat-policy.ts); never stored nor sent to a client. */
-export type AgentRecord = Agent & { prompt: string; limits?: readonly AgentRecord[] };
+export type AgentRecord = Agent & { prompt: string };
 
 /** `agents.archived`: working, archived by the owner, deleted for good, or a hat of its project (DECISIONS.md#d-322). */
 export const AGENT_HAT = 3;
@@ -94,8 +93,6 @@ function policyOf(extra: string | null): Policy {
 const withChoice = (c: ModelChoice | undefined): Pick<Agent, "model_choice" | "harness"> =>
   c ? { model_choice: c, ...(c.model ? { harness: harnessOf(c.model) } : {}) } : {};
 
-const HAT_HOW = "put it on with load_skill (hat:<its slug>), or the owner names it with @";
-
 export type Resolved = { agent: AgentRecord } | { error: string };
 
 /** `changed` is called after a write that changed a row (the store turns it into one `team.updated`). */
@@ -107,9 +104,16 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
     const previous = one(qb.selectFrom("agents").select("project_id").where("id", "=", id));
     if (previous && previous.project_id !== (projectId ?? null)) revokeContactProjectReading({ run }, id);
   };
-  /** What an agent whose file is there is: a hat where its project went to one agent, else a working agent. */
-  const standingIn = (projectId: string | null | undefined): number =>
-    projectId && one(qb.selectFrom("projects").select("hats").where("id", "=", projectId))?.hats ? AGENT_HAT : 0;
+  /** What an agent whose file is there is: a hat where its project works with another one, else a working agent. */
+  const standingOf = (id: string, projectId: string | null | undefined): number => {
+    const only = projectId && one(qb.selectFrom("projects").select("hats").where("id", "=", projectId))?.hats;
+    return only && only !== id ? AGENT_HAT : 0;
+  };
+  const isHatOf = (hat: AgentRecord): string => {
+    const wearer = repo.get(repo.wearerOf(hat.id) ?? "");
+    const how = `hat:${hat.slug ?? hat.id}`;
+    return `${hat.name} is a hat, not another agent: ${wearer ? `ask ${wearer.name} (${wearer.id}) to work with ${how}; if that is you, load_skill ${how}` : `load_skill ${how}`}`;
+  };
   const repo = {
     /** Active agents (an agent whose file was removed from its project is archived and not listed). */
     list(): AgentRecord[] {
@@ -132,7 +136,7 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
      */
     resolve(ref: string, projectId: string | undefined): Resolved {
       const byId = repo.get(ref);
-      if (byId && repo.isHat(byId.id)) return { error: `${byId.name} is a hat, not another agent: ${HAT_HOW}` };
+      if (byId && repo.isHat(byId.id)) return { error: isHatOf(byId) };
       if (byId) return { agent: byId };
       const parent = projectId
         ? (one(qb.selectFrom("projects").select("parent_id").where("id", "=", projectId))?.parent_id ?? undefined)
@@ -161,10 +165,10 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
       const hat = repo
         .hats([...(projectId ? [projectId] : []), ...(parent ? [parent] : [])])
         .find((h) => h.slug === ref.toLowerCase() || h.name.toLowerCase() === ref.toLowerCase());
-      if (hat) return { error: `${hat.name} is a hat, not another agent: ${HAT_HOW}` };
+      if (hat) return { error: isHatOf(hat) };
       return { error: `unknown agent "${ref}"; use list_agents to find its id` };
     },
-    /** The hats of these projects: what their agents became when each project went to one agent (project-hats.ts). */
+    /** The hats of these projects: what their other agents became when each went to one (project-hats-move.ts). */
     hats(projects: readonly string[]): AgentRecord[] {
       if (!projects.length) return [];
       return all(
@@ -183,17 +187,17 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
     purged(id: string): boolean {
       return !!one(qb.selectFrom("agents").select("id").where("id", "=", id).where("archived", "=", 2));
     },
-    /** Whether its project works with one agent, so its work is done under it as a hat: also once its file is gone. */
-    worksAsHat(id: string): boolean {
-      return !!one(
+    /** Its project's one agent, which does the work of this other one with it on as a hat: also once its file is gone. */
+    wearerOf(id: string): string | undefined {
+      const row = one(
         qb
           .selectFrom("agents")
           .innerJoin("projects", "projects.id", "agents.project_id")
-          .select("agents.id")
+          .select("projects.hats")
           .where("agents.id", "=", id)
-          .where("agents.archived", "!=", 0)
-          .where("projects.hats", "is not", null),
+          .where("agents.archived", "!=", 0),
       );
+      return row?.hats && row.hats !== id ? row.hats : undefined;
     },
     /**
      * Mirrors an agent defined in a project file. The file owns name, role, prompt and hierarchy; what the owner set in
@@ -213,7 +217,7 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
       extra: unknown;
     }): void {
       revokeProjectReadingOnMove(a.id, a.project_id);
-      const archived = standingIn(a.project_id);
+      const archived = standingOf(a.id, a.project_id);
       write(
         qb
           .insertInto("agents")
@@ -305,7 +309,7 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
       write(
         qb
           .updateTable("agents")
-          .set({ archived: standingIn(project) })
+          .set({ archived: standingOf(id, project) })
           .where("id", "=", id),
       );
     },
@@ -392,4 +396,4 @@ function extraOf(a: Policy): string | null {
 }
 
 /** What clients see: the prompt stays in the core. */
-export const publicAgent = ({ prompt: _p, limits: _l, ...a }: AgentRecord): Agent => a;
+export const publicAgent = ({ prompt: _p, ...a }: AgentRecord): Agent => a;

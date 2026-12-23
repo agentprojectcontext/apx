@@ -49,9 +49,9 @@ export function useSlashMenu(o: {
   const direct = Boolean(thread.engine);
   const slashOpen = text.startsWith("/") && !text.includes("\n") && closedFor !== text;
   const dollar = direct || closedFor === text ? undefined : dollarQuery(text);
-  // Where the super-agent works with hats, "@" offers them (DECISIONS.md#d-322).
-  const project = thread.channel || o.members || agent?.kind !== "secretary" ? undefined : thread.project_id;
-  const hatted = useData((s) => s.projects.some((p) => p.id === project && p.hats));
+  // In a chat of the one agent of a project, "@" offers its hats (DECISIONS.md#d-322).
+  const project = thread.channel || o.members ? undefined : agent?.project_id;
+  const hatted = useData((s) => s.projects.some((p) => p.id === project && p.hats === agent?.id));
   const [hats, setHats] = useState<Hat[] | undefined>();
   const at = (o.members || hatted) && closedFor !== text ? dollarQuery(text, "@") : undefined;
   const open = slashOpen || dollar !== undefined || at !== undefined;

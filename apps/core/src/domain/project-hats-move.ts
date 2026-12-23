@@ -1,15 +1,15 @@
 // A project's switch to one agent with hats, and back (DECISIONS.md#d-322). It is one transaction on the store and
 // touches no file, so an interruption leaves it done or not done. What each row said before stays in the journal.
-import { type HatsReceipt, SUPER_AGENT_ID } from "@apx/protocol";
+import type { HatsReceipt } from "@apx/protocol";
 import { sql as raw } from "kysely";
 import { z } from "zod";
 import { conflict, notFound } from "../errors.ts";
 import { AGENT_HAT } from "./agents.ts";
-import { type HatsPlan, hatsPlan } from "./project-hats-plan.ts";
+import { type HatsPick, type HatsPlan, hatsPlan } from "./project-hats-plan.ts";
 import { now, qb, type Sql } from "./sql.ts";
 
 const Text = z.string().nullable();
-const Task = z.object({ assignee: Text, hat: Text, reviewer: Text });
+const Task = z.object({ assignee: Text, hat: Text, reviewer: Text, mode: Text });
 const Note = z.object({ scope: z.string(), project_id: Text, agent_id: Text, hat: Text });
 const Journal = z.object({
   id: z.string(),
@@ -18,8 +18,10 @@ const Journal = z.object({
   at: z.string(),
   hats: z.array(z.string()),
   tasks: z.array(z.object({ id: z.string(), before: Task, after: Task })),
-  threads: z.array(z.object({ id: z.string(), before: z.string(), after: z.string(), hat: z.string().optional() })),
+  threads: z.array(z.object({ id: z.string(), before: z.string(), after: z.string() })),
   memories: z.array(z.object({ id: z.string(), before: Note, after: Note })),
+  /** Routines that had no mode of their own and got their agent's stricter one. */
+  routines: z.array(z.object({ id: z.string(), mode: z.string() })),
   kept: z.number().optional(),
 });
 type Journal = z.infer<typeof Journal>;
@@ -63,22 +65,24 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
 
   return {
     on,
-    plan: (project: string): HatsPlan => hatsPlan(q, project),
+    plan: (project: string, pick: HatsPick): HatsPlan => hatsPlan(q, project, pick),
     receipt(project: string): HatsReceipt | undefined {
       const j = readJournal(q, project);
       return j && receiptOf(j);
     },
     /** Applies what the owner previewed, whole or not at all; the same id again answers what it did. */
-    apply(project: string, id: string, revision: string): HatsReceipt {
+    apply(project: string, pick: HatsPick, id: string, revision: string): HatsReceipt {
       const done = q.tx(() => {
         const last = readJournal(q, project);
         if (last?.id === id && last.state === "on") return receiptOf(last);
         if (last?.id === id) throw conflict("this change was undone since: preview it again");
         if (on(project)) throw conflict("the project already works with one agent");
-        const plan = hatsPlan(q, project);
+        const plan = hatsPlan(q, project, pick);
         if (plan.blockers.length)
           throw conflict(`not possible yet: ${plan.blockers.map((b) => b.code).join(", ")}; preview it again`);
-        if (plan.revision !== revision) throw conflict("the project changed since the preview: preview it again");
+        const only = plan.agent?.id;
+        if (!only || plan.revision !== revision)
+          throw conflict("the project changed since the preview: preview it again");
         const at = now();
         const hats = new Set(plan.hats.map((h) => h.id));
         const journal: Journal = {
@@ -90,9 +94,10 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
           tasks: [],
           threads: [],
           memories: [],
+          routines: [],
         };
 
-        q.run(qb.updateTable("projects").set({ hats: id }).where("id", "=", project));
+        q.run(qb.updateTable("projects").set({ hats: only }).where("id", "=", project));
         q.run(
           qb
             .updateTable("agents")
@@ -100,29 +105,39 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
             .where("id", "in", [...hats]),
         );
         for (const t of plan.tasks) {
-          const before = { assignee: t.assignee, hat: t.hat, reviewer: t.reviewer };
-          const worn = t.assignee && hats.has(t.assignee) ? { assignee: SUPER_AGENT_ID, hat: t.assignee } : {};
+          const before = { assignee: t.assignee, hat: t.hat, reviewer: t.reviewer, mode: t.mode };
+          const mode = t.assignee && !t.mode ? plan.keeps[t.assignee] : undefined;
+          const worn =
+            t.assignee && hats.has(t.assignee)
+              ? { assignee: only, hat: t.assignee, ...(mode ? { mode } : {}) }
+              : undefined;
           // The one agent checking its own work is no review: what is still open waits for the owner instead.
-          const checked = t.reviewer && hats.has(t.reviewer) && t.state === "open" ? { reviewer: null } : {};
+          const own = (worn?.assignee ?? t.assignee) === only;
+          const checked =
+            t.reviewer && t.state === "open" && (hats.has(t.reviewer) || t.reviewer === only)
+              ? { reviewer: own ? null : only }
+              : {};
           const after = { ...before, ...worn, ...checked };
-          if (after.assignee === before.assignee && after.reviewer === before.reviewer) continue;
+          if (same(after, before)) continue;
           q.run(qb.updateTable("tasks").set(after).where("id", "=", t.id));
           taskEvent(t.id, { hats: id, ...worn, ...checked }, at);
           journal.tasks.push({ id: t.id, before, after });
         }
         for (const t of plan.threads) {
-          const members = (JSON.parse(t.agent_ids) as string[]).map((a) => (hats.has(a) ? SUPER_AGENT_ID : a));
+          const members = (JSON.parse(t.agent_ids) as string[]).map((a) => (hats.has(a) ? only : a));
           const after = JSON.stringify([...new Set(members)]);
           q.run(
             qb
               .updateTable("threads")
               .set({
                 agent_ids: after,
-                ...(t.hat ? { context: raw<string>`json_set(context, '$.hat', ${t.hat})` } : {}),
+                context: t.hat
+                  ? raw<string>`json_set(context, '$.was_with', ${t.was}, '$.hat', ${t.hat})`
+                  : raw<string>`json_set(context, '$.was_with', ${t.was})`,
               })
               .where("id", "=", t.id),
           );
-          journal.threads.push({ id: t.id, before: t.agent_ids, after, ...(t.hat ? { hat: t.hat } : {}) });
+          journal.threads.push({ id: t.id, before: t.agent_ids, after });
         }
         for (const { id: note, ...before } of plan.memories) {
           const after = {
@@ -140,11 +155,18 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
           );
           journal.memories.push({ id: note, before, after });
         }
+        // Its routines ran in the agent's own mode: a stricter one goes on with them, so nothing they do gets looser.
+        for (const r of plan.routines) {
+          const mode = r.autonomy ? undefined : plan.keeps[r.hat];
+          if (!mode) continue;
+          q.run(qb.updateTable("routines").set({ autonomy: mode }).where("id", "=", r.id));
+          journal.routines.push({ id: r.id, mode });
+        }
         // What was still to be learned from their last turns is the one agent's to write.
         q.run(
           qb
             .updateTable("memory_work")
-            .set({ agent_id: SUPER_AGENT_ID, updated_at: at })
+            .set({ agent_id: only, updated_at: at })
             .where("agent_id", "in", [...hats])
             .where("state", "=", "pending"),
         );
@@ -165,7 +187,9 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
         const at = now();
         let kept = 0;
         for (const t of journal.tasks) {
-          const cur = q.one(qb.selectFrom("tasks").select(["assignee", "hat", "reviewer"]).where("id", "=", t.id));
+          const cur = q.one(
+            qb.selectFrom("tasks").select(["assignee", "hat", "reviewer", "mode"]).where("id", "=", t.id),
+          );
           if (!cur || !same(cur, t.after)) {
             if (cur) kept++;
             continue;
@@ -174,20 +198,19 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
           taskEvent(t.id, { hats: journal.id, restored: true, ...t.before }, at);
         }
         for (const t of journal.threads) {
-          const cur = q.one(
-            qb
-              .selectFrom("threads")
-              .select(["agent_ids", raw<string | null>`json_extract(context, '$.hat')`.as("hat")])
-              .where("id", "=", t.id),
-          );
-          if (!cur || cur.agent_ids !== t.after || (cur.hat ?? undefined) !== t.hat) {
+          // The agent it had answers there again, whatever hats the chat had on since.
+          const cur = q.one(qb.selectFrom("threads").select("agent_ids").where("id", "=", t.id));
+          if (!cur || cur.agent_ids !== t.after) {
             if (cur) kept++;
             continue;
           }
           q.run(
             qb
               .updateTable("threads")
-              .set({ agent_ids: t.before, context: raw<string>`json_remove(context, '$.hat', '$.hat_turn')` })
+              .set({
+                agent_ids: t.before,
+                context: raw<string>`json_remove(context, '$.hat', '$.hat_off', '$.was_with')`,
+              })
               .where("id", "=", t.id),
           );
         }
@@ -202,6 +225,11 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
           q.run(qb.updateTable("memories").set(m.before).where("id", "=", m.id));
           const { hat: _h, ...place } = m.before;
           q.run(qb.updateTable("memory_exclusions").set(place).where("memory_id", "=", m.id));
+        }
+        for (const r of journal.routines) {
+          const cur = q.one(qb.selectFrom("routines").select("autonomy").where("id", "=", r.id));
+          if (cur && cur.autonomy !== r.mode) kept++;
+          else q.run(qb.updateTable("routines").set({ autonomy: null }).where("id", "=", r.id));
         }
         q.run(qb.updateTable("projects").set({ hats: null }).where("id", "=", project));
         // Every hat, the ones added while it was on included: with no switch on, each file is an agent.
@@ -225,24 +253,14 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
 const same = <T extends Record<string, unknown>>(a: T, b: T): boolean =>
   Object.keys(b).every((k) => (a[k] ?? null) === (b[k] ?? null));
 
-/** Work under way in a chat that has one of these hats on, or in the project. */
+/** Work under way in the project, or in a chat elsewhere that has one of its hats on. */
 function hatsBusy(q: Sql, project: string, hats: string[]): boolean {
   const open = q.all(
     qb
       .selectFrom("threads")
       .select("id")
       .where((eb) =>
-        eb.or([
-          eb("project_id", "=", project),
-          eb(raw<string>`json_extract(context, '$.hat')`, "in", hats),
-          eb(raw<string>`json_extract(context, '$.hat_turn.id')`, "in", hats),
-          eb.exists(
-            eb
-              .selectFrom(raw<{ value: string }>`json_each(threads.context, '$.hat_turn.ids')`.as("turn"))
-              .select("turn.value")
-              .where("turn.value", "in", hats),
-          ),
-        ]),
+        eb.or([eb("project_id", "=", project), eb(raw<string>`json_extract(context, '$.hat')`, "in", hats)]),
       ),
   );
   const ids = new Set(open.map((t) => t.id));

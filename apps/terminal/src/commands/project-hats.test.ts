@@ -4,19 +4,24 @@ import { projectHats, threadHat } from "./project-hats.ts";
 import { printed, recordingClient } from "./testing.ts";
 
 const id = "2bd15883-b63d-4e7c-9fd0-d80fb5736f0e";
-const hat = { id: "acme-reviewer", name: "Reviewer", slug: "reviewer", role: "Checks", mode: "plan" };
+const hat = { id: "acme-reviewer", name: "Reviewer", slug: "reviewer", role: "Checks" };
 const preview = {
   id,
   project: "p_acme",
   project_name: "Acme",
-  agent: { id: "superagent", name: "Roby" },
+  agent: { id: "acme-lead", name: "Rosa" },
+  agents: [
+    { id: "acme-lead", name: "Rosa" },
+    { id: hat.id, name: "Reviewer" },
+  ],
+  limits: [{ hat: hat.id, lost: ["mode", "tools"] }],
   hats: [hat],
   notes: 3,
   notes_apart: 1,
   tasks: 2,
   chats: 4,
   chats_read_only: 1,
-  routines: [{ id: "r1", name: "Weekly review", hat: hat.id, asks_more: true }],
+  routines: [{ id: "r1", name: "Weekly review", hat: hat.id, asks_more: true, keeps: "plan" }],
   blockers: [],
   revision: "rev",
 };
@@ -27,13 +32,25 @@ test("it previews by default and prints the exact command that applies what was 
     "projects.hats_preview": preview,
   });
   const out = await printed(() => projectHats(client, ["p_acme"]));
-  assert.match(out, /Reviewer · Checks · mode plan/);
+  assert.match(out, /Rosa would work alone there/);
+  assert.match(out, /To keep another one instead[^\n]*\n {2}acme-reviewer {2}Reviewer/);
+  assert.match(out, /- Reviewer: its stricter mode, its tool list/);
+  assert.match(out, /keep their stricter mode: Weekly review \(plan\)/);
   assert.match(out, /now ask more: Weekly review/);
-  assert.match(out, new RegExp(`hats p_acme --apply --id ${id} --revision rev`));
+  assert.match(out, new RegExp(`hats p_acme --apply --agent acme-lead --id ${id} --revision rev`));
   assert.deepEqual(
     calls.map(([m]) => m),
     ["projects.hats", "projects.hats_preview"],
   );
+});
+
+test("the owner can ask for the preview with another agent staying", async () => {
+  const { client, calls } = recordingClient({
+    "projects.hats": { on: false, hats: [] },
+    "projects.hats_preview": preview,
+  });
+  await printed(() => projectHats(client, ["p_acme"], { agent: hat.id }));
+  assert.deepEqual(calls.at(-1), ["projects.hats_preview", { project: "p_acme", agent: hat.id }]);
 });
 
 test("a blocked project says why and offers no command", async () => {
@@ -52,17 +69,17 @@ test("applying takes the reviewed id and revision, and undo is its own command",
     "projects.hats_apply": receipt,
     "projects.hats_restore": { ...receipt, state: "restored", kept: 1 },
   });
-  for (const o of [{ apply: true }, { apply: true, id }, { id, revision: "rev" }])
+  for (const o of [{ apply: true }, { apply: true, id, revision: "rev" }, { id, revision: "rev" }])
     await assert.rejects(projectHats(client, ["p_acme"], o), /usage:/);
   await assert.rejects(projectHats(client, ["undo"]), /usage:/);
   assert.equal(calls.length, 0);
-  await printed(() => projectHats(client, ["p_acme"], { apply: true, id, revision: "rev" }));
+  await printed(() => projectHats(client, ["p_acme"], { apply: true, agent: "acme-lead", id, revision: "rev" }));
   assert.match(
     await printed(() => projectHats(client, ["undo", "p_acme"])),
     /1 agent is back · 1 change made since stays/,
   );
   assert.deepEqual(calls, [
-    ["projects.hats_apply", { project: "p_acme", id, revision: "rev" }],
+    ["projects.hats_apply", { project: "p_acme", agent: "acme-lead", id, revision: "rev" }],
     ["projects.hats_restore", { project: "p_acme" }],
   ]);
 });

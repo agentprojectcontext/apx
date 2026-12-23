@@ -759,26 +759,3 @@ test("messages written before the word index carried chats keep their chat, run 
     cleanup();
   }
 });
-
-test("who a card asked for gets its column once, also in a store that already had it", () => {
-  const add = "ALTER TABLE pending_inputs ADD COLUMN asked_for TEXT;";
-  assert.deepEqual(
-    MIGRATIONS.filter((m) => m.includes("asked_for")),
-    [add],
-    "a migration of its own",
-  );
-  for (const had of [false, true]) {
-    const { db, cleanup } = upgradeFrom(add, (db) => {
-      if (had) db.exec(add);
-    });
-    try {
-      const columns = db.prepare("PRAGMA table_info(pending_inputs)").all();
-      assert.equal(columns.filter((c) => c.name === "asked_for").length, 1);
-      const version = db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get()?.value;
-      assert.equal(version, String(MIGRATIONS.length));
-    } finally {
-      db.close();
-      cleanup();
-    }
-  }
-});

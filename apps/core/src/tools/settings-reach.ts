@@ -45,7 +45,7 @@ const HATS = "who works in a project and with what permissions: the owner reads 
 export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "projects.hats_apply": HATS,
   "projects.hats_restore": HATS,
-  "threads.hat": "a hat holds its agent back: only the owner puts one on a chat or takes it off, there or with @",
+  "threads.hat": "the owner's own pick for a chat; its agent puts a hat on or takes it off with load_skill",
   "email.signature_import": "it only fills the owner's signature editor with Gmail's; saving it is theirs",
   "engines.set_usage": "the owner chooses whether APX queries and displays their external account limits",
   "secrets.set": SECRET,

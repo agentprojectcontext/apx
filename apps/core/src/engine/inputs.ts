@@ -105,9 +105,6 @@ export function retiredBlock(retired: InputRecord[]): string {
     )}\nIf you still need one, ask again now: it shows as a new card below. Do not point the owner to the earlier one.`;
 }
 
-/** Who a lasting yes to this card is kept for: whoever it was asked for, never the rest of what the agent works as. */
-const askedFor = (r: InputRecord): readonly string[] => r.asked_for ?? [r.agent_id];
-
 export function createInputs(deps: {
   store: Store;
   /** APX's home: a folder card's folder is checked against it before it joins a project. */
@@ -223,7 +220,7 @@ export function createInputs(deps: {
         !r.approval ||
         publicInput(r).artifact_draft ||
         // Only the owner's grant answers a card: APX's open default never stood in for it (DECISIONS.md#d-279).
-        !askedFor(r).every((id) => store.approvals.allows(r.approval as ApprovalTarget, r.thread_id, id, r.args, true))
+        !store.approvals.allows(r.approval, r.thread_id, r.agent_id, r.args, true)
       )
         continue;
       const grant = store.approvals
@@ -231,7 +228,7 @@ export function createInputs(deps: {
         .find(
           (g) =>
             (g.key === r.approval?.key || (!!r.approval?.group && g.key === r.approval.group)) &&
-            (!g.agent_id || askedFor(r).includes(g.agent_id)),
+            (!g.agent_id || g.agent_id === r.agent_id),
         );
       store.tx(() => {
         const settled = store.inputs.settle(r.id, "approved", undefined, grant?.scope);
@@ -273,8 +270,6 @@ export function createInputs(deps: {
       stays: boolean;
       /** An optional question stays answerable without blocking its task. */
       nonblocking?: boolean | undefined;
-      /** Who raised the card, of the agent and the hats it has on (DECISIONS.md#d-322); without one, the agent. */
-      askedFor?: readonly AgentRecord[] | undefined;
       /** Only the app answers it, never a channel (DECISIONS.md#d-144). */
       appOnly?: boolean | undefined;
       signal: AbortSignal;
@@ -317,7 +312,6 @@ export function createInputs(deps: {
           },
           waitMs: stays ? OPEN_INPUT_MS : waitMs,
           nonblocking: o.nonblocking,
-          asked_for: o.askedFor && [...new Set(o.askedFor.map((a) => a.id))],
           app_only: o.appOnly,
         });
         if (stays) bindTaskInput(store, input);
@@ -411,12 +405,11 @@ export function createInputs(deps: {
       const settled = store.tx(() => {
         const r = store.inputs.settle(id, state, text, state === "approved" ? scope : undefined);
         if (r && state === "approved" && rec.approval && !rec.approval.browser)
-          for (const id of askedFor(rec)) store.approvals.grant(rec.approval, scope, rec.thread_id, id);
+          store.approvals.grant(rec.approval, scope, rec.thread_id, rec.agent_id);
         if (r && state === "denied" && rec.approval) store.approvals.decline(rec.approval, rec.thread_id, rec.agent_id);
         if (r && scope === "always" && rec.folders_write)
           for (const dir of rec.folders ?? [])
-            for (const id of askedFor(rec))
-              store.approvals.grant(writeFolderApproval(dir), "always", rec.thread_id, id);
+            store.approvals.grant(writeFolderApproval(dir), "always", rec.thread_id, rec.agent_id);
         if (r && project && rec.folders) addReadOnly(store, deps.home, project, rec.folders);
         if (!r) throw conflict(`input ${id} was answered already`);
         settleTaskInput(store, r);

@@ -15,7 +15,9 @@ import "../../styles/project-hats.css";
 export function ProjectHats({ project, team }: { project: ProjectEntry; team: number }) {
   const t = useT();
   const agents = useData((s) => s.agents);
-  const on = useData((s) => s.projects.find((p) => p.id === project.id)?.hats === true);
+  const one = useData((s) => s.projects.find((p) => p.id === project.id)?.hats);
+  const on = Boolean(one);
+  const agent = (one ? agents[one]?.name : undefined) ?? "";
   const [seen, setSeen] = useState<Result<"projects.hats">>();
   const [asking, setAsking] = useState<"switch" | "undo">();
   const [busy, setBusy] = useState(false);
@@ -46,13 +48,13 @@ export function ProjectHats({ project, team }: { project: ProjectEntry; team: nu
     }
   };
 
-  if (project.isDefault || (!on && !team)) return null;
+  if (project.isDefault || (!on && team < 2)) return null;
   return (
     <section className="hats" aria-label={t("team.hats.title")}>
       <div className="hats__head">
         <div>
           <h3>{t("team.hats.title")}</h3>
-          <p>{t(on ? "team.hats.onNote" : "team.hats.offNote")}</p>
+          <p>{on ? t("team.hats.onNote", { agent }) : t("team.hats.offNote")}</p>
         </div>
         <Button
           size="sm"

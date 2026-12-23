@@ -12,10 +12,6 @@ export const Hat = z
     slug: z.string(),
     role: z.string(),
     blob: z.string().optional(),
-    /** The mode it holds the agent to; absent: the project's. */
-    mode: Autonomy.optional(),
-    /** Its instructions name tools: any other that changes something asks the owner first. */
-    tools: z.array(z.string()).optional(),
     skills: z.array(z.string()).optional(),
     /** Its preferred model, and whether it is one the owner's settings use (any other is left out). */
     model: z.string().optional(),
@@ -27,7 +23,6 @@ export type Hat = z.infer<typeof Hat>;
 /** Why a project cannot switch now. Clients say each in their own words. */
 export const HatsBlocker = z.enum([
   "no_agents",
-  "no_super_agent",
   "folder_missing",
   "active_work",
   "agent_move",
@@ -36,23 +31,31 @@ export const HatsBlocker = z.enum([
 ]);
 export type HatsBlocker = z.infer<typeof HatsBlocker>;
 
+/** What a stricter agent was held to. */
+export const HatsLimit = z.enum(["mode", "tools", "rules"]);
+export type HatsLimit = z.infer<typeof HatsLimit>;
+
 /** What a project's switch to one agent with hats changes: counts and names, never message or note text. */
 export const HatsPreview = z
   .object({
     id: z.uuid(),
     project: z.string(),
     project_name: z.string(),
-    /** The one agent that works there from then on. */
+    /** The one agent that works there from then on, as the owner picked it or as APX proposes, and who it could be. */
     agent: Named.optional(),
+    agents: z.array(Named),
     hats: z.array(Hat),
-    /** Notes of those agents that become the project's, and the ones that stay apart (a global agent's). */
+    /** What held an agent back and holds nobody as a hat: the agent works with its own permissions. */
+    limits: z.array(z.object({ hat: z.string(), lost: z.array(HatsLimit) }).strict()),
+    /** Notes of the hats that become the project's, and the ones that stay apart (a global agent's). */
     notes: z.number().int().nonnegative(),
     notes_apart: z.number().int().nonnegative(),
     tasks: z.number().int().nonnegative(),
     chats: z.number().int().nonnegative(),
     /** Chats between agents and groups: kept to read, nobody answers there. */
     chats_read_only: z.number().int().nonnegative(),
-    routines: z.array(Named.extend({ hat: z.string(), asks_more: z.boolean() })),
+    /** `asks_more`: the agent asks more than the routine's did. `keeps`: the stricter mode it goes on with. */
+    routines: z.array(Named.extend({ hat: z.string(), asks_more: z.boolean(), keeps: Autonomy.optional() })),
     blockers: z.array(z.object({ code: HatsBlocker, names: z.array(z.string()) }).strict()),
     revision: z.string().min(1),
   })
@@ -76,23 +79,27 @@ export const HatsReceipt = z
 export type HatsReceipt = z.infer<typeof HatsReceipt>;
 
 export const projectHatsMethods = {
-  /** Whether a project works with one agent and hats, and the hats it has (its parent's included). */
+  /** Whether a project works with one agent, which, and the hats it has. */
   "projects.hats": deferMethod({
     params: () => z.object({ project: z.string().min(1) }).strict(),
-    result: () => z.object({ on: z.boolean(), hats: z.array(Hat), move: HatsReceipt.optional() }).strict(),
+    result: () =>
+      z.object({ on: z.boolean(), agent: Named.optional(), hats: z.array(Hat), move: HatsReceipt.optional() }).strict(),
     effect: false,
     access: "human",
   }),
-  /** What the switch would change now, without changing it. */
+  /** What the switch would change now, without changing it. `agent`: who stays; absent, the one APX proposes. */
   "projects.hats_preview": deferMethod({
-    params: () => z.object({ project: z.string().min(1) }).strict(),
+    params: () => z.object({ project: z.string().min(1), agent: z.string().min(1).optional() }).strict(),
     result: () => HatsPreview,
     effect: false,
     access: "human",
   }),
   /** Switches the project as previewed: refused when anything changed since. The same id again answers the same. */
   "projects.hats_apply": deferMethod({
-    params: () => z.object({ project: z.string().min(1), id: z.uuid(), revision: z.string().min(1) }).strict(),
+    params: () =>
+      z
+        .object({ project: z.string().min(1), agent: z.string().min(1), id: z.uuid(), revision: z.string().min(1) })
+        .strict(),
     result: () => HatsReceipt,
     effect: true,
     access: "human",

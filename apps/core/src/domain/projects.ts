@@ -26,7 +26,7 @@ const toProject = (r: Selectable<ProjectsTable>): ProjectRecord => ({
   ...autonomyOf(r.autonomy),
   ...foldersOf(r.read_only_folders),
   ...opt("parent", r.parent_id),
-  ...(r.hats ? { hats: true } : {}),
+  ...opt("hats", r.hats),
 });
 
 /** A stored list of folders; anything that is not a list of strings reads as none. */

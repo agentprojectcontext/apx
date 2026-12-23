@@ -123,6 +123,8 @@ function ownerChat(store: Store, a: Access, t: Thread | undefined): t is Thread 
     t.id !== a.thread.id &&
     t.project_id === a.project.id &&
     !store.threads.context(t.id).group?.listing_only &&
+    // Said to another agent, whose contacts these are not, before the project went to one (DECISIONS.md#d-322).
+    !store.threads.context(t.id).was_with &&
     t.agent_ids.includes(a.agent.id) &&
     memoryEligibleChat(store, t) &&
     canReadOwnScope(store, a.agent, t)
@@ -146,6 +148,8 @@ function projectNote(store: Store, a: Access, m: Memory | undefined): m is Memor
     !m.pending &&
     !m.tainted &&
     m.project_id === a.project.id &&
+    // Learned as another agent or with its hat on: that agent's own, which no contact of this one reads.
+    !m.hat &&
     (m.scope === "project" || (m.scope === "agent" && m.agent_id === a.agent.id)) &&
     canUseChatMemory(store, { project_id: a.project.id }, m)
   );

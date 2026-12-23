@@ -17,7 +17,6 @@ import { ancestors } from "./ancestry.ts";
 import { agentTripped, heldNotice, tellStuck, tripped } from "./breaker.ts";
 import type { Display } from "./display.ts";
 import type { Admit } from "./engine.ts";
-import { hatsOver, passHat } from "./hats.ts";
 import { MAX_ACTIVE_DELEGATIONS, MAX_DEPTH } from "./limits.ts";
 import { MAX_AUTO_PARTS, stalled } from "./progress.ts";
 import { answerOf as answered, type Outcome, outcomeNote, outcomeOf } from "./run-outcome.ts";
@@ -394,9 +393,6 @@ export function createDelegations(deps: {
     return started;
   }
 
-  /** A session opened under another hat (or none) stays apart: what it learned and may do was under that one. */
-  const underSameHat = (parentId: string, hat: string | undefined) => hatsOver(store, parentId)[0]?.id === hat;
-
   /**
    * The latest session this caller has with an agent in this chat: asking it again goes on there, with the context it
    * built, instead of a new sub-thread per request. A worker's session, a task consult or an archived one is not reused.
@@ -411,8 +407,7 @@ export function createDelegations(deps: {
         t.agent_ids[0] === agentId &&
         t.agent_ids.includes(callerId) &&
         !ctx.worker &&
-        !ctx.consult &&
-        underSameHat(parentId, ctx.hat)
+        !ctx.consult
       );
     });
     // One still at work keeps its task: a request made meanwhile opens another, so work asked in parallel stays parallel.
@@ -433,8 +428,7 @@ export function createDelegations(deps: {
         !ctx.moved_to &&
         t.agent_ids[0] === callerId &&
         kept &&
-        slug(kept.name) === slug(name) &&
-        underSameHat(parentId, ctx.hat)
+        slug(kept.name) === slug(name)
       );
     });
     return latest && !store.threads.busy([latest.id]) ? latest : undefined;
@@ -516,7 +510,6 @@ export function createDelegations(deps: {
         text: continueText(child),
         continues: child.id,
         ...(child.input?.task_independent ? { task_independent: true } : {}),
-        ...(child.input?.hat_from ? { hat_from: child.input.hat_from } : {}),
       },
       parent_run_id: parent.id,
       depth: child.depth,
@@ -764,7 +757,6 @@ export function createDelegations(deps: {
       // A session asked again reads as its latest request in the lists, not the first one it was opened for.
       store.threads.patch(sub.id, { title: `${from.agent.name} → ${who}: ${(req.question ?? task).slice(0, 60)}` });
     }
-    const held = passHat(store, parentThread.id, sub.id, from.agent.id, from.run.id);
     store.messages.add({
       thread_id: sub.id,
       author: { kind: "agent", id: from.agent.id },
@@ -795,7 +787,6 @@ export function createDelegations(deps: {
         },
         text: task,
         ...(req.independent ? { task_independent: true } : {}),
-        ...(held.length ? { hat_from: held } : {}),
       },
       parent_run_id: from.run.id,
       depth: from.run.depth + 1,

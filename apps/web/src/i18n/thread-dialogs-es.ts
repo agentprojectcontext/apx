@@ -17,7 +17,6 @@ export const esThreadDialogs = {
   "thread.promote.record": "Es el registro de una consulta: no puede pasar a sesión.",
   "thread.promote.outside": "Esta sesión trabaja para otra persona: no puede pasar a ser tuya.",
   "thread.promote.busy": "Todavía está trabajando: detenela primero.",
-  "thread.promote.twoHats": "Dos sombreros limitan el trabajo de esta sesión. Empezá una sesión nueva.",
   "thread.promote.agentInactive": "Su agente ya no está activo: esta sesión no puede seguir.",
   "thread.promote.projectMoving": "Su proyecto se está moviendo. Probá de nuevo cuando termine.",
   "thread.promote.failed": "No se pudo pasar a sesión. Probá de nuevo.",

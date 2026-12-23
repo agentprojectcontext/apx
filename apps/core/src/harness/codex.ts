@@ -9,16 +9,14 @@ import { worksInFolder } from "../domain/threads.ts";
 import { isInside, real, samePath } from "../paths.ts";
 import { codexImageDir, imagesIn } from "../services/codex-images.ts";
 import type { Reach, Root } from "../tools/folders.ts";
-import { limitsOf } from "../tools/hat-policy.ts";
 import { decide, editsInFolder, modeOf, sessionGate } from "../tools/policy.ts";
 import { enginePlan } from "./engine-plan.ts";
 import { harnessEnv } from "./env.ts";
 import { effortPart, type Harness, modelPart, type TurnIO, type TurnOutcome } from "./types.ts";
 import { linkedWorktreeWritableDirs } from "./worktree.ts";
 
-/** Why it only reads this turn; a hat is named only to an agent that has one on (rule 23). */
-const readOnlyNote = (hat: boolean) =>
-  `[APX: this turn is read-only: this agent works in manual or plan mode${hat ? ", a hat it has on leaves changes out" : ""}, or the thread does not let it write. Say so if a change is needed: the owner can make it, change the agent's mode or let the session write.]`;
+const READ_ONLY_NOTE =
+  "[APX: this turn is read-only: this agent works in manual or plan mode, or the thread does not let it write. Say so if a change is needed: the owner can make it, change the agent's mode or let the session write.]";
 
 /**
  * Where Codex's sandbox reaches this turn, from the folder rule for the agent as it acts (index.ts): its folders,
@@ -40,10 +38,10 @@ export type CodexPlace = {
  * fenced agent or a turn that does not work for the owner (DECISIONS.md#d-271).
  */
 export function codexWrites(
-  io: Pick<TurnIO, "thread" | "agent" | "outside" | "heldBack">,
+  io: Pick<TurnIO, "thread" | "agent" | "outside">,
   place?: Pick<CodexPlace, "reach" | "forOwner" | "opened">,
 ): boolean {
-  if (io.thread.write === "read-only" || io.heldBack?.("changes")) return false;
+  if (io.thread.write === "read-only") return false;
   // The same rule as any agent's edit in its folder (its mode, its own rules and a delegated session's cap,
   // DECISIONS.md#d-126); a card it would wait on is a no.
   if (sessionGate(io.thread, editsInFolder(io.agent, io.outside()), true, place?.opened).kind !== "allow") return false;
@@ -147,7 +145,7 @@ export function codexSandbox(o: {
 
 /** Whether a Codex turn may change AGENTS.md, APC files and Claude's settings: what always asks waits, and it cannot. */
 export const codexGuards = (io: Pick<TurnIO, "agent" | "outside">): boolean =>
-  limitsOf(io.agent).length > 1 || decide("always", "local", io.agent, io.outside(), true).kind !== "allow";
+  decide("always", "local", io.agent, io.outside(), true).kind !== "allow";
 
 /** More than this in one turn is a batch the owner asked for in files, not in the chat. */
 const MAX_IMAGES = 8;
@@ -211,8 +209,6 @@ export function codexHarness(opts: {
           skipGitRepoCheck: true,
           ...sandbox.thread,
           approvalPolicy: "never" as const,
-          // It would search with nobody asked, where our own agents ask under this hat.
-          ...(io.heldBack?.("web") ? { webSearchMode: "disabled" as const } : {}),
           ...(chosen ? { model: chosen } : {}),
           ...(effort ? { modelReasoningEffort: effort as ModelReasoningEffort } : {}),
         };
@@ -221,7 +217,7 @@ export function codexHarness(opts: {
           : codex.startThread(threadOptions);
         const held = !writes && (worksInFolder(io.thread) ? io.thread.write === "auto" : place !== undefined);
         const { events } = await thread.runStreamed(
-          held ? `${readOnlyNote(limitsOf(io.agent).length > 1)}\n\n${io.input.content}` : io.input.content,
+          held ? `${READ_ONLY_NOTE}\n\n${io.input.content}` : io.input.content,
           {
             signal: io.signal,
           },

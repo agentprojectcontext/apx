@@ -312,18 +312,10 @@ export type RunInput = {
   project_focus?: string;
   /** The owner's own words in a chat that may wear a hat: read for one they name as the turn starts. */
   names_hat?: true;
-  /** The hats of the chat that asked for this turn, which hold for it beside its own chat's (engine/hats.ts). */
-  hat_from?: string[];
 };
 export type RunRecord = Run & { input?: RunInput; message_id?: string };
 
 export const TERMINAL: ReadonlySet<RunState> = new Set(["completed", "failed", "canceled"]);
-
-/** One hat kept before a turn could be held to several reads as a list of one. */
-function inputOf(raw: string): RunInput {
-  const input = JSON.parse(raw) as RunInput & { hat_from?: string[] | string };
-  return typeof input.hat_from === "string" ? { ...input, hat_from: [input.hat_from] } : (input as RunInput);
-}
 
 const toRun = (r: Selectable<RunsTable>): RunRecord => ({
   id: r.id,
@@ -344,7 +336,7 @@ const toRun = (r: Selectable<RunsTable>): RunRecord => ({
   ...(r.usage ? { usage: JSON.parse(r.usage) as NonNullable<Run["usage"]> } : {}),
   tool_calls: Number(r.tool_calls),
   ...opt("activity", r.activity),
-  ...(r.input ? { input: inputOf(r.input) } : {}),
+  ...(r.input ? { input: JSON.parse(r.input) as RunInput } : {}),
   ...opt("message_id", r.message_id),
 });
 
@@ -410,19 +402,6 @@ export function runsRepo({ one, all, run }: Sql, bus: Bus) {
           .selectFrom("runs")
           .select("id")
           .where("thread_id", "=", threadId)
-          .orderBy(raw<number>`rowid`, "desc")
-          .limit(1),
-      )?.id;
-    },
-    /** The last turn in a chat that someone other than the owner asked for: another agent, a routine, a contact, a mail. */
-    lastAskedByOthers(threadId: string): string | undefined {
-      return one(
-        qb
-          .selectFrom("runs")
-          .select("id")
-          .where("thread_id", "=", threadId)
-          .where(raw<boolean>`(json_extract(input, '$.origin.kind') IN ('agent', 'routine', 'mail', 'hours_began') OR
-          (json_extract(input, '$.origin.kind') = 'channel' AND json_extract(input, '$.origin.role') <> 'owner'))`)
           .orderBy(raw<number>`rowid`, "desc")
           .limit(1),
       )?.id;
@@ -529,18 +508,6 @@ export function runsRepo({ one, all, run }: Sql, bus: Bus) {
       const cur = repo.get(id);
       if (!cur?.input || cur.input.owner_messages?.includes(messageId)) return;
       const input: RunInput = { ...cur.input, owner_messages: [...(cur.input.owner_messages ?? []), messageId] };
-      run(
-        qb
-          .updateTable("runs")
-          .set({ input: JSON.stringify(input) })
-          .where("id", "=", id),
-      );
-    },
-    /** Holds a turn to these hats too, as whoever goes on with its work will be (engine/hats.ts). */
-    holdTo(id: string, hats: readonly string[]): void {
-      const cur = repo.get(id);
-      if (!cur?.input) return;
-      const input: RunInput = { ...cur.input, hat_from: [...new Set([...(cur.input.hat_from ?? []), ...hats])] };
       run(
         qb
           .updateTable("runs")

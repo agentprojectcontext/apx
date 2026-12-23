@@ -52,9 +52,14 @@ test('a chat shows the hat it has on, "@" offers them and its header changes it'
     await expect(phone).toHaveCount(0);
     expect(h.store.threads.context(chat).hat).toBeUndefined();
 
+    // The super-agent keeps its own way of working: no hats in its chats, here or anywhere.
+    await page.goto(`${h.env.core.url}/#thread=${await h.chat(h.project, "superagent")}`);
+    await input.fill("@");
+    await expect(rows).toHaveCount(0);
+
     // A project that did not switch offers no hats.
     const plain = await h.register("Northwind", {});
-    await page.goto(`${h.env.core.url}/#thread=${await h.chat(plain.project)}`);
+    await page.goto(`${h.env.core.url}/#thread=${await h.chat(plain.project, "superagent")}`);
     await input.fill("@");
     await expect(rows).toHaveCount(0);
   } finally {

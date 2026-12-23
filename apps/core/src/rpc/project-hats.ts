@@ -1,11 +1,21 @@
 // A project's switch to one agent with hats (DECISIONS.md#d-322): what it would change, the switch itself and its
-// undo, and which hat a chat has on. All of it is the owner's own hand.
+// undo, and the owner's pick of a chat's hat. All of it is the owner's own hand.
 import { randomUUID } from "node:crypto";
-import { DEFAULT_AUTONOMY, type Hat, type HatsBlocker, type HatsPreview, SUPER_AGENT_ID } from "@apx/protocol";
+import {
+  type AgentRules,
+  AUTONOMY_RULES,
+  type Autonomy,
+  type Hat,
+  type HatsBlocker,
+  type HatsLimit,
+  type HatsPreview,
+} from "@apx/protocol";
 import { contactAgentOf } from "../channels/types.ts";
+import { projectOrchestrator } from "../domain/agent-directory.ts";
 import type { AgentRecord } from "../domain/agents.ts";
+import type { HatsPick } from "../domain/project-hats-plan.ts";
 import type { Store } from "../domain/store.ts";
-import { hatsIn, ownerWears } from "../engine/hats.ts";
+import { wearNamed } from "../engine/hats.ts";
 import { conflict, notFound, unauthorized } from "../errors.ts";
 import { hatChoice } from "../models/choice.ts";
 import { modeOf, strictestMode, withProjectAutonomy } from "../tools/policy.ts";
@@ -23,12 +33,10 @@ export function projectHatsHandlers(store: Store) {
     slug: a.slug ?? a.id,
     role: a.role,
     ...(a.blob ? { blob: a.blob } : {}),
-    ...(a.autonomy ? { mode: a.autonomy } : {}),
-    ...(a.tools?.length ? { tools: a.tools } : {}),
     ...(a.skills?.length ? { skills: a.skills } : {}),
     ...(a.model_choice?.model ? { model: a.model_choice.model, model_used: Boolean(hatChoice(store, a)) } : {}),
   });
-  /** The channels one of these agents answers: a hat answers nobody outside, so the owner picks who does first. */
+  /** The channels one of these agents answers: a hat answers nobody, so the owner picks who does first. */
   const answering = (ids: ReadonlySet<string>): string[] =>
     store.settings
       .read("channels")
@@ -39,13 +47,56 @@ export function projectHatsHandlers(store: Store) {
       )
       .map((c) => c.label);
 
-  function preview(project: string): HatsPreview {
+  const teamOf = (project: string) => store.agents.list().filter((a) => a.project_id === project && a.kind === "agent");
+  /** The mode an agent works in here. In APX "accept edits" does what "auto" does: only another app tells them apart. */
+  const modeIn = (a: AgentRecord): Autonomy => {
+    const mode = modeOf(withProjectAutonomy(store, a));
+    return mode === "accept_edits" ? "auto" : mode;
+  };
+  const pickOf = (agent: string | undefined): HatsPick => ({
+    agent,
+    mode: (id) => {
+      const a = store.agents.get(id);
+      if (!a) throw notFound(`agent ${id}`);
+      return modeIn(a);
+    },
+  });
+  /** Who stays, unless the owner picks another: the project's head, else who has worked most in it. */
+  function proposed(project: string, team: AgentRecord[]): string | undefined {
+    const head = projectOrchestrator(team)?.agent.id;
+    if (head) return head;
+    const work = new Map(team.map((a) => [a.id, 0]));
+    for (const t of store.threads.list({ project_id: project, include_archived: true, limit: null }))
+      for (const id of t.agent_ids) if (work.has(id)) work.set(id, (work.get(id) ?? 0) + 1);
+    return [...work].sort((a, b) => b[1] - a[1])[0]?.[0];
+  }
+  const RISKS = ["read", "write", "outside", "irreversible"] as const;
+  const HOLDS = { auto: 0, ask: 1, off: 2 } as const;
+  /** What held this agent back and will not hold the one that wears it as a hat. */
+  function lost(hat: AgentRecord, agent: AgentRecord): HatsLimit[] {
+    const mine = modeIn(agent);
+    const rules = (r: AgentRules | undefined, k: (typeof RISKS)[number]) =>
+      HOLDS[r?.[k] ?? AUTONOMY_RULES[mine][k] ?? "auto"];
+    const listed = new Set(agent.tools);
+    return [
+      ...(strictestMode(mine, modeIn(hat)) !== mine ? (["mode"] as const) : []),
+      ...(hat.tools?.length && !(listed.size && [...listed].every((t) => hat.tools?.includes(t)))
+        ? (["tools"] as const)
+        : []),
+      ...(hat.rules && RISKS.some((k) => hat.rules?.[k] && rules(hat.rules, k) > rules(agent.rules, k))
+        ? (["rules"] as const)
+        : []),
+    ];
+  }
+
+  function preview(project: string, asked?: string): HatsPreview {
     if (store.projectHats.on(project)) throw conflict("the project already works with one agent");
-    const plan = store.projectHats.plan(project);
-    const self = store.agents.get(SUPER_AGENT_ID);
+    const team = teamOf(project);
+    if (asked && !team.some((a) => a.id === asked)) throw notFound(`agent ${asked} in this project`);
+    const plan = store.projectHats.plan(project, pickOf(asked ?? proposed(project, team)));
+    const self = team.find((a) => a.id === plan.agent?.id);
     const agents = plan.hats.flatMap((h) => store.agents.get(h.id) ?? []);
     const byId = new Map(agents.map((a) => [a.id, a]));
-    const modeIn = (a: AgentRecord | undefined) => (a ? modeOf(withProjectAutonomy(store, a)) : DEFAULT_AUTONOMY);
     const channels = answering(new Set(byId.keys()));
     const people = plan.blockers.find((b) => b.code === "answers_channel");
     const blockers: Array<{ code: HatsBlocker; names: string[] }> = [
@@ -58,8 +109,13 @@ export function projectHatsHandlers(store: Store) {
       id: randomUUID(),
       project: plan.project.id,
       project_name: plan.project.name,
-      ...(self ? { agent: { id: self.id, name: self.name } } : {}),
+      ...(plan.agent ? { agent: plan.agent } : {}),
+      agents: team.map((a) => ({ id: a.id, name: a.name })),
       hats: agents.map(hatOf),
+      limits: agents.flatMap((a) => {
+        const gone = self ? lost(a, self) : [];
+        return gone.length ? [{ hat: a.id, lost: gone }] : [];
+      }),
       notes: plan.memories.length,
       notes_apart: plan.apart,
       tasks: plan.tasks.length,
@@ -67,14 +123,11 @@ export function projectHatsHandlers(store: Store) {
       chats_read_only: plan.records.length,
       routines: plan.routines.map((r) => {
         const hat = byId.get(r.hat);
-        const own = store.routines.get(r.id)?.autonomy;
-        const before = own ?? modeIn(hat);
-        return {
-          id: r.id,
-          name: r.name,
-          hat: r.hat,
-          asks_more: strictestMode(own ?? modeIn(self), modeIn(hat)) !== before,
-        };
+        const keeps = r.autonomy ? undefined : plan.keeps[r.hat];
+        const before = hat && modeIn(hat);
+        const after = self && modeIn(self);
+        const asks_more = !r.autonomy && !keeps && !!before && !!after && strictestMode(before, after) !== before;
+        return { id: r.id, name: r.name, hat: r.hat, asks_more, ...(keeps ? { keeps } : {}) };
       }),
       blockers,
       revision: plan.revision,
@@ -86,19 +139,26 @@ export function projectHatsHandlers(store: Store) {
       owner(ctx);
       if (!store.projects.get(project)) throw notFound(`project ${project}`);
       const move = store.projectHats.receipt(project);
-      return { on: store.projectHats.on(project), hats: hatsIn(store, project).map(hatOf), ...(move ? { move } : {}) };
+      const on = store.projectHats.on(project);
+      const agent = store.agents.get(store.projects.get(project)?.hats ?? "");
+      return {
+        on,
+        ...(agent ? { agent: { id: agent.id, name: agent.name } } : {}),
+        hats: store.agents.hats([project]).map(hatOf),
+        ...(move ? { move } : {}),
+      };
     },
-    "projects.hats_preview": ({ project }, ctx) => {
+    "projects.hats_preview": ({ project, agent }, ctx) => {
       owner(ctx);
-      return preview(project);
+      return preview(project, agent);
     },
-    "projects.hats_apply": ({ project, id, revision }, ctx) => {
+    "projects.hats_apply": ({ project, agent, id, revision }, ctx) => {
       owner(ctx);
       return store.tx(() => {
-        const agents = store.agents.list().filter((a) => a.project_id === project);
-        const channels = store.projectHats.on(project) ? [] : answering(new Set(agents.map((a) => a.id)));
+        const others = teamOf(project).filter((a) => a.id !== agent);
+        const channels = store.projectHats.on(project) ? [] : answering(new Set(others.map((a) => a.id)));
         if (channels.length) throw conflict(`its agents answer ${channels.join(", ")}: choose who answers there first`);
-        return store.projectHats.apply(project, id, revision);
+        return store.projectHats.apply(project, pickOf(agent), id, revision);
       });
     },
     "projects.hats_restore": ({ project }, ctx) => {
@@ -107,7 +167,9 @@ export function projectHatsHandlers(store: Store) {
     },
     "threads.hat": ({ thread, hat }, ctx) => {
       owner(ctx);
-      const on = ownerWears(store, thread, hat);
+      const t = store.threads.get(thread);
+      if (!t) throw notFound(`thread ${thread}`);
+      const on = wearNamed(store, t, hat);
       return on ? { hat: { id: on.id, name: on.name } } : {};
     },
   } satisfies Pick<

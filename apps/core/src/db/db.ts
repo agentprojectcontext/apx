@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { defaultHome, legacyHome } from "../config.ts";
 import { reconcileHotfixLineage } from "./migration-hotfix.ts";
 import { reconcileMigrationLineage } from "./migration-lineage.ts";
-import { ASKED_FOR, MIGRATIONS } from "./migrations.ts";
+import { MIGRATIONS } from "./migrations.ts";
 
 export type Db = DatabaseSync;
 
@@ -65,8 +65,6 @@ export function storeRebuild(db: Db): void {
   db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
 }
 
-const isAskedFor = (column: Record<string, unknown>) => column.name === "asked_for";
-
 function migrate(db: Db, home: string): void {
   db.exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
   const row = db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string } | undefined;
@@ -85,9 +83,7 @@ function migrate(db: Db, home: string): void {
     if (i < version) continue;
     db.exec("BEGIN");
     try {
-      // A store that ran hats before their release has this column from the migration before it.
-      const had = sql === ASKED_FOR && db.prepare("PRAGMA table_info(pending_inputs)").all().some(isAskedFor);
-      if (!had) db.exec(sql);
+      db.exec(sql);
       version = i + 1;
       db.prepare(
         "INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",

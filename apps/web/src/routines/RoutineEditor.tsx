@@ -20,7 +20,7 @@ const ACTIONS: Array<{ value: RoutineAction; key: MessageKey; hint: MessageKey; 
 ];
 
 /** How its runs act: as its agent, or a mode the owner picks for this routine alone (DECISIONS.md#d-223). */
-const AUTONOMIES: Array<RoutineAutonomy | ""> = ["", "manual", "auto", "total"];
+const AUTONOMIES: Array<RoutineAutonomy | ""> = ["", "plan", "manual", "auto", "total"];
 const autonomyKey = (a: RoutineAutonomy | "") => a || "agent";
 
 /** "Go on" after the pre-command: always, only if it printed something, only if it succeeded or failed, never. */

@@ -7779,15 +7779,16 @@ because the owner wanted their memory, model and face; all three are kept below,
   the same agent and prompt, with the project's context (memory, skills, connections, mode).
 - **What an agent was becomes a hat.** A hat is a way of working: instructions (from the agent's prompt, role and
   personality), its skills, and a preferred model within the ones the owner pinned. The agent puts one on when the
-  work calls for it or the owner asks ("@name", "put on the X hat"), in the same chat, and takes it off at will. Two
-  sessions may wear different hats at once. A hat never calls another hat and never makes the agent ask less. It
-  never changes the core rules: when to finish, whom to ask, what is a wall. It is not loaded until worn, and a
+  work calls for it or the owner asks ("@name", "put on the X hat"), in the same chat, and takes it off at will, like
+  a group of skills. Two sessions may wear different hats at once. A hat never calls another hat and changes nothing
+  the agent may do (2026-12-23; before, it could only add limits). The super-agent wears none: its personality is
+  fixed, and a project's hats are for the project's agent. It never changes the core rules: when to finish, whom to ask, what is a wall. It is not loaded until worn, and a
   project's hats are found like its skills.
 - **Where the rest of an agent goes:**
   - its notes in a project → the project's memory, marked with the hat they came from. A global agent's notes stay
     apart until the owner reviews them, never poured into the owner's global memory;
-  - its mode, `tools:` and rules → its hat, where they can only make the agent ask more (a read-only agent gives a
-    read-only hat);
+  - its mode, `tools:` and rules → nobody: the project's agent works with its own. The owner reads who loses a limit
+    before switching, and a stricter mode goes on with that agent's routines and open tasks;
   - its routines → the project's, run with the hat on;
   - tasks assigned to it → the project, with the hat shown as who worked;
   - a mention of it → the agent puts that hat on in that chat;
@@ -8014,61 +8015,55 @@ session there, with the project's context in Home on "Do it here". Not built: th
 again" keeps sessions here (no card is answered, so no project is named); then, in this order, a read-only measure of what memory each view would recall, on a
 copy of a store; memory state; a main session with its sessions; the skill log, then ranking.
 
-Status (2026-12-22): built, off by default and per project: hats and the move of one project's agents. No real
-project has been moved. A hat keeps the agent's id, so routines, mentions and the history of who worked still point at
-it. How it is built:
+Status (2026-12-23): built, off by default and per project: hats and the move of one project's agents. No real
+project has been moved. Two owner decisions of 2026-12-23 changed what was first built the day before:
+
+- **One agent per project, one of its own.** The owner picks it in the preview, with the head of the team proposed; it
+  keeps its id, memory and permissions, and the others become its hats. The super-agent is not that agent: owners want
+  it as it is, with a fixed personality.
+- **A hat is instructions and skills, nothing else.** The first version held the agent to each hat's mode, tools and
+  rules wherever the work went on: a decision per hat for every call, limits owed across chats and turns, approvals
+  kept by who asked, files closed so a hat could not free itself. Each review found another path around it, and a
+  text the same agent takes off at will was never a wall. Now a turn's permissions are the agent's and the project's,
+  as without hats, by the same code. What is lost is said by name before the switch (`limits`), and a stricter mode is
+  copied to that agent's routines and open tasks, which already have a mode of their own. A project that needs an agent
+  that can only read keeps its agents.
+
+How it is built:
 
 - **The switch** (`domain/project-hats-plan.ts`, `domain/project-hats-move.ts`): `projects.hats_preview` counts what
-  changes and what blocks it, `projects.hats_apply` takes the preview's id and revision, `projects.hats_restore`
-  undoes it. Each is one transaction with its journal in `meta`, so a cut leaves nothing half done and no recovery
-  step is needed; the same id answers the same. The project's agents stay in their table as hats
-  (`agents.archived = 3`), out of every list of agents; their files stay in `.apx/agents/`. Restoring puts back each
-  row that still is as the switch left it and leaves the rest, counted in `kept`.
-- **Whose limits hold** (`tools/hat-policy.ts`, `engine/permissions.ts`): a call is decided once for the agent and
-  once for each hat over the chat (its own and those of the chats it was asked from), and the strictest answer
-  stands. The super-agent's own tools are refused under a hat; a tool the hat's `tools:` does not name asks when it
-  changes something, and is refused in work that is not the owner's ([D-271](#d-271)). Another app's own tools
-  (Claude Code, Codex) are held to that list by what they do; Codex never asks, so it only reads under a hat that
-  leaves editing or commands out, and its web search is off under one that leaves the web out. A kept yes is needed from each that would ask, and one given is kept only for those
-  the card asked for (`pending_inputs.asked_for`): a yes to what only the hat asked is no permission of the
-  super-agent's elsewhere. A hat put on part way through a turn holds from the next call.
-- **It follows the work** (`engine/hats.ts` `hatsOwed`): a chat may be held to several at once: its own, and for one
-  turn those of the chat that asked or whose turn wrote there, or the one its agent put on itself. What goes on with that
-  turn (the next part, a retry, a job's end, a result, a plan step, a workflow's later steps) takes them from it (`runs.input.hat_from`), however long after; the owner's next words do not. A turn that takes
-  up a chat's work with no turn to name (a stalled task, going on after a pause) or a task's next part also takes
-  those of the last turn someone other than the owner asked for there, whatever the owner wrote since. Such a turn
-  schedules no follow-up, and a task or routine created there, or that session promoted, is refused while two hold: each
-  has one hat, and the other would be lost. A turn at work takes in words asked under a hat only when it has that hat itself.
-- **It cannot free itself** (`freesFrom`): writing agent files (`.apx/`, `AGENTS.md`) or using APX's own command or API
-  from a turn with a hat on, a helper's included, keeps its card in every mode, Total too; Codex, which cannot ask, has
-  those files closed. Without a hat, Total goes on writing them unasked.
-- **Work given to a hat asks as work given to an agent**: putting one on a task that has not begun leaves it for the
-  owner to accept. The hat is part of what a proposal's card shows, so an agent accepting on the owner's yes cannot
-  change it, and an agent never changes the hat a task has. A turn with a hat on makes, changes and runs routines of
-  that hat alone, and writes the title, brief, goal, plan or reopening note only of tasks of that hat, its own or a proposal the owner
-  still reads: another of the super-agent's would run those words with no hat. Naming a hat asks for no work apart: it is the same agent.
-- **A hat that is gone**: once its file is deleted it still holds its chats, tasks and routines as it was. Deleted for
-  good, nobody knows what it held, so they can only read until the owner takes it off. That holds for any agent deleted
-  for good, in a project with hats or without: a routine or a task still in its name only reads.
-- **Putting it on** (`engine/hats.ts`): "@name" in the owner's own words, or `threads.hat`, for the chat; `load_skill
-  hat:<name>` for the agent's own turn, never over another hat; a routine's and a task's from their agent. The owner's
-  message may carry pasted text, so with a hat on only one that is the mention and nothing else changes it or takes it
-  off; in a longer one the hat named holds that turn beside the chat's own, and naming the super-agent does nothing.
-  Quotes and code name no hat. A hat's text comes in the turn's input, once while it stays in view, as the project's
-  content; the system prompt gains the names only in a project that switched ([PROMPT_SIZE](PROMPT_SIZE.md)).
-- **On screen**: the panel's chat header names the hat a chat has on and changes it; "@" in the composer offers the
-  project's hats. A turn's borrowed ones, or the one its agent put on itself, show only in its steps.
-- **Read-only chats**: between agents, groups, and with a contact, a room or an outside app. The super-agent never
-  stands in for an agent those people talked to; an agent a channel or a Flow uses blocks the switch.
+  changes and what blocks it for the agent asked or proposed, `projects.hats_apply` takes that agent and the preview's
+  id and revision, `projects.hats_restore` undoes it. Each is one transaction with its journal in `meta`, so a cut
+  leaves nothing half done and no recovery step is needed; the same id answers the same. `projects.hats` holds the id
+  of the one agent; the others stay in their table (`agents.archived = 3`) under their ids, so routines, mentions and
+  the history of who worked still point at them, out of every list of agents. Their files stay in `.apx/agents/`.
+  Restoring puts back each row that still is as the switch left it and leaves the rest, counted in `kept`.
+- **Putting it on** (`engine/hats.ts`): for the chat, and until it is changed or taken off: the agent with `load_skill
+  hat:<name>` or `hat:none`, the owner with "@name" in their own words (the agent's own name takes it off) or
+  `threads.hat`. Quotes and code name none. A routine's and a task's come from the agent it was given to. A hat's text
+  comes in the turn's input, once while it stays in view, as the project's content that grants nothing (rule 10); the
+  system prompt gains the names only for the one agent of a project that switched ([PROMPT_SIZE](PROMPT_SIZE.md)). Its
+  skills are the ones offered while it is on; its model counts only when the owner's settings use it.
+- **Where none is worn**: the super-agent's chats, groups, helpers, sessions of another app, and any chat with somebody
+  outside, whose text could tell them what is the owner's.
+- **Asked by name**: `delegate` to a hat says to ask the project's agent and name the hat. A task or a routine may be
+  given to a hat; it is the agent's, with that hat on. A proposal's card shows the hat, so an agent accepting on the
+  owner's yes cannot change it.
+- **What was another agent's stays from contacts**: a contact of the one agent who may read the project gets neither
+  the notes marked with a hat nor the chats the others had (`was_with` in the chat's context).
+- **An agent deleted for good**, in any project: nobody knows what it was held to, so a routine or task still in its
+  name only reads.
+- **Read-only chats**: between agents, groups, and with a contact, a room or an outside app. An agent a channel or a
+  Flow uses blocks the switch, unless it is the one that stays.
 - **Owner only**: the methods are `access: "human"`, in no client scope, and refused to a turn even when it acts for
   the owner.
 
-Rejected for this step: a hat for one message only (the next one would silently lose its limits); the routine's own
-looser mode over the hat's; a card to confirm a change of hat (a message that is only the name is that yes); refusing
-a chat's own hat plus another (work asked across chats would stop); moving the agents' files (a checkout shared with others would lose them); a restore that
-refuses when anything changed since (the owner would be stuck in the new state).
+Rejected for this step: the super-agent as the project's agent (its personality is fixed); a hat that limits (above); a
+hat for one message only (nothing says when it ends); a new agent made for the project (it would start with no memory);
+moving the agents' files (a checkout shared with others would lose them); a restore that refuses when anything changed
+since (the owner would be stuck in the new state).
 
-Docs impact: added `concepts/hats.mdx` and updated `reference/cli.mdx` in both languages.
+Docs impact: added `concepts/hats.mdx` and updated `reference/cli.mdx` and `office/routines.mdx` in both languages.
 
 Docs impact: updated `office/chat.mdx`, `office/code.mdx`, `office/tasks.mdx`, `office/secretary.mdx` and
 `concepts/agents.mdx` under `apps/docs/src/content/docs/` in English and Spanish, `rules/HUMAN_MODEL.md` and

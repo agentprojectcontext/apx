@@ -150,8 +150,8 @@ Usage:
   apx projects detach <subproject>   Make a subproject a project of its own (it keeps its folder, agents and chats)
   apx projects folders list|add|rm <project> [folder]
                            Folders its agents may read and never change (another checkout, docs)
-  apx projects hats <project> [--apply --id <id> --revision <revision>]
-                           One agent in a project, with its agents as hats it puts on: what would change, then apply it.
+  apx projects hats <project> [--agent <agent>] [--apply --id <id> --revision <revision>]
+                           One of its agents works there, with the others as hats it puts on: what would change, then apply it.
                            Once on, it lists the hats; apx projects hats undo <project> brings the agents back
   apx projects rm <project>   Forget a project in APX; its folder and files are never deleted
   apx init [folder]       Make a folder (default: this one) an APC project and register it; writes only what is

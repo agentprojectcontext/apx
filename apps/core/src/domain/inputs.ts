@@ -23,8 +23,6 @@ export type InputRecord = PendingInput & {
   /** Answered only in the app (panel, desktop, paired phone), never on a channel (DECISIONS.md#d-144). */
   app_only?: true;
   nonblocking?: true;
-  /** Whose limits raised the card: a lasting yes is kept for them, not for all the agent works as. Else its agent. */
-  asked_for?: string[];
 };
 
 /**
@@ -63,7 +61,6 @@ const toInput = (r: Selectable<PendingInputsTable>): InputRecord => ({
   ...(r.multi ? { multi: true } : {}),
   ...(r.app_only ? { app_only: true as const } : {}),
   ...(r.nonblocking ? { nonblocking: true as const } : {}),
-  ...(r.asked_for ? { asked_for: JSON.parse(r.asked_for) as string[] } : {}),
   state: r.state as InputState,
   ...opt("answer", r.answer),
   created_at: r.created_at,
@@ -92,7 +89,6 @@ export const publicInput = ({
   folders_write: _w,
   app_only: _o,
   nonblocking: _n,
-  asked_for: _f,
   artifact_draft: _draft,
   ...rest
 }: InputRecord): PendingInput => {
@@ -145,7 +141,6 @@ export function inputsRepo({ one, all, run }: Sql, clock = Date.now) {
       folders?: { dirs: string[]; keep: boolean; write?: boolean } | undefined;
       app_only?: boolean | undefined;
       nonblocking?: boolean | undefined;
-      asked_for?: readonly string[] | undefined;
     }): InputRecord {
       const id = newId("inp");
       const created = clock();
@@ -171,7 +166,6 @@ export function inputsRepo({ one, all, run }: Sql, clock = Date.now) {
           folders: i.folders ? JSON.stringify(i.folders) : null,
           app_only: i.app_only ? 1 : null,
           nonblocking: i.nonblocking ? 1 : 0,
-          asked_for: i.asked_for?.length ? JSON.stringify(i.asked_for) : null,
           state: "pending",
           created_at: new Date(created).toISOString(),
           expires_at: new Date(created + i.waitMs).toISOString(),
