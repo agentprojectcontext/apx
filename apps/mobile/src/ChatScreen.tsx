@@ -203,7 +203,10 @@ export function ChatScreen({
             { thread: made.id, text: words, ...(attachments.length ? { attachments } : {}) },
             key,
           )
-          .catch(() => keepDraft(made.id, words));
+          .catch(() => {
+            sendKeys.giveBack([made.id, words].join("\u0000"), key);
+            keepDraft(made.id, words);
+          });
         onMade(made);
       },
       (error: unknown) => {
@@ -409,7 +412,10 @@ export function ChatScreen({
           <QueueTray key={thread.id} pending={pending} line={line} name={name} actions={live.waiting} />
           <ChatComposer
             text={text}
-            onChangeText={setText}
+            onChangeText={(value) => {
+              sendKeys.edited();
+              setText(value);
+            }}
             onSend={send}
             onStop={() => void live.stop()}
             onAttach={() => setSheet("attach")}

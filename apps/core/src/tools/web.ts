@@ -7,7 +7,7 @@ import { loopbackHost } from "@apx/protocol/browser-urls";
 import { z } from "zod";
 import { untrusted } from "./result.ts";
 import { type Confirm, defineTool, type Tool } from "./types.ts";
-import { pinnedGet } from "./web-egress.ts";
+import { NotPublicError, pinnedFetch, pinnedGet } from "./web-egress.ts";
 
 /**
  * A URL that carries values (a query) can send something out to whoever runs that site: after outside content it
@@ -58,20 +58,35 @@ function privateV4(ip: string): boolean {
   );
 }
 
+const CARRIES_V4 = new net.BlockList();
+CARRIES_V4.addSubnet("::", 96, "ipv6");
+CARRIES_V4.addSubnet("::ffff:0:0", 96, "ipv6");
+CARRIES_V4.addSubnet("64:ff9b::", 96, "ipv6");
+
+/** The IPv4 address an IPv6 one stands for (mapped, compatible or NAT64), however it is spelled. */
+function carriedV4(ip: string): string | undefined {
+  if (!CARRIES_V4.check(ip, "ipv6")) return undefined;
+  // The URL parser spells every address the same way, with its last 32 bits as two groups.
+  const [high = "0", low = "0"] = `0:${new URL(`http://[${ip}]`).hostname.slice(1, -1)}`.split(":").slice(-2);
+  const bits = [high, low].map((g) => Number.parseInt(g || "0", 16));
+  return bits.flatMap((n) => [n >> 8, n & 255]).join(".");
+}
+
 /** This machine, the local network, link-local (cloud metadata) and multicast: never fetched for an agent. */
 export function blockedAddress(ip: string): boolean {
   const v = ip.toLowerCase();
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v)?.[1];
-  if (mapped) return privateV4(mapped);
   if (net.isIPv4(v)) return privateV4(v);
+  const inner = net.isIPv6(v) ? carriedV4(v) : undefined;
+  if (inner) return privateV4(inner);
   if (net.isIPv6(v)) return v === "::1" || v === "::" || /^f[cd]/.test(v) || /^fe[89ab]/.test(v) || v.startsWith("ff");
   return true;
 }
 
-/** The network under a read: tests stand in for it; nothing else replaces it. */
+/** The network under a read and under an MCP server's requests: tests stand in for it; nothing else replaces it. */
 export const egress = {
   resolve: async (host: string): Promise<string[]> => (await dns.lookup(host, { all: true })).map((a) => a.address),
   get: pinnedGet,
+  fetch: pinnedFetch,
 };
 
 /** A public http(s) address and what its name resolves to now (a name can point at this machine): all checked. */
@@ -79,9 +94,9 @@ async function publicUrl(raw: string): Promise<{ url: URL; addresses: string[] }
   const u = new URL(raw);
   if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("only http(s) pages");
   const host = u.hostname.replace(/^\[|\]$/g, "");
-  if (/^metadata\.goog(le\.internal)?\.?$/i.test(host)) throw new Error("that address is not public");
+  if (/^metadata\.goog(le\.internal)?\.?$/i.test(host)) throw new NotPublicError();
   const addresses = net.isIP(host) ? [host] : await egress.resolve(host);
-  if (!addresses.length || addresses.some(blockedAddress)) throw new Error("that address is not public");
+  if (!addresses.length || addresses.some(blockedAddress)) throw new NotPublicError();
   return { url: u, addresses };
 }
 

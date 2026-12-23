@@ -9,7 +9,7 @@ import { createLog } from "../log.ts";
 import type { CallContext } from "../rpc/context.ts";
 import { createPermissions } from "./permissions.ts";
 import { startScheduled } from "./task-work.ts";
-import { say, scriptedLlm, startCore } from "./testkit.ts";
+import { acceptProposal, say, scriptedLlm, startCore } from "./testkit.ts";
 
 const llm = scriptedLlm(() => say("On it."));
 let env: Awaited<ReturnType<typeof startCore>>;
@@ -52,7 +52,7 @@ const byAgent = async (agent: string, thread: string, method: "tasks.update" | "
 /** A proposal accepted with `mode`, and its session once its first turn ended. */
 async function acceptedWith(title: string, mode: "total" | "plan") {
   const task = await propose(title);
-  await env.client.call("tasks.update", { task: task.id, proposed: false, mode });
+  await acceptProposal(env.client, task.id, { mode });
   const [session] = env.core.store.threads.byTask(task.id);
   assert.ok(session);
   await env.settle(session.id);
@@ -66,10 +66,7 @@ const modeIn = (agent: string, thread: string) => {
 
 test("accepting with a model and a mode keeps them on the task, and its turns run on them", async () => {
   const task = await propose("Read the export");
-  const accepted = await env.client.call("tasks.update", {
-    task: task.id,
-    proposed: false,
-    proposal_updated_at: task.updated_at,
+  const accepted = await acceptProposal(env.client, task.id, {
     model_choice: { model: "fake/fake-2", router: false },
     mode: "total",
   });
@@ -92,7 +89,7 @@ test("a task's mode never writes further than its project allows, now and when t
   await env.client.call("projects.update", { project: project.id, autonomy: "manual" });
   const agent = await env.client.call("agents.create", { slug: "northwind-dev", name: "Dev", project_id: project.id });
   const task = await propose("Fix the totals", { project: project.id, assignee: agent.id });
-  const accepted = await env.client.call("tasks.update", { task: task.id, proposed: false, mode: "total" });
+  const accepted = await acceptProposal(env.client, task.id, { mode: "total" });
   assert.equal(accepted.mode, "manual", "kept to the project's write");
   const [session] = env.core.store.threads.byTask(task.id);
   assert.ok(session);
@@ -144,9 +141,7 @@ test("only the owner sets a task's model or mode: an agent and an outside app ar
 test("accepting with a start time ahead schedules the task instead of starting it now", async () => {
   const task = await propose("Rotate the keys");
   const start = new Date(Date.now() + 3_600_000);
-  const accepted = await env.client.call("tasks.update", {
-    task: task.id,
-    proposed: false,
+  const accepted = await acceptProposal(env.client, task.id, {
     start_at: start.toISOString(),
     model_choice: { model: "fake/fake-2", router: false },
   });
@@ -209,17 +204,15 @@ test("once a task is closed, its mode holds only where it is stricter than the a
 
 test("a model or mode sent again once accepted is kept, not dropped", async () => {
   const task = await propose("Label the tickets");
-  await env.client.call("tasks.update", { task: task.id, proposed: false });
-  const again = await env.client.call("tasks.update", {
-    task: task.id,
-    proposed: false,
+  await acceptProposal(env.client, task.id);
+  const again = await acceptProposal(env.client, task.id, {
     mode: "plan",
     model_choice: { model: "fake/fake-2", router: false },
   });
   assert.equal(again.mode, "plan");
   assert.deepEqual(again.model_choice, { model: "fake/fake-2", router: false });
   // A plain retry changes nothing.
-  const retry = await env.client.call("tasks.update", { task: task.id, proposed: false });
+  const retry = await acceptProposal(env.client, task.id);
   assert.equal(retry.mode, "plan");
 });
 
@@ -268,9 +261,7 @@ test("a scheduled start of an accepted proposal runs as the owner's order, on th
   const task = r.result as Task;
   assert.equal(task.proposed, true);
   const start = new Date(Date.now() + 7_200_000);
-  await env.client.call("tasks.update", {
-    task: task.id,
-    proposed: false,
+  await acceptProposal(env.client, task.id, {
     start_at: start.toISOString(),
     model_choice: { model: "fake/fake-2", router: false },
     mode: "total",

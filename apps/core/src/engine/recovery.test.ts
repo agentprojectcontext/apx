@@ -252,7 +252,7 @@ for (const kind of ["question", "confirm"] as const) {
     let second: Awaited<ReturnType<typeof startCore>> | undefined;
     try {
       const parent = await first.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-      await first.client.call("threads.send", { thread: parent.id, text: "Prepare report with Scout" });
+      await first.client.call("threads.send", { thread: parent.id, text: "Have Scout prepare the report" });
       let pending: Awaited<ReturnType<typeof first.client.call<"runs.pending">>>["inputs"] = [];
       for (let i = 0; i < 200 && !pending.length; i++) {
         pending = (await first.client.call("runs.pending", {})).inputs;

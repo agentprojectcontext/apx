@@ -5,10 +5,12 @@ import { ownerActsOn } from "../domain/channels.ts";
 import { canReadChat, canReadOwnScope } from "../domain/chat-access.ts";
 import { mailDisplayPage, mailMessagePage } from "../domain/mail-display.ts";
 import { ownerAgentOf, worksForOwner } from "../domain/owner-work.ts";
+import { ownerAcceptsSession } from "../domain/owner-yes.ts";
 import { OWNER_ID } from "../domain/persons.ts";
 import { engineOf } from "../domain/refs.ts";
-import { type Attachment, type Origin, ownerAsked, ownerOrigin, publicRun, TERMINAL } from "../domain/runs.ts";
+import { type Attachment, type Origin, ownerOrigin, publicRun, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
+import { ownerSaid } from "../domain/task-asked.ts";
 import { acknowledgeTaskComment } from "../domain/task-input-wait.ts";
 import { previewOf } from "../domain/threads.ts";
 import { trimMessage } from "../domain/trim-parts.ts";
@@ -82,7 +84,7 @@ function createThread(
   if (caller) checkSessionBudget(store, caller.id, agent);
   // A session the owner asked for is theirs: no parent, the project's folder and write (DECISIONS.md#d-311).
   const owners = Boolean(for_owner && caller && ctx.agent);
-  if (owners && !ownerAskedFor(store, ctx))
+  if (owners && !ownerAskedFor(store, ctx, { title: title ?? "", agent_id, project_id }))
     throw unauthorized("only the owner's own request opens a session of theirs");
   if (owners && caller)
     return store.tx(() => {
@@ -184,18 +186,15 @@ export function ownersThread(
   });
 }
 
-/** The calling agent's turn was asked by the owner, or took their message while it worked, in a chat it works in for them. */
-function ownerAskedFor(store: Store, ctx: CallContext): boolean {
+/**
+ * The calling agent works for the owner, and their own words started its turn (`ownerSaid`: never the work APX starts on
+ * a task) or say yes in it to the open card for this very session.
+ */
+function ownerAskedFor(store: Store, ctx: CallContext, session: Parameters<typeof ownerAcceptsSession>[2]): boolean {
   if (!ctx.agent || ctx.client || ctx.channel) return false;
   const thread = store.threads.get(ctx.agent.thread_id);
-  const run = store.runs.get(ctx.agent.run_id);
-  const askedIn = (id: string) => store.runs.get(store.inputs.get(id)?.run_id ?? "")?.input?.origin;
-  const tookTheirWords = (run?.input?.owner_messages ?? []).some(
-    (id) => store.messages.get(id)?.author.kind === "user",
-  );
-  return Boolean(
-    thread && run && worksForOwner(store, thread) && (ownerAsked(run.input?.origin, askedIn) || tookTheirWords),
-  );
+  if (!thread || !store.runs.get(ctx.agent.run_id) || !worksForOwner(store, thread)) return false;
+  return ownerSaid(store, ctx.agent.run_id) || ownerAcceptsSession(store, ctx.agent, session);
 }
 
 /** The owner's attachments as a run keeps them: files uploaded to this chat (or to none) that exist, each once. */
@@ -600,7 +599,10 @@ export function threadHandlers(
         return post(thread, text, { kind: "agent", id: from.id }, false, {
           agent_id: agent.id,
           trigger: "a2a",
-          origin: briefOrigin(from, parent.thread_id, parent.id, { session: !target.parent_id }),
+          origin: briefOrigin(from, parent.thread_id, parent.id, {
+            session: !target.parent_id,
+            outside: store.threads.context(thread).opened_outside,
+          }),
           // Kept so the opener's card shows how the first turn went (DECISIONS.md#d-322).
           parent_run_id: parent.id,
           depth: parent.depth + 1,

@@ -6,6 +6,7 @@ import path from "node:path";
 import type { DiskStatus, HomeUsage, StorageArea, StorageUsage } from "@apx/protocol";
 import type { BackgroundCheck } from "./engine/background.ts";
 import { insideReal, isInside, samePath } from "./paths.ts";
+import { CHAT_VIDEO } from "./services/video-cache.ts";
 
 const MB = 1048576;
 const GB = 1024 * MB;
@@ -31,6 +32,7 @@ const AREA_OF: Record<string, StorageArea> = {
   logs: "logs",
   jobs: "logs",
   "codex-images": "caches",
+  cache: "caches",
   backups: "backups",
 };
 /** Folders inside the media folder that APX makes again when needed (a video's poster, a copy opened in an app). */
@@ -45,7 +47,7 @@ export function areaOf(rel: string): StorageArea {
 }
 
 /**
- * Whether clearing may remove this file: only what APX makes again by itself. Posters any time; a copy opened in an
+ * Whether clearing may remove this file: only what APX makes again by itself. Posters and previews any time; a copy opened in an
  * app and image work after a day (it may still be open); rotated logs any time, other logs after 14 days but never
  * the live one. A command's output goes only by the owner's cleanup by age (storage-old.ts).
  */
@@ -54,6 +56,8 @@ export function clearable(rel: string, mtimeMs: number, now: number): boolean {
   const age = now - mtimeMs;
   const [top, sub] = parts;
   if (top === "media" && sub === "posters" && parts.length > 2) return true;
+  // A preview still being made is left to finish.
+  if (parts.length > 2 && `${top}/${sub}` === CHAT_VIDEO) return !rel.endsWith(".partial") || age > DAY;
   if ((top === "media" && sub === "open" && parts.length > 2) || (top === "codex-images" && parts.length > 1))
     return age > DAY;
   if (parts.length === 2 && parts[0] === "logs") {
@@ -64,7 +68,7 @@ export function clearable(rel: string, mtimeMs: number, now: number): boolean {
   return false;
 }
 /** The folders clearing looks in: nothing outside them is ever read for removal. */
-const CLEAR_ROOTS = ["media/posters", "media/open", "codex-images", "logs"];
+const CLEAR_ROOTS = ["media/posters", "media/open", CHAT_VIDEO, "codex-images", "logs"];
 
 export type WalkLimits = {
   /** Entries read before the walk stops (marked partial). */

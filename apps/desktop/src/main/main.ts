@@ -15,7 +15,6 @@ import {
   Notification,
   nativeImage,
   powerMonitor,
-  shell,
   type WebContents,
   WebContentsView,
 } from "electron";
@@ -30,7 +29,7 @@ import { createMacAppShims } from "./app-shims.ts";
 import { createArtifactWindows } from "./artifact-windows.ts";
 import { runAskpass } from "./askpass.ts";
 import { CdpTab } from "./browser/cdp.ts";
-import { installedBrowsers, isWebUrl, openExternal } from "./browser/external.ts";
+import { installedBrowsers, openExternal } from "./browser/external.ts";
 import { currentFrame } from "./browser/frame.ts";
 import { BrowserHost, blockAppOrigins } from "./browser/host.ts";
 import { type Bounds, createPopout } from "./browser/popout.ts";
@@ -48,6 +47,7 @@ import { artifactOwners, itemName, memoryReport, memoryText, memoryWatch, size }
 import { nativeUpdates } from "./native-updates.ts";
 import { startNodeLink } from "./node-link.ts";
 import { openedIn, openedQueue } from "./opened-files.ts";
+import { guardPanel } from "./panel-origin.ts";
 import { createQuick, type DesktopPrefs } from "./quick.ts";
 import { confirmQuit } from "./quit-confirm.ts";
 import { createUpdateMenu } from "./update-menu.ts";
@@ -261,7 +261,8 @@ app.whenReady().then(() => {
   });
   // The installed app, and the development bundle `pnpm app` runs (it declares apx:// too: scripts/app.ts).
   if (app.isPackaged || isDevBundle(process.execPath)) app.setAsDefaultProtocolClient("apx");
-  externalLinks(panel.webContents);
+  const guard = (wc: WebContents) => guardPanel(wc, () => connector.origins());
+  guard(panel.webContents);
   let link: ReturnType<typeof startNodeLink> | undefined;
   let shown: WebContentsView | undefined;
   let slot: Bounds | null = null;
@@ -278,7 +279,7 @@ app.whenReady().then(() => {
     changed: (open) => {
       const pw = popout.panel();
       if (open && pw) {
-        externalLinks(pw);
+        guard(pw);
         pw.on("did-start-navigation", (details) => {
           if (details.isMainFrame && !details.isSameDocument) panelTabs.delete(pw);
         });
@@ -441,7 +442,7 @@ app.whenReady().then(() => {
     url: () => base,
     preload: path.join(DIST, "panel-preload.cjs"),
     partition: "persist:apx-ui",
-    links: externalLinks,
+    guard,
     changed: (id, open) => panel.webContents.send("artifact:window", id, open),
     icon: (id) => appIcons.windowIcon(id),
   });
@@ -470,6 +471,7 @@ app.whenReady().then(() => {
     preload: path.join(DIST, "panel-preload.cjs"),
     partition: "persist:apx-ui",
     assets: DIST,
+    guard,
     openMain,
   });
 
@@ -785,14 +787,6 @@ app.whenReady().then(() => {
 });
 
 app.on("window-all-closed", () => app.quit());
-
-/** APX's own pages never open child windows (they would carry the panel's preload): web links go to the system. */
-function externalLinks(wc: WebContents): void {
-  wc.setWindowOpenHandler(({ url }) => {
-    if (isWebUrl(url)) void shell.openExternal(url);
-    return { action: "deny" };
-  });
-}
 
 /** The app menu items the panel may run (by id), for platforms whose window shows no menu bar. */
 const MENU_ACTIONS = new Set(["about", "update", "change-connection"]);

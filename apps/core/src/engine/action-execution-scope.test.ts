@@ -19,11 +19,11 @@ test("a task executor does not block another specialist or a later independent t
       return afterTool
         ? say("Kept the existing task executor.")
         : callTool("resumed", "delegate", { agent: "vera", task: "Analyze that report again.", wait_s: 0 });
-    if (said === "Later independent question for Vera.")
+    if (said === "Ask Vera a later independent question.")
       return afterTool
         ? say("Follow-up received.")
         : callTool("later", "delegate", { agent: "vera", task: "Answer an independent question.", wait_s: 0 });
-    if (said !== "Start analysis and independent review with Vera.") return say("Results received.");
+    if (said !== "Have Vera do the analysis and an independent review.") return say("Results received.");
     const results = req.messages.filter((m) => m.role === "tool");
     if (!afterTool)
       return callTool("start", "task_create", {
@@ -42,7 +42,7 @@ test("a task executor does not block another specialist or a later independent t
     const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
     const sent = await env.client.call("threads.send", {
       thread: chat.id,
-      text: "Start analysis and independent review with Vera.",
+      text: "Have Vera do the analysis and an independent review.",
     });
     await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "source completion");
     const sessions = env.core.store.threads.sessions(chat.id);
@@ -58,7 +58,7 @@ test("a task executor does not block another specialist or a later independent t
       agent_id: "superagent",
       trigger: "user",
       origin: { kind: "user" },
-      text: "Resume the same goal with Vera.",
+      text: "Have Vera resume the same goal.",
       resume_of: sent.run.id,
     });
     await waitFor(() => Boolean(env.core.store.runs.get(resumed.id)?.ended_at), "resumed turn");
@@ -68,7 +68,7 @@ test("a task executor does not block another specialist or a later independent t
     resuming = false;
     const next = await env.client.call("threads.send", {
       thread: chat.id,
-      text: "Later independent question for Vera.",
+      text: "Ask Vera a later independent question.",
     });
     await waitFor(() => Boolean(env.core.store.runs.get(next.run.id)?.ended_at), "independent turn");
     const step = env.core.store.runs.steps(next.run.id).find((s) => s.call_id === "later");

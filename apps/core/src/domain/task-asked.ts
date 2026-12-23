@@ -49,19 +49,17 @@ export function ownerWordsOf(store: Store, runId: string): TaskAsked[] {
 }
 
 /**
- * The owner's own word started this turn: their message, or their answer to something a turn they asked raised, or
- * their message it took while it worked. Work APX starts on a task they gave or accepted is not: its input is the task,
- * not their words (their comment on it is).
+ * The owner's own word started this turn: their message, or their answer to something a turn they asked raised. Work
+ * APX starts on a task they gave or accepted is not: its input is the task, not their words (their comment on it is).
+ * Nor is a message a turn took while it worked: those words may say yes to a card (owner-yes.ts), never order the rest.
  */
 export function ownerSaid(store: Store, runId: string): boolean {
   const askedIn = (id: string) => store.runs.get(store.inputs.get(id)?.run_id ?? "")?.input?.origin;
   const assigned = (o: Origin | undefined, depth = 0): boolean =>
     (o?.kind === "user" && Boolean(o.task_assignment) && !o.message_id) ||
     (o?.kind === "input_answer" && depth < 10 && assigned(askedIn(o.input_id), depth + 1));
-  const run = store.runs.get(runId);
-  const origin = run?.input?.origin;
-  if (ownerAsked(origin, askedIn) && !assigned(origin)) return true;
-  return (run?.input?.owner_messages ?? []).some((id) => store.messages.get(id)?.author.kind === "user");
+  const origin = store.runs.get(runId)?.input?.origin;
+  return ownerAsked(origin, askedIn) && !assigned(origin);
 }
 
 /** How many turns up a relay of the owner's order is followed: delegations, their results, background commands. */
@@ -117,15 +115,24 @@ export function ownerOrderRun(store: Store, runId: string): RunRecord | undefine
 /** The owner's order reached this turn, directly or relayed (`ownerOrderRun`). */
 export const ownerRelayed = (store: Store, runId: string): boolean => Boolean(ownerOrderRun(store, runId));
 
-/** What the owner said in the turn that took their order: their messages, the ones it took mid-turn, or their answer. */
-export function ownerOrderWords(store: Store, run: RunRecord): string[] {
-  const said = ownerWordsOf(store, run.id).map((w) => w.text);
-  const steered = (run.input?.owner_messages ?? []).flatMap((id) => {
+/** The owner's messages a turn took while it worked. */
+const takenWords = (store: Store, run: RunRecord | undefined): string[] =>
+  (run?.input?.owner_messages ?? []).flatMap((id) => {
     const m = store.messages.get(id);
     return m?.author.kind === "user" ? [textOf(m.parts)] : [];
   });
-  const typed = said.length ? [] : [run.input?.text ?? ""];
-  return [...said, ...steered, ...typed].filter(Boolean);
+
+/**
+ * What the owner said in the order this turn carries on, oldest first: the messages that started it or their answer,
+ * what they said while that turn worked, and while this one does. Nothing without an order of theirs.
+ */
+export function ownerOrderWords(store: Store, runId: string): string[] {
+  const order = ownerOrderRun(store, runId);
+  if (!order) return [];
+  const said = ownerWordsOf(store, order.id).map((w) => w.text);
+  const typed = said.length ? [] : [order.input?.text ?? ""];
+  const here = order.id === runId ? [] : takenWords(store, store.runs.get(runId));
+  return [...said, ...typed, ...takenWords(store, order), ...here].filter(Boolean);
 }
 
 /**

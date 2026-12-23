@@ -44,7 +44,11 @@ test("a work proposal in chat is created from its card and starts one responsibl
     await expect
       .poll(() => env.core.store.threads.byTask(task.id).map((session) => session.agent_ids[0]))
       .toEqual(["scout"]);
-    await env.client.call("tasks.update", { task: task.id, proposed: false });
+    await env.client.call("tasks.update", {
+      task: task.id,
+      proposed: false,
+      proposal_updated_at: task.updated_at,
+    });
     expect(env.core.store.threads.byTask(task.id)).toHaveLength(1);
   } finally {
     await page.goto("about:blank");

@@ -21,6 +21,7 @@ import {
   verifyLocalCore,
 } from "./connection.ts";
 import { type EmbeddedCore, isUp, startEmbeddedCore, waitUp } from "./core-process.ts";
+import { isPanelFrame, localOrigins, panelOrigins } from "./panel-origin.ts";
 import { type Remote, reachRemote, type WaitDeps, waitingHtml } from "./remote-wait.ts";
 import { loadServers, nameServer, rememberServer, serverId, serverViews } from "./servers.ts";
 import { appKeyPath, askpassSupported, authorizeKey, ensureAppKey, localSshVersion } from "./ssh-login.ts";
@@ -79,15 +80,16 @@ export function createConnector(opts: {
   const onChooser = (sender: WebContents) =>
     sender === opts.panel && sender.getURL().startsWith(`${APP_SCHEME}://app/`);
 
+  const places = { coreUrl: opts.coreUrl, webUrl: opts.webUrl, packaged: app.isPackaged };
+  const localPanel = (e: Electron.IpcMainEvent) =>
+    conn?.mode === "local" && opts.isOwnWindow(e.sender) && isPanelFrame(e.sender, e.senderFrame, localOrigins(places));
+
   ipcMain.on("desktop:core-token", (e) => {
-    e.returnValue =
-      conn?.mode === "local" && e.senderFrame === e.sender.mainFrame && opts.isOwnWindow(e.sender)
-        ? localCoreToken()
-        : undefined;
+    e.returnValue = localPanel(e) ? localCoreToken() : undefined;
   });
 
   ipcMain.on("desktop:core-local", (e) => {
-    e.returnValue = conn?.mode === "local" && e.senderFrame === e.sender.mainFrame && opts.isOwnWindow(e.sender);
+    e.returnValue = localPanel(e);
   });
 
   // The top bar's server list: the servers this app used, which one is in use and whether each answers now.
@@ -475,6 +477,8 @@ export function createConnector(opts: {
 
   return {
     open,
+    /** Where the panel in use may come from (panel-origin.ts). */
+    origins: () => panelOrigins(conn, { ...places, tunnelUrl: tunnel?.url }),
     /**
      * Back to the first-run choice in the same window. Nothing restarts: a checkout's supervisor (`pnpm app`) takes its
      * core down with the app.

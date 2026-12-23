@@ -7835,7 +7835,9 @@ because the owner wanted their memory, model and face; all three are kept below,
 - **`task_update` with `assignee` is the same door as `delegate`.** An agent's task goes to another agent only when
   the owner's words (this turn's message, a comment handed on as the turn, or the task's saved request) name that
   agent, or the task is in a project the target works in and the caller does not; otherwise it is refused with "do
-  this work here yourself". The check is in the tool, which stays direct for status, plans and reviews. Tasks the
+  this work here yourself". Putting an agent on an agent's task whose work has not begun starts it, so it also goes
+  through `task_create`'s decision (`homeDecision` from Home, `offerFirst` and `ownerOrdered` elsewhere): unasked, the
+  task becomes a proposal with its card (`propose` on `tasks.update`, added 2026-12-22). The check is in the tool, which stays direct for status, plans and reviews. Tasks the
   owner made keep [D-295](#d-295)'s path; a hand-off for review and its return are not a transfer.
 - **Home's computer line names the shared Linux computer** ([D-154](#d-154)). The owner's own screen and browser
   are not it and are used in Home.
@@ -7855,11 +7857,23 @@ because the owner wanted their memory, model and face; all three are kept below,
   turns up, each once. Never through an outside app's chat, and never through a task given to an agent: working a
   task is not an order. A chain that starts at a routine, a check, mail or the agent's own idea has no owner's
   words: a helper's task there stays a proposal.
-- **Words the owner says while a turn works are theirs** (`input.owner_messages` on the run). `ownerSaid` counts
-  them, so a yes said mid-turn accepts a proposal, and so does opening a session of the owner's ([D-311](#d-311)).
+- **Words the owner says while a turn works are theirs** (`input.owner_messages` on the run), as words and never as
+  the order that started it: a yes said mid-turn answers a card, and in a turn carrying on their order they are read
+  with it (`ownerOrderWords`). In a turn a mail, a check or another agent started, anything they type leaves that
+  turn's own work a proposal: a "hello" must not turn a mail's text into the owner's order (`ownerSaid` looks at the
+  origin alone; amended 2026-12-22). A session of the owner's ([D-311](#d-311)) follows the same check: a turn they
+  started, or their yes to that session's card; never the work APX starts on a task they gave.
 - **Accepting** is the board's Accept, the card's answer, or the owner's yes in chat: `task_update accept: true`
-  sends `proposed: false`, which `tasks.update` takes from an agent only in a turn the owner's words reached, never
-  from an outside app's chat. It names who does the work or saves a capture ([D-319](#d-319)), thaws the task
+  sends `proposed: false`, which `tasks.update` takes from an agent only when the last thing the owner said in that
+  turn is a yes, the task's card was already in that chat when they said it, and the task has not changed since
+  (`ownerAccepts` in `domain/owner-yes.ts`), never from an outside app's chat. Without that the tool leaves the card
+  and accepts nothing; after outside content an accept their words allow still asks, showing what starts.
+- **What the owner accepts is the version they read** (added 2026-12-22). A task's card in Home keeps the task's
+  `updated_at` when it was offered (`task_updated_at` on `work_offer`), and `tasks.update` from the owner's apps
+  accepts only with `proposal_updated_at`. A task changed since answers `proposal_changed`: the card is refreshed and
+  the next answer starts it as it is. An agent's accept fills in only what the proposal lacks. Any agent's edit of a
+  proposal keeps the strongest mark of what outside content its writers had read (`proposal_from`), and the card says
+  it. Rejected: refusing agents' edits of a proposal (they complete it as the owner talks). It names who does the work or saves a capture ([D-319](#d-319)), thaws the task
   ([D-310](#d-310)) and starts it.
 
 **Work apart, outside Home**
@@ -7867,12 +7881,20 @@ because the owner wanted their memory, model and face; all three are kept below,
 - **Offered unless asked** (`offerFirst` in `domain/separate-work.ts`). In a turn carrying on the owner's order,
   the super-agent's `delegate`, `start_session` and `workflow` do not start when the owner's words in that order
   (their message and up to two before it, what they said mid-turn, or their answer) neither ask for work apart
-  ("delegalo", "que lo haga…", "en paralelo", "una tarea/sesión aparte", "hand it over", "a new session"…, accents
-  and case ignored) nor name another of their agents. The tool answers how to offer it: `task_create` with
+  ("delegalo", "en paralelo", "abrí una tarea", "una sesión aparte", "hand it over", "open a new session"…) nor give
+  it to another of their agents ("que lo haga Vera", "ask Vera", "@vera"). The tool answers how to offer it: `task_create` with
   `propose: true` and the agent as assignee, whose card ([D-315](#d-315)) starts it on Accept. A `task_create` with
   an assignee and no later start in such a turn is a proposal on its own. Asking an agent again whose session is
   open in the chat goes on, and so does a resumed workflow. Routines, Flows, checks and tasks the super-agent was
   given keep their way, and so do other agents: a project's lead hands work to its team.
+- **In doubt the words do not ask** (amended 2026-12-22; `domain/owner-intent.ts`, no model call). An ask is an order,
+  not a word: "it's an easy task", "yesterday I had a session" and an agent's name in passing are none. One under a
+  negation ("no abras otra sesión", "don't hand it off") is none, "hacelo vos" or "do it here" takes an ask back, and
+  the last message that says either way decides. An agent counts by its name, never its slug; a name that is also a
+  role or an everyday word ("Mobile", "Web", "Max") only as "@name". A miss costs a card.
+- **A yes is the whole message** (amended 2026-12-22): a yes word and at most a few that change nothing ("sí,
+  arrancala", "yes, with Vera"). With a question, a condition or anything else in it, it is not one: "ok, stop" and
+  "dale una mirada a este link" start nothing.
 
 **From Home**
 
@@ -7891,19 +7913,22 @@ because the owner wanted their memory, model and face; all three are kept below,
   what it read stays in Home's history, as any turn's input does, until the chat is compacted.* An owner session an
   agent opened in a project (from Home, a card, or `start_session` with `owner: true`) asks before changing files
   while the project's write is "ask" (Manual), whoever works in it, read from the project as it is at each change
-  (`ownerSessionWrite` in `tools/policy.ts`); a chat the owner opens themselves follows its agent's mode as before.
+  (`ownerSessionWrite` in `tools/policy.ts`), and so does a helper anywhere under it, opened before the change or
+  after (amended 2026-12-22); a chat the owner opens themselves follows its agent's mode as before.
 - **Asked, it starts; unasked, APX asks on a card.** "Start this in its own session?" or "Start this as a task in
   <project>?", the work's title, and two answers. **New session** or **New task** starts it with the agent's
   brief and no model turn. **Do it here** sends the owner's word to the chat and so wakes a turn there; the agent
   was not waiting, and a call to start the same work apart in that turn is refused. The card is what the tool
   returns, not a second call: the word list above only chooses between starting and asking, so a miss costs a tap.
-  An unanswered card stays open when the chat moves on, and the owner's yes in words starts it too.
+  An unanswered card stays open when the chat moves on, and the owner's yes in words starts it too: what the
+  card showed (its brief, agent, folder and engine), never what the agent's call says by then.
 - **"Don't ask again" keeps the answer given with it, per kind** (sessions and tasks apart, for the owner as a
   whole): always start, or always here. The owner sets it back to asking in Settings or by telling the
   super-agent. Always start never covers a turn that read outside content or that follows no order of the owner's
   (mail, checks, routines): there the card still asks ([D-266](#d-266)).
 - **A card may come from a turn that read outside content.** The owner's answer is the confirmation; the card shows
-  the brief, and the brief reaches the session as content that is not the owner's words.
+  the brief, and the brief reaches the session as content that is not the owner's words. So does one started with no card, when
+  asked for in that turn or on a yes in words (`opened_outside` on the new chat, added 2026-12-22).
 - **A proposed task's card answers like the others** ([D-315](#d-315)): **Create task**, **Schedule task** with its
   date when it has a start (it waits for it), or **Discard**, with a line saying what will happen. Its **Options**,
   all prefilled so nothing has to be touched, are the project, the agent (only when more than one could do it), the
@@ -7963,7 +7988,7 @@ notes into every brief by code (it chooses which matter); removing `delegate` or
 "make it a task" and a worker on WhatsApp need them); a cap on delegations per turn ([D-096](#d-096) already queues
 past two; the problem is the first); a time estimate in "fits this turn" (the model cannot measure it before
 acting); a model call to judge whether the owner asked (a second call per hand-off, and the words that ask are few
-and plain); an argument where the agent quotes the owner's ask (it quoted any request as one); following the chain
+and plain, and one that is missed only brings the card); an argument where the agent quotes the owner's ask (it quoted any request as one); following the chain
 through tasks given to agents (a task's agent opening tasks without end); a yes counted for an offer made only in
 prose (a "no" reads the same to a pattern: the yes needs an open card to match); giving a session made from a
 delegated one the project's write (a tap must not widen a permission); moving a delegated session in place. For the

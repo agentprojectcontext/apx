@@ -213,7 +213,7 @@ test("show_widget creates a pinned surface and a surface card in the answer", as
 });
 
 test("delegate runs the other agent in a sub-thread; its answer comes back as the team's, not outside content", async () => {
-  await env.client.call("threads.send", { thread: "home", text: "research A2A with scout" });
+  await env.client.call("threads.send", { thread: "home", text: "ask scout to research A2A" });
   const { messages } = await env.settle("home");
   const card = messages.at(-1)?.parts.find((p) => p.type === "subthread");
   assert.ok(card && card.type === "subthread");
@@ -238,7 +238,7 @@ test("delegate runs the other agent in a sub-thread; its answer comes back as th
 });
 
 test("an agent answering another one is not offered delegate: it does the work itself and asks no one else", async () => {
-  await env.client.call("threads.send", { thread: "home", text: "research A2A again with scout" });
+  await env.client.call("threads.send", { thread: "home", text: "ask scout to research A2A again" });
   await env.settle("home");
   const scout = llm.calls.findLast((c) => String(c.messages[0]?.content).startsWith("You are Scout"));
   assert.ok(scout, "Scout ran");

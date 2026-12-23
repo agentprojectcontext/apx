@@ -141,10 +141,10 @@ const helperSessions = (thread: string) =>
 
 test("asking the same worker again from the same chat goes on in its session, with its first instructions", async () => {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "w-same" });
-  await env.client.call("threads.send", { thread: t.id, text: "a helper first" });
+  await env.client.call("threads.send", { thread: t.id, text: "use a helper first" });
   await env.settle(t.id);
   const from = llm.calls.length;
-  await env.client.call("threads.send", { thread: t.id, text: "a helper again" });
+  await env.client.call("threads.send", { thread: t.id, text: "use a helper again" });
   await waitFor(
     () => llm.calls.slice(from).some((x) => String(x.messages[0]?.content).startsWith("You are Researcher")),
     "the helper answers again",
@@ -162,9 +162,9 @@ test("asking the same worker again from the same chat goes on in its session, wi
 
 test("a worker with another name gets its own session, and a busy one is not reused", async () => {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "w-other" });
-  await env.client.call("threads.send", { thread: t.id, text: "a helper first" });
+  await env.client.call("threads.send", { thread: t.id, text: "use a helper first" });
   await env.settle(t.id);
-  await env.client.call("threads.send", { thread: t.id, text: "a helper other" });
+  await env.client.call("threads.send", { thread: t.id, text: "use a helper other" });
   await env.settle(t.id);
   assert.deepEqual(
     helperSessions(t.id)
@@ -174,10 +174,10 @@ test("a worker with another name gets its own session, and a busy one is not reu
   );
   // The Researcher is held at work: asking it again opens a second session, so parallel asks stay parallel.
   try {
-    await env.client.call("threads.send", { thread: t.id, text: "a helper held" });
+    await env.client.call("threads.send", { thread: t.id, text: "use a helper held" });
     await waitFor(() => Boolean(releaseHeld), "the first helper is held at work");
     assert.equal(helperSessions(t.id).length, 2, "the free Researcher took the third request");
-    await env.client.call("threads.send", { thread: t.id, text: "a helper again" });
+    await env.client.call("threads.send", { thread: t.id, text: "use a helper again" });
     await waitFor(() => helperSessions(t.id).length === 3, "a second Researcher session while the first is busy");
   } finally {
     releaseHeld?.();
@@ -187,7 +187,7 @@ test("a worker with another name gets its own session, and a busy one is not reu
 
 test("a late worker result shows its report above the caller's new answer", async () => {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "w3" });
-  await env.client.call("threads.send", { thread: t.id, text: "a worker slowly" });
+  await env.client.call("threads.send", { thread: t.id, text: "start a worker slowly" });
   const until = Date.now() + 5000;
   let got = await env.client.call("threads.get", { thread: t.id });
   while (Date.now() < until && !texts(got.messages).some((x) => x.includes("researcher is back"))) {

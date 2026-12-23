@@ -22,7 +22,7 @@ const llm = scriptedLlm((req, { system, said, afterTool }) => {
     relayed.push(String(req.messages.findLast((m) => m.role === "tool")?.content ?? ""));
     return say("Relayed.");
   }
-  if (said.includes("start the release with Vera"))
+  if (said.includes("have Vera start the release"))
     return callTool("d1", "delegate", { agent: "vera", session: "release", task: "publish the release", wait_s: 0 });
   if (said.includes("stop the release"))
     return callTool("d2", "delegate", { session: "release", task: PAUSE, wait_s: 0 });
@@ -41,7 +41,7 @@ after(async () => {
 test("a pause sent to a session at work joins its running turn instead of waiting behind it", async () => {
   const chat = (await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "release" }))
     .id;
-  await env.client.call("threads.send", { thread: chat, text: "start the release with Vera" });
+  await env.client.call("threads.send", { thread: chat, text: "have Vera start the release" });
   await waitFor(() => env.core.store.threads.sessions(chat).length === 1, "the session opened");
   const session = env.core.store.threads.sessions(chat)[0]?.id ?? "";
   await waitFor(() => steps >= 2, "the session's turn is at work");

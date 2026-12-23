@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { secureRequestKey } from "./request-key.ts";
+import { draftKeys, secureRequestKey } from "./request-key.ts";
 
 test("request keys use secure randomness when randomUUID is unavailable on an HTTP origin", () => {
   const source = { getRandomValues: (bytes: Uint8Array<ArrayBuffer>) => crypto.getRandomValues(bytes) };
@@ -14,4 +14,37 @@ test("a client without secure randomness fails explicitly instead of using weak 
     () => secureRequestKey({ getRandomValues: undefined } as unknown as Parameters<typeof secureRequestKey>[0]),
     /secure request key generator/,
   );
+});
+
+/** Keys counted from 1 and a clock the test moves. */
+function drafts() {
+  let made = 0;
+  let at = 0;
+  const keys = draftKeys(
+    () => `key-${++made}`,
+    () => at,
+  );
+  return { keys, later: (ms: number) => (at += ms) };
+}
+
+test("a failed send sent again as it is keeps its key", () => {
+  const { keys, later } = drafts();
+  keys.giveBack("ok", keys.take("ok"));
+  later(5_000);
+  assert.equal(keys.take("ok"), "key-1");
+  assert.equal(keys.take("ok"), "key-2", "once sent, the same words are a new message");
+});
+
+test("the same words typed fresh after a failed send are a new message", () => {
+  const { keys } = drafts();
+  keys.giveBack("ok", keys.take("ok"));
+  keys.edited();
+  assert.equal(keys.take("ok"), "key-2");
+});
+
+test("a failed send's key is not kept for the same words much later", () => {
+  const { keys, later } = drafts();
+  keys.giveBack("ok", keys.take("ok"));
+  later(60_000);
+  assert.equal(keys.take("ok"), "key-2");
 });

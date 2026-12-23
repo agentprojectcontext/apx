@@ -71,6 +71,11 @@ pass, and a failed job can be retried on its own.
 `ANDROID_KEYSTORE_*` secrets, the same as v1's): macOS needs an Apple Developer ID and notarization, Windows an
 Authenticode certificate (Azure Trusted Signing is the cheap one). Until then the install docs must say how to open
 an unsigned app (macOS: right-click › Open, or System Settings › Privacy & Security; Windows: SmartScreen › More info).
+Without the Android key the APK job fails and the release stays a draft: a debug-signed APK is never attached.
+
+Workflows run with a read-only token; only the jobs that write to the release, push the image, open pull requests or
+answer issues ask for more. Every action is pinned to a full commit SHA with its version in a comment, and Dependabot
+proposes newer ones to `staging` every week (`.github/dependabot.yml`): read what an action changed before merging it.
 
 Before tagging, refresh the copy of the official extension catalog APX ships for offline use
 (`apps/core/src/extensions/official-catalog.json`) from the published `index.json`, so a new install lists today's

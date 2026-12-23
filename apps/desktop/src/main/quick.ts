@@ -1,7 +1,17 @@
 // The menu-bar icon and its quick chat: a small window under the icon (or centered, from the global shortcut) with
 // the super-agent's chat. It hides when it loses focus, like any menu-bar app.
 import path from "node:path";
-import { app, BrowserWindow, globalShortcut, Menu, nativeImage, nativeTheme, screen, Tray } from "electron";
+import {
+  app,
+  BrowserWindow,
+  globalShortcut,
+  Menu,
+  nativeImage,
+  nativeTheme,
+  screen,
+  Tray,
+  type WebContents,
+} from "electron";
 import { setLaunchAtLogin } from "./autostart.ts";
 import { quickPlacement } from "./quick-placement.ts";
 
@@ -23,6 +33,8 @@ export function createQuick(opts: {
   preload: string;
   partition: string;
   assets: string;
+  /** Keeps the window on APX's own pages; its web links go to the system browser. */
+  guard: (wc: WebContents) => void;
   /** Brings the main window back (it hides when closed). */
   openMain: () => void;
 }) {
@@ -76,6 +88,7 @@ export function createQuick(opts: {
         backgroundThrottling: false,
       },
     });
+    opts.guard(win.webContents);
     // Without skipTransformProcessType, macOS turns the whole app into a menu-bar-only one: no Dock icon.
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     win.on("blur", () => {

@@ -1,0 +1,15 @@
+# The workflows pin each action to a commit; this proposes the newer ones, every week and in one pull request.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: weekly
+    target-branch: staging
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions:
+        patterns: ["*"]
