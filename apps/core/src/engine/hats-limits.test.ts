@@ -9,7 +9,7 @@ import type { AgentRecord } from "../domain/agents.ts";
 import { contactProjectReading } from "../domain/contact-project-reading.ts";
 import { waitFor } from "../testkit/wait.ts";
 import { asCall, hatsProject } from "./hats.test-support.ts";
-import { hatCatalog, hatText } from "./hats.ts";
+import { hatCatalog, hatsOn, hatText } from "./hats.ts";
 import { inputOrEnd, texts } from "./testkit.ts";
 
 let h: Awaited<ReturnType<typeof hatsProject>>;
@@ -265,6 +265,19 @@ test("work APX takes up again keeps the hat it was asked under, though the owner
   await h.call("tasks.close", { task, state: "done" });
   await rework(await h.chat(), task, "One more change");
   assert.equal(await takesUp({ kind: "stalled_task", ...t }), undefined);
+});
+
+test("a chat and a turn kept as this was first written are still held", async () => {
+  const chat = await h.chat();
+  const run = (await h.send(chat, "Hello")).runs[0]?.id ?? "";
+  h.store.threads.mergeContext(chat, { hat_turn: { id: h.reviewer, run: "run_gone" } } as never);
+  h.db.prepare("UPDATE runs SET input = json_set(input, '$.hat_from', ?) WHERE id = ?").run(h.reviewer, run);
+  assert.deepEqual(
+    hatsOn(h.store, chat).map((x) => x.id),
+    [h.reviewer],
+  );
+  h.store.runs.holdTo(run, [h.writer]);
+  assert.deepEqual(h.store.runs.get(run)?.input?.hat_from, [h.reviewer, h.writer]);
 });
 
 /** A message with someone else's text in it, as the owner pastes it. */

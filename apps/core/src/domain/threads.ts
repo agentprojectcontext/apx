@@ -33,7 +33,7 @@ export type ThreadContext = {
   /** The hat this chat works with: the id of the agent it was (DECISIONS.md#d-322, engine/hats.ts). */
   hat?: string;
   /** Hats that hold for one turn, beside the chat's own: the agent's own pick, or those of whoever asked for it. */
-  hat_turn?: { ids: string[]; run: string };
+  hat_turn?: { ids?: string[]; run: string /** Kept before a turn could be held to several. */; id?: string };
   /** A session an agent opened for the owner from this chat: its first words come from that agent. */
   opened_for_owner?: string;
   /** The turn that opened it had read outside content: its brief arrives as such (DECISIONS.md#d-322). */

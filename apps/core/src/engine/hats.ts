@@ -42,7 +42,7 @@ function hatById(store: Store, id: string): AgentRecord {
  */
 export function hatsOn(store: Store, threadId: string): AgentRecord[] {
   const { hat, hat_turn } = store.threads.context(threadId);
-  const forTurn = hat_turn && !store.runs.get(hat_turn.run)?.ended_at ? hat_turn.ids : [];
+  const forTurn = hat_turn && !store.runs.get(hat_turn.run)?.ended_at ? [hat_turn.ids ?? hat_turn.id ?? []].flat() : [];
   return [...new Set([...(hat ? [hat] : []), ...forTurn])].map((id) => hatById(store, id));
 }
 

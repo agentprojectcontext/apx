@@ -319,6 +319,12 @@ export type RunRecord = Run & { input?: RunInput; message_id?: string };
 
 export const TERMINAL: ReadonlySet<RunState> = new Set(["completed", "failed", "canceled"]);
 
+/** One hat kept before a turn could be held to several reads as a list of one. */
+function inputOf(raw: string): RunInput {
+  const input = JSON.parse(raw) as RunInput & { hat_from?: string[] | string };
+  return typeof input.hat_from === "string" ? { ...input, hat_from: [input.hat_from] } : (input as RunInput);
+}
+
 const toRun = (r: Selectable<RunsTable>): RunRecord => ({
   id: r.id,
   thread_id: r.thread_id,
@@ -338,7 +344,7 @@ const toRun = (r: Selectable<RunsTable>): RunRecord => ({
   ...(r.usage ? { usage: JSON.parse(r.usage) as NonNullable<Run["usage"]> } : {}),
   tool_calls: Number(r.tool_calls),
   ...opt("activity", r.activity),
-  ...(r.input ? { input: JSON.parse(r.input) as RunInput } : {}),
+  ...(r.input ? { input: inputOf(r.input) } : {}),
   ...opt("message_id", r.message_id),
 });
 
