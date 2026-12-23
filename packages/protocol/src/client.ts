@@ -126,6 +126,11 @@ export interface SocketTransport {
   addEventListener(type: "open" | "error" | "close", listener: () => void, options?: { once?: boolean }): void;
 }
 
+/** What the client reads from an HTTP answer, so a native transport can stand in for `fetch`. */
+export type ClientReply = Pick<Response, "status" | "json" | "ok" | "arrayBuffer"> & {
+  headers: Pick<Headers, "get">;
+};
+
 export type ClientOptions = {
   /** Base URL of the core, e.g. http://127.0.0.1:7440 */
   url: string;
@@ -138,7 +143,7 @@ export type ClientOptions = {
   post?: (
     url: string,
     request: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal },
-  ) => Promise<Pick<Response, "status" | "json">>;
+  ) => Promise<ClientReply>;
   /** Native nodes can inject a transport that tears down a revoked connection immediately. */
   socketFactory?: (url: string) => SocketTransport;
   /** "agent" for clients driven by a model (e.g. `apx mcp`): they never get the human's controls. */
@@ -212,7 +217,7 @@ export class ApxClient {
       body: JSON.stringify(params ?? {}),
       signal: this.#opts.signal ? AbortSignal.any([this.#opts.signal, deadline]) : deadline,
     };
-    let res: Pick<Response, "status" | "json">;
+    let res: ClientReply;
     try {
       res = await this.#opts.post(url, request);
     } catch (error) {
