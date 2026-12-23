@@ -1,5 +1,6 @@
 import { Alert, ScrollView, Text } from "react-native";
 import type { Creds } from "../creds";
+import { ownerFace } from "../hooks/ownerFace";
 import { useNoticePrefs } from "../hooks/useNoticePrefs";
 import { useNotifications } from "../hooks/useNotifications";
 import type { Workspace } from "../hooks/useWorkspace";
@@ -23,6 +24,7 @@ import {
 } from "../ui/kit";
 import { NoticePreferences } from "../ui/NoticePreferences";
 import { NotificationCard } from "../ui/NotificationCard";
+import { OwnerName } from "../ui/OwnerName";
 import { PrivacySettings } from "../ui/PrivacySettings";
 import { makeStyles } from "../ui/theme";
 import { VoiceSettings } from "../ui/VoiceSettings";
@@ -145,13 +147,14 @@ function Sounds() {
 
 function Connection({ creds, data, host, disconnect }: SettingsProps) {
   const s = useStyles();
+  const face = ownerFace(data);
   return (
     <>
       <ListGroup>
         <ListRow
-          label={data.owner || t("you")}
+          label={<OwnerName data={data} />}
           sub={t("connectedTo", { host })}
-          leading={<OwnerAvatar name={data.owner} size={34} />}
+          leading={<OwnerAvatar name={face.name} photo={face.photo} size={34} />}
           chevron={false}
         />
         <ListRow label={creds.url} leading={<IconTile icon="Link" />} chevron={false} />

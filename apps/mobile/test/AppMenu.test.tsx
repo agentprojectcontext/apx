@@ -12,24 +12,28 @@ jest.mock("../src/chat/mediaFiles", () => ({}));
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
 const GB = 1024 ** 3;
 
+const menu = (data: Workspace, patch: Partial<React.ComponentProps<typeof AppMenu>> = {}) => (
+  <SafeAreaProvider initialMetrics={metrics}>
+    <AppMenu
+      data={data}
+      host="127.0.0.1"
+      online
+      current="chats"
+      go={jest.fn()}
+      openChat={jest.fn()}
+      search={jest.fn()}
+      newChat={jest.fn()}
+      close={jest.fn()}
+      freeSpace={jest.fn(async () => 2 * GB)}
+      {...patch}
+    />
+  </SafeAreaProvider>
+);
 const mount = async (data: Workspace, patch: Partial<React.ComponentProps<typeof AppMenu>> = {}) => {
   const calls = { go: jest.fn(), openChat: jest.fn(), search: jest.fn(), newChat: jest.fn() };
   // The menu slides away and what was picked happens at once.
   const close = jest.fn((then?: () => void) => then?.());
-  const ui = await render(
-    <SafeAreaProvider initialMetrics={metrics}>
-      <AppMenu
-        data={data}
-        host="127.0.0.1"
-        online
-        current="chats"
-        {...calls}
-        close={close}
-        freeSpace={jest.fn(async () => 2 * GB)}
-        {...patch}
-      />
-    </SafeAreaProvider>,
-  );
+  const ui = await render(menu(data, { ...calls, close, ...patch }));
   return { ui, close, ...calls };
 };
 
@@ -125,5 +129,40 @@ test("a recent chat stands for the sessions under it, and a task's work carries 
   expect(ui.queryByRole("button", { name: "Research sources" })).toBeNull();
   expect(within(chat).queryByTestId("task-mark")).toBeNull();
   expect(within(ui.getByRole("button", { name: "Prepare launch" })).getByTestId("task-mark")).toBeVisible();
+  await ui.unmount();
+});
+
+const account = { name: "Alex Acme", photo: "https://example.com/alex.png", handle: "alex" };
+
+test("the head shows the account signed in on the computer: its name, its @ and its photo", async () => {
+  const { ui } = await mount({ ...emptyWorkspace, owner: "Alex", account });
+  expect(ui.getByRole("header")).toHaveTextContent("Alex Acme @alex");
+  expect(ui.getByTestId("owner-photo", { includeHiddenElements: true }).props.source).toEqual({ uri: account.photo });
+  await ui.unmount();
+});
+
+test("without an account, or with one that lacks a name, an @ or a photo, the head keeps the owner's name and initials", async () => {
+  for (const [patch, name] of [
+    [{}, "Alex"],
+    [{ account: { name: "", photo: "", handle: "" } }, "Alex"],
+    [{ account: { name: "Alex Acme", photo: "http://example.com/alex.png", handle: "" } }, "Alex Acme"],
+    [{ owner: "" }, t("you")],
+  ] as const) {
+    const { ui } = await mount({ ...emptyWorkspace, owner: "Alex", ...patch });
+    expect(ui.getByRole("header")).toHaveTextContent(name);
+    expect(ui.queryByTestId("owner-photo", { includeHiddenElements: true })).toBeNull();
+    await ui.unmount();
+  }
+});
+
+test("a photo that does not load leaves the initials, and a new one is tried again", async () => {
+  const { ui } = await mount({ ...emptyWorkspace, owner: "Alex", account });
+  const photo = () => ui.queryByTestId("owner-photo", { includeHiddenElements: true });
+  expect(ui.getByText("AA")).toBeTruthy();
+  await act(async () => fireEvent(ui.getByTestId("owner-photo", { includeHiddenElements: true }), "error"));
+  expect(photo()).toBeNull();
+  expect(ui.getByText("AA")).toBeTruthy();
+  await ui.rerender(menu({ ...emptyWorkspace, account: { ...account, photo: "https://example.com/new.png" } }));
+  expect(photo()?.props.source).toEqual({ uri: "https://example.com/new.png" });
   await ui.unmount();
 });

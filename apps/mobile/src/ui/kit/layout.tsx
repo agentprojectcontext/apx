@@ -94,7 +94,7 @@ export function ListRow({
   sub,
   wrap = false,
 }: {
-  label: string;
+  label: React.ReactNode;
   detail?: string;
   detailColor?: string;
   leading?: React.ReactNode;

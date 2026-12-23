@@ -236,6 +236,8 @@ export type Health = {
 export type FileEntry = { name: string; path: string; kind: "dir" | "file"; bytes?: number };
 export type Engine = { id: string; label: string; installed: boolean; logged_in: boolean; detail?: string };
 export type NativeSession = { id: string; title: string; cwd: string; updated_at: string };
+/** Who is signed in: only what the phone shows of them. */
+export type Account = { name: string; photo: string; handle: string };
 export type Workspace = {
   threads: Thread[];
   projects: Project[];
@@ -259,6 +261,8 @@ export type Workspace = {
   memories?: number;
   /** The owner's name as set in APX ("" until loaded or when unset). */
   owner: string;
+  /** The account signed in on the computer (account.get); none while signed out or with a core that has no accounts. */
+  account?: Account | undefined;
   /** The disk holding APX: `low` while free space is under the core's threshold (storage.status). */
   disk?: { free_bytes: number; low: boolean };
 };

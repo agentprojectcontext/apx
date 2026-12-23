@@ -2,12 +2,14 @@ import { useMemo } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { isWorking, ofTask } from "../hooks/chatSelectors";
 import { type InboxNode, inboxTree, nodeFailed, nodeThreads } from "../hooks/inboxTree";
+import { ownerFace } from "../hooks/ownerFace";
 import type { Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { DiskWarning } from "../pages/DiskWarning";
 import { inboxTitle } from "../pages/InboxRows";
 import { Icon } from "../ui/Icon";
 import { Dot, OwnerAvatar, RoundButton, Spinner, useType } from "../ui/kit";
+import { OwnerName } from "../ui/OwnerName";
 import { TaskMark } from "../ui/TaskMark";
 import { makeStyles, useTheme } from "../ui/theme";
 import { SectionRows } from "./MoreSheet";
@@ -46,6 +48,7 @@ export function AppMenu({
   const type = useType();
   const theme = useTheme();
   const s = useStyles();
+  const face = ownerFace(data);
   const recent = useMemo(
     () => inboxTree(data.threads, { routines: false }, data.tasks).slice(0, RECENT),
     [data.threads, data.tasks],
@@ -53,10 +56,10 @@ export function AppMenu({
   return (
     <View style={s.root}>
       <View style={s.head}>
-        <OwnerAvatar name={data.owner} size={40} />
+        <OwnerAvatar name={face.name} photo={face.photo} size={40} />
         <View style={s.words}>
           <Text accessibilityRole="header" numberOfLines={1} style={s.owner}>
-            {data.owner || t("you")}
+            <OwnerName data={data} />
           </Text>
           <View style={s.status}>
             <Dot color={online ? theme.brand : theme.warning} />
