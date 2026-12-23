@@ -30,6 +30,21 @@ function find(store: Store, ref: string): { routine: Routine } | { error: string
   return { error: `no routine "${ref}"; routine_list shows them` };
 }
 
+/**
+ * Why a turn with a hat on does not touch this routine: it would run with no hat, or another one. It makes, changes and
+ * runs its hat's own alone (DECISIONS.md#d-322); with two on, none (run).
+ */
+function otherThanHat(store: Store, thread: string, a: { routine?: string; agent?: string }): string | undefined {
+  const [on, second] = hatsOver(store, thread);
+  if (!on || second) return undefined;
+  const found = a.routine ? find(store, a.routine) : undefined;
+  const named = a.agent?.toLowerCase();
+  const own =
+    (!found || "error" in found || found.routine.agent_id === on.id) &&
+    (!named || [on.id, on.slug, on.name].some((x) => x?.toLowerCase() === named));
+  return own ? undefined : `with the hat ${on.name} on, routines are ${on.name}'s only; the owner sets the others`;
+}
+
 /** Whether an agent already works on Total, by its own mode or its project's (never a routine run's mode over it). */
 const onTotal = (store: Store, id: string | undefined) => {
   const agent = id ? store.agents.get(id) : undefined;
@@ -108,6 +123,8 @@ export function routineTools(store: Store): Tool[] {
       // Only an agent on Total may ask for Total, and giving it to an agent that lacks it is the owner's own choice,
       // whatever this agent's mode (DECISIONS.md#d-223).
       check: (a, ctx) => {
+        const other = otherThanHat(store, ctx.thread.id, a);
+        if (other) throw new Error(other);
         if (a.autonomy === "total" && !onTotal(store, ctx.agent.id))
           throw new Error("only the owner sets a routine to total, in its editor; leave autonomy out");
       },
@@ -132,11 +149,12 @@ export function routineTools(store: Store): Tool[] {
           was = found.routine;
         }
         // Made with a hat on, it runs with that hat on.
-        const on = was || a.agent ? [] : hatsOver(store, ctx.thread.id);
+        const on = hatsOver(store, ctx.thread.id);
         if (on.length > 1)
           return `not saved: ${on.map((h) => h.name).join(" and ")} both hold here, and a routine runs with one; the owner creates it`;
         let agent = was ? store.agents.get(was.agent_id) : (on[0] ?? ctx.agent);
-        if (a.agent) {
+        // With a hat on, the agent named can only be that hat (check).
+        if (a.agent && !on.length) {
           const found = store.agents.resolve(a.agent, ctx.thread.project_id);
           if ("error" in found) return found.error;
           agent = found.agent;
