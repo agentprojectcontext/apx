@@ -8258,7 +8258,8 @@ already allows had to stay as it is.
   of the entry's hash. An entry expires in minutes and its place is written again an hour later. An account can never keep
   more than 32 small documents, so nothing needs a cleanup job.
 - **No deletes.** Deleting would free a place at once and undo the wait. Closing a window empties its address instead,
-  once, and the rules refuse a late close when another computer already took the place.
+  once, and the rules refuse a late close when another computer already took the place. A window empties its entry when
+  its time runs out, its account signs out or its opening is interrupted, not only when the owner stops it.
 - **The place follows from the hash**, so the messages between phone and computer, the phrase, the code and the
   signatures did not change. A client that finds a place in use makes a new entry, up to eight tries.
 - **One public value turns it on.** `APX_PHONE_GOOGLE_WEB_CLIENT_ID` in the release's build puts the button in the APK
@@ -8271,7 +8272,7 @@ already allows had to stay as it is.
 Rejected: Firestore's own expiry policy and a scheduled function (both need a billing plan); a counter document per
 account (another write on every try, and still no bound on what stays); an account list kept by hand.
 
-Limits: this is not a spending quota. One commit may carry several writes to a place, and profile and install writes have
+Limits: this is not a spending quota. One commit may carry hundreds of writes to a place, and profile and install writes have
 no rate limit either, so all of them share the free tier's daily writes. See
 [Pairing a phone with Google](../firebase/README.md#pairing-a-phone-with-google).
 

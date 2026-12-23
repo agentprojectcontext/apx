@@ -32,5 +32,6 @@ test("an unconfigured installation stays local; packaged public configuration an
 test("a release pairs phones with Google only when its build names the phone's Google client", () => {
   const config = { project: "acme-account", apiKey: "public-application-key" };
   for (const unset of [undefined, "", "  "]) assert.equal(packagedClient(config, unset).phoneLink, undefined);
+  assert.equal(packagedClient({ ...config, phoneLink: true }, "").phoneLink, undefined, "a flag left in the client");
   assert.deepEqual(packagedClient(config, "1-acme.apps.googleusercontent.com"), { ...config, phoneLink: true });
 });

@@ -21,11 +21,12 @@ const random = () => randomBytes(32).toString("hex");
 const invalid = () => unauthorized("phone_link_closed");
 type Entry = { fields?: { proof?: { stringValue?: string }; until?: { timestampValue?: string } } };
 type Pending = { id: string; proof: string; until: number; phrase?: string; code?: string; approval?: string };
-type Window = {
-  instance: string;
+/** What it takes to empty an entry later, even once its account signed out here. */
+type Listing = { instance: string; uid: string; token: string };
+type Window = Listing & {
   identity: ReturnType<typeof windowIdentity>;
-  uid: string;
   until: number;
+  unwatch: () => void;
   current: () => boolean;
   requests: Map<string, Pending>;
   seen: Set<string>;
@@ -38,6 +39,12 @@ type Options = {
   url: string | undefined;
   now: () => number;
   send: typeof fetch;
+  after?: (ms: number, callback: () => void) => () => void;
+};
+
+const wallAfter = (ms: number, callback: () => void) => {
+  const timer = setTimeout(callback, ms).unref();
+  return () => clearTimeout(timer);
 };
 
 async function directory(send: typeof fetch, token: string, path: string, method: "GET" | "PATCH", body?: unknown) {
@@ -68,7 +75,7 @@ function windowIdentity(uid: string, origin: string) {
   };
 }
 
-export function createPhoneLinks({ account, store, project, url, now, send }: Options) {
+export function createPhoneLinks({ account, store, project, url, now, send, after = wallAfter }: Options) {
   const origin = project ? phoneOrigin(url) : undefined;
   let active: Window | undefined;
   let revision = 0;
@@ -77,21 +84,21 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
     revision++;
     const old = active;
     active = undefined;
+    old?.unwatch();
     if (old) for (const r of old.requests.values()) resolve(r);
     return old;
   };
   const root = (uid: string) => phoneDirectory(project ?? "", uid);
-  const removeListing = (old: Window) =>
-    account
-      .withSession(async (s) => {
-        if (s.uid !== old.uid) return;
-        // Naming the instance too has the rules refuse a late close once another computer took the place.
-        const mask = "updateMask.fieldPaths=origin&updateMask.fieldPaths=instance";
-        await directory(send, s.idToken, `${root(s.uid)}/${phonePlace("windows", old.instance)}?${mask}`, "PATCH", {
-          fields: { origin: { stringValue: "" }, instance: { stringValue: old.instance } },
-        });
-      })
-      .catch(() => undefined);
+  const removeListing = async (old: Listing) => {
+    const token = await account
+      .withSession(async (s) => (s.uid === old.uid ? s.idToken : old.token))
+      .catch(() => old.token);
+    // Naming the instance too has the rules refuse a late close once another computer took the place.
+    const mask = "updateMask.fieldPaths=origin&updateMask.fieldPaths=instance";
+    await directory(send, token, `${root(old.uid)}/${phonePlace("windows", old.instance)}?${mask}`, "PATCH", {
+      fields: { origin: { stringValue: "" }, instance: { stringValue: old.instance } },
+    }).catch(() => undefined);
+  };
   const live = () => {
     if (active && (active.until <= now() || !active.current())) {
       const old = forget();
@@ -113,11 +120,13 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
     }
     if (!origin || live() || account.status().pending) throw invalid();
     const expected = ++revision;
+    let listed: Listing | undefined;
     await account
       .withSession(async (s) => {
-        const until = now() + 590_000;
+        const until = now() + 570_000;
         const identity = await inFreePlace(async () => {
           const made = windowIdentity(s.uid, origin);
+          listed = { instance: made.instance, uid: s.uid, token: s.idToken };
           await directory(send, s.idToken, `${root(s.uid)}/${phonePlace("windows", made.instance)}`, "PATCH", {
             fields: {
               instance: { stringValue: made.instance },
@@ -131,9 +140,12 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
         if (!s.current() || expected !== revision || until <= now()) throw invalid();
         active = {
           uid: s.uid,
+          token: s.idToken,
           instance,
           identity,
           until,
+          // Nobody may be looking when the time is up.
+          unwatch: after(until - now() + 1000, () => void live()),
           current: s.current,
           requests: new Map(),
           seen: new Set(),
@@ -141,6 +153,8 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
         };
       })
       .catch(() => {
+        // Its answer may have come too late, or never: what was written must not stay listed.
+        if (listed) void removeListing(listed);
         throw unavailable("phone_link_unavailable");
       });
   };

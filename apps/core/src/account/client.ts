@@ -27,6 +27,12 @@ export function accountClient(
   }
 }
 
-/** What a release carries: naming the phone's Google client in the build turns pairing with Google on in the core too. */
-export const packagedClient = (client: AccountClient, phoneClientId: string | undefined): AccountClient =>
-  phoneClientId?.trim() ? { ...client, phoneLink: true } : client;
+/** What a release carries: only naming the phone's Google client in the build turns pairing with Google on in the core. */
+export const packagedClient = (
+  { project, apiKey }: AccountClient,
+  phoneClientId: string | undefined,
+): AccountClient => ({
+  project,
+  apiKey,
+  ...(phoneClientId?.trim() ? { phoneLink: true } : {}),
+});

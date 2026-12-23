@@ -109,7 +109,7 @@ export async function discoverPhones(config: LinkConfig, googleId: string, trans
       const token = transport.deviceToken();
       if (!/^apxd_[a-zA-Z0-9_-]{43}$/.test(token)) throw new Error("unavailable");
       const device_hash = await hash(token);
-      const expires = Math.min(target.until, now() + 170000);
+      const expires = Math.min(target.until, now() + 150000);
       const { secret, cancel, proof } = await inFreePlace(async () => {
         const secret = await random();
         if (!phoneHex.test(secret)) throw new Error("unavailable");

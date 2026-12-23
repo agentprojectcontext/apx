@@ -15,7 +15,7 @@ import { phoneLinkHandlers } from "../apps/core/src/rpc/phone-links.ts";
 import { createRouter, type Handlers } from "../apps/core/src/rpc/router.ts";
 import { APX_ACCOUNT_SESSION } from "../apps/core/src/secret-names.ts";
 import { createSecrets } from "../apps/core/src/secrets.ts";
-import { tempDir } from "../apps/core/src/testkit/platform.ts";
+import { manualTimers, tempDir, waitFor } from "../apps/core/src/testkit/platform.ts";
 import { httpHandler } from "../apps/core/src/transport/http.ts";
 import {
   phoneBinding,
@@ -99,6 +99,8 @@ function fixture(t: TestContext) {
   const store = createStore(db, createBus());
   const secrets = createSecrets(dir.path, "file", {});
   let now = 1_800_000_000_000;
+  const timers = manualTimers();
+  let opening: Promise<void> | undefined;
   const signIn = (uid: string) =>
     secrets.set(
       APX_ACCOUNT_SESSION,
@@ -129,7 +131,7 @@ function fixture(t: TestContext) {
   const write = (path: string, body: string) => {
     const old = records.get(path);
     const next = JSON.parse(body) as Entry;
-    const before = old && (JSON.parse(old) as Entry);
+    const before = old ? (JSON.parse(old) as Entry) : undefined;
     if (next.fields.origin?.stringValue === "") {
       if (
         !before?.fields.origin?.stringValue ||
@@ -148,7 +150,12 @@ function fixture(t: TestContext) {
     assert.match(path.slice(root.length), /^\/(windows|proofs)\/[0-9a-f]$/);
     assert.equal(init?.redirect, "error");
     assert.equal(new Headers(init?.headers).get("authorization"), "Bearer core-identity");
-    if (init?.method === "PATCH") return write(path, String(init.body)) ? Response.json({}) : denied();
+    if (init?.method === "PATCH") {
+      const kept = write(path, String(init.body));
+      // The entry is stored before its answer arrives.
+      if (opening) await opening;
+      return kept ? Response.json({}) : denied();
+    }
     assert.equal(init?.method, "GET");
     reads++;
     maxReads = Math.max(maxReads, reads);
@@ -161,7 +168,16 @@ function fixture(t: TestContext) {
     const raw = records.get(path);
     return new Response(raw ?? "{}", { status: raw ? 200 : 404 });
   };
-  const create = () => createPhoneLinks({ store, account, url: origin, project: config.project, now: () => now, send });
+  const create = () =>
+    createPhoneLinks({
+      store,
+      account,
+      url: origin,
+      project: config.project,
+      now: () => now,
+      send,
+      after: timers.after,
+    });
   const links = create();
   const handlers: Partial<Handlers> = { ...phoneLinkHandlers(links), ...deviceHandlers(store) };
   const dispatch = createRouter(handlers as Handlers);
@@ -258,6 +274,10 @@ function fixture(t: TestContext) {
     call,
     advance: (ms: number) => {
       now += ms;
+    },
+    timers,
+    holdOpening: (p: Promise<void> | undefined) => {
+      opening = p;
     },
     pause: (p: Promise<void>) => {
       hold = p;
@@ -377,7 +397,6 @@ test("logout while checking a proof cannot restore an old window, even with the 
   const pause = Promise.withResolvers<void>();
   f.pause(pause.promise);
   const pending = f.begin();
-  const { waitFor } = await import("../apps/core/src/testkit/platform.ts");
   await waitFor(() => f.requests.length > 0, "request in flight");
   f.account.logout();
   f.signIn("first");
@@ -715,7 +734,7 @@ const entry = (f: ReturnType<typeof fixture>, path: string) =>
   JSON.parse(f.records.get(`${root}/${path}`) ?? "{}").fields;
 
 test("closing takes the address out of the directory and leaves its place resting, however it closes", async (t) => {
-  for (const reason of ["stop", "expire", "claim"]) {
+  for (const reason of ["stop", "expire", "unattended", "logout", "switch", "claim"]) {
     const f = fixture(t);
     await f.enable();
     const target = (await f.discover()).targets[0];
@@ -727,15 +746,44 @@ test("closing takes the address out of the directory and leaves its place restin
       f.advance(600000);
       assert.equal(f.links.state().until, null);
     }
+    // Nobody looks at the panel again: only the window's own time closes it.
+    if (reason === "unattended") {
+      f.advance(600000);
+      f.timers.tick(600000);
+    }
+    if (reason === "logout") f.account.logout();
+    if (reason === "switch") f.signIn("second");
+    if (reason === "logout" || reason === "switch") assert.equal(f.links.state().until, null);
     if (reason === "claim") {
       const phone = await f.review();
       f.links.decide(phone.id, true);
       await phone.claim(phone.code);
     }
-    const { waitFor } = await import("../apps/core/src/testkit/platform.ts");
     await waitFor(() => entry(f, place).origin.stringValue === "", `address gone after ${reason}`);
     assert.equal(entry(f, place).instance.stringValue, target.instance);
     assert.deepEqual((await f.discover()).targets, []);
+  }
+});
+
+test("an opening that is stopped, signed out or repeated before its answer leaves no address behind", async (t) => {
+  for (const reason of ["stop", "logout", "again"]) {
+    const f = fixture(t);
+    const answer = Promise.withResolvers<void>();
+    f.holdOpening(answer.promise);
+    const opening = [f.call("link_window", { enabled: true })];
+    if (reason === "again") opening.push(f.call("link_window", { enabled: true }));
+    await waitFor(() => f.records.size > 0, "entry stored");
+    if (reason === "stop") await f.links.configure(false);
+    if (reason === "logout") f.account.logout();
+    f.holdOpening(undefined);
+    answer.resolve();
+    const opened = (await Promise.all(opening)).filter((r) => r.ok).length;
+    assert.equal(opened, reason === "again" ? 1 : 0);
+    const listed = () =>
+      [...f.records.values()].filter((raw) => JSON.parse(raw).fields.origin.stringValue === origin).length;
+    await waitFor(() => listed() === opened, `only an open window is listed after ${reason}`);
+    if (reason === "again") await f.links.configure(false);
+    assert.equal(listed(), 0);
   }
 });
 
