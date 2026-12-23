@@ -190,6 +190,19 @@ test("undoing brings every agent back with what was theirs", async () => {
   assert.equal((await h.apply(p.project)).state, "on", "and it can be switched again");
 });
 
+test("undoing keeps the link of a chat that had gone on in another before the switch", async () => {
+  const { store } = h;
+  const next = store.threads.create({ kind: "agent", title: "Next", agent_ids: [p.lead], project_id: p.project });
+  store.threads.mergeContext(p.asked.id, { moved_to: next.id });
+  store.threads.arrange(p.asked.id, { archived: true });
+  const row = () => h.db.prepare("SELECT archived, context FROM threads WHERE id = ?").get(p.asked.id);
+  const was = row();
+  await h.apply(p.project);
+  assert.equal(store.threads.context(p.asked.id).hat_record, p.project);
+  await h.call("projects.hats_restore", { project: p.project });
+  assert.deepEqual(row(), was);
+});
+
 test("undoing leaves what changed since as it is now", async () => {
   await h.apply(p.project);
   h.store.tasks.change(p.task.id, { assignee: "vera" }, "owner");

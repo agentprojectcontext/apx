@@ -27,6 +27,8 @@ const Journal = z.object({
   routines: z.array(z.object({ id: z.string(), mode: z.string() })),
   /** What was still to be learned from an agent's last turns, and whose it was. */
   learning: z.array(z.object({ id: z.string(), agent: z.string() })),
+  /** The chats kept to read that had gone on in another one before: that link is not the switch's to undo. */
+  moved: z.array(z.string()).optional(),
   kept: z.number().optional(),
 });
 type Journal = z.infer<typeof Journal>;
@@ -163,6 +165,7 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
               .set({ context: raw<string>`json_set(context, '$.hat_record', ${project})` })
               .where("id", "=", t),
           );
+        journal.moved = movedBefore(q, project);
         for (const { id: note, ...before } of plan.memories) {
           const after = {
             scope: "project",
@@ -250,7 +253,7 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
           );
           return false;
         });
-        writeJournal(q, { ...journal, threads, until: undoUntil(now()) });
+        writeJournal(q, { ...journal, threads, moved: movedBefore(q, project), until: undoUntil(now()) });
         return true;
       });
       if (done) changed();
@@ -300,7 +303,7 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
               .where("id", "=", t.id),
           );
         }
-        openRecords(q, project);
+        openRecords(q, project, journal.moved ?? []);
         for (const m of journal.memories) {
           const cur = q.one(
             qb.selectFrom("memories").select(["scope", "project_id", "agent_id", "hat"]).where("id", "=", m.id),
@@ -346,10 +349,23 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
   };
 }
 
+const kept = raw<string | null>`json_extract(context, '$.hat_record')`;
+const moved = raw<string | null>`json_extract(context, '$.moved_to')`;
+
+/** Read as the project switches: of its chats kept to read, the ones that went on in another before. */
+const movedBefore = (q: Sql, project: string): string[] =>
+  q.all(qb.selectFrom("threads").select("id").where(kept, "=", project).where(moved, "is not", null)).map((t) => t.id);
+
 /** The chats kept to read are their agents' again; one gone on with elsewhere leaves the archive it went to for that. */
-function openRecords(q: Sql, project: string): void {
-  const kept = raw<string | null>`json_extract(context, '$.hat_record')`;
-  const moved = raw<string | null>`json_extract(context, '$.moved_to')`;
+function openRecords(q: Sql, project: string, before: readonly string[]): void {
+  for (const id of before)
+    q.run(
+      qb
+        .updateTable("threads")
+        .set({ context: raw<string>`json_remove(context, '$.hat_record')` })
+        .where("id", "=", id)
+        .where(kept, "=", project),
+    );
   q.run(qb.updateTable("threads").set({ archived: 0 }).where(kept, "=", project).where(moved, "is not", null));
   q.run(
     qb
