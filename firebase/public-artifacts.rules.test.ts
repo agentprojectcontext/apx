@@ -9,7 +9,7 @@ if (!host || !/^127\.0\.0\.1:\d+$/.test(host)) throw new Error("Run using the is
 const origin = `http://${host}`;
 const database = `projects/${project}/databases/(default)`;
 const root = `${origin}/v1/${database}/documents`;
-const token = (uid: string) => {
+const token = (uid: string, provider = "google.com") => {
   const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
   return `${encode({ alg: "none", typ: "JWT" })}.${encode({
     sub: uid,
@@ -18,7 +18,7 @@ const token = (uid: string) => {
     iss: `https://securetoken.google.com/${project}`,
     iat: 1,
     exp: 4102444800,
-    firebase: { sign_in_provider: "google.com", identities: {} },
+    firebase: { sign_in_provider: provider, identities: {} },
   })}.`;
 };
 const first = metadataCloud({ uid: "first", idToken: token("first") }, { project, origin });
@@ -89,6 +89,20 @@ test("only the authenticated owner can read or mutate private metadata; no publi
   assert.deepEqual(await first.slots(), []);
   assert.equal(await first.available(code), false, "a revoked code remains permanently reserved");
   await assert.rejects(first.reserve(code, meta), /changed|access_denied/);
+});
+
+test("the owner's own uid through another sign-in provider reads and changes nothing", async () => {
+  await clear();
+  const slot = await first.reserve(code, meta);
+  for (const provider of ["anonymous", "password", "custom"]) {
+    const other = metadataCloud({ uid: "first", idToken: token("first", provider) }, { project, origin });
+    await assert.rejects(other.get(code), /access_denied/, provider);
+    await assert.rejects(other.slots(), /access_denied/, provider);
+    await assert.rejects(other.reserve("other000", meta), /access_denied/, provider);
+    await assert.rejects(other.release(code, slot), /access_denied/, provider);
+  }
+  assert.equal((await first.slots()).length, 1);
+  assert.equal((await first.get(code)).fields.sha256?.stringValue, copy.sha256);
 });
 
 test("racing metadata reservations cannot exceed twenty slots or steal a code", async () => {
