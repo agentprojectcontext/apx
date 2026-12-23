@@ -24,7 +24,8 @@ test("an agent on total autonomy writes in another folder from a chat with no pr
     await page.keyboard.press("Enter");
 
     const thread = () => rpc<Thread>("threads.get", { thread: chat.id });
-    await expect.poll(async () => (await thread()).runs.every((r) => r.ended_at)).toBe(true);
+    // Its turn started and ended: with no run yet, "every run ended" would already hold.
+    await expect.poll(async () => (await thread()).runs.map((r) => Boolean(r.ended_at))).toEqual([true]);
     await expect(page.locator(".inputcard.is-pending")).toHaveCount(0);
     expect(fs.readFileSync(note, "utf8")).toBe("note\n");
     const parts = (await thread()).messages.flatMap((m) => m.parts);
