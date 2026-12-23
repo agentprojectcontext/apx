@@ -34,8 +34,10 @@ test("a task shows where it must arrive, its progress and what the owner asked",
         return id;
       })
       .not.toBe("");
+    // Under way: with stages alone it would still be an idea.
     await env.client.call("tasks.update", {
       task: id,
+      status: "doing",
       plan: "- [x] Read the reference\n- [~] Draw the cursor\n- [ ] Record the video",
     });
     await page.goto(env.core.url);
