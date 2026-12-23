@@ -268,7 +268,7 @@ export function ChatScreen({
         : routineId
           ? runWhen(thread.updated_at)
           : // A stage's chat is named after it: which task it is goes here. Else a hat says enough of where it is.
-            (work && thread.title !== work.title && work.title) ||
+            (thread.stage && work?.title) ||
             (hats.length && data.projects.find((item) => item.id === thread.project_id)?.name) ||
             threadContext(thread, data);
   const avatar = engine ? (

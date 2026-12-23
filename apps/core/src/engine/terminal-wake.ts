@@ -2,13 +2,15 @@
 import type { Store } from "../domain/store.ts";
 import type { CommandEnded } from "../terminal/terminals.ts";
 import type { AdmitFn } from "./engine.ts";
+import { chatAtWork } from "./task-next-stage.ts";
 
 export function wakeAfterCommand(store: Store, admit: AdmitFn, e: CommandEnded): void {
   const author = e.message ? store.messages.get(e.message)?.author : undefined;
   // Only a block an agent wrote has someone waiting for it; a command the owner typed alone does not.
   if (author?.kind !== "agent" || !e.info.command) return;
+  const thread = store.threads.get(e.info.thread_id);
   admit({
-    thread_id: e.info.thread_id,
+    thread_id: thread ? chatAtWork(store, thread) : e.info.thread_id,
     agent_id: author.id,
     // The owner pressed run: their own action, like answering a question (not an agent acting alone).
     trigger: "user",

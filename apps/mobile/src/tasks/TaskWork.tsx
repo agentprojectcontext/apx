@@ -97,7 +97,7 @@ function WorkRow({
   const name = session.engine ? engineName(session.engine) : (agent?.name ?? session.agent_ids[0] ?? "APX");
   const working = isWorking(chat.state);
   // A stage has a chat of its own, named after it.
-  const stage = session.title && session.title !== task.title ? session.title : undefined;
+  const stage = session.stage ? session.title : undefined;
   return (
     <ListRow
       label={session.kind === "a2a" ? `${name} · ${t("tkConsult")}` : (stage ?? name)}

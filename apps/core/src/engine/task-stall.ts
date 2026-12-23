@@ -76,6 +76,20 @@ function nextInProgress(store: Store): { ids: string[]; save: (upTo: string) => 
   };
 }
 
+/** From here it is the owner's to decide: it waits for them, so it is reminded and ends like any other wait. */
+export function leaveToOwner(
+  store: Store,
+  task: Task,
+  threadId: string,
+  why: Parameters<typeof stalledWords>[2],
+  quiet = false,
+): void {
+  const words = stalledWords(store, store.agents.get(task.assignee ?? "")?.name ?? task.assignee ?? "", why);
+  if (homeFollows(store, task))
+    store.tasks.change(task.id, { awaits_owner: manualTaskWait(store, task, true) }, STALL_BY, words);
+  if (!quiet) noticeTaskStalled(store, task, threadId, words);
+}
+
 /** Whether the owner wrote in these chats since `at`: the agent may be asked to go on again after a new stop. */
 const ownerWroteSince = (store: Store, ids: string[], at: string) =>
   ids.some((id) => store.runs.list(id, 20).some((r) => r.trigger === "user" && r.started_at > at));
@@ -104,15 +118,10 @@ export function reviveStalled(store: Store, admit: AdmitFn, now: Date): { revive
     const old = quiet > REVIVE_WITHIN_MS;
     if (old || (stall && !ownerWroteSince(store, chats, stall.revived_at))) {
       if (stall?.told === last.id) continue;
-      const agent = store.agents.get(task.assignee ?? "")?.name ?? task.assignee ?? "";
       const why = last.end_reason === "provider_limit" ? "limit" : old ? "old" : "again";
-      const words = stalledWords(store, agent, why);
       store.tx(() => {
-        // From here it is the owner's to decide: it waits for them, so it is reminded and ends like any other wait.
-        if (homeFollows(store, task))
-          store.tasks.change(task.id, { awaits_owner: manualTaskWait(store, task, true) }, STALL_BY, words);
         // Found days later, often several at once: Home tells them together, with no notice each.
-        if (!old) noticeTaskStalled(store, task, thread.id, words);
+        leaveToOwner(store, task, thread.id, why, old);
         store.threads.mergeContext(thread.id, { stall: { revived_at: now.toISOString(), ...stall, told: last.id } });
       });
       told++;

@@ -136,6 +136,8 @@ export type ThreadContext = {
   asked_from?: string;
   /** A task's chat that leaves its next stage to a chat of its own (engine/task-next-stage.ts). */
   by_stage?: true;
+  /** It is named after the stages worked in it: one of several chats of its task. */
+  stage?: true;
   /** The chat and turn this stage's chat goes on from. */
   stage_from?: { thread: string; run: string };
   /** An immediate self-task takes execution from this run only; later owner turns stay independent. */

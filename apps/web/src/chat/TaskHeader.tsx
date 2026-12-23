@@ -65,12 +65,10 @@ export function TaskCrumb({ thread, taskId }: { thread: Thread; taskId: string }
   const name = (th: Thread) => (th.engine ? engineLabel(th.engine) : (agents[th.agent_ids[0] ?? ""]?.name ?? th.title));
   const who = [...new Set(chats.map(name))];
   const task = useTasks((s) => s.tasks[taskId]);
-  // A stage has a chat of its own, named after it.
-  const stage = (th: Thread) => (task && th.title !== task.title ? th.title : "");
   return (
     <>
-      <span className="chat__crumbtask">{(stage(thread) && task?.title) || t("tasks.header.task")}</span>
-      {who.length > (stage(thread) ? 1 : 0) && <span className="chat__taskwho">{who.join(", ")}</span>}
+      <span className="chat__crumbtask">{(thread.stage && task?.title) || t("tasks.header.task")}</span>
+      {who.length > (thread.stage ? 1 : 0) && <span className="chat__taskwho">{who.join(", ")}</span>}
       <Menu
         align="start"
         className="tasksess__menu"
@@ -84,7 +82,7 @@ export function TaskCrumb({ thread, taskId }: { thread: Thread; taskId: string }
           ...chats.map((th) => ({
             label: (
               <span className="tasksess">
-                <span className="tasksess__name">{stage(th) || name(th)}</span>
+                <span className="tasksess__name">{th.stage ? th.title : name(th)}</span>
                 <span className="tasksess__said">
                   {said(th)
                     .split("\n")

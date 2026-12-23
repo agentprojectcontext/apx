@@ -7,7 +7,8 @@ import { columnsOf } from "../domain/tasks.ts";
 import { agentTrip, tellStuck, trip } from "./breaker.ts";
 import type { AdmitFn } from "./engine.ts";
 import { MAX_AUTO_PARTS, recordVerification, stalled, verifiedCheck } from "./progress.ts";
-import { leftBehind, nextStage, openStage } from "./task-next-stage.ts";
+import { leftBehind, nextStage, openStage, tooManyStages } from "./task-next-stage.ts";
+import { leaveToOwner } from "./task-stall.ts";
 
 type Continue = Extract<Origin, { kind: "task_continue" }>;
 
@@ -15,7 +16,8 @@ type Continue = Extract<Origin, { kind: "task_continue" }>;
 function parts(store: Store, threadId: string): RunRecord[] {
   const out: RunRecord[] = [];
   for (const r of store.runs.list(threadId, MAX_AUTO_PARTS + 2)) {
-    if (r.input?.origin.kind !== "task_continue") break;
+    // A stage's first turn begins a stretch, though APX started it.
+    if (r.input?.origin.kind !== "task_continue" || r.input.origin.stage) break;
     out.push(r);
   }
   return out;
@@ -81,6 +83,10 @@ export function continueTask(store: Store, admit: AdmitFn, run: RunRecord): RunR
     return undefined;
   }
   const stage = nextStage(store, task, thread);
+  if (stage && tooManyStages(store, task)) {
+    leaveToOwner(store, task, thread.id, "stages");
+    return undefined;
+  }
   if (stage)
     return store.tx(() =>
       admit({

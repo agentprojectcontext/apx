@@ -8556,6 +8556,11 @@ summarized over and over, and read to the owner as a pile of sessions. Amends [D
   allowed "for this chat": it is one task to them. Browser consents never carry. Its turns count against the same
   unattended limits (`asked_from`), and the stuck guard still counts over all the task's sessions. A hand-over the
   owner authorized is traced through the stages.
+- **What cannot move stays**: work on the shared computer, or with a question still open, goes on in its session. What
+  comes back late to one left behind (an app connected, a command run) wakes the one at work. The owner's answers and
+  the temp folder go along to every later stage.
+- **Twenty stages in a row with no word from the owner stop the task**, and it waits for them: finishing stages resets
+  the stuck guard, so nothing else would bound an agent that keeps adding more.
 - **Work that began in one long session ends in it**: only sessions opened since carry `by_stage`.
 
 Rejected: a session per stage forced by the core (cutting a turn loses what it had in hand, and small steps would each

@@ -132,6 +132,8 @@ export const Thread = z.object(
     from_task: () => Id.optional(),
     /** The owner's chat with their agent about this task, read in the task itself (threads.create `about_task`). */
     about_task: () => Id.optional(),
+    /** One of several chats a task was worked in, named after the stages done in it (DECISIONS.md#d-334). */
+    stage: () => z.boolean().optional(),
     /** Pinned by the owner: first within its group in every list. */
     pinned: () => z.boolean().optional(),
     /** Archived by the owner: out of the lists (threads.list `include_archived`) until unarchived. */

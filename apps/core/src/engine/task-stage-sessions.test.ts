@@ -7,10 +7,12 @@ import { proposalFrom } from "../domain/proposal-source.ts";
 import type { Origin } from "../domain/runs.ts";
 import { primaryTaskSession } from "../domain/task-session.ts";
 import { waitFor } from "../testkit/platform.ts";
+import { scratchName } from "../tools/folders.ts";
 import { untrusted } from "../tools/result.ts";
+import { wakeAfterConnect } from "./connect-wake.ts";
 import { continueTask } from "./task-continue.ts";
 import { promotedBrief } from "./task-handoff.ts";
-import { stageBrief } from "./task-next-stage.ts";
+import { MAX_STAGE_CHATS, stageBrief } from "./task-next-stage.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 const taskOf = (s: string) => /(task_\w+)/.exec(s)?.[1] ?? "";
@@ -148,7 +150,8 @@ function atStageEnd(title: string, ctx: object, note?: string) {
     { title: "Two", state: "pending" as const },
   ];
   store.taskStages.change(task.id, stages, {}, { by: "vera" });
-  store.threads.mergeContext(task.thread_id, { progress_at: new Date().toISOString() });
+  // A stage ends after its chat began: never in the same millisecond, however fast the machine.
+  store.threads.mergeContext(task.thread_id, { progress_at: new Date(Date.now() + 5).toISOString() });
   const admitted: Admitted[] = [];
   const goOn = () => continueTask(store, recorder(admitted, run), run);
   return { task, chat, run, admitted, goOn };
@@ -189,7 +192,10 @@ test("a chat something comes back to later keeps the task", () => {
     "test",
   );
   goOn();
-  assert.ok(admitted.every((a) => a.thread_id === chat.id));
+  assert.deepEqual(
+    admitted.map((a) => a.thread_id),
+    [chat.id],
+  );
 });
 
 test("what the next stage starts with stays under a page, however long the notes were", () => {
@@ -224,6 +230,151 @@ test("going on in Chats from a later stage still says what the owner asked", () 
   const chat = store.threads.create({ kind: "agent", title: "Mine", agent_ids: ["vera"] });
   store.threads.mergeContext(chat.id, { promoted_from: next.thread_id, from_task: task.id });
   assert.match(promotedBrief(store, chat) ?? "", /The photos, then the sheets\./);
+});
+
+test("work on the shared computer stays in the chat that has it", () => {
+  const { chat, admitted, goOn } = atStageEnd("On the computer", { by_stage: true });
+  env.core.store.settings.write("computer_chats", [chat.id]);
+  try {
+    goOn();
+  } finally {
+    env.core.store.settings.write("computer_chats", []);
+  }
+  assert.deepEqual(
+    admitted.map((a) => a.thread_id),
+    [chat.id],
+  );
+});
+
+const question = (chat: string, run: string, prompt: string) => {
+  const input = env.core.store.inputs.create({
+    thread_id: chat,
+    agent_id: "vera",
+    run_id: run,
+    kind: "question",
+    prompt,
+    nonblocking: true,
+    external: false,
+    waitMs: 3_600_000,
+    call_id: prompt,
+  } as never);
+  return input as { id: string };
+};
+
+test("an optional question still open keeps its chat: the answer comes back to it", () => {
+  const { chat, run, admitted, goOn } = atStageEnd("Asks on the side", { by_stage: true });
+  question(chat.id, run.id, "Red or blue?");
+  goOn();
+  assert.deepEqual(
+    admitted.map((a) => a.thread_id),
+    [chat.id],
+  );
+});
+
+test("what the owner answered in any stage reaches the ones after it", () => {
+  const { store } = env.core;
+  const { chat, run, admitted, goOn } = atStageEnd("Knows the answers", { by_stage: true });
+  store.inputs.settle(question(chat.id, run.id, "Which brand?").id, "answered", "Acme, never on Sundays");
+  goOn();
+  const next = store.threads.get((admitted[0] as Admitted).thread_id);
+  assert.ok(next && next.id !== chat.id);
+  assert.match(stageBrief(store, next) ?? "", /Which brand\?.*Acme, never on Sundays/);
+});
+
+test("a connection the owner makes later wakes the chat at work, not the one left behind", () => {
+  const { store } = env.core;
+  const { chat, admitted, goOn } = atStageEnd("Offers an app", { by_stage: true });
+  store.messages.add({
+    thread_id: chat.id,
+    author: { kind: "agent", id: "vera" },
+    parts: [{ type: "connect", offers: [{ kind: "integration", id: "acme-mail", label: "Acme mail" }] }],
+  } as never);
+  goOn();
+  const next = admitted[0]?.thread_id;
+  assert.notEqual(next, chat.id);
+  admitted.length = 0;
+  wakeAfterConnect(store, recorder(admitted, undefined), { what: "integration", id: "acme-mail" });
+  assert.deepEqual(
+    admitted.map((a) => a.thread_id),
+    [next],
+  );
+});
+
+test("a stage whose first turn only reads goes on, as any first turn does", () => {
+  const { store } = env.core;
+  const { task, admitted, goOn } = atStageEnd("Reads first", { by_stage: true });
+  goOn();
+  // The stage before ended before this chat began.
+  store.threads.mergeContext(task.thread_id, { progress_at: new Date(Date.now() - 1000).toISOString() });
+  const next = started(admitted[0] as Admitted);
+  store.runs.beginStep(next.id, { call_id: "r", tool: "file_read", args: { path: "a.csv" }, effect: "none" });
+  store.runs.endStep(next.id, "r", "ok", "rows");
+  admitted.length = 0;
+  continueTask(store, recorder(admitted, next), store.runs.setState(next, "completed"));
+  assert.deepEqual(
+    admitted.map((a) => a.thread_id),
+    [next.thread_id],
+  );
+});
+
+test("an agent that keeps adding stages stops at a limit and the task waits for the owner", () => {
+  const { store } = env.core;
+  const { task, admitted, goOn } = atStageEnd("Never ends", { by_stage: true });
+  goOn();
+  let opened = 1;
+  for (let i = 0; i < MAX_STAGE_CHATS + 5 && admitted.length; i++) {
+    const run = store.runs.setState(started(admitted[0] as Admitted), "completed");
+    const doing = store.taskStages.list(task.id).find((s) => s.state === "doing");
+    assert.ok(doing);
+    const more = [
+      { id: doing.id, state: "done" as const },
+      { title: `Polish ${i}`, state: "pending" as const },
+    ];
+    store.taskStages.change(task.id, more, {}, { by: "vera" });
+    store.threads.mergeContext(task.thread_id, { progress_at: new Date(Date.now() + 5).toISOString() });
+    admitted.length = 0;
+    continueTask(store, recorder(admitted, run), run);
+    opened += admitted.length;
+  }
+  assert.equal(opened, MAX_STAGE_CHATS);
+  assert.equal(store.tasks.get(task.id)?.awaits_owner, true);
+});
+
+test("a later stage finds the files the one before left in its temp folder", () => {
+  const { store } = env.core;
+  const { chat, admitted, goOn } = atStageEnd("Keeps its temp files", { by_stage: true });
+  goOn();
+  const next = store.threads.get((admitted[0] as Admitted).thread_id);
+  assert.ok(next && next.id !== chat.id);
+  assert.equal(scratchName(store, next), scratchName(store, chat));
+});
+
+test("a chat that did several long stages keeps a one-line title, and both say they are stages", () => {
+  const { store } = env.core;
+  const { task, chat, admitted, goOn } = atStageEnd("Long titles", { by_stage: true });
+  store.taskStages.change(
+    task.id,
+    ["A", "B"].map((x) => ({ title: x.repeat(80), state: "done" as const })),
+    {},
+    { by: "vera" },
+  );
+  goOn();
+  const left = store.threads.get(chat.id);
+  assert.ok(left && left.title.length <= 120 && !left.title.includes("\n"), left?.title);
+  assert.equal(left.stage, true);
+  assert.equal(store.threads.get((admitted[0] as Admitted).thread_id)?.stage, true);
+});
+
+test("the brief is still there when another turn was queued before the first one began", () => {
+  const { store } = env.core;
+  const { admitted, goOn } = atStageEnd("Queued words", { by_stage: true }, "a note");
+  goOn();
+  const first = started(admitted[0] as Admitted);
+  started(admitted[0] as Admitted);
+  const next = store.threads.get(first.thread_id) as { id: string; task_id: string };
+  assert.match(stageBrief(store, next) ?? "", /a note/);
+  store.runs.setState(first, "completed");
+  assert.equal(stageBrief(store, next), undefined, "told once");
 });
 
 /** A turn of vera's that ended in this chat. */

@@ -19,6 +19,7 @@ function fromContext(
   | "promoted_from"
   | "from_task"
   | "about_task"
+  | "stage"
   | "former"
   | "follows"
   | "hat"
@@ -43,6 +44,7 @@ function fromContext(
       ...(c.promoted_from ? { promoted_from: c.promoted_from } : {}),
       ...(c.from_task ? { from_task: c.from_task } : {}),
       ...(c.about_task ? { about_task: c.about_task } : {}),
+      ...(c.stage ? { stage: true } : {}),
     };
   } catch {
     return {};

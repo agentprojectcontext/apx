@@ -89,6 +89,8 @@ export type Thread = {
   from_task?: string;
   /** The task it is about: the owner's chat with their super-agent, read from the task. */
   about_task?: string;
+  /** One of several chats a task was worked in, named after its stages (DECISIONS.md#d-334). */
+  stage?: boolean;
   /** Kept to read: who answered here is a hat now (DECISIONS.md#d-322). */
   former?: boolean;
   /** That earlier chat, in the one that goes on from it. */
