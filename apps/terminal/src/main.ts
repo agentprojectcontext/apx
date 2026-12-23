@@ -29,6 +29,7 @@ import { news } from "./commands/news.ts";
 import { notifications } from "./commands/notifications.ts";
 import { org, owner, profiles } from "./commands/owner.ts";
 import { pair } from "./commands/pair.ts";
+import { projectHats, threadHat } from "./commands/project-hats.ts";
 import { routines } from "./commands/routines.ts";
 import { service } from "./commands/service.ts";
 import { adoptBundleApp } from "./commands/service-files.ts";
@@ -131,6 +132,7 @@ Usage:
                            The one way to talk to an agent. Default: Home (the secretary)
   apx threads [list] | get <thread> [--json] | cancel <thread>
   apx threads folder <thread> <folder>
+  apx threads hat <thread> <hat>|off   Put a project's hat on in a chat, or take it off
   apx threads search <words…>   Messages with every word, best first
   apx runs get <run> | wait <run> [--timeout 60]
   apx runs pending [thread]   What agents are waiting on from you
@@ -148,6 +150,9 @@ Usage:
   apx projects detach <subproject>   Make a subproject a project of its own (it keeps its folder, agents and chats)
   apx projects folders list|add|rm <project> [folder]
                            Folders its agents may read and never change (another checkout, docs)
+  apx projects hats <project> [--apply --id <id> --revision <revision>]
+                           One agent in a project, with its agents as hats it puts on: what would change, then apply it.
+                           Once on, it lists the hats; apx projects hats undo <project> brings the agents back
   apx projects rm <project>   Forget a project in APX; its folder and files are never deleted
   apx init [folder]       Make a folder (default: this one) an APC project and register it; writes only what is
                            missing (AGENTS.md, .apx/), never over an existing file
@@ -371,7 +376,8 @@ try {
       await chat(client, rest.join(" "), values);
       break;
     case "threads":
-      await threads(client, rest, { json: values.json });
+      if (rest[0] === "hat") await threadHat(client, rest.slice(1));
+      else await threads(client, rest, { json: values.json });
       break;
     case "runs":
       await runs(client, rest, Number(values.timeout ?? 60), values.scope);
@@ -513,7 +519,8 @@ try {
       else await agents(client);
       break;
     case "projects":
-      await projects(client, rest, values);
+      if (rest[0] === "hats") await projectHats(client, rest.slice(1), values);
+      else await projects(client, rest, values);
       break;
     case "init":
       await init(client, rest, { json: values.json });
