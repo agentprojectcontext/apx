@@ -351,6 +351,12 @@ export function taskTools(store: Store, home: string): Tool[] {
     });
     return d.way === "done" ? d.result : d;
   };
+  /**
+   * A task the owner did not ask for in this turn waits for them to accept it; so does work the super-agent would start
+   * apart from the chat when they did not ask for it apart (DECISIONS.md#d-322).
+   */
+  const unasked = (ctx: ToolContext, { apart } = { apart: true }): boolean =>
+    (apart && offerFirst(store, ctx.agent.id, ctx.run.id)) || !ownerOrdered(store, ctx.run.id, ctx.thread.id);
   const createdText = (t: Task, ctx: ToolContext): string => {
     const under = t.parent_id ? `, a subtask of ${t.parent_id}` : "";
     if (t.proposed) {
@@ -586,11 +592,10 @@ export function taskTools(store: Store, home: string): Tool[] {
         const start = fromHome?.way === "start" ? fromHome : undefined;
         const accepted = await acceptTaskCard(store, ctx, start);
         if (accepted) return accepted;
-        // A task the owner did not ask for in this turn waits for them to accept it (DECISIONS.md#d-322); so does work
-        // the super-agent would start apart from the chat when they did not ask for it (DECISIONS.md#d-322).
-        const apart = !fromHome && Boolean(a.assignee) && !a.start_at && offerFirst(store, ctx.agent.id, ctx.run.id);
+        // A later start waits for its date; one already past starts now, so it is asked like any other.
+        const later = Date.parse(a.start_at ?? "") > Date.now();
         const propose =
-          a.propose || fromHome?.way === "offer" || apart || !ownerOrdered(store, ctx.run.id, ctx.thread.id);
+          a.propose || fromHome?.way === "offer" || unasked(ctx, { apart: !fromHome && Boolean(a.assignee) && !later });
         // The same proposal again (a later turn of the same work) adds nothing for the owner to decide.
         const same = propose
           ? store.tasks
@@ -673,20 +678,37 @@ export function taskTools(store: Store, home: string): Tool[] {
         const found = c.assignee ? store.agents.resolve(c.assignee, current.project_id) : undefined;
         const onAgent = found && "agent" in found && found.agent.id !== current.assignee;
         const opens = onAgent && !accept && current.created_by !== "owner";
-        const refused = opens && homeRefusesTask(store, ctx, { project_id: current.project_id, assignee: c.assignee });
+        const project = current.project_id;
+        const refused = opens && homeRefusesTask(store, ctx, { project_id: project, assignee: c.assignee });
         if (refused) return refused;
         keepsOwnTask(store, current, c, ctx);
         handsOnWhenAsked(store, current, c, ctx);
+        // Work not begun starts here as task_create would start it, by the same decision (DECISIONS.md#d-322).
+        const begins =
+          opens && c.assignee && current.state === "open" && !current.proposed && !store.threads.byTask(task).length;
+        const home = begins && ctx.thread.kind === "home" && project;
+        const fromHome = home
+          ? homeTask({ title: c.title ?? current.title, assignee: c.assignee ?? undefined }, project, ctx)
+          : undefined;
+        if (typeof fromHome === "string") return fromHome;
+        const start = fromHome?.way === "start" ? fromHome : undefined;
+        const accepted = await acceptTaskCard(store, ctx, start);
+        if (accepted) return accepted;
+        const propose = begins && (fromHome ? fromHome.way === "offer" : unasked(ctx));
         const attachments = await attachmentIds(c.attachments, ctx);
         const t = await ctx.call("tasks.update", {
           task,
           ...c,
           ...(accept ? { proposed: false as const } : {}),
+          ...(propose ? { propose: true as const } : {}),
           why,
           place: errandPlaceOf(c.place),
           attachments,
         });
         if (accept && t.proposal_intent === "capture" && !t.assignee) return `saved ${t.id} without starting work`;
+        const shown = propose && t.proposed ? showProposal(ctx, t) : "";
+        if (shown) return shown;
+        if (start && !t.proposed) await cardReplaced(store, ctx, start.open, t.thread_id);
         if (c.assignee && t.proposed)
           return `proposed ${t.id} for ${t.assignee}: it starts when the owner accepts it. Tell them what you proposed and why, in one line.`;
         const pending = t.assignee && !t.description.trim() && t.chats === 0 ? ` ${UNSPECIFIED}` : "";

@@ -220,6 +220,8 @@ export const officeMethods = {
           plan: z.string().max(4000).nullable().optional(),
           /** false accepts a proposal (the owner only): its work starts as if it had just been given. */
           proposed: z.literal(false).optional(),
+          /** An agent putting someone on a task the owner did not ask to start: it waits for them as a proposal instead. */
+          propose: z.literal(true).optional(),
           /** Explicit choice to save an old unassigned proposal that had no recorded intent. */
           save_proposal: z.literal(true).optional(),
           /** With `proposed: false`: the `updated_at` of the proposal the owner reviewed; required from the owner's apps. */

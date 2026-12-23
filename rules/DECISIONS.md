@@ -7835,7 +7835,9 @@ because the owner wanted their memory, model and face; all three are kept below,
 - **`task_update` with `assignee` is the same door as `delegate`.** An agent's task goes to another agent only when
   the owner's words (this turn's message, a comment handed on as the turn, or the task's saved request) name that
   agent, or the task is in a project the target works in and the caller does not; otherwise it is refused with "do
-  this work here yourself". The check is in the tool, which stays direct for status, plans and reviews. Tasks the
+  this work here yourself". Putting an agent on an agent's task whose work has not begun starts it, so it also goes
+  through `task_create`'s decision (`homeDecision` from Home, `offerFirst` and `ownerOrdered` elsewhere): unasked, the
+  task becomes a proposal with its card (`propose` on `tasks.update`, added 2026-12-22). The check is in the tool, which stays direct for status, plans and reviews. Tasks the
   owner made keep [D-295](#d-295)'s path; a hand-off for review and its return are not a transfer.
 - **Home's computer line names the shared Linux computer** ([D-154](#d-154)). The owner's own screen and browser
   are not it and are used in Home.

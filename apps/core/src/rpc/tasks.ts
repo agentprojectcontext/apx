@@ -430,6 +430,7 @@ export function taskHandlers(
         tags,
         why,
         save_proposal,
+        propose,
         proposal_updated_at,
         model_choice,
         mode,
@@ -512,12 +513,15 @@ export function taskHandlers(
           ctx.agent && c.assignee && c.assignee !== cur.assignee && !cur.proposed
             ? assignmentProposalReason(store, cur, ctx.agent, c.assignee, c.status, { ...c, project_id: project })
             : undefined;
-        const forced =
+        const limit =
           ctx.agent && c.assignee && c.assignee !== cur.assignee && !cur.proposed
             ? assignment
               ? assignment.reason
               : proposalReason(store, taskParent, c.assignee, ctx.agent.id)
             : undefined;
+        // Work that already began is not proposed again: its own hand-off rules hold it.
+        const unasked = propose && !cur.proposed && !accepting && store.threads.byTask(cur.id).length === 0;
+        const forced = limit ?? (unasked ? "the owner did not ask for it" : undefined);
         // Its agent stays only if it can work there.
         const keeper = c.assignee !== undefined ? c.assignee : cur.assignee;
         const taskReviewer = checker === undefined ? cur.reviewer : checker;
