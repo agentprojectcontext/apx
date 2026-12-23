@@ -269,7 +269,10 @@ export function ChatComposer({
         labels={{ stop: t("composer.stop"), send: t("composer.send") }}
         sendHint={t(group ? "group.sendHint" : "composer.sendHint")}
         value={text}
-        onValueChange={setText}
+        onValueChange={(v) => {
+          sendKeys.edited();
+          setText(v);
+        }}
         // Files or context alone can go: the agent reads them.
         ready={(att.ready && !att.uploading) || refs.length > 0}
         disabled={offline || micBusy}
