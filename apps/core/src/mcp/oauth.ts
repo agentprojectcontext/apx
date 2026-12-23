@@ -3,6 +3,7 @@
 // takes the browser back on the panel's /oauth/mcp page, which hands the code to `mcp.oauth_finish`.
 
 import { createHash, randomBytes } from "node:crypto";
+import { signInAddress } from "@apx/protocol/browser-urls";
 import type { OAuthClientProvider, OAuthDiscoveryState } from "@modelcontextprotocol/sdk/client/auth.js";
 import type {
   OAuthClientInformationMixed,
@@ -143,6 +144,9 @@ export function createMcpOAuth(deps: {
         write({ ...read(key), tokens, scope: scopeOf(d) });
       },
       redirectToAuthorization(url) {
+        // The page is the server's word, and it is opened by the system: anything but the web would run something.
+        if (!signInAddress(d.address)) throw new Error("APX signs in only to a server at an https address");
+        if (!signInAddress(url)) throw new Error("The server's sign-in page is not at an https address: not opened");
         sweep();
         p.asked = true;
         flows.set(state || (url.searchParams.get("state") ?? ""), {
