@@ -9,6 +9,7 @@ const SCREENS: Array<[string, Array<[role: "button" | "tab", name: string | RegE
   [
     "team",
     [
+      ["button", "Proyectos"],
       ["button", /^Northwind/],
       ["tab", /^Agentes/],
     ],
@@ -16,13 +17,26 @@ const SCREENS: Array<[string, Array<[role: "button" | "tab", name: string | RegE
   [
     "files",
     [
+      ["button", "Proyectos"],
       ["button", /^acme$/i],
       ["tab", /^Archivos/],
     ],
   ],
   ["resources", [["button", "Recursos"]]],
-  ["telegram", [["button", ACCOUNT_NAME.telegram]]],
-  ["engine", [["button", "Claude Code"]]],
+  [
+    "telegram",
+    [
+      ["button", "Canales"],
+      ["button", ACCOUNT_NAME.telegram],
+    ],
+  ],
+  [
+    "engine",
+    [
+      ["button", "Sesiones externas"],
+      ["button", "Claude Code"],
+    ],
+  ],
 ];
 
 for (const [name, clicks] of SCREENS)
@@ -71,8 +85,8 @@ test("on a phone the chat header's subtitle stops before its tools", async ({ pa
   const header = page.locator(".chat__header");
   const subtitle = header.locator(".chat__crumb .chat__agentbtn");
   await expect(subtitle).toBeVisible();
-  // The lazy call button takes space from the subtitle when it appears. Measure the settled layout together.
-  await expect(header.getByRole("button", { name: /^Llamar a / })).toBeVisible();
+  // Calls are the super-agent's alone, at the top: none in a chat.
+  await expect(header.getByRole("button", { name: /^Llamar a / })).toHaveCount(0);
   const { subtitleRight, toolsLeft, isTruncated } = await subtitle.evaluate((label) => {
     const tools = label.closest(".chat__header")?.querySelector(".chat__tools");
     if (!tools) throw new Error("The chat header must have tools");

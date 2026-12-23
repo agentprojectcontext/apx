@@ -17,186 +17,78 @@
 .apx-portal > * {
   -webkit-app-region: no-drag;
 }
-/* Unified window bar. Tokens only; sizes from --shell-* (shell/layout.ts). */
+/* The bar over the page, beside the sidebar. Tokens only; sizes from --shell-* (shell/layout.ts). */
 .topbar {
-  container: topbar / inline-size;
+  --topbar-control: 34px;
   flex: none;
   position: relative;
   z-index: 20;
-  display: grid;
-  /* The sides take what their controls need (the right one folds them when short, useTopbarFit); the search sits in
-     the middle of what is left between them. */
-  grid-template-columns: auto minmax(min-content, 1fr) minmax(0, max-content);
+  display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   height: var(--shell-topbar-h);
+  padding: 0 calc(var(--shell-main-inset) + var(--window-controls-end, 0px)) 0 4px;
   background: var(--apx-sidebar);
 }
-.topbar__left,
-.topbar__right,
-.topbar__nav,
-.topbar__usage {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-.topbar__left {
-  gap: 10px;
-  padding-left: 14px;
-}
-.topbar__activity {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-}
-.topbar__right {
-  justify-self: stretch;
-  justify-content: flex-end;
-  gap: 4px;
-  padding-right: var(--topbar-right-pad, 12px);
+/* Folded, the sidebar is narrower than the window's buttons: the bar starts after them. */
+.topbar.is-rail.is-desktop {
+  padding-left: max(4px, calc(var(--window-controls-start, 0px) - 30px));
 }
 .topbar__nav {
-  gap: 2px;
-  flex: none;
-}
-.topbar__usage {
+  display: flex;
   flex: none;
   gap: 2px;
-  margin-left: 6px;
-  padding-right: 12px;
-  border-right: 1px solid var(--apx-border);
-}
-.topbar__agent {
-  margin-left: 8px;
-}
-.topbar .running {
-  width: auto;
 }
 .topbar__nav .apx-iconbtn:disabled {
   opacity: 0.35;
 }
-.topbar__logo {
-  display: block;
+.topbar__right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+/* Every control in the bar is round and the same height. */
+.topbar :is(.apx-iconbtn, .running, .attention, .usage-btn, .engine-usage-trigger, .updatepill) {
   flex: none;
-  width: 16px;
-  height: 16px;
-  margin: 0 2px;
+  height: var(--topbar-control);
+  min-width: var(--topbar-control);
+  border-radius: var(--apx-radius-pill);
 }
-/* History arrows lead the search box, both centred between the two sides. */
-.topbar__center {
-  justify-self: center;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
+.topbar .running {
+  width: auto;
 }
-.serverswitch {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  height: 30px;
-  padding: 0 4px 0 8px;
-  border: 0;
-  border-radius: var(--apx-control-radius);
-  background: transparent;
-  color: var(--apx-fg);
-  font-size: var(--apx-text-sm);
+/* What is going on reads as one group of pills. */
+.topbar :is(.running, .usage-btn, .engine-usage-trigger) {
+  background: var(--apx-fill);
 }
-.serverswitch:hover,
-.serverswitch[aria-expanded="true"] {
+.topbar :is(.running, .usage-btn, .engine-usage-trigger):hover {
   background: var(--apx-fill-hover);
 }
-.serverswitch__icon {
-  position: relative;
+/* The super-agent, its call and its chat are one pill. */
+.topbar__super {
   display: flex;
-  color: var(--apx-fg-muted);
-}
-.serverswitch__dot {
-  position: absolute;
-  right: -3px;
-  bottom: -2px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--apx-danger);
-  box-shadow: 0 0 0 2px var(--apx-sidebar);
-}
-.serverswitch__dot.is-online {
-  background: var(--apx-brand);
-}
-.serverswitch__name {
-  margin-left: 4px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-/* The server list's shape while its code loads (ServerSwitch); the list's own styles come with it. */
-.serverswitch__skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 8px;
-}
-.serverswitch__skeleton-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.serverswitch__skeleton-lines {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 6px;
-}
-.serverswitch__chev {
   flex: none;
-  color: var(--apx-fg-subtle);
-}
-.topbar__search {
-  display: flex;
   align-items: center;
-  gap: 8px;
-  width: var(--topbar-search-w, 30px);
-  height: 30px;
-  padding: 0 8px 0 10px;
-  border: 0;
-  border-radius: var(--apx-control-radius);
-  background: var(--apx-fill);
-  color: var(--apx-fg-subtle);
-  font-size: var(--apx-text-sm);
-  cursor: default;
-}
-.topbar__search-label {
-  flex: 1;
-  text-align: left;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.topbar .topbar__icon {
-  width: var(--apx-control-h-sm);
-  height: var(--apx-control-h-sm);
-  flex: none;
-  border-radius: var(--apx-radius-sm);
-  color: var(--apx-fg-muted);
+  border-radius: var(--apx-radius-pill);
+  background: var(--apx-fill-strong);
 }
 .topbar .topbar__agent {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: none;
   width: auto;
-  height: 32px;
-  padding: 0 12px 0 4px;
-  border: 0;
-  border-radius: var(--apx-control-radius);
-  background: transparent;
+  padding: 0 10px 0 5px;
+  color: var(--apx-fg);
   font-size: var(--apx-text-sm);
   font-weight: var(--apx-weight-medium);
 }
-.topbar__agent:hover:not(:disabled) {
+.topbar__super .apx-iconbtn {
+  color: var(--apx-fg);
+}
+.topbar__super .apx-iconbtn:hover:not(:disabled) {
   background: var(--apx-fill-hover);
 }
 .topbar__agentkbd {
@@ -332,155 +224,129 @@ html[data-shortcuts-active] [data-shortcut-modifier] {
 .topbar.is-desktop {
   -webkit-app-region: drag;
 }
-.topbar.is-desktop .topbar__left {
-  padding-left: calc(14px + var(--window-controls-start, 0px));
-}
-.topbar.is-desktop .topbar__right {
-  padding-right: calc(var(--topbar-right-pad, 12px) + var(--window-controls-end, 0px));
-}
 .topbar.is-desktop button,
-.topbar.is-desktop a,
-.topbar.is-desktop input {
+.topbar.is-desktop a {
   -webkit-app-region: no-drag;
 }
-/* Each step is applied only when the preceding layout does not fit. */
-.topbar__right:is([data-fit="1"], [data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"]) {
+/* Each step applies only when the one before it does not fit (useTopbarFit). */
+.topbar__right:not([data-fit="0"]) {
   .topbar__agentkbd,
-  .topbar__agentname,
   .updatepill__label {
     display: none;
   }
-  .topbar__agent {
-    padding: 0 4px;
-  }
   .updatepill {
-    width: 26px;
+    width: var(--topbar-control);
     padding: 0;
     justify-content: center;
   }
 }
-.topbar__right:is([data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"]) .usage-btn__gauge {
-  display: none;
-}
-.topbar__right:is([data-fit="4"], [data-fit="5"]) {
-  /* The chat is the Inbox's and ⌘J's; the call stays beside the agent. */
-  .topbar__chat {
+.topbar__right:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) {
+  .topbar__agentname,
+  .usage-btn__gauge {
     display: none;
-  }
-  .running {
-    width: 28px;
-    padding: 0;
-    justify-content: center;
-  }
-  .running > :not(.running__count:first-of-type),
-  .running__count:first-of-type > :not(svg) {
-    display: none;
-  }
-  .running__count:first-of-type {
-    font-size: 0;
-    gap: 0;
-  }
-}
-/* The last step keeps every control and tightens the room between them instead. */
-.topbar__right[data-fit="5"] {
-  --topbar-right-pad: 4px;
-  gap: 2px;
-  .topbar__activity {
-    gap: 2px;
-  }
-  .topbar__usage {
-    margin-left: 2px;
-    padding-right: 4px;
   }
   .topbar__agent {
-    margin-left: 2px;
+    padding: 0 5px;
   }
 }
-/* The search shows its word and its shortcut only once it has the room (useTopbarFit). */
-.topbar:not([data-search="full"]) .topbar__search .apx-kbd,
-.topbar:not([data-search="full"], [data-search="word"]) .topbar__search-label {
-  display: none;
-}
-.topbar:not([data-search="full"], [data-search="word"]) .topbar__search {
+.topbar__right:is([data-fit="3"], [data-fit="4"]) .running {
+  width: var(--topbar-control);
   padding: 0;
   justify-content: center;
 }
-@container topbar (max-width: 1199px) {
-  .topbar__usage {
-    margin-left: 4px;
-    padding-right: 4px;
-  }
+.topbar__right:is([data-fit="3"], [data-fit="4"]) .running > :not(.running__count:first-of-type),
+.topbar__right:is([data-fit="3"], [data-fit="4"]) .running__count:first-of-type > :not(svg) {
+  display: none;
 }
-/* Narrow windows keep the familiar icon shortcuts even with only one selected engine. */
-@container topbar (max-width: 1199px) {
-  .topbar__right {
-    --topbar-min-fit: 3;
-  }
+.topbar__right:is([data-fit="3"], [data-fit="4"]) .running__count:first-of-type {
+  font-size: 0;
+  gap: 0;
 }
-@container topbar (max-width: 1099px) {
-  .topbar__right {
-    --topbar-min-fit: 4;
-  }
-}
-@media (max-width: 899px) {
-  .topbar {
-    gap: 6px;
-  }
-  .serverswitch__name,
-  .serverswitch__chev {
+/* The last step keeps the call; the chat is the Inbox's and ⌘J's, and the computer's use goes into the menu. */
+.topbar__right[data-fit="4"] {
+  gap: 2px;
+  .topbar__chat,
+  .usage-btn {
     display: none;
   }
-}
-@media (max-width: 639px) {
-  .topbar__activity {
-    position: absolute;
-    left: 36px;
-    gap: 2px;
-  }
-  .topbar__activity .updatepill {
-    width: 24px;
-  }
-}
-/* The narrowest phones fit one pill: an update waiting wins over what's new (still told in Home's chat). */
-@media (max-width: 379px) {
-  .topbar__activity .updatepill:has(+ .updatepill) {
-    display: none;
-  }
-}
-@media (max-width: 639px) {
-  /* A phone shows the activity at its left edge, over the left column: the search stays on the window's centre. */
-  .topbar {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    --topbar-centre: window;
-  }
-  .topbar__nav,
-  .serverswitch {
-    display: none;
-  }
-  .topbar .usage-btn {
-    display: none;
-  }
-  .topbar .topbar__more {
+  .topbar__more {
     display: inline-grid;
   }
-  .topbar__left {
-    padding-left: 4px;
-    gap: 2px;
-  }
-  .topbar__right {
-    padding-right: 4px;
-    gap: 2px;
-  }
 }
-/* Below this width the bar has no room for Simple and Advanced: the account menu switches it (MODE_IN_MENU). */
-@container topbar (max-width: 1279px) {
-  .topbar__mode {
+@media (max-width: 639px) {
+  .topbar__nav {
     display: none;
   }
 }
-/* The narrowest phones keep the call; the chat is the Inbox's and ⌘J's. */
-@media (max-width: 420px) {
-  .topbar__chat {
-    display: none;
-  }
+
+/* Which APX is in use: a line under the owner's name, or an icon in the rail. */
+.serverswitch.apx-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  height: 18px;
+  padding: 0 6px 0 4px;
+  border: 0;
+  border-radius: var(--apx-radius-pill);
+  background: transparent;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.serverswitch.apx-btn:hover,
+.serverswitch[aria-expanded="true"] {
+  background: var(--apx-fill-hover);
+  color: var(--apx-fg);
+}
+.apx-iconbtn.serverswitch.is-rail {
+  position: relative;
+  justify-content: center;
+  width: 40px;
+  height: 38px;
+  padding: 0;
+  border-radius: var(--apx-row-radius);
+}
+.serverswitch__dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--apx-danger);
+}
+.serverswitch__dot.is-online {
+  background: var(--apx-brand);
+}
+.serverswitch.is-rail .serverswitch__dot {
+  position: absolute;
+  top: 22px;
+  left: 24px;
+  box-shadow: 0 0 0 2px var(--apx-sidebar);
+}
+.serverswitch .apx-btn__label {
+  display: flex;
+  min-width: 0;
+}
+.serverswitch__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* The server list's shape while its code loads (ServerSwitch); the list's own styles come with it. */
+.serverswitch__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px;
+}
+.serverswitch__skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.serverswitch__skeleton-lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
 }

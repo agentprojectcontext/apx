@@ -39,18 +39,14 @@ test("topbar preserves counters and quotas until its actual controls no longer f
   await expect(quota).toBeVisible();
   await page.keyboard.press("Escape");
 
-  for (const width of [1040, 1440, 1040, 1920]) {
+  for (const width of [640, 1440, 640, 1920]) {
     await page.setViewportSize({ width, height: 900 });
-    if (width === 1040) {
-      // Right at the edge with the call button: the fourth step, or the last one (tighter room between controls).
-      await expect(right).toHaveAttribute("data-fit", /^[45]$/);
-      await expect(quota).toBeHidden();
-      await expect(counters).toBeHidden();
+    if (width === 640) {
+      await expect(right).toHaveAttribute("data-fit", /^[234]$/);
       await expect(page.locator(".topbar__agentname")).toBeHidden();
       await expect(page.locator(".usage-btn__gauge")).toBeHidden();
-      await expect(page.locator(".usage-btn__pct")).toBeVisible();
       await expect(page.getByTestId("engine-usage-button")).toBeVisible();
-      await expect(page.locator(".topbar__activity .running")).toBeVisible();
+      await expect(page.locator(".topbar__right .running")).toBeVisible();
     } else {
       await expect(right).toHaveAttribute("data-fit", "0");
       await expect(quota).toBeVisible();
@@ -60,11 +56,13 @@ test("topbar preserves counters and quotas until its actual controls no longer f
     }
   }
   // On a phone-width bar the "more" menu lives inside the row: its focus guards must not change the density either.
-  await page.setViewportSize({ width: 600, height: 900 });
+  await page.setViewportSize({ width: 320, height: 900 });
   await expect(page.locator(".topbar__more")).toBeVisible();
   // Equal reads can still be the previous wide layout: wait for the phone's measured density.
-  const fit = "5";
+  const fit = "4";
   await expect(right).toHaveAttribute("data-fit", fit);
+  await expect(quota).toBeHidden();
+  await expect(counters).toBeHidden();
   await page.locator(".topbar__more").click();
   await expect(page.getByRole("menu")).toBeVisible();
   await expect(right).toHaveAttribute("data-fit", fit);
@@ -74,7 +72,7 @@ test("topbar preserves counters and quotas until its actual controls no longer f
 
   // The same viewport can need a compact layout when native controls occupy the right edge.
   await right.evaluate((row) => {
-    row.style.paddingRight = "600px";
+    row.style.paddingRight = "900px";
   });
   await expect(quota).toBeHidden();
   await expect(right).not.toHaveAttribute("data-fit", "0");

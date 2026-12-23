@@ -1,5 +1,5 @@
 import type { Thread } from "../../packages/protocol/src/index.ts";
-import { cardSidebar, expect, open, rpc, test } from "./kit.ts";
+import { expect, open, rpc, test } from "./kit.ts";
 
 test.beforeAll(async () => {
   await rpc("setup.finish");
@@ -37,7 +37,7 @@ test("Buscador mantiene input sin resaltado y separa Esc del cierre en ambos tem
 test("Cmd, Windows y Ctrl resaltan atajos; soltar o perder foco limpia resaltado", async ({ page }) => {
   await open(page);
   await page.setViewportSize({ width: 1480, height: 800 });
-  const hint = page.locator(".topbar__search kbd");
+  const hint = page.locator(".sidebar__search kbd");
   for (const mode of ["dark", "light"]) {
     await page
       .locator(".apx")
@@ -120,7 +120,7 @@ test("El navegador se cierra al pasar a otro chat; Atrás lo trae con su chat", 
 });
 
 for (const platform of ["web", "mac", "win", "linux"])
-  test(`${platform}: buscador centrado y controles accesibles con un chat de título largo`, async ({ page }) => {
+  test(`${platform}: controles accesibles y buscador a mano con un chat de título largo`, async ({ page }) => {
     const chat = await rpc<{ id: string }>("threads.create", {
       kind: "loose",
       agent_id: "superagent",
@@ -149,35 +149,18 @@ for (const platform of ["web", "mac", "win", "linux"])
       await page.locator(".topbar").evaluate((bar, os) => bar.classList.add("is-desktop", `is-${os}`), platform);
     for (const width of platform === "web" ? [1480, 1280, 980, 800, 390] : [1480, 1280, 1100, 980]) {
       await page.setViewportSize({ width, height: 800 });
-      const search = page.locator(".topbar__search");
+      const search = page.locator(".sidebar__top").getByRole("button", { name: /^Buscar/ });
       await expect(async () => {
         const geometry = await page.locator(".topbar").evaluate((bar) => {
-          const search = bar.querySelector(".topbar__search")?.getBoundingClientRect();
-          // The history arrows lead the search box: the pair is what sits in the middle.
-          const group = bar.querySelector(".topbar__center")?.getBoundingClientRect();
-          const sides = (selector: string) =>
-            [...(bar.querySelector(selector)?.children ?? [])]
-              .map((child) => child.getBoundingClientRect())
-              .filter((box) => box.width > 0);
-          // Between the last control on the left and the first on the right; a phone keeps it on the window's centre.
-          const between =
-            innerWidth < 640
-              ? innerWidth / 2
-              : (Math.max(...sides(".topbar__left").map((b) => b.right)) +
-                  Math.min(...sides(".topbar__right").map((b) => b.left))) /
-                2;
           const controls = [...bar.querySelectorAll("button")].filter((button) => button.getClientRects().length);
           return {
-            center: group ? group.x + group.width / 2 - between : 999,
             overlaps: controls
-              .filter((button) => {
+              .filter((button, i) => {
                 const b = button.getBoundingClientRect();
-                return (
-                  !button.classList.contains("topbar__search") &&
-                  search &&
-                  b.right > search.left &&
-                  b.left < search.right
-                );
+                return controls.slice(i + 1).some((other) => {
+                  const o = other.getBoundingClientRect();
+                  return Math.min(b.right, o.right) - Math.max(b.left, o.left) > 1;
+                });
               })
               .map((button) => button.getAttribute("aria-label")),
             outOfBounds: controls
@@ -188,7 +171,6 @@ for (const platform of ["web", "mac", "win", "linux"])
               .map((button) => button.getAttribute("aria-label")),
           };
         });
-        expect(Math.abs(geometry.center), `center at ${width}px`).toBeLessThanOrEqual(1);
         expect(geometry.overlaps, `overlaps at ${width}px`).toEqual([]);
         expect(geometry.outOfBounds).toEqual([]);
       }).toPass({ timeout: 3000 });
@@ -198,81 +180,51 @@ for (const platform of ["web", "mac", "win", "linux"])
     }
   });
 
-test("Sesiones externas: plegado independiente, persistente y accesible desde barra compacta", async ({ page }) => {
-  await page.setViewportSize({ width: 1480, height: 800 });
-  await page.route("**/rpc/engines.status", async (route) => {
-    await route.fulfill({
-      json: {
-        ok: true,
-        result: {
-          engines: [{ id: "codex", label: "Codex", installed: true, logged_in: false, default: false }],
-        },
-      },
-    });
-  });
-  await cardSidebar(page);
-  await open(page);
-  const sidebar = page.locator(".sidebar");
-  const fold = sidebar.getByRole("button", { name: "Sesiones externas", exact: true });
-  const engine = sidebar.getByRole("button", { name: /^Codex/ });
-  const projects = sidebar.getByRole("button", { name: "Proyectos", exact: true });
-  const channels = sidebar.locator(".sidebar__toggle").filter({ hasText: "Canales" });
-  await expect(engine).toBeVisible();
-  await fold.focus();
-  await page.keyboard.press("Space");
-  await expect(fold).toHaveAttribute("aria-expanded", "false");
-  await expect(engine).toBeHidden();
-  await expect(projects).toHaveAttribute("aria-expanded", "true");
-  await expect(channels).toHaveAttribute("aria-expanded", "true");
-  await page.reload();
-  await expect(fold).toHaveAttribute("aria-expanded", "false");
-  await expect(engine).toBeHidden();
-  await page.getByRole("separator", { name: "Plegar o cambiar el ancho de la barra", exact: true }).click();
-  await expect(engine).toBeVisible();
-  await page.getByRole("separator", { name: "Plegar o cambiar el ancho de la barra", exact: true }).click();
-  await expect(engine).toBeHidden();
-  await fold.click();
-  await expect(engine).toBeVisible();
-  await expect(fold).toHaveAttribute("aria-expanded", "true");
-});
-
-test("Canales: tres visibles, orden persistente y sin leer visibles también en Más y barra plegada", async ({
+test("Sesiones externas y Canales son una fila que abre su lista al lado, también con la barra plegada", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1480, height: 800 });
-  await page.addInitScript(() => {
-    // The fixture already stored the sidebar choice: seed the order once, before the owner changes it.
-    const prefs = JSON.parse(localStorage.getItem("apx.prefs") ?? "{}");
-    if (!prefs.channelOrder)
-      localStorage.setItem(
-        "apx.prefs",
-        JSON.stringify({
-          ...prefs,
-          channelOrder: ["telegram", "discord", "whatsapp", "slack", "email"],
-          channelOrderAt: new Date().toISOString(),
-        }),
-      );
-  });
-  const slack = await rpc<{ id: string }>("threads.create", {
+  await page.route("**/rpc/engines.status", (route) =>
+    route.fulfill({
+      json: {
+        ok: true,
+        result: { engines: [{ id: "codex", label: "Codex", installed: true, logged_in: false, default: false }] },
+      },
+    }),
+  );
+  await open(page);
+  const sidebar = page.locator(".sidebar");
+  const engine = page.getByRole("dialog", { name: "Sesiones externas" }).getByRole("button", { name: /^Codex/ });
+  const manage = page.getByRole("dialog", { name: "Canales" }).getByRole("button", { name: "Administrar canales" });
+  for (const rail of [false, true]) {
+    if (rail) await page.getByRole("separator", { name: "Plegar o cambiar el ancho de la barra", exact: true }).click();
+    await sidebar.getByRole("button", { name: /^Sesiones externas/ }).click();
+    await expect(engine).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(engine).toBeHidden();
+    await sidebar.getByRole("button", { name: /^Canales/ }).click();
+    await expect(manage).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(manage).toBeHidden();
+  }
+});
+
+test("Canales: todos en su lista, con sin leer, y el orden que les da el dueño queda guardado", async ({ page }) => {
+  await page.setViewportSize({ width: 1480, height: 800 });
+  const chat = await rpc<{ id: string }>("threads.create", {
     kind: "loose",
     agent_id: "superagent",
     title: "Avisos Slack",
   });
-  const email = await rpc<{ id: string }>("threads.create", {
-    kind: "loose",
-    agent_id: "superagent",
-    title: "Avisos Email",
-  });
-  const unread = { slack: 3, email: 2 };
-  await page.route("**/rpc/channels.list", async (route) => {
-    await route.fulfill({
+  await page.route("**/rpc/channels.list", (route) =>
+    route.fulfill({
       json: {
         ok: true,
         result: {
-          channels: ["telegram", "discord", "whatsapp", "slack", "email"].map((id) => ({
+          channels: ["telegram", "discord", "slack"].map((id) => ({
             id,
             type: id,
-            label: id === "email" ? "Email" : id[0]?.toUpperCase() + id.slice(1),
+            label: id[0]?.toUpperCase() + id.slice(1),
             enabled: true,
             agent_id: "superagent",
             strangers: "pair",
@@ -283,96 +235,35 @@ test("Canales: tres visibles, orden persistente y sin leer visibles también en 
           })),
         },
       },
-    });
-  });
-  const channelThread = (thread: Thread): Thread =>
-    thread.id === slack.id
-      ? { ...thread, channel: { id: "slack", conversation: "slack-e2e" }, unread: unread.slack }
-      : thread.id === email.id
-        ? { ...thread, channel: { id: "email", conversation: "email-e2e" }, unread: unread.email }
-        : { ...thread, unread: 0 };
+    }),
+  );
   await page.route("**/rpc/threads.list", async (route) => {
     const response = await route.fetch();
     const body = await response.json();
-    body.result.threads = body.result.threads.map(channelThread);
+    body.result.threads = body.result.threads.map((thread: Thread) =>
+      thread.id === chat.id
+        ? { ...thread, channel: { id: "slack", conversation: "slack-e2e" }, unread: 3 }
+        : { ...thread, unread: 0 },
+    );
     await route.fulfill({ response, json: body });
   });
-  // Loading a conversation must preserve the same fixture identity and unread state as its list entry.
-  await page.route("**/rpc/threads.get", async (route) => {
-    const response = await route.fetch();
-    const body = await response.json();
-    if (body.ok) body.result.thread = channelThread(body.result.thread);
-    await route.fulfill({ response, json: body });
-  });
-  await page.route("**/rpc/threads.read", async (route) => {
-    const { thread } = route.request().postDataJSON() as { thread: string };
-    if (thread === slack.id) unread.slack = 0;
-    else if (thread === email.id) unread.email = 0;
-    else return route.continue();
-    await route.fulfill({ json: { ok: true, result: { ok: true } } });
-  });
-  await cardSidebar(page);
   await open(page);
-  const rows = page.locator(".channelsnav__shown .channelsnav__row");
-  const ids = () => rows.evaluateAll((rows) => rows.map((row) => row.getAttribute("data-channel-id")));
-  await expect(rows).toHaveCount(3);
-  await expect.poll(ids).toEqual(["telegram", "discord", "whatsapp"]);
-  const more = page.getByRole("button", { name: /^2 canales más(?: · \d+ sin leer)?$/ });
-  await expect(more).toBeVisible();
-  await expect(more).toHaveAccessibleName("2 canales más · 5 sin leer");
-  await expect(more.locator(".apx-nav__count")).toHaveText("5");
-  const fold = page.locator(".sidebar__toggle").filter({ hasText: "Canales" });
-  await expect(fold).toHaveAttribute("aria-expanded", "true");
-  await fold.click();
-  await expect(fold).toHaveAttribute("aria-expanded", "false");
-  await expect(fold.locator(".apx-nav__count")).toHaveText("5");
-  await expect(fold).toHaveAccessibleName("Canales · 5 sin leer");
-  await expect(rows).toHaveCount(0);
-  await expect(more).toBeHidden();
-  await page.reload();
-  await expect(fold).toHaveAttribute("aria-expanded", "false");
-  await expect(rows).toHaveCount(0);
-  await page.getByRole("separator", { name: "Plegar o cambiar el ancho de la barra", exact: true }).click();
-  await expect(rows).toHaveCount(3);
-  await expect(more.locator(".apx-nav__dot")).toBeVisible();
-  await page.getByRole("separator", { name: "Plegar o cambiar el ancho de la barra", exact: true }).click();
-  await expect(rows).toHaveCount(0);
-  await fold.focus();
-  await page.keyboard.press("Enter");
-  await expect(fold).toHaveAttribute("aria-expanded", "true");
-  await expect(rows).toHaveCount(3);
-  await expect(fold.locator(".apx-nav__count")).toHaveCount(0);
-  await page.getByRole("separator", { name: "Plegar o cambiar el ancho de la barra", exact: true }).click();
-  await expect(more.locator(".apx-nav__dot")).toBeVisible();
-  await page.getByRole("separator", { name: "Plegar o cambiar el ancho de la barra", exact: true }).click();
+  const nav = page.locator(".sidebar").getByRole("button", { name: /^Canales/ });
+  const rows = page.locator(".channelsnav__shown [data-channel-id]");
+  const ids = () => rows.evaluateAll((all) => all.map((row) => row.getAttribute("data-channel-id")));
+  await expect(nav.locator(".sideflyout__alert")).toBeAttached();
+  await nav.click();
+  // The one with news comes first.
+  await expect.poll(async () => (await ids())[0]).toBe("slack");
+  await expect(page.locator('[data-channel-id="slack"] .apx-nav__count')).toHaveText("3");
+  const last = (await ids()).at(-1) as string;
+  await page.locator(`[data-channel-id="${last}"]`).hover();
   await page
-    .locator('[data-channel-id="whatsapp"]')
-    .dragTo(page.locator('[data-channel-id="telegram"]'), { targetPosition: { x: 20, y: 1 } });
-  await expect.poll(ids).toEqual(["whatsapp", "telegram", "discord"]);
-  await page.reload();
-  await expect.poll(ids).toEqual(["whatsapp", "telegram", "discord"]);
-  await more.click();
-  const popup = page.locator('.apx-popover[aria-label="Canales"]');
-  await expect(popup.getByRole("button", { name: /^Slack/ })).toBeVisible();
-  await expect(popup.locator('[data-channel-id="slack"] .apx-nav__count')).toHaveText("3");
-  await popup.getByRole("button", { name: /^Slack/ }).click();
-  await expect.poll(() => unread.slack).toBe(0);
-  await expect(more).toHaveAccessibleName("2 canales más · 2 sin leer");
-  await expect(more).toHaveClass(/is-active/);
-  await more.click();
-  await popup.locator('[data-channel-id="email"]').hover();
-  await popup.getByRole("button", { name: "Opciones de Email" }).click();
+    .locator(`[data-channel-id="${last}"]`)
+    .getByRole("button", { name: /^Opciones de / })
+    .click();
   await page.getByRole("menuitem", { name: "Mostrar primero" }).click();
-  await expect.poll(ids).toEqual(["email", "whatsapp", "telegram"]);
-  await page.keyboard.press("Escape");
-  await expect(more).toHaveAccessibleName("2 canales más");
-  const emailCount = page.locator('[data-channel-id="email"] .apx-nav__count');
-  await expect(emailCount).toHaveText("2");
-  unread.email = 0;
   await page.reload();
-  const cleared = page.getByRole("button", { name: "2 canales más", exact: true });
-  await expect(cleared).toBeVisible();
-  await expect(cleared.locator(".apx-nav__count")).toHaveCount(0);
-  await expect(emailCount).toHaveCount(0);
-  await expect.poll(ids).toEqual(["email", "whatsapp", "telegram"]);
+  await nav.click();
+  await expect.poll(async () => (await ids())[0]).toBe(last);
 });

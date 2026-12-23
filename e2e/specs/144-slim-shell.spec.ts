@@ -1,6 +1,4 @@
-import { expect, open, rpc, test } from "./kit.ts";
-
-test.use({ compactSidebar: true });
+import { expect, open, openSettings, rpc, test } from "./kit.ts";
 
 type Project = { id: string; name: string; parent?: string };
 type Agent = { id: string; kind?: string; name: string };
@@ -23,39 +21,43 @@ test.beforeAll(async () => {
   });
 });
 
-test("the compact sidebar folds each section into one row that opens beside it", async ({ page }) => {
+test("the sidebar lists the projects, a subproject under its own", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await open(page);
-  const sidebar = page.locator(".sidebar");
-  // Sections are rows, not cards, by default.
-  await expect(sidebar.locator(".sidebar__group")).toHaveCount(0);
-  const projects = sidebar.getByRole("button", { name: "Proyectos", exact: true });
-  await projects.click();
-  const flyout = page.getByRole("dialog", { name: "Proyectos" });
-  await expect(flyout.getByText("Northwind slim", { exact: true })).toBeVisible();
-  // A subproject sits right under its project.
-  const names = await flyout.locator(".apx-nav__label").allTextContents();
+  await open(page, `#project=${web.id}&tab=overview`);
+  const list = page.getByRole("group", { name: "Proyectos", exact: true });
+  // The open project is in sight even when it is not among the first rows.
+  await expect(list.locator(`[data-project-id="${web.id}"]`)).toBeVisible();
+  const more = list.getByRole("button", { name: "Mostrar más" });
+  if (await more.isVisible()) await more.click();
+  const names = await list.locator("[data-project-id] .apx-nav__label").allTextContents();
   expect(names.indexOf("Web slim")).toBe(names.indexOf("Northwind slim") + 1);
-  await flyout.getByText("Northwind slim", { exact: true }).click();
+  await list.getByText("Northwind slim", { exact: true }).click();
   await expect(page.locator(".project__name h1")).toHaveText("Northwind slim");
-  await expect(flyout).toBeHidden();
-
-  // The account menu turns the cards back on; the choice stays.
-  await page.getByRole("button", { name: /^Cuenta/ }).click();
-  await page.getByRole("menuitem", { name: "Barra lateral compacta" }).click();
-  await page.keyboard.press("Escape");
-  await expect(sidebar.locator(".sidebar__group").first()).toBeVisible();
-  await page.reload();
-  await expect(sidebar.locator(".sidebar__group").first()).toBeVisible();
 });
 
-test("a short window keeps the sidebar compact even with the cards chosen", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("apx.prefs", JSON.stringify({ sidebarCompact: false })));
-  await page.setViewportSize({ width: 1280, height: 700 });
+test("Settings switches the view, and the menu behind it changes at once", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
-  await expect(page.locator(".sidebar__group")).toHaveCount(0);
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(page.locator(".sidebar__group").first()).toBeVisible();
+  const projects = page.getByRole("group", { name: "Proyectos", exact: true, includeHidden: true });
+  await expect(projects).toBeVisible();
+  await openSettings(page);
+  const settings = page.getByRole("dialog", { name: "Configuración", exact: true });
+  await settings.getByRole("radio", { name: "Simple", exact: true }).click();
+  await expect(projects).toHaveCount(0);
+  await expect.poll(async () => (await rpc<{ mode: string }>("panel.mode")).mode).toBe("simple");
+  await settings.getByRole("radio", { name: "Avanzada", exact: true }).click();
+  await expect(projects).toBeVisible();
+  await expect.poll(async () => (await rpc<{ mode: string }>("panel.mode")).mode).toBe("advanced");
+});
+
+test("Memory opens what the agents remember, and picking a project, that project's", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await page.locator(".sidebar").getByRole("button", { name: "Memoria", exact: true }).click();
+  await expect(page).toHaveURL(/view=memory/);
+  const screen = page.getByRole("region", { name: "Memoria" });
+  await expect(screen.getByRole("heading", { name: "Memoria" }).first()).toBeVisible();
+  await expect(screen.getByRole("radio", { name: "Sobre vos" })).toBeVisible();
 });
 
 test("Routines lists every project's routines, grouped and filtered", async ({ page }) => {
@@ -77,20 +79,16 @@ test("a subproject shows its project, can become a project of its own and move i
   await open(page, `#project=${web.id}&tab=overview`);
   await expect(page.locator(".project__parent")).toHaveText("Northwind slim");
   await expect(page.locator(".project__subnote")).toContainText("Northwind slim");
-  await page.locator(".sidebar").getByRole("button", { name: "Proyectos", exact: true }).click();
-  const flyout = page.getByRole("dialog", { name: "Proyectos" });
-  await flyout.getByText("Web slim", { exact: true }).click({ button: "right" });
+  const list = page.getByRole("group", { name: "Proyectos", exact: true });
+  await list.getByText("Web slim", { exact: true }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Separar en un proyecto aparte" }).click();
   await expect(page.getByText("Web slim ahora es un proyecto aparte")).toBeVisible();
   await expect(page.locator(".project__parent")).toHaveCount(0);
   const { projects } = await rpc<{ projects: Project[] }>("projects.list");
   expect(projects.find((p) => p.id === web.id)?.parent).toBeUndefined();
 
-  // And back: any project without subprojects of its own moves into another from its menu. The pick closed the
-  // flyout, so it opens again from its row.
-  await page.locator(".sidebar").getByRole("button", { name: "Proyectos", exact: true }).click();
-  await expect(flyout).toBeVisible();
-  await flyout.getByText("Web slim", { exact: true }).click({ button: "right" });
+  // And back: any project without subprojects of its own moves into another from its menu.
+  await list.getByText("Web slim", { exact: true }).click({ button: "right" });
   // With every suite's projects the list is long: the pick goes by keyboard, never crossing other rows.
   await page.getByRole("menuitem", { name: "Mover dentro de" }).hover();
   const target = page.getByRole("menuitem", { name: "Northwind slim" });

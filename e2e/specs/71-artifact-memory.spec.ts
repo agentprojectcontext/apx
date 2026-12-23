@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Frame, Page } from "@playwright/test";
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, open, openSection, rpc, test } from "./kit.ts";
 
 /** A kit page that keeps a reading in its store and a row per click in its database. */
 const page = (live: boolean) => `${live ? '<meta name="apx-live" content="on">' : ""}
@@ -111,9 +111,11 @@ test("an opened artifact keeps running as it was left while the owner goes elsew
   await p.evaluate(() => {
     location.hash = "";
   });
+  await openSection(p, "Apps");
   await expect(p.locator(".appsdock__loose")).toHaveCount(1);
   await expect.poll(() => frames(p).length).toBe(3);
   await p.locator(".appsdock__loose").getByRole("button", { name: "Fijar en Apps" }).click();
+  await openSection(p, "Apps");
   await expect(p.locator(".appsdock__loose")).toHaveCount(0);
   await expect(p.locator(".navitem__running")).toHaveCount(3);
 
@@ -123,6 +125,7 @@ test("an opened artifact keeps running as it was left while the owner goes elsew
   await expect.poll(() => frames(p).length).toBe(3);
   await p.locator(".appsdock__loose").hover();
   await p.locator(".appsdock__loose").getByRole("button", { name: "Cerrar app" }).click();
+  await openSection(p, "Apps");
   await expect(p.locator(".appsdock__loose")).toHaveCount(0);
   await expect.poll(() => frames(p).length).toBe(2);
 });
@@ -169,6 +172,7 @@ test("an .apxart file is shown for what it is before it installs, pinned and wit
   expect(memory.store.keys).toEqual(["reading"]);
 
   // Its properties say it came from a file, and from which version.
+  await openSection(p, "Apps");
   await p.locator(".appsdock__icon").first().click({ button: "right" });
   await p.getByRole("menuitem", { name: "Propiedades…" }).click();
   const props = p.getByRole("dialog", { name: /Install me/ });

@@ -4,8 +4,8 @@ import { isInside, samePath } from "../../apps/core/src/paths.ts";
 import type { DesktopInstallStatus } from "../../packages/protocol/src/desktop-install.ts";
 import { expect, rpc, test, world } from "./kit.ts";
 
-// The offer is a card in the deck at the foot of the compact sidebar.
-test.use({ desktopInstallNotice: true, compactSidebar: true });
+// The offer is a card in the deck at the foot of the sidebar.
+test.use({ desktopInstallNotice: true });
 
 test("existing web users get one-click desktop installation, progress, reload recovery and retry", async ({ page }) => {
   let current: DesktopInstallStatus = { available: true, installed: false, phase: "idle", received: 0 };

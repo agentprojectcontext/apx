@@ -3,8 +3,8 @@
 import type { Route } from "@playwright/test";
 import { expect, open, openSettings, test } from "./kit.ts";
 
-// The deck of cards at the foot of the compact sidebar.
-test.use({ cornerCards: true, compactSidebar: true });
+// The deck of cards at the foot of the sidebar.
+test.use({ cornerCards: true });
 
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "ignoreErrors" });

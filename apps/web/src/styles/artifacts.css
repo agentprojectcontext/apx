@@ -170,12 +170,6 @@ body:has(.projboard__grid.is-dragging) .livelayer__box[data-shown] {
 .appsdock__close:focus-visible {
   opacity: 1;
 }
-.appsdock__dot {
-  position: absolute;
-  right: -2px;
-  bottom: -2px;
-  box-shadow: 0 0 0 2px var(--apx-bg);
-}
 
 /* The install dialog (InstallArtifact.tsx). */
 .install {

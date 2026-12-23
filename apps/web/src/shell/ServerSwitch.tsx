@@ -1,4 +1,4 @@
-import { Button, Icons, Popover, Skeleton } from "@apx/ui";
+import { Button, IconButton, Icons, Popover, Skeleton } from "@apx/ui";
 import { Suspense, useEffect, useState } from "react";
 import type { KnownServer } from "../apx-desktop.d.ts";
 import { useData } from "../data/state.ts";
@@ -8,10 +8,10 @@ import { ServerList } from "../lazy.ts";
 import { LOOPBACK, serverRows } from "./serverRows.ts";
 
 /**
- * Topbar: which APX is in use, and in the desktop app every other one it has used, under Local or Remote with its
+ * In the account, under the owner's name: which APX is in use, and in the desktop app every other one it has used, under Local or Remote with its
  * computer and whether it answers (ServerList, loaded when it opens).
  */
-export function ServerSwitch() {
+export function ServerSwitch({ rail }: { rail: boolean }) {
   const t = useT();
   const connection = useData((s) => s.connection);
   // The top bar's resources gauge reads the core's usage; its computer name comes with it.
@@ -22,7 +22,14 @@ export function ServerSwitch() {
   const host = window.location.hostname;
   const local = desktop ? desktop.coreLocal !== false : LOOPBACK.has(host);
   const rows = serverRows(known, { local, online: connection === "online", machine, host }, t);
-  const name = rows.current.title;
+  const name = local ? t("server.thisComputer") : rows.current.title;
+  const label = t("server.label", { name });
+  const dot = (
+    <span
+      className={rows.current.dot === "on" ? "serverswitch__dot is-online" : "serverswitch__dot"}
+      aria-hidden="true"
+    />
+  );
 
   useEffect(() => {
     if (machine) window.apxDesktop?.nameServer?.(machine);
@@ -45,32 +52,31 @@ export function ServerSwitch() {
 
   return (
     <Popover
-      align="start"
+      side={rail ? "right" : "top"}
+      align={rail ? "end" : "start"}
       width={290}
       className="serverswitch__pop"
       open={open}
       onOpenChange={setOpen}
-      label={t("server.label", { name })}
+      label={label}
       trigger={
-        <Button
-          variant="ghost"
-          size="sm"
-          className="serverswitch"
-          aria-label={t("server.label", { name })}
-          title={t("server.label", { name })}
-          leadingIcon={
-            <span className="serverswitch__icon">
-              {local ? <Icons.Monitor size={16} /> : <Icons.Globe size={16} />}
-              <span
-                className={rows.current.dot === "on" ? "serverswitch__dot is-online" : "serverswitch__dot"}
-                aria-hidden="true"
-              />
-            </span>
-          }
-          trailingIcon={<Icons.ChevronDown size={14} className="serverswitch__chev" />}
-        >
-          <span className="serverswitch__name">{name}</span>
-        </Button>
+        rail ? (
+          <IconButton
+            className="serverswitch is-rail"
+            label={label}
+            tooltipSide="right"
+            icon={
+              <>
+                {local ? <Icons.Monitor size={16} /> : <Icons.Globe size={16} />}
+                {dot}
+              </>
+            }
+          />
+        ) : (
+          <Button variant="ghost" size="sm" className="serverswitch" aria-label={label} leadingIcon={dot}>
+            <span className="serverswitch__name">{name}</span>
+          </Button>
+        )
       }
     >
       <Suspense fallback={<ServerListSkeleton />}>

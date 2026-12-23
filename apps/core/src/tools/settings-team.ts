@@ -193,6 +193,8 @@ export const TEAM: Readonly<Record<string, Setting>> = {
     says: (p, { store }) => `Change the chat ${quoted(store.threads.get(str(p.thread))?.title ?? str(p.thread), 80)}`,
     refuse: (p, { store }) => {
       const t = store.threads.get(str(p.thread));
+      if (p.cwd !== undefined && t?.kind !== "code")
+        return "the folder a chat works in is the owner's to pick, in the composer of that chat";
       return ownersField(p, t ? { write: t.write } : undefined, "write", AUTONOMY);
     },
     now: (p, { store }) => {

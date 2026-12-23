@@ -1,11 +1,11 @@
 // Discord and Slack, emulated: each bot is connected from Channels › New channel with its token(s), the owner writes to it
 // in a direct message, gets a code, links it as their own account, and from then on talks to the super-agent there.
 import type { Page } from "@playwright/test";
-import { ACCOUNT_NAME, expect, open, rpc, test, until, world } from "./kit.ts";
+import { ACCOUNT_NAME, expect, newChannel, open, pickAccount, rpc, test, until, world } from "./kit.ts";
 
 async function connect(page: Page, kind: "Discord" | "Slack", tokens: Array<[label: string, value: string]>) {
   await open(page);
-  await page.getByRole("button", { name: "Nuevo canal" }).first().click();
+  await newChannel(page);
   await page
     .getByRole("dialog", { name: "Nuevo canal" })
     .getByRole("button", { name: new RegExp(`^${kind}`) })
@@ -63,7 +63,7 @@ test("Discord rooms: the owner lists a server room, and the bot answers there wh
   page,
 }, info) => {
   await open(page);
-  await page.getByRole("button", { name: ACCOUNT_NAME.discord, exact: true }).first().click();
+  await pickAccount(page, ACCOUNT_NAME.discord);
   await page.getByRole("button", { name: "Editar cuenta" }).click();
   await page
     .getByRole("dialog")
@@ -156,7 +156,7 @@ test("a second Discord bot is an account of its own: its own row, its own settin
 }) => {
   const { discord } = await world.info();
   await open(page);
-  await page.getByRole("button", { name: "Nuevo canal" }).first().click();
+  await newChannel(page);
   await page
     .getByRole("dialog", { name: "Nuevo canal" })
     .getByRole("button", { name: /^Discord/ })
@@ -182,7 +182,7 @@ test("a second Discord bot is an account of its own: its own row, its own settin
     );
     // The first account is untouched, and each row of the sidebar opens the settings of its own account.
     await expect(page.getByRole("button", { name: "Acme support", exact: true }).first()).toBeVisible();
-    await page.getByRole("button", { name: ACCOUNT_NAME.discord, exact: true }).first().click();
+    await pickAccount(page, ACCOUNT_NAME.discord);
     await page.getByRole("button", { name: "Editar cuenta" }).click();
     await expect(page.getByRole("textbox", { name: "Nombre", exact: true })).toHaveValue("Discord");
   } finally {
@@ -206,7 +206,7 @@ test("Slack: the app connects with both tokens, the owner links their account an
 
 test("iMessage is a pair of tools on a Mac; elsewhere (this sandbox) the panel says so", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Nuevo canal" }).first().click();
+  await newChannel(page);
   await page
     .getByRole("dialog", { name: "Nuevo canal" })
     .getByRole("button", { name: /^iMessage/ })
@@ -216,7 +216,7 @@ test("iMessage is a pair of tools on a Mac; elsewhere (this sandbox) the panel s
 
 test("new channels are offered; Google Chat takes its subscription and whole JSON key", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Nuevo canal" }).first().click();
+  await newChannel(page);
   const pick = page.getByRole("dialog", { name: "Nuevo canal" });
   for (const name of ["Google Chat", "SMS", "ntfy", "Nextcloud Talk", "IRC", "Twitch", "Microsoft Teams", "LINE"])
     await expect(pick.getByRole("button", { name: new RegExp(`^${name}`) })).toBeEnabled();
@@ -234,7 +234,7 @@ test("Teams shows its public address: the owner's own https URL gives the addres
   page,
 }) => {
   await open(page);
-  await page.getByRole("button", { name: "Nuevo canal" }).first().click();
+  await newChannel(page);
   await page
     .getByRole("dialog", { name: "Nuevo canal" })
     .getByRole("button", { name: /^Microsoft Teams/ })

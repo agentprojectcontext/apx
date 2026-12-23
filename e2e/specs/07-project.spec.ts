@@ -2,7 +2,7 @@
 // own Claude Code and Codex sessions on "this Mac".
 import fs from "node:fs";
 import path from "node:path";
-import { expect, open, rpc, test, world } from "./kit.ts";
+import { expect, open, openSection, rpc, test, world } from "./kit.ts";
 
 test("the imported project shows its team", async ({ page }) => {
   await open(page);
@@ -63,7 +63,8 @@ test("the owner's Claude Code and Codex sessions are listed", async ({ page }) =
   await open(page);
   // A row narrows the Inbox; the sessions on this computer are the row's "All sessions".
   const sessions = async (engine: string) => {
-    await page.getByRole("button", { name: engine, exact: true }).click({ button: "right" });
+    const list = await openSection(page, "Sesiones externas");
+    await list.getByRole("button", { name: engine, exact: true }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Todas las sesiones" }).click();
   };
   await sessions("Claude Code");

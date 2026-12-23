@@ -1,72 +1,36 @@
 import { expect, open, rpc, test } from "./kit.ts";
 
-test("search stays centered between unequal sides and notifications precede activity", async ({ page }) => {
+test("the bar never spills, however long the server's name, and the super-agent's controls always stay", async ({
+  page,
+}) => {
   await rpc("setup.finish");
+  await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
   await page.locator(".serverswitch__name").evaluate((name) => {
     name.textContent = "a-very-long-server-name.tailnet-of-the-owner.ts.net";
   });
-  for (const width of [1836, 1600, 1599, 1536, 1500, 1499, 1440, 1280, 980, 768, 600, 390, 320]) {
+  const foot = await page.locator(".sidebar__foot").evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(foot).toBeLessThanOrEqual(1);
+  for (const width of [1836, 1600, 1440, 1280, 980, 768, 600, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    // The right side folds a frame after a resize, and the middle moves with it.
+    // The right side folds a frame after a resize.
     await expect(async () => {
-      const geometry = await page.locator(".topbar").evaluate((bar) => {
-        const search = bar.querySelector(".topbar__search")?.getBoundingClientRect();
-        // The history arrows lead the search box: the pair is what sits in the middle.
-        const group = bar.querySelector(".topbar__center")?.getBoundingClientRect();
-        const right = bar.querySelector(".topbar__right")?.getBoundingClientRect();
-        if (!search || !group || !right) throw new Error("Missing topbar controls");
-        const sides = (selector: string) =>
-          [...(bar.querySelector(selector)?.children ?? [])]
+      const bar = await page.locator(".topbar").evaluate((el) => ({
+        overflow: el.scrollWidth - el.clientWidth,
+        first: Math.min(
+          ...[...(el.querySelector(".topbar__right")?.children ?? [])]
             .map((child) => child.getBoundingClientRect())
-            .filter((box) => box.width > 0);
-        // Between the last control on the left and the first on the right; a phone keeps it on the window's centre.
-        const between =
-          innerWidth < 640
-            ? innerWidth / 2
-            : (Math.max(...sides(".topbar__left").map((b) => b.right)) +
-                Math.min(...sides(".topbar__right").map((b) => b.left))) /
-              2;
-        return {
-          center: Math.abs((group.left + group.right) / 2 - between),
-          overlap: search.right - right.left,
-          overflow: bar.scrollWidth - bar.clientWidth,
-          searchOverflow: [...bar.querySelectorAll(".topbar__search svg, .topbar__search .apx-kbd")].some((child) => {
-            const rect = child.getBoundingClientRect();
-            return rect.width > 0 && (rect.left < search.left || rect.right > search.right);
-          }),
-        };
-      });
-      expect(geometry.center, `center ${width}`).toBeLessThanOrEqual(1);
-      expect(geometry.overlap, `overlap ${width}`).toBeLessThanOrEqual(0);
-      expect(geometry.overflow, `overflow ${width}`).toBeLessThanOrEqual(1);
-      expect(geometry.searchOverflow, `search content ${width}`).toBe(false);
+            .filter((box) => box.width > 0)
+            .map((box) => box.left),
+        ),
+        nav: el.querySelector(".topbar__nav")?.getBoundingClientRect().right ?? 0,
+      }));
+      expect(bar.overflow, `overflow ${width}`).toBeLessThanOrEqual(1);
+      expect(bar.first, `overlap ${width}`).toBeGreaterThanOrEqual(bar.nav);
     }).toPass({ timeout: 3000 });
+    await expect(page.locator(".topbar__agent")).toBeVisible();
+    await expect(page.locator(".topbar__call")).toBeVisible();
   }
-  // A long name on the left and a full right side still leave the search its word and shortcut: the right folds first.
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(page.locator(".topbar")).toHaveAttribute("data-search", "full");
-  // With room beside the sides the search shows its words, not just its icon.
-  await page.setViewportSize({ width: 1130, height: 900 });
-  await expect(page.locator(".topbar__search-label")).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 900 });
-  await expect(page.locator(".topbar__search-label")).toBeHidden();
-  await expect(page.locator(".topbar__activity > :first-child")).toHaveClass(/attention/);
-  await expect(page.locator(".topbar__activity > :nth-child(2)")).toHaveClass(/running/);
-});
-
-test("opening the super-agent's card leaves the search as it was", async ({ page }) => {
-  await rpc("setup.finish");
-  await open(page);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const bar = page.locator(".topbar");
-  await expect(bar).toHaveAttribute("data-search", "full");
-  const before = await bar.evaluate((el) => el.style.getPropertyValue("--topbar-search-w"));
-  // The card's focus guards land inside the bar's right side: they are not controls it lays out.
-  await page.locator(".topbar__agent").click();
-  await expect(page.locator(".superagent")).toBeVisible();
-  await expect(bar).toHaveAttribute("data-search", "full");
-  expect(await bar.evaluate((el) => el.style.getPropertyValue("--topbar-search-w"))).toBe(before);
 });
 
 test("pending usage has one anonymous preview until the empty report arrives", async ({ page }) => {

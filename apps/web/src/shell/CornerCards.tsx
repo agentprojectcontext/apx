@@ -5,7 +5,7 @@ import { useT } from "../i18n/index.ts";
 import { type Notice, useNotices } from "./notices.tsx";
 
 /**
- * The notices as a small deck (the compact sidebar): only the first that still applies shows; up to two more peek out
+ * The notices as a small deck: only the first that still applies shows; up to two more peek out
  * behind it as edges and the next comes forward when it is closed. At the foot of the sidebar; floating beside it when
  * the sidebar is a rail, away from the composer.
  */

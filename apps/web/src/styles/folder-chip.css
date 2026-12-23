@@ -1,0 +1,32 @@
+/* The folder the chat works in, under the composer at the left (chat/composer/FolderChip.tsx). */
+.folderchip.apx-btn {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 220px;
+  height: 24px;
+  padding: 0 8px;
+  gap: 6px;
+  border-radius: var(--apx-radius-pill);
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+  font-weight: 400;
+}
+.folderchip.apx-btn:hover,
+.folderchip.apx-btn[data-popup-open] {
+  background: var(--apx-fill-hover);
+  color: var(--apx-fg);
+}
+.folderchip__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folderchip__row {
+  display: flex;
+  gap: 8px;
+}
+.folderchip__row > :first-child {
+  flex: 1;
+  min-width: 0;
+}

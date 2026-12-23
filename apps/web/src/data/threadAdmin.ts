@@ -26,7 +26,7 @@ export const useThreadDialog = () => useSlice(dialogs, (s) => s.open);
 /** Renames (`title: null` = the automatic title again), pins or archives; the list follows at once. */
 export async function updateThread(
   id: string,
-  patch: { title?: string | null; pinned?: boolean; archived?: boolean; write?: WritePolicy | null },
+  patch: { title?: string | null; pinned?: boolean; archived?: boolean; write?: WritePolicy | null; cwd?: string },
 ): Promise<boolean> {
   try {
     const thread = await client.call("threads.update", { thread: id, ...patch });

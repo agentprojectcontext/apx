@@ -206,7 +206,7 @@ export const test = base.extend<{
   welcome: boolean;
   desktopInstallNotice: boolean;
   diskWarning: boolean;
-  compactSidebar: boolean;
+  recentChats: boolean;
   expectedConsoleErrors: Array<{ path: string; text: string }>;
 }>({
   // The corner cards and the welcome cover what sits under them, so they start closed unless a spec is about them.
@@ -215,20 +215,15 @@ export const test = base.extend<{
   desktopInstallNotice: [false, { option: true }],
   // The machine running the tests may be short of disk: its warning card stays out unless a spec is about it.
   diskWarning: [false, { option: true }],
-  // The sidebar is compact by default (each section one row); specs list its items inline unless one is about the compact one.
-  compactSidebar: [false, { option: true }],
+  // The sidebar repeats the last chats' names: folded unless a spec is about them.
+  recentChats: [false, { option: true }],
   // A deliberate negative journey must name each browser network error and observe it exactly once.
   expectedConsoleErrors: [[], { option: true }],
   page: async (
-    { page, cornerCards, welcome, desktopInstallNotice, diskWarning, compactSidebar, expectedConsoleErrors },
+    { page, cornerCards, welcome, desktopInstallNotice, diskWarning, recentChats, expectedConsoleErrors },
     use,
   ) => {
-    if (!compactSidebar) {
-      await cardSidebar(page);
-      // Below 760px of height the panel folds the sidebar whatever the choice (devices['Desktop Chrome'] is 720).
-      const size = page.viewportSize();
-      if (size && size.height < 800) await page.setViewportSize({ width: size.width, height: 800 });
-    }
+    if (!recentChats) await foldRecentChats(page);
     if (!diskWarning) {
       const gb = 1024 ** 3;
       await page.route("**/rpc/storage.status", (route) =>
@@ -292,21 +287,48 @@ export { expect };
  */
 export const ACCOUNT_NAME = { whatsapp: "Acme line", telegram: "Acme Desk", discord: "@apx_test_bot" } as const;
 
-/** Opens the panel (the setup wizard stays closed unless a test wants it). */
-/** The sidebar's sections as cards (the compact sidebar folds each into one row): set before `open`. */
-export async function cardSidebar(page: Page) {
+/** The sidebar's recent chats start folded: a chat named in a spec is then only where the spec looks for it. */
+async function foldRecentChats(page: Page) {
   await page.addInitScript(() => {
     // It also runs in sandboxed widget frames, which have no storage.
     try {
       const prefs = JSON.parse(localStorage.getItem("apx.prefs") ?? "{}");
-      localStorage.setItem("apx.prefs", JSON.stringify({ ...prefs, sidebarCompact: false }));
+      localStorage.setItem("apx.prefs", JSON.stringify({ ...prefs, chatsFolded: true }));
     } catch {}
   });
 }
 
+/** Opens the panel (the setup wizard stays closed unless a test wants it). */
 export async function open(page: Page, hash = "") {
   await page.goto(`/${hash}`);
   await expect(page.getByRole("button", { name: "Inbox" })).toBeVisible();
+}
+
+/** Opens a section of the sidebar whose items are beside its row (Canales, Sesiones externas, Apps; in the rail, Proyectos). */
+export async function openSection(page: Page, name: "Canales" | "Sesiones externas" | "Apps" | "Proyectos") {
+  const list = page.getByRole("dialog", { name, exact: true });
+  await expect(async () => {
+    if (!(await list.isVisible()))
+      await page
+        .locator(".sidebar__nav")
+        .getByRole("button", { name: new RegExp(`^${name}`) })
+        .click({ timeout: 2_000 });
+    await expect(list).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 10_000 });
+  return list;
+}
+
+/** Narrows the Inbox to an account, from Channels. */
+export async function pickAccount(page: Page, name: string) {
+  const list = await openSection(page, "Canales");
+  // By its name alone: the row may also count what is unread.
+  await list.locator("[data-channel-id]").filter({ hasText: name }).getByRole("button").first().click();
+}
+
+/** Channels' "+". */
+export async function newChannel(page: Page) {
+  const list = await openSection(page, "Canales");
+  await list.getByRole("button", { name: "Nuevo canal" }).click();
 }
 
 /**

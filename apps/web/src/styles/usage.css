@@ -7,11 +7,9 @@
   justify-content: center;
   gap: 6px;
   flex: none;
-  height: 30px;
   padding: 0 10px;
   border: 0;
-  border-radius: var(--apx-radius-pill);
-  background: transparent;
+  background: var(--apx-fill);
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-xs);
   font-variant-numeric: tabular-nums;
@@ -73,7 +71,7 @@
   display: inline-flex;
   width: 60px;
 }
-.topbar__right:is([data-fit="3"], [data-fit="4"], [data-fit="5"]) {
+.topbar__right:is([data-fit="3"], [data-fit="4"]) {
   .engine-usage-trigger__loading {
     width: 14px;
   }

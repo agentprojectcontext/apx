@@ -71,9 +71,9 @@ export const esWelcome: Record<WelcomeKey, string> = {
     "Cada mensaje lo responde el agente al que va, y lo ves escribir. Nombrá a alguien, con o sin @, para preguntarle.",
   "welcome.group-card.title": "Cada uno con su modelo",
   "welcome.group-card.text": "En Grupo elegís con qué modelo responde cada agente, y sumás o sacás agentes.",
-  "welcome.sidebar.title": "Barra lateral compacta",
+  "welcome.sidebar.title": "Todo en la barra lateral",
   "welcome.sidebar.text":
-    "Con clic derecho en la barra lateral la hacés compacta. Cada sección abre su lista al costado.",
+    "Tus últimos chats y tus proyectos quedan a un clic. Con clic derecho en la barra elegís qué muestra.",
   "welcome.projects.title": "Proyectos dentro de proyectos",
   "welcome.projects.text":
     "Mové un proyecto dentro de otro desde su menú. El resumen de cada proyecto tiene un tablero que acomodás arrastrando.",

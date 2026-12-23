@@ -1,7 +1,6 @@
 import { expect, open, rpc, test } from "./kit.ts";
 
-// The card sits in the deck of the compact sidebar.
-test.use({ compactSidebar: true });
+// The card sits in the deck of the sidebar.
 
 test.beforeAll(async () => {
   await rpc("setup.finish");

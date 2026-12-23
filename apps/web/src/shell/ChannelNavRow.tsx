@@ -14,19 +14,15 @@ import { orderItems, SidebarNavRow } from "./SidebarNavRow.tsx";
 export function ChannelNavRow({
   channel,
   order,
-  rail,
   count,
   waiting,
-  onClose,
   onMove,
 }: {
   channel: ChannelInfo;
   order: string[];
-  rail: boolean;
   count: number;
   /** Who waits to be let in on it. */
   waiting: number;
-  onClose(): void;
   onMove(id: string, index: number): void;
 }) {
   const t = useT();
@@ -41,14 +37,13 @@ export function ChannelNavRow({
   const kind = isChannelKind(channel.type) ? channel.type : undefined;
   const label = accountName(channel, t);
   const pick = () => {
-    onClose();
     openAccount(channel.id);
   };
   return (
     <SidebarNavRow
       id={channel.id}
       kind="channel"
-      rail={rail}
+      rail={false}
       icon={kind ? <KindTile kind={kind} /> : <Icons.Send />}
       label={label}
       count={count}
@@ -57,7 +52,7 @@ export function ChannelNavRow({
       order={order}
       onMove={onMove}
       items={[
-        ...accountItems(channel, t, waiting, threads, onClose),
+        ...accountItems(channel, t, waiting, threads),
         { type: "separator" },
         ...orderItems(t, channel.id, order, onMove),
       ]}

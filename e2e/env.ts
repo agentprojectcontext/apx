@@ -278,6 +278,12 @@ await fetch(`http://127.0.0.1:${E2E.port}/rpc/models.set_config`, {
   headers: { "content-type": "application/json", "idempotency-key": "e2e-model" },
   body: JSON.stringify({ default: { model: "custom/fake-1", router: false } }),
 });
+// The specs cover the whole panel; a new install starts on the simple one, which 01-setup sees.
+await fetch(`http://127.0.0.1:${E2E.port}/rpc/panel.set_mode`, {
+  method: "POST",
+  headers: { "content-type": "application/json", "idempotency-key": "e2e-panel-mode" },
+  body: JSON.stringify({ mode: "advanced" }),
+});
 ready = true;
 console.log(
   `apx e2e: core ${coreUrl} · control :${(control.address() as AddressInfo).port} · WhatsApp :${whatsappPort} · ${dir}`,

@@ -21,7 +21,10 @@ export const threadMethods = {
            * follow it); null: it stops. A code session always has a working folder.
            */
           write: WritePolicy.nullable().optional(),
-          /** Move an idle code session within its project, keeping its history and engine session. */
+          /**
+           * Moves an idle chat to another folder, keeping its history: a code session within its project, any other
+           * chat of the owner's to the folder they pick (it asks before changing files there unless `write` says so).
+           */
           cwd: z.string().min(1).optional(),
         })
         .strict(),

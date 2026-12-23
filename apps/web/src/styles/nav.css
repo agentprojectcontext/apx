@@ -300,6 +300,7 @@
 
 /* ── Sidebar ───────────────────────────────────────────────────────────────── */
 .sidebar {
+  --apx-row-radius: 12px;
   position: relative;
   flex: none;
   display: flex;
@@ -308,23 +309,76 @@
   background: var(--apx-sidebar);
   overflow: hidden;
 }
-/* Inbox, Tasks and Resources stay pinned on top, the account at the bottom; only the sections between them scroll. */
+/* Search and new chat stay on top, the account at the bottom; the menu, the chats and the projects scroll between. */
 .sidebar__top {
   flex: none;
   display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 10px;
+}
+.sidebar__search {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  padding: 0 12px 0 14px;
+  border: 0;
+  border-radius: var(--apx-radius-pill);
+  background: var(--apx-fill-strong);
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-md);
+  text-align: left;
+}
+.sidebar__search:hover {
+  color: var(--apx-fg);
+}
+.sidebar__searchlabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar__top .sidebar__newchat {
+  width: 38px;
+  height: 38px;
+}
+.sidebar__top .sidebar__railbtn {
+  width: 40px;
+  height: 38px;
+  border-radius: var(--apx-radius-pill);
+}
+.sidebar.is-rail .sidebar__top {
   flex-direction: column;
-  gap: 2px;
-  padding: 4px 8px 0;
+}
+/* The Mac's window buttons, over the sidebar; the strip moves the window. */
+.sidebar__window {
+  display: none;
+}
+.sidebar.is-desktop.is-mac:not(.is-fullscreen) .sidebar__window {
+  display: block;
+  flex: none;
+  height: 42px;
+  -webkit-app-region: drag;
 }
 .sidebar__scroll {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 4px 12px 8px;
+  gap: 14px;
+  padding: 0 4px 12px 8px;
   overflow-y: auto;
   overflow-x: hidden;
+}
+.sidebar__nav {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 /* The rail: icons on one centre line with only the room their highlight needs around them. */
 .sidebar.is-rail :is(.sidebar__top, .sidebar__foot) {
@@ -332,11 +386,6 @@
 }
 .sidebar.is-rail .sidebar__scroll {
   padding-inline: 6px;
-}
-/* Compact: every section is one row, its rows open beside it (SidebarFlyout). */
-.sidebar__scroll.is-compact {
-  gap: 2px;
-  padding: 10px 8px;
 }
 .sideflyout__row {
   width: 100%;
@@ -418,12 +467,6 @@
 .sidebar__subicon {
   color: var(--apx-fg-subtle);
 }
-.sidebar__newchat {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  text-align: left;
-}
 .sidebar__foot {
   flex: none;
   display: flex;
@@ -441,69 +484,37 @@
   width: auto;
   min-width: 16px;
 }
-/* A section is a card: its title with the fold toggle and "+", then its rows, then the edge that sizes it. */
-.sidebar__group {
+/* A list in sight: its title folds it, then its rows. */
+.sidebar__list {
   flex: none;
   display: flex;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
   margin: 0;
-  padding: 4px;
-  border: 1px solid var(--apx-border);
-  border-radius: var(--apx-radius-lg);
-  background: var(--apx-bg);
-}
-.sidebar__group > .apx-section-label {
-  min-height: 28px;
-  padding: 0 2px 0 8px;
-}
-.sidebar__group .apx-nav {
-  height: 32px;
-  padding: 0 8px;
-}
-.sidebar__group .apx-nav--collapsed {
   padding: 0;
+  border: 0;
+}
+.sidebar__listhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  padding: 0 6px 2px 10px;
+  color: var(--apx-fg-subtle);
+  font-size: var(--apx-text-xs);
+}
+.sidebar__waiting {
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--apx-warning);
 }
 .channelsnav__shown {
   display: flex;
   flex-direction: column;
   gap: 1px;
-}
-/* Drag the card's bottom edge (or use the arrows) to show more or fewer rows. */
-.sidebar__grip {
-  flex: none;
-  position: relative;
-  height: 8px;
-  margin: 0 -4px -4px;
-  border-radius: 0 0 var(--apx-radius-lg) var(--apx-radius-lg);
-  cursor: row-resize;
-  touch-action: none;
-}
-.sidebar__grip::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: calc(50% - 14px);
-  width: 28px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--apx-border-strong, var(--apx-border));
-  opacity: 0.6;
-  transition: opacity 0.12s;
-}
-.sidebar__grip:hover,
-.sidebar__grip:focus-visible,
-.sidebar__grip:active {
-  background: var(--apx-fill-hover);
-}
-.sidebar__grip:hover::after,
-.sidebar__grip:focus-visible::after,
-.sidebar__grip:active::after {
-  opacity: 1;
-}
-.sidebar__grip:focus-visible {
-  outline: none;
 }
 .sidebar__add {
   display: grid;
@@ -521,28 +532,6 @@
 }
 .sidebar__add:disabled {
   cursor: default;
-}
-/* In the rail a section's "+" is its card's first icon, a row like the others. */
-.sidebar__railaction {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-/* Apps has two: "+" (open any artifact) first, then upload. */
-.sidebar__railaction .appsdock__actions {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.sidebar__group.is-rail .sidebar__add {
-  width: 100%;
-  height: 32px;
-  margin: 0;
-  border-radius: var(--apx-row-radius);
-  color: var(--apx-fg-muted);
-}
-.sidebar__group.is-rail .sidebar__add:hover:not(:disabled) {
-  color: var(--apx-fg);
 }
 .sidebar__running {
   width: 6px;
@@ -579,17 +568,31 @@
 .sidebar.is-rail .sidebar__scroll {
   scrollbar-width: none;
 }
+.account {
+  position: relative;
+}
 .account__btn {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  height: 38px;
-  padding: 0 6px 0 10px;
+  height: 50px;
+  padding: 0 6px 0 8px;
   border: 0;
-  border-radius: var(--apx-row-radius);
+  border-radius: 16px;
   background: transparent;
   text-align: left;
+}
+/* The APX in use is its own button, on the line the name leaves free. */
+.sidebar:not(.is-rail) .account__name {
+  align-self: flex-start;
+  margin-top: 7px;
+}
+.account:not(.is-rail) > .serverswitch {
+  position: absolute;
+  bottom: 5px;
+  left: 48px;
+  max-width: calc(100% - 52px);
 }
 .account__btn:hover,
 .account__btn[data-popup-open] {
@@ -611,7 +614,7 @@
   flex: none;
   color: var(--apx-fg-subtle);
 }
-/* The account menu: a value at the right of an item (the language in use), and a checkbox for an on/off option. */
+/* The account menu: a value at the right of an item (the language in use). */
 .account__menurow {
   display: flex;
   align-items: center;
@@ -623,22 +626,8 @@
   font-size: var(--apx-text-2xs);
   color: var(--apx-fg-subtle);
 }
-.account__checkbox {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid var(--apx-border-strong);
-  border-radius: 4px;
-  color: var(--apx-accent-fg);
-}
-.account__checkbox.is-on {
-  border-color: var(--apx-accent);
-  background: var(--apx-accent);
-}
 .account.is-rail .account__btn {
+  height: 40px;
   justify-content: center;
   padding: 0;
 }
@@ -768,17 +757,6 @@
 }
 .sidebar__more {
   color: var(--apx-fg-muted);
-}
-.sidebar__moretile {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  background: var(--apx-fill);
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-2xs);
-  font-weight: var(--apx-weight-semibold);
 }
 .morelist__head {
   padding: 4px 10px 6px;

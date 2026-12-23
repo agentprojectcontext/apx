@@ -1,4 +1,4 @@
-import { IconButton, Icons, ProjectTile, Tooltip } from "@apx/ui";
+import { IconButton, Icons, type MenuEntry, ProjectTile, Tooltip } from "@apx/ui";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { markAllRead } from "../data/actions.ts";
 import {
@@ -12,22 +12,26 @@ import {
   projectInitial,
   projectTone,
 } from "../data/identity.ts";
-import { rememberSidebar, setPrefs, usePrefs, useSidebarRows } from "../data/prefs.ts";
+import { rememberSidebar, setPrefs, usePrefs } from "../data/prefs.ts";
 import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { ofTask } from "../inbox/groupThreads.ts";
 import { NewProjectDialog, ProjectSettings, UnregisterProjectDialog } from "../lazy.ts";
 import { go, useNav } from "./nav.ts";
 import { projectNavMenu } from "./ProjectNavActions.tsx";
+import { SidebarList } from "./SidebarList.tsx";
 import { SidebarNavRow } from "./SidebarNavRow.tsx";
-import { SidebarOverflow, SidebarRowsGrip, SidebarSection } from "./SidebarSection.tsx";
+import { SidebarSection } from "./SidebarSection.tsx";
+
+/** Projects listed before "Show more". */
+const ROWS = 5;
 
 /**
- * The Projects section: foldable as a whole, and past the rows the owner dragged it to the rest goes into a "N more"
- * popover.
+ * The projects under the menu, a few of them until the owner asks for the rest; in the rail, one row with all of them
+ * beside it.
  * The base space remains first, followed by the owner’s last opened or manually ordered projects.
  */
-export function ProjectsNav({ rail, compact = false }: { rail: boolean; compact?: boolean }) {
+export function ProjectsNav({ rail }: { rail: boolean }) {
   const t = useT();
   const folded = usePrefs((s) => s.projectsFolded);
   const saved = usePrefs((s) => s.projectOrder);
@@ -36,15 +40,12 @@ export function ProjectsNav({ rail, compact = false }: { rail: boolean; compact?
   const projects = useData((s) => s.projects);
   const threads = useData((s) => s.threads);
   const agents = useData((s) => s.agents);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [all, setAll] = useState(false);
   // true: a new project; a project's id: a new subproject of it.
   const [adding, setAdding] = useState<boolean | string>(false);
   const [settings, setSettings] = useState<ProjectEntry>();
   const [removing, setRemoving] = useState<ProjectEntry>();
-  // The rail has no section header to unfold with, so it always lists them.
-  const hidden = folded && !rail;
   const routines = usePrefs((s) => s.inboxRoutines);
-  const rows = useSidebarRows("projects");
   const entries = useMemo(() => projectEntries(projects), [projects]);
   const { shown, rest, running, unread, ordered } = useMemo(() => {
     const entries = projectEntries(projects);
@@ -75,7 +76,7 @@ export function ProjectsNav({ rail, compact = false }: { rail: boolean; compact?
       ),
     );
     // Folding a single leftover would save nothing.
-    const cut = ordered.length > rows + 1 ? rows : ordered.length;
+    const cut = ordered.length > ROWS + 1 ? ROWS : ordered.length;
     return {
       shown: ordered.slice(0, cut),
       rest: ordered.slice(cut),
@@ -83,7 +84,7 @@ export function ProjectsNav({ rail, compact = false }: { rail: boolean; compact?
       running,
       unread,
     };
-  }, [projects, threads, saved, routines, rows]);
+  }, [projects, threads, saved, routines]);
   // In the flyout, beside each name: how many subprojects a project has, and a subproject with agents of its own.
   const asides = useMemo(() => {
     const subs = new Map<string, number>();
@@ -111,7 +112,7 @@ export function ProjectsNav({ rail, compact = false }: { rail: boolean; compact?
     if (open) rememberSidebar("projectOrder", open, inView.current);
   }, [open]);
 
-  const item = (p: ProjectEntry, onPick?: () => void) => (
+  const item = (p: ProjectEntry) => (
     <SidebarNavRow
       id={p.id}
       kind="project"
@@ -129,13 +130,12 @@ export function ProjectsNav({ rail, compact = false }: { rail: boolean; compact?
         t,
         () => setSettings(p),
         () => setRemoving(p),
-        () => setMoreOpen(false),
         unread.get(p.id),
         () => setAdding(p.id),
         moveTargets(entries, p),
       )}
       key={p.id}
-      rail={rail && !onPick}
+      rail={false}
       icon={
         p.parent ? (
           <Icons.Folder size={14} className="sidebar__subicon" />
@@ -146,7 +146,7 @@ export function ProjectsNav({ rail, compact = false }: { rail: boolean; compact?
       label={p.name}
       trailing={
         <>
-          {onPick && aside(p) && <span className="sidebar__aside">{aside(p)}</span>}
+          {rail && aside(p) && <span className="sidebar__aside">{aside(p)}</span>}
           {p.isDefault && <Icons.Lock size={12} aria-label={t("nav.baseProject")} />}
           {running.has(p.id) ? (
             <Tooltip content={t("common.running")}>
@@ -162,10 +162,7 @@ export function ProjectsNav({ rail, compact = false }: { rail: boolean; compact?
         </>
       }
       active={view === "project" && projectId === p.id}
-      onPick={() => {
-        onPick?.();
-        go.project(p.id);
-      }}
+      onPick={() => go.project(p.id)}
     />
   );
 
@@ -181,52 +178,45 @@ export function ProjectsNav({ rail, compact = false }: { rail: boolean; compact?
 
   const unreadIds = [...unread.entries()].flatMap(([pid, ids]) => (pid ? ids : []));
   const unreadTotal = [...unread.values()].reduce((n, ids) => n + ids.length, 0);
-  const noop = () => {};
+  const menu: MenuEntry[] = [
+    {
+      label: t("inbox.markAllRead"),
+      icon: <Icons.CheckCheck />,
+      disabled: unreadIds.length === 0,
+      onSelect: () => markAllRead(unreadIds),
+    },
+  ];
+  // The open project stays in sight even past the first rows.
+  const hiddenOpen = open ? rest.find((p) => p.id === open) : undefined;
   return (
     <>
-      <SidebarSection
-        rail={rail}
-        title={t("nav.projects")}
-        action={add}
-        compact={compact}
-        icon={<Icons.Folder size={16} />}
-        count={shown.length + rest.length}
-        unread={compact ? unreadTotal : 0}
-        running={running.size > 0}
-        active={view === "project"}
-        menu={[
-          {
-            label: t("inbox.markAllRead"),
-            icon: <Icons.CheckCheck />,
-            disabled: unreadIds.length === 0,
-            onSelect: () => markAllRead(unreadIds),
-          },
-        ]}
-        folded={folded}
-        onToggle={() => {
-          setMoreOpen(false);
-          setPrefs({ projectsFolded: !folded });
-        }}
-      >
-        {compact && [...shown, ...rest].map((p) => item(p, noop))}
-        {!compact && !hidden && shown.map((p) => item(p))}
-        {!compact && !hidden && rest.length > 0 && (
-          <SidebarOverflow
-            rail={rail}
-            title={t("nav.moreProjects", { n: rest.length })}
-            label={t("nav.moreProjects", { n: rest.length })}
-            count={rest.length}
-            active={view === "project" && rest.some((p) => p.id === projectId)}
-            open={moreOpen}
-            onOpenChange={setMoreOpen}
-          >
-            {rest.map((p) => item(p, () => setMoreOpen(false)))}
-          </SidebarOverflow>
-        )}
-        {!compact && !hidden && !rail && (
-          <SidebarRowsGrip section="projects" total={shown.length + rest.length} title={t("nav.projects")} />
-        )}
-      </SidebarSection>
+      {rail ? (
+        <SidebarSection
+          rail
+          title={t("nav.projects")}
+          action={add}
+          icon={<Icons.Folder size={16} />}
+          count={shown.length + rest.length}
+          unread={unreadTotal}
+          running={running.size > 0}
+          active={view === "project"}
+          menu={menu}
+        >
+          {[...shown, ...rest].map(item)}
+        </SidebarSection>
+      ) : (
+        <SidebarList
+          title={t("nav.projects")}
+          action={add}
+          menu={menu}
+          folded={folded}
+          onToggle={() => setPrefs({ projectsFolded: !folded })}
+          more={rest.length > 0 ? { open: all, onToggle: () => setAll(!all) } : undefined}
+        >
+          {shown.map(item)}
+          {all ? rest.map(item) : hiddenOpen && item(hiddenOpen)}
+        </SidebarList>
+      )}
       <Suspense fallback={null}>
         {adding && (
           <NewProjectDialog parent={typeof adding === "string" ? adding : undefined} onClose={() => setAdding(false)} />

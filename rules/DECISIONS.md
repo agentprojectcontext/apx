@@ -8352,3 +8352,26 @@ as Total does. `apx memory` can still be reached from an agent's script that cle
 still shows its tainted notes on a first turn, inside the envelope, so those turns count as having outside content.
 
 Docs impact: updated concepts/memory in English and Spanish.
+
+## D-329 — 2026-12-23 — One sidebar, the last chats in it, and the simple view by default
+
+The panel had two sidebars (sections as cards, or folded into rows), a search box and the APX in use in the top bar, and
+a Simple/Advanced switch beside them. The owner asked for one menu, rounder, with the chats at hand.
+
+- **One sidebar, the window's full height.** Search and new chat at the top; the views; External sessions, Channels and
+  Apps as rows that open beside them; the last five chats, external sessions included; the projects, five and "Show
+  more". The compact option, the cards and their resizing are gone.
+- **The account closes it**, with the APX in use under the owner's name. It switches server there, not in the top bar.
+- **The top bar says what goes on** and is the same on every screen: agents at work, AI quota, the computer, notices, and
+  the super-agent with its call and its chat. A chat's header has no call button: the call is the super-agent's.
+- **Memory is a view**, with a project picker; its content is the project tab's.
+- **The chat's folder sits under the composer**, with what can be done to it. The owner may point a chat of theirs (not
+  Home, not a delegated one) at any folder but APX's own or a closed project's; it starts asking before each change. Only
+  the owner picks it: the super-agent's settings tool refuses it. A code session still moves only within its project.
+- **The view is a setting** (Settings › Account), and the menu behind changes as it is picked. A new install starts
+  simple. A store already in use that never chose keeps the advanced panel: a migration writes it down.
+
+Rejected: keeping the cards as an option (two menus to design and test); a list of chats by day (the Inbox is that);
+channel chats among the recent ones (they are one row away and would crowd out the owner's own).
+
+Docs impact: updated `start/first-steps.mdx`, `office/chat.mdx`, `office/code.mdx`, `office/calls.mdx` and `devices/phone.mdx` under `apps/docs/src/content/docs/` in English and Spanish.

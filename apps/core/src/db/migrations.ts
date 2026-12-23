@@ -1634,4 +1634,7 @@ export const MIGRATIONS: readonly string[] = [
   `ALTER TABLE projects ADD COLUMN hats TEXT;
    ALTER TABLE tasks ADD COLUMN hat TEXT;
    ALTER TABLE memories ADD COLUMN hat TEXT;`,
+  // A new install starts on the simple panel: one already in use, with no mode chosen, keeps the advanced one it had.
+  `INSERT OR IGNORE INTO meta (key, value)
+     SELECT 'setting:panel_mode', 'advanced' WHERE EXISTS (SELECT 1 FROM threads);`,
 ];

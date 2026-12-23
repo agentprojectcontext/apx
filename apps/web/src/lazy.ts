@@ -160,6 +160,7 @@ export const TaskCrumb = lazy(() => import("./chat/TaskHeader.tsx").then((m) => 
 export const TaskStateButton = lazy(() =>
   import("./chat/TaskHeader.tsx").then((m) => ({ default: m.TaskStateButton })),
 );
+export const FolderChip = lazy(() => import("./chat/composer/FolderChip.tsx").then((m) => ({ default: m.FolderChip })));
 export const PlusMenu = lazy(() => import("./chat/composer/PlusMenu.tsx").then((m) => ({ default: m.PlusMenu })));
 export const AttentionList = lazy(() =>
   import("./shell/AttentionList.tsx").then((m) => ({ default: m.AttentionList })),
@@ -251,6 +252,7 @@ export const WidgetChatHost = lazy(() =>
 export const PhoneDialog = lazy(() => import("./shell/PhoneDialog.tsx").then((m) => ({ default: m.PhoneDialog })));
 export const TasksScreen = lazy(() => import("./tasks/TasksScreen.tsx").then((m) => ({ default: m.TasksScreen })));
 export const FilesScreen = lazy(() => import("./files/FilesScreen.tsx").then((m) => ({ default: m.FilesScreen })));
+export const MemoryScreen = lazy(() => import("./memory/MemoryScreen.tsx").then((m) => ({ default: m.MemoryScreen })));
 export const ComputersScreen = lazy(() =>
   import("./computers/ComputersScreen.tsx").then((m) => ({ default: m.ComputersScreen })),
 );

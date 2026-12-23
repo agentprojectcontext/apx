@@ -35,7 +35,7 @@ test("Marcar todo como leído: desde la Bandeja y desde el menú del proyecto", 
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, "#view=inbox");
-  const inbox = page.locator(".sidebar__top").getByRole("button", { name: /^Inbox/, includeHidden: true });
+  const inbox = page.locator(".sidebar__nav").getByRole("button", { name: /^Inbox/, includeHidden: true });
   await expect(inbox.locator(".apx-nav__count")).toHaveText("5");
   const dialog = page.getByRole("dialog", { name: "Marcar todo como leído", exact: true });
 
@@ -77,9 +77,7 @@ test("Marcar todo como leído: desde la Bandeja y desde el menú del proyecto", 
   await expect(inbox.locator(".apx-nav__count")).toHaveCount(0);
 });
 
-test.describe("barra compacta", () => {
-  test.use({ compactSidebar: true });
-
+test.describe("secciones", () => {
   test("Marcar como leído una pestaña de la Bandeja o una sección; un canal abre su propio menú", async ({ page }) => {
     const chat = await rpc<{ id: string }>("threads.create", {
       kind: "loose",
