@@ -8029,7 +8029,7 @@ list they can fill beforehand, and for nothing at all to be made of what those p
 - **A list per channel account** (`channel_blocks`): one row per person or mail domain, matched by keys
   (`channel_block_keys`) and not by the text typed. `channels/block-keys.ts` reduces every spelling to a key: phone
   numbers with their country code and without Argentina's 9, Mexico's old 1 or Brazil's ninth digit; mail without its
-  `+tag`, Gmail without dots; usernames in lower case; ids as they are. The core reads the sender's keys, so no channel
+  `+tag`, name or final dot, Gmail without dots, and never a country's shared ending ("co.uk") as if it were a company; usernames in lower case; ids as they are. The core reads the sender's keys, so no channel
   compares strings of its own.
 - **Dropped at the entry.** Every adapter hands over through `AdapterIO`, where `receive`, `action` and `reaction` ask
   the list first. An adapter that downloads files or greets people asks `io.blocked` before that. What was stored but

@@ -42,6 +42,19 @@ test("mail matches whatever its case, tag and Gmail's dots; a domain takes the o
   assert.ok(refused("email", "mallory"));
 });
 
+test("mail with a name, a final dot or accents is the same address, and a country's shared ending is no domain", () => {
+  const mallory = { id: "mallory@acme.example" };
+  for (const typed of ["Mallory <mallory@acme.example>", "mallory@acme.example.", "@acme.example.", "@Acme.Example"])
+    assert.ok(blocks("email", typed, mallory), typed);
+  for (const id of ["mallory@acme.example.", "Mallory <mallory@acme.example>", "x@news.acme.example."])
+    assert.ok(blocks("email", "@acme.example", { id }), id);
+  assert.ok(blocks("email", "@münchen.example", { id: "x@xn--mnchen-3ya.example" }));
+  assert.ok(blocks("imessage", "mallory@acme.example", { id: "Mallory@acme.example." }));
+  for (const typed of ["@co.uk", "@Com.AR", "@co.uk.", "@example."]) assert.ok(refused("email", typed), typed);
+  assert.ok(blocks("email", "@acme.co.uk", { id: "x@acme.co.uk" }));
+  assert.ok(!blocks("email", "@acme.co.uk", { id: "x@northwind.co.uk" }));
+});
+
 test("a username matches in any case and as a link, an id only as itself", () => {
   for (const typed of ["@Mallory_X", "mallory_x", "https://t.me/mallory_x"])
     assert.ok(blocks("telegram", typed, { id: "6601", handle: "Mallory_X" }), typed);
