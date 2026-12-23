@@ -25,6 +25,9 @@ export const models = createStore<ModelsState>({
   config: undefined,
 });
 
+/** What a screen loaded later reads again when the core says its models changed; it adds itself here. */
+export const whenModelsChange = new Set<() => void>();
+
 export function useModels<T>(select: (s: ModelsState) => T): T {
   return useSlice(models, select);
 }

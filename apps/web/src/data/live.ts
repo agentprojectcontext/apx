@@ -13,10 +13,9 @@ import { client } from "./client.ts";
 import { flowDraftChanged } from "./flowDrafts.ts";
 import { flowRunMoved, flowTestHeard } from "./flowTests.ts";
 import { jobsChanged } from "./jobs.ts";
-import { loadCatalog, models } from "./models.ts";
+import { loadCatalog, models, whenModelsChange } from "./models.ts";
 import { loadNotifications, notificationChanged } from "./notifications.ts";
 import { denied } from "./pairing.ts";
-import { providersChanged } from "./providers.ts";
 import { refreshWhileLive } from "./refreshWhileLive.ts";
 import { routineRunChanged } from "./routines.ts";
 import { setLiveSocket } from "./socketCall.ts";
@@ -276,7 +275,7 @@ function apply(ev: CoreEvent): void {
     case "models.changed":
       // Only a list already shown: the next screen that needs one asks for it anyway.
       if (models.get().catalogLoad !== "idle") void loadCatalog();
-      providersChanged();
+      for (const reread of whenModelsChange) reread();
       return;
     case "computer.progress":
       data.setSoon((s) => ({ computerProgress: { ...s.computerProgress, [ev.thread_id]: ev.stage } }));

@@ -3,7 +3,7 @@ import type { ProviderInfo } from "@apx/protocol";
 import { t } from "../i18n/index.ts";
 import { client } from "./client.ts";
 import { createStore, useSlice } from "./createStore.ts";
-import { loadCatalog } from "./models.ts";
+import { loadCatalog, whenModelsChange } from "./models.ts";
 import { notify } from "./notices.ts";
 
 type State = { list: ProviderInfo[]; load: "idle" | "loading" | "ready" | "error" };
@@ -22,10 +22,10 @@ export async function loadProviders(): Promise<void> {
   }
 }
 
-/** Something about the providers changed in the core: only a list already shown is read again. */
-export function providersChanged(): void {
+// Only a list already shown is read again.
+whenModelsChange.add(() => {
   if (providers.get().load !== "idle") void loadProviders();
-}
+});
 
 export type ProviderDraft = {
   id: string;
