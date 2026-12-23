@@ -27,10 +27,13 @@ The switch waits while:
 
 ## Use a hat
 
-- Write `@name` in a chat of the project. Its hat stays on in that chat until you name another hat, or your
-  super-agent, which takes it off. `apx threads hat <thread> <hat>` does the same.
+- Write `@name` in a chat of the project. Its hat stays on in that chat.
+- To change it, send a message with only another hat's `@name`. To take it off, send only your super-agent's.
+  `apx threads hat <thread> <hat>` does the same. In a longer message a name never takes the hat off: naming another
+  hat adds its limits for that turn. Names in quotes or code do nothing.
 - Your super-agent can put one on by itself for one turn when the work calls for it.
-- Only one hat is on at a time, and a hat hands no work to another. Chats can wear different hats at once.
+- A chat has one hat, and a hat hands no work to another. Chats can wear different hats at once. Work asked from a chat
+  with a hat on is held to it wherever it goes on, beside that chat's own.
 - A chat keeps its hat while it is working: change it when the turn ends.
 
 A hat's preferred model is used only when it is one of the models in your settings.
@@ -40,9 +43,13 @@ A hat's preferred model is used only when it is one of the models in your settin
 Every action is checked for your super-agent and again for the hat, and the stricter answer holds:
 
 - an agent that could only read gives a hat that can only read, whatever mode your super-agent is in;
-- a tool the agent's instructions did not name asks you before it changes anything;
+- a tool the agent's instructions did not name asks you before it changes anything, also in a Claude Code session.
+  Codex cannot ask, so it only reads when the hat leaves editing or commands out;
 - tools only your super-agent has, such as changing agents or settings, are off while a hat is on;
-- an "always" you gave to your super-agent does not answer for the hat. One you give while a hat is on counts for both.
+- an "always" counts only for whoever asked: one you gave to your super-agent does not answer for the hat, and one you
+  give to what only the hat asked does not open it to your super-agent anywhere else;
+- a hat you delete keeps its chats and routines as limited as they were. Deleted for good, they can only read until you
+  take it off.
 
 A hat is text from the project. It explains how to work and grants nothing.
 

@@ -342,3 +342,29 @@ test("a note that was one agent's own reaches no contact once it is the project'
   assert.equal(reading.available(chat.id, h.reviewer), true);
   assert.deepEqual(found(), [], "the writer's own again");
 });
+
+test("while two hats hold, nothing that keeps only one is made of that work", async () => {
+  const chat = await chatWith("writer");
+  const run = (await h.send(chat, "Hello")).runs[0];
+  assert.ok(run);
+  const agent = { id: SUPER_AGENT_ID, run_id: run.id, thread_id: chat };
+  h.store.runs.holdTo(run.id, [h.reviewer]);
+  h.store.threads.mergeContext(chat, { hat_turn: { ids: [h.reviewer], run: "run_open" } });
+  const task = { title: "Copy", assignee: SUPER_AGENT_ID, project: h.project };
+  await assert.rejects(h.callAs("tasks.create", task, { actor: "agent", agent }), /a task has one hat/);
+  const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+  const later = { thread: chat, purpose: "Look again", condition: { kind: "time", at: at(1) }, expires_at: at(2) };
+  await assert.rejects(
+    h.callAs("continuations.create", later, { actor: "human", agent }),
+    /schedules its own follow-up/,
+  );
+  const child = h.store.threads.create({
+    kind: "a2a",
+    title: "Copy",
+    agent_ids: [SUPER_AGENT_ID],
+    project_id: h.project,
+    parent_id: chat,
+  });
+  await assert.rejects(h.call("sessions.promote", { thread: child.id }), /two hats hold/);
+  assert.ok(!h.store.threads.list({ project_id: h.project, limit: null }).some((t) => t.promoted_from === child.id));
+});

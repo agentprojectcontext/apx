@@ -8002,19 +8002,32 @@ it. How it is built:
 - **Whose limits hold** (`tools/hat-policy.ts`, `engine/permissions.ts`): a call is decided once for the agent and
   once for each hat over the chat (its own and those of the chats it was asked from), and the strictest answer
   stands. The super-agent's own tools are refused under a hat; a tool the hat's `tools:` does not name asks when it
-  changes something, and is refused in work that is not the owner's ([D-271](#d-271)). A kept yes is needed from both,
-  and one given with a hat on is kept for both. A hat put on part way through a turn holds from the next call.
+  changes something, and is refused in work that is not the owner's ([D-271](#d-271)). Another app's own tools
+  (Claude Code, Codex) are held to that list by what they do; Codex never asks, so it only reads under a hat that
+  leaves editing or commands out. A kept yes is needed from each that would ask, and one given is kept only for those
+  the card asked for (`pending_inputs.asked_for`): a yes to what only the hat asked is no permission of the
+  super-agent's elsewhere. A hat put on part way through a turn holds from the next call.
+- **It follows the work** (`engine/hats.ts` `hatsOwed`): a chat may be held to several at once: its own, and for one
+  turn those of the chat that asked. What goes on with that turn (the next part, a retry, a job's end, a result, a plan
+  step) takes them from it (`runs.input.hat_from`), however long after; the owner's next words do not. Such a turn
+  schedules no follow-up, and a task or routine created there, or that session promoted, is refused while two hold: each
+  has one hat, and the other would be lost.
+- **A hat that is gone**: once its file is deleted it still holds its chats, tasks and routines as it was. Deleted for
+  good, nobody knows what it held, so they can only read until the owner takes it off.
 - **Putting it on** (`engine/hats.ts`): "@name" in the owner's own words, or `threads.hat`, for the chat; `load_skill
-  hat:<name>` for the agent's own turn, never over another hat; a routine's and a task's from their agent. Its text
-  comes in the turn's input, once while it stays in view, as the project's content; the system prompt gains the names
-  only in a project that switched ([PROMPT_SIZE](PROMPT_SIZE.md)).
+  hat:<name>` for the agent's own turn, never over another hat; a routine's and a task's from their agent. The owner's
+  message may carry pasted text, so with a hat on only one that is the mention and nothing else changes it or takes it
+  off; in a longer one the hat named holds that turn beside the chat's own, and naming the super-agent does nothing.
+  Quotes and code name no hat. A hat's text comes in the turn's input, once while it stays in view, as the project's
+  content; the system prompt gains the names only in a project that switched ([PROMPT_SIZE](PROMPT_SIZE.md)).
 - **Read-only chats**: between agents, groups, and with a contact, a room or an outside app. The super-agent never
   stands in for an agent those people talked to; an agent a channel or a Flow uses blocks the switch.
 - **Owner only**: the methods are `access: "human"`, in no client scope, and refused to a turn even when it acts for
   the owner.
 
 Rejected for this step: a hat for one message only (the next one would silently lose its limits); the routine's own
-looser mode over the hat's; moving the agents' files (a checkout shared with others would lose them); a restore that
+looser mode over the hat's; a card to confirm a change of hat (a message that is only the name is that yes); refusing
+a chat's own hat plus another (work asked across chats would stop); moving the agents' files (a checkout shared with others would lose them); a restore that
 refuses when anything changed since (the owner would be stuck in the new state).
 
 Docs impact: added `concepts/hats.mdx` and updated `reference/cli.mdx` in both languages.

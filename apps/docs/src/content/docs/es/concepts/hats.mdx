@@ -27,10 +27,13 @@ El cambio espera mientras:
 
 ## Usar un sombrero
 
-- Escribí `@nombre` en un chat del proyecto. El sombrero queda puesto en ese chat hasta que nombres otro, o a tu
-  superagente, que se lo saca. `apx threads hat <thread> <hat>` hace lo mismo.
+- Escribí `@nombre` en un chat del proyecto. El sombrero queda puesto en ese chat.
+- Para cambiarlo, mandá un mensaje solo con el `@nombre` de otro. Para sacarlo, mandá solo el de tu superagente.
+  `apx threads hat <thread> <hat>` hace lo mismo. En un mensaje más largo un nombre nunca saca el sombrero: si nombrás
+  otro, suma sus límites durante ese turno. Los nombres en citas o en código no hacen nada.
 - Tu superagente se puede poner uno por su cuenta durante un turno, cuando el trabajo lo pide.
-- Hay un solo sombrero puesto por vez, y un sombrero no le pasa trabajo a otro. Dos chats pueden tener sombreros distintos.
+- Un chat tiene un solo sombrero, y un sombrero no le pasa trabajo a otro. Dos chats pueden tener sombreros distintos.
+  El trabajo pedido desde un chat con sombrero responde a ese sombrero donde sea que siga, además del que tenga ese chat.
 - Un chat conserva su sombrero mientras trabaja: cambialo cuando termine el turno.
 
 El modelo preferido de un sombrero se usa solo si es uno de los modelos de tu configuración.
@@ -40,9 +43,13 @@ El modelo preferido de un sombrero se usa solo si es uno de los modelos de tu co
 Cada acción se revisa para tu superagente y otra vez para el sombrero, y vale la respuesta más estricta:
 
 - un agente que solo podía leer da un sombrero que solo puede leer, sin importar el modo de tu superagente;
-- una herramienta que las instrucciones del agente no nombraban te pregunta antes de cambiar algo;
+- una herramienta que las instrucciones del agente no nombraban te pregunta antes de cambiar algo, también en una
+  sesión de Claude Code. Codex no puede preguntar, así que solo lee si el sombrero deja afuera editar o usar comandos;
 - las herramientas que solo tiene tu superagente, como cambiar agentes o la configuración, quedan apagadas con un sombrero puesto;
-- un "siempre" que le diste a tu superagente no contesta por el sombrero. El que des con un sombrero puesto vale para los dos.
+- un "siempre" vale solo para quien preguntó: el que le diste a tu superagente no contesta por el sombrero, y el que
+  des a algo que solo preguntó el sombrero no le abre nada a tu superagente en otro lado;
+- un sombrero que borrás deja sus chats y rutinas tan limitados como estaban. Borrado para siempre, solo pueden leer
+  hasta que se lo saques.
 
 Un sombrero es texto del proyecto. Explica cómo trabajar y no da permisos.
 

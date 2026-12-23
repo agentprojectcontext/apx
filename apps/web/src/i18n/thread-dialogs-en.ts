@@ -17,6 +17,7 @@ export const enThreadDialogs = {
   "thread.promote.record": "This is the record of a consultation, so it can't become a session.",
   "thread.promote.outside": "This session works for someone else, so it can't become yours.",
   "thread.promote.busy": "It's still working: stop it first.",
+  "thread.promote.twoHats": "Two hats limit this session's work. Start a new session instead.",
   "thread.promote.agentInactive": "Its agent is no longer active, so this session can't go on.",
   "thread.promote.projectMoving": "Its project is being moved. Try again when that's done.",
   "thread.promote.failed": "Couldn't make it your session. Try again.",
