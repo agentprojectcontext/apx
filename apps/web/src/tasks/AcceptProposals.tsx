@@ -3,18 +3,21 @@ import { Button, Dialog, Field, Select, Textarea } from "@apx/ui";
 import { useRef, useState } from "react";
 import { availableAgents } from "../common/pickers/agents.ts";
 import { useData } from "../data/state.ts";
-import { type AcceptanceChoice, acceptReviewedTasks } from "../data/tasks.ts";
+import { type AcceptanceChoice, acceptReviewedTasks, convertIdea } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
 import "./accept-proposals.css";
 
 /**
- * Accepting proposed tasks: who does each and, when it has none, its brief. `onAccept` takes the reviewed choices in
+ * Accepting proposed tasks, or turning a saved idea into one: who does each and, when it has none, its brief. `onAccept` takes the reviewed choices in
  * place of the board's own accept (a card that starts its task another way).
  */
 export function AcceptProposals({
   tasks,
   onClose,
-  onAccept = acceptReviewedTasks,
+  onAccept = (rows) =>
+    rows.every((r) => r.task.proposed)
+      ? acceptReviewedTasks(rows)
+      : Promise.all(rows.map((r) => convertIdea(r.task, r.choice))).then(() => undefined),
 }: {
   tasks: Task[];
   onClose(): void;
@@ -35,8 +38,13 @@ export function AcceptProposals({
     const existing = options.find((a) => a.id === task.assignee);
     const assignee = options.find((a) => a.id === choice.assignee) ?? existing;
     const legacy =
-      !task.proposal_intent && !task.assignee && task.status !== "review" && !task.start_at && !task.reviewer;
-    const capture = task.proposal_intent === "capture" || (legacy && choice.save_proposal);
+      task.proposed &&
+      !task.proposal_intent &&
+      !task.assignee &&
+      task.status !== "review" &&
+      !task.start_at &&
+      !task.reviewer;
+    const capture = Boolean(task.proposed && (task.proposal_intent === "capture" || (legacy && choice.save_proposal)));
     return { task, choice, options, existing, assignee, legacy, capture };
   });
   const ready = rows.every(
@@ -44,6 +52,7 @@ export function AcceptProposals({
   );
   const allCaptures = rows.every((r) => r.capture);
   const one = tasks.length === 1;
+  const converting = tasks.every((task) => !task.proposed);
   const change = (id: string, choice: AcceptanceChoice) =>
     setChoices((prev) => ({ ...prev, [id]: { ...prev[id], ...choice } }));
   const accept = async () => {
@@ -73,7 +82,13 @@ export function AcceptProposals({
       open
       size="sm"
       title={t(
-        one && allCaptures ? "tasks.proposal.saveTitle" : one ? "tasks.acceptAll.titleOne" : "tasks.acceptAll.title",
+        converting
+          ? "tasks.convert.title"
+          : one && allCaptures
+            ? "tasks.proposal.saveTitle"
+            : one
+              ? "tasks.acceptAll.titleOne"
+              : "tasks.acceptAll.title",
       )}
       description={one ? undefined : t("tasks.acceptAll.body", { n: tasks.length })}
       closeLabel={t("common.close")}
@@ -86,7 +101,9 @@ export function AcceptProposals({
           <Button loading={busy} disabled={!ready} onClick={() => void accept()}>
             {one && allCaptures
               ? t("tasks.proposal.save")
-              : t(one ? "tasks.acceptAll.confirmOne" : "tasks.acceptAll.confirm", { n: tasks.length })}
+              : converting
+                ? t("tasks.convert")
+                : t(one ? "tasks.acceptAll.confirmOne" : "tasks.acceptAll.confirm", { n: tasks.length })}
           </Button>
         </>
       }

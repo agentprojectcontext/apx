@@ -380,6 +380,8 @@ export function createEngine(deps: {
     const movedTo = store.threads.context(a.thread_id).moved_to;
     if (movedTo)
       throw conflict(`This session moved to ${movedTo}: it goes on there`, { reason: "moved", thread: movedTo });
+    const at = store.threads.get(a.thread_id);
+    if (at && store.taskTrash.holds(at)) throw conflict("This task was deleted: bring it back to go on with it");
     if (store.agentMigrationPending.blocked(a.agent_id, a.thread_id))
       throw conflict("Finish recovering this agent's project move before continuing its work");
     if (
@@ -409,7 +411,10 @@ export function createEngine(deps: {
     const freeze = freezeOf(store, a);
     const task = taskOfChat(store, a.thread_id);
     // The owner acting on a frozen task lets what it held run first, so their turn comes after the results.
-    if (!freeze && task && byOwner(store, a)) thawTask(task.id, true);
+    if (!freeze && task && byOwner(store, a)) {
+      if (task.paused_at) store.tasks.change(task.id, { paused: false }, "owner");
+      thawTask(task.id, true);
+    }
     const behind = Boolean(asked) && (busy.has(a.thread_id) || Boolean(store.runs.nextQueued(a.thread_id)));
     const run = store.runs.create({
       thread_id: a.thread_id,

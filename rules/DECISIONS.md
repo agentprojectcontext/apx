@@ -8099,3 +8099,57 @@ Limits: the guide goes with the agent's id. It is not in an exported instance, a
 starts with none. Deleting the agent for good deletes it.
 
 Docs impact: updated `channels/overview.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+## D-324 — 2026-12-23 — A task is a goal its agent keeps, in stages
+
+The owner asked for tasks that the agent makes and keeps: a title, where it stands, and stages that are done, under way
+or still to do. They look at them, delete them, and talk to an agent to change them. Built in steps; this entry says
+what is in the code and grows with each.
+
+**Built**
+
+- **Stages have ids** (`task_stages`), so an agent changes one without rewriting the list, and each keeps its note, its
+  dates and what shows it (a chat, a message, a file, a routine or a web page). Several may be under way at once. A
+  stage taken off stays in the store and in the task's history.
+- **`tasks.stages`** writes them with the task's line on where it stands and its icon. Only an agent working for the
+  owner calls it: never an outside app, nor a turn that a contact, mail or an app started, relayed or not
+  ([D-322](#d-322)). A stage links only to what its agent may read.
+- **One list, not two** ([D-191](#d-191)). `tasks.plan` is the same stages as a checklist. Writing either writes the
+  other: a plan sent whole keeps the stages it still names, with their evidence.
+- **Changing a proposal's stages is another version of it**: the card the owner read no longer starts it.
+- **Older plans become stages at start**, once, without touching the task. A date is kept only when the history proves
+  it; a plan in free text is one stage with all of it in its note.
+
+- **Agents keep them with the tools they had.** `task_create` takes the first stages and `task_update` a summary, an
+  icon and the stages that change, each named by its id or title; `plan` in a task's chat still marks them. Neither
+  tool sets a priority or tags any more. A task's turn reads its summary and stages as untrusted data, like the plan
+  before.
+- **A contact's news never rewrites a task.** What `pass_request` adds to a request already left is kept beside the task
+  (`contact_updates`), as the contact's, and has it wait for the owner. Before, it replaced the title and added to the
+  description.
+- **The owner stops a task, and it stays stopped.** `tasks.pause` ends what runs in its chats, background commands too,
+  and nothing starts there again (no helper, clock, nudge or other agent) until the owner says so: with the same method,
+  through an agent they asked in that turn, or by writing in the task's chat. What arrives meanwhile is kept and read
+  first. The task's own chat cannot stop or resume itself.
+- **A deleted task can come back for 30 days.** `tasks.delete` stops it, waits for the running turn to end, archives its
+  chats and hides it everywhere; its chats take no message or turn. `tasks.restore` (the owner's only) brings it back
+  stopped. After 30 days a background check removes it with its history, conversation and files, as deleting did before.
+
+- **Four lists, worked out and never stored.** `Task.list` puts each entry in Tasks (an agent keeps it), Ideas (saved by
+  the owner, or proposed by an agent), Errands or Commitments, from what the row already has: nothing is migrated and no
+  type is added. A proposal is an idea whatever its kind, and only the owner's yes takes it out (D-322). A saved idea, theirs
+  included, is proposed when an agent reaches for it, unless their words ask for that work apart. A reminder
+  (a date and no agent) is a commitment; an errand is only what is done on the way, and the car still reads `kind: "errand"`. `Task.view` says where a task stands.
+- **The owner writes about a task from their own chat.** `threads.send` takes `about_task`: that turn reads how the task
+  stands, as untrusted data, and the agent there answers or changes it. Only the owner sends it, to an agent that reaches
+  the task. Such a message is never a yes: it accepts no card, not even that task's own.
+
+**Going back.** The migration only adds. A core of the version before refuses a newer store, so with APX stopped
+`node apps/core/src/db/doctor-repair-main.ts --undo-task-stages` copies the store, takes the migration off and leaves
+every task with its plan up to date. Notes, evidence, summaries and icons are left behind, in the copy. It works while
+no later migration has run.
+
+Rejected: stages as JSON on the task (an edit would race another and lose its id); a full copy of the store before the
+migration (it holds the start of a large store, for a change that rewrites nothing); making up dates for old steps.
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.

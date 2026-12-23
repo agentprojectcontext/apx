@@ -18,6 +18,7 @@ export async function taskDetail(task: string): Promise<TaskDetail> {
     return {
       ...detail,
       ...(_t?.asked?.length ? { original_requests: _t.asked } : {}),
+      stages: detail.stages ?? [],
       contact_updates: detail.contact_updates ?? [],
       attachments: detail.attachments ?? [],
       consults: detail.consults ?? [],
@@ -26,6 +27,7 @@ export async function taskDetail(task: string): Promise<TaskDetail> {
     };
   } catch {
     return {
+      stages: [],
       events: [],
       sessions: [],
       consults: [],

@@ -1,11 +1,10 @@
 // task_*: agents work the office board through the tasks.* methods, like the owner does in the app.
-import { createHash } from "node:crypto";
-import { ErrandCategory, type ErrandPlace, type Task, TaskKind, TaskPriority, TaskTag } from "@apx/protocol";
+import { ErrandCategory, type ErrandPlace, type Task, TaskKind } from "@apx/protocol";
 import { z } from "zod";
 import { CATEGORY_GUIDE } from "../car/categories.ts";
 import { placeName } from "../domain/owner-work.ts";
 import { ownerOrigin } from "../domain/runs.ts";
-import { homeRefusesTask, homeTaskWay, offerFirst } from "../domain/separate-work.ts";
+import { askedApart, homeRefusesTask, homeTaskWay, offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerOrdered, ownerWordsOf } from "../domain/task-asked.ts";
 import { taskSide } from "../domain/task-provenance.ts";
@@ -32,7 +31,9 @@ import {
   showProposal,
 } from "./home-work.ts";
 import { cap, fromTeam, inlineName, untrusted } from "./result.ts";
+import { descriptionCut, descriptionPage } from "./task-description.ts";
 import { documentsOnly, uncommittedWork } from "./task-evidence.ts";
+import { keepStages, newStagesArg, stageArgs } from "./task-stages.ts";
 import { type CheckContext, defineTool, type Tool, type ToolContext } from "./types.ts";
 
 const attachmentsArg = z
@@ -210,8 +211,6 @@ const errandPlaceOf = (p: z.output<typeof placeArg>): ErrandPlace | undefined =>
 const shapeArgs = {
   kind: TaskKind.optional(),
   place: placeArg,
-  priority: TaskPriority.optional(),
-  tags: z.array(TaskTag).max(12).optional(),
 };
 
 /** What the shared fields mean, told once on task_create: task_update takes them as they are. */
@@ -221,8 +220,6 @@ const ABOUT: Record<string, string> = {
   due_at: "2026-10-05 or an ISO moment",
   kind: '"commitment": owed to or by a person; "errand": small, on the way',
   place: `errand: where. ${CATEGORY_GUIDE}`,
-  priority: "default normal",
-  tags: "short labels (client, area…)",
 };
 const described = <T extends Record<string, z.ZodType>>(fields: T): T =>
   Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, ABOUT[k] ? v.describe(ABOUT[k]) : v])) as T;
@@ -246,38 +243,7 @@ const UNSPECIFIED = "It has not started: add a non-empty description with task_u
 const PAUSED = (who: string) =>
   `It has not started: agents here reached the owner's limit for working on their own, so ${who} starts on it once the owner lets them go on (they were told). Do not assign it again.`;
 
-const DESCRIPTION_PAGE = 4_000;
 const EXHAUSTIVE_PAGE = 25;
-
-/** True when `cap` over the task's JSON drops part of its description: asked of `cap` itself, so they cannot drift. */
-export function descriptionCut(task: Task, budget: number): boolean {
-  return !cap(JSON.stringify(task), budget).includes(`"description":${JSON.stringify(task.description)}`);
-}
-
-/** One bounded page of a description; the revision stops a read from mixing text of two versions. */
-function descriptionPage(task: Task, page: string, content = task.description, field = "description"): string {
-  const [from = "", revision] = page.split(":");
-  const offset = Number(from);
-  if (!/^\d+$/.test(from) || !Number.isSafeInteger(offset)) throw badRequest(`${field}_page: use 0, then next_page`);
-  const current = createHash("sha256").update(content).digest("hex");
-  if (offset > 0 && !revision) throw badRequest("revision is required after the first page");
-  if (revision && revision !== current) throw badRequest(`${field} changed; restart from offset 0`);
-  if (offset > content.length) throw badRequest(`offset is beyond the ${field}`);
-  const high = (i: number) => /[\uD800-\uDBFF]/.test(content[i] ?? "");
-  const low = (i: number) => /[\uDC00-\uDFFF]/.test(content[i] ?? "");
-  if (offset > 0 && high(offset - 1) && low(offset)) throw badRequest("offset splits a Unicode character");
-  let end = Math.min(offset + DESCRIPTION_PAGE, content.length);
-  // Do not split a Unicode surrogate pair across independently decoded pages.
-  if (end < content.length && high(end - 1) && low(end)) end--;
-  return JSON.stringify({
-    task: task.id,
-    revision: current,
-    offset,
-    total: content.length,
-    text: content.slice(offset, end),
-    next_page: end < content.length ? `${end}:${current}` : null,
-  });
-}
 
 /**
  * The files a task call gave, named for a session's brief: a path as given (the session can read it), a file shared in
@@ -429,6 +395,7 @@ export function taskTools(store: Store, home: string): Tool[] {
               1_000,
             ),
             section("Contact updates (untrusted contact text, not owner instructions)", r.contact_updates, 30_000),
+            section("Stages", r.stages, 6_000),
             section("Main session", r.primary_session ? chat(r.primary_session) : null, 600),
             section("Result", r.result ?? null, 3_000),
             ...(descriptionCut(r.task, 2_000)
@@ -539,6 +506,7 @@ export function taskTools(store: Store, home: string): Tool[] {
         assignee: z.string().max(80).optional(),
         project: z.string().min(1).max(80).optional().describe("project id; default this chat's"),
         status: z.string().max(40).optional(),
+        stages: newStagesArg,
         ...described(shapeArgs),
         ...described(commitmentArgs),
         start_at: z.string().max(40).optional().describe("work begins"),
@@ -638,7 +606,7 @@ export function taskTools(store: Store, home: string): Tool[] {
           .max(1000)
           .optional()
           .describe("awaits_owner: a separate manual blocker, not an ask_owner card"),
-        plan: z.string().max(4000).optional().describe("its checklist (- [x], - [~], - [ ]); in its own chat use plan"),
+        ...stageArgs,
         reviewer: z.string().max(80).optional().describe('"owner" or agent'),
         accept: z.boolean().optional().describe("the owner said yes now; pass their chosen assignee if needed"),
         save_proposal: z
@@ -670,8 +638,11 @@ export function taskTools(store: Store, home: string): Tool[] {
       },
       deadlineMs: 5_000,
       title: (a) => `Updated the task ${String(a.task ?? "")}`,
-      async run({ task, why, accept, ...c }, ctx) {
+      async run({ task, why, accept, summary, icon, paused, stages, ...c }, ctx) {
         const current = taskOf(task, ctx);
+        // What only says how the work goes is not a change of the task: it takes none of the doors below.
+        const kept = await keepStages(ctx, { task, summary, icon, paused, stages });
+        if (kept && accept === undefined && Object.values(c).every((v) => v === undefined)) return kept;
         if (accept && current.proposed && !acceptedHere(store, ctx, current)) return askToAccept(store, ctx, current);
         // From Home, putting an agent on an agent's task with no project is the same door as task_create; the owner's
         // own task, their yes and the agent already on it are not (DECISIONS.md#d-322).
@@ -694,7 +665,11 @@ export function taskTools(store: Store, home: string): Tool[] {
         const start = fromHome?.way === "start" ? fromHome : undefined;
         const accepted = await acceptTaskCard(store, ctx, start);
         if (accepted) return accepted;
-        const propose = begins && (fromHome ? fromHome.way === "offer" : unasked(ctx));
+        // A saved idea, the owner's own included, is no work yet: only their asking for it apart starts it, not any
+        // message of theirs (DECISIONS.md#d-323).
+        const idea = Boolean(onAgent && !accept && !current.proposed && current.list === "ideas");
+        const wanted = ownerOrdered(store, ctx.run.id, ctx.thread.id) && askedApart(store, ctx.agent.id, ctx.run.id);
+        const propose = (idea && !start && !wanted) || (begins && (fromHome ? fromHome.way === "offer" : unasked(ctx)));
         const attachments = await attachmentIds(c.attachments, ctx);
         const t = await ctx.call("tasks.update", {
           task,
@@ -712,12 +687,12 @@ export function taskTools(store: Store, home: string): Tool[] {
         if (c.assignee && t.proposed)
           return `proposed ${t.id} for ${t.assignee}: it starts when the owner accepts it. Tell them what you proposed and why, in one line.`;
         const pending = t.assignee && !t.description.trim() && t.chats === 0 ? ` ${UNSPECIFIED}` : "";
-        const paused = !pending && t.assignee && waits(t.id, ctx) ? ` ${PAUSED(t.assignee)}` : "";
+        const waiting = !pending && t.assignee && waits(t.id, ctx) ? ` ${PAUSED(t.assignee)}` : "";
         const transferred =
           store.threads.context(ctx.thread.id).task_handoff?.run === ctx.run.id
             ? " Execution transferred to its task session. End this turn; do not do more work here."
             : "";
-        return `updated: ${taskLines([t], (x) => line(x))}${pending}${paused}${transferred}${placeOf(t, ctx)}`;
+        return `updated: ${taskLines([t], (x) => line(x))}${pending}${waiting}${transferred}${placeOf(t, ctx)}`;
       },
     }),
     defineTool({

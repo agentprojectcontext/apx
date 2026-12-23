@@ -17,6 +17,8 @@ function startable(held: readonly string[]) {
     .selectFrom("tasks")
     .select("tasks.id")
     .where("tasks.state", "=", "open")
+    .where("tasks.deleted_at", "is", null)
+    .where("tasks.paused_at", "is", null)
     .where("tasks.proposed", "=", 0)
     .where("tasks.status", "!=", "review")
     .where(raw<string>`trim(tasks.description, ${BLANK})`, "!=", "")
@@ -64,6 +66,8 @@ export function taskLanesRepo({ all }: Sql) {
           .select("tasks.id")
           .where("tasks.state", "=", "open")
           .where("tasks.status", "=", "doing")
+          .where("tasks.deleted_at", "is", null)
+          .where("tasks.paused_at", "is", null)
           .where("tasks.awaits_owner", "=", 0)
           .where("tasks.proposed", "=", 0)
           .where("tasks.id", ">", after)
@@ -77,7 +81,8 @@ export function taskLanesRepo({ all }: Sql) {
                   .selectFrom("tasks as child")
                   .select("child.id")
                   .whereRef("child.parent_id", "=", "tasks.id")
-                  .where("child.state", "=", "open"),
+                  .where("child.state", "=", "open")
+                  .where("child.deleted_at", "is", null),
               ),
             ),
           )

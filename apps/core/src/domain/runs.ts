@@ -17,6 +17,8 @@ export type Origin =
       task_assignment?: { task: string; id: string } | null;
       /** Written in APX's panel in Chrome: the turn browses in the owner's Chrome (DECISIONS.md#d-198). */
       via?: "chrome";
+      /** The task the message is about: the turn reads how it stands (DECISIONS.md#d-323). */
+      about_task?: string;
     }
   | {
       kind: "agent";

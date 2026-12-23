@@ -83,7 +83,7 @@ read-only for every caller; there is no `task_tidy` tool or approval path to rew
 - Publishing: a widget as a public page (`surfaces.share`, `surfaces.public_commit`), activity review.
 - Text on every outgoing mail: email signatures.
 
-`always` (Auto asks, Total runs): deleting a task, a routine, a widget or an agent profile for good, a widget's memory,
+`always` (Auto asks, Total runs): deleting a task (back for 30 days), or a routine, a widget or an agent profile for good, a widget's memory,
 cancelling a contact's appointment (it tells them), copying APX's skills into other agent apps on this computer,
 applying a reviewed agent proposal; plus every tool's own `always` calls (destructive shell commands, APX's own API,
 sending as the owner: D-106's list).

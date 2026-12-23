@@ -100,6 +100,8 @@ import {
   updateHandlers,
   usageHandlers,
 } from "./rpc/system.ts";
+import { taskHoldHandlers } from "./rpc/task-hold.ts";
+import { taskStageHandlers } from "./rpc/task-stages.ts";
 import { taskHandlers } from "./rpc/tasks.ts";
 import { teamHandlers } from "./rpc/team.ts";
 import { terminalHandlers } from "./rpc/terminal.ts";
@@ -463,7 +465,9 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
       voice: d.voice,
       chatgpt: () => d.chatgpt.login.has(),
     }),
-    ...taskHandlers(d.store, d.engine, d.app.home, d.vm?.beforeDelete, (ref) => refProblem(ref, d.engines, undefined)),
+    ...taskHandlers(d.store, d.engine, d.app.home, (ref) => refProblem(ref, d.engines, undefined)),
+    ...taskStageHandlers(d.store),
+    ...taskHoldHandlers(d.store, d.engine),
     ...routineHandlers(d.store, d.scheduler, d.profileRoots),
     ...continuationHandlers(d.store, d.clock),
     ...flowHandlers(d.store, d.flows, d.publicCredentials, d.flowModel, d.bus),

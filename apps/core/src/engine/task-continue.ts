@@ -56,7 +56,8 @@ export function continueTask(store: Store, admit: AdmitFn, run: RunRecord): RunR
   const task = thread?.task_id ? store.tasks.get(thread.task_id) : undefined;
   if (!thread || !task || thread.agent_ids[0] !== run.agent_id || task.assignee !== run.agent_id) return undefined;
   // In review it is someone else's turn; otherwise the agent working it is on it, unless it was parked.
-  if (task.state !== "open" || task.status === "review" || task.awaits_owner || task.proposed) return undefined;
+  if (task.state !== "open" || task.status === "review" || task.awaits_owner || task.proposed || task.paused_at)
+    return undefined;
   if (parked(store, task)) return undefined;
   // Something else comes back here on its own: a subtask's close, a teammate's answer, or what `awaiting` names.
   if (

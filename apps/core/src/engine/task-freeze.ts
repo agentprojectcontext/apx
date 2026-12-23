@@ -1,6 +1,6 @@
 // A task that waits for the owner is frozen: only the owner starts a turn in its chats. What reaches it meanwhile (a
 // helper's result, a command's end, another agent's words) is kept and runs once the owner acts; a nudge to go on is
-// dropped. A task its stuck limit paused takes new results only, and keeps the rest the same way (DECISIONS.md#d-310).
+// dropped. The same holds for one the owner stopped (DECISIONS.md#d-323). A task its stuck limit paused takes new results only, and keeps the rest the same way (DECISIONS.md#d-310).
 import type { Task } from "@apx/protocol";
 import { taskGroupOf } from "@apx/protocol/task-groups";
 import type { Origin, RunRecord } from "../domain/runs.ts";
@@ -50,7 +50,10 @@ const waitsForOwner = (task: Task) => ["blocked", "proposed"].includes(taskGroup
 
 /** Whether nothing but the owner may start a turn on this task now. */
 function frozen(store: Store, task: Task): boolean {
-  return task.state === "open" && (waitsForOwner(task) || Boolean(stuckTrip(store, task.thread_id)));
+  return (
+    task.state === "open" &&
+    (Boolean(task.paused_at) || waitsForOwner(task) || Boolean(stuckTrip(store, task.thread_id)))
+  );
 }
 
 /**
@@ -58,11 +61,12 @@ function frozen(store: Store, task: Task): boolean {
  * The one place a frozen task is enforced, whatever woke it.
  */
 export function freezeOf(store: Store, w: Wake): "keep" | "drop" | undefined {
-  if (byOwner(store, w)) return undefined;
   const task = taskOfChat(store, w.thread_id);
+  // One the owner stopped goes on at their own word there or through tasks.pause, not at an agent's.
+  if (byOwner(store, w, task?.paused_at ? 1 : 0)) return undefined;
   if (!task) return undefined;
   const nudge = NUDGES.has(w.origin.kind) || Boolean(w.retry_of);
-  if (waitsForOwner(task)) return nudge ? "drop" : "keep";
+  if (task.paused_at || waitsForOwner(task)) return nudge ? "drop" : "keep";
   if (!stuckTrip(store, w.thread_id)) return undefined;
   return nudge ? "drop" : RESULTS.has(w.origin.kind) ? undefined : "keep";
 }

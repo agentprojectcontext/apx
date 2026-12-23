@@ -1,7 +1,7 @@
 // Assigned work stays in the responsible agent's session; the root keeps read-only history.
 // Owner agents can reach other projects; scoped callers retain their boundary (DECISIONS.md#d-271).
 import { DEFAULT_AUTONOMY, type ProposalFrom, SUPER_AGENT_ID, type Task, type TaskAsked } from "@apx/protocol";
-import { planSteps } from "@apx/protocol/task-plan";
+import { planSteps, planText } from "@apx/protocol/task-plan";
 import { errandPlace } from "../car/errands.ts";
 import { ownerAgentOf } from "../domain/owner-work.ts";
 import { ownerAccepts } from "../domain/owner-yes.ts";
@@ -13,19 +13,18 @@ import { linkedOwnerWords, ownerWordsOf } from "../domain/task-asked.ts";
 import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.ts";
 import { contactUpdateOf, taskContactUpdates } from "../domain/task-contact-updates.ts";
 import { manualTaskWait } from "../domain/task-input-wait.ts";
+import { checkTaskParent, taskDepth } from "../domain/task-parents.ts";
 import { modeInProject, primaryTaskSession, taskDelivery } from "../domain/task-session.ts";
 import {
   boardScope,
   checkAssignee,
   checkColumn,
   checkSettle,
-  checkTaskParent,
   columnsOf,
   dueOf,
   personOf,
   reaches,
   tagsOf,
-  taskDepth,
   taskProject,
   visibleTask,
 } from "../domain/tasks.ts";
@@ -51,7 +50,7 @@ import type { CallContext } from "./context.ts";
 import { assetCaller } from "./media-access.ts";
 import type { Handlers } from "./router.ts";
 import { taskAssets } from "./task-assets.ts";
-import { removeThreadFiles } from "./thread-admin.ts";
+import { startsDoing, writableTask } from "./task-writer.ts";
 
 const SHOWN = ["title", "description", "goal", "assignee", "project_id"] as const;
 /** An agent's accept that would also change what the card showed the owner; filling in what was empty does not. */
@@ -62,7 +61,6 @@ export function taskHandlers(
   store: Store,
   engine: Engine,
   home: string,
-  beforeDelete?: (ids: string[]) => Promise<void>,
   checkModel: (ref: string) => string | undefined = () => undefined,
 ) {
   const assets = taskAssets(store, home);
@@ -107,20 +105,7 @@ export function taskHandlers(
   const ownerWords = (ctx: CallContext, taskThread?: string): TaskAsked[] =>
     ctx.agent && ctx.agent.thread_id !== taskThread ? ownerWordsOf(store, ctx.agent.run_id) : [];
   const visible = (id: string, ctx: CallContext): Task => visibleTask(store, id, agentScope(ctx));
-  const writable = (id: string, ctx: CallContext): Task => {
-    const task = visible(id, ctx);
-    const here = ctx.agent && store.threads.get(ctx.agent.thread_id);
-    const lineage = here ? [here, ...ancestors(store, here.id)] : [];
-    const helping = lineage.some((t) => t.task_id === id || store.tasks.byThread(t.id)?.id === id);
-    const childTask = here?.task_id ? store.tasks.get(here.task_id) : undefined;
-    if (
-      (here?.kind === "a2a" && helping) ||
-      (here?.task_id === id && ctx.agent?.id !== task.assignee) ||
-      (childTask?.parent_id === id && childTask.id !== id)
-    )
-      throw unauthorized("a helper reports to the responsible agent; it cannot change the task");
-    return task;
-  };
+  const writable = (id: string, ctx: CallContext): Task => writableTask(store, id, ctx);
   const sourceWords = (id: string | undefined, ctx: CallContext): TaskAsked[] => {
     if (!id) return ownerWords(ctx);
     if (ctx.agent || ctx.client || ctx.channel || ctx.actor !== "human")
@@ -333,6 +318,7 @@ export function taskHandlers(
       }
       return {
         task: { ...t, ...(t.asked?.length ? { asked: linkedOwnerWords(store, t.asked) } : {}) },
+        stages: store.taskStages.list(t.id),
         events: store.tasks.events(t.id),
         attachments: root.length && readsAssets ? assets.list(t.id) : [],
         sessions,
@@ -390,6 +376,7 @@ export function taskHandlers(
           remind_at: remind ?? undefined,
           start_at: start ?? undefined,
           goal: p.goal,
+          plan: p.stages?.length ? planText(p.stages.map((step) => ({ step, state: "pending" }))) : undefined,
           asked: sourceWords(p.source_message, ctx),
           proposed,
           proposal_intent: proposed ? (p.proposal_intent ?? "work") : undefined,
@@ -608,15 +595,7 @@ export function taskHandlers(
           planSteps(plan ?? "")?.filter((x) => x.state === "done").length ?? 0;
         if ((c.plan !== undefined && done(c.plan) > done(cur.plan)) || (c.assignee && c.assignee !== cur.assignee))
           store.threads.mergeContext(cur.thread_id, { progress_at: new Date().toISOString() });
-        // Its agent writing the plan is working on it: the card moves to doing without a call of its own.
-        const columns = columnsOf(store).map((col) => col.id);
-        const begun =
-          Boolean(ctx.agent) &&
-          ctx.agent?.id === cur.assignee &&
-          c.plan !== undefined &&
-          c.status === undefined &&
-          cur.state === "open" &&
-          columns.indexOf(cur.status) < columns.indexOf("doing");
+        const begun = c.plan !== undefined && c.status === undefined && startsDoing(store, cur, ctx);
         // Who does it, where and what it asks: the fields a held start reads, and its title and goal.
         const rescoped =
           Boolean(ctx.agent) &&
@@ -740,24 +719,6 @@ export function taskHandlers(
       engine.thawTask(closed.id, !ctx.agent);
       settleTaskOffers(store, closed);
       return reported(closed, ctx);
-    },
-    "tasks.delete": async ({ task }, ctx) => {
-      const t = writable(task, ctx);
-      const ids = store.threads.get(t.thread_id) ? store.threads.family(t.thread_id) : [];
-      // Turns held while it waited never started: they go with it.
-      engine.thawTask(t.id, true, true);
-      // Refused rather than canceled, as for a chat: a turn half-way through a tool may still be changing things.
-      if (store.threads.busy(ids)) throw conflict("something is running in this task's conversation: stop it first");
-      await beforeDelete?.(ids);
-      const files = store.tx(() => {
-        store.notifications.dropThreads(ids);
-        store.notifications.resolve("task", t.id);
-        store.notifications.resolve("due", t.id);
-        store.tasks.remove(t.id);
-        return store.threads.remove(ids);
-      });
-      removeThreadFiles(home, files);
-      return { deleted: t.id };
     },
     "tasks.comment": ({ task }, ctx) => {
       visible(task, ctx);

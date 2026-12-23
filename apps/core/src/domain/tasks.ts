@@ -10,6 +10,7 @@ import {
   type TaskAsked,
   type TaskColumn,
   type TaskEvent,
+  TaskIcon,
   type TaskKind,
   type TaskPriority,
   type TaskState,
@@ -23,6 +24,8 @@ import { ownerAgentOf, placeName } from "./owner-work.ts";
 import { worksIn } from "./projects.ts";
 import { newId, now, opt, qb, type Sql } from "./sql.ts";
 import type { Store } from "./store.ts";
+import { type StageChange, syncPlan } from "./task-stages.ts";
+import { taskListOf, taskViewOf } from "./task-view.ts";
 
 const askedOf = (json: string | null): TaskAsked[] => {
   if (!json) return [];
@@ -49,6 +52,21 @@ const choiceFields = (model: string | null, mode: string | null) => {
 const fromField = (from: string | null) => {
   const kept = from ? ProposalFrom.safeParse(from).data : undefined;
   return kept ? { proposal_from: kept } : {};
+};
+/** What its agent keeps on it beside its stages; an icon that is no longer one is not shown. */
+const keptFields = (r: {
+  summary: string | null;
+  icon: string | null;
+  paused_at: string | null;
+  stage_counts: string | null;
+}) => {
+  const icon = r.icon ? TaskIcon.safeParse(r.icon).data : undefined;
+  return {
+    ...opt("summary", r.summary),
+    ...opt("paused_at", r.paused_at),
+    ...(icon ? { icon } : {}),
+    ...(r.stage_counts ? { stage_counts: JSON.parse(r.stage_counts) as NonNullable<Task["stage_counts"]> } : {}),
+  };
 };
 /** A stored place that no longer fits the contract is dropped, never shown half-read. */
 const placeOf = (json: string | null): ErrandPlace | undefined => {
@@ -168,39 +186,6 @@ export function visibleTask(store: Store, id: string, scope: BoardScope | undefi
   return t;
 }
 
-/**
- * Regrouping keeps work in one project and cannot introduce an ancestry loop. Checked when a parent is set or the task
- * changes project, so a link older releases allowed never blocks other edits (DECISIONS.md#d-131).
- */
-export function checkTaskParent(
-  store: Store,
-  task: Task | undefined,
-  parent: string | null | undefined,
-  project: string | undefined,
-  scope: BoardScope | undefined,
-): void {
-  const moving = Boolean(task) && task?.project_id !== project;
-  if (task && moving && store.tasks.list({ parent: task.id, limit: 1 }).length)
-    throw badRequest("project: detach subtasks before moving their parent");
-  const parentId = parent === undefined && moving ? task?.parent_id : parent;
-  if (!parentId) return;
-  const target = visibleTask(store, parentId, scope);
-  if (target.project_id !== project) throw badRequest("parent: tasks must belong to the same project");
-  const seen = new Set(task ? [task.id] : []);
-  for (let up: Task | undefined = target; up; up = up.parent_id ? store.tasks.get(up.parent_id) : undefined) {
-    if (seen.has(up.id)) throw badRequest("parent: a task cannot contain itself or its ancestors");
-    seen.add(up.id);
-  }
-}
-
-/** How many tasks sit above one placed under `parent`. */
-export function taskDepth(store: Store, parent: string | undefined): number {
-  let depth = 0;
-  const seen = new Set<string>();
-  for (let id = parent; id && !seen.has(id); id = store.tasks.get(id)?.parent_id, depth++) seen.add(id);
-  return depth;
-}
-
 /** A column the board has. */
 export function checkColumn(store: Store, status: string | undefined): void {
   const columns = columnsOf(store);
@@ -256,11 +241,12 @@ const tookPart = (assignee: string | null, agents: string | null): string[] => [
   ]),
 ];
 
-/** Tasks with the name of their commitment's person. */
+/** Tasks with the name of their commitment's person; a deleted one is none until it is brought back. */
 const tasksQuery = () =>
   qb
     .selectFrom("tasks")
     .leftJoin("persons", "persons.id", "tasks.person_id")
+    .where("tasks.deleted_at", "is", null)
     .selectAll("tasks")
     .select("persons.name as person_name")
     // The chats its agents worked it in (task-work.ts).
@@ -271,6 +257,13 @@ const tasksQuery = () =>
         .select((c) => c.fn.countAll<number>().as("n"))
         .as("chats"),
     )
+    .select(
+      raw<
+        string | null
+      >`(select json_object('pending', sum(s.state = 'pending'), 'doing', sum(s.state = 'doing'), 'done', sum(s.state = 'done')) from task_stages s where s.task_id = tasks.id and s.removed_at is null having count(*) > 0)`.as(
+        "stage_counts",
+      ),
+    )
     // Who took part: each chat's agent for it, and each teammate asked from its home or any of its chats.
     .select(
       raw<
@@ -280,9 +273,14 @@ const tasksQuery = () =>
       ),
     );
 
-const toTask = (
-  r: Selectable<TasksTable> & { person_name: string | null; chats: number | null; agents: string | null },
-): Task => ({
+const toEntry = (
+  r: Selectable<TasksTable> & {
+    person_name: string | null;
+    chats: number | null;
+    agents: string | null;
+    stage_counts: string | null;
+  },
+): Omit<Task, "list" | "view"> => ({
   id: r.id,
   ...opt("project_id", r.project_id),
   title: r.title,
@@ -304,6 +302,7 @@ const toTask = (
   ...opt("goal", r.goal),
   ...askedField(r.asked),
   ...opt("plan", r.plan),
+  ...keptFields(r),
   ...(r.proposed ? { proposed: true } : {}),
   ...opt("proposed_by", r.proposed_by),
   ...(r.proposal_intent === "capture" || r.proposal_intent === "work" ? { proposal_intent: r.proposal_intent } : {}),
@@ -326,6 +325,11 @@ const toTask = (
   updated_at: r.updated_at,
   activity_at: r.activity_at,
 });
+
+const toTask = (r: Parameters<typeof toEntry>[0]): Task => {
+  const t = toEntry(r);
+  return { ...t, list: taskListOf(t), view: taskViewOf(t) };
+};
 
 export type TaskReviewHandoff = { author: string; reviewer: string; round: number };
 
@@ -363,18 +367,25 @@ export type TaskChange = Partial<{
   reviewer: string | null;
   goal: string | null;
   plan: string | null;
+  summary: string | null;
+  icon: TaskIcon | null;
+  /** What tasks.stages changed, for the history; the stages themselves are task-stages.ts's. */
+  stages: StageChange[];
   proposed: boolean;
   proposal_intent: NonNullable<Task["proposal_intent"]>;
   model_choice: ModelChoice | null;
   mode: Autonomy | null;
   proposal_from: ProposalFrom | null;
   awaits_owner: boolean;
+  /** Stopped: nothing starts on it until the owner lets it go on. */
+  paused: boolean;
   person_id: string | null;
   owed_by: "owner" | "person";
   outcome: CommitmentOutcome | null;
 }>;
 
-export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
+export function tasksRepo(q: Sql, bus: Bus) {
+  const { one, all, run } = q;
   const emit = (t: Task) => bus.emit({ type: "task.updated", task: t });
   const event = (taskId: string, op: TaskEvent["op"], by: string, data: Record<string, unknown> = {}) =>
     run(qb.insertInto("task_events").values({ task_id: taskId, at: now(), op, by, data: JSON.stringify(data) }));
@@ -401,7 +412,12 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
     },
     /** Whether a task of this kind and title is in the project (or in none), in any state. */
     has(o: { kind: TaskKind; project_id: string | undefined; title: string }): boolean {
-      const q = qb.selectFrom("tasks").select("id").where("kind", "=", o.kind).where("title", "=", o.title);
+      const q = qb
+        .selectFrom("tasks")
+        .select("id")
+        .where("kind", "=", o.kind)
+        .where("title", "=", o.title)
+        .where("deleted_at", "is", null);
       const scoped =
         o.project_id === undefined ? q.where("project_id", "is", null) : q.where("project_id", "=", o.project_id);
       return Boolean(one(scoped.limit(1)));
@@ -413,6 +429,7 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
             .selectFrom("tasks")
             .select("id")
             .where("state", "=", "open")
+            .where("deleted_at", "is", null)
             .where(raw<boolean>`lower(trim(title)) = lower(trim(${title}))`)
             .$if(!!project, (q) => q.where("project_id", "=", project as string))
             .$if(!project, (q) => q.where("project_id", "is", null))
@@ -427,6 +444,7 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
             .selectFrom("tasks")
             .select((c) => c.fn.countAll<number>().as("n"))
             .where("state", "=", "open")
+            .where("deleted_at", "is", null)
             .where("proposed", "=", 1)
             .where("proposed_by", "=", proposer),
         )?.n ?? 0
@@ -490,6 +508,8 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
       remind_at?: string | undefined;
       start_at?: string | undefined;
       goal?: string | undefined;
+      /** Its first stages, as a checklist. */
+      plan?: string | undefined;
       /** The owner's words of the turn that created it (see task-asked.ts). */
       asked?: TaskAsked[] | undefined;
       /** An agent's proposal: nothing starts until the owner accepts it. */
@@ -526,6 +546,7 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
           remind_at: t.remind_at ?? null,
           start_at: t.start_at ?? null,
           goal: t.goal?.trim() || null,
+          plan: t.plan ?? null,
           asked: t.asked?.length ? JSON.stringify(keptAsked(t.asked)) : null,
           proposed: t.proposed ? 1 : 0,
           proposed_by: t.proposed ? t.by : null,
@@ -544,6 +565,7 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
           activity_at: at,
         }),
       );
+      if (t.plan) syncPlan(q, id, t.plan, { by: t.by, at, run_id: t.from?.run });
       event(id, "create", t.by, {
         title: t.title,
         status: t.status,
@@ -602,10 +624,16 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
               : {}),
             ...(c.person_id === undefined && c.owed_by !== undefined && cur.person_id ? { owed_by: c.owed_by } : {}),
             ...(c.awaits_owner !== undefined ? { awaits_owner: c.awaits_owner ? 1 : 0 } : {}),
+            // Closed, nothing of it is on hold.
+            ...(c.paused !== undefined || (c.state !== undefined && c.state !== "open")
+              ? { paused_at: c.paused ? at : null }
+              : {}),
             ...(c.start_at !== undefined ? { start_at: c.start_at } : {}),
             ...(c.reviewer !== undefined ? { reviewer: c.reviewer } : {}),
             ...(c.goal !== undefined ? { goal: c.goal?.trim() || null } : {}),
             ...(c.plan !== undefined ? { plan: c.plan } : {}),
+            ...(c.summary !== undefined ? { summary: c.summary || null } : {}),
+            ...(c.icon !== undefined ? { icon: c.icon } : {}),
             ...(c.proposed !== undefined ? { proposed: c.proposed ? 1 : 0, proposed_by: c.proposed ? by : null } : {}),
             ...(c.proposal_intent !== undefined ? { proposal_intent: c.proposal_intent } : {}),
             ...(c.proposal_from !== undefined ? { proposal_from: c.proposal_from } : {}),
@@ -618,6 +646,8 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
           })
           .where("id", "=", id),
       );
+      // The plan and the stages are one: whoever still writes the plan writes them (DECISIONS.md#d-323).
+      if (c.plan !== undefined) syncPlan(q, id, c.plan, { by, at, run_id: from?.run });
       event(id, opOf(cur, c), by, {
         ...c,
         ...(c.proposed === false ||
@@ -723,6 +753,7 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
     remove(id: string): void {
       run(qb.updateTable("tasks").set({ parent_id: null }).where("parent_id", "=", id));
       run(qb.updateTable("threads").set({ task_id: null }).where("task_id", "=", id));
+      run(qb.deleteFrom("task_stages").where("task_id", "=", id));
       run(qb.deleteFrom("task_events").where("task_id", "=", id));
       run(qb.deleteFrom("tasks").where("id", "=", id));
       bus.emit({ type: "task.deleted", task_id: id });
@@ -735,6 +766,7 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
           .innerJoin("messages", "messages.thread_id", "tasks.thread_id")
           .select("tasks.id")
           .where("tasks.state", "=", "open")
+          .where("tasks.deleted_at", "is", null)
           .where(raw<string>`json_extract(messages.author, '$.kind')`, "=", "agent")
           .groupBy("tasks.id")
           .having(raw<number>`count(*)`, ">=", min)

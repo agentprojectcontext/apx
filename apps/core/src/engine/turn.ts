@@ -112,7 +112,7 @@ import { lastTalk, unasked } from "./last-talk.ts";
 import type { MemoryIndex } from "./memory-index.ts";
 import { snapshotOf, visibleMemoryRuns, windowRuns } from "./memory-projection.ts";
 import { ratingNote, sentMeanwhile } from "./nudges.ts";
-import { taskBlock } from "./office.ts";
+import { aboutTaskBlock, taskBlock } from "./office.ts";
 import type { Permissions } from "./permissions.ts";
 import { POST_AFTER_DEADLINE_MS, routinePipeline, routineWithCommands, stepsFor } from "./pipeline.ts";
 import { type ProfileRoot, profileBlock } from "./profiles.ts";
@@ -739,6 +739,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
             project: focused,
             skills: picked?.block || undefined,
             task: taskBlock(store, thread),
+            aboutTask: o.kind === "user" && o.about_task ? aboutTaskBlock(store, o.about_task) : undefined,
             plan: chatPlanBlock(store, thread),
             work: sealed
               ? undefined

@@ -1,0 +1,239 @@
+/* A task an agent keeps: its tile, where it stands, and its stages as a line of time. */
+.tasktile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: var(--apx-radius-md);
+  background: var(--apx-tone-soft, var(--apx-fill));
+  color: var(--apx-tone-soft-fg, var(--apx-fg-muted));
+}
+.taskview__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.taskview__standing {
+  margin: 0;
+  color: var(--apx-fg-muted);
+  overflow-wrap: anywhere;
+}
+.taskview__word {
+  margin-right: 8px;
+  color: var(--apx-fg);
+  font-weight: var(--apx-weight-medium);
+}
+.taskview__paused {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--apx-radius-md);
+  background: var(--apx-fill);
+  font-size: var(--apx-text-sm);
+}
+.progress__head {
+  margin: 0 0 12px;
+  font-size: var(--apx-text-md);
+  font-weight: var(--apx-weight-semibold);
+}
+.progress__line {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.progress__stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 18px;
+}
+.progress__stage:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 24px;
+  bottom: 2px;
+  left: 9px;
+  width: 2px;
+  background: var(--apx-border);
+}
+.progress__stage h4,
+.progress__stage p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.progress__stage h4 {
+  font-size: var(--apx-text-sm);
+  font-weight: var(--apx-weight-semibold);
+  line-height: 20px;
+}
+.progress__stage p,
+.progress__none {
+  margin: 0;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+}
+.progress__stage time {
+  color: var(--apx-fg-subtle);
+  font-size: var(--apx-text-xs);
+}
+.progress__stage.is-more {
+  align-items: center;
+}
+.progress__stage.is-more .apx-btn {
+  justify-self: start;
+  margin-left: -8px;
+}
+.progress__mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border-radius: 50%;
+}
+.progress__mark.is-done {
+  background: var(--apx-fg);
+  color: var(--apx-bg);
+}
+.progress__mark.is-doing {
+  border: 3px solid var(--apx-fg);
+  border-top-color: var(--apx-border-strong);
+}
+.progress__mark.is-pending {
+  border: 2px solid var(--apx-border-strong);
+}
+.is-more > .progress__mark {
+  width: 6px;
+  height: 6px;
+  margin: 0 7px;
+  background: var(--apx-fg-subtle);
+}
+.progress__evidence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.progress__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--apx-fg);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.taskreply {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.taskreply .apx-textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 140px;
+  field-sizing: content;
+  resize: none;
+}
+
+/* The list: a tile, the title and where it is; pending things carry one action. */
+.tasklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tasklist__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--apx-border);
+}
+.tasklist__row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 12px 8px;
+  border: 0;
+  background: none;
+  color: var(--apx-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tasklist__item:hover {
+  background: var(--apx-fill-hover);
+}
+.tasklist__item.is-selected {
+  background: var(--apx-fill-strong);
+}
+.tasklist__item > .apx-btn {
+  flex: none;
+  margin-right: 8px;
+}
+.tasklist__text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.tasklist__name {
+  overflow: hidden;
+  font-weight: var(--apx-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tasklist__item.is-closed .tasklist__name {
+  color: var(--apx-fg-muted);
+}
+.tasklist__line {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.tasklist__line b {
+  margin-right: 6px;
+  color: var(--apx-fg);
+  font-weight: var(--apx-weight-medium);
+}
+.tasklist__line b.is-waiting {
+  color: var(--apx-warning-soft-fg);
+}
+.tasklist__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.tasklist__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+  font-weight: var(--apx-weight-semibold);
+}
+.tasks__main > .apx-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+@media (max-width: 767px) {
+  .tasklist__name {
+    white-space: normal;
+  }
+}

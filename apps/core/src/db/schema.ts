@@ -867,6 +867,21 @@ export interface TaskEventsTable {
   data: Generated<string>;
 }
 
+export interface TaskStagesTable {
+  id: string;
+  task_id: string;
+  pos: number;
+  title: string;
+  note: string | null;
+  state: string;
+  evidence: Generated<string>;
+  by: string;
+  run_id: string | null;
+  updated_at: string | null;
+  done_at: string | null;
+  removed_at: string | null;
+}
+
 export interface TaskUploadsTable {
   media_id: string;
 }
@@ -908,6 +923,10 @@ export interface TasksTable {
   model_choice: string | null;
   mode: string | null;
   proposal_from: string | null;
+  summary: string | null;
+  icon: string | null;
+  paused_at: string | null;
+  deleted_at: string | null;
 }
 
 export interface ThreadsTable {
@@ -1036,6 +1055,7 @@ export interface Database {
   surfaces: SurfacesTable;
   task_attachments: TaskAttachmentsTable;
   task_events: TaskEventsTable;
+  task_stages: TaskStagesTable;
   task_uploads: TaskUploadsTable;
   tasks: TasksTable;
   threads: ThreadsTable;

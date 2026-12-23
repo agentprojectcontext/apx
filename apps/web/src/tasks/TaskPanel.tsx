@@ -23,7 +23,9 @@ import { columnLabel } from "./TaskForms.tsx";
 import { TaskResult } from "./TaskResult.tsx";
 import { TaskSessions } from "./TaskSessions.tsx";
 import { ProjectChip, TaskStatusLine } from "./TaskStatusLine.tsx";
+import { TaskView } from "./TaskView.tsx";
 import { copyItems } from "./taskActions.tsx";
+import { agentKeeps } from "./taskLists.ts";
 
 type Props = {
   task: Task;
@@ -33,15 +35,16 @@ type Props = {
   peek?: boolean;
 };
 
-/**
- * A task as the work goes: its project, state and dates; what waits on the owner; what was asked and what must end
- * up done; its result once delivered; the sessions doing it; details and history folded; one action per state at
- * the foot.
- */
+/** What an agent keeps reads as its progress; an idea, an errand or a commitment as the entry the owner looks after. */
 export function TaskPanel(props: Props) {
-  return usePack("taskPanel") ? <TaskPanelBody {...props} /> : null;
+  if (!usePack("taskPanel")) return null;
+  return agentKeeps(props.task) ? <TaskView {...props} /> : <TaskPanelBody {...props} />;
 }
 
+/**
+ * An entry of the owner's (an idea, an errand, a commitment): its project, state and dates; what waits on the owner;
+ * what was asked and what must end up done; details and history folded; one action per state at the foot.
+ */
 function TaskPanelBody({ task, onClose, actions, peek = false }: Props) {
   const t = useT();
   // Another task's history never shows while this one's is read.

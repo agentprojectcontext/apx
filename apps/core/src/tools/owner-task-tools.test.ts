@@ -91,7 +91,7 @@ test("from one project's chat, another project's tasks are listed and changed, a
   const [list, update] = await owner(
     [
       { name: "task_list", args: { project: "Northwind" } },
-      { name: "task_update", args: { task: theirs.id, priority: "high" } },
+      { name: "task_update", args: { task: theirs.id, due_at: "2030-10-05T09:00:00Z" } },
     ],
     { project: acme },
   );
@@ -99,7 +99,7 @@ test("from one project's chat, another project's tasks are listed and changed, a
   assert.match(list?.result ?? "", /^project Northwind:\n[\s\S]*Northwind stock count/);
   assert.equal(update?.state, "ok");
   assert.match(update?.result ?? "", /This task is in project Northwind\./);
-  assert.equal(env.core.store.tasks.get(theirs.id)?.priority, "high");
+  assert.equal(env.core.store.tasks.get(theirs.id)?.due_at, "2030-10-05T09:00:00.000Z");
 });
 
 test("an outside app's chat lists and changes only its own project's tasks", async () => {
@@ -107,7 +107,7 @@ test("an outside app's chat lists and changes only its own project's tasks", asy
   const [list, update] = await owner(
     [
       { name: "task_list", args: { project: "Northwind" } },
-      { name: "task_update", args: { task: theirs.id, priority: "high" } },
+      { name: "task_update", args: { task: theirs.id, due_at: "2030-10-05T09:00:00Z" } },
     ],
     { project: acme, app: true },
   );
@@ -116,7 +116,7 @@ test("an outside app's chat lists and changes only its own project's tasks", asy
   // Refused by its check, before any step runs.
   assert.notEqual(update?.state, "ok");
   assert.match(String(llm.calls.at(-1)?.messages.at(-1)?.content), /own project's tasks/);
-  assert.equal(env.core.store.tasks.get(theirs.id)?.priority, "normal");
+  assert.equal(env.core.store.tasks.get(theirs.id)?.due_at, undefined);
 });
 
 test("retired task comment tools cannot write even when called repeatedly in one turn", async () => {

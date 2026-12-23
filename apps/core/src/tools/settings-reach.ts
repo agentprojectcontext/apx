@@ -192,6 +192,7 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "media.discard": PANEL,
   "media.reveal": PANEL,
   "tasks.detach": PANEL,
+  "tasks.restore": PANEL,
   "documents.open": PANEL,
   "channels.open": PANEL,
   "mcp.call": PANEL,

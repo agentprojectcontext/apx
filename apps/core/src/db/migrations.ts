@@ -1,5 +1,7 @@
 // Append-only. Never edit a shipped migration; add the next one.
 import { ARCHIVE_MODEL_CONTEXT } from "./migrations-agent-context.ts";
+import { TASK_HOLD } from "./migrations-task-hold.ts";
+import { TASK_STAGES } from "./migrations-task-stages.ts";
 
 export const MIGRATIONS: readonly string[] = [
   `
@@ -1625,4 +1627,6 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX channel_block_keys_block ON channel_block_keys(block_id);
   `,
+  TASK_STAGES,
+  TASK_HOLD,
 ];

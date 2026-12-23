@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import { samePath } from "../paths.ts";
+import { KEEP_DELETED_MS, purgeDeletedTasks } from "./task-hold.ts";
 
 test("batch failure rolls back snapshots and metadata; capped tasks still deduplicate", async () => {
   const env = await startCore({ llm: scriptedLlm(() => say("Done")) });
@@ -43,6 +44,8 @@ test("batch failure rolls back snapshots and metadata; capped tasks still dedupl
     const row = env.core.store.media.get(asset.media_id);
     assert.ok(row);
     await env.client.call("tasks.delete", { task: task.id });
+    assert.ok(env.core.store.media.get(asset.media_id), "kept while the task can be brought back");
+    await purgeDeletedTasks(env.core.store, env.home, new Date(Date.now() + KEEP_DELETED_MS + 1000));
     assert.equal(env.core.store.media.get(asset.media_id), undefined);
     assert.equal(fs.existsSync(row.path), false);
   } finally {

@@ -145,6 +145,13 @@ export async function acceptReviewedTasks(rows: { task: Task; choice: Acceptance
   }
 }
 
+/** Turns an idea the owner had saved into a task: who does it and what is to be done. */
+export const convertIdea = (task: Task, { assignee, description }: AcceptanceChoice) =>
+  updateTask(task.id, {
+    ...(assignee ? { assignee } : {}),
+    ...(description === undefined ? {} : { description }),
+  });
+
 function reportAcceptanceFailure(accepted: number, total: number): void {
   notify(
     accepted > 0
@@ -170,15 +177,34 @@ export async function settleTask(task: string, outcome: Params<"tasks.settle">["
   }
 }
 
-/** Deletes a task for good, with its history and conversation. */
+/** Stops what runs on a task and keeps it stopped, or lets it go on. */
+export async function pauseTask(task: string, paused: boolean): Promise<void> {
+  try {
+    taskChanged((await client.call("tasks.pause", { task, paused })).task);
+  } catch (e) {
+    fail(e);
+  }
+}
+
+/** Deletes a task: it stops and goes from every list; for 30 days it can be brought back. */
 export async function deleteTask(task: string): Promise<boolean> {
   try {
     await client.call("tasks.delete", { task });
     taskDeleted(task);
+    notify(t("tasks.deleted"), "info", { label: t("tasks.undo"), run: () => void restoreTask(task) });
     return true;
   } catch (e) {
     fail(e);
     return false;
+  }
+}
+
+/** Brings back a task just deleted; it comes back stopped. */
+async function restoreTask(task: string): Promise<void> {
+  try {
+    taskChanged(await client.call("tasks.restore", { task }));
+  } catch (e) {
+    fail(e);
   }
 }
 
