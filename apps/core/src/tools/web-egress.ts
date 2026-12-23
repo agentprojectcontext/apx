@@ -1,9 +1,12 @@
 // One GET that can only reach the addresses it was given: the name is not resolved again when the connection opens,
 // so the address that was checked is the one connected to.
-import http from "node:http";
+import type { IncomingMessage } from "node:http";
 import https from "node:https";
 import net from "node:net";
 import zlib from "node:zlib";
+
+// Not an ES import of node:http: that loads fetch's client. See HISTORY.md#esm-node-http.
+const http = process.getBuiltinModule("node:http");
 
 export type PinnedPage = { status: number; location: string | undefined; type: string; bytes: Buffer };
 
@@ -13,7 +16,7 @@ const canon = (ip: string): string => {
   return net.isIPv6(v) ? new URL(`http://[${v}]`).hostname : v;
 };
 
-const decoded = (res: http.IncomingMessage): NodeJS.ReadableStream => {
+const decoded = (res: IncomingMessage): NodeJS.ReadableStream => {
   const encoding = String(res.headers["content-encoding"] ?? "").toLowerCase();
   if (encoding === "gzip" || encoding === "x-gzip") return res.pipe(zlib.createGunzip());
   if (encoding === "deflate") return res.pipe(zlib.createInflate());

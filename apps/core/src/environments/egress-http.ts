@@ -1,6 +1,9 @@
-import http from "node:http";
+import type { OutgoingHttpHeaders, RequestListener } from "node:http";
 import type net from "node:net";
 import { type EgressPolicy, publicDestination } from "./egress-policy.ts";
+
+// Not an ES import of node:http: that loads fetch's client. See HISTORY.md#esm-node-http.
+const http = process.getBuiltinModule("node:http");
 
 export type Admission = (response: { once(event: "close", listener: () => void): unknown }) => boolean;
 export function publicHttp(
@@ -8,7 +11,7 @@ export function publicHttp(
   connect: (address: string, port: number) => net.Socket,
   closed: () => boolean,
   reserve: Admission,
-): http.RequestListener {
+): RequestListener {
   return (req, res) => {
     if (!reserve(res)) {
       res.writeHead(503, { "retry-after": "1" }).end();
@@ -18,7 +21,7 @@ export function publicHttp(
       try {
         const { url, address, port } = await publicDestination(req.url ?? "", policy);
         if (url.protocol !== "http:") throw new Error("use CONNECT for HTTPS");
-        const headers: http.OutgoingHttpHeaders = { ...req.headers, host: url.host };
+        const headers: OutgoingHttpHeaders = { ...req.headers, host: url.host };
         const hopHeaders = String(req.headers.connection ?? "")
           .split(",")
           .map((key) => key.trim().toLowerCase());
