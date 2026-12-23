@@ -191,7 +191,15 @@ async function viaNtfy(client: ApxClient, creds: Creds): Promise<NotificationSta
  * is away on a device the core reaches by push (that push already sounds). A notice read elsewhere leaves the tray.
  */
 export async function showLiveNotice(
-  notice: { id: string; kind?: string; title: string; body: string; read_at?: string; thread_id?: string },
+  notice: {
+    id: string;
+    kind?: string;
+    ref?: string;
+    title: string;
+    body: string;
+    read_at?: string;
+    thread_id?: string;
+  },
   device: string,
 ): Promise<void> {
   const key = `${device}:${notice.id}`;
@@ -215,7 +223,7 @@ export async function showLiveNotice(
         title: notice.title,
         body: notice.body,
         sound: sound ? SOUND_FILE : false,
-        data: { thread_id: notice.thread_id, source: "apx-live", sound },
+        data: { thread_id: notice.thread_id, kind: notice.kind, ref: notice.ref, source: "apx-live", sound },
       },
       trigger: Platform.OS === "android" ? { channelId: sound ? SOUND_CHANNEL : QUIET_CHANNEL } : null,
     });

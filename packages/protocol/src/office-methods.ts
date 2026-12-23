@@ -26,6 +26,7 @@ import {
   TaskStageLink,
   TaskState,
   TaskTag,
+  TaskWaiting,
   TaskWorkEntry,
 } from "./office.ts";
 import { schemaFields } from "./schema-fields.ts";
@@ -121,6 +122,8 @@ export const officeMethods = {
         comments_truncated: z.boolean().default(false),
         sessions: z.array(Thread),
         primary_session: Thread.optional(),
+        /** What it waits on the owner for, oldest first; none when it does not. */
+        waiting: z.array(TaskWaiting).default([]),
         /** Explicit updates passed on by the contact, never owner instructions or task comments. */
         contact_updates: z
           .array(
@@ -332,6 +335,25 @@ export const officeMethods = {
   "tasks.pause": deferMethod({
     params: () => z.object({ task: Id, paused: z.boolean() }).strict(),
     result: () => z.object({ task: Task, stopped: z.number().int() }),
+    effect: true,
+  }),
+  /**
+   * The owner wrote about this task from another chat and their message answers what it waits for: hands it their words
+   * as they wrote them and lets it go on. Only the agent they wrote to, in that turn. `passed`: what it handed over;
+   * without it nothing was, and `waiting` says what only the owner can answer. `files`: what the message carried, which
+   * the task does not have yet. `kept`: the words stay on the task only,
+   * since it began to wait after they wrote (`late`) or is not to go on now (`held`).
+   */
+  "tasks.answer": deferMethod({
+    params: () => z.object({ task: Id }).strict(),
+    result: () =>
+      z.object({
+        task: Task,
+        passed: z.string().optional(),
+        files: z.array(Id).optional(),
+        kept: z.enum(["late", "held"]).optional(),
+        waiting: z.array(TaskWaiting),
+      }),
     effect: true,
   }),
   /**

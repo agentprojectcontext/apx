@@ -93,6 +93,13 @@
   font-size: var(--apx-text-xs);
 }
 
+.taskpanel__noticeacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
 .taskpanel__section {
   display: grid;
   gap: 8px;

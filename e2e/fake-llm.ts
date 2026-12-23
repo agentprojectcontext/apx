@@ -446,8 +446,10 @@ export async function fakeLlm() {
         relay && "said" in relay ? relay.said : lastWords(body.messages ?? []),
       );
       calls.push({ model: body.model ?? "", said });
-      // The provider out of reach: the connection drops before any answer (a routine run that fails for it).
-      if (/^lose the connection/i.test(said)) return req.socket.destroy();
+      // The provider out of reach: the connection drops before any answer (a routine run, or a contact's message, whose
+      // words come before a line about who they are).
+      if (/^lose the connection/im.test(textOf(body.messages?.findLast((m) => m.role === "user"))))
+        return req.socket.destroy();
       // A key the provider no longer accepts.
       if (req.headers.authorization?.startsWith("Bearer refused-")) {
         res.writeHead(401, { "content-type": "application/json" });

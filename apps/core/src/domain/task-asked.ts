@@ -38,8 +38,9 @@ export function ownerWordsOf(store: Store, runId: string): TaskAsked[] {
   // A voice note's words are in the turn's input, not in the message's text parts.
   const said = (run.input?.text ?? "").trim();
   const since = Date.parse(message.created_at) - BEFORE_MS;
-  const before = store.messages
-    .around(message.thread_id, message.seq, 12)
+  // Said about a task they picked, it is about that task alone: what they wrote before it in this chat is not.
+  const alone = origin.kind === "user" && origin.about_task;
+  const before = (alone ? [] : store.messages.around(message.thread_id, message.seq, 12))
     .filter((m) => m.seq < message.seq && m.author.kind === "user" && Date.parse(m.created_at) >= since)
     .slice(-BEFORE_KEPT);
   return [...before, message].flatMap((m) => {

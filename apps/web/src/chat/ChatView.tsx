@@ -12,7 +12,15 @@ import { isNewChat, useNewChat } from "../data/newChat.ts";
 import { useData } from "../data/state.ts";
 import { useConversationTask } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
-import { ComputerProgress, ContactChat, DelegationActions, GroupPart, RoomPanel, ScreenLive } from "../lazy.ts";
+import {
+  ComputerProgress,
+  ContactChat,
+  DelegationActions,
+  FailedAnswer,
+  GroupPart,
+  RoomPanel,
+  ScreenLive,
+} from "../lazy.ts";
 import { go, useNav } from "../shell/nav.ts";
 import { ChatHeader } from "./ChatHeader.tsx";
 import { ChatComposer } from "./composer/ChatComposer.tsx";
@@ -174,6 +182,12 @@ export function ChatView({
             {computerStage && computerStage !== "failed" && (
               <Suspense fallback={null}>
                 <ComputerProgress stage={computerStage} thread={thread.id} />
+              </Suspense>
+            )}
+            {/* A room whose answer failed: its notice leads here. */}
+            {thread.channel && !thread.channel.person_id && agent && (
+              <Suspense fallback={null}>
+                <FailedAnswer thread={thread} agentId={agent.id} name={thread.title} told />
               </Suspense>
             )}
             <ChatComposer key={thread.id} thread={thread} agent={agent} {...(onNew ? { onNew, onMade: onNew } : {})} />

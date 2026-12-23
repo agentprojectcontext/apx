@@ -492,6 +492,49 @@
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-xs);
 }
+.chan__failed {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(100%, 540px);
+  margin-top: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--apx-border);
+  border-radius: var(--apx-radius-lg);
+  background: var(--apx-surface);
+  font-size: var(--apx-text-sm);
+}
+.chan__failed-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 500;
+}
+.chan__failed .notice--error {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--apx-fg-muted);
+}
+.chan__failed-hint {
+  margin: 0;
+  color: var(--apx-fg-muted);
+}
+.chan__failed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.chan__failed-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
 .chan__consult {
   align-self: center;
   width: min(100%, 540px);

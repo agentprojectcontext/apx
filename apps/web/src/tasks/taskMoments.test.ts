@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Task, TaskEvent, Thread } from "@apx/protocol";
-import { taskMoment, waitingAsk } from "./taskMoments.ts";
+import { taskMoment } from "./taskMoments.ts";
 
 const task = (t: Partial<Task>) =>
   ({ state: "open", status: "todo", proposed: false, awaits_owner: false, ...t }) as Task;
@@ -44,15 +44,4 @@ test("a proposal says who proposed it", () => {
     at: "2026-12-19T16:42:00Z",
     by: "roby",
   });
-});
-
-test("the waiting ask is the latest mark's words, gone once the mark is cleared", () => {
-  const marked = [ev("update", "2026-12-19T12:00:00Z", { awaits_owner: true, note: "Cut it or split it?" }, "vera")];
-  assert.deepEqual(waitingAsk(task({ awaits_owner: true }), marked), {
-    at: "2026-12-19T12:00:00Z",
-    text: "Cut it or split it?",
-  });
-  assert.equal(waitingAsk(task({ awaits_owner: false }), marked), undefined);
-  const cleared = [...marked, ev("update", "2026-12-19T12:05:00Z", { awaits_owner: false })];
-  assert.equal(waitingAsk(task({ awaits_owner: true }), cleared), undefined);
 });

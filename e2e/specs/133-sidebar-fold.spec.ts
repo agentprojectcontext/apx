@@ -168,9 +168,9 @@ test.describe("recent chats", () => {
     await expect(rows.first()).toContainText("Reciente Seis");
     await rows.first().getByRole("button").click();
     await expect(page).toHaveURL(new RegExp(`#thread=${ids.at(-1)}`));
-    // The open chat is marked on its own row, not on the Inbox too.
+    // The open chat is marked on its own row, and the Inbox says it is the screen they are on.
     await expect(rows.first().locator(".apx-nav")).toHaveClass(/is-active/);
-    await expect(page.locator(".sidebar__nav").getByRole("button", { name: /^Inbox/ })).not.toHaveClass(/is-active/);
+    await expect(page.locator(".sidebar__nav").getByRole("button", { name: /^Inbox/ })).toHaveClass(/is-active/);
     await page.getByRole("button", { name: "Chats recientes", exact: true }).click();
     await expect(rows).toHaveCount(0);
     await page.reload();

@@ -36,6 +36,7 @@ const mountInbox = (pending: PendingInput, respond = jest.fn(async () => {})) =>
           open={open}
           openTask={jest.fn()}
           openPlace={jest.fn()}
+          openFolder={jest.fn()}
           answerAccess={jest.fn(async () => {})}
           read={jest.fn(async () => {})}
           respond={respond}

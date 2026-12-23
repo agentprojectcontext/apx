@@ -20,6 +20,7 @@ import {
   type SharedKind,
   type TaskEvent,
   type TaskStage,
+  type TaskWaiting,
   type TaskWorkPage,
 } from "../protocol";
 import { taskComments } from "../tasks/comments";
@@ -55,6 +56,8 @@ export type Project = {
   blob?: string;
   path?: string;
   registered?: boolean;
+  /** Its agents could not be moved to their new folder yet. */
+  legacy_folder?: true;
   /** The one agent it works with, when its others are hats (DECISIONS.md#d-322). */
   hats?: string;
 };
@@ -587,6 +590,7 @@ export function useWorkspace(creds: Creds) {
         task: Task;
         events: TaskEvent[];
         stages?: TaskStage[];
+        waiting?: TaskWaiting[];
         sessions: Thread[];
         consults?: Thread[];
         primary_session?: Thread;
@@ -601,6 +605,7 @@ export function useWorkspace(creds: Creds) {
       return {
         events: result.events,
         stages: result.stages ?? [],
+        ...(result.waiting ? { waiting: result.waiting } : {}),
         primary_session: result.primary_session,
         contact_updates: result.contact_updates ?? [],
         result: result.result,

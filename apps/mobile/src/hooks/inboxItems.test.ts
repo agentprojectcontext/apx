@@ -303,3 +303,23 @@ test("no card offers to open a conversation its notice does not have", () => {
           assert.ok(action?.kind !== "open" || action.thread, `${kind} ${level} ${ref}: a button that opens nothing`);
       }
 });
+
+test("work that stopped opens its task, and a project with two versions of its agents the page that picks one", () => {
+  const items = inboxItems(
+    data({
+      notices: [
+        notice("stuck", { kind: "task", ref: "stuck:task_1", thread_id: "t1", created_at: "2026-10-07T12:03:00Z" }),
+        notice("work", { kind: "run", ref: "work:task_1", thread_id: "t1", created_at: "2026-10-07T12:02:00Z" }),
+        notice("folder", {
+          kind: "agent",
+          level: "warn",
+          ref: "agent-folder:p_1",
+          created_at: "2026-10-07T12:01:00Z",
+        }),
+      ],
+    }),
+  );
+  assert.deepEqual(items[0]?.primary.action, { kind: "task", task: "task_1" });
+  assert.deepEqual(items[1]?.primary.action, { kind: "task", task: "task_1" });
+  assert.deepEqual(items[2]?.primary.action, { kind: "folder", project: "p_1" });
+});

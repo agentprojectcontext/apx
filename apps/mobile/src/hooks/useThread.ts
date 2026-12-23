@@ -8,6 +8,7 @@ import {
   ApxError,
   type ApxSocket,
   answerLost,
+  answersAlone,
   type CoreEvent,
   isInMessageQueue,
   type Message,
@@ -79,6 +80,8 @@ function useThreadFeed(client: ApxClient, threadId: string, onUnpair: () => void
   const [thread, setThread] = useState<Thread>();
   const [usage, setUsage] = useState<Usage>();
   const [runStates, setRunStates] = useState<Record<string, string>>({});
+  /** Runs a limit stopped whose answer goes out by itself once it lifts. */
+  const [alone, setAlone] = useState<Record<string, boolean>>({});
   const [computer, setComputer] = useState<ComputerStage>();
   const reload = useRef<(unavailableInput?: string) => Promise<void>>(async () => {});
   useEffect(() => {
@@ -114,6 +117,7 @@ function useThreadFeed(client: ApxClient, threadId: string, onUnpair: () => void
         const states = Object.fromEntries(changedRunStates);
         for (const run of result.runs) if (run.ended_at || !changedRunStates.has(run.id)) states[run.id] = run.state;
         setRunStates(states);
+        setAlone(Object.fromEntries(result.runs.filter(answersAlone).map((run) => [run.id, true])));
         setMessages((current) => {
           for (const message of result.messages) {
             const requiredVersion = incomplete.get(message.id);
@@ -176,6 +180,7 @@ function useThreadFeed(client: ApxClient, threadId: string, onUnpair: () => void
           } else if (event.type === "run.updated" && event.run.thread_id === threadId) {
             changedRunStates.set(event.run.id, event.run.state);
             setRunStates((current) => ({ ...current, [event.run.id]: event.run.state }));
+            if (answersAlone(event.run)) setAlone((current) => ({ ...current, [event.run.id]: true }));
             if (event.run.usage?.context) setUsage(event.run.usage);
           } else if (
             (event.type === "message.created" || event.type === "message.updated") &&
@@ -240,6 +245,7 @@ function useThreadFeed(client: ApxClient, threadId: string, onUnpair: () => void
     if (cached?.thread) setState(cached.thread.state);
     setUsage(undefined);
     setRunStates({});
+    setAlone({});
     setComputer(undefined);
     if (!cached?.thread) setState("idle");
     setError("");
@@ -272,6 +278,7 @@ function useThreadFeed(client: ApxClient, threadId: string, onUnpair: () => void
     setThread,
     usage,
     runStates,
+    alone,
     computer,
   };
 }
@@ -295,6 +302,7 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
     setThread,
     usage,
     runStates,
+    alone,
     computer,
   } = useThreadFeed(client, threadId, onUnpair);
   const dispatching = useRef(new Set<string>());
@@ -311,7 +319,7 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
     return { messages: moving.length ? [...messages.filter((m) => !ids.has(m.id)), ...moving] : messages, ids };
   }, [dispatches, messages]);
   const send = useCallback(
-    async (text: string, attachments: string[] = [], key = randomUUID()) => {
+    async (text: string, attachments: string[] = [], key = randomUUID(), about?: string) => {
       const local: Message = {
         id: `local_${randomUUID()}`,
         thread_id: threadId,
@@ -326,7 +334,13 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
         // Asked again with the same key when the answer is lost, so a slow core never saves it twice.
         const result = await client.callOnce(
           "threads.send",
-          { thread: threadId, text, mode: "send", ...(attachments.length ? { attachments } : {}) },
+          {
+            thread: threadId,
+            text,
+            mode: "send",
+            ...(attachments.length ? { attachments } : {}),
+            ...(about ? { about_task: about } : {}),
+          },
           key,
         );
         setMessages((current) => {
@@ -466,6 +480,7 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
     thread,
     usage,
     runStates,
+    alone,
     setModel,
     client,
     computer,

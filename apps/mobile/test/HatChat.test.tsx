@@ -117,3 +117,12 @@ test("a chat not made yet names the hat in its first message", async () => {
   await fireEvent.press(ui.getByRole("button", { name: "Código" }));
   expect(ui.getByText(/^@Código/)).toBeVisible();
 });
+
+test("the dot for this phone's connection is not drawn on a person's face, where their channel goes", async () => {
+  const own = await open({});
+  expect(own.getByTestId("connected")).toBeTruthy();
+  await own.unmount();
+  const contact = await open({ channel: { id: "c", conversation: "1", person_id: "p1" } });
+  expect(contact.queryByTestId("connected")).toBeNull();
+  await contact.unmount();
+});

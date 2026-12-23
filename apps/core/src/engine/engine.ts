@@ -648,8 +648,12 @@ export function createEngine(deps: {
     const targetAssignment = target?.kind === "user" || target?.kind === "agent" ? target.task_assignment : undefined;
     const sameAssignment =
       task_assignment?.task === targetAssignment?.task && task_assignment?.id === targetAssignment?.id;
-    if (!into || !running || queued.input?.attachments?.length || !sameAssignment) {
+    // About a task, the words keep a turn of their own; a turn answering a task ends first, or its answer is lost.
+    const about = origin?.kind === "user" && origin.about_task;
+    const answering = target?.kind === "user" && target.about_task;
+    if (!into || !running || queued.input?.attachments?.length || !sameAssignment || about) {
       store.runs.toFront(queued.id);
+      if (answering) return { now: false };
       return { now: Boolean(running) && stopRunning(message.thread_id, new Superseded()) > 0 };
     }
     store.tx(() => {

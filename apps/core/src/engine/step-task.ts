@@ -20,3 +20,7 @@ export function taskTouched<M extends MethodName>(
   if (!task || task.proposed || task.id === thread.task_id || task.thread_id === thread.id) return undefined;
   return task.id;
 }
+
+/** The owner's words a call handed to a task, for its step: what the core sent, never what the agent says it did. */
+export const wordsPassed = <M extends MethodName>(method: M, result: Result<M>): string | undefined =>
+  method === "tasks.answer" ? (result as Result<"tasks.answer">).passed : undefined;

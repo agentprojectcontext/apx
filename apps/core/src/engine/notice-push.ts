@@ -26,7 +26,14 @@ export function createNoticePush(deps: { store: Store; bus: Bus; push: Push; now
       void deps.push(target, {
         title: n.title,
         body: n.body.slice(0, 3500),
-        data: { source: "apx-notice", notice_id: n.id, ...(n.thread_id ? { thread_id: n.thread_id } : {}) },
+        // What the phone opens when it is tapped, with nothing loaded yet.
+        data: {
+          source: "apx-notice",
+          notice_id: n.id,
+          kind: n.kind,
+          ...(n.ref ? { ref: n.ref } : {}),
+          ...(n.thread_id ? { thread_id: n.thread_id } : {}),
+        },
       });
     }
   }

@@ -25,6 +25,7 @@ import { useLastChat, usePlaces } from "./nav/usePlaces";
 import { setViewingThread } from "./notifications";
 import { OneAgentNotice } from "./oneagent/OneAgentNotice";
 import { AboutPage } from "./pages/AboutPage";
+import { AgentFolderPage } from "./pages/AgentFolderPage";
 import { ArchivedChatsPage } from "./pages/ArchivedChatsPage";
 import { CarModePage } from "./pages/CarModePage";
 import { ChatsPage } from "./pages/ChatsPage";
@@ -46,7 +47,8 @@ import { TaskDetailPage } from "./pages/TaskDetailPage";
 import { TasksPage } from "./pages/TasksPage";
 import { TaskWorkPage } from "./pages/TaskWorkPage";
 import { TripPage } from "./pages/TripPage";
-import { ApxError, type Surface } from "./protocol";
+import { type NoticeRef, noticeRef } from "./pairing";
+import { ApxError, noticeTarget, type Surface } from "./protocol";
 import { centerMode, voiceNoteTarget } from "./roby/center";
 import { RobyButton } from "./roby/RobyButton";
 import { SurfacesScreen, SurfaceView } from "./SurfacesScreen";
@@ -78,6 +80,8 @@ type Page =
   | { kind: "task" | "taskWork"; id: string }
   | { kind: "newTask"; as?: Task["kind"] }
   | { kind: "newProject" }
+  /** A project with two versions of its agents: which one stays. */
+  | { kind: "agentFolder"; project: string }
   | { kind: "car" }
   | { kind: "trip" }
   | { kind: "settings"; topic: SettingsTopic };
@@ -90,8 +94,8 @@ export function WorkspaceScreen({
 }: {
   creds: Creds;
   onUnpair: () => void;
-  /** A chat to bring up (from a scanned link); `onFocused` once it is taken. */
-  focus?: string;
+  /** What to bring up (from a scanned link, or a notice in the ntfy app); `onFocused` once it is taken. */
+  focus?: NoticeRef;
   onFocused?: () => void;
 }) {
   const theme = useTheme();
@@ -190,7 +194,7 @@ export function WorkspaceScreen({
   const [picker, setPicker] = useState<"switch" | "new">();
   /** A chat's long-press sheet, or the Chats tab's ("mark all read"). */
   const [menu, setMenu] = useState<Thread | "all">();
-  const [noticeThread, setNoticeThread] = useState<string>();
+  const [tapped, setTapped] = useState<NoticeRef>();
   const top = stack.top;
   // News about the chat on screen does not sound; the others still do.
   const viewing = top?.kind === "chat" ? top.thread.id : undefined;
@@ -200,8 +204,8 @@ export function WorkspaceScreen({
   }, [viewing]);
   useEffect(() => {
     const receive = (response: Notifications.NotificationResponse) => {
-      const id = response.notification.request.content.data?.thread_id;
-      if (typeof id === "string") setNoticeThread(id);
+      const data = response.notification.request.content.data;
+      if (data) setTapped(noticeRef(data));
       Notifications.clearLastNotificationResponse();
     };
     const subscription = Notifications.addNotificationResponseReceivedListener(receive);
@@ -224,29 +228,6 @@ export function WorkspaceScreen({
     [viewing, push, replace, readThreads, chatOpened],
   );
   const { close: closeMenu } = drawer;
-  /** A chat asked for from outside the app: the menu and the list of sections would cover it. */
-  const bringUp = useCallback(
-    (thread: Thread) => {
-      closeMenu();
-      setMore(false);
-      showChat(thread);
-    },
-    [closeMenu, showChat],
-  );
-  useEffect(() => {
-    const found = workspace.data.threads.find((item) => item.id === noticeThread);
-    if (!found) return;
-    setNoticeThread(undefined);
-    bringUp(found);
-  }, [noticeThread, workspace.data.threads, bringUp]);
-  const { openThread: openOnCore } = workspace;
-  useEffect(() => {
-    if (!focus) return;
-    onFocused?.();
-    void openOnCore(focus)
-      .then((result) => bringUp(result.thread as Thread))
-      .catch(() => undefined);
-  }, [focus, onFocused, openOnCore, bringUp]);
   // Android's back button climbs out of the open page before it leaves the app.
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -276,6 +257,26 @@ export function WorkspaceScreen({
       },
     );
   };
+  /** A notice tapped outside the app: where it is answered. The menu and the list of sections would cover it. */
+  const openNotice = (notice: NoticeRef) => {
+    closeMenu();
+    setMore(false);
+    const to = noticeTarget({ ...notice, kind: notice.kind ?? "" });
+    if (to.open === "task") push({ kind: "task", id: to.task });
+    else if (to.open === "thread") void openById(to.thread);
+    else if (to.open === "folder") push({ kind: "agentFolder", project: to.project });
+    else goTo(to.open === "place" && (to.place === "tasks" || to.place === "routines") ? to.place : "inbox");
+  };
+  const { answered } = workspace;
+  // Opened from closed, it waits for the core's first answer: before that no page has anything to show.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per tap, with the handlers of that render
+  useEffect(() => {
+    const notice = focus ?? tapped;
+    if (!notice || !answered) return;
+    setTapped(undefined);
+    if (focus) onFocused?.();
+    if (Object.keys(notice).length) openNotice(notice);
+  }, [focus, tapped, answered]);
   /** Lets in, or not, someone who wrote on a channel. Decided elsewhere or expired: said, and its card goes. */
   const answerAccess = async (code: string, decision: "contact" | "deny") => {
     try {
@@ -406,6 +407,14 @@ export function WorkspaceScreen({
         return <CarModePage creds={creds} call={workspace.call} back={back} />;
       case "trip":
         return <TripPage view={trip.view} answer={trip.answer} back={back} />;
+      case "agentFolder":
+        return (
+          <AgentFolderPage
+            project={workspace.data.projects.find((p) => p.id === item.project)}
+            call={workspace.call}
+            back={back}
+          />
+        );
       case "newProject":
         return (
           <NewProjectPage
@@ -505,6 +514,7 @@ export function WorkspaceScreen({
             open={on.openById}
             openTask={(id) => on.push({ kind: "task", id })}
             openPlace={on.goTo}
+            openFolder={(project) => on.push({ kind: "agentFolder", project })}
             answerAccess={answerAccess}
             read={workspace.readNotice}
             respond={workspace.respond}

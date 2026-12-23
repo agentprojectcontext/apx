@@ -28,6 +28,8 @@ export type NewNotification = {
   body?: string;
   thread_id?: string | undefined;
   ref?: string | undefined;
+  /** While the one about the same thing is unread it changes in place, keeping its time: no device sounds again. */
+  quiet?: boolean;
 };
 
 /** Notices of a kind no longer told, left in the tray by earlier versions: no list or count has them (D-328). */
@@ -74,7 +76,13 @@ export function notificationsRepo({ one, all, run, tx }: Sql, bus: Bus) {
           created_at: at,
         };
         if (same) {
-          run(qb.updateTable("notifications").set(fields).where("id", "=", same.id));
+          const { created_at: _at, ...inPlace } = fields;
+          run(
+            qb
+              .updateTable("notifications")
+              .set(n.quiet ? inPlace : fields)
+              .where("id", "=", same.id),
+          );
           return same.id;
         }
         const fresh = newId("ntf");

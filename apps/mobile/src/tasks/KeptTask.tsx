@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
+import { writeAbout } from "../chat/about";
 import { useTaskDetail } from "../hooks/useTaskDetail";
 import type { Task, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
@@ -43,6 +44,13 @@ export function KeptTask({
   // Waiting has its own card below; the word would say it twice.
   const word = task.view === "waiting" ? undefined : viewWord(task);
   const line = standing(task);
+  const [ask, ...others] = detail?.waiting ?? [];
+  // An approval or a sign-in has its own card, and several waits one each: those are answered in its chat.
+  // So is the question of a task that is not to go on now: from Home the words would only be kept.
+  const later = Boolean(task.start_at && Date.parse(task.start_at) > Date.now());
+  const held = !task.assignee || Boolean(task.paused_at) || task.status === "review" || later;
+  const toCard = !detail?.waiting || others.length > 0 || ask?.kind === "card" || (ask?.kind === "question" && held);
+  const roby = data.agents.find((agent) => agent.kind === "secretary")?.name ?? "APX";
   const run = (work: () => Promise<unknown>) => {
     setBusy(true);
     work()
@@ -85,13 +93,33 @@ export function KeptTask({
         {open && task.awaits_owner ? (
           <Card style={s.notice}>
             <Text style={s.ask}>{t("tkNeedsAnswer")}</Text>
-            <Text style={type.body}>{waitingAsk(detail?.events) || t("tkNeedsAnswerWhere")}</Text>
-            <Button
-              label={t("tkAnswer")}
-              icon="MessageCircle"
-              size="sm"
-              onPress={() => openThread(detail?.primary_session?.id ?? task.thread_id)}
-            />
+            {detail ? (
+              <Text style={type.body}>
+                {(detail.waiting ?? []).flatMap((w) => w.text || []).join("\n") ||
+                  waitingAsk(detail.events) ||
+                  t("tkNeedsAnswerWhere")}
+              </Text>
+            ) : null}
+            {!others.length && ask?.options ? <Text style={type.meta}>{ask.options.join(" · ")}</Text> : null}
+            <View style={s.acts}>
+              {toCard ? null : (
+                <Button
+                  label={t("tkAnswer", { name: roby })}
+                  icon="MessageCircle"
+                  size="sm"
+                  onPress={() => {
+                    writeAbout("home", task.id);
+                    openThread("home");
+                  }}
+                />
+              )}
+              <Button
+                label={t("tkOpenItsChat")}
+                size="sm"
+                {...(toCard ? {} : { variant: "ghost" as const })}
+                onPress={() => openThread(detail?.primary_session?.id ?? task.thread_id)}
+              />
+            </View>
           </Card>
         ) : null}
         {(!open || inReview) && detail?.result ? (
@@ -136,5 +164,6 @@ const useStyles = makeStyles((theme) => ({
   standing: { color: theme.fgMuted, fontSize: 15, lineHeight: 21 },
   word: { color: theme.fg, fontWeight: "600" },
   notice: { gap: 10 },
+  acts: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   ask: { color: theme.warningSoftFg, fontSize: 13, fontWeight: "600" },
 }));

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { firstReachable, fromPairedCore, parseOpenLink, parsePairingLink } from "./pairing.ts";
+import { firstReachable, fromPairedCore, noticeRef, parseOpenLink, parsePairingLink } from "./pairing.ts";
 
 test("the QR's link gives the code and the addresses; anything else is not a pairing", () => {
   assert.deepEqual(
@@ -30,7 +30,13 @@ test("a link can name the chat to open, and one from the paired core does not pa
 });
 
 test("a notice's link opens the app, on its chat when it names one; it never pairs", () => {
-  assert.deepEqual(parseOpenLink("apx://open?t=th%201"), { thread: "th 1" });
+  assert.deepEqual(parseOpenLink("apx://open?t=th%201"), { thread_id: "th 1" });
+  assert.deepEqual(parseOpenLink("apx://open?t=home&k=task&r=stuck%3Atask_1"), {
+    thread_id: "home",
+    kind: "task",
+    ref: "stuck:task_1",
+  });
+  assert.deepEqual(noticeRef({ source: "apx-notice", thread_id: "th_1", ref: "", kind: 4 }), { thread_id: "th_1" });
   assert.deepEqual(parseOpenLink("apx://open"), {});
   assert.equal(parseOpenLink("apx://pair?c=ABCD2345"), undefined);
   assert.equal(parsePairingLink("apx://open?t=home"), undefined);

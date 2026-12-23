@@ -1,8 +1,12 @@
+import { useEffect, useRef } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { Attachment } from "../chat/useAttachments";
+import type { Task } from "../hooks/useWorkspace";
 import { t } from "../i18n";
+import { TaskTile } from "../tasks/TaskTile";
 import { Icon, type IconName } from "./Icon";
 import { Spinner } from "./kit";
+import { MOVE } from "./motion";
 import { makeStyles, useTheme } from "./theme";
 
 export function ChatComposer({
@@ -12,6 +16,7 @@ export function ChatComposer({
   onStop,
   onAttach,
   onModel,
+  about,
   attachments,
   onRemoveAttachment,
   voice,
@@ -28,6 +33,8 @@ export function ChatComposer({
   onStop: () => void;
   onAttach: () => void;
   onModel: () => void;
+  /** The task the message is about, over the words. */
+  about?: { task: Task; drop: () => void };
   attachments: Attachment[];
   onRemoveAttachment: (key: string) => void;
   voice: { state: "idle" | "recording" | "transcribing"; seconds: number; start: () => void; stop: () => void };
@@ -42,6 +49,15 @@ export function ChatComposer({
   const s = useStyles();
   const uploading = attachments.some((item) => !item.id);
   const typed = Boolean(text.trim()) || (attachments.length > 0 && !uploading);
+  const field = useRef<TextInput>(null);
+  const aboutId = about?.task.id;
+  // Coming from a task to answer it, the next thing is typing.
+  useEffect(() => {
+    if (!aboutId) return;
+    // Once the page came in: the keyboard's own move, halfway through the page's, leaves the page blank on iOS.
+    const later = setTimeout(() => field.current?.focus(), MOVE.page + 80);
+    return () => clearTimeout(later);
+  }, [aboutId]);
   const recording = voice.state === "recording";
   // With nothing typed while the agent works, the main button stops it; with words, they go in (and steer it).
   const mainStops = busy && !typed;
@@ -51,6 +67,22 @@ export function ChatComposer({
   return (
     <View style={s.wrap}>
       <View style={s.composer}>
+        {about ? (
+          <View style={s.about}>
+            <TaskTile task={about.task} size={28} />
+            <Text numberOfLines={1} style={s.aboutTitle}>
+              {about.task.title}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("tkAboutDrop", { name: about.task.title })}
+              hitSlop={12}
+              onPress={about.drop}
+            >
+              <Icon name="X" size={16} color={theme.fgMuted} />
+            </Pressable>
+          </View>
+        ) : null}
         {attachments.length ? (
           <View style={s.chips}>
             {attachments.map((item) => (
@@ -65,6 +97,7 @@ export function ChatComposer({
           </View>
         ) : (
           <TextInput
+            ref={field}
             accessibilityLabel={t("message")}
             multiline
             value={text}
@@ -207,6 +240,20 @@ function AttachmentTile({ item, onRemove }: { item: Attachment; onRemove: () => 
 
 const useStyles = makeStyles((theme) => ({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 8, paddingTop: 6, paddingBottom: 2 },
+  about: {
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+    minHeight: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingLeft: 6,
+    paddingRight: 12,
+    marginBottom: 4,
+    borderRadius: 14,
+    backgroundColor: theme.fillStrong,
+  },
+  aboutTitle: { flexShrink: 1, color: theme.fg, fontSize: 14 },
   tile: { width: 64, height: 64, marginTop: 4, marginRight: 4 },
   thumb: { width: 64, height: 64, borderRadius: 12, backgroundColor: theme.fill },
   fileTile: {

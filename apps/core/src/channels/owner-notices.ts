@@ -82,7 +82,9 @@ export function createOwnerNotices(deps: {
   /** One notice for the owner: in the app's tray always, on their chat app when they picked one. */
   const tell: TellOwner = (said, tray, kind = "notice") => {
     if (silenced(tray)) return;
-    notifyOwner(said, kind, tray.thread_id);
+    // One that only changes in place was already said on their chat app.
+    if (!(tray.quiet && tray.ref && store.notifications.hasUnread("channel", tray.ref)))
+      notifyOwner(said, kind, tray.thread_id);
     attention({ ...tray, kind: "channel", body: tray.body ?? said.text });
   };
 

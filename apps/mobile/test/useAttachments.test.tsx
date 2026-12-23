@@ -91,6 +91,13 @@ test("uploads a selected image with chat scope and take drains only uploaded med
   await act(async () => {
     expect(hook.result.current.take()).toEqual(["med_saved"]);
   });
+  // The message did not go: its file is back, once.
+  await act(async () => hook.result.current.restore([uploaded as never]));
+  await act(async () => hook.result.current.restore([uploaded as never]));
+  expect(hook.result.current.items).toEqual([uploaded]);
+  await act(async () => {
+    expect(hook.result.current.take()).toEqual(["med_saved"]);
+  });
   expect(hook.result.current.items).toEqual([]);
   await hook.unmount();
 });

@@ -7,7 +7,7 @@ import type { ModelChoice } from "@apx/protocol";
 import type { Store } from "../domain/store.ts";
 import type { Log } from "../log.ts";
 import { APX_DIR, type FolderOutcome, holdsApxHome, holdsApxHomeMessage, moveIfLegacy, ownDir } from "./folder.ts";
-import { tellFolderMove } from "./folder-notice.ts";
+import { folderSettled, tellFolderMove } from "./folder-notice.ts";
 import { listField, textField } from "./frontmatter.ts";
 import type { ProjectFiles, ReadProjectFiles } from "./project-reader.ts";
 import { type ApcAgent, type ApcProject, isApcProject, readAgents, readProject } from "./read.ts";
@@ -183,6 +183,7 @@ export function createApcSync(deps: {
     if (files.state === "read") {
       const r = apply(root, files.project, files.agents);
       if (files.moved) told(r.project, files.moved);
+      else if (!files.project.legacy) folderSettled(store, r.project);
       watch(root);
       return r;
     }
@@ -296,6 +297,7 @@ export function createApcSync(deps: {
       const moved = moveIfLegacy(abs);
       const r = syncRoot(abs);
       if (moved) told(r.project, moved);
+      else folderSettled(store, r.project);
       watch(abs);
       return r;
     },

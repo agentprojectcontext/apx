@@ -160,6 +160,35 @@ export const appWorkspaceMethods = {
     access: "human",
   }),
   /**
+   * The files `.apx/` and `.apc/` both have with other content, which stop the move until the owner picks: when each
+   * version was last written and how big it is. `apx` is the one in use now.
+   */
+  "projects.folder_versions": deferMethod({
+    params: () => z.object({ project: Id }).strict(),
+    result: () => {
+      const side = z.object({ at: z.string(), size: z.number().int() });
+      return z.object({ files: z.array(z.object({ path: z.string(), apx: side, apc: side })) });
+    },
+    effect: false,
+    access: "human",
+  }),
+  /**
+   * Settles those files as the owner picked, each with the version that stays, and moves the rest to `.apx/`. The other
+   * version of each is kept as a copy in APX's home (`saved_in`). Refused when a file was not picked.
+   */
+  "projects.keep_versions": deferMethod({
+    params: () =>
+      z
+        .object({
+          project: Id,
+          files: z.array(z.object({ path: z.string().min(1), keep: z.enum(["apx", "apc"]) }).strict()).min(1),
+        })
+        .strict(),
+    result: () => z.object({ project: Project, agents: z.number().int(), saved_in: z.string() }),
+    effect: true,
+    access: "human",
+  }),
+  /**
    * A new project: in a folder (made if missing; a plain one gets an AGENTS.md and .apx/), or, without one, in a folder
    * of its own inside APX's home (`projects/<name>`). Name, kind and description go to its .apx/project.json; a project
    * in a folder with no name given keeps the folder's. With `parent` it is a subproject of that project

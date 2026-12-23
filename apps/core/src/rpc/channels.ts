@@ -22,6 +22,7 @@ import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Sticker } from "../domain/stickers.ts";
 import type { Store } from "../domain/store.ts";
 import { previewOf } from "../domain/threads.ts";
+import type { AdmitFn } from "../engine/engine.ts";
 import { moveHome } from "../engine/home-channel.ts";
 import type { Nudges } from "../engine/nudges.ts";
 import { badRequest, CallError, conflict, errorMessage, notFound, unauthorized } from "../errors.ts";
@@ -44,6 +45,7 @@ export function channelHandlers(
   store: Store,
   channels: Channels,
   nudges: Pick<Nudges, "offer">,
+  admit: AdmitFn,
   now: () => Date = () => new Date(),
 ) {
   /** A message an agent sent, with how it went: an agent must not say it went when the platform refused it. */
@@ -272,6 +274,7 @@ export function channelHandlers(
         throw badRequest(errorMessage(err));
       }
     },
+    "channels.answer_again": ({ thread }) => ({ run_id: channels.answerAgain(thread, admit) }),
     "stickers.list": ({ platform }) => ({
       stickers: store.stickers.list(platform).flatMap(shown),
       auto: autoApproves(store),

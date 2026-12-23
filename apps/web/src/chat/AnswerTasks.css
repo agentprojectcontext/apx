@@ -1,0 +1,49 @@
+/* The tasks an answer worked with, under its steps: easy to hit with a finger, with where each one stands. */
+.turn__tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+.passedwords {
+  display: grid;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: var(--apx-radius-md);
+  background: var(--apx-fill);
+}
+.passedwords figcaption {
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.passedwords blockquote {
+  margin: 0;
+  max-height: 9em;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.steptask {
+  max-width: 100%;
+}
+.steptask .apx-btn__label {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.steptask__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.steptask__mark {
+  flex: none;
+  color: var(--apx-fg-muted);
+  font-weight: 400;
+}
+.steptask__mark.is-waiting {
+  color: var(--apx-warning-soft-fg);
+}
