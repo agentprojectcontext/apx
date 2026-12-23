@@ -8106,7 +8106,8 @@ list they can fill beforehand, and for nothing at all to be made of what those p
   On IRC it learns only a signed-in account, never a nick, which is whoever takes it next.
 - **Only the owner.** `channels.block`, `channels.unblock` and `contacts.block` take a human, and refuse a call that
   carries an agent, an outside app, a channel or a flow, even one the owner approved: words that talk an agent into
-  asking must not open this door. `contacts.set` with `role` goes through the same list and the same refusal. The
+  asking must not open this door. `contacts.set` with `role` goes through the same list and the same refusal, and makes
+  nobody new blocked: they have no address to put on the list. The
   owner's own addresses are never blocked, so they cannot lock themself out. The other two ways an account keeps people
   out open the same way: turning off "answers only the owner" (the account's or its groups'), and reading again a sender
   a mailbox never reads. An agent may still propose closing them, on a card that says so.
