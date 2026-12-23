@@ -3,7 +3,7 @@ import { AgentAvatar, Button, Dialog, Icons } from "@apx/ui";
 import { Suspense, useEffect, useState } from "react";
 import { bootstrap } from "../../data/actions.ts";
 import { client } from "../../data/client.ts";
-import type { ProjectEntry } from "../../data/identity.ts";
+import { blobOf, type ProjectEntry } from "../../data/identity.ts";
 import { notify } from "../../data/notices.ts";
 import { useData } from "../../data/state.ts";
 import { type T, useT } from "../../i18n/index.ts";
@@ -18,7 +18,7 @@ export function HatRow({ hat, t }: { hat: Hat; t: T }) {
   ];
   return (
     <li className="hats__row">
-      <AgentAvatar name={hat.name} blob={hat.blob ?? hat.name} size={28} animated={false} />
+      <AgentAvatar name={hat.name} blob={blobOf(hat)} size={28} animated={false} />
       <span className="hats__name">
         <b>{hat.name}</b>
         {hat.role && <span>{hat.role}</span>}
