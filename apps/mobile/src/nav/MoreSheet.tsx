@@ -72,5 +72,5 @@ export function SectionRows({
 const useStyles = makeStyles((theme) => ({
   row: { height: 46, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 12, borderRadius: 23 },
   label: { flex: 1, color: theme.fg, fontSize: 16 },
-  detail: { flexShrink: 1, color: theme.fgSubtle, fontSize: 13 },
+  detail: { flexShrink: 1, color: theme.fgMuted, fontSize: 13 },
 }));

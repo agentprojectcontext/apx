@@ -155,7 +155,7 @@ const useStyles = makeStyles((theme) => ({
   status: { flexDirection: "row", alignItems: "center", gap: 6 },
   scroll: { flex: 1 },
   body: { paddingHorizontal: 12, paddingBottom: 16 },
-  label: { color: theme.fgSubtle, fontSize: 13, paddingHorizontal: 12, paddingTop: 16, paddingBottom: 6 },
+  label: { color: theme.fgMuted, fontSize: 13, paddingHorizontal: 12, paddingTop: 16, paddingBottom: 6 },
   row: {
     height: 46,
     flexDirection: "row",

@@ -322,7 +322,7 @@ function Count({ icon, n }: { icon: "MessageCircle" | "RefreshCw" | "Phone"; n: 
   const s = useStyles();
   return (
     <View style={s.count}>
-      <Icon name={icon} size={11} color={theme.fgSubtle} />
+      <Icon name={icon} size={11} color={theme.fgMuted} />
       <Text style={s.countText}>{n}</Text>
     </View>
   );
@@ -358,8 +358,8 @@ const useStyles = makeStyles((theme) => ({
   state: { flexDirection: "row", alignItems: "center", gap: 4 },
   stateDot: { width: 6, height: 6, borderRadius: 3 },
   stateText: { fontSize: 13 },
-  countText: { color: theme.fgSubtle, fontSize: 12 },
-  tag: { color: theme.fgSubtle, fontSize: 13, flexShrink: 0 },
+  countText: { color: theme.fgMuted, fontSize: 12 },
+  tag: { color: theme.fgMuted, fontSize: 13, flexShrink: 0 },
   // Under the face of the row above: each chat hangs from one line, like the panel's tree.
   nested: { marginLeft: 16 + LIST_FACE / 2 },
   nestedDeeper: { marginLeft: 6 + LIST_FACE / 2 },
