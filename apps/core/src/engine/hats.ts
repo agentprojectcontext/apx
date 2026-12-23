@@ -190,7 +190,8 @@ export function hatText(hat: AgentRecord): string {
   ]
     .filter(Boolean)
     .join("\n")
-    .replaceAll(/<\/?hat\b[^>]*>/gi, "")
+    // Written another way instead of taken out: what is left on each side of a cut could make the tag again.
+    .replaceAll(/<(?=\s*\/?\s*hat\b)/gi, "‹")
     .slice(0, HAT_CHARS);
   const skills = hat.skills?.length
     ? `\nSkills it works with: ${hat.skills.map((x) => inlineName(x)).join(", ")}.`
@@ -202,7 +203,11 @@ export function hatText(hat: AgentRecord): string {
 export function hatCatalog(hats: readonly AgentRecord[]): string {
   if (!hats.length) return "";
   const line = (h: AgentRecord) => {
-    const what = (h.description || h.role || "").split(/(?<=[.!?])\s/)[0] ?? "";
+    const what =
+      (h.description || h.role || "")
+        .replaceAll(/\s+/g, " ")
+        .trim()
+        .split(/(?<=[.!?])\s/)[0] ?? "";
     return `- ${h.slug ?? h.id}${what ? `: ${what.length > 90 ? `${what.slice(0, 89)}…` : what}` : ""}`;
   };
   return `## Hats\nWays this project works, one at a time: load_skill hat:<name> puts one on for the turn.\n${hats.map(line).join("\n")}`;
