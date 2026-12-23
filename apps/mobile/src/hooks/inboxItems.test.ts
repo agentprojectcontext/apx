@@ -40,6 +40,8 @@ const data = (extra: Partial<Workspace>) => ({
   projects: [{ id: "p1", name: "Acme" }],
   routines: [],
   tasks: [],
+  channels: [],
+  pairings: [],
   ...extra,
 });
 
@@ -246,9 +248,20 @@ test("a due reminder with no conversation opens its task; several proposed ones 
 
 test("someone who wants to write on a channel is let in or ignored from the card", () => {
   const [item] = inboxItems(
-    data({ notices: [notice("n1", { kind: "channel", title: "Alex", ref: "pairing:ABC123" })] }),
+    data({
+      notices: [notice("n1", { kind: "channel", title: "Alex", body: "Approve it there", ref: "pairing:ABC123" })],
+      channels: [{ id: "wa", type: "whatsapp", label: "Sales", enabled: true, agent_id: "agent-1" }],
+      pairings: [
+        { code: "ABC123", channel: "wa", external_id: "15550100000@s.whatsapp.net", name: "Alex", text: "Hi, it's me" },
+      ],
+    }),
   );
   assert.equal(item?.label, "inboxAccess");
+  // The name is whatever the stranger chose: where they write from is what tells who it is.
+  assert.equal(item?.from, "+15550100000");
+  assert.equal(item?.context, "WhatsApp · Sales");
+  assert.equal(item?.body, undefined);
+  assert.equal(item?.quote, "Hi, it's me");
   assert.deepEqual(item?.primary, {
     label: "approveContact",
     action: { kind: "pairing", code: "ABC123", decision: "contact" },
@@ -257,6 +270,27 @@ test("someone who wants to write on a channel is let in or ignored from the card
     label: "ignore",
     action: { kind: "pairing", code: "ABC123", decision: "deny" },
   });
+});
+
+test("a channel still called like its app is said once", () => {
+  const [item] = inboxItems(
+    data({
+      notices: [notice("n1", { kind: "channel", title: "Alex", ref: "pairing:ABC123" })],
+      channels: [{ id: "tg", type: "telegram", label: "Telegram", enabled: true, agent_id: "agent-1" }],
+      pairings: [{ code: "ABC123", channel: "tg", external_id: "100200", name: "Alex" }],
+    }),
+  );
+  assert.equal(item?.context, "Telegram");
+  assert.equal(item?.from, "100200");
+});
+
+test("someone whose address is not known cannot be approved, only ignored", () => {
+  const [item] = inboxItems(
+    data({ notices: [notice("n1", { kind: "channel", title: "Alex", ref: "pairing:ABC123" })] }),
+  );
+  const ignore = { label: "ignore", action: { kind: "pairing", code: "ABC123", decision: "deny" } };
+  assert.deepEqual(item?.primary, ignore);
+  assert.deepEqual(item?.secondary, ignore);
 });
 
 test("notes waiting to be confirmed open the memory", () => {

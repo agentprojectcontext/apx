@@ -236,6 +236,7 @@ export const es: Record<Key, string> = {
   inboxNotice: "Aviso",
   inboxNote: "Nota por confirmar",
   inboxAccess: "Quiere escribirte",
+  accessName: "El nombre lo eligió esa persona: mirá desde dónde escribe antes de aprobar.",
   accessGone: "Ya se respondió, o venció.",
   chatNotOpened: "No se pudo abrir este chat. Puede que ya no exista.",
   inboxStopped: "Frenada",

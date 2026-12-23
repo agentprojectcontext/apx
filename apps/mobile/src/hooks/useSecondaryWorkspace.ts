@@ -8,6 +8,7 @@ import type {
   Engine,
   NativeSession,
   Notice,
+  Pairing,
   PendingInput,
   Person,
   Project,
@@ -37,6 +38,7 @@ export function useSecondaryWorkspace(client: ApxClient, setData: Dispatch<SetSt
       channels,
       memory,
       contacts,
+      pairing,
       disk,
     ] = await Promise.all([
       get<{ projects: Project[] }>("projects.list", { include_unregistered: true }),
@@ -53,6 +55,7 @@ export function useSecondaryWorkspace(client: ApxClient, setData: Dispatch<SetSt
       get<{ channels: Channel[] }>("channels.list", {}),
       get<{ total: number }>("memory.settings", {}),
       get<{ persons: Person[] }>("contacts.list", {}),
+      get<{ requests: Pairing[] }>("pairing.list", {}),
       get<Workspace["disk"]>("storage.status", {}),
     ]);
     let native: Array<[string, NativeSession[] | undefined]> | undefined;
@@ -87,6 +90,7 @@ export function useSecondaryWorkspace(client: ApxClient, setData: Dispatch<SetSt
             owner: owner?.name ?? d.owner,
             channels: channels?.channels ?? d.channels,
             persons: contacts?.persons ?? d.persons,
+            pairings: pairing?.requests ?? d.pairings,
             memories: memory?.total ?? d.memories,
             disk: disk ?? d.disk,
           }),

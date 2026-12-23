@@ -3,6 +3,7 @@ import { textOrder } from "../format.ts";
 import type { Key } from "../i18n/index.ts";
 import type { IconName } from "../ui/Icon";
 import type { Tone } from "../ui/tone.ts";
+import { channelName } from "./chatSelectors.ts";
 import type { Notice, Workspace } from "./useWorkspace";
 
 /** What the card's main button does. */
@@ -30,6 +31,8 @@ export type InboxItem = {
   at: string;
   title: string;
   body?: string;
+  /** Where a stranger writes from (a number, an address): their name is only what they chose. */
+  from?: string;
   reviewOnComputer?: boolean;
   /** Words shown apart, quoted (a question's options, what a confirmation would do). */
   quote?: string;
@@ -45,7 +48,10 @@ export type InboxItem = {
   notice?: Notice;
 };
 
-type Data = Pick<Workspace, "notices" | "inputs" | "threads" | "projects" | "routines" | "tasks">;
+type Data = Pick<
+  Workspace,
+  "notices" | "inputs" | "threads" | "projects" | "routines" | "tasks" | "channels" | "pairings"
+>;
 
 const DONE = { label: "done", action: { kind: "dismiss" } } as const;
 /** Opens the conversation when there is one; without it the card only has "Done", never a button that opens nothing. */
@@ -118,6 +124,12 @@ export function inboxItems(data: Data): InboxItem[] {
     .map((notice) => noticeItem(notice, data, projectOf, ctx));
   const byNewest = (a: InboxItem, b: InboxItem) => textOrder(b.at, a.at);
   return [...inputs.sort(byNewest), ...notices.sort(byNewest)];
+}
+
+/** A WhatsApp number as people write it; any other address as it is. */
+function addressOf(address: string): string {
+  const digits = /^(\d{6,})@s\.whatsapp\.net$/.exec(address)?.[1];
+  return digits ? `+${digits}` : address;
 }
 
 function noticeItem(
@@ -218,14 +230,26 @@ function noticeItem(
     };
   if (notice.kind === "channel" && notice.ref?.startsWith("pairing:")) {
     const code = notice.ref.slice("pairing:".length);
+    const request = data.pairings.find((item) => item.code === code);
+    const channel = data.channels.find((item) => item.id === request?.channel);
+    const ignore = { label: "ignore", action: { kind: "pairing", code, decision: "deny" } } as const;
+    const known = request && {
+      title: request.name,
+      body: undefined,
+      from: addressOf(request.external_id),
+      quote: request.text || undefined,
+      context: channel ? [...new Set([channelName(channel.type), channel.label])].join(" · ") : "",
+    };
     return {
       ...base,
       label: "inboxAccess",
       tone: "warning",
       context: ctx(name),
       icon: "MessageCircle",
-      primary: { label: "approveContact", action: { kind: "pairing", code, decision: "contact" } },
-      secondary: { label: "ignore", action: { kind: "pairing", code, decision: "deny" } },
+      ...known,
+      // Without their address nobody can tell who it is: only ignoring is offered.
+      primary: known ? { label: "approveContact", action: { kind: "pairing", code, decision: "contact" } } : ignore,
+      secondary: ignore,
     };
   }
   // A delegated session a limit stopped (its notice points at the session): Continue, with nothing to write.

@@ -29,6 +29,7 @@ export function transport(options: { holdWelcome?: boolean } = {}) {
     "jobs.list": { running: [] },
     "owner.get": { name: "Alex" },
     "channels.list": { channels: [] },
+    "pairing.list": { requests: [] },
     "memory.settings": { total: 0 },
   };
   let requestId = 0;

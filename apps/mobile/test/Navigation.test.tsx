@@ -242,7 +242,13 @@ test("a card in the inbox leads to its task or its section, and stays while its 
       card("Kim", { kind: "channel", ref: "pairing:ABC123" }),
     ],
   };
-  Object.assign(net.responses, { "notifications.read": {}, "pairing.respond": {} });
+  Object.assign(net.responses, {
+    "notifications.read": {},
+    "pairing.respond": {},
+    "pairing.list": {
+      requests: [{ code: "ABC123", channel: "wa", external_id: "15550100000@s.whatsapp.net", name: "Kim" }],
+    },
+  });
   net.faults["threads.get"] = { code: "not_found", message: "no such thread" };
   net.faults["tasks.get"] = { code: "not_found", message: "not asked here" };
   const { ui, bar, press } = await mount();
@@ -256,6 +262,7 @@ test("a card in the inbox leads to its task or its section, and stays while its 
   await inbox();
   await act(async () => fireEvent.press(ui.getByRole("button", { name: t("view") })));
   await waitFor(() => expect(ui.getByText("Sam")).toBeVisible());
+  expect(ui.getByText("+15550100000", { exact: false })).toBeVisible();
   await act(async () => fireEvent.press(ui.getByRole("button", { name: t("approveContact") })));
   await waitFor(() => expect(ui.queryByText("Kim")).toBeNull());
   expect(net.calls.find((call) => call.method === "pairing.respond")?.params).toMatchObject({

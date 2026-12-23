@@ -231,6 +231,7 @@ export const en = {
   inboxNotice: "Notice",
   inboxNote: "Note to confirm",
   inboxAccess: "Wants to write to you",
+  accessName: "They chose that name: check the address before you approve.",
   accessGone: "This was already answered, or it expired.",
   chatNotOpened: "Could not open this chat. It may no longer exist.",
   inboxStopped: "Stopped",

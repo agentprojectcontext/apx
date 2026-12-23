@@ -115,6 +115,14 @@ function InboxCard({
         )}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={s.title}>{item.title}</Text>
+          {item.from ? (
+            <Text style={type.muted}>
+              <Text selectable style={s.from}>
+                {item.from}
+              </Text>
+              {`\n${t("accessName")}`}
+            </Text>
+          ) : null}
           {item.body ? (
             <Text numberOfLines={4} style={type.muted}>
               {item.body}
@@ -173,6 +181,7 @@ const useStyles = makeStyles((theme) => ({
     justifyContent: "center",
   },
   title: { color: theme.fg, fontSize: 15, fontWeight: "500" },
+  from: { color: theme.fg, fontSize: 15 },
   quote: {
     paddingVertical: 10,
     paddingHorizontal: 12,
