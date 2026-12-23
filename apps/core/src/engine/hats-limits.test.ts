@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { SUPER_AGENT_ID } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
+import { contactProjectReading } from "../domain/contact-project-reading.ts";
 import { waitFor } from "../testkit/wait.ts";
 import { asCall, hatsProject } from "./hats.test-support.ts";
 import { hatCatalog, hatText } from "./hats.ts";
@@ -302,4 +303,42 @@ test("a yes for good is kept for both when both asked", async () => {
   change(SUPER_AGENT_ID, { autonomy: "manual" });
   assert.deepEqual((await always(chat, write("two.txt"))).sort(), [SUPER_AGENT_ID, h.writer].sort());
   assert.equal(await tries(chat, write("three.txt")), "ran");
+});
+
+test("a note that was one agent's own reaches no contact once it is the project's, nor after undoing", async () => {
+  await h.call("projects.hats_restore", { project: h.project });
+  const note = h.store.memories.add({
+    scope: "agent",
+    agent_id: h.writer,
+    project_id: h.project,
+    text: "The pallet price has room for ten percent less",
+    source: "agent",
+  });
+  const person = await h.call("contacts.set", {
+    name: "Acme Buyer",
+    agent_id: h.reviewer,
+    perms: { project_reading: true, any_hour: true },
+  });
+  const chat = h.store.threads.create({
+    kind: "channel",
+    title: "Acme Buyer",
+    agent_ids: [h.reviewer],
+    project_id: h.project,
+    channel: { id: "test", conversation: person.id, person_id: person.id },
+  });
+  const reading = contactProjectReading(h.store);
+  const found = () => reading.search(chat.id, h.reviewer, "pallet price").map((f) => f.text);
+  assert.deepEqual(found(), [], "it is the writer's");
+  await assert.rejects(h.apply(), /answers|contact|blocked/i, "nobody outside is answered by a hat");
+  h.store.persons.update(person.id, { agent_id: null });
+  await h.apply();
+  const moved = h.store.memories.get(note.id);
+  assert.deepEqual([moved?.scope, moved?.hat], ["project", h.writer]);
+  // As if the person had been left with the agent it was: a hat reads the project for nobody.
+  h.store.persons.update(person.id, { agent_id: h.reviewer, perms: { project_reading: true, any_hour: true } });
+  assert.equal(reading.available(chat.id, h.reviewer), false);
+  assert.throws(found, /not allowed/);
+  await h.call("projects.hats_restore", { project: h.project });
+  assert.equal(reading.available(chat.id, h.reviewer), true);
+  assert.deepEqual(found(), [], "the writer's own again");
 });

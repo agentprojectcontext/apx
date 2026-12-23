@@ -79,6 +79,7 @@ function projectReadingAccess(store: Store, threadId: string, agentId: string) {
     !thread?.channel ||
     !person ||
     !agent ||
+    !store.agents.active(agent.id) ||
     !project ||
     person.role !== "contact" ||
     person.agent_id !== agent.id ||
