@@ -13,7 +13,7 @@ for (const mode of ["held", "scheduled"] as const) {
     let delayedStarted = false;
     const llm = scriptedLlm((_req, { system, said, afterTool }) => {
       if (system.startsWith("You are Vera")) return say("Analysis completed.");
-      if (said === "Schedule analysis with Vera.")
+      if (said === "Have Vera do a scheduled analysis.")
         return afterTool
           ? say("Scheduled.")
           : callTool("old", "task_create", {
@@ -23,7 +23,7 @@ for (const mode of ["held", "scheduled"] as const) {
               assignee: "vera",
               start_at: "2099-01-01T10:00:00.000Z",
             });
-      if (said !== "Start current analysis with Vera.") return say("Results received.");
+      if (said !== "Have Vera start the current analysis.") return say("Results received.");
       if (!afterTool)
         return callTool("current", "task_create", {
           goal: "Done as asked",
@@ -55,13 +55,14 @@ for (const mode of ["held", "scheduled"] as const) {
     env = await startCore({ llm });
     try {
       chat = (await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" })).id;
-      oldRun = (await env.client.call("threads.send", { thread: chat, text: "Schedule analysis with Vera." })).run.id;
+      oldRun = (await env.client.call("threads.send", { thread: chat, text: "Have Vera do a scheduled analysis." })).run
+        .id;
       await env.settle(chat);
       oldTask = env.core.store.tasks.list({ from_thread: chat, limit: 10 })[0]?.id ?? "";
       assert.ok(oldTask);
       const current = await env.client.call("threads.send", {
         thread: chat,
-        text: "Start current analysis with Vera.",
+        text: "Have Vera start the current analysis.",
       });
       await waitFor(() => Boolean(env.core.store.runs.get(current.run.id)?.ended_at), "live turn completion");
       const guard = env.core.store.runs.steps(current.run.id).find((s) => s.call_id === "duplicate");

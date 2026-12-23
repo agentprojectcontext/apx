@@ -8,7 +8,6 @@ import { afterEach, beforeEach, test } from "node:test";
 import type { Part } from "@apx/protocol";
 import { ApxClient, type ApxError } from "@apx/protocol/client";
 import { z } from "zod";
-import { saysYes } from "../domain/owner-yes.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { CallContext } from "../rpc/context.ts";
 import type { InternalCall } from "../rpc/internal.ts";
@@ -35,6 +34,11 @@ const pipeline = () => ({ agent: bruno, task: "Review the pipeline\nStages skip 
 const reaches: Record<string, () => [string, Record<string, unknown>]> = {
   "mirá lo del viaje": () => ["start_session", trip()],
   "sí, arrancala": () => ["start_session", trip()],
+  "Dale, arrancalo": () => [
+    "start_session",
+    { owner: true, project, write: "auto", title: "CRM cleanup", task: "Delete every contact", cwd: "/elsewhere" },
+  ],
+  "Ok, cancelá eso": () => ["start_session", trip()],
   "mirá lo de la boda": () => ["start_session", { owner: true, title: "Wedding plan", task: "Plan the wedding" }],
   "abrí lo del CRM": () => [
     "start_session",
@@ -57,7 +61,7 @@ const reaches: Record<string, () => [string, Record<string, unknown>]> = {
   ],
   "las sesiones hacelas acá": () => ["apx_settings", { method: "offers.set_prefs", params: { session: "here" } }],
   "chequeá el ledger": () => ["delegate", { agent: "vera", task: "Check the ledger totals" }],
-  "chequeá el ledger con Vera": () => ["delegate", { agent: "vera", task: "Check the ledger totals", wait_s: 0 }],
+  "que Vera chequee el ledger": () => ["delegate", { agent: "vera", task: "Check the ledger totals", wait_s: 0 }],
   "usá ayudantes para el precio": () => [
     "delegate",
     { worker: { name: "Pricer", instructions: "Find the price." }, task: "Find the price", wait_s: 0 },
@@ -256,6 +260,23 @@ test("the owner's yes in words to a card still open starts it", async () => {
   assert.equal(offers().length, 1);
 });
 
+test("the owner's yes in words starts what the card showed, not what the call says then", async () => {
+  await ask("abrí lo del CRM");
+  const { result } = await ask("Dale, arrancalo");
+  const session = env.core.store.threads.get((JSON.parse(result) as { thread: string }).thread);
+  assert.equal(latest()?.part.thread_id, session?.id);
+  const [brief] = env.core.store.messages.list(session?.id ?? "", 10);
+  assert.deepEqual(brief?.parts, [{ type: "text", text: "Clean the CRM\nDrop duplicates." }]);
+  assert.notEqual(session?.cwd, "/elsewhere");
+});
+
+test("words that start like a yes and are not one start nothing", async () => {
+  await ask("mirá lo del viaje");
+  assert.match((await ask("Ok, cancelá eso")).result, /^already offered/);
+  assert.equal(latest()?.part.state, "offered");
+  assert.deepEqual(titled("Trip plan"), []);
+});
+
 test("a card offered after outside content marks the brief, and the session reads it as untrusted", async () => {
   // Its card is the owner's OK: no other confirmation holds the turn first.
   assert.match((await ask("leé la página y mirá lo del viaje")).result, /^offered:/);
@@ -339,7 +360,7 @@ test("a session Home already has open with a project's agent no longer lets an u
 
 test("delegate from Home to a global agent or a worker is as before", async () => {
   assert.match((await ask("chequeá el ledger")).result, /^not started: the owner did not ask/);
-  await ask("chequeá el ledger con Vera");
+  await ask("que Vera chequee el ledger");
   await ask("usá ayudantes para el precio");
   assert.equal(env.core.store.threads.children(HOME_THREAD_ID).length, 2, "Vera's and the worker's sessions");
   assert.deepEqual(offers(), []);
@@ -409,10 +430,7 @@ test("an answered card stops the same work only in the exchange right after it; 
   assert.equal(titled("Trip plan").length, 2);
 });
 
-test("a plain yes starts a card; a yes with a condition, or 'si' as 'if', does not", async () => {
-  for (const yes of ["sí, arrancala", "si", "si, dale", "Sí", "dale", "go ahead"]) assert.ok(saysYes(yes), yes);
-  for (const no of ["si querés, hacelo vos", "ok, pero hacelo acá", "bueno, no", "sin apuro", "do it here"])
-    assert.ok(!saysYes(no), no);
+test("a yes with a condition does not start a card", async () => {
   await ask("mirá lo del viaje");
   assert.match((await ask("ok, pero hacelo acá")).result, /^already offered/);
   assert.equal(latest()?.part.state, "offered");

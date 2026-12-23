@@ -6,8 +6,9 @@ import { boardText, descriptionCut } from "./tasks.ts";
 
 const llm = scriptedLlm((req, { said, afterTool }) => {
   if (afterTool) return say(String(req.messages.at(-1)?.content));
-  if (said.startsWith("tool: ")) {
-    const { name, args } = JSON.parse(said.slice(6)) as { name: string; args: object };
+  const tool = /^(?:ask Vera\. )?tool: (.+)$/s.exec(said)?.[1];
+  if (tool) {
+    const { name, args } = JSON.parse(tool) as { name: string; args: object };
     return callTool("task", name, args);
   }
   // "<words>: <task>" hands the task to Vera, whatever the words; only the owner's words decide if it goes.
@@ -87,7 +88,7 @@ test("task_create tells the agent to look for the same open task before making a
 });
 
 test("task tools report that assigned work with no description is waiting, never started", async () => {
-  const invoke = (name: string, args: object) => list(`tool: ${JSON.stringify({ name, args })}`);
+  const invoke = (name: string, args: object) => list(`ask Vera. tool: ${JSON.stringify({ name, args })}`);
   const created = await invoke("task_create", {
     goal: "Done as asked",
     title: "Waiting specification",

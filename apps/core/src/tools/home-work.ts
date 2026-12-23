@@ -2,19 +2,11 @@
 // shared by start_session, task_create and delegate (DECISIONS.md#d-322).
 import type { Task, WorkOffer } from "@apx/protocol";
 import { ownerAccepts, ownerYes, proposalCards } from "../domain/owner-yes.ts";
-import { asksSeparateWork } from "../domain/separate-work.ts";
+import { askedApart } from "../domain/separate-work.ts";
 import { newId } from "../domain/sql.ts";
 import type { Store } from "../domain/store.ts";
-import { ownerOrderRun, ownerOrderWords } from "../domain/task-asked.ts";
-import {
-  isDoItHere,
-  type OfferAt,
-  offersIn,
-  sameWork,
-  setOffer,
-  taskOffered,
-  workOfferPrefs,
-} from "../domain/work-offers.ts";
+import { ownerOrderRun } from "../domain/task-asked.ts";
+import { type OfferAt, offersIn, sameWork, setOffer, taskOffered, workOfferPrefs } from "../domain/work-offers.ts";
 import type { ToolContext } from "./types.ts";
 
 /** The work a call reaches for, as its card shows it. */
@@ -31,18 +23,6 @@ const KEEP_HERE = "not started: the owner wants this done here. Do it in this ch
 const CHOSE_HERE = "not started: the owner chose to do this here. Do it in this chat.";
 const WAITS = "already offered: its card waits for the owner. Do not offer it again; say so in one line and stop.";
 
-/** The owner's words in the order this turn carries ask for work apart or name another agent. */
-function askedApart(store: Store, ctx: Pick<Ctx, "agent" | "run">): boolean {
-  // "Do it here" on a card is never an ask, even with a title that names an agent.
-  const words = ownerOrderWords(store, ctx.run.id).filter((w) => !isDoItHere(w));
-  if (!words.length) return false;
-  const others = store.agents
-    .list()
-    .filter((a) => a.id !== ctx.agent.id)
-    .flatMap((a) => [a.name, a.slug ?? ""]);
-  return asksSeparateWork(words, others);
-}
-
 /**
  * What the owner kept with "Don't ask again"; always start never covers a turn that read outside content or follows
  * no order of theirs (DECISIONS.md#d-266).
@@ -56,7 +36,7 @@ function kept(store: Store, ctx: Ctx, kind: Draft["kind"]): "start" | "offer" | 
 
 /** The owner's own words in this turn say yes to this card, there before they wrote (DECISIONS.md#d-322). */
 function saidYes(store: Store, runId: string, card: OfferAt): boolean {
-  const yes = ownerYes(store, runId);
+  const yes = ownerYes(store, runId, [store.agents.get(card.part.agent_id ?? "")?.name ?? ""]);
   return Boolean(yes && card.message.run_id !== runId && card.message.seq < yes.seq);
 }
 
@@ -84,7 +64,7 @@ export function homeDecision(store: Store, ctx: Ctx, draft: Draft): HomeDecision
   const latest = cards[0];
   // Started in this very turn: never twice.
   if (latest?.part.state === "started" && latest.message.run_id === ctx.run.id) return startedIn(latest);
-  if (askedApart(store, ctx)) return { way: "start", open };
+  if (askedApart(store, ctx.agent.id, ctx.run.id)) return { way: "start", open };
   // An answer stops the same call only in the exchange right after it: the same title weeks later is new work.
   if (latest && latest.part.state !== "offered" && latest.message.seq > exchangeStart(store, ctx)) {
     if (latest.part.state === "here") return { way: "done", result: CHOSE_HERE };
@@ -119,7 +99,7 @@ const startedIn = (o: OfferAt): HomeDecision => ({
  * always start. Its card is then the owner's confirmation, so the call needs no other (DECISIONS.md#d-322).
  */
 export function onlyCard(store: Store, ctx: Pick<Ctx, "agent" | "thread" | "run">, kind: Draft["kind"]): boolean {
-  if (ctx.thread.kind !== "home" || askedApart(store, ctx)) return false;
+  if (ctx.thread.kind !== "home" || askedApart(store, ctx.agent.id, ctx.run.id)) return false;
   if (workOfferPrefs(store)[kind] === "start") return false;
   return !offersIn(store, ctx.thread.id).some(
     (o) => o.part.kind === kind && o.part.state === "offered" && saidYes(store, ctx.run.id, o),

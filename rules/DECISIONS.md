@@ -7881,12 +7881,20 @@ because the owner wanted their memory, model and face; all three are kept below,
 - **Offered unless asked** (`offerFirst` in `domain/separate-work.ts`). In a turn carrying on the owner's order,
   the super-agent's `delegate`, `start_session` and `workflow` do not start when the owner's words in that order
   (their message and up to two before it, what they said mid-turn, or their answer) neither ask for work apart
-  ("delegalo", "que lo haga…", "en paralelo", "una tarea/sesión aparte", "hand it over", "a new session"…, accents
-  and case ignored) nor name another of their agents. The tool answers how to offer it: `task_create` with
+  ("delegalo", "en paralelo", "abrí una tarea", "una sesión aparte", "hand it over", "open a new session"…) nor give
+  it to another of their agents ("que lo haga Vera", "ask Vera", "@vera"). The tool answers how to offer it: `task_create` with
   `propose: true` and the agent as assignee, whose card ([D-315](#d-315)) starts it on Accept. A `task_create` with
   an assignee and no later start in such a turn is a proposal on its own. Asking an agent again whose session is
   open in the chat goes on, and so does a resumed workflow. Routines, Flows, checks and tasks the super-agent was
   given keep their way, and so do other agents: a project's lead hands work to its team.
+- **In doubt the words do not ask** (amended 2026-12-22; `domain/owner-intent.ts`, no model call). An ask is an order,
+  not a word: "it's an easy task", "yesterday I had a session" and an agent's name in passing are none. One under a
+  negation ("no abras otra sesión", "don't hand it off") is none, "hacelo vos" or "do it here" takes an ask back, and
+  the last message that says either way decides. An agent counts by its name, never its slug; a name that is also a
+  role or an everyday word ("Mobile", "Web", "Max") only as "@name". A miss costs a card.
+- **A yes is the whole message** (amended 2026-12-22): a yes word and at most a few that change nothing ("sí,
+  arrancala", "yes, with Vera"). With a question, a condition or anything else in it, it is not one: "ok, stop" and
+  "dale una mirada a este link" start nothing.
 
 **From Home**
 
@@ -7911,7 +7919,8 @@ because the owner wanted their memory, model and face; all three are kept below,
   brief and no model turn. **Do it here** sends the owner's word to the chat and so wakes a turn there; the agent
   was not waiting, and a call to start the same work apart in that turn is refused. The card is what the tool
   returns, not a second call: the word list above only chooses between starting and asking, so a miss costs a tap.
-  An unanswered card stays open when the chat moves on, and the owner's yes in words starts it too.
+  An unanswered card stays open when the chat moves on, and the owner's yes in words starts it too: what the
+  card showed (its brief, agent, folder and engine), never what the agent's call says by then.
 - **"Don't ask again" keeps the answer given with it, per kind** (sessions and tasks apart, for the owner as a
   whole): always start, or always here. The owner sets it back to asking in Settings or by telling the
   super-agent. Always start never covers a turn that read outside content or that follows no order of the owner's
@@ -7977,7 +7986,7 @@ notes into every brief by code (it chooses which matter); removing `delegate` or
 "make it a task" and a worker on WhatsApp need them); a cap on delegations per turn ([D-096](#d-096) already queues
 past two; the problem is the first); a time estimate in "fits this turn" (the model cannot measure it before
 acting); a model call to judge whether the owner asked (a second call per hand-off, and the words that ask are few
-and plain); an argument where the agent quotes the owner's ask (it quoted any request as one); following the chain
+and plain, and one that is missed only brings the card); an argument where the agent quotes the owner's ask (it quoted any request as one); following the chain
 through tasks given to agents (a task's agent opening tasks without end); a yes counted for an offer made only in
 prose (a "no" reads the same to a pattern: the yes needs an open card to match); giving a session made from a
 delegated one the project's write (a tap must not widen a permission); moving a delegated session in place. For the

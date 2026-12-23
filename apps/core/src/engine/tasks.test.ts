@@ -395,7 +395,7 @@ test("a task an agent makes while working a task is its subtask, listed on it", 
 test("an agent answering in an outside app's chat starts no task work: what it opens is a proposal with its assignee", async () => {
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", project_id: project });
   outsideChat = chat.id;
-  await env.client.call("threads.send", { thread: chat.id, text: "hand over subtask" });
+  await env.client.call("threads.send", { thread: chat.id, text: "ask Vera to hand over subtask" });
   await env.settle(chat.id);
   outsideChat = "";
   const { tasks } = await env.client.call("tasks.list", { project });
@@ -409,7 +409,7 @@ test("an agent answering in an outside app's chat starts no task work: what it o
 
 test("a teammate the owner's agent asked opens the task for it as the owner's, not as a proposal", async () => {
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", project_id: project });
-  await env.client.call("threads.send", { thread: chat.id, text: "hand over subtask" });
+  await env.client.call("threads.send", { thread: chat.id, text: "ask Vera to hand over subtask" });
   await env.settle(chat.id);
   const { tasks } = await env.client.call("tasks.list", { project });
   const opened = tasks.find((x) => x.title === "Proofread the post");

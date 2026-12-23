@@ -29,7 +29,7 @@ const llm = scriptedLlm((_req, { system, said, afterTool }) => {
     return callTool("d1", "deploy_preview", {});
   if (system.startsWith("You are Builder") && afterTool) return say("Status: blocked\nResult: not deployed");
   if (system.startsWith("You are Builder")) return say(SHAPE.test(said) ? REPORT : "Got it, on it.");
-  if (said.includes("deploy the preview with the builder") && !afterTool)
+  if (said.includes("have the builder deploy the preview") && !afterTool)
     return callTool("b2", "delegate", { agent: builder, task: "Deploy it." });
   if (said.includes("ask the builder") && !afterTool)
     return callTool("b1", "delegate", { agent: builder, task: "Check the build." });
@@ -67,7 +67,7 @@ test("a delegated task asks for the four-line report, and the caller gets it in 
 
 test("a delegated run whose step failed says which on its card", async () => {
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-  await env.client.call("threads.send", { thread: chat.id, text: "deploy the preview with the builder" });
+  await env.client.call("threads.send", { thread: chat.id, text: "have the builder deploy the preview" });
   await env.settle(chat.id);
   const [sub] = env.core.store.threads.sessions(chat.id);
   assert.ok(sub);

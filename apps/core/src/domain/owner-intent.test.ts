@@ -1,0 +1,159 @@
+// The words that open the gates on work apart, in Spanish and English: a plain yes and an ask for work apart. What is
+// neither leaves a card (DECISIONS.md#d-322).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { asksSeparateWork, saysYes } from "./owner-intent.ts";
+
+const AGENTS = ["Bruno", "Vera", "Mobile", "Web", "Max"];
+const asks = (...words: string[]) => asksSeparateWork(words, AGENTS);
+
+test("words that ask for work apart, or give it to an agent by name", () => {
+  for (const text of [
+    "delegalo",
+    "Que lo haga Bruno",
+    "hacelo en paralelo",
+    "Hacer una sesión aparte, una tarea aparte, lo que quieras",
+    "pasáselo al equipo",
+    "make it a task",
+    "hand it over to the QA agent",
+    "start a session for this",
+    "ask vera",
+    "run these in parallel",
+    "fan it out",
+    // What the documentation tells the owner to say.
+    "start a new session of yours and let's go on with this apart",
+    "abrí una sesión nueva tuya y seguimos esto aparte",
+    "make it a task in the shop",
+    "pasalo a una tarea de la tienda",
+    "pasalo a una tarea del proyecto",
+    "have Bruno do it",
+    "in parallel",
+    "hand it over",
+    "pasáselo",
+    "start two workers",
+    "Consult both helpers",
+    "repartilo entre dos ayudantes",
+    "open a task for it",
+    "have Vera check the ledger totals",
+    "can you ask Vera to check",
+    "request the numbers from Vera",
+    "que Bruno revise el pipeline",
+    "Pedile a Bruno que lo mire",
+    "asignáselo a Vera",
+    "delegate this to Vera",
+    "delegate the totals",
+    "que Vera lo retome",
+    "hand Vera the cut",
+    "consult it read-only with a helper",
+    "que lo revise otro agente",
+    "leé la página y abrí una sesión para el viaje",
+    "podés abrir una sesión nueva?",
+    "quiero que abras una sesión para el CRM",
+    "nueva sesión para esto",
+    "do this in a new chat",
+    "usá ayudantes para el precio",
+    "en paralelo, revisá los dos",
+    "@mobile fijate esto",
+    "no lo hagas vos, delegalo",
+    "Don't do it here, open a new session",
+  ])
+    assert.equal(asks(text), true, text);
+});
+
+test("a denied ask, a telling sentence or a name said in passing asks for nothing", () => {
+  for (const text of [
+    "hacelo vos, no lo delegues",
+    "no abras otra sesión, hacelo acá",
+    "sin abrir otra tarea, mirá esto",
+    "en vez de una sesión nueva, hacelo en este chat",
+    "no quiero que Bruno lo haga",
+    "nunca se lo pases a Vera",
+    "don't hand it off",
+    "don\u2019t open a new task",
+    "don't, please, open a new session",
+    "not a new session please",
+    "do not ask Vera",
+    "ayer tuve una sesión larga con el cliente",
+    "en otra sesión me dijiste que sí",
+    "es una tarea fácil: renombrá el archivo",
+    "la tarea nueva que me pasaron es rara",
+    "hacé la tarea que te pasé",
+    "el cron corre y crea una tarea por día",
+    "los tests corren en paralelo",
+    "restart the workers",
+    "delegate to the parent class in onClick",
+    "the delegate is never called",
+    "Create a task list component",
+    "arreglá la app mobile",
+    "la web está caída",
+    "ask mobile users what they think",
+    "use max 3 retries",
+    "I asked Vera yesterday",
+    "let Vera know I am late",
+    "Bruno me mandó un mail",
+    "pasáselo al cliente",
+    "Matias dice que no funciona enviar videos por flujos. Podes revisarlo y hacerlo andar?",
+    "Dale vamos con las pendientes todas",
+    "¿Por qué pasó esto?",
+    "Exacto",
+    "the brunoise is ready",
+    "the helpers.ts file is wrong",
+    "Hacelo acá: «Revisión con Bruno».",
+    'Do it here: "Open a task with Vera".',
+  ])
+    assert.equal(asks(text), false, text);
+});
+
+test("the last message that says either way decides", () => {
+  assert.equal(asks("que lo haga Bruno", "no, hacelo acá"), false);
+  assert.equal(asks("que lo haga Bruno", "y fijate la fecha"), true);
+  assert.equal(asks("hacelo acá", "mejor abrí una tarea"), true);
+});
+
+test("a yes is the whole message, with at most words that change nothing", () => {
+  for (const text of [
+    "sí, arrancala",
+    "si",
+    "si, dale",
+    "Sí",
+    "Sí, por favor",
+    "dale",
+    "Dale!",
+    "dale \u{1F44D}",
+    "ok, gracias",
+    "Ok, creala",
+    "Dale, con Vera",
+    "go ahead",
+    "yes, go ahead",
+    "yes please",
+    "sure, start it",
+    "Yes, accept that proposal.",
+    "Yes, accept it with Vera responsible.",
+  ])
+    assert.equal(saysYes(text, AGENTS), true, text);
+  for (const text of [
+    "Ok, don't start it yet",
+    "ok, esperá",
+    "Ok, cancelá eso",
+    "ok, stop",
+    "Sure, but later",
+    "okay not now",
+    "Dale una mirada a este link",
+    "Listo el informe?",
+    "Listo el informe",
+    "Bueno, ¿y el clima?",
+    "dale?",
+    "si querés, hacelo vos",
+    "si arranca el server avisame",
+    "ok, pero hacelo acá",
+    "bueno, no",
+    "sin apuro",
+    "do it here",
+    "ok, a mail came in",
+    "yes, with Nadia",
+    "gracias",
+    "hacelo",
+    "",
+  ])
+    assert.equal(saysYes(text, AGENTS), false, text);
+});

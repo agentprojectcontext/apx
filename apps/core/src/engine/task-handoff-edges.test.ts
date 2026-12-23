@@ -109,7 +109,10 @@ for (const creator of ["superagent", "vera", "owner"] as const) {
       }
       assert.ok(task);
       const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-      const sent = await env.client.call("threads.send", { thread: chat.id, text: "Take the draft now, in a separate session." });
+      const sent = await env.client.call("threads.send", {
+        thread: chat.id,
+        text: "Take the draft now, in a separate session.",
+      });
       await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "update transfer source");
       await waitFor(() => env.core.store.tasks.get(task)?.state === "done", "task delivery");
       await waitFor(
