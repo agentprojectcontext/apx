@@ -8134,6 +8134,8 @@ even a contact or a room the owner had given an agent of its own.
   silenced or blocked person stays unanswered.
 - **Every way to an answer asks it**: the entry, a room's burst, a chat or a room waiting for the hours, a consult. A
   chat waiting for the hours used to be answered when they began even if the account had been turned off meanwhile.
+- **Turning it off reaches what was under way.** A supervised contact's draft is not written, nor offered if it was being
+  written. Turning the account on again does not bring it back; the message stays in the chat.
 
 This changes accounts that were already off: a contact or a room there with its own agent begins to be answered.
 

@@ -845,6 +845,7 @@ export function createChannels(deps: {
             store.channels.inbox.roomCancel(id);
           if (before && config) moveAnswerers(id, before, config);
         });
+        suggestions.dropClosed();
         // Who answers, where the owner's words go, overlapping messages and strangers are read per message: the
         // connection stays up (a WhatsApp restart is seconds of "connecting"). It restarts only for what it runs
         // with, or to try again when it is down.

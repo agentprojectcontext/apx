@@ -3,6 +3,7 @@
 // them themselves or drop it. The same choices are methods (contacts.suggestions.*) for any client.
 // See DECISIONS.md#d-088
 import type { ContactSuggestion, Thread } from "@apx/protocol";
+import { answersPerson } from "../domain/others.ts";
 import type { Store } from "../domain/store.ts";
 import { publicSuggestion } from "../domain/suggestions.ts";
 import { isSkip } from "../engine/routines.ts";
@@ -57,6 +58,10 @@ export function createSuggestions(deps: {
   /** The owner's chats where their next words answer a contact: by channel and conversation. */
   const writing = new Map<string, { id: string; until: number }>();
   const writeKey = (channel: string, conversation: string) => `${channel}\n${conversation}`;
+
+  /** Whether nobody drafts for this chat now: its person is blocked, or their account answers only the owner. */
+  const closedTo = (thread: Thread): boolean =>
+    deps.silenced(thread) || (!!thread.channel && !answersPerson(store, thread.channel.id, thread.channel.person_id));
 
   /** A supervised contact's message was kept: their draft comes once their burst settles. */
   function held(cfg: ChannelConfig, person: { id: string; name: string }, senderId: string, threadId: string): void {
@@ -122,7 +127,7 @@ export function createSuggestions(deps: {
     threadId: string,
   ): Promise<void> {
     const thread = store.threads.get(threadId);
-    if (!thread || deps.silenced(thread)) return;
+    if (!thread || closedTo(thread)) return;
     if (!unanswered(threadId).length || overCap(person)) return;
     const agentId = thread.agent_ids[0] ?? contactAgentOf(cfg);
     const t = channelTexts(store);
@@ -144,9 +149,9 @@ export function createSuggestions(deps: {
         error = errorMessage(err, 200);
       }
     }
-    // Stopping, or someone answered or blocked them while the draft was written: there is nothing left to answer.
+    // Stopping, or someone answered or blocked them or turned their account off meanwhile: there is nothing left to answer.
     const said = unanswered(threadId);
-    if (ac.signal.aborted || !said.length || deps.silenced(thread)) return;
+    if (ac.signal.aborted || !said.length || closedTo(thread)) return;
     const s = store.tx(() => {
       for (const old of store.suggestions.pendingIn(threadId)) {
         store.suggestions.decide(old.id, "superseded");
@@ -240,6 +245,15 @@ export function createSuggestions(deps: {
 
   return {
     held,
+    /** An account changed: what waited to be drafted where nobody is answered now is not, even if it is turned on again. */
+    dropClosed(): void {
+      for (const [id, timer] of bursts) {
+        const thread = store.threads.get(id);
+        if (thread && !closedTo(thread)) continue;
+        clearTimeout(timer);
+        bursts.delete(id);
+      }
+    },
     send,
     discard,
     /** "I'll answer": the owner's next words on this chat of theirs go to the contact. */
