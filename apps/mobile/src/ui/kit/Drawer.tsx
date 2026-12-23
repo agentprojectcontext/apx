@@ -76,7 +76,12 @@ export function Drawer({ control, children }: { control: DrawerControl; children
     // The screen starts under the status bar; the menu covers it too.
     <View {...inside} accessibilityViewIsModal style={[StyleSheet.absoluteFill, s.over, { top: -top }]}>
       <Animated.View style={[StyleSheet.absoluteFill, s.dim, { opacity: at }]}>
-        <Pressable accessibilityLabel={t("close")} style={StyleSheet.absoluteFill} onPress={() => close()} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("close")}
+          style={StyleSheet.absoluteFill}
+          onPress={() => close()}
+        />
       </Animated.View>
       <Animated.View
         testID="menu"

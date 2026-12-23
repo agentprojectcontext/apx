@@ -537,17 +537,16 @@ export function WorkspaceScreen({
   ];
   // Under a page or the menu, a screen reader does not reach what is behind.
   const behind = Boolean(top) || drawer.shown;
+  const covered = {
+    accessibilityElementsHidden: behind,
+    importantForAccessibility: behind ? "no-hide-descendants" : "auto",
+  } as const;
   const resume = place === "chats" ? undefined : lastChat.thread;
   return (
     <DocumentNavigation.Provider value={(document) => push({ kind: "document", document })}>
       <MediaClient.Provider value={workspace.client}>
         <View style={s.root}>
-          <View
-            style={s.content}
-            accessibilityElementsHidden={behind}
-            importantForAccessibility={behind ? "no-hide-descendants" : "auto"}
-            {...drawer.swipe}
-          >
+          <View style={s.content} {...covered} {...drawer.swipe}>
             <MenuContext.Provider value={drawer.open}>
               {kept}
               {isKept(place) ? null : (
@@ -558,34 +557,36 @@ export function WorkspaceScreen({
             </MenuContext.Provider>
             <Fade edge="bottom" />
           </View>
-          {connection.offline && !top ? (
-            <ConnectionBanner offline={connection.offline} checking={connection.checking} retry={retry} />
-          ) : null}
-          {resume ? <ResumeChat thread={resume} data={workspace.data} open={() => showChat(resume)} /> : null}
-          <BottomNav
-            items={bar}
-            value={place}
-            onChange={(id) => (id === "more" ? setMore(true) : goTo(id))}
-            onLongPress={(id) => id === "chats" && unreadIds.length > 0 && setMenu("all")}
-            center={
-              lead ? (
-                <RobyButton
-                  agent={lead}
-                  mode={centerMode({ nativeVoice: hasNativeVoice, callsReady })}
-                  client={workspace.client}
-                  target={() => voiceNoteTarget(workspace.data.threads, lead.id, lastChat.id)}
-                  make={() => workspace.makeChat(newChatThread({ agent: lead.id }, t("newChat")))}
-                  call={() => void callAgent(lead.id)}
-                />
-              ) : undefined
-            }
-          />
+          <View {...covered}>
+            {connection.offline && !top ? (
+              <ConnectionBanner offline={connection.offline} checking={connection.checking} retry={retry} />
+            ) : null}
+            {resume ? <ResumeChat thread={resume} data={workspace.data} open={() => showChat(resume)} /> : null}
+            <BottomNav
+              items={bar}
+              value={place}
+              onChange={(id) => (id === "more" ? setMore(true) : goTo(id))}
+              onLongPress={(id) => id === "chats" && unreadIds.length > 0 && setMenu("all")}
+              center={
+                lead ? (
+                  <RobyButton
+                    agent={lead}
+                    mode={centerMode({ nativeVoice: hasNativeVoice, callsReady })}
+                    client={workspace.client}
+                    target={() => voiceNoteTarget(workspace.data.threads, lead.id, lastChat.id)}
+                    make={() => workspace.makeChat(newChatThread({ agent: lead.id }, t("newChat")))}
+                    call={() => void callAgent(lead.id)}
+                  />
+                ) : undefined
+              }
+            />
+          </View>
           {stack.pages.map((item) => (
             <StackSlide key={item.key} leaving={item.leaving} onGone={() => gone(item.key)}>
               <View
                 style={[s.page, { paddingBottom: insets.bottom }]}
-                accessibilityElementsHidden={item.key !== top?.key}
-                importantForAccessibility={item.key === top?.key ? "auto" : "no-hide-descendants"}
+                accessibilityElementsHidden={item.key !== top?.key || drawer.shown}
+                importantForAccessibility={item.key === top?.key && !drawer.shown ? "auto" : "no-hide-descendants"}
                 pointerEvents={item.key === top?.key ? "auto" : "none"}
               >
                 {page(item)}

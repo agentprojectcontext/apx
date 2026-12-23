@@ -154,6 +154,25 @@ test("a conversation opens from the menu's recent ones and is one tap away from 
   await ui.unmount();
 });
 
+test("a screen reader does not reach the bar nor the way back to a chat behind the menu or a page", async () => {
+  mockStored.set("apx.lastChat", "home");
+  const { ui, press, openMenu, bar, toSection } = await mount();
+  await toSection(t("agents"));
+  const resume = () => ui.queryByRole("button", { name: t("backToChat", { title: "Launch planning" }) });
+  expect(resume()).toBeVisible();
+  expect(bar().getAllByRole("tab").length).toBeGreaterThan(0);
+  await openMenu();
+  expect(resume()).toBeNull();
+  expect(ui.queryAllByRole("tab")).toEqual([]);
+  await press("button", t("close"));
+  await waitFor(() => expect(resume()).toBeVisible());
+  await press("button", t("backToChat", { title: "Launch planning" }));
+  expect(ui.getByText("Conversation: Launch planning")).toBeVisible();
+  expect(resume()).toBeNull();
+  expect(ui.queryAllByRole("tab")).toEqual([]);
+  await ui.unmount();
+});
+
 test("the menu's search lands on the chats with the words ready to type", async () => {
   const { ui, openMenu, closed, toSection } = await mount();
   await toSection(t("agents"));
