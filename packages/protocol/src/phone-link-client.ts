@@ -160,7 +160,7 @@ export async function discoverPhones(config: LinkConfig, googleId: string, trans
             await client
               .call("devices.link_finish", { id, device_hash, secret: cancel, action: "cancel" })
               .catch(() => undefined);
-            throw new Error("closed");
+            throw new Error("locked");
           }
           if (until <= now()) throw new Error("closed");
           const result = await client.call("devices.link_finish", { id, device_hash, secret, action: "claim" });

@@ -66,6 +66,7 @@ async function fixture(
       return state;
     }),
     claim: jest.fn(async (typed: string) => {
+      if (typed === "000000") throw new Error("locked");
       if (typed !== "123456") throw new Error("mismatch");
       return creds;
     }),
@@ -138,6 +139,32 @@ test("an approval from the address alone cannot connect: the phone needs the cod
   await press(t("googleConfirm"));
   expect(save).toHaveBeenCalledWith("apx.pairing", JSON.stringify(creds));
   expect(onPaired).toHaveBeenCalledWith(creds);
+  await ui.unmount();
+});
+
+test("the code boxes keep six digits only, and typing again clears the last wrong-code message", async () => {
+  const { ui, press, type } = await fixture("approved");
+  await type("12a4 5678");
+  expect(ui.getByLabelText(t("googleCode"))).toHaveDisplayValue("124567");
+  await type("654321");
+  await press(t("googleConfirm"));
+  expect(await ui.findByText(t("googleCodeWrong"))).toBeVisible();
+  expect(ui.getByLabelText(t("googleCode"))).toHaveDisplayValue("");
+  await type("1");
+  expect(ui.queryByText(t("googleCodeWrong"))).toBeNull();
+  await ui.unmount();
+});
+
+test("too many wrong codes say so and start over from the sign-in, without a key", async () => {
+  const { ui, request, save, onPaired, press, type } = await fixture("approved");
+  await type("000000");
+  await press(t("googleConfirm"));
+  expect(await ui.findByText(t("googleCodeLocked"))).toBeVisible();
+  expect(ui.queryByText(request.phrase)).toBeNull();
+  expect(ui.queryByLabelText(t("googleCode"))).toBeNull();
+  expect(ui.getByRole("button", { name: t("googleSignIn") })).toBeVisible();
+  expect(save).not.toHaveBeenCalled();
+  expect(onPaired).not.toHaveBeenCalled();
   await ui.unmount();
 });
 

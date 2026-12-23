@@ -676,7 +676,7 @@ test("repeated wrong codes cancel the request instead of allowing guesses", asyn
   await f.call("link_decide", { id: phone.id, approve: true });
   const wrong = phone.code === "000000" ? "111111" : "000000";
   for (let i = 0; i < 4; i++) await assert.rejects(phone.claim(wrong), /mismatch/);
-  await assert.rejects(phone.claim(wrong), /closed/);
+  await assert.rejects(phone.claim(wrong), /locked/);
   assert.equal(await phone.status(), "closed");
   await assert.rejects(phone.claim(phone.code));
   assert.deepEqual(f.store.devices.list(), []);

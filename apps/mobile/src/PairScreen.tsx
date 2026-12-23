@@ -1,10 +1,12 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import Constants from "expo-constants";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   AppState,
   BackHandler,
+  Easing,
   Image,
   KeyboardAvoidingView,
   Linking,
@@ -13,6 +15,7 @@ import {
   ScrollView,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,7 +30,7 @@ import { makeStyles, themes, useTheme } from "./ui/theme";
 
 type Method = PairingMethod | "google" | null;
 
-/** Choose a pairing method before opening its camera or form. */
+/** Choose a pairing method before opening its camera or form; each one slides in under the same heading. */
 export function PairScreen({ link, onPaired }: { link: string | undefined; onPaired: (creds: Creds) => void }) {
   const theme = useTheme();
   const s = useStyles();
@@ -67,7 +70,7 @@ export function PairScreen({ link, onPaired }: { link: string | undefined; onPai
     if (!canSubmit) return;
     void pair(parsed?.urls ?? [url.trim()], parsed?.code ?? code);
   };
-  const title =
+  const kicker =
     method === "google"
       ? t("googleMethod")
       : method === "qr"
@@ -76,7 +79,14 @@ export function PairScreen({ link, onPaired }: { link: string | undefined; onPai
           ? t("pairManual")
           : method === "link"
             ? t("pairing")
-            : t("pairPhone");
+            : t("pairKicker");
+  // Forward comes in from the right and back from the left; the first screen does not move.
+  const shown = useRef(method);
+  const from = useRef<-1 | 0 | 1>(0);
+  if (shown.current !== method) {
+    from.current = method ? 1 : -1;
+    shown.current = method;
+  }
   return (
     <KeyboardAvoidingView style={s.root} behavior="padding" keyboardVerticalOffset={insets.top}>
       <View style={s.brand}>
@@ -90,48 +100,56 @@ export function PairScreen({ link, onPaired }: { link: string | undefined; onPai
         <Text style={s.brandName}>APX</Text>
       </View>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+        <View style={s.kickerRow}>
+          <View style={s.kickerLine} />
+          <Text style={s.kicker}>{kicker}</Text>
+        </View>
         <Text accessibilityRole="header" style={s.title}>
-          {title}
+          {t("pairHeading")}
+          {"\n"}
+          <Text style={s.green}>{t("pairHeadingEnd")}</Text>
         </Text>
-        {!method ? (
-          <PairMethods
-            busy={busy}
-            google={Boolean(google)}
-            choose={(choice) => {
-              if (choice === "qr") void scan();
-              else setMethod(choice);
-            }}
-          />
-        ) : null}
-        {method === "google" && google ? (
-          <GooglePair setup={google} onPaired={onPaired} lock={lock} onCancel={back} />
-        ) : null}
-        {method === "qr" ? (
-          <QrPairMethod
-            permission={permission}
-            scanning={scanning}
-            busy={busy}
-            recover={() => void scan(true)}
-            read={(data) => {
-              const value = parsePairingLink(data);
-              if (!value || busy) return;
-              setScanning(false);
-              void pair(value.urls, value.code, "qr");
-            }}
-          />
-        ) : null}
-        {method === "manual" ? (
-          <ManualPairForm
-            url={url}
-            code={code}
-            setUrl={setUrl}
-            setCode={setCode}
-            busy={busy}
-            canSubmit={canSubmit}
-            error={error}
-            submit={submit}
-          />
-        ) : null}
+        <MethodSlide key={method ?? "choose"} from={from.current}>
+          {!method ? (
+            <PairMethods
+              busy={busy}
+              google={Boolean(google)}
+              choose={(choice) => {
+                if (choice === "qr") void scan();
+                else setMethod(choice);
+              }}
+            />
+          ) : null}
+          {method === "google" && google ? (
+            <GooglePair setup={google} onPaired={onPaired} lock={lock} onCancel={back} />
+          ) : null}
+          {method === "qr" ? (
+            <QrPairMethod
+              permission={permission}
+              scanning={scanning}
+              busy={busy}
+              recover={() => void scan(true)}
+              read={(data) => {
+                const value = parsePairingLink(data);
+                if (!value || busy) return;
+                setScanning(false);
+                void pair(value.urls, value.code, "qr");
+              }}
+            />
+          ) : null}
+          {method === "manual" ? (
+            <ManualPairForm
+              url={url}
+              code={code}
+              setUrl={setUrl}
+              setCode={setCode}
+              busy={busy}
+              canSubmit={canSubmit}
+              error={error}
+              submit={submit}
+            />
+          ) : null}
+        </MethodSlide>
         {busy ? (
           <View style={s.progress} accessibilityLiveRegion="polite">
             <ActivityIndicator color={theme.accent} />
@@ -158,6 +176,17 @@ export function PairScreen({ link, onPaired }: { link: string | undefined; onPai
       <Text style={s.version}>APX v{Constants.expoConfig?.version}</Text>
     </KeyboardAvoidingView>
   );
+}
+
+/** One step of pairing: it enters from the side the person is going to. */
+function MethodSlide({ from, children }: { from: -1 | 0 | 1; children: React.ReactNode }) {
+  const s = useStyles();
+  const { width } = useWindowDimensions();
+  const x = useRef(new Animated.Value(from * width)).current;
+  useEffect(() => {
+    Animated.timing(x, { toValue: 0, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [x]);
+  return <Animated.View style={[s.step, { transform: [{ translateX: x }] }]}>{children}</Animated.View>;
 }
 
 function usePairCamera(method: Method, setMethod: (method: Method) => void) {
@@ -204,6 +233,7 @@ function PairMethods({
   const s = useStyles();
   return (
     <View style={s.methods}>
+      <Text style={s.lead}>{t("pairChoose")}</Text>
       {google ? (
         <Pressable
           accessibilityRole="button"
@@ -362,8 +392,27 @@ const useStyles = makeStyles((theme) => ({
   },
   logo: { width: 28, height: 28 },
   brandName: { color: theme.fg, fontSize: 17, fontWeight: "600" },
-  content: { padding: 24, flexGrow: 1, justifyContent: "center", maxWidth: 560, width: "100%", alignSelf: "center" },
-  title: { fontSize: 28, lineHeight: 34, color: theme.fg, fontWeight: "600", letterSpacing: -0.5, marginBottom: 16 },
+  // From the top, so the heading stays where it is while the steps under it change height.
+  content: {
+    padding: 24,
+    paddingTop: 40,
+    flexGrow: 1,
+    maxWidth: 560,
+    width: "100%",
+    alignSelf: "center",
+  },
+  kickerRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 16 },
+  kickerLine: { width: 24, height: 1, backgroundColor: theme.brandSoftFg },
+  kicker: {
+    color: theme.brandSoftFg,
+    fontSize: 11,
+    letterSpacing: 0.3,
+    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+  },
+  title: { fontSize: 36, lineHeight: 39, color: theme.fg, fontWeight: "600", letterSpacing: -1 },
+  green: { color: theme.brandSoftFg },
+  step: { marginTop: 16 },
+  lead: { color: theme.muted, fontSize: 14, lineHeight: 22, marginBottom: 12 },
   secondary: {
     minHeight: 48,
     borderRadius: 24,
@@ -377,11 +426,11 @@ const useStyles = makeStyles((theme) => ({
     alignItems: "center",
   },
   secondaryText: { color: theme.fg, fontSize: 14, fontWeight: "500", flexShrink: 1 },
-  methods: { gap: 8 },
+  methods: { gap: 10 },
   google: { backgroundColor: themes.light.surface, borderColor: themes.light.borderStrong },
   googleText: { color: themes.light.fg, fontSize: 14, fontWeight: "500", flexShrink: 1 },
   detail: { gap: 12 },
-  help: { color: theme.muted, fontSize: 13, lineHeight: 20 },
+  help: { color: theme.muted, fontSize: 14, lineHeight: 22 },
   label: { color: theme.muted, fontSize: 12, marginTop: 8 },
   field: {
     minHeight: 48,
