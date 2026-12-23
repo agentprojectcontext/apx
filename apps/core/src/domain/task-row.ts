@@ -17,7 +17,7 @@ import type { TasksTable } from "../db/schema.ts";
 import { opt, qb } from "./sql.ts";
 import { taskListOf, taskViewOf } from "./task-view.ts";
 
-export const askedOf = (json: string | null): TaskAsked[] => {
+const askedOf = (json: string | null): TaskAsked[] => {
   if (!json) return [];
   try {
     const list: unknown = JSON.parse(json);
