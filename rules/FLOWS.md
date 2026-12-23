@@ -85,7 +85,7 @@ admitted the event (`executor`: `legacy` or `graph`), the graph `revision` it ru
 (`current`; a legacy event of a published Flow is `false`), `stopped_at` (legacy: index of the first check the data
 did not pass) and, for graph runs, `stopped_by` (the check that said no when no step doing work ran) and `ended_at`.
 Graph run states are `pending`, `succeeded`, `failed`, `uncertain`, `cancelled` or `ignored`. Rows also carry `source`
-(`webhook`, `schedule` or `owner`), `scheduled_at` (a schedule's due time) and `cancelled_by_owner`.
+(`webhook`, `schedule`, `owner`, or `agent`: one used it as a tool for someone it serves, [D-331](DECISIONS.md#d-331)), `scheduled_at` (a schedule's due time) and `cancelled_by_owner`.
 `flows.list` adds `schedules` (each schedule Flow's cron, `next_at`, null while off, and `skipped`/`skipped_at`: times
 skipped since it was turned on because its last run was still going) and `time_zone`. `flows.list` adds
 `published`: each published Flow's revision and step kinds in run order. `flows.try {predicates, data}` is a

@@ -99,7 +99,7 @@ export const FlowEvent = z.object(
     /** When a graph run ended. */
     ended_at: () => z.string().nullable().default(null),
     /** What started it: a POST, its schedule or the owner's "Run now". */
-    source: () => z.enum(["webhook", "schedule", "owner"]).default("webhook"),
+    source: () => z.enum(["webhook", "schedule", "owner", "agent"]).default("webhook"),
     /** A scheduled run: the time it was due; later than `created_at` by more than a minute means it ran late, once. */
     scheduled_at: () => z.string().nullable().default(null),
     /** The owner stopped it ("Cancel run"); it ended cancelled, or uncertain when a step had been sent. */

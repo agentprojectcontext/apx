@@ -36,6 +36,7 @@ import { refProblem } from "./models/choice.ts";
 import type { NodeBroker } from "./nodes/broker.ts";
 import type { HeadlessBrowser } from "./nodes/headless-browser.ts";
 import type { WidgetPages } from "./nodes/widget-pages.ts";
+import type { OwnTools } from "./own-tools.ts";
 import { findProgram } from "./programs.ts";
 import { accessHandlers } from "./rpc/access.ts";
 import { accountHandlers } from "./rpc/account.ts";
@@ -80,6 +81,7 @@ import { memoryHandlers } from "./rpc/memory.ts";
 import { noticeHandlers } from "./rpc/notices.ts";
 import { notificationHandlers } from "./rpc/notifications.ts";
 import { offerHandlers } from "./rpc/offers.ts";
+import { ownToolHandlers } from "./rpc/own-tools.ts";
 import { panelModeHandlers } from "./rpc/panel-mode.ts";
 import { phoneHandlers } from "./rpc/phone.ts";
 import { phoneLinkHandlers } from "./rpc/phone-links.ts";
@@ -333,6 +335,7 @@ type HandlerDeps = {
   nudges: Parameters<typeof noticeHandlers>[1];
   extensions: Parameters<typeof extensionHandlers>[0];
   extensionEvents: ExtensionEvents;
+  ownTools: OwnTools;
   mcp: Parameters<typeof extensionHandlers>[1] & Parameters<typeof mcpHandlers>[0];
   /** The owner's Google account (Calendar, Gmail). */
   google: Google;
@@ -460,7 +463,8 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
       connected(ctx, "channel", [p.type]);
       return r;
     },
-    ...attentionHandlers(d.store, d.mcp),
+    ...attentionHandlers(d.store, d.mcp, d.ownTools),
+    ...ownToolHandlers(d.store, d.ownTools),
     ...bookingHandlers(d.store, d.google, d.channels),
     ...emailSignatureHandlers(d.store, d.google),
     ...mailHandlers(d.store, d.google, d.channels),

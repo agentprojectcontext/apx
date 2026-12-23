@@ -1,0 +1,59 @@
+// Whose an answer is, told from the answer itself (DECISIONS.md#d-331).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { answerFields, provesTheirs } from "./attention-proof.ts";
+
+const phone = (value: unknown, who: string, country?: string) =>
+  provesTheirs({ customer: { phone: value } }, { path: ["customer", "phone"], from: "phone", country }, who);
+
+test("a phone is the same however it is written, and never by its last digits alone", () => {
+  const ana = "+5493415550123";
+  for (const same of ["+54 9 341 555-0123", "5493415550123", "+54 341 555 0123", "0054 (341) 5550123"])
+    assert.ok(phone(same, ana), same);
+  assert.ok(phone(3415550123, ana, "54"));
+  assert.ok(phone("0341 555-0123", ana, "54"));
+  // Those digits are somebody's in every country: without knowing which, they prove nothing.
+  assert.ok(!phone("3415550123", ana));
+  assert.ok(!phone("3415550123", "+13415550123", "54"));
+  assert.ok(phone("341 555 0123", "+13415550123", "1"));
+  for (const no of ["+5493415550124", "555-0123", "", null, undefined, {}, "ask for Ana +5493415550123", true])
+    assert.ok(!phone(no, ana, "54"), String(no));
+});
+
+test("an address is the same in any case; a code only as it is", () => {
+  const by = (from: "email" | "code", v: unknown, who: string) => provesTheirs({ a: v }, { path: ["a"], from }, who);
+  assert.ok(by("email", " Ana@Example.com ", "ana@example.com"));
+  assert.ok(!by("email", "ana@example.com, leo@example.com", "ana@example.com"));
+  assert.ok(by("code", 77, "77"));
+  assert.ok(!by("code", "077", "77"));
+  assert.ok(!by("code", "", ""));
+});
+
+test("every record has to say it: one that is someone else's, or says nothing, holds back the whole answer", () => {
+  const proof = { path: ["orders", "client"], from: "code" as const };
+  const answer = (...clients: unknown[]) => ({ orders: clients.map((client) => ({ client })) });
+  assert.ok(provesTheirs(answer("7", 7), proof, "7"));
+  assert.ok(!provesTheirs(answer("7", "8"), proof, "7"));
+  assert.ok(!provesTheirs({ orders: [{ client: "7" }, { total: 3 }] }, proof, "7"));
+  assert.ok(!provesTheirs(answer(), proof, "7"));
+  for (const odd of [undefined, null, "client 7", 7, [], { orders: "7" }, { client: "7" }])
+    assert.ok(!provesTheirs(odd, proof, "7"));
+  assert.ok(!provesTheirs({}, { path: ["constructor", "name"], from: "code" }, "Object"));
+});
+
+test("the owner is shown what an answer holds, what looks like a person first", () => {
+  const fields = answerFields({
+    order: { id: 1042, lines: [{ sku: "A" }, { sku: "B" }], customer: { id: "77", email: "a@x.co", mobile: "+1" } },
+  });
+  assert.deepEqual(
+    fields.map((f) => [f.path.join("."), f.whose]),
+    [
+      ["order.customer.id", "code"],
+      ["order.customer.email", "email"],
+      ["order.customer.mobile", "phone"],
+      ["order.id", undefined],
+      ["order.lines.sku", undefined],
+    ],
+  );
+  assert.deepEqual(answerFields("Open 9 to 18"), []);
+});

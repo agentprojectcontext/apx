@@ -316,6 +316,7 @@ export function FlowDetail({
             {facts?.tokens && <span>{facts.tokens}</span>}
             {view && graph && <span>{t("flow.stepsRan", { ran: view.ran, total: graph.nodes.length })}</span>}
             {run.test && <Badge tone="warning">{t("flow.test.badge")}</Badge>}
+            {run.source === "agent" && <Badge tone="neutral">{t("flow.byAgent")}</Badge>}
             {run.source === "owner" && !run.test && <Badge tone="neutral">{t("flow.byYou")}</Badge>}
             {run.scheduled_at && ranLate(run) && (
               <span className="fd__late">{t("flow.late", { time: dueTime(run.scheduled_at, timeZone) })}</span>

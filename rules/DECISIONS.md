@@ -8478,9 +8478,32 @@ stands for the addresses they had then: one linked later does not inherit it. An
 count, nor does a message someone else wrote in their chat. Those inputs are not in the schema the model reads; a call that carries one,
 or any input the owner did not open, is refused and recorded, not overwritten. A chat that does not say it does not get
 the tool. The owner cannot open such an input, nor tie a tool that takes free searches or nested or alternative inputs, nor
-allow a reading tool about people's things that has no input saying whose, nor open one that takes a query in a language
-of the service's own. Only an input that cannot name anyone (a list of
+open one that takes a query in a language of the service's own. Only an input that cannot name anyone (a list of
 values, a yes or no, an amount, a moment) starts open; any free text is shown as a doubt the owner decides.
+
+**Whose the answer is.** Someone gives an order number and asks how it goes: the number is theirs to write and says
+nothing of whose it is. A reading tool about people's things with no input saying whose is allowed only with a `proof`:
+where in its answer the person is, and what it is compared with. The owner finds it by trying the tool once
+(`attention.try`, reads only, seen by nobody else). APX calls the tool, compares, and only then gives the model the data it checked,
+dropping any text beside it. Every record in the answer has to say it is theirs. Someone else's, one that does not exist,
+one that does not say and a failure all read the same words, so nobody learns which numbers are somebody's. A phone kept
+without its country proves nothing until the owner says which country: the same digits are another person's elsewhere. It
+is for reading only: after a change, the answer comes too late.
+
+**Tools the owner makes.** Not every system has an MCP server. A published Flow that starts from a message, or a file
+of a project, becomes a tool with a name, a purpose and the inputs it takes (`own_tools.*`, kept in APX), offered beside
+the connected services and allowed the same way: same identity, proof, cards, caps and record. Making one gives it to
+nobody. Inputs travel as data (a Flow's event, a file's standard input as JSON), never in a command; a file runs in its
+project's folder with no credentials in its environment, a minute and 64 KB at most. The grant is pinned to the Flow's
+published drawing or the file's content, so publishing again or editing it turns it off until the owner looks. What a
+Flow does is read from its steps (a table row can be put back; a send, a command, a database write or an agent cannot);
+the owner may say less only of commands and calls, which APX cannot tell. With no input saying whose and any free text, it starts
+asking for a proof. A Flow run started so is recorded as `agent`.
+
+**Hats.** The owner marks which hats of the agent serve for other people (`attention.hats.mark`, by id, in APX). In a
+contact's or a room's turn only their words count, as a way of working that grants nothing: no skill, model or tool of the hat's comes
+along. One marked is always on; with several the agent picks (`work_as`), never the person, and a mark taken off is gone
+from the next answer. The owner's own ways of putting a hat on ([D-322](#d-322)) stay closed there.
 
 **Alone or asking.** Reads run alone. A change runs alone only when it is tied to who writes and the owner said so;
 one that its service calls destructive, or whose name moves money, writes to someone or takes something away, always asks,
@@ -8495,10 +8518,11 @@ text: a changed value, identity or grant needs another. A room gets only what an
 in 24 hours, three cards open per contact and twenty in three days per account, and the same call neither asked twice nor again after a no. They are counted on
 the runs' own steps and cards (`attention.log`), which is also what the contact's card shows: no second ledger.
 
-Rejected: a tick per server (a server adds tools later), letting the model pass the identity and checking it after (one
-missed check shows someone else's data), and trusting a service's read-only or harmless claim for changes.
+Rejected: a tick per server (a server adds tools later), letting the model pass the identity or judge whose an answer is
+(one miss shows someone else's data), a list of abilities per trade (the list is what the owner connected), and trusting a service's read-only or harmless claim for changes.
 
-**Known limits.** APX cannot see whether a service honours the identity it is given; names and descriptions decide what looks personal or
+**Known limits.** A proof covers the records on its path: something of another person's kept elsewhere in the same answer is not
+noticed. A file's own imports are not pinned, only the file. APX cannot see whether a service honours the identity it is given; names and descriptions decide what looks personal or
 irreversible, so an odd name may refuse a harmless tool, or need the owner's eye on a harmful one. The owner reads what
 each tool says before allowing it. Where names are free, a few made-up contacts can fill an account's cards until the owner
 answers them or three days pass.

@@ -33,6 +33,8 @@ export type EpochMemory = {
 export type ThreadContext = {
   /** The hat this chat works with: the id of the agent it was (DECISIONS.md#d-322, engine/hats.ts). */
   hat?: string;
+  /** With someone outside: the hat its agent picked among those marked for it, or "none" (engine/attention-hats.ts). */
+  attention_hat?: string;
   /** The agent it was with until its project went to one: the one that has it now took it over. */
   was_with?: string;
   /** Kept to read: the project whose agent it was with is a hat now (engine/former-chats.ts). */

@@ -19,6 +19,7 @@ import type { Tool } from "../tools/types.ts";
 import { COMPUTER_TOOL } from "../tools/vm.ts";
 import { WEB_TOOLS } from "../tools/web.ts";
 import { callersOf } from "./ancestry.ts";
+import { attentionHatTools } from "./attention-hats.ts";
 import { attentionTools } from "./attention-tools.ts";
 import { consultTools } from "./contact-consult.ts";
 import { directTools } from "./direct-session.ts";
@@ -227,10 +228,15 @@ export async function turnTools(deps: TurnDeps, turn: Turn, run: RunRecord) {
   if (o.kind === "mail" && o.source === "email") return { policy, tools: [], mcpLate: async () => [] };
   if (consult) return { policy, tools: consultTools(deps.store, turn.thread.id, kept), mcpLate };
   // Allowed one by one by the owner for other people: its file's `tools:` list does not decide over them.
-  const services =
-    sealed && !step && !turn.worker && deps.grantedService
-      ? attentionTools(deps.store, deps.grantedService, turn.thread, turn.agent.id, run)
-      : [];
+  const serves = sealed && !step && !turn.worker;
+  const services = serves
+    ? [
+        ...(deps.grantedService
+          ? attentionTools(deps.store, deps.grantedService, turn.thread, turn.agent.id, run)
+          : []),
+        ...attentionHatTools(deps.store, turn.thread),
+      ]
+    : [];
   const tools = services.length ? [...kept, ...services] : kept;
   // An engine's own session brings its own tools: APX adds only what it has none of (DECISIONS.md#d-313).
   const session = turn.thread.engine ? directTools(harnessOf(turn.thread.engine), tools) : undefined;

@@ -251,7 +251,7 @@ export function flowDatabaseFile(folder: string, home: string | undefined, node:
 }
 
 /** A command's environment: the owner's minus credentials, as routines' commands get, and minus connection strings. */
-function flowCommandEnv(): Record<string, string> {
+export function flowCommandEnv(): Record<string, string> {
   const env = commandEnv();
   for (const k of Object.keys(env)) if (CONNECTION_NAME.test(k)) delete env[k];
   return env;

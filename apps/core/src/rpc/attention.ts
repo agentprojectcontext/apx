@@ -1,6 +1,7 @@
 // The tools of connected services the owner allows an agent with other people, one by one (DECISIONS.md#d-331). Only the
 // owner decides: no agent, outside app or channel changes who may do what for whom.
 import type { AttentionTool, Person } from "@apx/protocol";
+import { hatName } from "@apx/protocol/hat-place";
 import {
   type AttentionGrant,
   attentionGrants,
@@ -9,13 +10,19 @@ import {
   ServiceTool,
   setContactCode,
 } from "../domain/attention-grants.ts";
-import { accountsFor, answering } from "../domain/attention-identity.ts";
+import { accountsFor, answering, identitiesOf } from "../domain/attention-identity.ts";
+import { answerFields } from "../domain/attention-proof.ts";
 import { alwaysAsks, choiceProblem, reads, suggestedChoice, toolParams } from "../domain/attention-rules.ts";
+import { OWN_PREFIX, OWN_SERVICE } from "../domain/own-tools.ts";
 import type { Store } from "../domain/store.ts";
+import { markedHats, markHat } from "../engine/attention-hats.ts";
 import { badRequest, errorMessage, notFound, unauthorized } from "../errors.ts";
 import { mcpApproval, serverApprovalId } from "../mcp/approval.ts";
+import { hasFileRefs } from "../mcp/file-args.ts";
 import type { Mcp } from "../mcp/manager.ts";
 import { toolName } from "../mcp/tool-policy.ts";
+import type { OwnTools } from "../own-tools.ts";
+import { cap } from "../tools/result.ts";
 import type { CallContext } from "./context.ts";
 import type { Handlers } from "./router.ts";
 
@@ -24,7 +31,10 @@ type Methods =
   | "attention.services"
   | "attention.offers"
   | "attention.allow"
+  | "attention.try"
   | "attention.remove"
+  | "attention.hats"
+  | "attention.hats.mark"
   | "attention.log"
   | "contacts.code"
   | "contacts.code.set";
@@ -39,10 +49,11 @@ const titleOf = (t: ServiceTool): string => {
     .toLowerCase();
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}`.slice(0, 120);
 };
-const byCode = (g: AttentionGrant): boolean => g.choice.bind.some((b) => b.from === "code");
+const plainText = (v: unknown) => (typeof v === "string" ? v : (JSON.stringify(v) ?? ""));
+const byCode = (g: AttentionGrant): boolean => identitiesOf(g.choice).includes("code");
 const described = (t: ServiceTool) => (t.description ? { description: t.description.slice(0, 1000) } : {});
 
-export function attentionHandlers(store: Store, mcp: Mcp): Pick<Handlers, Methods> {
+export function attentionHandlers(store: Store, mcp: Mcp, own: OwnTools): Pick<Handlers, Methods> {
   const grants = attentionGrants(store);
   const ownerOnly = (ctx: CallContext) => {
     if (ctx.agent || ctx.client || ctx.channel || ctx.flowEvent || ctx.extensionEvent)
@@ -59,11 +70,34 @@ export function attentionHandlers(store: Store, mcp: Mcp): Pick<Handlers, Method
     return d;
   };
   const stateOf = (agent: string, g: AttentionGrant): AttentionTool["state"] => {
+    if (g.service_id === OWN_SERVICE) {
+      const made = own.get(g.tool.name);
+      if (!made || !own.now(made)) return "off";
+      return own.granted(g) && !choiceProblem(g.tool, g.choice) ? "ready" : "changed";
+    }
     const project = store.agents.get(agent)?.project_id;
     const d = mcp.services(project).find((x) => serverApprovalId(x) === g.service_id);
     if (!d) return "off";
     if (!mcp.grantedTool(project, g) || choiceProblem(g.tool, g.choice)) return "changed";
     return mcp.stillOffers(d, g.tool.name, g.key) === false ? "changed" : "ready";
+  };
+  /** What a service offers this agent now, each tool with what a grant pins it by. */
+  const offered = async (
+    agent: string,
+    service: string,
+  ): Promise<{ name: string; tool: ServiceTool; key: string }[]> => {
+    const project = agentOf(agent).project_id;
+    if (service === OWN_SERVICE)
+      return own.forAgent(project).map(({ own: t, tool, key }) => ({ name: t.name, tool, key }));
+    const d = serviceOf(agent, service);
+    return (await mcp.describe(d, project))
+      .filter((t) => t.name !== d.monitorTool)
+      .map((t) => ({ name: d.name, tool: ServiceTool.parse(t), key: mcpApproval(d, t).key }));
+  };
+  const oneOffered = async (agent: string, service: string, tool: string) => {
+    const found = (await offered(agent, service)).find((t) => t.tool.name === tool);
+    if (!found) throw notFound(`tool ${tool}`);
+    return found;
   };
   const shown = (agent: string, g: AttentionGrant): AttentionTool => ({
     id: g.id,
@@ -99,32 +133,32 @@ export function attentionHandlers(store: Store, mcp: Mcp): Pick<Handlers, Method
     },
     "attention.services": ({ agent }) => ({
       services: mcp.services(agentOf(agent).project_id).map((d) => ({ id: serverApprovalId(d), name: d.name })),
+      own: own.forAgent(agentOf(agent).project_id).length,
     }),
     "attention.offers": async ({ agent, service }, ctx) => {
       ownerOnly(ctx);
-      const d = serviceOf(agent, service);
+      if (service !== OWN_SERVICE) serviceOf(agent, service);
       try {
-        const listed = await mcp.describe(d, agentOf(agent).project_id);
+        const listed = await offered(agent, service);
         const mine = grants.of(agent).filter((g) => g.service_id === service);
         return {
-          tools: listed
-            .filter((t) => t.name !== d.monitorTool)
-            .map((t) => {
-              const tool = ServiceTool.parse(t);
-              const s = suggestedChoice(tool);
-              const lock = alwaysAsks(tool);
-              const had = mine.find((g) => g.tool.name === t.name);
-              return {
-                tool: t.name,
-                title: titleOf(tool),
-                ...described(tool),
-                reads: reads(tool),
-                params: toolParams(tool).map(({ plain: _plain, narrow: _narrow, ...p }) => p),
-                ...("choice" in s ? { suggested: s.choice, doubts: s.doubts } : { doubts: [], blocked: s.blocked }),
-                ...(lock ? { always_asks: lock } : {}),
-                ...(had ? { allowed: had.id } : {}),
-              };
-            }),
+          tools: listed.map(({ tool }) => {
+            const s = suggestedChoice(tool, service === OWN_SERVICE);
+            const lock = alwaysAsks(tool);
+            const had = mine.find((g) => g.tool.name === tool.name);
+            return {
+              tool: tool.name,
+              title: titleOf(tool),
+              ...described(tool),
+              reads: reads(tool),
+              params: toolParams(tool).map(({ plain: _plain, narrow: _narrow, ...p }) => p),
+              ...("choice" in s
+                ? { suggested: s.choice, doubts: s.doubts, needs_proof: s.needsProof }
+                : { doubts: [], blocked: s.blocked, needs_proof: false }),
+              ...(lock ? { always_asks: lock } : {}),
+              ...(had ? { allowed: had.id } : {}),
+            };
+          }),
         };
       } catch (err) {
         // A service that does not start is an answer to "what can it do", not a failed call.
@@ -133,27 +167,58 @@ export function attentionHandlers(store: Store, mcp: Mcp): Pick<Handlers, Method
     },
     "attention.allow": async ({ agent, service, tool, choice }, ctx) => {
       ownerOnly(ctx);
-      const d = serviceOf(agent, service);
-      const listed = (await mcp.describe(d, agentOf(agent).project_id)).find(
-        (t) => t.name === tool && t.name !== d.monitorTool,
-      );
-      if (!listed) throw notFound(`tool ${tool}`);
-      const kept = ServiceTool.parse(listed);
+      const { name, tool: kept, key } = await oneOffered(agent, service, tool);
       const problem = choiceProblem(kept, choice);
       if (problem) throw badRequest(problem);
-      const key = mcpApproval(d, listed).key;
-      const g = grants.allow(agent, { service_id: service, service: d.name, key, tool: kept, choice });
+      const g = grants.allow(agent, { service_id: service, service: name, key, tool: kept, choice });
       return { tool: shown(agent, g) };
+    },
+    "attention.try": async ({ agent, service, tool, args }, ctx) => {
+      ownerOnly(ctx);
+      const { name, tool: kept, key } = await oneOffered(agent, service, tool);
+      if (!reads(kept)) throw badRequest("only a tool that reads can be tried");
+      if (hasFileRefs(args)) throw badRequest("files cannot be sent from here");
+      const pin = { service_id: service, service: name, key, tool: kept };
+      const project = agentOf(agent).project_id;
+      const run = service === OWN_SERVICE ? own.granted(pin) : mcp.grantedTool(project, pin);
+      if (!run) throw notFound(`tool ${tool}`);
+      try {
+        const answer = await run.data(args, {});
+        const fields = answerFields(answer);
+        return fields.length ? { fields } : { fields, text: cap(plainText(answer), 2000) };
+      } catch (err) {
+        return { fields: [], error: errorMessage(err, 300) };
+      }
     },
     "attention.remove": ({ agent, id }, ctx) => {
       ownerOnly(ctx);
       agentOf(agent);
       return { removed: grants.remove(agent, id) };
     },
+    "attention.hats": ({ agent }) => ({
+      hats: markedHats(store, agentOf(agent)).map(({ hat, serves }) => ({
+        id: hat.id,
+        name: hatName(hat),
+        about: (hat.description || hat.role || "").slice(0, 300),
+        serves,
+      })),
+    }),
+    "attention.hats.mark": ({ agent, hat, serves }, ctx) => {
+      ownerOnly(ctx);
+      if (!markedHats(store, agentOf(agent)).some((h) => h.hat.id === hat)) throw notFound(`hat ${hat}`);
+      markHat(store, hat, serves);
+      return { serves };
+    },
     "attention.log": ({ person, limit }) => {
       if (!store.persons.get(person)) throw notFound(`person ${person}`);
       const named = (agent: string, tool: string) =>
-        grants.of(agent).find((g) => toolName(g.service, g.tool.name) === tool);
+        grants
+          .of(agent)
+          .find((g) =>
+            g.service_id === OWN_SERVICE
+              ? tool === OWN_PREFIX + g.tool.name
+              : toolName(g.service, g.tool.name) === tool,
+          );
       return {
         entries: store.attentionLog.of(person, limit).map(({ tool, args, ...e }) => {
           const g = named(e.agent_id, tool);
@@ -161,7 +226,7 @@ export function attentionHandlers(store: Store, mcp: Mcp): Pick<Handlers, Method
           const detail = words.join(" · ").replace(/\s+/g, " ").slice(0, 160);
           return {
             ...e,
-            title: g ? titleOf(g.tool) : tool.replace(/^mcp_/, "").replace(/_+/g, " "),
+            title: g ? titleOf(g.tool) : tool.replace(/^(mcp|own)_/, "").replace(/_+/g, " "),
             ...(detail ? { detail } : {}),
           };
         }),

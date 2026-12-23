@@ -24,6 +24,7 @@ const KINDS: Record<string, ProposalFrom> = {
   imessages: "contact",
   widget_message: "contact",
   mcp_result: "app",
+  own_result: "app",
   extension_context: "app",
   asana: "app",
   calendar: "app",

@@ -278,8 +278,8 @@ export const FlowStepRecord = z
   .strict();
 export type FlowStepRecord = z.infer<typeof FlowStepRecord>;
 export const FlowRunState = z.enum(["pending", "succeeded", "failed", "uncertain", "cancelled", "ignored"]);
-/** What started a run: a POST, its schedule, or the owner's "Run now". */
-export const FlowRunSource = z.enum(["webhook", "schedule", "owner"]);
+/** What started a run: a POST, its schedule, the owner's "Run now", or an agent serving someone (DECISIONS.md#d-331). */
+export const FlowRunSource = z.enum(["webhook", "schedule", "owner", "agent"]);
 export const FlowRunDetail = z
   .object(
     schemaFields({

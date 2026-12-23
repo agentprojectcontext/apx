@@ -3,8 +3,12 @@
 import { sql as raw } from "kysely";
 import { qb, type Sql } from "./sql.ts";
 
-/** A contact's chat reaches a service's tool only through a grant, so its calls there are all of them. */
-const TOOLS = "mcp_*";
+/**
+ * A contact's chat reaches a connected service's tool, or one the owner made (domain/own-tools.ts), only through a
+ * grant, so its calls there are all of them.
+ */
+const service = (column: "s.tool" | "i.tool") =>
+  raw<boolean>`(${raw.ref(column)} glob 'mcp_*' or ${raw.ref(column)} glob 'own_*')`;
 /** How the result of a call that never reached its service starts. */
 export const NOT_SENT = "not sent:";
 
@@ -34,7 +38,7 @@ export function attentionLogRepo({ all, one }: Sql) {
       .selectFrom("steps as s")
       .innerJoin("runs as r", "r.id", "s.run_id")
       .innerJoin("threads as t", "t.id", "r.thread_id")
-      .where(raw<boolean>`s.tool glob ${TOOLS}`)
+      .where(service("s.tool"))
       .where((eb) => eb.or([eb("t.person_id", "is not", null), eb("t.channel", "is not", null)]));
   const total = (n: { n: number | string | bigint } | undefined) => Number(n?.n ?? 0);
   return {
@@ -80,7 +84,7 @@ export function attentionLogRepo({ all, one }: Sql) {
             .selectFrom("pending_inputs as i")
             .innerJoin("threads as t", "t.id", "i.thread_id")
             .select((eb) => eb.fn.countAll<number>().as("n"))
-            .where(raw<boolean>`i.tool glob ${TOOLS}`)
+            .where(service("i.tool"))
             .where("t.channel", "=", channel)
             .where("t.kind", "=", "channel")
             .where("i.state", "=", "pending")
@@ -96,7 +100,7 @@ export function attentionLogRepo({ all, one }: Sql) {
           .selectFrom("pending_inputs as i")
           .innerJoin("threads as t", "t.id", "i.thread_id")
           .select(["i.id", "i.tool", "i.args", "i.state", "i.expires_at", "i.created_at", "i.detail"])
-          .where(raw<boolean>`i.tool glob ${TOOLS}`)
+          .where(service("i.tool"))
           .where((eb) => eb.or([eb("i.created_at", ">=", o.since), eb("i.state", "=", "pending")]))
           .where(o.person ? "t.person_id" : "t.id", "=", o.person ?? o.thread),
       ).map((r) => ({ ...r, args: argsOf(r.args) }));
@@ -127,7 +131,7 @@ export function attentionLogRepo({ all, one }: Sql) {
           .innerJoin("threads as t", "t.id", "i.thread_id")
           .select(["i.id", "i.created_at", "i.agent_id", "i.thread_id", "i.tool", "i.args", "i.state"])
           .where("t.person_id", "=", person)
-          .where(raw<boolean>`i.tool glob ${TOOLS}`)
+          .where(service("i.tool"))
           .where((eb) =>
             eb.or([
               eb("i.state", "=", "denied"),

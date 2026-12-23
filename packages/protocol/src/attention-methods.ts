@@ -18,6 +18,23 @@ export const AttentionMode = z.enum(["alone", "ask"]);
 export type AttentionMode = z.infer<typeof AttentionMode>;
 
 const ParamName = z.string().min(1).max(200);
+/**
+ * Where the answer says whose it is. APX compares it with who is writing before the agent reads anything; an answer that
+ * does not say, or says someone else, is told as not found.
+ */
+export const AttentionProof = z
+  .object({
+    /** The names that lead to the value; inside a list, every item has to say it. */
+    path: z.array(z.string().min(1).max(200)).min(1).max(12),
+    from: ContactIdentity,
+    /** Country code of the phone numbers the service keeps without one. */
+    country: z
+      .string()
+      .regex(/^[1-9]\d{0,2}$/)
+      .optional(),
+  })
+  .strict();
+export type AttentionProof = z.infer<typeof AttentionProof>;
 /** What the owner decided about one tool. */
 export const AttentionChoice = z
   .object({
@@ -31,6 +48,8 @@ export const AttentionChoice = z
     fixed: z.record(ParamName, z.union([z.string().max(2000), z.number(), z.boolean()])).default({}),
     /** The only parameters the agent fills in; one left out of the three is never sent. */
     open: z.array(ParamName).max(60).default([]),
+    /** Only for reading: the answer has to say it belongs to who is writing. */
+    proof: AttentionProof.optional(),
     mode: AttentionMode,
     /** Calls each contact gets in 24 hours. */
     per_day: z.number().int().min(1).max(200),
@@ -41,8 +60,7 @@ export type AttentionChoice = z.infer<typeof AttentionChoice>;
 /** Why a tool always asks, or cannot be allowed at all. */
 export const AttentionLock = z.enum(["cannot_undo", "money_or_others"]);
 export type AttentionLock = z.infer<typeof AttentionLock>;
-/** `whose_unknown`: it shows someone's things and has no input that says whose. */
-export const AttentionBlock = z.enum(["unclear_inputs", "whose_unknown"]);
+export const AttentionBlock = z.enum(["unclear_inputs"]);
 export type AttentionBlock = z.infer<typeof AttentionBlock>;
 
 const Param = z.object({
@@ -86,6 +104,11 @@ export const AttentionOffer = z.object({
   suggested: AttentionChoice.optional(),
   /** Inputs `suggested` leaves out because anything can be written in them: the owner opens each, or nobody. */
   doubts: z.array(z.string()).default([]),
+  /**
+   * It shows someone's things and nothing it is asked says whose: `suggested` works once the owner points at what in the
+   * answer does (`proof`, found with `attention.try`).
+   */
+  needs_proof: z.boolean(),
   /** It asks every time, whatever the owner would choose. */
   always_asks: AttentionLock.optional(),
   blocked: AttentionBlock.optional(),
@@ -122,14 +145,15 @@ export const attentionMethods = {
     effect: false,
     access: "human",
   }),
-  /** The connected services this agent could be given tools of, without starting any. */
+  /** The connected services this agent could be given tools of, without starting any, and how many the owner made. */
   "attention.services": deferMethod({
     params: () => z.object({ agent: Id }).strict(),
-    result: () => z.object({ services: z.array(z.object({ id: z.string(), name: z.string() })) }),
+    result: () =>
+      z.object({ services: z.array(z.object({ id: z.string(), name: z.string() })), own: z.number().int() }),
     effect: false,
     access: "human",
   }),
-  /** One service's tools, each with where the owner would start from. Starts the service. */
+  /** One service's tools (`own`: those the owner made), each with where the owner would start from. Starts the service. */
   "attention.offers": deferMethod({
     params: () => z.object({ agent: Id, service: z.string().min(1) }).strict(),
     result: () => z.object({ tools: z.array(AttentionOffer), error: z.string().optional() }),
@@ -144,9 +168,47 @@ export const attentionMethods = {
     effect: true,
     access: "human",
   }),
+  /**
+   * Runs a reading tool once for the owner, with values of theirs, to see what it answers and which of it says whose it
+   * is. Nothing of it reaches an agent.
+   */
+  "attention.try": deferMethod({
+    params: () =>
+      z
+        .object({
+          agent: Id,
+          service: z.string().min(1),
+          tool: z.string().min(1),
+          args: z.record(ParamName, z.union([z.string().max(2000), z.number(), z.boolean()])).default({}),
+        })
+        .strict(),
+    result: () =>
+      z.object({
+        /** Its plain values, those that look like a person's first; empty when it answers in prose. */
+        fields: z.array(z.object({ path: z.array(z.string()), value: z.string(), whose: ContactIdentity.optional() })),
+        text: z.string().optional(),
+        error: z.string().optional(),
+      }),
+    effect: true,
+    access: "human",
+  }),
   "attention.remove": deferMethod({
     params: () => z.object({ agent: Id, id: z.string().min(1) }).strict(),
     result: () => z.object({ removed: z.boolean() }),
+    effect: true,
+    access: "human",
+  }),
+  /** The agent's hats, and which ones the owner marked for when it serves other people. */
+  "attention.hats": deferMethod({
+    params: () => z.object({ agent: Id }).strict(),
+    result: () =>
+      z.object({ hats: z.array(z.object({ id: Id, name: z.string(), about: z.string(), serves: z.boolean() })) }),
+    effect: false,
+    access: "human",
+  }),
+  "attention.hats.mark": deferMethod({
+    params: () => z.object({ agent: Id, hat: Id, serves: z.boolean() }).strict(),
+    result: () => z.object({ serves: z.boolean() }),
     effect: true,
     access: "human",
   }),

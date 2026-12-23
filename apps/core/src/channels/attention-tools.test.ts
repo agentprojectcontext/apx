@@ -113,6 +113,38 @@ after(async () => {
   await home.remove();
 });
 
+test("an order given by its number is answered only when it is theirs, and any other one reads the same", async () => {
+  const { tools } = await env.client.call("attention.offers", { agent: desk, service: shop });
+  const offer = tools.find((t) => t.tool === "get_order");
+  assert.deepEqual([offer?.needs_proof, offer?.suggested?.open], [true, ["number"]]);
+  const own = { data: "own" as const, mode: "alone" as const, open: ["number"] } satisfies Partial<AttentionChoice>;
+  await assert.rejects(allow("get_order", own), /who is writing/);
+  const tried = await env.client.call("attention.try", {
+    agent: desk,
+    service: shop,
+    tool: "get_order",
+    args: { number: "1042" },
+  });
+  assert.ok(tried.fields.some((f) => f.path.join(".") === "customer.telegram" && f.value === "9001"));
+  await assert.rejects(
+    env.client.call("attention.try", { agent: desk, service: shop, tool: "cancel_order", args: {} }),
+    /only a tool that reads/,
+  );
+
+  await allow("get_order", { ...own, proof: { path: ["customer", "telegram"], from: "address" } });
+  assert.match(await does(ANA, "mcp_shop_get_order", { number: "1042" }), /on its way/);
+  const refusals: string[] = [];
+  for (const number of ["2077", "9999", "5000"]) {
+    const n = tg.messagesTo(ANA.id).length;
+    await does(ANA, "mcp_shop_get_order", { number });
+    refusals.push(String(tg.messagesTo(ANA.id)[n]?.body.text ?? JSON.stringify(tg.messagesTo(ANA.id)[n]?.body)));
+  }
+  assert.match(refusals[0] ?? "", /nothing of theirs was found/);
+  assert.equal(new Set(refusals).size, 1, "someone else's, none and one that does not say read the same");
+  assert.doesNotMatch(JSON.stringify(llm.calls.at(-1)?.messages), /PRIVATE/);
+  assert.match(await does(LEO, "mcp_shop_get_order", { number: "2077" }), /PRIVATE-OF-LEO/);
+});
+
 test("with nothing allowed, a contact's turn has no service's tool, named or not", async () => {
   const answer = await does(ANA, "mcp_shop_store_hours");
   assert.match(answer, /unknown tool/);

@@ -16,6 +16,7 @@ import { contactRights } from "../domain/contact-rights.ts";
 import type { Origin } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { inlineName, untrusted } from "../tools/result.ts";
+import { attentionHatLines } from "./attention-hats.ts";
 
 /** The owner's notes and rules for every contact and room of an account. */
 export type AccountNotes = {
@@ -23,6 +24,8 @@ export type AccountNotes = {
   rules?: string | undefined;
   /** How the agent answering there serves other people, in the owner's words (DECISIONS.md#d-325). */
   guide?: string | undefined;
+  /** The ways the owner marked for serving people, and the one on in this chat (engine/attention-hats.ts). */
+  hats?: string[] | undefined;
 };
 
 /** A public room of a server: who is in it is a crowd, the owner included (what is said there is public). */
@@ -62,7 +65,7 @@ export function audienceOf(store: Store, thread: Pick<Thread, "id" | "channel" |
       kind: "contact",
       name: `#${name}`,
       channel: ch.id,
-      account: notesOf(cfg, guide),
+      account: notesOf(cfg, guide, attentionHatLines(store, thread)),
       room: { name, settings, platform: cfg?.type, ...(cfg?.self_owner ? { ownLine: true } : {}) },
     };
   }
@@ -77,13 +80,15 @@ export function audienceOf(store: Store, thread: Pick<Thread, "id" | "channel" |
     account: notesOf(
       store.settings.read("channels").find((c) => c.id === ch.id),
       guide,
+      attentionHatLines(store, thread),
     ),
     ...(person ? { person, rights: contactRights(store, person, ch.id) } : {}),
   };
 }
 
-const notesOf = (cfg: AccountNotes | undefined, guide: string | undefined): AccountNotes => ({
+const notesOf = (cfg: AccountNotes | undefined, guide: string | undefined, hats: string[]): AccountNotes => ({
   ...(guide ? { guide } : {}),
+  ...(hats.length ? { hats } : {}),
   ...(cfg?.knowledge?.trim() ? { knowledge: cfg.knowledge } : {}),
   ...(cfg?.rules?.trim() ? { rules: cfg.rules } : {}),
 });
@@ -152,6 +157,7 @@ export function contactPrompt(
       : []),
     ...sections,
     ...(who.account?.guide ? ["", "## How you serve other people (your owner's words)", who.account.guide] : []),
+    ...(who.account?.hats ?? []),
     ...(who.account?.knowledge
       ? ["", "## Your owner's notes for this account: what you can do and answer", who.account.knowledge]
       : []),
@@ -206,6 +212,7 @@ export function roomPrompt(
     `- Short and concrete, in the language of the message (your owner's is ${LANGUAGES[ownerLanguage] ?? ownerLanguage}). Markdown is fine, but no headings or tables; under 2000 characters. Mention someone only when your owner asks you to, as the @handle the room shows for them; never @everyone or @here.`,
     "- When your owner's notes do not cover something, say you do not know; never invent.",
     ...(account.guide ? ["", "## How you serve other people (your owner's words)", account.guide] : []),
+    ...(account.hats ?? []),
     ...(account.knowledge ? ["", "## Your owner's notes for this account", account.knowledge] : []),
     ...(s.knowledge ? ["", "## Your owner's notes: what you can do and answer here", s.knowledge] : []),
     // The owner's rules go last, so they win over everything above (not over the safety rules); the room's go after the

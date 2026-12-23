@@ -152,9 +152,12 @@ export function choiceProblem(t: ServiceTool, c: AttentionChoice): string | unde
   const theirs = c.open.find((n) => byName.get(n)?.personal);
   if (theirs !== undefined)
     return `"${theirs}" says whose data is asked for: let APX fill it in with who is writing, or leave it out`;
-  if (c.data === "own" && !bound.length)
+  // The answer comes after the deed: it can hold back what is read, never undo what was changed.
+  if (c.proof && (c.data !== "own" || !reads(t))) return "only a reading tool can be checked by what it answers";
+  if (c.data === "own" && !bound.length && !c.proof)
     return "nothing tells the service who is writing, so it could answer about someone else";
-  const free = c.open.find((n) => !byName.get(n)?.plain || hasAny(n, CODE) || (c.data === "own" && hasAny(n, SEARCH)));
+  const searches = c.data === "own" && !c.proof;
+  const free = c.open.find((n) => !byName.get(n)?.plain || hasAny(n, CODE) || (searches && hasAny(n, SEARCH)));
   if (free !== undefined) return `"${free}" takes free searches, which could ask about someone else`;
   if (c.data === "public" && reads(t)) {
     const picks = c.open.some((n) => hasAny(n, PICKS));
@@ -175,10 +178,18 @@ export type Suggestion = {
   choice: AttentionChoice;
   /** Inputs left out because anything can be written in them: the owner opens each, or nobody does. */
   doubts: string[];
+  /** It works once the owner points at what in its answer says whose it is. */
+  needsProof: boolean;
 };
 
-/** Where the owner starts from: the most careful way the tool still works, once they decided the doubts it needs. */
-export function suggestedChoice(t: ServiceTool): Suggestion | { blocked: AttentionBlock } {
+/** Any proof: to tell whether the tool would do with one the owner has yet to point at. */
+const SOME_PROOF = { path: ["-"], from: "code" as const };
+
+/**
+ * Where the owner starts from: the most careful way the tool still works, once they decided the doubts it needs.
+ * `careful`: a tool the owner made says nothing of whose its answers are, so what it is asked decides.
+ */
+export function suggestedChoice(t: ServiceTool, careful = false): Suggestion | { blocked: AttentionBlock } {
   const params = toolParams(t);
   const theirs = params.filter((p) => p.personal);
   // The ones it needs; when it needs none, the first one, or it would answer about nobody or everybody.
@@ -188,18 +199,24 @@ export function suggestedChoice(t: ServiceTool): Suggestion | { blocked: Attenti
   const rest = params.filter((p) => !p.personal);
   const doubtful = rest.filter((p) => !p.narrow);
   const needs = doubtful.filter((p) => p.required).map((p) => p.name);
+  const picks = rest.some(picksSomeones);
+  const needsProof = !own && reads(t) && (showsSomeones(t) || picks || (careful && doubtful.length > 0));
   const choice = (open: string[]): AttentionChoice => ({
-    data: own ? "own" : "public",
+    data: own || needsProof ? "own" : "public",
     bind,
     fixed: {},
     open,
     mode: reads(t) ? "alone" : "ask",
     per_day: reads(t) ? READS_A_DAY : CHANGES_A_DAY,
   });
-  const works = (open: string[]) => !choiceProblem(t, choice([...new Set([...open, ...needs])]));
-  const open: string[] = [];
+  const works = (names: string[]) => {
+    const c = choice([...new Set([...names, ...needs])]);
+    return !choiceProblem(t, needsProof ? { ...c, proof: SOME_PROOF } : c);
+  };
+  // What it needs to find the thing is safe to leave to them: the answer is checked before it is read.
+  const open: string[] = needsProof ? [...needs] : [];
   for (const p of rest) if (p.narrow && (p.required || works([...open, p.name]))) open.push(p.name);
-  if (!works(open)) return { blocked: !own && showsSomeones(t) ? "whose_unknown" : "unclear_inputs" };
-  const doubts = doubtful.map((p) => p.name).filter((n) => works([...open, n]));
-  return { choice: choice(open), doubts };
+  if (!works(open)) return { blocked: "unclear_inputs" };
+  const doubts = doubtful.map((p) => p.name).filter((n) => !open.includes(n) && works([...open, n]));
+  return { choice: choice(open), doubts, needsProof };
 }

@@ -80,6 +80,12 @@ export function answering(
   return [...new Set(accounts.map((c) => c.contacts_agent_id ?? c.agent_id))];
 }
 
+/** Everything a tool needs to know of who is writing. */
+export const identitiesOf = (c: AttentionChoice): ContactIdentity[] => [
+  ...c.bind.map((b) => b.from),
+  ...(c.proof ? [c.proof.from] : []),
+];
+
 /** How a tool goes on each account its agent answers other people on. */
 export function accountsFor(store: Store, agent: string, choice: AttentionChoice): AttentionTool["accounts"] {
   const own = store.persons.list().filter((p) => p.role === "contact" && p.agent_id === agent);
@@ -90,7 +96,7 @@ export function accountsFor(store: Store, agent: string, choice: AttentionChoice
     .map((c) => ({
       id: c.id,
       label: c.label,
-      how: !choice.bind.every((b) => saysOn(c.type, b.from))
+      how: !identitiesOf(choice).every((from) => saysOn(c.type, from))
         ? "unknown"
         : choice.mode === "ask" || (choice.data === "own" && !ownerActsOn(c.type))
           ? "asks"

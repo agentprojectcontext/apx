@@ -175,9 +175,12 @@ export function createFlows(deps: {
 }) {
   const { store } = deps;
   const tell = deps.tell ?? (() => {});
+  /** Who waits for a run to end (`ask`). */
+  const asked = new Map<string, () => void>();
   /** A run moved: ids and states only, the screen reads the rest. */
   const moved = (flow: string, event: string) => {
     const run = store.flowGraphRuns.load(flow, event);
+    if (run && run.state !== "pending") asked.get(event)?.();
     if (run)
       tell({
         type: "flow.run",
@@ -392,6 +395,47 @@ export function createFlows(deps: {
         if (err instanceof FlowTriggerMismatch) throw conflict("This flow can't be run by hand");
         if (err instanceof FlowBindingChanged) throw conflict("The drawing can't run as it is: open it in the editor");
         throw badRequest("That body can't start a run");
+      }
+    },
+    /**
+     * Runs a published Flow with this data and waits for what its last steps gave: the one that ran, or each by name.
+     * One that is not done in time is stopped: nobody would read it.
+     */
+    async ask(id: string, data: Record<string, unknown>, waitMs: number, signal?: AbortSignal): Promise<unknown> {
+      const flow = store.flows.get(id);
+      if (!flow) throw notFound("Flow not found");
+      const event = `agent:${randomUUID()}`;
+      // A drawing that starts from a POST ignores an empty one.
+      const body = Object.keys(data).length ? data : { asked: true };
+      let cancel = () => {};
+      const ended = new Promise<void>((resolve) => {
+        asked.set(event, resolve);
+        cancel = timers.after(waitMs, resolve);
+        signal?.addEventListener("abort", () => resolve(), { once: true });
+      });
+      try {
+        const at = new Date(timers.now());
+        const state = store.flows.receive(id, event, body, authorize(flow), at, { source: "agent" });
+        if (state !== "pending") throw conflict("The flow did not start");
+        api.kick();
+        if (!signal?.aborted) await ended;
+        const run = store.flowGraphRuns.load(id, event);
+        if (run?.state === "pending" || !run) {
+          api.cancel(id, event);
+          throw conflict("The flow did not finish in time");
+        }
+        if (run.state !== "succeeded") throw conflict("The flow did not finish");
+        const last = run.graph.nodes.filter(
+          (n) =>
+            run.steps.get(n.id)?.state === "succeeded" &&
+            !run.graph.edges.some((e) => e.source === n.id && run.steps.get(e.target)?.state === "succeeded"),
+        );
+        const one = last[0];
+        if (one && last.length === 1) return run.steps.get(one.id)?.output;
+        return Object.fromEntries(last.map((n) => [n.id, run.steps.get(n.id)?.output]));
+      } finally {
+        asked.delete(event);
+        cancel();
       }
     },
     /** Stops a graph run that is going; owner-only through its method. */

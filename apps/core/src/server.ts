@@ -36,6 +36,7 @@ import { openDb, storeSize } from "./db/db.ts";
 import { type DesktopOps, systemDesktop } from "./desktop.ts";
 import { watchAgentReviews } from "./domain/agent-review.ts";
 import { cleanUpCapturedNotes } from "./domain/memory-capture-cleanup.ts";
+import { OWN_SERVICE } from "./domain/own-tools.ts";
 import { adoptAccountName, ownerIdentity } from "./domain/owner.ts";
 import { lineage } from "./domain/projects.ts";
 import { parseRef } from "./domain/refs.ts";
@@ -109,6 +110,7 @@ import { openOwnersChrome } from "./nodes/chrome-launch.ts";
 import { createHeadlessBrowser } from "./nodes/headless-browser.ts";
 import { createWidgetPages } from "./nodes/widget-pages.ts";
 import { officeScheduler } from "./office-wiring.ts";
+import { createOwnTools } from "./own-tools.ts";
 import { createChatgptLogin } from "./providers/chatgpt-login.ts";
 import { createLlm, type Llm, NO_KEY, type SignIn } from "./providers/llm.ts";
 import { createLocalModels, firstByteBudget, localChat } from "./providers/local-models.ts";
@@ -727,6 +729,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   const stopFlowEvents = bus.on((event) => {
     if (event.type === "run.updated" && event.run.ended_at) flows.kick();
   });
+  const ownTools = createOwnTools({ store, flows, home: config.home });
   const publicCredentials = createPublicCredentials({ store, secrets, endpoints: flows.publicEndpoints });
   const channels = createChannels({
     store,
@@ -807,7 +810,8 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     ...(opts.fanoutTimers ? { fanoutTimers: opts.fanoutTimers } : {}),
     mcpTools: mcp.toolsFor,
     mcpServers: mcp.serversFor,
-    grantedService: (project, grant) => mcp.grantedTool(project, grant),
+    grantedService: (project, grant) =>
+      grant.service_id === OWN_SERVICE ? ownTools.granted(grant) : mcp.grantedTool(project, grant),
     hasCap: (cap) => Boolean(broker.withCap(cap)) || (cap === BROWSER_CAP && Boolean(headless?.available())),
     desktopLinked: () => Boolean(broker.withCap(BROWSER_CAP)),
     afterRun: (run, signal) => {
@@ -1070,6 +1074,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       webhooks,
       publicCredentials,
       flows,
+      ownTools,
       flowModel,
       integrationFetch: opts.integrationFetch,
       access: createAccess({

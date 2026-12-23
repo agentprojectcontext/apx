@@ -8,6 +8,7 @@ import type { Thread } from "@apx/protocol";
 import { z } from "zod";
 import { parentOf } from "../domain/projects.ts";
 import type { Store } from "../domain/store.ts";
+import type { GrantedTool } from "../engine/attention-tools.ts";
 import { badRequest, conflict, errorMessage, unavailable } from "../errors.ts";
 import { checkConnectionGeneration, connectionGenerationFields } from "../extensions/connection-generation.ts";
 import { commandEnv, SECRET_NAME } from "../harness/env.ts";
@@ -550,10 +551,26 @@ export function createMcp(deps: {
      * One tool as it was allowed (DECISIONS.md#d-331), without starting its server: none once the server is off or
      * gone, or its definition is not the one of `key`. The call checks the live tool against it again.
      */
-    grantedTool(project: string | undefined, g: { service_id: string; key: string; tool: McpTool }): Tool | undefined {
+    grantedTool(
+      project: string | undefined,
+      g: { service_id: string; key: string; tool: McpTool },
+    ): GrantedTool | undefined {
       const d = this.services(project).find((x) => serverApprovalId(x) === g.service_id);
       if (!d || g.tool.name === d.monitorTool || mcpApproval(d, g.tool).key !== g.key) return undefined;
-      return adapt(d, g.tool, toolName(d.name, g.tool.name));
+      return {
+        ...adapt(d, g.tool, toolName(d.name, g.tool.name)),
+        async data(args, o) {
+          const r = await invoke(d, g.tool, args, o.signal ?? new AbortController().signal, project);
+          const only = r.content?.length === 1 && r.content[0]?.type === "text" ? r.content[0].text : undefined;
+          if (r.isError) throw new Error(only?.slice(0, 400) || "the service refused it");
+          if (r.structuredContent !== undefined) return r.structuredContent;
+          try {
+            return JSON.parse(only ?? "");
+          } catch {
+            return only ?? "";
+          }
+        },
+      };
     },
     /** Whether the server, as last listed, still offers the tool under that key; undefined when not seen yet. */
     stillOffers(d: McpDef, name: string, key: string): boolean | undefined {

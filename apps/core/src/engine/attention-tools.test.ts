@@ -22,6 +22,7 @@ const service: GrantedService = (_project, g) => ({
   deadlineMs: 60_000,
   parse: (args) => ({ ok: true, args }),
   title: () => g.tool.name,
+  data: async () => ({ client: "9001" }),
   async run(args) {
     got.push({ tool: g.tool.name, args });
     return "done";
@@ -270,11 +271,13 @@ test("handing a contact to an agent with tools for other people is the owner's t
   const bare = await env.client.call("agents.create", { name: "Bare", slug: "bare" });
   const asks = PEOPLE["contacts.set"]?.asks;
   assert.ok(typeof asks === "function");
-  assert.equal(asks({ id, agent_id: "superagent" }, { store } as never), "card");
+  // Who already answers them is no news; from an agent with nothing for other people, it is.
+  assert.equal(asks({ id, agent_id: "superagent" }, { store } as never), "untrusted");
   assert.equal(asks({ id, agent_id: bare.id }, { store } as never), "untrusted");
   assert.equal(asks({ id, note: "Regular" }, { store } as never), "untrusted");
   // Given back to the account's agent, or heard again, it ends up with one that has them all the same.
   store.persons.update(id ?? "", { agent_id: bare.id });
+  assert.equal(asks({ id, agent_id: "superagent" }, { store } as never), "card");
   assert.equal(asks({ id, agent_id: null }, { store } as never), "card");
   store.persons.update(id ?? "", { agent_id: null, muted: true });
   assert.equal(asks({ id, muted: false }, { store } as never), "card");

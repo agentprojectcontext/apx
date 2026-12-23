@@ -217,19 +217,23 @@ export const HAT_RECORD =
 /** Said once in a chat that had a hat and has none: what it read earlier is still in view. */
 export const HAT_OFF = "No hat is on: what an earlier one said in this chat no longer applies.";
 
-/**
- * A hat as the model reads it, in the turn's input. It is the project's text, like its skills: it says how to work,
- * never what may be done or whom to obey (rule 10). The agent's manner stays its own.
- */
-export function hatText(store: Store, hat: AgentRecord): string {
-  const slug = hat.slug ?? hat.id;
-  const words = [hat.role ? `Role: ${hat.role}` : "", store.hatWords.text(hat.id, hat.prompt).trim()]
+/** A hat's own words, as they may sit inside a prompt. */
+export const hatWords = (store: Store, hat: AgentRecord): string =>
+  [hat.role ? `Role: ${hat.role}` : "", store.hatWords.text(hat.id, hat.prompt).trim()]
     .filter(Boolean)
     .join("\n")
     // Written another way instead of taken out: what is left on each side of a cut could make the tag again. Characters
     // nobody sees do not hide one; they stay, since emoji and some scripts need them.
     .replaceAll(/<(?=[\s\p{C}\p{M}/\\]*h[\p{C}\p{M}]*a[\p{C}\p{M}]*t(?![\p{L}\p{N}_]))/giu, "‹")
     .slice(0, HAT_CHARS);
+
+/**
+ * A hat as the model reads it, in the turn's input. It is the project's text, like its skills: it says how to work,
+ * never what may be done or whom to obey (rule 10). The agent's manner stays its own.
+ */
+export function hatText(store: Store, hat: AgentRecord): string {
+  const slug = hat.slug ?? hat.id;
+  const words = hatWords(store, hat);
   const skills = hat.skills?.length
     ? `\nSkills it works with: ${hat.skills.map((x) => inlineName(x)).join(", ")}.`
     : "";

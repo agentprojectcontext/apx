@@ -335,6 +335,7 @@ export const esFlow: Record<keyof typeof enFlow, string> = {
     "Detuviste la ronda después de mandarle esto al modelo. Puede que lo haya hecho igual, así que no se vuelve a mandar.",
   "flow.why.owner_cancelled": "Detuviste la ronda antes de este paso.",
   "flow.byYou": "La arrancaste vos",
+  "flow.byAgent": "Para alguien que atendía un agente",
   "flow.late": "Arrancó tarde: APX estaba apagado a las {time}. Corrió una vez por las rondas que se perdió.",
   "flow.now.run": "Correr ahora",
   "flow.now.off": "Encendé el flow para correrlo.",

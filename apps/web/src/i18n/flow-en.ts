@@ -330,6 +330,7 @@ export const enFlow = {
     "You stopped the run after this was sent to the model. It may have done it anyway, so it isn't sent again.",
   "flow.why.owner_cancelled": "You stopped the run before this step.",
   "flow.byYou": "Started by you",
+  "flow.byAgent": "For someone an agent was serving",
   "flow.late": "Started late: APX was off at {time}. It ran once for the times it missed.",
   "flow.now.run": "Run now",
   "flow.now.off": "Turn the flow on to run it.",

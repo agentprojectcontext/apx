@@ -26,6 +26,15 @@ tool(
   READS,
   ({ customer_id }) => `Orders: ${ORDERS[customer_id] ?? "none"}`,
 );
+const BY_NUMBER = {
+  1042: { customer: { telegram: 9001 }, status: "on its way" },
+  2077: { customer: { telegram: 9002 }, status: "PRIVATE-OF-LEO" },
+  5000: { status: "PRIVATE-OF-NOBODY-SAID" },
+};
+tool("get_order", "How an order is going, by its number", { number: z.string() }, READS, ({ number }) => {
+  if (!BY_NUMBER[number]) throw new Error(`no order ${number}`);
+  return JSON.stringify(BY_NUMBER[number]);
+});
 tool("list_customers", "Every customer", {}, READS, () => "Ana, Leo, Mia");
 tool(
   "news",

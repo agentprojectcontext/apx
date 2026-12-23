@@ -80,11 +80,29 @@ test("with someone's own data, no free search and no input that cannot be told a
   }
 });
 
-test("a reading tool about people's things with nothing that says whose cannot be allowed", () => {
+test("a reading tool about people's things needs its answer to say whose they are", () => {
   for (const name of ["get_order", "list_bookings", "customers", "getInvoice", "ver_turnos"]) {
     const t = tool(name, { order_id: str }, { required: ["order_id"] });
-    assert.deepEqual(suggestedChoice(t), { blocked: "whose_unknown" }, name);
+    const s = suggestedChoice(t);
+    assert.ok("choice" in s && s.needsProof, name);
+    assert.deepEqual([s.choice.data, s.choice.open, s.doubts], ["own", ["order_id"], []], name);
+    assert.match(String(choiceProblem(t, s.choice)), /who is writing/, name);
+    assert.match(String(choiceProblem(t, { ...s.choice, data: "public" })), /someone's things/, name);
+    const proof = { path: ["customer", "phone"], from: "phone" as const };
+    assert.equal(choiceProblem(t, { ...s.choice, proof }), undefined, name);
+    assert.match(String(choiceProblem(t, { ...s.choice, data: "public", proof })), /checked by what/, name);
   }
+  // Checked after the deed, a change would be made to someone else's first.
+  const change = tool("move_order", { order_id: str }, { reads: false, destructive: false });
+  const proof = { path: ["phone"], from: "phone" as const };
+  assert.match(
+    String(choiceProblem(change, choice({ data: "own", open: ["order_id"], mode: "ask", proof }))),
+    /checked by/,
+  );
+  // One the owner made says nothing of whose its answers are.
+  const made = tool("consulta_web", { dato: str }, { required: ["dato"] });
+  const careful = suggestedChoice(made, true);
+  assert.ok("choice" in careful && careful.needsProof && careful.choice.data === "own");
   for (const name of ["store_hours", "search_products", "available_appointments", "order_types", "turnos_disponibles"])
     assert.ok("choice" in suggestedChoice(tool(name, { day: str })), name);
 });

@@ -17,8 +17,8 @@ const object = (data: unknown) => data !== null && typeof data === "object" && !
 const runnable = (data: unknown, trigger: FlowGraph["nodes"][number]["kind"] | undefined) =>
   object(data) && (trigger === "schedule" || Object.keys(data as object).length > 0);
 
-/** What started an event: a POST, its schedule or the owner's "Run now", and when a schedule had it due. */
-export type FlowEventSource = { source: "webhook" | "schedule" | "owner"; scheduledAt?: string | undefined };
+/** What started an event: a POST, its schedule, the owner's "Run now" or an agent, and when a schedule had it due. */
+export type FlowEventSource = { source: "webhook" | "schedule" | "owner" | "agent"; scheduledAt?: string | undefined };
 /** The event came by a way its Flow does not start from (a POST to a schedule Flow, a tick of a webhook one). */
 export class FlowTriggerMismatch extends Error {}
 
@@ -72,7 +72,7 @@ export function flowGraphsRepo(db: Db) {
   ) => {
     // Checked against the revision pinned here: a schedule Flow never takes a POST, a webhook one never ticks.
     const trigger = pinned.graph.nodes.find(isFlowTrigger)?.kind;
-    if (from.source !== "owner" && from.source !== trigger)
+    if (from.source !== "owner" && (from.source === "agent" ? "webhook" : from.source) !== trigger)
       throw new FlowTriggerMismatch("The Flow does not start that way");
     if (!event || event.length > 256 || redactedJson(event) !== JSON.stringify(event))
       throw new Error("Invalid event id");
