@@ -8018,3 +8018,43 @@ sessions; the skill log, then ranking.
 Docs impact: updated `office/chat.mdx`, `office/code.mdx`, `office/tasks.mdx`, `office/secretary.mdx` and
 `concepts/agents.mdx` under `apps/docs/src/content/docs/` in English and Spanish, `rules/HUMAN_MODEL.md` and
 `rules/PROMPT_SIZE.md`.
+
+<a id="d-323"></a>
+## D-323 — 2026-12-23 — What a blocked person sends never enters APX
+
+Amends [D-014](#d-014). A contact could be marked `blocked`, which stopped the answer and nothing else: they had to
+write first, their messages were stored, and in a room or from another address they came through. The owner asked for a
+list they can fill beforehand, and for nothing at all to be made of what those people send.
+
+- **A list per channel account** (`channel_blocks`): one row per person or mail domain, matched by keys
+  (`channel_block_keys`) and not by the text typed. `channels/block-keys.ts` reduces every spelling to a key: phone
+  numbers with their country code and without Argentina's 9, Mexico's old 1 or Brazil's ninth digit; mail without its
+  `+tag`, Gmail without dots; usernames in lower case; ids as they are. The core reads the sender's keys, so no channel
+  compares strings of its own.
+- **Dropped at the entry.** Every adapter hands over through `AdapterIO`, where `receive`, `action` and `reaction` ask
+  the list first. An adapter that downloads files or greets people asks `io.blocked` before that. What was stored but
+  not handled when the block came (a restart, a held message) is dropped too. Nothing is answered: a reply would tell
+  a stranger that someone reads there.
+- **Only a counter is kept**: how many, and when the last one came. Never the words, a preview or a file.
+- **What was there is archived, not deleted.** The chat goes to the archive, its queued messages and suggestions are
+  withdrawn, its running turn stops, and a waiting request closes. Unblocking brings back the chats the block archived,
+  and only those. Rejected: deleting them, since a block is often a mistake or a pause, and the owner can delete a chat
+  apart.
+- **Rooms**: the blocked person's messages are neither kept nor answered; the room goes on. Rejected: leaving the room,
+  which punishes everybody else in it.
+- **A block learns.** Someone blocked by username is matched by their lasting id once seen, and a WhatsApp number by
+  its private id, so a new username or a hidden number does not get through.
+- **Only the owner.** `channels.block`, `channels.unblock` and `contacts.block` take a human, and refuse a call that
+  carries an agent, an outside app, a channel or a flow, even one the owner approved: words that talk an agent into
+  asking must not open this door. `contacts.set` with `role` goes through the same list and the same refusal. The
+  owner's own addresses are never blocked, so they cannot lock themself out.
+- **`role: "blocked"` stays** as what the contact's card shows; people who had it are put on the list at boot. A
+  mailbox's **Never read** is another thing and stays: it keeps the mail, marked.
+
+Limits: a WhatsApp sender with only a private id is not matched to a blocked number until WhatsApp tells the device
+which number it is. A mailbox has to fetch a mail to know who sent it; nothing of it is stored. ntfy has no list, since
+only the owner writes there. Removing a channel account keeps its list, so adding it again with the same id does not
+open the door. The phone app does not show the list yet.
+
+Docs impact: updated `channels/overview.mdx` and `reference/cli.mdx` under `apps/docs/src/content/docs/` in English and
+Spanish.

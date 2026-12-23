@@ -106,7 +106,7 @@ export function smsAdapter(
     io.status("running");
     for (const m of fresh) {
       const from = m.from ?? "";
-      if (from && m.body?.trim()) {
+      if (from && m.body?.trim() && !io.blocked?.({ id: from })) {
         const sender = { id: from, name: from };
         const picked = options.pick(from, m.body);
         if (picked) io.action({ conversation: from, sender, data: picked });

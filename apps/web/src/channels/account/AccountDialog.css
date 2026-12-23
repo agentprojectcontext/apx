@@ -5,3 +5,38 @@
   min-width: 0;
   min-height: 0;
 }
+
+/* The blocked list: who, what of theirs was dropped, and Unblock at the end of the line. */
+.acct__blockdo {
+  display: flex;
+  justify-content: flex-end;
+  margin: 8px 0 16px;
+}
+.acct__blocks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.acct__block {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--apx-border);
+}
+.acct__block:first-child {
+  border-top: 0;
+}
+.acct__blockwho {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.acct__blockname {
+  overflow: hidden;
+  font-size: var(--apx-text-sm);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

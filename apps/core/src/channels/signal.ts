@@ -74,6 +74,7 @@ export const signalAdapter = ((_config, secret): ChannelAdapter => {
       return;
     }
     const m = env.dataMessage;
+    if (m && io.blocked?.({ id: from, also: [env.sourceNumber, env.sourceUuid] })) return;
     // One-to-one text only: group messages never reach the agent.
     if (!m || m.groupInfo || m.groupV2 || !m.message) return;
     const name = (env.sourceName ?? "")

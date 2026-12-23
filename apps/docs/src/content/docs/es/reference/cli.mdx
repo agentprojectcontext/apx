@@ -229,9 +229,12 @@ En una rutina, la salida del pre-comando llega al prompt donde escribas `{{pre_o
 | `apx channels outbox` | Lo que se mandó últimamente y cómo salió. |
 | `apx channels send <channel> <contact> <text…>` | Le escribís vos a un contacto, en su chat de ese canal. |
 | `apx channels recover <thread>` | Le vuelve a pedir al canal los archivos que nunca llegaron a un chat (WhatsApp: tu teléfono vuelve a mandar esos mensajes; tiene que estar en línea). |
+| `apx channels blocked [channel]` | Quién está bloqueado y cuántos mensajes suyos se descartaron. |
+| `apx channels block <channel> <address…>` | Bloquea a uno o varios por número, usuario, correo (`@empresa.com` para todo un dominio) o id, aunque nunca hayan escrito. |
+| `apx channels unblock <channel> <address…>` | Los deja entrar de nuevo: vuelve su chat archivado. |
 | `apx contacts` | Las personas y sus direcciones. |
 | `apx contacts add <name…>` | Agrega un contacto. |
-| `apx contacts block <id>` | Bloquea a una persona (`unblock` para deshacerlo). |
+| `apx contacts block <id>` | Bloquea a una persona en todas las cuentas donde está (`unblock` para deshacerlo). |
 | `apx contacts rm <id>` | Borra a una persona. |
 | `apx pairing` | Desconocidos esperando aprobación. |
 | `apx pairing me <code>` | Esta dirección es mía (del dueño). |

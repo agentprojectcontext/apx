@@ -124,6 +124,7 @@ export function emailAdapter(
   const stateFile = path.join(opts.dir, "email-state.json");
   const state: State = readState(stateFile);
   let imap: Imap | undefined;
+  let live: AdapterIO | undefined;
   let loop: Promise<void> | undefined;
   let restoring: Promise<MailHistoryResult> | undefined;
   const user = mail?.username || mail?.address || "";
@@ -162,6 +163,8 @@ export function emailAdapter(
     if (!from || from.address === mail.address.toLowerCase()) return;
     const owner = opts.owner?.(from.address) === true;
     const verified = verifiedSender(m.headers, from.address);
+    // Blocked: not even the conversation it belongs to is remembered.
+    if (!owner && live?.blocked?.({ id: from.address })) return;
     // A From line is easy to forge: unverified mail from the owner's own address is dropped, never kept as theirs.
     if (owner && !verified) return;
     // Everything else is kept; what no person wrote, or nobody vouched for, is marked: shown to the owner, never
@@ -347,6 +350,7 @@ export function emailAdapter(
   return {
     caps: { typing: false, buttons: false },
     async start(io) {
+      live = io;
       if (!mail) throw new ChannelRefused("Email needs the mailbox's address and its IMAP and SMTP servers");
       if (!secret) throw new ChannelRefused("Email needs the mailbox's password (an app password for Gmail)");
       for (const s of [mail.imap, mail.smtp])

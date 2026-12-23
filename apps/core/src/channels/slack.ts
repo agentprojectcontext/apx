@@ -123,6 +123,7 @@ export const slackAdapter = ((config, secret, apiBase = "https://slack.com/api")
     if (e.type === "events_api" && ev?.type === "message") {
       // Direct messages from people only: no edits, joins or the app's own words.
       if (ev.channel_type !== "im" || ev.subtype || ev.bot_id || !ev.user || !ev.channel) return;
+      if (io.blocked?.({ id: ev.user })) return;
       io.receive({
         external_id: ev.client_msg_id ?? `${ev.channel}:${ev.ts}`,
         conversation: ev.channel,
@@ -134,7 +135,7 @@ export const slackAdapter = ((config, secret, apiBase = "https://slack.com/api")
       const p = e.payload;
       const channel = p.channel?.id ?? p.container?.channel_id;
       const data = p.actions?.[0]?.value ?? p.actions?.[0]?.action_id;
-      if (!p.user || !channel || !data) return;
+      if (!p.user || !channel || !data || io.blocked?.({ id: p.user.id })) return;
       // The message keeps its words and loses its buttons, so it cannot be pressed twice.
       const ts = p.container?.message_ts;
       if (ts) void api("chat.update", { channel, ts, blocks: [] }).catch(() => {});

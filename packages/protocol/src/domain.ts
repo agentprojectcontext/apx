@@ -40,7 +40,14 @@ export {
   SurfaceState,
   SurfaceSummary,
 } from "./domain-artifacts.ts";
-export { ChannelLimits, ChannelRooms, ChannelStrangers, ChannelType, RoomMode } from "./domain-channels.ts";
+export {
+  ChannelBlock,
+  ChannelLimits,
+  ChannelRooms,
+  ChannelStrangers,
+  ChannelType,
+  RoomMode,
+} from "./domain-channels.ts";
 export {
   ChatgptStatus,
   Memory,

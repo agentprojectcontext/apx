@@ -1,0 +1,204 @@
+// Blocking people who already wrote, on Telegram (DECISIONS.md#d-323): the chat goes to the archive and comes back,
+// a waiting request closes, a room goes on without them, a restart changes nothing, and only the owner may do it.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, before, test } from "node:test";
+import { ApxClient } from "@apx/protocol/client";
+import { OWNER_ID } from "../domain/persons.ts";
+import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
+import { manualTimers, tempDir, waitFor } from "../testkit/platform.ts";
+import { fakeTelegram } from "./fake-telegram.test-support.ts";
+import { telegramAdapter } from "./telegram.ts";
+
+const TOKEN = "123456:TEST-blocks-people";
+const ROOM = -1001234500077;
+const OWNER = { id: 7000, name: "Owner", username: "owner_acme" };
+const MALLORY = { id: 7001, name: "Mallory", username: "mallory_x" };
+const ANA = { id: 7002, name: "Ana", username: "ana_acme" };
+
+const llm = scriptedLlm((_req, { said }) => say(`Heard: ${said.split("\n").at(-1)?.slice(-60)}`));
+const read = (words: string) => JSON.stringify(llm.calls).includes(words);
+
+let env: Awaited<ReturnType<typeof startCore>>;
+let tg: Awaited<ReturnType<typeof fakeTelegram>>;
+const home = tempDir("apx-blocks-");
+const timers = manualTimers();
+
+const boot = async () => {
+  env = await startCore({
+    home: home.path,
+    llm,
+    roomTimers: timers,
+    channelAdapters: { telegram: (c, t) => telegramAdapter(c, t, tg.url) },
+  });
+};
+const running = () =>
+  waitFor(async () => (await env.client.call("channels.list", {})).channels[0]?.status === "running", "running");
+const list = async () => (await env.client.call("channels.blocks", { channel: "tg" })).blocks;
+const block = async (...addresses: string[]) => env.client.call("channels.block", { channel: "tg", addresses });
+const chatOf = (id: number) => env.core.store.threads.byConversation("tg", String(id));
+const kept = (id: number) => JSON.stringify(env.core.store.messages.list(chatOf(id)?.id ?? ""));
+const mention = (text: string) => ({
+  entities: [{ type: "mention", offset: text.indexOf("@apx_test_bot"), length: "@apx_test_bot".length }],
+});
+const inRoom = (who: typeof ANA, text: string) =>
+  tg.message(who, text, { id: ROOM, type: "supergroup", title: "Acme team" }, mention(text));
+
+before(async () => {
+  tg = await fakeTelegram(TOKEN);
+  await boot();
+  env.core.store.persons.owner();
+  env.core.store.persons.link(OWNER_ID, { channel: "tg", external_id: String(OWNER.id), label: "Telegram" });
+  await env.client.call("channels.set", {
+    id: "tg",
+    token: TOKEN,
+    channel: {
+      type: "telegram",
+      agent_id: "superagent",
+      strangers: "answer",
+      rooms: {
+        rooms: [{ id: String(ROOM), name: "Acme team", mode: "mention" }],
+        names: [],
+        owner_only: false,
+        knowledge: "",
+        rules: "",
+        reply_when: "",
+        limits: { user_cooldown_s: 0, room_replies_per_hour: 30, checks_per_hour: 120 },
+      },
+    },
+  });
+  await running();
+});
+after(async () => {
+  await env.core.close();
+  await tg.close();
+  await env.cleanup();
+  await home.remove();
+});
+
+test("someone who already wrote: blocked, their chat is archived whole; let in again, it comes back", async () => {
+  tg.message(MALLORY, "first-words");
+  await waitFor(() => tg.messagesTo(MALLORY.id).length === 1, "answered before the block");
+  const person = env.core.store.persons.byAddress("tg", String(MALLORY.id));
+  assert.ok(person);
+
+  const { blocks } = await block("@Mallory_X");
+  assert.equal(blocks[0]?.name, "Mallory (@mallory_x)", "the list says who it is");
+  assert.equal(chatOf(MALLORY.id)?.archived, true);
+  assert.equal(env.core.store.persons.get(person.id)?.role, "blocked");
+
+  // Another username does not get them through: their id was known.
+  tg.message({ ...MALLORY, username: "somebody_else" }, "words-while-blocked");
+  await waitFor(async () => (await list())[0]?.dropped === 1, "dropped");
+  assert.ok((await list())[0]?.last_dropped_at);
+  assert.ok(!kept(MALLORY.id).includes("words-while-blocked"));
+  await assert.rejects(
+    env.client.call("channels.send", { thread: chatOf(MALLORY.id)?.id ?? "", text: "hi" }),
+    /block/i,
+    "nothing goes out to them either",
+  );
+
+  assert.deepEqual(await env.client.call("channels.unblock", { id: blocks[0]?.id ?? "" }), { removed: true });
+  assert.ok(!chatOf(MALLORY.id)?.archived);
+  assert.match(kept(MALLORY.id), /first-words/, "nothing of it was lost");
+  tg.message(MALLORY, "words-after");
+  await waitFor(() => read("words-after"), "answered again");
+  assert.ok(!read("words-while-blocked"), "what came meanwhile never arrives late");
+});
+
+test("a chat the owner had archived themself stays archived after the block is lifted", async () => {
+  const thread = chatOf(MALLORY.id)?.id ?? "";
+  await env.settle(thread);
+  env.core.store.threads.arrange(thread, { archived: true });
+  const person = env.core.store.persons.byAddress("tg", String(MALLORY.id))?.id ?? "";
+  assert.equal((await env.client.call("contacts.block", { person, blocked: true })).role, "blocked");
+  assert.equal((await env.client.call("contacts.block", { person, blocked: false })).role, "contact");
+  assert.equal(env.core.store.threads.get(thread)?.archived, true);
+  assert.deepEqual(await list(), []);
+});
+
+test("in a room a blocked person is neither kept nor answered, and the others go on", async () => {
+  await block(String(MALLORY.id));
+  inRoom(MALLORY, "@apx_test_bot room-words-blocked");
+  await waitFor(async () => ((await list())[0]?.dropped ?? 0) > 0, "dropped");
+  inRoom(ANA, "@apx_test_bot room-words-ana");
+  await waitFor(() => {
+    // The room answers once the talk pauses.
+    timers.tick(60_000);
+    return read("room-words-ana");
+  }, "Ana is answered");
+  assert.ok(!read("room-words-blocked"));
+  assert.ok(!kept(ROOM).includes("room-words-blocked"));
+  assert.ok(!chatOf(ROOM)?.archived, "the room is everybody's");
+});
+
+test("the block and its count hold after a restart, for what came while APX was off too", async () => {
+  const before = (await list())[0]?.dropped ?? 0;
+  await env.core.close();
+  tg.message(MALLORY, "words-while-off");
+  await boot();
+  await waitFor(async () => (await list())[0]?.dropped === before + 1, "dropped after the restart");
+  assert.ok(!read("words-while-off"));
+});
+
+test("a request to talk closes when its sender is blocked, and its notice with it", async () => {
+  await env.client.call("channels.set", { id: "tg", channel: { ...(await config()), strangers: "pair" } });
+  await running();
+  const trent = { id: 7003, name: "Trent" };
+  tg.message(trent, "let me in");
+  await waitFor(async () => (await env.client.call("pairing.list", {})).requests.length === 1, "a request");
+  await block(String(trent.id));
+  assert.deepEqual((await env.client.call("pairing.list", {})).requests, []);
+  const open = (await env.client.call("notifications.list", {})).notifications.filter((n) => !n.read_at);
+  assert.ok(!JSON.stringify(open).includes("Trent"));
+});
+
+const config = async () => {
+  const c = (await env.client.call("channels.list", {})).channels[0];
+  assert.ok(c);
+  return { type: c.type, agent_id: c.agent_id, rooms: c.rooms };
+};
+
+test("several at once: each that cannot be read says why, and the owner's own address is never blocked", async () => {
+  const r = await block("@carol_acme", "7777", "no spaces allowed", String(OWNER.id));
+  assert.deepEqual(
+    r.blocks.map((b) => b.address),
+    ["@carol_acme", "7777"],
+  );
+  assert.deepEqual(
+    r.refused.map((x) => x.address),
+    ["no spaces allowed", String(OWNER.id)],
+  );
+  const again = await block("@CAROL_acme");
+  assert.equal(again.blocks[0]?.id, r.blocks[0]?.id, "the same address is one row");
+  await assert.rejects(env.client.call("contacts.block", { person: OWNER_ID, blocked: true }), /yourself/);
+});
+
+test("only the owner: an agent, a chat on a channel, a flow and an outside app are refused", async () => {
+  const id = (await list())[0]?.id ?? "";
+  const person = env.core.store.persons.byAddress("tg", String(ANA.id))?.id ?? OWNER_ID;
+  const made = await env.client.call("clients.create", { name: "Acme app", scopes: ["chat"] });
+  const app = new ApxClient({ url: env.core.url, clientToken: made.token });
+  const base = { transport: "internal", role: "panel", session: undefined } as const;
+  const agent = { id: "superagent", run_id: "run_x", thread_id: "home" };
+  // The owner's approval of an agent's call makes it theirs, but it still carries who asked.
+  const callers = {
+    agent: { ...base, actor: "agent", agent },
+    "an approved agent": { ...base, actor: "human", agent },
+    "a contact's chat": { ...base, actor: "human", channel: { id: "tg" } },
+    flow: { ...base, actor: "human", flowEvent: { flow: "f", event: "e" } },
+  };
+  for (const [method, params] of [
+    ["channels.block", { channel: "tg", addresses: ["@dave_acme"] }],
+    ["channels.unblock", { id }],
+    ["contacts.block", { person, blocked: true }],
+  ] as const) {
+    for (const [who, ctx] of Object.entries(callers)) {
+      const r = await env.core.dispatch(method, params, ctx as never, randomUUID());
+      assert.match(r.ok ? "" : r.error.message, /owner|person|human/i, `${method}: ${who}`);
+    }
+    await assert.rejects(app.call(method, params as never), /outside what Acme app may do/, `${method}: outside app`);
+  }
+  assert.ok((await list()).some((b) => b.id === id));
+  assert.ok(!(await list()).some((b) => b.address === "@dave_acme"));
+});

@@ -8,6 +8,7 @@ import { previewOf } from "../domain/threads.ts";
 import { audienceOf } from "../engine/audience.ts";
 import type { Services } from "../services/registry.ts";
 import { agentProject, answersInHome, contactAnswerer } from "./agent-project.ts";
+import type { Blocks } from "./blocks.ts";
 import type { createDelivery } from "./delivery.ts";
 import type { createPoster, Posted } from "./post.ts";
 import { type createRooms, quietMentions, roomMentions, roomsOff, roomsReadOnly } from "./rooms.ts";
@@ -25,6 +26,8 @@ export function createOutgoing(deps: {
   poster: ReturnType<typeof createPoster>;
   rooms: Pick<ReturnType<typeof createRooms>, "thread">;
   services: Pick<Services, "keep">;
+  /** Nothing is written to someone the owner blocked. */
+  blocks: Pick<Blocks, "blocked" | "silenced">;
 }) {
   const { store, configs, delivery, rooms } = deps;
   const { post, recentOf } = deps.poster;
@@ -49,6 +52,7 @@ export function createOutgoing(deps: {
     }
     if (!thread || !ch?.person_id || audienceOf(store, thread).kind !== "contact")
       throw new Error("only a contact's chat on a channel can be written to directly");
+    if (deps.blocks.silenced(thread)) throw new Error("they are blocked: let them in again to write to them");
     const name = audienceOf(store, thread).kind === "contact" ? (store.persons.get(ch.person_id)?.name ?? "them") : "";
     const sent = store.tx(() => {
       const m = store.messages.add({
@@ -82,8 +86,13 @@ export function createOutgoing(deps: {
   function chatWith(personId: string, channel?: string, exact = false, by?: string) {
     const person = store.persons.get(personId);
     if (!person || person.role === "blocked") throw new Error(`${personId} is not one of the owner's contacts`);
+    const reachable =
+      person.role === "owner"
+        ? person.addresses
+        : person.addresses.filter((a) => !deps.blocks.blocked(a.channel, a.external_id));
+    if (person.addresses.length && !reachable.length) throw new Error(`${person.name} is blocked`);
     const wanted = exact ? channel : channel?.toLowerCase();
-    const options = person.addresses.flatMap((a) => {
+    const options = reachable.flatMap((a) => {
       const cfg = configs().find((c) => c.id === a.channel);
       if (!cfg || (wanted && cfg.id !== wanted && (exact || cfg.type !== wanted))) return [];
       const chat = store.threads.byConversation(cfg.id, a.external_id);

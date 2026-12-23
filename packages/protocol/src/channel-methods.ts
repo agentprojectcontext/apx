@@ -2,7 +2,7 @@
 // every client makes them the same way. See DECISIONS.md#d-205
 import { z } from "zod";
 import { deferMethod } from "./defer-method.ts";
-import { ChannelEmail, ChannelInfo, ChannelType, Person } from "./domain.ts";
+import { ChannelBlock, ChannelEmail, ChannelInfo, ChannelType, Id, Person } from "./domain.ts";
 
 export const channelMethods = {
   /** Explicit, quiet recovery of one page of a mailbox's retained history; never changes the live cursor. */
@@ -65,6 +65,47 @@ export const channelMethods = {
           address: z.string().trim().min(3).max(80),
         })
         .strict(),
+    result: () => Person,
+    effect: true,
+    access: "human",
+  }),
+  /** Everyone blocked, on one account or on all of them, the newest first. */
+  "channels.blocks": deferMethod({
+    params: () => z.object({ channel: z.string().min(1).max(32).optional() }).strict(),
+    result: () => z.object({ blocks: z.array(ChannelBlock) }),
+    effect: false,
+    access: "human",
+  }),
+  /**
+   * Blocks people on an account by number, username, mail or id, whether they wrote before or not: what they send is
+   * dropped as it arrives. An open chat of theirs is archived. Each address that could not be read says why.
+   */
+  "channels.block": deferMethod({
+    params: () =>
+      z
+        .object({
+          channel: z.string().min(1).max(32),
+          addresses: z.array(z.string().trim().min(1).max(254)).min(1).max(500),
+        })
+        .strict(),
+    result: () =>
+      z.object({
+        blocks: z.array(ChannelBlock),
+        refused: z.array(z.object({ address: z.string(), reason: z.string() })),
+      }),
+    effect: true,
+    access: "human",
+  }),
+  /** Takes someone off the blocked list: the chat the block archived comes back, and they are heard again. */
+  "channels.unblock": deferMethod({
+    params: () => z.object({ id: Id }).strict(),
+    result: () => z.object({ removed: z.boolean() }),
+    effect: true,
+    access: "human",
+  }),
+  /** Blocks a contact on every account they have an address on, or (`blocked` false) lets them in again. */
+  "contacts.block": deferMethod({
+    params: () => z.object({ person: Id, blocked: z.boolean() }).strict(),
     result: () => Person,
     effect: true,
     access: "human",

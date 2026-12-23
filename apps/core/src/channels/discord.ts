@@ -238,6 +238,7 @@ export const discordAdapter = ((
       const m = f.d as DcMessage;
       // Messages from people only, never another bot; in a server, only the rooms the owner listed.
       if (!m?.author?.id || !m.channel_id || m.author.bot || (m.guild_id && !rooms.has(m.channel_id))) return;
+      if (io.blocked?.({ id: m.author.id, handle: m.author.username })) return;
       if (!m.guild_id) dms.set(m.author.id, m.channel_id);
       const { called, others, text } = mentionsOf(m, me);
       io.receive({
@@ -258,6 +259,7 @@ export const discordAdapter = ((
       const i = f.d as DcInteraction;
       const user = i.user ?? i.member?.user;
       if (i.type !== 3 || !user || !i.channel_id || !i.data?.custom_id) return;
+      if (io.blocked?.({ id: user.id, handle: user.username })) return;
       // The press is acknowledged at once and its buttons removed, so it cannot be pressed twice.
       void fetch(`${urls.api}/interactions/${i.id}/${i.token}/callback`, {
         method: "POST",

@@ -34,9 +34,11 @@ type JoinedRoom = {
   timeline?: { events?: MatrixEvent[] };
   state?: { events?: MatrixEvent[] };
 };
+/** What an invite carries of the room: who sent it is in our own membership event. */
+type Invite = { invite_state?: { events?: Array<{ type?: string; state_key?: string; sender?: string }> } };
 type Sync = {
   next_batch: string;
-  rooms?: { join?: Record<string, JoinedRoom>; invite?: Record<string, unknown> };
+  rooms?: { join?: Record<string, JoinedRoom>; invite?: Record<string, Invite> };
 };
 
 class MatrixError extends Error {
@@ -108,8 +110,11 @@ export const matrixAdapter = ((_config, secret): ChannelAdapter => {
 
   async function handle(sync: Sync, io: AdapterIO, since: number): Promise<void> {
     // An invite is joined: who may talk to the agent is decided after, by pairing.
-    for (const id of Object.keys(sync.rooms?.invite ?? {}))
+    for (const [id, inv] of Object.entries(sync.rooms?.invite ?? {})) {
+      const by = inv?.invite_state?.events?.find((e) => e.type === "m.room.member" && e.state_key === me)?.sender;
+      if (by && io.blocked?.({ id: by })) continue;
       await api("POST", `/_matrix/client/v3/rooms/${room(id)}/join`, {}).catch(() => {});
+    }
     for (const [id, r] of Object.entries(sync.rooms?.join ?? {})) {
       const count = r.summary?.["m.joined_member_count"];
       if (count !== undefined) members.set(id, count);
@@ -117,6 +122,7 @@ export const matrixAdapter = ((_config, secret): ChannelAdapter => {
       for (const ev of r.timeline?.events ?? []) {
         if (!ev.event_id || !ev.sender || ev.sender === me) continue;
         if ((ev.origin_server_ts ?? 0) < since) continue;
+        if (/^m\.room\.(message|encrypted)$/.test(ev.type ?? "") && io.blocked?.({ id: ev.sender })) continue;
         if (ev.type === "m.room.encrypted") {
           if (!warnedEncrypted.has(id)) {
             warnedEncrypted.add(id);

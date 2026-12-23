@@ -52,6 +52,8 @@ export function createInbound(deps: {
   services: Services;
   delivery: Delivery;
   configs(): ChannelConfig[];
+  /** Whether the owner blocked this sender; what they sent counts as dropped (blocks.ts). */
+  drops(cfg: ChannelConfig, who: Inbound["sender"]): boolean;
   /** A notice for the owner: the tray, and their chat app. */
   tell: TellOwner;
   /** A notice in the app's attention tray only. */
@@ -90,10 +92,9 @@ export function createInbound(deps: {
    */
   function receive(channel: string, m: Inbound): void {
     if (!m.private && !m.room) return;
-    if (!m.private) {
-      const cfg = deps.configs().find((c) => c.id === channel);
-      if (cfg && roomsOff(cfg)) return;
-    }
+    const cfg = deps.configs().find((c) => c.id === channel);
+    if (cfg && !m.private && roomsOff(cfg)) return;
+    if (cfg && deps.drops(cfg, m.sender)) return;
     const id = store.channels.inbox.add(channel, m);
     if (id) queueMicrotask(() => void process({ id, channel, payload: m }));
   }
@@ -104,6 +105,12 @@ export function createInbound(deps: {
     payload: Inbound;
   }): Promise<"done" | "ignored" | "failed"> {
     try {
+      // Blocked since it was stored (a restart in between), or old mail being brought in.
+      const cfg = deps.configs().find((c) => c.id === row.channel);
+      if (cfg && deps.drops(cfg, row.payload.sender)) {
+        store.channels.inbox.forget(row.id);
+        return "ignored";
+      }
       if (row.payload.mail_handling) return passiveMail(row);
       const state = await route(row.channel, row.id, row.payload);
       if (state === "room_waiting") return "done";
@@ -463,6 +470,8 @@ export function createInbound(deps: {
    */
   function reaction(channel: string, r: InboundReaction): void {
     if (!r.private) return;
+    const cfg = deps.configs().find((c) => c.id === channel);
+    if (cfg && deps.drops(cfg, r.sender)) return;
     const person = store.persons.byAddress(channel, r.sender.id);
     if (!person || person.role === "blocked") return;
     const sent = store.channels.outbox.byExternal(channel, r.target);

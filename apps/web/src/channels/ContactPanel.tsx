@@ -3,7 +3,7 @@ import { supportsAudienceConsult } from "@apx/protocol/client";
 import { Button, Icons, Input, SegmentedControl, Select, Switch, Textarea, Tooltip } from "@apx/ui";
 import { useEffect, useRef, useState } from "react";
 import { AgentSelect } from "../common/pickers/AgentSelect.tsx";
-import { claimAddress, neverRead, saveContact, useChannels } from "../data/channels.ts";
+import { claimAddress, neverRead, saveContact, setPersonRole, useChannels } from "../data/channels.ts";
 import { notify } from "../data/notices.ts";
 import { useData } from "../data/state.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
@@ -202,7 +202,7 @@ export function ContactPanel({
           ]}
         />
       </CardField>
-      <ContactSwitches person={person} />
+      <ContactSwitches person={person} mailbox={mailbox} />
       {mailbox && <NeverRead person={person} account={channel.id} />}
       <CardField label={t("ch.answers")} hint={other ? t("ch.answers.otherHint", { name: person.name }) : undefined}>
         <SegmentedControl
@@ -296,10 +296,11 @@ export function ContactPanel({
 }
 
 /** Silenced and supervised apply at once, each a switch that shows where it stands. */
-function ContactSwitches({ person }: { person: Person }) {
+function ContactSwitches({ person, mailbox }: { person: Person; mailbox: boolean }) {
   const t = useT();
   // What was just switched shows right away; the saved contact catches up.
   const [mine, setMine] = useState<{ muted?: boolean; supervised?: boolean }>({});
+  const [blocking, setBlocking] = useState<boolean>();
   const muted = mine.muted ?? person.muted;
   const supervised = mine.supervised ?? person.supervised;
   const flip = async (key: "muted" | "supervised", on: boolean) => {
@@ -323,6 +324,18 @@ function ContactSwitches({ person }: { person: Person }) {
         checked={Boolean(supervised)}
         onCheckedChange={(on) => void flip("supervised", on)}
       />
+      {!mailbox && (
+        <Switch
+          size="sm"
+          label={t("tg.role.blocked")}
+          description={t("ch.blockHint")}
+          checked={blocking ?? person.role === "blocked"}
+          onCheckedChange={(on) => {
+            setBlocking(on);
+            void setPersonRole(person, on ? "blocked" : "contact").then(() => setBlocking(undefined));
+          }}
+        />
+      )}
     </div>
   );
 }

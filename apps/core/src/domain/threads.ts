@@ -574,6 +574,12 @@ export function threadsRepo({ one, all, run }: Sql, bus: Bus, endSession: (threa
       ).map((row) => projectThread({ ...row, task_id: taskId }));
     },
     /** The thread of a channel conversation. */
+    /** A person's chats on a channel account, archived ones too. */
+    ofPerson(channel: string, personId: string): Thread[] {
+      return all(
+        qb.selectFrom("threads").selectAll().where("channel", "=", channel).where("person_id", "=", personId),
+      ).map(toThread);
+    },
     byConversation(channel: string, conversation: string): Thread | undefined {
       const r = one(
         qb.selectFrom("threads").selectAll().where("channel", "=", channel).where("conversation", "=", conversation),

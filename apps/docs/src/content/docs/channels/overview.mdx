@@ -148,6 +148,31 @@ apx pairing no 482913          # drop the request
 apx pairing me 482913          # this address is mine (yours, the owner's)
 ```
 
+## Block someone
+
+A blocked person does not exist for APX on that account: what they send is thrown away as it arrives, before anyone
+reads it. No contact, no chat, no notice, no code, no answer, and no model sees it. Their pictures and files are not
+downloaded.
+
+- **From the list**: the account's settings › **Blocked**. Add one, or paste several (one per line, or separated by
+  commas), even people who never wrote. On email, `@company.com` blocks everyone there, subdomains included.
+- **From a person**: **Block** on their request to talk, in the menu of their row in **Contacts**, or the **Blocked**
+  switch on their card, which covers every account you know them on.
+
+A number is the same person with or without its country code, and a username in any case. On Telegram, Discord, Twitch
+and Mattermost, someone blocked by username stays blocked if they change it, once they wrote. On Slack you block by
+member ID.
+
+**What was already there is not deleted.** Their chat goes to the archive, nothing more goes out in it, and a request
+that was waiting closes. **Unblock** brings the chat back; what they sent meanwhile is gone. The list shows how many
+messages were thrown away and when the last one came, never what they said. In a room or group only their messages are
+skipped; everyone else goes on as usual.
+
+Only you change this list, from the panel or the terminal: your agents can't, not even with your OK.
+
+Two limits. On WhatsApp, someone who shows only a private ID, whose number WhatsApp has not told this device, is
+recognized once it does. And blocking stops what enters APX: to stop them on the app itself, block them there too.
+
 ## Who is on an account
 
 An account's **Contacts** lists everyone who wrote on it, in private or in its rooms and groups, and those you added
@@ -352,7 +377,9 @@ In a contact's chat in the panel, **Who answers** switches between the agent (yo
 ```bash
 apx contacts                 # people and their addresses
 apx contacts add Ana Pérez   # add one by hand (link addresses with pairing)
-apx contacts block <id>      # or unblock, rm
+apx contacts block <id>      # on every account you know them on (or unblock, rm)
+apx channels block telegram-main @spammer 123456789   # by address, even before they write
+apx channels blocked         # who is blocked, and how much of theirs was dropped
 ```
 
 ## While the agent is working
