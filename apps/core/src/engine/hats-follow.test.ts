@@ -87,3 +87,85 @@ for (const back of [true, false])
     await runs(routine.id);
     assert.ok(!exists("routine.txt"));
   });
+
+/** A chat with no hat where another one, with the read-only hat on, asked for work; and that turn. */
+async function asked() {
+  const chat = await h.chat();
+  await h.send(chat, "Hello");
+  const from = await wearing("reviewer");
+  const { id } = h.env.core.engine.admit({
+    thread_id: chat,
+    agent_id: SUPER_AGENT_ID,
+    trigger: "a2a",
+    origin: { kind: "agent", id: SUPER_AGENT_ID, name: "Roby", thread_id: from, run_id: "run_x" },
+    text: "Look at the page",
+  });
+  await h.env.settle(chat);
+  return { chat, turn: id };
+}
+/** The hats that hold what APX starts there from `origin`, once the owner wrote. */
+async function comesBack(chat: string, origin: () => object) {
+  await h.send(chat, "How is it going?");
+  const a = { thread_id: chat, agent_id: SUPER_AGENT_ID, trigger: "system", origin: origin(), text: "Go on" };
+  const run = h.env.core.engine.admit(a as never);
+  await h.env.settle(chat);
+  return h.store.runs.get(run.id)?.input?.hat_from;
+}
+/** A task that turn gave from there. */
+const gave = (chat: string, run: string) =>
+  h.store.tasks.create({
+    title: "Copy",
+    status: "doing",
+    assignee: "scout",
+    project_id: h.project,
+    thread_id: h.store.threads.create({ kind: "task", title: "Copy", agent_ids: ["scout"] }).id,
+    by: SUPER_AGENT_ID,
+    from: { thread: chat, run },
+  } as never).id;
+const said = (chat: string, run: string) =>
+  h.store.messages.add({
+    thread_id: chat,
+    author: { kind: "agent", id: SUPER_AGENT_ID },
+    run_id: run,
+    parts: [{ type: "text", text: "Connect your calendar" }],
+  }).id;
+
+/** Every way work comes back to a chat with no turn of its own to name, and one that names the chat's next part. */
+const RETURNS: Record<string, (chat: string, run: string) => object> = {
+  stalled_task: () => ({ task_id: "t", title: "Copy" }),
+  task_continue: (chat) => ({ task_id: "t", title: "Copy", part: 2, from_run: h.store.runs.latestId(chat) }),
+  task_result: (chat, run) => ({
+    task_id: gave(chat, run),
+    title: "Copy",
+    state: "done",
+    agent_id: "scout",
+    name: "Scout",
+  }),
+  task_feedback: (chat, run) => ({
+    task_id: gave(chat, run),
+    title: "Copy",
+    agent_id: "scout",
+    name: "Scout",
+    run_id: "run_y",
+  }),
+  terminal: () => ({ terminal_id: "x", command: "ls", exit_code: 0 }),
+  connected: (chat, run) => ({ what: "integration", id: "calendar", label: "Calendar", message_id: said(chat, run) }),
+  go_on: () => ({ mode: "reset" }),
+  continuation: () => ({ id: "c" }),
+  computer_ready: () => ({ ready: true }),
+};
+for (const [kind, rest] of Object.entries(RETURNS))
+  test(`${kind} comes back under the hat the work was asked with, though the owner wrote in between`, async () => {
+    await h.apply();
+    const { chat, turn } = await asked();
+    assert.deepEqual(await comesBack(chat, () => ({ kind, ...rest(chat, turn) })), [h.reviewer]);
+  });
+
+test("what the owner's own turn left comes back with no hat of someone else's request", async () => {
+  await h.apply();
+  const { chat } = await asked();
+  await h.send(chat, "Connect my calendar and give Scout the copy");
+  const own = h.store.runs.latestId(chat) ?? "";
+  for (const kind of ["connected", "task_result", "task_feedback"])
+    assert.equal(await comesBack(chat, () => ({ kind, ...RETURNS[kind]?.(chat, own) })), undefined, kind);
+});
