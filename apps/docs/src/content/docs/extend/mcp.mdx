@@ -122,7 +122,9 @@ itself, so it doesn't ask again. By default it asks for every permission the ser
 it to another address, forgets its sign-in.
 
 What a server says about its sign-in is not trusted blindly. APX opens a sign-in page only at an `https` address (or on
-this computer, for a server that runs here). A server on plain `http` elsewhere can be used, but not signed in to.
+this computer, for a server that runs here), and a server on the internet cannot send APX to an address on your
+computer or your network. The headers you give a server, its key included, go to that server only, never to the
+service it signs in with. A server on plain `http` elsewhere can be used, but not signed in to.
 
 A server that signs in through your browser on its own (one run with `mcp-remote`, for example) opens its sign-in page the
 first time it starts. If you don't finish, it shows **Needs you to sign in** and APX doesn't start it again by

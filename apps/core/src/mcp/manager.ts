@@ -22,6 +22,7 @@ import { bridgeArgs } from "./bridge.ts";
 import { ARGS_SECRET, type McpDef, mcpConfig } from "./config.ts";
 import type { Conn, Connected } from "./connection.ts";
 import { secretNames } from "./definition-secrets.ts";
+import { serverFetch } from "./egress.ts";
 import { fileRefs, fillFileArgs, hasFileRefs, type OpenFile, refOf } from "./file-args.ts";
 import { createStderrLogs } from "./logs.ts";
 import { createMcpOAuth, type McpAuth } from "./oauth.ts";
@@ -142,13 +143,14 @@ export function createMcp(deps: {
       const keyed = Object.keys(headers).some((h) => h.toLowerCase() === "authorization");
       auth ??=
         oauth && !keyed
-          ? oauth.provider({ ...d, address: url }, (page) => {
+          ? oauth.provider({ ...d, address: url }, headers, (page) => {
               arm(SIGN_IN_MS, `sign-in not finished in ${SIGN_IN_MS / 60_000} min`);
               onSignIn?.(page);
             })
           : undefined;
+      // The owner's headers go through this fetch, not `requestInit`, which would also send them to the sign-in server.
       return new StreamableHTTPClientTransport(new URL(url), {
-        requestInit: { headers },
+        fetch: auth?.fetch ?? serverFetch(url, headers),
         ...(auth ? { authProvider: auth } : {}),
       });
     };
@@ -785,7 +787,7 @@ export function createMcp(deps: {
       if (!oauth) throw unavailable("This core cannot take sign-ins");
       const { auth } = await import("@modelcontextprotocol/sdk/client/auth.js");
       return oauth.finish(p, async (provider, serverUrl, code) => {
-        const r = await auth(provider, { serverUrl, authorizationCode: code });
+        const r = await auth(provider, { serverUrl, authorizationCode: code, fetchFn: provider.fetch });
         if (r !== "AUTHORIZED") throw new Error("no tokens");
       });
     },

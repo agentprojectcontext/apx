@@ -14,6 +14,7 @@ import { badRequest } from "../errors.ts";
 import { mcpOAuthSecret } from "../secret-names.ts";
 import type { Secrets } from "../secrets.ts";
 import type { McpDef } from "./config.ts";
+import { serverFetch } from "./egress.ts";
 import { serviceIcon } from "./service-icon.ts";
 
 /** The panel route a server's sign-in page sends the browser back to. */
@@ -52,6 +53,8 @@ export type McpAuth = OAuthClientProvider & {
   asked: boolean;
   /** Who hears the page to open; after the start, a sign-in lost mid-use. */
   onRedirect: (url: string) => void;
+  /** What every request to the server and for its sign-in goes through. */
+  fetch: typeof fetch;
 };
 
 export function createMcpOAuth(deps: {
@@ -92,8 +95,11 @@ export function createMcpOAuth(deps: {
     for (const [state, f] of flows) if (f.exp < now()) flows.delete(state);
   };
 
-  /** The OAuth client for one start of a server; `onRedirect` hears the sign-in page when one is needed. */
-  function provider(d: Who, onRedirect: (url: string) => void): McpAuth {
+  /**
+   * The OAuth client for one start of a server; `onRedirect` hears the sign-in page when one is needed. `headers` are
+   * the owner's own for the server.
+   */
+  function provider(d: Who, headers: Record<string, string>, onRedirect: (url: string) => void): McpAuth {
     let verifier = "";
     let state = "";
     let settle!: { ok: () => void; fail: (e: Error) => void };
@@ -108,6 +114,7 @@ export function createMcpOAuth(deps: {
     const p: McpAuth = {
       asked: false,
       onRedirect,
+      fetch: serverFetch(d.address, headers),
       signedIn: () => finished,
       get redirectUrl() {
         return redirect();
@@ -245,7 +252,7 @@ export function createMcpOAuth(deps: {
       }
       flow.done();
       const service = issuer?.resourceMetadata?.resource_name;
-      const icon = await serviceIcon(flow.address).catch(() => undefined);
+      const icon = await serviceIcon(flow.address, flow.provider.fetch).catch(() => undefined);
       return { name: flow.name, ...(service ? { service } : {}), ...(icon ? { icon } : {}) };
     },
   };

@@ -124,8 +124,10 @@ muestra a APX; `apx mcps set <name> --scopes …` los cambia después y volvés 
 o lo pasás a otra dirección, se olvida su inicio de sesión.
 
 APX no confía a ciegas en lo que un servidor dice sobre su inicio de sesión. Abre una página para iniciar sesión solo en
-una dirección `https` (o en esta computadora, si el servidor corre acá). Un servidor en `http` común en otro lado se
-puede usar, pero no iniciar sesión en él.
+una dirección `https` (o en esta computadora, si el servidor corre acá), y un servidor de internet no puede mandar a
+APX a una dirección de tu computadora o de tu red. Los encabezados que le das a un servidor, su clave incluida, van
+solo a ese servidor, nunca al servicio con el que inicia sesión. Un servidor en `http` común en otro lado se puede usar,
+pero no iniciar sesión en él.
 
 Un servidor que inicia sesión por su cuenta a través de tu navegador (uno que corre con `mcp-remote`, por ejemplo) abre su página
 de inicio de sesión la primera vez que arranca. Si no la terminás, muestra **Necesita que inicies sesión** y APX no

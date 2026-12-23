@@ -7,7 +7,7 @@ import { loopbackHost } from "@apx/protocol/browser-urls";
 import { z } from "zod";
 import { untrusted } from "./result.ts";
 import { type Confirm, defineTool, type Tool } from "./types.ts";
-import { pinnedGet } from "./web-egress.ts";
+import { NotPublicError, pinnedFetch, pinnedGet } from "./web-egress.ts";
 
 /**
  * A URL that carries values (a query) can send something out to whoever runs that site: after outside content it
@@ -82,10 +82,11 @@ export function blockedAddress(ip: string): boolean {
   return true;
 }
 
-/** The network under a read: tests stand in for it; nothing else replaces it. */
+/** The network under a read and under an MCP server's requests: tests stand in for it; nothing else replaces it. */
 export const egress = {
   resolve: async (host: string): Promise<string[]> => (await dns.lookup(host, { all: true })).map((a) => a.address),
   get: pinnedGet,
+  fetch: pinnedFetch,
 };
 
 /** A public http(s) address and what its name resolves to now (a name can point at this machine): all checked. */
@@ -93,9 +94,9 @@ async function publicUrl(raw: string): Promise<{ url: URL; addresses: string[] }
   const u = new URL(raw);
   if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("only http(s) pages");
   const host = u.hostname.replace(/^\[|\]$/g, "");
-  if (/^metadata\.goog(le\.internal)?\.?$/i.test(host)) throw new Error("that address is not public");
+  if (/^metadata\.goog(le\.internal)?\.?$/i.test(host)) throw new NotPublicError();
   const addresses = net.isIP(host) ? [host] : await egress.resolve(host);
-  if (!addresses.length || addresses.some(blockedAddress)) throw new Error("that address is not public");
+  if (!addresses.length || addresses.some(blockedAddress)) throw new NotPublicError();
   return { url: u, addresses };
 }
 
