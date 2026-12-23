@@ -1,4 +1,4 @@
-import { expect, test } from "./kit.ts";
+import { expect, open, test } from "./kit.ts";
 
 for (const [language, width, approve] of [
   ["en", 1280, true],
@@ -43,3 +43,17 @@ for (const [language, width, approve] of [
     expect(decisions).toEqual([{ id, approve }]);
   });
 }
+
+test("with Google pairing off, Devices offers the usual way and never names Google", async ({ page }) => {
+  await open(page);
+  const state = page.waitForResponse("**/rpc/devices.link_state");
+  await page.keyboard.press("ControlOrMeta+k");
+  await page
+    .getByRole("combobox", { name: "Buscar" })
+    .or(page.getByRole("textbox", { name: "Buscar" }))
+    .fill("dispositivos");
+  await page.getByRole("option", { name: /Dispositivos/ }).click();
+  expect((await (await state).json()).result).toMatchObject({ origin: null, signed_in: false });
+  await expect(page.getByRole("button", { name: "Vincular un dispositivo" })).toBeVisible();
+  await expect(page.getByText("Vincular Android con Google")).toHaveCount(0);
+});
