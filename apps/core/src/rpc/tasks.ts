@@ -410,10 +410,10 @@ export function taskHandlers(
       });
       if (proposed) {
         noticeTaskProposed(store, created);
-        return created;
+        return store.tasks.shown(created);
       }
       if (created.status === "review") reviewRequested(store, engine.admit, created);
-      return created;
+      return store.tasks.shown(created);
     },
     "tasks.update": (
       {
@@ -460,6 +460,7 @@ export function taskHandlers(
           !ctx.agent &&
           !ctx.client &&
           !ctx.flowEvent &&
+          !ctx.extensionEvent &&
           (!ctx.channel || ctx.channel.role === "owner");
         if (c.proposed === false && !ownerDirect && !ownerYes)
           throw unauthorized(

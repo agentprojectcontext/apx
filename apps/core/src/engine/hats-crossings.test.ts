@@ -128,6 +128,28 @@ test("undoing the switch reaches the tasks deleted meanwhile, whenever they are 
   assert.equal(h.store.threads.context(made.session).hat, undefined);
 });
 
+test("a task deleted before the switch comes back with whoever its project has by then, hats on or undone", async () => {
+  const p = await project("Acme store");
+  const make = async (title: string) => {
+    const t = await h.call("tasks.create", { title, description: "A page", assignee: p.writer, project: p.id });
+    const session = h.store.threads.byTask(t.id).at(-1)?.id ?? assert.fail("no session");
+    await h.env.settle(session);
+    await h.call("tasks.delete", { task: t.id });
+    return { id: t.id, session };
+  };
+  const during = await make("Back while on");
+  const after = await make("Back once undone");
+  await h.apply(p.id);
+  const worn = await h.call("tasks.restore", { task: during.id });
+  assert.deepEqual([worn.assignee, worn.hat], [p.lead, p.writer]);
+  await h.call("projects.hats_restore", { project: p.id });
+  const back = await h.call("tasks.restore", { task: after.id });
+  assert.deepEqual([back.assignee, back.hat], [p.writer, undefined]);
+  assert.deepEqual(h.store.threads.get(after.session)?.agent_ids, [p.writer]);
+  assert.equal(h.store.threads.context(after.session).hat, undefined);
+  assert.deepEqual([h.store.tasks.get(during.id)?.assignee, h.store.tasks.get(during.id)?.hat], [p.writer, undefined]);
+});
+
 test("a deleted task with someone blocked comes back to every app without waiting for the owner", async () => {
   const eve = await h.call("contacts.set", { name: "Eve", role: "contact" });
   const task = await h.call("tasks.create", { title: "Answer Eve", person: eve.id });
