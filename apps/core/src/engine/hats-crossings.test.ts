@@ -69,6 +69,8 @@ test("a blocked contact's agent is no hat until the owner picks who answers them
   await ana.set({ agent_id: p.lead });
   await h.apply(p.id);
   ana.write("anybody there while blocked?");
+  // Read, and thrown away, before they are let in: a message still at Telegram by then would be answered.
+  await waitFor(() => h.store.channelBlocks.list().some((b) => b.dropped > 0), "what they sent while blocked is gone");
   await account({ owner_only: true });
   await ana.set({ role: "contact" });
   const sent = ana.answers();
