@@ -22,6 +22,7 @@ import {
   DelegationActions,
   EngineModelRequest,
   GroupPart,
+  HatChip,
   RoomPill,
   StartedBy,
   TaskCrumb,
@@ -133,6 +134,11 @@ export function ChatHeader({
                       : agent.name}
               </button>
             </Tooltip>
+          )}
+          {thread.hat && (
+            <Suspense fallback={null}>
+              <HatChip thread={thread} agent={agent?.name ?? ""} />
+            </Suspense>
           )}
           {thread.call && (
             <Suspense fallback={null}>

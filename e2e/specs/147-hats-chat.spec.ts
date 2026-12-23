@@ -1,0 +1,64 @@
+import { hatsProject } from "../../apps/core/src/engine/hats.test-support.ts";
+import { expect, test } from "./kit.ts";
+
+test('a chat shows the hat it has on, "@" offers them and its header changes it', async ({ page }, info) => {
+  const h = await hatsProject({ port: 0 });
+  try {
+    await h.apply();
+    await h.call("setup.finish", {});
+    const chat = await h.chat();
+    const shot = (name: string) => page.screenshot({ path: info.outputPath(`${name}.png`) });
+    await page.addInitScript(() => {
+      if (location.protocol === "http:") localStorage.setItem("apx.prefs", JSON.stringify({ language: "es" }));
+    });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${h.env.core.url}/#thread=${chat}`);
+    const input = page.getByRole("textbox", { name: /^Escribile a/ });
+    const header = page.locator(".chat__header");
+    await expect(input).toBeVisible();
+    await expect(header.getByRole("button", { name: /^Sombrero/ })).toHaveCount(0);
+
+    await input.fill("@");
+    const rows = page.getByRole("option");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText("Sombrero");
+    await shot("offers-1280");
+    await input.fill("@wri");
+    await expect(rows).toHaveCount(1);
+    await input.press("Enter");
+    await expect(input).toHaveValue("@Writer ");
+    await input.pressSequentially("Say hello to Northwind");
+    await input.press("Enter");
+
+    const chip = header.getByRole("button", { name: "Sombrero de este chat: Writer" });
+    await expect(chip).toContainText("como Writer");
+    await h.env.settle(chat);
+    await chip.click();
+    await expect(page.getByRole("menuitem", { name: /Reviewer/ })).toBeEnabled();
+    await shot("menu-1280");
+    await page.getByRole("menuitem", { name: /Reviewer/ }).click();
+    await expect(header.getByRole("button", { name: "Sombrero de este chat: Reviewer" })).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await input.fill("@");
+    await expect(rows).toHaveCount(2);
+    await shot("offers-390");
+    await input.fill("");
+    const phone = page.getByRole("button", { name: "Sombrero de este chat: Reviewer" });
+    await phone.click();
+    await expect(page.getByRole("menuitem", { name: "Quitar el sombrero" })).toBeEnabled();
+    await shot("menu-390");
+    await page.getByRole("menuitem", { name: "Quitar el sombrero" }).click();
+    await expect(phone).toHaveCount(0);
+    expect(h.store.threads.context(chat).hat).toBeUndefined();
+
+    // A project that did not switch offers no hats.
+    const plain = await h.register("Northwind", {});
+    await page.goto(`${h.env.core.url}/#thread=${await h.chat(plain.project)}`);
+    await input.fill("@");
+    await expect(rows).toHaveCount(0);
+  } finally {
+    await page.goto("about:blank");
+    await h.close();
+  }
+});

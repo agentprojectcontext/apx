@@ -23,6 +23,7 @@ const KIND: Record<Item["kind"], MessageKey> = {
   effort: "slash.kind.effort",
   mcp: "slash.kind.mcp",
   agent: "slash.kind.agent",
+  hat: "slash.kind.hat",
 };
 
 export function SlashList({
@@ -73,7 +74,7 @@ const rowKey = (i: Item) =>
     ? `c:${i.id}`
     : i.kind === "skill"
       ? `s:${i.name}`
-      : i.kind === "mcp" || i.kind === "agent"
+      : i.kind === "mcp" || i.kind === "agent" || i.kind === "hat"
         ? `${i.kind}:${i.name}`
         : i.kind === "model"
           ? i.ref
@@ -81,11 +82,11 @@ const rowKey = (i: Item) =>
 
 function Row({ item, dollar }: { item: Item; dollar: boolean }) {
   const t = useT();
-  if (item.kind === "mcp" || item.kind === "agent")
+  if (item.kind === "mcp" || item.kind === "agent" || item.kind === "hat")
     return (
       <>
         <span className="slash__icon">
-          {item.kind === "agent" ? <Icons.AtSign size={14} /> : <Icons.Layers size={14} />}
+          {item.kind === "mcp" ? <Icons.Layers size={14} /> : <Icons.AtSign size={14} />}
         </span>
         <span className="slash__name">{item.name}</span>
         <span className="slash__desc">{item.description}</span>

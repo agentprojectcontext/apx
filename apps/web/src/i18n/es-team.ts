@@ -17,6 +17,13 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "team.hats.undoneKept": "Los agentes volvieron. {n} cosas que cambiaste desde entonces quedaron como están.",
   "team.hats.undoError":
     "Los agentes no pudieron volver. Si hay algo en marcha en el proyecto, detenelo y volvé a intentar.",
+  "team.hats.chat.as": "como {hat}",
+  "team.hats.chat.label": "Sombrero de este chat: {hat}",
+  "team.hats.chat.works": "En este chat, {agent} trabaja como",
+  "team.hats.chat.busy": "{agent} está trabajando: cambialo cuando termine",
+  "team.hats.chat.off": "Quitar el sombrero",
+  "team.hats.chat.gone": "un sombrero borrado",
+  "team.hats.chat.error": "El sombrero no cambió. Si {agent} está trabajando, probá de nuevo cuando termine.",
   "team.hats.done": "{name} ahora trabaja con un solo agente.",
   "team.hats.model": "Prefiere {model}",
   "team.hats.modelOut": "Prefiere {model}, que no es uno de tus modelos: se usan los tuyos",

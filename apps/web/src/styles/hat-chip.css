@@ -1,0 +1,34 @@
+/* The hat a chat has on, beside who answers there. */
+.hatchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 200px;
+  height: 20px;
+  padding: 0 6px 0 4px;
+  border: 1px solid var(--apx-border);
+  border-radius: var(--apx-radius-pill);
+  background: transparent;
+  color: var(--apx-fg-muted);
+  font: inherit;
+  font-size: var(--apx-text-2xs);
+}
+button.hatchip {
+  cursor: pointer;
+}
+button.hatchip:hover,
+button.hatchip[data-popup-open] {
+  color: var(--apx-fg);
+  background: var(--apx-fill);
+}
+.hatchip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* On a phone it goes under who answers there, so the header grows. */
+.chat__header--compact:has(.hatchip) {
+  height: auto;
+  min-height: var(--shell-header-h);
+  padding-block: 6px;
+}

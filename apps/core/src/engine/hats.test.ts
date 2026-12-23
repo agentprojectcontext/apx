@@ -370,6 +370,17 @@ test("its preferred model runs only when the owner's settings use it", async () 
   }
 });
 
+test("the apps are told when a chat's hat changes, with nothing else going on there", async () => {
+  const thread = await h.chat();
+  const told: Array<string | undefined> = [];
+  h.env.core.bus.on((e) => {
+    if (e.type === "thread.updated" && e.thread.id === thread) told.push(e.thread.hat);
+  });
+  await h.call("threads.hat", { thread, hat: "writer" });
+  await h.call("threads.hat", { thread, hat: null });
+  assert.deepEqual(told, [h.writer, undefined]);
+});
+
 test("a project that has not switched works as before: its agents answer, and nothing speaks of hats", async () => {
   const other = await h.register("Contoso", { clerk: "---\nname: Clerk\nrole: Files\n---\n\nFile it.\n" });
   const clerk = h.store.agents.list().find((a) => a.project_id === other.project);

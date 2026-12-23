@@ -121,6 +121,8 @@ export function wear(store: Store, thread: Thread, hat: string | null, by = "own
     const { hat: worn, hat_turn: _t, ...rest } = store.threads.context(thread.id);
     if ((worn ?? null) === hat) return;
     store.threads.setContext(thread.id, hat ? { ...rest, hat } : rest);
+    // The chats on screen show it: a context change alone tells no app.
+    store.threads.write(thread.id, {});
     const task = thread.task_id ? store.tasks.get(thread.task_id) : undefined;
     if (task?.state === "open" && task.assignee === SUPER_AGENT_ID && (task.hat ?? null) !== hat)
       store.tasks.change(task.id, { hat }, by);

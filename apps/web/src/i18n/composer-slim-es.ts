@@ -18,6 +18,7 @@ export const esComposerSlim: Partial<Record<MessageKey, string>> = {
   "composer.removeContext": "Quitar {name}",
   "slash.kind.mcp": "MCP",
   "slash.kind.agent": "Agente",
+  "slash.kind.hat": "Sombrero",
   "composer.useSkill": "Usar una skill",
   "composer.connectors": "Conectores y MCP",
   "composer.commands": "Comandos",

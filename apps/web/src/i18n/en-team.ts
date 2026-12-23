@@ -73,6 +73,13 @@ export const enTeam = {
   "team.hats.undoneKept": "The agents are back. {n} things you changed since were left as they are.",
   "team.hats.undoError":
     "The agents could not come back. If something is still running in the project, stop it and try again.",
+  "team.hats.chat.as": "as {hat}",
+  "team.hats.chat.label": "Hat of this chat: {hat}",
+  "team.hats.chat.works": "In this chat {agent} works as",
+  "team.hats.chat.busy": "{agent} is working: change it when it ends",
+  "team.hats.chat.off": "Take the hat off",
+  "team.hats.chat.gone": "a deleted hat",
+  "team.hats.chat.error": "The hat did not change. If {agent} is working, try again when it ends.",
   "team.hats.done": "{name} now works with one agent.",
   "team.hats.model": "Prefers {model}",
   "team.hats.modelOut": "Prefers {model}, which is not one of your models: yours are used",

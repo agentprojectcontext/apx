@@ -8056,6 +8056,8 @@ it. How it is built:
   off; in a longer one the hat named holds that turn beside the chat's own, and naming the super-agent does nothing.
   Quotes and code name no hat. A hat's text comes in the turn's input, once while it stays in view, as the project's
   content; the system prompt gains the names only in a project that switched ([PROMPT_SIZE](PROMPT_SIZE.md)).
+- **On screen**: the panel's chat header names the hat a chat has on and changes it; "@" in the composer offers the
+  project's hats. A turn's borrowed ones, or the one its agent put on itself, show only in its steps.
 - **Read-only chats**: between agents, groups, and with a contact, a room or an outside app. The super-agent never
   stands in for an agent those people talked to; an agent a channel or a Flow uses blocks the switch.
 - **Owner only**: the methods are `access: "human"`, in no client scope, and refused to a turn even when it acts for
