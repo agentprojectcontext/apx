@@ -36,6 +36,8 @@ export type ThreadContext = {
   hat_turn?: { ids: string[]; run: string };
   /** A session an agent opened for the owner from this chat: its first words come from that agent. */
   opened_for_owner?: string;
+  /** The turn that opened it had read outside content: its brief arrives as such (DECISIONS.md#d-322). */
+  opened_outside?: boolean;
   /** "Do it here" on a card naming a project: the owner's words it sent, and that project for the turn they start. */
   project_focus?: { project: string; text: string };
   /** That session's first result was told in the chat that opened it (DECISIONS.md#d-322). */

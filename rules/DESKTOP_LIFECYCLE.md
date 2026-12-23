@@ -26,6 +26,11 @@ lending local capabilities. A different home answering on the selected port is a
 same-home daemons are connected to, not stopped on app quit. Version differences do not authorize replacing a
 service; inspect `apx status` (`code_sha`) and update the intended installation explicitly.
 
+Desktop's own windows (panel, quick chat, artifacts, browser window) stay on the server in use: a navigation or
+redirect to any other origin is refused, except to the first-run screen and, from a checkout, the panel's dev server.
+A server at an `http://` address may redirect to `https://` on the same host. A server behind a sign-in page on
+another host cannot be opened in Desktop. Only a top page whose real origin is the local daemon's reads its token.
+
 When Desktop starts its own bundled daemon, it passes home and port explicitly and does not inherit an unrelated
 `APX_APP` bundle location or code SHA. Ambient `APX_*` variables are removed from the child environment; the
 bundled child binds explicitly to `127.0.0.1`. Its selected home's `core.env` supplies persisted settings such as

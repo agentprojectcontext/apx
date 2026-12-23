@@ -6,8 +6,20 @@ import { client } from "./client.ts";
 import { data, upsertMessage } from "./state.ts";
 
 /** Why the core refused an answer, when it said; any other failure has none. */
-export type OfferRefusal = "needs_assignee" | "project_moving" | "agent_inactive" | "task_closed" | "other";
-const KNOWN = new Set<OfferRefusal>(["needs_assignee", "project_moving", "agent_inactive", "task_closed"]);
+export type OfferRefusal =
+  | "needs_assignee"
+  | "project_moving"
+  | "agent_inactive"
+  | "task_closed"
+  | "proposal_changed"
+  | "other";
+const KNOWN = new Set<OfferRefusal>([
+  "needs_assignee",
+  "project_moving",
+  "agent_inactive",
+  "task_closed",
+  "proposal_changed",
+]);
 
 export type OfferAnswer = {
   thread: string;
@@ -16,6 +28,8 @@ export type OfferAnswer = {
   choice: "start" | "here";
   remember?: true;
   assignee?: string;
+  /** What to do, for a task that has no brief. */
+  description?: string;
 };
 
 /**
@@ -38,6 +52,7 @@ export async function answerOffer(
         choice: a.choice,
         ...(a.remember ? { remember: a.remember } : {}),
         ...(a.assignee ? { assignee: a.assignee } : {}),
+        ...(a.description ? { description: a.description } : {}),
       },
       idem,
     );

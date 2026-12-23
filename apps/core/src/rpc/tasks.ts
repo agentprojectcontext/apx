@@ -4,11 +4,12 @@ import { DEFAULT_AUTONOMY, type ProposalFrom, SUPER_AGENT_ID, type Task, type Ta
 import { planSteps } from "@apx/protocol/task-plan";
 import { errandPlace } from "../car/errands.ts";
 import { ownerAgentOf } from "../domain/owner-work.ts";
+import { ownerAccepts } from "../domain/owner-yes.ts";
 import { worksIn } from "../domain/projects.ts";
-import { proposalFrom } from "../domain/proposal-source.ts";
+import { proposalFrom, strongestFrom } from "../domain/proposal-source.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
-import { linkedOwnerWords, ownerSaid, ownerWordsOf } from "../domain/task-asked.ts";
+import { linkedOwnerWords, ownerWordsOf } from "../domain/task-asked.ts";
 import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.ts";
 import { contactUpdateOf, taskContactUpdates } from "../domain/task-contact-updates.ts";
 import { manualTaskWait } from "../domain/task-input-wait.ts";
@@ -52,6 +53,11 @@ import { assetCaller } from "./media-access.ts";
 import type { Handlers } from "./router.ts";
 import { taskAssets } from "./task-assets.ts";
 import { removeThreadFiles } from "./thread-admin.ts";
+
+const SHOWN = ["title", "description", "goal", "assignee", "project_id"] as const;
+/** An agent's accept that would also change what the card showed the owner; filling in what was empty does not. */
+const rewritesProposal = (cur: Task, change: Partial<Record<(typeof SHOWN)[number], string | null | undefined>>) =>
+  SHOWN.some((k) => change[k] !== undefined && cur[k] && change[k] !== cur[k]);
 
 export function taskHandlers(
   store: Store,
@@ -448,6 +454,7 @@ export function taskHandlers(
         tags,
         why,
         save_proposal,
+        propose,
         proposal_updated_at,
         model_choice,
         mode,
@@ -465,7 +472,8 @@ export function taskHandlers(
             !ctx.client &&
             ctx.channel?.role !== "contact" &&
             !store.threads.context(ctx.agent.thread_id).client &&
-            ownerSaid(store, ctx.agent.run_id),
+            // Accepted already, a retry changes nothing below.
+            (!cur.proposed || ownerAccepts(store, ctx.agent, cur)),
         );
         const ownerDirect =
           ctx.actor === "human" &&
@@ -474,7 +482,9 @@ export function taskHandlers(
           !ctx.flowEvent &&
           (!ctx.channel || ctx.channel.role === "owner");
         if (c.proposed === false && !ownerDirect && !ownerYes)
-          throw unauthorized("only the owner accepts a proposed task: ask them, and accept it when they say yes");
+          throw unauthorized(
+            "only the owner accepts a proposed task: ask them, and accept it when they say yes to its card in this chat",
+          );
         // A task's model and mode are the owner's own choice, never an agent's (DECISIONS.md#d-322).
         if ((model_choice !== undefined || mode !== undefined) && !ownerDirect)
           throw unauthorized("only the owner picks the model or the mode a task works in");
@@ -495,8 +505,13 @@ export function taskHandlers(
         }
         const accepting = c.proposed === false;
         if (accepting && cur.state !== "open") throw conflict("reopen the proposal before accepting it");
+        // What the owner accepts is the proposal they read, not what a turn made of it since (DECISIONS.md#d-322).
+        if (accepting && ownerDirect && proposal_updated_at === undefined)
+          throw badRequest("proposal_updated_at: say which version of the proposal is accepted");
         if (proposal_updated_at !== undefined && (!accepting || proposal_updated_at !== cur.updated_at))
-          throw conflict("the proposal changed; review it before accepting");
+          throw conflict("the proposal changed; review it before accepting", { reason: "proposal_changed" });
+        if (accepting && !ownerDirect && rewritesProposal(cur, { ...c, project_id: project }))
+          throw unauthorized("accepting starts the proposal as the owner read it: only fill in what it does not have");
         if (save_proposal && (!accepting || cur.proposal_intent || cur.assignee))
           throw badRequest(
             "save_proposal is only for accepting a legacy proposal without an assignee or recorded intent",
@@ -524,12 +539,15 @@ export function taskHandlers(
           ctx.agent && c.assignee && c.assignee !== cur.assignee && !cur.proposed
             ? assignmentProposalReason(store, cur, ctx.agent, c.assignee, c.status, { ...c, project_id: project })
             : undefined;
-        const forced =
+        const limit =
           ctx.agent && c.assignee && c.assignee !== cur.assignee && !cur.proposed
             ? assignment
               ? assignment.reason
               : proposalReason(store, taskParent, c.assignee, ctx.agent.id)
             : undefined;
+        // Work that already began is not proposed again: its own hand-off rules hold it.
+        const unasked = propose && !cur.proposed && !accepting && store.threads.byTask(cur.id).length === 0;
+        const forced = limit ?? (unasked ? "the owner did not ask for it" : undefined);
         // Its agent stays only if it can work there.
         const keeper = c.assignee !== undefined ? c.assignee : cur.assignee;
         const taskReviewer = checker === undefined ? cur.reviewer : checker;
@@ -649,6 +667,10 @@ export function taskHandlers(
             ...(c.assignee && c.assignee !== cur.assignee ? { status: c.status ?? cur.status } : {}),
             ...(forced
               ? { proposed: true, proposal_intent: "work" as const, proposal_from: outsideOf(ctx) ?? null }
+              : {}),
+            // A proposal says what outside content any turn that wrote it had read, not only the first.
+            ...(cur.proposed && !accepting && !ownerDirect
+              ? { proposal_from: strongestFrom(cur.proposal_from, outsideOf(ctx)) ?? null }
               : {}),
             ...(accepting ? { proposal_intent: capturing ? "capture" : "work" } : {}),
             ...(moving ? { project_id: target ?? null } : {}),

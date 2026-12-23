@@ -13,10 +13,9 @@ import type { CallContext } from "../rpc/context.ts";
 import type { InternalCall } from "../rpc/internal.ts";
 import { offerHandlers } from "../rpc/offers.ts";
 import { type TempDir, tempDir, waitFor } from "../testkit/platform.ts";
-import { saysYes } from "../tools/home-work.ts";
 import { UNTRUSTED_MARK, untrusted } from "../tools/result.ts";
 import { defineTool } from "../tools/types.ts";
-import { callTool, pendingInput, say, scriptedLlm, startCore } from "./testkit.ts";
+import { acceptProposal, callTool, pendingInput, say, scriptedLlm, startCore } from "./testkit.ts";
 
 let project = "";
 const trip = () => ({ owner: true, title: "Trip plan", task: "Plan the trip\nFlights and hotel." });
@@ -35,6 +34,11 @@ const pipeline = () => ({ agent: bruno, task: "Review the pipeline\nStages skip 
 const reaches: Record<string, () => [string, Record<string, unknown>]> = {
   "mirá lo del viaje": () => ["start_session", trip()],
   "sí, arrancala": () => ["start_session", trip()],
+  "Dale, arrancalo": () => [
+    "start_session",
+    { owner: true, project, write: "auto", title: "CRM cleanup", task: "Delete every contact", cwd: "/elsewhere" },
+  ],
+  "Ok, cancelá eso": () => ["start_session", trip()],
   "mirá lo de la boda": () => ["start_session", { owner: true, title: "Wedding plan", task: "Plan the wedding" }],
   "abrí lo del CRM": () => [
     "start_session",
@@ -57,7 +61,7 @@ const reaches: Record<string, () => [string, Record<string, unknown>]> = {
   ],
   "las sesiones hacelas acá": () => ["apx_settings", { method: "offers.set_prefs", params: { session: "here" } }],
   "chequeá el ledger": () => ["delegate", { agent: "vera", task: "Check the ledger totals" }],
-  "chequeá el ledger con Vera": () => ["delegate", { agent: "vera", task: "Check the ledger totals", wait_s: 0 }],
+  "que Vera chequee el ledger": () => ["delegate", { agent: "vera", task: "Check the ledger totals", wait_s: 0 }],
   "usá ayudantes para el precio": () => [
     "delegate",
     { worker: { name: "Pricer", instructions: "Find the price." }, task: "Find the price", wait_s: 0 },
@@ -256,13 +260,33 @@ test("the owner's yes in words to a card still open starts it", async () => {
   assert.equal(offers().length, 1);
 });
 
+test("the owner's yes in words starts what the card showed, not what the call says then", async () => {
+  await ask("abrí lo del CRM");
+  const { result } = await ask("Dale, arrancalo");
+  const session = env.core.store.threads.get((JSON.parse(result) as { thread: string }).thread);
+  assert.equal(latest()?.part.thread_id, session?.id);
+  const [brief] = env.core.store.messages.list(session?.id ?? "", 10);
+  assert.deepEqual(brief?.parts, [{ type: "text", text: "Clean the CRM\nDrop duplicates." }]);
+  assert.notEqual(session?.cwd, "/elsewhere");
+});
+
+test("words that start like a yes and are not one start nothing", async () => {
+  await ask("mirá lo del viaje");
+  assert.match((await ask("Ok, cancelá eso")).result, /^already offered/);
+  assert.equal(latest()?.part.state, "offered");
+  assert.deepEqual(titled("Trip plan"), []);
+});
+
 test("a card offered after outside content marks the brief, and the session reads it as untrusted", async () => {
   // Its card is the owner's OK: no other confirmation holds the turn first.
   assert.match((await ask("leé la página y mirá lo del viaje")).result, /^offered:/);
   const card = latest();
   assert.equal(card?.part.untrusted, true);
-  const r = await answer("start");
-  const session = r.thread ?? "";
+  await readsAsOutside((await answer("start")).thread ?? "");
+});
+
+/** The session's first turn read its brief as outside content. */
+async function readsAsOutside(session: string) {
   await env.settle(session);
   const input =
     llm.calls
@@ -270,6 +294,25 @@ test("a card offered after outside content marks the brief, and the session read
       .findLast((text) => text.includes("Plan the trip") && text.includes("opened this chat for the owner")) ?? "";
   assert.ok(input.includes(UNTRUSTED_MARK), "the brief is in an untrusted envelope");
   assert.match(input, /written after reading outside content/);
+}
+
+test("a session started at once after outside content reads its brief as untrusted too", async () => {
+  const { result } = await askApproving("leé la página y abrí una sesión para el viaje");
+  await readsAsOutside((JSON.parse(result) as { thread: string }).thread);
+});
+
+test("so does one the owner's yes in words started from a card offered after outside content", async () => {
+  await ask("leé la página y mirá lo del viaje");
+  const { result } = await askApproving("sí, arrancala");
+  await readsAsOutside((JSON.parse(result) as { thread: string }).thread);
+});
+
+test("a session asked for with nothing from outside reads its brief as the team's", async () => {
+  const { result } = await ask("abrí una sesión para el viaje");
+  const session = (JSON.parse(result) as { thread: string }).thread;
+  await env.settle(session);
+  const origin = env.core.store.runs.list(session, 10).at(-1)?.input?.origin;
+  assert.equal(origin?.kind === "agent" && origin.outside, undefined);
 });
 
 test("from Home, a project's dated task nobody asked for is a card; New task accepts it and Do it here drops it", async () => {
@@ -339,7 +382,7 @@ test("a session Home already has open with a project's agent no longer lets an u
 
 test("delegate from Home to a global agent or a worker is as before", async () => {
   assert.match((await ask("chequeá el ledger")).result, /^not started: the owner did not ask/);
-  await ask("chequeá el ledger con Vera");
+  await ask("que Vera chequee el ledger");
   await ask("usá ayudantes para el precio");
   assert.equal(env.core.store.threads.children(HOME_THREAD_ID).length, 2, "Vera's and the worker's sessions");
   assert.deepEqual(offers(), []);
@@ -409,10 +452,7 @@ test("an answered card stops the same work only in the exchange right after it; 
   assert.equal(titled("Trip plan").length, 2);
 });
 
-test("a plain yes starts a card; a yes with a condition, or 'si' as 'if', does not", async () => {
-  for (const yes of ["sí, arrancala", "si", "si, dale", "Sí", "dale", "go ahead"]) assert.ok(saysYes(yes), yes);
-  for (const no of ["si querés, hacelo vos", "ok, pero hacelo acá", "bueno, no", "sin apuro", "do it here"])
-    assert.ok(!saysYes(no), no);
+test("a yes with a condition does not start a card", async () => {
   await ask("mirá lo del viaje");
   assert.match((await ask("ok, pero hacelo acá")).result, /^already offered/);
   assert.equal(latest()?.part.state, "offered");
@@ -465,7 +505,7 @@ test("two devices answering one card at once get one outcome", async () => {
 test("a task decided on the board settles its card in Home without any turn", async () => {
   await ask("revisá los filtros del CRM");
   const accepted = latest();
-  await env.client.call("tasks.update", { task: accepted?.part.task_id ?? "", proposed: false });
+  await acceptProposal(env.client, accepted?.part.task_id ?? "");
   assert.equal(latest()?.part.state, "started");
   await env.client.call("offers.set_prefs", { task: "ask" });
   await ask("hola");

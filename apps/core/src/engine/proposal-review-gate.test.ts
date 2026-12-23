@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { waitFor } from "../testkit/platform.ts";
-import { say, scriptedLlm, startCore } from "./testkit.ts";
+import { acceptProposal, say, scriptedLlm, startCore } from "./testkit.ts";
 
 test("accepting a proposed review invokes its reviewer rather than the assignee", async () => {
   const env = await startCore({ llm: scriptedLlm(() => say("Approved: checks passed")) });
@@ -16,7 +16,7 @@ test("accepting a proposed review invokes its reviewer rather than the assignee"
     // Arrange persisted proposal without invoking the already-buggy reviewer-update dispatch.
     env.core.store.tasks.change(task.id, { reviewer: "scout" }, "owner");
     assert.equal(env.core.store.threads.sessions(task.thread_id).length, 0);
-    await env.client.call("tasks.update", { task: task.id, proposed: false });
+    await acceptProposal(env.client, task.id);
     const reviewSessions = () =>
       env.core.store.threads
         .sessions(task.thread_id)
@@ -67,7 +67,7 @@ test("a review that finishes after the task becomes proposed cannot restart the 
       propose: true,
     });
     env.core.store.tasks.change(task.id, { reviewer: "scout" }, "owner");
-    await env.client.call("tasks.update", { task: task.id, proposed: false });
+    await acceptProposal(env.client, task.id);
     const reviewSessions = () =>
       env.core.store.threads
         .sessions(task.thread_id)

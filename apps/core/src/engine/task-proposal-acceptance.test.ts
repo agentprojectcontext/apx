@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openDb } from "../db/db.ts";
-import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
+import { acceptProposal, callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 test("acceptance requires a legitimate assignee and starts work once even with fresh keys", async () => {
   const env = await startCore({ llm: scriptedLlm(() => say("Reviewed.")) });
@@ -18,15 +18,13 @@ test("acceptance requires a legitimate assignee and starts work once even with f
     const { id } = task;
     const snapshot = () => env.client.call("tasks.get", { task: id }).then((got) => got.task);
     const accept = (assignee?: string, description?: string) =>
-      env.client.call("tasks.update", { task: id, proposed: false, assignee, description });
+      acceptProposal(env.client, id, { assignee, description });
     await assert.rejects(accept(), /choose a responsible agent/);
     await assert.rejects(accept(wrong.id, "Read the draft."), /works in another project/);
     await assert.rejects(accept(archived.id, "Read the draft."), /responsible agent/);
     await assert.rejects(accept("scout", "   "), /describe what needs to be done/);
     await assert.rejects(
-      env.client.call("tasks.update", {
-        task: id,
-        proposed: false,
+      acceptProposal(env.client, id, {
         assignee: "scout",
         description: "Read the draft.",
         proposal_updated_at: "2020-01-01T00:00:00.000Z",
@@ -67,7 +65,7 @@ test("accepting preassigned work keeps its eligible assignee without a second ch
       proposal_intent: "work",
     });
     assert.deepEqual(env.core.store.threads.byTask(task.id), []);
-    const accepted = await env.client.call("tasks.update", { task: task.id, proposed: false });
+    const accepted = await acceptProposal(env.client, task.id);
     assert.equal(accepted.assignee, "scout");
     assert.equal(accepted.proposed, undefined);
     const [session] = env.core.store.threads.byTask(task.id);
@@ -88,12 +86,8 @@ test("a capture only saves; an older unassigned proposal requires a deliberate s
     const create = (title: string) =>
       env.client.call("tasks.create", { title, propose: true, proposal_intent: "capture" });
     const capture = await create("Save a draft for later");
-    const accept = (task: string, save_proposal?: true) =>
-      env.client.call("tasks.update", { task, proposed: false, save_proposal });
-    await assert.rejects(
-      env.client.call("tasks.update", { task: capture.id, proposed: false, assignee: "scout" }),
-      /a capture has no assignee/,
-    );
+    const accept = (task: string, save_proposal?: true) => acceptProposal(env.client, task, { save_proposal });
+    await assert.rejects(acceptProposal(env.client, capture.id, { assignee: "scout" }), /a capture has no assignee/);
     assert.equal((await accept(capture.id)).proposal_intent, "capture");
     assert.equal(env.core.store.threads.byTask(capture.id).length, 0);
 
@@ -137,6 +131,9 @@ test("the agent asks for a responsible choice in chat and only then accepts", as
     });
     proposal = t.id;
     const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
+    await env.client.call("threads.send", { thread: chat.id, text: "What about the brief?" });
+    await env.settle(chat.id);
+    assert.equal(env.core.store.tasks.get(proposal)?.proposed, true, "a question is not a yes: it leaves the card");
     await env.client.call("threads.send", { thread: chat.id, text: "Yes, accept that proposal." });
     await env.settle(chat.id);
     assert.equal(env.core.store.tasks.get(proposal)?.proposed, true);

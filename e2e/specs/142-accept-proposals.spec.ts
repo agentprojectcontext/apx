@@ -163,7 +163,8 @@ for (const change of ["modified", "dropped", "accepted", "deleted"] as const) {
     await expect(dialog).toBeVisible();
     if (change === "modified") await rpc("tasks.update", { task: first.id, title: "Changed scope" });
     if (change === "dropped") await rpc("tasks.close", { task: first.id, state: "dropped" });
-    if (change === "accepted") await rpc("tasks.update", { task: first.id, proposed: false });
+    if (change === "accepted")
+      await rpc("tasks.update", { task: first.id, proposed: false, proposal_updated_at: first.updated_at });
     if (change === "deleted") {
       await rpc("tasks.delete", { task: first.id });
       await expect(

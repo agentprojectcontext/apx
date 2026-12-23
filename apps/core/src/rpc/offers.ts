@@ -10,6 +10,7 @@ import {
   offerAt,
   saveWorkOfferPrefs,
   setOffer,
+  taskOffered,
   workOfferPrefs,
 } from "../domain/work-offers.ts";
 import type { AdmitFn } from "../engine/engine.ts";
@@ -68,12 +69,28 @@ export function offerHandlers(store: Store, admit: AdmitFn, call: InternalCall) 
   }
 
   /** The proposed task the card offered, accepted as the board's Accept does (DECISIONS.md#d-319). */
-  async function startTask(offer: OfferAt, assignee: string | undefined): Promise<WorkOffer> {
-    const who = assignee ?? offer.part.agent_id;
+  async function startTask(
+    offer: OfferAt,
+    a: { assignee?: string | undefined; description?: string | undefined },
+  ): Promise<WorkOffer> {
+    const offered = store.tasks.get(offer.part.task_id ?? "");
+    if (!offered) throw notFound(`task ${offer.part.task_id}`);
+    // Changed since the card asked: it shows the task as it is now, and the owner answers that one.
+    if (offer.part.task_updated_at !== offered.updated_at) {
+      setOffer(store, offer, taskOffered(offered));
+      throw conflict("this task changed since it was offered: read it again", { reason: "proposal_changed" });
+    }
+    const who = a.assignee ?? offer.part.agent_id;
     if (!who) throw badRequest("choose who does this task", { reason: "needs_assignee" });
     const task = await call(
       "tasks.update",
-      { task: offer.part.task_id ?? "", proposed: false, ...(assignee ? { assignee } : {}) },
+      {
+        task: offered.id,
+        proposed: false,
+        proposal_updated_at: offered.updated_at,
+        ...(a.assignee ? { assignee: a.assignee } : {}),
+        ...(a.description && !offered.description.trim() ? { description: a.description } : {}),
+      },
       { actor: "human" },
     );
     return setOffer(store, offer, { state: "started", thread_id: task.thread_id });
@@ -89,6 +106,7 @@ export function offerHandlers(store: Store, admit: AdmitFn, call: InternalCall) 
     choice: "start" | "here";
     remember?: true | undefined;
     assignee?: string | undefined;
+    description?: string | undefined;
   }): Promise<Answer> {
     const found = offerAt(store, a.message, a.offer);
     if (!found || found.message.thread_id !== a.thread) throw notFound(`card ${a.offer}`);
@@ -118,7 +136,7 @@ export function offerHandlers(store: Store, admit: AdmitFn, call: InternalCall) 
       });
       result = { part, say };
     } else {
-      const part = found.part.kind === "session" ? startSession(found) : await startTask(found, a.assignee);
+      const part = found.part.kind === "session" ? startSession(found) : await startTask(found, a);
       result = answered(part);
     }
     // Kept only once the answer took effect.

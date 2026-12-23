@@ -3,8 +3,20 @@ import { type ApxClient, ApxError, type Message } from "../protocol";
 
 export type WorkOffer = Extract<Message["parts"][number], { type: "work_offer" }>;
 /** Why the core refused an answer, when it said; any other failure is `other`. */
-export type OfferRefusal = "needs_assignee" | "project_moving" | "agent_inactive" | "task_closed" | "other";
-const KNOWN = new Set<string>(["needs_assignee", "project_moving", "agent_inactive", "task_closed"]);
+export type OfferRefusal =
+  | "needs_assignee"
+  | "project_moving"
+  | "agent_inactive"
+  | "task_closed"
+  | "proposal_changed"
+  | "other";
+const KNOWN = new Set<string>([
+  "needs_assignee",
+  "project_moving",
+  "agent_inactive",
+  "task_closed",
+  "proposal_changed",
+]);
 
 export type OfferAnswer = {
   thread: string;

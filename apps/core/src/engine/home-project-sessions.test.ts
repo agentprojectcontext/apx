@@ -47,6 +47,20 @@ const reaches: Record<string, () => [string, Record<string, unknown>]> = {
     "task_create",
     { title: "Write the CRM notes", description: WRITE_NOTES, project },
   ],
+  "usá un ayudante para las notas": () => [
+    "delegate",
+    { worker: { name: "Scribe", instructions: "Write what you are asked." }, task: WRITE_NOTES, wait_s: 0 },
+  ],
+  "usá un ayudante para mirar": () => [
+    "delegate",
+    {
+      worker: { name: "Scribe", instructions: "Write what you are asked." },
+      task: "Look around.",
+      write: "auto",
+      wait_s: 0,
+    },
+  ],
+  "seguí con las notas": () => ["delegate", { session: "scribe", task: WRITE_NOTES, wait_s: 0 }],
 };
 /** What makes the agent write a file where it works. */
 const WRITE_NOTES = "WRITE_NOTES: put notes.txt in the project.";
@@ -310,7 +324,7 @@ test("files given with a project's work reach its session's brief", async () => 
 });
 
 test("a yes in words to an old task card for the same work accepts that task, with no second card", async () => {
-  // A task card as an earlier version left it: a proposal for this project's work.
+  // A task card left when this project's work was offered as a task.
   const t = await env.client.call("tasks.create", {
     ...filters(),
     assignee: "superagent",
@@ -328,6 +342,7 @@ test("a yes in words to an old task card for the same work accepts that task, wi
         title: t.title,
         project_id: project,
         task_id: t.id,
+        task_updated_at: t.updated_at,
         state: "offered",
       },
     ],
@@ -450,4 +465,34 @@ test("a chat the owner opened in a Manual project keeps following its agent's mo
   const opened = env.core.store.threads.get(session);
   assert.ok(opened);
   assert.equal(ownerSessionWrite(env.core.store, opened), "ask");
+});
+
+/** The session a helper of the owner's session works in, once `said` asked for it there. */
+async function helperOf(session: string, said: string): Promise<string> {
+  await env.client.call("threads.send", { thread: session, text: said });
+  await waitFor(() => env.core.store.threads.children(session).length === 1, "the helper's session");
+  return env.core.store.threads.children(session)[0] ?? "";
+}
+
+test("in a Manual project, a helper of a session an agent opened asks before changing files too", async () => {
+  await env.client.call("projects.update", { project, autonomy: "manual" });
+  const session = await sessionOf((await ask("en paralelo, revisá los filtros del CRM")).result);
+  await env.settle(session.id);
+  const helper = await helperOf(session.id, "usá un ayudante para las notas");
+  assert.ok(await inputOrEnd(env.client, helper), "a card before the helper's write");
+  assert.equal(fs.existsSync(notes()), false);
+});
+
+test("a helper opened while the project was in Auto asks once the project is Manual", async () => {
+  const session = await sessionOf((await ask("en paralelo, revisá los filtros del CRM")).result);
+  await env.settle(session.id);
+  const helper = await helperOf(session.id, "usá un ayudante para mirar");
+  await env.settle(helper);
+  assert.equal(env.core.store.threads.get(helper)?.write, "auto", "opened as the project allowed then");
+  await env.client.call("projects.update", { project, autonomy: "manual" });
+  const runs = env.core.store.runs.list(helper).length;
+  await env.client.call("threads.send", { thread: session.id, text: "seguí con las notas" });
+  await waitFor(() => env.core.store.runs.list(helper).length > runs, "the helper goes on");
+  assert.ok(await inputOrEnd(env.client, helper), "a card now");
+  assert.equal(fs.existsSync(notes()), false);
 });

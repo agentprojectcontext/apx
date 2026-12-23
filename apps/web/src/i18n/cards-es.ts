@@ -38,6 +38,8 @@ export const esCards: Record<keyof typeof enCards, string> = {
   "workOffer.error.project_moving": "El proyecto se está moviendo. Iniciala cuando termine.",
   "workOffer.error.agent_inactive": "El agente que iba a hacerlo ya no está activo.",
   "workOffer.error.task_closed": "Esta tarea ya estaba cerrada.",
+  "workOffer.error.proposal_changed":
+    "Esta tarea cambió desde que te la ofrecieron. Leela de nuevo antes de iniciarla.",
   "workOffer.error.other": "No funcionó. Probá de nuevo.",
   "workOffer.settings.title": "Trabajo aparte desde Home",
   "workOffer.settings.lead":

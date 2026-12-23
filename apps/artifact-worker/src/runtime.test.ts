@@ -26,6 +26,7 @@ async function runtimeFixture(options: { webKey?: string } = {}) {
       iat: seconds - 60,
       auth_time: seconds - 60,
       exp: seconds + 3600,
+      firebase: { sign_in_provider: "google.com", identities: {} },
     });
     const signature = await crypto.subtle.sign(
       "RSASSA-PKCS1-v1_5",

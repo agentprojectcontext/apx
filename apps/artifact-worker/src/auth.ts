@@ -21,6 +21,17 @@ function record(part: string): Record<string, unknown> {
   return result as Record<string, unknown>;
 }
 
+/** APX accounts sign in with Google only; a token from any other provider of the project is nobody here. */
+function signedInWithGoogle(claims: Record<string, unknown>): boolean {
+  const firebase = claims.firebase;
+  return (
+    typeof firebase === "object" &&
+    firebase !== null &&
+    "sign_in_provider" in firebase &&
+    firebase.sign_in_provider === "google.com"
+  );
+}
+
 /** Only Google's fixed Secure Token key set may establish an identity. */
 export function createTokenVerifier(deps: { project: string; fetch?: typeof fetch; now?: () => number }) {
   const now = deps.now ?? Date.now;
@@ -77,7 +88,8 @@ export function createTokenVerifier(deps: { project: string; fetch?: typeof fetc
       typeof claims.auth_time !== "number" ||
       !Number.isFinite(claims.auth_time) ||
       claims.auth_time > seconds ||
-      (claims.nbf !== undefined && (typeof claims.nbf !== "number" || claims.nbf > seconds))
+      (claims.nbf !== undefined && (typeof claims.nbf !== "number" || claims.nbf > seconds)) ||
+      !signedInWithGoogle(claims)
     )
       throw new Error("sign_in_required");
     const select = (values: SigningKey[]) =>

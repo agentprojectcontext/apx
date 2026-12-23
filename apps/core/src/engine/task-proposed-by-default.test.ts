@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createLog } from "../log.ts";
 import { waitFor } from "../testkit/platform.ts";
-import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
+import { acceptProposal, callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 const create = (title: string) =>
   callTool("make", "task_create", {
@@ -88,7 +88,7 @@ test("a helper's task_create a routine's delegation led to is a proposal; the ow
       .find((m) => m.role === "tool" && /proposed task_/.test(String(m.content)));
     assert.match(String(told?.content), /it starts when the owner accepts it/);
 
-    await env.client.call("tasks.update", { task: proposal.id, proposed: false });
+    await acceptProposal(env.client, proposal.id);
     await waitFor(() => env.core.store.threads.byTask(proposal.id).length === 1, "accepted task starts");
     assert.equal(env.core.store.tasks.get(proposal.id)?.proposed, undefined);
   } finally {
@@ -133,7 +133,11 @@ test("a task the owner asks for in the turn starts; a proposal starts when the o
     assert.match(JSON.stringify(refused), /only the owner accepts a proposed task/);
     assert.equal(env.core.store.tasks.get(proposal.id)?.proposed, true);
 
+    // Offered elsewhere, not here: a yes in this chat first brings its card, and the yes to that card accepts it.
     acceptNext(proposal.id);
+    await env.client.call("threads.send", { thread: chat.id, text: "yes, go ahead" });
+    await env.settle(chat.id);
+    assert.equal(env.core.store.tasks.get(proposal.id)?.proposed, true, "no card of it was in this chat");
     await env.client.call("threads.send", { thread: chat.id, text: "yes, go ahead" });
     await env.settle(chat.id);
     assert.equal(env.core.store.tasks.get(proposal.id)?.proposed, undefined, "the owner's yes accepted it");
@@ -226,7 +230,7 @@ test("accepting a proposal nobody holds names who does it, and it starts with th
     const proposal = env.core.store.tasks.list({ limit: 50 }).find((t) => t.title === "Recount nobody holds");
     assert.ok(proposal?.proposed);
     assert.equal(proposal.assignee, undefined);
-    await env.client.call("tasks.update", { task: proposal.id, proposed: false, assignee: "vera" });
+    await acceptProposal(env.client, proposal.id, { assignee: "vera" });
     const accepted = await env.client.call("tasks.get", { task: proposal.id });
     assert.equal(accepted.task.assignee, "vera", "the board and the phone show who has it");
     await waitFor(() => env.core.store.threads.byTask(proposal.id).length === 1, "accepted task starts");

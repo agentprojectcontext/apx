@@ -825,6 +825,7 @@ export const en = {
   workOfferProjectMoving: "The project is being moved. Start it once the move is done.",
   workOfferAgentInactive: "The agent that would do this is no longer active.",
   workOfferTaskClosed: "This task was already closed.",
+  workOfferChanged: "This task changed since it was offered. Read it again before you start it.",
   workOfferFailed: "That didn't work. Try again.",
   inputApproved: "Approved",
   inputDenied: "Declined",

@@ -830,6 +830,7 @@ export const es: Record<Key, string> = {
   workOfferProjectMoving: "El proyecto se está moviendo. Iniciala cuando termine.",
   workOfferAgentInactive: "El agente que iba a hacerlo ya no está activo.",
   workOfferTaskClosed: "Esta tarea ya estaba cerrada.",
+  workOfferChanged: "Esta tarea cambió desde que te la ofrecieron. Leela de nuevo antes de iniciarla.",
   workOfferFailed: "No funcionó. Probá de nuevo.",
   inputApproved: "Aprobado",
   inputDenied: "Rechazado",

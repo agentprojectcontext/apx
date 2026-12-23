@@ -63,7 +63,7 @@ const llm = scriptedLlm((req, { system, said, afterTool }) => {
           description: "Fix it later.",
           start_at: "2200-01-01",
         });
-  if (said === "hand the voice fix to the lead")
+  if (said === "hand the voice fix to @Lead")
     return afterTool
       ? say("Handed on.")
       : callTool("brief", "task_create", {
@@ -103,7 +103,7 @@ after(async () => {
 test("a brief says what to solve; its agent delivers it, help and QA come back, and a permission still holds", async () => {
   const { store } = env.core;
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-  await env.client.call("threads.send", { thread: chat.id, text: "hand the voice fix to the lead" });
+  await env.client.call("threads.send", { thread: chat.id, text: "hand the voice fix to @Lead" });
   const voice = () => store.tasks.list({ limit: 50 }).find((t) => t.title.startsWith("Voice"));
   await waitFor(() => Boolean(voice() && store.threads.byTask(voice()?.id ?? "").length), "the task starts");
 

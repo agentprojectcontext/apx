@@ -14,7 +14,7 @@ for (const failure of ["empty", "failed"] as const) {
           if (failure === "failed") throw new Error("Consult unavailable");
           return say("");
         }
-        if (!afterTool && said === "Ask helper")
+        if (!afterTool && said === "Ask @Helper")
           return callTool("ask", "delegate", { agent: "helper", task: "Check this.", wait_s: 0 });
         return say("Received the outcome.");
       }),
@@ -29,7 +29,7 @@ for (const failure of ["empty", "failed"] as const) {
         task_id: created.id,
       });
       caller = chat.id;
-      await env.client.call("threads.send", { thread: chat.id, text: "Ask helper" });
+      await env.client.call("threads.send", { thread: chat.id, text: "Ask @Helper" });
       await env.settle(chat.id);
       const child = env.core.store.threads.children(chat.id)[0];
       assert.ok(child);

@@ -13,6 +13,11 @@ allowBuilds:
   '@firebase/util': false
   # Wrangler's local runtime installs and validates its platform-specific binary, like esbuild.
   workerd: true
+# Security floors for transitive packages whose own dependents still accept, or pin, a vulnerable version.
+overrides:
+  # The MCP SDK's stdio transport starts servers with it: below 7.1.1 arguments to Windows batch files can inject.
+  cross-spawn@7: ^7.1.1
+  ws@8: ^8.23.0
 minimumReleaseAgeExclude:
   - '@biomejs/biome@2.5.15'
   - '@biomejs/cli-darwin-arm64@2.5.15'
