@@ -70,8 +70,15 @@ export function ensureTask(id: string): void {
   );
 }
 
+/** Tasks being deleted, with the last change that came meanwhile: they stop first, and an open panel would read it again. */
+const leaving = new Map<string, Task | undefined>();
+
 /** A task.updated event. */
 export function taskChanged(task: Task): void {
+  if (leaving.has(task.id)) {
+    leaving.set(task.id, task);
+    return;
+  }
   // A mutation reply may arrive after a newer live update from the same task.
   const current = store.get().tasks[task.id];
   if (current && task.updated_at < current.updated_at) return;
@@ -188,12 +195,18 @@ export async function pauseTask(task: string, paused: boolean): Promise<void> {
 
 /** Deletes a task: it stops and goes from every list; for 30 days it can be brought back. */
 export async function deleteTask(task: string): Promise<boolean> {
+  leaving.set(task, undefined);
   try {
     await client.call("tasks.delete", { task });
+    leaving.delete(task);
     taskDeleted(task);
     notify(t("tasks.deleted"), "info", { label: t("tasks.undo"), run: () => void restoreTask(task) });
     return true;
   } catch (e) {
+    // Not deleted: what changed meanwhile is how it stands (stopped, usually).
+    const now = leaving.get(task);
+    leaving.delete(task);
+    if (now) taskChanged(now);
     fail(e);
     return false;
   }

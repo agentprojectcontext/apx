@@ -160,6 +160,35 @@ test("task mutations send exact fields, update cached state, and report failed d
   assert.equal(await tasks.deleteTask("task_1"), false);
 });
 
+test("a task being deleted is not shown changing: only if it stays is it seen stopped", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const before = task("task_going");
+  const stopped = { ...before, paused_at: at, activity_at: "2026-01-01T00:00:09Z" };
+  tasks.taskChanged(before);
+  const seen: unknown[] = [];
+  const stopping = (result: () => unknown) => () => {
+    tasks.taskChanged(stopped);
+    seen.push(boardSnapshot().tasks.task_going);
+    return result();
+  };
+  mockRpc(t, {
+    "tasks.delete": stopping(() => {
+      throw new Error("something is still finishing");
+    }),
+  });
+  assert.equal(await tasks.deleteTask("task_going"), false);
+  assert.deepEqual(boardSnapshot().tasks.task_going, stopped);
+  tasks.taskDeleted("task_going");
+  tasks.taskChanged(before);
+  mockRpc(t, { "tasks.delete": stopping(() => ({})) });
+  assert.equal(await tasks.deleteTask("task_going"), true);
+  assert.equal(boardSnapshot().tasks.task_going, undefined);
+  assert.deepEqual(seen, [before, before]);
+  tasks.taskChanged(before);
+  assert.deepEqual(boardSnapshot().tasks.task_going, before, "brought back, it is listed again");
+  tasks.taskDeleted("task_going");
+});
+
 test("one-time task lookup resolves events and detail reads normalize optional collections", async (t) => {
   const lookedUp = task("old");
   const calls = mockRpc(t, {
