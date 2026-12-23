@@ -1,5 +1,6 @@
 // The tools a turn may use: the agent's, narrowed by its callers' modes and rules, its chat (a contact's, the computer,
-// a phone chat) and what is turned on; MCP's join behind the bridge on first use, and never in a contact's turn.
+// a phone chat) and what is turned on; MCP's join behind the bridge on first use; in a
+// contact's turn, only those the owner allowed one by one.
 import { BROWSER_CAP, CHROME_CAP } from "@apx/protocol";
 import { AUDIENCE_CONSULT, consultAudience } from "../domain/audience-consult.ts";
 import { isConsult } from "../domain/contact-consult.ts";
@@ -18,6 +19,7 @@ import type { Tool } from "../tools/types.ts";
 import { COMPUTER_TOOL } from "../tools/vm.ts";
 import { WEB_TOOLS } from "../tools/web.ts";
 import { callersOf } from "./ancestry.ts";
+import { attentionTools } from "./attention-tools.ts";
 import { consultTools } from "./contact-consult.ts";
 import { directTools } from "./direct-session.ts";
 import { MAX_DEPTH } from "./limits.ts";
@@ -156,7 +158,7 @@ export async function turnTools(deps: TurnDeps, turn: Turn, run: RunRecord) {
   // MCP tools are reached through tool_search and tool_run; their servers start only when one is first used.
   const servers = !sealed && !consult && !inVm && deps.mcpTools ? (deps.mcpServers?.(turn.thread) ?? []) : [];
   let loading: Promise<Tool[]> | undefined;
-  // A contact's turn reaches no MCP tool, not even one it names without being offered it.
+  // A contact's turn reaches no MCP tool here, not even one it names: those allowed for them are offered directly.
   const mcpLate = () => {
     if (inVm || sealed || consult || step?.bot) return Promise.resolve([]);
     loading ??= (deps.mcpTools?.(turn.thread) ?? Promise.resolve([]))
@@ -224,7 +226,12 @@ export async function turnTools(deps: TurnDeps, turn: Turn, run: RunRecord) {
   );
   if (o.kind === "mail" && o.source === "email") return { policy, tools: [], mcpLate: async () => [] };
   if (consult) return { policy, tools: consultTools(deps.store, turn.thread.id, kept), mcpLate };
-  const tools = kept;
+  // Allowed one by one by the owner for other people: its file's `tools:` list does not decide over them.
+  const services =
+    sealed && !step && !turn.worker && deps.grantedService
+      ? attentionTools(deps.store, deps.grantedService, turn.thread, turn.agent.id, run)
+      : [];
+  const tools = services.length ? [...kept, ...services] : kept;
   // An engine's own session brings its own tools: APX adds only what it has none of (DECISIONS.md#d-313).
   const session = turn.thread.engine ? directTools(harnessOf(turn.thread.engine), tools) : undefined;
   if (session) return { policy, ...session, mcpLate: async () => [] };

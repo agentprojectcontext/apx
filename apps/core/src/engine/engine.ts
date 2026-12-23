@@ -17,6 +17,7 @@ import type { RuntimeHomes } from "../skills/runtimes.ts";
 import type { ToolMeaning } from "../tools/tool-meaning.ts";
 import type { Tool } from "../tools/types.ts";
 import { ancestors } from "./ancestry.ts";
+import type { GrantedService } from "./attention-tools.ts";
 import { agentTrip, trip } from "./breaker.ts";
 import { frameInput } from "./context.ts";
 import { continuationCanStart } from "./continuations.ts";
@@ -257,6 +258,8 @@ export function createEngine(deps: {
   mcpTools?: (thread: Thread) => Promise<Tool[]>;
   /** The MCP servers a thread may reach, by name, without starting them. */
   mcpServers?: (thread: Thread) => string[];
+  /** A service's tool the owner allowed with other people, while it still is the one they allowed. */
+  grantedService?: GrantedService;
   /** Whether a connected node lends this capability now (a phone's location). */
   hasCap?: (cap: string) => boolean;
   /** Whether a desktop app is linked as a node. */

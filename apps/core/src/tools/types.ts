@@ -205,6 +205,8 @@ export type Tool = {
   preview?: ((args: Record<string, unknown>, ctx: CheckContext) => Promise<FileChange | undefined>) | undefined;
   /** What the owner reads about the call when asked to confirm it, in place of arguments that say nothing (an id). */
   explain?: ((args: Record<string, unknown>) => string | undefined) | undefined;
+  /** The card's question, for a tool that says it better than its name and the reason it asks. */
+  question?: ((args: Record<string, unknown>, agent: string) => string) | undefined;
   /** What the call deletes when it does (a forced `rm`), resolved where it runs, for the owner's card (D-266). */
   deletes?: ((args: Record<string, unknown>, ctx: CheckContext) => Deletion | undefined) | undefined;
   /**
@@ -219,6 +221,11 @@ export type Tool = {
   keepsCard?:
     | ((args: Record<string, unknown>, agent: AgentRecord, ctx?: CheckContext) => KeepsCard | undefined)
     | undefined;
+  /**
+   * How long the turn waits for the owner's yes before it goes on without it, the card staying open: a contact is not
+   * left in silence meanwhile. The turn's own wait when unset.
+   */
+  waitMs?: number | undefined;
   /** Checks the model's arguments; a failure goes back to the model as the tool's result. */
   parse(raw: Record<string, unknown>): { ok: true; args: Record<string, unknown> } | { ok: false; error: string };
   /** Short human title for the tool card ("Opened github.com"). Gets the raw arguments. */

@@ -64,6 +64,7 @@ import { hasUntrusted, untrusted } from "../tools/result.ts";
 import type { ToolMeaning } from "../tools/tool-meaning.ts";
 import { type Tool, toSpec } from "../tools/types.ts";
 import { attachmentsBlock } from "./attachments.ts";
+import { attentionLines, type GrantedService } from "./attention-tools.ts";
 import {
   type Audience,
   audienceOf,
@@ -164,6 +165,8 @@ export type TurnDeps = {
   mcpTools?: ((thread: Thread) => Promise<Tool[]>) | undefined;
   /** The MCP servers a thread may reach, by name, without starting them. */
   mcpServers?: ((thread: Thread) => string[]) | undefined;
+  /** A service's tool the owner allowed with other people, while it still is the one they allowed. */
+  grantedService?: GrantedService | undefined;
   /** Whether a connected node lends a capability: tools that need one are offered only then. */
   hasCap?: ((cap: string) => boolean) | undefined;
   /** Whether a desktop app is linked as a node (lending its browser), whatever else it lends. */
@@ -282,7 +285,7 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
   }
   // Someone moved the chat on: what this agent still asked from earlier turns stops asking, and this turn is told.
   const retired =
-    start.input.resume_of || !movesChatOn(start.input.origin)
+    start.input.resume_of || !movesChatOn(start.input.origin) || contactSpoke(audience, start.input.origin)
       ? []
       : deps.inputs.retireEarlier(thread.id, agent.id, start.id);
   const turn: Turn = {
@@ -423,6 +426,7 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
           Boolean(deps.desktopLinked?.()) && !deps.hasCap?.(COMPUTER_CAP),
           prepared.told,
           sealedConsultDraft,
+          audience.kind === "contact" ? attentionLines(tools) : [],
         );
   const explicitConsult = sealedConsultDraft ? requestedRoomConsult(store, run) : undefined;
   const mailAnnouncement = turn.input.origin.kind === "mail" && turn.input.origin.source === "email";
@@ -855,6 +859,10 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
   return { history, input, blocks, skills, picked, inView, told, onlyOwner };
 }
 
+/** Only the owner answers a card: what a contact writes meanwhile does not take it from them (DECISIONS.md#d-331). */
+const contactSpoke = (audience: Audience, o: NonNullable<RunRecord["input"]>["origin"]): boolean =>
+  audience.kind === "contact" && o.kind !== "user" && !(o.kind === "channel" && o.role === "owner");
+
 /** The fixed instructions this chat's turns call for, told once in its system prompt (context.ts sectionLines). */
 function sectionsFor(deps: TurnDeps, turn: Turn, mode: Autonomy): Sections {
   const { store, vm } = deps;
@@ -910,14 +918,15 @@ function systemFor(
   computerOff = false,
   told: Sections = {},
   canConsult = false,
+  services: string[] = [],
 ): { text: string; parts: PromptPart[] } {
   const lang = store.settings.get("owner_language") || "es";
   const plain = (text: string) => ({ text, parts: systemParts(text, []) });
   if (turn.audience.kind === "contact")
     return plain(
       turn.audience.room
-        ? roomPrompt(turn.agent, turn.audience.room, lang, turn.web, turn.audience.account, canConsult)
-        : contactPrompt(turn.agent, turn.audience, lang, turn.web, sectionLines(told)),
+        ? roomPrompt(turn.agent, turn.audience.room, lang, turn.web, turn.audience.account, canConsult, services)
+        : contactPrompt(turn.agent, turn.audience, lang, turn.web, [...services, ...sectionLines(told)]),
     );
   // The thread's project when it has one (a global agent working there needs its AGENTS.md too).
   const projectId = turn.thread.project_id ?? turn.agent.project_id;

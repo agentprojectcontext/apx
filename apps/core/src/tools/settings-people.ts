@@ -3,6 +3,7 @@
 import { CHANNEL_DEFAULTS, type ChannelHours, type Person } from "@apx/protocol";
 import { kindFixed } from "../channels/accounts.ts";
 import { autoApproves } from "../channels/stickers.ts";
+import { attentionGrants } from "../domain/attention-grants.ts";
 import { contactBookings } from "../domain/contact-bookings.ts";
 import { noticePrefs } from "../domain/notices.ts";
 import { ownerIdentity, ownerTimeZone } from "../domain/owner.ts";
@@ -53,7 +54,12 @@ const contactAsks = (p: Params, { store }: { store: Store }) => {
   const cur = personOf(p, store);
   // Opening a project to a contact shares it like a document grant: the owner's card even in Total (DECISIONS.md#d-263).
   const opensProject = (p.perms as { project_reading?: unknown } | undefined)?.project_reading === true;
-  return ownersOwn(p, store) || (p.role === "owner" && cur?.role !== "owner") || opensProject ? "card" : "untrusted";
+  // An agent with tools for other people starts answering this one: whom it serves is the owner's to say.
+  const given = typeof p.agent_id === "string" && p.agent_id !== cur?.agent_id ? p.agent_id : undefined;
+  const serves = given !== undefined && attentionGrants(store).of(given).length > 0;
+  return ownersOwn(p, store) || (p.role === "owner" && cur?.role !== "owner") || opensProject || serves
+    ? "card"
+    : "untrusted";
 };
 
 const channelsOf = (store: Store) => store.settings.read("channels").map(kindFixed);

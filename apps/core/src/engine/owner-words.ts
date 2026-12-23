@@ -48,6 +48,31 @@ export const ownerCardPrompt = (store: Store, agent: string) =>
     ? `${agent} needs your OK for this:`
     : `${agent} necesita tu OK para esto:`;
 
+/** The question of a card asked for someone who wrote: what they want done, in one line that also reads on a phone. */
+export const forContactPrompt = (store: Store, agent: string, o: { what: string; service: string; person?: string }) =>
+  store.settings.get("owner_language") === "en"
+    ? `${agent} needs your OK${o.person ? ` for ${o.person}` : ""}: ${o.what}, in ${o.service}`
+    : `${agent} necesita tu OK${o.person ? ` para ${o.person}` : ""}: ${o.what}, en ${o.service}`;
+
+/** Who a card is for, and whether the channel proves it is them: a name there may be anyone's pick. */
+export function forContactLines(
+  store: Store,
+  o: { person: string; account: string; address?: string; proven: boolean },
+) {
+  const en = store.settings.get("owner_language") === "en";
+  const at = [o.person, o.account, ...(o.address ? [o.address] : [])].join(" · ");
+  return [
+    `${en ? "For" : "Para"}: ${at}`,
+    ...(o.proven
+      ? []
+      : [
+          en
+            ? "Not confirmed to be them: on this channel anyone can write under another person's name."
+            : "Sin confirmar que sea esa persona: en este canal cualquiera puede escribir con el nombre de otra.",
+        ]),
+  ];
+}
+
 /** What the owner reads on the card that lets a task they stopped go on. */
 export const goOnCard = (store: Store, title: string) =>
   store.settings.get("owner_language") === "en"

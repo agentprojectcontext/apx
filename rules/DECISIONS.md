@@ -8456,3 +8456,48 @@ keeping the copy inside the project, where git or another tool would read it as 
 
 Docs impact: updated `channels/overview.mdx` and `concepts/projects.mdx` under `apps/docs/src/content/docs/` in English
 and Spanish.
+
+<a id="d-331"></a>
+## D-331 — 2026-12-23 — An agent that serves other people has tools of its own, allowed one by one
+
+An agent answering contacts had no tool of any connected service: for anything beyond the owner's notes it consulted the
+super-agent ([D-269](#d-269)), which reads the owner's chats and files. The owner wants the opposite: whoever answers
+people does the work itself, and the super-agent talks to nobody but them. This narrows [D-014](#d-014) for one kind of
+tool only; everything else a contact's turn is denied stays denied.
+
+**Grant.** The owner allows a service's tool to an agent, one at a time and never a whole server (`attention.allow`).
+Grants live in APX's settings (`attention_tools`), not in `.apx/agents/`, which others may edit, and only the owner's own
+session writes them: an agent, an outside app, a channel or a Flow is refused even inside an approved call. A grant keeps
+the tool as the owner saw it (description included) under the approval key of [D-219](#d-219), so a new definition,
+credential scope or contract turns it off until they look again. It joins the turn directly, after the agent's `tools:`
+wall, with no `tool_search` or `tool_run`; the service starts only when it is called.
+
+**Who the contact is.** Inputs that say whose data is asked for are filled in by the core from the chat, never by a model:
+the phone, mail or id the message came from on *that* account, or a code the owner wrote on the contact's card, which
+stands for the addresses they had then: one linked later does not inherit it. Another address of the same person does not
+count, nor does a message someone else wrote in their chat. Those inputs are not in the schema the model reads; a call that carries one,
+or any input the owner did not open, is refused and recorded, not overwritten. A chat that does not say it does not get
+the tool. The owner cannot open such an input, nor tie a tool that takes free searches or nested or alternative inputs, nor
+allow a reading tool about people's things that has no input saying whose, nor open one that takes a query in a language
+of the service's own. An input that searches, or picks one thing out of many, is never open by default: it is shown as a
+doubt the owner decides.
+
+**Alone or asking.** Reads run alone. A change runs alone only when it is tied to who writes and the owner said so;
+one that its service calls destructive, or whose name moves money, writes to someone or takes something away, always asks,
+in every mode, under every grant and with no judge answering for the owner, also when its service says it only reads. On a channel where a sender can be made up
+([D-144](#d-144)) anything of theirs asks. The card does not hold the contact's turn: they hear it is being checked, the
+owner's answer wakes the agent, and what the contact writes meanwhile does not withdraw the card. It never goes out in
+the contact's chat; it follows the owner like any other. It shows everything that will be sent, who the contact is for the
+service, their account and address, and whether the channel proves them; what does not fit is not asked. The yes is to that
+text: a changed value, identity or grant needs another. A room gets only what anyone may read, on its own.
+
+**Caps and record.** Ten calls per answer, the owner's number per contact and tool in 24 hours, fifty changes per account
+in 24 hours, three cards open per contact and twenty per account, and the same call neither asked twice nor again after a no. They are counted on
+the runs' own steps and cards (`attention.log`), which is also what the contact's card shows: no second ledger.
+
+Rejected: a tick per server (a server adds tools later), letting the model pass the identity and checking it after (one
+missed check shows someone else's data), and trusting a service's read-only or harmless claim for changes.
+
+**Known limits.** APX cannot see whether a service honours the identity it is given; names decide what looks personal or
+irreversible, so an odd name may refuse a harmless tool, or need the owner's eye on a harmful one. The owner reads what
+each tool says before allowing it.

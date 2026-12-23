@@ -10,6 +10,7 @@ import { countryOf, whatsappDigits } from "../channels/phone.ts";
 import { autoApproves } from "../channels/stickers.ts";
 import type { ChannelConfig } from "../channels/types.ts";
 import { normalJid } from "../channels/whatsapp-address.ts";
+import { setContactCode } from "../domain/attention-grants.ts";
 import { setRole } from "../domain/blocked-tasks.ts";
 import { publicOutbox } from "../domain/channels.ts";
 import { composeDiscoveryReport } from "../domain/discovery-report.ts";
@@ -373,7 +374,9 @@ export function channelHandlers(
       if (address) return { removed: store.persons.unlink(address) };
       if (!id) throw badRequest("give a person or an address");
       if (id === OWNER_ID) throw badRequest("the owner cannot be removed");
-      return { removed: store.persons.remove(id) };
+      const removed = store.persons.remove(id);
+      if (removed) setContactCode(store, id, "");
+      return { removed };
     },
     "contacts.never_read": async ({ person, channel, scope, undo }, ctx) => {
       if (undo) ownerOnly(ctx);

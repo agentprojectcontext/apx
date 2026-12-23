@@ -15,6 +15,7 @@ import { contactAgentOf } from "../channels/types.ts";
 import { agentDirectory, projectTeam } from "../domain/agent-directory.ts";
 import { acknowledgeAgentReview, agentRevision, pendingAgentReviews } from "../domain/agent-review.ts";
 import { type AgentRecord, publicAgent, rulesText } from "../domain/agents.ts";
+import { attentionGrants } from "../domain/attention-grants.ts";
 import type { EngineIds } from "../domain/refs.ts";
 import type { Store } from "../domain/store.ts";
 import { badRequest, CallError, conflict, errorMessage, notFound } from "../errors.ts";
@@ -303,6 +304,7 @@ export function agentHandlers(store: Store, apc: ApcSync, engines: EngineIds, to
       store.memories.removeAgentNotes(cur.id);
       const { [cur.id]: _guide, ...guides } = store.settings.read("others_guide");
       store.settings.write("others_guide", guides);
+      attentionGrants(store).forget(cur.id);
       store.agents.purge(cur.id);
       return { ok: true as const };
     },

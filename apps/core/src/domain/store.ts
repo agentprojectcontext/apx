@@ -10,6 +10,7 @@ import { checkedMigrationRecovery, restoreAgentMigration } from "./agent-migrati
 import { sealAgentMigration } from "./agent-migration-seal.ts";
 import { agentsRepo } from "./agents.ts";
 import { approvalsRepo } from "./approvals.ts";
+import { attentionLogRepo } from "./attention-log.ts";
 import { autoDecisionsRepo } from "./auto-decisions.ts";
 import { auxCallsRepo } from "./aux-calls.ts";
 import { carAlertsRepo } from "./car-alerts.ts";
@@ -141,6 +142,7 @@ export function createStore(db: Db, bus: Bus, inputNow?: () => number) {
     persons: personsRepo(q),
     suggestions: suggestionsRepo(q),
     activityReviewRuns: activityReviewRunsRepo(q),
+    attentionLog: attentionLogRepo(q),
     autoDecisions: autoDecisionsRepo(q),
     carTrips: carTripsRepo(q),
     carAlerts: carAlertsRepo(q),

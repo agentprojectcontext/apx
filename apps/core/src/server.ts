@@ -807,6 +807,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     ...(opts.fanoutTimers ? { fanoutTimers: opts.fanoutTimers } : {}),
     mcpTools: mcp.toolsFor,
     mcpServers: mcp.serversFor,
+    grantedService: (project, grant) => mcp.grantedTool(project, grant),
     hasCap: (cap) => Boolean(broker.withCap(cap)) || (cap === BROWSER_CAP && Boolean(headless?.available())),
     desktopLinked: () => Boolean(broker.withCap(BROWSER_CAP)),
     afterRun: (run, signal) => {

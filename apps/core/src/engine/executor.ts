@@ -213,7 +213,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
     }
     const callThread = lent.thread;
     // Before anyone is asked: a call that could only fail ends here, and the model learns which argument is wrong.
-    const problem = await precheck(tool, args, { agent, thread: callThread });
+    const problem = await precheck(tool, args, { agent, thread: callThread, run });
     if (problem !== undefined) {
       card("error", problem.slice(0, CARD_DETAIL_CHARS));
       return { ok: false, text: `not run, nothing was asked of the owner: ${problem}` };
@@ -344,9 +344,10 @@ export function createExecutor(o: ExecutorOptions): Executor {
         kind: "confirm",
         prompt: gone
           ? deletePrompt(store, agent.name)
-          : tool.ownerSetting?.(args) && tool.explain
-            ? ownerCardPrompt(store, agent.name)
-            : confirmPrompt(store, gate.why, agent.name, name),
+          : (tool.question?.(args, agent.name) ??
+            (tool.ownerSetting?.(args) && tool.explain
+              ? ownerCardPrompt(store, agent.name)
+              : confirmPrompt(store, gate.why, agent.name, name))),
         tool: name,
         approval: target,
         args: raw,
@@ -358,6 +359,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
         external: o.external(),
         stays: !target?.browser,
         appOnly: tool.ownerSetting?.(args) || tool.appOnly,
+        ...(tool.waitMs !== undefined ? { waitMs: tool.waitMs } : {}),
         signal,
       });
       signal.throwIfAborted();

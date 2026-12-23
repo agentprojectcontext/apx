@@ -544,6 +544,21 @@ export function createMcp(deps: {
       }
       return out;
     },
+    /** The servers the owner may allow tools of in a project's chats, without starting any. */
+    services: (project: string | undefined): McpDef[] => defsFor(project).filter((d) => d.enabled && config.trusted(d)),
+    /**
+     * One tool as it was allowed (DECISIONS.md#d-331), without starting its server: none once the server is off or
+     * gone, or its definition is not the one of `key`. The call checks the live tool against it again.
+     */
+    grantedTool(project: string | undefined, g: { service_id: string; key: string; tool: McpTool }): Tool | undefined {
+      const d = this.services(project).find((x) => serverApprovalId(x) === g.service_id);
+      if (!d || g.tool.name === d.monitorTool || mcpApproval(d, g.tool).key !== g.key) return undefined;
+      return adapt(d, g.tool, toolName(d.name, g.tool.name));
+    },
+    /** Whether the server, as last listed, still offers the tool under that key; undefined when not seen yet. */
+    stillOffers(d: McpDef, name: string, key: string): boolean | undefined {
+      return seen(d)?.some((t) => t.name === name && t.key === key);
+    },
     async toolPermissions(d: McpDef) {
       if (!d.enabled || !config.trusted(d)) throw badRequest("approve and enable this server before listing tools");
       const c = ensure(d);

@@ -268,6 +268,8 @@ export function createInputs(deps: {
       external: boolean;
       /** Stays open after the turn stops waiting, instead of counting as no answer. */
       stays: boolean;
+      /** How long the turn waits, when not the usual (Tool.waitMs). */
+      waitMs?: number | undefined;
       /** An optional question stays answerable without blocking its task. */
       nonblocking?: boolean | undefined;
       /** Only the app answers it, never a channel (DECISIONS.md#d-144). */
@@ -285,7 +287,7 @@ export function createInputs(deps: {
         deps.cancelWaiting?.(o.run.id);
         throw reason;
       }
-      const waitMs = o.external ? waits.external : waits.turn;
+      const waitMs = o.waitMs ?? (o.external ? waits.external : waits.turn);
       const stays = o.stays || o.nonblocking;
       const rec = store.tx(() => {
         const input = store.inputs.create({

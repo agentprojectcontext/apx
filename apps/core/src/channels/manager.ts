@@ -338,8 +338,9 @@ export function createChannels(deps: {
         continue;
       }
       const thread = store.threads.get(input.thread_id);
-      if (!thread || audienceOf(store, thread).kind !== "owner") continue;
-      if (input.run_id && replyTo(input.run_id, true)) continue;
+      if (!thread) continue;
+      const owner = audienceOf(store, thread).kind === "owner";
+      if (owner && input.run_id && replyTo(input.run_id, true)) continue;
       followUp(inputPartOf(input), input.thread_id, followUpTimers.now() - Date.parse(input.created_at));
     }
   }
@@ -576,7 +577,12 @@ export function createChannels(deps: {
   function onInput(part: Extract<Part, { type: "input" }>, threadId: string): void {
     if (announced.has(part.input_id)) return;
     const thread = store.threads.get(threadId);
-    if (!thread || audienceOf(store, thread).kind !== "owner") return;
+    if (!thread) return;
+    // Asked in someone else's chat: the card is the owner's, so it follows them and never goes out there.
+    if (audienceOf(store, thread).kind !== "owner") {
+      followUp(part, threadId);
+      return;
+    }
     const runId = store.inputs.get(part.input_id)?.run_id;
     const to = runId ? replyTo(runId, true) : undefined;
     // Asked from the app: it waits there first, then follows the owner.

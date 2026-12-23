@@ -44,6 +44,7 @@ import { agentMigrationHandlers } from "./rpc/agent-migration.ts";
 import { agentHandlers } from "./rpc/agents.ts";
 import { appHandlers } from "./rpc/app.ts";
 import { asanaHandlers } from "./rpc/asana.ts";
+import { attentionHandlers } from "./rpc/attention.ts";
 import { autoDecisionHandlers } from "./rpc/auto-decisions.ts";
 import { bookingHandlers } from "./rpc/bookings.ts";
 import { browserHandlers, type OwnersChrome } from "./rpc/browser.ts";
@@ -459,6 +460,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
       connected(ctx, "channel", [p.type]);
       return r;
     },
+    ...attentionHandlers(d.store, d.mcp),
     ...bookingHandlers(d.store, d.google, d.channels),
     ...emailSignatureHandlers(d.store, d.google),
     ...mailHandlers(d.store, d.google, d.channels),
