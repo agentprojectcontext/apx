@@ -980,7 +980,7 @@
   width: 5px;
 }
 .sidebar:not(.is-rail) .sidebar__scroll {
-  margin-right: 4px;
+  margin-right: 5px;
   padding-right: 4px;
 }
 .apx-resize.sidebar__resize::after {
