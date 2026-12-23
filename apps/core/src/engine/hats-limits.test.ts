@@ -73,3 +73,37 @@ test("a contact is not handed to a hat, nor to an agent that is archived", async
   await assert.rejects(h.call("contacts.set", { id, name: "Ana", agent_id: h.reviewer }), refused);
   assert.equal(h.store.persons.get(id)?.agent_id, undefined);
 });
+
+const reviewerRoutine = () =>
+  h.call("routines.set", {
+    name: "Nightly check",
+    agent: h.reviewer,
+    project: h.project,
+    schedule: { kind: "every", minutes: 600 },
+    prompt: write("routine.txt"),
+    autonomy: "total",
+    enabled: true,
+  });
+const runRoutine = async (routine: string) => {
+  const run = await h.call("routines.run", { routine });
+  return h.env.settle(run.thread_id);
+};
+
+test("a routine keeps the hat it runs with when the hat's file is gone", async () => {
+  const routine = await reviewerRoutine();
+  fs.rmSync(path.join(h.root, ".apx", "agents", "reviewer.md"));
+  await h.call("projects.register", { path: h.root });
+  const done = await runRoutine(routine.id);
+  assert.equal(done.runs[0]?.agent_id, SUPER_AGENT_ID);
+  assert.equal(hatOf(done.thread.id), h.reviewer);
+  assert.ok(!exists("routine.txt"));
+});
+
+test("with the project's agents back, an archived one is an archived agent again", async () => {
+  const routine = await reviewerRoutine();
+  fs.rmSync(path.join(h.root, ".apx", "agents", "reviewer.md"));
+  await h.call("projects.register", { path: h.root });
+  await h.call("projects.hats_restore", { project: h.project });
+  const run = await h.call("routines.run", { routine: routine.id });
+  assert.equal((await h.env.settle(run.thread_id)).runs[0]?.agent_id, h.reviewer);
+});

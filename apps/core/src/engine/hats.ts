@@ -96,9 +96,9 @@ export function wear(store: Store, thread: Thread, hat: string | null, by = "own
   });
 }
 
-/** Who does an agent's work: a hat's is the super-agent's, with that hat on. */
+/** Who does an agent's work: a hat's is the super-agent's, with that hat on, also once its file is gone. */
 export const workerFor = (store: Store, id: string): { agent: string; hat?: string } =>
-  store.agents.isHat(id) ? { agent: SUPER_AGENT_ID, hat: id } : { agent: id };
+  store.agents.worksAsHat(id) ? { agent: SUPER_AGENT_ID, hat: id } : { agent: id };
 
 /** A chat whose agent became a hat and that nobody goes on in: one between agents, or a group's. */
 export const isHatRecord = (store: Store, thread: Pick<Thread, "agent_ids">): boolean =>

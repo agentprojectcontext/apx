@@ -179,6 +179,18 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
     isHat(id: string): boolean {
       return !!one(qb.selectFrom("agents").select("id").where("id", "=", id).where("archived", "=", AGENT_HAT));
     },
+    /** Whether its project works with one agent, so its work is done under it as a hat: also once its file is gone. */
+    worksAsHat(id: string): boolean {
+      return !!one(
+        qb
+          .selectFrom("agents")
+          .innerJoin("projects", "projects.id", "agents.project_id")
+          .select("agents.id")
+          .where("agents.id", "=", id)
+          .where("agents.archived", "!=", 0)
+          .where("projects.hats", "is not", null),
+      );
+    },
     /**
      * Mirrors an agent defined in a project file. The file owns name, role, prompt and hierarchy; what the owner set in
      * APX (model choice, browser profile) is kept.
