@@ -8029,17 +8029,17 @@ list they can fill beforehand, and for nothing at all to be made of what those p
 - **A list per channel account** (`channel_blocks`): one row per person or mail domain, matched by keys
   (`channel_block_keys`) and not by the text typed. `channels/block-keys.ts` reduces every spelling to a key: phone
   numbers with their country code and without Argentina's 9, Mexico's old 1 or Brazil's ninth digit; mail without its
-  `+tag`, name or final dot, Gmail without dots, and never a country's shared ending ("co.uk") as if it were a company; usernames in lower case; ids as they are. The core reads the sender's keys, so no channel
-  compares strings of its own.
+  `+tag`, name or final dot, Gmail without dots, and never a country's shared ending ("co.uk") as if it were a company;
+  usernames in lower case; ids as they are. The core reads the sender's keys, so no channel compares strings of its own.
 - **Dropped at the entry.** Every adapter hands over through `AdapterIO`, where `receive`, `action` and `reaction` ask
   the list first. An adapter that downloads files or greets people asks `io.blocked` before that. What was stored but
   not handled when the block came (a restart, a held message) is dropped too. Nothing is answered: a reply would tell
   a stranger that someone reads there.
 - **Only a counter is kept**: how many, and when the last one came. Never the words, a preview or a file.
 - **What was there is archived, not deleted.** The chat goes to the archive, its queued messages and suggestions are
-  withdrawn (one still being drafted is not offered), its running turn stops, and a waiting request closes. Unblocking brings back the chats the block archived,
-  and only those. Rejected: deleting them, since a block is often a mistake or a pause, and the owner can delete a chat
-  apart.
+  withdrawn (one still being drafted is not offered), its running turn stops, and a waiting request closes. Unblocking
+  brings back the chats the block archived, and only those. Rejected: deleting them, since a block is often a mistake or
+  a pause, and the owner can delete a chat apart.
 - **Rooms**: the blocked person's messages are neither kept nor answered; the room goes on. An answer to them already
   being written when the block comes is not sent: who asked is read from the message the turn came from, since a room's
   chat is nobody's own. Rejected: leaving the room, which punishes everybody else in it.
@@ -8057,9 +8057,9 @@ list they can fill beforehand, and for nothing at all to be made of what those p
   mailbox's **Never read** is another thing and stays: it keeps the mail, marked.
 
 Limits: a WhatsApp or Signal sender with only a private id is not matched to a blocked number until the app tells which
-number it is; the panel says so where numbers are typed. A mailbox has to fetch a mail to know who sent it; nothing of it is stored. ntfy has no list, since
-only the owner writes there. Removing a channel account keeps its list, so adding it again with the same id does not
-open the door. The phone app does not show the list yet.
+number it is; the panel says so where numbers are typed. A mailbox has to fetch a mail to know who sent it; nothing of
+it is stored. ntfy has no list, since only the owner writes there. Removing a channel account keeps its list, so adding
+it again with the same id does not open the door. The phone app does not show the list yet.
 
 Docs impact: updated `channels/overview.mdx` and `reference/cli.mdx` under `apps/docs/src/content/docs/` in English and
 Spanish.
