@@ -17,8 +17,8 @@ export function taskListOf(t: Entry): NonNullable<Task["list"]> {
   if (t.kind === "commitment") return "commitments";
   if (t.kind === "errand") return "errands";
   if (t.assignee || worked(t)) return "tasks";
-  // With a date and no agent it is something the owner does themselves.
-  return t.due_at || t.remind_at || t.start_at ? "errands" : "ideas";
+  // A reminder with no agent is something the owner has to do; an errand is only what is done on the way.
+  return t.due_at || t.remind_at || t.start_at ? "commitments" : "ideas";
 }
 
 export function taskViewOf(t: Entry, now = Date.now()): NonNullable<Task["view"]> {

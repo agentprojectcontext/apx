@@ -27,7 +27,7 @@ test("what the owner keeps goes to its own list: tasks, ideas, errands and commi
   const listOf = (id: string) => all.find((t) => t.id === id)?.list;
   assert.deepEqual(
     [task, idea, errand, reminder, promise].map((t) => listOf(t.id)),
-    ["tasks", "ideas", "errands", "errands", "commitments"],
+    ["tasks", "ideas", "errands", "commitments", "commitments"],
   );
   // The car reads errands by their kind, which the lists never change.
   assert.deepEqual([errand.kind, reminder.kind], ["errand", "task"]);

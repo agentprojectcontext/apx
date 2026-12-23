@@ -95,7 +95,7 @@ export const Task = z.object(
     kind: () => TaskKind,
     /**
      * The owner's list it goes in, worked out by the core: what an agent keeps, an idea (saved, or an agent's proposal),
-     * an errand, or something promised to or by a person (DECISIONS.md#d-323).
+     * an errand, or a commitment (promised to or by a person, or a reminder with a date and no agent) (DECISIONS.md#d-323).
      */
     list: () => z.enum(["tasks", "ideas", "errands", "commitments"]).optional(),
     /** Where it stands, worked out by the core: `waiting` is for the owner, `queued` for its agent's turn. */
