@@ -253,6 +253,41 @@ test("work under way holds the switch, and holds the undo", async () => {
   await h.call("projects.hats_restore", { project: p.project });
 });
 
+test("work in any chat the undo gives back holds it: outside the project, in a subproject, or being learned from", async () => {
+  const { store } = h;
+  const sub = await h.register(`Site ${n}`, {});
+  h.db.prepare("UPDATE projects SET parent_id = ? WHERE id = ?").run(p.project, sub.project);
+  const away = store.threads.create({ kind: "loose", title: "Away", agent_ids: [p.writer] });
+  const below = store.threads.create({
+    kind: "loose",
+    title: "Below",
+    agent_ids: [p.lead],
+    project_id: sub.project,
+  });
+  await h.apply(p.project);
+  await h.call("threads.hat", { thread: away.id, hat: null });
+  const undo = () => h.call("projects.hats_restore", { project: p.project });
+  for (const thread of [away.id, below.id]) {
+    const run = store.runs.create({
+      thread_id: thread,
+      agent_id: p.lead,
+      trigger: "user",
+      input: { origin: { kind: "user" }, text: "Go" },
+      deadline_at: new Date(Date.now() + 60_000).toISOString(),
+    });
+    await assert.rejects(undo(), /still going on/);
+    store.runs.setState(run, "completed");
+    if (thread === away.id) {
+      store.memoryWork.enqueue({ id: "w-busy", kind: "capture", agent_id: p.lead, thread_id: thread, run_id: run.id });
+      h.db.prepare("UPDATE memory_work SET state = 'working' WHERE id = 'w-busy'").run();
+      await assert.rejects(undo(), /still going on/);
+      h.db.prepare("UPDATE memory_work SET state = 'done' WHERE id = 'w-busy'").run();
+    }
+  }
+  await undo();
+  assert.deepEqual(store.threads.get(away.id)?.agent_ids, [p.writer]);
+});
+
 test("an agent that answers people outside is not a hat until the owner picks who answers them", async () => {
   h.store.settings.write("channels", [
     {

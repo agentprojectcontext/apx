@@ -182,8 +182,8 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
         const journal = readJournal(q, project);
         if (!journal) throw notFound("nothing to undo in this project");
         if (journal.state === "restored") return receiptOf(journal);
-        const busy = hatsBusy(q, project, journal.hats);
-        if (busy) throw conflict("work is still going on in this project: stop it or wait, then undo");
+        if (hatsBusy(q, project, journal))
+          throw conflict("work is still going on in this project: stop it or wait, then undo");
         const at = now();
         let kept = 0;
         for (const t of journal.tasks) {
@@ -253,20 +253,32 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
 const same = <T extends Record<string, unknown>>(a: T, b: T): boolean =>
   Object.keys(b).every((k) => (a[k] ?? null) === (b[k] ?? null));
 
-/** Work under way in the project, or in a chat elsewhere that has one of its hats on. */
-function hatsBusy(q: Sql, project: string, hats: string[]): boolean {
-  const open = q.all(
-    qb
-      .selectFrom("threads")
-      .select("id")
-      .where((eb) =>
-        eb.or([eb("project_id", "=", project), eb(raw<string>`json_extract(context, '$.hat')`, "in", hats)]),
-      ),
-  );
-  const ids = new Set(open.map((t) => t.id));
-  const running = [
+/** Work under way in a chat the undo changes: the project's, its subprojects', or one elsewhere that went with it. */
+function hatsBusy(q: Sql, project: string, journal: Journal): boolean {
+  const working = [
     ...q.all(qb.selectFrom("runs").select("thread_id").where("ended_at", "is", null)),
     ...q.all(qb.selectFrom("jobs").select("thread_id").where("ended_at", "is", null)),
-  ];
-  return running.some((r) => ids.has(r.thread_id));
+    ...q.all(qb.selectFrom("memory_work").select("thread_id").where("state", "=", "working")),
+  ].map((w) => w.thread_id);
+  if (!working.length) return false;
+  const family = new Set([
+    project,
+    ...q.all(qb.selectFrom("projects").select("id").where("parent_id", "=", project)).map((p) => p.id),
+  ]);
+  const hats = new Set(journal.hats);
+  const moved = new Set([...journal.threads, ...journal.tasks].map((x) => x.id));
+  return q
+    .all(
+      qb
+        .selectFrom("threads")
+        .select(["id", "project_id", "task_id", raw<string | null>`json_extract(context, '$.hat')`.as("hat")])
+        .where("id", "in", [...new Set(working)]),
+    )
+    .some(
+      (t) =>
+        moved.has(t.id) ||
+        (t.task_id && moved.has(t.task_id)) ||
+        (t.project_id && family.has(t.project_id)) ||
+        (t.hat && hats.has(t.hat)),
+    );
 }
