@@ -171,7 +171,7 @@ export function hatText(hat: AgentRecord): string {
     .join("\n")
     // Written another way instead of taken out: what is left on each side of a cut could make the tag again. Characters
     // nobody sees do not hide one; they stay, since emoji and some scripts need them.
-    .replaceAll(/<(?=[\s\p{Cf}]*\/?[\s\p{Cf}]*h\p{Cf}*a\p{Cf}*t(?![\p{L}\p{N}_]))/giu, "‹")
+    .replaceAll(/<(?=[\s\p{C}\p{M}/\\]*h[\p{C}\p{M}]*a[\p{C}\p{M}]*t(?![\p{L}\p{N}_]))/giu, "‹")
     .slice(0, HAT_CHARS);
   const skills = hat.skills?.length
     ? `\nSkills it works with: ${hat.skills.map((x) => inlineName(x)).join(", ")}.`
