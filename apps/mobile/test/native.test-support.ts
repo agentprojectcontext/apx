@@ -50,3 +50,12 @@ for (const kind of ["timing", "spring"] as const) {
     value: (value: unknown, config: object) => real(value, { ...config, useNativeDriver: false }),
   });
 }
+
+// One that never ends stays still: moved in JS, a computer slower than its frames would never get to the test itself.
+const loop = Animated.loop;
+Object.defineProperty(Animated, "loop", {
+  configurable: true,
+  writable: true,
+  value: (animation: Animated.CompositeAnimation, config?: Animated.LoopAnimationConfig) =>
+    (config?.iterations ?? -1) >= 0 ? loop(animation, config) : { start() {}, stop() {}, reset() {} },
+});
