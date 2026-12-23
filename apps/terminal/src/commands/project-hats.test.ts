@@ -14,7 +14,7 @@ const preview = {
     { id: "acme-lead", name: "Rosa" },
     { id: hat.id, name: "Reviewer" },
   ],
-  limits: [{ hat: hat.id, lost: ["mode", "tools"] }],
+  limits: [{ hat: hat.id, lost: ["reads", "tools"] }],
   hats: [hat],
   notes: 3,
   notes_apart: 1,
@@ -34,7 +34,7 @@ test("it previews by default and prints the exact command that applies what was 
   const out = await printed(() => projectHats(client, ["p_acme"]));
   assert.match(out, /Rosa would work alone there/);
   assert.match(out, /To keep another one instead[^\n]*\n {2}acme-reviewer {2}Reviewer/);
-  assert.match(out, /- Reviewer: its stricter mode, its tool list/);
+  assert.match(out, /- Reviewer: it only read, its tool list/);
   assert.match(out, /keep their stricter mode: Weekly review \(plan\)/);
   assert.match(out, /now ask more: Weekly review/);
   assert.match(out, new RegExp(`hats p_acme --apply --agent acme-lead --id ${id} --revision rev`));

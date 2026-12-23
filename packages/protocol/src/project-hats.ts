@@ -31,8 +31,8 @@ export const HatsBlocker = z.enum([
 ]);
 export type HatsBlocker = z.infer<typeof HatsBlocker>;
 
-/** What a stricter agent was held to. */
-export const HatsLimit = z.enum(["mode", "tools", "rules"]);
+/** What a stricter agent was held to: `reads` changed nothing, `asks` asked the owner for more. */
+export const HatsLimit = z.enum(["reads", "asks", "tools", "rules"]);
 export type HatsLimit = z.infer<typeof HatsLimit>;
 
 /** What a project's switch to one agent with hats changes: counts and names, never message or note text. */

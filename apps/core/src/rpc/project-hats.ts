@@ -74,12 +74,12 @@ export function projectHatsHandlers(store: Store) {
   const HOLDS = { auto: 0, ask: 1, off: 2 } as const;
   /** What held this agent back and will not hold the one that wears it as a hat. */
   function lost(hat: AgentRecord, agent: AgentRecord): HatsLimit[] {
-    const mine = modeIn(agent);
+    const [mine, its] = [modeIn(agent), modeIn(hat)];
     const rules = (r: AgentRules | undefined, k: (typeof RISKS)[number]) =>
       HOLDS[r?.[k] ?? AUTONOMY_RULES[mine][k] ?? "auto"];
     const listed = new Set(agent.tools);
     return [
-      ...(strictestMode(mine, modeIn(hat)) !== mine ? (["mode"] as const) : []),
+      ...(strictestMode(mine, its) === mine ? [] : [its === "plan" ? ("reads" as const) : ("asks" as const)]),
       ...(hat.tools?.length && !(listed.size && [...listed].every((t) => hat.tools?.includes(t)))
         ? (["tools"] as const)
         : []),

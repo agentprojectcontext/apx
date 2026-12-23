@@ -121,8 +121,8 @@ test("the preview counts what moves, says what blocks it, and changes nothing", 
   assert.equal(seen.agent?.id, p.lead, "the project's head is the one proposed");
   assert.deepEqual(seen.agents.map((a) => a.name).sort(), ["Reviewer", "Rosa", "Writer"]);
   assert.deepEqual(seen.limits, [
-    { hat: p.reviewer, lost: ["mode", "tools"] },
-    { hat: p.writer, lost: ["mode"] },
+    { hat: p.reviewer, lost: ["reads", "tools"] },
+    { hat: p.writer, lost: ["asks"] },
   ]);
   assert.deepEqual(
     { notes: seen.notes, apart: seen.notes_apart, tasks: seen.tasks, chats: seen.chats, read: seen.chats_read_only },
@@ -343,7 +343,7 @@ test("the owner picks who stays, and undoing gives each agent its own again", as
 
 test("the preview names only the limits that are lost, and a routine keeps only a stricter mode", async () => {
   const { store } = h;
-  const set = (id: string, autonomy: "auto" | "accept_edits" | "total" | "manual") => {
+  const set = (id: string, autonomy: "auto" | "accept_edits" | "total" | "manual" | "plan") => {
     const a = store.agents.get(id);
     assert.ok(a);
     store.agents.upsert({ ...a, autonomy, tools: undefined });
@@ -356,8 +356,9 @@ test("the preview names only the limits that are lost, and a routine keeps only 
   const cases = [
     ["auto", "accept_edits", undefined, undefined, false],
     ["accept_edits", "auto", undefined, undefined, false],
-    ["total", "accept_edits", ["mode"], "auto", false],
-    ["auto", "manual", ["mode"], "manual", false],
+    ["total", "accept_edits", ["asks"], "auto", false],
+    ["auto", "manual", ["asks"], "manual", false],
+    ["auto", "plan", ["reads"], "plan", false],
     ["manual", "auto", undefined, undefined, true],
   ] as const;
   for (const [mine, its, lost, keeps, asks] of cases) {

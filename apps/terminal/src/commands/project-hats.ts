@@ -16,7 +16,8 @@ const WHY: Record<HatsBlocker, string> = {
 };
 
 const LOST: Record<HatsLimit, string> = {
-  mode: "its stricter mode",
+  reads: "it only read",
+  asks: "it asked you more",
   tools: "its tool list",
   rules: "its permission rules",
 };
