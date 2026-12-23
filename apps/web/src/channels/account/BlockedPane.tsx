@@ -7,6 +7,8 @@ import { blockAddresses, loadBlocks, splitAddresses, unblock, useBlocks } from "
 import { CHANNEL_KINDS, isChannelKind } from "../kinds.ts";
 
 const PHONES = ["whatsapp", "signal", "sms", "imessage"];
+/** Apps where someone may write without showing their number. */
+const HIDES = ["whatsapp", "signal"];
 const USERS = ["telegram", "discord", "twitch", "mattermost", "irc", "nextcloud"];
 /** What to type to name someone on this kind of channel. */
 const how = (type: string): MessageKey =>
@@ -43,7 +45,7 @@ export function BlockedPane({ channel }: { channel: ChannelInfo }) {
     <>
       <Field
         label={t("acct.blocked.add")}
-        hint={`${t(how(channel.type), { channel: kind })} ${t("acct.blocked.each")}`}
+        hint={`${t(how(channel.type), { channel: kind })} ${t("acct.blocked.each")}${HIDES.includes(channel.type) ? ` ${t("acct.blocked.hidden")}` : ""}`}
         {...(refused.length ? { error: t("acct.blocked.refused", { list: refused.join(", ") }) } : {})}
       >
         {(id) => (

@@ -1,5 +1,6 @@
 // The ways one person's address may be written on a channel, reduced to keys a block is matched by: the same number
 // with or without its prefix, another case, a mail's "+tag", a username instead of an id. See DECISIONS.md#d-323
+import { domainToASCII } from "node:url";
 import type { CountryCode } from "libphonenumber-js/min";
 import { whatsappDigits } from "./phone.ts";
 import { normalJid } from "./whatsapp-address.ts";
@@ -28,9 +29,26 @@ function phoneKey(number: string): string {
   return `tel:${d}`;
 }
 
+/** What companies' domains hang from in many countries ("co.uk", "com.ar"): blocking it would block them all. */
+const SHARED =
+  /^((ac|co|com|edu|gob|gouv|gov|gub|gv|mil|net|org)\.[a-z]{2}|(ltd|me|nhs|plc|sch)\.uk|(go|ne|or)\.(jp|kr)|(ind|nom)\.br|(int|tur)\.ar|(asn|id)\.au)$/;
+
+/** A domain however it is written: another case, a final dot, or its letters with accents. */
+function hostOf(typed: string): string {
+  const host = typed.trim().toLowerCase().replace(/\.+$/, "");
+  return domainToASCII(host) || host;
+}
+
+/** An address's two halves, alone or beside a name as mail apps write it ("Ana <ana@acme.com>"). */
+function mailParts(address: string): [box: string, host: string] {
+  const alone = (/<([^<>]+)>\s*$/.exec(address)?.[1] ?? address).trim();
+  const at = alone.lastIndexOf("@");
+  return at < 0 ? [alone.toLowerCase(), ""] : [alone.slice(0, at).toLowerCase(), hostOf(alone.slice(at + 1))];
+}
+
 /** A mailbox however it is written: no "+tag", and none of the dots Gmail ignores. */
 function mailKeys(address: string): string[] {
-  const [box = "", host = ""] = address.trim().toLowerCase().split("@");
+  const [box, host] = mailParts(address);
   const domain = host === "googlemail.com" ? "gmail.com" : host;
   const plain = box.split("+")[0] || box;
   return [`mail:${domain === "gmail.com" ? plain.replaceAll(".", "") : plain}@${domain}`];
@@ -38,7 +56,7 @@ function mailKeys(address: string): string[] {
 
 /** A mail's domain and those above it, so blocking "@acme.com" takes "@news.acme.com" too. */
 function domainKeys(address: string): string[] {
-  const parts = (address.toLowerCase().split("@")[1] ?? "").split(".");
+  const parts = mailParts(address)[1].split(".");
   return parts.slice(0, -1).map((_, i) => `domain:${parts.slice(i).join(".")}`);
 }
 
@@ -75,9 +93,15 @@ export function senderKeys(type: string, who: Sender): string[] {
   ];
 }
 
-/** The lasting ids a block takes once its person is seen, so another username or a hidden number does not get through. */
-export const learnedKeys = (type: string, who: Sender): string[] =>
-  LEARNS.has(type) ? [who.id, ...(who.also ?? [])].flatMap((x) => (x ? idKeys(type, x) : [])) : [];
+/**
+ * The lasting ids a block takes once its person is seen, so another username or a hidden number does not get through.
+ * On IRC only a signed-in account lasts: a nick is whoever takes it next.
+ */
+export function learnedKeys(type: string, who: Sender): string[] {
+  const ids = [who.id, ...(who.also ?? [])].filter((x) => typeof x === "string");
+  if (type === "irc") return ids.filter((x) => /^account:/i.test(x)).flatMap((x) => idKeys(type, x));
+  return LEARNS.has(type) ? ids.flatMap((x) => idKeys(type, x)) : [];
+}
 
 /** What the owner typed to block, as it is shown and its keys, or why it cannot be read. */
 export function typedBlock(
@@ -88,12 +112,15 @@ export function typedBlock(
   const text = typed.trim();
   if (OWNER_ONLY_KINDS.has(type)) return { problem: "only you write on this channel" };
   if (type === "email") {
-    if (/^@[^\s@]+\.[^\s@]+$/.test(text)) {
-      const domain = text.slice(1).toLowerCase();
-      return { address: `@${domain}`, keys: [`domain:${domain}`] };
+    if (/^@[^\s@]+\.[^\s@]*$/.test(text)) {
+      const domain = hostOf(text.slice(1));
+      return SHARED.test(domain) || !domain.includes(".")
+        ? { problem: `"@${domain}" is not one company's domain: many share it` }
+        : { address: `@${domain}`, keys: [`domain:${domain}`] };
     }
-    return MAIL.test(text)
-      ? { address: text.toLowerCase(), keys: mailKeys(text) }
+    const plain = mailParts(text).join("@");
+    return MAIL.test(plain)
+      ? { address: plain, keys: mailKeys(plain) }
       : { problem: `"${text}" is not an email address or an @domain` };
   }
   if (PHONES.has(type)) {
@@ -127,11 +154,8 @@ function typedUser(type: string, text: string): { address: string; keys: string[
       if (/^\d{15,22}$/.test(user)) return byId(user);
       return /^[a-z0-9._]{2,32}$/i.test(user) ? byUser() : bad("a Discord username or numeric id");
     case "twitch":
-      return /^\w{3,25}$/.test(user)
-        ? /^\d+$/.test(user)
-          ? { address: user, keys: [...idKeys(type, user), `user:${user}`] }
-          : byUser()
-        : bad("a Twitch username");
+      // Digits alone are a username too, never somebody else's numeric id.
+      return /^\w{3,25}$/.test(user) ? byUser() : bad("a Twitch username");
     case "mattermost":
       if (/^[a-z0-9]{26}$/.test(user) && !text.startsWith("@")) return byId(user);
       return /^[a-z0-9._-]{1,64}$/i.test(user) ? byUser() : bad("a Mattermost @username or id");

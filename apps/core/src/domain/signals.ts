@@ -53,10 +53,12 @@ export function watchSignals(store: Store, o: { projectId?: string | undefined; 
   const names = new Map(store.projects.list().map((p) => [p.id, p.name]));
   const scope = o.projectId ? [o.projectId] : undefined;
   const open = store.tasks.list({ ...(scope ? { projects: scope } : {}), state: "open", limit: MAX_OPEN });
+  // What is open with someone blocked says nothing until they are let in.
+  const told = open.filter((t) => !store.tasks.quiet(t));
   const where = (t: Task) => (t.project_id ? { project: names.get(t.project_id) ?? t.project_id } : {});
   const out: Signal[] = [];
 
-  for (const t of open) {
+  for (const t of told) {
     const due = t.due_at ? Date.parse(t.due_at) : Number.NaN;
     if (isCommitment(t) && !Number.isNaN(due)) {
       const who = t.person_name
@@ -101,7 +103,7 @@ export function watchSignals(store: Store, o: { projectId?: string | undefined; 
   }
 
   const ids = new Set(open.map((t) => t.id));
-  for (const t of open) {
+  for (const t of told) {
     const broken = brokenTask(store, t, now, ids);
     if (broken)
       out.push({

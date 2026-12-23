@@ -1,7 +1,7 @@
 // The same person written another way is still blocked, and nobody else is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Sender, senderKeys, typedBlock } from "./block-keys.ts";
+import { learnedKeys, type Sender, senderKeys, typedBlock } from "./block-keys.ts";
 
 /** Whether what the owner typed blocks this sender. */
 function blocks(type: string, typed: string, who: Sender, country?: "AR" | "US"): boolean {
@@ -42,6 +42,19 @@ test("mail matches whatever its case, tag and Gmail's dots; a domain takes the o
   assert.ok(refused("email", "mallory"));
 });
 
+test("mail with a name, a final dot or accents is the same address, and a country's shared ending is no domain", () => {
+  const mallory = { id: "mallory@acme.example" };
+  for (const typed of ["Mallory <mallory@acme.example>", "mallory@acme.example.", "@acme.example.", "@Acme.Example"])
+    assert.ok(blocks("email", typed, mallory), typed);
+  for (const id of ["mallory@acme.example.", "Mallory <mallory@acme.example>", "x@news.acme.example."])
+    assert.ok(blocks("email", "@acme.example", { id }), id);
+  assert.ok(blocks("email", "@münchen.example", { id: "x@xn--mnchen-3ya.example" }));
+  assert.ok(blocks("imessage", "mallory@acme.example", { id: "Mallory@acme.example." }));
+  for (const typed of ["@co.uk", "@Com.AR", "@co.uk.", "@example."]) assert.ok(refused("email", typed), typed);
+  assert.ok(blocks("email", "@acme.co.uk", { id: "x@acme.co.uk" }));
+  assert.ok(!blocks("email", "@acme.co.uk", { id: "x@northwind.co.uk" }));
+});
+
 test("a username matches in any case and as a link, an id only as itself", () => {
   for (const typed of ["@Mallory_X", "mallory_x", "https://t.me/mallory_x"])
     assert.ok(blocks("telegram", typed, { id: "6601", handle: "Mallory_X" }), typed);
@@ -49,6 +62,19 @@ test("a username matches in any case and as a link, an id only as itself", () =>
   assert.ok(!blocks("telegram", "@mallory_x", { id: "6602", handle: "mallory_xy" }));
   assert.ok(!blocks("telegram", "6601", { id: "9", handle: "6601" }), "an id is not somebody's username");
   assert.ok(blocks("discord", "mallory.x", { id: "660000000000000001", handle: "Mallory.X" }));
+});
+
+test("a Twitch username made of digits blocks that user, not whoever has that number as their id", () => {
+  assert.ok(blocks("twitch", "12345", { id: "900", handle: "12345" }));
+  assert.ok(!blocks("twitch", "12345", { id: "12345", handle: "ana" }));
+});
+
+test("on IRC a block takes the account behind a nick, so another nick does not get through, and never the nick", () => {
+  assert.ok(blocks("irc", "Mallory", { id: "account:mal", handle: "mallory" }));
+  const learned = learnedKeys("irc", { id: "account:Mal", handle: "mallory" });
+  assert.ok(senderKeys("irc", { id: "account:mal", handle: "somebody_else" }).some((k) => learned.includes(k)));
+  assert.ok(!senderKeys("irc", { id: "nick:somebody_else", handle: "somebody_else" }).some((k) => learned.includes(k)));
+  assert.deepEqual(learnedKeys("irc", { id: "nick:mallory", handle: "mallory" }), []);
 });
 
 test("Slack, where a name is not one person, asks for the member id; ntfy has nobody to block", () => {

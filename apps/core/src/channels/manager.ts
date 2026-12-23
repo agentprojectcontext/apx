@@ -244,6 +244,7 @@ export function createChannels(deps: {
     draft: deps.draft,
     post: poster.post,
     sendAsOwner: outgoing.sendAsOwner,
+    silenced: blocks.silenced,
     burstMs: deps.suggestBurstMs,
   });
   const held = createHeld({ store, configs, suggestions, now: clock });
@@ -378,7 +379,7 @@ export function createChannels(deps: {
   function passedOn(run: RunRecord): void {
     const thread = store.threads.get(run.thread_id);
     const audience = thread ? audienceOf(store, thread) : undefined;
-    if (audience?.kind !== "contact" || audience.room) return;
+    if (!thread || audience?.kind !== "contact" || audience.room || blocks.silenced(thread)) return;
     const texts = channelTexts(store);
     const tz = ownerTimeZone(store);
     for (const s of store.runs.steps(run.id)) {
@@ -415,7 +416,7 @@ export function createChannels(deps: {
     const to = replyTo(run.id);
     const chat = store.threads.get(run.thread_id);
     // They were blocked while it was being written: it goes nowhere.
-    if (chat && blocks.silenced(chat)) return;
+    if ((chat && blocks.silenced(chat)) || blocks.askerBlocked(run.input?.origin)) return;
     const checkRoom = roomHoursReply(run);
     const msg = run.message_id ? store.messages.get(run.message_id) : undefined;
     let out = (msg?.parts ?? [])

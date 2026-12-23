@@ -103,6 +103,7 @@ const hoursWords = (v: unknown, { store }: { store: Store }) =>
     ? `Answers contacts ${hoursText(v as ChannelHours)} (${ownerTimeZone(store) ?? "this computer's time zone"}); outside them they wait until the hours begin`
     : "Answers contacts at any hour";
 
+const LETS_IN = "who may reach them is theirs to open, in Channels";
 const SIGN_IN = "it carries the channel's sign-in, which the owner types in Channels";
 
 /** A contact's right as the owner reads it on the card: theirs on or off, or back to what the account says. */
@@ -225,14 +226,15 @@ export const PEOPLE: Readonly<Record<string, Setting>> = {
     shows: (r) => contactLine(r as Person),
   },
   "contacts.never_read": {
-    does: "an email account stops reading a contact (scope address) or everyone at their domain (scope domain); the contact is blocked, their card and chat kept; undo true reads them again",
+    does: "an email account stops reading a contact (scope address) or everyone at their domain (scope domain); the contact is blocked, their card and chat kept; reading them again is the owner's",
     asks: "card",
     named: ["person", "channel"],
+    refuse: (p) => (p.undo === true ? `reading them again stays the owner's: ${LETS_IN}` : undefined),
     says: (p, { store }) => {
       const who = typeof p.person === "string" ? store.persons.get(p.person) : undefined;
       const address = who?.addresses.find((a) => a.channel === p.channel)?.external_id ?? "";
       const what = p.scope === "domain" ? `everything from @${address.split("@")[1] ?? ""}` : address || "this sender";
-      return `${p.undo === true ? "Read again" : "Never read"} ${inlineName(what)} on ${inlineName(channelOf(store, p.channel)?.label ?? str(p.channel))}${p.undo === true ? "" : " again"}`;
+      return `Never read ${inlineName(what)} on ${inlineName(channelOf(store, p.channel)?.label ?? str(p.channel))} again`;
     },
   },
   "contacts.claim": {
@@ -255,9 +257,18 @@ export const PEOPLE: Readonly<Record<string, Setting>> = {
         .join("\n") || "no channels set up.",
   },
   "channels.set": {
-    does: "change a channel already set up (id, and under channel only what changes: label, owner_thread home|own (home only when the super-agent answers it; email is always own), agent_id (who answers the owner), contacts_agent_id (who answers its contacts and rooms), strangers, rooms, hours when it answers contacts {days 0 = Sunday, from, to HH:MM in the owner's time zone} or null for any hour, contacts {appointments off|note|book (book: on your Google Calendar, inside hours), requests, notes, any_hour} what every contact may do unless set for one, appointment_minutes 15|30|45|60 how long a booked one lasts, knowledge and rules the owner's notes and rules for everyone on it, owner_only true answers only the owner, limits {per_contact_hour, per_account_hour 0 = no cap}, quiet true to silence its notices…); its sign-in, mail account and research stay the owner's",
+    does: "change a channel already set up (id, and under channel only what changes: label, owner_thread home|own (home only when the super-agent answers it; email is always own), agent_id (who answers the owner), contacts_agent_id (who answers its contacts and rooms), strangers, rooms, hours when it answers contacts {days 0 = Sunday, from, to HH:MM in the owner's time zone} or null for any hour, contacts {appointments off|note|book (book: on your Google Calendar, inside hours), requests, notes, any_hour} what every contact may do unless set for one, appointment_minutes 15|30|45|60 how long a booked one lasts, knowledge and rules the owner's notes and rules for everyone on it, owner_only true answers only the owner (turning it off is the owner's), limits {per_contact_hour, per_account_hour 0 = no cap}, quiet true to silence its notices…); its sign-in, mail account and research stay the owner's",
     asks: "card",
-    says: (p, { store }) => `Change the channel ${inlineName(channelOf(store, p.id)?.label ?? str(p.id))}`,
+    says: (p, { store }) => {
+      const now = channelNow(store, p.id);
+      const ch = (p.channel ?? {}) as Params;
+      const only = (at: Params | undefined, was: Params | undefined) => at?.owner_only === true && !was?.owner_only;
+      return [
+        `Change the channel ${inlineName(channelOf(store, p.id)?.label ?? str(p.id))}`,
+        only(ch, now) ? ": from now on it answers only you, and nobody else who writes" : "",
+        only(ch.rooms as Params, now?.rooms as Params) ? ": in its groups it answers only you from now on" : "",
+      ].join("");
+    },
     refuse: (p, { store }) => {
       const now = channelNow(store, p.id);
       if (!now) return `no channel "${str(p.id)}": setting up a new one needs its sign-in, in Channels › New channel`;
@@ -265,6 +276,12 @@ export const PEOPLE: Readonly<Record<string, Setting>> = {
       if (p.channel === null)
         return "removing a channel stays the owner's (its sign-in goes with it): enabled: false turns it off";
       const ch = (p.channel ?? {}) as Params;
+      const reopens = (at: unknown, was: unknown) =>
+        (was as Params | undefined)?.owner_only === true &&
+        (at as Params | undefined)?.owner_only !== undefined &&
+        (at as Params).owner_only !== true;
+      if (reopens(ch, now) || reopens(ch.rooms && { owner_only: false, ...(ch.rooms as Params) }, now.rooms))
+        return `answering other people again stays the owner's: ${LETS_IN}`;
       return (
         ownersField(ch, now, "type", "a channel is one app; another one is a new channel") ??
         ownersField(ch, now, "email", SIGN_IN) ??

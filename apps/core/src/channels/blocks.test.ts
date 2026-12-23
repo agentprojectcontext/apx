@@ -199,9 +199,13 @@ const KINDS: Partial<Record<ChannelType, () => Promise<Sim>>> = {
       adapter: () => ircAdapter,
       token: `${irc.url} apxbot`,
       typed: "Mallory",
-      blocked: (text) => irc.message("mallory", text),
+      blocked: (text) => {
+        irc.message("mallory", text, { account: "mal" });
+        // Another nick, the same signed-in account.
+        irc.message("somebody_else", text, { account: "mal" });
+      },
       other: (text) => irc.message("ana", text),
-      sent: () => irc.sentTo("mallory").length,
+      sent: () => irc.sentTo("mallory").length + irc.sentTo("somebody_else").length,
       close: irc.close,
     };
   },
@@ -302,6 +306,22 @@ const openRoom = (id: string) => ({
   limits: { user_cooldown_s: 0, room_replies_per_hour: 30, checks_per_hour: 120 },
 });
 
+/** What each message in the core's inbox says, as stored. */
+function inboxOf(home: string): string[] {
+  const out: string[] = [];
+  for (const f of fs.readdirSync(home, { recursive: true, withFileTypes: true })) {
+    if (!f.isFile() || !f.name.endsWith(".db")) continue;
+    const db = new DatabaseSync(path.join(f.parentPath, f.name), { readOnly: true });
+    try {
+      if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'channel_inbox'").get())
+        for (const r of db.prepare("SELECT payload FROM channel_inbox").all()) out.push(String(r.payload));
+    } finally {
+      db.close();
+    }
+  }
+  return out;
+}
+
 /** Where these words were written under the core's folder: any table of the database, or any file. */
 function traces(home: string, words: string, skip: string[]): string[] {
   const found: string[] = [];
@@ -370,6 +390,13 @@ describe("someone blocked before they wrote leaves nothing on any kind of channe
         assert.deepEqual(core.store.channels.pairing.open(), [], "no request to talk");
         const { notifications } = await client.call("notifications.list", {});
         assert.ok(!JSON.stringify(notifications).toLowerCase().includes("mallory"), "no notice");
+        const inbox = inboxOf(env.home);
+        assert.ok(inbox.length > 0, "the other person's message is there");
+        assert.deepEqual(
+          inbox.filter((x) => !x.includes("words-from-ana")),
+          [],
+          "not one row of the blocked person's",
+        );
         assert.deepEqual(traces(env.home, "words-from-mallory", ["chat.db"]), [], "their words are kept nowhere");
       } finally {
         await env?.core.close();

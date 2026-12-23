@@ -16,7 +16,15 @@ const OWNER = { id: 7000, name: "Owner", username: "owner_acme" };
 const MALLORY = { id: 7001, name: "Mallory", username: "mallory_x" };
 const ANA = { id: 7002, name: "Ana", username: "ana_acme" };
 
-const llm = scriptedLlm((_req, { said }) => say(`Heard: ${said.split("\n").at(-1)?.slice(-60)}`));
+/** Turns that say "slow-answer" wait here until they are let go. */
+const slow = { go: () => {}, gate: Promise.resolve() };
+const llm = scriptedLlm(async (_req, { said }) => {
+  if (said.includes("slow-answer")) {
+    await slow.gate;
+    return say(`Heard: ${said.match(/from-\w+/g)?.at(-1)}`);
+  }
+  return say(`Heard: ${said.split("\n").at(-1)?.slice(-60)}`);
+});
 const read = (words: string) => JSON.stringify(llm.calls).includes(words);
 
 let env: Awaited<ReturnType<typeof startCore>>;
@@ -82,7 +90,12 @@ test("someone who already wrote: blocked, their chat is archived whole; let in a
   const person = env.core.store.persons.byAddress("tg", String(MALLORY.id));
   assert.ok(person);
 
+  const task = await env.client.call("tasks.create", { title: "Call Mallory", person: person.id });
+  await env.client.call("tasks.update", { task: task.id, awaits_owner: true });
+  const waits = async () => (await env.client.call("tasks.get", { task: task.id })).task.awaits_owner;
+
   const { blocks } = await block("@Mallory_X");
+  assert.equal(await waits(), false, "nor does what is open with them ask for the owner");
   assert.equal(blocks[0]?.name, "Mallory (@mallory_x)", "the list says who it is");
   assert.equal(chatOf(MALLORY.id)?.archived, true);
   assert.equal(env.core.store.persons.get(person.id)?.role, "blocked");
@@ -101,6 +114,7 @@ test("someone who already wrote: blocked, their chat is archived whole; let in a
   assert.deepEqual(await env.client.call("channels.unblock", { id: blocks[0]?.id ?? "" }), { removed: true });
   assert.ok(!chatOf(MALLORY.id)?.archived);
   assert.match(kept(MALLORY.id), /first-words/, "nothing of it was lost");
+  assert.equal(await waits(), true);
   tg.message(MALLORY, "words-after");
   await waitFor(() => read("words-after"), "answered again");
   assert.ok(!read("words-while-blocked"), "what came meanwhile never arrives late");
@@ -130,6 +144,84 @@ test("in a room a blocked person is neither kept nor answered, and the others go
   assert.ok(!read("room-words-blocked"));
   assert.ok(!kept(ROOM).includes("room-words-blocked"));
   assert.ok(!chatOf(ROOM)?.archived, "the room is everybody's");
+});
+
+test("someone in a room blocked while their answer is being written does not get it; anybody else does", async () => {
+  const carol = { id: 7004, name: "Carol", username: "carol_room" };
+  const heard = (words: string) => tg.messagesTo(ROOM).some((m) => JSON.stringify(m).includes(words));
+  const asked = async (who: typeof ANA, words: string) => {
+    slow.gate = new Promise((go) => {
+      slow.go = go;
+    });
+    inRoom(who, `@apx_test_bot slow-answer ${words}`);
+    await waitFor(() => {
+      timers.tick(60_000);
+      return read(words);
+    }, `${words} is being answered`);
+  };
+  const ended = async () => {
+    slow.go();
+    await env.settle(chatOf(ROOM)?.id ?? "");
+  };
+  await asked(carol, "from-carol");
+  const { blocks } = await block("@carol_room");
+  await ended();
+  await asked(ANA, "from-ana");
+  await ended();
+  await waitFor(() => heard("from-ana"), "Ana gets hers");
+  assert.ok(!heard("from-carol"), "nothing is said to who was just blocked");
+  await env.client.call("channels.unblock", { id: blocks[0]?.id ?? "" });
+});
+
+test("someone also under a blocked mail domain is let in everywhere or nowhere", async () => {
+  await env.client.call("channels.set", {
+    id: "mail",
+    channel: {
+      type: "email",
+      agent_id: "superagent",
+      enabled: false,
+      email: {
+        address: "owner@example.org",
+        imap: { host: "mail.example.org", port: 993, tls: "implicit" },
+        smtp: { host: "mail.example.org", port: 465, tls: "implicit" },
+      },
+    },
+  });
+  const erin = env.core.store.persons.create({ name: "Erin", role: "contact" }).id;
+  for (const [channel, external_id] of [
+    ["tg", "7005"],
+    ["mail", "erin@acme.example"],
+  ] as const)
+    env.core.store.persons.link(erin, { channel, external_id });
+  await block("7005");
+  const { blocks } = await env.client.call("channels.block", { channel: "mail", addresses: ["@acme.example"] });
+  await assert.rejects(env.client.call("contacts.block", { person: erin, blocked: false }), /everyone at @acme/);
+  assert.ok(
+    (await list()).some((b) => b.address === "7005"),
+    "still blocked where they were",
+  );
+  assert.equal(env.core.store.persons.get(erin)?.role, "blocked");
+  await env.client.call("channels.unblock", { id: blocks[0]?.id ?? "" });
+  assert.equal((await env.client.call("contacts.block", { person: erin, blocked: false })).role, "contact");
+  assert.ok(!(await list()).some((b) => b.address === "7005"));
+  await env.client.call("channels.set", { id: "mail", channel: null });
+});
+
+test("what someone sent and nobody read yet leaves with the block, however they were typed", async () => {
+  const { inbox } = env.core.store.channels;
+  const add = (external_id: string, sender: { id: string; name: string; handle: string }) =>
+    inbox.add("tg", { external_id, conversation: sender.id, sender, text: "still waiting", private: true });
+  add("frank-1", { id: "7006", name: "Frank", handle: "frank_acme" });
+  add("gina-1", { id: "7007", name: "Gina", handle: "gina_acme" });
+  await block("@Frank_Acme");
+  assert.equal(inbox.get("tg", "frank-1"), undefined);
+  const gina = inbox.get("tg", "gina-1");
+  assert.ok(gina, "nobody else's");
+  inbox.forget(gina.id);
+  // Their id was learned from it, so another username does not get through.
+  tg.message({ id: 7006, name: "Frank", username: "frank_two" }, "words-renamed");
+  await waitFor(async () => (await list()).find((b) => b.address === "@frank_acme")?.dropped === 1, "dropped");
+  await env.client.call("channels.unblock", { id: (await list()).find((b) => b.address === "@frank_acme")?.id ?? "" });
 });
 
 test("the block and its count hold after a restart, for what came while APX was off too", async () => {
@@ -201,4 +293,12 @@ test("only the owner: an agent, a chat on a channel, a flow and an outside app a
   }
   assert.ok((await list()).some((b) => b.id === id));
   assert.ok(!(await list()).some((b) => b.address === "@dave_acme"));
+  // Nor may an outside app read who is blocked, or how an agent is told to treat people.
+  for (const [method, params] of [
+    ["channels.blocks", { channel: "tg" }],
+    ["channels.guide", { agent: "superagent" }],
+  ] as const) {
+    await assert.rejects(app.call(method, params as never), /outside what Acme app may do/, method);
+    await env.client.call(method, params as never);
+  }
 });

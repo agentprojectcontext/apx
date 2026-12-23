@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { fakeTelegram } from "../channels/fake-telegram.test-support.ts";
 import { telegramAdapter } from "../channels/telegram.ts";
@@ -49,6 +50,26 @@ test("channels: a change shows only the fields that change, and keeps the rest a
 test("channels: a declined change leaves the channel as it was", async () => {
   await h.ask({ method: "channels.set", params: { id: "tg", channel: { strangers: "ignore" } } }, "deny");
   assert.equal(channel()?.strangers, "pair");
+});
+
+test("channels: answering only the owner is said on the card, and only the owner undoes it", async () => {
+  const only = (owner_only: boolean) => ({ method: "channels.set", params: { id: "tg", channel: { owner_only } } });
+  const { detail } = await h.card(only(true), "approve");
+  assert.match(detail, /^Change the channel Acme bot: from now on it answers only you/);
+  assert.equal(channel()?.owner_only, true);
+  const refused = await h.ask(only(false));
+  assert.match(refused.answer, /answering other people again stays the owner's/);
+  assert.equal(refused.detail, "", "no card for what an agent may not do");
+  // An approved call still carries the agent that asked for it.
+  const { id: _id, ...saved } = channel() as NonNullable<ReturnType<typeof channel>>;
+  const agent = { id: "superagent", run_id: "run_x", thread_id: "home" };
+  const ctx = { transport: "internal", role: "panel", session: undefined, actor: "human", agent };
+  const open = { id: "tg", channel: { ...saved, owner_only: false } };
+  const r = await h.env.core.dispatch("channels.set", open, ctx as never, randomUUID());
+  assert.match(r.ok ? "" : r.error.message, /only the owner/);
+  assert.equal(channel()?.owner_only, true);
+  await h.env.client.call("channels.set", open);
+  assert.equal(channel()?.owner_only, false);
 });
 
 test("channels: the sign-in, removing one, research and a new channel stay the owner's", async () => {

@@ -111,7 +111,7 @@ export function createRooms(deps: {
   /** A cheap model's one-shot answer (the auxiliary model); none when there is no such model. */
   judge?: ((system: string, user: string, about: AuxAbout) => Promise<string | undefined>) | undefined;
   /** Someone the owner blocked meanwhile: what they said before is not answered now. */
-  blocked?(channel: string, sender: string): boolean;
+  blocked?(channel: string, sender: Inbound["sender"]): boolean;
   captureClosed?(cfg: ChannelConfig, m: Inbound, rowId: string, threadId: string): boolean;
   burstMs?: number;
   now?: () => number;
@@ -257,7 +257,7 @@ export function createRooms(deps: {
   async function answer(cfg: ChannelConfig, p: Pending): Promise<void> {
     const settings = cfg.rooms;
     const room = settings?.rooms.find((r) => r.id === p.m.conversation);
-    if (!settings || !room || deps.blocked?.(cfg.id, p.m.sender.id)) return;
+    if (!settings || !room || deps.blocked?.(cfg.id, p.m.sender)) return;
     const thread = roomThread(cfg, room);
     const who = authorOf(cfg, p.m);
     if (p.gated) {
@@ -309,7 +309,7 @@ export function createRooms(deps: {
     async reopen(cfg: ChannelConfig, m: Inbound, rowId: string, take: () => boolean): Promise<void> {
       const settings = cfg.rooms;
       const room = settings?.rooms.find((r) => r.id === m.conversation);
-      if (deps.blocked?.(cfg.id, m.sender.id)) return;
+      if (deps.blocked?.(cfg.id, m.sender)) return;
       if (!room || !settings || limited(cfg, settings, room.id, room.name || room.id, m.sender.id)) return;
       if (take()) await send(cfg, room, roomThread(cfg, room), authorOf(cfg, m), m, rowId);
     },

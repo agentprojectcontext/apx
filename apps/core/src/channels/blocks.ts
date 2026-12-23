@@ -2,6 +2,8 @@
 // anything is made of it (no contact, chat, notice, code, turn, file or memory) and nothing is answered. Only the owner
 // changes the list. See DECISIONS.md#d-323
 import type { ChannelBlock, Person } from "@apx/protocol";
+import { setRole } from "../domain/blocked-tasks.ts";
+import type { Origin } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { errorMessage } from "../errors.ts";
 import type { Log } from "../log.ts";
@@ -61,9 +63,17 @@ export function createBlocks(deps: {
   const typeOf = (channel: string) => deps.configs().find((c) => c.id === channel)?.type;
 
   /** Whether an address is blocked, without counting anything. */
-  function blocked(channel: string, address: string): boolean {
+  function blocked(channel: string, who: string | Sender): boolean {
     const type = typeOf(channel);
-    return Boolean(type && match({ id: channel, type }, { id: address }));
+    return Boolean(type && match({ id: channel, type }, typeof who === "string" ? { id: who } : who));
+  }
+
+  /** Whether the person whose message started a turn was blocked since: a room's chat is nobody's own. */
+  function askerBlocked(origin: Origin | undefined): boolean {
+    if (origin?.kind !== "channel" || origin.role === "owner") return false;
+    const row = origin.source_message && store.channels.inbox.get(origin.channel, origin.source_message);
+    if (row && blocked(origin.channel, row.payload.sender)) return true;
+    return store.persons.get(origin.person_id)?.role === "blocked";
   }
 
   /** Whether nothing may go out in this contact's chat: they, or every address of theirs there, are blocked. */
@@ -84,12 +94,10 @@ export function createBlocks(deps: {
     const hit = (who: Sender) => match(cfg, who)?.id === block.id;
     const stop: string[] = [];
     store.tx(() => {
-      store.channels.inbox.drop(cfg.id, [block.address]);
       for (const r of store.channels.pairing.open())
         if (r.channel === cfg.id && hit({ id: r.external_id, handle: /\(@([^\s()]+)\)$/.exec(r.name)?.[1] })) {
           store.channels.pairing.close(r.code, "denied");
           store.notifications.resolve("channel", deps.pairingRef(r.code));
-          store.channels.inbox.drop(cfg.id, [r.external_id]);
         }
       for (const p of store.persons.list()) {
         if (p.role === "owner") continue;
@@ -100,12 +108,8 @@ export function createBlocks(deps: {
           block.id,
           theirs.flatMap((a) => senderKeys(cfg.type, { id: a.external_id }).filter((k) => !k.startsWith("domain:"))),
         );
-        store.channels.inbox.drop(
-          cfg.id,
-          theirs.map((a) => a.external_id),
-        );
         const everywhere = p.addresses.every((a) => blocked(a.channel, a.external_id));
-        if (everywhere && p.role !== "blocked") store.persons.update(p.id, { role: "blocked" });
+        if (everywhere && p.role !== "blocked") setRole(store, p.id, "blocked");
         const chats = store.threads.ofPerson(cfg.id, p.id).filter((t) => silenced(t));
         for (const t of chats) {
           stop.push(t.id);
@@ -118,6 +122,12 @@ export function createBlocks(deps: {
         blocks.keepArchived(block.id, shown);
         for (const id of shown) store.threads.arrange(id, { archived: true });
       }
+      // What they sent and nobody read yet: told by who sent it, not by how the block is shown to the owner.
+      for (const row of store.channels.inbox.unhandled(cfg.id))
+        if (hit(row.payload.sender)) {
+          blocks.learn(cfg.id, block.id, learnedKeys(cfg.type, row.payload.sender));
+          store.channels.inbox.forget(row.id);
+        }
     });
     for (const thread of stop)
       void deps
@@ -180,7 +190,7 @@ export function createBlocks(deps: {
         : [];
       const chats = blocks.archived(id);
       blocks.remove(id);
-      for (const p of theirs) store.persons.update(p.id, { role: "contact" });
+      for (const p of theirs) setRole(store, p.id, "contact");
       for (const t of chats) if (store.threads.get(t)?.archived) store.threads.arrange(t, { archived: false });
       return true;
     });
@@ -191,20 +201,25 @@ export function createBlocks(deps: {
     const p = store.persons.get(id);
     if (!p) throw new Error(`no person ${id}`);
     if (p.role === "owner") throw new Error("you cannot block yourself");
-    for (const a of p.addresses) {
+    const known = p.addresses.flatMap((a) => {
       const cfg = deps.configs().find((c) => c.id === a.channel);
-      if (!cfg) continue;
-      if (on) {
-        const keys = senderKeys(cfg.type, { id: a.external_id }).filter((k) => !k.startsWith("domain:"));
-        settle(cfg, blocks.add({ channel: cfg.id, address: shownAddress(a.external_id), name: p.name, keys }));
-      } else {
-        const found = match(cfg, { id: a.external_id });
-        if (found?.address.startsWith("@") && cfg.type === "email")
-          throw new Error(`everyone at ${found.address} is blocked: take that off the list first`);
-        if (found) remove(found.id);
+      return cfg ? [{ cfg, id: a.external_id }] : [];
+    });
+    if (on) {
+      for (const { cfg, id: address } of known) {
+        const keys = senderKeys(cfg.type, { id: address }).filter((k) => !k.startsWith("domain:"));
+        settle(cfg, blocks.add({ channel: cfg.id, address: shownAddress(address), name: p.name, keys }));
       }
+      return setRole(store, id, "blocked") as Person;
     }
-    return store.persons.update(id, { role: on ? "blocked" : "contact" }) as Person;
+    // Every address is let in or none: a domain's block is not this person's to lift.
+    const found = known.flatMap(({ cfg, id: address }) => match(cfg, { id: address }) ?? []);
+    const domain = found.find((b) => b.address.startsWith("@") && typeOf(b.channel) === "email");
+    if (domain) throw new Error(`everyone at ${domain.address} is blocked: take that off the list first`);
+    return store.tx(() => {
+      for (const b of found) remove(b.id);
+      return setRole(store, id, "contact") as Person;
+    });
   }
 
   /** People set to blocked before there was a list are put on it, so the owner sees them and can let them in. */
@@ -227,7 +242,7 @@ export function createBlocks(deps: {
     }
   }
 
-  return { adopt, drops, blocked, silenced, add, remove, person, list: blocks.list };
+  return { adopt, drops, blocked, askerBlocked, silenced, add, remove, person, list: blocks.list };
 }
 
 export type Blocks = ReturnType<typeof createBlocks>;
