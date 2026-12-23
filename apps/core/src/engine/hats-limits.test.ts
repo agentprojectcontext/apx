@@ -272,3 +272,34 @@ test("the owner changes a hat with its name alone, and one named in a longer mes
   await h.send(chat, `@${h.store.agents.get(SUPER_AGENT_ID)?.name}`);
   assert.equal(await tries(chat, write("two.txt")), "ran");
 });
+
+/** Says yes for good to the card a message raises. */
+async function always(thread: string, text: string): Promise<string[]> {
+  const before = h.store.approvals.list().length;
+  await h.call("threads.send", { thread, text });
+  const input = await inputOrEnd(h.env.client, thread);
+  assert.ok(input, "it asked");
+  await h.call("runs.respond", { input: input.id, decision: "approve", scope: "always" });
+  await h.env.settle(thread);
+  assert.ok(h.store.approvals.list().length > before);
+  return h.store.approvals.list().flatMap((g) => (g.scope === "always" && g.agent_id ? [g.agent_id] : []));
+}
+
+test("a yes for good to a card only the hat raised is the hat's: elsewhere the agent still asks", async () => {
+  const other = await h.register("Northwind", { clerk: "---\nname: Clerk\nrole: Files\n---\n\nFile it.\n" });
+  const chat = await chatWith("writer");
+  change(h.writer, { autonomy: "manual" });
+  assert.deepEqual(await always(chat, write("two.txt")), [h.writer]);
+  assert.equal(await tries(chat, write("three.txt")), "ran", "it answers for the hat");
+  change(SUPER_AGENT_ID, { autonomy: "manual" });
+  assert.equal(await tries(await h.chat(other.project), write("n.txt")), "asked");
+  assert.equal(await tries(chat, write("four.txt")), "asked", "and with the hat on, now that it asks too");
+});
+
+test("a yes for good is kept for both when both asked", async () => {
+  const chat = await chatWith("writer");
+  change(h.writer, { autonomy: "manual" });
+  change(SUPER_AGENT_ID, { autonomy: "manual" });
+  assert.deepEqual((await always(chat, write("two.txt"))).sort(), [SUPER_AGENT_ID, h.writer].sort());
+  assert.equal(await tries(chat, write("three.txt")), "ran");
+});

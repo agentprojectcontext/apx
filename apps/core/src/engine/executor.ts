@@ -10,10 +10,11 @@ import { worksForOwner } from "../domain/owner-work.ts";
 import { ownerAsked, type RunRecord } from "../domain/runs.ts";
 import { worksInFolder } from "../domain/threads.ts";
 import type { TurnIO } from "../harness/index.ts";
+import { isInside } from "../paths.ts";
 import { deletionTargets } from "../tools/command-deletions.ts";
 import { hatSays, limitsOf, strictest } from "../tools/hat-policy.ts";
 import { foundLater, TOOL_RUN, TOOL_SEARCH, unwrapCall } from "../tools/mcp-bridge.ts";
-import { authorize, decide, keepsCard, modeOf, ownerSessionWrite, sessionGate } from "../tools/policy.ts";
+import { authorize, decide, keepsCard, modeOf, ownerSessionWrite, reachOf, sessionGate } from "../tools/policy.ts";
 import { cap, UNTRUSTED_MARK } from "../tools/result.ts";
 import { commandRisk, deletionRoot, onlyDeletes } from "../tools/shell.ts";
 import type { Confirm, ScopedThread, Tool, ToolContext } from "../tools/types.ts";
@@ -85,6 +86,13 @@ export function createExecutor(o: ExecutorOptions): Executor {
     (a.browser ? [agent] : limitsOf(agent)).every(
       (l) => !needs(l) || store.approvals.allows(a, chat, l.id, args, ownersOnly),
     );
+  /** Whose folders fall short of these: those let everywhere, or already in them for good, did not ask. */
+  const lacking = (agent: AgentRecord, folders: readonly string[]) =>
+    limitsOf(agent).filter(
+      (l) =>
+        reachOf(l) !== "all" &&
+        folders.some((dir) => !store.approvals.writeFolders(l.id).some((root) => isInside(root, dir))),
+    );
   const now = o.now ?? (() => performance.now());
   const byName = new Map(o.tools.map((t) => [t.name, t]));
   const offered = new Set(byName.keys());
@@ -136,6 +144,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
       detail: describe(args),
       folders,
       write,
+      askedFor: write ? lacking(agent, folders) : undefined,
       external: o.external(),
       stays: true,
       signal,
@@ -257,10 +266,12 @@ export function createExecutor(o: ExecutorOptions): Executor {
     const changes = level === "ask" || level === "always" || changesFiles;
     const opened = ownerSessionWrite(store, thread);
     const gated = sessionGate(thread, decision, changes, opened);
-    // Only who would ask needs the owner's grant; when nobody would, everyone's is looked at, as for an agent alone.
+    // Only who would ask needs the owner's grant; when nobody would, whoever the mode in force is of (Auto's judge asks
+    // for them), as for an agent alone.
     const asks = (a: AgentRecord) => {
       const own = here ?? said[limitsOf(agent).indexOf(a)] ?? decision;
-      return gated.kind !== "confirm" || sessionGate(thread, own, changes, opened).kind !== "allow";
+      if (gated.kind !== "confirm") return modeOf(a) === modeOf(agent);
+      return sessionGate(thread, own, changes, opened).kind !== "allow";
     };
     const keeps = keepsCard(tool, args, agent);
     // A call that always asks has its own grant, apart from the tool's ordinary one (DECISIONS.md#d-089); one that
@@ -363,6 +374,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
             : confirmPrompt(store, gate.why, agent.name, name),
         tool: name,
         approval: target,
+        askedFor: target?.browser ? undefined : limitsOf(agent).filter(asks),
         args: raw,
         detail: gone ? gone.detail : (tool.explain?.(args) ?? describe(args)),
         // Its reason is its own message just above the card: the card does not say it twice (channels still do).
@@ -540,6 +552,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
           prompt,
           tool: name,
           approval,
+          askedFor: limitsOf(agent).filter((l) => !grantedTo(l, approval)),
           args: raw,
           detail: describe(args),
           external: o.external(),
@@ -623,9 +636,10 @@ export function createExecutor(o: ExecutorOptions): Executor {
     const reads = reading || (req.kind === "execute" && level === "never");
     const effect = reads ? "none" : req.kind === "edit" && workspace ? "local" : "external";
     const changes = !reads && (level === "ask" || level === "always" || req.kind === "edit" || req.kind === "execute");
+    const says = (a: AgentRecord) => decide(level, effect, a, untrusted, workspace);
     const decision = sessionGate(
       thread,
-      strictest(limitsOf(agent).map((a) => decide(level, effect, a, untrusted, workspace))),
+      strictest(limitsOf(agent).map(says)),
       changes,
       ownerSessionWrite(store, thread),
     );
@@ -641,7 +655,9 @@ export function createExecutor(o: ExecutorOptions): Executor {
     // one in the folders it may change (a deletion elsewhere asks each time).
     const deletion = asking.why === "always" && ran && onlyDeletes(command, o.apxPort(), () => base);
     const grantable = deletion && inside;
-    if (grantable && grantedTo(agent, deleteApproval)) return allow();
+    const asked = limitsOf(agent).some((a) => says(a).kind !== "allow");
+    const needsOk = (a: AgentRecord) => !asked || says(a).kind !== "allow";
+    if (grantable && grantedTo(agent, deleteApproval, needsOk)) return allow();
     const gone = deletion ? { ...deletionTargets(command, base), root: deletionRoot(store, thread, base) } : undefined;
     // In Auto, what is plainly the agent's own, or what the judge finds the work asked for, runs (DECISIONS.md#d-281).
     const decided =
@@ -702,6 +718,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
       tool: req.kind,
       ...(grantable ? { approval: deleteApproval } : {}),
       ...(folders ? { folders, write: true } : {}),
+      askedFor: folders ? lacking(agent, folders) : limitsOf(agent).filter(needsOk),
       ...(deletion
         ? deletionCard(
             store,

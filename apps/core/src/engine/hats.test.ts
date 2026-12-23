@@ -76,7 +76,7 @@ test("a read-only agent is a read-only hat, whatever mode the agent wearing it h
   assert.ok(!exists("still.txt"));
 });
 
-test("an always yes the agent holds does not answer for its hat, and one given with it on answers for both", async () => {
+test("an always yes the agent holds does not answer for its hat, nor the hat's for the agent", async () => {
   const { store } = h;
   const chat = await h.chat();
   await h.call("threads.hat", { thread: chat, hat: "writer" });
@@ -90,10 +90,18 @@ test("an always yes the agent holds does not answer for its hat, and one given w
     await h.env.settle(chat);
     assert.ok(exists("two.txt"));
     const holders = store.approvals.list().filter((g) => g.scope === "always" && g.agent_id);
-    assert.deepEqual(holders.map((g) => g.agent_id).sort(), [h.writer, SUPER_AGENT_ID].sort());
+    assert.deepEqual(
+      holders.map((g) => g.agent_id),
+      [h.writer],
+      "only the hat asked: the agent, on Total, did not",
+    );
     assert.equal(await tries(chat, write("three.txt")), "ran");
-    store.approvals.revokeAgent(holders[0]?.key ?? "", h.writer);
+    const target = holders[0];
+    assert.ok(target);
+    store.approvals.revokeAgent(target.key, h.writer);
+    store.approvals.grant({ ...target, permanent: true }, "always", chat, SUPER_AGENT_ID);
     assert.equal(await tries(chat, write("four.txt")), "asked", "the agent's own yes is not the hat's");
+    store.approvals.revokeAgent(target.key, SUPER_AGENT_ID);
   } finally {
     store.agents.upsert({ ...(store.agents.get(h.writer) as AgentRecord), autonomy: undefined });
   }
