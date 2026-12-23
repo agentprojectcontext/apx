@@ -15,6 +15,7 @@ const MARK: Record<TaskMark, Key> = {
   pending: "tkAtPending",
   done: "tkAtDone",
   dropped: "tkAtDropped",
+  expired: "tkOutcomeExpired",
 };
 
 /** An answer that went through many tasks shows the first ones; the rest on a tap. */

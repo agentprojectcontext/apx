@@ -2676,6 +2676,9 @@ Rejected: raising the default to 100 turns (still a stop the owner did not ask f
 
 <a id="d-161"></a>
 ## D-161 — 2026-10-27 — The app is where the owner is always told; the super-agent tells what its team finished and what the owner added
+
+*Amended by [D-333](#d-333) (2026-12-23): APX tells the owner in Home what ended, with no turn of the super-agent's.*
+
 Until now a chat app was the owner's main place to be told: phones got a push only for a finished turn or an agent
 waiting for their OK, and picking a phone as "where notices go" replaced the channel. The owner wants the opposite:
 APX's apps always tell them, and a chat app is an extra they may pick or not.
@@ -8504,3 +8507,30 @@ model of everything said there).
 
 Docs impact: updated `office/tasks.mdx` and `devices/phone.mdx` under `apps/docs/src/content/docs/` in English and
 Spanish.
+
+<a id="d-333"></a>
+## D-333 — 2026-12-23 — Home tells the owner of a task for three reasons, and every task ends
+
+The owner found tasks open for weeks that nobody would ever finish, and heard of the rest only while the super-agent
+had a model to answer with. Amends [D-161](#d-161) and the notices of [D-322](#d-322).
+
+- **Three reasons, no model.** Home says a task ended, needs the owner, or got stuck (`engine/home-news.ts`, on the
+  office clock). APX writes the message in the super-agent's name, so it goes out with no model left. Ends that come
+  close together are one message. What the owner did themself, or asked for in the chat where it closed, is not told.
+  A chat that gave the task still gets its report and its turn, and then Home stays quiet.
+- **A task that waits for the owner is told once they had a minute to see it, reminded at 3 days and expires at 14**,
+  counted from when Home told them. It closes as dropped with the outcome `expired`, keeps all it did, and opening it
+  again takes it up.
+- **Stuck work is tried once more, then it waits for the owner**, so it is reminded and expires too. Work that stopped
+  over a day ago is told and not started again: they may have forgotten it. The same for a model's limit nobody came
+  back from within a day.
+- **A task quiet for a month is asked about once**, all in one list, stopped ones too. Nothing closes by itself there.
+  Errands, ideas, commitments and what starts later are left out.
+
+What this costs: the super-agent no longer checks, in a turn in Home, a delivery it did not ask for. The agent's own
+check before closing, a reviewer and the owner's review stay, as D-322 already had it for tasks made from Home.
+
+Rejected: a turn of the super-agent per close (it needs a model, and wrote a second version of the report); expiring
+stopped tasks (the owner stopped them); a daily digest (D-161).
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.

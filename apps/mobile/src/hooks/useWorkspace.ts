@@ -136,7 +136,7 @@ export type Task = {
   proposed?: boolean;
   /** A commitment: the person on the other side, and how it ended once closed. */
   person_name?: string;
-  outcome?: "kept" | "missed" | "dropped";
+  outcome?: "kept" | "missed" | "dropped" | "expired";
   renegotiated?: number;
   activity_at: string;
   created_at?: string;

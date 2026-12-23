@@ -25,6 +25,9 @@ export const TaskTag = z.string().trim().min(1).max(32);
 /** How a commitment ended: kept, missed (its date passed undelivered) or dropped (released by agreement). */
 export const CommitmentOutcome = z.enum(["kept", "missed", "dropped"]);
 export type CommitmentOutcome = z.infer<typeof CommitmentOutcome>;
+/** A task's too: it expired, the owner never answered what it waited for (DECISIONS.md#d-333). */
+export const TaskOutcome = z.enum([...CommitmentOutcome.options, "expired"]);
+export type TaskOutcome = z.infer<typeof TaskOutcome>;
 /** What the owner said that asked for a task or changed it, word for word, and which agent passed it on. */
 export const TaskAsked = z.object(
   schemaFields({
@@ -152,7 +155,7 @@ export const Task = z.object(
     person_name: () => z.string().optional(),
     owed_by: () => z.enum(["owner", "person"]).optional(),
     /** A closed commitment: how it ended. */
-    outcome: () => CommitmentOutcome.optional(),
+    outcome: () => TaskOutcome.optional(),
     /** How many times its date was moved by agreement with the person. */
     renegotiated: () => z.number().int(),
     /** Who created it: "owner" or an agent's id. */

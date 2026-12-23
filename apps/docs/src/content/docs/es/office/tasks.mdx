@@ -372,7 +372,8 @@ nombre en la nota.
 Si una tarea sigue en curso sin nada corriendo (ningún turno en 20 minutos, dentro del día de su último turno), APX le
 pide una vez a su agente que siga o diga qué espera. Cada diez minutos APX mira hasta
 100 tareas en curso y le pide a tres agentes como mucho, así que en una oficina grande cada tarea llega a su turno en
-varias pasadas. Una tarea trabajada por última vez hace más de un día queda para vos.
+varias pasadas. Si se vuelve a frenar, la tarea queda esperándote y Home te dice que se trabó. Lo que frenó hace
+más de un día no se arranca de nuevo: Home te avisa y decidís vos.
 
 Si un agente devuelve su tarea a la primera columna (Backlog), queda en pausa: APX no arranca otro tramo ni le pide
 que siga, aunque el agente siga asignado, y el motivo que dio queda en el historial de la tarea. Retoma cuando le pedís
@@ -386,11 +387,10 @@ la respuesta del turno de cierre si está disponible, o la nota de cierre si no;
 como lo que verificó. Una tarea en revisión muestra, igual, el turno que la entregó; si vuelve a En curso, el resultado
 de esa vuelta deja de mostrarse. Los mensajes posteriores no lo reemplazan. Podés abrir la sesión vinculada para ver la evidencia y los archivos que compartió ahí.
 
-Una tarea que un agente creó y le dio a otro avisa cuando se cierra. Tu agente principal se entera de cada tarea que
-cierra su equipo, también las que diste vos u otro agente, la compara con lo que se pidió y te cuenta cómo terminó.
-Con 1 o 2, vuelve a su agente con lo que hay que arreglar, sin preguntarte; desde 3, tu agente principal se fija que
-lo que había que publicar esté publicado, te pregunta antes solo un paso difícil y te avisa si terminó bien o con
-detalles. Tu agente principal puede pasarle un objetivo
+Una tarea que un agente creó y le dio a otro avisa cuando se cierra, en el chat donde se la dio. De las demás te avisa
+Home (mirá [Qué te cuenta Home](#qué-te-cuenta-home)).
+
+Tu agente principal puede pasarle un objetivo
 entero al orquestador de un proyecto como tarea; cuando el orquestador la cierra, horas y reinicios después, tu agente
 principal recibe su informe en el chat donde creó la tarea y te cuenta lo que importa. Cuando el orquestador de un
 proyecto arranca una tarea desde su propio chat del proyecto, ese chat también se entera de cómo terminó, y de cuando un
@@ -398,6 +398,21 @@ revisor la devuelve pidiendo cambios; enterarse no le da ningún permiso nuevo. 
 arrancar la tarea, ese chat deja de enterarse, y no se le avisa de un cierre que hizo él mismo. Si la cerrás vos, o un
 agente cierra la suya, no se despierta a nadie. Ese turno cuenta para los [turnos que los agentes arrancan solos sin
 vos](/es/concepts/agents/): pasado el límite, el informe espera a que escribas en ese chat.
+
+### Qué te cuenta Home
+
+Home te trae una tarea solo por tres motivos, también cuando tu agente principal no tiene un modelo disponible:
+
+- **Terminó.** Con lo que dijo su agente y un enlace a la tarea. Si terminan varias juntas, llegan en un solo mensaje.
+- **Necesita que decidas.** Una pregunta, o una entrega para revisar, que no contestaste en un minuto.
+- **Se trabó.** Su agente lo intentó una vez más y no pudo seguir.
+
+Lo que cerraste vos no se avisa.
+
+Toda tarea termina. A la que te espera se te la recuerda una vez a los 3 días, y a los 14 sin respuesta **vence**: pasa a
+las terminadas, guarda todo lo que hizo y con **Reabrir** la retomás. Una tarea que detuviste vos no vence. Cuando hay
+tareas quietas hace más de un mes, Home te muestra la lista una sola vez y te pregunta cuáles cerrar; las demás quedan
+como están.
 
 ### Pedir correcciones
 

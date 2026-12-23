@@ -1,12 +1,10 @@
-// What comes back from work that left a chat for the owner: the first result of a session of theirs, or a task given
-// from Home once it closes. A notice in the opener's words, sent on to the owner's chat app, and no turn there: nothing
+// What comes back from work that left a chat for the owner: the first result of a session of theirs (a task's end is
+// told by home-news.ts). A notice in the opener's words, sent on to the owner's chat app, and no turn there: nothing
 // waits for it and nothing starts from it (DECISIONS.md#d-322).
-import type { Part, Task } from "@apx/protocol";
 import { postAgentWords } from "../domain/agent-words.ts";
 import { ownerIdentity } from "../domain/owner.ts";
 import { isOwnersSession } from "../domain/owner-work.ts";
 import { type RunRecord, TERMINAL } from "../domain/runs.ts";
-import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
 import { engineLabel } from "../harness/labels.ts";
 import { fromTeam } from "../tools/result.ts";
@@ -16,11 +14,11 @@ import type { NotifyOwner } from "./discovery-deliver.ts";
 /** How much of the answer the notice carries: enough to read on a phone, the rest is in the session. */
 const TOLD_CHARS = 600;
 
-const excerpt = (text: string) => {
+export const excerpt = (text: string) => {
   const t = text.trim();
   return t.length > TOLD_CHARS ? `${t.slice(0, TOLD_CHARS - 1)}…` : t;
 };
-const oneLine = (text: string, max: number) => text.replace(/\s+/g, " ").trim().slice(0, max);
+export const oneLine = (text: string, max: number) => text.replace(/\s+/g, " ").trim().slice(0, max);
 
 /**
  * The first turn of an owner's session ended: the chat that opened it is told how it went, once. Its later turns are
@@ -92,59 +90,14 @@ export function reportSession(store: Store, run: RunRecord, notify?: NotifyOwner
   return messageId;
 }
 
-/** A task the Home agent created from Home: its close is told there, not run as a turn (DECISIONS.md#d-322). */
-export function madeInHome(store: Store, task: Task, createdFrom: unknown): boolean {
-  const home = store.threads.get(HOME_THREAD_ID);
-  return Boolean(home && createdFrom === HOME_THREAD_ID && home.agent_ids[0] === task.created_by);
-}
-
 const TASK_ID = /\btask_[a-f0-9]{16}\b/g;
 
 /** Task ids in the closer's words read as the task's name: a link in the chat, the name in quotes elsewhere. */
-function nameTasks(store: Store, text: string, link: boolean): string {
+export function nameTasks(store: Store, text: string, link: boolean): string {
   return text.replace(TASK_ID, (id) => {
     const named = store.tasks.get(id);
     if (!named) return id;
     const title = oneLine(named.title, 120);
     return link ? `[${title}](apx:tasks/${id})` : `«${title}»`;
   });
-}
-
-/**
- * Tells Home a task it gave was closed: who closed it, how, and the start of what they said. `report` is the full
- * report for the agent's note; `shown` is what the owner reads.
- */
-export function reportTask(
-  store: Store,
-  task: Task,
-  closer: string,
-  state: "done" | "dropped",
-  { report, shown }: { report: string; shown: string },
-  notify?: NotifyOwner,
-): string {
-  const en = ownerIdentity(store).language === "en";
-  const title = oneLine(task.title, 120);
-  const said = (name: string) =>
-    state === "done"
-      ? en
-        ? `${closer} finished the task "${name}".`
-        : `${closer} terminó la tarea «${name}».`
-      : en
-        ? `${closer} dropped the task "${name}".`
-        : `${closer} dejó la tarea «${name}».`;
-  const body = (link: boolean) => (shown.trim() ? `\n\n${nameTasks(store, excerpt(shown), link)}` : "");
-  const text = `${said(title)}${body(false)}`;
-  const parts: Part[] = [{ type: "text", text: `${said(`[${title}](apx:tasks/${task.id})`)}${body(true)}` }];
-  const messageId = postAgentWords(store, {
-    thread_id: HOME_THREAD_ID,
-    agent_id: task.created_by,
-    text,
-    parts,
-    // The closer's report is another's words: team content in the note, never this agent's own.
-    note: `<system_note>\nThe task ${task.id} "${title}" you created here was closed by ${closer} (${state}); its report is on the task. Nothing is expected of you here.\n${fromTeam("task_result", { task: task.id, from: closer, state }, excerpt(report))}\n</system_note>`,
-    said: said(title),
-    unread: true,
-  });
-  notify?.({ text }, HOME_THREAD_ID, messageId);
-  return messageId;
 }

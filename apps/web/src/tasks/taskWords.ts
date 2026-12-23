@@ -9,7 +9,7 @@ export const standing = (task: Task): string => line(task.summary) || line(task.
 
 /** What to say before that line when the task is not simply going: it waits for the owner, is stopped, starts later. */
 export function viewWord(task: Task, t: T): string | undefined {
-  if (task.state === "dropped") return t("tasks.dropped");
+  if (task.state === "dropped") return t(task.outcome === "expired" ? "tasks.outcome.expired" : "tasks.dropped");
   if (task.view === "waiting") return t("tasks.awaitsYou");
   if (task.view === "paused") return t("taskPanel.view.paused");
   if (task.view === "scheduled" && task.start_at) return t("tasks.row.starts", { when: aheadLabel(task.start_at) });

@@ -168,6 +168,12 @@ export type ThreadContext = {
   member_of?: string;
   /** A task chat that stalled: when APX last asked its agent to go on, and the stop since then the owner was told of. */
   stall?: { revived_at: string; told?: string };
+  /** Home's: tasks that ended and it has not said yet (engine/home-news.ts). */
+  task_news?: Array<{ task: string; at: string }>;
+  /** A task's conversation: since when it waits for the owner, when Home told them and when it reminded them. */
+  wait_told?: { since: string; at: string; again?: string };
+  /** A task's conversation: its last activity when Home asked whether to close it, so each quiet spell is asked once. */
+  quiet_told?: string;
   /** Tasks agents gave from this chat while it was paused: each starts once the owner lets agents go on. */
   held?: HeldTask[];
   /** Native task waits stay separate from an explicit manual blocker. */

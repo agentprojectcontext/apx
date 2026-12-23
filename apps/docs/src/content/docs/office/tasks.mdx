@@ -352,7 +352,8 @@ ran no command, it is asked once whether a document was what the task wanted, an
 If a task stays in progress with nothing running on it (no turn for 20 minutes, within a day of its last one), APX asks
 its agent once to go on or say what it waits for. Every ten minutes APX looks at up to
 100 tasks in progress and asks at most three agents, so in a large office every task gets its turn over several checks.
-A task last worked on more than a day ago is left for you.
+If it stops again, the task waits for you, and Home says it got stuck. Work that stopped more than a day ago is not started
+again: Home tells you, and you decide.
 
 If an agent moves its task back to the first column (Backlog), the task is parked: APX starts no next part and does
 not ask the agent to go on, even while it stays assigned, and the reason it gave is kept in the task's history. It
@@ -367,11 +368,10 @@ checked. A task in review shows, the same way, the turn that handed it over; sen
 is no longer shown. Later chat messages do not replace it. You can
 open the linked session for the evidence and any files shared there.
 
-A task one agent created and gave to another reports back when it closes. Your main agent hears of every task its team
-closes, also the ones you or another agent gave, checks it against what was asked and tells you how it ended. Rated
-1 or 2, it goes back to its agent with what to fix, without asking you; from 3 up, your main agent sees that what
-was to be published is out, asks you first only for a hard step, and tells you whether it ended done or done with
-issues. Your main agent can hand a whole goal to a
+A task one agent created and gave to another reports back when it closes, in the chat where it was given. For the rest,
+Home tells you (see [What Home tells you](#what-home-tells-you)).
+
+Your main agent can hand a whole goal to a
 project's orchestrator as a task; when the orchestrator closes it, hours and restarts later, your main agent gets
 its report in the chat where it created the task and tells you what matters. When a project's orchestrator starts a
 task from its own project chat, that chat hears how the task ended too, and also when a reviewer sends it back for
@@ -379,6 +379,20 @@ changes; hearing it gives the orchestrator no new permission. Once you or anothe
 chat stops hearing of it, and it is not told of a close it made itself. Closing a task yourself, or an agent closing
 its own, wakes nobody. That turn counts toward the [turns agents start on their own without
 you](/concepts/agents/): past the limit, the report waits until you write in that chat.
+
+### What Home tells you
+
+Home brings you a task for three reasons only, also when your main agent has no model available:
+
+- **It ended.** With what its agent said, and a link to the task. Several that end together come in one message.
+- **It needs you to decide.** A question, or a delivery to check, that you have not answered within a minute.
+- **It got stuck.** Its agent tried once more and could not go on.
+
+What you closed yourself is not told.
+
+Every task ends. One that waits for you is reminded once after 3 days, and **expires** after 14 with no answer: it moves to
+the finished ones, keeps all it did, and **Reopen** takes it up again. A task you stopped does not expire. When tasks go
+quiet for over a month, Home shows you the list once and asks which ones to close; the rest stay as they are.
 
 ### Requesting corrections
 

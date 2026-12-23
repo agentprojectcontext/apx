@@ -821,7 +821,6 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
         run,
         (task, sources, by) => taskAssets(store, config.home).write((_, share) => share(task, sources, by)),
         signal,
-        engine.notifyOwner,
       );
       continuePlan(store, engine.admit, run);
       groups.afterRun(run);
@@ -969,6 +968,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     admit: (a) => engine.admit(a),
     attention,
     notifyOwner: (body, threadId) => channels.notifyOwner(body, "notice", threadId, { context: "nudge" }),
+    tellHome: (body, threadId, messageId) => channels.notifyOwner(body, "notice", threadId, { messageId }),
     openHeld: () => channels.openHeld((a) => engine.admit(a)),
     flowTick: (at) => flows.tick(at),
     checks: (remind) => [

@@ -50,6 +50,7 @@ const EVENT_KEY: Record<HistoryLine["key"], Key> = {
   reopen: "tkEvReopen",
   kept: "tkEvKept",
   missed: "tkEvMissed",
+  expired: "tkEvExpired",
   renegotiate: "tkEvRenegotiate",
   priority: "tkEvPriority",
   due: "tkEvDue",
@@ -65,6 +66,7 @@ const OUTCOME_KEY: Record<NonNullable<Task["outcome"]>, Key> = {
   kept: "tkOutcomeKept",
   missed: "tkOutcomeMissed",
   dropped: "tkOutcomeDropped",
+  expired: "tkOutcomeExpired",
 };
 
 type DetailProps = {

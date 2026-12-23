@@ -12,6 +12,7 @@ import type {
   TaskEvent,
   TaskIcon,
   TaskKind,
+  TaskOutcome,
   TaskPriority,
   TaskState,
 } from "@apx/protocol";
@@ -230,7 +231,7 @@ export type TaskChange = Partial<{
   paused: boolean;
   person_id: string | null;
   owed_by: "owner" | "person";
-  outcome: CommitmentOutcome | null;
+  outcome: TaskOutcome | null;
 }>;
 
 export function tasksRepo(q: Sql, bus: Bus) {

@@ -60,6 +60,7 @@ test("a commitment's history says kept, missed and each new date agreed", () => 
     [
       ev("renegotiate", "owner", { from: "2026-10-01T09:00:00Z", to: "2026-10-03T09:00:00Z" }),
       ev("drop", "superagent", { state: "dropped", outcome: "missed" }),
+      ev("drop", "system", { state: "dropped", outcome: "expired" }),
       ev("reopen", "owner"),
       ev("done", "owner", { state: "done", outcome: "kept" }),
       ev("drop", "owner", { state: "dropped", outcome: "dropped" }),
@@ -72,6 +73,7 @@ test("a commitment's history says kept, missed and each new date agreed", () => 
     [
       ["renegotiate", "Sat 3"],
       ["missed", ""],
+      ["expired", ""],
       ["reopen", ""],
       ["kept", ""],
       ["drop", ""],

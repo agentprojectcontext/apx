@@ -16,9 +16,9 @@ export type NoticeTarget =
 
 const PLACES = { task: "tasks", due: "tasks", routine: "routines", channel: "channels", run: "computers" } as const;
 
-/** The task a notice is about: its ref is the task's id, alone or after why it is told ("review:", "stuck:", "work:"). */
+/** The task a notice is about: its ref is the task's id, alone or after why it is told ("review:", "stuck:", "ended:", "work:"). */
 export function noticeTask(n: Pick<Notice, "kind" | "ref">): string | undefined {
-  const [, why, id] = /^(?:(review|stuck|work):)?(task_.+)$/.exec(n.ref ?? "") ?? [];
+  const [, why, id] = /^(?:(review|stuck|ended|work):)?(task_.+)$/.exec(n.ref ?? "") ?? [];
   const about = n.kind === "task" || n.kind === "due" || (n.kind === "run" && why === "work");
   return about ? id : undefined;
 }

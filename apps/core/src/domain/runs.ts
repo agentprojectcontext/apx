@@ -103,7 +103,6 @@ export type Origin =
       state: "done" | "dropped";
       agent_id: string;
       name: string;
-      by?: string;
     }
   | ({ kind: "delegation_result" } & DelegationResult)
   /** Answers of teammates asked in one turn, delivered together once all are in or the hold ran out (DECISIONS.md#d-194). */

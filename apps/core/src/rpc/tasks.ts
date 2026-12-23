@@ -191,7 +191,6 @@ export function taskHandlers(
     const working = ctx.agent && store.threads.get(ctx.agent.thread_id)?.task_id === t.id;
     if (t.state !== "open" && !working)
       reportClose(store, engine.admit, t.id, {
-        notify: engine.notifyOwner,
         immediate: true,
         runStartedAt: ctx.agent ? store.runs.get(ctx.agent.run_id)?.started_at : undefined,
       });

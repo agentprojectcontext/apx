@@ -15,6 +15,7 @@ const MARK = {
   pending: "tasks.mark.pending",
   done: "tasks.mark.done",
   dropped: "tasks.mark.dropped",
+  expired: "tasks.outcome.expired",
 } as const satisfies Record<TaskMark, MessageKey>;
 
 /** An answer that went through many tasks shows the first ones; the rest on a click. */
