@@ -15,6 +15,9 @@ export function InboxPage({
   data,
   items,
   open,
+  openTask,
+  openPlace,
+  answerAccess,
   read,
   respond,
   rerun,
@@ -23,7 +26,12 @@ export function InboxPage({
 }: {
   data: Workspace;
   items: InboxItem[];
-  open: (threadId: string) => void;
+  /** Opens a conversation; false when it could not, so its card stays. */
+  open: (threadId: string) => Promise<boolean>;
+  openTask: (id: string) => void;
+  openPlace: (place: "tasks" | "memory") => void;
+  /** Lets in, or not, someone who wrote on a channel. */
+  answerAccess: (code: string, decision: "contact" | "deny") => Promise<void>;
   read: (notice: Notice) => Promise<void>;
   respond: (input: string, response: Answer) => Promise<void>;
   rerun: (routine: string) => Promise<void>;
@@ -40,8 +48,11 @@ export function InboxPage({
     if (action.kind === "rerun") await rerun(action.routine);
     if (action.kind === "continue") await continueSession(action.session);
     if (action.kind === "muteEvent") await muteEvent(action.series, action.title);
+    if (action.kind === "pairing") await answerAccess(action.code, action.decision);
+    if (action.kind === "open" && action.thread && !(await open(action.thread))) return;
+    if (action.kind === "task") openTask(action.task);
+    if (action.kind === "place") openPlace(action.place);
     if (item.notice) await read(item.notice);
-    if (action.kind === "open" && action.thread) open(action.thread);
   };
   const subtitle =
     items.length === 0

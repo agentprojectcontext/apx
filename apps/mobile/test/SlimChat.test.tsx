@@ -130,6 +130,9 @@ test("a notice with no chat to open shows one button to clear it", async () => {
       data={emptyWorkspace}
       items={[item]}
       open={jest.fn()}
+      openTask={jest.fn()}
+      openPlace={jest.fn()}
+      answerAccess={jest.fn(async () => {})}
       read={jest.fn(async () => {})}
       respond={jest.fn(async () => {})}
       rerun={jest.fn(async () => {})}

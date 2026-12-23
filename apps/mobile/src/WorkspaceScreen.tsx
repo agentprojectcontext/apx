@@ -41,7 +41,7 @@ import { SharedFilesPage } from "./pages/SharedFilesPage";
 import { TaskDetailPage } from "./pages/TaskDetailPage";
 import { TasksPage } from "./pages/TasksPage";
 import { TripPage } from "./pages/TripPage";
-import type { Surface } from "./protocol";
+import { ApxError, type Surface } from "./protocol";
 import { centerMode, voiceNoteTarget } from "./roby/center";
 import { RobyButton } from "./roby/RobyButton";
 import { SurfacesScreen, SurfaceView } from "./SurfacesScreen";
@@ -49,6 +49,7 @@ import { TaskMenu } from "./tasks/TaskMenu";
 import { ChatMenu } from "./ui/ChatMenu";
 import { ChatPicker } from "./ui/ChatPicker";
 import { ConnectionBanner, ConnectionEmpty } from "./ui/ConnectionState";
+import { flash } from "./ui/Flash";
 import { Icon } from "./ui/Icon";
 import {
   BottomSheet,
@@ -249,11 +250,29 @@ export function WorkspaceScreen({
   /** A chat by id, from the list or asked of the core; `focus` scrolls it to one of its messages. */
   const openById = (id: string, focus?: string, how: "push" | "replace" = "push") => {
     const found = workspace.data.threads.find((item) => item.id === id);
-    if (found) return showChat(found, how, focus);
-    void workspace
-      .openThread(id)
-      .then((result) => showChat(result.thread as Thread, how, focus))
-      .catch(() => undefined);
+    if (found) {
+      showChat(found, how, focus);
+      return Promise.resolve(true);
+    }
+    return workspace.openThread(id).then(
+      (result) => {
+        showChat(result.thread as Thread, how, focus);
+        return true;
+      },
+      () => {
+        flash(t("chatNotOpened"), "TriangleAlert");
+        return false;
+      },
+    );
+  };
+  /** Lets in, or not, someone who wrote on a channel. Decided elsewhere or expired: said, and its card goes. */
+  const answerAccess = async (code: string, decision: "contact" | "deny") => {
+    try {
+      await workspace.client.call("pairing.respond", { code, decision });
+    } catch (error) {
+      if (!(error instanceof ApxError) || (error.code !== "conflict" && error.code !== "not_found")) throw error;
+      flash(t("accessGone"));
+    }
   };
   const newChat = () => setPicker("new");
   // Another page's "its chats": the filter narrows to that project ("all": every project).
@@ -287,7 +306,7 @@ export function WorkspaceScreen({
             onMade={(made) => showChat(made, "replace")}
             onOpenThread={openById}
             routineRuns={workspace.routineRuns}
-            onOpenRun={(id) => openById(id, undefined, "replace")}
+            onOpenRun={(id) => void openById(id, undefined, "replace")}
             onRoutine={(id) => {
               const routine = workspace.data.routines.find((item) => item.id === id);
               if (routine) push({ kind: "routine", routine });
@@ -405,14 +424,15 @@ export function WorkspaceScreen({
     }
   };
   // The kept places under an opened page re-render only when what they show changes, not each time a page opens or closes.
-  const latest = useRef({ showChat, openById, newChat, push });
-  latest.current = { showChat, openById, newChat, push };
+  const latest = useRef({ showChat, openById, newChat, push, goTo });
+  latest.current = { showChat, openById, newChat, push, goTo };
   const on = useMemo(
     () => ({
       showChat: (thread: Thread) => latest.current.showChat(thread),
       openById: (id: string) => latest.current.openById(id),
       newChat: () => latest.current.newChat(),
       push: (page: Page) => latest.current.push(page),
+      goTo: (next: Place) => latest.current.goTo(next),
     }),
     [],
   );
@@ -441,6 +461,9 @@ export function WorkspaceScreen({
             data={workspace.data}
             items={inbox}
             open={on.openById}
+            openTask={(id) => on.push({ kind: "task", id })}
+            openPlace={on.goTo}
+            answerAccess={answerAccess}
             read={workspace.readNotice}
             respond={workspace.respond}
             rerun={workspace.runRoutine}

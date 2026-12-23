@@ -217,3 +217,39 @@ test("a chat opened from a section comes back to that section", async () => {
   expect(ui.getByRole("header", { name: t("agents"), includeHiddenElements: true })).toBeTruthy();
   await ui.unmount();
 });
+
+test("a card in the inbox leads to its task or its section, and stays while its chat cannot be opened", async () => {
+  const at = "2026-10-07T10:00:00Z";
+  const card = (id: string, extra: object) => ({ id, level: "info", title: id, body: "", created_at: at, ...extra });
+  const [task] = inboxFixtures().tasks;
+  if (!task) throw new Error("the fixtures have no task");
+  net.responses["notifications.list"] = {
+    unread: 3,
+    notifications: [
+      card("Request from Alex", { kind: "task", ref: task.id }),
+      card("Sam", { kind: "channel", thread_id: "gone" }),
+      card("Kim", { kind: "channel", ref: "pairing:ABC123" }),
+    ],
+  };
+  Object.assign(net.responses, { "notifications.read": {}, "pairing.respond": {} });
+  net.faults["threads.get"] = { code: "not_found", message: "no such thread" };
+  net.faults["tasks.get"] = { code: "not_found", message: "not asked here" };
+  const { ui, bar, press } = await mount();
+  const inbox = () =>
+    act(async () => fireEvent.press(bar().getByRole("tab", { name: new RegExp(`^${t("navInbox")}`) })));
+  await inbox();
+  // Newest first and all at once: the task's is the first.
+  await act(async () => fireEvent.press(ui.getAllByRole("button", { name: t("view") })[0] as never));
+  await seen(() => ui.getByRole("button", { name: `${t("tkEdit")}: ${t("tkTitle")}` }));
+  await press("button", t("back"));
+  await inbox();
+  await act(async () => fireEvent.press(ui.getByRole("button", { name: t("view") })));
+  await waitFor(() => expect(ui.getByText("Sam")).toBeVisible());
+  await act(async () => fireEvent.press(ui.getByRole("button", { name: t("approveContact") })));
+  await waitFor(() => expect(ui.queryByText("Kim")).toBeNull());
+  expect(net.calls.find((call) => call.method === "pairing.respond")?.params).toMatchObject({
+    code: "ABC123",
+    decision: "contact",
+  });
+  await ui.unmount();
+});

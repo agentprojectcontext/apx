@@ -9,6 +9,11 @@ import type { Notice, Workspace } from "./useWorkspace";
 export type InboxAction =
   | { kind: "approve"; input: string; scope?: "session" | "always" }
   | { kind: "open"; thread?: string }
+  /** The task's own page: what a contact asked for has no conversation of its own. */
+  | { kind: "task"; task: string }
+  | { kind: "place"; place: "tasks" | "memory" }
+  /** Someone who wrote on a channel and waits to be let in. */
+  | { kind: "pairing"; code: string; decision: "contact" | "deny" }
   | { kind: "rerun"; routine: string }
   /** A delegated session a limit stopped: one more turn. */
   | { kind: "continue"; session: string }
@@ -41,6 +46,11 @@ export type InboxItem = {
 };
 
 type Data = Pick<Workspace, "notices" | "inputs" | "threads" | "projects" | "routines" | "tasks">;
+
+const DONE = { label: "done", action: { kind: "dismiss" } } as const;
+/** Opens the conversation when there is one; without it the card only has "Done", never a button that opens nothing. */
+const viewOr = (thread: string | undefined) =>
+  thread ? ({ label: "view", action: { kind: "open", thread } } as const) : DONE;
 
 /** Waiting inputs first (newest first), then unread notices; a notice about an input that no longer waits is gone. */
 export function inboxItems(data: Data): InboxItem[] {
@@ -117,7 +127,6 @@ function noticeItem(
   ctx: (...parts: Array<string | undefined>) => string,
 ): InboxItem {
   const { thread, name } = projectOf(notice.thread_id);
-  const open = { kind: "open", thread: notice.thread_id } as const;
   const base = {
     id: `notice:${notice.id}`,
     at: notice.created_at,
@@ -143,8 +152,8 @@ function noticeItem(
       primary:
         failed && routine
           ? { label: "runAgain", action: { kind: "rerun", routine: routine.id } }
-          : { label: "view", action: open },
-      secondary: failed && routine ? { label: "view", action: open } : { label: "done", action: { kind: "dismiss" } },
+          : viewOr(notice.thread_id),
+      secondary: failed && routine ? viewOr(notice.thread_id) : DONE,
     };
   }
   // A calendar event's reminder names its series: it can be told never to come again.
@@ -155,15 +164,18 @@ function noticeItem(
       tone: "info",
       context: ctx(name),
       icon: "Calendar",
-      primary: { label: "done", action: { kind: "dismiss" } },
+      primary: DONE,
       secondary: {
         label: "muteEvent",
         action: { kind: "muteEvent", series: notice.ref.slice("event:".length), title: notice.title },
       },
     };
   if (notice.kind === "task" || notice.kind === "due") {
-    const task = data.tasks.find((item) => item.id === notice.ref);
+    // One ready for review names its task as "review:<id>"; an agent's proposals name the agent.
+    const id = notice.ref?.replace(/^review:/, "");
+    const task = data.tasks.find((item) => item.id === id);
     const blocked = notice.kind === "task";
+    const reply = blocked && notice.thread_id && id === notice.ref;
     return {
       ...base,
       label: blocked ? "inboxBlocked" : "inboxDue",
@@ -171,8 +183,13 @@ function noticeItem(
       context: ctx(name, task?.title ?? thread?.title),
       agentId: task?.assignee ?? base.agentId,
       icon: blocked ? undefined : "Clock",
-      primary: { label: blocked ? "reply" : "view", action: open },
-      secondary: { label: "done", action: { kind: "dismiss" } },
+      primary: reply
+        ? { label: "reply", action: { kind: "open", thread: notice.thread_id } }
+        : {
+            label: "view",
+            action: id?.startsWith("task_") ? { kind: "task", task: id } : { kind: "place", place: "tasks" },
+          },
+      secondary: DONE,
     };
   }
   if (notice.kind === "run") {
@@ -185,8 +202,30 @@ function noticeItem(
       tone: failed ? "danger" : "brand",
       context: ctx(name, thread?.title),
       icon: failed ? "TriangleAlert" : session ? "Terminal" : base.agentId ? undefined : "CircleCheck",
-      primary: { label: notice.thread_id ? "view" : "done", action: notice.thread_id ? open : { kind: "dismiss" } },
-      secondary: { label: "done", action: { kind: "dismiss" } },
+      primary: viewOr(notice.thread_id),
+      secondary: DONE,
+    };
+  }
+  if (notice.kind === "memory")
+    return {
+      ...base,
+      label: "inboxNote",
+      tone: "info",
+      context: ctx(name),
+      icon: "Brain",
+      primary: { label: "view", action: { kind: "place", place: "memory" } },
+      secondary: DONE,
+    };
+  if (notice.kind === "channel" && notice.ref?.startsWith("pairing:")) {
+    const code = notice.ref.slice("pairing:".length);
+    return {
+      ...base,
+      label: "inboxAccess",
+      tone: "warning",
+      context: ctx(name),
+      icon: "MessageCircle",
+      primary: { label: "approveContact", action: { kind: "pairing", code, decision: "contact" } },
+      secondary: { label: "ignore", action: { kind: "pairing", code, decision: "deny" } },
     };
   }
   // A delegated session a limit stopped (its notice points at the session): Continue, with nothing to write.
@@ -208,7 +247,7 @@ function noticeItem(
     tone: notice.level === "error" ? "danger" : channel ? "brand" : notice.level === "warn" ? "warning" : "neutral",
     context: ctx(name, thread?.title),
     icon: channel ? "MessageCircle" : known && base.agentId ? undefined : "Bell",
-    primary: { label: notice.thread_id ? "view" : "done", action: notice.thread_id ? open : { kind: "dismiss" } },
-    secondary: { label: "done", action: { kind: "dismiss" } },
+    primary: viewOr(notice.thread_id),
+    secondary: DONE,
   };
 }
