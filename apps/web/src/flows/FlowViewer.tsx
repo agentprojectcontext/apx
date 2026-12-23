@@ -1,7 +1,7 @@
 import { Badge, Button, Dialog, FlowStepTile, IconButton, Icons } from "@apx/ui";
 import { useCallback, useMemo, useState } from "react";
 import { effortLabel, modelOf, splitRef, useModels } from "../data/models.ts";
-import { useData } from "../data/state.ts";
+import { useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { useKnown, whoOf } from "./data.ts";
 import { type Cover, FlowCanvas, type StepLook } from "./FlowCanvas.tsx";
@@ -31,7 +31,7 @@ export function FlowViewer(props: {
 }) {
   const t = useT();
   const { graph } = props;
-  const agents = useData((s) => s.agents);
+  const agents = useShownAgents();
   const [selected, setSelected] = useState<string | null>(null);
   // A step chosen on the canvas or in the list is brought into view, beside or above its settings.
   const [focus, setFocus] = useState<{ id: string; seq: number } | null>(null);
@@ -130,7 +130,7 @@ function StepSheet({
   select: (id: string) => void;
 }) {
   const t = useT();
-  const agents = useData((s) => s.agents);
+  const agents = useShownAgents();
   const known = useKnown();
   const catalog = useModels((s) => s.catalog);
   const modelName = useCallback(

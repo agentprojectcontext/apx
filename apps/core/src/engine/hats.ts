@@ -5,11 +5,13 @@ import type { Part, Thread } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import { worksForOwner } from "../domain/owner-work.ts";
+import { kept } from "../domain/project-hats-plan.ts";
 import { lineage } from "../domain/projects.ts";
 import type { RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { workHat } from "../domain/task-session.ts";
 import { badRequest, notFound } from "../errors.ts";
+import { modeOf, withProjectAutonomy } from "../tools/policy.ts";
 import { inlineName } from "../tools/result.ts";
 
 const MENTIONS = /(?<![\p{L}\p{N}_@])@([\p{L}\p{N}][\p{L}\p{N}_-]*)/gu;
@@ -151,6 +153,18 @@ export function hatLine(
 export function workerFor(store: Store, id: string): { agent: string; hat?: string } {
   const agent = store.agents.wearerOf(id);
   return agent ? { agent, hat: id } : { agent: id };
+}
+
+/**
+ * The mode a hat's own work keeps when the agent that wears it works in a looser one; only reading, once the agent it
+ * was is deleted for good and nobody knows what it was held to.
+ */
+export function keptMode(store: Store, hatId: string): "manual" | "auto" | "plan" | undefined {
+  if (store.agents.purged(hatId)) return "plan";
+  const hat = store.agents.get(hatId);
+  const agent = store.agents.get(store.agents.wearerOf(hatId) ?? "");
+  const mode = (a: AgentRecord) => modeOf(withProjectAutonomy(store, a));
+  return hat && agent && kept(mode(hat), mode(agent));
 }
 
 /** Who a name given for some work stands for: an agent, or a project's agent with the hat it names. */

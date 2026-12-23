@@ -45,7 +45,6 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "team.hats.blocker.agent_move": "Hay un agente en traslado a otro proyecto. Terminá eso primero:",
   "team.hats.blocker.answers_channel":
     "Estos agentes le contestan a gente. Elegí en Canales quién contesta en su lugar:",
-  "team.hats.blocker.flow_binding": "Estos Flows usan a uno de los agentes. Cambialos primero:",
   "team.hats.list": "Como qué puede trabajar {agent}",
   "team.hats.moves": "Qué se muda con ellos",
   "team.hats.count.notes": "Notas, ahora del proyecto",

@@ -7,7 +7,6 @@ import type { Selectable } from "kysely";
 import type { MemoriesTable, TasksTable, ThreadsTable } from "../db/schema.ts";
 import { notFound } from "../errors.ts";
 import { pendingMigrationsRepo } from "./agent-migration-pending.ts";
-import { flowBindings } from "./agent-migration-resources.ts";
 import { keptWork } from "./kept-work.ts";
 import { OWNER_ID } from "./persons.ts";
 import { qb, type Sql } from "./sql.ts";
@@ -51,7 +50,7 @@ const isRecord = (t: Pick<Selectable<ThreadsTable>, "kind" | "engine" | "context
 export type HatsPick = { agent: string | undefined; mode(id: string): Autonomy };
 
 /** What a stricter agent's work keeps: a mode a routine and a task can both hold. */
-function kept(hat: Autonomy, agent: Autonomy): "manual" | "auto" | "plan" | undefined {
+export function kept(hat: Autonomy, agent: Autonomy): "manual" | "auto" | "plan" | undefined {
   if (hat === "total" || strictestMode(agent, hat) === agent) return undefined;
   // One that accepts edits is "auto" in APX, the name a routine and a task know it by.
   return hat === "accept_edits" ? "auto" : hat;
@@ -164,20 +163,6 @@ export function hatsPlan(q: Sql, projectId: string, pick: HatsPick): HatsPlan {
       "answers_channel",
       people.map((p) => p.name),
     );
-  const flows = family.flatMap((p) => ids.flatMap((id) => flowBindings(q, p, id)));
-  if (flows.length)
-    block(
-      "flow_binding",
-      q
-        .all(
-          qb
-            .selectFrom("flows")
-            .select("name")
-            .where("id", "in", [...new Set(flows)]),
-        )
-        .map((f) => f.name),
-    );
-
   const plan = {
     project: { id: project.id, name: project.name },
     agent: agent && { id: agent.id, name: agent.name },

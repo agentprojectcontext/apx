@@ -20,7 +20,7 @@ import { useFlowsChanged } from "../data/flowDrafts.ts";
 import { blobOf } from "../data/identity.ts";
 import { notify } from "../data/notices.ts";
 import { loadRoutines, useRoutines } from "../data/routines.ts";
-import { useData } from "../data/state.ts";
+import { useData, useShownAgents } from "../data/state.ts";
 import { usePack, useT } from "../i18n/index.ts";
 import { FlowDetail, FlowEditor, TablesView } from "../lazy.ts";
 import { go, useNav } from "../shell/nav.ts";
@@ -341,7 +341,7 @@ function FlowRow(props: {
 }) {
   const { flow } = props;
   const t = useT();
-  const agents = useData((s) => s.agents);
+  const agents = useShownAgents();
   const projects = useData((s) => s.projects);
   const routines = useRoutines((s) => s.routines);
   const [runs, setRuns] = useState<FlowRun[]>();

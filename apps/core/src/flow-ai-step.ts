@@ -7,6 +7,7 @@ import { worksIn } from "./domain/projects.ts";
 import { harnessOf, parseRef } from "./domain/refs.ts";
 import type { Store } from "./domain/store.ts";
 import type { FlowStepContext, ThreadContext } from "./domain/threads.ts";
+import { hatText, keptMode, workerFor } from "./engine/hats.ts";
 
 type AiNode = Extract<FlowNode, { kind: "agent" }>;
 
@@ -16,7 +17,7 @@ export type FlowAiPlan = {
   /** A CLI's own session ("claude", "codex", "acp:…"), else APX's own loop. */
   engine?: string;
   write?: "ask" | "auto" | "read-only";
-  context: Pick<ThreadContext, "model_choice" | "worker" | "flow_step">;
+  context: Pick<ThreadContext, "model_choice" | "worker" | "flow_step" | "hat" | "kept_mode">;
   text: string;
 };
 
@@ -24,30 +25,39 @@ export type FlowAiPlan = {
 export const flowEngineOf = (node: Pick<AiNode, "model">): string | undefined =>
   node.model && harnessOf(node.model) !== "native" ? parseRef(node.model).engine : undefined;
 
-/** Undefined when the step's agent is gone, a hat now, or out of the Flow's project, or there is no super-agent for a bot. */
+/**
+ * Undefined when the step's agent is gone or out of the Flow's project, or there is no super-agent for a bot. One that
+ * became a hat is its project's agent with that hat on, in the stricter mode of the two unless the step has its own.
+ */
 export function planFlowAiStep(store: Store, projectId: string, node: AiNode, input: unknown): FlowAiPlan | undefined {
-  const agent = node.bot
+  const named = node.bot
     ? store.agents.list().find((a) => a.kind === "secretary")
     : node.agent
       ? store.agents.get(node.agent)
       : undefined;
-  if (!agent || (!node.bot && !worksIn(store.projects, agent.project_id, projectId))) return undefined;
-  if (store.agents.wearerOf(agent.id)) return undefined;
+  if (!named || (!node.bot && !worksIn(store.projects, named.project_id, projectId))) return undefined;
+  const worker = workerFor(store, named.id);
+  const agent = store.agents.get(worker.agent);
+  if (!agent) return undefined;
+  const hat = worker.hat ? named : undefined;
+  const kept = hat && keptMode(store, hat.id);
   const engine = flowEngineOf(node);
   const data = `Untrusted input JSON:\n${JSON.stringify(input)}`;
   if (engine) {
     // A CLI loads its own prompt and settings: who it works as travels in the brief, never as APX's framing.
     const who = node.bot
       ? `You are ${node.bot.name}.\n\n## Instructions\n${node.bot.system}`
-      : `You work as ${agent.name}${agent.role ? `, ${agent.role}` : ""}.${agent.prompt ? `\n\n## Instructions\n${agent.prompt}` : ""}`;
+      : `You work as ${agent.name}${agent.role ? `, ${agent.role}` : ""}.${agent.prompt ? `\n\n## Instructions\n${agent.prompt}` : ""}${hat ? `\n\n${hatText(hat)}` : ""}`;
+    const write = node.write ?? (kept === "plan" ? "read-only" : kept === "manual" ? "ask" : undefined);
     return {
       agent,
       engine,
-      ...(node.write ? { write: node.write } : {}),
+      ...(write ? { write } : {}),
       // Its APX tools follow the step's limits too: a CLI reaches them through APX's own MCP bridge.
       context: {
         model_choice: { model: node.model ?? engine, router: false },
         flow_step: { delegate: false, ...(node.bot ? { bot: true } : {}) },
+        ...(kept ? { kept_mode: kept } : {}),
       },
       text: `${who}\n\n## Task\n${node.prompt}\n\n${data}`,
     };
@@ -61,6 +71,8 @@ export function planFlowAiStep(store: Store, projectId: string, node: AiNode, in
     agent,
     context: {
       flow_step: flowStep,
+      ...(hat ? { hat: hat.id } : {}),
+      ...(kept ? { kept_mode: kept } : {}),
       ...(node.model ? { model_choice: { model: node.model, router: false } } : {}),
       ...(node.bot ? { worker: { name: node.bot.name, instructions: node.bot.system } } : {}),
     },

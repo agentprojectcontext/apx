@@ -30,7 +30,6 @@ export const HatsBlocker = z.enum([
   "kept_work",
   "agent_move",
   "answers_channel",
-  "flow_binding",
 ]);
 export type HatsBlocker = z.infer<typeof HatsBlocker>;
 

@@ -100,7 +100,6 @@ export const enTeam = {
     "These tasks are stopped or waiting for you, with something left to do. Let them go on, or delete them:",
   "team.hats.blocker.agent_move": "An agent is being moved to another project. Finish that first:",
   "team.hats.blocker.answers_channel": "These agents answer people. Choose who answers instead in Channels:",
-  "team.hats.blocker.flow_binding": "These Flows use one of the agents. Change them first:",
   "team.hats.list": "What {agent} can work as",
   "team.hats.moves": "What moves with them",
   "team.hats.count.notes": "Notes, now the project's",
