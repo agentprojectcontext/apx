@@ -7913,7 +7913,8 @@ because the owner wanted their memory, model and face; all three are kept below,
   what it read stays in Home's history, as any turn's input does, until the chat is compacted.* An owner session an
   agent opened in a project (from Home, a card, or `start_session` with `owner: true`) asks before changing files
   while the project's write is "ask" (Manual), whoever works in it, read from the project as it is at each change
-  (`ownerSessionWrite` in `tools/policy.ts`); a chat the owner opens themselves follows its agent's mode as before.
+  (`ownerSessionWrite` in `tools/policy.ts`), and so does a helper anywhere under it, opened before the change or
+  after (amended 2026-12-22); a chat the owner opens themselves follows its agent's mode as before.
 - **Asked, it starts; unasked, APX asks on a card.** "Start this in its own session?" or "Start this as a task in
   <project>?", the work's title, and two answers. **New session** or **New task** starts it with the agent's
   brief and no model turn. **Do it here** sends the owner's word to the chat and so wakes a turn there; the agent
