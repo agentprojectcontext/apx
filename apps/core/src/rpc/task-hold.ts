@@ -56,6 +56,16 @@ export async function settled(ids: string[], busy: (ids: string[]) => boolean): 
   return !busy(ids);
 }
 
+/** Gives its agent a turn to go on with a task, or to begin it. */
+export function takeUp(store: Store, engine: Pick<Engine, "admit">, task: Task, asker: Asker): void {
+  if (!task.assignee || !store.agents.get(task.assignee)) return;
+  if (!store.threads.byTask(task.id).length) startTaskWork(store, engine.admit, task, task.assignee, asker);
+  else
+    ask(store, engine.admit, task, task.assignee, "Go on with this task from where it stands.", asker, {
+      kind: "system",
+    });
+}
+
 export function taskHoldHandlers(store: Store, engine: Engine) {
   /** The owner in an app (or their yes on a card), or their agent when they ask for it in that very turn. */
   const ownersOrder = (ctx: CallContext, paused: boolean): void => {
@@ -93,13 +103,7 @@ export function taskHoldHandlers(store: Store, engine: Engine) {
             depth: (store.runs.get(ctx.agent.run_id)?.depth ?? 0) + 1,
           }
         : { kind: "owner" };
-    if (!store.threads.byTask(task.id).length) {
-      startTaskWork(store, engine.admit, task, task.assignee, asker);
-      return;
-    }
-    ask(store, engine.admit, task, task.assignee, "Go on with this task from where it stands.", asker, {
-      kind: "system",
-    });
+    takeUp(store, engine, task, asker);
   };
 
   const stop = (task: Task, by: Parameters<typeof stopTask>[2]): number => stopWork(store, engine, task, by);
@@ -168,7 +172,7 @@ export function taskHoldHandlers(store: Store, engine: Engine) {
         for (const id of store.threads.context(chat).put_away ?? [])
           if (store.threads.get(id) && !store.threads.context(id).moved_to)
             store.threads.arrange(id, { archived: false });
-        store.threads.mergeContext(chat, { put_away: undefined });
+        store.threads.mergeContext(chat, { put_away: undefined, wait_told: undefined });
         return store.tasks.shown(store.taskTrash.restore(task));
       });
     },

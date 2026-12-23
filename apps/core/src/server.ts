@@ -969,6 +969,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     attention,
     notifyOwner: (body, threadId) => channels.notifyOwner(body, "notice", threadId, { context: "nudge" }),
     tellHome: (body, threadId, messageId) => channels.notifyOwner(body, "notice", threadId, { messageId }),
+    thaw: (task) => void engine.thawTask(task, true),
     openHeld: () => channels.openHeld((a) => engine.admit(a)),
     flowTick: (at) => flows.tick(at),
     checks: (remind) => [

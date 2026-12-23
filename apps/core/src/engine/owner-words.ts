@@ -78,12 +78,12 @@ export const stalledWords = (store: Store, agent: string, why: "again" | "old" |
     ? {
         again: `${agent} tried again and stopped without finishing it.`,
         old: `${agent} stopped before finishing it.`,
-        limit: `${agent}'s model ran out of its limit. Choose another one, or ask to go on once it is back.`,
+        limit: `${agent}'s model ran out of its limit. Ask it to go on with another one, or once it is back.`,
       }[why]
     : {
         again: `${agent} lo intentó otra vez y frenó sin terminarla.`,
         old: `${agent} frenó antes de terminarla.`,
-        limit: `El modelo de ${agent} se quedó sin cupo. Elegí otro, o pedile que siga cuando vuelva.`,
+        limit: `El modelo de ${agent} se quedó sin cupo. Pedile que siga con otro, o cuando vuelva.`,
       }[why];
 
 /** A deletion card's question: the owner decides on what is deleted, not on a command (DECISIONS.md#d-266). */

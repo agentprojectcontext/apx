@@ -8519,8 +8519,9 @@ had a model to answer with. Amends [D-161](#d-161) and the notices of [D-322](#d
   close together are one message. What the owner did themself, or asked for in the chat where it closed, is not told.
   A chat that gave the task still gets its report and its turn, and then Home stays quiet.
 - **A task that waits for the owner is told once they had a minute to see it, reminded at 3 days and expires at 14**,
-  counted from when Home told them. It closes as dropped with the outcome `expired`, keeps all it did, and opening it
-  again takes it up.
+  counted from when Home told them, and again from the start when they stop it and let it go on, or open it again. Never
+  while its agent works. It closes as dropped with the outcome `expired`, keeps all it did, and opening it again puts its
+  agent to work.
 - **Stuck work is tried once more, then it waits for the owner**, so it is reminded and expires too. Work that stopped
   over a day ago is told and not started again: they may have forgotten it. The same for a model's limit nobody came
   back from within a day.

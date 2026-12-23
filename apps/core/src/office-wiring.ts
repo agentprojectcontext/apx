@@ -42,6 +42,8 @@ export function officeScheduler(deps: {
   notifyOwner: (body: Presentation, threadId: string | undefined) => boolean;
   /** The same for words already in Home, by their message. */
   tellHome?: (body: Presentation, threadId: string, messageId: string) => boolean;
+  /** Lets go of the turns a task kept, once it closed. */
+  thaw?: (task: string) => void;
   /** Answers contacts' chats whose channel's attention hours began; how many it started. */
   openHeld?: () => number;
   /** Schedule Flows due at this beat start their runs (flows.ts): the same clock, no second one. */
@@ -79,7 +81,7 @@ export function officeScheduler(deps: {
         if (revived || told) deps.log.info({ revived, told }, "stalled tasks");
       },
     },
-    { id: "home-news", everyMs: HOME_NEWS_EVERY_MS, run: (at) => void homeNews(store, at, deps.tellHome) },
+    { id: "home-news", everyMs: HOME_NEWS_EVERY_MS, run: (at) => void homeNews(store, at, deps.tellHome, deps.thaw) },
     {
       id: "limit-resume",
       everyMs: LIMIT_RESUME_EVERY_MS,

@@ -51,6 +51,7 @@ import type { CallContext } from "./context.ts";
 import { assetCaller } from "./media-access.ts";
 import type { Handlers } from "./router.ts";
 import { taskAssets } from "./task-assets.ts";
+import { takeUp } from "./task-hold.ts";
 import { asksToStart } from "./task-start.ts";
 import { startsDoing, writableTask } from "./task-writer.ts";
 
@@ -736,6 +737,9 @@ export function taskHandlers(
       ) as Task;
       engine.thawTask(t.id, !ctx.agent);
       settleTaskOffers(store, t);
+      // It expired waiting for the owner, who takes it up: its agent goes on. Any other reopening starts nothing.
+      if (state === "open" && cur.outcome === "expired" && !ctx.agent && t.status !== "review")
+        takeUp(store, engine, t, { kind: "owner" });
       return reported(t, ctx);
     },
     "tasks.settle": ({ task, outcome, due_at, note }, ctx) => {

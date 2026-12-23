@@ -84,3 +84,29 @@ test("a yes there accepts what was offered in it, except while the task itself w
   assert.equal(ownerYes(env.core.store, run.id), undefined);
   await env.settle(chat.id);
 });
+
+test("an expired task the owner opens again goes on with its agent; any other reopening starts nothing", async () => {
+  const { store } = env.core;
+  for (const [outcome, goesOn] of [
+    ["expired", true],
+    [undefined, false],
+  ] as const) {
+    const made = await env.client.call("tasks.create", {
+      title: "Acme stand",
+      description: "Book the stand.",
+      assignee: "superagent",
+      start_at: "2099-01-01T00:00:00.000Z",
+    });
+    const chat = store.threads.create({
+      kind: "loose",
+      title: "Acme stand",
+      agent_ids: ["superagent"],
+      task_id: made.id,
+    });
+    store.tasks.change(made.id, { state: "dropped", start_at: null, ...(outcome ? { outcome } : {}) }, "system");
+    await env.client.call("tasks.close", { task: made.id, state: "open" });
+    // The turn is made in the same call, so with none there already there is nothing to wait for.
+    assert.equal(store.runs.list(chat.id, 5).length > 0, goesOn, String(outcome));
+    if (goesOn) await env.settle(chat.id);
+  }
+});

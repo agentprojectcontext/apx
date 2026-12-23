@@ -147,7 +147,9 @@ export function closeNews(store: Store, task: Task) {
  * nor when they were there asking for it (DECISIONS.md#d-333).
  */
 function homeTells(store: Store, task: Task, from: unknown, others: Recipient[]): boolean {
-  if (task.kind !== "task" || task.proposed || task.parent_id || store.tasks.quiet(task)) return false;
+  if (task.proposed || store.tasks.quiet(task)) return false;
+  // A piece an agent cut from its own work is part of that work; one the owner made is theirs to hear of.
+  if (task.parent_id && task.created_by !== "owner") return false;
   if (others.some(({ thread }) => thread.task_id || thread.kind === "task" || ["loose", "agent"].includes(thread.kind)))
     return false;
   const place = typeof from === "string" ? store.threads.get(from) : undefined;

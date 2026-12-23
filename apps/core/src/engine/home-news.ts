@@ -9,7 +9,7 @@ import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
 import { taskWaiting } from "../domain/task-input-wait.ts";
 import { settleTaskOffers } from "../domain/work-offers.ts";
-import { fromTeam } from "../tools/result.ts";
+import { fromTeam, inlineName } from "../tools/result.ts";
 import { excerpt, nameTasks, oneLine } from "./session-report.ts";
 import { closeNews } from "./task-report.ts";
 
@@ -28,15 +28,16 @@ const EXPIRE_MS = 14 * DAY;
 export const QUIET_MS = 30 * DAY;
 /** Who a stuck task's wait is recorded as. */
 export const STALL_BY = "system";
-/** Tasks one check looks at, and lines one message lists. */
-const PAGE = 200;
+/** Tasks one message names; the rest are counted. */
 const LINES = 20;
 
 type Notify = (body: Presentation, threadId: string, messageId: string) => boolean;
 type Line = {
   task: Task;
-  /** The sentence, given the task's name (a link in the chat). */
-  say: (name: string) => string;
+  /** The sentence, given what to call the task there (`calls`) and, where they may show, the words it waits with. */
+  say: (name: string, asks: string) => string;
+  /** What it waits with: its agent's reason or its card's question. */
+  asks?: string;
   /** What an agent said about it, under the sentence. */
   detail?: string;
   /** Why it is told, for the super-agent's own history. */
@@ -47,7 +48,17 @@ type Line = {
 
 const english = (store: Store) => ownerIdentity(store).language === "en";
 const nameOf = (task: Task) => oneLine(task.title, 120);
-const linkTo = (task: Task) => `[${nameOf(task)}](apx:tasks/${task.id})`;
+const linkTo = (task: Task) => `[${nameOf(task).replace(/[[\]\\]/g, "\\$&")}](apx:tasks/${task.id})`;
+/** The task in a sentence: quoted, except in the chat, where the link shows as a button. */
+const calls = (store: Store, task: Task, link: boolean) =>
+  link ? linkTo(task) : english(store) ? `"${nameOf(task)}"` : `«${nameOf(task)}»`;
+
+/** When the owner last took it up again: opened after it closed, or let go on after they stopped it. */
+export const takenUpAt = (store: Store, task: string): string =>
+  store.tasks.events(task).findLast((e) => e.op === "reopen" || e.data.paused === false)?.at ?? "";
+
+/** Whether Home follows what it waits for to the end: an agent's task, not one with a contact who is blocked. */
+export const homeFollows = (store: Store, task: Task): boolean => task.kind === "task" && !store.tasks.quiet(task);
 
 /** Tasks that ended and Home has not said, once no other is about to; they leave the list as they are told. */
 function ended(store: Store, at: Date): { lines: Line[]; told: () => void } {
@@ -69,11 +80,11 @@ function ended(store: Store, at: Date): { lines: Line[]; told: () => void } {
         say: (name) =>
           state === "done"
             ? en
-              ? `${closer} finished the task "${name}".`
-              : `${closer} terminó la tarea «${name}».`
+              ? `${closer} finished the task ${name}.`
+              : `${closer} terminó la tarea ${name}.`
             : en
-              ? `${closer} dropped the task "${name}".`
-              : `${closer} dejó la tarea «${name}».`,
+              ? `${closer} dropped the task ${name}.`
+              : `${closer} dejó la tarea ${name}.`,
       },
     ];
   });
@@ -106,16 +117,18 @@ function waiting(store: Store, at: Date): Line[] {
   const en = english(store);
   const now = at.toISOString();
   const since = (when: string) => at.getTime() - Date.parse(when);
-  return store.taskLanes.waiting(PAGE).flatMap((id): Line[] => {
+  return store.taskLanes.waiting().flatMap((id): Line[] => {
     const task = store.tasks.get(id);
-    if (!task || store.tasks.quiet(task)) return [];
+    if (!task || !homeFollows(store, task)) return [];
     const wait = waitOf(store, task);
     if (!wait) return [];
+    // Taken up again, it waits from then: the time it was stopped or closed is not the owner leaving it unanswered.
+    const up = takenUpAt(store, id);
+    if (up > wait.since) wait.since = up;
     const review = !task.awaits_owner;
     const told = store.threads.context(task.thread_id).wait_told;
     const keep = (wait_told: typeof told) => store.threads.mergeContext(task.thread_id, { wait_told });
     const why = wait.stuck ? "stuck" : review ? "in review by the owner" : "waiting for the owner";
-    const text = wait.text ? ` ${wait.text}` : "";
     if (!told || wait.since > told.since) {
       if (since(wait.since) < WAIT_SEEN_MS) return [];
       keep({ since: wait.since, at: now });
@@ -124,18 +137,19 @@ function waiting(store: Store, at: Date): Line[] {
           task,
           why,
           known: wait.known,
-          say: (name) =>
+          asks: wait.text,
+          say: (name, asks) =>
             wait.stuck
               ? en
-                ? `"${name}" got stuck.${text}`
-                : `«${name}» se trabó.${text}`
+                ? `${name} got stuck.${asks}`
+                : `${name} se trabó.${asks}`
               : review
                 ? en
-                  ? `"${name}" is ready for you to check.`
-                  : `«${name}» está lista para que la revises.`
+                  ? `${name} is ready for you to check.`
+                  : `${name} está lista para que la revises.`
                 : en
-                  ? `"${name}" needs you to go on.${text}`
-                  : `«${name}» te necesita para seguir.${text}`,
+                  ? `${name} needs you to go on.${asks}`
+                  : `${name} te necesita para seguir.${asks}`,
         },
       ];
     }
@@ -155,15 +169,17 @@ function waiting(store: Store, at: Date): Line[] {
         {
           task,
           why,
-          say: (name) =>
+          asks: wait.text,
+          say: (name, asks) =>
             en
-              ? `"${name}" still waits for you.${text} With no answer it expires in ${days} days.`
-              : `«${name}» te sigue esperando.${text} Si no contestás, vence en ${days} días.`,
+              ? `${name} still waits for you.${asks} With no answer it expires in ${days === 1 ? "a day" : `${days} days`}.`
+              : `${name} te sigue esperando.${asks} Si no contestás, vence en ${days === 1 ? "un día" : `${days} días`}.`,
         },
       ];
     }
     // Reminded late (the computer was off): there is still a day to answer.
     if (since(told.at) < EXPIRE_MS || since(told.again) < DAY) return [];
+    if (store.threads.busy([task.thread_id, ...store.threads.byTask(id).map((t) => t.id)])) return [];
     store.tx(() => {
       const closed = store.tasks.change(id, { state: "dropped", outcome: "expired", awaits_owner: false }, STALL_BY);
       if (closed) settleTaskOffers(store, closed);
@@ -175,12 +191,15 @@ function waiting(store: Store, at: Date): Line[] {
         why: "expired",
         say: (name) =>
           en
-            ? `"${name}" expired: it waited two weeks for you. All it did is kept, and you can take it up again.`
-            : `«${name}» venció: te esperó dos semanas. Quedó guardado todo lo que hizo y la podés retomar.`,
+            ? `${name} expired: it waited two weeks for you. All it did is kept, and you can take it up again.`
+            : `${name} venció: te esperó dos semanas. Quedó guardado todo lo que hizo y la podés retomar.`,
       },
     ];
   });
 }
+
+/** A line's sentence with what the task waits with, for the owner to read. */
+const sentence = (line: Line, name: string) => line.say(name, line.asks ? ` ${line.asks}` : "");
 
 function post(
   store: Store,
@@ -201,33 +220,32 @@ function post(
   if (app) notify?.({ text: app }, HOME_THREAD_ID, messageId);
 }
 
+/** The line that counts what a message does not name. */
+const rest = (store: Store, all: number): string[] =>
+  all > LINES ? [english(store) ? `And ${all - LINES} more, in Tasks.` : `Y ${all - LINES} más, en Tareas.`] : [];
+
 /** One line whole, with what its agent said under it; several as a list, one line each. */
 function compose(store: Store, lines: Line[], link: boolean): string {
-  const name = (t: Task) => (link ? linkTo(t) : nameOf(t));
+  const name = (t: Task) => calls(store, t, link);
   const [first] = lines;
   if (!first) return "";
   if (lines.length === 1) {
     const detail = first.detail?.trim();
-    return `${first.say(name(first.task))}${detail ? `\n\n${nameTasks(store, excerpt(detail), link)}` : ""}`;
+    return `${sentence(first, name(first.task))}${detail ? `\n\n${nameTasks(store, excerpt(detail), link)}` : ""}`;
   }
   const en = english(store);
   const shown = lines.slice(0, LINES).map((l) => {
     const detail = oneLine(l.detail?.trim().split("\n")[0] ?? "", 160);
-    return `- ${l.say(name(l.task))}${detail ? ` ${nameTasks(store, detail, link)}` : ""}`;
+    return `- ${sentence(l, name(l.task))}${detail ? ` ${nameTasks(store, detail, link)}` : ""}`;
   });
-  const more = lines.length - shown.length;
-  return [
-    en ? "News from your tasks:" : "Novedades de tus tareas:",
-    ...shown,
-    ...(more ? [en ? `And ${more} more, in Tasks.` : `Y ${more} más, en Tareas.`] : []),
-  ].join("\n");
+  return [en ? "News from your tasks:" : "Novedades de tus tareas:", ...shown, ...rest(store, lines.length)].join("\n");
 }
 
 /** Tasks nobody touched in a month, stopped ones too: whether to close them, asked once for each quiet spell. */
-function askQuiet(store: Store, at: Date): boolean {
-  const ids = store.taskLanes.quiet(new Date(at.getTime() - QUIET_MS).toISOString(), at.toISOString(), PAGE);
+function askQuiet(store: Store, at: Date, notify?: Notify): void {
+  const ids = store.taskLanes.quiet(new Date(at.getTime() - QUIET_MS).toISOString(), at.toISOString());
   const tasks = ids.flatMap((id) => store.tasks.get(id) ?? []).filter((t) => !store.tasks.quiet(t));
-  if (!tasks.length) return false;
+  if (!tasks.length) return;
   const en = english(store);
   const shown = tasks.slice(0, LINES);
   const text = (link: boolean) =>
@@ -237,49 +255,61 @@ function askQuiet(store: Store, at: Date): boolean {
         (t) =>
           `- ${link ? linkTo(t) : nameOf(t)}${t.paused_at ? (en ? " (you stopped it)" : " (la detuviste vos)") : ""}`,
       ),
-      ...(tasks.length > shown.length
-        ? [
-            en
-              ? `And ${tasks.length - shown.length} more, in Tasks.`
-              : `Y ${tasks.length - shown.length} más, en Tareas.`,
-          ]
-        : []),
+      ...rest(store, tasks.length),
       "",
       en ? "Which ones do I close? The rest stay as they are." : "¿Cuáles cierro? Las demás quedan como están.",
     ].join("\n");
-  store.tx(() => {
-    for (const t of tasks) store.threads.mergeContext(t.thread_id, { quiet_told: t.activity_at });
-    post(store, {
+  for (const t of tasks) store.threads.mergeContext(t.thread_id, { quiet_told: t.activity_at });
+  post(
+    store,
+    {
       text,
       said: text(false),
-      note: `APX asked the owner which of these tasks, quiet for over a month, to close. When they answer, close only the ones they name (task_close, state dropped):\n${tasks.map((t) => `- ${t.id} "${nameOf(t)}"`).join("\n")}`,
-    });
-  });
-  return true;
+      note: [
+        "APX asked the owner which of these tasks, quiet for over a month, to close. When they answer, close only the ones they name (task_close, state dropped):",
+        ...shown.map((t) => `- ${t.id} "${inlineName(t.title, 120)}"`),
+        ...rest(store, tasks.length),
+      ].join("\n"),
+    },
+    notify,
+    text(false),
+  );
 }
 
-/** Says in Home what is new about the owner's tasks, on the office clock; how many tasks it told. */
-export function homeNews(store: Store, at: Date, notify?: Notify): number {
+/**
+ * Says in Home what is new about the owner's tasks, on the office clock; how many tasks it told. `thaw` lets go of the
+ * turns an expired task kept.
+ */
+export function homeNews(store: Store, at: Date, notify?: Notify, thaw?: (task: string) => void): number {
   // Its own turn first: words put in the middle of it would break what the model reads next.
   if (
     !store.threads.get(HOME_THREAD_ID)?.agent_ids[0] ||
-    store.runs.list(HOME_THREAD_ID, 5).some((r) => r.state === "working")
+    store.runs.list(HOME_THREAD_ID, 5).some((r) => r.state === "working" || r.state === "input-required")
   )
     return 0;
-  return store.tx(() => {
+  const expired: string[] = [];
+  const count = store.tx(() => {
     const { lines: ends, told } = ended(store, at);
     const lines = [...ends, ...waiting(store, at)];
     told();
     if (lines.length) {
-      const report = ({ task, why, detail }: Line) =>
-        `- ${task.id} "${nameOf(task)}": ${why}${detail?.trim() ? `\n${fromTeam("task_result", { task: task.id }, excerpt(detail))}` : ""}`;
+      const report = ({ task, why, detail, asks }: Line) =>
+        [
+          `- ${task.id} "${inlineName(task.title, 120)}": ${why}`,
+          ...(asks ? [fromTeam("task_wait", { task: task.id }, asks)] : []),
+          ...(detail?.trim() ? [fromTeam("task_result", { task: task.id }, excerpt(detail))] : []),
+        ].join("\n");
+      const named = lines.slice(0, LINES);
       post(
         store,
         {
           text: (link) => compose(store, lines, link),
-          // The agents' reports are others' words: in the note as team content, never as this agent's own.
-          said: lines.map((l) => l.say(nameOf(l.task))).join("\n"),
-          note: `APX told the owner this about their tasks. Nothing is expected of you here.\n${lines.map(report).join("\n")}`,
+          // What agents wrote is others' words: in the note as team content, never as this agent's own.
+          said: [
+            ...named.map((l) => l.say(`"${inlineName(l.task.title, 120)}"`, "")),
+            ...rest(store, lines.length),
+          ].join("\n"),
+          note: `APX told the owner this about their tasks. Nothing is expected of you here.\n${[...named.map(report), ...rest(store, lines.length)].join("\n")}`,
         },
         notify,
         compose(
@@ -303,13 +333,16 @@ export function homeNews(store: Store, at: Date, notify?: Notify): number {
                 : `Terminaron ${over.length} tareas`,
           body:
             over.length === 1
-              ? oneLine(only.say(nameOf(only.task)), 200)
+              ? oneLine(sentence(only, calls(store, only.task, false)), 200)
               : oneLine(over.map((l) => nameOf(l.task)).join(", "), 200),
           thread_id: HOME_THREAD_ID,
           ref: over.length === 1 ? `ended:${only.task.id}` : "tasks-ended",
         });
     }
-    askQuiet(store, at);
+    askQuiet(store, at, notify);
+    for (const l of lines) if (l.why === "expired") expired.push(l.task.id);
     return lines.length;
   });
+  for (const id of expired) thaw?.(id);
+  return count;
 }
