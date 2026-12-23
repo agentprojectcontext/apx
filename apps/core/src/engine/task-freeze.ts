@@ -63,7 +63,7 @@ export const holderOf = (store: Store, threadId: string): Task | undefined =>
   stoppedOver(store, threadId) ?? taskOfChat(store, threadId);
 
 /** Every open task under this one, at any depth. */
-export function openUnder(store: Store, taskId: string): Task[] {
+function openUnder(store: Store, taskId: string): Task[] {
   const found = new Map<string, Task>();
   const ids = [taskId];
   for (const id of ids)
