@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { receivedVideo } from "./received-video.ts";
 
 const POSTER_MS = 20_000;
 /** Posters made at once: a screen of video cards asks for dozens together. */
@@ -14,14 +15,16 @@ export type FrameMaker = (video: string, out: string) => Promise<void>;
 const ffmpegFrame: FrameMaker = (video, out) =>
   new Promise((resolve, reject) => {
     // Seeking before -i is fast; 0.5 s skips a black first frame and still fits the shortest clip.
-    const args = ["-hide_banner", "-loglevel", "error", "-y", "-ss", "0.5", "-i", video];
-    const p = spawn("ffmpeg", [...args, "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "5", "-f", "image2", out], {
+    const args = [...receivedVideo(video, ["-ss", "0.5"]), "-y", "-map", "0:V:0", "-frames:v", "1"];
+    // Both sides are bounded: a very tall frame scaled by its width alone would become an enormous picture.
+    const scale = "scale=480:854:force_original_aspect_ratio=decrease:force_divisible_by=2";
+    const p = spawn("ffmpeg", [...args, "-vf", scale, "-q:v", "5", "-f", "image2", out], {
       stdio: ["ignore", "ignore", "pipe"],
     });
     let err = "";
     const timer = setTimeout(() => p.kill("SIGKILL"), POSTER_MS);
     p.stderr.on("data", (c: Buffer) => {
-      err += c.toString();
+      if (err.length < 1000) err += c.toString();
     });
     p.on("error", (e) => {
       clearTimeout(timer);

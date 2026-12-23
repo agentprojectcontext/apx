@@ -1,9 +1,10 @@
-// Keeps the home's own leftovers from growing without end: the output of finished commands (by age and by total size)
-// and the copies made before a compaction (only the newest are kept). The owner's files, chats and other backups are
+// Keeps the home's own leftovers from growing without end: the output of finished commands (by age and by total size),
+// the copies made before a compaction (only the newest are kept) and the pictures of videos that were deleted. The owner's files, chats and other backups are
 // never read for removal. See DECISIONS.md#d-171
 import fs from "node:fs";
 import path from "node:path";
 import type { Log } from "../log.ts";
+import { pruneVideoCaches } from "../services/video-cache.ts";
 import type { BackgroundCheck } from "./background.ts";
 
 const DAY = 86_400_000;
@@ -109,7 +110,14 @@ export async function pruneCompactBackups(
   return { files: doomed.length, freed_bytes: freed };
 }
 
-export function createDiskUpkeep(o: { home: string; log: Log; now?: () => number; changed?: () => void }) {
+export function createDiskUpkeep(o: {
+  home: string;
+  log: Log;
+  /** Whether a media id still exists: what is kept of one that does not goes. */
+  mediaKept: (id: string) => boolean;
+  now?: () => number;
+  changed?: () => void;
+}) {
   const clock = o.now ?? Date.now;
   async function pass() {
     const jobs = await pruneJobLogs(o.home, clock());
@@ -121,10 +129,16 @@ export function createDiskUpkeep(o: { home: string; log: Log; now?: () => number
       );
       o.changed?.();
     }
+    await mediaDeleted();
     return { jobs, backups };
+  }
+  async function mediaDeleted() {
+    if ((await pruneVideoCaches(o.home, o.mediaKept)).files) o.changed?.();
   }
   return {
     pass,
+    /** A chat's files were just deleted: what was made from them goes now, not on the next pass. */
+    mediaDeleted,
     check: {
       id: "disk-upkeep",
       everyMs: DISK_UPKEEP.everyMs,

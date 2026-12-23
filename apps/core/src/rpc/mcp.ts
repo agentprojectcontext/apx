@@ -154,7 +154,16 @@ export function mcpHandlers(mcp: Mcp, store: Store, switchable: (name: string) =
       if (!page) throw badRequest("this server is not waiting for a sign-in");
       const at = returnAddress(page, url);
       if (!at) throw badRequest("that is not the address this sign-in returns to");
-      if (!(await finishSignIn(at))) throw badRequest("the server did not take this sign-in: start it again");
+      const answer = (k: string) => at.searchParams.get(k) || undefined;
+      // One APX signs in to itself returns to the panel's page: its code is taken here, there is no page to open.
+      if (mcp.returnsHere(at))
+        await mcp.oauthFinish({
+          state: answer("state") ?? "",
+          code: answer("code"),
+          error: answer("error"),
+          iss: answer("iss"),
+        });
+      else if (!(await finishSignIn(at))) throw badRequest("the server did not take this sign-in: start it again");
       const s = now();
       if (!s) throw new Error("server vanished");
       return { server: s };
@@ -177,7 +186,6 @@ export function mcpHandlers(mcp: Mcp, store: Store, switchable: (name: string) =
         const release = mcp.suspend([target]);
         try {
           const before = mcp.config.global().find((d) => d.name === name);
-          if (!server && before?.own) mcp.forgetSignIn(before);
           const was = before && mcp.allowsAll(before);
           await mcp.drop(target, true);
           const { off_in: offIn, ...definition } = server ?? {};
@@ -192,6 +200,7 @@ export function mcpHandlers(mcp: Mcp, store: Store, switchable: (name: string) =
           // New: every tool allowed (DECISIONS.md#d-279); the owner's edit keeps "allow all" if it had it.
           if (after && (!before || (was && before.hash !== after.hash))) mcp.openNew(after, true, was || "default");
           if (!after) mcp.forgetOpened(target);
+          mcp.forgetUnusedSignIns();
           return { servers: mcp.status() };
         } finally {
           release();
@@ -203,7 +212,6 @@ export function mcpHandlers(mcp: Mcp, store: Store, switchable: (name: string) =
         throw badRequest("a project's .apx/mcps.json cannot use your variables (secret://); use a server of your own");
       const old = mcp.find("project", name, project);
       const was = old && mcp.allowsAll(old);
-      if (!server && old) mcp.forgetSignIn(old);
       if (old) await mcp.drop(old);
       mcp.config.setProject(project, name, server);
       // The owner wrote this definition: it is approved as written, and a new one allows every tool.
@@ -211,6 +219,7 @@ export function mcpHandlers(mcp: Mcp, store: Store, switchable: (name: string) =
       if (next) mcp.config.setTrust(next, true);
       if (next && (!old || was)) mcp.openNew(next, true, was || "default");
       if (!next) mcp.forgetOpened({ scope: "project", project_id: project, name });
+      mcp.forgetUnusedSignIns();
       return { servers: mcp.status(project) };
     },
   } satisfies Partial<Handlers>;

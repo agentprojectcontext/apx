@@ -165,6 +165,7 @@ function extensionMethods(extensions: Extensions, mcp: Mcp, store: Store, invali
         const by = open.get(d.name);
         if (by) mcp.openNew(d, true, by);
       }
+      mcp.forgetUnusedSignIns();
     }
   };
   return {
@@ -201,6 +202,7 @@ function extensionMethods(extensions: Extensions, mcp: Mcp, store: Store, invali
       // Its servers start again with the new files at their next use; a server this version dropped stops now.
       const names = [...new Set([...(before.get(info.id) ?? []), ...namesOf(info.id)])];
       await Promise.all(names.map((name) => mcp.drop({ scope: "global", name })));
+      mcp.forgetUnusedSignIns();
       // An update keeps "allow all" for the servers that had it, once the extension is on.
       for (const [name, by] of open) if (names.includes(name)) mcp.forgetOpened({ scope: "global", name }, by);
       if (info.enabled) openServers(info.id);

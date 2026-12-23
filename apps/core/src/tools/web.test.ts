@@ -63,6 +63,20 @@ test("a URL carrying values waits after outside content, unless it goes to this 
   assert.equal(urlConfirm("http://localhost.example.com/?d=1"), "untrusted");
 });
 
+test("an IPv4 address written inside an IPv6 one is judged as the IPv4 it reaches", () => {
+  for (const url of [
+    "http://[::ffff:127.0.0.1]/",
+    "http://[::ffff:7f00:1]/",
+    "http://[::ffff:169.254.169.254]/",
+    "http://[0:0:0:0:0:ffff:c0a8:101]/",
+    "http://[::127.0.0.1]/",
+    "http://[64:ff9b::10.0.0.7]/",
+  ])
+    assert.ok(blockedAddress(new URL(url).hostname.slice(1, -1)), url);
+  for (const open of ["::ffff:93.184.216.34", "64:ff9b::5db8:d822", "2606:2800:220:1::1"])
+    assert.ok(!blockedAddress(open), open);
+});
+
 /** A local server standing in for a page, and the requests it received. */
 async function page(handler: http.RequestListener) {
   const hosts: string[] = [];

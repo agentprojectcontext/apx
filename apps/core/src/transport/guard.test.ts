@@ -57,6 +57,15 @@ test("panel HTML permits only same-origin and the APX Chrome extension to frame 
   }
 });
 
+test("a page a sign-in comes back to is not kept, and its address is told to nobody", async () => {
+  for (const pathname of ["/oauth/mcp?code=c1&state=s1", "/oauth/tiendanube"]) {
+    const response = await fetch(`${core.url}${pathname}`);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer", pathname);
+    assert.equal(response.headers.get("cache-control"), "no-store", pathname);
+  }
+});
+
 test("malformed paths do not crash the core and cannot escape the panel folder", async () => {
   assert.equal((await fetch(`${core.url}/%`)).status, 404);
   const escaped = await fetch(`${core.url}/..%2f${path.basename(dist)}-old%2fsecret.txt`);
