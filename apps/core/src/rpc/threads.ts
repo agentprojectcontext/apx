@@ -599,7 +599,10 @@ export function threadHandlers(
         return post(thread, text, { kind: "agent", id: from.id }, false, {
           agent_id: agent.id,
           trigger: "a2a",
-          origin: briefOrigin(from, parent.thread_id, parent.id, { session: !target.parent_id }),
+          origin: briefOrigin(from, parent.thread_id, parent.id, {
+            session: !target.parent_id,
+            outside: store.threads.context(thread).opened_outside,
+          }),
           // Kept so the opener's card shows how the first turn went (DECISIONS.md#d-322).
           parent_run_id: parent.id,
           depth: parent.depth + 1,

@@ -102,6 +102,8 @@ async function ownersSession(
   } catch (err) {
     return `refused: ${err instanceof Error ? err.message : String(err)}`;
   }
+  if (ctx.untrusted() || (home?.yes && home.open?.part.untrusted))
+    store.threads.mergeContext(thread.id, { opened_outside: true });
   const card = (state: "working" | "failed") =>
     ctx.upsertPart((p) => p.type === "subthread" && p.thread_id === thread.id, {
       type: "subthread",

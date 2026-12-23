@@ -282,8 +282,11 @@ test("a card offered after outside content marks the brief, and the session read
   assert.match((await ask("leé la página y mirá lo del viaje")).result, /^offered:/);
   const card = latest();
   assert.equal(card?.part.untrusted, true);
-  const r = await answer("start");
-  const session = r.thread ?? "";
+  await readsAsOutside((await answer("start")).thread ?? "");
+});
+
+/** The session's first turn read its brief as outside content. */
+async function readsAsOutside(session: string) {
   await env.settle(session);
   const input =
     llm.calls
@@ -291,6 +294,25 @@ test("a card offered after outside content marks the brief, and the session read
       .findLast((text) => text.includes("Plan the trip") && text.includes("opened this chat for the owner")) ?? "";
   assert.ok(input.includes(UNTRUSTED_MARK), "the brief is in an untrusted envelope");
   assert.match(input, /written after reading outside content/);
+}
+
+test("a session started at once after outside content reads its brief as untrusted too", async () => {
+  const { result } = await askApproving("leé la página y abrí una sesión para el viaje");
+  await readsAsOutside((JSON.parse(result) as { thread: string }).thread);
+});
+
+test("so does one the owner's yes in words started from a card offered after outside content", async () => {
+  await ask("leé la página y mirá lo del viaje");
+  const { result } = await askApproving("sí, arrancala");
+  await readsAsOutside((JSON.parse(result) as { thread: string }).thread);
+});
+
+test("a session asked for with nothing from outside reads its brief as the team's", async () => {
+  const { result } = await ask("abrí una sesión para el viaje");
+  const session = (JSON.parse(result) as { thread: string }).thread;
+  await env.settle(session);
+  const origin = env.core.store.runs.list(session, 10).at(-1)?.input?.origin;
+  assert.equal(origin?.kind === "agent" && origin.outside, undefined);
 });
 
 test("from Home, a project's dated task nobody asked for is a card; New task accepts it and Do it here drops it", async () => {

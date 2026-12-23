@@ -7926,7 +7926,8 @@ because the owner wanted their memory, model and face; all three are kept below,
   super-agent. Always start never covers a turn that read outside content or that follows no order of the owner's
   (mail, checks, routines): there the card still asks ([D-266](#d-266)).
 - **A card may come from a turn that read outside content.** The owner's answer is the confirmation; the card shows
-  the brief, and the brief reaches the session as content that is not the owner's words.
+  the brief, and the brief reaches the session as content that is not the owner's words. So does one started with no card, when
+  asked for in that turn or on a yes in words (`opened_outside` on the new chat, added 2026-12-22).
 - **A proposed task's card answers like the others** ([D-315](#d-315)): **Create task**, **Schedule task** with its
   date when it has a start (it waits for it), or **Discard**, with a line saying what will happen. Its **Options**,
   all prefilled so nothing has to be touched, are the project, the agent (only when more than one could do it), the
