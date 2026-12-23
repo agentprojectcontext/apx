@@ -1,4 +1,4 @@
-/* Tasks: one grouped list (not a board) with the detail in a side panel. */
+/* Tasks: what agents keep and what the owner has pending, with the detail in a side panel. */
 .page__head--row {
   display: flex;
   align-items: flex-start;
@@ -24,8 +24,8 @@
   gap: 20px;
   min-width: 0;
 }
-/* Project tabs are clipped by their body; the list owns scrolling, not the project header. */
-/* Inside a project the body already holds the page's width: the list lines up with the tabs above it. */
+/* Inside a project the body already holds the page's width: the list lines up with the tabs above it and owns the
+   scrolling, not the project header. */
 .project__body > .tasks {
   max-width: none;
   min-height: 0;
@@ -51,48 +51,9 @@
   min-width: 160px;
   max-width: 240px;
 }
-/* The state filter sits beside the project's, its own width. */
-.tasks__state {
-  width: auto;
-  min-width: 160px;
-  max-width: 200px;
-  flex: none;
-}
-.tasks__grouphead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--apx-border);
-  font-size: var(--apx-text-sm);
-  font-weight: var(--apx-weight-semibold);
-}
-.tasks__groupdot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--group-tone, var(--apx-fg-subtle));
-}
 .tasks__groupcount {
   color: var(--apx-fg-subtle);
   font-weight: var(--apx-weight-regular);
-}
-/* A subtask's glyph keeps its own group's tone under a parent of another group. */
-.tasks__group.is-doing,
-.taskrow__glyph.is-doing {
-  --group-tone: var(--apx-brand);
-}
-.tasks__group.is-pending,
-.taskrow__glyph.is-pending {
-  --group-tone: var(--apx-warning);
-}
-.tasks__group.is-review,
-.taskrow__glyph.is-review {
-  --group-tone: var(--apx-violet);
-}
-.tasks__group.is-blocked,
-.taskrow__glyph.is-blocked {
-  --group-tone: var(--apx-danger);
 }
 .tasks__fold {
   display: inline-flex;
@@ -109,68 +70,8 @@
 .tasks__fold svg.is-open {
   transform: rotate(90deg);
 }
-.tasks__rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-/* A subtask indents a level under its parent; the fold arrow sits in the gutter left of the parent's glyph. */
-.tasks__item {
-  position: relative;
-}
-.tasks__item .taskrow {
-  padding-left: calc(8px + var(--depth, 0) * 22px);
-}
-.tasks__subfold {
-  position: absolute;
-  top: 50%;
-  left: calc(var(--depth, 0) * 22px - 12px);
-  z-index: 1;
-  display: inline-grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--apx-radius-sm);
-  background: none;
-  color: var(--apx-fg-subtle);
-  transform: translateY(-50%);
-  cursor: pointer;
-}
-.tasks__subfold:hover {
-  background: var(--apx-fill-hover);
-  color: var(--apx-fg);
-}
-.tasks__subfold svg {
-  transition: transform var(--apx-duration) var(--apx-ease);
-}
-.tasks__subfold svg.is-open {
-  transform: rotate(90deg);
-}
-.taskrow__subs {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 3px;
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-xs);
-  font-variant-numeric: tabular-nums;
-}
 .taskrow.is-subclosed {
   opacity: 0.6;
-}
-.tasks__more {
-  margin-top: 6px;
-  padding: 4px 0;
-  border: 0;
-  background: none;
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-xs);
-}
-.tasks__more:hover {
-  color: var(--apx-fg);
-  text-decoration: underline;
 }
 
 .taskrow {
@@ -187,99 +88,11 @@
   color: var(--apx-fg);
   text-align: left;
 }
-.taskrow--local {
-  grid-template-columns: 20px minmax(0, 1fr) 120px 72px;
-}
 .taskrow:hover {
   background: var(--apx-fill-hover);
 }
 .taskrow.is-selected {
   background: var(--apx-fill-strong);
-}
-.taskrow__glyph {
-  display: inline-grid;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid var(--group-tone, var(--apx-fg-subtle));
-  border-radius: 50%;
-  color: var(--apx-fg-subtle);
-}
-.taskrow__glyph.is-doing:has(.apx-spinner),
-.taskrow__glyph.is-closed {
-  border-color: transparent;
-}
-/* Closed: done with a green check; dropped with a cross, its title struck through and said in words. */
-.taskrow__glyph.is-closed {
-  color: var(--apx-brand);
-}
-.taskrow.is-dropped .taskrow__glyph {
-  color: var(--apx-fg-subtle);
-}
-.taskrow.is-dropped .taskrow__name {
-  color: var(--apx-fg-muted);
-  text-decoration: line-through;
-  text-decoration-color: var(--apx-fg-subtle);
-}
-.taskrow__closed {
-  flex: none;
-  padding: 1px 7px;
-  border-radius: var(--apx-radius-pill);
-  background: var(--apx-fill);
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-2xs);
-  font-weight: var(--apx-weight-medium);
-}
-.taskrow__main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.taskrow__title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: var(--apx-text-sm);
-}
-.taskrow__commit {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 8px;
-  border-radius: var(--apx-radius-pill);
-  background: var(--apx-violet-soft);
-  color: var(--apx-violet-soft-fg);
-  font-size: var(--apx-text-2xs);
-}
-.taskrow__sub {
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-xs);
-}
-.taskrow__project,
-.taskrow__who {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-xs);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.taskrow__nobody {
-  color: var(--apx-fg-subtle);
-}
-.taskrow__when {
-  color: var(--apx-fg-subtle);
-  font-size: var(--apx-text-xs);
-  text-align: right;
-  white-space: nowrap;
-}
-.taskrow__when.is-late {
-  color: var(--apx-danger);
 }
 
 @media (max-width: 767px) {
@@ -288,10 +101,6 @@
   }
   .taskrow {
     grid-template-columns: 20px minmax(0, 1fr) 64px;
-  }
-  .taskrow__project,
-  .taskrow__who {
-    display: none;
   }
 }
 
@@ -350,27 +159,8 @@
 .col-dot.is-review {
   background: var(--apx-violet);
 }
-
-/* A "?" after a title or a label, and the column dots inside its panel. */
-.taskhelp__title {
-  margin-left: 6px;
-}
 .taskprops__label .apx-help {
   margin-left: 4px;
-}
-
-/* In the list: how many chats a task was worked in, spinning while one of them runs. */
-.taskrow__chats {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin-left: 6px;
-  padding: 0 6px;
-  border-radius: var(--apx-radius-pill);
-  background: var(--apx-fill);
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-2xs);
-  font-variant-numeric: tabular-nums;
 }
 
 /* The chats a task was worked in: one compact row each, opening it in the inbox. */
@@ -532,54 +322,6 @@
   flex: 1;
   min-width: 160px;
 }
-/* Sticks to the panel's bottom edge while the conversation is in view, like the chat's composer. */
-.taskpanel__comment {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  padding: 8px 0 2px;
-  background: var(--apx-surface-raised);
-}
-.taskpanel__composer .apx-composer__input {
-  max-height: 160px;
-}
-.taskmentions {
-  max-height: min(280px, 40vh);
-  overflow-y: auto;
-  padding: 4px;
-  border: 1px solid var(--apx-border-strong);
-  border-radius: var(--apx-radius-md);
-  background: var(--apx-surface-raised);
-  box-shadow: var(--apx-shadow-md);
-}
-.taskmentions__option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 8px;
-  border: 0;
-  border-radius: var(--apx-radius-sm);
-  color: var(--apx-fg);
-  background: transparent;
-  font-size: var(--apx-text-sm);
-  text-align: left;
-}
-.taskmentions__option:hover,
-.taskmentions__option.is-active {
-  background: var(--apx-popup-hover, var(--apx-fill));
-}
-.taskmentions__slug {
-  margin-left: auto;
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-xs);
-  overflow-wrap: anywhere;
-}
-.taskmentions__empty {
-  margin: 8px;
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-sm);
-}
 .taskhistory {
   list-style: none;
   margin: 0;
@@ -626,71 +368,7 @@
   }
 }
 
-/* Long-press drag: the dragged row fades, groups become drop zones, a label follows the pointer */
-body.is-dragging {
-  user-select: none;
-  cursor: grabbing;
-}
-.taskrow.is-dragging {
-  opacity: 0.4;
-}
-.tasks__group.is-droppable {
-  min-height: 56px;
-  border: 1px dashed var(--apx-border);
-  border-radius: var(--apx-radius-md);
-  transition:
-    border-color var(--apx-duration),
-    background var(--apx-duration);
-}
-.tasks__group.is-over {
-  border-color: var(--apx-accent);
-  background: var(--apx-fill);
-}
-.taskdrag {
-  position: fixed;
-  z-index: 60;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 320px;
-  padding: 6px 10px;
-  border-radius: var(--apx-radius-md);
-  background: var(--apx-surface-raised);
-  border: 1px solid var(--apx-border);
-  box-shadow: var(--apx-shadow-md);
-  font-size: var(--apx-text-sm);
-  pointer-events: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.taskrow__title .prio-dot {
-  margin-right: 6px;
-  vertical-align: middle;
-}
-.taskrow__commit.is-errand {
-  background: var(--apx-warning-soft, var(--apx-fill));
-  color: var(--apx-warning-soft-fg, var(--apx-fg-muted));
-}
-.taskrow__sub {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 2px;
-}
-/* A long name (a team, a channel room) is cut instead of pushing the row apart. */
-.taskrow__sub > .apx-badge {
-  display: inline-block;
-  max-width: 280px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.taskrow__sub > .apx-badge > svg {
-  margin-right: 4px;
-  vertical-align: -1px;
-}
+/* Where an errand is done */
 .taskrow__tag {
   display: inline-flex;
   align-items: center;
@@ -715,13 +393,6 @@ body.is-dragging {
   font-size: var(--apx-text-xs);
   font-weight: 600;
   color: var(--apx-fg-muted);
-}
-.taskdetail__goalinput {
-  /* Grows with the goal, whatever the panel's width. */
-  field-sizing: content;
-  min-height: 0;
-  font-size: var(--apx-text-sm);
-  font-weight: 500;
 }
 .taskdetail__said {
   margin: 0;

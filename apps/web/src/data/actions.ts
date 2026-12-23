@@ -303,7 +303,7 @@ const inChrome = () =>
 export async function send(
   threadId: string,
   text: string,
-  opts: { attachments?: Attached[]; queue?: boolean; key?: string } = {},
+  opts: { attachments?: Attached[]; queue?: boolean; key?: string; aboutTask?: string } = {},
 ): Promise<void> {
   const files = opts.attachments ?? [];
   const list = data.get().messages[threadId] ?? [];
@@ -336,6 +336,7 @@ export async function send(
         mode: opts.queue ? "queue" : "send",
         ...(files.length ? { attachments: files.map((f) => f.id) } : {}),
         ...(inChrome() ? { via: "chrome" as const } : {}),
+        ...(opts.aboutTask ? { about_task: opts.aboutTask } : {}),
       },
       key,
     );
