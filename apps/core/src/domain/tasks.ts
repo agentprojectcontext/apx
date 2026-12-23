@@ -10,6 +10,7 @@ import {
   type TaskAsked,
   type TaskColumn,
   type TaskEvent,
+  TaskIcon,
   type TaskKind,
   type TaskPriority,
   type TaskState,
@@ -23,6 +24,7 @@ import { ownerAgentOf, placeName } from "./owner-work.ts";
 import { worksIn } from "./projects.ts";
 import { newId, now, opt, qb, type Sql } from "./sql.ts";
 import type { Store } from "./store.ts";
+import { type StageChange, syncPlan } from "./task-stages.ts";
 
 const askedOf = (json: string | null): TaskAsked[] => {
   if (!json) return [];
@@ -49,6 +51,15 @@ const choiceFields = (model: string | null, mode: string | null) => {
 const fromField = (from: string | null) => {
   const kept = from ? ProposalFrom.safeParse(from).data : undefined;
   return kept ? { proposal_from: kept } : {};
+};
+/** What its agent keeps on it beside its stages; an icon that is no longer one is not shown. */
+const keptFields = (r: { summary: string | null; icon: string | null; stage_counts: string | null }) => {
+  const icon = r.icon ? TaskIcon.safeParse(r.icon).data : undefined;
+  return {
+    ...opt("summary", r.summary),
+    ...(icon ? { icon } : {}),
+    ...(r.stage_counts ? { stage_counts: JSON.parse(r.stage_counts) as NonNullable<Task["stage_counts"]> } : {}),
+  };
 };
 /** A stored place that no longer fits the contract is dropped, never shown half-read. */
 const placeOf = (json: string | null): ErrandPlace | undefined => {
@@ -271,6 +282,13 @@ const tasksQuery = () =>
         .select((c) => c.fn.countAll<number>().as("n"))
         .as("chats"),
     )
+    .select(
+      raw<
+        string | null
+      >`(select json_object('pending', sum(s.state = 'pending'), 'doing', sum(s.state = 'doing'), 'done', sum(s.state = 'done')) from task_stages s where s.task_id = tasks.id and s.removed_at is null having count(*) > 0)`.as(
+        "stage_counts",
+      ),
+    )
     // Who took part: each chat's agent for it, and each teammate asked from its home or any of its chats.
     .select(
       raw<
@@ -281,7 +299,12 @@ const tasksQuery = () =>
     );
 
 const toTask = (
-  r: Selectable<TasksTable> & { person_name: string | null; chats: number | null; agents: string | null },
+  r: Selectable<TasksTable> & {
+    person_name: string | null;
+    chats: number | null;
+    agents: string | null;
+    stage_counts: string | null;
+  },
 ): Task => ({
   id: r.id,
   ...opt("project_id", r.project_id),
@@ -304,6 +327,7 @@ const toTask = (
   ...opt("goal", r.goal),
   ...askedField(r.asked),
   ...opt("plan", r.plan),
+  ...keptFields(r),
   ...(r.proposed ? { proposed: true } : {}),
   ...opt("proposed_by", r.proposed_by),
   ...(r.proposal_intent === "capture" || r.proposal_intent === "work" ? { proposal_intent: r.proposal_intent } : {}),
@@ -363,6 +387,10 @@ export type TaskChange = Partial<{
   reviewer: string | null;
   goal: string | null;
   plan: string | null;
+  summary: string | null;
+  icon: TaskIcon | null;
+  /** What tasks.stages changed, for the history; the stages themselves are task-stages.ts's. */
+  stages: StageChange[];
   proposed: boolean;
   proposal_intent: NonNullable<Task["proposal_intent"]>;
   model_choice: ModelChoice | null;
@@ -374,7 +402,8 @@ export type TaskChange = Partial<{
   outcome: CommitmentOutcome | null;
 }>;
 
-export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
+export function tasksRepo(q: Sql, bus: Bus) {
+  const { one, all, run } = q;
   const emit = (t: Task) => bus.emit({ type: "task.updated", task: t });
   const event = (taskId: string, op: TaskEvent["op"], by: string, data: Record<string, unknown> = {}) =>
     run(qb.insertInto("task_events").values({ task_id: taskId, at: now(), op, by, data: JSON.stringify(data) }));
@@ -606,6 +635,8 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
             ...(c.reviewer !== undefined ? { reviewer: c.reviewer } : {}),
             ...(c.goal !== undefined ? { goal: c.goal?.trim() || null } : {}),
             ...(c.plan !== undefined ? { plan: c.plan } : {}),
+            ...(c.summary !== undefined ? { summary: c.summary || null } : {}),
+            ...(c.icon !== undefined ? { icon: c.icon } : {}),
             ...(c.proposed !== undefined ? { proposed: c.proposed ? 1 : 0, proposed_by: c.proposed ? by : null } : {}),
             ...(c.proposal_intent !== undefined ? { proposal_intent: c.proposal_intent } : {}),
             ...(c.proposal_from !== undefined ? { proposal_from: c.proposal_from } : {}),
@@ -618,6 +649,8 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
           })
           .where("id", "=", id),
       );
+      // The plan and the stages are one: whoever still writes the plan writes them (DECISIONS.md#d-323).
+      if (c.plan !== undefined) syncPlan(q, id, c.plan, { by, at, run_id: from?.run });
       event(id, opOf(cur, c), by, {
         ...c,
         ...(c.proposed === false ||
@@ -723,6 +756,7 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
     remove(id: string): void {
       run(qb.updateTable("tasks").set({ parent_id: null }).where("parent_id", "=", id));
       run(qb.updateTable("threads").set({ task_id: null }).where("task_id", "=", id));
+      run(qb.deleteFrom("task_stages").where("task_id", "=", id));
       run(qb.deleteFrom("task_events").where("task_id", "=", id));
       run(qb.deleteFrom("tasks").where("id", "=", id));
       bus.emit({ type: "task.deleted", task_id: id });

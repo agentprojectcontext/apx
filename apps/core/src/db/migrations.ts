@@ -1,5 +1,6 @@
 // Append-only. Never edit a shipped migration; add the next one.
 import { ARCHIVE_MODEL_CONTEXT } from "./migrations-agent-context.ts";
+import { TASK_STAGES } from "./migrations-task-stages.ts";
 
 export const MIGRATIONS: readonly string[] = [
   `
@@ -1605,4 +1606,5 @@ export const MIGRATIONS: readonly string[] = [
    ALTER TABLE tasks ADD COLUMN mode TEXT;`,
   // What outside content the turn that proposed a task had read, for its card (DECISIONS.md#d-322).
   `ALTER TABLE tasks ADD COLUMN proposal_from TEXT CHECK (proposal_from IN ('web', 'mail', 'contact', 'app'));`,
+  TASK_STAGES,
 ];

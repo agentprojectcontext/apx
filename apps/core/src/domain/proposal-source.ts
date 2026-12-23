@@ -44,6 +44,15 @@ const fromOrigin = (o: Origin | undefined): ProposalFrom | undefined => {
   return undefined;
 };
 
+/** Whether something outside started this turn (mail, a contact, an outside app), or the turn it carries on for. */
+export function fromOutside(store: Store, runId: string, depth = 0): boolean {
+  const origin = store.runs.get(runId)?.input?.origin;
+  if (fromOrigin(origin)) return true;
+  const above =
+    origin?.kind === "agent" ? origin.run_id : origin?.kind === "plan_continue" ? origin.from_run : undefined;
+  return Boolean(above && depth < 8 && fromOutside(store, above, depth + 1));
+}
+
 /** The kind of outside content the run `runId` (and the turns before it in its chat) read, or undefined for none. */
 export function proposalFrom(store: Store, runId: string, depth = 0): ProposalFrom | undefined {
   const run = store.runs.get(runId);

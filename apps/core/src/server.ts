@@ -281,6 +281,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   // The engine exists by the time a command ends.
   const terminals = createTerminals({ bus, commandEnded: (e) => wakeAfterCommand(store, engine.admit, e) });
   const store = createStore(db, bus, opts.inputTimers?.now);
+  store.taskStages.fromPlans();
   // What the chats' history keeps is trimmed on the office clock and by `apx doctor --fix` (storage.compact).
   const retention = createRetention({ store, db });
   // Old command output and compaction copies are removed on the office clock.

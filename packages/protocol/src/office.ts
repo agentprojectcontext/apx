@@ -40,6 +40,49 @@ export type TaskColumn = z.infer<typeof TaskColumn>;
 /** What outside content a proposal's turn read: a web page or the browser, mail, a contact's message, an outside app. */
 export const ProposalFrom = z.enum(["web", "mail", "contact", "app"]);
 export type ProposalFrom = z.infer<typeof ProposalFrom>;
+/** What a task's icon shows; the app picks its look. */
+export const TaskIcon = z.enum([
+  "list",
+  "image",
+  "box",
+  "mail",
+  "chart",
+  "calendar",
+  "code",
+  "search",
+  "document",
+  "money",
+  "people",
+  "travel",
+  "home",
+  "cart",
+  "phone",
+  "globe",
+]);
+export type TaskIcon = z.infer<typeof TaskIcon>;
+/** What backs a stage: a chat or one of its messages, a file, a routine (its id), or a web page (its address). */
+export const TaskStageLink = z.object(
+  schemaFields({
+    kind: () => z.enum(["thread", "message", "media", "routine", "url"]),
+    ref: () => z.string(),
+    label: () => z.string(),
+  }),
+);
+export type TaskStageLink = z.infer<typeof TaskStageLink>;
+/** One stage of a task: what it is, where it stands and what shows it (DECISIONS.md#d-323). */
+export const TaskStage = z.object(
+  schemaFields({
+    id: () => Id,
+    title: () => z.string(),
+    note: () => z.string().optional(),
+    state: () => z.enum(["pending", "doing", "done"]),
+    evidence: () => z.array(TaskStageLink),
+    /** Unset on a stage kept from an older plan whose time was not recorded. */
+    updated_at: () => z.string().optional(),
+    done_at: () => z.string().optional(),
+  }),
+);
+export type TaskStage = z.infer<typeof TaskStage>;
 export const Task = z.object(
   schemaFields({
     id: () => Id,
@@ -73,6 +116,12 @@ export const Task = z.object(
     asked: () => z.array(TaskAsked).optional(),
     /** The plan its agent keeps: steps, what is done, what is next (Markdown). It outlives any chat's summaries. */
     plan: () => z.string().optional(),
+    /** Where it stands, in a line or two its agent keeps current. */
+    summary: () => z.string().optional(),
+    icon: () => TaskIcon.optional(),
+    /** How many of its stages are in each state; absent without stages. */
+    stage_counts: () =>
+      z.object({ pending: z.number().int(), doing: z.number().int(), done: z.number().int() }).optional(),
     /** An agent proposed it: it waits for the owner to accept it (tasks.update proposed:false) before work starts. */
     proposed: () => z.boolean().optional(),
     /** Recorded proposer; absent for proposals whose provenance is unknown. */

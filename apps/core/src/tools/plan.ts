@@ -1,6 +1,6 @@
 // plan: the agent's checklist for multi-step work, shown live under its answer; in a task's chat it is the task's plan.
 import type { Part, Thread } from "@apx/protocol";
-import { type PlanStep, planSteps } from "@apx/protocol/task-plan";
+import { planSteps, planText } from "@apx/protocol/task-plan";
 import { z } from "zod";
 import type { Store } from "../domain/store.ts";
 import { badRequest } from "../errors.ts";
@@ -9,16 +9,12 @@ import { defineTool, type Tool } from "./types.ts";
 
 /** All a plan may hold: the same cap a task's plan has (tasks.update). */
 export const PLAN_CHARS = 4000;
-const MARK: Record<PlanStep["state"], string> = { pending: " ", doing: "~", done: "x" };
 
 /** How far a plan the agent sent is: steps done and all of them, for its card's title. */
 export function planProgress(text: unknown): { done: number; count: number } {
   const steps = planSteps(String(text ?? "")) ?? [];
   return { done: steps.filter((s) => s.state === "done").length, count: steps.length };
 }
-
-/** A plan's steps written back as the checklist the agent reads. */
-export const planText = (steps: PlanStep[]) => steps.map((s) => `- [${MARK[s.state]}] ${s.step}`).join("\n");
 
 /**
  * The chat's plan for its next turn while a step is left: the latest one its agent wrote, from the answers it is shown

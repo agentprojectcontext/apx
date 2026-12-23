@@ -19,8 +19,11 @@ import {
   TaskColumn,
   TaskEvent,
   TaskEvidence,
+  TaskIcon,
   TaskKind,
   TaskPriority,
+  TaskStage,
+  TaskStageLink,
   TaskState,
   TaskTag,
 } from "./office.ts";
@@ -108,6 +111,8 @@ export const officeMethods = {
     result: () =>
       z.object({
         task: Task,
+        /** Its stages, in order. */
+        stages: z.array(TaskStage).default([]),
         events: z.array(TaskEvent),
         attachments: z.array(TaskAttachment).default([]),
         /** Latest conversation messages, oldest first, including persisted evidence parts. */
@@ -237,6 +242,53 @@ export const officeMethods = {
         })
         .strict(),
     result: () => Task,
+    effect: true,
+  }),
+  /**
+   * An agent working for the owner keeps a task's stages, its line on where it stands and its icon. A change with an
+   * `id` edits that stage; without one it adds it, at the end or `after` another ("start": first). What is not named
+   * stays as it was.
+   */
+  "tasks.stages": deferMethod({
+    params: () =>
+      z
+        .object({
+          task: Id,
+          summary: z.string().trim().max(300).nullable().optional(),
+          icon: TaskIcon.nullable().optional(),
+          stages: z
+            .array(
+              z
+                .object({
+                  id: Id.optional(),
+                  title: z.string().trim().min(1).max(120).optional(),
+                  state: z.enum(["pending", "doing", "done"]).optional(),
+                  /** What happened or what is left, in a line; null clears it. */
+                  note: z.string().trim().max(300).nullable().optional(),
+                  /** Replaces what the stage had. */
+                  evidence: z
+                    .array(
+                      z
+                        .object({
+                          kind: TaskStageLink.shape.kind,
+                          ref: z.string().trim().min(1).max(2000),
+                          label: z.string().trim().min(1).max(80),
+                        })
+                        .strict(),
+                    )
+                    .max(5)
+                    .optional(),
+                  after: z.string().max(80).optional(),
+                  /** Takes it off the list; the task's history keeps it. */
+                  remove: z.literal(true).optional(),
+                })
+                .strict(),
+            )
+            .max(40)
+            .optional(),
+        })
+        .strict(),
+    result: () => z.object({ task: Task, stages: z.array(TaskStage) }),
     effect: true,
   }),
   /** Done, dropped, or open again. */

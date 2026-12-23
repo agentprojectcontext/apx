@@ -8018,3 +8018,34 @@ sessions; the skill log, then ranking.
 Docs impact: updated `office/chat.mdx`, `office/code.mdx`, `office/tasks.mdx`, `office/secretary.mdx` and
 `concepts/agents.mdx` under `apps/docs/src/content/docs/` in English and Spanish, `rules/HUMAN_MODEL.md` and
 `rules/PROMPT_SIZE.md`.
+
+<a id="d-323"></a>
+## D-323 — 2026-12-23 — A task is a goal its agent keeps, in stages
+
+The owner asked for tasks that the agent makes and keeps: a title, where it stands, and stages that are done, under way
+or still to do. They look at them, delete them, and talk to an agent to change them. Built in steps; this entry says
+what is in the code and grows with each.
+
+**Built**
+
+- **Stages have ids** (`task_stages`), so an agent changes one without rewriting the list, and each keeps its note, its
+  dates and what shows it (a chat, a message, a file, a routine or a web page). Several may be under way at once. A
+  stage taken off stays in the store and in the task's history.
+- **`tasks.stages`** writes them with the task's line on where it stands and its icon. Only an agent working for the
+  owner calls it: never an outside app, nor a turn that a contact, mail or an app started, relayed or not
+  ([D-322](#d-322)). A stage links only to what its agent may read.
+- **One list, not two** ([D-191](#d-191)). `tasks.plan` is the same stages as a checklist. Writing either writes the
+  other: a plan sent whole keeps the stages it still names, with their evidence.
+- **Changing a proposal's stages is another version of it**: the card the owner read no longer starts it.
+- **Older plans become stages at start**, once, without touching the task. A date is kept only when the history proves
+  it; a plan in free text is one stage with all of it in its note.
+
+**Going back.** The migration only adds. A core of the version before refuses a newer store, so with APX stopped
+`node apps/core/src/db/doctor-repair-main.ts --undo-task-stages` copies the store, takes the migration off and leaves
+every task with its plan up to date. Notes, evidence, summaries and icons are left behind, in the copy. It works while
+no later migration has run.
+
+Rejected: stages as JSON on the task (an edit would race another and lose its id); a full copy of the store before the
+migration (it holds the start of a large store, for a change that rewrites nothing); making up dates for old steps.
+
+Docs impact: none yet: no screen, command or tool a person uses changed.

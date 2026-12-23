@@ -51,6 +51,7 @@ import type { CallContext } from "./context.ts";
 import { assetCaller } from "./media-access.ts";
 import type { Handlers } from "./router.ts";
 import { taskAssets } from "./task-assets.ts";
+import { startsDoing, writableTask } from "./task-writer.ts";
 import { removeThreadFiles } from "./thread-admin.ts";
 
 const SHOWN = ["title", "description", "goal", "assignee", "project_id"] as const;
@@ -107,20 +108,7 @@ export function taskHandlers(
   const ownerWords = (ctx: CallContext, taskThread?: string): TaskAsked[] =>
     ctx.agent && ctx.agent.thread_id !== taskThread ? ownerWordsOf(store, ctx.agent.run_id) : [];
   const visible = (id: string, ctx: CallContext): Task => visibleTask(store, id, agentScope(ctx));
-  const writable = (id: string, ctx: CallContext): Task => {
-    const task = visible(id, ctx);
-    const here = ctx.agent && store.threads.get(ctx.agent.thread_id);
-    const lineage = here ? [here, ...ancestors(store, here.id)] : [];
-    const helping = lineage.some((t) => t.task_id === id || store.tasks.byThread(t.id)?.id === id);
-    const childTask = here?.task_id ? store.tasks.get(here.task_id) : undefined;
-    if (
-      (here?.kind === "a2a" && helping) ||
-      (here?.task_id === id && ctx.agent?.id !== task.assignee) ||
-      (childTask?.parent_id === id && childTask.id !== id)
-    )
-      throw unauthorized("a helper reports to the responsible agent; it cannot change the task");
-    return task;
-  };
+  const writable = (id: string, ctx: CallContext): Task => writableTask(store, id, ctx);
   const sourceWords = (id: string | undefined, ctx: CallContext): TaskAsked[] => {
     if (!id) return ownerWords(ctx);
     if (ctx.agent || ctx.client || ctx.channel || ctx.actor !== "human")
@@ -333,6 +321,7 @@ export function taskHandlers(
       }
       return {
         task: { ...t, ...(t.asked?.length ? { asked: linkedOwnerWords(store, t.asked) } : {}) },
+        stages: store.taskStages.list(t.id),
         events: store.tasks.events(t.id),
         attachments: root.length && readsAssets ? assets.list(t.id) : [],
         sessions,
@@ -608,15 +597,7 @@ export function taskHandlers(
           planSteps(plan ?? "")?.filter((x) => x.state === "done").length ?? 0;
         if ((c.plan !== undefined && done(c.plan) > done(cur.plan)) || (c.assignee && c.assignee !== cur.assignee))
           store.threads.mergeContext(cur.thread_id, { progress_at: new Date().toISOString() });
-        // Its agent writing the plan is working on it: the card moves to doing without a call of its own.
-        const columns = columnsOf(store).map((col) => col.id);
-        const begun =
-          Boolean(ctx.agent) &&
-          ctx.agent?.id === cur.assignee &&
-          c.plan !== undefined &&
-          c.status === undefined &&
-          cur.state === "open" &&
-          columns.indexOf(cur.status) < columns.indexOf("doing");
+        const begun = c.plan !== undefined && c.status === undefined && startsDoing(store, cur, ctx);
         // Who does it, where and what it asks: the fields a held start reads, and its title and goal.
         const rescoped =
           Boolean(ctx.agent) &&
