@@ -1,19 +1,23 @@
 import { ApxClient, type ClientOptions, type ClientReply } from "./client.ts";
 import {
+  inFreePlace,
   linkBinding,
   linkStatement,
+  PhonePlaceTaken,
   phoneBinding,
   phoneCode,
   phoneDirectory,
   phoneHex,
   phoneOrigin,
   phonePhrase,
+  phonePlace,
   phoneProof,
 } from "./phone-link.ts";
 
 export type LinkConfig = { project: string; apiKey: string; webClientId: string };
 type Target = { instance: string; url: string; until: number };
-type Document = { name?: string; fields?: { origin?: { stringValue?: string }; until?: { timestampValue?: string } } };
+type Text = { stringValue?: string };
+type Document = { fields?: { instance?: Text; origin?: Text; until?: { timestampValue?: string } } };
 type Send = (
   url: string,
   init: {
@@ -56,6 +60,7 @@ export async function discoverPhones(config: LinkConfig, googleId: string, trans
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(10000),
     });
+    if (res.status === 403) throw new PhonePlaceTaken("unavailable");
     if (res.status !== 200) throw new Error("unavailable");
     return res.json() as Promise<unknown>;
   };
@@ -83,14 +88,14 @@ export async function discoverPhones(config: LinkConfig, googleId: string, trans
           },
         },
         orderBy: [{ field: { fieldPath: "until" }, direction: "DESCENDING" }],
-        limit: 20,
+        limit: 16,
       },
     },
     idToken,
   )) as { document?: Document }[];
   const targets: Target[] = [];
   for (const { document: d } of entries) {
-    const instance = d?.name?.split("/").pop() ?? "";
+    const instance = d?.fields?.instance?.stringValue ?? "";
     const url = phoneOrigin(d?.fields?.origin?.stringValue);
     const until = Date.parse(d?.fields?.until?.timestampValue ?? "");
     if (url && phoneHex.test(instance) && until > now() && !targets.some((t) => t.url === url))
@@ -101,19 +106,23 @@ export async function discoverPhones(config: LinkConfig, googleId: string, trans
     async request(target: Target) {
       if (!targets.includes(target) || target.until <= now()) throw new Error("closed");
       const { instance, url } = target;
-      const secret = await random();
       const token = transport.deviceToken();
-      if (!phoneHex.test(secret) || !/^apxd_[a-zA-Z0-9_-]{43}$/.test(token)) throw new Error("unavailable");
+      if (!/^apxd_[a-zA-Z0-9_-]{43}$/.test(token)) throw new Error("unavailable");
       const device_hash = await hash(token);
-      const cancel = await hash(secret);
-      const proof = await hash(phoneProof(instance, device_hash, cancel));
-      const expires = Math.min(target.until, now() + 170000);
-      await cloud(
-        `${root}/windows/${instance}/proofs/${proof}?currentDocument.exists=false`,
-        { fields: { until: { timestampValue: new Date(expires).toISOString() } } },
-        idToken,
-        "PATCH",
-      );
+      const expires = Math.min(target.until, now() + 150000);
+      const { secret, cancel, proof } = await inFreePlace(async () => {
+        const secret = await random();
+        if (!phoneHex.test(secret)) throw new Error("unavailable");
+        const cancel = await hash(secret);
+        const proof = await hash(phoneProof(instance, device_hash, cancel));
+        await cloud(
+          `${root}/${phonePlace("proofs", proof)}`,
+          { fields: { proof: { stringValue: proof }, until: { timestampValue: new Date(expires).toISOString() } } },
+          idToken,
+          "PATCH",
+        );
+        return { secret, cancel, proof };
+      });
       const client = new ApxClient({ url, requestKey, post, timeoutMs: 35000 });
       const { id, until, public_key, signature } = await client.call("devices.link_request", { instance, proof });
       if (

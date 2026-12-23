@@ -88,6 +88,8 @@ jobs:
           # APX's Google sign-in, written into the build only (DECISIONS.md#d-130); empty in a fork.
           APX_GOOGLE_CLIENT: ${{ secrets.APX_GOOGLE_CLIENT }}
           APX_ACCOUNT_CLIENT: ${{ secrets.APX_ACCOUNT_CLIENT }}
+          # Names Google's web client: with it, phones pair with Google here and in the APK; unset, neither offers it.
+          APX_PHONE_GOOGLE_WEB_CLIENT_ID: ${{ vars.APX_PHONE_GOOGLE_WEB_CLIENT_ID }}
         run: node scripts/package.ts ${{ matrix.target }}
       - name: Attach to the release
         shell: bash
@@ -115,6 +117,8 @@ jobs:
       # APK carries these ABIs, and with an EAS project id (a repo variable) the app registers for Expo push.
       APX_ANDROID_ABIS: ${{ inputs.android_abis || vars.APX_ANDROID_ABIS || 'arm64-v8a' }}
       APX_EAS_PROJECT_ID: ${{ vars.APX_EAS_PROJECT_ID }}
+      # Pairing with Google, on only when the variable is set (apps/mobile/plugins/phone-link.js).
+      APX_PHONE_GOOGLE_WEB_CLIENT_ID: ${{ vars.APX_PHONE_GOOGLE_WEB_CLIENT_ID }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -142,6 +146,8 @@ jobs:
           echo "APX_GOOGLE_SERVICES_FILE=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
       - name: Native project
         working-directory: apps/mobile
+        env:
+          APX_ACCOUNT_CLIENT: ${{ secrets.APX_ACCOUNT_CLIENT }}
         run: |
           node -e 'const f="app.json",j=require("./"+f);j.expo.version=process.env.TAG.slice(1);require("fs").writeFileSync(f,JSON.stringify(j,null,2))'
           npx expo prebuild --platform android --no-install
@@ -159,6 +165,7 @@ jobs:
       - name: APK
         working-directory: apps/mobile/android
         env:
+          APX_ACCOUNT_CLIENT: ${{ secrets.APX_ACCOUNT_CLIENT }}
           KEYSTORE: ${{ steps.keystore.outputs.file }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}

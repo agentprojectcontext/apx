@@ -8255,3 +8255,35 @@ Rejected: stages as JSON on the task (an edit would race another and lose its id
 migration (it holds the start of a large store, for a change that rewrites nothing); making up dates for old steps.
 
 Docs impact: updated `office/tasks.mdx` and `devices/phone.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-327"></a>
+## D-327 — 2026-12-23 — Phones find their computer in a few reusable places per account, on the free plan
+
+Pairing a phone with Google worked against a test project, with accounts let in by hand for a day and leftovers nobody
+removed. The account's own project is shared with profiles, public copies and telemetry, has no billing plan, and what it
+already allows had to stay as it is.
+
+- **Sixteen places, not one document per try.** An account's windows and proofs each live in `0` to `f`, the first digit
+  of the entry's hash. An entry expires in minutes and its place is written again an hour later. An account can never keep
+  more than 32 small documents, so nothing needs a cleanup job.
+- **No deletes.** Deleting would free a place at once and undo the wait. Closing a window empties its address instead,
+  once, and the rules refuse a late close when another computer already took the place. A window empties its entry when
+  its time runs out, its account signs out or its opening is interrupted, not only when the owner stops it.
+- **The place follows from the hash**, so the messages between phone and computer, the phrase, the code and the
+  signatures did not change. A client that finds a place in use makes a new entry, up to eight tries.
+- **One public value turns it on.** `APX_PHONE_GOOGLE_WEB_CLIENT_ID` in the release's build puts the button in the APK
+  and `phoneLink` in the core; the project and key come from the account client both already use. Unset, neither has it.
+- **Only the release certificate is registered with Google.** The template's debug key is public: with it registered,
+  anyone's app could pass for APX in Google's picker. A phone running a debug-signed build pairs by QR.
+- **The address is the owner's Tailscale one.** The private daemon behind a public tunnel would serve its panel page to
+  anyone, and the public listener does not answer pairing.
+
+Rejected: Firestore's own expiry policy and a scheduled function (both need a billing plan); a counter document per
+account (another write on every try, and still no bound on what stays); an account list kept by hand.
+
+Limits: this is not a spending quota. One commit may carry hundreds of writes to a place, and profile and install writes have
+no rate limit either, so all of them share the free tier's daily writes. See
+[Pairing a phone with Google](../firebase/README.md#pairing-a-phone-with-google).
+
+Docs impact: updated `firebase/README.md`, `apps/mobile/README.md`, `rules/RELEASE.md`, `rules/HUMAN_MODEL.md`, and
+`devices/phone.mdx` and `reference/privacy.mdx` in English and Spanish.
