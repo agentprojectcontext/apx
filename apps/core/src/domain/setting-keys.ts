@@ -238,8 +238,8 @@ export const SETTINGS = {
   attention_tools: entry(z.record(z.string(), listOf(AttentionGrant)).catch({}), {}),
   /** The tools the owner made out of a Flow or a project's file (DECISIONS.md#d-331). */
   own_tools: entry(listOf(OwnTool), []),
-  /** The hats the owner marked to serve people who are not them, by id: never in the project's files (DECISIONS.md#d-331). */
-  attention_hats: entry(z.array(z.string()).catch([]), []),
+  /** The hats the owner marked to serve people who are not them, each with its words as they were then (DECISIONS.md#d-331). */
+  attention_hats: entry(z.record(z.string(), z.string()).catch({}), {}),
   /** The number or code a service knows each contact by, as the owner wrote it (DECISIONS.md#d-331). */
   contact_codes: entry(z.record(z.string(), ContactCode).catch({}), {}),
   skills_off: entry(OffLists, {}),

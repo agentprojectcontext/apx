@@ -156,8 +156,8 @@ export function attentionHandlers(store: Store, mcp: Mcp, own: OwnTools): Pick<H
               reads: reads(tool),
               params: toolParams(tool).map(({ plain: _plain, narrow: _narrow, ...p }) => p),
               ...("choice" in s
-                ? { suggested: s.choice, doubts: s.doubts, needs_proof: s.needsProof }
-                : { doubts: [], blocked: s.blocked, needs_proof: false }),
+                ? { suggested: s.choice, doubts: s.doubts, needs_proof: s.needsProof, public_ok: s.publicOk }
+                : { doubts: [], blocked: s.blocked, needs_proof: false, public_ok: false }),
               ...(lock ? { always_asks: lock } : {}),
               ...(had ? { allowed: had.id } : {}),
             };
@@ -199,17 +199,19 @@ export function attentionHandlers(store: Store, mcp: Mcp, own: OwnTools): Pick<H
       return { removed: grants.remove(agent, id) };
     },
     "attention.hats": ({ agent }) => ({
-      hats: markedHats(store, agentOf(agent)).map(({ hat, serves }) => ({
+      hats: markedHats(store, agentOf(agent)).map(({ hat, serves, changed }) => ({
         id: hat.id,
         name: hatName(hat),
         about: (hat.description || hat.role || "").slice(0, 300),
         serves,
+        changed,
       })),
     }),
     "attention.hats.mark": ({ agent, hat, serves }, ctx) => {
       ownerOnly(ctx);
-      if (!markedHats(store, agentOf(agent)).some((h) => h.hat.id === hat)) throw notFound(`hat ${hat}`);
-      markHat(store, hat, serves);
+      const mine = markedHats(store, agentOf(agent)).find((h) => h.hat.id === hat);
+      if (!mine) throw notFound(`hat ${hat}`);
+      markHat(store, mine.hat, serves);
       return { serves };
     },
     "attention.log": ({ person, limit }) => {

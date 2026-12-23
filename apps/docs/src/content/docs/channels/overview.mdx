@@ -114,12 +114,42 @@ answered by that agent. New channels start with it on. A message that was waitin
 answered either, not even once you turn it on again; an answer already being written still goes out.
 
 An agent that answers other people does not read its prompt there, since you wrote that for its work with you. Tell it how
-to serve them in its editor › **Prompt** › **With other people**: what to offer, what to ask, when to pass something on
+to serve them in its editor › **With other people** › **How it serves**: what to offer, what to ask, when to pass something on
 to you. Your rules for the account, the person or the room win over it, and it gives the agent no new abilities: those
-are what each contact may do, below.
+are what you add on that same page, below.
 
 A channel you set up before this choice existed keeps working as it did: if its agent was not your secretary and
 your messages went to Home, your secretary answers you in Home and that agent answers your contacts.
+
+## What an agent can do for other people
+
+An agent that answers your contacts can look things up and get them done with tools of yours. You give them one at a
+time, never a whole service, in the agent's editor › **With other people** › **Add something**:
+
+- **A service you connected**: pick it, then what it can do there.
+- **Made by you**: turn a published Flow that starts from a message, or a file of your project (JavaScript, TypeScript,
+  Python or shell, up to 100 KB and all in one file), into something the agent can use. The file gets what it is asked
+  as JSON on its standard input and answers with what it prints; it has a minute, and none of your keys.
+
+What you add goes in one of two lists: **Does it alone** and **Asks you first**. Looking things up goes alone. A change goes
+alone only when it can be undone, it is tied to who writes and you say so. What cannot be undone, charges, or writes to
+someone else always asks you, whatever you choose. You get a card with everything it is about to send, and the person hears it is being
+checked.
+
+**Each person sees only what is theirs.** APX fills in who is writing, by their phone, their mail, their user on the
+channel or the customer number you gave APX for them; the agent neither sees nor chooses it. If something is looked up by a number
+anyone can write, such as an order's, you try it once with a real one and pick what in the answer says whose it is.
+From then on APX compares it before the agent reads anything. When it is not theirs, does not exist or fails, the answer is the same: it could
+not find it. If your system keeps phones without the country, write its code or none will match.
+
+Where a sender can be made up, such as mail, anything of theirs asks you first. Where the account does not say who
+writes in the way it needs, it is not used there.
+
+If a service, a Flow or a file changes after you allowed it, it turns off until you look again (**Changed: check it**).
+A file is checked alone: what it runs by itself, such as another script, is not.
+
+On the same page, **Hats for serving people** marks which of the agent's hats it may put on for them. They change how it
+serves, not what it can do, and one you edit has to be marked again. **How it serves** holds your own words for it.
 
 ## Which channels act on your word
 

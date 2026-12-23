@@ -249,7 +249,7 @@ export const FlowStepRecord = z
       output: () => z.string().nullable(),
       truncated: () => z.boolean(),
       /**
-       * Why it did not succeed, as a code: missing_value, table_full, table_missing, required_empty (a save left a
+       * Why it did not succeed, as a code: missing_value, table_full, row_exists, table_missing, required_empty (a save left a
        * required column empty; `output.required` names them), model_unavailable, model_refused, model_cut,
        * model_uncertain, not_started, run_failed, run_canceled, run_silent, deadline, value_too_large, owner_cancelled,
        * cancelled_after_send; notify: nothing_to_tell (skipped), rate_limited, destination_unavailable, send_failed,

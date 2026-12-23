@@ -16,10 +16,12 @@ function phoneKey(text: string, country?: string): string | undefined {
   const t = text.trim();
   if (!/^(\+|00)?[\d\s().-]+$/.test(t)) return undefined;
   const whole = /^(\+|00)/.test(t);
-  const digits = t.replace(/\D/g, "").replace(/^0+/, "");
-  const full = whole || !country || (digits.startsWith(country) && digits.length > 10) ? digits : country + digits;
-  // With neither a mark nor a country given, only a number too long to be a local one says its country.
-  if (!whole && !country && digits.length < 11) return undefined;
+  if (!whole && !country) return undefined;
+  const raw = t.replace(/\D/g, "");
+  const digits = raw.replace(/^0+/, "");
+  // A 0 in front is how a number is dialled inside its country, whatever follows it.
+  const local = !whole && (raw !== digits || !digits.startsWith(country ?? "") || digits.length <= 10);
+  const full = local ? country + digits : digits;
   if (!/^\d{8,15}$/.test(full)) return undefined;
   return MOBILE_DIGIT.reduce((n, re) => n.replace(re, "$1$2"), full);
 }
@@ -44,6 +46,38 @@ export function provesTheirs(answer: unknown, proof: AttentionProof, who: string
     return record(v) && Object.hasOwn(v, key) && walk(v[key], rest);
   };
   return proof.path.length > 0 && walk(answer, proof.path);
+}
+
+/**
+ * What is handed over of an answer that proved theirs: a record or a field elsewhere in it that names another person is
+ * left out.
+ */
+export function onlyTheirs(answer: unknown, proof: AttentionProof, who: string): unknown {
+  const kind =
+    proof.from === "phone" || proof.from === "phone_digits" ? PHONE : proof.from === "email" ? MAIL : undefined;
+  const last = proof.path.at(-1);
+  const names = (k: string) => k === last || (kind !== undefined && hasAny(k, kind));
+  const others = (v: unknown): boolean =>
+    Array.isArray(v)
+      ? v.some(others)
+      : v !== null && v !== "" && !record(v) && !same(v, who, proof.from, proof.country);
+  /** `path`: what is left of the proof's path, for the records on it. */
+  const walk = (v: unknown, path: readonly string[] | undefined): unknown => {
+    if (Array.isArray(v)) return v.map((x) => walk(x, path)).filter((x) => x !== undefined);
+    if (!record(v)) return v;
+    const out: [string, unknown][] = [];
+    for (const [k, x] of Object.entries(v)) {
+      const on = path?.[0] === k;
+      if (!on && names(k) && others(x)) {
+        if (path) continue;
+        return undefined;
+      }
+      const kept = walk(x, on ? path?.slice(1) : undefined);
+      if (kept !== undefined) out.push([k, kept]);
+    }
+    return Object.fromEntries(out);
+  };
+  return walk(answer, proof.path);
 }
 
 export type AnswerField = { path: string[]; value: string; whose?: ContactIdentity };

@@ -41,19 +41,22 @@ test("the owner tells an agent how to serve other people, and it is kept", async
   const edit = async () => {
     await page.locator(".teamcanvas__node", { hasText: "Front desk" }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Editar" }).click();
-    await editor.getByRole("button", { name: "Prompt" }).click();
+    await editor.getByRole("button", { name: /^Con otras personas/ }).click();
   };
   await edit();
-  await editor.getByLabel("Con otras personas").fill("Ofrecé los dos planes.");
-  await editor.getByLabel("Con otras personas").scrollIntoViewIfNeeded();
+  await editor.getByLabel("Cómo atiende").fill("Ofrecé los dos planes.");
+  await editor.getByLabel("Cómo atiende").scrollIntoViewIfNeeded();
   await page.screenshot({ path: "test-results/others-guide.png" });
-  await editor.getByRole("button", { name: "Guardar y cerrar" }).click();
+  await editor.getByRole("button", { name: "Cerrar", exact: true }).click();
   await expect(editor).toHaveCount(0);
-  expect((await rpc<{ text: string }>("channels.guide", { agent: "front-desk" })).text).toBe("Ofrecé los dos planes.");
+  await until(
+    async () =>
+      (await rpc<{ text: string }>("channels.guide", { agent: "front-desk" })).text === "Ofrecé los dos planes.",
+  );
   await edit();
-  await expect(editor.getByLabel("Con otras personas")).toHaveValue("Ofrecé los dos planes.");
+  await expect(editor.getByLabel("Cómo atiende")).toHaveValue("Ofrecé los dos planes.");
   await page.setViewportSize({ width: 390, height: 844 });
-  await editor.getByLabel("Con otras personas").scrollIntoViewIfNeeded();
+  await editor.getByLabel("Cómo atiende").scrollIntoViewIfNeeded();
   await page.screenshot({ path: "test-results/others-guide-phone.png" });
   await rpc("agents.archive", { agent: "front-desk" });
 });

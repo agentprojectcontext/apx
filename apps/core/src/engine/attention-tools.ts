@@ -6,7 +6,7 @@ import { z } from "zod";
 import { type AttentionGrant, attentionGrants, type ServiceTool } from "../domain/attention-grants.ts";
 import { identitiesOf, identityOf, provenWriter, type Writer, writerIn } from "../domain/attention-identity.ts";
 import { NOT_SENT } from "../domain/attention-log.ts";
-import { provesTheirs } from "../domain/attention-proof.ts";
+import { onlyTheirs, provesTheirs } from "../domain/attention-proof.ts";
 import { choiceProblem, reads } from "../domain/attention-rules.ts";
 import type { Store } from "../domain/store.ts";
 import { errorMessage } from "../errors.ts";
@@ -116,7 +116,7 @@ function cardOf(store: Store, g: AttentionGrant, who: Asker, args: Record<string
   // What the contact wrote goes last: however long, it pushes nothing out of sight.
   const lines = Object.entries({ ...boundTo(store, g, w), ...g.choice.fixed, ...args });
   return [
-    `${g.service}: ${titleOf(g.tool)}`,
+    calledIn(g),
     ...(w
       ? forContactLines(store, {
           person: inlineName(w.person.name),
@@ -128,6 +128,12 @@ function cardOf(store: Store, g: AttentionGrant, who: Asker, args: Record<string
     ...lines.map(([k, v]) => `${k}: ${plain(v)}`),
   ].join("\n");
 }
+
+/** Its service and its name, said once for one the owner made, which is its own service. */
+const calledIn = (g: AttentionGrant): string => {
+  const label = titleOf(g.tool);
+  return label === g.service ? label : `${g.service}: ${label}`;
+};
 
 const titleOf = (t: ServiceTool): string =>
   typeof t.annotations?.title === "string" ? t.annotations.title : (t.title ?? t.name.replace(/[_-]+/g, " "));
@@ -231,7 +237,7 @@ function wrap(store: Store, service: GrantedService, g: AttentionGrant, base: To
       // As it was sent: what it was not offered is refused and recorded, and the owner reads what will run.
       return r.success ? { ok: true, args: raw } : { ok: false, error: invalidArguments(base.name, r.error) };
     },
-    title: () => `${g.service}: ${label}`,
+    title: () => calledIn(g),
     question(args, agent) {
       const values = Object.values(args)
         .map((v) => short(plain(v), 60))
@@ -284,7 +290,7 @@ function wrap(store: Store, service: GrantedService, g: AttentionGrant, base: To
         if (ctx.signal?.aborted) throw new Error("stopped");
         if (!who || !provesTheirs(answer, proof, who)) throw new Error(NOT_THEIRS);
         // Only what was checked is read, not what the service may have said beside it.
-        return untrusted("own_result", { tool: label }, cap(JSON.stringify(answer)));
+        return untrusted("own_result", { tool: label }, cap(JSON.stringify(onlyTheirs(answer, proof, who))));
       }
       try {
         return await call.tool.run(call.args, ctx);

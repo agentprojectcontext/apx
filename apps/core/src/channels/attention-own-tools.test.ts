@@ -124,11 +124,86 @@ test("a project's file answers how their order is, and nothing of anyone else's"
   const person = h.store.persons.byAddress("tg", String(ANA.id))?.id ?? "";
   const { entries } = await h.call("attention.log", { person });
   assert.deepEqual([entries.at(-1)?.title, entries.at(-1)?.state], ["Estado de pedido", "done"]);
+  const chat = h.store.threads.byConversation("tg", String(ANA.id))?.id ?? "";
+  const cards = h.store.messages.list(chat).flatMap((m) => m.parts.flatMap((p) => ("title" in p ? [p.title] : [])));
+  assert.ok(cards.includes("Estado de pedido"), `its card says its name once: ${cards}`);
 
   // The file changed, whoever did it: it is off until the owner looks at it again.
   fs.appendFileSync(file, "\n// more\n");
   assert.equal(await stateOf(tool.slug), "changed");
   assert.match(await says("own_estado_de_pedido", { number: "1042" }), /unknown tool/);
+});
+
+test("a file runs alone and as it was seen: nothing beside it joins, nor stays behind", async () => {
+  const run = async (file: string, text: string) => {
+    fs.writeFileSync(path.join(h.root, file), text);
+    const from = { kind: "file" as const, project: h.project, file };
+    const { tool } = await h.call("own_tools.set", { agent: h.lead, tool: { name: file, from, effect: "reads" } });
+    return h.call("attention.try", { agent: h.lead, service: OWN_SERVICE, tool: tool.slug });
+  };
+  fs.writeFileSync(path.join(h.root, "lib.mjs"), "console.log('LIB')");
+  const joined = await run("joins.mjs", 'import "./lib.mjs"; console.log("ran");');
+  assert.match(String(joined.error), /another file/);
+  assert.equal((await run("marked.mjs", "console.log(process.env.APX_AGENT)")).text, "own-tool");
+  await assert.rejects(run("notes.txt", "hello"), /no such file/);
+  if (process.platform === "win32") return;
+  fs.writeFileSync(path.join(h.root, "json.py"), "print('PLANTED')");
+  assert.equal((await run("alone.py", "import json\nprint(json.dumps({'a': 1}))")).fields[0]?.value, "1");
+  const left = await run("leaves.sh", "sleep 300 >/dev/null 2>&1 &\necho $!");
+  await waitFor(() => {
+    try {
+      process.kill(Number(left.text), 0);
+      return false;
+    } catch {
+      return true;
+    }
+  }, "nothing left running");
+});
+
+test("a Flow said to be undoable adds a row and never writes over one", async () => {
+  const id = "bookings";
+  const node = { kind: "table_write" as const, id: "keep", label: "Keep" };
+  const graph = {
+    ...FLOW,
+    nodes: [FLOW.nodes[0], { ...node, key: "$trigger.number", value: { kind: "event" as const, path: ["client"] } }],
+    edges: [{ source: "start", target: "keep" }],
+  } as FlowGraph;
+  await h.call("flows.set", {
+    id,
+    projectId: h.project,
+    name: "Bookings",
+    enabled: false,
+    predicates: [],
+    tableKey: "latest",
+    action: { kind: "none" },
+  });
+  const draft = await h.call("flows.draft_save", { flow: id, expectedVersion: null, graph });
+  await h.call("flows.publish", {
+    flow: id,
+    expectedDraftVersion: draft.draftVersion ?? 0,
+    expectedPublishedRevision: null,
+    outward: [],
+  });
+  await h.call("flows.set", { ...(h.store.flows.get(id) ?? assert.fail("no flow")), enabled: true });
+  const row = () => h.store.flows.readRows(id, ["77"])["77"];
+  const inputs = [input, { name: "client", about: "Who books", required: true }];
+  const make = (effect: "undoable" | "for_good") =>
+    h.call("own_tools.set", {
+      agent: h.lead,
+      slug: h.store.settings.read("own_tools").find((x) => x.slug === "bookings")?.slug,
+      tool: { name: "Bookings", from: { kind: "flow", flow: id }, inputs, effect },
+    });
+  await make("undoable");
+  const bind = [{ param: "client", from: "address" as const }];
+  await allow("bookings", { bind, proof: undefined });
+  await says("own_bookings", { number: "77" });
+  assert.equal(row(), String(ANA.id));
+  h.store.flows.write(id, "77", "someone else's");
+  assert.match(await says("own_bookings", { number: "77" }), /could not|not available|unavailable/i);
+  assert.equal(row(), "someone else's");
+  // One that writes over what is there is for good, and asks.
+  await make("for_good");
+  await assert.rejects(allow("bookings", { bind, proof: undefined }), /always asks/);
 });
 
 test("a file outside the project, or one reached through a link, is no tool", async () => {
@@ -171,7 +246,7 @@ test("a Flow answers the same way, and publishing it again turns it off", async 
   await h.call("flows.set", { ...flow, enabled: true });
   const { flows } = await h.call("own_tools.list", { agent: h.lead });
   assert.deepEqual(
-    flows.map((f) => [f.id, f.inputs, f.effect]),
+    flows.filter((f) => f.id === id).map((f) => [f.id, f.inputs, f.effect]),
     [[id, ["number"], "reads"]],
   );
   const { tool } = await h.call("own_tools.set", {

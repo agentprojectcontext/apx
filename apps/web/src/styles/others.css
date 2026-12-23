@@ -1,0 +1,174 @@
+/* What an agent does for other people: two soft lanes and the dialogs that fill them. */
+.others,
+.others__form,
+.others__body {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.others__body {
+  gap: 16px;
+}
+.others__section,
+.others__part,
+.others__proof {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.others__sectiontitle,
+.others__parttitle,
+.others__lanetitle {
+  margin: 0;
+  font-size: var(--apx-text-sm);
+  font-weight: var(--apx-weight-semibold);
+}
+.others__lanetitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 6px;
+}
+.others__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.others__lanes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.others__none {
+  margin: 0;
+  padding: 6px 10px 10px;
+  color: var(--apx-fg-subtle);
+  font-size: var(--apx-text-sm);
+}
+.others__more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.others__more > .apx-btn {
+  flex: none;
+}
+.others__form .apx-segmented,
+.others__form .apx-seg {
+  align-self: flex-start;
+}
+.others__list {
+  display: flex;
+  flex-direction: column;
+}
+.others__footstart {
+  margin-right: auto;
+}
+.others__short {
+  width: 110px;
+}
+.others__try,
+.others__input,
+.others__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.others__try > .apx-field,
+.others__input > .apx-field {
+  flex: 1;
+  min-width: 0;
+}
+.others__inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.others__inputname {
+  flex: none;
+  width: 130px;
+  overflow: hidden;
+  color: var(--apx-fg-muted);
+  font-family: var(--apx-font-mono);
+  font-size: var(--apx-text-xs);
+  text-overflow: ellipsis;
+}
+.others__next {
+  margin-left: auto;
+}
+.others__found {
+  display: flex;
+  flex-direction: column;
+  max-height: 280px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-y: auto;
+}
+.others__foundlabel {
+  padding: 4px 0 6px;
+  font-size: var(--apx-text-sm);
+}
+.others__picked {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  border-radius: var(--apx-radius-lg);
+  background: var(--apx-fill);
+  font-size: var(--apx-text-sm);
+}
+.others__pickedtext {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .others__lanes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .others__more {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .others__input {
+    flex-wrap: wrap;
+  }
+  .others__inputname {
+    width: 100%;
+  }
+}
+.others__log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.others__logrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--apx-text-sm);
+}
+.others__logrow > svg {
+  flex: none;
+  color: var(--apx-fg-muted);
+}
+.others__logtext {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.others__logdetail {
+  overflow: hidden;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

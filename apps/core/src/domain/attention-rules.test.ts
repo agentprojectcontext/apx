@@ -241,3 +241,23 @@ test("a tool that says it only reads and is named for paying, sending or deletin
   for (const name of ["get_refund_policy", "delivery_zones", "sending_options"])
     assert.equal(reads(tool(name, {})), true, name);
 });
+
+test("a tool the owner made goes by its whole name, not only by the short one the agent calls it by", () => {
+  const made = (name: string, title: string, o: { reads?: boolean; destructive?: boolean } = { reads: true }) => ({
+    ...tool(name, { day: str }, o),
+    title,
+  });
+  const change = { reads: false, destructive: false };
+  for (const title of ["Pedir turno y cobrar la seña", "Cancelar turno"])
+    assert.equal(alwaysAsks(made("pedir_turno", title, change)), "money_or_others", title);
+  assert.ok(!reads(made("aviso", "Mandar aviso")));
+  // Whose what it shows is, only its owner knows: it starts asking for a proof, unless it is named for anyone.
+  for (const title of ["Ventas por fecha", "Agenda del día", "Lista de espera"]) {
+    const s = suggestedChoice(made("consulta", title), true);
+    assert.ok("choice" in s && s.needsProof && s.publicOk && s.choice.data === "own", title);
+  }
+  const hours = suggestedChoice(made("consulta", "Horarios de atención"), true);
+  assert.ok("choice" in hours && !hours.needsProof && hours.choice.data === "public");
+  const order = suggestedChoice(made("consulta", "Estado de pedido"), true);
+  assert.ok("choice" in order && order.needsProof && !order.publicOk);
+});

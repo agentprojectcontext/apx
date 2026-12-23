@@ -1,10 +1,11 @@
 // The hats an agent may work with when it serves other people: only the ones the owner marked for it, and only their
-// words. No skill, model or permission comes with one, and nobody outside names it into place: neither "@name", nor
+// words, as they were then: a project's file others may edit never changes what strangers are told. No skill, model or permission comes with one, and nobody outside names it into place: neither "@name", nor
 // load_skill, nor the owner's pick reaches these chats (engine/hats.ts). See DECISIONS.md#d-331
 import type { Thread } from "@apx/protocol";
 import { hatName } from "@apx/protocol/hat-place";
 import { z } from "zod";
 import type { AgentRecord } from "../domain/agents.ts";
+import { digest } from "../domain/own-tools.ts";
 import type { Store } from "../domain/store.ts";
 import { inlineName } from "../tools/result.ts";
 import { defineTool, type Tool } from "../tools/types.ts";
@@ -13,25 +14,36 @@ import { hatsFor, hatWords } from "./hats.ts";
 /** As much of one as a turn with someone outside carries. */
 const WORDS = 12_000;
 
-/** An agent's hats, each with whether the owner marked it to serve other people. */
-export const markedHats = (store: Store, agent: AgentRecord): Array<{ hat: AgentRecord; serves: boolean }> => {
-  const marked = new Set(store.settings.read("attention_hats"));
+type Marked = { hat: AgentRecord; serves: boolean; changed: boolean };
+/** An agent's hats, each with whether the owner marked it to serve other people and it still says what they saw. */
+export const markedHats = (store: Store, agent: AgentRecord): Marked[] => {
+  const marks = store.settings.read("attention_hats");
   return hatsFor(store, agent)
     .filter((h) => !store.agents.purged(h.id))
-    .map((hat) => ({ hat, serves: marked.has(hat.id) }));
+    .map((hat) => {
+      const mark = Object.hasOwn(marks, hat.id) ? marks[hat.id] : undefined;
+      const serves = mark !== undefined && mark === markOf(store, hat);
+      return { hat, serves, changed: mark !== undefined && !serves };
+    });
 };
+const markOf = (store: Store, h: AgentRecord): string => digest([slugOf(h), hatName(h), whatFor(h), wordsOf(store, h)]);
 const serving = (store: Store, agent: AgentRecord) =>
   markedHats(store, agent).flatMap((h) => (h.serves ? [h.hat] : []));
 
-export function markHat(store: Store, hat: string, serves: boolean): void {
-  const rest = store.settings.read("attention_hats").filter((id) => id !== hat);
-  store.settings.write("attention_hats", serves ? [...rest, hat] : rest);
+export function markHat(store: Store, hat: AgentRecord, serves: boolean): void {
+  const { [hat.id]: _old, ...rest } = store.settings.read("attention_hats");
+  store.settings.write("attention_hats", serves ? { ...rest, [hat.id]: markOf(store, hat) } : rest);
 }
 
 const agentOf = (store: Store, thread: Pick<Thread, "agent_ids">) => store.agents.get(thread.agent_ids[0] ?? "");
 const slugOf = (h: AgentRecord) => h.slug ?? h.id;
 const whatFor = (h: AgentRecord) => (h.description || h.role || "").replace(/\s+/g, " ").trim().slice(0, 140);
-const wordsOf = (store: Store, h: AgentRecord) => hatWords(store, h).slice(0, WORDS);
+/** Its words with nothing that could pass for a part of the prompt. */
+const wordsOf = (store: Store, h: AgentRecord) =>
+  hatWords(store, h)
+    .slice(0, WORDS)
+    .replaceAll("<", "‹")
+    .replace(/^\s*#{1,6}\s+/gm, "");
 
 /** The one on in a chat with someone outside: the agent's pick there, or the only one there is. */
 function onHere(store: Store, thread: Pick<Thread, "id" | "agent_ids">, hats: readonly AgentRecord[]) {
@@ -43,9 +55,13 @@ function onHere(store: Store, thread: Pick<Thread, "id" | "agent_ids">, hats: re
 export function attentionHatLines(store: Store, thread: Pick<Thread, "id" | "agent_ids">): string[] {
   const agent = agentOf(store, thread);
   const hats = agent ? serving(store, agent) : [];
-  if (!hats.length) return [];
   const on = onHere(store, thread, hats);
+  // What a way put on earlier said is still in the chat: it stops counting with its mark.
+  const { attention_hat: picked } = store.threads.context(thread.id);
+  const gone = picked !== undefined && picked !== on?.id ? ["", WAY_OFF] : [];
+  if (!hats.length) return gone;
   return [
+    ...gone,
     ...(hats.length > 1
       ? [
           "",
@@ -66,6 +82,7 @@ export function attentionHatLines(store: Store, thread: Pick<Thread, "id" | "age
 }
 
 const WORK_AS = "work_as";
+const WAY_OFF = "Any way of working told earlier in this chat no longer applies.";
 
 /** The agent's own choice among them, offered only when there is one to make. */
 export function attentionHatTools(store: Store, thread: Pick<Thread, "id" | "agent_ids">): Tool[] {

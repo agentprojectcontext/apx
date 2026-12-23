@@ -15,7 +15,7 @@ import type { RunTimers } from "./engine/engine.ts";
 import { keptMode } from "./engine/hats.ts";
 import { badRequest, conflict, errorMessage, notFound } from "./errors.ts";
 import { flowEngineOf } from "./flow-ai-step.ts";
-import { createFlowGraphExecutor } from "./flow-graph-executor.ts";
+import { ADDS_ONLY, createFlowGraphExecutor } from "./flow-graph-executor.ts";
 import { type FlowOutside, flowOutwardIssues } from "./flow-outward.ts";
 import type { FlowHttpDeps, FlowNotifier } from "./flow-outward-steps.ts";
 import { createFlowTests, flowEventOf, shownHeaders } from "./flow-tests.ts";
@@ -399,12 +399,17 @@ export function createFlows(deps: {
     },
     /**
      * Runs a published Flow with this data and waits for what its last steps gave: the one that ran, or each by name.
-     * One that is not done in time is stopped: nobody would read it.
+     * One that is not done in time is stopped: nobody would read it. `addsOnly`: it fails before writing over a row.
      */
-    async ask(id: string, data: Record<string, unknown>, waitMs: number, signal?: AbortSignal): Promise<unknown> {
+    async ask(
+      id: string,
+      data: Record<string, unknown>,
+      waitMs: number,
+      { signal, addsOnly = false }: { signal?: AbortSignal | undefined; addsOnly?: boolean } = {},
+    ): Promise<unknown> {
       const flow = store.flows.get(id);
       if (!flow) throw notFound("Flow not found");
-      const event = `agent:${randomUUID()}`;
+      const event = `${addsOnly ? ADDS_ONLY : "agent:"}${randomUUID()}`;
       // A drawing that starts from a POST ignores an empty one.
       const body = Object.keys(data).length ? data : { asked: true };
       let cancel = () => {};

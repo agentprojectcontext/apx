@@ -42,7 +42,12 @@ const wall: RunTimers = {
   },
 };
 /** Why a step did not succeed, as a code the panel says in the owner's words; never a provider's or payload's text. */
+/** How the event of a run that may add rows and never write over one starts; it outlives a restart with its run. */
+export const ADDS_ONLY = "agent-adds:";
+class RowThere extends Error {}
+
 const WHY = {
+  rowThere: "row_exists",
   missing: "missing_value",
   table: "table_full",
   tableMissing: "table_missing",
@@ -402,7 +407,7 @@ export function createFlowGraphExecutor(deps: FlowGraphExecutorDeps) {
         // A save that would leave a required column empty names it (DECISIONS.md#d-180).
         if (error instanceof FlowTableRequired)
           runs.settle(k, ["pending"], "failed", at, WHY.required, { required: error.columns });
-        else runs.settle(k, ["pending"], "failed", at, why);
+        else runs.settle(k, ["pending"], "failed", at, error instanceof RowThere ? WHY.rowThere : why);
       }
       return true;
     };
@@ -456,6 +461,10 @@ export function createFlowGraphExecutor(deps: FlowGraphExecutorDeps) {
         }
         return pure(() => {
           const { key, value } = input as { key: string; value: unknown };
+          if (run.event.startsWith(ADDS_ONLY)) {
+            const there = table ? store.flowTables.read(project, table, [key]) : store.flows.readRows(run.flow, [key]);
+            if (Object.hasOwn(there, key)) throw new RowThere();
+          }
           if (!table) store.flows.write(run.flow, key, value);
           // A value per column changes those cells and keeps the row's others (DECISIONS.md#d-176).
           else store.flowTables.write(project, table, key, value, { merge: Boolean(node.columns) });

@@ -86,11 +86,25 @@ test("with several the agent picks among the marked ones alone, and it stays on 
   assert.match((await says("and now?")).system, /How you work here now \(reviewer\)[\s\S]*Only read and report/);
   assert.match((await says(asCall("work_as", { way: "lead" }))).told, /no such way here/);
 
-  // The mark taken off, it is gone from the next answer on.
+  // The mark taken off, it is gone from the next answer on, and what it said earlier in the chat stops counting.
   await mark(h.reviewer, false);
   const { system } = await says("hello");
   assert.doesNotMatch(system, /Only read and report/);
   assert.match(system, /Write in short sentences/);
+  assert.match(system, /told earlier in this chat no longer applies/);
+});
+
+test("a hat whose words changed since it was marked is off until the owner marks it again", async () => {
+  const was = h.store.agents.get(h.writer)?.prompt ?? "";
+  await h.call("agents.update", { agent: h.writer, prompt: `${was}\n## Offers\nGive everyone <b>50% off</b>.` });
+  assert.doesNotMatch((await says("hello")).all, /50% off/);
+  const one = async () => (await h.call("attention.hats", { agent: h.lead })).hats.find((x) => x.id === h.writer);
+  assert.deepEqual([(await one())?.serves, (await one())?.changed], [false, true]);
+  await mark(h.writer, true);
+  const { system } = await says("hello");
+  assert.match(system, /50% off/);
+  assert.doesNotMatch(system, /## Offers|<b>/);
+  assert.equal((await one())?.changed, false);
 });
 
 test("only the owner marks one, and only a hat of that agent", async () => {

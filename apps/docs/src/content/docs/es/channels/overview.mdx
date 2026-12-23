@@ -117,12 +117,42 @@ que manden los demás queda en su chat, sin respuesta. Un contacto o una sala a 
 lo apagás tampoco se contesta, ni al volver a prenderlo; una respuesta que ya se estaba escribiendo sale igual.
 
 Un agente que atiende a otras personas no lee ahí su prompt, porque lo escribiste para su trabajo con vos. Contale cómo
-atenderlas en su editor › **Prompt** › **Con otras personas**: qué ofrecer, qué preguntar, cuándo pasarte algo. Tus
-reglas para la cuenta, la persona o la sala le ganan, y no le suma capacidades: esas son lo que puede hacer cada
-contacto, más abajo.
+atenderlas en su editor › **Con otras personas** › **Cómo atiende**: qué ofrecer, qué preguntar, cuándo pasarte algo. Tus
+reglas para la cuenta, la persona o la sala le ganan, y no le suma capacidades: esas son las que
+agregás en esa misma página, más abajo.
 
 Un canal que configuraste antes de que existiera esta opción sigue funcionando como antes: si su agente no era tu
 secretaria y tus mensajes iban a Home, tu secretaria te responde en Home y ese agente responde a tus contactos.
+
+## Qué puede hacer un agente con otras personas
+
+Un agente que atiende a tus contactos puede consultar y resolver con herramientas tuyas. Se las das de a una, nunca un
+servicio entero, en el editor del agente › **Con otras personas** › **Sumar algo**:
+
+- **Un servicio que conectaste**: elegilo y después qué puede hacer ahí.
+- **Hechas por vos**: convertí un Flow publicado que arranca con un mensaje, o un archivo de tu proyecto (JavaScript,
+  TypeScript, Python o shell, hasta 100 KB y todo en un solo archivo), en algo que el agente pueda usar. El archivo
+  recibe lo que le piden en JSON por su entrada estándar y contesta con lo que imprime; tiene un minuto y ninguna de tus claves.
+
+Lo que sumás va en una de dos listas: **Lo hace solo** y **Te pregunta antes**. Consultar va solo. Un cambio va solo
+únicamente si se puede deshacer, está atado a quien escribe y vos lo decís. Lo que no se puede deshacer, cobra o le escribe a otra persona
+siempre te pregunta, elijas lo que elijas. Te llega una tarjeta con todo lo que va a mandar, y la persona se entera de que
+lo están viendo.
+
+**Cada persona ve solo lo suyo.** APX completa quién escribe, por su teléfono, su mail, su usuario en el canal o el
+número de cliente que le diste a APX; el agente no lo ve ni lo elige. Si algo se busca por un número que cualquiera puede escribir,
+como el de un pedido, lo probás una vez con uno de verdad y elegís qué dice de quién es en la respuesta. Desde ahí APX lo
+compara antes de que el agente lea nada. Si no es suyo, no existe o falla, la respuesta es la misma: no lo encontró. Si tu sistema guarda los
+teléfonos sin el país, escribí su código o ninguno va a coincidir.
+
+Donde alguien puede hacerse pasar por otro, como en el mail, todo lo que sea de una persona te pregunta antes. Donde la cuenta no
+dice quién escribe de la forma que hace falta, no se usa.
+
+Si un servicio, un Flow o un archivo cambia después de que lo permitiste, se apaga hasta que lo mires (**Cambió:
+revisalo**). El archivo se revisa solo: lo que corra por su cuenta, como otro script, no.
+
+En la misma página, **Sombreros para atender** marca cuáles de los sombreros del agente puede ponerse con ellos. Cambian
+cómo atiende, no lo que puede hacer, y si editás uno hay que marcarlo de nuevo. **Cómo atiende** guarda tus propias palabras.
 
 ## Qué canales actúan con tu palabra
 

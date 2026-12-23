@@ -32,6 +32,7 @@ import type { enLogs } from "./logs-en.ts";
 import type { enMemoryPanel } from "./memory-panel-en.ts";
 import type { enMove } from "./move-en.ts";
 import type { enOneAgent } from "./one-agent-en.ts";
+import type { OthersKey } from "./others-en.ts";
 import { enPanelAgents } from "./panel-agents-en.ts";
 import { enPanelTabs } from "./panel-tabs-en.ts";
 import { enProjectSlim } from "./project-slim-en.ts";
@@ -2068,6 +2069,7 @@ export type MessageKey =
   | ApprovalKey
   | BrowserEditKey
   | ComputerKey
+  | OthersKey
   | ReceivedKey
   | SysUsageKey
   | keyof typeof enStorage

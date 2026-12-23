@@ -10,6 +10,7 @@ import { type MessageKey, usePack, useT } from "../i18n/index.ts";
 import { APPOINTMENT_LABEL, APPOINTMENT_MODES } from "./appointments.ts";
 import { CardField, ChatCard } from "./ChatCard.tsx";
 import { ConsultChoice } from "./ConsultChoice.tsx";
+import { ContactTools } from "./ContactTools.tsx";
 import { PersonAvatar } from "./PersonAvatar.tsx";
 import { initials, RELATION_KEY, RELATIONS } from "./people.ts";
 import { ownerOn } from "./StartRows.tsx";
@@ -290,6 +291,7 @@ export function ContactPanel({
           )}
         </ul>
       </CardField>
+      <ContactTools person={person} />
       <ItsMine person={person} onDone={onClose} />
     </ChatCard>
   );

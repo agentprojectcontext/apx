@@ -257,6 +257,7 @@ export const esFlow: Record<keyof typeof enFlow, string> = {
   "flow.notRunBranch": "No corrió: no se tomó su camino.",
   "flow.log.checked": "{step} → {result}",
   "flow.why.missing_value": "Faltaba un valor que necesita.",
+  "flow.why.row_exists": "Esa fila ya estaba, y desde un chat solo suma filas nuevas.",
   "flow.why.table_full": "La tabla está llena.",
   "flow.why.model_unavailable": "El modelo no está disponible. Revisalo en Configuración › Motores y modelos.",
   "flow.why.model_refused": "El modelo rechazó el pedido.",

@@ -16,8 +16,6 @@ export type Draft = {
   personality: string;
   blob: string;
   prompt: string;
-  /** How it serves people who are not the owner; saved apart from the agent's file. */
-  guide: string;
   /** Empty: every tool (or skill), as an agent without a list. */
   tools: string[];
   skills: string[];
@@ -42,6 +40,7 @@ const PAGES = [
   "reach",
   "tools",
   "skills",
+  "others",
   "autonomy",
   "rules",
   "granted",

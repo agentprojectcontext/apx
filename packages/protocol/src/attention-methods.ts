@@ -109,6 +109,8 @@ export const AttentionOffer = z.object({
    * answer does (`proof`, found with `attention.try`).
    */
   needs_proof: z.boolean(),
+  /** The owner may say that what it shows is for anyone. */
+  public_ok: z.boolean(),
   /** It asks every time, whatever the owner would choose. */
   always_asks: AttentionLock.optional(),
   blocked: AttentionBlock.optional(),
@@ -207,7 +209,17 @@ export const attentionMethods = {
   "attention.hats": deferMethod({
     params: () => z.object({ agent: Id }).strict(),
     result: () =>
-      z.object({ hats: z.array(z.object({ id: Id, name: z.string(), about: z.string(), serves: z.boolean() })) }),
+      z.object({
+        hats: z.array(
+          z.object({
+            id: Id,
+            name: z.string(),
+            about: z.string(),
+            serves: z.boolean(),
+            /** It was marked and its words changed since: off until marked again. */ changed: z.boolean(),
+          }),
+        ),
+      }),
     effect: false,
     access: "human",
   }),

@@ -104,6 +104,10 @@ const PACKS = {
     en: () => import("./computer-en.ts").then((m) => m.enComputer),
     es: () => import("./computer-es.ts").then((m) => m.esComputer),
   },
+  others: {
+    en: () => import("./others-en.ts").then((m) => m.enOthers),
+    es: () => import("./others-es.ts").then((m) => m.esOthers),
+  },
   received: {
     en: () => import("./received-en.ts").then((m) => m.enReceived),
     es: () => import("./received-es.ts").then((m) => m.esReceived),

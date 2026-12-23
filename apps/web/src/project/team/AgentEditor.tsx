@@ -15,7 +15,7 @@ import { blobOf } from "../../data/identity.ts";
 import { activeProfileName, loadProfiles, useProfiles } from "../../data/profiles.ts";
 import { revokeApproval } from "../../data/resources.ts";
 import { useData } from "../../data/state.ts";
-import { agentGuide, agentToolCatalog, getAgent, saveAgentGuide, setGrant, updateAgent } from "../../data/team.ts";
+import { agentToolCatalog, getAgent, setGrant, updateAgent } from "../../data/team.ts";
 import { type MessageKey, useLanguage, useT } from "../../i18n/index.ts";
 import { LAYOUT } from "../../shell/layout.ts";
 import { GrantsPage, SkillsTab, ToolsTab } from "./AgentAccess.tsx";
@@ -27,6 +27,7 @@ import { ProfilePage } from "./editor/ProfilePage.tsx";
 import { ReachPage } from "./editor/ReachPage.tsx";
 import { AutonomyPage, BrowserPage, RulesPage } from "./editor/RulesPages.tsx";
 import { teamLead } from "./lead.ts";
+import { OthersPage } from "./others/OthersPage.tsx";
 
 type Catalog = Result<"agents.tools">["tools"];
 
@@ -51,6 +52,7 @@ const NAV: Array<{ label: MessageKey; items: Array<{ id: PageId; icon: ReactNode
     items: [
       { id: "tools", icon: <Icons.Wrench /> },
       { id: "skills", icon: <Icons.Brain /> },
+      { id: "others", icon: <Icons.Users /> },
     ],
   },
   {
@@ -75,7 +77,7 @@ const SIZE = {
 } as CSSProperties;
 
 /** `lead`: it heads its team now, marked or guessed by its role, so the switch shows what the chart shows. */
-const draftOf = (a: Agent, prompt: string, guide: string, lead: boolean): Draft => ({
+const draftOf = (a: Agent, prompt: string, lead: boolean): Draft => ({
   name: a.name,
   role: a.role,
   area: a.area ?? "",
@@ -83,7 +85,6 @@ const draftOf = (a: Agent, prompt: string, guide: string, lead: boolean): Draft 
   personality: a.personality ?? "",
   blob: blobOf(a) ?? "",
   prompt,
-  guide,
   tools: a.tools ?? [],
   skills: a.skills ?? [],
   orchestrator: a.orchestrator ?? lead,
@@ -124,6 +125,7 @@ export function AgentEditor({
   const [d, setD] = useState<Draft>();
   const [page, setPage] = useState<PageId>(start === "permissions" ? "granted" : start);
   const [q, setQ] = useState("");
+  const [serves, setServes] = useState<number>();
   const [saving, setSaving] = useState(false);
   const [catalog, setCatalog] = useState<Catalog>();
   const [grants, setGrants] = useState<ToolApproval[]>();
@@ -150,12 +152,16 @@ export function AgentEditor({
   teamRef.current = team;
   useEffect(() => {
     let current = true;
-    void Promise.all([getAgent(agent.id), agentGuide(agent.id)]).then(([r, guide]) => {
-      if (!current || !r || guide === undefined) return;
-      const start = draftOf(r.agent, r.prompt, guide, teamLead(teamRef.current)?.id === agent.id);
+    void getAgent(agent.id).then((r) => {
+      if (!current || !r) return;
+      const start = draftOf(r.agent, r.prompt, teamLead(teamRef.current)?.id === agent.id);
       setBase(start);
       setD(start);
     });
+    void client
+      .call("attention.tools", { agent: agent.id })
+      .then((r) => current && setServes(r.tools.length))
+      .catch(() => {});
     void agentToolCatalog().then((c) => current && c && setCatalog(c));
     void client
       .call("tools.approvals", {})
@@ -178,9 +184,7 @@ export function AgentEditor({
     if (!d?.name.trim() || saving) return;
     if (!dirty) return close ? onClose() : undefined;
     setSaving(true);
-    const fields = changed.filter((k) => k !== "guide");
-    let ok = !fields.length || (await updateAgent(agent.id, fieldsOf(d, fields)));
-    if (ok && changed.includes("guide")) ok = await saveAgentGuide(agent.id, d.guide);
+    let ok = !changed.length || (await updateAgent(agent.id, fieldsOf(d, changed)));
     for (const [id, c] of Object.entries(grantChanges)) {
       const g = grants?.find((x) => grantId(x.key, x.agent_id) === id);
       if (!g) continue;
@@ -227,6 +231,7 @@ export function AgentEditor({
       return n ? String(n) : t("agentedit.all");
     }
     if (id === "skills") return d.skills.length ? String(d.skills.length) : t("agentedit.all");
+    if (id === "others") return serves ? String(serves) : "";
     if (id === "autonomy") return d.autonomy ? t("agentedit.own") : t("agentedit.fromProject");
     if (id === "rules") {
       const n = Object.keys(d.rules).length;
@@ -273,6 +278,8 @@ export function AgentEditor({
         );
       case "skills":
         return <SkillsTab agent={agent} value={d.skills} onChange={(skills) => edit({ skills })} />;
+      case "others":
+        return <OthersPage agent={live} onCount={setServes} />;
       case "autonomy":
         return <AutonomyPage {...common} projectAutonomy={projectAutonomy} onRules={() => setPage("rules")} />;
       case "rules":
@@ -374,39 +381,41 @@ export function AgentEditor({
             {body()}
           </div>
         </div>
-        <footer className="agentedit__foot">
-          <span className="agentedit__file">
-            {dirty && <span className="agentedit__dot" aria-hidden />}
-            {dirty ? `${t("agentedit.unsaved")} · ` : ""}
-            {file ? t("agentedit.savedTo", { file }) : t("agentedit.savedLocal")}
-          </span>
-          <Button
-            variant="ghost"
-            disabled={!dirty}
-            onClick={() => {
-              setD(base);
-              setGrantChanges({});
-            }}
-          >
-            {t("agentedit.discard")}
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={!d?.name.trim() || !dirty || saving}
-            onClick={() => void save(false)}
-            trailingIcon={hints ? <Kbd keys={[MOD, "S"]} /> : undefined}
-          >
-            {t("common.save")}
-          </Button>
-          <Button
-            loading={saving}
-            disabled={!d?.name.trim() || !dirty}
-            onClick={() => void save(true)}
-            trailingIcon={hints ? <Kbd keys={["⇧", MOD, "S"]} /> : undefined}
-          >
-            {t("agentedit.saveClose")}
-          </Button>
-        </footer>
+        {(dirty || page !== "others") && (
+          <footer className="agentedit__foot">
+            <span className="agentedit__file">
+              {dirty && <span className="agentedit__dot" aria-hidden />}
+              {dirty ? `${t("agentedit.unsaved")} · ` : ""}
+              {file ? t("agentedit.savedTo", { file }) : t("agentedit.savedLocal")}
+            </span>
+            <Button
+              variant="ghost"
+              disabled={!dirty}
+              onClick={() => {
+                setD(base);
+                setGrantChanges({});
+              }}
+            >
+              {t("agentedit.discard")}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={!d?.name.trim() || !dirty || saving}
+              onClick={() => void save(false)}
+              trailingIcon={hints ? <Kbd keys={[MOD, "S"]} /> : undefined}
+            >
+              {t("common.save")}
+            </Button>
+            <Button
+              loading={saving}
+              disabled={!d?.name.trim() || !dirty}
+              onClick={() => void save(true)}
+              trailingIcon={hints ? <Kbd keys={["⇧", MOD, "S"]} /> : undefined}
+            >
+              {t("agentedit.saveClose")}
+            </Button>
+          </footer>
+        )}
       </div>
     </Dialog>
   );

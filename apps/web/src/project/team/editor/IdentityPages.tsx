@@ -305,18 +305,6 @@ export function PromptPage({ draft: d, edit, isSuper }: PageProps & { isSuper: b
         {t(chars > PROMPT_LONG_CHARS ? "agentedit.promptLong" : "agentedit.promptSize", size)}
       </span>
       <span className="agentedit__hint">{isSuper ? t("agent.edit.superPromptHint") : t("agentedit.promptSave")}</span>
-      <Field label={t("agentedit.guide")} hint={t("agentedit.guideHint")}>
-        {(id) => (
-          <Textarea
-            id={id}
-            rows={6}
-            maxLength={12_000}
-            placeholder={t("agentedit.guidePlaceholder")}
-            value={d.guide}
-            onChange={(e) => edit({ guide: e.currentTarget.value })}
-          />
-        )}
-      </Field>
     </div>
   );
 }

@@ -11,17 +11,17 @@ export const OTHERS_ANSWERED_NEWS: NewsEntry = {
   },
   about: {
     en:
-      "In a channel's settings, choose whether it answers other people. And in an agent's Prompt, tell it how to serve " +
-      "them.",
+      "In a channel's settings, choose whether it answers other people. And in an agent's page With other people, tell it " +
+      "how to serve them.",
     es:
-      "En la configuración de un canal elegís si atiende a otras personas. Y en el Prompt de un agente le contás cómo " +
-      "atenderlas.",
+      "En la configuración de un canal elegís si atiende a otras personas. Y en un agente, en Con otras personas, le contás " +
+      "cómo atenderlas.",
   },
   applies: (facts) => facts.channels > 0,
   text:
     "Each channel account has a switch, Answers other people, in its settings under Behavior. Off, only the owner is " +
     "answered there, except for a contact or a room the owner gave an agent of its own. Each agent can also have words " +
-    "of its own for other people, in its editor under Prompt, With other people. Those words you cannot write: point " +
+    "of its own for other people, in its editor under With other people. Those words you cannot write: point " +
     "the owner to that page.",
   actions: [],
 };

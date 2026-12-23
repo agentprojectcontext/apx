@@ -1,19 +1,23 @@
 // Whose an answer is, told from the answer itself (DECISIONS.md#d-331).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answerFields, provesTheirs } from "./attention-proof.ts";
+import { answerFields, onlyTheirs, provesTheirs } from "./attention-proof.ts";
 
 const phone = (value: unknown, who: string, country?: string) =>
   provesTheirs({ customer: { phone: value } }, { path: ["customer", "phone"], from: "phone", country }, who);
 
 test("a phone is the same however it is written, and never by its last digits alone", () => {
   const ana = "+5491100000123";
-  for (const same of ["+54 9 11 0000-0123", "5491100000123", "+54 11 0000 0123", "0054 (11) 00000123"])
+  for (const same of ["+54 9 11 0000-0123", "+54 11 0000 0123", "0054 (11) 00000123"])
     assert.ok(phone(same, ana), same);
+  assert.ok(phone("5491100000123", ana, "54"));
   assert.ok(phone(1100000123, ana, "54"));
   assert.ok(phone("011 0000-0123", ana, "54"));
   // Those digits are somebody's in every country: without knowing which, they prove nothing.
   assert.ok(!phone("1100000123", ana));
+  assert.ok(!phone("5491100000123", ana));
+  assert.ok(!phone("0111 00000123", "+11100000123"));
+  assert.ok(!phone("0491 00000123", "+49100000123", "49"));
   assert.ok(!phone("1100000123", "+11100000123", "54"));
   assert.ok(phone("110 000 0123", "+11100000123", "1"));
   for (const no of ["+5491100000124", "000-0123", "", null, undefined, {}, "ask for Ana +5491100000123", true])
@@ -39,6 +43,25 @@ test("every record has to say it: one that is someone else's, or says nothing, h
   for (const odd of [undefined, null, "client 7", 7, [], { orders: "7" }, { client: "7" }])
     assert.ok(!provesTheirs(odd, proof, "7"));
   assert.ok(!provesTheirs({}, { path: ["constructor", "name"], from: "code" }, "Object"));
+});
+
+test("what an answer carries of another person is not handed over with theirs", () => {
+  const proof = { path: ["order", "phone"], from: "phone" as const };
+  const mine = "+5491100000123";
+  const answer = {
+    order: { phone: mine, state: "on its way", courier_phone: "+5491100000999", lines: [{ sku: "A" }] },
+    others: [
+      { phone: "+5491100000124", address: "PRIVATE" },
+      { phone: mine, state: "ready" },
+    ],
+    next: { deep: { customer: { phone: "1", address: "PRIVATE" } }, open: true },
+  };
+  assert.ok(provesTheirs(answer, proof, mine));
+  assert.deepEqual(onlyTheirs(answer, proof, mine), {
+    order: { phone: mine, state: "on its way", lines: [{ sku: "A" }] },
+    others: [{ phone: mine, state: "ready" }],
+    next: { deep: {}, open: true },
+  });
 });
 
 test("the owner is shown what an answer holds, what looks like a person first", () => {

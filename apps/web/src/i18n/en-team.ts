@@ -315,6 +315,8 @@ export const enTeam = {
   "agentedit.page.toolsSub": "The actions it has at hand.",
   "agentedit.page.skills": "Skills",
   "agentedit.page.skillsSub": "The knowledge it can load.",
+  "agentedit.page.others": "With other people",
+  "agentedit.page.othersSub": "What it can do when it answers someone who is not you. A change applies right away.",
   "agentedit.page.autonomy": "Permission mode",
   "agentedit.page.autonomySub": "How far it goes without asking you. By default it uses the project's.",
   "agentedit.page.rules": "Rules by case",
@@ -357,11 +359,6 @@ export const enTeam = {
   "agentedit.personality": "Personality",
   "agentedit.personalityHint": "How it comes across, apart from what it does. It goes before its instructions.",
   "agentedit.avatar": "Blobo (avatar)",
-  "agentedit.guide": "With other people",
-  "agentedit.guideHint":
-    "What it reads when it answers your contacts, groups and rooms. The prompt above never reaches them.",
-  "agentedit.guidePlaceholder":
-    "E.g.: offer the two plans, ask for the name and the day before booking, and pass complaints on to me",
   "agentedit.promptSave": "⌘S saves and goes on; ⇧⌘S saves and closes.",
   "agentedit.promptSize": "{chars} characters, about {tokens} tokens, sent on every model call.",
   "agentedit.promptLong":

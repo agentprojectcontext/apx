@@ -101,8 +101,12 @@ function clearInputs(schema: Record<string, unknown>): boolean {
   );
 }
 
+/** What it is called, for the model and for people: either one tells what it does. */
+const calledAs = (t: ServiceTool): string[] =>
+  [t.name, t.title, t.annotations?.title].filter((x): x is string => typeof x === "string");
+
 export const reads = (t: ServiceTool): boolean =>
-  t.annotations?.readOnlyHint === true && t.annotations?.destructiveHint !== true && !namedForDoing(t.name);
+  t.annotations?.readOnlyHint === true && t.annotations?.destructiveHint !== true && !calledAs(t).some(namedForDoing);
 
 export function toolParams(t: ServiceTool): ToolParam[] {
   const required = new Set(Array.isArray(t.inputSchema.required) ? t.inputSchema.required.map(String) : []);
@@ -122,7 +126,8 @@ export function toolParams(t: ServiceTool): ToolParam[] {
 }
 
 /** A reading tool about people's own things ("get_order"), not about what is there for anyone ("available_slots"). */
-const showsSomeones = (t: ServiceTool): boolean => reads(t) && hasAny(t.name, SOMEONES) && !hasAny(t.name, FOR_ANYONE);
+const showsSomeones = (t: ServiceTool): boolean =>
+  reads(t) && calledAs(t).some((n) => hasAny(n, SOMEONES) && !hasAny(n, FOR_ANYONE));
 
 /** An input that picks out one of somebody's things: "order_id", "ticket". */
 const picksSomeones = (p: ToolParam | undefined): boolean =>
@@ -131,8 +136,8 @@ const picksSomeones = (p: ToolParam | undefined): boolean =>
 /** Why this tool asks every time, whatever the owner would choose. */
 export function alwaysAsks(t: ServiceTool): AttentionLock | undefined {
   if (reads(t)) return undefined;
-  if (hasAny(t.name, ALWAYS_ASKS)) return "money_or_others";
-  return t.annotations?.destructiveHint === true || namedForDoing(t.name) ? "cannot_undo" : undefined;
+  if (calledAs(t).some((n) => hasAny(n, ALWAYS_ASKS))) return "money_or_others";
+  return t.annotations?.destructiveHint === true || calledAs(t).some(namedForDoing) ? "cannot_undo" : undefined;
 }
 
 /** What is wrong with allowing the tool this way, in words for whoever asked; undefined when it holds. */
@@ -180,6 +185,8 @@ export type Suggestion = {
   doubts: string[];
   /** It works once the owner points at what in its answer says whose it is. */
   needsProof: boolean;
+  /** The owner may say instead that anyone can know it. */
+  publicOk: boolean;
 };
 
 /** Any proof: to tell whether the tool would do with one the owner has yet to point at. */
@@ -187,7 +194,8 @@ const SOME_PROOF = { path: ["-"], from: "code" as const };
 
 /**
  * Where the owner starts from: the most careful way the tool still works, once they decided the doubts it needs.
- * `careful`: a tool the owner made says nothing of whose its answers are, so what it is asked decides.
+ * `careful`: a tool the owner made says nothing of whose its answers are, so it starts asking for a proof unless its name
+ * says it is for anyone.
  */
 export function suggestedChoice(t: ServiceTool, careful = false): Suggestion | { blocked: AttentionBlock } {
   const params = toolParams(t);
@@ -200,7 +208,8 @@ export function suggestedChoice(t: ServiceTool, careful = false): Suggestion | {
   const doubtful = rest.filter((p) => !p.narrow);
   const needs = doubtful.filter((p) => p.required).map((p) => p.name);
   const picks = rest.some(picksSomeones);
-  const needsProof = !own && reads(t) && (showsSomeones(t) || picks || (careful && doubtful.length > 0));
+  const forAnyone = calledAs(t).some((n) => hasAny(n, FOR_ANYONE));
+  const needsProof = !own && reads(t) && (showsSomeones(t) || picks || (careful && !forAnyone));
   const choice = (open: string[]): AttentionChoice => ({
     data: own || needsProof ? "own" : "public",
     bind,
@@ -218,5 +227,6 @@ export function suggestedChoice(t: ServiceTool, careful = false): Suggestion | {
   for (const p of rest) if (p.narrow && (p.required || works([...open, p.name]))) open.push(p.name);
   if (!works(open)) return { blocked: "unclear_inputs" };
   const doubts = doubtful.map((p) => p.name).filter((n) => !open.includes(n) && works([...open, n]));
-  return { choice: choice(open), doubts, needsProof };
+  const publicOk = !own && !choiceProblem(t, { ...choice(open), data: "public" });
+  return { choice: choice(open), doubts, needsProof, publicOk };
 }

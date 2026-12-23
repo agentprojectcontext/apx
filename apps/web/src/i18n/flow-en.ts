@@ -255,6 +255,7 @@ export const enFlow = {
   "flow.notRunBranch": "Didn't run: its branch wasn't taken.",
   "flow.log.checked": "{step} → {result}",
   "flow.why.missing_value": "A value it needs wasn't there.",
+  "flow.why.row_exists": "That row was already there, and from a chat it only adds new ones.",
   "flow.why.table_full": "The table is full.",
   "flow.why.model_unavailable": "The model isn't available. Check it in Settings › Engines and models.",
   "flow.why.model_refused": "The model refused the request.",
