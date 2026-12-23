@@ -8,6 +8,7 @@ import { pairingRef } from "../channels/inbound.ts";
 import type { Channels } from "../channels/manager.ts";
 import { countryOf, whatsappDigits } from "../channels/phone.ts";
 import { autoApproves } from "../channels/stickers.ts";
+import type { ChannelConfig } from "../channels/types.ts";
 import { normalJid } from "../channels/whatsapp-address.ts";
 import { publicOutbox } from "../domain/channels.ts";
 import { composeDiscoveryReport } from "../domain/discovery-report.ts";
@@ -28,6 +29,15 @@ import type { Handlers } from "./router.ts";
 
 /** How long a send waits for the platform's answer before saying it is still queued (the tools have 15 s). */
 const SETTLE_MS = 8_000;
+
+type KeptOut = Pick<ChannelConfig, "owner_only" | "rooms" | "email">;
+/** Whether a change opens an account to people it kept out: answering only the owner, or a sender it never reads. */
+const letsMoreIn = (before: KeptOut | undefined, next: KeptOut) =>
+  Boolean(
+    (before?.owner_only && !next.owner_only) ||
+      (before?.rooms?.owner_only && next.rooms && !next.rooms.owner_only) ||
+      before?.email?.blocked?.some((x) => !next.email?.blocked?.includes(x)),
+  );
 
 export function channelHandlers(
   store: Store,
@@ -130,13 +140,21 @@ export function channelHandlers(
           rooms: (c.rooms?.rooms ?? []).map((r) => ({ name: r.name || r.id, mode: r.mode })),
         })),
     }),
-    "channels.set": async ({ id, channel, token }) => {
+    "channels.set": async ({ id, channel, token }, ctx) => {
       const roomAgents = (channel?.rooms?.rooms ?? []).map((r) => r.agent_id);
       for (const agent of [channel?.agent_id, channel?.contacts_agent_id, ...roomAgents])
         if (agent && !store.agents.active(agent)) throw notFound(`agent ${agent}`);
       if (channel?.type === "telegram" && !token && !channels.info().find((c) => c.id === id)?.token_set)
         throw badRequest("a Telegram channel needs its bot token (from @BotFather)");
       const saved = channels.info();
+      if (
+        channel &&
+        letsMoreIn(
+          saved.find((c) => c.id === id),
+          channel,
+        )
+      )
+        ownerOnly(ctx, "only the owner lets an account answer other people again, or read a sender it never reads");
       const refused = channel && cannotAdd(channel.type, saved, id);
       if (refused) throw conflict(refused);
       const label = channel?.label || saved.find((c) => c.id === id)?.label;
@@ -337,7 +355,8 @@ export function channelHandlers(
       if (id === OWNER_ID) throw badRequest("the owner cannot be removed");
       return { removed: store.persons.remove(id) };
     },
-    "contacts.never_read": async ({ person, channel, scope, undo }) => {
+    "contacts.never_read": async ({ person, channel, scope, undo }, ctx) => {
+      if (undo) ownerOnly(ctx);
       const cfg = channels.info().find((c) => c.id === channel);
       if (!cfg?.email) throw badRequest("only an email account has a list of senders it never reads");
       const who = store.persons.get(person);
