@@ -113,6 +113,8 @@
   --apx-bubble-border: transparent;
   /* A one-line row is a pill; a taller one keeps soft corners. */
   --apx-row-radius: 18px;
+  /* A two-line row (a chat): round ends; a taller one keeps this corner. */
+  --apx-row-round: 30px;
   --apx-row-selected-bg: var(--apx-fill-strong);
   --apx-row-selected-border: transparent;
   --apx-group-bg: var(--apx-fill);
@@ -237,6 +239,7 @@
   --apx-bubble-radius: 12px;
   --apx-bubble-border: transparent;
   --apx-row-radius: 10px;
+  --apx-row-round: 10px;
   --apx-row-selected-bg: hsl(152 42% 92%);
   --apx-row-selected-border: hsl(152 45% 60%);
   --apx-group-bg: transparent;

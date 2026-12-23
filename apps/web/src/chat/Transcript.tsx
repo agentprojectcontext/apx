@@ -9,12 +9,12 @@ import {
   EmptyState,
   EngineIcon,
   Icons,
+  MentionText,
   Message,
   StickyScroll,
   type StickyScrollHandle,
   SystemNote,
   Tooltip,
-  withMentions,
 } from "@apx/ui";
 import { memo, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef } from "react";
 import { ReactionList, ViaFilter, ViaMark } from "../channels/MessageMarks.tsx";
@@ -495,7 +495,11 @@ function UserText({ text, sourceOf }: { text: string; sourceOf: (quote: string) 
         ) : (
           <blockquote className="transcript__quote">{body}</blockquote>
         ))}
-      {rest && <p className="transcript__usertext">{withMentions(rest)}</p>}
+      {rest && (
+        <p className="transcript__usertext">
+          <MentionText text={rest} />
+        </p>
+      )}
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "../cx";
 
@@ -20,6 +21,8 @@ export interface ConversationRowProps {
   /** Replace the preview with a typing line. */
   typing?: ReactNode;
   selected?: boolean;
+  /** Marking rows to act on several: a round check takes the avatar's place, on or off. Absent, the avatar shows. */
+  picked?: boolean | undefined;
   onClick?: () => void;
   className?: string;
 }
@@ -36,6 +39,7 @@ export function ConversationRow({
   unread = 0,
   typing,
   selected = false,
+  picked,
   onClick,
   className,
 }: ConversationRowProps) {
@@ -44,9 +48,24 @@ export function ConversationRow({
       type="button"
       onClick={onClick}
       aria-current={selected || undefined}
-      className={cx("apx-convrow", selected && "is-selected", unread > 0 && "is-unread", className)}
+      aria-pressed={picked}
+      className={cx(
+        "apx-convrow",
+        selected && "is-selected",
+        picked && "is-picked",
+        unread > 0 && "is-unread",
+        className,
+      )}
     >
-      <span className="apx-convrow__avatar">{avatar}</span>
+      {picked === undefined ? (
+        <span className="apx-convrow__avatar">{avatar}</span>
+      ) : (
+        <span className="apx-convrow__avatar apx-convrow__pick">
+          <span className={cx("apx-convrow__check", picked && "is-on")}>
+            {picked && <Check size={13} strokeWidth={3} />}
+          </span>
+        </span>
+      )}
       <span className="apx-convrow__main">
         <span className="apx-convrow__top">
           <span className="apx-convrow__title">{title}</span>

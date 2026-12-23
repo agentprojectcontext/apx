@@ -12,6 +12,23 @@ function mentioned(token: string, agents: Record<string, Agent>): Agent | undefi
 }
 
 /**
+ * What an "@name" in a message is here: one of the owner's agents, or a hat; `agent` is who to open, unless several
+ * share the name or it is a hat. Undefined for anything else (someone on another app, an address).
+ */
+export function mentionOf(
+  name: string,
+  agents: Record<string, Agent>,
+  former: Record<string, Agent> = {},
+): { label: string; agent?: string } | undefined {
+  const lower = name.toLowerCase();
+  const named = (a: Agent) => a.id === name || a.slug?.toLowerCase() === lower || a.name.toLowerCase() === lower;
+  const found = agents[name] ? [agents[name]] : Object.values(agents).filter(named);
+  if (found[0]) return { label: found[0].name, ...(found.length === 1 ? { agent: found[0].id } : {}) };
+  const hat = Object.values(former).find((a) => a.is_hat && named(a));
+  return hat && { label: hat.name };
+}
+
+/**
  * A line to show where agents were @mentioned by id ("@a1b2c3d4e5f6-security review…"): each mention reads as the
  * agent's name. A leading mention of `addressee` goes, since the row already names who was asked.
  */

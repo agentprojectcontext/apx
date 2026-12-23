@@ -35,19 +35,16 @@ import {
 /**
  * Search and new chat · the menu, each row a screen or a section whose items open beside it, in the owner's order · the
  * last chats · the account with the APX in use, and help. `rail` = a column of icons (LAYOUT.sidebarRailW). Its edge folds
- * and unfolds it (click or drag) and sets its width; `narrow`: the window is narrow enough to fold it on its own;
- * `fixed`: a phone, where it stays a rail.
+ * and unfolds it (click or drag) and sets its width, as `onFold` does; without `onFold` (a phone) it stays a rail.
  */
 export function Sidebar({
   rail,
   width,
-  narrow,
-  fixed,
+  onFold,
 }: {
   rail: boolean;
   width: number;
-  narrow: boolean;
-  fixed: boolean;
+  onFold: ((fold: boolean) => void) | undefined;
 }) {
   const t = useT();
   const view = useNav((s) => s.view);
@@ -197,8 +194,8 @@ export function Sidebar({
   return (
     <aside className={`sidebar${rail ? " is-rail" : ""}${desktop}`} aria-label={t("nav.label")}>
       {/* On a Mac the window's own buttons sit here. */}
-      <div className="sidebar__window">{!rail && macButtons(desktop) && <NavArrows />}</div>
-      {!fixed && (
+      <div className="sidebar__window">{!rail && macButtons(desktop) && <NavArrows rail={rail} onFold={onFold} />}</div>
+      {onFold && (
         <ResizeHandle
           className="sidebar__resize"
           width={rail ? (open ?? LAYOUT.sidebarW) : width}
@@ -207,11 +204,7 @@ export function Sidebar({
           onResize={(w) => setPrefs({ sidebarW: w })}
           collapsed={rail}
           collapsedWidth={LAYOUT.sidebarRailW}
-          onCollapsedChange={(fold) =>
-            setPrefs(
-              fold ? { sidebarCollapsed: true, sidebarOpen: false } : { sidebarCollapsed: false, sidebarOpen: narrow },
-            )
-          }
+          onCollapsedChange={onFold}
           label={t("nav.resize")}
           hint={t(rail ? "nav.unfoldHint" : "nav.resizeHint")}
         />

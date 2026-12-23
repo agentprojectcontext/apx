@@ -129,6 +129,7 @@ test("Proyectos: último acceso, arrastre, menús v1, copia y confirmación ante
   await expect(confirm).toBeVisible();
   expect(removals).toBe(0);
   await confirm.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(confirm).toBeHidden();
   await projectList(page);
   await expect(row).toBeVisible();
   await north.dragTo(row, { targetPosition: { x: 20, y: 1 } });
@@ -141,11 +142,14 @@ test("Proyectos: último acceso, arrastre, menús v1, copia y confirmación ante
   await row.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Quitar registro del proyecto" }).click();
   await confirm.getByRole("button", { name: "Quitar registro del proyecto" }).click();
+  await expect(confirm).toBeHidden();
   await projectList(page);
   await expect(row).toHaveCount(0);
   expect(removals).toBe(1);
   expect(fs.existsSync(path.join(acme.path, "AGENTS.md"))).toBe(true);
   await list.locator('[data-project-id="~default"]').click({ button: "right" });
+  await expect(page.locator(".apx-menu")).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: "Abrir", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Quitar registro del proyecto" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await (await projectList(page)).getByRole("button", { name: "Nuevo proyecto", exact: true }).hover();

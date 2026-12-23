@@ -1,6 +1,6 @@
 import { Fragment, type ReactElement, type ReactNode, useMemo } from "react";
 import { cx } from "../cx";
-import { MENTION } from "../mention";
+import { MENTION, type MentionRenderer, useMentions } from "../mention";
 import { MARKDOWN_LABELS, type MarkdownLabels, MarkdownTable, type TableAlign } from "./MarkdownTable";
 
 export interface MarkdownViewProps {
@@ -24,7 +24,11 @@ export type LinkRenderer = (href: string, link: ReactElement, key: string) => Re
 export type CodeRenderer = (code: string, lang: string | undefined, pre: ReactElement, key: string) => ReactNode;
 export type QuoteRenderer = (quote: ReactElement, key: string) => ReactNode;
 type CodeSpanRenderer = (text: string, code: ReactElement, key: string) => ReactNode;
-type InlineRenderers = { link?: LinkRenderer | undefined; codeSpan?: CodeSpanRenderer | undefined };
+type InlineRenderers = {
+  link?: LinkRenderer | undefined;
+  codeSpan?: CodeSpanRenderer | undefined;
+  mention: MentionRenderer | undefined;
+};
 
 type Block =
   | { kind: "p"; text: string }
@@ -171,12 +175,7 @@ function inline(text: string, keyBase: string, r: InlineRenderers): ReactNode[] 
         ),
       );
     } else if (m[4] || m[5]) out.push(<em key={key}>{inline(tok.slice(1, -1), key, r)}</em>);
-    else if (m[7])
-      out.push(
-        <span key={key} className="apx-mention">
-          {tok}
-        </span>,
-      );
+    else if (m[7]) out.push(<Fragment key={key}>{r.mention?.(tok.slice(1)) || tok}</Fragment>);
     else out.push(link(tok, key, tok));
     last = at + tok.length;
   }
@@ -213,6 +212,7 @@ export function MarkdownView({
 }: MarkdownViewProps) {
   // A transcript renders again while a run streams: each message's words are parsed only when they change.
   const blocks = useMemo(() => parseBlocks(source), [source]);
+  const mention = useMentions();
   const root = cx("apx-md", `apx-md--${size}`, className);
   return (
     <div className={root}>
@@ -221,6 +221,7 @@ export function MarkdownView({
         renderCode,
         renderQuote,
         renderCodeSpan,
+        mention,
         root,
         labels: { ...MARKDOWN_LABELS, ...labels },
       })}
@@ -229,12 +230,13 @@ export function MarkdownView({
 }
 
 type Renderers = Pick<MarkdownViewProps, "renderLink" | "renderCode" | "renderQuote" | "renderCodeSpan"> & {
+  mention: MentionRenderer | undefined;
   root: string;
   labels: MarkdownLabels;
 };
 
 function renderBlocks(blocks: Block[], prefix: string, r: Renderers): ReactNode[] {
-  const spans: InlineRenderers = { link: r.renderLink, codeSpan: r.renderCodeSpan };
+  const spans: InlineRenderers = { link: r.renderLink, codeSpan: r.renderCodeSpan, mention: r.mention };
   return blocks.map((b, i) => {
     const k = `${prefix}${i}`;
     if (b.kind === "p") return <p key={k}>{inline(b.text, k, spans)}</p>;

@@ -3,13 +3,14 @@ import type { Thread, WritePolicy } from "@apx/protocol";
 import { Icons, type MenuEntry } from "@apx/ui";
 import { compactThread, markRead } from "../data/actions.ts";
 import { makeMySession } from "../data/promote.ts";
-import { openThreadDialog, updateThread } from "../data/threadAdmin.ts";
+import { openDeleteDialog, openRenameDialog, updateThread } from "../data/threadAdmin.ts";
 import { addPack, type T } from "../i18n/index.ts";
 import { openChatBeside } from "../lazy.ts";
 import { BREAKPOINTS } from "../shell/layout.ts";
 import { go, nav, showsChat } from "../shell/nav.ts";
 import { splitChats } from "../shell/splitChats.ts";
 import { MAX_CHAT_PANES } from "../shell/splitLayout.ts";
+import { togglePick } from "./chatPicks.ts";
 import type { ThreadMenuOptions } from "./useThreadMenu.ts";
 
 // The menu's own words (threads pack) are there before it first shows.
@@ -93,7 +94,7 @@ export function threadMenu(thread: Thread, o: ThreadMenuOptions): MenuEntry[] {
           icon: <Icons.Pin />,
           onSelect: () => void updateThread(thread.id, { pinned: true }),
         },
-    { label: t("thread.menu.rename"), icon: <Icons.Pencil />, onSelect: () => openThreadDialog("rename", thread.id) },
+    { label: t("thread.menu.rename"), icon: <Icons.Pencil />, onSelect: () => openRenameDialog(thread.id) },
     thread.archived
       ? {
           label: t("thread.menu.unarchive"),
@@ -106,6 +107,9 @@ export function threadMenu(thread: Thread, o: ThreadMenuOptions): MenuEntry[] {
           disabled: !!locked,
           onSelect: () => void updateThread(thread.id, { archived: true }),
         },
+    ...(o.header || locked
+      ? []
+      : [{ label: t("thread.menu.select"), icon: <Icons.ListChecks />, onSelect: () => togglePick(thread.id) }]),
     {
       label: t("thread.menu.markRead"),
       icon: <Icons.CheckCheck />,
@@ -135,7 +139,7 @@ export function threadMenu(thread: Thread, o: ThreadMenuOptions): MenuEntry[] {
       icon: <Icons.Trash2 />,
       danger: true,
       disabled: !!locked,
-      onSelect: () => openThreadDialog("delete", thread.id),
+      onSelect: () => openDeleteDialog([thread.id]),
     },
     ...(locked ? [{ type: "label" as const, label: locked }] : []),
   ];

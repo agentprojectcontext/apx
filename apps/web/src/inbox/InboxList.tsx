@@ -8,9 +8,10 @@ import { INBOX_TABS, type InboxTab, setPrefs, usePrefs } from "../data/prefs.ts"
 import { useData } from "../data/state.ts";
 import { useTaskHomes } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
-import { AccountContacts, AccountHeader } from "../lazy.ts";
+import { AccountContacts, AccountHeader, PicksBar } from "../lazy.ts";
 import { useNav } from "../shell/nav.ts";
 import { contactsWithoutChat } from "./accountContacts.ts";
+import { clearPicks, usePicks, watchShift } from "./chatPicks.ts";
 import { archivedThreads, inboxEntries, unreadUnder } from "./groupThreads.ts";
 import { InboxFilterChips, InboxFilterMenu } from "./InboxFilterMenu.tsx";
 import { InboxSkeleton } from "./InboxSkeleton.tsx";
@@ -68,7 +69,9 @@ export function InboxList() {
     };
     list.addEventListener("pointerdown", picked);
     list.addEventListener("keydown", picked);
+    const unwatch = watchShift(list);
     return () => {
+      unwatch();
       list.removeEventListener("pointerdown", picked);
       list.removeEventListener("keydown", picked);
     };
@@ -91,6 +94,10 @@ export function InboxList() {
     ? INBOX_TABS
     : INBOX_TABS.filter((v): v is InboxTab => v !== "channels");
   const tab: InboxTab = account ? "channels" : shownTabs.includes(savedTab) ? savedTab : "chats";
+  // Marks are of the chats in sight: another tab, or another list, starts with none.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: leaving the tab or the project is what drops them
+  useEffect(() => clearPicks, [tab, projectId]);
+  const picking = usePicks().size > 0;
   const tabs = useMemo(() => {
     const kindOf = (id: string) => channels.find((c) => c.id === id)?.type;
     const ok = (th: Thread) => passesFilter(th, filter, projects, kindOf, hidden);
@@ -336,6 +343,11 @@ export function InboxList() {
           />
         )}
       </div>
+      {picking && (
+        <Suspense fallback={null}>
+          <PicksBar />
+        </Suspense>
+      )}
     </section>
   );
 }

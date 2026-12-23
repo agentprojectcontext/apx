@@ -1,0 +1,34 @@
+/* The marked chats' actions: a pill floating over the foot of the list, which leaves room under its last row. */
+.inbox {
+  position: relative;
+}
+.inbox:has(.picksbar) .inbox__list {
+  padding-bottom: 76px;
+}
+.picksbar {
+  position: absolute;
+  z-index: 6;
+  bottom: 14px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  padding: 6px;
+  border-radius: var(--apx-radius-pill);
+  background: var(--apx-surface-raised, var(--apx-surface));
+  box-shadow:
+    var(--apx-shadow-md),
+    0 0 0 1px var(--apx-border);
+  transform: translateX(-50%);
+}
+.picksbar__count {
+  overflow: hidden;
+  padding-right: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--apx-text-sm);
+}
+.picksbar__delete.apx-iconbtn {
+  color: var(--apx-danger-soft-fg);
+}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Agent } from "@apx/protocol";
-import { namedMentions, namedTitle } from "./mentionNames.ts";
+import { mentionOf, namedMentions, namedTitle } from "./mentionNames.ts";
 
 const agent = (id: string, name: string, slug?: string) =>
   ({ id, name, slug, role: "", kind: "agent", browser_profile: "shared", source: "apc" }) as Agent;
@@ -19,6 +19,18 @@ test("a mention by a unique slug reads as the name; unknown ones and emails stay
     namedMentions("@security look; @nobody; user@example.com", agents),
     "@Alma look; @nobody; user@example.com",
   );
+});
+
+test("only an agent of the owner's, or a hat, is a mention", () => {
+  assert.deepEqual(mentionOf("security", agents), { label: "Alma", agent: "a1b2c3d4e5f6-security" });
+  assert.deepEqual(mentionOf("BRUNO", agents), { label: "Bruno", agent: "bruno" });
+  assert.equal(mentionOf("acme1", agents), undefined);
+  assert.equal(mentionOf("bruno.app", agents), undefined);
+  // Two projects with an agent of that name: it is one of theirs, but not which.
+  assert.deepEqual(mentionOf("security", { ...agents, other: agent("other", "Vera", "security") }), { label: "Alma" });
+  const former = { hat: { ...agent("hat", "Orders", "orders"), is_hat: true }, old: agent("old", "Old", "old") };
+  assert.deepEqual(mentionOf("orders", agents, former), { label: "Orders" });
+  assert.equal(mentionOf("old", agents, former), undefined);
 });
 
 test("the addressee's leading mention goes: the row already names them", () => {

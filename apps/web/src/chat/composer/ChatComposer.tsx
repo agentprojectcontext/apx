@@ -34,7 +34,7 @@ import { usePanelMode } from "../../shell/panelMode.ts";
 import { ContextChip } from "./ContextChip.tsx";
 import { contextOf, contextRunOf, spentOf, usageStamp } from "./context.ts";
 import { addRef, removeRef, restoreRefs, takeRefs, useContextRefs, withRefs } from "./contextRefs.ts";
-import { composerMarks } from "./marks.tsx";
+import { composerMarks, isKnownMention } from "./marks.tsx";
 import { useSlashMenu } from "./SlashMenu.tsx";
 import { useThreadUsage } from "./usage.ts";
 import { useAttachments } from "./useAttachments.ts";
@@ -273,7 +273,7 @@ export function ChatComposer({
       />
       <Composer
         className="composer--slim"
-        highlight={composerMarks}
+        highlight={(value) => composerMarks(value, isKnownMention)}
         placeholder={
           offline && offlineHint
             ? t("composer.offline")

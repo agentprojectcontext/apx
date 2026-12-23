@@ -10,6 +10,12 @@ export const enThreadDialogs = {
   "thread.delete.running": "Something is still running in this chat. Stop it to delete the chat.",
   "thread.delete.stopAndDelete": "Stop and delete",
   // A delegated session the owner makes theirs: its button, where it goes on, where it came from and why it could not.
+  "thread.delete.titleMany": "Delete {n} chats",
+  "thread.delete.whatMany": "The {n} selected chats and all their messages are deleted.",
+  "thread.delete.runningMany": "Something is still running in {n} of these chats. Stop it to delete them.",
+  "picks.label": "Selected chats",
+  "picks.count": "Selected: {n}",
+  "picks.clear": "Select none",
   "thread.promote": "Make it my session",
   "thread.movedTo": "Continues in your session",
   "thread.cameFrom": "Comes from a delegated session",

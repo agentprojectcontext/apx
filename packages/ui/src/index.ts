@@ -131,4 +131,12 @@ export { Tooltip, type TooltipProps } from "./components/Tooltip";
 export { UnsavedBar, type UnsavedBarProps } from "./components/UnsavedBar";
 export { VoiceNote, type VoiceNoteProps } from "./components/VoiceNote";
 export { Icons } from "./icons";
-export { MENTION, withMentions } from "./mention";
+export {
+  MENTION,
+  Mention,
+  MentionProvider,
+  type MentionRenderer,
+  MentionText,
+  useMentions,
+  withMentions,
+} from "./mention";

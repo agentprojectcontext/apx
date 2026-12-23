@@ -27,6 +27,9 @@ function theme(host: HTMLElement) {
  */
 export default function TerminalView({ terminal }: { terminal: TerminalInfo }) {
   const t = useT();
+  // Words that load later must not open the terminal again: it would take the focus from whatever has it.
+  const words = useRef(t);
+  words.current = t;
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = host.current;
@@ -51,7 +54,7 @@ export default function TerminalView({ terminal }: { terminal: TerminalInfo }) {
         else early.push(ev.data);
       }
       if (ev.type === "terminal.exited" && ev.terminal === terminal.id)
-        term.write(`\r\n\x1b[2m${t("terminal.exitedLine", { code: ev.exit_code ?? "?" })}\x1b[0m\r\n`);
+        term.write(`\r\n\x1b[2m${words.current("terminal.exitedLine", { code: ev.exit_code ?? "?" })}\x1b[0m\r\n`);
     });
     void client
       .call("terminal.attach", { terminal: terminal.id })
@@ -96,7 +99,7 @@ export default function TerminalView({ terminal }: { terminal: TerminalInfo }) {
       typed.dispose();
       term.dispose();
     };
-  }, [terminal.id, terminal.alive, t]);
+  }, [terminal.id, terminal.alive]);
   return (
     <div className="term__view">
       {!terminal.tty && <p className="term__note">{t("terminal.noTty")}</p>}

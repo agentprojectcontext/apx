@@ -4,7 +4,7 @@ import { applyDesktopPrefs } from "../config/desktopPrefs.ts";
 import { callScene, useCalls } from "../data/calls.ts";
 import { useSlice } from "../data/createStore.ts";
 import { mcpPeek } from "../data/mcpPeek.ts";
-import { usePrefs } from "../data/prefs.ts";
+import { setPrefs, usePrefs } from "../data/prefs.ts";
 import { data } from "../data/state.ts";
 import { useThreadDialog } from "../data/threadAdmin.ts";
 import { useWake } from "../data/wake.ts";
@@ -88,20 +88,23 @@ export function Shell() {
   // The notices are a deck of cards at the sidebar's foot, or over the list beside its rail; APX's own updates, a strip
   // over the page. Where neither has room, the models' cards go over the page and the disk warning is a strip too.
   const noCorner = layout.rail && (layout.compact || layout.listW === 0);
+  // A window too narrow for the open sidebar remembers that the owner wants it open anyway.
+  const narrow = width < BREAKPOINTS.sidebarFull;
+  const onFold = layout.compact
+    ? undefined
+    : (fold: boolean) =>
+        setPrefs(
+          fold ? { sidebarCollapsed: true, sidebarOpen: false } : { sidebarCollapsed: false, sidebarOpen: narrow },
+        );
   useShortcuts();
   useDesktopBridge();
 
   return (
     <div className="shell" style={layoutVars(layout) as CSSProperties}>
       <div className="shell__body">
-        <Sidebar
-          rail={layout.rail}
-          width={layout.sidebarW}
-          narrow={width < BREAKPOINTS.sidebarFull}
-          fixed={layout.compact}
-        />
+        <Sidebar rail={layout.rail} width={layout.sidebarW} onFold={onFold} />
         <div className="shell__side">
-          <Topbar rail={layout.rail} />
+          <Topbar rail={layout.rail} onFold={onFold} />
           <OfflineBanner />
           {noCorner && <DiskBanner />}
           <main className="shell__main">

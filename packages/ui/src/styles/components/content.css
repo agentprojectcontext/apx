@@ -265,15 +265,19 @@
 /* ── MarkdownView ──────────────────────────────────────────────────────────── */
 .apx-md {
   font-size: var(--apx-text-md);
-  line-height: 1.6;
+  line-height: 1.75;
   overflow-wrap: anywhere;
 }
 .apx-md--sm {
   font-size: var(--apx-text-sm);
+  line-height: 1.6;
 }
 .apx-md > *,
 .apx-md__quote > * {
-  margin: 0 0 8px;
+  margin: 0 0 14px;
+}
+.apx-md--sm > * {
+  margin-bottom: 8px;
 }
 .apx-md > :first-child {
   margin-top: 0;
@@ -287,13 +291,19 @@
   padding-left: 20px;
 }
 .apx-md li + li {
-  margin-top: 2px;
+  margin-top: 7px;
+}
+.apx-md--sm li + li {
+  margin-top: 3px;
 }
 .apx-md h3,
 .apx-md h4 {
-  margin: 12px 0 6px;
+  margin: 22px 0 8px;
   font-size: var(--apx-text-md);
   font-weight: var(--apx-weight-semibold);
+}
+.apx-md--sm :is(h3, h4) {
+  margin: 12px 0 6px;
 }
 .apx-md h3 {
   font-size: var(--apx-text-lg);
@@ -766,6 +776,16 @@
   background: var(--apx-brand-soft);
   color: var(--apx-brand-soft-fg);
   font-weight: var(--apx-weight-medium);
+}
+button.apx-mention {
+  border: 0;
+  font: inherit;
+  font-weight: var(--apx-weight-medium);
+  cursor: pointer;
+}
+button.apx-mention:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 /* On the owner's own (inked) bubble the badge takes the bubble's colour. */
 .apx-msg--user .apx-mention {

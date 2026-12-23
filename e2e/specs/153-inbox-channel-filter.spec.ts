@@ -89,6 +89,7 @@ test("the filter hides a channel account and groups each account's chats under o
   // Hidden stays hidden on this device.
   await page.keyboard.press("Escape");
   await page.reload();
+  await tab("Canales").click();
   await expect(list.getByText("Cliente Northwind")).toBeVisible();
   await expect(list.getByText("Factura de marzo")).toHaveCount(0);
 

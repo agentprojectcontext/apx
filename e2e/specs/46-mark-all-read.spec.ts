@@ -199,7 +199,6 @@ test.describe("secciones", () => {
       const row = page.locator('[data-channel-id="telegram"]');
       if (how === "row") await row.getByRole("button").first().click();
       else {
-        await projectList(page);
         await row.click({ button: "right" });
         await page.getByRole("menuitem", { name: "Abrir", exact: true }).click();
       }

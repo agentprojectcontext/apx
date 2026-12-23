@@ -16,6 +16,7 @@ import { type T, useT } from "../i18n/index.ts";
 import { AccountLine } from "../lazy.ts";
 import { useNav } from "../shell/nav.ts";
 import { chatDrag } from "./chatDrag.ts";
+import { canPick, togglePick, usePicked, usePicking } from "./chatPicks.ts";
 import { chatTitle } from "./chatTitle.ts";
 import { ProjectBadge } from "./ProjectBadge.tsx";
 import { useRowFold } from "./RowFold.tsx";
@@ -63,6 +64,8 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
       : undefined,
   );
   const who = members || (engine ?? agent?.name ?? thread.title);
+  const picking = usePicking() && canPick(thread);
+  const picked = usePicked(thread.id);
   const own = account && Boolean(thread.channel);
   const said = useThreadPreview(thread).replace(/\s+/g, " ").trim();
   return (
@@ -84,8 +87,9 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
         <ConversationRow
           className={`threadrow${own ? " threadrow--account" : ""}${own && channel === "email" ? " threadrow--mail" : ""}`}
           selected={selected}
-          onClick={onOpen}
-          avatar={<ThreadAvatar thread={thread} agent={agent} size={28} slot={32} />}
+          picked={picking ? picked : undefined}
+          onClick={picking ? () => togglePick(thread.id) : onOpen}
+          avatar={<ThreadAvatar thread={thread} agent={agent} size={32} slot={36} />}
           title={thread.kind === "routine" ? routineName(thread) : chatTitle(thread, t, true)}
           titleTag={
             <>
