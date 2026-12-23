@@ -200,20 +200,27 @@ export function createBlocks(deps: {
     const p = store.persons.get(id);
     if (!p) throw new Error(`no person ${id}`);
     if (p.role === "owner") throw new Error("you cannot block yourself");
-    for (const a of p.addresses) {
+    const known = p.addresses.flatMap((a) => {
       const cfg = deps.configs().find((c) => c.id === a.channel);
-      if (!cfg) continue;
-      if (on) {
-        const keys = senderKeys(cfg.type, { id: a.external_id }).filter((k) => !k.startsWith("domain:"));
-        settle(cfg, blocks.add({ channel: cfg.id, address: shownAddress(a.external_id), name: p.name, keys }));
-      } else {
-        const found = match(cfg, { id: a.external_id });
+      return cfg ? [{ cfg, id: a.external_id }] : [];
+    });
+    if (on) {
+      for (const { cfg, id: address } of known) {
+        const keys = senderKeys(cfg.type, { id: address }).filter((k) => !k.startsWith("domain:"));
+        settle(cfg, blocks.add({ channel: cfg.id, address: shownAddress(address), name: p.name, keys }));
+      }
+      return store.persons.update(id, { role: "blocked" }) as Person;
+    }
+    // Every address is let in or none: a domain's block is not this person's to lift.
+    return store.tx(() => {
+      for (const { cfg, id: address } of known) {
+        const found = match(cfg, { id: address });
         if (found?.address.startsWith("@") && cfg.type === "email")
           throw new Error(`everyone at ${found.address} is blocked: take that off the list first`);
         if (found) remove(found.id);
       }
-    }
-    return store.persons.update(id, { role: on ? "blocked" : "contact" }) as Person;
+      return store.persons.update(id, { role: "contact" }) as Person;
+    });
   }
 
   /** People set to blocked before there was a list are put on it, so the owner sees them and can let them in. */

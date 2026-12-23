@@ -167,6 +167,40 @@ test("someone in a room blocked while their answer is being written does not get
   await env.client.call("channels.unblock", { id: blocks[0]?.id ?? "" });
 });
 
+test("someone also under a blocked mail domain is let in everywhere or nowhere", async () => {
+  await env.client.call("channels.set", {
+    id: "mail",
+    channel: {
+      type: "email",
+      agent_id: "superagent",
+      enabled: false,
+      email: {
+        address: "owner@example.org",
+        imap: { host: "mail.example.org", port: 993, tls: "implicit" },
+        smtp: { host: "mail.example.org", port: 465, tls: "implicit" },
+      },
+    },
+  });
+  const erin = env.core.store.persons.create({ name: "Erin", role: "contact" }).id;
+  for (const [channel, external_id] of [
+    ["tg", "7005"],
+    ["mail", "erin@acme.example"],
+  ] as const)
+    env.core.store.persons.link(erin, { channel, external_id });
+  await block("7005");
+  const { blocks } = await env.client.call("channels.block", { channel: "mail", addresses: ["@acme.example"] });
+  await assert.rejects(env.client.call("contacts.block", { person: erin, blocked: false }), /everyone at @acme/);
+  assert.ok(
+    (await list()).some((b) => b.address === "7005"),
+    "still blocked where they were",
+  );
+  assert.equal(env.core.store.persons.get(erin)?.role, "blocked");
+  await env.client.call("channels.unblock", { id: blocks[0]?.id ?? "" });
+  assert.equal((await env.client.call("contacts.block", { person: erin, blocked: false })).role, "contact");
+  assert.ok(!(await list()).some((b) => b.address === "7005"));
+  await env.client.call("channels.set", { id: "mail", channel: null });
+});
+
 test("the block and its count hold after a restart, for what came while APX was off too", async () => {
   const before = (await list())[0]?.dropped ?? 0;
   await env.core.close();
