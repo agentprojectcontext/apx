@@ -86,7 +86,7 @@ test("an agent asks for the computer, starts and stops it, and the owner takes t
     await page.goto(`${env.core.url}/#thread=${chat.id}`);
     await page.getByRole("textbox", { name: /Escribile a/ }).fill("Probá el sitio en Linux");
     await page.keyboard.press("Enter");
-    await expect(page.getByText("Probé el sitio en Linux y dejé la computadora.")).toBeVisible();
+    await expect(page.locator(".transcript").getByText("Probé el sitio en Linux y dejé la computadora.")).toBeVisible();
     expect(calls).toEqual(["start", "stop", "start"]);
     const status = await env.client.call("environments.status", { thread: chat.id });
     expect(status.phase).toBe("running");

@@ -28,7 +28,7 @@
   margin: 0 0 12px;
   padding: 4px 8px 4px 4px;
   border: 0;
-  border-radius: var(--apx-radius-sm);
+  border-radius: var(--apx-row-radius);
   background: transparent;
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-sm);
@@ -48,7 +48,7 @@
   min-height: 40px;
   padding: 7px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--apx-row-radius);
   background: transparent;
   color: var(--apx-fg);
   text-align: left;

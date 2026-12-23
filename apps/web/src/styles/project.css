@@ -114,6 +114,18 @@
     flex-wrap: wrap;
     row-gap: 4px;
   }
+  /* A long tag takes two lines rather than run under the buttons. */
+  .project__name .apx-badge {
+    flex: 0 1 auto;
+    height: auto;
+    min-height: 20px;
+    padding-block: 3px;
+    line-height: 1.25;
+    white-space: normal;
+  }
+  .project__name .apx-badge > svg {
+    flex: none;
+  }
   .project__newchatlabel {
     display: none;
   }
@@ -979,7 +991,7 @@
   min-width: 0;
   padding: 8px 10px;
   border: 1px solid var(--apx-border);
-  border-radius: var(--apx-radius-md);
+  border-radius: var(--apx-row-radius);
   background: transparent;
   color: var(--apx-fg-subtle);
   text-align: left;

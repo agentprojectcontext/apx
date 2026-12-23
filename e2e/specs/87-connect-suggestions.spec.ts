@@ -39,7 +39,7 @@ test("connecting what the card offers wakes the agent that offered it", async ({
   const card = await ask(page, "connect github for me");
   await expect(card).toContainText("GitHub");
   // The agent's turn ends after the card: it is waiting for the owner, not working.
-  await expect(page.getByText(/Got it: connect github for me/)).toBeVisible();
+  await expect(page.locator(".transcript").getByText(/Got it: connect github for me/)).toBeVisible();
   await card.getByRole("button", { name: "Conectar" }).click();
   const form = page.getByRole("dialog", { name: "Conectar GitHub" });
   await form.getByLabel(/token/i).fill("ghp_example0000");

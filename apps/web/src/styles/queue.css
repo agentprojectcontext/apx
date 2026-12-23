@@ -76,7 +76,7 @@
   gap: 4px;
   min-height: 32px;
   padding: 0 4px 0 6px;
-  border-radius: 8px;
+  border-radius: var(--apx-row-radius);
   background: transparent;
 }
 .queue__row:hover,

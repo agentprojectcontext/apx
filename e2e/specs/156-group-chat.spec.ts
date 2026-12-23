@@ -95,21 +95,21 @@ test("an owner makes a group of two agents and the right one answers", async ({ 
   // Named, the one named answers, though the router would pick Theo first.
   await box.fill("@Mara what should we charge?");
   await box.press("Enter");
-  await expect(page.getByRole("main").getByText("Got it: @Mara what should we charge?")).toBeVisible();
+  await expect(page.locator(".transcript").getByText("Got it: @Mara what should we charge?")).toBeVisible();
   expect(await said(2)).toBe(mara.id);
 
   // Not named: the router picks by what each one does.
   await box.fill("Which pricing tiers?");
   await box.press("Enter");
-  await expect(page.getByRole("main").getByText("Got it: Which pricing tiers?")).toBeVisible();
+  await expect(page.locator(".transcript").getByText("Got it: Which pricing tiers?")).toBeVisible();
   expect(await said(4)).toBe(mara.id);
   await box.fill("And the hosting region?");
   await box.press("Enter");
-  await expect(page.getByRole("main").getByText("Got it: And the hosting region?")).toBeVisible();
+  await expect(page.locator(".transcript").getByText("Got it: And the hosting region?")).toBeVisible();
   expect(await said(6)).toBe(theo.id);
 
   // Each member worked in a chat of its own under the group, opened from its name in the header.
   await header.getByRole("button", { name: "Mara", exact: true }).click();
   await expect(page.locator(".chat__readonly")).toBeVisible();
-  await expect(page.getByRole("main").getByText("Got it: Which pricing tiers?")).toBeVisible();
+  await expect(page.locator(".transcript").getByText("Got it: Which pricing tiers?")).toBeVisible();
 });

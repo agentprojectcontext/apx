@@ -26,7 +26,7 @@
   flex: none;
   min-height: 44px;
   padding: 0 8px;
-  border-radius: 8px;
+  border-radius: var(--apx-row-radius);
 }
 .accountswitch__row .apx-pickrow__desc {
   font-size: 11px;
@@ -54,7 +54,7 @@
   flex: none;
   min-height: 32px;
   padding: 0 8px;
-  border-radius: 8px;
+  border-radius: var(--apx-row-radius);
   color: var(--apx-fg-muted);
 }
 .accountswitch__foot.apx-pickrow:hover {

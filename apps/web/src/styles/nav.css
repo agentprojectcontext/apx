@@ -72,7 +72,7 @@
   gap: 10px;
   padding: 8px;
   border: 0;
-  border-radius: var(--apx-radius-sm);
+  border-radius: var(--apx-row-radius);
   background: transparent;
   color: var(--apx-fg);
   text-align: left;
@@ -214,7 +214,7 @@
   gap: 10px;
   padding: 8px;
   border: 0;
-  border-radius: var(--apx-radius-sm);
+  border-radius: var(--apx-row-radius);
   background: transparent;
   color: var(--apx-fg);
   text-align: left;
@@ -300,7 +300,6 @@
 
 /* ── Sidebar ───────────────────────────────────────────────────────────────── */
 .sidebar {
-  --apx-row-radius: 12px;
   position: relative;
   flex: none;
   display: flex;
@@ -545,7 +544,7 @@
   height: 22px;
   margin-right: -4px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--apx-control-radius);
   background: transparent;
   color: var(--apx-fg-subtle);
 }
@@ -601,7 +600,7 @@
   height: 50px;
   padding: 0 6px 0 8px;
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--apx-row-radius);
   background: transparent;
   text-align: left;
 }
@@ -906,7 +905,7 @@
   height: 26px;
   margin: 6px 6px 0 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--apx-control-radius);
   background: transparent;
   color: var(--apx-fg-muted);
   cursor: pointer;
@@ -1036,7 +1035,7 @@
   align-items: center;
   min-width: 0;
   padding: 7px 8px;
-  border-radius: var(--apx-radius-sm);
+  border-radius: var(--apx-row-radius);
   cursor: pointer;
 }
 .palette__item.is-on {

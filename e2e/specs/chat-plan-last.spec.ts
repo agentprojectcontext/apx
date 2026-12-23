@@ -16,7 +16,7 @@ test("the plan is drawn last while the turn works and goes on top once every ste
   await expect(turn.locator(".apx-msg").last().locator(".plancard")).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("plan-last-working.png") });
 
-  await expect(page.getByText("Got it: plan two checks")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".transcript").getByText("Got it: plan two checks")).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".plancard")).toContainText("2 de 2 hechos");
   const order = await turn
     .locator(".apx-msg")
@@ -27,7 +27,7 @@ test("the plan is drawn last while the turn works and goes on top once every ste
   // A new plan in the same chat replaces the one above: only the newest shows.
   await page.getByRole("textbox", { name: /Escribile/ }).fill("plan two checks again");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Got it: plan two checks again")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".transcript").getByText("Got it: plan two checks again")).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".plancard")).toHaveCount(1);
   await expect(page.locator(".turn").last().locator(".plancard")).toBeVisible();
   await page.locator(".chat__scroll").evaluate((e) => e.scrollTo(0, e.scrollHeight));

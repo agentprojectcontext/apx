@@ -216,7 +216,7 @@
   min-width: 0;
   padding: 4px 8px;
   border: 1px solid var(--apx-border);
-  border-radius: var(--apx-radius-sm);
+  border-radius: var(--apx-row-radius);
   background: transparent;
   color: var(--apx-fg);
   font: inherit;
@@ -290,7 +290,7 @@
   margin: -3px 0 -3px -6px;
   padding: 2px 6px;
   border: 1px solid transparent;
-  border-radius: var(--apx-radius-sm);
+  border-radius: var(--apx-row-radius);
   background: transparent;
   color: inherit;
   font: inherit;

@@ -80,7 +80,7 @@ export async function assertDesktopHeader(app: ElectronApplication, main: Page):
   await expect(main.locator(".topbar.is-desktop")).toBeVisible();
   const geometry = await main.locator(".topbar").evaluate((bar) => {
     const rect = bar.getBoundingClientRect();
-    const nav = bar.querySelector(".navarrows")?.getBoundingClientRect();
+    const nav = document.querySelector(".navarrows")?.getBoundingClientRect();
     const right = bar.querySelector(".topbar__right")?.getBoundingClientRect();
     const search = document.querySelector(".sidebar__top")?.getBoundingClientRect();
     if (!nav || !right || !search) throw new Error("Missing topbar controls");
@@ -88,7 +88,8 @@ export async function assertDesktopHeader(app: ElectronApplication, main: Page):
       y: rect.y,
       height: rect.height,
       navOverlap: nav.right - right.left,
-      // On a Mac the window's own buttons sit over the sidebar: its first controls start under them.
+      // On a Mac the window's own buttons sit over the sidebar: the arrows beside them, search under them.
+      navLeft: nav.left,
       searchTop: search.top,
       overflow: bar.scrollWidth - bar.clientWidth,
       drag: getComputedStyle(bar).getPropertyValue("-webkit-app-region"),
@@ -96,7 +97,10 @@ export async function assertDesktopHeader(app: ElectronApplication, main: Page):
   });
   expect(geometry.y).toBe(0);
   expect(geometry.height).toBe(50);
-  if (process.platform === "darwin") expect(geometry.searchTop).toBeGreaterThanOrEqual(40);
+  if (process.platform === "darwin") {
+    expect(geometry.navLeft).toBeGreaterThanOrEqual(76);
+    expect(geometry.searchTop).toBeGreaterThanOrEqual(40);
+  }
   expect(geometry.navOverlap).toBeLessThanOrEqual(0);
   expect(geometry.overflow).toBeLessThanOrEqual(1);
   expect(geometry.drag).toBe("drag");

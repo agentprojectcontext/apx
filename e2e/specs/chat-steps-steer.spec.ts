@@ -16,7 +16,7 @@ test("the owner's words mid-turn stay in order, and the folded steps say how man
   await page.keyboard.press("Enter");
   const pending = page.locator(".apx-msg", { hasText: "use metric units" });
   await pending.getByRole("button", { name: "Enviar ahora" }).click();
-  await expect(page.getByText("Got it: use metric units")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".transcript").getByText("Got it: use metric units")).toBeVisible({ timeout: 15_000 });
 
   const order = await page
     .locator(".apx-msg")
@@ -35,6 +35,6 @@ test("the owner's words mid-turn stay in order, and the folded steps say how man
   await expect(steps.locator(".apx-actions__list")).toHaveClass(/apx-tree/);
   await page.screenshot({ path: test.info().outputPath("steps-steer-desktop.png") });
   await page.setViewportSize({ width: 390, height: 760 });
-  await expect(page.getByText("Got it: use metric units")).toBeVisible();
+  await expect(page.locator(".transcript").getByText("Got it: use metric units")).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("steps-steer-mobile.png") });
 });

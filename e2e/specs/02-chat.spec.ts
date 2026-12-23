@@ -14,7 +14,7 @@ test("the owner writes to the super-agent and the answer streams in", async ({ p
 
   // A reload brings the same chat back.
   await page.reload();
-  await expect(page.getByText("Got it: What is on today?")).toBeVisible();
+  await expect(page.locator(".transcript").getByText("Got it: What is on today?")).toBeVisible();
 });
 
 test("a new chat starts empty and keeps its own conversation", async ({ page }) => {
@@ -158,7 +158,7 @@ test("the / menu: commands and skills, a skill named loads whole, /new opens a f
   await expect(menu).toBeHidden();
   await box.press("Enter");
   await expect(page.getByRole("textbox", { name: /^Escribile a/ })).toHaveValue("");
-  await expect(page.getByText("Got it: /image-gen dibujá un perro")).toBeHidden();
+  await expect(page.locator(".transcript").getByText("Got it: /image-gen dibujá un perro")).toBeHidden();
   expect((await rpc<{ threads: unknown[] }>("threads.list")).threads.length).toBe(count);
   await box.fill("Fresh start");
   await box.press("Enter");

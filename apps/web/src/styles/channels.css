@@ -96,7 +96,7 @@
   /* Two lit rows next to each other stay apart. */
   margin-block: 1px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--apx-row-radius);
   background: transparent;
   color: var(--apx-fg);
   text-align: left;
@@ -357,7 +357,7 @@
   padding: 4px 6px;
   margin-left: -6px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--apx-row-radius);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -993,7 +993,7 @@
   margin: -4px 0 -4px -6px;
   padding: 4px 6px;
   border: 0;
-  border-radius: var(--apx-radius-sm);
+  border-radius: var(--apx-row-radius);
   background: none;
   color: inherit;
   font: inherit;
@@ -1047,7 +1047,7 @@
   height: 100%;
   padding: 14px;
   border: 1px solid var(--apx-border);
-  border-radius: 14px;
+  border-radius: var(--apx-row-radius);
   background: none;
   color: inherit;
   font: inherit;
@@ -1136,7 +1136,7 @@
   margin: -4px -6px;
   padding: 4px 6px;
   border: 0;
-  border-radius: var(--apx-radius-sm);
+  border-radius: var(--apx-row-radius);
   background: none;
   color: inherit;
   font: inherit;

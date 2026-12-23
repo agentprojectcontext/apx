@@ -164,7 +164,7 @@
   padding: 6px 10px;
   border: 0;
   border-left: 3px solid var(--apx-brand);
-  border-radius: 6px;
+  border-radius: var(--apx-row-radius);
   background: color-mix(in srgb, currentColor 7%, transparent);
   color: inherit;
   font: inherit;

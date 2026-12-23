@@ -7,7 +7,7 @@
 .apx-catalogrow:focus-visible {
   outline: 2px solid var(--apx-info);
   outline-offset: -2px;
-  border-radius: var(--apx-radius-sm);
+  border-radius: var(--apx-row-radius);
 }
 .apx-catalogrow__inner {
   display: grid;

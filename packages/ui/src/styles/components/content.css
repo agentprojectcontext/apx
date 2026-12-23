@@ -555,7 +555,7 @@
   max-width: 180px;
   height: 30px;
   padding: 0 4px 0 10px;
-  border-radius: 8px;
+  border-radius: var(--apx-control-radius);
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-xs);
   cursor: pointer;
@@ -599,7 +599,7 @@
   place-items: center;
   flex-shrink: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--apx-control-radius);
   background: none;
   color: var(--apx-fg-subtle);
 }

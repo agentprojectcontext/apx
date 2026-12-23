@@ -19,7 +19,7 @@
   height: 22px;
   padding: 0 7px;
   gap: 4px;
-  border-radius: 6px;
+  border-radius: var(--apx-control-radius);
   font-size: var(--apx-text-xs);
   color: var(--apx-fg-muted);
 }
@@ -29,7 +29,7 @@
 .waiting__act.apx-iconbtn {
   width: 24px;
   height: 24px;
-  border-radius: 6px;
+  border-radius: var(--apx-control-radius);
   color: var(--apx-fg-muted);
 }
 .waiting__act.apx-iconbtn:hover {
