@@ -1,4 +1,4 @@
-import { expect, open, openPending, rpc, test } from "./kit.ts";
+import { expect, open, openTaskList, rpc, test } from "./kit.ts";
 
 for (const width of [1280, 590, 390]) {
   test(`task properties truncate long values without horizontal scrolling at ${width}px`, async ({ page }) => {
@@ -14,7 +14,7 @@ for (const width of [1280, 590, 390]) {
     await rpc("tasks.create", { title, project: project.id, parent: parent.id, kind: "errand" });
     await page.setViewportSize({ width, height: 800 });
     await open(page, `#project=${project.id}&tab=tasks`);
-    await openPending(page);
+    await openTaskList(page, "errands");
     await page.locator(".tasklist__row").getByText(title, { exact: true }).click();
     const drawer = page.getByRole("complementary", { name: title });
     const body = drawer.locator(".taskpanel__body");
@@ -46,7 +46,7 @@ test("a task's panel shows its scrollbar while the pointer is elsewhere, long en
     description: Array.from({ length: 28 }, (_, i) => `- Verify onboarding step ${i + 1}`).join("\n"),
   });
   await open(page, `#project=${project.id}&tab=tasks`);
-  await openPending(page);
+  await openTaskList(page, "ideas");
   await page.locator(".tasklist__row").getByText(title, { exact: true }).click();
   const body = page.getByRole("complementary", { name: title }).locator(".taskpanel__body");
   await expect(body).toBeVisible();

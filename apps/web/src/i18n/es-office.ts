@@ -3,7 +3,6 @@ import type { MessageKey } from "./en.ts";
 
 export const esOffice: Partial<Record<MessageKey, string>> = {
   "error.tasks": "Tareas: {error}",
-  "tasks.show": "Qué tareas",
   "tasks.new": "Nueva tarea",
   "tasks.create": "Crear",
   "tasks.attachments": "Adjuntos",
@@ -389,7 +388,6 @@ export const esOffice: Partial<Record<MessageKey, string>> = {
   "tasks.kind.errands": "Recados",
   "tasks.convert": "Convertir en tarea",
   "tasks.convert.title": "¿Convertir esta idea en tarea?",
-  "tasks.pending.add": "Agregar",
   "tasks.deleted": "Tarea eliminada",
   "tasks.undo": "Deshacer",
   "tasks.delete": "Eliminar",

@@ -15,6 +15,8 @@ export type TopAction = {
   onPress: () => void;
   /** Something is on behind it (a filter that hides rows). */
   dot?: boolean;
+  /** Stays beside the search while it is open: a filter of what it finds. */
+  keep?: boolean;
 };
 export type TopSearch = {
   /** The words; undefined while the field is closed. */
@@ -126,27 +128,30 @@ export function TopBar({
         <View style={s.noLead} />
       )}
       {search && searching ? (
-        <View style={s.search}>
-          <TextInput
-            autoFocus
-            value={search.value}
-            onChangeText={search.set}
-            accessibilityLabel={search.label}
-            placeholder={search.label}
-            placeholderTextColor={theme.fgSubtle}
-            returnKeyType="search"
-            style={s.input}
-          />
-          {search.busy ? <Spinner size={14} /> : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("closeSearch")}
-            onPress={() => search.set(undefined)}
-            style={s.close}
-          >
-            <Icon name="X" size={17} color={theme.fgMuted} />
-          </Pressable>
-        </View>
+        <>
+          <View style={s.search}>
+            <TextInput
+              autoFocus
+              value={search.value}
+              onChangeText={search.set}
+              accessibilityLabel={search.label}
+              placeholder={search.label}
+              placeholderTextColor={theme.fgSubtle}
+              returnKeyType="search"
+              style={s.input}
+            />
+            {search.busy ? <Spinner size={14} /> : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("closeSearch")}
+              onPress={() => search.set(undefined)}
+              style={s.close}
+            >
+              <Icon name="X" size={17} color={theme.fgMuted} />
+            </Pressable>
+          </View>
+          <TopActions actions={actions.filter((action) => action.keep)} />
+        </>
       ) : (
         <Animated.View style={[s.rest, motion]}>
           {children ?? (

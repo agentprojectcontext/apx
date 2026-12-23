@@ -1,4 +1,4 @@
-import { expect, open, openPending, rpc, test } from "./kit.ts";
+import { expect, open, openTaskList, rpc, test } from "./kit.ts";
 
 const image = {
   name: "brief.png",
@@ -16,7 +16,7 @@ test("task attachments persist as same-size tiles that open, download, and detac
   await rpc("setup.finish", {});
   await open(page);
   await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-  await openPending(page);
+  await openTaskList(page, "ideas");
   const view = page.getByRole("region", { name: "Tareas" });
   await view.getByRole("button", { name: "Agregar", exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -89,7 +89,7 @@ test("task uploads show size errors and enforce the attachment count before crea
   await rpc("setup.finish", {});
   await open(page);
   await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-  await openPending(page);
+  await openTaskList(page, "ideas");
   await page.getByRole("button", { name: "Agregar", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Título" }).fill("Northwind upload validation");
@@ -136,7 +136,7 @@ test("existing tasks accept more than 20 attachments and stop at 50", async ({ p
   await rpc("tasks.attach", { task: task.id, media_ids: ids.slice(40) });
   await open(page);
   await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-  await openPending(page);
+  await openTaskList(page, "ideas");
   await page.getByText("Northwind attachment capacity", { exact: true }).click();
   const assets = page
     .getByRole("complementary", { name: "Northwind attachment capacity" })

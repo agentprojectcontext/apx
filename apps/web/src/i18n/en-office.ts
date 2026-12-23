@@ -1,7 +1,6 @@
 // UI strings, English: the office (tasks, commitments, routines, the attention tray, extensions).
 export const enOffice = {
   "error.tasks": "Tasks: {error}",
-  "tasks.show": "Which tasks",
   "tasks.new": "New task",
   "tasks.create": "Create",
   "tasks.attachments": "Attachments",
@@ -385,7 +384,6 @@ export const enOffice = {
   "tasks.kind.errands": "Errands",
   "tasks.convert": "Turn into a task",
   "tasks.convert.title": "Turn this idea into a task?",
-  "tasks.pending.add": "Add",
   "tasks.deleted": "Task deleted",
   "tasks.undo": "Undo",
   "tasks.delete": "Delete",

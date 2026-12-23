@@ -19,7 +19,8 @@ import type {
 
 export function useSecondaryWorkspace(client: ApxClient, setData: Dispatch<SetStateAction<Workspace>>) {
   const latest = useRef(0);
-  return useCallback(async () => {
+  const ended = useRef(false);
+  const load = useCallback(async () => {
     const revision = ++latest.current;
     const get = <T>(method: string, params?: Record<string, unknown>) =>
       (client.call(method as never, params as never) as Promise<T>).catch(() => undefined);
@@ -44,8 +45,8 @@ export function useSecondaryWorkspace(client: ApxClient, setData: Dispatch<SetSt
       get<{ projects: Project[] }>("projects.list", { include_unregistered: true }),
       get<{ agents: Agent[] }>("agents.list", {}),
       get<{ tasks: Task[]; columns: TaskColumn[] }>("tasks.list", { state: "open", limit: 200 }),
-      get<{ tasks: Task[] }>("tasks.list", { state: "done", limit: 25 }),
-      get<{ tasks: Task[] }>("tasks.list", { state: "dropped", limit: 25 }),
+      get<{ tasks: Task[] }>("tasks.list", { state: "done", limit: ended.current ? 500 : 25 }),
+      get<{ tasks: Task[] }>("tasks.list", { state: "dropped", limit: ended.current ? 500 : 25 }),
       get<{ notifications: Notice[]; unread: number }>("notifications.list", { limit: 100 }),
       get<{ inputs: PendingInput[] }>("runs.pending", {}),
       get<{ routines: Routine[] }>("routines.list", {}),
@@ -96,4 +97,11 @@ export function useSecondaryWorkspace(client: ApxClient, setData: Dispatch<SetSt
           }),
     );
   }, [client, setData]);
+  /** The owner looks for something that ended: the older ones come too, now and on every later load. */
+  const loadEnded = useCallback(async () => {
+    if (ended.current) return;
+    ended.current = true;
+    await load();
+  }, [load]);
+  return { load, loadEnded };
 }

@@ -11,6 +11,9 @@ const store = createStore<State>({ tasks: {}, columns: [], ready: false });
 
 export const useTasks = <T>(select: (s: State) => T): T => useSlice(store, select);
 
+/** The most tasks.list gives at once. */
+const MOST = 500;
+
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const fail = (e: unknown) => notify(t("error.tasks", { error: errText(e) }));
 
@@ -20,6 +23,18 @@ export const taskHomes = (): Set<string> =>
   new Set(Object.values(store.get().tasks).flatMap((task) => (task.thread_id ? [task.thread_id] : [])));
 
 let loading: Promise<void> | undefined;
+
+/** How many ended ones are read: the latest few, or as many as the core gives once the owner looks for them. */
+let ended = { done: 30, dropped: 20 };
+
+/** The owner searches or filters: older ended ones are read too, now and on every later load. */
+export async function loadEndedTasks(): Promise<void> {
+  if (ended.done === MOST) return loading;
+  ended = { done: MOST, dropped: MOST };
+  // A load already on its way asked for the few.
+  await loading;
+  await loadTasks();
+}
 
 /** Open tasks plus the latest closed ones (done or dropped), so a just-finished card does not vanish. */
 export function loadTasks(): Promise<void> {
@@ -33,8 +48,8 @@ async function readTasks(): Promise<void> {
   try {
     const [open, done, dropped] = await Promise.all([
       client.call("tasks.list", { state: "open" }),
-      client.call("tasks.list", { state: "done", limit: 30 }),
-      client.call("tasks.list", { state: "dropped", limit: 20 }),
+      client.call("tasks.list", { state: "done", limit: ended.done }),
+      client.call("tasks.list", { state: "dropped", limit: ended.dropped }),
     ]);
     store.set({
       tasks: Object.fromEntries([...open.tasks, ...done.tasks, ...dropped.tasks].map((x) => [x.id, x])),
@@ -95,11 +110,12 @@ export function taskDeleted(id: string): void {
 
 export async function createTask(p: Params<"tasks.create">) {
   try {
-    taskChanged(await client.call("tasks.create", p));
-    return true;
+    const task = await client.call("tasks.create", p);
+    taskChanged(task);
+    return task;
   } catch (e) {
     fail(e);
-    return false;
+    return undefined;
   }
 }
 

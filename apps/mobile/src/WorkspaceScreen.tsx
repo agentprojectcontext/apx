@@ -14,7 +14,7 @@ import { inboxItems } from "./hooks/inboxItems";
 import { useCallsReady } from "./hooks/useCallsReady";
 import { useConnection } from "./hooks/useConnection";
 import { useNotifications } from "./hooks/useNotifications";
-import type { Routine, Thread } from "./hooks/useWorkspace";
+import type { Routine, Task, Thread } from "./hooks/useWorkspace";
 import { useWorkspace } from "./hooks/useWorkspace";
 import { t } from "./i18n";
 import { AppMenu } from "./nav/AppMenu";
@@ -74,7 +74,7 @@ type Page =
   | { kind: "document"; document: DocumentRef }
   | { kind: "routine" | "routineEdit"; routine: Routine }
   | { kind: "task" | "taskWork"; id: string }
-  | { kind: "newTask" }
+  | { kind: "newTask"; as?: Task["kind"] }
   | { kind: "newProject" }
   | { kind: "car" }
   | { kind: "trip" }
@@ -347,6 +347,7 @@ export function WorkspaceScreen({
             data={workspace.data}
             back={back}
             create={workspace.createTask}
+            {...(item.as ? { kind: item.as } : {})}
             created={(created) => replace({ kind: "task", id: created.id })}
           />
         );
@@ -506,7 +507,8 @@ export function WorkspaceScreen({
             data={workspace.data}
             actions={taskActions}
             open={(item) => on.push({ kind: "task", id: item.id })}
-            create={() => on.push({ kind: "newTask" })}
+            create={(as) => on.push({ kind: "newTask", as })}
+            loadEnded={workspace.loadEndedTasks}
             openWork={(item) => on.push({ kind: "taskWork", id: item.id })}
             openThread={on.openById}
             {...(tripNow.active ? { trip: { waiting: tripNow.waiting, open: () => on.push({ kind: "trip" }) } } : {})}

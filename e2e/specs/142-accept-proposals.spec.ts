@@ -1,5 +1,5 @@
 import type { Task } from "../../packages/protocol/src/index.ts";
-import { expect, open, openPending, rpc, test } from "./kit.ts";
+import { expect, open, openTaskList, rpc, test } from "./kit.ts";
 
 test("accept all proposals requires confirmation and preserves the reviewed selection", async ({ page }) => {
   await rpc("setup.finish", {});
@@ -26,9 +26,11 @@ test("accept all proposals requires confirmation and preserves the reviewed sele
   });
   await open(page);
   await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-  await openPending(page);
+  await openTaskList(page, "ideas");
+  await page.getByRole("button", { name: "Filtrar", exact: true }).click();
   await page.getByRole("combobox", { name: "Proyecto", exact: true }).click();
   await page.getByRole("option", { name: "Proposal confirmation" }).click();
+  await page.keyboard.press("Escape");
   const acceptAll = page.getByRole("button", { name: "Aceptar todas", exact: true });
   const dialog = page.getByRole("dialog", { name: "¿Aceptar estas propuestas?" });
   for (const dismiss of ["cancel", "escape", "close", "backdrop"] as const) {
@@ -104,7 +106,7 @@ for (const language of ["en", "es"] as const) {
       if (request.url().endsWith("/rpc/tasks.update")) writes.push(request.postData() ?? "");
     });
     await open(page, "#view=tasks");
-    await openPending(page);
+    await openTaskList(page, "ideas");
     const row = (title: string) => page.getByRole("listitem").filter({ hasText: title });
     const accept = (title: string) =>
       row(title).getByRole("button", { name: language === "es" ? "Guardar en el tablero" : "Save to board" });
@@ -147,7 +149,7 @@ for (const change of ["modified", "dropped", "accepted", "deleted"] as const) {
       localStorage.setItem("apx.prefs", JSON.stringify({ language: "es", tasksProject: project }));
     }, project.id);
     await open(page, "#view=tasks");
-    await openPending(page);
+    await openTaskList(page, "ideas");
     await page.getByRole("button", { name: "Aceptar todas", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -191,7 +193,7 @@ test("partial acceptance leaves a visible error and the failed proposal availabl
     localStorage.setItem("apx.prefs", JSON.stringify({ language: "es", tasksProject: project }));
   }, project.id);
   await open(page, "#view=tasks");
-  await openPending(page);
+  await openTaskList(page, "ideas");
   await page.route("**/rpc/tasks.update", (route) => {
     if (route.request().postDataJSON().task === second.id) {
       return route.fulfill({ json: { ok: false, error: { code: "unavailable", message: "Second proposal refused" } } });
@@ -224,7 +226,7 @@ test("a lost response after acceptance reports uncertainty instead of failure", 
     localStorage.setItem("apx.prefs", JSON.stringify({ language: "es", tasksProject: project }));
   }, project.id);
   await open(page, "#view=tasks");
-  await openPending(page);
+  await openTaskList(page, "ideas");
   let writes = 0;
   await page.route("**/rpc/tasks.update", async (route) => {
     writes++;
@@ -265,7 +267,7 @@ for (const language of ["en", "es"] as const) {
         { language, project: project.id },
       );
       await open(page, "#view=tasks");
-      await openPending(page);
+      await openTaskList(page, "ideas");
       await page
         .getByRole("button", { name: language === "es" ? "Convertir en tarea" : "Turn into a task", exact: true })
         .click();

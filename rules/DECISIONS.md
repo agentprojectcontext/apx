@@ -8229,12 +8229,14 @@ what is in the code and grows with each.
 - **The owner writes about a task from their own chat.** `threads.send` takes `about_task`: that turn reads how the task
   stands, as untrusted data, and the agent there answers or changes it. Only the owner sends it, to an agent that reaches
   the task. Such a message is never a yes: it accepts no card, not even that task's own.
-- **The panel's Tasks screen has two halves.** Tasks an agent keeps read as their progress, with a box that writes about
+- **The panel's Tasks screen has four lists** (tasks, errands, ideas, commitments), one filter and one search for all of
+  them. To-dos are a state of the four, not a place: what waits for the owner. A search looks in the four at once and
+  reads older finished ones too. Tasks an agent keeps read as their progress, with a box that writes about
   them from Home; seeing the work, stopping and deleting are all that is done by hand. The work is a log by day (`tasks.work`): the steps
   its agents ran, by title and never their output, what they wrote and the stages that moved; nothing is answered there. Ideas, errands and commitments
-  are To-dos, each with one action in its row. State groups, the state filter and dragging between groups are gone.
-- **The phone shows the same, simpler.** The two halves, a task as its progress and its work's log read the panel's own
-  rules for lists, looks and log pages (synced by `sync:design`). The pages that edit by hand stay for To-dos, and for
+  have one action each in their row. State groups and dragging between groups are gone.
+- **The phone shows the same, simpler.** The four lists with their filter, a task as its progress and its work's log read the panel's own
+  rules for lists, looks and log pages (synced by `sync:design`). The pages that edit by hand stay for what no agent keeps, and for
   every task of a core that does not say `list` yet. The car's errands and their banner are as they were.
 
 **Going back.** The migration only adds. A core of the version before refuses a newer store, so with APX stopped

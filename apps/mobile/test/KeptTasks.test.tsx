@@ -1,4 +1,4 @@
-// The phone's Tasks: its two halves, a task an agent keeps, and the log of its work.
+// The phone's Tasks: its four lists with their filter and search, a task an agent keeps, and the log of its work.
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { emptyWorkspace, type Task, type Workspace } from "../src/hooks/useWorkspace";
@@ -38,7 +38,7 @@ const api = (more: object = {}) => ({
   start: jest.fn(async () => task("one")),
   ...more,
 });
-const list = (tasks: Task[], actions = api()) => (
+const list = (tasks: Task[], actions = api(), more: { create?: jest.Mock; loadEnded?: () => Promise<void> } = {}) => (
   <SafeAreaProvider initialMetrics={metrics}>
     <TasksPage
       data={{ ...emptyWorkspace, agents: [agent], tasks }}
@@ -46,6 +46,7 @@ const list = (tasks: Task[], actions = api()) => (
       open={jest.fn()}
       create={jest.fn()}
       openThread={jest.fn()}
+      {...more}
     />
   </SafeAreaProvider>
 );
@@ -62,28 +63,100 @@ const page = (item: Task, actions = api(), openThread = jest.fn(), openWork = je
   </SafeAreaProvider>
 );
 
-test("tasks and to-dos are apart, and the to-dos keep ideas, errands and commitments", async () => {
-  const ui = await render(
-    list([
-      task("Trip", { summary: "Comparing flights", view: "waiting" }),
-      task("Idea", { list: "ideas" }),
-      task("Milk", { list: "errands", kind: "errand" }),
-      task("Call", { list: "commitments", kind: "commitment" }),
-    ]),
-  );
+const tab = (name: string, n: number) => ({ name: `${name} ${n}` });
+const four = [
+  task("Trip", { summary: "Comparing flights", view: "waiting" }),
+  task("Prices", { view: "working", assignee: "agt_nova", project_id: "acme" }),
+  task("Idea", { list: "ideas", view: "queued" }),
+  task("Milk", { list: "errands", kind: "errand", view: "queued" }),
+  task("Call", { list: "commitments", kind: "commitment", view: "queued" }),
+  task("Old trip", { state: "done", view: "closed" }),
+];
+
+test("tasks, errands, ideas and commitments are four lists", async () => {
+  const ui = await render(list(four));
   expect(ui.getByText(/Comparing flights/)).toBeVisible();
   expect(ui.getByText(new RegExp(t("tkAwaitsYou")))).toBeVisible();
-  expect(ui.queryByText("Milk")).toBeNull();
-  await fireEvent.press(ui.getByRole("tab", { name: `${t("tkPending")} · 3` }));
-  for (const title of ["Idea", "Milk", "Call"]) expect(ui.getByText(title)).toBeVisible();
-  expect(ui.queryByText("Trip")).toBeNull();
-  await fireEvent.press(ui.getByRole("tab", { name: t("tkErrands") }));
-  expect(ui.getByText("Milk")).toBeVisible();
-  expect(ui.queryByText("Idea")).toBeNull();
+  for (const [name, title] of [
+    [t("tkErrands"), "Milk"],
+    [t("tkIdeas"), "Idea"],
+    [t("tasksCommitments"), "Call"],
+  ] as const) {
+    expect(ui.queryByText(title)).toBeNull();
+    await fireEvent.press(ui.getByRole("tab", tab(name, 1)));
+    expect(ui.getByText(title)).toBeVisible();
+    expect(ui.queryByText("Trip")).toBeNull();
+  }
   await ui.unmount();
 });
 
-test("a core from before the lists still shows every task in one of the halves", async () => {
+test("the filter narrows the four lists: to-dos are a status of all, and a chip takes it out", async () => {
+  const ui = await render(list(four));
+  await fireEvent.press(ui.getByRole("button", { name: t("tkFilter") }));
+  await fireEvent.press(ui.getByText(t("tkStandPending")));
+  await waitFor(() => expect(ui.queryByText("Prices")).toBeNull());
+  expect(ui.getByText("Trip")).toBeVisible();
+  expect(ui.getByRole("tab", tab(t("tasksTasks"), 1))).toBeVisible();
+  expect(ui.getByRole("tab", tab(t("tkErrands"), 1))).toBeVisible();
+  await fireEvent.press(ui.getByRole("button", { name: t("tkFilterRemove", { name: t("tkStandPending") }) }));
+  expect(ui.getByText("Prices")).toBeVisible();
+  await ui.unmount();
+});
+
+test("the filter keeps one agent's tasks", async () => {
+  const ui = await render(list(four));
+  await fireEvent.press(ui.getByRole("button", { name: t("tkFilter") }));
+  await fireEvent.press(ui.getByText(t("tkFilterAnyone")));
+  await fireEvent.press(ui.getByText("Nova"));
+  expect(ui.getByText("Prices")).toBeVisible();
+  expect(ui.queryByText("Trip")).toBeNull();
+  await ui.unmount();
+});
+
+test("the search looks in the four lists at once, keeps the filter at hand, and reaches what ended", async () => {
+  const loadEnded = jest.fn(async () => {});
+  const ui = await render(
+    list([...four, task("Trip photos", { list: "ideas", view: "queued" })], api(), { loadEnded }),
+  );
+  expect(loadEnded).not.toHaveBeenCalled();
+  await fireEvent.press(ui.getByRole("button", { name: t("searchTasks") }));
+  await fireEvent.changeText(ui.getByLabelText(t("searchTasks")), "TRIP");
+  await waitFor(() => expect(ui.queryByText("Prices")).toBeNull());
+  expect(ui.getByText("Trip")).toBeVisible();
+  expect(ui.getByText("Trip photos")).toBeVisible();
+  expect(loadEnded).toHaveBeenCalled();
+  await fireEvent.press(ui.getByText(`${t("tkClosed")} · 1`));
+  expect(ui.getByText("Old trip")).toBeVisible();
+  await fireEvent.press(ui.getByRole("button", { name: t("tkFilter") }));
+  await fireEvent.press(ui.getByText(t("tkStandWorking")));
+  await waitFor(() => expect(ui.getByText(t("filterNone"))).toBeVisible());
+  await ui.unmount();
+});
+
+test("finished ones: a search that matches only them shows them, and a list with none says so", async () => {
+  const ui = await render(list(four, api(), { loadEnded: async () => {} }));
+  await fireEvent.press(ui.getByRole("tab", tab(t("tkErrands"), 1)));
+  // Other lists have finished ones; whether this one does is known once they are read.
+  await fireEvent.press(ui.getByText(t("tkClosed")));
+  expect(await ui.findByText(t("tkNoneClosed"))).toBeVisible();
+  await fireEvent.press(ui.getByRole("button", { name: t("searchTasks") }));
+  await fireEvent.changeText(ui.getByLabelText(t("searchTasks")), "old");
+  await waitFor(() => expect(ui.getByText("Old trip")).toBeVisible());
+  expect(ui.queryByText(t("filterNone"))).toBeNull();
+  await ui.unmount();
+});
+
+test("a new entry starts as what the open list holds", async () => {
+  const create = jest.fn();
+  const ui = await render(list(four, api(), { create }));
+  await fireEvent.press(ui.getByRole("button", { name: t("tkAdd") }));
+  await fireEvent.press(ui.getByRole("tab", tab(t("tkErrands"), 1)));
+  await fireEvent.press(ui.getByRole("button", { name: t("tkAdd") }));
+  expect(create.mock.calls).toEqual([["task"], ["errand"]]);
+  await ui.unmount();
+});
+
+test("a core from before the lists still shows every task in one of them", async () => {
   const old = (id: string, more: Partial<Task>) => {
     const { list: _list, view: _view, ...rest } = task(id, more);
     return rest as Task;
@@ -92,8 +165,9 @@ test("a core from before the lists still shows every task in one of the halves",
     list([old("Worked", { assignee: agent.id }), old("Milk", { kind: "errand" }), old("Call", { kind: "commitment" })]),
   );
   expect(ui.getByText("Worked")).toBeVisible();
-  await fireEvent.press(ui.getByRole("tab", { name: `${t("tkPending")} · 2` }));
+  await fireEvent.press(ui.getByRole("tab", tab(t("tkErrands"), 1)));
   expect(ui.getByText("Milk")).toBeVisible();
+  await fireEvent.press(ui.getByRole("tab", tab(t("tasksCommitments"), 1)));
   expect(ui.getByText("Call")).toBeVisible();
   await ui.unmount();
 });
@@ -102,7 +176,7 @@ test("turning an idea into a task asks what to do and who, and starts nothing be
   const actions = api();
   const idea = task("Idea", { list: "ideas" });
   const ui = await render(list([idea], actions));
-  await fireEvent.press(ui.getByRole("tab", { name: `${t("tkPending")} · 1` }));
+  await fireEvent.press(ui.getByRole("tab", tab(t("tkIdeas"), 1)));
   await fireEvent.press(ui.getByRole("button", { name: t("tkConvert") }));
   await fireEvent.press(ui.getByText("Nova"));
   expect(actions.start).not.toHaveBeenCalled();
@@ -117,7 +191,7 @@ test("a proposal that only keeps an idea is saved without choosing an agent", as
   const actions = api();
   const proposal = task("Idea", { list: "ideas", proposed: true, proposal_intent: "capture" });
   const ui = await render(list([proposal], actions));
-  await fireEvent.press(ui.getByRole("tab", { name: `${t("tkPending")} · 1` }));
+  await fireEvent.press(ui.getByRole("tab", tab(t("tkIdeas"), 1)));
   await fireEvent.press(ui.getByRole("button", { name: t("tkKeep") }));
   expect(ui.getByText(t("tkKeepsOnly"))).toBeVisible();
   const buttons = ui.getAllByRole("button", { name: t("tkKeep") });

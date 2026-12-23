@@ -1,15 +1,16 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { type AccessibilityActionEvent, Pressable, Text, View } from "react-native";
 import { CATEGORY_KEY } from "../car/model";
 import { TripBanner } from "../car/TripBanner";
 import { dueWhen } from "../format";
 import type { Task, Workspace } from "../hooks/useWorkspace";
-import { type Key, t } from "../i18n";
+import { t } from "../i18n";
 import { KeptMenu } from "../tasks/KeptMenu";
 import { onlyKeeps, StartSheet } from "../tasks/StartSheet";
+import { FilterChips, LIST_KEY, narrowed, TaskFilterSheet } from "../tasks/TaskFilterSheet";
 import { type CloseChoice, confirmClose, failAlert, type TaskActions, TaskMenu } from "../tasks/TaskMenu";
 import { TaskTile } from "../tasks/TaskTile";
-import { agentKeeps, PENDING_LISTS, type PendingList, splitLists } from "../tasks/taskLists";
+import { agentKeeps, NO_FILTER, sortLists, TASK_LISTS, type TaskFilter, type TaskListId } from "../tasks/taskLists";
 import { standing, viewWord } from "../tasks/taskWords";
 import { Icon } from "../ui/Icon";
 import {
@@ -29,16 +30,24 @@ import { makeStyles, useTheme } from "../ui/theme";
 
 const DONE: CloseChoice = { state: "done", label: "tkMarkDone", icon: "CircleCheck" };
 
-type Half = "tasks" | "pending";
-const LIST_KEY: Record<PendingList, Key> = {
-  ideas: "tkIdeas",
-  errands: "tkErrands",
-  commitments: "tasksCommitments",
+/** What a new entry starts as in each list. An idea is a task nobody works on yet. */
+const NEW_KIND: Record<TaskListId, Task["kind"]> = {
+  tasks: "task",
+  errands: "errand",
+  ideas: "task",
+  commitments: "commitment",
 };
+const EMPTY = {
+  errands: ["tkNoErrands", "tkNoErrandsBody"],
+  ideas: ["tkNoIdeas", "tkNoIdeasBody"],
+  commitments: ["tkNoCommitments", "tkNoCommitmentsBody"],
+} as const;
+
+const inProject = (task: Task, project: string) => (task.project_id ?? "default") === project;
 
 /**
- * Two halves: the tasks agents keep, what waits for the owner first; and what the owner has pending, as ideas, errands
- * and commitments. A row opens its page, a long press its options; the top bar searches and makes a new one.
+ * Four lists: the tasks agents keep, and the owner's errands, ideas and commitments, with one filter and one search for
+ * all of them. A row opens its page, a long press its options.
  */
 export function TasksPage({
   data,
@@ -47,33 +56,50 @@ export function TasksPage({
   create,
   openThread,
   openWork,
+  loadEnded,
   trip,
 }: {
   data: Workspace;
   actions: TaskActions;
   open: (task: Task) => void;
-  create: () => void;
+  /** A new entry, of the type the open list holds. */
+  create: (kind: Task["kind"]) => void;
   openThread: (id: string) => void;
   openWork?: (task: Task) => void;
+  /** Reads older ended ones, once the owner looks for them. */
+  loadEnded?: () => Promise<void>;
   /** A trip in course: its banner, with how many errands wait for an answer. */
   trip?: { waiting: number; open: () => void };
 }) {
   const theme = useTheme();
   const s = useStyles();
-  const [half, setHalf] = useState<Half>("tasks");
-  const [only, setOnly] = useState<PendingList | "all">("all");
+  const [list, setList] = useState<TaskListId>("tasks");
+  const [filter, setFilter] = useState<TaskFilter>(NO_FILTER);
+  const [filtering, setFiltering] = useState(false);
   const [menu, setMenu] = useState<string>();
   const [starting, setStarting] = useState<Task>();
   const menuTask = data.tasks.find((item) => item.id === menu);
-  const [showClosed, setShowClosed] = useState(false);
+  const [showEnded, setShowEnded] = useState(false);
   const [query, setQuery] = useState<string>();
-  const words = useDeferredValue(query)?.trim().toLocaleLowerCase();
-  const lists = useMemo(
-    () => splitLists(words ? data.tasks.filter((task) => task.title.toLocaleLowerCase().includes(words)) : data.tasks),
-    [data.tasks, words],
+  const words = useDeferredValue(query)?.trim() ?? "";
+  const looking = query !== undefined || filter.stand === "closed" || showEnded;
+  const [looked, setLooked] = useState(false);
+  useEffect(() => {
+    if (looking) void loadEnded?.().then(() => setLooked(true));
+  }, [looking, loadEnded]);
+  const { shown, folded, counts } = useMemo(
+    () => sortLists(data.tasks, filter, words, inProject),
+    [data.tasks, filter, words],
   );
-  const sections = PENDING_LISTS.filter((id) => (only === "all" || only === id) && lists.pending[id].length);
-  const closed = lists.closed[half];
+  // A search looks in the four lists at once, each under its name.
+  const found = words ? TASK_LISTS.filter((id) => shown[id].length) : [list];
+  const ended = words ? TASK_LISTS.flatMap((id) => folded[id]) : folded[list];
+  const hides = narrowed(filter);
+  // Until older ones are read, this list may have ended ones that are not among the latest of all.
+  const folds =
+    ended.length > 0 || (filter.stand === "open" && !words && (showEnded || (!looked && counts.closed > 0)));
+  const onlyEnded = Boolean(words) && ended.length > 0 && !found.length;
+  const unfolded = showEnded || onlyEnded;
   const row = (task: Task) => {
     const props = { task, data, onPress: () => open(task), onMenu: () => setMenu(task.id) };
     return agentKeeps(task) ? (
@@ -92,62 +118,73 @@ export function TasksPage({
       <TopBar
         title={t("navTasks")}
         search={{ value: query, set: setQuery, label: t("searchTasks") }}
-        actions={[{ icon: "Plus", label: t("tkNew"), onPress: create }]}
+        actions={[
+          {
+            icon: "ListFilter",
+            label: t(hides ? "tkFilterOn" : "tkFilter"),
+            dot: hides,
+            keep: true,
+            onPress: () => setFiltering(true),
+          },
+          { icon: "Plus", label: t("tkAdd"), onPress: () => create(NEW_KIND[list]) },
+        ]}
       />
       <PageHead>
-        <PillTabs
-          value={half}
-          onChange={setHalf}
-          options={[
-            { value: "tasks", label: `${t("tasksTasks")} · ${lists.tasks.length}` },
-            { value: "pending", label: `${t("tkPending")} · ${lists.pendingCount}` },
-          ]}
-        />
-        {half === "pending" && lists.pendingCount ? (
+        {words ? null : (
           <PillTabs
-            value={only}
-            onChange={setOnly}
-            options={[
-              { value: "all", label: t("tkAll") },
-              ...PENDING_LISTS.map((id) => ({ value: id, label: t(LIST_KEY[id]) })),
-            ]}
+            value={list}
+            onChange={setList}
+            options={TASK_LISTS.map((id) => ({ value: id, label: `${t(LIST_KEY[id])} ${shown[id].length}` }))}
           />
-        ) : null}
+        )}
+        <FilterChips filter={filter} data={data} onChange={setFilter} />
       </PageHead>
       <Screen inset={false} gap={8}>
         {trip ? <TripBanner waiting={trip.waiting} onPress={trip.open} /> : null}
-        {half === "tasks"
-          ? lists.tasks.map(row)
-          : sections.map((id) => (
-              <View key={id}>
-                <GroupLabel label={t(LIST_KEY[id])} />
-                {lists.pending[id].map(row)}
-              </View>
-            ))}
-        {(half === "tasks" ? lists.tasks : sections).length ? null : words ? (
+        {found.map((id) => (
+          <View key={id}>
+            {words ? <GroupLabel label={t(LIST_KEY[id])} /> : null}
+            {shown[id].map(row)}
+          </View>
+        ))}
+        {onlyEnded || found.some((id) => shown[id].length) ? null : words || hides ? (
           <EmptyState title={t("filterNone")} icon="Search" />
-        ) : half === "tasks" ? (
+        ) : list === "tasks" ? (
           <EmptyState title={t("noTasks")} body={t("noTasksBody")} icon="ListChecks">
             <Button label={t("tkAskFor")} size="sm" onPress={() => openThread("home")} />
           </EmptyState>
         ) : (
-          <EmptyState title={t("tkNoPending")} body={t("tkNoPendingBody")} icon="Check" />
+          <EmptyState title={t(EMPTY[list][0])} body={t(EMPTY[list][1])} icon="Check" />
         )}
-        {closed.length ? (
+        {folds ? (
           <View>
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ expanded: showClosed }}
-              onPress={() => setShowClosed(!showClosed)}
+              accessibilityState={{ expanded: unfolded }}
+              onPress={() => setShowEnded(!unfolded)}
               style={s.closedLabel}
             >
-              <GroupLabel label={`${t("tkClosed")} · ${closed.length}`} color={theme.fgSubtle} inset={0} />
-              <Icon name={showClosed ? "ChevronDown" : "ChevronRight"} size={14} color={theme.fgSubtle} />
+              <GroupLabel
+                label={looked ? `${t("tkClosed")} · ${ended.length}` : t("tkClosed")}
+                color={theme.fgSubtle}
+                inset={0}
+              />
+              <Icon name={unfolded ? "ChevronDown" : "ChevronRight"} size={14} color={theme.fgSubtle} />
             </Pressable>
-            {showClosed ? closed.map(row) : null}
+            {unfolded ? ended.map(row) : null}
+            {unfolded && looked && !ended.length ? <Text style={s.noEnded}>{t("tkNoneClosed")}</Text> : null}
           </View>
         ) : null}
       </Screen>
+      {filtering ? (
+        <TaskFilterSheet
+          filter={filter}
+          counts={counts}
+          data={data}
+          onChange={setFilter}
+          onClose={() => setFiltering(false)}
+        />
+      ) : null}
       {menuTask && agentKeeps(menuTask) ? (
         <KeptMenu
           task={menuTask}
@@ -273,6 +310,7 @@ function PendingRow({ onStart, onDone, ...props }: RowProps & { onStart: () => v
 }
 
 const useStyles = makeStyles((theme) => ({
+  noEnded: { color: theme.fgSubtle, fontSize: 14, paddingHorizontal: 14, paddingVertical: 8 },
   closedLabel: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 20, paddingBottom: 12 },
   closedTitle: { color: theme.fgMuted, textDecorationLine: "line-through" },
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 10, paddingHorizontal: 20 },

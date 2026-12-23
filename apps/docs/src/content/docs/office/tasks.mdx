@@ -48,28 +48,40 @@ it cannot verify that an agent's claim of independent work is correct.
 | **Tags** | Free words (`client`, `launch`…). |
 
 At the foot of the task panel, **Mark as done** closes a task (in review, **Approve and close**); **Drop task** is in its
-**⋯** menu, and a proposal has **Accept** and **Drop** at its foot; **Reopen** brings a closed task back. The filter at the top switches between **All**,
-**Tasks**, **Commitments** and **Errands**. On the Tasks screen, the project picker beside it narrows the list to one
-project or shows **All projects**; this browser remembers the choice for the next visit. The state selector beside it shows a
-single group (for example only **In progress**), with every task in it instead of the first five.
+**⋯** menu, and a proposal has **Accept** and **Drop** at its foot; **Reopen** brings a closed task back.
 
 ### How the screen is split
 
-**Tasks** has two halves, each with its count:
+**Tasks** has four lists, each with its count:
 
 - **Tasks**: what an agent keeps. Those that need you come first, marked **Waiting for you**; the rest follow by
   latest activity. Each row says where the task stands, in its agent's words.
-- **To-dos**: what you have pending, with a filter for each kind.
-  - **Ideas**: what you saved for later and what agents propose. **Turn into a task** asks who does it and what is to
-    be done, then the work starts; with several proposals, **Accept all** takes them together. See
-    [Proposals](#proposals).
-  - **Errands**: things to do on the way, by car or on foot, with where. **Done** closes one.
-  - **Commitments**: what you promised, what others owe you, and reminders with a date that no agent does. See
-    [Commitments](#commitments).
+- **Errands**: things to do on the way, by car or on foot, with where. **Done** closes one.
+- **Ideas**: what you saved for later and what agents propose. **Turn into a task** asks who does it and what is to
+  be done, then the work starts; with several proposals, **Accept all** takes them together. See
+  [Proposals](#proposals).
+- **Commitments**: what you promised, what others owe you, and reminders with a date that no agent does. See
+  [Commitments](#commitments).
 
-Closed ones fold at the end of each half, under **Finished**. **Add**, in To-dos, creates one by hand; for the rest,
-ask your agent. Right-click a row to open or delete it; on a task you can also stop it or let it go on. Deleting stops
-the work and takes the task off your lists; **Undo** brings it back, stopped.
+Finished ones fold at the end of each list, under **Finished**. **+** adds one by hand, starting
+as what the list you are in holds; a task with nobody to do it is saved as an idea. Right-click a
+row to open or delete it; on a task you can also stop it or let it go on. Deleting stops the work and takes the task off
+your lists; **Undo** brings it back, stopped.
+
+### Filter and search
+
+The filter, beside **+**, applies to the four lists at once, and their counts follow it:
+
+- **Status**: **Everything open** (how the screen starts), **To-dos** (tasks waiting for you, and every open errand, idea
+  and commitment), **Under way**, **Stopped** or **Finished**.
+- **Project**: one project or **All projects**; this browser remembers the choice. A project's own **Tasks** tab does not
+  have it.
+- **Who does it**: one agent, or **Anyone**.
+
+What you picked shows under the lists' names; **×** takes it out.
+
+The magnifying glass looks in the four lists together, by any words of the title, where it stands, the description, the
+person or the tags, in any order and with or without accents. The filter still applies while you search. **Esc** closes it.
 
 ### When work cannot continue
 
