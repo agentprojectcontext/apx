@@ -1,12 +1,15 @@
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import {
+  inFreePlace,
   linkBinding,
   linkStatement,
+  PhonePlaceTaken,
   phoneBinding,
   phoneCode,
   phoneDirectory,
   phoneOrigin,
   phonePhrase,
+  phonePlace,
   phoneProof,
 } from "@apx/protocol/phone-link";
 import type { Store } from "../domain/store.ts";
@@ -16,6 +19,7 @@ import type { Account } from "./session.ts";
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 const random = () => randomBytes(32).toString("hex");
 const invalid = () => unauthorized("phone_link_closed");
+type Entry = { fields?: { proof?: { stringValue?: string }; until?: { timestampValue?: string } } };
 type Pending = { id: string; proof: string; until: number; phrase?: string; code?: string; approval?: string };
 type Window = {
   instance: string;
@@ -36,13 +40,7 @@ type Options = {
   send: typeof fetch;
 };
 
-async function directory(
-  send: typeof fetch,
-  token: string,
-  path: string,
-  method: "GET" | "PATCH" | "DELETE",
-  body?: unknown,
-) {
+async function directory(send: typeof fetch, token: string, path: string, method: "GET" | "PATCH", body?: unknown) {
   const res = await send(path, {
     method,
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
@@ -50,8 +48,9 @@ async function directory(
     signal: AbortSignal.timeout(7000),
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
+  if (res.status === 403) throw new PhonePlaceTaken();
   if (!res.ok) throw invalid();
-  return (await res.json()) as { fields?: { until?: { timestampValue?: string } } };
+  return (await res.json()) as Entry;
 }
 
 // A fresh key per opt-in binds the directory entry to this running core and this session.
@@ -81,8 +80,23 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
     if (old) for (const r of old.requests.values()) resolve(r);
     return old;
   };
+  const root = (uid: string) => phoneDirectory(project ?? "", uid);
+  const removeListing = (old: Window) =>
+    account
+      .withSession(async (s) => {
+        if (s.uid !== old.uid) return;
+        // Naming the instance too has the rules refuse a late close once another computer took the place.
+        const mask = "updateMask.fieldPaths=origin&updateMask.fieldPaths=instance";
+        await directory(send, s.idToken, `${root(s.uid)}/${phonePlace("windows", old.instance)}?${mask}`, "PATCH", {
+          fields: { origin: { stringValue: "" }, instance: { stringValue: old.instance } },
+        });
+      })
+      .catch(() => undefined);
   const live = () => {
-    if (active && (active.until <= now() || !active.current())) forget();
+    if (active && (active.until <= now() || !active.current())) {
+      const old = forget();
+      if (old) void removeListing(old);
+    }
     if (active)
       for (const [id, r] of active.requests)
         if (r.until <= now()) {
@@ -91,13 +105,6 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
         }
     return active;
   };
-  const root = (uid: string) => phoneDirectory(project ?? "", uid);
-  const removeListing = (old: Window) =>
-    account
-      .withSession(async (s) => {
-        if (s.uid === old.uid) await directory(send, s.idToken, `${root(s.uid)}/windows/${old.instance}`, "DELETE");
-      })
-      .catch(() => undefined);
   const configure = async (enabled: boolean) => {
     if (!enabled) {
       const old = forget();
@@ -108,12 +115,19 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
     const expected = ++revision;
     await account
       .withSession(async (s) => {
-        const identity = windowIdentity(s.uid, origin);
-        const { instance } = identity;
         const until = now() + 590_000;
-        await directory(send, s.idToken, `${root(s.uid)}/windows/${instance}?currentDocument.exists=false`, "PATCH", {
-          fields: { origin: { stringValue: origin }, until: { timestampValue: new Date(until).toISOString() } },
+        const identity = await inFreePlace(async () => {
+          const made = windowIdentity(s.uid, origin);
+          await directory(send, s.idToken, `${root(s.uid)}/${phonePlace("windows", made.instance)}`, "PATCH", {
+            fields: {
+              instance: { stringValue: made.instance },
+              origin: { stringValue: origin },
+              until: { timestampValue: new Date(until).toISOString() },
+            },
+          });
+          return made;
         });
+        const { instance } = identity;
         if (!s.current() || expected !== revision || until <= now()) throw invalid();
         active = {
           uid: s.uid,
@@ -140,7 +154,8 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
     try {
       expiry = await account.withSession(async (s) => {
         if (w.uid !== s.uid || w !== live()) throw invalid();
-        const doc = await directory(send, s.idToken, `${root(s.uid)}/windows/${instance}/proofs/${proof}`, "GET");
+        const doc = await directory(send, s.idToken, `${root(s.uid)}/${phonePlace("proofs", proof)}`, "GET");
+        if (doc.fields?.proof?.stringValue !== proof) throw invalid();
         return Date.parse(doc.fields?.until?.timestampValue ?? "");
       });
     } catch {

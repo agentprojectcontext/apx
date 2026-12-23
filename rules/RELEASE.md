@@ -85,6 +85,12 @@ The phone app is `dev.apx.mobile` and v1's is `dev.agentprojectcontext.apx`: the
 carries arm64-v8a only by default (`APX_ANDROID_ABIS` adds more) and its versionCode follows the tag (2.1.3 → 20103); Expo push needs the owner's EAS project
 and Firebase app, set once as repo variable/secret ([apps/mobile/README.md](../apps/mobile/README.md#push)).
 
+The repo variable `APX_PHONE_GOOGLE_WEB_CLIENT_ID` turns on pairing a phone with Google in the core's bundles and the
+APK of that release; unset, neither offers it ([D-327](DECISIONS.md#d-327)). Before setting it, the published Firestore
+rules must already allow `phoneLinks` and the release certificate's SHA-1 must be registered
+([Pairing a phone with Google](../firebase/README.md#pairing-a-phone-with-google)). Publishing rules always takes the
+owner's explicit yes.
+
 ## Documentation coverage before release
 
 Before GO, compare the actual previous-tag-to-candidate diff, including fixes, with the

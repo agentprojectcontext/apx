@@ -2,6 +2,7 @@ rules_version = '2';
 
 // Private profiles use atomic reservations (D-247); public copies keep only private metadata here (D-248).
 // Anonymous telemetry retains its shape checks and administrator-only reads (D-092, D-257).
+// Phones find their owner's computer through a few reusable places per account (D-327).
 service cloud.firestore {
   match /databases/{database}/documents {
     function isUuid(id) {
@@ -195,6 +196,41 @@ service cloud.firestore {
         allow read: if telemetryReader();
         allow update, delete: if false;
       }
+    }
+
+    // Sixteen places per account and kind, named by the first hex digit of what they hold. Nothing piles up and nothing
+    // needs deleting: a place is written again an hour after its entry expired.
+    function phoneOwner(uid) {
+      return owns(uid) && request.auth.token.email_verified == true;
+    }
+    function phonePlace(slot, seconds) {
+      let until = request.resource.data.until;
+      return slot.matches('^[a-f0-9]$') && until is timestamp && until > request.time
+        && until <= request.time + duration.value(seconds, 's')
+        && (resource == null || resource.data.until + duration.value(1, 'h') < request.time);
+    }
+    function phoneHash(slot, value) {
+      return value is string && value.matches('^' + slot + '[a-f0-9]{63}$');
+    }
+    match /phoneLinks/{uid}/windows/{slot} {
+      allow create, update: if phoneOwner(uid) && phonePlace(slot, 600)
+        && request.resource.data.keys().hasOnly(['instance', 'origin', 'until'])
+        && phoneHash(slot, request.resource.data.instance)
+        && short(request.resource.data.origin, 255)
+        && request.resource.data.origin.matches('^https://[a-z0-9.-]+(:[0-9]+)?$');
+      // Closing takes the address away, once per entry, and keeps the expiry the next use waits for.
+      allow update: if phoneOwner(uid) && resource.data.origin != '' && request.resource.data.origin == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['origin']);
+      allow get: if phoneOwner(uid) && resource.data.until > request.time;
+      allow list: if phoneOwner(uid) && request.query.limit <= 16 && resource.data.until > request.time;
+      allow delete: if false;
+    }
+    match /phoneLinks/{uid}/proofs/{slot} {
+      allow create, update: if phoneOwner(uid) && phonePlace(slot, 180)
+        && request.resource.data.keys().hasOnly(['proof', 'until'])
+        && phoneHash(slot, request.resource.data.proof);
+      allow get: if phoneOwner(uid) && resource.data.until > request.time;
+      allow list, delete: if false;
     }
   }
 }

@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { nodeOs, targetOf } from "@apx/protocol";
-import { ACCOUNT_CLIENT_FILE, accountClient } from "../../core/src/account/client.ts";
+import { ACCOUNT_CLIENT_FILE, accountClient, packagedClient } from "../../core/src/account/client.ts";
 import { CLIENT_FILE, clientFromJson, clientFromPair } from "../../core/src/integrations/google-client.ts";
 import { stageProtocol } from "./stage-protocol.ts";
 import { installerNsh, writeWindowsCommand } from "./windows-command.ts";
@@ -118,10 +118,12 @@ if (client)
     JSON.stringify({ client_id: client.clientId, client_secret: client.clientSecret }, null, 2),
   );
 console.log(client ? "Google sign-in: APX's own client" : "Google sign-in: none in this build");
-const cloudClient = accountClient(process.env.APX_ACCOUNT_CLIENT, repo);
+const account = accountClient(process.env.APX_ACCOUNT_CLIENT, repo);
+const cloudClient = account && packagedClient(account, process.env.APX_PHONE_GOOGLE_WEB_CLIENT_ID);
 if (process.env.APX_ACCOUNT_CLIENT && !cloudClient) throw new Error("APX_ACCOUNT_CLIENT is not a Firebase client JSON");
 if (cloudClient) fs.writeFileSync(path.join(out, ACCOUNT_CLIENT_FILE), JSON.stringify(cloudClient));
 console.log(cloudClient ? "APX account: configured" : "APX account: not configured in this build");
+console.log(`Pairing a phone with Google: ${cloudClient?.phoneLink ? "on" : "off"}`);
 // Windows: the `apx` command beside the core, and the installer lines that put it on the PATH (nsis.include).
 const builder = JSON.parse(fs.readFileSync(path.join(repo, "apps/desktop/electron-builder.json"), "utf8")) as {
   productName: string;

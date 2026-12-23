@@ -59,3 +59,17 @@ export function phoneDirectory(project: string, uid: string) {
     throw new Error("invalid_identity");
   return `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/phoneLinks/${uid}`;
 }
+
+/** Where the directory keeps an entry: one of sixteen places per account, by the entry's first digit. */
+export const phonePlace = (kind: "windows" | "proofs", entry: string) => `${kind}/${entry.slice(0, 1)}`;
+export class PhonePlaceTaken extends Error {}
+/** A place rests for an hour after use: `write` makes a new entry, so another place, each time one is refused. */
+export async function inFreePlace<T>(write: () => Promise<T>): Promise<T> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await write();
+    } catch (error) {
+      if (!(error instanceof PhonePlaceTaken) || tries === 8) throw error;
+    }
+  }
+}
