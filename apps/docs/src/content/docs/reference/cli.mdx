@@ -88,6 +88,7 @@ take `--json`. `apx status --plain` drops the card and the portrait.
 | `apx service uninstall` | Remove the service. |
 | `apx expose tailscale` | Publish the core to your tailnet at `https://<machine>.<tailnet>.ts.net`; the core stays on loopback. |
 | `apx expose lan` | Listen on every network address of this machine. |
+| `apx expose wifi <interface>` | With Tailscale set up, let paired phones connect directly over the network this computer is on now, and on no other; run it again on a new network, or `off` to stop. |
 | `apx expose off` | Only this computer again (the token stays). |
 | `apx expose status` | What is in effect, the port, the token (set or not), the settings file. |
 | `apx tailscale [status]` | Tailscale's state and the access mode, asked to the core. |

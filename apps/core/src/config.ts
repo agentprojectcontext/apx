@@ -93,7 +93,9 @@ export type CoreConfig = {
    * it goes first in a pairing QR.
    */
   publicUrl: string | undefined;
+  /** Where paired phones may come in over local TLS: an interface, and the network it must be on (`apx expose wifi`). */
   lanInterface?: string | undefined;
+  lanNetwork?: string | undefined;
   /** Expo's push service; a test environment points it at a fake one (APX_EXPO_PUSH_URL). */
   expoPushUrl: string;
   /** Slack's Web API; a test environment points it at an emulated one (APX_SLACK_API). */
@@ -268,6 +270,7 @@ export function loadConfig(processEnv: NodeJS.ProcessEnv = process.env, readCore
     googleClient: env.APX_GOOGLE_CLIENT || undefined,
     accountClient: env.APX_ACCOUNT_CLIENT || undefined,
     lanInterface: env.APX_LAN_INTERFACE,
+    lanNetwork: env.APX_LAN_NETWORK,
     publicUrl: env.APX_PUBLIC_URL?.replace(/\/$/, "") || undefined,
     expoPushUrl: env.APX_EXPO_PUSH_URL || "https://exp.host/--/api/v2/push/send",
     imessage: env.APX_IMESSAGE !== "off",
