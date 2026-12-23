@@ -8033,7 +8033,7 @@ it. How it is built:
   the card asked for (`pending_inputs.asked_for`): a yes to what only the hat asked is no permission of the
   super-agent's elsewhere. A hat put on part way through a turn holds from the next call.
 - **It follows the work** (`engine/hats.ts` `hatsOwed`): a chat may be held to several at once: its own, and for one
-  turn those of the chat that asked. What goes on with that turn (the next part, a retry, a job's end, a result, a plan
+  turn those of the chat that asked or whose turn wrote there. What goes on with that turn (the next part, a retry, a job's end, a result, a plan
   step) takes them from it (`runs.input.hat_from`), however long after; the owner's next words do not. A turn that takes
   up a chat's work with no turn to name (a stalled task, going on after a pause) or a task's next part also takes
   those of the last turn someone other than the owner asked for there, whatever the owner wrote since. Such a turn

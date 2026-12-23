@@ -201,6 +201,8 @@ export type Admit = {
   retry_of?: string | undefined;
   /** The owner's own words, which may name a hat for this chat (engine/hats.ts). */
   names_hat?: boolean | undefined;
+  /** The turn of an agent's whose words these are, when the origin does not say it: its hats hold here too. */
+  sent_by?: { thread_id: string; run_id: string } | undefined;
 };
 
 export type AdmitFn = (a: Admit) => RunRecord;

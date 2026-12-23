@@ -636,6 +636,8 @@ export function threadHandlers(
           const sent = post(thread, text, { kind: "system" }, false, {
             agent_id: agent.id,
             trigger: "channel",
+            // An agent of ours writing in another chat is still held to the hats its turn has on (DECISIONS.md#d-322).
+            sent_by: ctx.agent,
             origin: {
               kind: "agent",
               id: ctx.extensionEvent

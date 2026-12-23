@@ -1,6 +1,8 @@
 // What a turn with a hat on starts, sends or leaves behind stays under that hat, wherever it runs next
 // (DECISIONS.md#d-322).
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { SUPER_AGENT_ID } from "@apx/protocol";
 import { asCall, hatsProject } from "./hats.test-support.ts";
@@ -53,4 +55,22 @@ test("a turn with a hat on makes, changes and runs routines of that hat alone", 
   const own = h.store.routines.list().find((r) => r.name === "Go");
   assert.equal(own?.agent_id, h.writer);
   assert.match(await answer(chat, asCall("routine_set", { routine: own?.id, enabled: false })), /saved/);
+});
+
+const exists = (name: string) => fs.existsSync(path.join(h.root, name));
+
+test("words a turn with a hat on sends into another chat are worked under that hat", async () => {
+  await h.apply();
+  const other = await h.chat();
+  await h.send(other, "Hello");
+  const chat = await wearing("reviewer");
+  const run = (await h.send(chat, "Hello")).runs[0];
+  await h.callAs(
+    "threads.send",
+    { thread: other, text: write("sent.txt") },
+    { actor: "agent", agent: { id: SUPER_AGENT_ID, run_id: run?.id ?? "", thread_id: chat } },
+  );
+  await h.env.settle(other);
+  assert.deepEqual(h.store.runs.get(h.store.runs.latestId(other) ?? "")?.input?.hat_from, [h.reviewer]);
+  assert.ok(!exists("sent.txt"));
 });

@@ -223,8 +223,11 @@ function goesOnFrom(store: Store, a: Admit): string[] {
  */
 export function hatsOwed(store: Store, a: Admit): string[] {
   const asked = a.origin.kind === "agent" ? passHat(store, a.origin.thread_id, a.thread_id, a.origin.id) : [];
-  const earlier = goesOnFrom(store, a).flatMap((run) => store.runs.get(run)?.input?.hat_from ?? []);
-  return [...new Set([...asked, ...earlier])];
+  const sent = a.sent_by ? passHat(store, a.sent_by.thread_id, a.thread_id) : [];
+  const earlier = [...goesOnFrom(store, a), ...(a.sent_by ? [a.sent_by.run_id] : [])].flatMap(
+    (run) => store.runs.get(run)?.input?.hat_from ?? [],
+  );
+  return [...new Set([...asked, ...sent, ...earlier])];
 }
 
 /** Whether a turn at work may take in what another one left: only when it is held to the same hats already. */
