@@ -125,6 +125,11 @@ export function aheadLabel(iso: string, now = new Date()): string {
   return `${f.date.format(d)} · ${time}`;
 }
 
+/** A moment on either side of now, always with its day: "Yesterday · 08:30", "Tomorrow · 08:30". */
+export function momentLabel(iso: string, now = new Date()): string {
+  return new Date(iso) < now ? dayLabel(iso, now) : aheadLabel(iso, now);
+}
+
 /**
  * A due date for lists: "Today 18:00", "Tomorrow", "Fri" this week, else "Oct 9". A bare day (09:00 local, how
  * a date without a time is stored) shows no time. `late` says it is already past.

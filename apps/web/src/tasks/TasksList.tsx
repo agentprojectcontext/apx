@@ -3,7 +3,7 @@ import type { Task } from "@apx/protocol";
 import { Button, ContextMenu, EmptyState, Icons, SegmentedControl, Tabs } from "@apx/ui";
 import { type ReactNode, Suspense, useEffect, useMemo, useState } from "react";
 import { ErrandChips } from "../car/ErrandPlaceField.tsx";
-import { shortWhen } from "../common/format.ts";
+import { momentLabel } from "../common/format.ts";
 import { ProjectSelect } from "../common/ProjectSelect.tsx";
 import { inProject, projectEntries, projectName } from "../data/identity.ts";
 import { setPrefs, usePrefs } from "../data/prefs.ts";
@@ -253,7 +253,7 @@ function RowMeta({ task, project, kept }: { task: Task; project: string | undefi
   const parts = [
     task.proposed && (from ? t("tasks.row.proposedBy", { name: from }) : t("tasks.row.proposed")),
     task.proposed && task.proposal_from && t(`taskPanel.from.${task.proposal_from}`),
-    !task.due_at && task.remind_at && shortWhen(task.remind_at),
+    !task.due_at && task.remind_at && momentLabel(task.remind_at),
     project,
   ].filter((x): x is string => Boolean(x));
   const chips = !kept && (task.kind === "errand" || task.person_id || task.due_at);
