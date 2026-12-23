@@ -286,7 +286,7 @@ export function taskHandlers(
       });
       const tasks = found.slice(0, limit);
       return {
-        tasks,
+        tasks: tasks.map(store.tasks.shown),
         columns: columnsOf(store),
         ...(exhaustive
           ? { next_cursor: found.length > limit ? (tasks.at(-1)?.id ?? null) : null }
@@ -332,7 +332,7 @@ export function taskHandlers(
         /* Metadata readers do not inherit file access. */
       }
       return {
-        task: { ...t, ...(t.asked?.length ? { asked: linkedOwnerWords(store, t.asked) } : {}) },
+        task: { ...store.tasks.shown(t), ...(t.asked?.length ? { asked: linkedOwnerWords(store, t.asked) } : {}) },
         events: store.tasks.events(t.id),
         attachments: root.length && readsAssets ? assets.list(t.id) : [],
         sessions,
@@ -340,7 +340,7 @@ export function taskHandlers(
         contact_updates: taskContactUpdates(store, t),
         result: readableResult ? result : undefined,
         consults,
-        subtasks,
+        subtasks: subtasks.map(store.tasks.shown),
         usage,
         comments: comments.slice(-60),
         comments_truncated: comments.length > 60,
@@ -689,7 +689,7 @@ export function taskHandlers(
       if (forced) noticeTaskProposed(store, changed);
       if (requestReview) reviewRequested(store, engine.admit, changed);
       settleTaskOffers(store, changed);
-      return changed;
+      return store.tasks.shown(changed);
     },
     "tasks.close": ({ task, state, note, rework }, ctx) => {
       const cur = writable(task, ctx);
@@ -729,7 +729,8 @@ export function taskHandlers(
     "tasks.settle": ({ task, outcome, due_at, note }, ctx) => {
       const t = writable(task, ctx);
       checkSettle(t, outcome, due_at);
-      if (outcome === "renegotiated") return store.tasks.renegotiate(task, dueOf(due_at) ?? "", by(ctx), note) as Task;
+      if (outcome === "renegotiated")
+        return store.tasks.shown(store.tasks.renegotiate(task, dueOf(due_at) ?? "", by(ctx), note) as Task);
       const closed = store.tasks.change(
         task,
         { state: outcome === "kept" ? "done" : "dropped", outcome, awaits_owner: false },

@@ -375,11 +375,35 @@ export type TaskChange = Partial<{
 }>;
 
 export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
-  const emit = (t: Task) => bus.emit({ type: "task.updated", task: t });
+  /** Whether this is with someone the owner blocked. */
+  const quiet = (t: Task): boolean =>
+    Boolean(
+      t.person_id && one(qb.selectFrom("persons").select("role").where("id", "=", t.person_id))?.role === "blocked",
+    );
+  /** The task as apps and agents see it: one with a blocked person does not wait for the owner until they are let in. */
+  const shown = (t: Task): Task => (t.awaits_owner && quiet(t) ? { ...t, awaits_owner: false } : t);
+  const emit = (t: Task) => bus.emit({ type: "task.updated", task: shown(t) });
   const event = (taskId: string, op: TaskEvent["op"], by: string, data: Record<string, unknown> = {}) =>
     run(qb.insertInto("task_events").values({ task_id: taskId, at: now(), op, by, data: JSON.stringify(data) }));
 
   const repo = {
+    quiet,
+    shown,
+    /** Every app reads the task again, though nothing of it changed. */
+    announce(id: string): void {
+      const t = repo.get(id);
+      if (t) emit(t);
+    },
+    /** What came due with this person is reminded again: they were blocked, and its notice went with that. */
+    remindAgain(personId: string): void {
+      run(
+        qb
+          .updateTable("tasks")
+          .set({ reminded_at: null })
+          .where("person_id", "=", personId)
+          .where("state", "=", "open"),
+      );
+    },
     get(id: string): Task | undefined {
       const r = one(tasksQuery().where("tasks.id", "=", id));
       return r ? toTask(r) : undefined;
@@ -690,12 +714,16 @@ export function tasksRepo({ one, all, run }: Sql, bus: Bus) {
       const task = repo.get(id);
       if (task) emit(task);
     },
-    /** Open tasks whose reminder (or, without one, whose date) has come and were not reminded yet; marks them. */
+    /**
+     * Open tasks whose reminder (or, without one, whose date) has come and were not reminded yet; marks them. One with
+     * a blocked person waits, unmarked, for them to be let in.
+     */
     remindDue(at: string): Task[] {
       const rows = all(
         tasksQuery()
           .where("tasks.state", "=", "open")
           .where("tasks.reminded_at", "is", null)
+          .where((eb) => eb.or([eb("persons.role", "is", null), eb("persons.role", "!=", "blocked")]))
           .where((eb) =>
             eb.or([
               eb("tasks.remind_at", "<=", at),

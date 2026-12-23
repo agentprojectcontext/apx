@@ -10,6 +10,7 @@ import { countryOf, whatsappDigits } from "../channels/phone.ts";
 import { autoApproves } from "../channels/stickers.ts";
 import type { ChannelConfig } from "../channels/types.ts";
 import { normalJid } from "../channels/whatsapp-address.ts";
+import { setRole } from "../domain/blocked-tasks.ts";
 import { publicOutbox } from "../domain/channels.ts";
 import { composeDiscoveryReport } from "../domain/discovery-report.ts";
 import { dayStart } from "../domain/hours.ts";
@@ -371,7 +372,7 @@ export function channelHandlers(
       if (next.length !== list.length)
         await channels.set(channel, { ...saved, email: { ...cfg.email, blocked: next } });
       // Blocked, not forgotten: their card and chat stay, and the card can read them again.
-      store.persons.update(who.id, { role: undo ? "contact" : "blocked" });
+      setRole(store, who.id, undo ? "contact" : "blocked");
       return { blocked };
     },
     "contacts.claim": ({ address }) => {

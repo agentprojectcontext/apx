@@ -90,7 +90,12 @@ test("someone who already wrote: blocked, their chat is archived whole; let in a
   const person = env.core.store.persons.byAddress("tg", String(MALLORY.id));
   assert.ok(person);
 
+  const task = await env.client.call("tasks.create", { title: "Call Mallory", person: person.id });
+  await env.client.call("tasks.update", { task: task.id, awaits_owner: true });
+  const waits = async () => (await env.client.call("tasks.get", { task: task.id })).task.awaits_owner;
+
   const { blocks } = await block("@Mallory_X");
+  assert.equal(await waits(), false, "nor does what is open with them ask for the owner");
   assert.equal(blocks[0]?.name, "Mallory (@mallory_x)", "the list says who it is");
   assert.equal(chatOf(MALLORY.id)?.archived, true);
   assert.equal(env.core.store.persons.get(person.id)?.role, "blocked");
@@ -109,6 +114,7 @@ test("someone who already wrote: blocked, their chat is archived whole; let in a
   assert.deepEqual(await env.client.call("channels.unblock", { id: blocks[0]?.id ?? "" }), { removed: true });
   assert.ok(!chatOf(MALLORY.id)?.archived);
   assert.match(kept(MALLORY.id), /first-words/, "nothing of it was lost");
+  assert.equal(await waits(), true);
   tg.message(MALLORY, "words-after");
   await waitFor(() => read("words-after"), "answered again");
   assert.ok(!read("words-while-blocked"), "what came meanwhile never arrives late");

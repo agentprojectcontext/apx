@@ -2,6 +2,7 @@
 // anything is made of it (no contact, chat, notice, code, turn, file or memory) and nothing is answered. Only the owner
 // changes the list. See DECISIONS.md#d-323
 import type { ChannelBlock, Person } from "@apx/protocol";
+import { setRole } from "../domain/blocked-tasks.ts";
 import type { Origin } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { errorMessage } from "../errors.ts";
@@ -108,7 +109,7 @@ export function createBlocks(deps: {
           theirs.flatMap((a) => senderKeys(cfg.type, { id: a.external_id }).filter((k) => !k.startsWith("domain:"))),
         );
         const everywhere = p.addresses.every((a) => blocked(a.channel, a.external_id));
-        if (everywhere && p.role !== "blocked") store.persons.update(p.id, { role: "blocked" });
+        if (everywhere && p.role !== "blocked") setRole(store, p.id, "blocked");
         const chats = store.threads.ofPerson(cfg.id, p.id).filter((t) => silenced(t));
         for (const t of chats) {
           stop.push(t.id);
@@ -189,7 +190,7 @@ export function createBlocks(deps: {
         : [];
       const chats = blocks.archived(id);
       blocks.remove(id);
-      for (const p of theirs) store.persons.update(p.id, { role: "contact" });
+      for (const p of theirs) setRole(store, p.id, "contact");
       for (const t of chats) if (store.threads.get(t)?.archived) store.threads.arrange(t, { archived: false });
       return true;
     });
@@ -209,17 +210,15 @@ export function createBlocks(deps: {
         const keys = senderKeys(cfg.type, { id: address }).filter((k) => !k.startsWith("domain:"));
         settle(cfg, blocks.add({ channel: cfg.id, address: shownAddress(address), name: p.name, keys }));
       }
-      return store.persons.update(id, { role: "blocked" }) as Person;
+      return setRole(store, id, "blocked") as Person;
     }
     // Every address is let in or none: a domain's block is not this person's to lift.
+    const found = known.flatMap(({ cfg, id: address }) => match(cfg, { id: address }) ?? []);
+    const domain = found.find((b) => b.address.startsWith("@") && typeOf(b.channel) === "email");
+    if (domain) throw new Error(`everyone at ${domain.address} is blocked: take that off the list first`);
     return store.tx(() => {
-      for (const { cfg, id: address } of known) {
-        const found = match(cfg, { id: address });
-        if (found?.address.startsWith("@") && cfg.type === "email")
-          throw new Error(`everyone at ${found.address} is blocked: take that off the list first`);
-        if (found) remove(found.id);
-      }
-      return store.persons.update(id, { role: "contact" }) as Person;
+      for (const b of found) remove(b.id);
+      return setRole(store, id, "contact") as Person;
     });
   }
 

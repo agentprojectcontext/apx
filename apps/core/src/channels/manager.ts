@@ -379,7 +379,7 @@ export function createChannels(deps: {
   function passedOn(run: RunRecord): void {
     const thread = store.threads.get(run.thread_id);
     const audience = thread ? audienceOf(store, thread) : undefined;
-    if (audience?.kind !== "contact" || audience.room) return;
+    if (!thread || audience?.kind !== "contact" || audience.room || blocks.silenced(thread)) return;
     const texts = channelTexts(store);
     const tz = ownerTimeZone(store);
     for (const s of store.runs.steps(run.id)) {
