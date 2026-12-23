@@ -178,8 +178,13 @@ export function taskProject(
 }
 
 /** A task the caller may see and change. */
-export function visibleTask(store: Store, id: string, scope: BoardScope | undefined): Task {
-  const t = store.tasks.get(id);
+export function visibleTask(
+  store: Store,
+  id: string,
+  scope: BoardScope | undefined,
+  get: (id: string) => Task | undefined = store.tasks.get,
+): Task {
+  const t = get(id);
   if (!t) throw notFound(`task ${id}`);
   if (scope && !reaches(store, scope, t.project_id))
     throw outOfReach(scope, "an agent works only on its own project's tasks");
@@ -242,11 +247,11 @@ const tookPart = (assignee: string | null, agents: string | null): string[] => [
 ];
 
 /** Tasks with the name of their commitment's person; a deleted one is none until it is brought back. */
-const tasksQuery = () =>
+const tasksQuery = (deleted = false) =>
   qb
     .selectFrom("tasks")
     .leftJoin("persons", "persons.id", "tasks.person_id")
-    .where("tasks.deleted_at", "is", null)
+    .where("tasks.deleted_at", deleted ? "is not" : "is", null)
     .selectAll("tasks")
     .select("persons.name as person_name")
     // The chats its agents worked it in (task-work.ts).
@@ -369,8 +374,10 @@ export type TaskChange = Partial<{
   plan: string | null;
   summary: string | null;
   icon: TaskIcon | null;
-  /** What tasks.stages changed, for the history; the stages themselves are task-stages.ts's. */
+  /** What tasks.stages changed, for the history. */
   stages: StageChange[];
+  /** The free-text plan the first stages replaced: the history keeps it whole. */
+  plan_before: string;
   proposed: boolean;
   proposal_intent: NonNullable<Task["proposal_intent"]>;
   model_choice: ModelChoice | null;
@@ -391,8 +398,8 @@ export function tasksRepo(q: Sql, bus: Bus) {
     run(qb.insertInto("task_events").values({ task_id: taskId, at: now(), op, by, data: JSON.stringify(data) }));
 
   const repo = {
-    get(id: string): Task | undefined {
-      const r = one(tasksQuery().where("tasks.id", "=", id));
+    get(id: string, deleted?: true): Task | undefined {
+      const r = one(tasksQuery(deleted).where("tasks.id", "=", id));
       return r ? toTask(r) : undefined;
     },
     /** The owner's model and mode for a task's turns, with its project and state: what each permission check reads. */
@@ -508,7 +515,6 @@ export function tasksRepo(q: Sql, bus: Bus) {
       remind_at?: string | undefined;
       start_at?: string | undefined;
       goal?: string | undefined;
-      /** Its first stages, as a checklist. */
       plan?: string | undefined;
       /** The owner's words of the turn that created it (see task-asked.ts). */
       asked?: TaskAsked[] | undefined;
@@ -517,6 +523,7 @@ export function tasksRepo(q: Sql, bus: Bus) {
       proposal_intent?: Task["proposal_intent"];
       /** What outside content the proposing turn read. */
       proposal_from?: ProposalFrom | undefined;
+      awaits_owner?: boolean | undefined;
       /** Already reminded (an import: what was due before it arrived is not news). */
       reminded_at?: string | undefined;
       kind?: TaskKind | undefined;
@@ -552,6 +559,7 @@ export function tasksRepo(q: Sql, bus: Bus) {
           proposed_by: t.proposed ? t.by : null,
           proposal_intent: t.proposal_intent ?? (t.proposed ? "work" : null),
           proposal_from: (t.proposed && t.proposal_from) || null,
+          awaits_owner: t.awaits_owner ? 1 : 0,
           reminded_at: t.reminded_at ?? null,
           kind: t.kind ?? (t.person_id ? "commitment" : "task"),
           place: placeJson(t.place),

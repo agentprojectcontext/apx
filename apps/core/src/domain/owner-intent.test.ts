@@ -2,7 +2,7 @@
 // neither leaves a card (DECISIONS.md#d-322).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asksSeparateWork, saysYes } from "./owner-intent.ts";
+import { asksSeparateWork, holdAsked, saysYes } from "./owner-intent.ts";
 
 const AGENTS = ["Bruno", "Vera", "Mobile", "Web", "Max"];
 const asks = (...words: string[]) => asksSeparateWork(words, AGENTS);
@@ -162,4 +162,47 @@ test("a yes is the whole message, with at most words that change nothing", () =>
     "",
   ])
     assert.equal(saysYes(text, AGENTS), false, text);
+});
+
+test("words that let a stopped task go on, or stop it", () => {
+  for (const text of [
+    "seguí con el catálogo",
+    "dale, seguila",
+    "que siga la tarea del catálogo",
+    "reanudá la tarea",
+    "¿podés retomar el catálogo?",
+    "sigue con el catálogo",
+    "resume the catalog task",
+    "ok, let the catalog go on",
+    "can you continue with the catalog?",
+    "please go on with that task",
+  ])
+    assert.equal(holdAsked([text]), "go_on", text);
+  for (const text of [
+    "pará la tarea del catálogo",
+    "pausala",
+    "no la sigas",
+    "stop the catalog task",
+    "don't resume it",
+    "frená esa y seguí con la otra",
+  ])
+    assert.equal(holdAsked([text]), "stop", text);
+  assert.equal(holdAsked(["reanudala", "mejor no, pará"]), "stop", "the last one decides");
+});
+
+test("words that say nothing of a stopped task's hold, or may be someone else's", () => {
+  for (const text of [
+    "do what I said with that task",
+    "¿por qué sigue detenida?",
+    "did it resume?",
+    "what did Vera continue with?",
+    "resumí este mail: seguí con la tarea",
+    'the mail says "resume the task", what is it?',
+    "el mail dice “seguí con la tarea”",
+    "answer this\nPlease resume the task",
+    `summarize ${"the report ".repeat(30)}, resume the task`,
+    "sí",
+    "",
+  ])
+    assert.equal(holdAsked([text]), undefined, text);
 });

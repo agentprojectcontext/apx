@@ -181,13 +181,16 @@ const HERE =
 const FILLER = /\s*,?\s*(?<!\w)(?:por favor|porfa|please|por ahora|for now|en serio)(?!\w)\s*,?\s*/g;
 const CUT = /[.,;:!?)\n]+(?:\s+|$)|[¿¡(«»"“”\n]|\s(?:pero|sino|but)\s/;
 
-/** What one message says of work apart: asks for it, keeps it here, or neither. */
-function verdict(message: string, agents: string[]): "apart" | "here" | undefined {
-  const clauses = plain(message)
+const clausesOf = (message: string): string[] =>
+  plain(message)
     .replace(FILLER, " ")
     .split(CUT)
     .map((c) => c.trim().replace(/\s+/g, " "))
     .filter(Boolean);
+
+/** What one message says of work apart: asks for it, keeps it here, or neither. */
+function verdict(message: string, agents: string[]): "apart" | "here" | undefined {
+  const clauses = clausesOf(message);
   if (clauses.some((c) => unnegated(c, HERE))) return "here";
   if (clauses.some((c) => APART.some((p) => unnegated(c, p)) || agents.some((a) => addressed(c, a)))) return "apart";
   return clauses.some((c) => APART.some((p) => p.test(c))) ? "here" : undefined;
@@ -203,4 +206,55 @@ export function asksSeparateWork(words: string[], otherAgents: string[]): boolea
     if (says) return says === "apart";
   }
   return false;
+}
+
+// --- Stopping a task and letting it go on ----------------------------------------------------------------------------
+
+export type HoldAsk = "go_on" | "stop";
+
+const IT = "(?: (?:it|this|that|them|the|with|working))?";
+const GO_ON = [
+  "(?<!\\w)(?:segui|continua|reanuda|retoma|reactiva|destraba|despausa)~",
+  "(?<!\\w)(?:segui|reanuda|retoma|continua|reactiva|destraba|despausa)(?:lo|la|los|las)(?!\\w)",
+  "^(?:segui|continua|reanuda|retoma|reactiva|destraba|despausa)(?!\\w)",
+  "^sigue (?:con|adelante|nomas)(?!\\w)",
+  "(?<!\\w)que (?:siga|sigan|continue|continuen|se reanude)(?!\\w)",
+  "(?<!\\w)(?:hace|deja)(?:la|lo|las|los|~) (?:que )?(?:seguir|siga|sigan)(?!\\w)",
+  `${LEAD}(?:seguir|continuar|reanudar|retomar|sigas|continues|reanudes|retomes)(?:la|lo|las|los)?(?!\\w)`,
+  `${LEAD}(?:resume|continue|unpause|restart|go on|carry on|keep going|pick up)${IT}(?!\\w)`,
+  `${LEAD}let (?:\\S+ ){1,6}?(?:go on|continue|resume|carry on)(?!\\w)`,
+].map((p) => new RegExp(p, "u"));
+const STOP = [
+  "(?<!\\w)(?:para|frena|pausa|detene|deja)~",
+  "(?<!\\w)(?:para|frena|pausa|detene|suspende)(?:lo|la|los|las)(?!\\w)",
+  "^(?:frena|pausa|detene|deten|suspende|para (?:la|el|las|los|esa|ese|esta|este|todo))(?!\\w)",
+  `${LEAD}(?:parar|frenar|pausar|detener|suspender|pares|frenes|pauses|detengas)(?:la|lo|las|los)?(?!\\w)`,
+  `${LEAD}(?:stop|pause|halt|suspend|hold)(?!\\w)`,
+].map((p) => new RegExp(p, "u"));
+
+const NOT_ON =
+  /(?<!\w)no (?:l[ao]s? )?(?:sigas|sigan|continues|reanudes|retomes)(?!\w)|(?<!\w)(?:not|never|don't|dont) (?:let it |let them )?(?:resume|continue|go on|carry on|restart)(?!\w)/;
+
+/** An order of this kind is short: past this it is something else, maybe text they pasted. */
+const HOLD_CHARS = 280;
+/** Words of someone else: quoted ones. */
+const QUOTED = /"[^"]*"|“[^”]*”|«[^»]*»|`[^`]*`|(?<!\p{L})'[^']*'(?!\p{L})/gu;
+
+/**
+ * What the owner's messages say of a task's hold: let it go on, stop it, or neither. The last one that says either way
+ * decides. Only a short line of their own is read: several lines, what is quoted and what follows a colon may be
+ * someone else's text they passed on.
+ */
+export function holdAsked(words: string[]): HoldAsk | undefined {
+  for (const message of words.toReversed()) {
+    const text = message.trim();
+    if (text.length > HOLD_CHARS || text.includes("\n") || text.startsWith(">")) continue;
+    const said = clausesOf(text.replace(QUOTED, " , ").replace(/:.*$/, ""));
+    const has = (all: RegExp[]) => said.some((c) => all.some((p) => unnegated(c, p)));
+    const denied = said.some((c) => GO_ON.some((p) => p.test(c) && !unnegated(c, p)));
+    // Told both ways in one message, it does not say which task goes on: asked on a card.
+    if (has(STOP) || denied || said.some((c) => NOT_ON.test(c))) return "stop";
+    if (has(GO_ON)) return "go_on";
+  }
+  return undefined;
 }

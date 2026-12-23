@@ -4,7 +4,7 @@ import { z } from "zod";
 import { CATEGORY_GUIDE } from "../car/categories.ts";
 import { placeName } from "../domain/owner-work.ts";
 import { ownerOrigin } from "../domain/runs.ts";
-import { askedApart, homeRefusesTask, homeTaskWay, offerFirst } from "../domain/separate-work.ts";
+import { homeRefusesTask, homeTaskWay, offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerOrdered, ownerWordsOf } from "../domain/task-asked.ts";
 import { taskSide } from "../domain/task-provenance.ts";
@@ -18,6 +18,7 @@ import {
   taskProject,
   visibleTask,
 } from "../domain/tasks.ts";
+import { goOnCard } from "../engine/owner-words.ts";
 import { badRequest, CallError } from "../errors.ts";
 import { homeProjectSession, homeSessionConfirm } from "./external-sessions.ts";
 import { readsOutside } from "./folders.ts";
@@ -33,7 +34,7 @@ import {
 import { cap, fromTeam, inlineName, untrusted } from "./result.ts";
 import { descriptionCut, descriptionPage } from "./task-description.ts";
 import { documentsOnly, uncommittedWork } from "./task-evidence.ts";
-import { keepStages, newStagesArg, stageArgs } from "./task-stages.ts";
+import { goesOnUnasked, keepStages, newStagesArg, stageArgs } from "./task-stages.ts";
 import { type CheckContext, defineTool, type Tool, type ToolContext } from "./types.ts";
 
 const attachmentsArg = z
@@ -50,9 +51,16 @@ const attachmentIds = async (refs: string[] | undefined, ctx: ToolContext) =>
     refs.map(async (ref) => (isMediaId(ref) ? ref : (await ctx.call("media.attach", { path: ref })).media.id)),
   );
 
+const KEPT = { ideas: "idea, not started", errands: "the owner's errand", commitments: "commitment", tasks: "" };
+/** What is kept, not worked, said as such: nobody takes an idea or a promise for a task under way. */
+const forOwner = (t: Task): string => {
+  if (t.state !== "open") return "";
+  return t.paused_at ? "stopped by the owner" : t.proposed || t.assignee ? "" : KEPT[t.list ?? "tasks"];
+};
 const line = (t: Task, project?: string) =>
   `- [${t.id}] ${t.title} (${[
     project ? `project ${project}` : "",
+    forOwner(t),
     t.state === "open" ? t.status : t.state,
     t.assignee,
     t.state === "open" && t.proposed ? "proposal: awaits owner acceptance; no new execution started" : "",
@@ -464,7 +472,7 @@ export function taskTools(store: Store, home: string): Tool[] {
         if (exhaustive) {
           // Fixed-width summaries keep every ID and cursor inside the tool result cap, even for very long titles.
           const rowOf = (t: Task) =>
-            `- [${t.id}] ${Array.from(t.title.slice(0, 120), (c) => (c.charCodeAt(0) < 32 ? " " : c)).join("")} (${(t.state === "open" ? t.status : t.state).slice(0, 80)}, project ${t.project_id ?? "global"}${t.assignee ? `, ${t.assignee}` : ""}${t.state === "open" && t.proposed ? ", proposal: awaits owner acceptance" : ""}${t.state === "open" && t.awaits_owner ? ", waiting for the owner" : ""})`;
+            `- [${t.id}] ${Array.from(t.title.slice(0, 120), (c) => (c.charCodeAt(0) < 32 ? " " : c)).join("")} (${(t.state === "open" ? t.status : t.state).slice(0, 80)}${forOwner(t) && `, ${forOwner(t)}`}, project ${t.project_id ?? "global"}${t.assignee ? `, ${t.assignee}` : ""}${t.state === "open" && t.proposed ? ", proposal: awaits owner acceptance" : ""}${t.state === "open" && t.awaits_owner ? ", waiting for the owner" : ""})`;
           // Whole rows only: if a page would pass the list cap, it ends earlier and the cursor follows the last row shown.
           const shown: Task[] = [];
           for (const t of r.tasks) {
@@ -621,13 +629,16 @@ export function taskTools(store: Store, home: string): Tool[] {
       // Accepting starts work: after outside content the owner sees what starts first. One their words do not accept
       // starts nothing, so it asks nothing here (askToAccept leaves its card).
       confirm: (a, ctx) => {
+        if (goesOnUnasked(store, a, ctx)) return "always";
         const t = a.accept ? store.tasks.get(a.task) : undefined;
         return a.accept && !(t && ctx?.run && !acceptedHere(store, { thread: ctx.thread, run: ctx.run }, t))
           ? "untrusted"
           : handsOff;
       },
+      keepsCard: (a, _agent, ctx) => (goesOnUnasked(store, a, ctx) ? "card" : undefined),
       explain: (a) => {
-        const t = a.accept ? store.tasks.get(a.task) : undefined;
+        const t = a.accept || a.paused === false ? store.tasks.get(a.task) : undefined;
+        if (t && !a.accept) return goOnCard(store, t.title);
         return t && [t.title, a.description ?? t.description].filter(Boolean).join("\n\n");
       },
       check: (a, ctx) => {
@@ -665,11 +676,8 @@ export function taskTools(store: Store, home: string): Tool[] {
         const start = fromHome?.way === "start" ? fromHome : undefined;
         const accepted = await acceptTaskCard(store, ctx, start);
         if (accepted) return accepted;
-        // A saved idea, the owner's own included, is no work yet: only their asking for it apart starts it, not any
-        // message of theirs (DECISIONS.md#d-323).
-        const idea = Boolean(onAgent && !accept && !current.proposed && current.list === "ideas");
-        const wanted = ownerOrdered(store, ctx.run.id, ctx.thread.id) && askedApart(store, ctx.agent.id, ctx.run.id);
-        const propose = (idea && !start && !wanted) || (begins && (fromHome ? fromHome.way === "offer" : unasked(ctx)));
+        // Something kept with nobody on it (the owner's idea, a note) is held by tasks.update itself, whoever asks.
+        const propose = begins && (fromHome ? fromHome.way === "offer" : unasked(ctx));
         const attachments = await attachmentIds(c.attachments, ctx);
         const t = await ctx.call("tasks.update", {
           task,
@@ -681,7 +689,7 @@ export function taskTools(store: Store, home: string): Tool[] {
           attachments,
         });
         if (accept && t.proposal_intent === "capture" && !t.assignee) return `saved ${t.id} without starting work`;
-        const shown = propose && t.proposed ? showProposal(ctx, t) : "";
+        const shown = t.proposed && !current.proposed ? showProposal(ctx, t) : "";
         if (shown) return shown;
         if (start && !t.proposed) await cardReplaced(store, ctx, start.open, t.thread_id);
         if (c.assignee && t.proposed)

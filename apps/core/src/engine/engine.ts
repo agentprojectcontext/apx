@@ -15,6 +15,7 @@ import type { Log } from "../log.ts";
 import type { RuntimeHomes } from "../skills/runtimes.ts";
 import type { ToolMeaning } from "../tools/tool-meaning.ts";
 import type { Tool } from "../tools/types.ts";
+import { ancestors } from "./ancestry.ts";
 import { agentTrip, trip } from "./breaker.ts";
 import { frameInput } from "./context.ts";
 import { continuationCanStart } from "./continuations.ts";
@@ -38,7 +39,7 @@ import { droppedResult } from "./run-outcome.ts";
 import { reportSession } from "./session-report.ts";
 import type { SkillPicker } from "./skill-pick.ts";
 import { ownerTaskAssignment } from "./task-assignment.ts";
-import { byOwner, freezeOf, frozenTurn, heldTasks, taskOfChat, thaw } from "./task-freeze.ts";
+import { byOwner, freezeOf, frozenTurn, heldTasks, holderOf, letGoOn, taskOfChat, thaw } from "./task-freeze.ts";
 import { OWNER_ADDS, runTurn, type ToolCall, type TurnDeps } from "./turn.ts";
 import { askedIn, beforeTray, editInLine, removeFromLine, reorderLine } from "./waiting.ts";
 import { createWorkflows } from "./workflows.ts";
@@ -381,7 +382,8 @@ export function createEngine(deps: {
     if (movedTo)
       throw conflict(`This session moved to ${movedTo}: it goes on there`, { reason: "moved", thread: movedTo });
     const at = store.threads.get(a.thread_id);
-    if (at && store.taskTrash.holds(at)) throw conflict("This task was deleted: bring it back to go on with it");
+    if (at && [at, ...ancestors(store, at.id)].some((t) => store.taskTrash.holds(t)))
+      throw conflict("This task was deleted: bring it back to go on with it");
     if (store.agentMigrationPending.blocked(a.agent_id, a.thread_id))
       throw conflict("Finish recovering this agent's project move before continuing its work");
     if (
@@ -409,12 +411,10 @@ export function createEngine(deps: {
         ? waitingFocus(store, a.thread_id, a.text)
         : undefined;
     const freeze = freezeOf(store, a);
-    const task = taskOfChat(store, a.thread_id);
+    const task = freeze ? holderOf(store, a.thread_id) : taskOfChat(store, a.thread_id);
     // The owner acting on a frozen task lets what it held run first, so their turn comes after the results.
-    if (!freeze && task && byOwner(store, a)) {
-      if (task.paused_at) store.tasks.change(task.id, { paused: false }, "owner");
-      thawTask(task.id, true);
-    }
+    if (!freeze && task && byOwner(store, a))
+      for (const t of task.paused_at ? letGoOn(store, task, { by: "owner" }) : [task]) thawTask(t.id, true);
     const behind = Boolean(asked) && (busy.has(a.thread_id) || Boolean(store.runs.nextQueued(a.thread_id)));
     const run = store.runs.create({
       thread_id: a.thread_id,

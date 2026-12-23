@@ -56,7 +56,13 @@ test("an idea given to an agent becomes a task, and a worked one stays a task wi
   assert.equal(idea.list, "ideas");
   const given = await env.client.call("tasks.update", { task: idea.id, assignee: "vera", start_at: LATER });
   assert.deepEqual([given.list, given.view], ["tasks", "scheduled"]);
-  env.core.store.tasks.change(idea.id, { plan: "- [x] Draft", assignee: null, start_at: null }, "owner");
+  env.core.store.tasks.change(
+    idea.id,
+    { plan: "- [x] Draft", summary: "Half way", assignee: null, start_at: null },
+    "vera",
+  );
+  assert.equal(env.core.store.tasks.get(idea.id)?.list, "ideas", "what is only written about it is no work");
+  env.core.store.tasks.change(idea.id, { status: "doing" }, "owner");
   assert.equal(env.core.store.tasks.get(idea.id)?.list, "tasks");
 });
 

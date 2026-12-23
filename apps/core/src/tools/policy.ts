@@ -15,7 +15,7 @@ import { strictestWrite, worksInFolder, writeOfMode } from "../domain/threads.ts
 import { ancestors } from "../engine/ancestry.ts";
 import { SUPER_AGENT_TOOLS } from "./agent-set.ts";
 import type { Reach } from "./folders.ts";
-import type { Confirm, Effect, KeepsCard, Tool, UntrustedWhy } from "./types.ts";
+import type { CheckContext, Confirm, Effect, KeepsCard, Tool, UntrustedWhy } from "./types.ts";
 
 /**
  * Why the owner is asked: always, a call that asks in every mode (`kept`), outside content in the turn, the action's
@@ -142,6 +142,7 @@ export function authorize(
   agent: AgentRecord,
   untrusted: boolean,
   level: Confirm = tool.confirm(args),
+  ctx?: CheckContext,
 ): Decision {
   // Plan mode still asks the owner, loads skills and hands reading work to a helper (who works in plan mode too).
   if (modeOf(agent) === "plan" && PLAN_KEEPS.has(tool.name) && agent.rules?.[toolRisk(tool)] !== "off")
@@ -151,7 +152,7 @@ export function authorize(
   // A call that only reads here is risk read whatever the tool may do otherwise (DECISIONS.md#d-098).
   const d = decide(level, tool.reads?.(args) ? "none" : tool.effect, agent, untrusted, tool.workspace);
   // What keeps its card is asked in every mode and under every rule (DECISIONS.md#d-143, DECISIONS.md#d-203).
-  const keeps = keepsCard(tool, args, agent);
+  const keeps = keepsCard(tool, args, agent, ctx);
   if (d.kind === "allow" && keeps)
     return {
       kind: "confirm",
@@ -167,8 +168,12 @@ export function authorize(
 const KEPT_CARD = "it waits for you whatever the agent's mode, unless you said always for this agent";
 
 /** Whether Total or the agent's rule `auto` would skip a card this call keeps (DECISIONS.md#d-143). */
-export const keepsCard = (tool: Tool, args: Record<string, unknown>, agent: AgentRecord): KeepsCard | undefined =>
-  tool.keepsCard?.(args, agent);
+export const keepsCard = (
+  tool: Tool,
+  args: Record<string, unknown>,
+  agent: AgentRecord,
+  ctx?: CheckContext,
+): KeepsCard | undefined => tool.keepsCard?.(args, agent, ctx);
 
 const OUTSIDE_REASONS: Record<UntrustedWhy, string> = {
   url_data: "the URL carries data, and content from outside is in this turn",

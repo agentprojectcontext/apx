@@ -8038,7 +8038,7 @@ what is in the code and grows with each.
   other: a plan sent whole keeps the stages it still names, with their evidence.
 - **Changing a proposal's stages is another version of it**: the card the owner read no longer starts it.
 - **Older plans become stages at start**, once, without touching the task. A date is kept only when the history proves
-  it; a plan in free text is one stage with all of it in its note.
+  it; a plan in free text is one stage with all of it in its note, and the history keeps it once stages replace it.
 
 - **Agents keep them with the tools they had.** `task_create` takes the first stages and `task_update` a summary, an
   icon and the stages that change, each named by its id or title; `plan` in a task's chat still marks them. Neither
@@ -8046,14 +8046,27 @@ what is in the code and grows with each.
   before.
 - **A contact's news never rewrites a task.** What `pass_request` adds to a request already left is kept beside the task
   (`contact_updates`), as the contact's, and has it wait for the owner. Before, it replaced the title and added to the
-  description.
+  description. A new request waits for the owner from its first write.
 - **The owner stops a task, and it stays stopped.** `tasks.pause` ends what runs in its chats, background commands too,
   and nothing starts there again (no helper, clock, nudge or other agent) until the owner says so: with the same method,
   through an agent they asked in that turn, or by writing in the task's chat. What arrives meanwhile is kept and read
   first. The task's own chat cannot stop or resume itself.
+- **Letting it go on is stricter than an order.** An agent does it only when the owner's own message in that turn asks
+  for it in words, short and theirs (not several lines, what they quote or what follows a colon), and nothing from
+  outside is in what the turn read. A routine, a Flow step, a relay between agents or a message about something else is
+  not that: a card asks them, in every mode, Total too, and no judge answers it. Stopping undoes nothing, so an order of
+  theirs is enough, but outside words never stop a task. In the task's own chats only their message counts: connecting an
+  account, answering a card or "go on" for a paused tree does not, and neither does another change of theirs to the task.
+- **Stopping reaches what hangs from it.** Helpers' chats at any depth wait too, and the open tasks under it stop with it
+  and go on with it, except one the owner had stopped or moved on its own. Deleting stops them, and they stay.
+- **Nobody on it yet, nothing starts.** Whatever an agent wrote about something with no agent and no chats (stages, a
+  line, a date, another kind), giving it to one is a proposal unless the owner asked for that work. The check is in
+  `tasks.update`, not in the tool. A summary or stages alone never take an entry out of Ideas.
 - **A deleted task can come back for 30 days.** `tasks.delete` stops it, waits for the running turn to end, archives its
   chats and hides it everywhere; its chats take no message or turn. `tasks.restore` (the owner's only) brings it back
-  stopped. After 30 days a background check removes it with its history, conversation and files, as deleting did before.
+  stopped, with only the chats its deletion put away; a proposal comes back as a proposal. After 30 days a background
+  check removes it with its history, files and the same chats, never one at work, taken out of the archive or of another
+  task.
 
 - **Four lists, worked out and never stored.** `Task.list` puts each entry in Tasks (an agent keeps it), Ideas (saved by
   the owner, or proposed by an agent), Errands or Commitments, from what the row already has: nothing is migrated and no

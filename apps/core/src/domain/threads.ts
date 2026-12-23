@@ -179,6 +179,8 @@ export type ThreadContext = {
   frozen_runs?: string[];
   /** On a deleted task's conversation: the chats its deletion archived, to bring back with it (task-hold.ts). */
   put_away?: string[] | undefined;
+  /** On a stopped task's conversation: the tasks under it that stopped with it, and when (engine/task-freeze.ts). */
+  stopped_with?: Record<string, string> | undefined;
   /** On a task's conversation: its assignee was asked once whether documents alone were what it asked for. */
   documents_checked?: boolean;
   /** On a task's conversation: its assignee was asked once to commit work left in its worktree. */
@@ -862,6 +864,8 @@ export function threadsRepo({ one, all, run }: Sql, bus: Bus, endSession: (threa
       run(qb.updateTable("surfaces").set({ thread_id: null }).where("thread_id", "in", ids));
       run(qb.updateTable("outbox").set({ thread_id: null }).where("thread_id", "in", ids));
       run(qb.updateTable("nudges").set({ thread_id: null }).where("thread_id", "in", ids));
+      // A chat opened from these that is not going with them stays, on its own.
+      run(qb.updateTable("threads").set({ parent_id: null }).where("parent_id", "in", ids).where("id", "not in", ids));
       // Messages first, so the search index triggers run; runs, steps, the model log and harness sessions cascade.
       run(qb.deleteFrom("messages").where("thread_id", "in", ids));
       run(qb.deleteFrom("threads").where("id", "in", ids));

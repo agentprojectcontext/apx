@@ -169,13 +169,8 @@ export function createExecutor(o: ExecutorOptions): Executor {
       return { ok: false, text: `${parsed.error}${schema}` };
     }
     const args = parsed.args;
-    const asked = authorize(
-      tool,
-      args,
-      agent,
-      untrusted,
-      tool.confirm(args, { agent, thread: o.permissions.scope(agent, thread), run }),
-    );
+    const where = { agent, thread: o.permissions.scope(agent, thread), run };
+    const asked = authorize(tool, args, agent, untrusted, tool.confirm(args, where), where);
     const here = await onThisComputer(tool, args, agent, untrusted, asked, signal, (method, params) =>
       o.call(method, params, { run, callId }),
     );
@@ -236,7 +231,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
       level === "ask" || level === "always" || changesFiles,
       ownerSessionWrite(store, thread),
     );
-    const keeps = keepsCard(tool, args, agent);
+    const keeps = keepsCard(tool, args, agent, { agent, thread: callThread, run });
     // A call that always asks has its own grant, apart from the tool's ordinary one (DECISIONS.md#d-089); one that
     // keeps its card whatever is granted offers none (DECISIONS.md#d-143).
     let target: ApprovalTarget | undefined;

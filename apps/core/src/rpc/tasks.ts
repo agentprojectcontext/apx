@@ -3,7 +3,7 @@
 import { DEFAULT_AUTONOMY, type ProposalFrom, SUPER_AGENT_ID, type Task, type TaskAsked } from "@apx/protocol";
 import { planSteps, planText } from "@apx/protocol/task-plan";
 import { errandPlace } from "../car/errands.ts";
-import { ownerAgentOf } from "../domain/owner-work.ts";
+import { ownerAgentOf, worksForOwner } from "../domain/owner-work.ts";
 import { ownerAccepts } from "../domain/owner-yes.ts";
 import { worksIn } from "../domain/projects.ts";
 import { proposalFrom, strongestFrom } from "../domain/proposal-source.ts";
@@ -50,6 +50,7 @@ import type { CallContext } from "./context.ts";
 import { assetCaller } from "./media-access.ts";
 import type { Handlers } from "./router.ts";
 import { taskAssets } from "./task-assets.ts";
+import { asksToStart } from "./task-start.ts";
 import { startsDoing, writableTask } from "./task-writer.ts";
 
 const SHOWN = ["title", "description", "goal", "assignee", "project_id"] as const;
@@ -363,6 +364,9 @@ export function taskHandlers(
       const home = store.threads.get(HOME_THREAD_ID);
       const agent = p.assignee ?? home?.agent_ids[0] ?? SUPER_AGENT_ID;
       const sources = assets.prepare(p.attachments, ctx);
+      // What a contact's chat leaves for the owner waits for them from its first write, never a moment as a plain task.
+      const caller = ctx.agent && store.threads.get(ctx.agent.thread_id);
+      const fromContact = Boolean(caller && !worksForOwner(store, caller) && person && !p.assignee && !proposed);
       const created = assets.write((attach) => {
         const thread = store.threads.create({ kind: "task", title: p.title, agent_ids: [agent], project_id: project });
         const task = store.tasks.create({
@@ -381,6 +385,7 @@ export function taskHandlers(
           proposed,
           proposal_intent: proposed ? (p.proposal_intent ?? "work") : undefined,
           proposal_from: proposed ? outsideOf(ctx) : undefined,
+          awaits_owner: fromContact,
           kind: p.kind,
           place: p.kind === "errand" ? errandPlace(p.place, p.title, p.description) : p.place,
           priority: p.priority,
@@ -392,6 +397,10 @@ export function taskHandlers(
           from: ctx.agent ? { thread: ctx.agent.thread_id, run: ctx.agent.run_id } : undefined,
         });
         attach(task, sources, ctx);
+        if (fromContact) {
+          manualTaskWait(store, task, true);
+          noticeTaskWaiting(store, { ...task, awaits_owner: false }, true);
+        }
         if (!proposed && task.assignee)
           startTaskWork(store, engine.admit, task, task.assignee, askerOf(ctx), { transfer: true });
         return task;
@@ -507,7 +516,11 @@ export function taskHandlers(
               : proposalReason(store, taskParent, c.assignee, ctx.agent.id)
             : undefined;
         // Work that already began is not proposed again: its own hand-off rules hold it.
-        const unasked = propose && !cur.proposed && !accepting && store.threads.byTask(cur.id).length === 0;
+        const unbegun = !cur.proposed && !accepting && store.threads.byTask(cur.id).length === 0;
+        // Something kept with nobody on it (an idea, a note, whatever was written about it since) is no work yet: an agent
+        // starts it only when the owner asks for that; otherwise they get its card (DECISIONS.md#d-326).
+        const takesUp = unbegun && !ownerDirect && Boolean(c.assignee) && !cur.assignee;
+        const unasked = unbegun && (propose || (takesUp && !asksToStart(store, cur, c.assignee, ctx)));
         const forced = limit ?? (unasked ? "the owner did not ask for it" : undefined);
         // Its agent stays only if it can work there.
         const keeper = c.assignee !== undefined ? c.assignee : cur.assignee;

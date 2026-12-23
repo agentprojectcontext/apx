@@ -88,6 +88,8 @@ test("a call confirmation updates its original task instead of creating another 
   });
   const first = c.tasks()[0];
   assert.ok(first);
+  const { events } = await env.client.call("tasks.get", { task: first.id });
+  assert.deepEqual([first.awaits_owner, events.map((e) => e.op)], [true, ["create"]], "it waits from its first write");
   await env.client.call("tasks.update", {
     task: first.id,
     title: "Owner's private title",

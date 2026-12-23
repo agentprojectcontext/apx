@@ -6,9 +6,9 @@ import { ancestors } from "../engine/ancestry.ts";
 import { unauthorized } from "../errors.ts";
 import type { CallContext } from "./context.ts";
 
-/** A task the caller may change: one it sees, and not one it only helps with. */
-export function writableTask(store: Store, id: string, ctx: CallContext): Task {
-  const task = visibleTask(store, id, boardScope(store, ctx.agent, ctx));
+/** A task the caller may change: one it sees, and not one it only helps with. `get`: where it is (the deleted ones). */
+export function writableTask(store: Store, id: string, ctx: CallContext, get?: (id: string) => Task | undefined): Task {
+  const task = visibleTask(store, id, boardScope(store, ctx.agent, ctx), get);
   const here = ctx.agent && store.threads.get(ctx.agent.thread_id);
   const lineage = here ? [here, ...ancestors(store, here.id)] : [];
   const helping = lineage.some((t) => t.task_id === id || store.tasks.byThread(t.id)?.id === id);

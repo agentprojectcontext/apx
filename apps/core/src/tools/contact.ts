@@ -200,7 +200,6 @@ export function contactTools(store: Store): Tool[] {
           person: person.id,
           owed_by: "owner",
         });
-        await ctx.call("tasks.update", { task: task.id, awaits_owner: true });
         return `passed on to your owner as a task (${task.id}); they will confirm.`;
       },
     }),
