@@ -1,5 +1,5 @@
 // The Tasks screen: what agents keep, what waits for the owner first, read as its progress; and what the owner has
-// pending as ideas, errands and commitments, each with its one action (DECISIONS.md#d-323).
+// pending as ideas, errands and commitments, each with its one action (DECISIONS.md#d-326).
 import { expect, open, openPending, rpc, test } from "./kit.ts";
 
 const later = "2099-01-05T12:00:00Z";

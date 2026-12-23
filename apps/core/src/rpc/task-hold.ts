@@ -1,4 +1,4 @@
-// Stopping a task and going on with it, and deleting one with time to bring it back (DECISIONS.md#d-323).
+// Stopping a task and going on with it, and deleting one with time to bring it back (DECISIONS.md#d-326).
 import type { Task } from "@apx/protocol";
 import { ownerAsksToGoOn, ownerAsksToStop } from "../domain/owner-asks.ts";
 import { ownerAgentOf } from "../domain/owner-work.ts";

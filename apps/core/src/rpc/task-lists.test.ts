@@ -1,5 +1,5 @@
 // Task.list and Task.view: the owner's four lists and where a task stands, read from what each entry already keeps
-// (DECISIONS.md#d-323).
+// (DECISIONS.md#d-326).
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { say, scriptedLlm, startCore } from "../engine/testkit.ts";

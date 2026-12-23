@@ -1,4 +1,4 @@
-// Tasks the owner deleted and may still bring back: until then they are nowhere, as if gone (DECISIONS.md#d-323).
+// Tasks the owner deleted and may still bring back: until then they are nowhere, as if gone (DECISIONS.md#d-326).
 import type { Task } from "@apx/protocol";
 import type { Bus } from "../bus.ts";
 import { qb, type Sql } from "./sql.ts";

@@ -3,7 +3,7 @@ import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engin
 import { expect, test } from "./kit.ts";
 
 // The owner asks in a chat and the super-agent keeps it as a task: its stages read as progress and the owner's words
-// stay as written (DECISIONS.md#d-187, #d-323).
+// stay as written (DECISIONS.md#d-187, #d-326).
 test("a task shows where it must arrive, its progress and what the owner asked", async ({ page }) => {
   const listener = net.createServer();
   await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));

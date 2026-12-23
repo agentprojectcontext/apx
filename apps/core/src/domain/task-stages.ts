@@ -1,5 +1,5 @@
 // A task's stages: each has an id, so its agent changes one without rewriting the rest. `tasks.plan` is the same list as
-// a checklist, kept written for one version for what still reads or writes it (DECISIONS.md#d-323).
+// a checklist, kept written for one version for what still reads or writes it (DECISIONS.md#d-326).
 import type { Task, TaskStage, TaskStageLink } from "@apx/protocol";
 import { type PlanStepState, planSteps, planText } from "@apx/protocol/task-plan";
 import type { Selectable } from "kysely";

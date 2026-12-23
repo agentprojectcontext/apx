@@ -1,4 +1,4 @@
-// A saved idea becomes work only when the owner asks for it, whoever wrote it down (DECISIONS.md#d-323).
+// A saved idea becomes work only when the owner asks for it, whoever wrote it down (DECISIONS.md#d-326).
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { callTool, say, scriptedLlm, startCore } from "../engine/testkit.ts";

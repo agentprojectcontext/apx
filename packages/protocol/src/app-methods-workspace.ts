@@ -479,7 +479,7 @@ export const appWorkspaceMethods = {
           via: z.literal("chrome").optional(),
           /**
            * The task the owner's message is about, answered here: this turn reads how it stands. Never a yes to its
-           * proposal: that is its card's (DECISIONS.md#d-323).
+           * proposal: that is its card's (DECISIONS.md#d-326).
            */
           about_task: Id.optional(),
         })

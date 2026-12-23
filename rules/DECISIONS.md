@@ -8019,8 +8019,8 @@ Docs impact: updated `office/chat.mdx`, `office/code.mdx`, `office/tasks.mdx`, `
 `concepts/agents.mdx` under `apps/docs/src/content/docs/` in English and Spanish, `rules/HUMAN_MODEL.md` and
 `rules/PROMPT_SIZE.md`.
 
-<a id="d-323"></a>
-## D-323 — 2026-12-23 — A task is a goal its agent keeps, in stages
+<a id="d-326"></a>
+## D-326 — 2026-12-23 — A task is a goal its agent keeps, in stages
 
 The owner asked for tasks that the agent makes and keeps: a title, where it stands, and stages that are done, under way
 or still to do. They look at them, delete them, and talk to an agent to change them. Built in steps; this entry says
