@@ -8353,6 +8353,7 @@ still shows its tainted notes on a first turn, inside the envelope, so those tur
 
 Docs impact: updated concepts/memory in English and Spanish.
 
+<a id="d-329"></a>
 ## D-329 — 2026-12-23 — One sidebar, the last chats in it, and the simple view by default
 
 The panel had two sidebars (sections as cards, or folded into rows), a search box and the APX in use in the top bar, and
