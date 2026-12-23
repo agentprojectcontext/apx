@@ -41,7 +41,7 @@ test("signed out, the account card is you with the sign-in beside you, and nothi
 
 test("signed in with another name: the owner sees both and keeps or takes the account's", async ({ page }, info) => {
   await rpc("setup.finish");
-  await rpc("owner.set", { name: "Ani" });
+  await rpc("owner.set", { name: "Ani", call_me: "" });
   await page.route("**/rpc/account.get", (route) =>
     route.fulfill(accountOf({ id: "9bspfhsq", name: "Ana Acme", photo: PHOTO, handle: "" })),
   );
@@ -65,18 +65,18 @@ test("signed in with another name: the owner sees both and keeps or takes the ac
   await expect(page.locator(".account__avatar img")).toHaveAttribute("src", PHOTO);
   await expect(settings.getByRole("textbox", { name: "Nombre de usuario" })).toBeVisible();
 
-  // How to be called is apart from the name: the agents and the panel use it, the card keeps the name.
+  // How to be called is apart from the name: the card keeps the name and says the other in brackets.
   const callMe = settings.getByRole("textbox", { name: "Cómo querés que te llamen" });
   await callMe.fill("Ani");
   await callMe.press("Enter");
   await expect.poll(async () => (await rpc<{ call_me: string }>("owner.get")).call_me).toBe("Ani");
-  await expect(card.getByText("Ana Acme", { exact: true })).toBeVisible();
+  await expect(card.getByText("Ana Acme (Ani)", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("account-call-me.png") });
   await page.screenshot({ path: info.outputPath("account-signed-in.png") });
 
-  // Asked once for that account: reopening the screen does not ask again. The sidebar calls you as you asked.
+  // Asked once for that account: reopening the screen does not ask again. The sidebar says both names.
   await page.reload();
-  await expect(page.getByRole("button", { name: "Cuenta: Ani" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cuenta: Ana Acme (Ani)" })).toBeVisible();
   await openAccount(page);
   await expect(page.getByText("¿Usar el nombre de tu cuenta de Google?")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });

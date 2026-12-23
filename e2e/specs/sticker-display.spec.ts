@@ -16,7 +16,7 @@ test("sticker captions and historical grouped previews in both languages and wid
     await page.addInitScript(() => {
       if (location.protocol !== "http:") return;
       const language = new URL(location.href).searchParams.get("lang") ?? "es";
-      localStorage.setItem("apx.prefs", JSON.stringify({ language, inboxByChannel: true }));
+      localStorage.setItem("apx.prefs", JSON.stringify({ language, inboxByChannel: true, inboxTab: "channels" }));
     });
     for (const language of ["es", "en"]) {
       for (const width of [1280, 390]) {

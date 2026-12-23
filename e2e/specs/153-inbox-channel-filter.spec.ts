@@ -56,7 +56,13 @@ test("the filter hides a channel account and groups each account's chats under o
   });
   await open(page);
   const list = page.locator(".inbox__list");
+  const tab = (name: string) => page.locator(".inbox").getByRole("radio", { name: new RegExp(`^${name}`) });
+  // What people write on a channel is in Channels, the owner's own chats in Chats.
+  await expect(list.getByText("Plan de la semana")).toBeVisible();
+  await expect(list.getByText("Factura de marzo")).toHaveCount(0);
+  await tab("Canales").click();
   await expect(list.getByText("Factura de marzo")).toBeVisible();
+  await expect(list.getByText("Plan de la semana")).toHaveCount(0);
 
   const filter = page.locator(".inboxfilter__btn");
   await filter.click();
@@ -73,7 +79,6 @@ test("the filter hides a channel account and groups each account's chats under o
   await expect(email).toHaveClass(/is-muted/);
   await expect(list.getByText("Factura de marzo")).toHaveCount(0);
   await expect(list.getByText("Cliente Northwind")).toBeVisible();
-  await expect(list.getByText("Plan de la semana")).toBeVisible();
   await expect(filter).toHaveAccessibleName(/1/);
 
   // A channel chat's badge names its account (with its app's mark), not the base project; the line says no app.
@@ -94,7 +99,6 @@ test("the filter hides a channel account and groups each account's chats under o
   const sales = list.locator(".channelbundle", { hasText: "WhatsApp ventas" });
   for (const { label } of ACCOUNTS) await expect(list.locator(".channelbundle", { hasText: label })).toHaveCount(1);
   await expect(sales.locator(".channelbundle__chats")).toHaveCount(0);
-  await expect(list.getByText("Plan de la semana")).toBeVisible();
   await page.screenshot({ path: "test-results/inbox-channels-grouped.png" });
   await sales.locator(".channelbundle__head").click();
   await expect(sales.locator(".channelbundle__chats").getByText("Pedido Acme")).toBeVisible();

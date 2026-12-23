@@ -199,7 +199,9 @@ test("an agent's results and A2UI cards draw as APX cards, open their details an
     await pick.getByText("Pulso Pro").click();
     await pick.getByRole("button", { name: "Más" }).click();
     await go.click();
-    await expect(page.getByText("Quiero 2 × Pulso Pro ($98.500). Confirmame antes de pagar.")).toBeVisible();
+    await expect(
+      page.locator(".transcript").getByText("Quiero 2 × Pulso Pro ($98.500). Confirmame antes de pagar."),
+    ).toBeVisible();
     await expect(pick.getByRole("button", { name: "Enviado" })).toBeDisabled();
     const book = views.nth(4);
     await expect(book.getByRole("button", { name: /Lun/ })).toBeDisabled();

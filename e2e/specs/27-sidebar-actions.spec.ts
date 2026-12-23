@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, open, rpc, test, world } from "./kit.ts";
+import { expect, open, projectList, rpc, test, world } from "./kit.ts";
 
 test.beforeAll(async () => {
   await rpc("setup.finish");
@@ -34,11 +34,6 @@ async function mockChannels(page: Page) {
     }),
   );
 }
-
-const orderedIds = (page: Page, kind: string) =>
-  page
-    .locator(`.sidebar [data-${kind}-id]`)
-    .evaluateAll((rows, kind) => rows.map((row) => row.getAttribute(`data-${kind}-id`)), kind);
 
 test("Canales: acciones integradas en la fila y el mismo menú con clic derecho", async ({ page }) => {
   await page.setViewportSize({ width: 1480, height: 900 });
@@ -94,32 +89,35 @@ test("Proyectos: último acceso, arrastre, menús v1, copia y confirmación ante
   const northwind = projects[1];
   if (!acme || !northwind) throw new Error("Missing project fixtures");
   await open(page, "#view=tasks");
-  await expect.poll(async () => (await orderedIds(page, "project"))[0]).toBe("~default");
-  const more = page.locator(".sidebar").getByRole("button", { name: "Mostrar más" });
-  await more.click();
-  const north = page.locator(`.sidebar [data-project-id="${northwind.id}"]`);
+  const list = await projectList(page);
+  const ids = () =>
+    list.locator("[data-project-id]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-project-id")));
+  await expect.poll(async () => (await ids())[0]).toBe("~default");
+  const north = list.locator(`[data-project-id="${northwind.id}"]`);
   await north.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Configuración del proyecto", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Configuración de Northwind" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.locator(".sidebar").getByRole("button", { name: "Mostrar menos" }).click();
-  await expect(page.locator(".sidebar [data-project-id]")).toHaveCount(5);
-  // One already in view keeps its place: opening it reorders nothing, not even after a reload.
-  const inView = await orderedIds(page, "project");
-  const third = page.locator(`.sidebar [data-project-id="${inView[3]}"]`);
+  await projectList(page);
+  // One among the first keeps its place: opening it reorders none of them, not even after a reload.
+  const first = (await ids()).slice(0, 5);
+  const third = list.locator(`[data-project-id="${first[3]}"]`);
   await third.locator(".apx-nav").click();
+  await expect(list).toBeHidden();
+  await projectList(page);
   await expect(third.locator(".apx-nav")).toHaveAttribute("aria-current", "page");
-  expect(await orderedIds(page, "project")).toEqual(inView);
+  expect((await ids()).slice(0, 5)).toEqual(first);
   await page.reload();
-  await expect.poll(() => orderedIds(page, "project")).toEqual(inView);
-  await more.click();
-  const row = page.locator(`.sidebar [data-project-id="${acme.id}"]`);
+  await projectList(page);
+  await expect.poll(async () => (await ids()).slice(0, 5)).toEqual(first);
+  const row = list.locator(`[data-project-id="${acme.id}"]`);
   await row.hover();
   await row.getByRole("button", { name: "Opciones de Acme" }).click();
   await expect(page.getByRole("menuitem", { name: "Abrir", exact: true })).toBeVisible();
   const labels = await page.getByRole("menuitem").allTextContents();
   await page.getByRole("menuitem", { name: "Copiar ruta", exact: true }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(acme.path);
+  await projectList(page);
   await row.click({ button: "right" });
   await expect.poll(() => page.getByRole("menuitem").allTextContents()).toEqual(labels);
   let removals = 0;
@@ -131,24 +129,26 @@ test("Proyectos: último acceso, arrastre, menús v1, copia y confirmación ante
   await expect(confirm).toBeVisible();
   expect(removals).toBe(0);
   await confirm.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await projectList(page);
   await expect(row).toBeVisible();
-  await page.locator(`.sidebar [data-project-id="${northwind.id}"]`).dragTo(row, { targetPosition: { x: 20, y: 1 } });
+  await north.dragTo(row, { targetPosition: { x: 20, y: 1 } });
   await expect
     .poll(async () => {
-      const ids = await orderedIds(page, "project");
-      return ids.indexOf(acme.id) - ids.indexOf(northwind.id);
+      const now = await ids();
+      return now.indexOf(acme.id) - now.indexOf(northwind.id);
     })
     .toBe(1);
   await row.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Quitar registro del proyecto" }).click();
   await confirm.getByRole("button", { name: "Quitar registro del proyecto" }).click();
+  await projectList(page);
   await expect(row).toHaveCount(0);
   expect(removals).toBe(1);
   expect(fs.existsSync(path.join(acme.path, "AGENTS.md"))).toBe(true);
-  await page.locator('.sidebar [data-project-id="~default"]').click({ button: "right" });
+  await list.locator('[data-project-id="~default"]').click({ button: "right" });
   await expect(page.getByRole("menuitem", { name: "Quitar registro del proyecto" })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Nuevo proyecto", exact: true }).hover();
+  await (await projectList(page)).getByRole("button", { name: "Nuevo proyecto", exact: true }).hover();
   await expect(page.locator(".apx-tooltip")).toContainText("Nuevo proyecto");
 });
 

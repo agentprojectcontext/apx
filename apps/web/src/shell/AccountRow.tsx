@@ -64,7 +64,11 @@ export function AccountRow({ rail }: { rail: boolean }) {
         align="start"
         items={items}
         trigger={
-          <button type="button" className="account__btn" aria-label={t("account.menuOf", { name })}>
+          <button
+            type="button"
+            className="account__btn"
+            aria-label={t("account.menuOf", { name: owner.nick ? `${name} (${owner.nick})` : name })}
+          >
             <Avatar name={name} src={photo || undefined} size={rail ? 26 : 34} className="account__avatar" />
             {!rail && (
               <span className="account__name">
