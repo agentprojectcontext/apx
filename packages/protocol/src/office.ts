@@ -176,6 +176,25 @@ export const TaskEvent = z.object(
 );
 export type TaskEvent = z.infer<typeof TaskEvent>;
 
+/** One line of what was done on a task (tasks.work): a step an agent ran, words it wrote, or a stage that moved. */
+export const TaskWorkEntry = z.object(
+  schemaFields({
+    id: () => z.string(),
+    at: () => z.string(),
+    kind: () => z.enum(["step", "said", "stage"]),
+    /** Who did it: an agent's id, or "owner". */
+    by: () => z.string(),
+    /** The step's title, the words (cut) or the stage's title. */
+    text: () => z.string(),
+    /** Step: its tool, for its icon, and how it went. */
+    tool: () => z.string().optional(),
+    status: () => z.enum(["running", "ok", "error"]).optional(),
+    /** Stage: where it was left. */
+    state: () => z.enum(["pending", "doing", "done"]).optional(),
+  }),
+);
+export type TaskWorkEntry = z.infer<typeof TaskWorkEntry>;
+
 /** One thing a task's delivery carried: a picture, a file, a video, or the changes it left in a folder. */
 export const TaskEvidence = z.object(
   schemaFields({

@@ -57,6 +57,7 @@ import { suggestionsRepo } from "./suggestions.ts";
 import { surfacesRepo } from "./surfaces.ts";
 import { taskAttachmentsRepo } from "./task-attachments.ts";
 import { taskLanesRepo } from "./task-lanes.ts";
+import { taskWork } from "./task-log.ts";
 import { taskStagesRepo } from "./task-stages.ts";
 import { taskTrashRepo } from "./task-trash.ts";
 import { tasksRepo } from "./tasks.ts";
@@ -144,6 +145,7 @@ export function createStore(db: Db, bus: Bus, inputNow?: () => number) {
     tasks,
     taskStages: taskStagesRepo(q, tasks),
     taskLanes: taskLanesRepo(q),
+    taskWork: (o: Parameters<typeof taskWork>[1]) => taskWork(q, o),
     taskTrash: taskTrashRepo(q, bus, tasks.get),
     routines: routinesRepo(q),
     notifications: notificationsRepo(q, bus),

@@ -8077,7 +8077,8 @@ what is in the code and grows with each.
   stands, as untrusted data, and the agent there answers or changes it. Only the owner sends it, to an agent that reaches
   the task. Such a message is never a yes: it accepts no card, not even that task's own.
 - **The panel's Tasks screen has two halves.** Tasks an agent keeps read as their progress, with a box that writes about
-  them from Home; seeing the work, stopping and deleting are all that is done by hand. Ideas, errands and commitments
+  them from Home; seeing the work, stopping and deleting are all that is done by hand. The work is a log by day (`tasks.work`): the steps
+  its agents ran, by title and never their output, what they wrote and the stages that moved; nothing is answered there. Ideas, errands and commitments
   are To-dos, each with one action in its row. State groups, the state filter and dragging between groups are gone.
 
 **Going back.** The migration only adds. A core of the version before refuses a newer store, so with APX stopped

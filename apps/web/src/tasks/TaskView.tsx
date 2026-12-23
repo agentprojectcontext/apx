@@ -12,6 +12,7 @@ import { TaskAttachments } from "./TaskAttachments.tsx";
 import { TaskAsked, TaskContactUpdates } from "./TaskBrief.tsx";
 import { TaskNotice } from "./TaskFooter.tsx";
 import { DeleteTask } from "./TaskForms.tsx";
+import { TaskLog } from "./TaskLog.tsx";
 import { taskMenu } from "./TaskMenu.tsx";
 import { TaskProgress } from "./TaskProgress.tsx";
 import { TaskReply } from "./TaskReply.tsx";
@@ -38,6 +39,7 @@ export function TaskView({
   const [read, setRead] = useState<TaskDetail & { task: string }>();
   const [deleting, setDeleting] = useState(false);
   const [tries, setTries] = useState(0);
+  const [work, setWork] = useState<string>();
   const detail = read?.task === task.id ? read : undefined;
   const movedAt = task.activity_at;
   // biome-ignore lint/correctness/useExhaustiveDependencies: read again whenever the task moves, or on a retry.
@@ -48,6 +50,7 @@ export function TaskView({
       current = false;
     };
   }, [task.id, movedAt, tries]);
+  if (work === task.id) return <TaskLog task={task} onBack={() => setWork(undefined)} onClose={onClose} peek={peek} />;
   const open = task.state === "open";
   const inReview = open && task.status === "review";
   // Waiting has its own notice below; the word would say it twice.
@@ -69,7 +72,11 @@ export function TaskView({
           {actions}
           <Menu
             trigger={<IconButton size="sm" label={t("common.more")} icon={<Icons.Ellipsis size={14} />} />}
-            items={taskMenu(task, { t, work: detail?.primary_session, onDelete: () => setDeleting(true) })}
+            items={taskMenu(task, {
+              t,
+              onWork: detail?.primary_session && (() => setWork(task.id)),
+              onDelete: () => setDeleting(true),
+            })}
           />
         </>
       }

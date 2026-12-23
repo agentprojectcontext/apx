@@ -165,7 +165,10 @@ test("task context actions keep status live and archived conversations remain re
   const panel = page.getByRole("complementary", { name: task.title });
   await panel.getByRole("button", { name: "Más", exact: true }).click();
   await page.getByRole("menuitem", { name: "Ver el trabajo", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`thread=${detail.sessions[0]?.id}`));
+  await expect(page.getByRole("complementary", { name: "El trabajo", exact: true })).toBeVisible();
+  await page.evaluate((id) => {
+    location.hash = `thread=${id}`;
+  }, detail.sessions[0]?.id);
   await expect(header).toContainText("Builder");
   await expect(page.locator(".chat__scroll").first()).toBeVisible();
   expect((await rpc<{ thread: Thread }>("threads.get", { thread: detail.sessions[0]?.id })).thread.archived).toBe(true);

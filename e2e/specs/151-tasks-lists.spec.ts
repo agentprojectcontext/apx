@@ -114,3 +114,31 @@ test("pending things: an errand is done from its row, an idea becomes a task, a 
   const list = async () => (await rpc<{ task: { list?: string } }>("tasks.get", { task: idea.id })).task.list;
   await expect.poll(list).toBe("tasks");
 });
+
+test("the work of a task is a log to look at, on a wide screen and a narrow one", async ({ page }, info) => {
+  await rpc("setup.finish", {});
+  const task = await rpc<Task>("tasks.create", {
+    title: "Renew the Northwind catalog",
+    description: "Check the photos and write the texts",
+    assignee: "superagent",
+  });
+  const work = async () =>
+    (await rpc<{ entries: Array<{ kind: string }> }>("tasks.work", { task: task.id })).entries.map((e) => e.kind);
+  await expect.poll(work).toContain("said");
+  await rpc("tasks.update", { task: task.id, plan: "- [x] Photos\n- [ ] Texts" });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page, `#view=tasks&task=${task.id}`);
+    const drawer = page.getByRole("complementary", { name: "Renew the Northwind catalog" });
+    await drawer.getByRole("button", { name: "Más", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Ver el trabajo", exact: true }).click();
+    const log = page.getByRole("complementary", { name: "El trabajo", exact: true });
+    await expect(log.getByRole("heading", { name: "Hoy", exact: true })).toBeVisible();
+    await expect(log.getByRole("listitem").first()).toBeVisible();
+    await expect(log.getByRole("textbox")).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath(`log-${width}.png`) });
+    await log.getByRole("button", { name: "Volver a la tarea", exact: true }).click();
+    await expect(drawer).toBeVisible();
+    await open(page);
+  }
+});

@@ -1,0 +1,51 @@
+/* What was done on a task: a day, and its lines with their hour. */
+.tasklog__task,
+.tasklog__none {
+  margin: 0;
+  color: var(--apx-fg-muted);
+  overflow-wrap: anywhere;
+}
+.tasklog__lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tasklog__line {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 0 12px;
+  padding-bottom: 14px;
+}
+.tasklog__day {
+  grid-column: 1 / -1;
+  margin: 6px 0 12px;
+  font-size: var(--apx-text-sm);
+  font-weight: var(--apx-weight-semibold);
+}
+.tasklog__line time {
+  color: var(--apx-fg-subtle);
+  font-size: var(--apx-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+}
+.tasklog__line p {
+  margin: 0;
+  font-size: var(--apx-text-sm);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.tasklog__line p svg {
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+.tasklog__line.is-stage p {
+  font-weight: var(--apx-weight-semibold);
+}
+.tasklog__line small {
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.tasklog__line.is-failed small {
+  color: var(--apx-danger);
+}

@@ -26,6 +26,7 @@ import {
   TaskStageLink,
   TaskState,
   TaskTag,
+  TaskWorkEntry,
 } from "./office.ts";
 import { schemaFields } from "./schema-fields.ts";
 
@@ -356,6 +357,16 @@ export const officeMethods = {
     params: () => z.object({ task: Id }).strict(),
     result: () => Task,
     effect: true,
+    access: "human",
+  }),
+  /**
+   * What was done on a task, newest first, to look at and not to answer: what its agents ran and said in its chats, and
+   * the stages that moved. `before` is the `next` of the page above; without `next` there is nothing older.
+   */
+  "tasks.work": deferMethod({
+    params: () => z.object({ task: Id, before: z.string().max(40).optional() }).strict(),
+    result: () => z.object({ entries: z.array(TaskWorkEntry), next: z.string().optional() }),
+    effect: false,
     access: "human",
   }),
   /** @deprecated Task history is read-only. Send to the main session returned by tasks.get; this method rejects writes. */

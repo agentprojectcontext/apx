@@ -96,7 +96,14 @@ test("the original chat request survives a summary edit; one responsible session
       await page.getByRole("menuitem", { name: "Ver el trabajo", exact: true }).click();
     };
     await seeWork();
-    await expect(page).toHaveURL(new RegExp(`thread=${primary.id}`));
+    const log = page.getByRole("complementary", { name: "El trabajo", exact: true });
+    await expect(log).toContainText("Ready in this session.");
+    await expect(log.getByRole("textbox")).toHaveCount(0);
+    await log.getByRole("button", { name: "Volver a la tarea", exact: true }).click();
+    await expect(drawer).toBeVisible();
+    await page.evaluate((id) => {
+      location.hash = `thread=${id}`;
+    }, primary.id);
     await expect(page.locator(".transcript")).toContainText("Ready in this session.");
     const workBox = page.getByRole("textbox", { name: /^Escribile a Builder/ });
     await workBox.fill(revision);
@@ -268,7 +275,10 @@ test("task panel keeps project scope, editable summary, status and read-only leg
     expect((await env.client.call("threads.get", { thread: created.thread_id })).runs).toHaveLength(0);
     await drawer.getByRole("button", { name: "Más", exact: true }).click();
     await page.getByRole("menuitem", { name: "Ver el trabajo", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`thread=${work.id}`));
+    await expect(page.getByRole("complementary", { name: "El trabajo", exact: true })).toContainText("Ready.");
+    await page.evaluate((id) => {
+      location.hash = `thread=${id}`;
+    }, work.id);
     await expect(page.locator(".chat__header")).toContainText("Builder");
     await env.settle(work.id);
     const started = await kickoffs();
