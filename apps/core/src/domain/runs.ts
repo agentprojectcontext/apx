@@ -408,6 +408,19 @@ export function runsRepo({ one, all, run }: Sql, bus: Bus) {
           .limit(1),
       )?.id;
     },
+    /** The last turn in a chat that someone other than the owner asked for: another agent, a routine, a contact, a mail. */
+    lastAskedByOthers(threadId: string): string | undefined {
+      return one(
+        qb
+          .selectFrom("runs")
+          .select("id")
+          .where("thread_id", "=", threadId)
+          .where(raw<boolean>`(json_extract(input, '$.origin.kind') IN ('agent', 'routine', 'mail', 'hours_began') OR
+          (json_extract(input, '$.origin.kind') = 'channel' AND json_extract(input, '$.origin.role') <> 'owner'))`)
+          .orderBy(raw<number>`rowid`, "desc")
+          .limit(1),
+      )?.id;
+    },
     /** Memory jobs can run long after their turn; select before the anchor, not from the newest chat page. */
     memoryWindow(anchor: RunRecord): RunRecord[] {
       return all(

@@ -8034,7 +8034,9 @@ it. How it is built:
   super-agent's elsewhere. A hat put on part way through a turn holds from the next call.
 - **It follows the work** (`engine/hats.ts` `hatsOwed`): a chat may be held to several at once: its own, and for one
   turn those of the chat that asked. What goes on with that turn (the next part, a retry, a job's end, a result, a plan
-  step) takes them from it (`runs.input.hat_from`), however long after; the owner's next words do not. Such a turn
+  step) takes them from it (`runs.input.hat_from`), however long after; the owner's next words do not. A turn that takes
+  up a chat's work with no turn to name (a stalled task, going on after a pause) or a task's next part also takes
+  those of the last turn someone other than the owner asked for there, whatever the owner wrote since. Such a turn
   schedules no follow-up, and a task or routine created there, or that session promoted, is refused while two hold: each
   has one hat, and the other would be lost.
 - **A hat that is gone**: once its file is deleted it still holds its chats, tasks and routines as it was. Deleted for

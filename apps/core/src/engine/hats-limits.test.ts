@@ -231,6 +231,38 @@ test("what a turn left running comes back under the hat that turn was held to", 
   await quiet(chat);
 });
 
+test("work APX takes up again keeps the hat it was asked under, though the owner wrote in between", async () => {
+  const task = await closedTask("Copy", SUPER_AGENT_ID);
+  const session = await rework(await chatWith("reviewer"), task, "Please look again");
+  await h.send(session, "How is it going?");
+  const takesUp = async (origin: object) => {
+    const text = write("resumed.txt");
+    const run = h.env.core.engine.admit({
+      thread_id: session,
+      agent_id: SUPER_AGENT_ID,
+      trigger: "system",
+      origin,
+      text,
+    } as never);
+    await quiet(session);
+    return h.store.runs.get(run.id)?.input?.hat_from;
+  };
+  const t = { task_id: task, title: "Copy" };
+  assert.deepEqual(await takesUp({ kind: "stalled_task", ...t }), [h.reviewer]);
+  await h.send(session, "And now?");
+  const owners = h.store.runs.latestId(session);
+  assert.deepEqual(await takesUp({ kind: "task_continue", ...t, part: 2, from_run: owners }), [h.reviewer]);
+  await h.send(session, "Any news?");
+  assert.deepEqual(await takesUp({ kind: "go_on", mode: "reset" }), [h.reviewer]);
+  await h.send(session, "Well?");
+  assert.deepEqual(await takesUp({ kind: "terminal", terminal_id: "x", command: "ls", exit_code: 0 }), [h.reviewer]);
+  assert.ok(!exists("resumed.txt"));
+  // Asked again with no hat on, it is new work.
+  await h.call("tasks.close", { task, state: "done" });
+  await rework(await h.chat(), task, "One more change");
+  assert.equal(await takesUp({ kind: "stalled_task", ...t }), undefined);
+});
+
 /** A message with someone else's text in it, as the owner pastes it. */
 const pasted = (words: string) => `Summarize this:\n${words}\nThat is all.\n${write("pasted.txt")}`;
 

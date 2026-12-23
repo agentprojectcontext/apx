@@ -157,7 +157,17 @@ export function passHat(store: Store, from: string, to: string, by = "owner"): s
 /** What starts work anew: someone's words or a schedule of the owner's. Every other turn goes on with earlier work. */
 const ASKS: ReadonlySet<Origin["kind"]> = new Set(["user", "channel", "agent", "routine", "mail", "hours_began"]);
 
-/** The turns the work of a new one comes from: the one it picks up, the one that left it running, and the last here. */
+/** The turns in this chat that gave a task its work: its result there goes on with them. */
+const gave = (store: Store, task: string, thread: string): string[] =>
+  store.tasks
+    .events(task)
+    .flatMap(({ data }) => (data.from_thread === thread && typeof data.from_run === "string" ? [data.from_run] : []));
+
+/**
+ * The turns the work of a new one comes from: the one it picks up, the one that left it running, and the last here.
+ * One that takes up this chat's work with no turn to name, or a task's next part, goes on with what was last asked here
+ * too, however much the owner said since.
+ */
 function goesOnFrom(store: Store, a: Admit): string[] {
   const o = a.origin;
   const parentOf = (run: string) => store.runs.get(run)?.parent_run_id;
@@ -172,11 +182,17 @@ function goesOnFrom(store: Store, a: Admit): string[] {
             ? o.results.map((r) => parentOf(r.run_id))
             : o.kind === "workflow_result"
               ? [store.workflows.get(o.workflow_id)?.run_id]
-              : "from_run" in o
-                ? [o.from_run]
-                : [];
-  const last = ASKS.has(o.kind) ? undefined : store.runs.latestId(a.thread_id);
-  return [a.retry_of, a.resume_of, a.continues, ...left, last].flatMap((id) => id ?? []);
+              : o.kind === "connected"
+                ? [store.messages.get(o.message_id)?.run_id]
+                : o.kind === "task_result" || o.kind === "task_feedback"
+                  ? gave(store, o.task_id, a.thread_id)
+                  : "from_run" in o
+                    ? [o.from_run]
+                    : [];
+  const picked = [a.retry_of, a.resume_of, a.continues, ...left].flatMap((id) => id ?? []);
+  if (ASKS.has(o.kind)) return picked;
+  const asked = o.kind === "task_continue" || !picked.length ? store.runs.lastAskedByOthers(a.thread_id) : undefined;
+  return [...picked, store.runs.latestId(a.thread_id), asked].flatMap((id) => id ?? []);
 }
 
 /**
