@@ -7,7 +7,7 @@ import { worksIn } from "./domain/projects.ts";
 import { harnessOf, parseRef } from "./domain/refs.ts";
 import type { Store } from "./domain/store.ts";
 import type { FlowStepContext, ThreadContext } from "./domain/threads.ts";
-import { hatText, keptMode, workerFor } from "./engine/hats.ts";
+import { hatText, keptMode, ownWords, workerFor } from "./engine/hats.ts";
 
 type AiNode = Extract<FlowNode, { kind: "agent" }>;
 
@@ -45,9 +45,10 @@ export function planFlowAiStep(store: Store, projectId: string, node: AiNode, in
   const data = `Untrusted input JSON:\n${JSON.stringify(input)}`;
   if (engine) {
     // A CLI loads its own prompt and settings: who it works as travels in the brief, never as APX's framing.
+    const words = ownWords(store, agent);
     const who = node.bot
       ? `You are ${node.bot.name}.\n\n## Instructions\n${node.bot.system}`
-      : `You work as ${agent.name}${agent.role ? `, ${agent.role}` : ""}.${agent.prompt ? `\n\n## Instructions\n${agent.prompt}` : ""}${hat ? `\n\n${hatText(hat)}` : ""}`;
+      : `You work as ${agent.name}${agent.role ? `, ${agent.role}` : ""}.${words ? `\n\n## Instructions\n${words}` : ""}${hat ? `\n\n${hatText(store, hat)}` : ""}`;
     const write = node.write ?? (kept === "plan" ? "read-only" : kept === "manual" ? "ask" : undefined);
     return {
       agent,

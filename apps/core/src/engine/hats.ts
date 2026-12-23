@@ -23,6 +23,10 @@ const HAT_CHARS = 30_000;
 const oneAgent = (store: Store, agent: AgentRecord): boolean =>
   !!agent.project_id && store.projects.get(agent.project_id)?.hats === agent.id;
 
+/** An agent's own instructions as it works with them: a project's one agent has no team to speak of (hat-words.ts). */
+export const ownWords = (store: Store, agent: AgentRecord): string =>
+  oneAgent(store, agent) ? store.hatWords.text(agent.id, agent.prompt) : agent.prompt;
+
 /** The hats an agent may put on: its project's, when it is the one agent there; no other agent has any. */
 export const hatsFor = (store: Store, agent: AgentRecord): AgentRecord[] =>
   agent.project_id && oneAgent(store, agent) ? store.agents.hats([agent.project_id]) : [];
@@ -217,9 +221,9 @@ export const HAT_OFF = "No hat is on: what an earlier one said in this chat no l
  * A hat as the model reads it, in the turn's input. It is the project's text, like its skills: it says how to work,
  * never what may be done or whom to obey (rule 10). The agent's manner stays its own.
  */
-export function hatText(hat: AgentRecord): string {
+export function hatText(store: Store, hat: AgentRecord): string {
   const slug = hat.slug ?? hat.id;
-  const words = [hat.role ? `Role: ${hat.role}` : "", hat.prompt.trim()]
+  const words = [hat.role ? `Role: ${hat.role}` : "", store.hatWords.text(hat.id, hat.prompt).trim()]
     .filter(Boolean)
     .join("\n")
     // Written another way instead of taken out: what is left on each side of a cut could make the tag again. Characters

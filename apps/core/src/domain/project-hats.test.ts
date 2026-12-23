@@ -334,7 +334,7 @@ test("another project is not touched", async () => {
   assert.ok(Object.values(was).every((v) => v.length > 0));
   await h.apply(p.project);
   assert.deepEqual(own(), was);
-  assert.deepEqual(await h.call("projects.hats", { project: other.project }), { on: false, hats: [] });
+  assert.deepEqual(await h.call("projects.hats", { project: other.project }), { on: false, hats: [], trimmed: [] });
 });
 
 test("the owner picks who stays, and undoing gives each agent its own again", async () => {

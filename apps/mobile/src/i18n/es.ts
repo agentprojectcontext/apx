@@ -1213,6 +1213,8 @@ export const es: Record<Key, string> = {
   oaAnswers: "Siguen atendiendo a otras personas: {names}.",
   oaLimits: "Tenían menos permisos: {names}. Como sombreros, valen los del agente que queda.",
   oaAsks: "Estas rutinas te van a pedir permiso: {names}.",
+  oaWords:
+    "Tu IA saca de sus instrucciones lo que hablaba del equipo. Lo que tenían prohibido se queda, y podés volver al original.",
   oaBack: "Antes se guarda una copia, y podés volver atrás durante 30 días.",
   oaNote: "Ya no se van a pasar trabajo entre ellos.",
   oaStart: "Empezar",

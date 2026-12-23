@@ -32,6 +32,7 @@ const AUX_LABEL: Record<AuxPurpose, MessageKey> = {
   room: "usage.aux.room",
   audience_consult: "ch.audienceConsult",
   commit: "usage.aux.commit",
+  hat_words: "usage.aux.hatWords",
   suggestion: "usage.aux.suggestion",
   news: "usage.aux.news",
   sticker: "usage.aux.sticker",

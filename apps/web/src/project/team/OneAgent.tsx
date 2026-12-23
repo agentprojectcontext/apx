@@ -13,6 +13,7 @@ import { useLanguage, useT } from "../../i18n/index.ts";
 import { startChat } from "../../inbox/NewChatMenu.tsx";
 import { AgentEditor } from "./AgentEditor.tsx";
 import { HatRow } from "./HatRow.tsx";
+import { HatWords } from "./HatWords.tsx";
 import "../../styles/project-hats.css";
 
 /** The Agent tab of a project that works with one: who it is, and the hats it puts on (DECISIONS.md#d-322). */
@@ -23,6 +24,7 @@ export function OneAgent({ project, agentId }: { project: ProjectEntry; agentId:
   const former = useData((s) => s.former);
   const agent = agents[agentId];
   const [seen, setSeen] = useState<Result<"projects.hats">>();
+  const [reading, setReading] = useState<{ id: string; name: string }>();
   const [open, setOpen] = useState<"edit" | "undo" | "add">();
   // biome-ignore lint/correctness/useExhaustiveDependencies: `former` is the signal that a hat changed
   useEffect(() => {
@@ -82,6 +84,16 @@ export function OneAgent({ project, agentId }: { project: ProjectEntry; agentId:
           <dd>
             <AgentModelPicker agent={agent} />
           </dd>
+          {seen?.trimmed.includes(agent.id) && (
+            <>
+              <dt>{t("team.words.agent")}</dt>
+              <dd>
+                <Button size="sm" variant="secondary" onClick={() => setReading({ id: agent.id, name: agent.name })}>
+                  {t("team.words.see")}
+                </Button>
+              </dd>
+            </>
+          )}
         </dl>
       </header>
       <section aria-label={t("team.one.hats")}>
@@ -95,13 +107,14 @@ export function OneAgent({ project, agentId }: { project: ProjectEntry; agentId:
           (seen.hats.length ? (
             <ul className="oneagent__hats">
               {seen.hats.map((h) => (
-                <HatRow key={h.id} hat={h} t={t} />
+                <HatRow key={h.id} hat={h} t={t} onOpen={() => setReading({ id: h.id, name: h.name })} />
               ))}
             </ul>
           ) : (
             <p className="oneagent__none">{t("team.one.none", { agent: agent.name })}</p>
           ))}
       </section>
+      {reading && <HatWords {...reading} onClose={() => setReading(undefined)} />}
       {open === "edit" && <AgentEditor agent={agent} onClose={close} />}
       {open === "undo" && <UndoHats project={project} onClose={close} />}
       {open === "add" && <NewHat project={project} agent={agent.name} onClose={close} />}

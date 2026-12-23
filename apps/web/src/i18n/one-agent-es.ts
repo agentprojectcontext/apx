@@ -15,6 +15,8 @@ export const esOneAgent: Record<keyof typeof enOneAgent, string> = {
   "oneagent.answers": "Siguen atendiendo a otras personas: {names}.",
   "oneagent.limits": "Tenían menos permisos: {names}. Como sombreros, valen los del agente que queda.",
   "oneagent.asks": "Estas rutinas te van a pedir permiso: {names}.",
+  "oneagent.words":
+    "Tu IA saca de sus instrucciones lo que hablaba del equipo. Lo que tenían prohibido se queda, y podés volver al original.",
   "oneagent.back": "Antes se guarda una copia, y podés volver atrás durante 30 días.",
   "oneagent.note": "Ya no se van a pasar trabajo entre ellos.",
   "oneagent.start": "Empezar",
