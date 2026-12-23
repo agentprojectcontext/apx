@@ -131,6 +131,28 @@ export function wear(store: Store, thread: Thread, hat: string | null, by = "own
 export const workerFor = (store: Store, id: string): { agent: string; hat?: string } =>
   store.agents.worksAsHat(id) ? { agent: SUPER_AGENT_ID, hat: id } : { agent: id };
 
+/**
+ * Who a task named for an agent goes to: one named for a hat is the super-agent's with that hat on, and one it gives
+ * itself from the chat `from` with a hat on keeps that hat (a hat hands nothing to another, DECISIONS.md#d-322).
+ */
+export function workedBy<T extends string | null | undefined>(
+  store: Store,
+  assignee: T,
+  from: string | undefined,
+): { assignee?: T | string; hat?: string } {
+  if (!assignee) return {};
+  const to = workerFor(store, assignee);
+  const [on, other] = from && to.agent === SUPER_AGENT_ID ? hatsOver(store, from) : [];
+  if (on && to.hat && to.hat !== on.id)
+    throw badRequest(`assignee: with the hat ${on.name} on, work goes to no other hat; the owner names it`);
+  if (on && other)
+    throw badRequest(
+      `assignee: ${on.name} and ${other.name} both hold here, and a task has one hat; the owner gives it`,
+    );
+  const hat = to.hat ?? on?.id;
+  return hat ? { assignee: to.agent, hat } : {};
+}
+
 /** A chat whose agent became a hat and that nobody goes on in: one between agents, or a group's. */
 export const isHatRecord = (store: Store, thread: Pick<Thread, "agent_ids">): boolean =>
   thread.agent_ids.some((id) => store.agents.isHat(id));

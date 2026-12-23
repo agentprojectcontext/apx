@@ -8039,6 +8039,9 @@ it. How it is built:
   those of the last turn someone other than the owner asked for there, whatever the owner wrote since. Such a turn
   schedules no follow-up, and a task or routine created there, or that session promoted, is refused while two hold: each
   has one hat, and the other would be lost.
+- **Work given to a hat asks as work given to an agent**: putting one on a task that has not begun leaves it for the
+  owner to accept. The hat is part of what a proposal's card shows, so an agent accepting on the owner's yes cannot
+  change it, and an agent never changes the hat a task has. Naming a hat asks for no work apart: it is the same agent.
 - **A hat that is gone**: once its file is deleted it still holds its chats, tasks and routines as it was. Deleted for
   good, nobody knows what it held, so they can only read until the owner takes it off.
 - **Putting it on** (`engine/hats.ts`): "@name" in the owner's own words, or `threads.hat`, for the chat; `load_skill

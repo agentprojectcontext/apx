@@ -19,6 +19,7 @@ import {
   taskProject,
   visibleTask,
 } from "../domain/tasks.ts";
+import { workerFor } from "../engine/hats.ts";
 import { badRequest, CallError } from "../errors.ts";
 import { homeProjectSession, homeSessionConfirm } from "./external-sessions.ts";
 import { readsOutside } from "./folders.ts";
@@ -334,6 +335,12 @@ export function taskTools(store: Store, home: string): Tool[] {
     if (person) field("person", () => personOf(store, person));
     field("due_at", () => dueOf(due));
   };
+  /** Who works what is given to `ref`: an agent, or the super-agent with that hat on. */
+  const worker = (ref: string, project: string | undefined): { agent: string; hat?: string } | undefined => {
+    if (store.agents.worksAsHat(ref)) return workerFor(store, ref);
+    const found = store.agents.resolve(ref, project);
+    return "agent" in found ? { agent: found.agent.id } : undefined;
+  };
   /** What a new task's creator is told: whether it started, waits, or transferred this turn's work. */
   /** From Home, whether a project's task starts, is offered on a card, or what the agent reads instead. */
   const homeTask = (
@@ -341,8 +348,7 @@ export function taskTools(store: Store, home: string): Tool[] {
     project: string,
     ctx: ToolContext,
   ): string | Exclude<HomeDecision, { way: "done" }> => {
-    const found = a.assignee ? store.agents.resolve(a.assignee, project) : undefined;
-    const agent = found && "agent" in found ? found.agent.id : a.assignee;
+    const agent = (a.assignee && worker(a.assignee, project)?.agent) || a.assignee;
     const d = homeDecision(store, ctx, {
       kind: "task",
       title: a.title,
@@ -675,8 +681,8 @@ export function taskTools(store: Store, home: string): Tool[] {
         if (accept && current.proposed && !acceptedHere(store, ctx, current)) return askToAccept(store, ctx, current);
         // From Home, putting an agent on an agent's task with no project is the same door as task_create; the owner's
         // own task, their yes and the agent already on it are not (DECISIONS.md#d-322).
-        const found = c.assignee ? store.agents.resolve(c.assignee, current.project_id) : undefined;
-        const onAgent = found && "agent" in found && found.agent.id !== current.assignee;
+        const to = c.assignee ? worker(c.assignee, current.project_id) : undefined;
+        const onAgent = to && (to.agent !== current.assignee || (to.hat && to.hat !== current.hat));
         const opens = onAgent && !accept && current.created_by !== "owner";
         const project = current.project_id;
         const refused = opens && homeRefusesTask(store, ctx, { project_id: project, assignee: c.assignee });

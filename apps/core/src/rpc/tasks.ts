@@ -33,7 +33,7 @@ import { settleTaskOffers } from "../domain/work-offers.ts";
 import { ancestors } from "../engine/ancestry.ts";
 import { agentTrip, trip } from "../engine/breaker.ts";
 import type { Engine } from "../engine/engine.ts";
-import { hatsOver, workerFor } from "../engine/hats.ts";
+import { workedBy, workerFor } from "../engine/hats.ts";
 import { assignmentProposalReason } from "../engine/task-assignment.ts";
 import { checkSelfHandoff, runLineage } from "../engine/task-handoff.ts";
 import { reportClose } from "../engine/task-report.ts";
@@ -56,8 +56,13 @@ import { removeThreadFiles } from "./thread-admin.ts";
 
 const SHOWN = ["title", "description", "goal", "assignee", "project_id"] as const;
 /** An agent's accept that would also change what the card showed the owner; filling in what was empty does not. */
-const rewritesProposal = (cur: Task, change: Partial<Record<(typeof SHOWN)[number], string | null | undefined>>) =>
-  SHOWN.some((k) => change[k] !== undefined && cur[k] && change[k] !== cur[k]);
+const rewritesProposal = (
+  cur: Task,
+  { hat, ...change }: Partial<Record<(typeof SHOWN)[number] | "hat", string | null | undefined>>,
+) =>
+  SHOWN.some((k) => change[k] !== undefined && cur[k] && change[k] !== cur[k]) ||
+  // Whose hat it is worked with is who does it: none on an assigned one is an answer too.
+  (hat !== undefined && Boolean(cur.assignee) && hat !== cur.hat);
 
 export function taskHandlers(
   store: Store,
@@ -212,27 +217,6 @@ export function taskHandlers(
     return t;
   };
 
-  /**
-   * Who a task named for an agent goes to: one named for a hat is the super-agent's with that hat on, and one it gives
-   * itself with a hat on keeps that hat (a hat hands nothing to another, DECISIONS.md#d-322).
-   */
-  const worked = <T extends string | null | undefined>(
-    assignee: T,
-    ctx: CallContext,
-  ): { assignee?: T | string; hat?: string } => {
-    if (!assignee) return {};
-    const to = workerFor(store, assignee);
-    const [on, other] = ctx.agent && to.agent === SUPER_AGENT_ID ? hatsOver(store, ctx.agent.thread_id) : [];
-    if (on && to.hat && to.hat !== on.id)
-      throw badRequest(`assignee: with the hat ${on.name} on, work goes to no other hat; the owner names it`);
-    if (on && other)
-      throw badRequest(
-        `assignee: ${on.name} and ${other.name} both hold here, and a task has one hat; the owner gives it`,
-      );
-    const hat = to.hat ?? on?.id;
-    return hat ? { assignee: to.agent, hat } : {};
-  };
-
   const checkTransfer = (
     ctx: CallContext,
     candidate: {
@@ -369,7 +353,7 @@ export function taskHandlers(
       };
     },
     "tasks.create": (given, ctx) => {
-      const { hat, ...p } = { ...given, ...worked(given.assignee, ctx) };
+      const { hat, ...p } = { ...given, ...workedBy(store, given.assignee, ctx.agent?.thread_id) };
       checkColumn(store, p.status);
       const project = taskProject(store, ctx.agent, p, ctx);
       checkAssignee(store, p.assignee, project, Boolean(ctx.agent));
@@ -464,7 +448,12 @@ export function taskHandlers(
     ) => {
       const { changed, forced, requestReview } = assets.write((attach) => {
         const cur = writable(task, ctx);
-        const { hat, ...worker } = worked(c.assignee, ctx);
+        const named = c.assignee ? workerFor(store, c.assignee).hat : undefined;
+        const { hat: given, ...worker } = workedBy(store, c.assignee, ctx.agent?.thread_id);
+        // The agent taking a task again keeps the hat it has, whatever its chat has on; only the owner changes one.
+        const hat = cur.hat && !named ? undefined : given;
+        if (ctx.agent && hat && cur.hat && hat !== cur.hat && !cur.proposed)
+          throw unauthorized("assignee: this task has a hat already, and only the owner changes it");
         Object.assign(c, worker);
         // The transactional read is authoritative, including retries with a different idempotency key.
         const ownerYes = Boolean(
@@ -510,7 +499,7 @@ export function taskHandlers(
           throw badRequest("proposal_updated_at: say which version of the proposal is accepted");
         if (proposal_updated_at !== undefined && (!accepting || proposal_updated_at !== cur.updated_at))
           throw conflict("the proposal changed; review it before accepting", { reason: "proposal_changed" });
-        if (accepting && !ownerDirect && rewritesProposal(cur, { ...c, project_id: project }))
+        if (accepting && !ownerDirect && rewritesProposal(cur, { ...c, project_id: project, hat }))
           throw unauthorized("accepting starts the proposal as the owner read it: only fill in what it does not have");
         if (save_proposal && (!accepting || cur.proposal_intent || cur.assignee))
           throw badRequest(
