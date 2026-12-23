@@ -2,7 +2,7 @@
 // (DECISIONS.md#d-331). A word too many asks the owner once more; one too few could show someone's data.
 
 /** "customerPhone", "customer_phone" and "customer-phone" as their words. */
-export const wordsOf = (name: string): string[] =>
+const wordsOf = (name: string): string[] =>
   name
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .toLowerCase()
