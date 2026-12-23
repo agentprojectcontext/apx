@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, FlatList, InteractionManager, Pressable, StyleSheet, Text, View } from "react-native";
-import { hasNativeVoice } from "../modules/apx-voice";
 import { AnswerVisibility, useAnswerVisibility } from "./chat/answerVisibility";
 import { draftOf, keepDraft } from "./chat/drafts";
 import { latestPlan } from "./chat/media";
@@ -45,7 +44,6 @@ import { ModelSheet } from "./ui/ModelSheet";
 import { MediaClient } from "./ui/media/context";
 import { PersonAvatar } from "./ui/PersonAvatar";
 import { makeStyles, useTheme } from "./ui/theme";
-import { callAgent } from "./voice";
 
 export function ChatScreen({
   creds,
@@ -226,15 +224,6 @@ export function ChatScreen({
     <AgentAvatar name={name} blob={agent?.blob} id={agent?.id} size={22} />
   );
   const actions: TopAction[] = [
-    ...(hasNativeVoice && agent && !engine && !contact && !routineId
-      ? [
-          {
-            icon: "Phone" as const,
-            label: t("voiceCall", { name }),
-            onPress: () => void callAgent(agent.id, thread.kind === "call" ? thread.id : undefined),
-          },
-        ]
-      : []),
     routineId
       ? { icon: "History", label: t("rtPickRun", { name: title }), onPress: () => setSheet("runs") }
       : { icon: "SquarePen", label: t("newChat"), onPress: onNewChat },

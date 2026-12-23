@@ -11,6 +11,7 @@ import { t } from "../i18n";
 import type { ApxClient } from "../protocol";
 import { flash } from "../ui/Flash";
 import { Icon } from "../ui/Icon";
+import { AgentAvatar } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
 import type { CenterMode } from "./center";
 
@@ -27,6 +28,7 @@ type Recording = "off" | "starting" | "on" | "cancelling" | "sending";
 export function RobyButton({
   agent,
   mode,
+  face = false,
   client,
   target,
   make,
@@ -34,6 +36,8 @@ export function RobyButton({
 }: {
   agent: Agent;
   mode: CenterMode;
+  /** The agent's face instead of the microphone: inside a chat, whose composer has a microphone of its own. */
+  face?: boolean;
   client: ApxClient;
   /** The chat a note goes to now; undefined: a new one is made with it. */
   target: () => Thread | undefined;
@@ -173,11 +177,15 @@ export function RobyButton({
           recording === "cancelling" && s.buttonCancel,
         ]}
       >
-        <Icon
-          name={mode === "call" ? "Phone" : "Mic"}
-          size={21}
-          color={mode === "record" && !live ? theme.brandSoftFg : theme.accentFg}
-        />
+        {face && mode === "record" && !live ? (
+          <AgentAvatar name={agent.name} blob={agent.blob} id={agent.id} size={30} />
+        ) : (
+          <Icon
+            name={mode === "call" ? "Phone" : "Mic"}
+            size={21}
+            color={mode === "record" && !live ? theme.brandSoftFg : theme.accentFg}
+          />
+        )}
       </View>
     </View>
   );

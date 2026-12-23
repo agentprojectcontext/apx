@@ -587,6 +587,7 @@ export function WorkspaceScreen({
                     <RobyButton
                       agent={lead}
                       mode={centerMode({ nativeVoice: hasNativeVoice, callsReady })}
+                      face={top?.kind === "chat"}
                       client={workspace.client}
                       target={() => voiceNoteTarget(workspace.data.threads, lead.id, lastChat.id)}
                       make={() => workspace.makeChat(newChatThread({ agent: lead.id }, t("newChat")))}

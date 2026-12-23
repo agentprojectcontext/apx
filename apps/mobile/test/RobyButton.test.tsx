@@ -182,3 +182,24 @@ test("sliding away drops the note, and a quick tap only says to hold", async () 
   await waitFor(() => expect(ui.queryByText(`0:03 · ${t("robySlideCancel")}`)).toBeNull());
   expect(client.call).not.toHaveBeenCalled();
 });
+
+test("inside a chat it shows its face, not a second microphone, until it records", async () => {
+  const button = (face: boolean) => (
+    <RobyButton
+      agent={agent}
+      mode="record"
+      face={face}
+      client={{} as ApxClient}
+      target={() => home}
+      make={jest.fn()}
+      call={jest.fn()}
+    />
+  );
+  const ui = await render(button(false));
+  const drawn = () => JSON.stringify(ui.toJSON());
+  const microphone = drawn();
+  await ui.rerender(button(true));
+  expect(drawn()).not.toBe(microphone);
+  expect(ui.getByRole("button", { name: t("robyHold", { name: "Roby" }) })).toBeVisible();
+  await ui.unmount();
+});
