@@ -90,9 +90,6 @@
   gap: 8px;
   padding-top: 4px;
 }
-.threadrow__preview {
-  display: inline;
-}
 /* Working: the same quiet loader as the top bar's running count, not the brand colour of a state. */
 .threadrow__spin {
   display: inline-block;

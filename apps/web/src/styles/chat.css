@@ -69,14 +69,6 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.chat__crumbsep {
-  color: var(--apx-fg-subtle);
-}
-.chat__crumbthread {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--apx-fg);
-}
 .chat__tools {
   display: flex;
   align-items: center;
@@ -246,11 +238,6 @@
   gap: 2px;
   font-size: var(--apx-text-sm);
 }
-.autodel__item {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--apx-fg);
-}
 .autodel__by {
   color: var(--apx-fg-muted);
 }
@@ -328,17 +315,6 @@
   background: none;
   border-radius: 50%;
   cursor: pointer;
-}
-.chat__namebtn {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.chat__namebtn:hover {
-  text-decoration: underline;
 }
 /* A worker has no face of its own: a plain round badge where an agent's avatar goes. */
 .subthread__worker {

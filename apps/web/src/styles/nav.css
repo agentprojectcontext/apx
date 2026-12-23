@@ -782,18 +782,6 @@
 .sidebar__more {
   color: var(--apx-fg-muted);
 }
-.morelist__head {
-  padding: 4px 10px 6px;
-  font-size: var(--apx-text-xs);
-  color: var(--apx-fg-subtle);
-}
-.morelist {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 360px;
-  overflow-y: auto;
-}
 
 /* ── Background jobs (compact cards) ───────────────────────────────────────── */
 .job {

@@ -29,6 +29,16 @@ The switch waits while:
 - a task that is stopped or waiting for you has something left to do: let it go on, or delete it;
 - the project's folder is not on this computer.
 
+## Switch every project at once
+
+When APX asks you to move all your projects, you see who stays in each one, how many chats are kept to read, which
+agents go on answering other people and which routines will ask for your OK. Press a project to keep another agent, then
+choose **Start**, on your computer or your phone: once is enough. Nothing changes before that.
+
+APX first saves a copy of your data, then switches one project at a time. You can go on using it, and if it stops
+halfway it picks up where it was. A project with work under way waits for it, and one that fails stays as it was. From a
+terminal, `apx projects hats --all` shows the same list and `--apply` starts it.
+
 ## The project's page
 
 When a project works with one agent, its **Agent** tab shows that agent and, below, its hats. There is no team chart and
@@ -76,11 +86,18 @@ A hat is text from the project. It explains how to work and grants nothing.
 | Notes of an agent you share across projects | They stay with that agent, for you to review |
 | Assigned tasks | The project's agent, with the hat shown as who works. Open tasks that agent was to review go to the project's agent, or wait for you when they are its own |
 | Routines | The same ones, run with the hat on |
-| Chats with you | They go on with the project's agent, with the hat on |
-| Chats between agents and groups | They stay to read; nobody answers in them |
+| Chats with you | They are kept to read, as they were. **Go on with …** opens a new one with the project's agent |
+| Chats of its tasks, sessions of another app such as Claude Code, and your own chat with it on a channel | They go on where they are, with the project's agent |
+| Chats between agents and groups | They are kept to read |
 | Chats with other people, on a channel or from a connected app | The agent they had goes on answering them, as itself |
 | Flows it worked in | They run as before. The project's agent does its steps with the hat on, and with that agent's permissions when they were stricter |
 | Its file in `.apx/agents/` | It stays there. Edit it to change the hat; a new file there is a new hat |
+
+## Go on with an old chat
+
+Open a chat you had with an agent that is a hat now and choose **Go on with …** at the bottom. A new chat opens with
+the project's agent and that hat on. With your first message it gets the last of what was said in the old one, and it
+can read the rest. The old chat moves to your archived chats, and each links to the other. Opening it uses no tokens.
 
 An agent that answers people on a channel is a hat for you and still answers them there, new people included, until you
 choose another in the channel's settings. If you write to that channel yourself, the project's agent answers with that
@@ -94,7 +111,8 @@ chat with its hat on until you take it off.
 ## Go back
 
 **Bring the agents back** in the same tab, or `apx projects hats undo <project>`, returns every agent with its tasks,
-notes, routines and chats. It waits for running work and for tasks with something left to do, like the switch. What you
+notes, routines and chats: the ones kept to read take messages again, and the ones you opened to go on with them stay. You can for 30 days after the
+switch. It waits for running work and for tasks with something left to do, like the switch. What you
 changed since stays as it is now, and you are told how many things that was. Agents
 are never deleted. The switch and its undo each happen whole or not at all, so a power cut leaves the project on one
 side or the other.

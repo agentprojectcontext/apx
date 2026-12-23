@@ -84,6 +84,10 @@ export type Thread = {
   moved_to?: string;
   /** The owner's session made from a delegated one: where it came from. */
   promoted_from?: string;
+  /** Kept to read: who answered here is a hat now (DECISIONS.md#d-322). */
+  former?: boolean;
+  /** That earlier chat, in the one that goes on from it. */
+  follows?: string;
   call?: { mode: "call" | "quick"; device?: string };
   /** A contact's chat on a channel: the channel instance and the person on the other side. */
   channel?: { id: string; conversation: string; person_id?: string };

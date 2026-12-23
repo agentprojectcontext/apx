@@ -150,7 +150,7 @@ function Review({ seen: p }: { seen: HatsPreview }) {
           <li>{t("team.hats.permissions", { agent })}</li>
           {keeping.length > 0 && <li>{t("team.hats.keeps", { names: keeping.join(", ") })}</li>}
           {asking.length > 0 && <li>{t("team.hats.asksMore", { names: asking.join(", ") })}</li>}
-          {p.chats_read_only > 0 && <li>{t("team.hats.readOnly", { n: p.chats_read_only })}</li>}
+          {p.chats_read_only > 0 && <li>{t("team.hats.readOnly", { n: p.chats_read_only, agent })}</li>}
           {p.notes_apart > 0 && <li>{t("team.hats.apart", { n: p.notes_apart })}</li>}
         </ul>
       </section>

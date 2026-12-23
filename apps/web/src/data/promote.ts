@@ -62,6 +62,7 @@ async function promoteSession(
 export async function makeMySession(id: string): Promise<void> {
   const r = await promoteSession(id);
   if (r.ok) go.inboxThread(r.thread.id);
+  else if (r.reason === "other" && data.get().threads[id]?.former) notify(t("thread.former.failed"));
   else notify(t(PROMOTE_REFUSED[r.reason]));
 }
 

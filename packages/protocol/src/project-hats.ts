@@ -51,10 +51,12 @@ export const HatsPreview = z
     notes_apart: z.number().int().nonnegative(),
     tasks: z.number().int().nonnegative(),
     chats: z.number().int().nonnegative(),
-    /** Chats between agents and groups: kept to read, nobody answers there. */
+    /** Chats with the agents that become hats: kept to read. */
     chats_read_only: z.number().int().nonnegative(),
     /** `asks_more`: the agent asks more than the routine's did. `keeps`: the stricter mode it goes on with. */
     routines: z.array(Named.extend({ hat: z.string(), asks_more: z.boolean(), keeps: Autonomy.optional() })),
+    /** Hats whose agent goes on answering other people, as itself. */
+    answers: z.array(Named),
     blockers: z.array(z.object({ code: HatsBlocker, names: z.array(z.string()) }).strict()),
     revision: z.string().min(1),
   })
@@ -71,6 +73,8 @@ export const HatsReceipt = z
     notes: z.number().int().nonnegative(),
     tasks: z.number().int().nonnegative(),
     chats: z.number().int().nonnegative(),
+    /** The last moment it can be undone. */
+    until: z.string().optional(),
     /** Restored: what changed after the switch and so was left as it is now. */
     kept: z.number().int().nonnegative().optional(),
   })
@@ -86,6 +90,8 @@ export const HatsSwitch = z
     at: z.string(),
     /** The copy's file, listed with the owner's other copies in Storage. */
     backup: z.string(),
+    /** The owner read how it ended. */
+    seen: z.boolean().optional(),
     /** Why there was no copy. */
     error: z.enum(["no_room", "copy_failed"]).optional(),
     projects: z.array(
@@ -97,6 +103,9 @@ export const HatsSwitch = z
           id: z.uuid(),
           /** `skipped`: it had switched already or is no longer there. `failed`: it stays as it was. */
           state: z.enum(["waiting", "done", "skipped", "failed"]),
+          /** Its routines that ask for the owner's OK from now on, and the agents that go on answering people. */
+          asks_more: z.array(z.string()).optional(),
+          answers: z.array(z.string()).optional(),
           /** What a waiting one waits for. */
           waits: z.array(z.object({ code: HatsBlocker, names: z.array(z.string()) }).strict()).optional(),
         })
@@ -112,6 +121,23 @@ export const projectHatsMethods = {
     params: () => z.object({}).strict(),
     result: () => z.object({ projects: z.array(HatsPreview), switch: HatsSwitch.optional() }).strict(),
     effect: false,
+    access: "human",
+  }),
+  /**
+   * What the owner has to be shown: `due`, the projects waiting for their yes (none while a switch is going on), and
+   * how the last one went. Read on every `team.updated`, so it plans nothing.
+   */
+  "projects.hats_switch": deferMethod({
+    params: () => z.object({}).strict(),
+    result: () => z.object({ due: z.array(z.string()), switch: HatsSwitch.optional() }).strict(),
+    effect: false,
+    access: "human",
+  }),
+  /** The owner read how the switch ended: no device shows it again. */
+  "projects.hats_seen": deferMethod({
+    params: () => z.object({ id: z.uuid() }).strict(),
+    result: () => z.object({}).strict(),
+    effect: true,
     access: "human",
   }),
   /**

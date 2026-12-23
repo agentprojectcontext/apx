@@ -29,6 +29,16 @@ El cambio espera mientras:
 - a una tarea detenida o que te espera le haya quedado algo por hacer: hacela seguir o borrala;
 - la carpeta del proyecto no esté en esta computadora.
 
+## Cambiar todos los proyectos juntos
+
+Cuando APX te pide pasar todos tus proyectos, ves quién queda en cada uno, cuántos chats quedan para leer, qué agentes
+siguen atendiendo a otras personas y qué rutinas te van a pedir permiso. Tocá un proyecto si preferís que quede otro
+agente y después elegí **Empezar**, en la compu o en el teléfono: alcanza con hacerlo en uno. Antes de eso no cambia nada.
+
+APX primero guarda una copia de tus datos y después cambia un proyecto por vez. Podés seguir usándolo, y si se corta
+sigue donde quedó. Un proyecto con trabajo en marcha espera a que termine, y uno que falla queda como estaba. Desde la
+terminal, `apx projects hats --all` muestra la misma lista y `--apply` empieza.
+
 ## La página del proyecto
 
 Cuando un proyecto trabaja con un solo agente, su pestaña **Agente** muestra a ese agente y, abajo, sus sombreros. Ya no
@@ -79,11 +89,18 @@ Un sombrero es texto del proyecto. Explica cómo trabajar y no da permisos.
 | Notas de un agente que compartís entre proyectos | Quedan con ese agente, para que las revises |
 | Tareas asignadas | Al agente del proyecto, mostrando el sombrero como quién trabaja. Las abiertas que revisaba ese agente pasan al agente del proyecto, o te esperan a vos si son suyas |
 | Rutinas | Las mismas, que corren con el sombrero puesto |
-| Chats con vos | Siguen con el agente del proyecto, con el sombrero puesto |
-| Chats entre agentes y grupos | Quedan para leer; ahí no contesta nadie |
+| Chats con vos | Quedan para leer, como estaban. **Seguir con …** abre uno nuevo con el agente del proyecto |
+| Chats de sus tareas, sesiones de otra app como Claude Code, y tu propio chat con él en un canal | Siguen donde están, con el agente del proyecto |
+| Chats entre agentes y grupos | Quedan para leer |
 | Chats con otras personas, en un canal o desde una app conectada | Les sigue contestando el agente que tenían, como siempre |
 | Flows en los que trabajaba | Siguen corriendo. El agente del proyecto hace esos pasos con el sombrero puesto, y con los permisos de ese agente si eran más estrictos |
 | Su archivo en `.apx/agents/` | Queda ahí. Editalo para cambiar el sombrero; un archivo nuevo es un sombrero nuevo |
+
+## Seguir un chat viejo
+
+Abrí un chat que tenías con un agente que ahora es sombrero y elegí **Seguir con …**, abajo. Se abre uno nuevo con el
+agente del proyecto y ese sombrero puesto. Con tu primer mensaje recibe lo último que hablaron en el viejo, y puede leer
+el resto. El chat viejo pasa a tus archivados y cada uno tiene un enlace al otro. Abrirlo no gasta tokens.
 
 Un agente que le contesta a gente en un canal es un sombrero para vos y les sigue contestando ahí, también a la gente
 nueva, hasta que elijas otro en los ajustes del canal. Si a ese canal le escribís vos, te contesta el agente del
@@ -97,7 +114,9 @@ su sombrero puesto hasta que se lo saques.
 ## Volver atrás
 
 **Traer de vuelta a los agentes** en la misma pestaña, o `apx projects hats undo <project>`, devuelve cada agente con
-sus tareas, notas, rutinas y chats. Espera al trabajo en marcha y a las tareas con algo por hacer, igual que el cambio.
+sus tareas, notas, rutinas y chats: en los que quedaron para leer se vuelve a escribir, y los que abriste para seguirlos
+quedan. Podés hasta 30 días
+después del cambio. Espera al trabajo en marcha y a las tareas con algo por hacer, igual que el cambio.
 Lo que cambiaste desde entonces queda como está ahora, y te dice cuántas cosas
 fueron. Los agentes nunca se borran. El cambio y su vuelta atrás ocurren enteros o no ocurren, así que un corte de luz
 deja al proyecto de un lado o del otro.

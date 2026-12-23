@@ -183,3 +183,65 @@ test("only the owner starts it, with an agent of each project", async () => {
   await assert.rejects(h.call("projects.hats_start", wrong), /not found/);
   assert.equal(h.store.hatsSwitch.read(), undefined);
 });
+
+test("the owner is asked once: not for what they undid, what failed or while it goes on", async () => {
+  await h.close();
+  h = await hatsProject({ oneAgent: true });
+  const shop = await h.register("Shop", TEAM);
+  const alone = await h.register("Alone", { lead: TEAM.lead });
+  const state = () => h.call("projects.hats_switch", {});
+  assert.deepEqual(new Set((await state()).due), new Set([h.project, shop.project]));
+  assert.equal(hats(alone.project), undefined, "nothing changes before their yes");
+  const end = busy(shop.project);
+  const { id } = await start([h.project, shop.project]);
+  await waitFor(() => Boolean(h.store.hatsSwitch.read()?.projects[1]?.waits), "one waits");
+  assert.deepEqual((await state()).due, []);
+  end();
+  await ended();
+  await waitFor(() => Boolean(hats(alone.project)), "a project with one agent works with one from now on");
+  assert.equal((await state()).switch?.seen, undefined);
+  await h.call("projects.hats_seen", { id });
+  assert.equal((await state()).switch?.seen, true);
+  await h.call("projects.hats_restore", { project: shop.project });
+  assert.deepEqual((await state()).due, [], "what they undid is not asked again");
+  const later = await h.register("Later", TEAM);
+  assert.deepEqual((await state()).due, [later.project]);
+});
+
+test("a project switched before keeps its hats' chats to read too, and its 30 days start then", async () => {
+  await h.close();
+  h = await hatsProject({ oneAgent: true });
+  const shop = await h.register("Shop", TEAM);
+  const talk = await h.chat(h.project, h.writer);
+  await h.send(talk, "Shorter titles");
+  await h.apply();
+  // As the older rules left it: the chat with the one agent, the hat on, and no limit to undo.
+  const key = `project-hats:${h.project}`;
+  const row = h.db.prepare("SELECT value FROM meta WHERE key = ?").get(key) as { value: string };
+  const { until: _u, ...old } = JSON.parse(row.value);
+  const [before, after] = [JSON.stringify([h.writer]), JSON.stringify([h.lead])];
+  h.db
+    .prepare("UPDATE meta SET value = ? WHERE key = ?")
+    .run(JSON.stringify({ ...old, threads: [{ id: talk, before, after }] }), key);
+  h.db
+    .prepare(
+      "UPDATE threads SET agent_ids = ?, context = json_set(json_remove(context, '$.hat_record'), '$.was_with', ?, '$.hat', ?) WHERE id = ?",
+    )
+    .run(after, h.writer, h.writer, talk);
+  assert.equal(h.store.threads.get(talk)?.former, undefined);
+  await start([shop.project]);
+  await waitFor(() => Boolean(h.store.projectHats.receipt(h.project)?.until), "it is renewed");
+  const t = h.store.threads.get(talk);
+  assert.deepEqual([t?.former, t?.agent_ids, t?.hat], [true, [h.writer], undefined]);
+  await h.call("projects.hats_restore", { project: h.project });
+  assert.equal(h.store.threads.get(talk)?.former, undefined);
+  assert.equal(h.store.threads.get(talk)?.owner_writes, true);
+});
+
+test("after 30 days it can no longer be undone", async () => {
+  await h.apply();
+  const key = `project-hats:${h.project}`;
+  h.db.prepare("UPDATE meta SET value = json_set(value, '$.until', '2026-01-01T00:00:00.000Z') WHERE key = ?").run(key);
+  await assert.rejects(h.call("projects.hats_restore", { project: h.project }), /30 days/);
+  assert.equal(hats(h.project), h.lead);
+});

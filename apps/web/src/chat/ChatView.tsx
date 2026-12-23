@@ -164,10 +164,14 @@ export function ChatView({
           </div>
         ) : readOnly ? (
           <div className="chat__readonly">
-            <Icons.Users size={14} />
-            {thread.engine && shown
-              ? t("chat.readOnlyEngine", { engine: engineLabel ?? thread.engine, name: shown.name })
-              : t("chat.readOnly")}
+            {!thread.former && (
+              <>
+                <Icons.Users size={14} />
+                {thread.engine && shown
+                  ? t("chat.readOnlyEngine", { engine: engineLabel ?? thread.engine, name: shown.name })
+                  : t("chat.readOnly")}
+              </>
+            )}
             {/* A delegated session's "Make it my session", or where it goes on (nothing for any other). */}
             <Suspense fallback={null}>
               <DelegationActions session={thread.id} move="promote" />

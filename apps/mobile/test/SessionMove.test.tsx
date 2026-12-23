@@ -8,7 +8,7 @@ import { InboxRow } from "../src/pages/InboxRows";
 import { inboxFixtures } from "../src/preview/inboxFixtures";
 import { type ApxClient, ApxError, type Message } from "../src/protocol";
 import { ChatMessage } from "../src/ui/ChatMessage";
-import { CameFrom, SessionMove } from "../src/ui/chat/SessionMove";
+import { CameFrom, formerLine, SessionMove } from "../src/ui/chat/SessionMove";
 
 jest.mock("../src/chat/mediaFiles", () => ({}));
 jest.mock("expo-crypto", () => ({ randomUUID: jest.fn() }));
@@ -124,4 +124,23 @@ test("a subthread card opens the session it went on in once the owner made it th
   await press(ui.getByRole("button"));
   await press(ui.getByRole("link", { name: t("openSubthread", { name: "Vera" }) }));
   expect(openThread).toHaveBeenCalledWith("th_mine");
+});
+
+test("a chat kept to read says who it was with and goes on in a new one with the project's agent", async () => {
+  expect(formerLine([{ name: "Vera", hat_name: "Revisión" }])).toBe(t("formerChat", { name: "Vera", hat: "Revisión" }));
+  expect(formerLine([{ name: "Vera" }])).toBe(t("formerChatHat", { name: "Vera" }));
+  expect(formerLine([{ name: "Vera" }, { name: "Lola" }])).toBe(t("formerChatMany"));
+  const old = session("th_old", { parent_id: undefined, former: true });
+  const call = jest.fn(async () => made);
+  const onMade = jest.fn();
+  const ui = await show(old, call, { onMade, goesOnWith: "Nilo" });
+  await press(ui.getByRole("button", { name: t("formerGoOn", { name: "Nilo" }) }));
+  expect(call).toHaveBeenCalledWith("sessions.promote", { thread: "th_old" }, expect.any(String));
+  expect(onMade).toHaveBeenCalledWith(made);
+  await act(async () => ui.unmount());
+  const gone = await show(old);
+  expect(gone.queryByRole("button")).toBeNull();
+  await act(async () => gone.unmount());
+  const moved = await show({ ...old, moved_to: "th_mine" }, undefined, { openThread: jest.fn() });
+  expect(moved.getByText(t("formerMoved"))).toBeTruthy();
 });

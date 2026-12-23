@@ -12,7 +12,6 @@ export const enFiles = {
   "shared.one.audio": "Audio",
   "shared.one.document": "Document",
   "shared.project": "Project",
-  "shared.allProjects": "All projects",
   "shared.goTo": "Go to chat",
   "shared.download": "Download",
   "shared.reveal": "Show in folder",

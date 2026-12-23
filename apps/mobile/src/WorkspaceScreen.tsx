@@ -23,6 +23,7 @@ import { type Place, sectionOf } from "./nav/places";
 import { ResumeChat } from "./nav/ResumeChat";
 import { useLastChat, usePlaces } from "./nav/usePlaces";
 import { setViewingThread } from "./notifications";
+import { OneAgentNotice } from "./oneagent/OneAgentNotice";
 import { AboutPage } from "./pages/AboutPage";
 import { AgentFolderPage } from "./pages/AgentFolderPage";
 import { ArchivedChatsPage } from "./pages/ArchivedChatsPage";
@@ -650,6 +651,14 @@ export function WorkspaceScreen({
               freeSpace={workspace.freeSpace}
             />
           </Drawer>
+          <OneAgentNotice
+            client={workspace.client}
+            online={workspace.online}
+            listen={workspace.listen}
+            agents={workspace.data.agents}
+            projects={workspace.data.projects}
+            openRoutines={() => goTo("routines")}
+          />
           {more ? <MoreSheet data={workspace.data} current={place} go={goTo} onClose={() => setMore(false)} /> : null}
           {picker ? (
             <ChatPicker

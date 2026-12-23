@@ -48,6 +48,7 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "projects.hats_apply": HATS,
   "projects.hats_start": HATS,
   "projects.hats_restore": HATS,
+  "projects.hats_seen": "the owner closes what they read",
   "threads.hat": "the owner's own pick for a chat; its agent puts a hat on or takes it off with load_skill",
   "memory.confirm": "kept for older apps and changes nothing: no note waits for the owner (DECISIONS.md#d-328)",
   "memory.confirm_all": "kept for older apps and changes nothing: no note waits for the owner (DECISIONS.md#d-328)",

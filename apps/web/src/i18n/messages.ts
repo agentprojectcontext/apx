@@ -88,6 +88,10 @@ const PACKS = {
     en: () => import("./thread-dialogs-en.ts").then((m) => m.enThreadDialogs),
     es: () => import("./thread-dialogs-es.ts").then((m) => m.esThreadDialogs),
   },
+  oneAgent: {
+    en: () => import("./one-agent-en.ts").then((m) => m.enOneAgent),
+    es: () => import("./one-agent-es.ts").then((m) => m.esOneAgent),
+  },
   signatures: {
     en: () => import("./en-email-signatures.ts").then((m) => m.enEmailSignatures),
     es: () => import("./es-email-signatures.ts").then((m) => m.esEmailSignatures),

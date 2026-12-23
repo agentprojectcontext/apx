@@ -8062,6 +8062,13 @@ How it is built:
   it nothing starts. Then each project is its own `hats_apply`, one at a time: one that fails stays whole as it was and
   the next go on, one with work under way waits for it. The list and how each ended are in `meta` (`hats-switch`),
   written in the transaction that switches the project, so a core that stops goes on with the ones left.
+- **The owner is asked once** (`projects.hats_switch`, added 2026-12-23): with `APX_ONE_AGENT=on` (off until the owner
+  releases it) the panel and the phone show a question that is answered, not closed: who stays in each project, what is
+  lost by name, and the start. `hatsStep` in the protocol says which of the three screens every device shows, and
+  `projects.hats_seen` ends it for all. A project the owner undid or that failed is not asked about again; one with a
+  single agent works with one from then on, so an agent added to it is a hat. One switched under the older rule for
+  chats is renewed after the copy: they become read-only in their agent's voice, from the journal. Undoing lasts 30
+  days (`until` in the journal).
 - **Putting it on** (`engine/hats.ts`): for the chat, and until it is changed or taken off: the agent with `load_skill
   hat:<name>` or `hat:none`, the owner with "@name" in their own words (the agent's own name takes it off) or
   `threads.hat`. Quotes and code name none. A routine's and a task's come from the agent it was given to. A hat's text
@@ -8086,7 +8093,13 @@ How it is built:
   hat now is done by the project's agent with that hat on, in the stricter mode of the two unless the step has its own
   (`keptMode`); a command line tool gets the hat in its brief. It is resolved on each run: published drawings are never
   rewritten, so undoing the switch has nothing to undo in them.
-- **Read-only chats**: between agents and groups. A turn a stopped or waiting task keeps
+- **Read-only chats** (changed 2026-12-23; until then the owner's went on with the project's agent): every chat an agent
+  that is a hat now answered, so a chat never changes voice half way. The rows are not rewritten: `hat_record` marks
+  them (`former` for the apps, which offer no composer) and undoing takes the mark off. What cannot start over goes on
+  with the one agent instead: a task's chats, a Flow's step, the owner's one chat on a channel, and a session of another
+  app, which never read its agent's text. `sessions.promote` goes on with one in a new chat (`engine/former-chats.ts`):
+  the one agent, that hat on, `follows` back to it, and on its first turn the last of what was said there, as data and
+  never as the owner's words. No turn runs until the owner writes. A turn a stopped or waiting task keeps
   ([D-310](#d-310)) blocks the switch and its undo under a reason of its own, `kept_work`, with the task's name: it is
   not work to wait for, and it is never handed to another agent.
 - **Owner only**: the methods are `access: "human"`, in no client scope, and refused to a turn even when it acts for
