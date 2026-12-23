@@ -8053,6 +8053,15 @@ How it is built:
   the history of who worked still point at them, out of every list of agents. Their files stay in `.apx/agents/`.
   Restoring puts back each row that still is as the switch left it and leaves the rest, counted in `kept`; it waits
   while any chat it gives back is at work, and takes the hats off what was made meanwhile.
+- **Its name** (`domain/hat-names.ts`, added 2026-12-23): a hat is called by its agent's role (`hat_name`), and two alike
+  in a project add whose each was. `name` stays the agent's own: the chats it spoke in show it, and it still finds the
+  hat. **Its page**: a project with one agent shows that agent and its hats, without chart, areas or import.
+- **All projects at once** (`engine/hats-switch.ts`, added 2026-12-23): `projects.hats_all` lists every project with
+  several agents and who would stay, `projects.hats_start` takes that list once. First a checked copy of the store goes
+  to `backups/`, written by a thread of its own (a big one takes minutes and the core keeps answering); without room for
+  it nothing starts. Then each project is its own `hats_apply`, one at a time: one that fails stays whole as it was and
+  the next go on, one with work under way waits for it. The list and how each ended are in `meta` (`hats-switch`),
+  written in the transaction that switches the project, so a core that stops goes on with the ones left.
 - **Putting it on** (`engine/hats.ts`): for the chat, and until it is changed or taken off: the agent with `load_skill
   hat:<name>` or `hat:none`, the owner with "@name" in their own words (the agent's own name takes it off) or
   `threads.hat`. Quotes and code name none. A routine's and a task's come from the agent it was given to. A hat's text
@@ -8064,13 +8073,20 @@ How it is built:
 - **Asked by name**: `delegate` to a hat says to ask the project's agent and name the hat. A task or a routine may be
   given to a hat; it is the agent's, with that hat on. A proposal's card shows the hat, so an agent accepting on the
   owner's yes cannot change it.
-- **What was another agent's stays from contacts**: a contact of the one agent who may read the project gets neither
-  the notes marked with a hat nor the chats the others had (`was_with` in the chat's context).
+- **What was another agent's stays from outsiders**: whoever answers them, a chat with somebody outside gets neither
+  the notes marked with another hat (`canUseChatMemory`) nor the chats the others had (`was_with` in the chat's context).
 - **An agent deleted for good**, in any project: nobody knows what it was held to, so a routine, task or chat still in
   its name, or with its hat on, only reads (`workHat`), and only the owner takes that hat off.
-- **Read-only chats**: between agents, groups, and with a contact, a room or an outside app. An agent a channel or a
-  Flow uses blocks the switch, unless it is the one that stays; so does one archived, deleted or with its file gone that
-  still answers somebody, since as a hat it would leave them unanswered. A turn a stopped or waiting task keeps
+- **Who answers people goes on as itself** (added 2026-12-23; until then it blocked the switch): in a chat with a
+  contact, a room or an outside app (`withOutsider`) the agent they were given answers under its own id, also once it is
+  a hat of its project, so nobody outside talks to an agent they were not given and nothing it may do there changes. No
+  new state is stored: channels and contacts keep the id they had. A channel's settings keep that agent and give no
+  channel to another hat. The owner's own chat on that channel is the project's agent's, with the hat on.
+- **Flows go on** (added 2026-12-23; until then they blocked the switch): a step or a Flow given to an agent that is a
+  hat now is done by the project's agent with that hat on, in the stricter mode of the two unless the step has its own
+  (`keptMode`); a command line tool gets the hat in its brief. It is resolved on each run: published drawings are never
+  rewritten, so undoing the switch has nothing to undo in them.
+- **Read-only chats**: between agents and groups. A turn a stopped or waiting task keeps
   ([D-310](#d-310)) blocks the switch and its undo under a reason of its own, `kept_work`, with the task's name: it is
   not work to wait for, and it is never handed to another agent.
 - **Owner only**: the methods are `access: "human"`, in no client scope, and refused to a turn even when it acts for

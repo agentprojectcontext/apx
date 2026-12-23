@@ -154,6 +154,9 @@ Usage:
   apx projects hats <project> [--agent <agent>] [--apply --id <id> --revision <revision>]
                            One of its agents works there, with the others as hats it puts on: what would change, then apply it.
                            Once on, it lists the hats; apx projects hats undo <project> brings the agents back
+  apx projects hats --all [--apply]
+                           Every project that has more agents than one, who would stay in each, and the switch of all of
+                           them: a copy of your data, then one project at a time. It goes on by itself
   apx projects rm <project>   Forget a project in APX; its folder and files are never deleted
   apx init [folder]       Make a folder (default: this one) an APC project and register it; writes only what is
                            missing (AGENTS.md, .apx/), never over an existing file
@@ -242,6 +245,7 @@ function argumentsOf() {
       cwd: { type: "string" },
       write: { type: "string" },
       keys: { type: "boolean" },
+      all: { type: "boolean" },
       chats: { type: "boolean" },
       rows: { type: "boolean" },
       skills: { type: "boolean" },

@@ -157,6 +157,8 @@ export const Agent = z.object(
     look: () => HatLook.optional(),
     /** That hat can be put on. Without it, only a chat that already wears it goes on showing it. */
     is_hat: () => z.boolean().optional(),
+    /** What it is called as a hat: what it is for. `name` stays its own, for the chats it spoke in. */
+    hat_name: () => z.string().optional(),
     project_id: () => Id.optional(),
     /** Browser profile this agent may use: shared jar, an isolated jar, or always incognito. */
     browser_profile: () => z.enum(["shared", "isolated", "incognito"]).default("shared"),

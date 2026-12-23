@@ -21,7 +21,7 @@ export function memoryHandlers(store: Store, index: MemoryIndex, maintenance?: M
   /** The agent's view, or undefined for the owner (who sees everything). */
   const viewOf = (ctx: CallContext): MemoryView | undefined => {
     if (ctx.actor === "human") return undefined;
-    if (!ctx.agent || !store.agents.list().some((a) => a.id === ctx.agent?.id))
+    if (!ctx.agent || !store.agents.serves(ctx.agent.id))
       throw unauthorized("only the owner or an agent in a thread can use memory");
     return { agent_id: ctx.agent.id, project_id: store.threads.get(ctx.agent.thread_id)?.project_id };
   };

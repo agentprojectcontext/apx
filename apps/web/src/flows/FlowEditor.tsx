@@ -5,7 +5,7 @@ import { type CSSProperties, useCallback, useEffect, useMemo, useState } from "r
 import { Drawer } from "../common/Drawer.tsx";
 import { client } from "../data/client.ts";
 import { useRoutines } from "../data/routines.ts";
-import { useData } from "../data/state.ts";
+import { useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { useDesktopClass } from "../shell/desktop.ts";
 import { go } from "../shell/nav.ts";
@@ -75,7 +75,9 @@ export function FlowEditor({
   // Over the whole window, its bar sits where the window controls are.
   const desktop = useDesktopClass();
   const projects = useData((s) => s.projects);
-  const allAgents = useData((s) => s.agents);
+  const current = useData((s) => s.agents);
+  // Named on a step also once it is a hat of its project.
+  const allAgents = useShownAgents();
   const allRoutines = useRoutines((s) => s.routines);
   const known = useKnown();
   const [name, setName] = useState(flow?.name ?? "");
@@ -150,10 +152,10 @@ export function FlowEditor({
   // The project's agents and, always, the super-agent, first.
   const agents = useMemo(
     () =>
-      Object.values(allAgents)
+      Object.values(current)
         .filter((a) => a.kind === "secretary" || (projectId && a.project_id === projectId))
         .sort((a, b) => Number(b.kind === "secretary") - Number(a.kind === "secretary")),
-    [allAgents, projectId],
+    [current, projectId],
   );
   const routines = useMemo(
     () => allRoutines.filter((r) => r.project_id === projectId && r.schedule.kind === "manual"),

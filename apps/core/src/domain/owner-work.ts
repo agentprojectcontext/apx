@@ -26,6 +26,15 @@ function chatForOwner(store: Store, thread: Thread): boolean {
   return !thread.channel || thread.channel.person_id === OWNER_ID;
 }
 
+/**
+ * A chat with somebody outside: a contact, a room or an outside app. The agent they were given goes on answering there
+ * as itself, also once its project works with one agent (DECISIONS.md#d-322).
+ */
+export function withOutsider(store: Store, thread: Thread): boolean {
+  const c = store.threads.context(thread.id);
+  return Boolean(c.client || c.room || (thread.channel && thread.channel.person_id !== OWNER_ID));
+}
+
 /** The agent behind an in-process call, when it is one of the owner's agents working for the owner; else undefined. */
 export function ownerAgentOf(
   store: Store,

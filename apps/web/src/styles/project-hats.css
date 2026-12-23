@@ -97,3 +97,76 @@
     grid-template-columns: 1fr;
   }
 }
+
+.oneagent {
+  gap: 28px;
+}
+.oneagent__head {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--apx-border);
+}
+.oneagent__who {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
+.oneagent__who h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+}
+.oneagent__who p,
+.oneagent__none {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--apx-fg-muted);
+  line-height: 1.5;
+}
+.oneagent__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.oneagent__facts {
+  align-self: start;
+  min-width: 160px;
+  margin: 0;
+}
+.oneagent__facts dt {
+  color: var(--apx-fg-muted);
+  font-size: 12px;
+}
+.oneagent__facts dd {
+  margin: 4px 0 0;
+}
+.oneagent__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.oneagent__bar h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.oneagent__hats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 12px 32px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 720px) {
+  .oneagent__head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+}

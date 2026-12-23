@@ -87,6 +87,7 @@ test("sticker captions and historical grouped previews in both languages and wid
             .getByRole("button", { name: language === "es" ? "Volver a los chats" : "Back to the chats", exact: true })
             .click();
         }
+        await page.getByRole("radio", { name: language === "es" ? /^Canales/ : /^Channels/ }).click();
         const heads = page.locator(".channelbundle__head");
         await expect(heads).toHaveCount(10);
         await expect(heads.filter({ has: page.getByText("Named literal", { exact: true }) })).toContainText(

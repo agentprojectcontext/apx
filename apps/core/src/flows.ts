@@ -12,6 +12,7 @@ import { worksIn } from "./domain/projects.ts";
 import { TERMINAL } from "./domain/runs.ts";
 import type { Store } from "./domain/store.ts";
 import type { RunTimers } from "./engine/engine.ts";
+import { keptMode } from "./engine/hats.ts";
 import { badRequest, conflict, errorMessage, notFound } from "./errors.ts";
 import { flowEngineOf } from "./flow-ai-step.ts";
 import { createFlowGraphExecutor } from "./flow-graph-executor.ts";
@@ -53,9 +54,6 @@ export function validateFlowBinding(store: Store, flow: FlowDefinition) {
   const agent = store.agents.get(flow.action.kind === "agent" ? flow.action.agent : (routine?.agent_id ?? ""));
   if (!agent || !worksIn(store.projects, agent.project_id, flow.projectId))
     throw badRequest("Flow agent is outside its project");
-  // Its project works with one agent (DECISIONS.md#d-322): a Flow is given to that one.
-  if (flow.action.kind === "agent" && store.agents.wearerOf(agent.id))
-    throw badRequest("Flow agent is a hat of its project: choose the agent that works there");
 }
 
 /** Whether a model reference names an exact model of an active provider the owner set up. */
@@ -280,6 +278,9 @@ export function createFlows(deps: {
                 );
                 if (!result.ok) throw new Error("Flow thread creation failed");
                 thread = (result.result as { id: string }).id;
+                // Given to an agent that is a hat now, it goes on in that one's mode when it is the stricter.
+                const kept = keptMode(store, action.agent);
+                if (kept) store.threads.mergeContext(thread, { kept_mode: kept });
               }
               if (closed) return;
               if (!store.flows.get(item.flow)?.enabled) continue;

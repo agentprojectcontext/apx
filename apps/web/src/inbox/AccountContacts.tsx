@@ -5,7 +5,7 @@ import { addressText } from "../channels/ContactRow.tsx";
 import { ContactFlags, useContactFlags } from "../channels/flags.tsx";
 import { PersonAvatar } from "../channels/PersonAvatar.tsx";
 import { RELATION_KEY } from "../channels/people.ts";
-import { useData } from "../data/state.ts";
+import { useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { go, useNav } from "../shell/nav.ts";
 
@@ -17,7 +17,7 @@ export function AccountContacts({ account, contacts }: { account: ChannelInfo; c
 
 function ContactRow({ person, account, selected }: { person: Person; account: ChannelInfo; selected: boolean }) {
   const t = useT();
-  const agent = useData((s) => s.agents[person.agent_id ?? account.contacts_agent_id ?? account.agent_id]);
+  const agent = useShownAgents()[person.agent_id ?? account.contacts_agent_id ?? account.agent_id];
   const relation = person.relation ? t(RELATION_KEY[person.relation]) : undefined;
   const flags = useContactFlags(person, account.id);
   return (

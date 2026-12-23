@@ -7,7 +7,7 @@ import type { Store } from "./store.ts";
  * or a room the owner gave an agent of its own (`custom`) still is.
  */
 export const answersOthers = (store: Store, owner_only: boolean | undefined, custom: string | undefined): boolean =>
-  owner_only !== true || (custom !== undefined && store.agents.active(custom));
+  owner_only !== true || (custom !== undefined && store.agents.serves(custom));
 
 const accountOf = (store: Store, channel: string) => store.settings.read("channels").find((c) => c.id === channel);
 

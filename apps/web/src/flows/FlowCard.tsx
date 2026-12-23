@@ -3,7 +3,7 @@ import { Badge, Button, Icons, Skeleton } from "@apx/ui";
 import { Suspense, useCallback, useContext, useEffect, useState } from "react";
 import { client } from "../data/client.ts";
 import { useFlowDraft } from "../data/flowDrafts.ts";
-import { useData } from "../data/state.ts";
+import { useData, useShownAgents } from "../data/state.ts";
 import { usePack, useT } from "../i18n/index.ts";
 import { FlowViewer } from "../lazy.ts";
 import { go } from "../shell/nav.ts";
@@ -37,7 +37,7 @@ function FlowPicture({ part }: { part: Extract<Part, { type: "flow" }> }) {
   const t = useT();
   const changed = useFlowDraft(part.flow);
   const project = useData((s) => s.projects.find((p) => p.id === part.project)?.name);
-  const agents = useData((s) => s.agents);
+  const agents = useShownAgents();
   // null: the Flow is gone (retired) or out of reach.
   const [doc, setDoc] = useState<Doc | null>();
   const [viewing, setViewing] = useState(false);

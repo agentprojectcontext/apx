@@ -17,7 +17,16 @@ import { continueSession, sessionState } from "./hooks/continueSession";
 import { useThread } from "./hooks/useThread";
 import type { Thread, Workspace } from "./hooks/useWorkspace";
 import { t } from "./i18n";
-import { draftKeys, hatsOf, type Message, offersHats, type RoutineRun, supersededRestarts } from "./protocol";
+import {
+  atName,
+  draftKeys,
+  hatName,
+  hatsOf,
+  type Message,
+  offersHats,
+  type RoutineRun,
+  supersededRestarts,
+} from "./protocol";
 import { BrowserConsents } from "./ui/BrowserConsents";
 import { ChatComposer } from "./ui/ChatComposer";
 import { ChatMenu } from "./ui/ChatMenu";
@@ -35,6 +44,7 @@ import {
   BottomSheet,
   EmptyState,
   Fade,
+  HatMark,
   IconButton,
   ListRow,
   Page,
@@ -98,7 +108,7 @@ export function ChatScreen({
   const contact = channelIdentity(thread, data);
   const hats = thread.hat || offersHats(thread, data.projects) ? hatsOf(data.former, thread.project_id) : [];
   const hat = thread.hat ? data.former.find((item) => item.id === thread.hat) : undefined;
-  const hatName = hat?.name ?? t(thread.hat ? "hatGone" : "hatNone");
+  const wearing = hat ? hatName(hat) : t(thread.hat ? "hatGone" : "hatNone");
   // An engine session speaks as its engine; the agent that opened it is only who started it (DECISIONS.md#d-274).
   const name = thread.engine ? engineName(thread.engine) : (agent?.name ?? thread.title);
   const startedBy = thread.engine && thread.parent_id && agent ? { agent, from: thread.parent_id } : undefined;
@@ -253,7 +263,7 @@ export function ChatScreen({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
-            routineId ? t("rtPickRun", { name: title }) : hat ? t("agentInHat", { name, hat: hat.name }) : name
+            routineId ? t("rtPickRun", { name: title }) : hat ? t("agentInHat", { name, hat: hatName(hat) }) : name
           }
           onPress={routineId ? () => setSheet("runs") : onSwitch}
           style={s.who}
@@ -304,7 +314,7 @@ export function ChatScreen({
                 </Pressable>
               ) : null}
               {(thread.hat || (hats.length && !fresh)) && !working ? (
-                <HatPill look={hat?.look} name={hatName} onPress={() => setSheet("hat")} />
+                <HatPill look={hat?.look} name={wearing} onPress={() => setSheet("hat")} />
               ) : null}
               {thread.promoted_from && !working ? (
                 <CameFrom from={thread.promoted_from} openThread={onOpenThread} />
@@ -455,6 +465,14 @@ export function ChatScreen({
               }}
             />
           ))}
+          {hats.length ? (
+            <ListRow
+              label={t("hatRow")}
+              detail={wearing}
+              leading={<HatMark look={(hat ?? hats[0])?.look ?? { shape: "", color: "" }} size={24} />}
+              onPress={() => setSheet("hat")}
+            />
+          ) : null}
         </BottomSheet>
       ) : null}
       {sheet === "hat" ? (
@@ -463,9 +481,12 @@ export function ChatScreen({
           hats={hats}
           current={thread.hat}
           onClose={() => setSheet(undefined)}
-          onPick={(hat) =>
-            void live.client.call("threads.hat", { thread: thread.id, hat }).catch(() => Alert.alert(t("hatFailed")))
-          }
+          onPick={(hat) => {
+            // A chat not made yet names it in its first message.
+            const picked = fresh && hats.find((item) => item.id === hat);
+            if (picked) return setText(`@${atName(picked)} ${text}`);
+            void live.client.call("threads.hat", { thread: thread.id, hat }).catch(() => Alert.alert(t("hatFailed")));
+          }}
         />
       ) : null}
       {sheet === "browser" ? (
@@ -512,7 +533,7 @@ export function ChatScreen({
           onClose={() => setSheet(undefined)}
           onSwitch={onSwitch}
           onBrowser={() => setSheet("browser")}
-          hat={hats.length ? { look: (hat ?? hats[0])?.look, name: hatName, pick: () => setSheet("hat") } : undefined}
+          hat={hats.length ? { look: (hat ?? hats[0])?.look, name: wearing, pick: () => setSheet("hat") } : undefined}
           update={async (patch) => {
             await live.client.call("threads.update", { thread: thread.id, ...patch });
           }}

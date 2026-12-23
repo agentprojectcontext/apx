@@ -288,40 +288,6 @@ test("work in any chat the undo gives back holds it: outside the project, in a s
   assert.deepEqual(store.threads.get(away.id)?.agent_ids, [p.writer]);
 });
 
-test("an agent that answers people outside is not a hat until the owner picks who answers them", async () => {
-  h.store.settings.write("channels", [
-    {
-      id: "tg",
-      type: "telegram",
-      label: "Acme support",
-      agent_id: "superagent",
-      contacts_agent_id: p.writer,
-      strangers: "pair",
-      concurrency: "steer",
-      owner_thread: "home",
-      enabled: false,
-    },
-  ]);
-  try {
-    const seen = await h.call("projects.hats_preview", { project: p.project });
-    assert.deepEqual(seen.blockers, [{ code: "answers_channel", names: ["Acme support"] }]);
-    await assert.rejects(
-      h.call("projects.hats_apply", { project: p.project, agent: p.lead, id: seen.id, revision: seen.revision }),
-      /Acme support/,
-    );
-    // Archived, it goes on answering there: as a hat it would leave them with nobody.
-    h.store.agents.archive(p.writer);
-    const again = await h.call("projects.hats_preview", { project: p.project });
-    assert.deepEqual(again.blockers, seen.blockers);
-    await assert.rejects(
-      h.call("projects.hats_apply", { project: p.project, agent: p.lead, id: again.id, revision: again.revision }),
-      /Acme support/,
-    );
-  } finally {
-    h.store.settings.write("channels", []);
-  }
-});
-
 test("reading the project's files again keeps its hats, adds a new one, and drops one whose file is gone", async () => {
   await h.apply(p.project);
   const dir = path.join(p.root, APX_DIR, "agents");

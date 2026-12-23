@@ -8,8 +8,6 @@ import { Autonomy, SUPER_AGENT_ID, type Thread } from "@apx/protocol";
 import { offersHats } from "@apx/protocol/hat-place";
 import type { AgentRecord } from "../domain/agents.ts";
 import { contactProjectReading } from "../domain/contact-project-reading.ts";
-import { planFlowAiStep } from "../flow-ai-step.ts";
-import { validateFlowBinding } from "../flows.ts";
 import { waitFor } from "../testkit/wait.ts";
 import { authorize } from "../tools/policy.ts";
 import { asCall, hatsProject } from "./hats.test-support.ts";
@@ -98,7 +96,7 @@ test("the chat says which hat the agent put on by itself, once, and with its dra
   const { call, agent, ...said } = on.vars ?? {};
   assert.ok(call);
   assert.ok(agent);
-  assert.deepEqual(said, { hat: "Writer", ...look });
+  assert.deepEqual(said, { hat: "Writes the copy", ...look });
   assert.deepEqual(await lines(load("hat:writer")), [], "it already had it on");
   assert.equal((await lines(load("hat:reviewer")))[0]?.code, "hat.changed");
   assert.equal((await lines(load("hat:none")))[0]?.code, "hat.off");
@@ -113,10 +111,10 @@ test("the chat says the hat the owner put on, with its name or from the chat's b
       .at(-1)
       ?.parts.flatMap((p) => (p.type === "notice" ? [`${p.code} ${p.vars?.hat ?? ""}`.trim()] : []));
   assert.deepEqual(await said("Hello"), []);
-  assert.deepEqual(await said("@writer hello"), ["hat.on Writer"]);
+  assert.deepEqual(await said("@writer hello"), ["hat.on Writes the copy"]);
   assert.deepEqual(await said("And the footer"), [], "said once while it stays on");
   await h.call("threads.hat", { thread, hat: "reviewer" });
-  assert.deepEqual(await said("Have a look"), ["hat.changed Reviewer"]);
+  assert.deepEqual(await said("Have a look"), ["hat.changed Checks the copy"]);
   await h.call("threads.hat", { thread, hat: "writer" });
   await h.call("threads.hat", { thread, hat: "reviewer" });
   assert.deepEqual(await said("Again"), [], "back to the one it said");
@@ -252,19 +250,7 @@ test("a chat that gets somebody else in it reads its hat no more", async () => {
   assert.equal(on(), undefined, "a contact's");
 });
 
-test("a Flow and a channel are not given to a hat either", async () => {
-  const { store } = h;
-  const flow = (agent: string) =>
-    validateFlowBinding(store, {
-      projectId: h.project,
-      action: { kind: "agent", agent, prompt: "Look" },
-    } as Parameters<typeof validateFlowBinding>[1]);
-  const step = (agent: string) =>
-    planFlowAiStep(store, h.project, { kind: "agent", id: "s", agent, prompt: "Look" } as never, {});
-  flow(h.lead);
-  assert.equal(step(h.lead)?.agent.id, h.lead);
-  assert.throws(() => flow(h.writer), /hat/);
-  assert.equal(step(h.writer), undefined, "nor does one published before run as it");
+test("a channel is not given to a hat", async () => {
   const channel = { type: "telegram", agent_id: h.writer } as const;
   await assert.rejects(h.call("channels.set", { id: "tg", channel, token: "123456:TEST-hats" }), /agent .*writer/);
 });

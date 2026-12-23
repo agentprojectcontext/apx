@@ -367,6 +367,10 @@ export function ChatComposer({
                     slash.skills();
                     backToField();
                   }}
+                  onHat={(tag) => {
+                    setText((cur) => `@${tag} ${cur}`);
+                    backToField();
+                  }}
                   onConnector={(name) => {
                     slash.connector(name);
                     backToField();
