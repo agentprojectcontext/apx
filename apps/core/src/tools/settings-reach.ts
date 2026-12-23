@@ -112,6 +112,9 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "telemetry.set": POWER,
   "phone.configure_privacy": POWER,
   "storage.clear": "the owner frees space from Settings › Storage, having seen what it removes (DECISIONS.md#d-185)",
+  "projects.folder_versions": "the owner compares two versions of their own agent files on the project's page",
+  "projects.keep_versions":
+    "it replaces files in the owner's folder with the version they picked, having seen both (DECISIONS.md#d-275)",
   "projects.move_folder":
     "a retry of the move APX runs by itself at start; it deletes files in the owner's folder, so the owner presses Try again on the project or runs apx doctor --fix (DECISIONS.md#d-275)",
   "storage.compact":
@@ -220,6 +223,8 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "voice.wake": AS_OWNER,
   "voice.greeting": AS_OWNER,
   "channels.recover": PANEL,
+  // It writes to someone else: only the owner's tap sends it.
+  "channels.answer_again": AS_OWNER,
   "channels.email_history":
     "the owner explicitly imports private mailbox history with apx channels email-history; agents must not import it unasked",
   "surfaces.import": PANEL,

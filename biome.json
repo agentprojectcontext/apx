@@ -261,6 +261,7 @@
                       "**/TablesView.tsx",
                       "**/FlowsScreen.tsx",
                       "**/RoutinesScreen.tsx",
+                      "**/FailedAnswer.tsx",
                       "**/RoomPanel.tsx",
                       "**/RoutineChat.tsx",
                       "**/SearchSelect.tsx",

@@ -5,6 +5,7 @@
 // See DECISIONS.md#d-014
 
 import { type ChannelInfo, type CoreEvent, noticeText, type Part } from "@apx/protocol";
+import { answersThem } from "@apx/protocol/unanswered";
 import type { Bus } from "../bus.ts";
 import { voiceWhileDriving } from "../car/driving.ts";
 import { consultReply, consultStep, PUBLISH_CONSULT } from "../domain/audience-consult.ts";
@@ -59,6 +60,7 @@ import {
   type HookResponse,
   type ServerRoom,
 } from "./types.ts";
+import { createUnanswered } from "./unanswered.ts";
 
 const TYPING_EVERY_MS = 4500;
 /** Longer than this, what came before the first tool is part of the answer, not an "on it" line. */
@@ -254,6 +256,7 @@ export function createChannels(deps: {
     timers: deps.suggestTimers ?? realTimers,
   });
   const held = createHeld({ store, configs, suggestions, now: clock });
+  const unanswered = createUnanswered({ store, tell, silenced: blocks.silenced });
   const cards = createInputCards({
     store,
     log,
@@ -455,20 +458,17 @@ export function createChannels(deps: {
     // A group on the owner's own phone the agent may not speak in: its answer stays in the app. See DECISIONS.md#d-216
     const cfg = configs().find((c) => c.id === to.channel);
     if (room && cfg && roomsReadOnly(cfg)) return;
-    if (!out && run.state === "failed" && room) {
-      // A public room never sees what went wrong inside APX; the owner does.
-      const text = channelTexts(store).roomFailed(`#${room.name}`, why);
-      tell({ text }, { level: "error", title: `#${room.name}`, thread_id: run.thread_id });
-      return;
-    }
     if (!out && run.state === "failed") {
+      // A contact never sees what went wrong inside APX, a public room not even that something did; the owner does.
       if (audience?.kind === "contact") {
-        // A contact never sees what went wrong inside APX; the owner does.
+        const heard = unanswered.failed(run, room ? { room: `#${room.name}` } : { name: audience.name });
+        if (room || heard) return;
         out = channelTexts(store).contactFailed;
-        const text = channelTexts(store).contactFailedOwner(audience.name, why);
-        tell({ text }, { level: "error", title: audience.name, thread_id: run.thread_id });
-      } else out = channelTexts(store).failed(why);
-    }
+      } else {
+        const reason = unanswered.reason(run);
+        out = reason ? channelTexts(store).couldNot(reason) : channelTexts(store).failed(why);
+      }
+    } else if (run.state === "completed" && audience?.kind === "contact") unanswered.settled(run.thread_id);
     // What the agent attached (send_file, make_image) goes with the answer; a file left behind is a promise broken.
     const attached = (msg?.parts ?? []).flatMap((p): NonNullable<Presentation["media"]> => {
       if (p.type === "image" && p.media_id) return [{ id: p.media_id, kind: "image", mime: p.mime ?? "image/png" }];
@@ -606,6 +606,8 @@ export function createChannels(deps: {
     } else if (e.type === "message.updated") {
       // An answer with no turn listening rewrites the whole message.
       for (const p of e.message.parts) if (p.type === "input") cards.settled(p.input_id, p.state);
+    } else if (e.type === "message.created" && answersThem(e.message)) {
+      unanswered.settled(e.message.thread_id);
     } else if (e.type === "message.created" && e.message.author.kind === "system") {
       // A pause at the owner's own limit is told in the app only (engine/attention.ts), never on a channel.
       // A delegate APX keeps going on with is no news for the owner's phone: only a stop or a report is (DECISIONS.md#d-116).
@@ -820,6 +822,7 @@ export function createChannels(deps: {
     approved: inbound.approved,
     afterRun,
     recover: recovery.recover,
+    answerAgain: unanswered.again,
     /** Each tick of the office clock: contacts' chats whose channel's hours began are answered (held.ts). */
     openHeld(admit: Parameters<typeof held.open>[0]): number {
       void discordHours.tick(rooms.reopen);

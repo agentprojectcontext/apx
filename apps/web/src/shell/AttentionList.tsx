@@ -1,17 +1,17 @@
 import type { Notification } from "@apx/protocol";
+import { noticeEvent } from "@apx/protocol/notice-target";
 import { AgentAvatar, Button, EngineIcon, Icons } from "@apx/ui";
 import { useMemo } from "react";
 import { shortWhen } from "../common/format.ts";
 import { useEngineLabel } from "../common/useEngineLabel.ts";
-import { pairingChannel } from "../data/channels.ts";
 import { client } from "../data/client.ts";
 import { blobOf, projectName, threadAgent } from "../data/identity.ts";
 import { notify } from "../data/notices.ts";
 import { readNotifications, useAttention } from "../data/notifications.ts";
 import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
-import { go } from "./nav.ts";
-import { noticeBooking, noticeEvent, noticeTask } from "./noticeTarget.ts";
+import { noticeBooking } from "./noticeTarget.ts";
+import { openNotice } from "./openNotice.ts";
 
 const KIND_ICON: Record<Notification["kind"], typeof Icons.Bell> = {
   input: Icons.Hand,
@@ -22,27 +22,6 @@ const KIND_ICON: Record<Notification["kind"], typeof Icons.Bell> = {
   agent: Icons.Bell,
   run: Icons.Activity,
 };
-
-/** Opens what a notice is about. A question stays in the tray until it is answered. */
-function openNotice(n: Notification): void {
-  if (n.kind !== "input") void readNotifications([n.id]);
-  if (n.kind === "agent" && /^phone-link:[a-f0-9]{64}$/.test(n.ref ?? "") && n.ref) {
-    go.config("devices");
-    go.focus(n.ref);
-    return;
-  }
-  const task = noticeTask(n);
-  if (task) go.task(task);
-  // A calendar reminder has nothing to open here: reading it is all.
-  else if (noticeEvent(n)) return;
-  else if (n.kind === "task" || n.kind === "due") go.view("tasks");
-  else if (n.thread_id) go.inboxThread(n.thread_id);
-  else if (n.kind === "channel" && n.ref?.startsWith("pairing:")) {
-    // Someone waits to be let in: their row, lit, in the channel's own list — where it can be answered.
-    go.channel(pairingChannel(n.ref.slice(8)) ?? "telegram", undefined);
-    go.focus(n.ref);
-  } else if (n.kind === "channel") go.view("channels");
-}
 
 /** The bell's list, loaded when it first opens: the newest notices, unread first. */
 export function AttentionList({ onOpened }: { onOpened: () => void }) {

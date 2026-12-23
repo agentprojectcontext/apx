@@ -339,6 +339,9 @@ export const ContactPick = lazy(() => import("./channels/ContactChat.tsx").then(
 export const AccountContacts = lazy(() =>
   import("./inbox/AccountContacts.tsx").then((m) => ({ default: m.AccountContacts })),
 );
+export const FailedAnswer = lazy(() =>
+  import("./channels/FailedAnswer.tsx").then((m) => ({ default: m.FailedAnswer })),
+);
 export const RoomPanel = lazy(() => import("./channels/RoomPanel.tsx").then((m) => ({ default: m.RoomPanel })));
 export const ChannelFace = lazy(() => import("./inbox/ChannelFace.tsx").then((m) => ({ default: m.ChannelFace })));
 

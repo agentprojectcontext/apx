@@ -100,7 +100,7 @@ declare global {
       /** Makes the artifact's icon from a PNG data URL; its name as shown, or null when it could not. */
       addAppIcon?(id: string, title: string, image: string): Promise<{ name: string } | null>;
       removeAppIcon?(id: string): Promise<boolean>;
-      /** From the quick window: bring the main window up, on this chat. */
+      /** Brings the main window up; from the quick window, on this chat. */
       openMain?(threadId?: string): void;
       /** The main window is told to open a chat (asked from the quick window). */
       /** Files opened with APX from the system, each with its text or why it has none (taken once). */

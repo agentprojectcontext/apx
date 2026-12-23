@@ -3,9 +3,9 @@
 // browser asks on the owner's first click, as browsers require.
 
 import type { Notification as Notice } from "@apx/protocol";
-import { onNewNotice, readNotifications } from "../data/notifications.ts";
-import { go, nav, showsChat } from "./nav.ts";
-import { noticeTask } from "./noticeTarget.ts";
+import { onNewNotice } from "../data/notifications.ts";
+import { nav, showsChat } from "./nav.ts";
+import { openNotice } from "./openNotice.ts";
 import { noticeArrived } from "./sounds.ts";
 
 /** The owner has APX in front with this notice's chat open: the chat itself shows it. */
@@ -20,12 +20,10 @@ function show(n: Notice): void {
   if (typeof Notification === "undefined" || Notification.permission !== "granted" || looking(n)) return;
   const os = new Notification(n.title, { body: n.body, tag: `${n.id}:${n.created_at}`, silent: true });
   os.onclick = () => {
+    // The desktop app's window may be closed (it only hides) or minimized: a page cannot bring it back by itself.
+    window.apxDesktop?.openMain?.();
     window.focus();
-    if (n.kind !== "input") void readNotifications([n.id]);
-    const task = noticeTask(n);
-    if (task) go.task(task);
-    else if (n.kind === "task" || n.kind === "due") go.view("tasks");
-    else if (n.thread_id) go.inboxThread(n.thread_id);
+    openNotice(n);
     os.close();
   };
 }

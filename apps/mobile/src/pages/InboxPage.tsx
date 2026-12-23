@@ -17,6 +17,7 @@ export function InboxPage({
   open,
   openTask,
   openPlace,
+  openFolder,
   answerAccess,
   read,
   respond,
@@ -30,6 +31,8 @@ export function InboxPage({
   open: (threadId: string) => Promise<boolean>;
   openTask: (id: string) => void;
   openPlace: (place: "tasks" | "memory") => void;
+  /** The project's two versions of its agents, to pick one. */
+  openFolder: (project: string) => void;
   /** Lets in, or not, someone who wrote on a channel. */
   answerAccess: (code: string, decision: "contact" | "deny") => Promise<void>;
   read: (notice: Notice) => Promise<void>;
@@ -50,6 +53,7 @@ export function InboxPage({
     if (action.kind === "pairing") await answerAccess(action.code, action.decision);
     if (action.kind === "open" && action.thread && !(await open(action.thread))) return;
     if (action.kind === "task") openTask(action.task);
+    if (action.kind === "folder") openFolder(action.project);
     if (action.kind === "place") openPlace(action.place);
     if (item.notice) await read(item.notice);
   };

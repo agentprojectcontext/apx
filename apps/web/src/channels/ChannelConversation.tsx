@@ -12,7 +12,7 @@ import {
   Tag,
   Tooltip,
 } from "@apx/ui";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { FilePart } from "../chat/parts/FilePart.tsx";
 import { AudioPart } from "../chat/parts/lazyAudio.tsx";
 import { bubbleFiles, mediaBlocks, withoutFilesNote } from "../chat/parts/mediaGroups.ts";
@@ -25,6 +25,7 @@ import { EmailCard, MediaGroup, ReceivedMail, SubthreadPart } from "../lazy.ts";
 import { go, nav } from "../shell/nav.ts";
 import { chatAgentId } from "./answerers.ts";
 import { addressText, ContactFace } from "./ContactRow.tsx";
+import { FailedAnswer } from "./FailedAnswer.tsx";
 import { ContactFlags, useContactFlags } from "./flags.tsx";
 import { KindIcon } from "./KindIcon.tsx";
 import { CHANNEL_KINDS } from "./kinds.ts";
@@ -65,6 +66,7 @@ export function ChannelConversation(props: {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [recovering, setRecovering] = useState(false);
+  const box = useRef<HTMLElement>(null);
   const name = person?.name ?? thread?.title ?? "";
   const agentName = agent?.name ?? agentId;
   const channelLabel = t("chat.viaChannel", { channel: t(CHANNEL_KINDS[channel.type].name) });
@@ -134,7 +136,7 @@ export function ChannelConversation(props: {
   };
 
   return (
-    <section className="chan__chat" aria-label={name}>
+    <section ref={box} className="chan__chat" aria-label={name}>
       <header className="chan__chathead">
         <IconButton
           size="sm"
@@ -191,14 +193,27 @@ export function ChannelConversation(props: {
         ) : load !== "ready" && !messages ? (
           <Skeleton height={120} />
         ) : (
-          (messages ?? []).map((m) => (
-            <Bubble
-              key={m.id}
-              m={m}
-              agentName={m.author.kind === "agent" ? (agents[m.author.id]?.name ?? agentName) : agentName}
-              mail={channel.type === "email"}
-            />
-          ))
+          <>
+            {(messages ?? []).map((m) => (
+              <Bubble
+                key={m.id}
+                m={m}
+                agentName={m.author.kind === "agent" ? (agents[m.author.id]?.name ?? agentName) : agentName}
+                mail={channel.type === "email"}
+              />
+            ))}
+            {thread && (
+              <FailedAnswer
+                thread={thread}
+                agentId={agentId}
+                name={name}
+                onWrite={() => {
+                  setMode("me");
+                  box.current?.querySelector<HTMLElement>(".chan__composer textarea")?.focus();
+                }}
+              />
+            )}
+          </>
         )}
       </StickyScroll>
       {/* The same composer as a room's: the line, and under it who writes, what each choice does on hover. */}

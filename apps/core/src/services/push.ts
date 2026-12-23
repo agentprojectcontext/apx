@@ -28,7 +28,7 @@ export function createPush(opts: { expoUrl: string; onError?: (err: string) => v
               headers: {
                 "content-type": "text/plain; charset=utf-8",
                 title: encodedWord(n.title),
-                click: openLink(n.data?.thread_id),
+                click: openLink(n.data),
               },
               body: n.body,
               signal: AbortSignal.timeout(10_000),
@@ -47,9 +47,12 @@ function encodedWord(text: string): string {
   return `=?UTF-8?B?${Buffer.from(text, "utf8").toString("base64")}?=`;
 }
 
-/** Tapping the notice in the ntfy app opens APX on the phone, on its chat when it has one. */
-function openLink(threadId: string | undefined): string {
-  return threadId ? `apx://open?t=${encodeURIComponent(threadId)}` : "apx://open";
+/** Tapping the notice in the ntfy app opens APX on the phone, where the notice leads. */
+function openLink({ thread_id, kind, ref }: Record<string, string> = {}): string {
+  const q = Object.entries({ t: thread_id, ...(kind && ref ? { k: kind, r: ref } : {}) })
+    .flatMap(([key, value]) => (value ? [`${key}=${encodeURIComponent(value)}`] : []))
+    .join("&");
+  return q ? `apx://open?${q}` : "apx://open";
 }
 
 export type Push = ReturnType<typeof createPush>;

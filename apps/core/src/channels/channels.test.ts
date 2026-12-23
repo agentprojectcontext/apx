@@ -475,7 +475,8 @@ test("a contact never sees what went wrong inside APX; the owner does", async ()
   );
   assert.ok(!tg.messagesTo(ANA.id).some((m) => /quota|billing/.test(String(m.body.text))));
   await waitFor(
-    () => tg.messagesTo(OWNER.id).some((m) => /quota exceeded/.test(String(m.body.text))),
+    () =>
+      tg.messagesTo(OWNER.id).some((m) => /usage limit was reached|alcanzó el límite de uso/.test(String(m.body.text))),
     "owner hears why",
   );
 });
