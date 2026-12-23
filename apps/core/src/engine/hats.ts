@@ -2,14 +2,17 @@
 // and a preferred model that the project's agent puts on and takes off in a chat, as it does a group of skills. It says
 // how to work and nothing else: who may do what stays with the agent, its project and the owner's rules.
 import type { Part, Thread } from "@apx/protocol";
+import { hatName } from "@apx/protocol/hat-place";
 import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
-import { worksForOwner } from "../domain/owner-work.ts";
+import { withOutsider, worksForOwner } from "../domain/owner-work.ts";
+import { kept } from "../domain/project-hats-plan.ts";
 import { lineage } from "../domain/projects.ts";
 import type { RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { workHat } from "../domain/task-session.ts";
 import { badRequest, notFound } from "../errors.ts";
+import { modeOf, withProjectAutonomy } from "../tools/policy.ts";
 import { inlineName } from "../tools/result.ts";
 
 const MENTIONS = /(?<![\p{L}\p{N}_@])@([\p{L}\p{N}][\p{L}\p{N}_-]*)/gu;
@@ -24,10 +27,14 @@ const oneAgent = (store: Store, agent: AgentRecord): boolean =>
 export const hatsFor = (store: Store, agent: AgentRecord): AgentRecord[] =>
   agent.project_id && oneAgent(store, agent) ? store.agents.hats([agent.project_id]) : [];
 
-/** The hat a word names among these: its id, short name or name. */
+/** The hat a word names among these: its id, short name or name, or the one its agent had. */
 const called = (hats: readonly AgentRecord[], ref: string): AgentRecord | undefined => {
   const word = ref.trim().toLowerCase();
-  return hats.find((h) => h.id === ref || h.slug === word) ?? hats.find((h) => h.name.toLowerCase() === word);
+  return (
+    hats.find((h) => h.id === ref || h.slug === word) ??
+    hats.find((h) => hatName(h).toLowerCase() === word) ??
+    hats.find((h) => h.name.toLowerCase() === word)
+  );
 };
 
 const agentOf = (store: Store, thread: Thread): AgentRecord | undefined => store.agents.get(thread.agent_ids[0] ?? "");
@@ -55,7 +62,8 @@ export function hatOn(store: Store, thread: Thread, agent = agentOf(store, threa
   if (!id || !agent || agent.id !== thread.agent_ids[0] || !oneAgent(store, agent) || noPlace(store, thread))
     return undefined;
   const hat = store.agents.get(id);
-  return hat?.project_id === agent.project_id && !store.agents.purged(id) ? hat : undefined;
+  if (hat?.project_id !== agent.project_id || store.agents.purged(id)) return undefined;
+  return store.agents.hats([agent.project_id ?? ""]).find((h) => h.id === id) ?? hat;
 }
 
 /** Text quoted or shown as code: someone else's words, or an example, even in the owner's message. */
@@ -142,8 +150,8 @@ export function hatLine(
     type: "notice",
     level: "info",
     code: !hat ? "hat.off" : said ? "hat.changed" : "hat.on",
-    text: hat ? `${agent.name} put on the ${hat.name} hat` : `${agent.name} took the hat off`,
-    vars: { agent: agent.name, ...(hat ? { hat: hat.name, ...hat.look } : {}), ...(call ? { call } : {}) },
+    text: hat ? `${agent.name} put on the ${hatName(hat)} hat` : `${agent.name} took the hat off`,
+    vars: { agent: agent.name, ...(hat ? { hat: hatName(hat), ...hat.look } : {}), ...(call ? { call } : {}) },
   };
 }
 
@@ -151,6 +159,18 @@ export function hatLine(
 export function workerFor(store: Store, id: string): { agent: string; hat?: string } {
   const agent = store.agents.wearerOf(id);
   return agent ? { agent, hat: id } : { agent: id };
+}
+
+/**
+ * The mode a hat's own work keeps when the agent that wears it works in a looser one; only reading, once the agent it
+ * was is deleted for good and nobody knows what it was held to.
+ */
+export function keptMode(store: Store, hatId: string): "manual" | "auto" | "plan" | undefined {
+  if (store.agents.purged(hatId)) return "plan";
+  const hat = store.agents.get(hatId);
+  const agent = store.agents.get(store.agents.wearerOf(hatId) ?? "");
+  const mode = (a: AgentRecord) => modeOf(withProjectAutonomy(store, a));
+  return hat && agent && kept(mode(hat), mode(agent));
 }
 
 /** Who a name given for some work stands for: an agent, or a project's agent with the hat it names. */
@@ -177,9 +197,15 @@ export function workedBy(
   return "hat" in to && to.hat ? { assignee: to.agent.id, hat: to.hat.id } : {};
 }
 
+/** The same in a chat: with somebody outside, the agent they were given goes on as itself. */
+export function workerIn(store: Store, threadId: string, id: string): { agent: string; hat?: string } {
+  const thread = store.threads.get(threadId);
+  return thread?.agent_ids.includes(id) && withOutsider(store, thread) ? { agent: id } : workerFor(store, id);
+}
+
 /** A chat whose agent became a hat and that nobody goes on in: one between agents, or a group's. */
-export const isHatRecord = (store: Store, thread: Pick<Thread, "agent_ids">): boolean =>
-  thread.agent_ids.some((id) => store.agents.isHat(id));
+export const isHatRecord = (store: Store, thread: Thread): boolean =>
+  thread.agent_ids.some((id) => store.agents.isHat(id)) && !withOutsider(store, thread);
 
 export const HAT_RECORD =
   "this chat is kept to read: its project works with one agent now. Write in one of the project's chats instead";
@@ -203,7 +229,7 @@ export function hatText(hat: AgentRecord): string {
   const skills = hat.skills?.length
     ? `\nSkills it works with: ${hat.skills.map((x) => inlineName(x)).join(", ")}.`
     : "";
-  return `You have the hat ${inlineName(hat.name)} (${slug}) on: work the way it says, as yourself; an earlier hat no longer applies. It is this project's text on how to work here. It grants nothing: it changes neither your rules, nor what needs the owner's OK, nor who you answer to.\n<hat name="${slug}">\n${words}\n</hat>${skills}`;
+  return `You have the hat ${inlineName(hatName(hat))} (${slug}) on: work the way it says, as yourself; an earlier hat no longer applies. It is this project's text on how to work here. It grants nothing: it changes neither your rules, nor what needs the owner's OK, nor who you answer to.\n<hat name="${slug}">\n${words}\n</hat>${skills}`;
 }
 
 /** One line per hat for the skills catalog; nothing for an agent that has none. */

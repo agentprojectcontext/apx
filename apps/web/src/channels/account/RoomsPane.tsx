@@ -4,7 +4,7 @@ import { Button, Icons, Input, Select, SettingRow, Switch, Tag, Textarea, Toolti
 import { useEffect, useState } from "react";
 import { SubHead } from "../../config/SectionHead.tsx";
 import { client } from "../../data/client.ts";
-import { useData } from "../../data/state.ts";
+import { useShownAgents } from "../../data/state.ts";
 import { type MessageKey, useT } from "../../i18n/index.ts";
 import { ConsultChoice } from "../ConsultChoice.tsx";
 import { type RoomsKind, roomsWord } from "../kinds.ts";
@@ -138,7 +138,7 @@ export function RoomsSection({
   const set = (patch: Partial<ChannelRooms>) => void save({ ...cur, ...patch });
   const [adding, setAdding] = useState({ id: "", name: "" });
   const server = useServerRooms(channel);
-  const agentName = useData((s) => s.agents[channel.agent_id]?.name);
+  const agentName = useShownAgents()[channel.agent_id]?.name;
   const [byId, setById] = useState(false);
   const writable = new Map((server ?? []).map((r) => [r.id, r.writable]));
   const cannotWriteHint = t(kind === "whatsapp" ? "rooms.wa.cannotWriteHint" : "rooms.cannotWriteHint");

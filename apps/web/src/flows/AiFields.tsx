@@ -6,7 +6,7 @@ import { AgentGrid, EngineIcon, Field, Input, SegmentedControl, Select, Switch, 
 import type { ReactNode } from "react";
 import { blobOf } from "../data/identity.ts";
 import { baseRef, effortLabel, forAgents, modelOf, splitRef, useModels, withEffort } from "../data/models.ts";
-import { useData } from "../data/state.ts";
+import { useShownAgents } from "../data/state.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
 import type { FlowNode } from "./steps.tsx";
 
@@ -57,7 +57,7 @@ export function AiFields({
   receives: ReactNode;
 }) {
   const t = useT();
-  const all = useData((s) => s.agents);
+  const all = useShownAgents();
   // An agent picked before that is not in the project's list now stays shown, so the owner sees who answers.
   const kept = n.agent && !agents.some((a) => a.id === n.agent) ? all[n.agent] : undefined;
   const crew = kept ? [...agents, kept] : agents;

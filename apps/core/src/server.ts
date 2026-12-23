@@ -54,6 +54,7 @@ import { createDiskUpkeep } from "./engine/disk-upkeep.ts";
 import { emailHomeCheck } from "./engine/email-home.ts";
 import { createEngine, type RunTimers } from "./engine/engine.ts";
 import { createGroups } from "./engine/group.ts";
+import { createAllHats } from "./engine/hats-switch.ts";
 import type { InputWaits } from "./engine/inputs.ts";
 import { mailCheck } from "./engine/mail-check.ts";
 import { createMemoryIndex } from "./engine/memory-index.ts";
@@ -434,6 +435,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     apc,
     bindings: (project) => migrationBindings(store, mcp, secrets, project),
   });
+  const allHats = createAllHats({ store, bus, home: config.home, log });
   for (const recovery of agentMigration.recoverInterrupted())
     if (recovery.state === "needs_recovery") log.warn({ migration: recovery.id }, "project move needs recovery");
   // The port this core answers on: the configured one, or the one the OS gave (tests listen on 0).
@@ -966,6 +968,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       car.check,
       storage.check,
       retention.check,
+      allHats.check,
       {
         id: "deleted-tasks",
         everyMs: PURGE_EVERY_MS,
@@ -1108,6 +1111,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       },
       apc,
       agentMigration,
+      allHats,
       engines: engineIds,
       tools,
       desktop: opts.desktop ?? systemDesktop,
@@ -1258,6 +1262,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       await engine.stop();
       aside.stop();
       await upkeep.stop();
+      await allHats.close();
       await memoryMaintenance.stop();
       await memory.stop();
       services.close();

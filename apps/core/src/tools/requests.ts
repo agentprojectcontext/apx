@@ -1,6 +1,7 @@
 // The owner's word on someone who wrote on a channel and waits: "yes, answer them" or "ignore them", said to the
 // agent instead of tapped in the app. Contacts' chats never get these tools (see CONTACT_TOOLS in turn.ts).
 import { z } from "zod";
+import { ownersAgent } from "../channels/agent-project.ts";
 import { pairingRef } from "../channels/inbound.ts";
 import type { Store } from "../domain/store.ts";
 import { channelsOn } from "./directory.ts";
@@ -42,7 +43,7 @@ export function waitingBlock(store: Store, agentId: string): string {
   const asked = new Set(
     store.settings
       .read("channels")
-      .filter((c) => c.strangers === "ask" && c.agent_id === agentId)
+      .filter((c) => c.strangers === "ask" && ownersAgent(store, c.agent_id) === agentId)
       .map((c) => c.id),
   );
   const lines = [

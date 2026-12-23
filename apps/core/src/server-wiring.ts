@@ -350,6 +350,7 @@ type HandlerDeps = {
   app: Omit<Parameters<typeof appHandlers>[0], "store" | "secrets" | "services">;
   apc: Parameters<typeof agentHandlers>[1];
   agentMigration: Parameters<typeof agentMigrationHandlers>[0];
+  allHats: Parameters<typeof projectHatsHandlers>[1];
   templateRoots: Parameters<typeof teamHandlers>[2];
   /** Where profiles are found: APX's own, then the owner's installed ones. */
   profileRoots: readonly ProfileRoot[];
@@ -413,7 +414,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
     ...phoneLinkHandlers(d.phoneLinks),
     ...accountHandlers(d.account),
     ...agentMigrationHandlers(d.agentMigration),
-    ...projectHatsHandlers(d.store),
+    ...projectHatsHandlers(d.store, d.allHats),
     ...publicArtifactHandlers({ store: d.store, publications: d.publications }),
     ...environmentHandlers(d.store, d.vm, d.engine.cancel),
     ...desktopInstallHandlers(d.desktopInstaller),

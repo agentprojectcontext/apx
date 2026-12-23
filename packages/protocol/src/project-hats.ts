@@ -9,9 +9,13 @@ const Named = z.object({ id: z.string(), name: z.string() }).strict();
 export const Hat = z
   .object({
     id: z.string(),
+    /** What it is for; `was`, the name its agent had, when it is another one. */
     name: z.string(),
+    was: z.string().optional(),
     slug: z.string(),
     role: z.string(),
+    /** What it is for, in a sentence. */
+    description: z.string().optional(),
     blob: z.string().optional(),
     look: HatLook.optional(),
     skills: z.array(z.string()).optional(),
@@ -23,15 +27,7 @@ export const Hat = z
 export type Hat = z.infer<typeof Hat>;
 
 /** Why a project cannot switch now. Clients say each in their own words. */
-export const HatsBlocker = z.enum([
-  "no_agents",
-  "folder_missing",
-  "active_work",
-  "kept_work",
-  "agent_move",
-  "answers_channel",
-  "flow_binding",
-]);
+export const HatsBlocker = z.enum(["no_agents", "folder_missing", "active_work", "kept_work", "agent_move"]);
 export type HatsBlocker = z.infer<typeof HatsBlocker>;
 
 /** What a stricter agent was held to: `reads` changed nothing, `asks` asked the owner for more. */
@@ -81,7 +77,59 @@ export const HatsReceipt = z
   .strict();
 export type HatsReceipt = z.infer<typeof HatsReceipt>;
 
+/** All the owner's projects switched to one agent each, one at a time, after a copy of their data. */
+export const HatsSwitch = z
+  .object({
+    id: z.uuid(),
+    /** `stopped`: the copy could not be made, so nothing changed. */
+    state: z.enum(["copying", "going", "done", "stopped"]),
+    at: z.string(),
+    /** The copy's file, listed with the owner's other copies in Storage. */
+    backup: z.string(),
+    /** Why there was no copy. */
+    error: z.enum(["no_room", "copy_failed"]).optional(),
+    projects: z.array(
+      z
+        .object({
+          project: z.string(),
+          agent: z.string(),
+          /** Its own switch's id, so one interrupted is never done twice. */
+          id: z.uuid(),
+          /** `skipped`: it had switched already or is no longer there. `failed`: it stays as it was. */
+          state: z.enum(["waiting", "done", "skipped", "failed"]),
+          /** What a waiting one waits for. */
+          waits: z.array(z.object({ code: HatsBlocker, names: z.array(z.string()) }).strict()).optional(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type HatsSwitch = z.infer<typeof HatsSwitch>;
+
 export const projectHatsMethods = {
+  /** Every project that would switch, with who stays in each, and how a switch already started is going. */
+  "projects.hats_all": deferMethod({
+    params: () => z.object({}).strict(),
+    result: () => z.object({ projects: z.array(HatsPreview), switch: HatsSwitch.optional() }).strict(),
+    effect: false,
+    access: "human",
+  }),
+  /**
+   * Starts it: `projects` says who stays in each (the ones left out stay as they are). It goes on by itself, also after
+   * a restart; a project with work under way waits its turn. The same id again answers how it is going.
+   */
+  "projects.hats_start": deferMethod({
+    params: () =>
+      z
+        .object({
+          id: z.uuid(),
+          projects: z.array(z.object({ project: z.string().min(1), agent: z.string().min(1) }).strict()).min(1),
+        })
+        .strict(),
+    result: () => HatsSwitch,
+    effect: true,
+    access: "human",
+  }),
   /** Whether a project works with one agent, which, and the hats it has. */
   "projects.hats": deferMethod({
     params: () => z.object({ project: z.string().min(1) }).strict(),

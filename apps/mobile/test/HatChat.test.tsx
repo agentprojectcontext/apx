@@ -11,12 +11,29 @@ jest.mock("expo-video", () => ({ VideoView: "VideoView", useVideoPlayer: jest.fn
 jest.mock("../src/hooks/useThread");
 // The box to write in needs the microphone.
 jest.mock("../src/chat/useVoiceNote", () => ({ useVoiceNote: () => ({ state: "idle" }) }));
-jest.mock("../src/ui/ChatComposer", () => ({ ChatComposer: () => null }));
+jest.mock("../src/ui/ChatComposer", () => {
+  const { Text } = jest.requireActual("react-native");
+  return {
+    ChatComposer: (p: { text: string; onAttach: () => void }) => (
+      <Text accessibilityRole="button" accessibilityLabel="plus" onPress={p.onAttach}>
+        {p.text}
+      </Text>
+    ),
+  };
+});
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
 const hats = [
   { id: "h1", name: "Edición", project_id: "p", look: { shape: "cap", color: "blue" }, is_hat: true },
-  { id: "h2", name: "Código", project_id: "p", look: { shape: "beret", color: "red" }, is_hat: true },
+  {
+    id: "h2",
+    name: "Ciro",
+    hat_name: "Código",
+    slug: "ciro",
+    project_id: "p",
+    look: { shape: "beret", color: "red" },
+    is_hat: true,
+  },
   { id: "h3", name: "Vieja", project_id: "p", look: { shape: "chef", color: "pink" } },
 ] as Agent[];
 const data = {
@@ -83,4 +100,20 @@ test("a chat where someone besides the owner speaks offers none", async () => {
   const ui = await open({ no_hats: true });
   expect(ui.queryByLabelText(pill(t("hatNone")))).toBeNull();
   await ui.unmount();
+});
+
+test("the composer's + changes the hat too, and says which one is on", async () => {
+  const ui = await open({ hat: "h1" });
+  await fireEvent.press(ui.getByRole("button", { name: "plus" }));
+  await fireEvent.press(ui.getByText(t("hatRow")));
+  await fireEvent.press(ui.getByRole("button", { name: "Código" }));
+  expect(call).toHaveBeenLastCalledWith("threads.hat", { thread: "th", hat: "h2" });
+});
+
+test("a chat not made yet names the hat in its first message", async () => {
+  const ui = await open({ id: "new:nilo:p:" });
+  await fireEvent.press(ui.getByRole("button", { name: "plus" }));
+  await fireEvent.press(ui.getByText(t("hatRow")));
+  await fireEvent.press(ui.getByRole("button", { name: "Código" }));
+  expect(ui.getByText(/^@Código/)).toBeVisible();
 });

@@ -16,7 +16,7 @@ import { useEffect, useState } from "react";
 import { SectionPage } from "../common/SectionPage.tsx";
 import { loadChannels, useChannels } from "../data/channels.ts";
 import { blobOf } from "../data/identity.ts";
-import { useData } from "../data/state.ts";
+import { useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { accountItems, accountLine } from "./accountMenu.tsx";
@@ -102,7 +102,7 @@ export function ChannelsScreen() {
 
 function AccountRow({ channel, counts }: { channel: ChannelInfo; counts: AccountCounts | undefined }) {
   const t = useT();
-  const agents = useData((s) => s.agents);
+  const agents = useShownAgents();
   const threads = useData((s) => s.threads);
   const { owner, contacts } = answerersOf(channel, agents);
   const kind = isChannelKind(channel.type) ? channel.type : undefined;

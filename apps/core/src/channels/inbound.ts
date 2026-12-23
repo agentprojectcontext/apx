@@ -23,7 +23,7 @@ import { newsAction } from "../news/entries.ts";
 import type { InternalCall } from "../rpc/internal.ts";
 import type { Services } from "../services/registry.ts";
 import { saveUpload } from "../services/uploads.ts";
-import { agentProject, answersInHome, contactAnswerer } from "./agent-project.ts";
+import { agentProject, answersInHome, contactAnswerer, openOwnersChat } from "./agent-project.ts";
 import { asksToStop } from "./closers.ts";
 import { createContactReporter } from "./contact-reports.ts";
 import type { Delivery } from "./delivery.ts";
@@ -433,16 +433,7 @@ export function createInbound(deps: {
   function ownerThread(cfg: ChannelConfig, conversation: string): Thread {
     const home = store.threads.get(HOME_THREAD_ID);
     if (cfg.owner_thread === "home" && home && answersInHome(store, cfg.agent_id)) return home;
-    return (
-      store.threads.byConversation(cfg.id, conversation) ??
-      store.threads.create({
-        kind: "channel",
-        title: cfg.label,
-        agent_ids: [cfg.agent_id],
-        project_id: agentProject(store, cfg.agent_id),
-        channel: { id: cfg.id, conversation, person_id: OWNER_ID },
-      })
-    );
+    return store.threads.byConversation(cfg.id, conversation) ?? openOwnersChat(store, cfg, cfg.label, conversation);
   }
 
   function contactThread(

@@ -29,7 +29,7 @@ import type { Secrets } from "../secrets.ts";
 import { splitSpoken } from "../services/audio.ts";
 import type { Services } from "../services/registry.ts";
 import { addedUnconnected, dropUnconnected, keptConnected, kindFixed, restartsFor } from "./accounts.ts";
-import { agentProject, roomAnswerer } from "./agent-project.ts";
+import { agentProject, ownersAgent, roomAnswerer } from "./agent-project.ts";
 import { createBlocks } from "./blocks.ts";
 import { createChannelMail } from "./channel-mail.ts";
 import { createDelivery } from "./delivery.ts";
@@ -155,7 +155,7 @@ export function createChannels(deps: {
    */
   const moveAnswerers = (id: string, before: ChannelConfig, after: Omit<ChannelConfig, "id">) => {
     const moves: Array<[boolean, string, string]> = [
-      [true, before.agent_id, after.agent_id],
+      [true, ownersAgent(store, before.agent_id), ownersAgent(store, after.agent_id)],
       [false, contactAgentOf(before), contactAgentOf(after)],
     ];
     const except = new Set(

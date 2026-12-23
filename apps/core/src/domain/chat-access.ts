@@ -77,6 +77,9 @@ export function canUseChatMemory(
     )
       return false;
   }
+  // Learned by another agent or with its hat on: nothing that reaches somebody outside is told from it.
+  const here = current.id && note.hat && note.scope === "project" ? store.threads.get(current.id) : undefined;
+  if (here && !here.agent_ids.includes(note.hat ?? "") && !worksForOwner(store, here)) return false;
   if (!current.id || !note.thread_id || current.id === note.thread_id) return true;
   const context = store.threads.context(current.id);
   if (!context.memory_family || store.threads.context(note.thread_id).memory_family !== context.memory_family)

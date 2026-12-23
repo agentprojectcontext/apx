@@ -64,12 +64,11 @@ function createThread(
   ctx: CallContext,
 ) {
   const named = store.agents.get(agent_id);
-  // A chat with a hat is one with its project's agent, with that hat on.
-  const worker = workerFor(store, agent_id);
+  // A chat with a hat is one with its project's agent, with that hat on. An outside app asked for that agent, never for
+  // the one that wears it: it goes on with that one.
+  const worker = ctx.client ? { agent: agent_id } : workerFor(store, agent_id);
   const agent = store.agents.get(worker.agent);
   if (!named || !agent) throw notFound(`agent ${agent_id}`);
-  // An outside app asked for that agent, never for the one that wears it.
-  if (worker.hat && ctx.client) throw conflict(HAT_RECORD);
   const pid = project_id ?? named.project_id;
   const opened = (t: Thread): Thread => {
     if (!worker.hat) return t;

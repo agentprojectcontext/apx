@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { AgentSelect } from "../common/pickers/AgentSelect.tsx";
 import { claimAddress, neverRead, saveContact, setPersonRole, useChannels } from "../data/channels.ts";
 import { notify } from "../data/notices.ts";
-import { useData } from "../data/state.ts";
+import { useData, useShownAgents } from "../data/state.ts";
 import { type MessageKey, usePack, useT } from "../i18n/index.ts";
 import { APPOINTMENT_LABEL, APPOINTMENT_MODES } from "./appointments.ts";
 import { CardField, ChatCard } from "./ChatCard.tsx";
@@ -60,8 +60,8 @@ export function ContactPanel({
     agent_id: person.agent_id,
   });
   const [other, setOther] = useState(Boolean(person.agent_id));
-  const accountAgent = useData((s) => s.agents[channel.contacts_agent_id ?? channel.agent_id]);
-  const assignedAgent = useData((s) => (d.agent_id ? s.agents[d.agent_id] : undefined));
+  const accountAgent = useShownAgents()[channel.contacts_agent_id ?? channel.agent_id];
+  const assignedAgent = useShownAgents()[d.agent_id ?? ""];
   const assignedProject = useData((s) => s.projects.find((p) => p.id === assignedAgent?.project_id));
   const projectAvailable = Boolean(assignedAgent && assignedProject?.present);
   const readingScope = `${d.agent_id ?? ""}|${assignedAgent?.project_id ?? ""}`;

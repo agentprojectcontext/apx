@@ -28,34 +28,34 @@ test('a chat shows the hat it has on, "@" offers them and its header changes it'
     await input.fill("@wri");
     await expect(rows).toHaveCount(1);
     await input.press("Enter");
-    await expect(input).toHaveValue("@Writer ");
+    await expect(input).toHaveValue("@writer ");
     await input.pressSequentially("Say hello to Northwind");
     await input.press("Enter");
 
-    const chip = header.getByRole("button", { name: "Sombrero de este chat: Writer" });
-    await expect(chip).toContainText("Writer");
+    const chip = header.getByRole("button", { name: "Sombrero de este chat: Writes the copy" });
+    await expect(chip).toContainText("Writes the copy");
     // Its drawing, on the button and on the agent's head.
     await expect(chip.locator(".apx-hat")).toBeVisible();
     await expect(header.locator(".apx-hat--worn")).toBeVisible();
     await h.env.settle(chat);
     // The chat says it, and its row in the list wears it with nothing written over the title.
-    await expect(page.locator(".noticeline.is-hat")).toHaveText("Rosa se puso el sombrero de Writer");
+    await expect(page.locator(".noticeline.is-hat")).toHaveText("Rosa se puso el sombrero de Writes the copy");
     const face = page.locator(".threadrow").filter({ has: page.locator(".apx-hat--worn") });
     await expect(face).toHaveCount(1);
     const spoken = await face.getByText("Sombrero", { exact: false }).first().boundingBox();
     expect(spoken?.width ?? 0).toBeLessThanOrEqual(1);
     await chip.click();
-    await expect(page.getByRole("menuitem", { name: /Reviewer/ })).toBeEnabled();
+    await expect(page.getByRole("menuitem", { name: /Checks the copy/ })).toBeEnabled();
     await shot("menu-1280");
-    await page.getByRole("menuitem", { name: /Reviewer/ }).click();
-    await expect(header.getByRole("button", { name: "Sombrero de este chat: Reviewer" })).toBeVisible();
+    await page.getByRole("menuitem", { name: /Checks the copy/ }).click();
+    await expect(header.getByRole("button", { name: "Sombrero de este chat: Checks the copy" })).toBeVisible();
 
     await page.setViewportSize({ width: 390, height: 844 });
     await input.fill("@");
     await expect(rows).toHaveCount(2);
     await shot("offers-390");
     await input.fill("");
-    const phone = page.getByRole("button", { name: "Sombrero de este chat: Reviewer" });
+    const phone = page.getByRole("button", { name: "Sombrero de este chat: Checks the copy" });
     await phone.click();
     await expect(page.getByRole("menuitem", { name: "Sacarse el sombrero" })).toBeEnabled();
     await shot("menu-390");

@@ -23,6 +23,7 @@ import { ArchivedAgents } from "./team/ArchivedAgents.tsx";
 import { type AgentActions, agentMenu } from "./team/agentMenu.tsx";
 import { ImportDialog } from "./team/ImportDialog.tsx";
 import { teamLead } from "./team/lead.ts";
+import { OneAgent } from "./team/OneAgent.tsx";
 import { ProjectHats } from "./team/ProjectHats.tsx";
 import { TeamCanvas } from "./team/TeamCanvas.tsx";
 import { useTeamInfo } from "./team/useTeamInfo.tsx";
@@ -32,6 +33,7 @@ export function ProjectAgents({ project }: { project: ProjectEntry }) {
   const t = useT();
   const agents = useData((s) => s.agents);
   const [view, setView] = useState<"agents" | "org">("agents");
+  const one = useData((s) => s.projects.find((p) => p.id === project.id)?.hats);
   const count = useMemo(() => teamOf(agents, project.id).length, [agents, project.id]);
   const areas = useOrg(project.id)?.areas.length ?? 0;
   const switcher = (
@@ -46,6 +48,7 @@ export function ProjectAgents({ project }: { project: ProjectEntry }) {
       ]}
     />
   );
+  if (one) return <OneAgent project={project} agentId={one} />;
   return view === "org" ? (
     <ProjectOrg project={project} switcher={switcher} />
   ) : (
@@ -71,7 +74,6 @@ function ProjectTeam({ project, switcher }: { project: ProjectEntry; switcher?: 
   const leads = (a: Agent) => a.id === lead?.id || a.orchestrator === true;
   const { info, live } = useTeamInfo(lead?.id, lead ? leadLabel(lead, t) : "");
   const current = team.find((a) => a.id === selected);
-  const hats = useData((s) => s.projects.find((p) => p.id === project.id)?.hats !== undefined);
   const org = useOrg(project.id);
   const canCall = useCanCall();
   const actions: AgentActions = {
@@ -150,7 +152,7 @@ function ProjectTeam({ project, switcher }: { project: ProjectEntry; switcher?: 
       </div>
 
       {team.length === 0 ? (
-        !hats && <ProjectEmpty name={project.name} />
+        <ProjectEmpty name={project.name} />
       ) : mode === "list" ? (
         <ul className="team__list" aria-label={t("overview.agents")}>
           {team.map((a) => (

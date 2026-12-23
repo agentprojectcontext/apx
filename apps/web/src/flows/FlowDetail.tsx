@@ -19,7 +19,7 @@ import { useFlowDraft } from "../data/flowDrafts.ts";
 import { useFlowRunMoved } from "../data/flowTests.ts";
 import { notify } from "../data/notices.ts";
 import { useRoutines } from "../data/routines.ts";
-import { useData } from "../data/state.ts";
+import { useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import {
   issueText,
@@ -76,7 +76,7 @@ export function FlowDetail({
 }) {
   const t = useT();
   const projects = useData((s) => s.projects);
-  const agents = useData((s) => s.agents);
+  const agents = useShownAgents();
   const routines = useRoutines((s) => s.routines);
   const [shown, setShown] = useState<Shown>();
   const [runs, setRuns] = useState<FlowRun[]>();

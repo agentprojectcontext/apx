@@ -228,6 +228,7 @@ export const en = {
   noChatsBody: "Try another filter or start a conversation.",
   hatTitle: "Which hat should {name} wear?",
   hatChange: "Change the hat",
+  hatRow: "Hat",
   hatOff: "Take the hat off",
   hatNone: "No hat",
   hatGone: "A deleted hat",

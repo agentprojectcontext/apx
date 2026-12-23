@@ -46,6 +46,7 @@ const BLOCK = "who may reach the owner is decided by the owner alone: outside co
 /** Owner methods no agent calls, by reason. */
 export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "projects.hats_apply": HATS,
+  "projects.hats_start": HATS,
   "projects.hats_restore": HATS,
   "threads.hat": "the owner's own pick for a chat; its agent puts a hat on or takes it off with load_skill",
   "memory.confirm": "kept for older apps and changes nothing: no note waits for the owner (DECISIONS.md#d-328)",

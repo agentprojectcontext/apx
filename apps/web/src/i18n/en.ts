@@ -1106,6 +1106,7 @@ export const en = {
   "project.tab.overview": "Overview",
   "project.tab.chats": "Chats",
   "project.tab.shared": "Files",
+  "project.tab.agent": "Agent",
   "project.tab.team": "Agents",
   "project.tab.org": "Areas and roles",
   "project.tab.tasks": "Tasks",

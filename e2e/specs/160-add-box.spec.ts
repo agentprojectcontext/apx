@@ -177,6 +177,8 @@ test("its settings keep each part apart: the keys, reading it again and trying i
   await expect(dialog.getByText(root, { exact: false })).toHaveCount(0);
   // Advanced actions stay separate without exposing the folder or overflowing on a phone.
   const body = dialog.getByRole("tabpanel");
+  // The part just left goes a frame later than the new one comes.
+  await expect(body).toHaveCount(1);
   expect(await body.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await dialog.screenshot({ path: info.outputPath("extension-settings.png") });
   await page.setViewportSize({ width: 390, height: 844 });

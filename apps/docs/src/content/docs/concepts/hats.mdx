@@ -27,9 +27,15 @@ The switch waits while:
 
 - work is running in the project, or one of its agents is being moved to another project;
 - a task that is stopped or waiting for you has something left to do: let it go on, or delete it;
-- an agent that would become a hat answers people on a channel, even one you archived (choose who answers there first),
-  or a Flow uses it;
 - the project's folder is not on this computer.
+
+## The project's page
+
+When a project works with one agent, its **Agent** tab shows that agent and, below, its hats. There is no team chart and
+no areas and roles. **Add one** lets you write a new hat: what it is called, what it is for and how to work with it on.
+
+A hat is called by what it does, after the role its agent had: "Review", with "Was Vera" beside it. When two do the same,
+the name says whose each was. An agent with no role, or whose role is a whole sentence, keeps its name. Both names work after `@`.
 
 ## Use a hat
 
@@ -38,6 +44,8 @@ The switch waits while:
   chat. The agent's own `@name` takes it off. Names in quotes or code do nothing.
 - You can also use the hat button at the top of the chat, on your computer or in the mobile app. It says which hat is
   on, or "No hat", and lets you pick another or take it off. In a terminal, use `apx threads hat <thread> <hat>`.
+- On your computer, the chat's **+** also has **Hat**. In the mobile app it is below **File**. In a chat with your
+  super-agent, your computer offers the agents of your projects that do wear them.
 - Each hat has its own drawing and color. The agent's face wears it in the chat and in your list of chats, so you can
   tell what it is working as before you open one.
 - When the agent changes hats by itself, the chat says so at that point.
@@ -69,10 +77,16 @@ A hat is text from the project. It explains how to work and grants nothing.
 | Assigned tasks | The project's agent, with the hat shown as who works. Open tasks that agent was to review go to the project's agent, or wait for you when they are its own |
 | Routines | The same ones, run with the hat on |
 | Chats with you | They go on with the project's agent, with the hat on |
-| Chats between agents, groups and chats with other people | They stay to read; nobody answers in them |
+| Chats between agents and groups | They stay to read; nobody answers in them |
+| Chats with other people, on a channel or from a connected app | The agent they had goes on answering them, as itself |
+| Flows it worked in | They run as before. The project's agent does its steps with the hat on, and with that agent's permissions when they were stricter |
 | Its file in `.apx/agents/` | It stays there. Edit it to change the hat; a new file there is a new hat |
 
-A contact who is allowed to ask about the project does not get the notes and chats that came from other agents.
+An agent that answers people on a channel is a hat for you and still answers them there, new people included, until you
+choose another in the channel's settings. If you write to that channel yourself, the project's agent answers with that
+hat on.
+
+The people it answers do not get the notes and chats that came from other agents.
 
 The work of an agent you delete for good only reads: its routines and tasks until you give them to another one, and a
 chat with its hat on until you take it off.

@@ -94,6 +94,7 @@ function ProjectHeader({ project, tab }: { project: ProjectEntry; tab: ProjectTa
   const projects = useData((s) => s.projects);
   const parent = project.parent ? findProject(projects, project.parent) : undefined;
   const counts = useProjectCounts(project.id);
+  const one = useData((s) => s.projects.find((p) => p.id === project.id)?.hats);
   const [settings, setSettings] = useState(false);
   const KindIcon = kindIcon(project.kind);
   return (
@@ -131,14 +132,21 @@ function ProjectHeader({ project, tab }: { project: ProjectEntry; tab: ProjectTa
           </div>
           <div className="project__path">{project.path ?? t("project.basePath")}</div>
         </div>
-        <NewChatMenu
-          projectId={project.id}
-          trigger={
-            <Button className="project__newchat" leadingIcon={<Icons.SquarePen size={14} />} aria-label={t("chat.new")}>
-              <span className="project__newchatlabel">{t("chat.new")}</span>
-            </Button>
-          }
-        />
+        {/* The Agent tab of a project with one has it beside that agent. */}
+        {!(one && tab === "team") && (
+          <NewChatMenu
+            projectId={project.id}
+            trigger={
+              <Button
+                className="project__newchat"
+                leadingIcon={<Icons.SquarePen size={14} />}
+                aria-label={t("chat.new")}
+              >
+                <span className="project__newchatlabel">{t("chat.new")}</span>
+              </Button>
+            }
+          />
+        )}
         <IconButton
           variant="secondary"
           size="lg"
@@ -161,9 +169,9 @@ function ProjectHeader({ project, tab }: { project: ProjectEntry; tab: ProjectTa
         onValueChange={(v) => go.projectTab(v as ProjectTab)}
         items={PROJECT_TABS.map((x) => ({
           value: x.id,
-          label: t(x.label),
+          label: t(one && x.id === "team" ? "project.tab.agent" : x.label),
           icon: TAB_ICONS[x.id],
-          count: counts[x.id],
+          count: one && x.id === "team" ? undefined : counts[x.id],
         }))}
       />
       <ProjectSettings project={project} open={settings} onOpenChange={setSettings} />

@@ -7,8 +7,27 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "team.hats.title": "Un solo agente para todo el proyecto",
   "team.hats.offNote":
     "Uno de estos agentes hace todo el trabajo, y se pone lo que sabe cada uno de los otros cuando hace falta.",
-  "team.hats.onNote":
-    "{agent} hace todo el trabajo acá y se pone uno de estos cuando hace falta. Escribí @ y un nombre para elegirlo vos, o @ y {agent} para quitarlo.",
+  "team.hats.was": "Era {name}",
+  "team.one.note":
+    "Trabaja en todo {project}. Se pone un sombrero cuando el trabajo lo pide, o cuando vos se lo decís.",
+  "team.one.chat": "Nuevo chat",
+  "team.one.model": "Modelo",
+  "team.one.back": "Volver atrás",
+  "team.one.backHint": "Trae de vuelta a los agentes del proyecto",
+  "team.one.hats": "Sombreros",
+  "team.one.add": "Sumar uno",
+  "team.one.none": "{agent} todavía no tiene sombreros. Sumá uno por cada forma de trabajar que necesite el proyecto.",
+  "team.one.newTitle": "Nuevo sombrero",
+  "team.one.newLead": "{agent} se lo pone cuando el trabajo lo pide.",
+  "team.one.name": "Nombre",
+  "team.one.namePlaceholder": "Revisión",
+  "team.one.for": "Para qué sirve",
+  "team.one.forPlaceholder": "Busca errores antes de que algo salga.",
+  "team.one.how": "Cómo trabajar con él puesto",
+  "team.one.howPlaceholder": "Leé todo antes de comentar. Decí qué está mal y cómo se arregla.",
+  "team.one.create": "Sumar sombrero",
+  "team.hats.plus": "Sombrero",
+  "team.hats.plusSuper": "{agent} no usa sombreros. Abrí un chat con uno que sí:",
   "team.hats.review": "Ver qué cambiaría",
   "team.hats.undo": "Traer de vuelta a los agentes",
   "team.hats.undoTitle": "¿Traer de vuelta a los agentes de {name}?",
@@ -43,9 +62,6 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "team.hats.blocker.kept_work":
     "Estas tareas están detenidas o te esperan, y les quedó algo por hacer. Hacelas seguir o borralas:",
   "team.hats.blocker.agent_move": "Hay un agente en traslado a otro proyecto. Terminá eso primero:",
-  "team.hats.blocker.answers_channel":
-    "Estos agentes le contestan a gente. Elegí en Canales quién contesta en su lugar:",
-  "team.hats.blocker.flow_binding": "Estos Flows usan a uno de los agentes. Cambialos primero:",
   "team.hats.list": "Como qué puede trabajar {agent}",
   "team.hats.moves": "Qué se muda con ellos",
   "team.hats.count.notes": "Notas, ahora del proyecto",
@@ -59,7 +75,7 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "team.hats.lost.tools": "Hoy usa solo algunas herramientas. {agent} va a usar las suyas.",
   "team.hats.lost.rules": "Hoy tiene reglas de permisos propias. {agent} va a seguir las suyas.",
   "team.hats.asksMore": "Estas rutinas te van a preguntar más que hoy: {names}.",
-  "team.hats.readOnly": "{n} chats entre agentes o con otras personas quedan para leer; ahí no contesta nadie.",
+  "team.hats.readOnly": "{n} chats entre agentes quedan para leer; ahí no contesta nadie.",
   "team.hats.apart": "{n} notas de agentes que compartís entre proyectos quedan con esos agentes.",
   "team.move.blocker.hats":
     "Ese proyecto trabaja con un solo agente y no recibe otros. Traé de vuelta a sus agentes primero.",
