@@ -17,6 +17,8 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "team.hats.undoneKept": "Los agentes volvieron. {n} cosas que cambiaste desde entonces quedaron como están.",
   "team.hats.undoError":
     "Los agentes no pudieron volver. Si hay algo en marcha en el proyecto, detenelo y volvé a intentar.",
+  "team.hats.undoKept":
+    "Los agentes no volvieron. Estas tareas están detenidas o te esperan, y les quedó algo por hacer. Hacelas seguir o borralas, y volvé a intentar: {names}.",
   "team.hats.chat.as": "como {hat}",
   "team.hats.chat.label": "Sombrero de este chat: {hat}",
   "team.hats.chat.works": "En este chat, {agent} trabaja como",
@@ -38,6 +40,8 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "team.hats.blocker.no_agents": "Este proyecto no tiene agentes propios.",
   "team.hats.blocker.folder_missing": "La carpeta del proyecto no está en esta computadora.",
   "team.hats.blocker.active_work": "Todavía hay trabajo en marcha. Esperá a que termine o detenelo:",
+  "team.hats.blocker.kept_work":
+    "Estas tareas están detenidas o te esperan, y les quedó algo por hacer. Hacelas seguir o borralas:",
   "team.hats.blocker.agent_move": "Hay un agente en traslado a otro proyecto. Terminá eso primero:",
   "team.hats.blocker.answers_channel":
     "Estos agentes le contestan a gente. Elegí en Canales quién contesta en su lugar:",

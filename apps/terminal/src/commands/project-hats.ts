@@ -10,6 +10,7 @@ const WHY: Record<HatsBlocker, string> = {
   no_agents: "it has no agents of its own",
   folder_missing: "its folder is not on this computer now",
   active_work: "work is going on there; wait for it or stop it",
+  kept_work: "tasks stopped or waiting for you keep work to go on with; let them go on or delete them",
   agent_move: "an agent is being moved; finish or recover that move first",
   answers_channel: "one of its agents answers people on a channel; choose who answers there first",
   flow_binding: "a Flow uses one of its agents; change the Flow first",

@@ -1,4 +1,5 @@
 import type { Result } from "@apx/protocol";
+import { ApxError } from "@apx/protocol/client";
 import { Button, Dialog, Icons } from "@apx/ui";
 import { useEffect, useState } from "react";
 import { bootstrap } from "../../data/actions.ts";
@@ -41,8 +42,10 @@ export function ProjectHats({ project, team }: { project: ProjectEntry; team: nu
       await bootstrap();
       setAsking(undefined);
       notify(kept ? t("team.hats.undoneKept", { n: kept }) : t("team.hats.undone"), "info");
-    } catch {
-      notify(t("team.hats.undoError"), "error");
+    } catch (e) {
+      const why = e instanceof ApxError ? (e.detail as { reason?: string; names?: string[] } | undefined) : undefined;
+      const kept = why?.reason === "kept_work" && why.names?.length ? why.names.join(", ") : undefined;
+      notify(kept ? t("team.hats.undoKept", { names: kept }) : t("team.hats.undoError"), "error");
     } finally {
       setBusy(false);
     }

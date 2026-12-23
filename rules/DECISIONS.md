@@ -8056,7 +8056,9 @@ How it is built:
   its name, or with its hat on, only reads (`workHat`), and only the owner takes that hat off.
 - **Read-only chats**: between agents, groups, and with a contact, a room or an outside app. An agent a channel or a
   Flow uses blocks the switch, unless it is the one that stays; so does one archived, deleted or with its file gone that
-  still answers somebody, since as a hat it would leave them unanswered.
+  still answers somebody, since as a hat it would leave them unanswered. A turn a stopped or waiting task keeps
+  ([D-310](#d-310)) blocks the switch and its undo under a reason of its own, `kept_work`, with the task's name: it is
+  not work to wait for, and it is never handed to another agent.
 - **Owner only**: the methods are `access: "human"`, in no client scope, and refused to a turn even when it acts for
   the owner.
 

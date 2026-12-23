@@ -26,6 +26,7 @@ picks who stays. Only you can switch a project or undo it: agents and connected 
 The switch waits while:
 
 - work is running in the project, or one of its agents is being moved to another project;
+- a task that is stopped or waiting for you has something left to do: let it go on, or delete it;
 - an agent that would become a hat answers people on a channel, even one you archived (choose who answers there first),
   or a Flow uses it;
 - the project's folder is not on this computer.
@@ -76,7 +77,8 @@ chat with its hat on until you take it off.
 ## Go back
 
 **Bring the agents back** in the same tab, or `apx projects hats undo <project>`, returns every agent with its tasks,
-notes, routines and chats. What you changed since stays as it is now, and you are told how many things that was. Agents
+notes, routines and chats. It waits for running work and for tasks with something left to do, like the switch. What you
+changed since stays as it is now, and you are told how many things that was. Agents
 are never deleted. The switch and its undo each happen whole or not at all, so a power cut leaves the project on one
 side or the other.
 

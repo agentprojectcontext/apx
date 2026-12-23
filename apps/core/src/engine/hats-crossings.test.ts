@@ -112,6 +112,57 @@ test("one whose agent has its file gone still answers, so the owner picks who do
   assert.equal(await answered("with its file back, as a hat"), p.lead);
 });
 
+test("a turn a stopped task keeps holds the switch and its undo by the task's name, until it goes on or is deleted", async () => {
+  const p = await project("Acme wiki");
+  const make = async (title: string) => {
+    const t = await h.call("tasks.create", { title, description: "A page", assignee: p.writer, project: p.id });
+    const session = h.store.threads.byTask(t.id).at(-1)?.id ?? assert.fail("no session");
+    await h.env.settle(session);
+    /** A command of its agent's ends while it is stopped. */
+    const keep = async (agent_id: string) => {
+      await h.call("tasks.pause", { task: t.id, paused: true });
+      const origin = { kind: "job", job_id: "job_1" } as Parameters<typeof h.env.core.engine.admit>[0]["origin"];
+      const run = h.env.core.engine.admit({
+        thread_id: session,
+        agent_id,
+        trigger: "system",
+        origin,
+        text: "It ended",
+      });
+      assert.equal(run.state, "queued");
+      return run.id;
+    };
+    return { id: t.id, session, keep };
+  };
+  const blockers = async () => (await h.call("projects.hats_preview", { project: p.id })).blockers;
+  const index = await make("Index of the wiki");
+  const run = await index.keep(p.writer);
+  assert.deepEqual(await blockers(), [{ code: "kept_work", names: ["Index of the wiki"] }]);
+  await assert.rejects(h.apply(p.id), /not possible yet: kept_work/);
+  assert.equal(h.store.runs.get(run)?.agent_id, p.writer, "it stays its agent's");
+  await h.call("tasks.pause", { task: index.id, paused: false });
+  await h.env.settle(index.session);
+  assert.deepEqual(await blockers(), []);
+  const cover = await make("Cover");
+  await cover.keep(p.writer);
+  await h.call("tasks.delete", { task: cover.id });
+  assert.deepEqual(await blockers(), []);
+
+  await h.apply(p.id);
+  await index.keep(p.lead);
+  await assert.rejects(
+    h.call("projects.hats_restore", { project: p.id }),
+    (e: { message: string; detail?: unknown }) => {
+      assert.match(e.message, /let them go on or delete them.*Index of the wiki/);
+      assert.deepEqual(e.detail, { reason: "kept_work", names: ["Index of the wiki"] });
+      return true;
+    },
+  );
+  await h.call("tasks.pause", { task: index.id, paused: false });
+  await h.env.settle(index.session);
+  await h.call("projects.hats_restore", { project: p.id });
+});
+
 test("a task with a hat is stopped, deleted and brought back with the same agent, hat and stop", async () => {
   const p = await project("Acme blog");
   await h.apply(p.id);

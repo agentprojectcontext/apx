@@ -8,6 +8,7 @@ import type { MemoriesTable, TasksTable, ThreadsTable } from "../db/schema.ts";
 import { notFound } from "../errors.ts";
 import { pendingMigrationsRepo } from "./agent-migration-pending.ts";
 import { flowBindings } from "./agent-migration-resources.ts";
+import { keptWork } from "./kept-work.ts";
 import { OWNER_ID } from "./persons.ts";
 import { qb, type Sql } from "./sql.ts";
 
@@ -135,16 +136,20 @@ export function hatsPlan(q: Sql, projectId: string, pick: HatsPick): HatsPlan {
   const chatIds = new Set(chats.map((t) => t.id));
   const nameOf = (id: string | null) => agents.find((a) => a.id === id)?.name;
   const runs = q
-    .all(qb.selectFrom("runs").select(["agent_id", "thread_id"]).where("ended_at", "is", null))
+    .all(qb.selectFrom("runs").select(["id", "agent_id", "thread_id"]).where("ended_at", "is", null))
     .filter((r) => named.has(r.agent_id) || chatIds.has(r.thread_id));
+  // Kept by a stopped or waiting task: it would go on as nobody, and only its owner lets it.
+  const held = keptWork(q);
   const jobs = q
     .all(qb.selectFrom("jobs").select(["agent_id", "thread_id"]).where("ended_at", "is", null))
     .filter((j) => (j.agent_id && named.has(j.agent_id)) || chatIds.has(j.thread_id));
   const learning = q
     .all(qb.selectFrom("memory_work").select(["agent_id", "thread_id"]).where("state", "=", "working"))
     .filter((w) => named.has(w.agent_id));
-  const working = [...runs, ...jobs, ...learning];
+  const working = [...runs.filter((r) => !held.has(r.id)), ...jobs, ...learning];
   if (working.length) block("active_work", [...new Set(working.flatMap((w) => nameOf(w.agent_id) ?? []))]);
+  const keeping = [...new Set(runs.flatMap((r) => held.get(r.id) ?? []))];
+  if (keeping.length) block("kept_work", keeping);
   if (
     pendingMigrationsRepo(q)
       .list()

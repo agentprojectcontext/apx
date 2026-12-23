@@ -73,6 +73,8 @@ export const enTeam = {
   "team.hats.undoneKept": "The agents are back. {n} things you changed since were left as they are.",
   "team.hats.undoError":
     "The agents could not come back. If something is still running in the project, stop it and try again.",
+  "team.hats.undoKept":
+    "The agents did not come back. These tasks are stopped or waiting for you, with something left to do. Let them go on or delete them, and try again: {names}.",
   "team.hats.chat.as": "as {hat}",
   "team.hats.chat.label": "Hat of this chat: {hat}",
   "team.hats.chat.works": "In this chat {agent} works as",
@@ -94,6 +96,8 @@ export const enTeam = {
   "team.hats.blocker.no_agents": "This project has no agents of its own.",
   "team.hats.blocker.folder_missing": "The project's folder is not on this computer.",
   "team.hats.blocker.active_work": "Work is still running. Wait for it or stop it:",
+  "team.hats.blocker.kept_work":
+    "These tasks are stopped or waiting for you, with something left to do. Let them go on, or delete them:",
   "team.hats.blocker.agent_move": "An agent is being moved to another project. Finish that first:",
   "team.hats.blocker.answers_channel": "These agents answer people. Choose who answers instead in Channels:",
   "team.hats.blocker.flow_binding": "These Flows use one of the agents. Change them first:",

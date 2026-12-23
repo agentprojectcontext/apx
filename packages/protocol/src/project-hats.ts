@@ -25,6 +25,7 @@ export const HatsBlocker = z.enum([
   "no_agents",
   "folder_missing",
   "active_work",
+  "kept_work",
   "agent_move",
   "answers_channel",
   "flow_binding",
