@@ -93,6 +93,26 @@ export async function getAgent(agent: string): Promise<Result<"agents.get"> | un
   }
 }
 
+/** How an agent serves people who are not the owner; undefined when it could not be read. */
+export async function agentGuide(agent: string): Promise<string | undefined> {
+  try {
+    return (await client.call("channels.guide", { agent })).text;
+  } catch (e) {
+    notify(t("error.load", { error: errText(e) }));
+    return undefined;
+  }
+}
+
+export async function saveAgentGuide(agent: string, text: string): Promise<boolean> {
+  try {
+    await client.call("channels.guide.set", { agent, text });
+    return true;
+  } catch (e) {
+    notify(t("error.save", { error: errText(e) }));
+    return false;
+  }
+}
+
 /** APX's own tools an agent's list may name, with their groups (for the agent's editor). */
 export async function agentToolCatalog(): Promise<Result<"agents.tools">["tools"] | undefined> {
   try {

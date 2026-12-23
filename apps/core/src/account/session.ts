@@ -9,7 +9,7 @@ import { type AccountProfile, createAccountProfiles } from "./profile.ts";
 
 const TTL = 10 * 60_000;
 type Flow = { state: string; verifier: string; redirect: string; expires: number; generation: number };
-export type AccountClient = { project: string; apiKey: string };
+export type AccountClient = { project: string; apiKey: string; phoneLink?: boolean };
 type ScopedSession = Pick<Session, "uid" | "idToken" | "profile"> & { generation: number; current(): boolean };
 
 export function createAccount(deps: {
@@ -158,7 +158,8 @@ export function createAccount(deps: {
       if (changing) throw new Error("account_busy");
       const expected = generation;
       const session = await token(expected);
-      const current = () => generation === expected && stored()?.uid === session.uid;
+      const uid = session.uid;
+      const current = () => generation === expected && stored()?.uid === uid;
       if (!current()) throw new Error("sign_in_cancelled");
       const result = await work({
         uid: session.uid,

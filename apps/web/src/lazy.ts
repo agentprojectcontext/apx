@@ -55,8 +55,15 @@ export const OAuthReturn = lazy(
   ),
 );
 
+export const WaitingMarks = lazy(() => import("./chat/WaitingMarks.tsx").then((m) => ({ default: m.WaitingMarks })));
+export const ContextChips = lazy(() =>
+  import("./chat/composer/ContextChips.tsx").then((m) => ({ default: m.ContextChips })),
+);
 export const AttachChips = lazy(() =>
   import("./chat/composer/AttachChips.tsx").then((m) => ({ default: m.AttachChips })),
+);
+export const HatChip = lazy(
+  withPacks(["team"], () => import("./chat/HatChip.tsx").then((m) => ({ default: m.HatChip }))),
 );
 export const RoomPill = lazy(() => import("./chat/RoomPill.tsx").then((m) => ({ default: m.RoomPill })));
 export const StartedBy = lazy(() => import("./common/StartedBy.tsx").then((m) => ({ default: m.StartedBy })));
@@ -154,10 +161,14 @@ export const PlusMenu = lazy(() => import("./chat/composer/PlusMenu.tsx").then((
 export const AttentionList = lazy(() =>
   import("./shell/AttentionList.tsx").then((m) => ({ default: m.AttentionList })),
 );
+// The column beside the chat, loaded when a panel first opens.
+export const SidePanel = lazy(() => import("./panel/SidePanel.tsx").then((m) => ({ default: m.SidePanel })));
 // The Inbox filter's popover body (tabs, lists and the view picker), loaded when it first opens.
 export const InboxFilterBody = lazy(() =>
   import("./inbox/InboxFilterBody.tsx").then((m) => ({ default: m.InboxFilterBody })),
 );
+// The chips of what the Inbox is narrowed to, loaded once something narrows it.
+export const FilterChips = lazy(() => import("./inbox/FilterChips.tsx").then((m) => ({ default: m.FilterChips })));
 // A task title's hover in the Inbox: its whole title and status.
 export const TaskStatusHint = lazy(() =>
   import("./common/TaskStatusHint.tsx").then((m) => ({ default: m.TaskStatusHint })),

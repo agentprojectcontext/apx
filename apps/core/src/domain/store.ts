@@ -17,6 +17,7 @@ import { carPhonesRepo } from "./car-phones.ts";
 import { carPlacesRepo } from "./car-places.ts";
 import { carPrefsRepo } from "./car-prefs.ts";
 import { carTripsRepo } from "./car-trips.ts";
+import { channelBlocksRepo } from "./channel-blocks.ts";
 import { channelsRepo } from "./channels.ts";
 import { clientsRepo } from "./clients.ts";
 import { continuationsRepo } from "./continuations.ts";
@@ -43,6 +44,7 @@ import { modelLogRepo } from "./model-log.ts";
 import { notificationsRepo } from "./notifications.ts";
 import { nudgesRepo } from "./nudges.ts";
 import { personsRepo } from "./persons.ts";
+import { projectHatsRepo } from "./project-hats-move.ts";
 import { projectProtectionRepo } from "./project-protection.ts";
 import { projectsRepo } from "./projects.ts";
 import { retentionRepo } from "./retention.ts";
@@ -111,6 +113,7 @@ export function createStore(db: Db, bus: Bus, inputNow?: () => number) {
     flowSends: flowSendsRepo(db),
     projectProtection: projectProtectionRepo(q),
     projects: projectsRepo(q, teamChanged),
+    projectHats: projectHatsRepo(q, teamChanged),
     agents: agentsRepo(q, teamChanged),
     threads: threadsRepo(q, bus, approvals.endSession),
     messages: messagesRepo(q, bus),
@@ -140,6 +143,7 @@ export function createStore(db: Db, bus: Bus, inputNow?: () => number) {
     carPrefs: carPrefsRepo(q),
     carPhones: carPhonesRepo(q),
     channels: channelsRepo(q),
+    channelBlocks: channelBlocksRepo(q),
     stickers: stickersRepo(q),
     surfaces: surfacesRepo(q, bus),
     tasks,

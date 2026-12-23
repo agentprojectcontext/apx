@@ -53,6 +53,9 @@ export function validateFlowBinding(store: Store, flow: FlowDefinition) {
   const agent = store.agents.get(flow.action.kind === "agent" ? flow.action.agent : (routine?.agent_id ?? ""));
   if (!agent || !worksIn(store.projects, agent.project_id, flow.projectId))
     throw badRequest("Flow agent is outside its project");
+  // Its project works with one agent (DECISIONS.md#d-322): a Flow is given to that one.
+  if (flow.action.kind === "agent" && store.agents.wearerOf(agent.id))
+    throw badRequest("Flow agent is a hat of its project: choose the agent that works there");
 }
 
 /** Whether a model reference names an exact model of an active provider the owner set up. */

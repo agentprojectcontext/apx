@@ -1,8 +1,11 @@
 // The public listener is independent of the private panel/RPC. Only explicitly resolved routes can run here.
-import http, { type IncomingMessage, type ServerResponse } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import type { HookRequest, HookResponse } from "../channels/types.ts";
 import type { RunTimers } from "../engine/engine.ts";
 import type { Log } from "../log.ts";
+
+// Not an ES import of node:http: that loads fetch's client. See HISTORY.md#esm-node-http.
+const http = process.getBuiltinModule("node:http");
 
 const wallTimers: RunTimers = {
   now: () => Date.now(),

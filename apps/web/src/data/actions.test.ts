@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { after, beforeEach, type TestContext, test } from "node:test";
 import { type Message, Surface, Thread } from "@apx/protocol";
 import { ApxError } from "@apx/protocol/client";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { useNotices } from "./notices.ts";
 import { data } from "./state.ts";
 
 const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -12,6 +15,7 @@ Object.defineProperty(globalThis, "window", {
 const actions = await import("./actions.ts");
 const { setLiveSocket } = await import("./socketCall.ts");
 const { newChatId } = await import("./newChat.ts");
+const { t: translate } = await import("../i18n/index.ts");
 after(() => {
   if (windowDescriptor) Object.defineProperty(globalThis, "window", windowDescriptor);
   else Reflect.deleteProperty(globalThis, "window");
@@ -578,4 +582,26 @@ test("a send whose answer was lost tries again with the draft's key and shows th
   await actions.send("thr_1", "Plan the Acme launch", { key: "draft-1" });
   assert.deepEqual(keys, ["draft-1", "draft-1"]);
   assert.deepEqual(data.get().messages.thr_1, [message("saved", 1)]);
+});
+
+/** The newest notice at the bottom, as the panel shows it. */
+const said = () => renderToStaticMarkup(createElement(() => useNotices().at(-1)?.text));
+
+test("a message that never left says why; only a lost answer says APX did not answer", async (t) => {
+  let asked = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    asked++;
+    throw new DOMException("signal timed out", "TimeoutError");
+  });
+  data.set({ threads: { thr_1: thread() }, messages: { thr_1: [] } });
+  const random = t.mock.method(crypto, "randomUUID", () => {
+    throw new Error("Random source refused");
+  });
+  await assert.rejects(actions.send("thr_1", "Keep my draft"), /Random source refused/);
+  assert.equal(asked, 0);
+  assert.equal(said(), translate("error.send", { error: "Random source refused" }));
+  random.mock.restore();
+  await assert.rejects(actions.send("thr_1", "Keep my draft"));
+  assert.equal(asked, 3);
+  assert.equal(said(), translate("error.sendLost"));
 });

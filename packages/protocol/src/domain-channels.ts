@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Id } from "./domain-projects.ts";
 import { schemaFields } from "./schema-fields.ts";
 
 export const ChannelStrangers = z.enum(["pair", "ask", "answer", "ignore"]);
@@ -88,6 +89,25 @@ export const ChannelRooms = z.object(
   }),
 );
 export type ChannelRooms = z.infer<typeof ChannelRooms>;
+
+/**
+ * Someone the owner blocked on a channel account: nothing they send enters APX (DECISIONS.md#d-323). Only how many
+ * messages were dropped is kept, never what they said.
+ */
+export const ChannelBlock = z.object(
+  schemaFields({
+    id: () => Id,
+    channel: () => z.string(),
+    /** Their number, username, mail or id there, as the owner reads it. */
+    address: () => z.string(),
+    /** The contact's name, when they were one. */
+    name: () => z.string().optional(),
+    dropped: () => z.number().int(),
+    last_dropped_at: () => z.string().optional(),
+    created_at: () => z.string(),
+  }),
+);
+export type ChannelBlock = z.infer<typeof ChannelBlock>;
 
 /**
  * How many automatic answers an account gives its contacts in an hour: each one, and all of them together (0: no cap

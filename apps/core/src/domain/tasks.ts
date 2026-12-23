@@ -20,6 +20,7 @@ import { sql as raw } from "kysely";
 import type { Bus } from "../bus.ts";
 import type { TasksTable } from "../db/schema.ts";
 import { badRequest, notFound, unauthorized } from "../errors.ts";
+import { AGENT_HAT } from "./agents.ts";
 import { ownerAgentOf, placeName } from "./owner-work.ts";
 import { worksIn } from "./projects.ts";
 import { newId, now, opt, qb, type Sql } from "./sql.ts";
@@ -297,6 +298,7 @@ const toEntry = (
   priority: r.priority as TaskPriority,
   tags: JSON.parse(r.tags) as string[],
   ...opt("assignee", r.assignee),
+  ...opt("hat", r.hat),
   ...opt("parent_id", r.parent_id),
   thread_id: r.thread_id,
   awaits_owner: Boolean(r.awaits_owner),
@@ -324,7 +326,7 @@ const toEntry = (
   ...(r.outcome === "kept" || r.outcome === "missed" || r.outcome === "dropped" ? { outcome: r.outcome } : {}),
   renegotiated: r.renegotiated,
   chats: Number(r.chats ?? 0),
-  agents: tookPart(r.assignee, r.agents),
+  agents: tookPart(r.hat ?? r.assignee, r.agents),
   created_by: r.created_by,
   created_at: r.created_at,
   updated_at: r.updated_at,
@@ -360,6 +362,7 @@ export type TaskChange = Partial<{
   status: string;
   state: TaskState;
   assignee: string | null;
+  hat: string | null;
   project_id: string | null;
   parent_id: string | null;
   kind: TaskKind;
@@ -393,11 +396,62 @@ export type TaskChange = Partial<{
 
 export function tasksRepo(q: Sql, bus: Bus) {
   const { one, all, run } = q;
-  const emit = (t: Task) => bus.emit({ type: "task.updated", task: t });
+  /** Whether this is with someone the owner blocked. */
+  const quiet = (t: Task): boolean =>
+    Boolean(
+      t.person_id && one(qb.selectFrom("persons").select("role").where("id", "=", t.person_id))?.role === "blocked",
+    );
+  /** The task as apps and agents see it: one with a blocked person does not wait for the owner until they are let in. */
+  const shown = (t: Task): Task => {
+    if (!t.awaits_owner || !quiet(t)) return t;
+    const calm = { ...t, awaits_owner: false };
+    return { ...calm, view: taskViewOf(calm) };
+  };
+  const emit = (t: Task) => bus.emit({ type: "task.updated", task: shown(t) });
   const event = (taskId: string, op: TaskEvent["op"], by: string, data: Record<string, unknown> = {}) =>
     run(qb.insertInto("task_events").values({ task_id: taskId, at: now(), op, by, data: JSON.stringify(data) }));
 
+  /**
+   * Who works a task: one given to a hat is its project's agent's, with that hat on. `cur`: the same assignee again,
+   * with no hat said, keeps the task's.
+   */
+  const workerOf = (
+    assignee: string | null,
+    hat: string | null | undefined,
+    cur?: Task,
+  ): { assignee: string | null; hat?: string | null } => {
+    const wearer =
+      assignee &&
+      one(
+        qb
+          .selectFrom("agents")
+          .innerJoin("projects", "projects.id", "agents.project_id")
+          .select("projects.hats")
+          .where("agents.id", "=", assignee)
+          .where("agents.archived", "=", AGENT_HAT),
+      )?.hats;
+    if (wearer) return { assignee: wearer, hat: assignee };
+    if (hat === undefined && (!cur?.hat || cur.assignee === assignee)) return { assignee };
+    return { assignee, hat: hat ?? null };
+  };
   const repo = {
+    quiet,
+    shown,
+    /** Every app reads the task again, though nothing of it changed. */
+    announce(id: string): void {
+      const t = repo.get(id);
+      if (t) emit(t);
+    },
+    /** What came due with this person is reminded again: they were blocked, and its notice went with that. */
+    remindAgain(personId: string): void {
+      run(
+        qb
+          .updateTable("tasks")
+          .set({ reminded_at: null })
+          .where("person_id", "=", personId)
+          .where("state", "=", "open"),
+      );
+    },
     get(id: string, deleted?: true): Task | undefined {
       const r = one(tasksQuery(deleted).where("tasks.id", "=", id));
       return r ? toTask(r) : undefined;
@@ -509,6 +563,8 @@ export function tasksRepo(q: Sql, bus: Bus) {
       description?: string | undefined;
       project_id?: string | undefined;
       assignee?: string | undefined;
+      /** The hat it is worked with; an assignee that is a hat says it too. */
+      hat?: string | undefined;
       status: string;
       parent_id?: string | undefined;
       due_at?: string | undefined;
@@ -539,6 +595,7 @@ export function tasksRepo(q: Sql, bus: Bus) {
     }): Task {
       const id = newId("task");
       const at = now();
+      const worker = workerOf(t.assignee ?? null, t.hat);
       run(
         qb.insertInto("tasks").values({
           id,
@@ -546,7 +603,7 @@ export function tasksRepo(q: Sql, bus: Bus) {
           title: t.title,
           description: t.description ?? "",
           status: t.status,
-          assignee: t.assignee ?? null,
+          ...worker,
           parent_id: t.parent_id ?? null,
           thread_id: t.thread_id,
           due_at: t.due_at ?? null,
@@ -579,7 +636,8 @@ export function tasksRepo(q: Sql, bus: Bus) {
         status: t.status,
         ...(t.goal?.trim() ? { goal: t.goal.trim() } : {}),
         ...(t.proposed ? { proposed: true } : {}),
-        ...(t.assignee ? { assignee: t.assignee, assignment_id: newId("assignment") } : {}),
+        ...(worker.assignee ? { assignee: worker.assignee, assignment_id: newId("assignment") } : {}),
+        ...(worker.hat ? { hat: worker.hat } : {}),
         ...(t.from ? { from_thread: t.from.thread, from_run: t.from.run } : {}),
       });
       const task = repo.get(id) as Task;
@@ -589,7 +647,7 @@ export function tasksRepo(q: Sql, bus: Bus) {
     /** Applies a change and records it as one event (move, assign, done… or a plain update). */
     change(
       id: string,
-      c: TaskChange,
+      asked: TaskChange,
       by: string,
       note?: string,
       from?: {
@@ -603,6 +661,9 @@ export function tasksRepo(q: Sql, bus: Bus) {
       const cur = repo.get(id);
       if (!cur) return undefined;
       const at = now();
+      // Another assignee takes the hat off unless it says which one; an assignee that is a hat is that hat.
+      const c: TaskChange =
+        asked.assignee === undefined ? asked : { ...asked, ...workerOf(asked.assignee, asked.hat, cur) };
       run(
         qb
           .updateTable("tasks")
@@ -614,6 +675,7 @@ export function tasksRepo(q: Sql, bus: Bus) {
             // Open again, a commitment has no outcome yet.
             ...(c.outcome !== undefined ? { outcome: c.outcome } : c.state === "open" ? { outcome: null } : {}),
             ...(c.assignee !== undefined ? { assignee: c.assignee } : {}),
+            ...(c.hat !== undefined ? { hat: c.hat } : {}),
             ...(c.project_id !== undefined ? { project_id: c.project_id } : {}),
             ...(c.parent_id !== undefined ? { parent_id: c.parent_id } : {}),
             ...(c.kind !== undefined ? { kind: c.kind } : {}),
@@ -728,12 +790,16 @@ export function tasksRepo(q: Sql, bus: Bus) {
       const task = repo.get(id);
       if (task) emit(task);
     },
-    /** Open tasks whose reminder (or, without one, whose date) has come and were not reminded yet; marks them. */
+    /**
+     * Open tasks whose reminder (or, without one, whose date) has come and were not reminded yet; marks them. One with
+     * a blocked person waits, unmarked, for them to be let in.
+     */
     remindDue(at: string): Task[] {
       const rows = all(
         tasksQuery()
           .where("tasks.state", "=", "open")
           .where("tasks.reminded_at", "is", null)
+          .where((eb) => eb.or([eb("persons.role", "is", null), eb("persons.role", "!=", "blocked")]))
           .where((eb) =>
             eb.or([
               eb("tasks.remind_at", "<=", at),

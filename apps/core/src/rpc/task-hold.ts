@@ -99,14 +99,14 @@ export function taskHoldHandlers(store: Store, engine: Engine) {
       const ids = chatsOf(store, cur);
       if (ctx.agent && ids.includes(ctx.agent.thread_id))
         throw conflict("this is the task's own chat: end your turn, or ask the owner with ask_owner");
-      if (paused === Boolean(cur.paused_at)) return { task: cur, stopped: 0 };
+      if (paused === Boolean(cur.paused_at)) return { task: store.tasks.shown(cur), stopped: 0 };
       const by = {
         by: ctx.agent?.id ?? "owner",
         from: ctx.agent && { thread: ctx.agent.thread_id, run: ctx.agent.run_id },
       };
-      if (paused) return { stopped: stop(cur, by), task: store.tasks.get(task) ?? cur };
+      if (paused) return { stopped: stop(cur, by), task: store.tasks.shown(store.tasks.get(task) ?? cur) };
       for (const t of letGoOn(store, cur, by)) goOn(t, ctx);
-      return { task: store.tasks.get(task) ?? cur, stopped: 0 };
+      return { task: store.tasks.shown(store.tasks.get(task) ?? cur), stopped: 0 };
     },
     "tasks.delete": async ({ task }, ctx) => {
       const cur = writableTask(store, task, ctx);
@@ -144,7 +144,7 @@ export function taskHoldHandlers(store: Store, engine: Engine) {
           if (store.threads.get(id) && !store.threads.context(id).moved_to)
             store.threads.arrange(id, { archived: false });
         store.threads.mergeContext(chat, { put_away: undefined });
-        return store.taskTrash.restore(task);
+        return store.tasks.shown(store.taskTrash.restore(task));
       });
     },
   } satisfies Partial<Handlers>;

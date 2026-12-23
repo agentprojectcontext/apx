@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { ApxClient } from "@apx/protocol/client";
+import { downloadMedia } from "@apx/protocol/media-download";
 import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
 
 test("bounded media reads retain media.get authorization and legacy responses", async (t) => {
@@ -18,7 +19,7 @@ test("bounded media reads retain media.get authorization and legacy responses", 
   fs.writeFileSync(file, data);
   const { id } = core.store.media.add({ kind: "file", path: file, mime: "video/mp4", bytes: data.length });
   const chunks: Uint8Array[] = [];
-  const meta = await client.downloadMedia(id, (c) => {
+  const meta = await downloadMedia(client, id, (c) => {
     assert.notEqual(typeof c, "string");
     if (typeof c !== "string") chunks.push(c);
   });
@@ -32,7 +33,7 @@ test("bounded media reads retain media.get authorization and legacy responses", 
   for (const options of [{}, { token, actor: "agent" as const }]) {
     const denied = new ApxClient({ url: core.url, ...options });
     await assert.rejects(
-      denied.downloadMedia(id, () => assert.fail()),
+      downloadMedia(denied, id, () => assert.fail()),
       { code: "unauthorized" },
     );
   }
@@ -52,7 +53,7 @@ test("bounded media reads retain media.get authorization and legacy responses", 
   fs.truncateSync(file, 1);
   await assert.rejects(client.call("media.get", { id }), /Incomplete file/);
   await assert.rejects(
-    client.downloadMedia(id, () => assert.fail()),
+    downloadMedia(client, id, () => assert.fail()),
     /Incomplete file/,
   );
 });
@@ -71,6 +72,6 @@ test("retry a truncated block without writing partial data; negotiate with stric
   ];
   t.mock.method(globalThis, "fetch", async () => replies.shift());
   const writes: unknown[] = [];
-  for (let i = 0; i < 2; i++) await client.downloadMedia("med_test", (c) => writes.push(c));
+  for (let i = 0; i < 2; i++) await downloadMedia(client, "med_test", (c) => writes.push(c));
   assert.deepEqual(writes, [new Uint8Array(2), "AA=="]);
 });

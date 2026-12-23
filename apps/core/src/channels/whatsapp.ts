@@ -384,7 +384,10 @@ export function whatsappAdapter(opts: {
     // One person, one address: their phone number when WhatsApp tells it or this device learned it, their private id
     // otherwise.
     const told = alt && isPhone(alt) ? alt : jid;
+    // Asked first with what the message brings, so nothing is looked up for someone blocked, and again once known.
+    if (!m.key.fromMe && io.blocked?.({ id: told, also: [jid, alt] })) return;
     const who = m.key.fromMe ? me.pn : sock ? await numberOf(sock, told, timers) : told;
+    if (who !== told && !m.key.fromMe && io.blocked?.({ id: who, also: [jid, alt] })) return;
     const name = m.key.fromMe ? "Owner" : m.verifiedBizName?.trim() || m.pushName?.trim() || `+${digitsOf(who)}`;
     const reacted = content.reactionMessage;
     if (reacted) {
@@ -462,9 +465,12 @@ export function whatsappAdapter(opts: {
     if (!io || !me || !m.key.id || !listed.has(jid) || content.reactionMessage) return;
     if (m.key.fromMe && (ownSends.delete(m.key.id) || !opts.selfOwner)) return;
     const alt = normalJid(m.key.participantAlt);
-    const told = alt && isPhone(alt) ? alt : normalJid(m.key.participant);
+    const from = normalJid(m.key.participant);
+    const told = alt && isPhone(alt) ? alt : from;
+    if (!m.key.fromMe && told && io.blocked?.({ id: told, also: [from, alt] })) return;
     const who = m.key.fromMe ? me.pn : sock && told ? await numberOf(sock, told, timers) : told;
     if (!who || ignorable(who)) return;
+    if (who !== told && !m.key.fromMe && io.blocked?.({ id: who, also: [from, alt] })) return;
     const media = mediaOf(content);
     const said = textOf(content) ?? "";
     const text = said || (content.audioMessage ? "[voice note]" : media ? `[${media.kind}]` : "");

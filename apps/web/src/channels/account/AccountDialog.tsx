@@ -19,6 +19,7 @@ import { AccountPane, NewAccountPane } from "./AccountPane.tsx";
 import { ActivityPane } from "./ActivityPane.tsx";
 import { ApprovalsPane } from "./ApprovalsPane.tsx";
 import { BehaviorPane } from "./BehaviorPane.tsx";
+import { BlockedPane } from "./BlockedPane.tsx";
 import { ContactsPane } from "./ContactsPane.tsx";
 import { keptAfter } from "./draft.ts";
 import { RoomsSection } from "./RoomsPane.tsx";
@@ -49,6 +50,7 @@ const GROUPS: { label: MessageKey; panes: { id: Pane; icon: ReactNode }[] }[] = 
     panes: [
       { id: "contacts", icon: <Icons.Users /> },
       { id: "approvals", icon: <Icons.Check /> },
+      { id: "blocked", icon: <Icons.Hand /> },
     ],
   },
   { label: "acct.group.record", panes: [{ id: "activity", icon: <Icons.Activity /> }] },
@@ -61,6 +63,7 @@ const LEAD: Record<Pane, MessageKey> = {
   rooms: "acct.lead.rooms",
   contacts: "acct.lead.contacts",
   approvals: "acct.lead.approvals",
+  blocked: "acct.lead.blocked",
   activity: "acct.lead.activity",
 };
 
@@ -268,7 +271,10 @@ function AccountDialog({ edit }: { edit: AccountEdit }) {
   const panes = GROUPS.map((g) => ({
     ...g,
     panes: g.panes.filter(
-      (p) => (p.id !== "rooms" || isRoomsKind(edit.kind)) && (p.id !== "stickers" || hasStickersPane(edit.kind)),
+      (p) =>
+        (p.id !== "rooms" || isRoomsKind(edit.kind)) &&
+        (p.id !== "stickers" || hasStickersPane(edit.kind)) &&
+        (p.id !== "blocked" || edit.kind !== "ntfy"),
     ),
   }));
   const trailing = (p: Pane): ReactNode => {
@@ -373,6 +379,8 @@ function AccountDialog({ edit }: { edit: AccountEdit }) {
               <ContactsPane {...paneProps} />
             ) : shown === "approvals" ? (
               <ApprovalsPane {...paneProps} />
+            ) : shown === "blocked" ? (
+              <BlockedPane channel={paneProps.channel} />
             ) : (
               <ActivityPane channel={paneProps.channel} />
             )}

@@ -42,6 +42,8 @@ export function createSuggestions(deps: {
   post: ReturnType<typeof createPoster>["post"];
   /** The owner's own words to a contact, kept and sent as theirs. */
   sendAsOwner(threadId: string, text: string): { outbox: string; message_id: string } | undefined;
+  /** Whether nothing may go out in this chat: its person is blocked. */
+  silenced(thread: Thread): boolean;
   burstMs?: number | undefined;
 }) {
   const { store, log } = deps;
@@ -119,9 +121,9 @@ export function createSuggestions(deps: {
     senderId: string,
     threadId: string,
   ): Promise<void> {
-    if (!unanswered(threadId).length || overCap(person)) return;
     const thread = store.threads.get(threadId);
-    if (!thread) return;
+    if (!thread || deps.silenced(thread)) return;
+    if (!unanswered(threadId).length || overCap(person)) return;
     const agentId = thread.agent_ids[0] ?? contactAgentOf(cfg);
     const t = channelTexts(store);
     let text = "";
@@ -142,9 +144,9 @@ export function createSuggestions(deps: {
         error = errorMessage(err, 200);
       }
     }
-    // Stopping, or someone answered them while the draft was written: it would answer what was already answered.
+    // Stopping, or someone answered or blocked them while the draft was written: there is nothing left to answer.
     const said = unanswered(threadId);
-    if (ac.signal.aborted || !said.length) return;
+    if (ac.signal.aborted || !said.length || deps.silenced(thread)) return;
     const s = store.tx(() => {
       for (const old of store.suggestions.pendingIn(threadId)) {
         store.suggestions.decide(old.id, "superseded");

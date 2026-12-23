@@ -6,7 +6,7 @@ import { AgentSelect } from "../common/pickers/AgentSelect.tsx";
 import { ProjectSelect } from "../common/pickers/ProjectSelect.tsx";
 import { secretary } from "../data/identity.ts";
 import { type RoutineDraft, saveRoutine } from "../data/routines.ts";
-import { useData } from "../data/state.ts";
+import { useShownAgents } from "../data/state.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
 import { ScheduleEditor } from "./Schedule.tsx";
 import { scheduleText } from "./scheduleText.ts";
@@ -20,7 +20,7 @@ const ACTIONS: Array<{ value: RoutineAction; key: MessageKey; hint: MessageKey; 
 ];
 
 /** How its runs act: as its agent, or a mode the owner picks for this routine alone (DECISIONS.md#d-223). */
-const AUTONOMIES: Array<RoutineAutonomy | ""> = ["", "manual", "auto", "total"];
+const AUTONOMIES: Array<RoutineAutonomy | ""> = ["", "plan", "manual", "auto", "total"];
 const autonomyKey = (a: RoutineAutonomy | "") => a || "agent";
 
 /** "Go on" after the pre-command: always, only if it printed something, only if it succeeded or failed, never. */
@@ -39,7 +39,7 @@ const CONDITIONS: Array<{ value: CallModel; key: MessageKey }> = [
  */
 export function RoutineEditor({ draft, onClose }: { draft: RoutineDraft; onClose: () => void }) {
   const t = useT();
-  const agents = useData((s) => s.agents);
+  const agents = useShownAgents();
   const [d, setD] = useState(draft);
   const [saving, setSaving] = useState(false);
   const set = (p: Partial<RoutineDraft>) => setD((cur) => ({ ...cur, ...p }));

@@ -148,7 +148,8 @@ export async function fakeSignal(): Promise<FakeBridge> {
   const sent: Array<{ to: string; text: string }> = [];
   const streams = new Set<http.ServerResponse>();
   let ts = 1_700_000_000_000;
-  const numberOf = (who: string) => `+1555${String(who.length).padStart(3, "0")}${who.charCodeAt(0)}`;
+  const numberOf = (who: string) =>
+    who.startsWith("+") ? who : `+1555${String(who.length).padStart(3, "0")}${who.charCodeAt(0)}`;
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
     if (url.pathname === "/api/v1/check") return json(res, 200, {});

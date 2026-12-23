@@ -13,6 +13,7 @@ import { APX_ACCOUNT_NEWS } from "./apx-account.ts";
 import { ARTIFACT_APP_ICONS_NEWS } from "./artifact-app-icons.ts";
 import { AUDIENCE_CONSULT_NEWS } from "./audience-consult.ts";
 import { AUTO_JUDGE_NEWS } from "./auto-judge.ts";
+import { BLOCKED_LIST_NEWS } from "./blocked-list.ts";
 import { BROWSER_EDIT_NEWS } from "./browser-edit.ts";
 import { BROWSER_JAVASCRIPT_NEWS } from "./browser-javascript.ts";
 import { BROWSER_RECIPES_NEWS } from "./browser-recipes.ts";
@@ -33,6 +34,7 @@ import { EVENT_MUTE_NEWS } from "./event-mute.ts";
 import { EXTENSION_EVENTS_NEWS } from "./extension-events.ts";
 import { EXTENSION_SESSIONS_NEWS } from "./extension-sessions.ts";
 import { EXTERNAL_SESSIONS_NEWS } from "./external-sessions.ts";
+import { GOOGLE_PHONE_NEWS } from "./google-phone.ts";
 import { GOOGLE_SHEETS_NEWS } from "./google-sheets.ts";
 import { GROUP_CHATS_NEWS } from "./group-chats.ts";
 import { HELPER_MODEL_NEWS } from "./helper-model.ts";
@@ -48,10 +50,12 @@ import { MEMORY_CONFLICTS_NEWS } from "./memory-conflicts.ts";
 import { MEMORY_REVIEW_NEWS } from "./memory-review.ts";
 import { MOVE_BACKUP_NEWS } from "./move-backup.ts";
 import { OLDER_NEWS } from "./older-entries.ts";
+import { OTHERS_ANSWERED_NEWS } from "./others-answered.ts";
 import { PHONE_CENTER_BUTTON_NEWS } from "./phone-center-button.ts";
 import { PHONE_NODE_NEWS } from "./phone-node.ts";
 import { PHONE_PRIVACY_NEWS } from "./phone-privacy.ts";
 import { PORTABLE_VOICE_NEWS } from "./portable-voice.ts";
+import { PROJECT_HATS_NEWS } from "./project-hats.ts";
 import { PUBLIC_ARTIFACTS_NEWS } from "./public-artifacts.ts";
 import { QUEUED_MESSAGES_NEWS } from "./queued-messages.ts";
 import { QUICK_CHAT_NEWS } from "./quick-chat.ts";
@@ -125,6 +129,7 @@ export type NewsFacts = {
   desktop?: boolean;
   /** Devices paired to reach this core from elsewhere (a desktop app by address, a phone, a browser). */
   devices?: number;
+  googlePhone?: boolean;
   /** A phone (Android or iOS) is paired: it lends its location and camera while its app is open. */
   phone?: boolean;
   /** A paired Android phone can show the errands home-screen widget. */
@@ -185,6 +190,9 @@ export type NewsEntry = {
 };
 
 export const NEWS: readonly NewsEntry[] = [
+  BLOCKED_LIST_NEWS,
+  OTHERS_ANSWERED_NEWS,
+  GOOGLE_PHONE_NEWS,
   MEMORY_CONFLICTS_NEWS,
   AUDIENCE_CONSULT_NEWS,
   PORTABLE_VOICE_NEWS,
@@ -828,6 +836,7 @@ export const NEWS: readonly NewsEntry[] = [
       },
     ],
   },
+  PROJECT_HATS_NEWS,
   ...OLDER_NEWS,
 ];
 

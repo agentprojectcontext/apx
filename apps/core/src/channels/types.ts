@@ -17,6 +17,7 @@ export type RestoreMail = (message: Inbound) => Promise<"stored" | "already_seen
 
 import type { Inbound, InboundAction, InboundReaction, Presentation } from "../domain/channels.ts";
 import type { Log } from "../log.ts";
+import type { Sender } from "./block-keys.ts";
 
 export type InboundFile = NonNullable<Inbound["files"]>[number];
 
@@ -68,6 +69,11 @@ export class ChannelRefused extends Error {
 }
 
 export type AdapterIO = {
+  /**
+   * Whether the owner blocked who sent this. Asked with every id the platform gives them before anything else is done
+   * with what they sent (a file fetched, a name looked up, an automatic word back); true: drop it, it was counted.
+   */
+  blocked?(who: Sender): boolean;
   /** Stores the message; returns once it is safe to tell the platform it arrived. */
   receive(m: Inbound): void;
   /** A button press. */

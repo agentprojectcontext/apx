@@ -50,6 +50,7 @@ test("proposal attribution migration preserves legacy proposals and notices with
           icon,
           paused_at,
           deleted_at,
+          hat,
           ...row
         }) => {
           assert.equal(proposed_by, null);
@@ -61,6 +62,7 @@ test("proposal attribution migration preserves legacy proposals and notices with
           assert.equal(icon, null);
           assert.equal(paused_at, null);
           assert.equal(deleted_at, null);
+          assert.equal(hat, null, "an older task was worked by its agent, not by a hat");
           return row;
         },
       ),

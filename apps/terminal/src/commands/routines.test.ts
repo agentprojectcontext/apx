@@ -46,7 +46,7 @@ test("edit sets how a routine's runs act, and default goes back to its agent's m
   assert.equal("autonomy" in editOf(routine, {}, undefined), false);
   assert.throws(
     () => editOf(routine, { autonomy: "wild" }, undefined),
-    /--autonomy is one of: manual, auto, total, default/,
+    /--autonomy is one of: manual, auto, total, plan, default/,
   );
 });
 

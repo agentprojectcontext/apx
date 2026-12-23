@@ -114,6 +114,9 @@ export function createRouter(handlers: Handlers, idemStore?: IdemStore) {
     if (seen !== undefined) return { ok: true, result: seen };
     const key = `${method}\u0000${idem}`;
     const running = inFlight.get(key);
+    // A public, single-use exchange must never share its credential with a caller guessing the same key.
+    if (running && (def as MethodDef).open && (def as MethodDef).replay === false)
+      return { ok: false, error: { code: ErrorCode.Conflict, message: "exchange in progress" } };
     if (running) return running;
     const p = invoke(method, rawParams, ctx, idem).finally(() => inFlight.delete(key));
     inFlight.set(key, p);

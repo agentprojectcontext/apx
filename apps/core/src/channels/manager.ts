@@ -30,12 +30,13 @@ import { splitSpoken } from "../services/audio.ts";
 import type { Services } from "../services/registry.ts";
 import { addedUnconnected, dropUnconnected, keptConnected, kindFixed, restartsFor } from "./accounts.ts";
 import { agentProject, roomAnswerer } from "./agent-project.ts";
+import { createBlocks } from "./blocks.ts";
 import { createChannelMail } from "./channel-mail.ts";
 import { createDelivery } from "./delivery.ts";
 import { createDiscordHours } from "./discord-hours.ts";
 import { guardReply } from "./guard.ts";
 import { createHeld } from "./held.ts";
-import { createInbound } from "./inbound.ts";
+import { createInbound, pairingRef } from "./inbound.ts";
 import { createInputCards } from "./input-cards.ts";
 import { buttonId } from "./notices.ts";
 import { createOutgoing } from "./outgoing.ts";
@@ -141,6 +142,8 @@ export function createChannels(deps: {
   // What a kind of channel fixes (email: its own chat, one mail after another) wins over what was saved.
   const configs = (): ChannelConfig[] => store.settings.read("channels").map(kindFixed);
 
+  const blocks = createBlocks({ store, log, call: deps.call, configs, pairingRef });
+
   /**
    * Open chats follow a change of who answers them: the owner's own chats, and its contacts' and rooms' (not those of a
    * contact the owner gave an agent of their own).
@@ -214,6 +217,7 @@ export function createChannels(deps: {
   });
   const rooms = createRooms({
     captureClosed: discordHours.capture,
+    blocked: blocks.blocked,
     store,
     log,
     call: deps.call,
@@ -231,6 +235,7 @@ export function createChannels(deps: {
     poster,
     rooms,
     services: deps.services,
+    blocks,
   });
   const suggestions = createSuggestions({
     store,
@@ -239,6 +244,7 @@ export function createChannels(deps: {
     draft: deps.draft,
     post: poster.post,
     sendAsOwner: outgoing.sendAsOwner,
+    silenced: blocks.silenced,
     burstMs: deps.suggestBurstMs,
   });
   const held = createHeld({ store, configs, suggestions, now: clock });
@@ -268,6 +274,7 @@ export function createChannels(deps: {
     services: deps.services,
     delivery,
     configs,
+    drops: blocks.drops,
     tell,
     attention: notices.attention,
     ownAccount: (id) => Boolean(live.get(id)?.adapter.caps.ownAccount),
@@ -372,7 +379,7 @@ export function createChannels(deps: {
   function passedOn(run: RunRecord): void {
     const thread = store.threads.get(run.thread_id);
     const audience = thread ? audienceOf(store, thread) : undefined;
-    if (audience?.kind !== "contact" || audience.room) return;
+    if (!thread || audience?.kind !== "contact" || audience.room || blocks.silenced(thread)) return;
     const texts = channelTexts(store);
     const tz = ownerTimeZone(store);
     for (const s of store.runs.steps(run.id)) {
@@ -407,6 +414,9 @@ export function createChannels(deps: {
     const ack = acked.get(run.id);
     acked.delete(run.id);
     const to = replyTo(run.id);
+    const chat = store.threads.get(run.thread_id);
+    // They were blocked while it was being written: it goes nowhere.
+    if ((chat && blocks.silenced(chat)) || blocks.askerBlocked(run.input?.origin)) return;
     const checkRoom = roomHoursReply(run);
     const msg = run.message_id ? store.messages.get(run.message_id) : undefined;
     let out = (msg?.parts ?? [])
@@ -630,6 +640,7 @@ export function createChannels(deps: {
     };
     try {
       const r = await adapter.start({
+        blocked: (who) => blocks.drops(config, who),
         receive: (m) => inbound.receive(config.id, m),
         action: (a) =>
           void inbound
@@ -799,6 +810,7 @@ export function createChannels(deps: {
     ...mail,
     ...outgoing,
     notifyOwner,
+    blocks,
     approved: inbound.approved,
     afterRun,
     recover: recovery.recover,
@@ -865,6 +877,7 @@ export function createChannels(deps: {
       });
       unsubscribe();
       unsubscribe = deps.bus.on(onEvent);
+      await phase("listing who was blocked before", () => blocks.adopt());
       await phase("handling messages left from before", () => inbound.resume());
       // A new account never connected (the panel closed while it was added) is not kept across a restart.
       await phase("dropping accounts never connected", async () => {

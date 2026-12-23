@@ -312,6 +312,8 @@ export type RunInput = {
   owner_messages?: string[];
   /** Home's turn the owner started with "Do it here" on a project's card: that project's notes and skills come in. */
   project_focus?: string;
+  /** The owner's own words in a chat that may wear a hat: read for one they name as the turn starts. */
+  names_hat?: true;
 };
 export type RunRecord = Run & { input?: RunInput; message_id?: string };
 

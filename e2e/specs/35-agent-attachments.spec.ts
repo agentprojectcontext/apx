@@ -46,8 +46,10 @@ test("agente adjunta JPG, MP4 y audio: visibles, reproducibles y descargables tr
     // Resolve the image after the other media have mounted, preserving the reload's asynchronous layout.
     await page.route("**/rpc/media.get", async (route) => {
       const response = await route.fetch();
-      const { result } = (await response.json()) as { result: { mime: string } };
-      if (result.mime.startsWith("image/")) {
+      // The file's bytes come as they are, block by block: its type is in a header, not in a JSON answer.
+      const type = decodeURIComponent(response.headers()["x-apx-type"] ?? "");
+      expect(type).toMatch(/^(image|video|audio)\//);
+      if (type.startsWith("image/")) {
         await expect(video).toBeVisible();
         await expect(audio).toBeVisible();
       }

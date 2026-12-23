@@ -13,6 +13,7 @@ import type { Store } from "../domain/store.ts";
 import { ownerWordsOf } from "../domain/task-asked.ts";
 import { budgetLeft } from "../engine/breaker.ts";
 import { sessionOf } from "../engine/delegation.ts";
+import { hatsFor } from "../engine/hats.ts";
 import { isInside } from "../paths.ts";
 import { SUPER_AGENT_TOOLS } from "./agent-set.ts";
 import { homeProjectSession, homeSessionConfirm } from "./external-sessions.ts";
@@ -83,8 +84,11 @@ export function agentTools(store: Store): Tool[] {
             !x.is_orchestrator && x.leads.length
               ? ` · Leads its team (${x.leads.length} report${x.leads.length === 1 ? "" : "s"})`
               : "";
+          const worn = store.agents.get(x.id);
+          const hats = worn ? hatsFor(store, worn).map((h) => h.slug ?? h.id) : [];
+          const wears = hats.length ? ` · Hats it can work with (say which: hat:<name>): ${hats.join(", ")}` : "";
           const up = x.reports_to ? ` · Reports to: ${x.reports_to.name} (id: ${x.reports_to.id})` : "";
-          return `- ${x.name} (id: ${x.id}) [${place}]${x.role ? `: ${x.role}` : ""} · ${relation} · Is orchestrator: ${x.is_orchestrator ? "yes" : "no"}${team}${up}${own ? ` · own budget used: ${own}` : ""}`;
+          return `- ${x.name} (id: ${x.id}) [${place}]${x.role ? `: ${x.role}` : ""} · ${relation} · Is orchestrator: ${x.is_orchestrator ? "yes" : "no"}${team}${up}${wears}${own ? ` · own budget used: ${own}` : ""}`;
         });
         if (!lines.length) return "no agents match";
         // One agent named: what it was told to do too, so a lead can review its team's instructions.

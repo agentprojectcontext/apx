@@ -9,6 +9,9 @@ import { now, opt, qb, type Sql } from "./sql.ts";
 
 export type AgentRecord = Agent & { prompt: string };
 
+/** `agents.archived`: working, archived by the owner, deleted for good, or a hat of its project (DECISIONS.md#d-322). */
+export const AGENT_HAT = 3;
+
 const toAgent = (r: Selectable<AgentsTable>): AgentRecord => ({
   id: r.id,
   name: r.name,
@@ -101,6 +104,16 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
     const previous = one(qb.selectFrom("agents").select("project_id").where("id", "=", id));
     if (previous && previous.project_id !== (projectId ?? null)) revokeContactProjectReading({ run }, id);
   };
+  /** What an agent whose file is there is: a hat where its project works with another one, else a working agent. */
+  const standingOf = (id: string, projectId: string | null | undefined): number => {
+    const only = projectId && one(qb.selectFrom("projects").select("hats").where("id", "=", projectId))?.hats;
+    return only && only !== id ? AGENT_HAT : 0;
+  };
+  const isHatOf = (hat: AgentRecord): string => {
+    const wearer = repo.get(repo.wearerOf(hat.id) ?? "");
+    const how = `hat:${hat.slug ?? hat.id}`;
+    return `${hat.name} is a hat, not another agent: ${wearer ? `ask ${wearer.name} (${wearer.id}) to work with ${how}; if that is you, load_skill ${how}` : `load_skill ${how}`}`;
+  };
   const repo = {
     /** Active agents (an agent whose file was removed from its project is archived and not listed). */
     list(): AgentRecord[] {
@@ -123,6 +136,7 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
      */
     resolve(ref: string, projectId: string | undefined): Resolved {
       const byId = repo.get(ref);
+      if (byId && repo.isHat(byId.id)) return { error: isHatOf(byId) };
       if (byId) return { agent: byId };
       const parent = projectId
         ? (one(qb.selectFrom("projects").select("parent_id").where("id", "=", projectId))?.parent_id ?? undefined)
@@ -148,7 +162,42 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
       const matches = nearer.length ? nearer : found;
       if (matches.length === 1 && matches[0]) return { agent: matches[0] };
       if (matches.length > 1) return { error: `"${ref}" matches ${matches.map((a) => a.id).join(", ")}; use the id` };
+      const hat = repo
+        .hats([...(projectId ? [projectId] : []), ...(parent ? [parent] : [])])
+        .find((h) => h.slug === ref.toLowerCase() || h.name.toLowerCase() === ref.toLowerCase());
+      if (hat) return { error: isHatOf(hat) };
       return { error: `unknown agent "${ref}"; use list_agents to find its id` };
+    },
+    /** The hats of these projects: what their other agents became when each went to one (project-hats-move.ts). */
+    hats(projects: readonly string[]): AgentRecord[] {
+      if (!projects.length) return [];
+      return all(
+        qb
+          .selectFrom("agents")
+          .selectAll()
+          .where("archived", "=", AGENT_HAT)
+          .where("project_id", "in", [...projects])
+          .orderBy("name"),
+      ).map(toAgent);
+    },
+    isHat(id: string): boolean {
+      return !!one(qb.selectFrom("agents").select("id").where("id", "=", id).where("archived", "=", AGENT_HAT));
+    },
+    /** Whether it was deleted for good: only its name and face are left (`purge`). */
+    purged(id: string): boolean {
+      return !!one(qb.selectFrom("agents").select("id").where("id", "=", id).where("archived", "=", 2));
+    },
+    /** Its project's one agent, which does the work of this other one with it on as a hat: also once its file is gone. */
+    wearerOf(id: string): string | undefined {
+      const row = one(
+        qb
+          .selectFrom("agents")
+          .innerJoin("projects", "projects.id", "agents.project_id")
+          .select("projects.hats")
+          .where("agents.id", "=", id)
+          .where("agents.archived", "!=", 0),
+      );
+      return row?.hats && row.hats !== id ? row.hats : undefined;
     },
     /**
      * Mirrors an agent defined in a project file. The file owns name, role, prompt and hierarchy; what the owner set in
@@ -168,6 +217,7 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
       extra: unknown;
     }): void {
       revokeProjectReadingOnMove(a.id, a.project_id);
+      const archived = standingOf(a.id, a.project_id);
       write(
         qb
           .insertInto("agents")
@@ -187,7 +237,7 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
             parent: a.parent ?? null,
             description: a.description ?? null,
             extra: JSON.stringify(a.extra ?? {}),
-            archived: 0,
+            archived,
           })
           .onConflict((c) =>
             c
@@ -203,7 +253,7 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
                 parent: eb.ref("excluded.parent"),
                 description: eb.ref("excluded.description"),
                 extra: eb.ref("excluded.extra"),
-                archived: 0,
+                archived,
               }))
               // A reindex of unchanged files writes nothing, so it tells no client to reload.
               .where((eb) =>
@@ -213,7 +263,7 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
                   ),
                   eb(eb.fn.coalesce(eb.ref("excluded.blob"), eb.ref("agents.blob")), "is not", eb.ref("agents.blob")),
                   eb("agents.source", "!=", "apc"),
-                  eb("agents.archived", "!=", 0),
+                  eb("agents.archived", "!=", archived),
                 ]),
               ),
           ),
@@ -253,8 +303,15 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
       if (projectId) q = q.where("project_id", "=", projectId);
       return all(q.orderBy("name")).map(toAgent);
     },
+    /** Back to work: as an agent, or as a hat in a project that works with one agent. */
     unarchive(id: string): void {
-      write(qb.updateTable("agents").set({ archived: 0 }).where("id", "=", id));
+      const project = one(qb.selectFrom("agents").select("project_id").where("id", "=", id))?.project_id;
+      write(
+        qb
+          .updateTable("agents")
+          .set({ archived: standingOf(id, project) })
+          .where("id", "=", id),
+      );
     },
     /**
      * Deleted for good: its instructions go, and only its name, face and project stay (archived = 2, listed nowhere)
@@ -276,7 +333,7 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
           .select("id")
           .where("project_id", "=", projectId)
           .where("source", "=", "apc")
-          .where("archived", "=", 0),
+          .where("archived", "in", [0, AGENT_HAT]),
       )
         .map((r) => r.id)
         .filter((id) => !keep.includes(id));

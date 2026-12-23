@@ -2,7 +2,7 @@ import type { LocalTranscription as Local } from "@apx/protocol";
 import { Button, Icons, Select } from "@apx/ui";
 import { useCallback, useEffect, useState } from "react";
 import { client } from "../data/client.ts";
-import { useCoreHostName } from "../data/usage.ts";
+import { useCoreHostName } from "../data/usageStore.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
 import { downloadPercent, InstallProgress } from "./InstallProgress.tsx";
 

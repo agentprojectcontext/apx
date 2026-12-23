@@ -2,7 +2,7 @@ import { Button, Icons, Popover, Skeleton } from "@apx/ui";
 import { Suspense, useEffect, useState } from "react";
 import type { KnownServer } from "../apx-desktop.d.ts";
 import { useData } from "../data/state.ts";
-import { useUsage } from "../data/usage.ts";
+import { useCoreHostName } from "../data/usageStore.ts";
 import { useT } from "../i18n/index.ts";
 import { ServerList } from "../lazy.ts";
 import { LOOPBACK, serverRows } from "./serverRows.ts";
@@ -15,7 +15,7 @@ export function ServerSwitch() {
   const t = useT();
   const connection = useData((s) => s.connection);
   // The top bar's resources gauge reads the core's usage; its computer name comes with it.
-  const machine = useUsage(undefined).usage?.host.name;
+  const machine = useCoreHostName();
   const [open, setOpen] = useState(false);
   const [known, setKnown] = useState<KnownServer[]>();
   const desktop = window.apxDesktop;

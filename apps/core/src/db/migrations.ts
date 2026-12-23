@@ -1607,6 +1607,31 @@ export const MIGRATIONS: readonly string[] = [
    ALTER TABLE tasks ADD COLUMN mode TEXT;`,
   // What outside content the turn that proposed a task had read, for its card (DECISIONS.md#d-322).
   `ALTER TABLE tasks ADD COLUMN proposal_from TEXT CHECK (proposal_from IN ('web', 'mail', 'contact', 'app'));`,
+  // Who the owner blocked on each channel account, and every way their address may be written (DECISIONS.md#d-323).
+  `
+  CREATE TABLE channel_blocks (
+    id TEXT PRIMARY KEY,
+    channel TEXT NOT NULL,
+    address TEXT NOT NULL,
+    name TEXT,
+    archived TEXT NOT NULL DEFAULT '[]',
+    dropped INTEGER NOT NULL DEFAULT 0,
+    last_dropped_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE channel_block_keys (
+    channel TEXT NOT NULL,
+    key TEXT NOT NULL,
+    block_id TEXT NOT NULL REFERENCES channel_blocks(id) ON DELETE CASCADE,
+    PRIMARY KEY (channel, key)
+  );
+  CREATE INDEX channel_block_keys_block ON channel_block_keys(block_id);
+  `,
   TASK_STAGES,
   TASK_HOLD,
+  // One agent per project: the one it works with, whose hats the others are (null: its own agents), and the hat a task
+  // is worked with or a note came from (DECISIONS.md#d-322).
+  `ALTER TABLE projects ADD COLUMN hats TEXT;
+   ALTER TABLE tasks ADD COLUMN hat TEXT;
+   ALTER TABLE memories ADD COLUMN hat TEXT;`,
 ];

@@ -18,7 +18,7 @@ la barra lateral, bajo **Canales**, con sus contactos y sus chats; su nombre arr
 
 La configuración de una cuenta está agrupada en partes y se guarda junta con **Guardar**: **Cuenta** (su nombre,
 conexión y sesión), **Quién responde** (con quién hablás, dónde van tus mensajes, quién responde a tus contactos),
-**Comportamiento** (un mensaje mientras trabaja, la web, el horario, **Solo te contesta a vos** en toda la cuenta, **Límites**, y **Lo que sabe y
+**Comportamiento** (un mensaje mientras trabaja, la web, el horario, **Atiende a otras personas**, **Límites**, y **Lo que sabe y
 puede responder** y **Reglas** para todos los que escriben a la cuenta; las reglas propias de una sala o de un contacto
 van después y ganan), **Stickers y emojis** en las apps de chat,
 **Grupos**, **Espacios** o **Salas** donde la app los tiene (con el nombre que usa la app), **Contactos** (quienes escribieron en la cuenta, por privado o en sus salas, y los que agregaste; ver
@@ -111,6 +111,15 @@ quienes escriben al canal. Cambiar cualquiera de los dos pasa los chats que ya e
 que le pasaste a otro agente se queda con ese agente, y también un contacto o una sala a los que les diste un agente
 propio (**Atiende** en su tarjeta, más abajo).
 
+Para que un canal te conteste solo a vos, apagá **Atiende a otras personas** en su configuración › **Comportamiento**. Lo
+que manden los demás queda en su chat, sin respuesta. Un contacto o una sala a los que les diste un agente propio
+(**Atiende** en su tarjeta) siguen atendidos por ese agente. Los canales nuevos vienen con esto prendido.
+
+Un agente que atiende a otras personas no lee ahí su prompt, porque lo escribiste para su trabajo con vos. Contale cómo
+atenderlas en su editor › **Prompt** › **Con otras personas**: qué ofrecer, qué preguntar, cuándo pasarte algo. Tus
+reglas para la cuenta, la persona o la sala le ganan, y no le suma capacidades: esas son lo que puede hacer cada
+contacto, más abajo.
+
 Un canal que configuraste antes de que existiera esta opción sigue funcionando como antes: si su agente no era tu
 secretaria y tus mensajes iban a Home, tu secretaria te responde en Home y ese agente responde a tus contactos.
 
@@ -149,6 +158,38 @@ apx pairing ok 482913 "Ana"    # aprobar como contacto
 apx pairing no 482913          # descartar el pedido
 apx pairing me 482913          # esta dirección es mía (tuya, la del dueño)
 ```
+
+## Bloquear a alguien
+
+Una persona bloqueada no existe para APX en esa cuenta: lo que manda se descarta apenas llega, antes de que alguien lo
+lea. No queda contacto, ni chat, ni aviso, ni código, ni respuesta, y no lo ve ningún modelo. Sus fotos y archivos no
+se descargan.
+
+- **Desde la lista**: la configuración de la cuenta › **Bloqueados**. Agregá uno o pegá varios (uno por línea o
+  separados por comas), aunque nunca hayan escrito. En el correo, `@empresa.com` bloquea a todos los de ahí,
+  subdominios incluidos. Una terminación que comparten muchas empresas, como `@com.ar`, no se acepta.
+- **Desde una persona**: **Bloquear** en su pedido para hablar, en el menú de su fila en **Contactos**, o el switch
+  **Bloqueado** de su ficha, que vale para todas las cuentas donde tenés su contacto.
+
+Un número es la misma persona con o sin código de país, y un usuario, en mayúsculas o minúsculas. En Telegram, Discord,
+Twitch y Mattermost, alguien bloqueado por su usuario sigue bloqueado si se lo cambia, una vez que escribió. En IRC eso
+vale solo para quien entró con una cuenta: un apodo suelto es de quien lo tome. En Slack
+se bloquea por ID de miembro.
+
+**Lo que ya había no se borra.** Su chat pasa al archivo, no sale nada más por él, y si tenía un pedido esperando, se
+cierra. **Desbloquear** trae el chat de vuelta; lo que mandó mientras tanto se perdió. La lista muestra cuántos
+mensajes se descartaron y cuándo llegó el último, nunca qué decían. En una sala o grupo se saltean solo sus mensajes;
+los demás siguen como siempre.
+
+Lo que tenías abierto con esa persona sigue en **Tareas**, pero deja de esperarte y de avisarte. Al desbloquearla vuelve
+a pedirte, con los recordatorios cuya fecha llegó mientras tanto.
+
+Esta lista la cambiás solo vos, desde el panel o la terminal: tus agentes no pueden, ni con tu OK. Un
+agente puede proponerte que una cuenta te atienda solo a vos; que vuelva a atender a otros lo decidís vos.
+
+Dos límites. En WhatsApp y Signal, quien oculta su número muestra solo un ID privado: bloquear el número lo alcanza
+recién cuando la app dice de quién es ese ID. Si ya te escribió, bloquealo desde su pedido o desde **Contactos**, que
+bloquea ese ID. Y el bloqueo corta lo que entra a APX: para cortarlo en la app misma, bloquealo también ahí.
 
 ## Quién está en una cuenta
 
@@ -364,7 +405,9 @@ En el chat de un contacto en el panel, **Quién contesta** cambia entre el agent
 ```bash
 apx contacts                 # personas y sus direcciones
 apx contacts add Ana Pérez   # agregar una a mano (las direcciones se vinculan con el emparejamiento)
-apx contacts block <id>      # o unblock, rm
+apx contacts block <id>      # en todas las cuentas donde está (o unblock, rm)
+apx channels block telegram-main @spammer 123456789   # por dirección, aunque nunca haya escrito
+apx channels blocked         # quién está bloqueado y cuánto suyo se descartó
 ```
 
 ## Mientras el agente trabaja

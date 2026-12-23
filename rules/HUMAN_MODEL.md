@@ -441,6 +441,10 @@ recipient chat, by message identity, so a reply on Telegram does not reintroduce
 - Trust boundaries to remember: web page content (embedded browser), channel messages, outside apps' agents,
   tool output → all untrusted data. The owner's own agents speak for the owner (DECISIONS.md#d-071).
 
+### Optional Android pairing
+
+The mobile SDK exchanges a native Google assertion only with Firebase. Private Firestore discovery carries an HTTPS origin, hashed commitments and expiry. `account/phone-links.ts` owns bounded in-memory enrollment and signs the request, approval and registration with a fresh key per window. A request becomes reviewable only after the phone opens its commitment, so the phrase the owner compares cannot be chosen by an endpoint or a phone. The local review also shows a code the phone requires before it claims, so an address that approves by itself cannot connect a phone. It consumes consent before `store.devices.registerAndroid` stores the hash of the phone-generated key. The existing router exposes three unauthenticated methods for proof submission, status and one-time claim or cancellation. Direct local human operators using authenticated HTTP without a device, agent or scoped client identity control the window and decide each request. No other ingress or account sign-in permissions change. See [configuration and trust](../firebase/README.md#optional-android-pairing).
+
 ## 6. External integrations
 
 - LLM: `providers/` speaks OpenAI-compatible chat, Anthropic Messages and the ChatGPT plan's responses API; keys are `secret://` references.
@@ -499,6 +503,10 @@ checkout.
 - **Node type stripping** only works for erasable syntax and for files **not** under `node_modules` — workspace
   packages resolve through symlinks to their real path, which is why `@apx/protocol` can ship `.ts`.
 - **`packages/ui` ↔ Claude Design**: `dist/` is what design-sync reads; formatting or API changes need a re-sync.
+- **Hats** ([D-322](DECISIONS.md#d-322)): a project may work with one of its agents (`projects.hats` is its id), whose
+  teammates are hats (`agents.archived = 3`): instructions and skills it puts on in a chat, never a permission.
+  `domain/project-hats-move.ts` switches and undoes it; `engine/hats.ts` is everything about wearing one. An id kept
+  for some work may be a hat's: `workerFor` says who does it.
 - **Protocol version**: a client with another `PROTOCOL_VERSION` is closed at `hello`. Bump only with a migration
   plan for every client.
 

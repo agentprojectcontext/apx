@@ -1,9 +1,10 @@
+import { downloadMedia as readMedia } from "@apx/protocol/media-download";
 import { client } from "./client.ts";
 
 /** Caller owns the URL. Keep binary blocks out of JS once the browser has them. */
 export async function attachmentUrl(id: string): Promise<string> {
   const parts: Blob[] = [];
-  const { mime, bytes } = await client.downloadMedia(id, (chunk) => {
+  const { mime, bytes } = await readMedia(client, id, (chunk) => {
     if (typeof chunk !== "string") {
       parts.push(new Blob([chunk]));
       return;
