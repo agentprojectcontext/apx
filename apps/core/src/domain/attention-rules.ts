@@ -9,6 +9,7 @@ import {
   FOR_ANYONE,
   hasAny,
   MAIL,
+  MOMENTS,
   namedForDoing,
   PERSONAL,
   PHONE,
@@ -29,6 +30,8 @@ export type ToolParam = {
   personal: boolean;
   /** A plain value or a list of them: nothing inside it can name someone else. */
   plain: boolean;
+  /** It cannot name anyone, so it may start open. */
+  narrow: boolean;
 };
 
 const record = (v: unknown): Record<string, unknown> | undefined =>
@@ -48,8 +51,7 @@ function asksWhose(name: string, v: unknown, root: Record<string, unknown>, dept
   if (hasAny(name, PERSONAL)) return true;
   const s = resolved(v, root);
   if (!s || depth > 6) return true;
-  if (typeof s.description === "string" && (name === "" || hasAny(name, PICKS)) && describesSomeone(s.description))
-    return true;
+  if (typeof s.description === "string" && describesSomeone(s.description)) return true;
   const inside = [
     s.items,
     ...["anyOf", "oneOf", "allOf"].flatMap((k) => (Array.isArray(s[k]) ? (s[k] as unknown[]) : [])),
@@ -57,6 +59,27 @@ function asksWhose(name: string, v: unknown, root: Record<string, unknown>, dept
   return (
     Object.entries(record(s.properties) ?? {}).some(([k, x]) => asksWhose(k, x, root, depth + 1)) ||
     inside.some((x) => x !== undefined && asksWhose("", x, root, depth + 1))
+  );
+}
+
+/** A value that can only be one of a few, a yes or no, a moment or an amount: nobody can be named with it. */
+function narrow(name: string, v: unknown, root: Record<string, unknown>): boolean {
+  const s = resolved(v, root);
+  if (!s) return false;
+  if (Array.isArray(s.enum) || "const" in s) return true;
+  if (Array.isArray(s.anyOf)) return s.anyOf.every((x) => record(x)?.type === "null" || narrow(name, x, root));
+  const types = (Array.isArray(s.type) ? s.type : [s.type]).filter((t) => t !== "null");
+  const names = [PICKS, SEARCH, CODE, SOMEONES].some((k) => hasAny(name, k)) && !hasAny(name, FOR_ANYONE);
+  const moment = ["date", "time", "date-time"].includes(String(s.format)) || hasAny(name, MOMENTS);
+  return (
+    types.length > 0 &&
+    types.every(
+      (t) =>
+        t === "boolean" ||
+        (t === "string" && moment && !names) ||
+        ((t === "number" || t === "integer") && !names) ||
+        (t === "array" && narrow(name, s.items, root)),
+    )
   );
 }
 
@@ -93,6 +116,7 @@ export function toolParams(t: ServiceTool): ToolParam[] {
       required: required.has(name),
       personal: asksWhose(name, v, t.inputSchema),
       plain: plainSchema(v, t.inputSchema),
+      narrow: narrow(name, v, t.inputSchema),
     };
   });
 }
@@ -100,15 +124,15 @@ export function toolParams(t: ServiceTool): ToolParam[] {
 /** A reading tool about people's own things ("get_order"), not about what is there for anyone ("available_slots"). */
 const showsSomeones = (t: ServiceTool): boolean => reads(t) && hasAny(t.name, SOMEONES) && !hasAny(t.name, FOR_ANYONE);
 
-/** An input that picks out one of somebody's things: "order_id". */
-const picksSomeones = (name: string): boolean =>
-  hasAny(name, SOMEONES) && hasAny(name, PICKS) && !hasAny(name, FOR_ANYONE);
+/** An input that picks out one of somebody's things: "order_id", "ticket". */
+const picksSomeones = (p: ToolParam | undefined): boolean =>
+  !!p && !p.narrow && hasAny(p.name, SOMEONES) && !hasAny(p.name, FOR_ANYONE);
 
 /** Why this tool asks every time, whatever the owner would choose. */
 export function alwaysAsks(t: ServiceTool): AttentionLock | undefined {
   if (reads(t)) return undefined;
   if (hasAny(t.name, ALWAYS_ASKS)) return "money_or_others";
-  return t.annotations?.destructiveHint === true ? "cannot_undo" : undefined;
+  return t.annotations?.destructiveHint === true || namedForDoing(t.name) ? "cannot_undo" : undefined;
 }
 
 /** What is wrong with allowing the tool this way, in words for whoever asked; undefined when it holds. */
@@ -134,7 +158,7 @@ export function choiceProblem(t: ServiceTool, c: AttentionChoice): string | unde
   if (free !== undefined) return `"${free}" takes free searches, which could ask about someone else`;
   if (c.data === "public" && reads(t)) {
     const picks = c.open.some((n) => hasAny(n, PICKS));
-    if (showsSomeones(t) || (picks && hasAny(t.name, SOMEONES)) || c.open.some(picksSomeones))
+    if (showsSomeones(t) || (picks && hasAny(t.name, SOMEONES)) || c.open.some((n) => picksSomeones(byName.get(n))))
       return "it shows someone's things and nothing says whose";
   }
   if (c.mode === "alone" && !reads(t)) {
@@ -149,7 +173,7 @@ const identityFor = (name: string): ContactIdentity =>
 
 export type Suggestion = {
   choice: AttentionChoice;
-  /** Inputs left out that could name someone or something of theirs: the owner opens them, or nobody does. */
+  /** Inputs left out because anything can be written in them: the owner opens each, or nobody does. */
   doubts: string[];
 };
 
@@ -162,7 +186,7 @@ export function suggestedChoice(t: ServiceTool): Suggestion | { blocked: Attenti
   const bind = (needed.length ? needed : theirs.slice(0, 1)).map((p) => ({ param: p.name, from: identityFor(p.name) }));
   const own = bind.length > 0;
   const rest = params.filter((p) => !p.personal);
-  const doubtful = rest.filter((p) => hasAny(p.name, SEARCH) || hasAny(p.name, PICKS));
+  const doubtful = rest.filter((p) => !p.narrow);
   const needs = doubtful.filter((p) => p.required).map((p) => p.name);
   const choice = (open: string[]): AttentionChoice => ({
     data: own ? "own" : "public",
@@ -174,7 +198,7 @@ export function suggestedChoice(t: ServiceTool): Suggestion | { blocked: Attenti
   });
   const works = (open: string[]) => !choiceProblem(t, choice([...new Set([...open, ...needs])]));
   const open: string[] = [];
-  for (const p of rest) if (!doubtful.includes(p) && (p.required || works([...open, p.name]))) open.push(p.name);
+  for (const p of rest) if (p.narrow && (p.required || works([...open, p.name]))) open.push(p.name);
   if (!works(open)) return { blocked: !own && showsSomeones(t) ? "whose_unknown" : "unclear_inputs" };
   const doubts = doubtful.map((p) => p.name).filter((n) => works([...open, n]));
   return { choice: choice(open), doubts };

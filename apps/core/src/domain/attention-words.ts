@@ -45,12 +45,43 @@ export const PERSONAL = new Set([
     "owner",
   ],
   ...["account", "subscriber", "recipient", "document", "passport", "dni", "cuit", "cuil", "cpf", "cnpj", "rut", "nif"],
-  ...["ssn", "cliente", "usuario", "contacto", "persona", "paciente", "socio", "miembro", "cuenta", "documento"],
+  ...[
+    "ssn",
+    "login",
+    "employee",
+    "who",
+    "whom",
+    "empleado",
+    "quien",
+    "cliente",
+    "usuario",
+    "contacto",
+    "persona",
+    "paciente",
+    "socio",
+    "miembro",
+    "cuenta",
+    "documento",
+  ],
 ]);
 /** A question written in a language of the service's own: with it, whose data is asked for is not ours to hold. */
 export const CODE = new Set([
   ...["sql", "graphql", "gql", "jql", "soql", "odata", "where", "expression", "script", "command", "cmd"],
-  ...["filter", "filtro"],
+  ...[
+    "filter",
+    "filtro",
+    "statement",
+    "path",
+    "url",
+    "uri",
+    "endpoint",
+    "file",
+    "folder",
+    "table",
+    "column",
+    "database",
+  ],
+  ...["ruta", "archivo", "carpeta", "tabla", "columna"],
 ]);
 /** Words to look for: fine in a catalog, and a way to ask about someone else where people's things are. */
 export const SEARCH = new Set([
@@ -59,7 +90,24 @@ export const SEARCH = new Set([
 ]);
 /** It picks out one thing among many. */
 export const PICKS = new Set([
-  ...["id", "uid", "uuid", "guid", "code", "number", "num", "no", "nr", "key", "ref", "reference", "token", "name"],
+  ...[
+    "id",
+    "identifier",
+    "handle",
+    "uid",
+    "uuid",
+    "guid",
+    "code",
+    "number",
+    "num",
+    "no",
+    "nr",
+    "key",
+    "ref",
+    "reference",
+    "token",
+    "name",
+  ],
   ...["address", "cod", "codigo", "numero", "nro", "clave", "referencia", "nombre", "direccion"],
 ]);
 /** It moves money, writes to someone or takes something away: it always asks, whatever its service says of it. */
@@ -76,6 +124,8 @@ export const ALWAYS_ASKS = new Set([
 const DOES = new Set([
   ...["pay", "charge", "refund", "purchase", "buy", "transfer", "send", "notify", "publish", "invite", "delete"],
   ...["remove", "destroy", "erase", "purge", "cancel", "void", "drop", "terminate", "revoke", "pagar", "cobrar"],
+  ...["withdraw", "reset", "archive", "clear", "wipe", "disable", "deactivate", "suspend", "block", "retirar"],
+  ...["archivar", "desactivar", "restablecer", "vaciar", "suspender", "bloquear"],
   ...["reembolsar", "comprar", "transferir", "enviar", "mandar", "publicar", "invitar", "borrar", "eliminar"],
   ...["cancelar", "anular", "quitar"],
 ]);
@@ -92,7 +142,7 @@ export const FOR_ANYONE = new Set([
   ...["disponible", "disponibilidad", "libre", "horario", "opcion", "metodo", "politica", "tipo", "precio"],
 ]);
 
-const KNOWN = [PERSONAL, PICKS, SOMEONES, ALWAYS_ASKS];
+const KNOWN = [PERSONAL, PICKS, SOMEONES, ALWAYS_ASKS, CODE, SEARCH];
 /** The word itself, or stuck to another one known here: "userid", "sendmessage". */
 const knows = (w: string, words: ReadonlySet<string>): boolean => {
   if (has(words, w)) return true;
@@ -105,15 +155,29 @@ const knows = (w: string, words: ReadonlySet<string>): boolean => {
 };
 export const hasAny = (name: string, words: ReadonlySet<string>): boolean => wordsOf(name).some((w) => knows(w, words));
 
-/** Whether a tool's name starts by doing something that asks. */
-export const namedForDoing = (name: string): boolean => knows(wordsOf(name)[0] ?? "", DOES);
+/** A name that starts so says what it shows: "get_refund_policy". */
+const LOOKS = new Set([
+  ...["get", "list", "search", "find", "read", "show", "view", "check", "lookup", "fetch", "describe", "count"],
+  ...["ver", "buscar", "listar", "consultar", "obtener", "leer", "mostrar"],
+]);
+/** Whether a tool is named for doing something that asks. */
+export const namedForDoing = (name: string): boolean => {
+  const words = wordsOf(name);
+  return !has(LOOKS, words[0] ?? "") && words.some((w) => knows(w, DOES));
+};
+
+/** Moments: they narrow what is shown and name nobody. */
+export const MOMENTS = new Set([
+  ...["day", "date", "week", "month", "year", "time", "hour", "dia", "fecha", "semana", "mes", "hora"],
+]);
 
 const LINKS = new Set(["of", "the", "a", "de", "del", "la", "el", "un", "una"]);
-/** "Customer ID", "the number of the client", "número de cliente": a description that says the input is a person. */
+/** "Customer ID", "the customer's email", "número de cliente": a description that says the input is a person. */
 export function describesSomeone(description: string): boolean {
-  const words = wordsOf(description).filter((w) => !LINKS.has(w));
+  const words = wordsOf(description.replace(/['’]s\b/g, "")).filter((w) => !LINKS.has(w));
+  const says = (w: string) => has(PICKS, w) || has(MAIL, w) || has(PHONE, w);
   return words.some((w, i) => {
     const next = words[i + 1];
-    return !!next && ((has(PERSONAL, w) && has(PICKS, next)) || (has(PICKS, w) && has(PERSONAL, next)));
+    return !!next && ((has(PERSONAL, w) && says(next)) || (says(w) && has(PERSONAL, next)));
   });
 }

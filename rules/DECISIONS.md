@@ -8479,8 +8479,8 @@ count, nor does a message someone else wrote in their chat. Those inputs are not
 or any input the owner did not open, is refused and recorded, not overwritten. A chat that does not say it does not get
 the tool. The owner cannot open such an input, nor tie a tool that takes free searches or nested or alternative inputs, nor
 allow a reading tool about people's things that has no input saying whose, nor open one that takes a query in a language
-of the service's own. An input that searches, or picks one thing out of many, is never open by default: it is shown as a
-doubt the owner decides.
+of the service's own. Only an input that cannot name anyone (a list of
+values, a yes or no, an amount, a moment) starts open; any free text is shown as a doubt the owner decides.
 
 **Alone or asking.** Reads run alone. A change runs alone only when it is tied to who writes and the owner said so;
 one that its service calls destructive, or whose name moves money, writes to someone or takes something away, always asks,
@@ -8492,12 +8492,13 @@ service, their account and address, and whether the channel proves them; what do
 text: a changed value, identity or grant needs another. A room gets only what anyone may read, on its own.
 
 **Caps and record.** Ten calls per answer, the owner's number per contact and tool in 24 hours, fifty changes per account
-in 24 hours, three cards open per contact and twenty per account, and the same call neither asked twice nor again after a no. They are counted on
+in 24 hours, three cards open per contact and twenty in three days per account, and the same call neither asked twice nor again after a no. They are counted on
 the runs' own steps and cards (`attention.log`), which is also what the contact's card shows: no second ledger.
 
 Rejected: a tick per server (a server adds tools later), letting the model pass the identity and checking it after (one
 missed check shows someone else's data), and trusting a service's read-only or harmless claim for changes.
 
-**Known limits.** APX cannot see whether a service honours the identity it is given; names decide what looks personal or
+**Known limits.** APX cannot see whether a service honours the identity it is given; names and descriptions decide what looks personal or
 irreversible, so an odd name may refuse a harmless tool, or need the owner's eye on a harmful one. The owner reads what
-each tool says before allowing it.
+each tool says before allowing it. Where names are free, a few made-up contacts can fill an account's cards until the owner
+answers them or three days pass.

@@ -195,11 +195,14 @@ test("the owner reads all that will be sent, or is not asked", async () => {
   assert.ok(suggest);
   const long = `${"blue ".repeat(120)}and also refund 900`;
   assert.match(String(suggest.explain?.({ text: long })), /and also refund 900/);
+  assert.ok(String(suggest.explain?.({ text: long })).indexOf("telegram · 8") < 60, "who it is for comes first");
   assert.match(String(suggest.question?.({ text: long }, "Desk")), /…/, "the short notice says it is cut");
   const check = async (args: Record<string, unknown>) => suggest.check?.(args, ctx(thread));
   await check({ text: long });
   await assert.rejects(check({ text: "a ".repeat(3000) }), /too long/);
-  await assert.rejects(check({ text: "blue\u202E009 dnufer" }), /hidden/);
+  for (const hidden of ["\u202E", "\u200E", "\u200B", "\u00AD", "\u3164", "\u2800", "\u{E0041}"])
+    await assert.rejects(check({ text: `blue${hidden}009 dnufer` }), /hidden/, hidden.codePointAt(0)?.toString(16));
+  for (const fine of ["👩‍👩‍👧 ❤️ ok", "می‌خواهم", "ñandú\nline"]) await check({ text: fine });
 });
 
 test("a yes is to what the card said: another grant or another value needs another yes", async () => {
@@ -216,11 +219,34 @@ test("a yes is to what the card said: another grant or another value needs anoth
 
 test("a message someone else wrote in that chat is not the contact's", () => {
   const thread = chat("telegram", "10");
-  const from = (person_id: string) => ({ input: { origin: { kind: "channel", person_id } } });
+  const from = (person_id: string) => {
+    const at = { kind: "channel", channel: "telegram", conversation: "10", role: "contact", name: "Ana" } as const;
+    return { input: { origin: { ...at, person_id } } };
+  };
   const person = env.core.store.threads.get(thread.id)?.channel?.person_id ?? "";
   const seen = (id: string) => attentionTools(env.core.store, service, thread, "superagent", from(id)).length;
   assert.ok(seen(person) > 0);
   assert.equal(seen("p_other"), 0);
+  // The owner's yes to what another person asked there wakes the chat for them, not for the contact.
+  const { store } = env.core;
+  const asked = store.runs.create({
+    thread_id: thread.id,
+    agent_id: "superagent",
+    trigger: "channel",
+    input: { ...from("p_other").input, text: "?" },
+    deadline_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+  const card = store.inputs.create({
+    run_id: asked.id,
+    thread_id: thread.id,
+    agent_id: "superagent",
+    call_id: "c",
+    kind: "confirm",
+    prompt: "?",
+    waitMs: 60_000,
+  });
+  const woken = { input: { origin: { kind: "input_answer" as const, input_id: card.id } } };
+  assert.equal(attentionTools(store, service, thread, "superagent", woken).length, 0);
 });
 
 test("why a service could not answer stays with the owner", async () => {
@@ -247,4 +273,9 @@ test("handing a contact to an agent with tools for other people is the owner's t
   assert.equal(asks({ id, agent_id: "superagent" }, { store } as never), "card");
   assert.equal(asks({ id, agent_id: bare.id }, { store } as never), "untrusted");
   assert.equal(asks({ id, note: "Regular" }, { store } as never), "untrusted");
+  // Given back to the account's agent, or heard again, it ends up with one that has them all the same.
+  store.persons.update(id ?? "", { agent_id: bare.id });
+  assert.equal(asks({ id, agent_id: null }, { store } as never), "card");
+  store.persons.update(id ?? "", { agent_id: null, muted: true });
+  assert.equal(asks({ id, muted: false }, { store } as never), "card");
 });

@@ -84,7 +84,7 @@ export const AttentionOffer = z.object({
   params: z.array(Param),
   /** Where the owner starts from; absent when it cannot be allowed. */
   suggested: AttentionChoice.optional(),
-  /** Inputs `suggested` leaves out because they could name someone or their things: the owner opens each, or nobody. */
+  /** Inputs `suggested` leaves out because anything can be written in them: the owner opens each, or nobody. */
   doubts: z.array(z.string()).default([]),
   /** It asks every time, whatever the owner would choose. */
   always_asks: AttentionLock.optional(),

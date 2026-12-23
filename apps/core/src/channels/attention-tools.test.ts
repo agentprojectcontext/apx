@@ -233,7 +233,7 @@ test("one contact's refused calls take nobody else's turn", async () => {
   const call = { tool: "mcp_shop_add_wish", args: { customer_id: "9001" }, effect: "external" as const };
   for (let i = 0; i < 60; i++) {
     store().runs.beginStep(id, { ...call, call_id: `refused_${i}` });
-    store().runs.endStep(id, `refused_${i}`, "error", "refused");
+    store().runs.endStep(id, `refused_${i}`, "error", "not sent: refused");
   }
   assert.match(await does(ANA, "mcp_shop_add_wish", { product: "lamp" }), /Added lamp for 9001/);
 });

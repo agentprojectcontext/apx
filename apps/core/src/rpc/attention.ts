@@ -119,7 +119,7 @@ export function attentionHandlers(store: Store, mcp: Mcp): Pick<Handlers, Method
                 title: titleOf(tool),
                 ...described(tool),
                 reads: reads(tool),
-                params: toolParams(tool).map(({ plain: _plain, ...p }) => p),
+                params: toolParams(tool).map(({ plain: _plain, narrow: _narrow, ...p }) => p),
                 ...("choice" in s ? { suggested: s.choice, doubts: s.doubts } : { doubts: [], blocked: s.blocked }),
                 ...(lock ? { always_asks: lock } : {}),
                 ...(had ? { allowed: had.id } : {}),

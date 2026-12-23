@@ -3,6 +3,7 @@
 import type { AttentionChoice, AttentionTool, ContactIdentity, Person, Thread } from "@apx/protocol";
 import { codeFor } from "./attention-grants.ts";
 import { ownerActsOn } from "./channels.ts";
+import type { RunInput } from "./runs.ts";
 import type { Store } from "./store.ts";
 
 /** Kinds of account that know people by phone number. */
@@ -17,8 +18,19 @@ export type Writer = {
   address: string | undefined;
 };
 
-/** Who wrote what a turn answers, when it came from a channel. */
-type Asked = { input?: { origin?: { kind: string; person_id?: string | undefined } | undefined } | undefined };
+type Asked = { input?: Pick<RunInput, "origin"> | undefined };
+
+/** Who wrote what a turn answers; for the owner's answer to a card, who the turn that asked was answering. */
+function sender(store: Store, run: Asked | undefined, depth = 0): { id: string | undefined } | undefined {
+  const from = run?.input?.origin;
+  if (from?.kind === "input_answer" && depth < 5) {
+    const asked = store.inputs.get(from.input_id)?.run_id;
+    return sender(store, asked ? store.runs.get(asked) : undefined, depth + 1);
+  }
+  if (!from) return undefined;
+  if ("person_id" in from) return { id: from.person_id };
+  return undefined;
+}
 
 /**
  * The contact a private chat is with, as it stands now; none for the owner, a room or a chat of the app, nor when what
@@ -31,8 +43,8 @@ export function writerIn(store: Store, threadId: string, run?: Asked): Writer | 
   const person = store.persons.get(ch.person_id);
   const account = store.settings.read("channels").find((c) => c.id === ch.id);
   if (person?.role !== "contact" || !account) return undefined;
-  const from = run?.input?.origin;
-  if (from?.kind === "channel" && from.person_id !== person.id) return undefined;
+  const from = sender(store, run);
+  if (from && from.id !== person.id) return undefined;
   const here = person.addresses.filter((a) => a.channel === ch.id);
   // The address this chat goes to; with several and none that is it, nobody can say which one is writing.
   const address = (here.find((a) => a.external_id === ch.conversation) ?? (here.length === 1 ? here[0] : undefined))
@@ -58,7 +70,10 @@ const saysOn = (type: string, from: ContactIdentity): boolean => {
 };
 
 /** The agents that answer a person, on any account they write from. */
-export function answering(store: Store, person: Person): string[] {
+export function answering(
+  store: Store,
+  person: { agent_id?: string | null | undefined; addresses: Person["addresses"] },
+): string[] {
   if (person.agent_id) return [person.agent_id];
   const on = new Set(person.addresses.map((a) => a.channel));
   const accounts = store.settings.read("channels").filter((c) => on.has(c.id));

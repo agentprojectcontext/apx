@@ -5,11 +5,13 @@ import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { type AttentionGrant, attentionGrants, type ServiceTool } from "../domain/attention-grants.ts";
 import { identityOf, provenWriter, type Writer, writerIn } from "../domain/attention-identity.ts";
+import { NOT_SENT } from "../domain/attention-log.ts";
 import { choiceProblem, reads } from "../domain/attention-rules.ts";
 import type { Store } from "../domain/store.ts";
+import { errorMessage } from "../errors.ts";
 import { hasFileRefs } from "../mcp/file-args.ts";
 import { inlineName } from "../tools/result.ts";
-import { invalidArguments, type Tool } from "../tools/types.ts";
+import { invalidArguments, type Tool, type ToolContext } from "../tools/types.ts";
 import { forContactLines, forContactPrompt } from "./owner-words.ts";
 
 const DAY_MS = 24 * 3600_000;
@@ -22,9 +24,13 @@ const OPEN_CARDS = 3;
 /** And everyone who writes on an account: names are free on some. */
 const OPEN_CARDS_PER_ACCOUNT = 20;
 /** What a card shows whole; a longer request is not asked. */
-const CARD_CHARS = 4000;
+const CARD_CHARS = 3000;
+const CARDS_WAIT_MS = 3 * DAY_MS;
 /** Characters that show nothing, or show the text in another order than it is sent in. */
-const HIDDEN = /[\u200B\u202A-\u202E\u2060-\u2069\uFEFF\u{E0000}-\u{E007F}]/u;
+const HIDDEN = /[\p{Default_Ignorable_Code_Point}\p{Bidi_Control}\u2800]/u;
+/** The ones an emoji, or a word in a script that joins its letters, is written with. */
+const JOINS =
+  /(?<=\p{Extended_Pictographic}|\p{Emoji_Modifier}|\uFE0F)\u200D(?=\p{Extended_Pictographic})|(?<=[\p{Emoji}\p{Extended_Pictographic}])\uFE0F|(?<=[\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Bengali}])[\u200C\u200D](?=[\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Bengali}])/gu;
 
 const UNAVAILABLE = "this service could not answer now. Say it is not available at the moment, and do not guess.";
 
@@ -95,7 +101,8 @@ function boundTo(store: Store, g: AttentionGrant, writer: Writer | undefined): R
 /** What the owner reads on the card: what, for whom, and everything the service will be told, one line each. */
 function cardOf(store: Store, g: AttentionGrant, who: Asker, args: Record<string, unknown>): string {
   const w = who.writer;
-  const lines = Object.entries({ ...args, ...g.choice.fixed, ...boundTo(store, g, w) });
+  // What the contact wrote goes last: however long, it pushes nothing out of sight.
+  const lines = Object.entries({ ...boundTo(store, g, w), ...g.choice.fixed, ...args });
   return [
     `${g.service}: ${titleOf(g.tool)}`,
     ...(w
@@ -144,7 +151,8 @@ function wrap(store: Store, service: GrantedService, g: AttentionGrant, base: To
         `refused: ${extra.map((e) => plain(e).slice(0, 60)).join(", ")} is not yours to give. The service already knows who is writing, and this chat never sees anyone else's data.`,
       );
     if (hasFileRefs(args)) throw new Error("refused: files cannot be sent from this chat");
-    if (HIDDEN.test(JSON.stringify(args))) throw new Error("refused: write it again without hidden characters");
+    if (HIDDEN.test(JSON.stringify(args).replace(JOINS, "")))
+      throw new Error("refused: write it again without hidden characters");
   };
   const personOf = (a: Asker) => a.writer?.person.id;
   /** `started`: this call is already recorded, so it counts itself. */
@@ -159,6 +167,36 @@ function wrap(store: Store, service: GrantedService, g: AttentionGrant, base: To
     const channel = store.threads.get(threadId)?.channel?.id ?? "";
     if (effect !== "none" && log.changesOn(channel, since) - mine >= CHANGES_PER_ACCOUNT)
       throw new Error("no more changes on this account for today. Say it will be possible later.");
+  };
+
+  /** The call as the service will get it, once everything holds; nothing was sent when this throws. */
+  const ready = (args: Record<string, unknown>, ctx: ToolContext) => {
+    // The caps first: a refused call counts for whoever made it.
+    const { grant, now, tool } = live(ctx.thread.id, ctx.run);
+    within(ctx.thread.id, ctx.run.id, now, true);
+    refuse(args);
+    if (asks || asksOwner(grant, now)) {
+      if (!ctx.approved?.()) throw new Error("refused: this needs your owner's yes and does not have it");
+      // Their yes is to what the card said: who it is for, the values and the grant must still be those.
+      const card = cardOf(store, grant, now, args);
+      const read = store.attentionLog
+        .asked({ person: personOf(now), thread: ctx.thread.id, since: grant.at })
+        .some((c) => c.state === "approved" && c.tool === base.name && sameArgs(c.args, args) && c.detail === card);
+      if (!read) throw new Error("something changed since your owner said yes: call it again so they can look at it");
+    }
+    const types = (grant.tool.inputSchema.properties ?? {}) as Record<string, { type?: unknown }>;
+    const bound = Object.fromEntries(
+      Object.entries(boundTo(store, grant, now.writer)).map(([param, value]) => {
+        const numeric = types[param]?.type === "number" || types[param]?.type === "integer";
+        return [param, numeric && /^\+?\d{1,15}$/.test(value) ? Number(value) : value];
+      }),
+    );
+    // Who they are goes last: nothing the model or the owner's fixed values say can stand in for it.
+    const full = tool.parse({ ...args, ...grant.choice.fixed, ...bound });
+    if (!full.ok) throw new Error(UNAVAILABLE);
+    // An address someone picked for themselves may look like a reference to one of the owner's files.
+    if (hasFileRefs(full.args)) throw new Error("refused: files cannot be sent from this chat");
+    return { tool, args: full.args };
   };
 
   return {
@@ -212,39 +250,23 @@ function wrap(store: Store, service: GrantedService, g: AttentionGrant, base: To
       if (same.some((c) => c.state === "approved")) return;
       if (
         open.length >= OPEN_CARDS ||
-        cards.filter((c) => c.tool === base.name).length >= g.choice.per_day ||
-        store.attentionLog.waitingOn(store.threads.get(ctx.thread.id)?.channel?.id ?? "") >= OPEN_CARDS_PER_ACCOUNT
+        cards.filter((c) => c.tool === base.name && c.created_at >= since).length >= g.choice.per_day ||
+        store.attentionLog.waitingOn(
+          store.threads.get(ctx.thread.id)?.channel?.id ?? "",
+          new Date(Date.now() - CARDS_WAIT_MS).toISOString(),
+        ) >= OPEN_CARDS_PER_ACCOUNT
       )
         throw new Error("your owner already has enough requests: say this one will have to wait, and leave it noted");
     },
     async run(args, ctx) {
-      // The caps first: a refused call counts for whoever made it.
-      const { grant, now, tool } = live(ctx.thread.id, ctx.run);
-      within(ctx.thread.id, ctx.run.id, now, true);
-      refuse(args);
-      if (asks || asksOwner(grant, now)) {
-        if (!ctx.approved?.()) throw new Error("refused: this needs your owner's yes and does not have it");
-        // Their yes is to what the card said: who it is for, the values and the grant must still be those.
-        const card = cardOf(store, grant, now, args);
-        const read = store.attentionLog
-          .asked({ person: personOf(now), thread: ctx.thread.id, since: grant.at })
-          .some((c) => c.state === "approved" && c.tool === base.name && sameArgs(c.args, args) && c.detail === card);
-        if (!read) throw new Error("something changed since your owner said yes: call it again so they can look at it");
-      }
-      const types = (grant.tool.inputSchema.properties ?? {}) as Record<string, { type?: unknown }>;
-      const bound = Object.fromEntries(
-        Object.entries(boundTo(store, grant, now.writer)).map(([param, value]) => {
-          const numeric = types[param]?.type === "number" || types[param]?.type === "integer";
-          return [param, numeric && /^\+?\d{1,15}$/.test(value) ? Number(value) : value];
-        }),
-      );
-      // Who they are goes last: nothing the model or the owner's fixed values say can stand in for it.
-      const full = tool.parse({ ...args, ...grant.choice.fixed, ...bound });
-      if (!full.ok) throw new Error(UNAVAILABLE);
-      // An address someone picked for themselves may look like a reference to one of the owner's files.
-      if (hasFileRefs(full.args)) throw new Error("refused: files cannot be sent from this chat");
+      let call: ReturnType<typeof ready>;
       try {
-        return await tool.run(full.args, ctx);
+        call = ready(args, ctx);
+      } catch (error) {
+        throw new Error(`${NOT_SENT} ${errorMessage(error)}`);
+      }
+      try {
+        return await call.tool.run(call.args, ctx);
       } catch (error) {
         // What the service itself said may be told; how APX reaches it, or why it could not, is the owner's.
         if (ctx.signal?.aborted || (error instanceof Error && error.message.startsWith("<mcp_result"))) throw error;

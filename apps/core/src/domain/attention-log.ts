@@ -5,6 +5,8 @@ import { qb, type Sql } from "./sql.ts";
 
 /** A contact's chat reaches a service's tool only through a grant, so its calls there are all of them. */
 const TOOLS = "mcp_*";
+/** How the result of a call that never reached its service starts. */
+export const NOT_SENT = "not sent:";
 
 export type LoggedCall = {
   id: string;
@@ -48,7 +50,7 @@ export function attentionLogRepo({ all, one }: Sql) {
         ),
       );
     },
-    /** Changes made on a whole account; one refused or failed took nobody's turn. */
+    /** Changes sent on a whole account, one that failed or timed out included: it may have been made. */
     changesOn(channel: string, since: string): number {
       return total(
         one(
@@ -56,7 +58,7 @@ export function attentionLogRepo({ all, one }: Sql) {
             .select((eb) => eb.fn.countAll<number>().as("n"))
             .where("t.channel", "=", channel)
             .where("s.effect", "!=", "none")
-            .where("s.state", "!=", "error")
+            .where(raw<boolean>`not (s.state = 'error' and instr(coalesce(s.result, ''), ${NOT_SENT}) = 1)`)
             .where("s.started_at", ">=", since),
         ),
       );
@@ -70,8 +72,8 @@ export function attentionLogRepo({ all, one }: Sql) {
         ),
       );
     },
-    /** Cards waiting for the owner from everyone who writes on an account. */
-    waitingOn(channel: string): number {
+    /** Cards everyone who writes on an account left waiting for the owner since a moment. */
+    waitingOn(channel: string, since: string): number {
       return total(
         one(
           qb
@@ -82,11 +84,12 @@ export function attentionLogRepo({ all, one }: Sql) {
             .where("t.channel", "=", channel)
             .where("t.kind", "=", "channel")
             .where("i.state", "=", "pending")
+            .where("i.created_at", ">=", since)
             .where("i.expires_at", ">", new Date().toISOString()),
         ),
       );
     },
-    /** What the owner was asked for a contact since a moment, or in a room: every card, answered or not. */
+    /** What the owner was asked for a contact, or in a room, since a moment, and all that still waits for them. */
     asked(o: { person?: string | undefined; thread: string; since: string }) {
       return all(
         qb
@@ -94,7 +97,7 @@ export function attentionLogRepo({ all, one }: Sql) {
           .innerJoin("threads as t", "t.id", "i.thread_id")
           .select(["i.id", "i.tool", "i.args", "i.state", "i.expires_at", "i.created_at", "i.detail"])
           .where(raw<boolean>`i.tool glob ${TOOLS}`)
-          .where("i.created_at", ">=", o.since)
+          .where((eb) => eb.or([eb("i.created_at", ">=", o.since), eb("i.state", "=", "pending")]))
           .where(o.person ? "t.person_id" : "t.id", "=", o.person ?? o.thread),
       ).map((r) => ({ ...r, args: argsOf(r.args) }));
     },

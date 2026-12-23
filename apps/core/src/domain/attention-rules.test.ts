@@ -6,6 +6,7 @@ import type { ServiceTool } from "./attention-grants.ts";
 import { alwaysAsks, choiceProblem, reads, suggestedChoice, toolParams } from "./attention-rules.ts";
 
 const str = { type: "string" };
+const num = { type: "integer" };
 const tool = (
   name: string,
   properties: Record<string, unknown>,
@@ -130,8 +131,17 @@ test("nothing that may name someone or search freely starts open; code to run is
     assert.ok("choice" in s, `${t.name}: ${JSON.stringify(s)}`);
     return { open: s.choice.open, doubts: s.doubts };
   };
-  for (const name of ["search", "query", "product_id", "code", "address", "name", "q"])
-    assert.deepEqual(start(tool("catalog", { [name]: str, color: str })), { open: ["color"], doubts: [name] }, name);
+  // Any free text is a doubt, whatever its name: only what cannot name anyone starts open.
+  for (const name of ["search", "query", "product_id", "code", "address", "name", "q", "color", "value", "company"])
+    assert.deepEqual(start(tool("catalog", { [name]: str, page: num })), { open: ["page"], doubts: [name] }, name);
+  const narrow = {
+    size: { enum: ["S", "M"] },
+    day: str,
+    from: { type: "string", format: "date" },
+    gift: { type: "boolean" },
+  };
+  assert.deepEqual(start(tool("catalog", narrow)), { open: Object.keys(narrow), doubts: [] });
+  assert.deepEqual(start(tool("catalog", { product_number: num })), { open: [], doubts: ["product_number"] });
   // The owner may still open one, once they looked at it.
   assert.equal(choiceProblem(tool("search_products", { query: str }), choice({ open: ["query"] })), undefined);
   for (const [name, v] of [
@@ -139,6 +149,7 @@ test("nothing that may name someone or search freely starts open; code to run is
     ["where", str],
     ["filters", { type: "object" }],
     ["expression", str],
+    ...["sqlquery", "statement", "path", "url", "uri", "file", "table"].map((n) => [n, str] as const),
   ] as const) {
     const t = tool("catalog", { [name]: v });
     assert.match(String(choiceProblem(t, choice({ open: [name] }))), /free searches/, name);
@@ -147,9 +158,27 @@ test("nothing that may name someone or search freely starts open; code to run is
 });
 
 test("an input that says whose data it is is told by its words stuck together, or by what the service says of it", () => {
-  for (const name of ["userid", "phonenumber", "useremail", "customerid", "emailaddress", "idcliente", "accountno"])
+  for (const name of [
+    "who",
+    "employee",
+    "userlogin",
+    "userid",
+    "phonenumber",
+    "useremail",
+    "customerid",
+    "emailaddress",
+    "idcliente",
+    "accountno",
+  ])
     assert.equal(toolParams(tool("get_info", { [name]: str }))[0]?.personal, true, name);
-  for (const description of ["Customer ID", "The ID of the customer", "Número de cliente", "id del usuario"])
+  for (const description of [
+    "The customer's email",
+    "Customer name or email",
+    "Customer ID",
+    "The ID of the customer",
+    "Número de cliente",
+    "id del usuario",
+  ])
     assert.equal(toolParams(tool("details", { id: { ...str, description } }))[0]?.personal, true, description);
   for (const name of ["hotel", "cellar", "personalized", "product", "clientele_size", "color"])
     assert.equal(toolParams(tool("catalog", { [name]: str }))[0]?.personal, false, name);
@@ -166,17 +195,30 @@ test("an input that says whose data it is is told by its words stuck together, o
 test("a number of someone's order opens it to anyone who guesses it", () => {
   const t = tool("get_payment_method", { order_id: str }, { required: ["order_id"] });
   assert.match(String(choiceProblem(t, choice({ open: ["order_id"] }))), /whose/);
-  assert.match(String(choiceProblem(tool("track", { bookingRef: str }), choice({ open: ["bookingRef"] }))), /whose/);
+  for (const name of ["bookingRef", "order", "ticket", "booking"])
+    assert.match(String(choiceProblem(tool("track", { [name]: str }), choice({ open: [name] }))), /whose/, name);
   assert.equal(choiceProblem(tool("payment_methods", { day: str }), choice({ open: ["day"] })), undefined);
   const mine = tool("order_status", { customer_phone: str, order_id: str }, { required: ["customer_phone"] });
   assert.equal(choiceProblem(mine, { ...bound("customer_phone"), open: ["order_id"] }), undefined);
 });
 
 test("a tool that says it only reads and is named for paying, sending or deleting is a change that asks", () => {
-  for (const name of ["refund_order", "deleteUser", "send_message", "sendmessage", "cancelorder", "pagar_cuota"]) {
+  for (const name of [
+    "bulk_delete",
+    "withdraw_funds",
+    "reset_password",
+    "archive_all",
+    "shop_refund_order",
+    "refund_order",
+    "deleteUser",
+    "send_message",
+    "sendmessage",
+    "cancelorder",
+    "pagar_cuota",
+  ]) {
     const t = tool(name, { customer_phone: str });
     assert.equal(reads(t), false, name);
-    assert.equal(alwaysAsks(t), "money_or_others", name);
+    assert.ok(alwaysAsks(t), name);
   }
   for (const name of ["get_refund_policy", "delivery_zones", "sending_options"])
     assert.equal(reads(tool(name, {})), true, name);

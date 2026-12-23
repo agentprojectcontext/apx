@@ -4,6 +4,7 @@ import { CHANNEL_DEFAULTS, type ChannelHours, type Person } from "@apx/protocol"
 import { kindFixed } from "../channels/accounts.ts";
 import { autoApproves } from "../channels/stickers.ts";
 import { attentionGrants } from "../domain/attention-grants.ts";
+import { answering } from "../domain/attention-identity.ts";
 import { contactBookings } from "../domain/contact-bookings.ts";
 import { noticePrefs } from "../domain/notices.ts";
 import { ownerIdentity, ownerTimeZone } from "../domain/owner.ts";
@@ -55,8 +56,19 @@ const contactAsks = (p: Params, { store }: { store: Store }) => {
   // Opening a project to a contact shares it like a document grant: the owner's card even in Total (DECISIONS.md#d-263).
   const opensProject = (p.perms as { project_reading?: unknown } | undefined)?.project_reading === true;
   // An agent with tools for other people starts answering this one: whom it serves is the owner's to say.
-  const given = typeof p.agent_id === "string" && p.agent_id !== cur?.agent_id ? p.agent_id : undefined;
-  const serves = given !== undefined && attentionGrants(store).of(given).length > 0;
+  const serving = (who: Partial<Person> | undefined) =>
+    !who || who.muted || who.supervised || who.unreviewed || who.role === "blocked"
+      ? []
+      : answering(store, { agent_id: who.agent_id, addresses: who.addresses ?? [] }).filter(
+          (a) => attentionGrants(store).of(a).length > 0,
+        );
+  const before = serving(cur);
+  const after = {
+    ...cur,
+    ...(p as Partial<Person>),
+    agent_id: (p.agent_id === undefined ? cur?.agent_id : p.agent_id) as string | undefined,
+  };
+  const serves = serving({ ...after, unreviewed: false }).some((a) => !before.includes(a));
   return ownersOwn(p, store) || (p.role === "owner" && cur?.role !== "owner") || opensProject || serves
     ? "card"
     : "untrusted";
