@@ -18,6 +18,8 @@ function fromContext(
   | "moved_to"
   | "promoted_from"
   | "from_task"
+  | "former"
+  | "follows"
   | "hat"
   | "no_hats"
 > & { record?: true } {
@@ -25,7 +27,9 @@ function fromContext(
     const c = JSON.parse(context) as ThreadContext;
     const flow = c.flow_step?.flow;
     return {
-      ...(c.audience_consult_record ? { record: true as const } : {}),
+      ...(c.audience_consult_record || c.hat_record ? { record: true as const } : {}),
+      ...(c.hat_record ? { former: true } : {}),
+      ...(c.follows ? { follows: c.follows } : {}),
       ...(c.hat ? { hat: c.hat } : {}),
       ...(c.client || c.flow_step?.bot ? { no_hats: true } : {}),
       ...(c.model_choice ? { model_choice: c.model_choice } : {}),
@@ -45,7 +49,8 @@ function fromContext(
 
 /**
  * Whether the owner writes in this chat: not in an agent's sub-thread (it answers the chat that opened it), where a
- * task is worked (DECISIONS.md#d-331) nor in a consult record. The core refuses their words elsewhere and the apps show the chat read-only (DECISIONS.md#d-311).
+ * task is worked (DECISIONS.md#d-331), in a consult record, nor where who answered is a hat now. The core refuses
+ * their words elsewhere and the apps show the chat read-only (DECISIONS.md#d-311).
  */
 const ownerWrites = (t: Pick<Thread, "kind" | "parent_id" | "task_id">, record = false): boolean =>
   !record && t.kind !== "a2a" && t.kind !== "task" && !t.parent_id && !t.task_id;

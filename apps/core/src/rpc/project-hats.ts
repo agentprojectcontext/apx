@@ -1,6 +1,7 @@
 // A project's switch to one agent with hats (DECISIONS.md#d-322): what it would change, the switch itself and its
 // undo, and the owner's pick of a chat's hat. All of it is the owner's own hand.
 import { randomUUID } from "node:crypto";
+import { setImmediate as breathe } from "node:timers/promises";
 import {
   type AgentRules,
   AUTONOMY_RULES,
@@ -22,7 +23,7 @@ import { strictestMode } from "../tools/policy.ts";
 import type { CallContext } from "./context.ts";
 import type { Handlers } from "./router.ts";
 
-export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start">) {
+export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start" | "due">) {
   const owner = (ctx: CallContext): void => {
     if (ctx.actor !== "human" || ctx.agent || ctx.client || ctx.channel || ctx.flowEvent)
       throw unauthorized("only the owner does this");
@@ -109,9 +110,20 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
         const asks_more = !r.autonomy && !keeps && !!before && !!after && strictestMode(before, after) !== before;
         return { id: r.id, name: r.name, hat: r.hat, asks_more, ...(keeps ? { keeps } : {}) };
       }),
+      answers: agents.flatMap((a) => (plan.answers.includes(a.id) ? [{ id: a.id, name: a.name }] : [])),
       blockers: plan.blockers,
       revision: plan.revision,
     };
+  }
+
+  /** Reads each of these projects; the core answers others between one and the next. */
+  async function eachOf<P, T>(projects: readonly P[], read: (p: P) => T): Promise<T[]> {
+    const out: T[] = [];
+    for (const p of projects) {
+      out.push(read(p));
+      await breathe();
+    }
+    return out;
   }
 
   return {
@@ -136,10 +148,22 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
       owner(ctx);
       return store.projectHats.apply(project, hatsPick(store, agent), id, revision);
     },
-    "projects.hats_all": (_, ctx) => {
+    "projects.hats_all": async (_, ctx) => {
       owner(ctx);
+      // One switched, or left without a team, while the others were read is not on the list any more.
+      const projects = await eachOf(switchable(), ({ id }) => (store.projects.get(id)?.hats ? [] : [preview(id)]));
       const going = store.hatsSwitch.read();
-      return { projects: switchable().map((p) => preview(p.id)), ...(going ? { switch: going } : {}) };
+      return { projects: projects.flat(), ...(going ? { switch: going } : {}) };
+    },
+    "projects.hats_switch": (_, ctx) => {
+      owner(ctx);
+      const last = store.hatsSwitch.read();
+      return { due: allHats.due(), ...(last ? { switch: last } : {}) };
+    },
+    "projects.hats_seen": ({ id }, ctx) => {
+      owner(ctx);
+      if (store.hatsSwitch.read()?.id === id) store.hatsSwitch.set({ seen: true });
+      return {};
     },
     "projects.hats_start": async ({ id, projects }, ctx) => {
       owner(ctx);
@@ -149,7 +173,17 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
         if (!can.get(project)?.some((a) => a.id === agent)) throw notFound(`agent ${agent} in project ${project}`);
       if (new Set(projects.map((p) => p.project)).size !== projects.length)
         throw badRequest("a project is named twice");
-      return allHats.start(id, projects);
+      return allHats.start(
+        id,
+        started
+          ? []
+          : await eachOf(projects, (p) => {
+              const seen = preview(p.project, p.agent);
+              const asks = seen.routines.filter((r) => r.asks_more).map((r) => r.name);
+              const answers = seen.answers.map((a) => a.name);
+              return { ...p, ...(asks.length ? { asks_more: asks } : {}), ...(answers.length ? { answers } : {}) };
+            }),
+      );
     },
     "projects.hats_restore": ({ project }, ctx) => {
       owner(ctx);
@@ -169,7 +203,9 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
     | "projects.hats_apply"
     | "projects.hats_preview"
     | "projects.hats_restore"
+    | "projects.hats_seen"
     | "projects.hats_start"
+    | "projects.hats_switch"
     | "threads.hat"
   >;
 }

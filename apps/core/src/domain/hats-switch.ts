@@ -34,7 +34,7 @@ export function hatsSwitchRepo(q: Sql, changed: () => void) {
         return write({ id, state: "copying", at: now(), backup, projects });
       });
     },
-    set(patch: Partial<Pick<HatsSwitch, "state" | "error">>): void {
+    set(patch: Partial<Pick<HatsSwitch, "state" | "error" | "seen">>): void {
       const s = read();
       if (s) write({ ...s, ...patch });
     },

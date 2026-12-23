@@ -6,6 +6,7 @@ category: Overlays
 Modal for confirmations and short forms: `title`, `description`, body `children`, `footer` actions (secondary then primary, right-aligned).
 
 - `closeLabel` names the close button ("Close" by default; pass a translation).
+- `required` is for the rare question that cannot be put off: no close button, and Escape or a click outside leaves it open. Give `open` and a footer action that answers it.
 - APX never uses modals for notices or updates — use a Card/banner instead.
 
 ```tsx

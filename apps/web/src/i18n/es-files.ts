@@ -14,7 +14,6 @@ export const esFiles: Partial<Record<MessageKey, string>> = {
   "shared.one.audio": "Audio",
   "shared.one.document": "Documento",
   "shared.project": "Proyecto",
-  "shared.allProjects": "Todos los proyectos",
   "shared.goTo": "Ir al chat",
   "shared.download": "Descargar",
   "shared.reveal": "Abrir carpeta",

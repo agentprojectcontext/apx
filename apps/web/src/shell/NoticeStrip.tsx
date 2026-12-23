@@ -1,7 +1,8 @@
 import "../styles/corner.css";
 import { Button, IconButton, Icons, ProjectTile, Tooltip } from "@apx/ui";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useT } from "../i18n/index.ts";
+import { OneAgentNotice } from "../lazy.ts";
 import { useNotices } from "./notices.tsx";
 
 /**
@@ -9,6 +10,17 @@ import { useNotices } from "./notices.tsx";
  * (never over the sidebar), tinted by its tone, its action at the right, and ‹ 1 of N › to step through the rest.
  */
 export function NoticeStrip() {
+  return (
+    <>
+      <Strip />
+      <Suspense fallback={null}>
+        <OneAgentNotice />
+      </Suspense>
+    </>
+  );
+}
+
+function Strip() {
   const t = useT();
   const all = useNotices();
   const notices = all.filter((notice) => notice.strip);

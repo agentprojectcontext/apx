@@ -1,0 +1,122 @@
+/* Every project with one agent: the notice, how it goes and how it ended. */
+.oneask {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.oneask > ul,
+.oneask > div,
+.oneask > p {
+  width: 100%;
+}
+.oneask__list,
+.oneask__facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.oneask__list > li + li {
+  border-top: 1px solid var(--apx-border);
+}
+.oneask__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.oneask__row.apx-btn {
+  height: auto;
+  border-radius: var(--apx-radius-md);
+}
+.oneask__row > .apx-btn__label {
+  flex: 1;
+  min-width: 0;
+}
+.oneask__who {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.oneask__who b {
+  font-weight: var(--apx-weight-semibold);
+}
+.oneask__who > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+}
+.oneask__hats {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+}
+.oneask__change,
+.oneask__todo {
+  flex: none;
+  color: var(--apx-fg-subtle);
+}
+.oneask__state,
+.oneask__note {
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+}
+.oneask__state {
+  text-align: end;
+}
+.oneask__note {
+  flex: 1;
+}
+.oneask__facts {
+  display: grid;
+  gap: 10px;
+}
+.oneask__facts li {
+  display: flex;
+  gap: 10px;
+}
+.oneask__facts svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--apx-fg-muted);
+}
+.oneask__alert,
+.oneask__asked {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--apx-radius-md);
+  background: var(--apx-warning-soft);
+}
+.oneask__asked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.oneask__asked > div {
+  flex: 1 1 220px;
+}
+.oneask__asked p {
+  margin: 2px 0 0;
+}
+@media (max-width: 600px) {
+  .oneask__row {
+    gap: 10px;
+  }
+  .oneask__hats > :nth-child(n + 4):not(span:last-child) {
+    display: none;
+  }
+}

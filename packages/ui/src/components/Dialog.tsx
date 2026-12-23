@@ -22,6 +22,8 @@ export interface DialogProps {
    * close button floating top-right. `children` fill the popup; `description`/`footer` are ignored.
    */
   bare?: boolean;
+  /** It asks something the person has to answer: no close button, and Escape or a click outside leaves it open. */
+  required?: boolean;
   /** Accessible name of the close button. */
   closeLabel?: string;
   className?: string;
@@ -40,13 +42,14 @@ export function Dialog({
   footer,
   size = "md",
   bare = false,
+  required = false,
   closeLabel = "Close",
   className,
   style,
 }: DialogProps) {
   const { portalRef } = useApx();
   return (
-    <BaseDialog.Root open={open} defaultOpen={defaultOpen} onOpenChange={(o) => onOpenChange?.(o)}>
+    <BaseDialog.Root open={open} defaultOpen={defaultOpen} onOpenChange={(o) => !required && onOpenChange?.(o)}>
       {trigger && <BaseDialog.Trigger render={trigger} />}
       <BaseDialog.Portal container={portalRef}>
         <BaseDialog.Backdrop className="apx-dialog__backdrop" />
@@ -66,9 +69,11 @@ export function Dialog({
             <>
               <div className="apx-dialog__head">
                 <BaseDialog.Title className="apx-dialog__title">{title}</BaseDialog.Title>
-                <BaseDialog.Close className="apx-dialog__close" aria-label={closeLabel}>
-                  <X size={16} />
-                </BaseDialog.Close>
+                {!required && (
+                  <BaseDialog.Close className="apx-dialog__close" aria-label={closeLabel}>
+                    <X size={16} />
+                  </BaseDialog.Close>
+                )}
               </div>
               {description && (
                 <BaseDialog.Description className="apx-dialog__desc">{description}</BaseDialog.Description>

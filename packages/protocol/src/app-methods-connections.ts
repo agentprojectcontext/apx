@@ -329,7 +329,8 @@ export const appConnectionsMethods = {
    * `detail.reason`: `not_delegated` (no parent), `record` (a consultation record), `outside` (it works for someone
    * other than the owner: a contact's, a room's, a Flow bot's or a consult's helper), all bad_request; `busy` (a turn,
    * helper or job still runs there), `agent_inactive`, `project_moving`, all conflict. Writing to or waking a moved
-   * session is a conflict with reason `moved` and `detail.thread`.
+   * session is a conflict with reason `moved` and `detail.thread`. A chat kept to read because who answered there is a
+   * hat now (`former`) goes on the same way with its project's one agent, with that hat on: the new one has `follows`.
    */
   "sessions.promote": deferMethod({
     params: () =>

@@ -9,7 +9,7 @@ import { client } from "../../data/client.ts";
 import { blobOf, type ProjectEntry } from "../../data/identity.ts";
 import { notify } from "../../data/notices.ts";
 import { useData } from "../../data/state.ts";
-import { useT } from "../../i18n/index.ts";
+import { useLanguage, useT } from "../../i18n/index.ts";
 import { startChat } from "../../inbox/NewChatMenu.tsx";
 import { AgentEditor } from "./AgentEditor.tsx";
 import { HatRow } from "./HatRow.tsx";
@@ -18,6 +18,7 @@ import "../../styles/project-hats.css";
 /** The Agent tab of a project that works with one: who it is, and the hats it puts on (DECISIONS.md#d-322). */
 export function OneAgent({ project, agentId }: { project: ProjectEntry; agentId: string }) {
   const t = useT();
+  const lang = useLanguage();
   const agents = useData((s) => s.agents);
   const former = useData((s) => s.former);
   const agent = agents[agentId];
@@ -36,6 +37,10 @@ export function OneAgent({ project, agentId }: { project: ProjectEntry; agentId:
   }, [project.id, former]);
   if (!agent) return null;
   const close = () => setOpen(undefined);
+  const move = seen?.move;
+  // A project that only ever had one agent has nothing to go back to.
+  const canUndo = move?.state === "on" && (!move.until || Date.parse(move.until) > Date.now());
+  const until = move?.until && new Date(move.until).toLocaleDateString(lang, { day: "numeric", month: "long" });
   return (
     <div className="team oneagent">
       <header className="oneagent__head">
@@ -50,24 +55,26 @@ export function OneAgent({ project, agentId }: { project: ProjectEntry; agentId:
             <Button variant="secondary" onClick={() => setOpen("edit")}>
               {t("team.menu.edit")}
             </Button>
-            <Menu
-              align="start"
-              trigger={
-                <IconButton
-                  shape="circle"
-                  label={t("team.menu.options", { name: agent.name })}
-                  icon={<Icons.Ellipsis size={16} />}
-                />
-              }
-              items={[
-                {
-                  label: t("team.one.back"),
-                  description: t("team.one.backHint"),
-                  icon: <Icons.RotateCcw size={14} />,
-                  onSelect: () => setOpen("undo"),
-                },
-              ]}
-            />
+            {canUndo && (
+              <Menu
+                align="start"
+                trigger={
+                  <IconButton
+                    shape="circle"
+                    label={t("team.menu.options", { name: agent.name })}
+                    icon={<Icons.Ellipsis size={16} />}
+                  />
+                }
+                items={[
+                  {
+                    label: t("team.one.back"),
+                    description: until ? t("team.one.backUntil", { date: until }) : t("team.one.backHint"),
+                    icon: <Icons.RotateCcw size={14} />,
+                    onSelect: () => setOpen("undo"),
+                  },
+                ]}
+              />
+            )}
           </div>
         </div>
         <dl className="oneagent__facts">

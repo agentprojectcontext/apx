@@ -16,6 +16,8 @@ import { worksIn } from "../domain/projects.ts";
 import type { Store } from "../domain/store.ts";
 import { summary } from "../domain/surfaces.ts";
 import { strictestWrite, writeOfMode } from "../domain/threads.ts";
+import { goOnInNew } from "../engine/former-chats.ts";
+import { isHatRecord } from "../engine/hats.ts";
 import { readOutside } from "../engine/task-handoff.ts";
 import { OUTSIDE_IN_SESSION } from "../engine/turn.ts";
 import { badRequest, conflict, errorMessage, notFound, unauthorized } from "../errors.ts";
@@ -75,7 +77,8 @@ const pageName = (file: string) =>
     .slice(0, 60) || "page";
 
 /**
- * A delegated session made the owner's (DECISIONS.md#d-322): a new session with no parent, the same agent, project,
+ * A chat kept to read goes on in a new one with its project's one agent (engine/former-chats.ts). Otherwise a
+ * delegated session made the owner's (DECISIONS.md#d-322): a new session with no parent, the same agent, project,
  * folder and engine and the delegated one's write (never more than its project allows now); the delegated one archived
  * with a link to it. An engine's conversation moves to the new session; APX's own loop is told on its first turn what
  * the delegated one did (promotedBrief). No model turn runs here.
@@ -86,12 +89,16 @@ function promote(store: Store, agentIn: SessionDeps["agentIn"], id: string): Thr
   const done = store.threads.context(source.id).moved_to;
   const already = done ? store.threads.get(done) : undefined;
   if (already) return already;
-  if (!source.parent_id) throw badRequest(`${source.title} is not a delegated session`, { reason: "not_delegated" });
+  const former = isHatRecord(store, source);
+  if (!source.parent_id && !former)
+    throw badRequest(`${source.title} is not a delegated session`, { reason: "not_delegated" });
   if (store.threads.context(source.id).audience_consult_record)
     throw badRequest("a consultation record stays as it is", { reason: "record" });
-  const agent = canBeOwners(store, source);
+  const agent = former ? undefined : canBeOwners(store, source);
+  if (!agent) movable(store, source);
   if (store.threads.busy(store.threads.family(source.id)))
     throw conflict("it is still working: stop it first", { reason: "busy" });
+  if (!agent) return goOnInNew(store, source);
   return store.tx(() => {
     const t = ownersCopy(store, agentIn, source, agent);
     if (source.engine) {
@@ -106,17 +113,22 @@ function promote(store: Store, agentIn: SessionDeps["agentIn"], id: string): Thr
   });
 }
 
-/** The agent that would go on with a session in a chat of the owner's, or why it cannot. */
-export function canBeOwners(store: Store, source: Thread): AgentRecord {
+/** Refuses to take out of its place a session that works for someone else, or whose project is being moved. */
+function movable(store: Store, source: Thread): void {
   // A helper of a contact's chat, a room, a Flow bot or a consult keeps its walls (DECISIONS.md#d-271).
   if (!worksForOwner(store, source))
     throw badRequest("this session works for someone other than you", { reason: "outside" });
-  const agent = store.agents.get(source.agent_ids[0] ?? "");
-  if (!agent || !store.agents.active(agent.id))
-    throw conflict("the agent that would go on with it is no longer active", { reason: "agent_inactive" });
   const project = source.project_id ? store.projects.get(source.project_id) : undefined;
   if (project && store.projectProtection.list().some((m) => m.project === project.id))
     throw conflict(`${project.name} is being moved: try again once the move is done`, { reason: "project_moving" });
+}
+
+/** The agent that would go on with a session in a chat of the owner's, or why it cannot. */
+export function canBeOwners(store: Store, source: Thread): AgentRecord {
+  movable(store, source);
+  const agent = store.agents.get(source.agent_ids[0] ?? "");
+  if (!agent || !store.agents.active(agent.id))
+    throw conflict("the agent that would go on with it is no longer active", { reason: "agent_inactive" });
   return agent;
 }
 

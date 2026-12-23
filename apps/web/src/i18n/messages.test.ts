@@ -32,6 +32,8 @@ import { enIngress } from "./ingress-en.ts";
 import { esIngress } from "./ingress-es.ts";
 import { enLogs } from "./logs-en.ts";
 import { esLogs } from "./logs-es.ts";
+import { enOneAgent } from "./one-agent-en.ts";
+import { esOneAgent } from "./one-agent-es.ts";
 import { enReceived } from "./received-en.ts";
 import { esReceived } from "./received-es.ts";
 import { enSecretary } from "./secretary-en.ts";
@@ -261,6 +263,7 @@ const en = {
   ...enSignIn,
   ...enEmailSignatures,
   ...enThreadDialogs,
+  ...enOneAgent,
   ...enIngress,
   ...enFlow,
   ...enSecretary,
@@ -287,6 +290,7 @@ const es = {
   ...esSignIn,
   ...esEmailSignatures,
   ...esThreadDialogs,
+  ...esOneAgent,
   ...esIngress,
   ...esFlow,
   ...esSecretary,

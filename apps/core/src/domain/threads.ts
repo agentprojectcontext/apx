@@ -35,6 +35,10 @@ export type ThreadContext = {
   hat?: string;
   /** The agent it was with until its project went to one: the one that has it now took it over. */
   was_with?: string;
+  /** Kept to read: the project whose agent it was with is a hat now (engine/former-chats.ts). */
+  hat_record?: string;
+  /** The chat kept to read that this one goes on from; its first turn is told what was said there. */
+  follows?: string;
   /** It had a hat and has none: its agent is told so. */
   hat_off?: true;
   /** The hat the chat last said was on, in a line of its own; none once it said it came off. */
@@ -57,7 +61,7 @@ export type ThreadContext = {
   task_chat?: string;
   /** On a task's conversation: the owner's message last handed to who works it, so none goes twice (tasks.answer). */
   told?: string;
-  /** Its seed (engine/task-handoff.ts promotedBrief) reached the model log: later turns have it in their history. */
+  /** Its seed (engine/task-handoff.ts promotedBrief, engine/former-chats.ts) reached the model log: later turns have it in their history. */
   promoted_seeded?: boolean;
   /** Its delegated chain's mode, stricter than its agent's own when made: it keeps acting in it (engine/permissions.ts). */
   kept_mode?: Autonomy;

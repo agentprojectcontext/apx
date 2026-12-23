@@ -2,12 +2,10 @@
 export const enPanelTabs = {
   "panelTabs.close": "Close {name}",
   "panelTabs.all": "All ({n})",
-  "panelTabs.ran": "Ran ({n})",
   "panelTabs.files": "Files ({n})",
   "panelTabs.explorer": "Explorer",
   "panelTabs.pages": "Web pages ({n})",
   "panelTabs.widgets": "Widgets ({n})",
   "panelTabs.apps": "Apps ({n})",
-  "panelTabs.commands": "Commands ({n})",
   "panelTabs.computerUsing": "{name} is using the computer",
 };

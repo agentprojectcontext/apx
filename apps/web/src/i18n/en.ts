@@ -31,6 +31,7 @@ import type { enIngress } from "./ingress-en.ts";
 import type { enLogs } from "./logs-en.ts";
 import type { enMemoryPanel } from "./memory-panel-en.ts";
 import type { enMove } from "./move-en.ts";
+import type { enOneAgent } from "./one-agent-en.ts";
 import { enPanelAgents } from "./panel-agents-en.ts";
 import { enPanelTabs } from "./panel-tabs-en.ts";
 import { enProjectSlim } from "./project-slim-en.ts";
@@ -264,7 +265,6 @@ export const en = {
   "server.label": "APX in use: {name}",
   "server.local": "Local",
   "server.offline": "Not connected",
-  "server.change": "Connect to another APX…",
   "help.label": "Help",
   "help.labelNew": "Help · there is news",
   "help.labelNewHint": "Help · there is news. Opening All the news marks it all as seen",
@@ -420,7 +420,6 @@ export const en = {
   "project.detached": "{name} is a project of its own now",
   "project.moveUnder": "Move into",
   "project.movedUnder": "{name} is now a subproject of {parent}",
-  "project.subOf": "Subproject of {name}",
   "project.subHint":
     "Works with the agents, skills, MCP servers and variables of {name}. Its chats, tasks, routines, artifacts, files and memory are its own.",
   "project.new.inside": "Inside",
@@ -432,7 +431,6 @@ export const en = {
   "project.unregisterBody":
     "The folder and its files, chats and tasks are kept. Register it again to restore the project.",
   "nav.engineSettings": "Engine settings",
-  "nav.channelOptions": "Reorder {name}",
   "nav.channelFirst": "Show first",
   "nav.channelUp": "Move up",
   "nav.channelDown": "Move down",
@@ -1020,7 +1018,6 @@ export const en = {
   "browser.inWindow": "In a separate window",
   "browser.inWindowBody": "The page shows in its own window. Close it or bring it back here.",
   "browser.newTab": "New tab",
-  "browser.closeTab": "Close tab",
   "browser.newTabHint": "Type an address above and press Enter.",
   "browser.noTabs": "No open tabs",
   "browser.noTabsBody": "When an agent browses, you see it here live and can take control.",
@@ -1250,7 +1247,6 @@ export const en = {
   "providers.url": "Base URL",
   "providers.key": "API key",
   "providers.keyNone": "Not needed",
-  "providers.keySet": "Stored ••••",
   "providers.keyKeep": "Stored — type a new one to replace it",
   "providers.keyHint": "Stored securely; APX never shows it again.",
   "providers.models": "Models",
@@ -2084,6 +2080,7 @@ export type MessageKey =
   | keyof typeof enMemoryPanel
   | keyof typeof enEmailSignatures
   | keyof typeof enThreadDialogs
+  | keyof typeof enOneAgent
   | keyof typeof enIngress
   | keyof typeof enFlow
   | keyof typeof enSecretary

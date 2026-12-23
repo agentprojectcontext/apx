@@ -208,7 +208,7 @@ export const isHatRecord = (store: Store, thread: Thread): boolean =>
   thread.agent_ids.some((id) => store.agents.isHat(id)) && !withOutsider(store, thread);
 
 export const HAT_RECORD =
-  "this chat is kept to read: its project works with one agent now. Write in one of the project's chats instead";
+  "this chat is kept to read: its project works with one agent now. The owner goes on with it in a new chat, from its button; you, write in one of the project's chats";
 
 /** Said once in a chat that had a hat and has none: what it read earlier is still in view. */
 export const HAT_OFF = "No hat is on: what an earlier one said in this chat no longer applies.";

@@ -105,6 +105,7 @@ import { discoveryReplyContext } from "./discovery-reply.ts";
 import { type Display, openDisplay } from "./display.ts";
 import { createExecutor, type Executor } from "./executor.ts";
 import { flowEditorBlock } from "./flow-editor.ts";
+import { briefIn, followsBrief } from "./former-chats.ts";
 import { HAT_OFF, hatCatalog, hatLine, hatOn, hatsFor, hatText, noHatsHere } from "./hats.ts";
 import { chatHistoryBudget, project, visibleHistory } from "./history.ts";
 import type { Hooks } from "./hooks.ts";
@@ -758,7 +759,11 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
             plan: chatPlanBlock(store, thread),
             work: sealed
               ? undefined
-              : [promotedBrief(store, thread), workStateBlock(store, thread, entries, from, ctxState.compaction)]
+              : [
+                  promotedBrief(store, thread),
+                  followsBrief(store, thread),
+                  workStateBlock(store, thread, entries, from, ctxState.compaction),
+                ]
                   .filter(Boolean)
                   .join("\n") || undefined,
             flowEditor: ownerTurn ? flowEditorBlock(store, thread.id) : undefined,
@@ -823,8 +828,10 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
       [input],
       snapshotOf(store, input.content, memoryBlock, agent.id, thread.project_id),
     );
-    // The seed of a session made from a delegated one is in the history now: later turns read it there.
-    const seeded = seedIn(String(input.content ?? ""), store.threads.context(thread.id).promoted_from);
+    // The seed of a session made from a delegated one, or from a chat kept to read, is in the history now: later turns read it there.
+    const { promoted_from, follows } = store.threads.context(thread.id);
+    const content = String(input.content ?? "");
+    const seeded = seedIn(content, promoted_from) || briefIn(content, follows);
     if (rosterChanged || recalled.shown || delta || seeded)
       store.threads.mergeContext(thread.id, {
         ...(seeded ? { promoted_seeded: true } : {}),
