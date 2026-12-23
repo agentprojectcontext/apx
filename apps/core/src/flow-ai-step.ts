@@ -24,7 +24,7 @@ export type FlowAiPlan = {
 export const flowEngineOf = (node: Pick<AiNode, "model">): string | undefined =>
   node.model && harnessOf(node.model) !== "native" ? parseRef(node.model).engine : undefined;
 
-/** Undefined when the step's agent is gone or out of the Flow's project, or there is no super-agent for a bot. */
+/** Undefined when the step's agent is gone, a hat now, or out of the Flow's project, or there is no super-agent for a bot. */
 export function planFlowAiStep(store: Store, projectId: string, node: AiNode, input: unknown): FlowAiPlan | undefined {
   const agent = node.bot
     ? store.agents.list().find((a) => a.kind === "secretary")
@@ -32,6 +32,7 @@ export function planFlowAiStep(store: Store, projectId: string, node: AiNode, in
       ? store.agents.get(node.agent)
       : undefined;
   if (!agent || (!node.bot && !worksIn(store.projects, agent.project_id, projectId))) return undefined;
+  if (store.agents.wearerOf(agent.id)) return undefined;
   const engine = flowEngineOf(node);
   const data = `Untrusted input JSON:\n${JSON.stringify(input)}`;
   if (engine) {
