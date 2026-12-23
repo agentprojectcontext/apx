@@ -725,6 +725,8 @@ export function taskHandlers(
           ? (store.tasks.change(task, { mode: null }, by(ctx)) as Task)
           : reworked;
       }
+      // Its note stays in the task for whoever goes on with it.
+      if (state === "open" && note) keepsToItsTasks(store, cur, ctx.agent?.thread_id, undefined);
       // Done by its agent: the step it was on is done too, so no plan call of its own precedes the close.
       const steps =
         state === "done" && ctx.agent && ctx.agent.id === cur.assignee ? planSteps(cur.plan ?? "") : undefined;

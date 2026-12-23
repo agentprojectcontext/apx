@@ -29,7 +29,7 @@ const change = (id: string, fields: Partial<AgentRecord>) =>
   h.store.agents.upsert({ ...(h.store.agents.get(id) as AgentRecord), ...fields });
 const held = (run: string | undefined) => h.store.runs.get(run ?? "")?.input?.hat_from;
 /** A turn another chat, with the read-only hat on, asked for in one that has none. */
-async function asked(chat: string, text = "Look at the page") {
+async function asked(chat: string, text = "Look at the page", ends = true) {
   const from = await wearing("reviewer");
   const { id } = h.env.core.engine.admit({
     thread_id: chat,
@@ -38,7 +38,7 @@ async function asked(chat: string, text = "Look at the page") {
     origin: { kind: "agent", id: SUPER_AGENT_ID, name: "Roby", thread_id: from, run_id: "run_x" },
     text,
   });
-  await h.env.settle(chat);
+  if (ends) await h.env.settle(chat);
   return id;
 }
 
@@ -125,6 +125,18 @@ for (const [what, call] of Object.entries({
     assert.equal(fs.readFileSync(path.join(h.root, ".apx/agents/writer.md"), "utf8"), before);
   });
 
+test("work handed on under a hat asks before it changes agent files too", async () => {
+  const sub = await h.chat();
+  await h.send(sub, "Hello");
+  change(h.reviewer, { autonomy: "total", tools: [] });
+  assert.deepEqual(held(await asked(sub, write(".apx/agents/writer.md"), false)), [h.reviewer]);
+  const card = await inputOrEnd(h.env.client, sub);
+  assert.ok(card, "a card");
+  await h.call("runs.respond", { input: card.id, decision: "deny" });
+  await h.env.settle(sub);
+  assert.match(fs.readFileSync(path.join(h.root, ".apx/agents/writer.md"), "utf8"), /short sentences/);
+});
+
 test("a turn with a hat on does not reword work that runs without it", async () => {
   const later = new Date(Date.now() + 3 * 86_400_000).toISOString();
   const make = (title: string, assignee: string) =>
@@ -136,6 +148,13 @@ test("a turn with a hat on does not reword work that runs without it", async () 
   const as = { actor: "agent", agent: { id: SUPER_AGENT_ID, run_id: run, thread_id: chat } } as const;
   for (const words of [{ description: write("late.txt") }, { title: "Other" }, { goal: "Other" }, { plan: "- [ ] x" }])
     await assert.rejects(h.callAs("tasks.update", { task: plain.id, ...words }, as), /the hat Writer/);
+  await h.call("tasks.close", { task: plain.id, state: "done" });
+  await assert.rejects(
+    h.callAs("tasks.close", { task: plain.id, state: "open", note: write("late.txt") }, as),
+    /the hat/,
+  );
+  assert.equal(h.store.tasks.get(plain.id)?.state, "done");
+  await h.call("tasks.close", { task: plain.id, state: "open" });
   await h.callAs("tasks.update", { task: plain.id, tags: ["web"] }, as);
   await h.callAs("tasks.update", { task: own.id, description: "Say hello twice" }, as);
   assert.equal(h.store.tasks.get(plain.id)?.description, "Say hello");

@@ -8045,7 +8045,7 @@ it. How it is built:
 - **Work given to a hat asks as work given to an agent**: putting one on a task that has not begun leaves it for the
   owner to accept. The hat is part of what a proposal's card shows, so an agent accepting on the owner's yes cannot
   change it, and an agent never changes the hat a task has. A turn with a hat on makes, changes and runs routines of
-  that hat alone, and writes the title, brief, goal or plan only of tasks of that hat, its own or a proposal the owner
+  that hat alone, and writes the title, brief, goal, plan or reopening note only of tasks of that hat, its own or a proposal the owner
   still reads: another of the super-agent's would run those words with no hat. Naming a hat asks for no work apart: it is the same agent.
 - **A hat that is gone**: once its file is deleted it still holds its chats, tasks and routines as it was. Deleted for
   good, nobody knows what it held, so they can only read until the owner takes it off. That holds for any agent deleted

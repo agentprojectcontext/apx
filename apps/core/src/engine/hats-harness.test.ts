@@ -89,6 +89,18 @@ test("another app's own tools are held to the hat's list as ours are", async () 
   assert.ok((await probe(command)).card, "commands are still not its own");
 });
 
+test("in Total, another app's edit of agent files or APX command still asks with a hat on", async () => {
+  change({ autonomy: "total" });
+  for (const ask of [
+    { kind: "edit", path: path.join(h.root, ".apx/agents/writer.md") },
+    { kind: "execute", command: "apx send superagent hello" },
+  ]) {
+    const { card, said } = await probe(ask);
+    assert.ok(card, ask.kind);
+    assert.equal(said, "[false]");
+  }
+});
+
 test("an engine that never asks only reads under a hat whose list leaves changes out", async () => {
   const writes = async () => {
     await h.send(chat, "Hello");
