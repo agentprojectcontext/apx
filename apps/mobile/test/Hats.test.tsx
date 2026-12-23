@@ -114,3 +114,11 @@ test("the agent putting a hat on is a line of the chat, not one of its steps", a
   expect(ui.queryByText("Loaded the skill")).toBeNull();
   await ui.unmount();
 });
+
+test("a chat kept to read shows in the list who it was with", async () => {
+  const thread = { id: "t1", title: "Photos", kind: "chat", agent_ids: ["h1"], former: true } as Thread;
+  const ui = await mount(
+    <ThreadAvatar thread={thread} agents={[]} data={{ channels: [], persons: [], former: hats }} size={24} />,
+  );
+  expect(ui.getByLabelText("Edición")).toBeTruthy();
+});

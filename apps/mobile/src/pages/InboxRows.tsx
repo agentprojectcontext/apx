@@ -80,7 +80,9 @@ export function ThreadAvatar({
   const contact = data && channelIdentity(thread, data);
   if (contact) return <PersonAvatar person={contact.person} name={contact.name} size={size} channel={contact.type} />;
   const ids = thread.kind === "a2a" ? [thread.agent_ids[0], caller ?? thread.agent_ids[1]] : thread.agent_ids;
-  const [a, b] = ids.map((id) => agentOf(id, agents) ?? (id ? { id, name: id } : undefined));
+  // A chat kept to read shows who it was with.
+  const known = data?.former ? [...agents, ...data.former] : agents;
+  const [a, b] = ids.map((id) => agentOf(id, known) ?? (id ? { id, name: id } : undefined));
   if (a && b && (thread.kind !== "a2a" || a.id !== b.id)) {
     const pairSize = size === LIST_FACE ? PAIR_SIZE : thread.kind === "a2a" ? size : size + 4;
     const label =
