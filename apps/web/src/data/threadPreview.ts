@@ -1,5 +1,5 @@
 import type { Thread } from "@apx/protocol";
-import { noticeKey } from "@apx/protocol/notices";
+import { noticeKey } from "@apx/protocol/notice-key";
 import { stickerPreviewNeedsSource, stickerPreviewText } from "@apx/protocol/sticker-display";
 import { useCallback, useEffect } from "react";
 import { addPack, isKey, type T, useT } from "../i18n/index.ts";

@@ -1,6 +1,8 @@
+import { noticeKey } from "./notice-key.ts";
 import { type NoticeKey, noticeEn } from "./notices-en.ts";
 import { noticeEs } from "./notices-es.ts";
 
+export { noticeKey } from "./notice-key.ts";
 export { type NoticeKey, noticeEn } from "./notices-en.ts";
 export { noticeEs } from "./notices-es.ts";
 
@@ -8,10 +10,6 @@ const NOTICES = { en: noticeEn, es: noticeEs } as const;
 
 const fill = (text: string, vars: Record<string, string | number> = {}) =>
   text.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
-
-/** The key a notice reads from: its code, and the wording its `variant` picks (`notice.<code>.<variant>`). */
-export const noticeKey = (part: { code: string; vars?: Record<string, string | number> | undefined }) =>
-  `notice.${part.code}${part.vars?.variant ? `.${part.vars.variant}` : ""}`;
 
 /**
  * Whether a notice reads from its translation: there is one and the notice is the plain case (it has vars, its English
