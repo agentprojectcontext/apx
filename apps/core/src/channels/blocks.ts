@@ -93,12 +93,10 @@ export function createBlocks(deps: {
     const hit = (who: Sender) => match(cfg, who)?.id === block.id;
     const stop: string[] = [];
     store.tx(() => {
-      store.channels.inbox.drop(cfg.id, [block.address]);
       for (const r of store.channels.pairing.open())
         if (r.channel === cfg.id && hit({ id: r.external_id, handle: /\(@([^\s()]+)\)$/.exec(r.name)?.[1] })) {
           store.channels.pairing.close(r.code, "denied");
           store.notifications.resolve("channel", deps.pairingRef(r.code));
-          store.channels.inbox.drop(cfg.id, [r.external_id]);
         }
       for (const p of store.persons.list()) {
         if (p.role === "owner") continue;
@@ -108,10 +106,6 @@ export function createBlocks(deps: {
           cfg.id,
           block.id,
           theirs.flatMap((a) => senderKeys(cfg.type, { id: a.external_id }).filter((k) => !k.startsWith("domain:"))),
-        );
-        store.channels.inbox.drop(
-          cfg.id,
-          theirs.map((a) => a.external_id),
         );
         const everywhere = p.addresses.every((a) => blocked(a.channel, a.external_id));
         if (everywhere && p.role !== "blocked") store.persons.update(p.id, { role: "blocked" });
@@ -127,6 +121,12 @@ export function createBlocks(deps: {
         blocks.keepArchived(block.id, shown);
         for (const id of shown) store.threads.arrange(id, { archived: true });
       }
+      // What they sent and nobody read yet: told by who sent it, not by how the block is shown to the owner.
+      for (const row of store.channels.inbox.unhandled(cfg.id))
+        if (hit(row.payload.sender)) {
+          blocks.learn(cfg.id, block.id, learnedKeys(cfg.type, row.payload.sender));
+          store.channels.inbox.forget(row.id);
+        }
     });
     for (const thread of stop)
       void deps

@@ -306,16 +306,15 @@ export function channelsRepo({ one, all, run }: Sql) {
       forget(id: string): void {
         run(qb.deleteFrom("channel_inbox").where("id", "=", id));
       },
-      /** A sender's messages not handled yet leave the inbox: they were blocked meanwhile. */
-      drop(channel: string, senders: string[]): void {
-        if (!senders.length) return;
-        run(
+      /** A channel's messages not handled yet, a room's waiting for its hours too. */
+      unhandled(channel: string): InboxRow[] {
+        return all(
           qb
-            .deleteFrom("channel_inbox")
+            .selectFrom("channel_inbox")
+            .selectAll()
             .where("channel", "=", channel)
-            .where("sender", "in", senders)
             .where("state", "in", ["received", "room_waiting", "room_released"]),
-        );
+        ).map((r) => ({ id: r.id, channel: r.channel, payload: JSON.parse(r.payload) as Inbound, state: r.state }));
       },
       /** The last message that came in on a conversation. */
       latest(channel: string, conversation: string): Inbound | undefined {

@@ -201,6 +201,23 @@ test("someone also under a blocked mail domain is let in everywhere or nowhere",
   await env.client.call("channels.set", { id: "mail", channel: null });
 });
 
+test("what someone sent and nobody read yet leaves with the block, however they were typed", async () => {
+  const { inbox } = env.core.store.channels;
+  const add = (external_id: string, sender: { id: string; name: string; handle: string }) =>
+    inbox.add("tg", { external_id, conversation: sender.id, sender, text: "still waiting", private: true });
+  add("frank-1", { id: "7006", name: "Frank", handle: "frank_acme" });
+  add("gina-1", { id: "7007", name: "Gina", handle: "gina_acme" });
+  await block("@Frank_Acme");
+  assert.equal(inbox.get("tg", "frank-1"), undefined);
+  const gina = inbox.get("tg", "gina-1");
+  assert.ok(gina, "nobody else's");
+  inbox.forget(gina.id);
+  // Their id was learned from it, so another username does not get through.
+  tg.message({ id: 7006, name: "Frank", username: "frank_two" }, "words-renamed");
+  await waitFor(async () => (await list()).find((b) => b.address === "@frank_acme")?.dropped === 1, "dropped");
+  await env.client.call("channels.unblock", { id: (await list()).find((b) => b.address === "@frank_acme")?.id ?? "" });
+});
+
 test("the block and its count hold after a restart, for what came while APX was off too", async () => {
   const before = (await list())[0]?.dropped ?? 0;
   await env.core.close();
