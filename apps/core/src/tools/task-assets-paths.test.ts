@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { callTool, say, scriptedLlm, startCore } from "../engine/testkit.ts";
+import { taskWords } from "../testkit/task-words.ts";
 
 test("task_update snapshots a readable file and a later session reads and shares it by durable id", async () => {
   let taskId = "";
@@ -22,7 +23,7 @@ test("task_update snapshots a readable file and a later session reads and shares
     const task = await env.client.call("tasks.create", { title: "File evidence" });
     taskId = task.id;
     const source = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-    await env.client.call("threads.send", { thread: source.id, text: "add file" });
+    await taskWords(env, { thread: source.id, text: "add file" });
     await env.settle(source.id);
     const asset = (await env.client.call("tasks.get", { task: task.id })).attachments[0];
     assert.ok(asset);
@@ -35,13 +36,13 @@ test("task_update snapshots a readable file and a later session reads and shares
       agent_ids: ["superagent"],
       task_id: task.id,
     });
-    await env.client.call("threads.send", { thread: target.id, text: `read:${asset.media_id}` });
+    await taskWords(env, { thread: target.id, text: `read:${asset.media_id}` });
     const inspected = await env.settle(target.id);
     assert.match(
       inspected.messages.at(-1)?.parts.find((p) => p.type === "text")?.text ?? "",
       /Evidence kept with the task/,
     );
-    await env.client.call("threads.send", { thread: target.id, text: `share:${asset.media_id}` });
+    await taskWords(env, { thread: target.id, text: `share:${asset.media_id}` });
     const shared = await env.settle(target.id);
     const part = shared.messages.at(-1)?.parts.find((p) => p.type === "file");
     assert.ok(part);

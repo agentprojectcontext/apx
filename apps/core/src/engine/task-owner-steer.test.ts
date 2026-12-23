@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tempDir, waitFor } from "../testkit/platform.ts";
+import { taskWords } from "../testkit/task-words.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 for (const mode of ["steer", "send now"] as const) {
@@ -36,7 +37,7 @@ for (const mode of ["steer", "send now"] as const) {
         assert.ok(work);
         const original = store.runs.list(work.id)[0]?.input?.origin;
         assert.ok((original?.kind === "agent" || original?.kind === "user") && original.task_assignment);
-        const sent = await env.client.call("threads.send", {
+        const sent = await taskWords(env, {
           thread: work.id,
           text: "Pending review must keep its arriving assignment.",
           mode: mode === "steer" ? "steer" : "queue",

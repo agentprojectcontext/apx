@@ -10,6 +10,7 @@ import { type Asker, ask, startsLater } from "../engine/task-work.ts";
 import { badRequest, unauthorized } from "../errors.ts";
 import type { CallContext } from "./context.ts";
 import type { Handlers } from "./router.ts";
+import { tellTask } from "./task-tell.ts";
 import { writableTask } from "./task-writer.ts";
 
 export function taskAnswerHandlers(store: Store, engine: Engine) {
@@ -43,14 +44,31 @@ export function taskAnswerHandlers(store: Store, engine: Engine) {
         ...(why ? { kept: why } : {}),
       });
       // One message answers one question: with several open, or a card to approve, the owner picks on the card itself.
-      if (!only || others.length || only.kind === "card") return kept();
+      if (others.length || only?.kind === "card") return kept();
       // Asked after they wrote: they never saw it, so these words are not its answer.
-      if (only.at > said.at) return kept("late");
+      if (only && only.at > said.at) return kept("late");
       // Nobody works it now, or it is not to go on yet: the words stay on the task, and nothing starts.
-      if (!assignee || cur.proposed || cur.paused_at || cur.status === "review" || startsLater(cur))
+      if (cur.state !== "open") return kept();
+      const changes = cur.status === "review" && !only;
+      if (!assignee || cur.proposed || cur.paused_at || (cur.status === "review" && !changes) || startsLater(cur))
         return kept("held");
+      const passed = {
+        passed: said.text,
+        ...(files.length ? { files } : {}),
+      };
+      // Asked again in the same turn: these words are there already.
+      if (!only && store.threads.context(cur.thread_id).told === message_id)
+        return { task: store.tasks.shown(cur), ...passed, waiting };
+      store.threads.mergeContext(cur.thread_id, { told: message_id });
+      // It waits for nothing: who works it hears them now, in the turn at work or in one that goes on. A delivery the
+      // owner wants changed goes back to work with them.
+      if (!only)
+        store.tx(() => {
+          const task = changes ? (store.tasks.change(id, { status: "doing" }, "owner") ?? cur) : cur;
+          tellTask(store, engine, { ...task, assignee }, said.text);
+        });
       // The same door as their answer on the card, which delivers it once and ends that wait.
-      if (only.input) engine.respond(only.input, { text: said.text });
+      else if (only.input) engine.respond(only.input, { text: said.text });
       else
         store.tx(() => {
           const waits = manualTaskWait(store, cur, false);
@@ -64,8 +82,7 @@ export function taskAnswerHandlers(store: Store, engine: Engine) {
       const task = store.tasks.get(id) ?? cur;
       return {
         task: store.tasks.shown(task),
-        passed: said.text,
-        ...(files.length ? { files } : {}),
+        ...passed,
         waiting: taskWaiting(store, task),
       };
     },

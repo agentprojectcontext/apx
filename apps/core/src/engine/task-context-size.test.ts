@@ -2,6 +2,7 @@
 // earlier sessions and long briefs stay on the task for task_get (DECISIONS.md#d-312).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { taskWords } from "../testkit/task-words.ts";
 import { say, scriptedLlm, startCore } from "./testkit.ts";
 
 /** What a task's turn carries about the task (DECISIONS.md#d-312); raising either needs a DECISIONS.md entry. */
@@ -18,7 +19,7 @@ async function firstBlock(
 ) {
   const store = env.core.store;
   const chat = store.threads.create({ kind: "loose", title: "Work", agent_ids: ["vera"], task_id: task });
-  await env.client.call("threads.send", { thread: chat.id, text: "Go on." });
+  await taskWords(env, { thread: chat.id, text: "Go on." });
   await env.settle(chat.id);
   const input = String(
     llm.calls.find((c) => String(c.messages[0]?.content).startsWith("You are Vera"))?.messages.at(-1)?.content,

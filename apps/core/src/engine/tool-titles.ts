@@ -8,7 +8,10 @@ import type { Tool } from "../tools/types.ts";
 
 type Args = Record<string, unknown>;
 
-const str = (v: unknown, max = 80) => String(v ?? "").slice(0, max);
+const str = (v: unknown, max = 80) => {
+  const text = String(v ?? "");
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+};
 const file = (path: unknown, fallback: string) => (path ? String(path).split(/[\\/]/).at(-1) : fallback);
 const host = (url: unknown) => {
   try {

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { ApxClient } from "@apx/protocol/client";
 import { z } from "zod";
 import { waitFor } from "../testkit/platform.ts";
+import { taskWords } from "../testkit/task-words.ts";
 import { defineTool } from "../tools/types.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
@@ -111,7 +112,7 @@ test("a separate manual blocker survives an answer and unrelated messages", asyn
     });
     const input = await pending(env, task.id);
     await env.client.call("tasks.update", { task: task.id, awaits_owner: true });
-    await env.client.call("threads.send", { thread: task.thread_id, text: "Privacy review is still unresolved." });
+    await taskWords(env, { thread: task.thread_id, text: "Privacy review is still unresolved." });
     await env.client.call("runs.respond", { input: input.id, text: "Blue, small" });
     await env.settle(input.thread_id);
     const held = env.core.store.runs.steps(input.run_id).at(-1);
@@ -215,7 +216,7 @@ test("an approved card held by a separate task wait ends its turn, so the owner'
     await waitFor(() => env.core.store.runs.get(input.run_id)?.ended_at !== undefined, "held turn ends");
     assert.equal(performed, 0, "the approved call does not run through the hold");
     assert.equal(env.core.store.tasks.get(task.id)?.awaits_owner, true);
-    await env.client.call("threads.send", { thread: input.thread_id, text: "Are you there?" });
+    await taskWords(env, { thread: input.thread_id, text: "Are you there?" });
     const after = await env.settle(input.thread_id);
     assert.ok(
       after.messages.some((m) => m.parts.some((p) => p.type === "text" && p.text.includes("Still here."))),

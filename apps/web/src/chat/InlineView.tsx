@@ -3,6 +3,7 @@ import { type InlineNode, isMediaId, parseInlineBlock } from "@apx/protocol/inli
 import { Badge, Button, Dialog, IconButton, Icons, Skeleton } from "@apx/ui";
 import { type ReactNode, Suspense, useRef, useState } from "react";
 import { send } from "../data/actions.ts";
+import { useData } from "../data/state.ts";
 import { usePack, useT } from "../i18n/index.ts";
 import { MediaGroup } from "../lazy.ts";
 import {
@@ -276,12 +277,14 @@ export function InlineView({
 }) {
   const t = useT();
   const ready = usePack("cards");
+  // Where the owner only looks (a task's work), a card has no buttons to write with.
+  const writes = useData((s) => Boolean(threadId) && s.threads[threadId as string]?.owner_writes !== false);
   if (writing || !ready) return <Loading />;
   const block = parseInlineBlock(lang, code);
   if (!block) return pre;
   if (block.kind === "fallback") return <p>{block.text}</p>;
   const { title, example, root } = block.view;
-  const ask = threadId ? (text: string) => send(threadId, text) : undefined;
+  const ask = threadId && writes ? (text: string) => send(threadId, text) : undefined;
   return (
     <AskContext.Provider value={ask}>
       <section className="apx-inline" aria-label={title}>

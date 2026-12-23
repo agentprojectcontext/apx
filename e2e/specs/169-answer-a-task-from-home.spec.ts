@@ -38,7 +38,8 @@ for (const width of [1280, 390]) {
       await page.goto(`${env.core.url}/?lang=es#view=tasks&task=${task}`);
       const notice = page.getByRole("region", { name: "Necesita tu respuesta para seguir" });
       await expect(notice).toContainText(QUESTION);
-      await expect(notice.getByRole("button", { name: "Abrir su chat" })).toBeVisible();
+      // Nobody writes in its work: the answer goes from Home.
+      await expect(notice.getByRole("button", { name: "Abrir su chat" })).toHaveCount(0);
       await page.screenshot({ path: info.outputPath(`pregunta-${width}.png`) });
       await notice.getByRole("button", { name: /^Responderle a / }).click();
 

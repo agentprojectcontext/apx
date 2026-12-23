@@ -87,7 +87,8 @@ for (const [width, lang] of [
       if (width < 600) await toList.click();
       const inbox = page.getByRole("region", { name: "Inbox", exact: true });
       const tab = (name: RegExp) => inbox.getByRole("radio", { name });
-      await expect(inbox.getByRole("radio")).toHaveCount(2);
+      // Chats, Routines and Tasks: the task itself is in the last one, its chats in none.
+      await expect(inbox.getByRole("radio")).toHaveCount(3);
       await expect(tab(labels.chats)).toBeChecked();
       const rows = inbox.locator(".threadrow", { hasText: "Inventory" });
       await expect(rows).toHaveCount(1);

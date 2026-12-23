@@ -8436,3 +8436,28 @@ keeping the copy inside the project, where git or another tool would read it as 
 
 Docs impact: updated `channels/overview.mdx` and `concepts/projects.mdx` under `apps/docs/src/content/docs/` in English
 and Spanish.
+
+<a id="d-331"></a>
+## D-331 — 2026-12-23 — A task's work is there to look at; the owner goes on with it in a chat of theirs
+
+The owner sees the sessions inside a task as a log. Writing in one steered the work behind the task's back: the task did
+not know, its super-agent neither. Amends [D-101](#d-101), [D-308](#d-308), [D-311](#d-311) and [D-326](#d-326), where
+the owner could write in a task's session.
+
+- **The owner does not write in a task's threads.** `threads.get` says `owner_writes: false` and `threads.send`, a
+  rewind and the like refuse it. Cards there are still answered there. What the owner wants of a task they write from
+  Home about it (`about_task`), and it reaches who works it, waiting or not; on a delivery in review it is the changes
+  they ask for, and the task goes back to work with them. A stopped one keeps the words until it goes on. One message
+  reaches a task once. `apx tasks say` does the same.
+- **One way to take it over: `tasks.to_chat`.** The task stops, with all it did, and a chat of the owner's opens with the
+  same agent and its last words (`from_task` names the task). Pressed again it is the same chat, until the task works
+  again. A finished task stays finished. The work is never moved nor copied whole: the agent reads the task.
+- **A stopped task goes on with its button, or when the owner asks for it.** The chat never ends the task by itself.
+- **The Inbox has a Tasks tab** with the open tasks agents keep, each opened in the chat's place (`#inbox_task=`). The
+  Tasks screen keeps its four lists and the panel at the side: both show the same task view.
+
+Rejected: moving the session itself to Chats (the task would lose its record); one two-column Tasks screen in place of
+the panel (built, and the owner preferred it in the Inbox).
+
+Docs impact: updated `office/tasks.mdx`, `office/chat.mdx`, `devices/phone.mdx` and `reference/cli.mdx` under
+`apps/docs/src/content/docs/` in English and Spanish.

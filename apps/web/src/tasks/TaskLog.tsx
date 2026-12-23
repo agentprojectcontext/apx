@@ -1,13 +1,14 @@
 import "./task-log.css";
 import type { Task, TaskWorkEntry } from "@apx/protocol";
 import { Button, Icons, Skeleton } from "@apx/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { stepLabel } from "../chat/parts/toolKind.ts";
 import { Drawer } from "../common/Drawer.tsx";
 import { clockOf, dayOf, sameDay } from "../common/format.ts";
 import { client } from "../data/client.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
+import { TaskToChat } from "./TaskToChat.tsx";
 import { joinWork } from "./workPages.ts";
 
 /** What was done on a task, by day, newest first: to look at, with nothing to answer or change. */
@@ -16,11 +17,16 @@ export function TaskLog({
   onBack,
   onClose,
   peek,
+  page,
+  stage,
 }: {
   task: Task;
   onBack(): void;
   onClose(): void;
   peek: boolean;
+  page: boolean;
+  /** The stage whose work was asked for: the log opens there when it is among the latest. */
+  stage?: string | undefined;
 }) {
   const t = useT();
   const agents = useShownAgents();
@@ -61,16 +67,23 @@ export function TaskLog({
     }
   };
   const entries = log?.entries ?? [];
+  const at = stage ? entries.find((e) => e.kind === "stage" && e.state === "done" && e.text === stage)?.id : undefined;
+  const line = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (at) line.current?.scrollIntoView({ block: "center" });
+  }, [at]);
   const several = new Set(entries.map((e) => e.by)).size > 1;
   const nameOf = (id: string) => (id === "owner" ? t("taskPanel.log.you") : (agents[id]?.name ?? id));
   return (
     <Drawer
       className="taskpanel tasklog"
       peek={peek}
+      page={page}
       label={t("taskPanel.log")}
       title={t("taskPanel.log")}
       back={{ label: t("taskPanel.log.back"), onClick: onBack }}
       onClose={onClose}
+      footer={<TaskToChat task={task} />}
     >
       <div className="taskpanel__body">
         <p className="tasklog__task">{task.title}</p>
@@ -86,7 +99,11 @@ export function TaskLog({
           {entries.map((e, i) => {
             const above = entries[i - 1];
             return (
-              <li key={e.id} className={`tasklog__line is-${e.kind}${e.status === "error" ? " is-failed" : ""}`}>
+              <li
+                key={e.id}
+                ref={e.id === at ? line : undefined}
+                className={`tasklog__line is-${e.kind}${e.status === "error" ? " is-failed" : ""}`}
+              >
                 {(!above || !sameDay(above.at, e.at)) && <h3 className="tasklog__day">{dayOf(e.at)}</h3>}
                 <time dateTime={e.at}>{clockOf(e.at)}</time>
                 <div>

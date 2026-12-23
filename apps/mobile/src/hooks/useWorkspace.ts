@@ -30,6 +30,7 @@ import { continueSession } from "./continueSession";
 import { keepSame, RELOADS } from "./keepSame";
 import { reloadGate } from "./reloadGate";
 import { respondToInput } from "./respondToInput";
+import { takeToChat } from "./taskChat";
 import { useSecondaryWorkspace } from "./useSecondaryWorkspace";
 
 export type Agent = {
@@ -84,6 +85,8 @@ export type Thread = {
   moved_to?: string;
   /** The owner's session made from a delegated one: where it came from. */
   promoted_from?: string;
+  /** The task the owner went on with in this chat (DECISIONS.md#d-331). */
+  from_task?: string;
   call?: { mode: "call" | "quick"; device?: string };
   /** A contact's chat on a channel: the channel instance and the person on the other side. */
   channel?: { id: string; conversation: string; person_id?: string };
@@ -94,6 +97,7 @@ export type Thread = {
   /** The last line is how a turn ended: said in the app's language (chatSelectors `said`). */
   preview_notice?: { code: string; vars?: Record<string, string | number> };
   unread: number;
+  created_at?: string;
   updated_at: string;
 };
 export type DeletedTask = { id: string; title: string; project_id?: string; deleted_at: string };
@@ -627,6 +631,7 @@ export function useWorkspace(creds: Creds) {
       rpc<TaskWorkPage>(client, "tasks.work", { task: taskId, ...(before ? { before } : {}) }),
     [client],
   );
+  const taskToChat = useCallback((taskId: string) => takeToChat(client, taskId), [client]);
   /** Writes to the super-agent about it, in Home; asked again with the same key when the answer is lost. */
   const sayAboutTask = useCallback(
     async (taskId: string, text: string, key: string) => {
@@ -880,6 +885,7 @@ export function useWorkspace(creds: Creds) {
     closeTask,
     pauseTask,
     taskWork,
+    taskToChat,
     sayAboutTask,
     startTask,
     deleteTask,

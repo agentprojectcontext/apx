@@ -338,8 +338,21 @@ export const officeMethods = {
     effect: true,
   }),
   /**
-   * The owner wrote about this task from another chat and their message answers what it waits for: hands it their words
-   * as they wrote them and lets it go on. Only the agent they wrote to, in that turn. `passed`: what it handed over;
+   * The owner goes on with a task themselves: a chat of theirs with the agent that worked it, which knows what was done
+   * (DECISIONS.md#d-331). An open task stops, with all it did; a closed one stays closed. No model turn runs. Again with
+   * nothing done on the task since: the same chat. Refusals carry `detail.reason`: `no_work` (nobody worked it) and
+   * `outside` (someone other than the owner's), both bad_request; `busy` (stopped, but something is still finishing),
+   * `agent_inactive` and `project_moving`, conflict.
+   */
+  "tasks.to_chat": deferMethod({
+    params: () => z.object({ task: Id }).strict(),
+    result: () => Thread,
+    effect: true,
+    access: "human",
+  }),
+  /**
+   * The owner wrote about this task from another chat: hands their words to who works it, as they wrote them. When it
+   * waits for them they are the answer; when it waits for nothing, something it must hear. Only the agent they wrote to, in that turn. `passed`: what it handed over;
    * without it nothing was, and `waiting` says what only the owner can answer. `files`: what the message carried, which
    * the task does not have yet. `kept`: the words stay on the task only,
    * since it began to wait after they wrote (`late`) or is not to go on now (`held`).

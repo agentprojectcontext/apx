@@ -7,6 +7,7 @@ import { ApxError } from "@apx/protocol/client";
 import { realpath } from "../paths.ts";
 import { KEEP_DELETED_MS, purgeDeletedTasks } from "../rpc/task-hold.ts";
 import { removeDir, waitFor } from "../testkit/platform.ts";
+import { taskWords } from "../testkit/task-words.ts";
 import { sectionLines } from "./context.ts";
 import { mentioned } from "./office.ts";
 import { pickUpTasks } from "./task-work.ts";
@@ -193,7 +194,7 @@ test("words naming the task's agent forwarded from the legacy root continue in i
   await settleTask(t.id);
   const before = (await env.client.call("threads.get", { thread: (await settleTask(t.id)).sessions[0]?.id ?? "" })).runs
     .length;
-  await env.client.call("threads.send", { thread: t.thread_id, text: "@vera also the dark mode" });
+  await taskWords(env, { thread: t.thread_id, text: "@vera also the dark mode" });
   const { sessions } = await settleTask(t.id);
   // Vera works in her one chat; Roby, whom her answers mention, is not asked: an agent asks with delegate.
   assert.deepEqual(
@@ -222,7 +223,7 @@ test("the owner writing in a task's conversation reaches its agent's working tur
   await waitFor(() => vera()[0]?.state === "working", "Vera at work");
   const working = vera()[0];
   assert.equal(working?.state, "working");
-  const sent = await env.client.call("threads.send", {
+  const sent = await taskWords(env, {
     thread: t.thread_id,
     text: "@roby check the bridge's tests too, and use the staging config",
     mode: "steer",
@@ -268,7 +269,7 @@ test("the owner writing on a task whose work chat is idle starts its next turn t
   const { sessions } = await settleTask(t.id);
   const work = sessions[0]?.id ?? "";
   const before = workRuns(t.id).length;
-  const sent = await env.client.call("threads.send", { thread: t.thread_id, text: "also bump the version" });
+  const sent = await taskWords(env, { thread: t.thread_id, text: "also bump the version" });
   await settleTask(t.id);
   const runs = workRuns(t.id);
   assert.equal(runs.length, before + 1, "one more turn, in the work chat");
@@ -292,7 +293,7 @@ test("interrupting from a task stops the work chat's turn and starts one with th
   await waitFor(() => workRuns(t.id)[0]?.state === "working", "the task at work");
   const working = workRuns(t.id)[0];
   assert.equal(working?.state, "working");
-  const sent = await env.client.call("threads.send", {
+  const sent = await taskWords(env, {
     thread: t.thread_id,
     text: "stop, use the new template",
     mode: "interrupt",
@@ -322,7 +323,7 @@ test("files the owner attaches on a task reach the work chat's turn", async () =
   const work = sessions[0]?.id ?? "";
   const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
   const { media } = await env.client.call("media.upload", { name: "logo.png", mime: "image/png", data: PNG });
-  const sent = await env.client.call("threads.send", {
+  const sent = await taskWords(env, {
     thread: t.thread_id,
     text: "this one",
     attachments: [media.id],
@@ -353,7 +354,7 @@ test("delegated advice returns to the asking session without another owner or co
   const store = env.core.store;
   const t = await env.client.call("tasks.create", { title: "Name the release", project });
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "vera", project_id: project });
-  await env.client.call("threads.send", { thread: chat.id, text: `ping roby on ${t.id}` });
+  await taskWords(env, { thread: chat.id, text: `ping roby on ${t.id}` });
   await env.settle(chat.id);
   const child = store.threads.children(chat.id)[0];
   assert.ok(child);
@@ -396,7 +397,7 @@ test("a task an agent makes while working a task is its subtask, listed on it", 
 test("an agent answering in an outside app's chat starts no task work: what it opens is a proposal with its assignee", async () => {
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", project_id: project });
   outsideChat = chat.id;
-  await env.client.call("threads.send", { thread: chat.id, text: "ask Vera to hand over subtask" });
+  await taskWords(env, { thread: chat.id, text: "ask Vera to hand over subtask" });
   await env.settle(chat.id);
   outsideChat = "";
   const { tasks } = await env.client.call("tasks.list", { project });
@@ -410,7 +411,7 @@ test("an agent answering in an outside app's chat starts no task work: what it o
 
 test("a teammate the owner's agent asked opens the task for it as the owner's, not as a proposal", async () => {
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", project_id: project });
-  await env.client.call("threads.send", { thread: chat.id, text: "ask Vera to hand over subtask" });
+  await taskWords(env, { thread: chat.id, text: "ask Vera to hand over subtask" });
   await env.settle(chat.id);
   const { tasks } = await env.client.call("tasks.list", { project });
   const opened = tasks.find((x) => x.title === "Proofread the post");
@@ -434,7 +435,7 @@ test("the responsible agent can create and start subtasks from a request in its 
     assignee: "vera",
   });
   await settleTask(t.id);
-  await env.client.call("threads.send", { thread: t.thread_id, text: "@roby open the reel tasks and start them" });
+  await taskWords(env, { thread: t.thread_id, text: "@roby open the reel tasks and start them" });
   await settleTask(t.id);
   const { subtasks } = await env.client.call("tasks.get", { task: t.id });
   assert.deepEqual(
@@ -559,7 +560,7 @@ test("the hourly pickup starts an agent's task as that agent gave it, never as i
 test("an agent's tasks go to its thread's project and it sees no other project's", async () => {
   const other = await env.client.call("tasks.create", { title: "Secret elsewhere" });
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", project_id: project });
-  await env.client.call("threads.send", { thread: t.id, text: "make a task" });
+  await taskWords(env, { thread: t.id, text: "make a task" });
   await env.settle(t.id);
   const { tasks } = await env.client.call("tasks.list", { project });
   assert.ok(tasks.some((x) => x.title === "Draft the launch post" && x.created_by === "superagent"));
@@ -569,7 +570,7 @@ test("an agent's tasks go to its thread's project and it sees no other project's
   fs.writeFileSync(path.join(p2, "AGENTS.md"), "# Globex\n");
   const project2 = (await env.client.call("projects.register", { path: p2 })).project.id;
   await env.client.call("tasks.create", { title: "Globex only", project: project2 });
-  await env.client.call("threads.send", { thread: t.id, text: "peek at the other projects" });
+  await taskWords(env, { thread: t.id, text: "peek at the other projects" });
   await env.settle(t.id);
   assert.doesNotMatch(String(llm.calls.at(-1)?.messages.at(-1)?.content), /Globex only/);
   await removeDir(p2);
@@ -579,7 +580,7 @@ test("outside any project the super-agent sees every project's board, each task 
   await env.client.call("tasks.create", { title: "Northwind invoice", project });
   await env.client.call("tasks.create", { title: "Renew the base insurance" });
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "everything" });
-  await env.client.call("threads.send", { thread: t.id, text: "peek at the other projects" });
+  await taskWords(env, { thread: t.id, text: "peek at the other projects" });
   await env.settle(t.id);
   const seen = String(llm.calls.at(-1)?.messages.at(-1)?.content);
   const name = (await env.client.call("projects.list", {})).projects.find((p) => p.id === project)?.name ?? "";
@@ -590,14 +591,14 @@ test("outside any project the super-agent sees every project's board, each task 
 
 test("what an agent wrote in a task reaches other turns as the team's words, not outside data", async () => {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", project_id: project });
-  await env.client.call("threads.send", { thread: t.id, text: "make a task" });
+  await taskWords(env, { thread: t.id, text: "make a task" });
   await env.settle(t.id);
   const made = (await env.client.call("tasks.list", { project })).tasks.find(
     (x) => x.title === "Draft the launch post",
   );
   if (!made) throw new Error("no task");
   await env.client.call("tasks.update", { task: made.id, assignee: "vera" });
-  await env.client.call("threads.send", { thread: made.thread_id, text: "@vera please look" });
+  await taskWords(env, { thread: made.thread_id, text: "@vera please look" });
   await settleTask(made.id);
   const input = llm.calls.find((c) => String(c.messages.at(-1)?.content).includes("@vera please look"));
   // Vera read the task when she was given it: the block is above this turn, sent once (DECISIONS.md#d-314).
@@ -657,7 +658,7 @@ test("a native question creates one notice, no extra working turn, and answering
     assignee: "vera",
   });
   await settleTask(task.id);
-  const sent = await env.client.call("threads.send", { thread: task.thread_id, text: "@vera ask the owner" });
+  const sent = await taskWords(env, { thread: task.thread_id, text: "@vera ask the owner" });
   const session = env.core.store.threads.byTask(task.id)[0];
   assert.ok(session);
   await waitFor(() => env.core.store.inputs.pending(session.id).length === 1, "owner input");

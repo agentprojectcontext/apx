@@ -4,22 +4,28 @@ import { clock, dayLabel } from "../format";
 import type { Task, Workspace } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
 import type { TaskWorkEntry, TaskWorkPage as WorkPage } from "../protocol";
+import type { TaskActions } from "../tasks/TaskMenu";
+import { TaskToChat } from "../tasks/TaskToChat";
 import { joinWork } from "../tasks/workPages";
 import { stepLabel } from "../ui/chat/toolKind";
 import { Button, EmptyState, Page, Screen, Spinner, TopBar, useType } from "../ui/kit";
 import { makeStyles } from "../ui/theme";
 
-/** What was done on a task, by day, newest first: to look at, with nothing to answer or change. */
+/** What was done on a task, by day, newest first: to look at, or to go on with in a chat. */
 export function TaskWorkPage({
   task,
   data,
   back,
   load,
+  take,
+  openThread,
 }: {
   task?: Task | undefined;
   data: Workspace;
   back: () => void;
   load: (taskId: string, before?: string) => Promise<WorkPage>;
+  take: TaskActions["toChat"];
+  openThread: (id: string) => void;
 }) {
   const type = useType();
   const s = useStyles();
@@ -104,6 +110,7 @@ export function TaskWorkPage({
           </View>
         ) : null}
       </Screen>
+      {task && entries.length ? <TaskToChat task={task} data={data} take={take} openThread={openThread} /> : null}
     </Page>
   );
 }

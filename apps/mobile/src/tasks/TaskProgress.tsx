@@ -13,7 +13,19 @@ const LAST_DONE = 3;
 const STATE = { done: "tkStageDone", doing: "tkStageDoing", pending: "tkStagePending" } as const;
 
 /** The task's stages as a line of time: done, going on, and what is left. */
-export function TaskProgress({ task, stages }: { task: Task; stages: TaskStage[] }) {
+export function TaskProgress({
+  task,
+  stages,
+  waits,
+  onWork,
+}: {
+  task: Task;
+  stages: TaskStage[];
+  /** Since when it waits for the owner. */
+  waits?: string | undefined;
+  /** Shows what was done; none while nothing was. */
+  onWork?: (() => void) | undefined;
+}) {
   const type = useType();
   const s = useStyles();
   const [all, setAll] = useState(false);
@@ -44,6 +56,8 @@ export function TaskProgress({ task, stages }: { task: Task; stages: TaskStage[]
           note={stage.note}
           when={stage.state === "done" ? (stage.done_at ?? stage.updated_at) : stage.updated_at}
           links={stage.evidence}
+          {...(stage.state === "doing" && waits ? { waits } : {})}
+          {...(stage.state === "done" && onWork ? { onWork } : {})}
           last={i === shown.length - 1}
         />
       ))}
@@ -58,6 +72,8 @@ function Line({
   note,
   when,
   links = [],
+  waits,
+  onWork,
   last,
 }: {
   state: TaskStage["state"];
@@ -65,6 +81,8 @@ function Line({
   note?: string | undefined;
   when?: string | undefined;
   links?: TaskStage["evidence"];
+  waits?: string;
+  onWork?: () => void;
   last: boolean;
 }) {
   const type = useType();
@@ -99,7 +117,21 @@ function Line({
             </Text>
           ),
         )}
-        {state === "pending" || !when ? null : <Text style={type.meta}>{ago(when)}</Text>}
+        {waits ? (
+          <Text style={type.meta}>{t("tkStageWaits", { when: ago(waits) })}</Text>
+        ) : state === "pending" || !when ? null : (
+          <View style={s.when}>
+            <Text style={type.meta}>{ago(when)}</Text>
+            {onWork ? (
+              <>
+                <Text style={type.meta}>·</Text>
+                <Text accessibilityRole="button" suppressHighlighting style={s.work} onPress={onWork}>
+                  {t("tkSeeWork")}
+                </Text>
+              </>
+            ) : null}
+          </View>
+        )}
       </View>
     </View>
   );
@@ -125,5 +157,7 @@ const useStyles = makeStyles((theme) => ({
   words: { flex: 1, gap: 2, paddingBottom: 18 },
   title: { color: theme.fg, fontSize: 15, lineHeight: 20, fontWeight: "500" },
   pending: { color: theme.fgMuted, fontWeight: "400" },
+  when: { flexDirection: "row", alignItems: "center", gap: 6 },
+  work: { color: theme.fgMuted, fontSize: 13, paddingVertical: 4, textDecorationLine: "underline" },
   link: { color: theme.brand, fontSize: 13 },
 }));

@@ -34,6 +34,7 @@ const api = (more: object = {}) => ({
   remove: jest.fn(async () => {}),
   pause: jest.fn(async () => task("one")),
   work: jest.fn(),
+  toChat: jest.fn(),
   say: jest.fn(async (_task: string, _text: string, _key: string) => {}),
   start: jest.fn(async () => task("one")),
   ...more,
@@ -262,7 +263,14 @@ test("the work is a log to read: the newest first, older on request, nothing to 
     });
   const ui = await render(
     <SafeAreaProvider initialMetrics={metrics}>
-      <TaskWorkPage task={task("Trip")} data={{ ...emptyWorkspace, agents: [agent] }} back={jest.fn()} load={load} />
+      <TaskWorkPage
+        task={task("Trip")}
+        data={{ ...emptyWorkspace, agents: [agent] }}
+        back={jest.fn()}
+        load={load}
+        take={jest.fn()}
+        openThread={jest.fn()}
+      />
     </SafeAreaProvider>,
   );
   await waitFor(() => expect(ui.getByText("Compare")).toBeVisible());
@@ -275,7 +283,7 @@ test("the work is a log to read: the newest first, older on request, nothing to 
   await ui.unmount();
 });
 
-test("a question is answered from Home, with its task set there; its chat stays one tap away", async () => {
+test("a question is answered from Home, with its task set there", async () => {
   const openThread = jest.fn();
   const waiting = [
     { kind: "question", text: "Table or workshop?", at: AT, input: "inp_1", options: ["Table", "Workshop"] },
@@ -287,13 +295,14 @@ test("a question is answered from Home, with its task set there; its chat stays 
   const ui = await render(page(asking, actions, openThread));
   expect(await ui.findByText("Table or workshop?")).toBeVisible();
   expect(ui.getByText("Table · Workshop")).toBeVisible();
-  await fireEvent.press(ui.getByRole("button", { name: t("tkOpenItsChat") }));
-  expect(openThread).toHaveBeenLastCalledWith("thr_Catalog");
+  expect(ui.queryByRole("button", { name: t("tkOpenItsChat") })).toBeNull();
   await fireEvent.press(ui.getByRole("button", { name: t("tkAnswer", { name: "Nova" }) }));
   expect(openThread).toHaveBeenLastCalledWith("home");
   // In review it is not to go on: from Home the words would only be kept, so its chat is the one way.
   await ui.rerender(page({ ...asking, status: "review" }, actions, openThread));
   expect(ui.queryByRole("button", { name: t("tkAnswer", { name: "Nova" }) })).toBeNull();
+  await fireEvent.press(ui.getByRole("button", { name: t("tkOpenItsChat") }));
+  expect(openThread).toHaveBeenLastCalledWith("thr_Catalog");
   await ui.unmount();
 });
 

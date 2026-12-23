@@ -20,6 +20,7 @@ import {
   GroupPart,
   RoomPanel,
   ScreenLive,
+  TaskWorkFoot,
 } from "../lazy.ts";
 import { go, useNav } from "../shell/nav.ts";
 import { ChatHeader } from "./ChatHeader.tsx";
@@ -162,6 +163,10 @@ export function ChatView({
               {t("ch.openHome")}
             </Button>
           </div>
+        ) : readOnly && (thread.task_id || task) ? (
+          <Suspense fallback={null}>
+            <TaskWorkFoot taskId={thread.task_id ?? task?.id ?? ""} />
+          </Suspense>
         ) : readOnly ? (
           <div className="chat__readonly">
             <Icons.Users size={14} />

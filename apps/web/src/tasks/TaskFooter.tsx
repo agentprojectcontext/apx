@@ -4,17 +4,23 @@ import { useState } from "react";
 import { addRef } from "../chat/composer/contextRefs.ts";
 import { shortWhen } from "../common/format.ts";
 import { useData } from "../data/state.ts";
-import { closeTask, settleTask, updateTask, useTasks } from "../data/tasks.ts";
+import { closeTask, settleTask, useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { AcceptProposals } from "./AcceptProposals.tsx";
 import { DueField } from "./TaskFields.tsx";
 
+/** Opens the owner's chat ready to write about this task. */
+function writeAbout(task: Task): void {
+  addRef("home", { kind: "task", id: task.id, label: task.title, about: true });
+  go.thread("home");
+}
+
 /**
  * What the owner does with the task, one set per state: mark it done; approve it or ask for changes in review; accept
  * or drop a proposal; reopen it closed. A commitment ends kept, missed or released instead.
  */
-export function TaskFooter({ task, main }: { task: Task; main: Thread | undefined }) {
+export function TaskFooter({ task }: { task: Task }) {
   const t = useT();
   if (task.kind === "commitment") return <CommitmentActions task={task} />;
   if (task.state !== "open")
@@ -46,11 +52,8 @@ export function TaskFooter({ task, main }: { task: Task; main: Thread | undefine
         <Button
           size="sm"
           variant="secondary"
-          onClick={() => {
-            // Back to work, and into its session, where the owner says what to change.
-            void updateTask(task.id, { status: "doing", awaits_owner: false });
-            go.thread(main?.id ?? task.thread_id);
-          }}
+          // The owner says what to change, and their agent sends it back to work with those words.
+          onClick={() => writeAbout(task)}
         >
           {t("taskPanel.askChanges")}
         </Button>
@@ -118,7 +121,7 @@ function AcceptProposalButton({ task }: { task: Task }) {
 }
 
 /**
- * Only when it is the owner's turn: what the work waits on them for, and answering it from Home or in its own chat;
+ * Only when it is the owner's turn: what the work waits on them for, and answering it: from Home, or on its card;
  * or, for a proposal, that nothing starts until they accept it.
  */
 export function TaskNotice({
@@ -180,22 +183,12 @@ export function TaskNotice({
       <div className="taskpanel__noticefoot">
         <span>{ask && shortWhen(ask.at)}</span>
         <span className="taskpanel__noticeacts">
-          <Button
-            size="sm"
-            variant={toCard ? "primary" : "ghost"}
-            onClick={() => go.thread(main?.id ?? task.thread_id)}
-          >
-            {t("taskPanel.wait.open")}
-          </Button>
-          {!toCard && (
-            <Button
-              size="sm"
-              leadingIcon={<Icons.MessageSquare size={14} />}
-              onClick={() => {
-                addRef("home", { kind: "task", id: task.id, label: task.title, about: true });
-                go.thread("home");
-              }}
-            >
+          {toCard ? (
+            <Button size="sm" onClick={() => go.thread(main?.id ?? task.thread_id)}>
+              {t("taskPanel.wait.open")}
+            </Button>
+          ) : (
+            <Button size="sm" leadingIcon={<Icons.MessageSquare size={14} />} onClick={() => writeAbout(task)}>
               {t("taskPanel.wait.answer", { name })}
             </Button>
           )}

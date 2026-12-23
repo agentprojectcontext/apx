@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { Origin, RunRecord } from "../domain/runs.ts";
 import { waitFor } from "../testkit/platform.ts";
+import { taskWords } from "../testkit/task-words.ts";
 import type { Admit } from "./engine.ts";
 import { continueTask } from "./task-continue.ts";
 import { freezeOf } from "./task-freeze.ts";
@@ -107,7 +108,7 @@ test("the owner writing on a frozen task runs what it kept first, then their wor
   const kept = wake(chat, "a2a_result", result("r_two"), "Scout: the signed bundle is ready");
   assert.equal(kept.state, "queued");
   read.length = 0;
-  const sent = await env.client.call("threads.send", { thread: chat, text: "I signed it, go on" });
+  const sent = await taskWords(env, { thread: chat, text: "I signed it, go on" });
   await waitFor(() => ended(kept.id) && ended(sent.run.id), "both turns end", { ms: 10_000 });
   assert.equal(store().runs.get(kept.id)?.state, "completed");
   const at = (id: string) => store().runs.get(id)?.started_at ?? "";
@@ -177,7 +178,7 @@ test("a task its stuck limit paused takes new results, keeps other wakes and dro
     const fresh = wake(chat, "a2a_result", result("r_eight"), "Scout: found the cause");
     await waitFor(() => ended(fresh.id), "a new result is read", { ms: 10_000 });
     assert.equal(store().runs.get(kept.id)?.state, "queued", "still paused: the message waits for the owner");
-    const sent = await env.client.call("threads.send", { thread: chat, text: "go on" });
+    const sent = await taskWords(env, { thread: chat, text: "go on" });
     await waitFor(() => ended(kept.id) && ended(sent.run.id), "the owner's go on runs what was kept", { ms: 10_000 });
   } finally {
     await env.client.call("agents.set_limits", { stuck: limits.stuck });

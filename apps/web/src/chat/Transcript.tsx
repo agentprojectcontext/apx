@@ -29,6 +29,7 @@ import { isKey, type MessageKey, useLanguage, useT } from "../i18n/index.ts";
 import {
   AgentEvent,
   EmailCard,
+  FromTask,
   GroupPart,
   MediaGroup,
   NoticePart,
@@ -162,13 +163,18 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
             <GroupPart part="empty" thread={thread} />
           </Suspense>
         )}
-        {rows.length === 0 && !working && thread.kind !== "group" && (
+        {rows.length === 0 && !working && !thread.from_task && thread.kind !== "group" && (
           <EmptyState
             icon={<Icons.MessageCircle />}
             title={t("chat.with", { name: engineLabel ?? agent?.name ?? thread.title })}
           >
             {t("chat.startHint")}
           </EmptyState>
+        )}
+        {thread.from_task && !older && (
+          <Suspense fallback={null}>
+            <FromTask thread={thread} />
+          </Suspense>
         )}
         {paged.current === thread.id && (
           <Suspense fallback={null}>

@@ -51,11 +51,12 @@ test("initials leave out a handle in brackets and anything that is not a letter 
   assert.equal(initialsOf("  "), "?");
 });
 
-test("an Inbox saved on a tab that is gone opens on Chats; Channels and Routines stay", async () => {
+test("an Inbox saved on a tab that is gone opens on Chats; the ones there are stay", async () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   try {
     for (const [saved, shown] of [
-      ["tasks", "chats"],
+      ["direct", "chats"],
+      ["tasks", "tasks"],
       ["channels", "channels"],
       ["routines", "routines"],
     ]) {

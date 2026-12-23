@@ -89,17 +89,40 @@ function promote(store: Store, agentIn: SessionDeps["agentIn"], id: string): Thr
   if (!source.parent_id) throw badRequest(`${source.title} is not a delegated session`, { reason: "not_delegated" });
   if (store.threads.context(source.id).audience_consult_record)
     throw badRequest("a consultation record stays as it is", { reason: "record" });
+  const agent = canBeOwners(store, source);
+  if (store.threads.busy(store.threads.family(source.id)))
+    throw conflict("it is still working: stop it first", { reason: "busy" });
+  return store.tx(() => {
+    const t = ownersCopy(store, agentIn, source, agent);
+    if (source.engine) {
+      store.harnessSessions.move(source.id, t.id);
+      // What the engine read from outside is still in its conversation: its turns here start untrusted too.
+      if (readOutside(store, source.id))
+        store.modelLog.append(t.id, undefined, [{ role: "user", content: OUTSIDE_IN_SESSION }]);
+    }
+    store.threads.mergeContext(source.id, { moved_to: t.id });
+    store.threads.arrange(source.id, { archived: true });
+    return store.threads.patch(t.id, { preview: source.preview });
+  });
+}
+
+/** The agent that would go on with a session in a chat of the owner's, or why it cannot. */
+export function canBeOwners(store: Store, source: Thread): AgentRecord {
   // A helper of a contact's chat, a room, a Flow bot or a consult keeps its walls (DECISIONS.md#d-271).
   if (!worksForOwner(store, source))
     throw badRequest("this session works for someone other than you", { reason: "outside" });
-  if (store.threads.busy(store.threads.family(source.id)))
-    throw conflict("it is still working: stop it first", { reason: "busy" });
   const agent = store.agents.get(source.agent_ids[0] ?? "");
   if (!agent || !store.agents.active(agent.id))
     throw conflict("the agent that would go on with it is no longer active", { reason: "agent_inactive" });
   const project = source.project_id ? store.projects.get(source.project_id) : undefined;
   if (project && store.projectProtection.list().some((m) => m.project === project.id))
     throw conflict(`${project.name} is being moved: try again once the move is done`, { reason: "project_moving" });
+  return agent;
+}
+
+/** A chat of the owner's made from `source`: its agent, project, folder, engine and hat, and never more write. */
+export function ownersCopy(store: Store, agentIn: SessionDeps["agentIn"], source: Thread, agent: AgentRecord): Thread {
+  const project = source.project_id ? store.projects.get(source.project_id) : undefined;
   // A tap never makes it ask less: the chain's mode stays when stricter than the agent's own, and the write never
   // exceeds the delegated one's, that mode's or the project's now (DECISIONS.md#d-322).
   const chain = modeOf(agentIn(agent, source.id));
@@ -120,15 +143,7 @@ function promote(store: Store, agentIn: SessionDeps["agentIn"], id: string): Thr
     });
     store.threads.mergeContext(t.id, { promoted_from: source.id, ...(kept ? { kept_mode: kept } : {}) });
     store.threads.mergeContext(t.id, { hat: store.threads.context(source.id).hat });
-    if (source.engine) {
-      store.harnessSessions.move(source.id, t.id);
-      // What the engine read from outside is still in its conversation: its turns here start untrusted too.
-      if (readOutside(store, source.id))
-        store.modelLog.append(t.id, undefined, [{ role: "user", content: OUTSIDE_IN_SESSION }]);
-    }
-    store.threads.mergeContext(source.id, { moved_to: t.id });
-    store.threads.arrange(source.id, { archived: true });
-    return store.threads.patch(t.id, { preview: source.preview });
+    return store.threads.get(t.id) ?? t;
   });
 }
 

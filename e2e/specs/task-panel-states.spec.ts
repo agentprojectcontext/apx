@@ -142,7 +142,7 @@ for (const width of [1280, 390]) {
     await expect(rpc("tasks.get", { task: task.id })).rejects.toThrow(/not found/);
   });
 
-  test(`waiting on the owner: the ask at the top and a way into its session at ${width}px`, async ({ page }, info) => {
+  test(`waiting on the owner: the ask at the top and answering it from Home at ${width}px`, async ({ page }, info) => {
     await rpc("setup.finish", {});
     const title = `Hotfix te espera ${width}`;
     const task = await newTask(title, { status: "doing" });
@@ -157,8 +157,9 @@ for (const width of [1280, 390]) {
     await expect(notice).toContainText("¿Lo acorto o lo parto en dos slides?");
     await noSideScroll(page, title);
     await shots(page, "te-espera", width, info);
-    await notice.getByRole("button", { name: "Abrir su chat", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`thread=${task.thread_id}`));
+    await expect(notice.getByRole("button", { name: "Abrir su chat", exact: true })).toHaveCount(0);
+    await notice.getByRole("button", { name: /^Responderle a / }).click();
+    await expect(page.locator(".chat__composer .ctxrefs__chip.is-about")).toContainText(title);
   });
 
   test(`in review: the delivery, its evidence and approving it at ${width}px`, async ({ page }, info) => {

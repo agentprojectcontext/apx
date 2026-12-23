@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { type TempDir, tempDir, waitFor } from "../testkit/platform.ts";
+import { taskWords } from "../testkit/task-words.ts";
 import { taskBlock } from "./office.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
@@ -47,7 +48,7 @@ after(async () => {
 });
 
 const ownerSays = async (thread: string, text: string) => {
-  const sent = await env.client.call("threads.send", { thread, text });
+  const sent = await taskWords(env, { thread, text });
   await env.settle(sent.run.thread_id);
 };
 const taskTitled = async (title: string) =>

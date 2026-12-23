@@ -10,8 +10,8 @@ import Shot from "../../../../components/Shot.astro";
 import Terminal from "../../../../components/Terminal.astro";
 
 Las tareas son el tablero de pendientes de la oficina, compartido entre vos y tus agentes. Asigná una tarea a un
-agente para que empiece. Abrí su **Sesión principal** para seguir los avances, cambiar el pedido o responder
-preguntas; la tarea muestra su **Resultado** en cuanto se entrega el trabajo, en revisión y después de cerrarse. **Tareas** en la barra lateral las muestra de todos los
+agente para que empiece. Abrila para seguir los avances, y escribile a tu superagente sobre ella para cambiar el
+pedido o responder una pregunta; la tarea muestra su **Resultado** en cuanto se entrega el trabajo, en revisión y después de cerrarse. **Tareas** en la barra lateral las muestra de todos los
 proyectos; cada proyecto tiene además su pestaña **Tareas** con **Nueva tarea**.
 
 <Shot name="tasks" alt="La pantalla de Tareas con los grupos En curso, Pendiente, En revisión y Te esperan, cada uno con tareas, responsable y vencimiento" caption="Tareas, de todos los proyectos" />
@@ -143,10 +143,10 @@ el botón es **Abrir su chat**. Ahí también se
 responde la pregunta de una tarea que detuviste, en revisión o que empieza más adelante: desde Home solo guarda tus
 palabras y no arranca.
 
-#### En su chat
+#### Con su tarjeta
 
-Respondé en la sesión principal con la tarjeta que abrió el agente. Para varias decisiones independientes, usá
-tarjetas separadas. Un mensaje de chat no aprueba una acción ni quita una espera independiente.
+Una aprobación, o una pregunta de varias partes, es una tarjeta en el trabajo de la tarea: **Abrir su chat**, en la
+tarea, te lleva a ella. Para varias decisiones independientes, usá tarjetas separadas. Un mensaje de chat no aprueba una acción ni quita una espera independiente.
 
 Las esperas manuales existentes se conservan: APX no puede inferir con seguridad qué pregunta, permiso o requisito
 de privacidad anterior resuelve una respuesta de texto libre. Quitá esa espera manual explícitamente cuando esté
@@ -194,8 +194,8 @@ conversación de la tarea junto a lo que te pregunta, y también queda entre los
 no se muestra ni se copia dos veces; uno nuevo con un nombre que la tarea ya tiene aparece como su siguiente versión,
 por ejemplo `cut (v2).mp4`.
 
-Los chats de una tarea no se listan en el Inbox ni en los **Chats** de un proyecto, y ahí no cuentan como no leídos:
-llegás a ellos desde la tarea. Cuando una tarea te espera, **Abrir su chat** te lleva ahí. Una idea, un recado
+Los chats de una tarea no se listan en **Chats**, ni en el Inbox ni en un proyecto, y ahí no cuentan como no leídos:
+llegás a ellos desde la tarea, para mirarlos. Cuando una tarea espera por una tarjeta o una revisión, **Abrir su chat** te lleva ahí. Una idea, un recado
 o un compromiso además lista sus sesiones, cada una con **Abrir**, y los compañeros a los que se consultó. Un enlace al
 chat de una tarea lo sigue abriendo. Las sesiones externas de programación que un agente inicia desde una tarea quedan
 con esa tarea, incluso las anteriores cuyo linaje de chats guardado permite identificarla. Las sesiones iniciadas desde
@@ -208,15 +208,16 @@ la trabajan, **Sesión de …** pasa al chat de otro agente en la misma tarea. L
 ## Asignar arranca el trabajo
 
 Dale una tarea a un agente (al crearla o después) y empieza a trabajar enseguida, en **su propio chat para esa
-tarea**. Ese chat es de la tarea y no del Inbox: abrí la tarea para seguir su progreso y escribirle a tu superagente
-sobre ella, y elegí **Ver el trabajo** en su menú **⋯** para ver paso a paso lo que se hizo.
+tarea**. Ese chat es el trabajo de la tarea, para que lo mires: ahí no escribís. Abrí la tarea para seguir su
+progreso y escribirle a tu superagente sobre ella, elegí **Ver el trabajo** para ver paso a paso lo que se hizo, y
+[seguila vos en un chat](#seguirla-vos-en-un-chat) cuando quieras continuarla.
 
 <Steps>
 
 1. Lucía crea "Escribir la página de tarifas de envío" en Acme Store y elige a **Tomás** en **Quién la hace**.
 2. Se abre la sesión principal de Tomás con el pedido y el resumen de trabajo. Lee el proyecto y arma un borrador.
-3. Tomás cuenta los avances y comparte evidencia en la sesión principal. Si cambiás una indicación, escribila en la
-   tarea.
+3. Tomás cuenta los avances y comparte evidencia en la sesión principal. Si cambiás una indicación, escribila en el
+   cuadro al pie de la tarea.
    Cuando cierra la tarea, la ficha muestra su resultado. En la conversación queda el detalle del trabajo. Los
    archivos que entrega al cerrar quedan en la tarea; si APX no puede guardarlos, el agente aclara que la entrega
    está incompleta.
@@ -227,26 +228,44 @@ sobre ella, y elegí **Ver el trabajo** en su menú **⋯** para ver paso a paso
 
 ### El panel de la tarea
 
-Abrí una tarea que lleva un agente y vas a leer su progreso:
+En **Tareas**, una tarea se abre al costado de la lista, que le hace lugar. Las que llevan tus agentes también están en
+el **Inbox**, en su propia pestaña **Tareas**: ahí cada una se abre donde se abre un chat. En los dos lados leés su progreso:
 
-- En qué está, en una o dos líneas. Si te necesita, abajo está la pregunta, con **Responderle a Roby**
-  (el nombre de tu agente) y **Abrir su chat** ([Contestarle a una tarea](#responder-una-consulta-de-una-tarea)); si la entregó
-  para que la revises, **Aprobar y cerrar**.
+- En qué está, en una o dos líneas (si es más largo, tocalo para leerlo entero). Si te necesita, abajo está la pregunta, con **Responderle a Roby**
+  (el nombre de tu agente), o **Abrir su chat** si espera por una tarjeta ([Contestarle a una tarea](#responder-una-consulta-de-una-tarea)); si la entregó
+  para que la revises, **Aprobar y cerrar**, o **Pedir cambios**: escribís qué cambiar y vuelve a trabajarse con tus palabras.
 - **Progreso**: sus etapas desde el inicio, cada una hecha, en curso o pendiente, con su nota, su fecha y enlaces a lo que
-  la respalda. Se ven las últimas terminadas; **Ver etapas anteriores** abre el resto.
+  la respalda. Se ven las últimas terminadas; **Ver etapas anteriores** abre el resto. **Ver el trabajo**, en
+  una terminada, te lleva a lo que se hizo en ella.
 - **Resultado**, una vez entregada: qué hizo, qué verificó y la evidencia que adjuntó.
-- **Lo que pediste**, plegado, con tus palabras y los adjuntos.
+- **Lo que pediste**, con tus palabras, y en **Guardado** los archivos que tiene.
 - Al pie, un cuadro para escribir sobre ella: el mensaje le llega a tu agente en Home, que sabe de qué tarea hablás.
   Pedile ahí un cambio, otra fecha o una corrección.
 - En el menú **⋯**, **Ver el trabajo** muestra lo que se hizo, por día (pasos, palabras y etapas), para mirar, **Detener** la deja quieta hasta que elijas **Seguir**,
   y **Eliminar**.
 
-Una idea, un recado o un compromiso se abre como una ficha que llevás vos:
+### Seguirla vos en un chat
+
+El trabajo de una tarea es un registro: los agentes escriben ahí y vos lo leés. Cuando quieras seguirla vos, abrí **Ver
+el trabajo** y elegí **Seguir en Chats**. Se abre un chat nuevo tuyo con el agente que la hacía, desde donde estaba el
+trabajo, y la tarea **se detiene, con todo lo que se hizo**. No avanza sola mientras trabajás en ese chat.
+
+- El chat es uno de los tuyos, en **Chats**. Arriba, **Viene de la tarea …** te lleva de vuelta a la tarea.
+- La tarea conserva sus etapas, archivos y trabajo, y muestra **Abrir el chat**. **Seguir** deja que su agente la continúe.
+- Si lo volvés a hacer se abre el mismo chat, salvo que la tarea haya trabajado desde entonces: ahí empieza uno nuevo.
+- Una tarea terminada queda terminada; el chat solo arranca desde donde quedó.
+
+Si un agente está en medio de un paso, primero se detiene la tarea; probá de nuevo en un momento si dice que algo todavía
+está terminando.
+
+### Una idea, un recado o un compromiso
+
+Se abre como una ficha que llevás vos:
 
 - Su **proyecto** sobre el título (lo abre), después su columna, **Te espera** o **Propuesta** cuando corresponde, el
   vencimiento (lo cambiás ahí mismo) y un dato de tiempo: cuándo empezó, cuándo se entregó, o cuándo se cerró y
   cuánto llevó. Cada columna dice qué significa en la lista donde la elegís.
-- Cuando te toca a vos, un aviso arriba: la pregunta por la que espera el trabajo, con **Responderle a Roby** y **Abrir su chat**; en
+- Cuando te toca a vos, un aviso arriba: la pregunta por la que espera el trabajo, con **Responderle a Roby**; en
   una propuesta, que no empieza hasta que la aceptes.
 - **Lo que pediste**, con **Tiene que quedar** (el objetivo) bajo tus palabras; el resumen de trabajo y tus adjuntos
   se pliegan debajo. Una propuesta que nadie pidió con palabras muestra **Qué haría** en su lugar.
@@ -266,7 +285,7 @@ dijiste del resumen editable:
 
 - **Lo que pediste**: si la tarea viene de tu chat, APX conserva tus palabras tal como las escribiste. **Abrir
   mensaje original** te lleva a la fuente si está disponible. Editar el resumen no cambia la fuente. El agente
-  asignado lee tu pedido primero, también al retomar; los cambios explícitos que des en la sesión principal guían
+  asignado lee tu pedido primero, también al retomar; los cambios explícitos que le pidas a tu superagente guían
   el trabajo que falta.
 - **Tiene que quedar** (el objetivo) y **Resumen de trabajo**: notas editables sobre qué entregar y el contexto del trabajo. Ayudan al
   agente, pero no cambian tu pedido ni le agregan requisitos. Si no queda claro qué quisiste decir, el agente te
@@ -318,12 +337,12 @@ trabajo activo, o no puede transferirlo con seguridad, APX rechaza la transferen
 no iniciar un segundo ejecutor. En Home, otros temas en curso (una sesión que abrió antes, un mensaje que mandaste
 después) no frenan la transferencia: solo lo que empezó el turno actual.
 
-### Seguí en la sesión principal
+### La sesión principal
 
-Usá la sesión principal para los avances, decisiones, preguntas y evidencias nuevas. Las tareas antiguas pueden
+Su agente deja los avances, decisiones, preguntas y evidencias nuevas en la sesión principal. Las tareas antiguas pueden
 mostrar **Comentarios anteriores** como referencia, con sus preguntas y archivos. Ese historial es de solo lectura.
 Los mensajes del dueño que ya estaban en cola en la conversación anterior todavía le llegan una vez al agente a
-cargo; mandá los mensajes nuevos en la sesión principal.
+cargo; lo que quieras decir ahora va en el cuadro al pie de la tarea.
 
 ### Un agente trabaja una tarea hasta terminarla
 
@@ -349,8 +368,8 @@ pide una vez a su agente que siga o diga qué espera, y te avisa si se vuelve a 
 varias pasadas. Una tarea trabajada por última vez hace más de un día queda para vos.
 
 Si un agente devuelve su tarea a la primera columna (Backlog), queda en pausa: APX no arranca otro tramo ni le pide
-que siga, aunque el agente siga asignado, y el motivo que dio queda en el historial de la tarea. Retoma cuando le
-escribís en su chat o la asignás de nuevo. Una tarea nueva que todavía no salió de esa columna se trabaja
+que siga, aunque el agente siga asignado, y el motivo que dio queda en el historial de la tarea. Retoma cuando le pedís
+a tu superagente que la siga o la asignás de nuevo. Una tarea nueva que todavía no salió de esa columna se trabaja
 como siempre.
 
 ### Cuando se cierra la tarea de un agente
@@ -527,7 +546,7 @@ apx tasks commitments                    What you owe and what you are owed
 apx tasks move <id> <column>
 apx tasks done|drop|reopen <id>
 apx tasks show <id>                      Pedido, resumen, sesiones, resultado e historial
-apx tasks say <id> <text…>               Manda un mensaje a la sesión principal`}</Terminal>
+apx tasks say <id> <text…>               Le dice algo de la tarea a tu superagente`}</Terminal>
 
 Algunos ejemplos (los ids de agente y de proyecto son los que imprimen `apx agents` y `apx projects`):
 
@@ -538,12 +557,12 @@ apx tasks add Escribir la página de tarifas de envío --project <id-acme> --age
 # Le prometiste a Marta (un contacto de Northwind) un presupuesto para el viernes
 apx tasks add Mandar el presupuesto mayorista --person Marta --owed me --due 2026-10-10
 
-# Seguir en la sesión del agente asignado y después leer la tarea
+# Decirle algo a tu superagente sobre una tarea y después leerla
 apx tasks say <id-tarea> Usá las tarifas de envío actualizadas
 apx tasks show <id-tarea>
 ```
 
-`say` manda el mensaje en tu nombre y necesita que la sesión principal ya exista. `@nombre` no abre una consulta en
+`say` manda tus palabras a tu chat principal, sobre esa tarea; su agente las recibe desde ahí. `@nombre` no abre una consulta en
 la tarea. Las columnas para `move` son `backlog`, `todo`, `doing` y `review`.
 
 <Aside type="note">
@@ -577,7 +596,8 @@ Para un pedido largo, usá `task_get` con `request_page: "0"` y después cada `n
 - En `tasks.create`, solo el dueño puede pasar directamente el ID opcional `source_message`. Debe apuntar a un mensaje válido del dueño con texto. En las tareas que crean los agentes, el pedido se captura del turno verificado del dueño; los agentes no pueden indicar un ID de origen.
 - `tasks.create` registra la intención de una propuesta. Usá `proposal_intent: "capture"` sin responsable, revisión ni fecha de inicio para guardar sin iniciar trabajo; si no, la propuesta es de trabajo.
 - `tasks.update` con `proposed: false` acepta una sola vez. Si faltan, pasá `assignee` y `description` en esa misma llamada; el agente debe estar activo y habilitado para el proyecto. `proposal_updated_at` es obligatorio: el `updated_at` de la propuesta que revisó el dueño. Si cambió desde entonces, la llamada responde un conflicto con `reason: "proposal_changed"`. `save_proposal: true` guarda explícitamente una propuesta anterior sin responsable ni intención registrada, en vez de iniciar trabajo. Las capturas no se inician al aceptarlas. Reintentar devuelve la propuesta ya aceptada sin modificarla, salvo un `model_choice` o `mode` enviado con el reintento, que se guarda. `model_choice` y `mode` (solo vos, `null` para quitarlos) fijan el modelo y el modo de permisos de los turnos de la tarea por encima de los de sus agentes; el modo queda dentro de lo que el proyecto de la tarea permite escribir.
-- `tasks.comment` y `tasks.tidy` rechazan escrituras. Leé los comentarios anteriores con `tasks.get` y mandá los mensajes nuevos del dueño a `primary_session` con `threads.send`.
+- `tasks.comment` y `tasks.tidy` rechazan escrituras. Leé los comentarios anteriores con `tasks.get` y mandá los mensajes nuevos del dueño a `home` con `threads.send` y `about_task`. Los hilos de una tarea tienen `owner_writes: false` y los rechazan.
+- `tasks.to_chat` (solo vos) detiene la tarea y devuelve un chat tuyo con su agente, desde donde estaba el trabajo (`from_task` nombra la tarea). Es el mismo chat hasta que la tarea vuelva a trabajar. Rechaza con un `reason`: `no_work`, `busy`, `agent_inactive` o `project_moving`.
 
 ## Lo que sigue
 

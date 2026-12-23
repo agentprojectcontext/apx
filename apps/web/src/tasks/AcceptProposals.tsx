@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { availableAgents } from "../common/pickers/agents.ts";
 import { useData } from "../data/state.ts";
 import { type AcceptanceChoice, acceptReviewedTasks, convertIdea } from "../data/tasks.ts";
-import { useT } from "../i18n/index.ts";
+import { usePack, useT } from "../i18n/index.ts";
 import "./accept-proposals.css";
 
 /**
@@ -24,6 +24,7 @@ export function AcceptProposals({
   onAccept?: (rows: { task: Task; choice: AcceptanceChoice }[]) => Promise<void>;
 }) {
   const t = useT();
+  const packed = usePack("taskPanel");
   const agents = useData((s) => s.agents);
   const projects = useData((s) => s.projects);
   const [choices, setChoices] = useState<Record<string, AcceptanceChoice>>({});
@@ -77,6 +78,7 @@ export function AcceptProposals({
       setBusy(false);
     }
   };
+  if (!packed) return null;
   return (
     <Dialog
       open

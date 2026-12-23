@@ -17,6 +17,7 @@ function fromContext(
   | "call"
   | "moved_to"
   | "promoted_from"
+  | "from_task"
   | "hat"
   | "no_hats"
 > & { record?: true } {
@@ -35,6 +36,7 @@ function fromContext(
       ...(c.call ? { call: c.call } : {}),
       ...(c.moved_to ? { moved_to: c.moved_to } : {}),
       ...(c.promoted_from ? { promoted_from: c.promoted_from } : {}),
+      ...(c.from_task ? { from_task: c.from_task } : {}),
     };
   } catch {
     return {};
@@ -42,11 +44,11 @@ function fromContext(
 }
 
 /**
- * Whether the owner writes in this chat: not in an agent's sub-thread (it answers the chat that opened it) nor in a
- * consult record. The core refuses their words elsewhere and the apps show the chat read-only (DECISIONS.md#d-311).
+ * Whether the owner writes in this chat: not in an agent's sub-thread (it answers the chat that opened it), where a
+ * task is worked (DECISIONS.md#d-331) nor in a consult record. The core refuses their words elsewhere and the apps show the chat read-only (DECISIONS.md#d-311).
  */
-const ownerWrites = (t: Pick<Thread, "kind" | "parent_id">, record = false): boolean =>
-  !record && t.kind !== "a2a" && !t.parent_id;
+const ownerWrites = (t: Pick<Thread, "kind" | "parent_id" | "task_id">, record = false): boolean =>
+  !record && t.kind !== "a2a" && t.kind !== "task" && !t.parent_id && !t.task_id;
 
 export const toThread = (r: Selectable<ThreadsTable> & { routine_id?: string | null }): Thread => {
   const { record, ...shown } = fromContext(r.context);
@@ -76,7 +78,10 @@ export const toThread = (r: Selectable<ThreadsTable> & { routine_id?: string | n
         }
       : {}),
     ...shown,
-    owner_writes: ownerWrites({ kind: r.kind as Thread["kind"], parent_id: r.parent_id ?? undefined }, record),
+    owner_writes: ownerWrites(
+      { kind: r.kind as Thread["kind"], parent_id: r.parent_id ?? undefined, task_id: r.task_id ?? undefined },
+      record,
+    ),
     state: r.state as Thread["state"],
     preview: r.preview,
     unread: Number(r.unread),

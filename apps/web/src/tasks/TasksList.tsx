@@ -35,7 +35,12 @@ export function TasksList({ projectId }: { projectId?: string }) {
   const all = useTasks((s) => s.tasks);
   const ready = useTasks((s) => s.ready);
   const open = useNav((s) => s.taskId);
-  const setOpen = (taskId: string | undefined) => nav.set({ taskId });
+  // The first one opened slides in as the list makes room; going from one to another does not move again.
+  const [arrives, setArrives] = useState(false);
+  const setOpen = (taskId: string | undefined) => {
+    setArrives(!open);
+    nav.set({ taskId });
+  };
   const [picked, setPicked] = useState<TaskListId>();
   const [narrow, setNarrow] = useState<TaskFilter>(NO_FILTER);
   const [words, setWords] = useState<string>();
@@ -96,7 +101,7 @@ export function TasksList({ projectId }: { projectId?: string }) {
   const showEnded = endedOpen || onlyEnded;
   const narrowed = Boolean(typed || filter.stand !== "open" || filter.project || filter.agent);
   return (
-    <div className={current ? "tasks has-panel" : "tasks"}>
+    <div className={`tasks${current ? " has-panel" : ""}${arrives ? " is-arriving" : ""}`}>
       <div className="tasks__main">
         <TasksBar
           list={list}

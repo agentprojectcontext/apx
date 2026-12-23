@@ -1,3 +1,4 @@
+import "./drawer.css";
 import { IconButton, Icons } from "@apx/ui";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useT } from "../i18n/index.ts";
@@ -11,6 +12,7 @@ const OPEN_POPUP = '[role="dialog"][data-open], [role="menu"][data-open], [role=
  * the whole width. × or Escape closes it; `back` steps out of a nested view (a routine's run → the routine).
  * `inset` floats it over its positioned parent instead of the page (a canvas), and as a bottom sheet on a phone.
  * `peek` sits it beside the open chat, under its header, and a wide chat steps aside for it.
+ * `page` makes it the page's own column beside its list, with nothing to close; on a phone it takes the list's place.
  * `docked` makes it a column of its parent's row instead (a tab's body): the header and tabs above stay in place.
  * `footer` stays at the bottom edge while the body scrolls: what the person does with the thing shown.
  */
@@ -24,6 +26,7 @@ export function Drawer(props: {
   inset?: boolean;
   peek?: boolean;
   docked?: boolean;
+  page?: boolean;
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -57,6 +60,7 @@ export function Drawer(props: {
         props.inset && "drawer--inset",
         props.peek && "drawer--peek",
         props.docked && "drawer--docked",
+        props.page && "drawer--page",
         props.className,
       ]
         .filter(Boolean)
@@ -74,7 +78,13 @@ export function Drawer(props: {
         )}
         <h2 className="drawer__title">{props.title}</h2>
         {props.actions}
-        <IconButton size="sm" label={t("common.close")} icon={<Icons.X size={14} />} onClick={props.onClose} />
+        <IconButton
+          size="sm"
+          className="drawer__close"
+          label={t("common.close")}
+          icon={<Icons.X size={14} />}
+          onClick={props.onClose}
+        />
       </header>
       {props.children}
       {props.footer && <footer className="drawer__foot">{props.footer}</footer>}

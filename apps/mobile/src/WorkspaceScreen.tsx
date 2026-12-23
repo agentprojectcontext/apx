@@ -169,6 +169,7 @@ export function WorkspaceScreen({
       remove: workspace.deleteTask,
       pause: workspace.pauseTask,
       work: workspace.taskWork,
+      toChat: workspace.taskToChat,
       say: workspace.sayAboutTask,
       start: workspace.startTask,
     }),
@@ -179,6 +180,7 @@ export function WorkspaceScreen({
       workspace.deleteTask,
       workspace.pauseTask,
       workspace.taskWork,
+      workspace.taskToChat,
       workspace.sayAboutTask,
       workspace.startTask,
     ],
@@ -383,6 +385,8 @@ export function WorkspaceScreen({
             data={workspace.data}
             back={back}
             load={taskActions.work}
+            take={taskActions.toChat}
+            openThread={openById}
           />
         );
       case "settings":

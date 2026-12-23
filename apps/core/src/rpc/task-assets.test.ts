@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { test } from "node:test";
 import { callTool, say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import { createLog } from "../log.ts";
+import { taskWords } from "../testkit/task-words.ts";
 import { taskAssets } from "./task-assets.ts";
 
 const png = Buffer.from("89504e470d0a1a0a00000000", "hex");
@@ -326,7 +327,7 @@ test("task tools preserve the selected screenshot and later inspect it without o
       author: { kind: "user" },
       parts: [{ type: "image", media_id: selected, mime: "image/png", alt: "Selected screenshot" }],
     });
-    await env.client.call("threads.send", { thread: source.id, text: "create with screen" });
+    await taskWords(env, { thread: source.id, text: "create with screen" });
     await env.settle(source.id);
     const task = (await env.client.call("tasks.list", {})).tasks[0];
     assert.ok(task);
@@ -338,12 +339,12 @@ test("task tools preserve the selected screenshot and later inspect it without o
       agent_ids: ["superagent"],
       task_id: task.id,
     });
-    await env.client.call("threads.send", { thread: session.id, text: `read:${asset.media_id}` });
+    await taskWords(env, { thread: session.id, text: `read:${asset.media_id}` });
     await env.settle(session.id);
     const vision = llm.calls.at(-1);
     assert.ok(vision?.messages.some((m) => m.role === "user" && m.images?.some((i) => i.mime === "image/png")));
     assert.ok(vision?.messages.some((m) => m.role === "tool" && String(m.content).includes("an image")));
-    await env.client.call("threads.send", { thread: session.id, text: `chat:${source.id}` });
+    await taskWords(env, { thread: session.id, text: `chat:${source.id}` });
     const read = await env.settle(session.id);
     assert.match(read.messages.at(-1)?.parts.find((p) => p.type === "text")?.text ?? "", new RegExp(selected));
   } finally {

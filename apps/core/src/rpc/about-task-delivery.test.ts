@@ -273,3 +273,41 @@ test("a file sent now does not cut the turn that is answering a task", async () 
   await env.settle(HOME_THREAD_ID);
   assert.equal(t.answer(), "the workshop one");
 });
+
+async function resting(change: Record<string, unknown> = {}) {
+  const task = await env.client.call("tasks.create", { title: "Banner", description: "Draw it", assignee: "vera" });
+  const chat = env.core.store.threads.byTask(task.id)[0]?.id ?? "";
+  await env.settle(chat);
+  if (Object.keys(change).length) await env.client.call("tasks.update", { task: task.id, ...change });
+  return { id: task.id, chat };
+}
+
+test("changes asked for on a delivery go back to work with the owner's own words", async () => {
+  const t = await resting({ status: "review" });
+  home = { task: t.id };
+  await send("Use the blue logo instead", { about_task: t.id });
+  await env.settle(HOME_THREAD_ID);
+  await env.settle(t.chat);
+  assert.equal(heardIn(t.chat, "Use the blue logo instead"), 1);
+  assert.notEqual(env.core.store.tasks.get(t.id)?.status, "review");
+});
+
+test("a stopped task that waits for nothing keeps the words, and the agent is told they did not go", async () => {
+  const t = await resting();
+  await env.client.call("tasks.pause", { task: t.id, paused: true });
+  home = { task: t.id };
+  await send("Use the blue logo instead", { about_task: t.id });
+  await env.settle(HOME_THREAD_ID);
+  assert.equal(heardIn(t.chat, "Use the blue logo instead"), 0);
+  assert.deepEqual(await asked(t.id), ["Use the blue logo instead"]);
+  assert.match(results.at(-1) ?? "", /^not passed on: .*keeps their words/);
+});
+
+test("handed over twice in one turn, the words reach the task once", async () => {
+  const t = await resting();
+  home = { task: t.id, times: 2, between: () => env.settle(t.chat) };
+  await send("Leave the prices alone", { about_task: t.id });
+  await env.settle(HOME_THREAD_ID);
+  await env.settle(t.chat);
+  assert.equal(heardIn(t.chat, "Leave the prices alone"), 1);
+});

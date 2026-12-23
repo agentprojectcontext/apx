@@ -11,11 +11,12 @@ import { RewindConfirm, RewindEditor, WaitingMarks } from "../lazy.ts";
 import { MessageActions } from "./MessageActions.tsx";
 import { TakenMark, useTaken } from "./WaitingMessage.tsx";
 
-/** Whether this chat can go back: nothing running, not a channel's chat (delivered), not an engine session. */
+/** Whether this chat can go back: the owner writes in it, nothing running, not a channel's chat (delivered), not an engine session. */
 function canRewind(thread: Thread): boolean {
   return (
     !thread.channel &&
     !thread.engine &&
+    thread.owner_writes !== false &&
     !isWorking(thread.state) &&
     thread.state !== "input-required" &&
     thread.kind !== "a2a" &&

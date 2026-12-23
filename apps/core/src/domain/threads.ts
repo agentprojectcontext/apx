@@ -51,6 +51,12 @@ export type ThreadContext = {
   moved_to?: string;
   /** A session of the owner's made from that delegated one (DECISIONS.md#d-322). */
   promoted_from?: string;
+  /** That one was a task's work: the task it goes on from (tasks.to_chat, DECISIONS.md#d-331). */
+  from_task?: string;
+  /** On a task's conversation: the chat where the owner went on with it (tasks.to_chat). */
+  task_chat?: string;
+  /** On a task's conversation: the owner's message last handed to who works it, so none goes twice (tasks.answer). */
+  told?: string;
   /** Its seed (engine/task-handoff.ts promotedBrief) reached the model log: later turns have it in their history. */
   promoted_seeded?: boolean;
   /** Its delegated chain's mode, stricter than its agent's own when made: it keeps acting in it (engine/permissions.ts). */
@@ -861,6 +867,13 @@ export function threadsRepo(
       const out = [id];
       for (let i = 0; i < out.length; i++) out.push(...repo.children(out[i] as string));
       return out;
+    },
+    /** Whether a turn is at work in any of these threads; one still in line changes nothing. */
+    turning(ids: string[]): boolean {
+      const states = ["submitted", "working", "input-required"];
+      return Boolean(
+        one(qb.selectFrom("runs").select("id").where("thread_id", "in", ids).where("state", "in", states).limit(1)),
+      );
     },
     /** Whether a turn is queued or running, or a terminal job runs, in any of these threads. */
     busy(ids: string[], exceptRun?: string): boolean {

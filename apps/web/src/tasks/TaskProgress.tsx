@@ -35,7 +35,19 @@ function Evidence({ link }: { link: TaskStageLink }) {
 }
 
 /** The task's stages as a line of time: done, going on, and what is left. */
-export function TaskProgress({ task, stages }: { task: Task; stages: TaskStage[] }) {
+export function TaskProgress({
+  task,
+  stages,
+  waits,
+  onWork,
+}: {
+  task: Task;
+  stages: TaskStage[];
+  /** Since when it waits for the owner. */
+  waits?: string | undefined;
+  /** Shows what was done in a stage; none while nothing was. */
+  onWork?: ((stage: string) => void) | undefined;
+}) {
   const t = useT();
   const [all, setAll] = useState(false);
   const done = stages.filter((s) => s.state === "done");
@@ -73,7 +85,17 @@ export function TaskProgress({ task, stages }: { task: Task; stages: TaskStage[]
                   ))}
                 </p>
               )}
-              <StageTime stage={s} />
+              <p className="progress__when">
+                <StageTime stage={s} waits={waits} />
+                {s.state === "done" && onWork && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <Button size="sm" variant="link" onClick={() => onWork(s.title)}>
+                      {t("taskPanel.seeWork")}
+                    </Button>
+                  </>
+                )}
+              </p>
             </div>
           </li>
         ))}
@@ -83,10 +105,12 @@ export function TaskProgress({ task, stages }: { task: Task; stages: TaskStage[]
   );
 }
 
-function StageTime({ stage }: { stage: TaskStage }) {
+function StageTime({ stage, waits }: { stage: TaskStage; waits: string | undefined }) {
   const t = useT();
   const at = stage.state === "done" ? (stage.done_at ?? stage.updated_at) : stage.updated_at;
   if (stage.state === "pending") return <time>{t("taskPanel.stage.pending")}</time>;
+  if (stage.state === "doing" && waits)
+    return <time dateTime={waits}>{t("taskPanel.stage.since", { when: shortWhen(waits) })}</time>;
   return at ? <time dateTime={at}>{shortWhen(at)}</time> : null;
 }
 

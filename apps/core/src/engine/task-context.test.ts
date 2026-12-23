@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { waitFor } from "../testkit/platform.ts";
+import { taskWords } from "../testkit/task-words.ts";
 import { answersOwner, awaitAgent, COMMENT_PAUSE_MS, handOwnerComments, ownerTurnEnded } from "./task-inbox.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
@@ -63,7 +64,7 @@ const comments = async (thread: string) =>
 
 test("asking the same agent again goes on in its session instead of opening another", async () => {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-  await env.client.call("threads.send", { thread: t.id, text: "ask vera twice" });
+  await taskWords(env, { thread: t.id, text: "ask vera twice" });
   await env.settle(t.id);
   const sessions = env.core.store.threads.sessions(t.id);
   assert.equal(sessions.length, 1, "one session with Vera");
@@ -94,7 +95,7 @@ test("a helper delegated from a task's chat reads the task; the chat's answer is
   assert.match(input, /task_get shows its latest comments and sessions/);
   assert.deepEqual(await comments(task.thread_id), [], "the work turn's answer stayed in Vera's chat");
 
-  await env.client.call("threads.send", { thread: chat?.id ?? "", text: "Ask the owner which one goes first." });
+  await taskWords(env, { thread: chat?.id ?? "", text: "Ask the owner which one goes first." });
   await waitFor(() => env.core.store.inputs.pending(chat?.id ?? "").length === 1, "native owner question");
   assert.deepEqual(await comments(task.thread_id), []);
   assert.equal(env.core.store.tasks.get(task.id)?.awaits_owner, true);
@@ -140,7 +141,7 @@ test("the owner's @mention of the task's agent gets its answer on the task, with
   const store = env.core.store;
   const task = await env.client.call("tasks.create", { title: "Move the tables", assignee: "vera" });
   const queued = legacyComment(task.id, "Also keep a backup.");
-  await env.client.call("threads.send", { thread: task.thread_id, text: "@scout status?" });
+  await taskWords(env, { thread: task.thread_id, text: "@scout status?" });
   const [chat] = store.threads.byTask(task.id);
   await env.settle(chat?.id ?? "");
   assert.deepEqual(await comments(task.thread_id), []);
@@ -179,11 +180,11 @@ test("a turn that failed leaves the comments delivered and is not waited on", as
 test("an archived session is not reused: asking again opens another", async () => {
   const store = env.core.store;
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-  await env.client.call("threads.send", { thread: t.id, text: "ask vera twice" });
+  await taskWords(env, { thread: t.id, text: "ask vera twice" });
   await env.settle(t.id);
   const [first] = store.threads.sessions(t.id);
   await env.client.call("threads.update", { thread: first?.id ?? "", archived: true });
-  await env.client.call("threads.send", { thread: t.id, text: "ask vera again" });
+  await taskWords(env, { thread: t.id, text: "ask vera again" });
   await env.settle(t.id);
   assert.equal(store.threads.sessions(t.id).length, 2, "an archived session is not reused");
 });
@@ -197,7 +198,7 @@ test("the plan an agent keeps on the task reaches every turn of its work, whatev
   });
   assert.match(store.tasks.get(task.id)?.plan ?? "", /Import into the new one/);
   const chat = store.threads.create({ kind: "loose", title: task.title, agent_ids: ["vera"], task_id: task.id });
-  await env.client.call("threads.send", { thread: chat.id, text: "Go on." });
+  await taskWords(env, { thread: chat.id, text: "Go on." });
   await env.settle(chat.id);
   // The task block is sent when it changes and stays in the chat's history: each turn reads it once
   // (DECISIONS.md#d-314). The last call here is a follow-up turn of the same task.
@@ -212,9 +213,9 @@ test("the plan an agent keeps on the task reaches every turn of its work, whatev
 
 test("a new session name for a teammate that already has a free session here goes on in that one", async () => {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-  await env.client.call("threads.send", { thread: t.id, text: "ask vera again" });
+  await taskWords(env, { thread: t.id, text: "ask vera again" });
   await env.settle(t.id);
-  await env.client.call("threads.send", { thread: t.id, text: "ask vera by another name" });
+  await taskWords(env, { thread: t.id, text: "ask vera by another name" });
   await env.settle(t.id);
   const sessions = env.core.store.threads.sessions(t.id);
   assert.equal(sessions.length, 1, "one conversation with Vera");

@@ -14,6 +14,7 @@ import type { Creds } from "./creds";
 import { dayLabel } from "./format";
 import { channelIdentity, engineName, isWorking, routineName, threadContext } from "./hooks/chatSelectors";
 import { continueSession, sessionState } from "./hooks/continueSession";
+import { takeToChat } from "./hooks/taskChat";
 import { useThread } from "./hooks/useThread";
 import type { Thread, Workspace } from "./hooks/useWorkspace";
 import { t } from "./i18n";
@@ -29,6 +30,7 @@ import {
   supersededRestarts,
   withOthers,
 } from "./protocol";
+import { FromTask, TaskToChat } from "./tasks/TaskToChat";
 import { BrowserConsents } from "./ui/BrowserConsents";
 import { ChatComposer } from "./ui/ChatComposer";
 import { ChatMenu } from "./ui/ChatMenu";
@@ -106,7 +108,11 @@ export function ChatScreen({
   const theme = useTheme();
   const s = useStyles();
   const live = useThread(creds, base.id, onUnpair, refreshInputs);
+  const client = live.client;
   const thread = (live.thread as Thread | undefined) ?? base;
+  // A task's work, or its old conversation: to look at, or to go on with (DECISIONS.md#d-331).
+  const work = data.tasks.find((item) => item.id === thread.task_id || item.thread_id === thread.id);
+  const from = data.tasks.find((item) => item.id === thread.from_task);
   const agent = data.agents.find((item) => item.id === thread.agent_ids[0]);
   const contact = channelIdentity(thread, data);
   const hats = thread.hat || offersHats(thread, data.projects) ? hatsOf(data.former, thread.project_id) : [];
@@ -333,13 +339,14 @@ export function ChatScreen({
               {(thread.hat || (hats.length && !fresh)) && !working ? (
                 <HatPill look={hat?.look} name={wearing} onPress={() => setSheet("hat")} />
               ) : null}
-              {thread.promoted_from && !working ? (
+              {thread.promoted_from && !thread.from_task && !working ? (
                 <CameFrom from={thread.promoted_from} openThread={onOpenThread} />
               ) : null}
             </View>
           </View>
         </Pressable>
       </TopBar>
+      {from ? <FromTask task={from} open={onOpenTask} /> : null}
       {!settled ? (
         <View style={s.empty} />
       ) : showsStartHint({ rows: rows.length, working, fresh, loaded: Boolean(live.thread) }) ? (
@@ -406,7 +413,8 @@ export function ChatScreen({
                         projects={data.projects}
                         last={item.message.id === live.messages.at(-1)?.id}
                         client={live.client}
-                        send={(words) => live.send(words)}
+                        // A card in a chat the owner only looks at has no buttons to write with.
+                        {...(thread.owner_writes !== false && { send: (words: string) => live.send(words) })}
                         respond={live.respond}
                         goOn={(thread, mode) => live.client.call("threads.go_on", { thread, mode })}
                         continueSession={(session) => continueSession(live.client, session)}
@@ -435,7 +443,14 @@ export function ChatScreen({
       {live.computer ? <ComputerProgress stage={live.computer} /> : null}
       {live.error ? <Text style={s.error}>{live.error}</Text> : null}
       {/* What waits for the agent's next turn sits on the composer, in the order it will run. */}
-      {thread.owner_writes === false ? (
+      {thread.owner_writes === false && work ? (
+        <TaskToChat
+          task={work}
+          data={data}
+          take={client && ((id) => takeToChat(client, id))}
+          openThread={(id) => onOpenThread?.(id)}
+        />
+      ) : thread.owner_writes === false ? (
         // The core decides where the owner writes (DECISIONS.md#d-311).
         <View style={s.readOnly}>
           <View style={s.readOnlyLine}>

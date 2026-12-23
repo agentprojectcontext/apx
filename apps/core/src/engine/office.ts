@@ -118,7 +118,13 @@ export function aboutTaskBlock(store: Store, id: string): string | undefined {
   const t = store.tasks.get(id);
   if (!t) return undefined;
   const who = t.assignee ? (store.agents.get(t.assignee)?.name ?? t.assignee) : "nobody";
-  const now = t.paused_at ? "stopped by the owner" : t.proposed ? "proposed, not accepted" : t.state;
+  const now = t.paused_at
+    ? "stopped by the owner"
+    : t.proposed
+      ? "proposed, not accepted"
+      : t.status === "review" && t.state === "open"
+        ? "in review"
+        : t.state;
   const stands = [t.summary ? `Where it stands: ${t.summary}` : "", t.plan?.trim() ? planNow(t.plan.trim()) : ""];
   const waiting = taskWaiting(store, t);
   const asks = waiting.flatMap((w) => {
@@ -134,7 +140,15 @@ export function aboutTaskBlock(store: Store, id: string): string | undefined {
       ? [
           "If their message answers what it waits for, task_update awaits_owner:false hands it their own words: do not retell them. A question of theirs is not an answer.",
         ]
-      : []),
+      : t.state !== "open" || t.proposed
+        ? []
+        : [
+            t.paused_at
+              ? "It keeps their message for who works it, and goes on only if they ask for that (task_update paused:false)."
+              : t.status === "review"
+                ? "It is delivered. If they ask for changes, task_update awaits_owner:false sends it back to work with their own words."
+                : "If who works it must hear their message (a correction, a detail), task_update awaits_owner:false hands it their own words.",
+          ]),
     "Answer from this and task_get; what they ask to change, change with task_update. The work itself goes on in the task, not here.",
   ].join("\n");
 }

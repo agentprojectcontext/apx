@@ -9,14 +9,128 @@
 }
 .taskview__title {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 12px;
   overflow-wrap: anywhere;
 }
+.drawer--page .taskview__title {
+  gap: 16px;
+  font-size: var(--apx-text-xl);
+  line-height: 1.25;
+}
 .taskview__standing {
+  display: block;
+  margin-top: 4px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-md);
+  font-weight: var(--apx-weight-regular);
+  line-height: 1.45;
+}
+.apx-btn.taskview__line,
+.taskview__line .apx-btn__label {
+  display: block;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: left;
+  text-decoration: none;
+  white-space: normal;
+}
+.apx-btn.taskview__line:hover {
+  color: var(--apx-fg);
+}
+.taskview__line.is-cut .apx-btn__label {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* Its progress, and beside it, where there is room, what was asked and what it keeps. */
+.taskview > .taskpanel__body {
+  container: taskview / inline-size;
+}
+.taskview__cols,
+.taskview__main,
+.taskview__side {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+@container taskview (min-width: 600px) {
+  .taskview__cols {
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 260px);
+    align-items: start;
+    gap: 40px;
+  }
+}
+.taskview__side section {
+  min-width: 0;
+}
+.taskview__side .taskattachments__header > span {
+  font-weight: var(--apx-weight-semibold);
+}
+.taskview__asked {
   margin: 0;
   color: var(--apx-fg-muted);
   overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+/* Under a task's work: nobody writes there, and the owner may take it to a chat of theirs. */
+.tasktake {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  min-width: 0;
+}
+.tasktake > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+/* Too narrow for both in a row, the button takes the whole one. */
+.tasktake > .apx-btn {
+  flex: 0 1 auto;
+}
+@media (max-width: 767px) {
+  .tasktake > .apx-btn {
+    flex-basis: 100%;
+  }
+}
+.tasktake p {
+  margin: 2px 0 0;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+}
+.chat > .tasktake {
+  flex: none;
+  padding: 12px 20px;
+  border-top: 1px solid var(--apx-border);
+}
+.fromtask {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  margin-bottom: 8px;
+}
+.fromtask__chip.apx-btn {
+  max-width: 100%;
+  height: auto;
+  min-height: 38px;
+  padding: 6px 12px 6px 6px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
+}
+.fromtask p {
+  margin: 0;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
 }
 .taskview__word {
   margin-right: 8px;
@@ -112,6 +226,19 @@
   margin: 0 7px;
   background: var(--apx-fg-subtle);
 }
+.progress__when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+}
+.progress__when > .apx-btn {
+  height: auto;
+  padding: 0;
+  color: var(--apx-fg-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .progress__evidence {
   display: flex;
   flex-wrap: wrap;
@@ -151,8 +278,8 @@
 .tasklist__item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  border-bottom: 1px solid var(--apx-border);
+  gap: 8px;
+  border-radius: var(--apx-row-radius);
 }
 .tasklist__row {
   display: flex;
@@ -160,7 +287,7 @@
   align-items: center;
   gap: 14px;
   min-width: 0;
-  padding: 12px 8px;
+  padding: 10px 12px;
   border: 0;
   background: none;
   color: var(--apx-fg);

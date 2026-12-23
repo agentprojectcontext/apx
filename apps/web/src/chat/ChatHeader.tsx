@@ -109,7 +109,9 @@ export function ChatHeader({
         {/* A task's and a session made the owner's carry more on this line: dotted apart, and on a phone it grows. */}
         <div
           className={
-            thread.task_id || thread.promoted_from || task !== undefined ? "chat__crumb is-task" : "chat__crumb"
+            thread.task_id || (thread.promoted_from && !thread.from_task) || task !== undefined
+              ? "chat__crumb is-task"
+              : "chat__crumb"
           }
         >
           {thread.task_id && (
@@ -148,7 +150,7 @@ export function ChatHeader({
               <StartedBy agent={agent} from={thread.parent_id} />
             </Suspense>
           )}
-          {thread.promoted_from && (
+          {thread.promoted_from && !thread.from_task && (
             <Suspense fallback={null}>
               <DelegationActions session={thread.id} move="back" />
             </Suspense>

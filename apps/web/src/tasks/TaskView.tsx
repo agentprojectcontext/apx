@@ -1,13 +1,14 @@
-import "@apx/ui/disclosure.css";
 import "./task-panel.css";
 import "./task-progress.css";
 import type { Task } from "@apx/protocol";
-import { Button, Disclosure, IconButton, Icons, Menu, Skeleton } from "@apx/ui";
+import { Button, IconButton, Icons, Menu, Skeleton } from "@apx/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { Drawer } from "../common/Drawer.tsx";
 import { type TaskDetail, taskDetail } from "../data/task-detail.ts";
+import { useTaskChat } from "../data/taskChat.ts";
 import { closeTask, pauseTask } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
+import { go } from "../shell/nav.ts";
 import { TaskAttachments } from "./TaskAttachments.tsx";
 import { TaskAsked, TaskContactUpdates } from "./TaskBrief.tsx";
 import { TaskNotice } from "./TaskFooter.tsx";
@@ -29,17 +30,19 @@ export function TaskView({
   onClose,
   actions,
   peek = false,
+  page = false,
 }: {
   task: Task;
   onClose(): void;
   actions?: ReactNode;
   peek?: boolean;
+  page?: boolean;
 }) {
   const t = useT();
   const [read, setRead] = useState<TaskDetail & { task: string }>();
   const [deleting, setDeleting] = useState(false);
   const [tries, setTries] = useState(0);
-  const [work, setWork] = useState<string>();
+  const [work, setWork] = useState<{ task: string; stage?: string }>();
   const detail = read?.task === task.id ? read : undefined;
   const movedAt = task.activity_at;
   // biome-ignore lint/correctness/useExhaustiveDependencies: read again whenever the task moves, or on a retry.
@@ -50,7 +53,19 @@ export function TaskView({
       current = false;
     };
   }, [task.id, movedAt, tries]);
-  if (work === task.id) return <TaskLog task={task} onBack={() => setWork(undefined)} onClose={onClose} peek={peek} />;
+  const chat = useTaskChat(task);
+  const asked = detail?.original_requests ?? task.asked ?? [];
+  if (work?.task === task.id)
+    return (
+      <TaskLog
+        task={task}
+        stage={work.stage}
+        onBack={() => setWork(undefined)}
+        onClose={onClose}
+        peek={peek}
+        page={page}
+      />
+    );
   const open = task.state === "open";
   const inReview = open && task.status === "review";
   // Waiting has its own notice below; the word would say it twice.
@@ -59,11 +74,18 @@ export function TaskView({
     <Drawer
       className="taskpanel taskview"
       peek={peek}
+      page={page}
       label={task.title}
       title={
         <span className="taskview__title">
-          <TaskTile task={task} size={34} />
-          {task.title}
+          <TaskTile task={task} size={page ? 44 : 34} />
+          <span>
+            {task.title}
+            <small className="taskview__standing">
+              {word && <b className={`taskview__word is-${open ? (task.view ?? "working") : "closed"}`}>{word}</b>}
+              <Line key={task.id} text={standing(task)} />
+            </small>
+          </span>
         </span>
       }
       onClose={onClose}
@@ -74,7 +96,7 @@ export function TaskView({
             trigger={<IconButton size="sm" label={t("common.more")} icon={<Icons.Ellipsis size={14} />} />}
             items={taskMenu(task, {
               t,
-              onWork: detail?.primary_session && (() => setWork(task.id)),
+              onWork: detail?.primary_session && (() => setWork({ task: task.id })),
               onDelete: () => setDeleting(true),
             })}
           />
@@ -83,13 +105,14 @@ export function TaskView({
       footer={<TaskReply task={task} />}
     >
       <div className="taskpanel__body">
-        <p className="taskview__standing">
-          {word && <b className={`taskview__word is-${open ? (task.view ?? "working") : "closed"}`}>{word}</b>}
-          {standing(task)}
-        </p>
         {task.paused_at && open && (
           <div className="taskview__paused">
-            <span>{t("taskPanel.pausedHelp")}</span>
+            <span>{t(chat ? "taskPanel.pausedChat" : "taskPanel.pausedHelp")}</span>
+            {chat && (
+              <Button size="sm" variant="secondary" onClick={() => go.inboxThread(chat.id)}>
+                {t("taskPanel.take.open")}
+              </Button>
+            )}
             <Button size="sm" leadingIcon={<Icons.Play size={14} />} onClick={() => void pauseTask(task.id, false)}>
               {t("taskPanel.goOn")}
             </Button>
@@ -114,21 +137,31 @@ export function TaskView({
             </Button>
           </div>
         ) : detail ? (
-          <TaskProgress key={task.id} task={task} stages={detail.stages} />
-        ) : (
-          <div className="taskpanel__skeleton" aria-busy="true">
-            {[60, 75, 50].map((w) => (
-              <Skeleton key={w} width={`${w}%`} />
-            ))}
-          </div>
-        )}
-        {detail && <TaskContactUpdates key={`contact-${task.id}`} updates={detail.contact_updates} />}
-        {detail && !detail.load_error && (
-          <Disclosure title={t("tasks.asked")}>
-            <div className="taskpanel__section">
-              <TaskAsked bare task={detail.original_requests ? { ...task, asked: detail.original_requests } : task} />
+          <div className="taskview__cols">
+            <div className="taskview__main">
+              <TaskProgress
+                key={task.id}
+                task={task}
+                stages={detail.stages}
+                waits={task.view === "waiting" ? detail.waiting?.[0]?.at : undefined}
+                onWork={detail.primary_session && ((stage) => setWork({ task: task.id, stage }))}
+              />
+              <TaskContactUpdates key={`contact-${task.id}`} updates={detail.contact_updates} />
+            </div>
+            <aside className="taskview__side">
+              {(asked.length > 0 || task.description?.trim()) && (
+                <section>
+                  <h3 className="progress__head">{t("tasks.asked")}</h3>
+                  {asked.length ? (
+                    <TaskAsked bare task={{ ...task, asked }} />
+                  ) : (
+                    <p className="taskview__asked">{task.description}</p>
+                  )}
+                </section>
+              )}
               <TaskAttachments
                 task={task}
+                title={t("taskPanel.saved")}
                 value={detail.attachments.map((a) => ({ ...a, id: a.media_id }))}
                 onChange={(files) =>
                   setRead((r) =>
@@ -138,11 +171,33 @@ export function TaskView({
                   )
                 }
               />
-            </div>
-          </Disclosure>
+            </aside>
+          </div>
+        ) : (
+          <div className="taskpanel__skeleton" aria-busy="true">
+            {[60, 75, 50].map((w) => (
+              <Skeleton key={w} width={`${w}%`} />
+            ))}
+          </div>
         )}
       </div>
       {deleting && <DeleteTask task={task} onClose={() => setDeleting(false)} />}
     </Drawer>
+  );
+}
+
+/** Where it stands, in two lines at most: a long one opens whole when pressed. */
+function Line({ text }: { text: string }) {
+  const [whole, setWhole] = useState(false);
+  if (text.length <= 120) return text;
+  return (
+    <Button
+      variant="link"
+      className={`taskview__line${whole ? "" : " is-cut"}`}
+      aria-expanded={whole}
+      onClick={() => setWhole(!whole)}
+    >
+      {text}
+    </Button>
   );
 }

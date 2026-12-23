@@ -6,6 +6,7 @@ import { continueTask } from "../engine/task-continue.ts";
 import { callTool, say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import { createLog } from "../log.ts";
 import { waitFor } from "../testkit/platform.ts";
+import { taskWords } from "../testkit/task-words.ts";
 import { KEEP_DELETED_MS, purgeDeletedTasks } from "./task-hold.ts";
 
 // The next turn works until it is stopped when `hold` is set; any other answers.
@@ -97,7 +98,7 @@ test("going on with nothing kept gives its agent a turn, and the owner's words t
   await env.settle(t.chat);
   assert.ok(read.some((words) => words.includes("Go on with this task")));
   await env.client.call("tasks.pause", { task: t.task.id, paused: true });
-  const sent = await env.client.call("threads.send", { thread: t.chat, text: "go on, use the new photos" });
+  const sent = await taskWords(env, { thread: t.chat, text: "go on, use the new photos" });
   await waitFor(() => Boolean(store().runs.get(sent.run.id)?.ended_at), "it answers");
   assert.equal(store().tasks.get(t.task.id)?.paused_at, undefined);
 });
@@ -110,7 +111,7 @@ test("an agent stops a task and lets it go on when the owner tells it to", async
   ] as const) {
     call = { task: t.task.id, paused };
     const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "Talk" });
-    await env.client.call("threads.send", { thread: chat.id, text });
+    await taskWords(env, { thread: chat.id, text });
     await env.settle(chat.id);
     assert.equal(Boolean(store().tasks.get(t.task.id)?.paused_at), paused);
   }
@@ -219,7 +220,7 @@ for (const [mode, decision] of [
     await env.client.call("agents.update", { agent: "superagent", autonomy: mode });
     call = { task: t.task.id, paused: false };
     const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: "Talk" });
-    await env.client.call("threads.send", { thread: chat.id, text: "do what I said with that task" });
+    await taskWords(env, { thread: chat.id, text: "do what I said with that task" });
     const card = await waitFor(() => store().inputs.pending(chat.id)[0], "the card");
     assert.match(card.detail ?? "", /Renew the Acme catalog/);
     assert.ok(store().tasks.get(t.task.id)?.paused_at, "nothing moved yet");
@@ -272,7 +273,7 @@ test("deleting stops what runs and hides the task everywhere; bringing it back l
   assert.ok(!(await env.client.call("tasks.list", {})).tasks.some((x) => x.id === t.task.id));
   await assert.rejects(env.client.call("tasks.get", { task: t.task.id }), /unavailable/);
   assert.equal(store().threads.get(t.chat)?.archived, true);
-  await assert.rejects(env.client.call("threads.send", { thread: t.chat, text: "go on" }), /deleted/);
+  await assert.rejects(taskWords(env, { thread: t.chat, text: "go on" }), /deleted/);
   assert.throws(() => helperEnded(t.chat, "r_3"), /deleted/);
   const gone = async () => (await env.client.call("tasks.deleted", {})).tasks.filter((x) => x.id === t.task.id);
   const [listed] = await gone();
@@ -363,7 +364,7 @@ test("stopping or deleting a task stops the open ones under it, and they go on t
   const paused = (x: { task: { id: string } }) => Boolean(store().tasks.get(x.task.id)?.paused_at);
   assert.deepEqual([top, sub, own].map(paused), [true, true, true]);
   assert.equal(helperEnded(sub.chat, "r_5").state, "queued");
-  await env.client.call("threads.send", { thread: top.chat, text: "go on" });
+  await taskWords(env, { thread: top.chat, text: "go on" });
   assert.deepEqual([top, sub, own].map(paused), [false, false, true], "one they stopped on its own stays so");
   await env.settle(top.chat);
   await env.settle(sub.chat);

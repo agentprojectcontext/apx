@@ -61,3 +61,15 @@ test("a skill's second file reads as that file, not as loading the skill again",
   store.settings.set("owner_language", "en");
   assert.equal(toolTitle(store, load, ref), "Read update.md from the skill apx-artifacts");
 });
+
+test("a title too long for its line says it goes on", () => {
+  const { store, tools } = setup();
+  const ask = tools.find((t) => t.name === "ask_owner");
+  assert.ok(ask);
+  const short = toolTitle(store, ask, { question: "¿La mesa o el taller?" });
+  assert.equal(short, "Te preguntó: ¿La mesa o el taller?");
+  const long = toolTitle(store, ask, {
+    question: "¿Qué portada va en el catálogo: la de la mesa o la del taller nuevo?",
+  });
+  assert.match(long, /…$/);
+});
