@@ -101,7 +101,9 @@ function stageLines(q: Sql, task: string): TaskWorkEntry[] {
         );
     }
     return (stages ?? []).flatMap((s, i) => {
-      const text = s.title ?? titles.get(s.id ?? "");
+      // An agent may name a stage by its title instead of its id.
+      const named = s.id?.replace(/\s+/g, " ").trim() ?? "";
+      const text = s.title ?? titles.get(named) ?? (before.has(named) ? named : undefined);
       if (!text || s.remove || (s.state !== "doing" && s.state !== "done")) return [];
       return [{ id: `stage:${r.n}:${i}`, at: r.at, kind: "stage" as const, by: r.by, text, state: s.state }];
     });
