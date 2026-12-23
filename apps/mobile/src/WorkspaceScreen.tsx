@@ -76,7 +76,7 @@ const KEPT = ["chats", "inbox", "tasks"] as const;
 type Kept = (typeof KEPT)[number];
 const isKept = (place: Place): place is Kept => (KEPT as readonly Place[]).includes(place);
 
-/** What opens over a place and its bar: a chat, an app, a routine, a task, the archived chats. */
+/** What opens over a place, with the bar still under it: a chat, an app, a routine, a task, the archived chats. */
 type Page =
   | { kind: "chat"; thread: Thread; focus?: string }
   | { kind: "surface"; surface: Surface }
@@ -533,64 +533,72 @@ export function WorkspaceScreen({
     ...(last ? [{ id: last.id, label: t(last.label), icon: last.icon }] : []),
     { id: "more", label: t("navMore"), icon: "MoreHorizontal" },
   ];
-  // Under a page or the menu, a screen reader does not reach what is behind.
-  const behind = Boolean(top) || drawer.shown;
-  const covered = {
-    accessibilityElementsHidden: behind,
-    importantForAccessibility: behind ? "no-hide-descendants" : "auto",
-  } as const;
-  const resume = place === "chats" ? undefined : lastChat.thread;
+  // A screen reader does not reach what is behind a page or the menu; the bar is behind the menu only.
+  const outOfReach = (behind: boolean) =>
+    ({
+      accessibilityElementsHidden: behind,
+      importantForAccessibility: behind ? "no-hide-descendants" : "auto",
+    }) as const;
+  // The settings take the whole screen: the one place without the bar.
+  const bare = top ? top.kind === "settings" || top.kind === "car" : place === "settings";
+  const resume = top || place === "chats" ? undefined : lastChat.thread;
   return (
     <DocumentNavigation.Provider value={(document) => push({ kind: "document", document })}>
       <MediaClient.Provider value={workspace.client}>
         <View style={s.root}>
-          <View style={s.content} {...covered} {...drawer.swipe}>
-            <MenuContext.Provider value={drawer.open}>
-              {kept}
-              {isKept(place) ? null : (
-                <PlaceView key={place} current from={from}>
-                  {sectionPage(place)}
-                </PlaceView>
-              )}
-            </MenuContext.Provider>
-            <Fade edge="bottom" />
+          <View style={[s.content, bare && { paddingBottom: insets.bottom }]}>
+            <View style={s.content} {...outOfReach(Boolean(top) || drawer.shown)} {...drawer.swipe}>
+              <MenuContext.Provider value={drawer.open}>
+                {kept}
+                {isKept(place) ? null : (
+                  <PlaceView key={place} current from={from}>
+                    {sectionPage(place)}
+                  </PlaceView>
+                )}
+              </MenuContext.Provider>
+              <Fade edge="bottom" />
+            </View>
+            {stack.pages.map((item) => (
+              <StackSlide key={item.key} leaving={item.leaving} onGone={() => gone(item.key)}>
+                <View
+                  style={s.page}
+                  {...outOfReach(item.key !== top?.key || drawer.shown)}
+                  pointerEvents={item.key === top?.key ? "auto" : "none"}
+                >
+                  {page(item)}
+                </View>
+              </StackSlide>
+            ))}
           </View>
-          <View {...covered}>
+          {/* After the pages: they change over it, and it stays. The keyboard covers it. */}
+          <View {...outOfReach(drawer.shown)}>
             {connection.offline && !top ? (
               <ConnectionBanner offline={connection.offline} checking={connection.checking} retry={retry} />
             ) : null}
-            {resume ? <ResumeChat thread={resume} data={workspace.data} open={() => showChat(resume)} /> : null}
-            <BottomNav
-              items={bar}
-              value={place}
-              onChange={(id) => (id === "more" ? setMore(true) : goTo(id))}
-              onLongPress={(id) => id === "chats" && unreadIds.length > 0 && setMenu("all")}
-              center={
-                lead ? (
-                  <RobyButton
-                    agent={lead}
-                    mode={centerMode({ nativeVoice: hasNativeVoice, callsReady })}
-                    client={workspace.client}
-                    target={() => voiceNoteTarget(workspace.data.threads, lead.id, lastChat.id)}
-                    make={() => workspace.makeChat(newChatThread({ agent: lead.id }, t("newChat")))}
-                    call={() => void callAgent(lead.id)}
-                  />
-                ) : undefined
-              }
-            />
+            {resume && !bare ? (
+              <ResumeChat thread={resume} data={workspace.data} open={() => showChat(resume)} />
+            ) : null}
+            {bare ? null : (
+              <BottomNav
+                items={bar}
+                value={place}
+                onChange={(id) => (id === "more" ? setMore(true) : goTo(id))}
+                onLongPress={(id) => id === "chats" && unreadIds.length > 0 && setMenu("all")}
+                center={
+                  lead ? (
+                    <RobyButton
+                      agent={lead}
+                      mode={centerMode({ nativeVoice: hasNativeVoice, callsReady })}
+                      client={workspace.client}
+                      target={() => voiceNoteTarget(workspace.data.threads, lead.id, lastChat.id)}
+                      make={() => workspace.makeChat(newChatThread({ agent: lead.id }, t("newChat")))}
+                      call={() => void callAgent(lead.id)}
+                    />
+                  ) : undefined
+                }
+              />
+            )}
           </View>
-          {stack.pages.map((item) => (
-            <StackSlide key={item.key} leaving={item.leaving} onGone={() => gone(item.key)}>
-              <View
-                style={[s.page, { paddingBottom: insets.bottom }]}
-                accessibilityElementsHidden={item.key !== top?.key || drawer.shown}
-                importantForAccessibility={item.key === top?.key && !drawer.shown ? "auto" : "no-hide-descendants"}
-                pointerEvents={item.key === top?.key ? "auto" : "none"}
-              >
-                {page(item)}
-              </View>
-            </StackSlide>
-          ))}
           <Drawer control={drawer}>
             <AppMenu
               data={workspace.data}

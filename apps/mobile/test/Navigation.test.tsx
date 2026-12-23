@@ -83,6 +83,11 @@ const mount = async () => {
 };
 /** A place fades in, so its first frame does not count as visible yet. */
 const seen = (find: () => unknown) => waitFor(() => expect(find()).toBeVisible(), { timeout: 10_000 });
+/** A notification opens its chat from anywhere, the settings too. */
+const toChat = async (ui: Awaited<ReturnType<typeof mount>>["ui"]) => {
+  await act(async () => mockTapped({ notification: { request: { content: { data: { thread_id: "home" } } } } }));
+  await waitFor(() => expect(ui.getByText("Conversation: Launch planning")).toBeVisible());
+};
 const chats = new RegExp(`^${t("navChats")}`);
 
 test("a section opens from the menu, keeps its place in the bar, and Chats is one tap back", async () => {
@@ -159,7 +164,7 @@ test("a conversation opens from the menu's recent ones and is one tap away from 
   await ui.unmount();
 });
 
-test("a screen reader does not reach the bar nor the way back to a chat behind the menu or a page", async () => {
+test("a screen reader reaches the bar inside a chat, and nothing behind the menu", async () => {
   mockStored.set("apx.lastChat", "home");
   const { ui, press, openMenu, bar, toSection } = await mount();
   await toSection(t("agents"));
@@ -174,7 +179,35 @@ test("a screen reader does not reach the bar nor the way back to a chat behind t
   await press("button", t("backToChat", { title: "Launch planning" }));
   expect(ui.getByText("Conversation: Launch planning")).toBeVisible();
   expect(resume()).toBeNull();
-  expect(ui.queryAllByRole("tab")).toEqual([]);
+  expect(ui.queryByRole("header", { name: t("agents") })).toBeNull();
+  expect(bar().getByRole("tab", { name: chats })).toBeVisible();
+  await ui.unmount();
+});
+
+test("the bar stays inside a chat and leads out of it", async () => {
+  const { ui, press, bar } = await mount();
+  const shown = () => ui.queryByText("Conversation: Launch planning");
+  await press("button", "Launch planning");
+  expect(shown()).toBeVisible();
+  expect(bar().getByRole("tab", { name: chats }).props.accessibilityState).toEqual({ selected: true });
+  await act(async () => fireEvent.press(bar().getByRole("tab", { name: chats })));
+  await waitFor(() => expect(shown()).toBeNull());
+  await press("button", "Launch planning");
+  await act(async () => fireEvent.press(bar().getByRole("tab", { name: t("navTasks") })));
+  await waitFor(() => expect(shown()).toBeNull());
+  await seen(() => ui.getByRole("header", { name: t("navTasks") }));
+  await ui.unmount();
+});
+
+test("only the settings go without the bar", async () => {
+  const { ui, press, toSection } = await mount();
+  await toSection(t("settings"));
+  expect(ui.queryByTestId("bottom-nav")).toBeNull();
+  await press("button", new RegExp(`^${t("setSounds")}`));
+  await seen(() => ui.getByRole("button", { name: t("back") }));
+  expect(ui.queryByTestId("bottom-nav")).toBeNull();
+  await toChat(ui);
+  expect(ui.getByTestId("bottom-nav")).toBeVisible();
   await ui.unmount();
 });
 

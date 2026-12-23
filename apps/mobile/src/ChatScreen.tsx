@@ -397,7 +397,7 @@ export function ChatScreen({
       {/* What waits for the agent's next turn sits on the composer, in the order it will run. */}
       {thread.owner_writes === false ? (
         // The core decides where the owner writes (DECISIONS.md#d-311).
-        <View style={[s.readOnly, { paddingBottom: insets.bottom + 10 }]}>
+        <View style={s.readOnly}>
           <View style={s.readOnlyLine}>
             <Icon name="Users" size={14} color={theme.fgMuted} />
             <Text style={s.readOnlyText}>
@@ -592,7 +592,7 @@ const useStyles = makeStyles((theme) => ({
     alignItems: "center",
     gap: 8,
     paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingVertical: 10,
   },
   readOnlyLine: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   readOnlyText: { color: theme.fgMuted, fontSize: 13, flexShrink: 1 },

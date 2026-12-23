@@ -1,4 +1,4 @@
-// Where the app can be: the chats, the inbox and the sections, all in the menu. Every one keeps the bar at the bottom.
+// Where the app can be: the chats, the inbox and the sections, all in the menu. Every one but the settings keeps the bar at the bottom.
 import type { Workspace } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
 import type { IconName } from "../ui/Icon";
