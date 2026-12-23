@@ -195,6 +195,7 @@ export function memoryHandlers(store: Store, index: MemoryIndex, maintenance?: M
           pending: scope === "global",
           ...(kind ? { kind } : {}),
           ...(evidence ? { evidence } : {}),
+          hat: ctx.agent && scope !== "global" ? store.threads.context(ctx.agent.thread_id).hat : undefined,
         }),
       );
       noteWaits(store, saved);

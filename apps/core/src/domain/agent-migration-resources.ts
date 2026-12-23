@@ -7,6 +7,19 @@ export function migrationResources(q: Sql, source: string, agent: string, thread
   const media = q
     .all(qb.selectFrom("media").selectAll())
     .filter((m) => (m.thread_id && threads.has(m.thread_id)) || attachments.some((a) => a.media_id === m.id));
+  return {
+    media,
+    attachments,
+    flow_bindings: flowBindings(q, source, agent),
+    source_attachment_copies: attachments
+      .filter((a) => a.source_thread_id && !threads.has(a.source_thread_id))
+      .map((a) => a.source_media_id)
+      .sort(),
+  };
+}
+
+/** The Flows of a project that name this agent, in their action or in any draft or revision of their graph. */
+export function flowBindings(q: Sql, source: string, agent: string): string[] {
   const flows = q.all(qb.selectFrom("flows").selectAll().where("project_id", "=", source));
   const bindings = new Set(flows.filter((f) => object(f.action).agent === agent).map((f) => f.id));
   for (const draft of q.all(qb.selectFrom("flow_graph_drafts").select(["flow_id", "graph"]))) {
@@ -27,13 +40,5 @@ export function migrationResources(q: Sql, source: string, agent: string, thread
     )
       bindings.add(revision.flow_id);
   }
-  return {
-    media,
-    attachments,
-    flow_bindings: [...bindings].sort(),
-    source_attachment_copies: attachments
-      .filter((a) => a.source_thread_id && !threads.has(a.source_thread_id))
-      .map((a) => a.source_media_id)
-      .sort(),
-  };
+  return [...bindings].sort();
 }

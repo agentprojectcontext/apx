@@ -36,6 +36,7 @@ export * from "./mail-methods.ts";
 export * from "./methods.ts";
 export * from "./notices.ts";
 export * from "./office.ts";
+export * from "./project-hats.ts";
 export * from "./releases.ts";
 export * from "./resource-methods.ts";
 export * from "./storage-methods.ts";

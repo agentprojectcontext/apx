@@ -3,6 +3,7 @@ import type { Message } from "@apx/protocol";
 import { isInMessageQueue } from "@apx/protocol/message-queue";
 import { t } from "../i18n/index.ts";
 import { client } from "./client.ts";
+import { projectDispatches } from "./dispatches.ts";
 import { notify } from "./notices.ts";
 import { data, upsertMessage } from "./state.ts";
 
@@ -21,18 +22,6 @@ function keep(threadId: string, messages: Message[]): void {
 // Edit/reorder acknowledgments cannot move a message back into the queue after a newer event.
 function keepQueued(list: Message[], message: Message): Message[] {
   return list.some((m) => m.id === message.id && isInMessageQueue(m)) ? upsertMessage(list, message) : list;
-}
-
-export function projectDispatches(messages: Message[], pending: Record<string, number>): Message[] {
-  if (!messages.some((m) => pending[m.id] !== undefined && isInMessageQueue(m))) return messages;
-  return messages
-    .map((m) => {
-      const seq = pending[m.id];
-      return seq !== undefined && m.waiting && isInMessageQueue(m)
-        ? { ...m, seq, waiting: { ...m.waiting, place: "chat" as const } }
-        : m;
-    })
-    .sort((a, b) => a.seq - b.seq);
 }
 
 /** Optimism changes only presentation; the canonical message and run keep their identity. */

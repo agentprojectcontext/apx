@@ -252,6 +252,8 @@ export function agentHandlers(store: Store, apc: ApcSync, engines: EngineIds, to
       const cur = store.agents.get(agent);
       if (!cur) throw notFound(`agent ${agent}`);
       if (cur.kind === "secretary") throw badRequest("the secretary cannot be archived");
+      if (cur.project_id && store.projects.get(cur.project_id)?.hats === cur.id)
+        throw conflict(`${cur.name} is the one agent its project works with: bring back the others first`);
       // A channel it answers would answer as nobody: the owner picks who takes it over first.
       const answered = store.settings
         .read("channels")

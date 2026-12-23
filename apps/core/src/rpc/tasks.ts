@@ -32,6 +32,7 @@ import { settleTaskOffers } from "../domain/work-offers.ts";
 import { ancestors } from "../engine/ancestry.ts";
 import { agentTrip, trip } from "../engine/breaker.ts";
 import type { Engine } from "../engine/engine.ts";
+import { workedBy } from "../engine/hats.ts";
 import { assignmentProposalReason } from "../engine/task-assignment.ts";
 import { checkSelfHandoff, runLineage } from "../engine/task-handoff.ts";
 import { reportClose } from "../engine/task-report.ts";
@@ -52,7 +53,7 @@ import type { Handlers } from "./router.ts";
 import { taskAssets } from "./task-assets.ts";
 import { startsDoing, writableTask } from "./task-writer.ts";
 
-const SHOWN = ["title", "description", "goal", "assignee", "project_id"] as const;
+const SHOWN = ["title", "description", "goal", "assignee", "hat", "project_id"] as const;
 /** An agent's accept that would also change what the card showed the owner; filling in what was empty does not. */
 const rewritesProposal = (cur: Task, change: Partial<Record<(typeof SHOWN)[number], string | null | undefined>>) =>
   SHOWN.some((k) => change[k] !== undefined && cur[k] && change[k] !== cur[k]);
@@ -332,7 +333,8 @@ export function taskHandlers(
         comments_truncated: comments.length > 60,
       };
     },
-    "tasks.create": (p, ctx) => {
+    "tasks.create": (given, ctx) => {
+      const { hat, ...p } = { ...given, ...workedBy(store, given.assignee, given.project) };
       checkColumn(store, p.status);
       const project = taskProject(store, ctx.agent, p, ctx);
       checkAssignee(store, p.assignee, project, Boolean(ctx.agent));
@@ -370,6 +372,7 @@ export function taskHandlers(
           description: p.description,
           project_id: project,
           assignee: p.assignee,
+          hat,
           status: p.status ?? columnsOf(store)[0]?.id ?? "todo",
           parent_id: parent,
           due_at: due ?? undefined,
@@ -427,6 +430,13 @@ export function taskHandlers(
     ) => {
       const { changed, forced, requestReview } = assets.write((attach) => {
         const cur = writable(task, ctx);
+        const { hat: named, ...worker } = workedBy(store, c.assignee, cur.project_id);
+        // The owner giving it to the agent alone takes the hat off; the agent taking it again keeps the one it has.
+        const hat = named ?? (c.assignee && !ctx.agent ? null : undefined);
+        // Its session would start over with the other one: there the agent changes hats itself.
+        if (ctx.agent && named && cur.hat && named !== cur.hat && !cur.proposed)
+          throw badRequest("assignee: this task has a hat already; change yours in its own chat with load_skill");
+        Object.assign(c, worker);
         // The transactional read is authoritative, including retries with a different idempotency key.
         const ownerYes = Boolean(
           ctx.agent &&
@@ -471,7 +481,7 @@ export function taskHandlers(
           throw badRequest("proposal_updated_at: say which version of the proposal is accepted");
         if (proposal_updated_at !== undefined && (!accepting || proposal_updated_at !== cur.updated_at))
           throw conflict("the proposal changed; review it before accepting", { reason: "proposal_changed" });
-        if (accepting && !ownerDirect && rewritesProposal(cur, { ...c, project_id: project }))
+        if (accepting && !ownerDirect && rewritesProposal(cur, { ...c, project_id: project, hat }))
           throw unauthorized("accepting starts the proposal as the owner read it: only fill in what it does not have");
         if (save_proposal && (!accepting || cur.proposal_intent || cur.assignee))
           throw badRequest(
@@ -573,7 +583,12 @@ export function taskHandlers(
           !unassign &&
           keeper &&
           !acceptingReview &&
-          (keeper !== cur.assignee || completing || unscheduled || accepting || resuming);
+          (keeper !== cur.assignee ||
+            (hat !== undefined && hat !== (cur.hat ?? null)) ||
+            completing ||
+            unscheduled ||
+            accepting ||
+            resuming);
         if (starting) {
           refuseHandOn(ctx);
           checkTransfer(ctx, {
@@ -610,6 +625,7 @@ export function taskHandlers(
           task,
           {
             ...c,
+            ...(hat !== undefined ? { hat } : {}),
             ...(begun ? { status: "doing" } : {}),
             ...(c.assignee && c.assignee !== cur.assignee ? { status: c.status ?? cur.status } : {}),
             ...(forced

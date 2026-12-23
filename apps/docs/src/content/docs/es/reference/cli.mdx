@@ -128,6 +128,7 @@ settings ~/.apx/v2/core.env (none yet)`}</Terminal>
 | `apx threads search <words…>` | Mensajes con todas las palabras, el mejor resultado primero. |
 | `apx threads cancel <thread>` | Frena lo que esté corriendo ahí. |
 | `apx threads folder <thread> <folder>` | Cambia la carpeta de trabajo de una sesión de código inactiva dentro de su proyecto registrado, conservando su historial y sesión del motor. Usalo si se eliminó su worktree; no recrea carpetas ni cambia el permiso de escritura. |
+| `apx threads hat <thread> <hat>\|off` | Pone un [sombrero](/es/concepts/hats/) del proyecto en un chat, o lo saca. |
 | `apx runs get <run>` | Una corrida, en JSON. |
 | `apx runs wait <run>` | Espera a que termine (`--timeout 60`, en segundos). |
 | `apx runs pending [thread]` | Lo que los agentes esperan de vos: confirmaciones y preguntas. |
@@ -169,6 +170,9 @@ Hay dos tareas abiertas en Acme Store: el catálogo de primavera (en curso, Luc�
 | `apx projects set <project>` | Cambia `--name`, `--kind`, `--desc`, `--autonomy manual\|auto\|accept_edits\|plan\|total` (hasta dónde llegan sus agentes sin preguntar) o `--parent <project>\|base\|none` (de quién es subproyecto; `none` lo separa en un proyecto aparte). |
 | `apx projects detach <project>` | Separa un subproyecto en un proyecto aparte; conserva su carpeta, sus agentes, sus chats y su memoria. |
 | `apx projects folders list\|add\|rm <project> [folder]` | Carpetas que sus agentes pueden leer y nunca cambiar (otro checkout, documentación): `file_read` y `shell` leen ahí, nada escribe. |
+| `apx projects hats <project> [--agent <id>]` | [Un solo agente en un proyecto](/es/concepts/hats/): qué cambiaría si se queda ese agente (por defecto, el jefe del equipo), o sus sombreros si ya está activo. `--json` para scripts. |
+| `apx projects hats <project> --apply --agent <id> --id <id> --revision <revision>` | Cambia el proyecto tal como se previsualizó; se rechaza si algo cambió desde entonces. |
+| `apx projects hats undo <project>` | Trae de vuelta a los agentes del proyecto con lo que era suyo. |
 | `apx projects rm <project>` | Lo olvida en APX; su carpeta y sus archivos nunca se borran. |
 | `apx init [folder]` | Convierte una carpeta (esta por defecto) en un proyecto APC y la registra; solo escribe lo que falta (`AGENTS.md`, `.apx/`). |
 | `apx projects sync [project]` | Vuelve a leer los archivos del proyecto. |

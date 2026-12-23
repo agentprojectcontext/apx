@@ -311,13 +311,15 @@ export function channelHandlers(
       return { persons: store.persons.list() };
     },
     "contacts.set": ({ id, name, role, ...details }, ctx) => {
-      if (details.agent_id && !store.agents.get(details.agent_id)) throw notFound(`agent ${details.agent_id}`);
+      const before = id ? store.persons.get(id) : undefined;
+      // Only a working agent is given a contact; one they already had may be gone while the rest is edited.
+      if (details.agent_id && details.agent_id !== before?.agent_id && !store.agents.active(details.agent_id))
+        throw notFound(`agent ${details.agent_id}`);
       if (!id) {
         if (role === "owner") throw badRequest("there is one owner");
         const created = store.persons.create({ name, role: role ?? "contact", note: details.note });
         return store.persons.update(created.id, details) ?? created;
       }
-      const before = store.persons.get(id);
       if (before?.role === "owner" && details.agent_id)
         throw badRequest("the owner is answered by each account's agent");
       // Blocking, or letting in again, is what the blocked list does, however it is asked.

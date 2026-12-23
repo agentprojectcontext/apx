@@ -19,10 +19,9 @@ import { isNewChat } from "../../data/newChat.ts";
 import { notify } from "../../data/notices.ts";
 import { useData } from "../../data/state.ts";
 import { useT } from "../../i18n/index.ts";
-import { AsidePanel, AttachChips, MicWave, PlusMenu, QueueTray, VoiceRecording } from "../../lazy.ts";
+import { AsidePanel, AttachChips, ContextChips, MicWave, PlusMenu, QueueTray, VoiceRecording } from "../../lazy.ts";
 import { go } from "../../shell/nav.ts";
 import { ContextChip } from "./ContextChip.tsx";
-import { ContextChips } from "./ContextChips.tsx";
 import { contextOf, contextRunOf, spentOf, usageStamp } from "./context.ts";
 import { addRef, removeRef, restoreRefs, takeRefs, useContextRefs, withRefs } from "./contextRefs.ts";
 import { composerMarks } from "./marks.tsx";
@@ -299,7 +298,11 @@ export function ChatComposer({
                   />
                 </Suspense>
               )}
-              {refs.length > 0 && <ContextChips refs={refs} onRemove={(r) => removeRef(thread.id, r)} />}
+              {refs.length > 0 && (
+                <Suspense fallback={<div role="status">{refs.map((r) => r.label).join(", ")}</div>}>
+                  <ContextChips refs={refs} onRemove={(r) => removeRef(thread.id, r)} />
+                </Suspense>
+              )}
               {att.chips.length > 0 && (
                 <Suspense fallback={<div role="status">{att.chips.map((chip) => chip.name).join(", ")}</div>}>
                   <AttachChips chips={att.chips} onRemove={att.remove} />

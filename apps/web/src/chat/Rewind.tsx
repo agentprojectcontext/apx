@@ -7,9 +7,9 @@ import { useVia, ViaMark } from "../channels/MessageMarks.tsx";
 import { isWorking } from "../data/identity.ts";
 import { rewindThread } from "../data/threadAdmin.ts";
 import { useT } from "../i18n/index.ts";
-import { RewindConfirm, RewindEditor } from "../lazy.ts";
+import { RewindConfirm, RewindEditor, WaitingMarks } from "../lazy.ts";
 import { MessageActions } from "./MessageActions.tsx";
-import { TakenMark, useTaken, WaitingMarks } from "./WaitingMessage.tsx";
+import { TakenMark, useTaken } from "./WaitingMessage.tsx";
 
 /** Whether this chat can go back: nothing running, not a channel's chat (delivered), not an engine session. */
 function canRewind(thread: Thread): boolean {
@@ -99,7 +99,11 @@ export function UserMessage({
         draft === undefined && (via || message.waiting || taken) ? (
           <>
             {via && <ViaMark thread={thread} message={message} />}
-            {message.waiting && <WaitingMarks message={message} sending={pending} />}
+            {message.waiting && (
+              <Suspense fallback={null}>
+                <WaitingMarks message={message} sending={pending} />
+              </Suspense>
+            )}
             {taken && <TakenMark />}
           </>
         ) : undefined

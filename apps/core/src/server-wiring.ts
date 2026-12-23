@@ -82,6 +82,7 @@ import { offerHandlers } from "./rpc/offers.ts";
 import { panelModeHandlers } from "./rpc/panel-mode.ts";
 import { phoneHandlers } from "./rpc/phone.ts";
 import { phoneLinkHandlers } from "./rpc/phone-links.ts";
+import { projectHatsHandlers } from "./rpc/project-hats.ts";
 import { providerHandlers } from "./rpc/providers.ts";
 import { publicArtifactHandlers } from "./rpc/public-artifacts.ts";
 import { resourceHandlers } from "./rpc/resources.ts";
@@ -409,6 +410,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
     ...phoneLinkHandlers(d.phoneLinks),
     ...accountHandlers(d.account),
     ...agentMigrationHandlers(d.agentMigration),
+    ...projectHatsHandlers(d.store),
     ...publicArtifactHandlers({ store: d.store, publications: d.publications }),
     ...environmentHandlers(d.store, d.vm, d.engine.cancel),
     ...desktopInstallHandlers(d.desktopInstaller),

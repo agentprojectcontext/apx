@@ -106,6 +106,8 @@ export const Task = z.object(
     tags: () => z.array(z.string()),
     /** The agent working on it. */
     assignee: () => Id.optional(),
+    /** The hat its agent works it with: the id of the agent that was (DECISIONS.md#d-322). */
+    hat: () => Id.optional(),
     parent_id: () => Id.optional(),
     thread_id: () => Id,
     /** Waiting for the owner (a decision, an answer). */
@@ -265,7 +267,7 @@ export type RoutineAction = z.infer<typeof RoutineAction>;
  * How a routine's runs act, over its agent's own mode: ask before every change, Auto, or Total (nothing waits for the
  * owner). Absent: the agent's own mode. It never reaches the agent's other chats (DECISIONS.md#d-223).
  */
-export const RoutineAutonomy = z.enum(["manual", "auto", "total"]);
+export const RoutineAutonomy = z.enum(["manual", "auto", "total", "plan"]);
 export type RoutineAutonomy = z.infer<typeof RoutineAutonomy>;
 
 /** Work an agent does on its own on a schedule; the owner hears back only when there is something to say. */

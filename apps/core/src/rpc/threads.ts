@@ -20,6 +20,7 @@ import { agentTripped, tree, tripped } from "../engine/breaker.ts";
 import type { Admit, Engine } from "../engine/engine.ts";
 import { goOn } from "../engine/go-on.ts";
 import { createGroup, type Groups } from "../engine/group.ts";
+import { HAT_RECORD, hatInWords, isHatRecord, noHatsHere, wearNamed, workerFor } from "../engine/hats.ts";
 import { MAX_ACTIVE_DELEGATIONS } from "../engine/limits.ts";
 import { relayOwnerWords } from "../engine/owner-relay.ts";
 import { answersOwner } from "../engine/task-inbox.ts";
@@ -62,9 +63,19 @@ function createThread(
   { kind, agent_id, title, project_id, cwd, write, engine, model, for_owner }: CreateParams,
   ctx: CallContext,
 ) {
-  const agent = store.agents.get(agent_id);
-  if (!agent) throw notFound(`agent ${agent_id}`);
-  const pid = project_id ?? agent.project_id;
+  const named = store.agents.get(agent_id);
+  // A chat with a hat is one with its project's agent, with that hat on.
+  const worker = workerFor(store, agent_id);
+  const agent = store.agents.get(worker.agent);
+  if (!named || !agent) throw notFound(`agent ${agent_id}`);
+  // An outside app asked for that agent, never for the one that wears it.
+  if (worker.hat && ctx.client) throw conflict(HAT_RECORD);
+  const pid = project_id ?? named.project_id;
+  const opened = (t: Thread): Thread => {
+    if (!worker.hat) return t;
+    wearNamed(store, t, worker.hat);
+    return store.threads.get(t.id) ?? t;
+  };
   if (ctx.client) {
     const own = ctx.client.id;
     return store.tx(() => {
@@ -101,7 +112,7 @@ function createThread(
         opener: caller.id,
       });
       linkFlow(store, ctx, t.id);
-      return t;
+      return opened(t);
     });
   const folder = kind === "code" ? codeFolder(store, pid, cwd ?? caller?.cwd) : undefined;
   if (caller?.cwd && folder && !insideReal(caller.cwd, folder))
@@ -122,7 +133,7 @@ function createThread(
     linkFlow(store, ctx, t.id);
     // The engine is the session: it always runs it, never the router.
     if (engine) store.threads.mergeContext(t.id, { model_choice: { model: model ?? engine, router: false } });
-    return engine ? (store.threads.get(t.id) ?? t) : t;
+    return opened(engine ? (store.threads.get(t.id) ?? t) : t);
   });
 }
 
@@ -298,10 +309,14 @@ export function threadHandlers(
         if (released) engine.releaseTaskInputs(released);
       }
       store.threads.patch(threadId, { preview: previewOf(text) });
+      // Words that change its hat start with that done, so they get a turn of their own (DECISIONS.md#d-322).
+      const thread = store.threads.get(threadId);
+      const names = Boolean(thread && ownerOrigin(admit.origin) && !noHatsHere(store, thread));
+      const swaps = Boolean(names && thread && hatInWords(store, thread, text) !== undefined);
       // Attachments need a turn of their own: a steer only carries words.
       // The owner's words from the app show they wait until the turn takes them; a channel's are not shown so.
       const into =
-        steer && !files.length
+        steer && !files.length && !swaps
           ? engine.steer(threadId, text, admit.origin?.kind === "user" ? message.id : undefined)
           : undefined;
       // As stored now: the engine may have marked it as waiting for the agent.
@@ -316,6 +331,7 @@ export function threadHandlers(
       }
       const run = engine.admit({
         ...admit,
+        names_hat: names,
         origin: ownerOrigin(admit.origin) ? { ...admit.origin, message_id: message.id } : admit.origin,
         thread_id: threadId,
         text,
@@ -545,6 +561,7 @@ export function threadHandlers(
           thread: movedTo,
         });
       const { agent, thread: target } = threadAgent(thread);
+      if (isHatRecord(store, target)) throw conflict(HAT_RECORD);
       if (continue_run) {
         if (ctx.actor !== "human" || ctx.client || ctx.channel)
           throw unauthorized("only the owner can continue a stopped delegated session");

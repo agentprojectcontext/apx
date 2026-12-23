@@ -90,6 +90,8 @@ export const Thread = z.object(
         .optional(),
     /** A mailbox chat holding only marked mail (none once its sender writes a mail a person wrote): the latest mark. */
     mail_mark: () => MailMark.optional(),
+    /** The hat its agent works with here: the id of the agent that was (DECISIONS.md#d-322). */
+    hat: () => Id.optional(),
     /** The chat's own model, picked in its composer; absent = the agent's. */
     model_choice: () => ModelChoice.optional(),
     /** A call's chat: `quick` for a request said by name, and the paired device (a phone) it talked through. */

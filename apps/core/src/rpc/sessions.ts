@@ -119,6 +119,7 @@ function promote(store: Store, agentIn: SessionDeps["agentIn"], id: string): Thr
       model: store.threads.context(source.id).model_choice?.model,
     });
     store.threads.mergeContext(t.id, { promoted_from: source.id, ...(kept ? { kept_mode: kept } : {}) });
+    store.threads.mergeContext(t.id, { hat: store.threads.context(source.id).hat });
     if (source.engine) {
       store.harnessSessions.move(source.id, t.id);
       // What the engine read from outside is still in its conversation: its turns here start untrusted too.

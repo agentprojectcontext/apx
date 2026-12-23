@@ -1971,10 +1971,12 @@ export const es: Partial<Record<MessageKey, string>> = {
   "routines.maxSteps": "Pasos por corrida",
   "routines.autonomy": "Permisos",
   "routines.autonomy.agent": "Como su agente",
+  "routines.autonomy.plan": "Solo leer",
   "routines.autonomy.manual": "Manual",
   "routines.autonomy.auto": "Auto",
   "routines.autonomy.total": "Total",
   "routines.autonomyHint.agent": "Cada corrida te pide lo que su agente te pediría en un chat con vos.",
+  "routines.autonomyHint.plan": "Cada corrida lee y contesta, y no cambia nada.",
   "routines.autonomyHint.manual": "Cada corrida te pide permiso antes de cada acción que cambia algo.",
   "routines.autonomyHint.auto":
     "Cada corrida trabaja en su proyecto sin preguntar, y pregunta solo mensajes, pagos, borrar y escribir fuera de tus proyectos.",

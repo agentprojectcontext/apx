@@ -18,6 +18,7 @@ import {
   taskProject,
   visibleTask,
 } from "../domain/tasks.ts";
+import { workedBy, workerNamed } from "../engine/hats.ts";
 import { badRequest, CallError } from "../errors.ts";
 import { homeProjectSession, homeSessionConfirm } from "./external-sessions.ts";
 import { readsOutside } from "./folders.ts";
@@ -110,7 +111,7 @@ function handsOnWhenAsked(
 ): void {
   // The owner's own task keeps its path (DECISIONS.md#d-295); a review is not a hand-off.
   if (!change.assignee || t.created_by === "owner" || t.status === "review" || change.status === "review") return;
-  const found = store.agents.resolve(change.assignee, t.project_id);
+  const found = workerNamed(store, change.assignee, t.project_id);
   const to = "agent" in found ? found.agent : undefined;
   if (!to || to.id === ctx.agent.id || to.id === t.assignee) return;
   // The owner's words: this turn's message, a comment APX handed on as the turn's input, or the task's own request.
@@ -295,7 +296,9 @@ export function taskTools(store: Store, home: string): Tool[] {
     project: string | undefined,
   ) => {
     field("status", () => checkColumn(store, a.status));
-    field("assignee", () => checkAssignee(store, a.assignee, project, true));
+    field("assignee", () =>
+      checkAssignee(store, workedBy(store, a.assignee, project).assignee ?? a.assignee, project, true),
+    );
     const person = a.person;
     if (person) field("person", () => personOf(store, person));
     field("due_at", () => dueOf(due));
@@ -307,7 +310,7 @@ export function taskTools(store: Store, home: string): Tool[] {
     project: string,
     ctx: ToolContext,
   ): string | Exclude<HomeDecision, { way: "done" }> => {
-    const found = a.assignee ? store.agents.resolve(a.assignee, project) : undefined;
+    const found = a.assignee ? workerNamed(store, a.assignee, project) : undefined;
     const agent = found && "agent" in found ? found.agent.id : a.assignee;
     const d = homeDecision(store, ctx, {
       kind: "task",
@@ -646,7 +649,7 @@ export function taskTools(store: Store, home: string): Tool[] {
         if (accept && current.proposed && !acceptedHere(store, ctx, current)) return askToAccept(store, ctx, current);
         // From Home, putting an agent on an agent's task with no project is the same door as task_create; the owner's
         // own task, their yes and the agent already on it are not (DECISIONS.md#d-322).
-        const found = c.assignee ? store.agents.resolve(c.assignee, current.project_id) : undefined;
+        const found = c.assignee ? workerNamed(store, c.assignee, current.project_id) : undefined;
         const onAgent = found && "agent" in found && found.agent.id !== current.assignee;
         const opens = onAgent && !accept && current.created_by !== "owner";
         const project = current.project_id;

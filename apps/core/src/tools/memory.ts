@@ -15,8 +15,9 @@ const SCOPE = z
 
 const MEMORY_BLOCK_CHARS = 2400;
 
+/** `hat`: whose way of working it was learned in, by its short name (DECISIONS.md#d-322). */
 const by = (m: Memory) =>
-  m.source === "owner" ? ", by the owner" : m.source === "imported" ? ", from APX v1, may be outdated" : "";
+  `${m.source === "owner" ? ", by the owner" : m.source === "imported" ? ", from APX v1, may be outdated" : ""}${m.hat ? `, hat ${m.hat}` : ""}`;
 
 const line = (m: Memory) =>
   `- [${m.id}] (${m.scope}${by(m) || (m.pending ? ", not confirmed by the owner" : "")}; updated ${m.updated_at}) ${m.text.replace(/\s+/g, " ")}`;

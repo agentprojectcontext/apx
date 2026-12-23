@@ -16,6 +16,7 @@ export const enComposerSlim = {
   "composer.removeContext": "Remove {name}",
   "slash.kind.mcp": "MCP",
   "slash.kind.agent": "Agent",
+  "slash.kind.hat": "Hat",
   "composer.useSkill": "Use a skill",
   "composer.connectors": "Connectors and MCP",
   "composer.commands": "Commands",

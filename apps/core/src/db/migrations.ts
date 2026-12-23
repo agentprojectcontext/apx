@@ -1629,4 +1629,9 @@ export const MIGRATIONS: readonly string[] = [
   `,
   TASK_STAGES,
   TASK_HOLD,
+  // One agent per project: the one it works with, whose hats the others are (null: its own agents), and the hat a task
+  // is worked with or a note came from (DECISIONS.md#d-322).
+  `ALTER TABLE projects ADD COLUMN hats TEXT;
+   ALTER TABLE tasks ADD COLUMN hat TEXT;
+   ALTER TABLE memories ADD COLUMN hat TEXT;`,
 ];

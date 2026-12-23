@@ -23,6 +23,7 @@ import { ArchivedAgents } from "./team/ArchivedAgents.tsx";
 import { type AgentActions, agentMenu } from "./team/agentMenu.tsx";
 import { ImportDialog } from "./team/ImportDialog.tsx";
 import { teamLead } from "./team/lead.ts";
+import { ProjectHats } from "./team/ProjectHats.tsx";
 import { TeamCanvas } from "./team/TeamCanvas.tsx";
 import { useTeamInfo } from "./team/useTeamInfo.tsx";
 
@@ -70,6 +71,7 @@ function ProjectTeam({ project, switcher }: { project: ProjectEntry; switcher?: 
   const leads = (a: Agent) => a.id === lead?.id || a.orchestrator === true;
   const { info, live } = useTeamInfo(lead?.id, lead ? leadLabel(lead, t) : "");
   const current = team.find((a) => a.id === selected);
+  const hats = useData((s) => s.projects.find((p) => p.id === project.id)?.hats !== undefined);
   const org = useOrg(project.id);
   const canCall = useCanCall();
   const actions: AgentActions = {
@@ -148,7 +150,7 @@ function ProjectTeam({ project, switcher }: { project: ProjectEntry; switcher?: 
       </div>
 
       {team.length === 0 ? (
-        <ProjectEmpty name={project.name} />
+        !hats && <ProjectEmpty name={project.name} />
       ) : mode === "list" ? (
         <ul className="team__list" aria-label={t("overview.agents")}>
           {team.map((a) => (
@@ -178,6 +180,7 @@ function ProjectTeam({ project, switcher }: { project: ProjectEntry; switcher?: 
           )}
         </div>
       )}
+      <ProjectHats project={project} team={team.length} />
       <ArchivedAgents project={realProjectId(project.id) ?? ""} />
       <TeamDialogs
         project={project}

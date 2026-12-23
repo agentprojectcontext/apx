@@ -55,8 +55,15 @@ export const OAuthReturn = lazy(
   ),
 );
 
+export const WaitingMarks = lazy(() => import("./chat/WaitingMarks.tsx").then((m) => ({ default: m.WaitingMarks })));
+export const ContextChips = lazy(() =>
+  import("./chat/composer/ContextChips.tsx").then((m) => ({ default: m.ContextChips })),
+);
 export const AttachChips = lazy(() =>
   import("./chat/composer/AttachChips.tsx").then((m) => ({ default: m.AttachChips })),
+);
+export const HatChip = lazy(
+  withPacks(["team"], () => import("./chat/HatChip.tsx").then((m) => ({ default: m.HatChip }))),
 );
 export const RoomPill = lazy(() => import("./chat/RoomPill.tsx").then((m) => ({ default: m.RoomPill })));
 export const StartedBy = lazy(() => import("./common/StartedBy.tsx").then((m) => ({ default: m.StartedBy })));
