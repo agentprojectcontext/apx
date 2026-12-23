@@ -120,6 +120,8 @@ export const WorkOffer = z.object(
     write: () => WritePolicy.optional(),
     /** Task: the proposed task it starts, whose description is the brief. */
     task_id: () => Id.optional(),
+    /** Task: its `updated_at` when offered. A task changed since starts only from the card shown again. */
+    task_updated_at: () => z.string().max(40).optional(),
   }),
 );
 export type WorkOffer = z.infer<typeof WorkOffer>;

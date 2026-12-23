@@ -5,6 +5,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { z } from "zod";
+import { strongestFrom } from "../domain/proposal-source.ts";
 import { type TempDir, tempDir } from "../testkit/platform.ts";
 import { untrusted } from "../tools/result.ts";
 import { defineTool } from "../tools/types.ts";
@@ -89,4 +90,11 @@ test("a proposal made after only the agent's own commands and files is not marke
   const { task, ran } = await proposedAfter("Check the repo and propose what to do", "Tidy the notes");
   assert.ok(ran.includes("shell:ok") && ran.includes("file_read:ok"), ran.join(", "));
   assert.equal(task.proposal_from, undefined);
+});
+
+test("a proposal edited later keeps the mark that says the most of where its text came from", () => {
+  assert.equal(strongestFrom(undefined, "web"), "web");
+  assert.equal(strongestFrom("contact", "web"), "contact");
+  assert.equal(strongestFrom("app", undefined), "app", "a clean turn's edit does not clean it");
+  assert.equal(strongestFrom(undefined, undefined), undefined);
 });

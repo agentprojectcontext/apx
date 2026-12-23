@@ -16,7 +16,7 @@ import { offerHandlers } from "../rpc/offers.ts";
 import { type TempDir, tempDir, waitFor } from "../testkit/platform.ts";
 import { UNTRUSTED_MARK, untrusted } from "../tools/result.ts";
 import { defineTool } from "../tools/types.ts";
-import { callTool, pendingInput, say, scriptedLlm, startCore } from "./testkit.ts";
+import { acceptProposal, callTool, pendingInput, say, scriptedLlm, startCore } from "./testkit.ts";
 
 let project = "";
 const trip = () => ({ owner: true, title: "Trip plan", task: "Plan the trip\nFlights and hotel." });
@@ -465,7 +465,7 @@ test("two devices answering one card at once get one outcome", async () => {
 test("a task decided on the board settles its card in Home without any turn", async () => {
   await ask("revisá los filtros del CRM");
   const accepted = latest();
-  await env.client.call("tasks.update", { task: accepted?.part.task_id ?? "", proposed: false });
+  await acceptProposal(env.client, accepted?.part.task_id ?? "");
   assert.equal(latest()?.part.state, "started");
   await env.client.call("offers.set_prefs", { task: "ask" });
   await ask("hola");

@@ -222,6 +222,7 @@ export const officeMethods = {
           proposed: z.literal(false).optional(),
           /** Explicit choice to save an old unassigned proposal that had no recorded intent. */
           save_proposal: z.literal(true).optional(),
+          /** With `proposed: false`: the `updated_at` of the proposal the owner reviewed; required from the owner's apps. */
           proposal_updated_at: z.string().max(40).optional(),
           /** The owner only: the model its turns run on (null: its agents' own again). */
           model_choice: ModelChoice.nullable().optional(),

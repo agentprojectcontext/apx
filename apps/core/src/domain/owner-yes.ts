@@ -46,32 +46,42 @@ export function ownerAcceptsSession(store: Store, caller: Caller, session: Omit<
   const yes = ownerYes(store, caller.run_id);
   if (!yes || yes.thread_id !== caller.thread_id) return false;
   return offersIn(store, caller.thread_id).some(
-    (o) => o.part.state === "offered" && o.message.seq < yes.seq && sameWork(o.part, { ...session, kind: "session" }),
+    (o) =>
+      o.part.state === "offered" &&
+      o.message.run_id !== caller.run_id &&
+      o.message.seq < yes.seq &&
+      sameWork(o.part, { ...session, kind: "session" }),
   );
 }
 
 type Caller = { thread_id: string; run_id: string };
 
-/** The messages of a chat that show this proposal's card still waiting, newest first. */
-export const proposalCards = (store: Store, threadId: string, task: string): Message[] =>
-  (["task", "work_offer"] as const).flatMap((type) =>
+/** The messages of a chat with this proposal's card still waiting and showing the task as it is now, newest first. */
+export function proposalCards(store: Store, threadId: string, task: Task): Message[] {
+  // A `task` part shows the task live, so it counts while nothing changed after the turn that left it.
+  const left = (m: Message) => (m.run_id && store.runs.get(m.run_id)?.ended_at) || m.created_at;
+  return (["task", "work_offer"] as const).flatMap((type) =>
     store.messages
       .withPart(threadId, type)
       .filter((m) =>
         m.parts.some(
           (p) =>
-            (p.type === "task" && p.task_id === task) ||
-            (p.type === "work_offer" && p.task_id === task && p.state === "offered"),
+            (p.type === "task" && p.task_id === task.id && task.updated_at <= left(m)) ||
+            (p.type === "work_offer" &&
+              p.task_id === task.id &&
+              p.state === "offered" &&
+              p.task_updated_at === task.updated_at),
         ),
       ),
   );
+}
 
 /**
- * The owner's words in the caller's turn accept this proposal: a yes, to a card for it that was in this chat before
- * they wrote, on a task nobody changed since.
+ * The owner's words in the caller's turn accept this proposal: a yes, to a card for it that an earlier turn left in
+ * this chat before they wrote, on a task nobody changed since.
  */
 export function ownerAccepts(store: Store, caller: Caller, task: Task): boolean {
   const yes = ownerYes(store, caller.run_id);
   if (!yes || yes.thread_id !== caller.thread_id || task.updated_at > yes.created_at) return false;
-  return proposalCards(store, caller.thread_id, task.id).some((m) => m.seq < yes.seq);
+  return proposalCards(store, caller.thread_id, task).some((m) => m.run_id !== caller.run_id && m.seq < yes.seq);
 }

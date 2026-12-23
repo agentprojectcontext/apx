@@ -6,7 +6,7 @@ import { errandPlace } from "../car/errands.ts";
 import { ownerAgentOf } from "../domain/owner-work.ts";
 import { ownerAccepts } from "../domain/owner-yes.ts";
 import { worksIn } from "../domain/projects.ts";
-import { proposalFrom } from "../domain/proposal-source.ts";
+import { proposalFrom, strongestFrom } from "../domain/proposal-source.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
 import { linkedOwnerWords, ownerWordsOf } from "../domain/task-asked.ts";
@@ -52,6 +52,11 @@ import { assetCaller } from "./media-access.ts";
 import type { Handlers } from "./router.ts";
 import { taskAssets } from "./task-assets.ts";
 import { removeThreadFiles } from "./thread-admin.ts";
+
+const SHOWN = ["title", "description", "goal", "assignee", "project_id"] as const;
+/** An agent's accept that would also change what the card showed the owner; filling in what was empty does not. */
+const rewritesProposal = (cur: Task, change: Partial<Record<(typeof SHOWN)[number], string | null | undefined>>) =>
+  SHOWN.some((k) => change[k] !== undefined && cur[k] && change[k] !== cur[k]);
 
 export function taskHandlers(
   store: Store,
@@ -473,8 +478,13 @@ export function taskHandlers(
         }
         const accepting = c.proposed === false;
         if (accepting && cur.state !== "open") throw conflict("reopen the proposal before accepting it");
+        // What the owner accepts is the proposal they read, not what a turn made of it since (DECISIONS.md#d-322).
+        if (accepting && ownerDirect && proposal_updated_at === undefined)
+          throw badRequest("proposal_updated_at: say which version of the proposal is accepted");
         if (proposal_updated_at !== undefined && (!accepting || proposal_updated_at !== cur.updated_at))
-          throw conflict("the proposal changed; review it before accepting");
+          throw conflict("the proposal changed; review it before accepting", { reason: "proposal_changed" });
+        if (accepting && !ownerDirect && rewritesProposal(cur, { ...c, project_id: project }))
+          throw unauthorized("accepting starts the proposal as the owner read it: only fill in what it does not have");
         if (save_proposal && (!accepting || cur.proposal_intent || cur.assignee))
           throw badRequest(
             "save_proposal is only for accepting a legacy proposal without an assignee or recorded intent",
@@ -621,6 +631,10 @@ export function taskHandlers(
             ...(c.assignee && c.assignee !== cur.assignee ? { status: c.status ?? cur.status } : {}),
             ...(forced
               ? { proposed: true, proposal_intent: "work" as const, proposal_from: outsideOf(ctx) ?? null }
+              : {}),
+            // A proposal says what outside content any turn that wrote it had read, not only the first.
+            ...(cur.proposed && !accepting && !ownerDirect
+              ? { proposal_from: strongestFrom(cur.proposal_from, outsideOf(ctx)) ?? null }
               : {}),
             ...(accepting ? { proposal_intent: capturing ? "capture" : "work" } : {}),
             ...(moving ? { project_id: target ?? null } : {}),

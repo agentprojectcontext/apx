@@ -310,7 +310,7 @@ test("files given with a project's work reach its session's brief", async () => 
 });
 
 test("a yes in words to an old task card for the same work accepts that task, with no second card", async () => {
-  // A task card as an earlier version left it: a proposal for this project's work.
+  // A task card left when this project's work was offered as a task.
   const t = await env.client.call("tasks.create", {
     ...filters(),
     assignee: "superagent",
@@ -328,6 +328,7 @@ test("a yes in words to an old task card for the same work accepts that task, wi
         title: t.title,
         project_id: project,
         task_id: t.id,
+        task_updated_at: t.updated_at,
         state: "offered",
       },
     ],

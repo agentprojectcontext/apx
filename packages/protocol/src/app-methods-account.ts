@@ -512,7 +512,8 @@ export const appAccountMethods = {
    * agent's brief and no model turn; `here` leaves it to this chat and returns `say`, the words the app sends as the
    * owner's message so the agent does it here. An answered card returns its state as it is. `remember` keeps the
    * choice for that kind of work (offers.prefs) once the answer took effect. Refusals carry `detail.reason`:
-   * `needs_assignee` (bad_request), `project_moving`, `agent_inactive`, `task_closed` (conflict).
+   * `needs_assignee` (bad_request), `project_moving`, `agent_inactive`, `task_closed` (conflict), and `proposal_changed`
+   * (conflict): the task is not as offered any more; the card is refreshed and the next answer starts it as it is now.
    */
   "offers.answer": deferMethod({
     params: () =>
@@ -525,6 +526,8 @@ export const appAccountMethods = {
           remember: z.literal(true).optional(),
           /** New task on a card with nobody on it: who does it (else `needs_assignee`). */
           assignee: Id.optional(),
+          /** New task on a card whose task has no brief: what to do. */
+          description: z.string().trim().min(1).max(10_000).optional(),
         })
         .strict(),
     result: () =>

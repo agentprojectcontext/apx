@@ -1,12 +1,20 @@
 // From Home, work apart starts when the owner asked for it and is asked on a card when they did not: one decision
 // shared by start_session, task_create and delegate (DECISIONS.md#d-322).
-import type { WorkOffer } from "@apx/protocol";
-import { ownerYes } from "../domain/owner-yes.ts";
+import type { Task, WorkOffer } from "@apx/protocol";
+import { ownerAccepts, ownerYes, proposalCards } from "../domain/owner-yes.ts";
 import { asksSeparateWork } from "../domain/separate-work.ts";
 import { newId } from "../domain/sql.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerOrderRun, ownerOrderWords } from "../domain/task-asked.ts";
-import { isDoItHere, type OfferAt, offersIn, sameWork, setOffer, workOfferPrefs } from "../domain/work-offers.ts";
+import {
+  isDoItHere,
+  type OfferAt,
+  offersIn,
+  sameWork,
+  setOffer,
+  taskOffered,
+  workOfferPrefs,
+} from "../domain/work-offers.ts";
 import type { ToolContext } from "./types.ts";
 
 /** The work a call reaches for, as its card shows it. */
@@ -144,7 +152,7 @@ export function offerCard(ctx: Ctx, draft: Draft): string {
 }
 
 /** The card a start answered settles as started, with the chat the work runs in. */
-export function cardStarted(store: Store, open: OfferAt | undefined, thread: string): void {
+function cardStarted(store: Store, open: OfferAt | undefined, thread: string): void {
   if (open) setOffer(store, open, { state: "started", thread_id: thread });
 }
 
@@ -170,17 +178,44 @@ export const briefTitle = (brief: string, max = 120): string => {
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 };
 
+/** A proposal's card in this chat: from Home the one that asks to start it, elsewhere with Accept and Drop. */
+export function showProposal(ctx: Ctx, task: Task): string {
+  if (ctx.thread.kind === "home" && task.project_id) return offerCard(ctx, taskOffered(task));
+  ctx.upsertPart((p) => p.type === "task" && p.task_id === task.id, {
+    type: "task",
+    task_id: task.id,
+    title: task.title,
+  });
+  return "";
+}
+
+/** Whether the owner's words in this turn say yes to this proposal's card in this chat (the core checks it again). */
+export const acceptedHere = (store: Store, ctx: { thread: { id: string }; run: { id: string } }, task: Task): boolean =>
+  ownerAccepts(store, { thread_id: ctx.thread.id, run_id: ctx.run.id }, task);
+
+/** The agent reached for accepting what the owner's words did not: a card of the task as it is now asks them, once. */
+export function askToAccept(store: Store, ctx: Ctx, task: Task): string {
+  if (!proposalCards(store, ctx.thread.id, task).length) showProposal(ctx, task);
+  return `not accepted: only the owner accepts ${task.id}, with its card in this chat or a yes to it in their next message. Tell them it waits, in one line.`;
+}
+
 /**
- * Starting work whose open card in the chat is an earlier task card: the owner's yes accepts that task, as its button
- * does, instead of opening a session beside it. Undefined when the card is not one.
+ * Starting work whose open card in the chat is a task card: the owner's yes accepts that task, as its button does,
+ * instead of starting beside it. Undefined when they said no yes to one.
  */
 export async function acceptTaskCard(
   store: Store,
-  ctx: Pick<ToolContext, "call">,
+  ctx: Ctx & Pick<ToolContext, "call">,
   { open, yes }: { open?: OfferAt | undefined; yes?: true | undefined } = {},
 ): Promise<string | undefined> {
-  if (!yes || open?.part.kind !== "task" || !open.part.task_id) return undefined;
-  const t = await ctx.call("tasks.update", { task: open.part.task_id, proposed: false });
+  const task = yes && open?.part.kind === "task" ? store.tasks.get(open.part.task_id ?? "") : undefined;
+  if (!task) return undefined;
+  if (!acceptedHere(store, ctx, task)) return askToAccept(store, ctx, task);
+  const t = await ctx.call("tasks.update", {
+    task: task.id,
+    proposed: false,
+    proposal_updated_at: task.updated_at,
+  });
   cardStarted(store, open, t.thread_id);
   return `accepted ${t.id}: ${t.assignee ? `${t.assignee} works it in its chat; its result is told here` : "saved"}. Do not do this work here.`;
 }

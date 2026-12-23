@@ -16,6 +16,7 @@ const REFUSAL: Record<Exclude<OfferRefusal, "needs_assignee">, Key> = {
   project_moving: "workOfferProjectMoving",
   agent_inactive: "workOfferAgentInactive",
   task_closed: "workOfferTaskClosed",
+  proposal_changed: "workOfferChanged",
   other: "workOfferFailed",
 };
 
@@ -55,21 +56,22 @@ export function WorkOfferCard({
   const [sheet, setSheet] = useState<"options" | "who">();
   const [busy, setBusy] = useState<"start" | "here">();
   const [refusal, setRefusal] = useState<Exclude<OfferRefusal, "needs_assignee">>();
-  const [description, setDescription] = useState<string>();
+  const [description, setDescription] = useState<{ version?: string | undefined; text: string }>();
   // One key per attempt: a retry after a lost answer reuses it, so the core never starts the work twice.
   const attempt = useRef<{ intent: string; key: string } | undefined>(undefined);
   const taskId = !session && shown.state === "offered" ? shown.task_id : undefined;
+  const version = shown.task_updated_at;
   useEffect(() => {
     if (!taskId || !client) return;
     let live = true;
     client
       .call("tasks.get", { task: taskId })
-      .then((r) => live && setDescription(r.task.description))
+      .then((r) => live && setDescription({ version, text: r.task.description }))
       .catch(() => {});
     return () => {
       live = false;
     };
-  }, [taskId, client]);
+  }, [taskId, client, version]);
 
   const answer = async (choice: "start" | "here", assignee?: string) => {
     if (busy || !client) return;
@@ -98,6 +100,8 @@ export function WorkOfferCard({
       if (r.say) await send?.(r.say)?.catch(() => {});
     } else if (r.reason === "needs_assignee") setSheet("who");
     else setRefusal(r.reason);
+    // The card now shows the task as it is: open it on what changed, to be read before it starts.
+    if (!r.ok && r.reason === "proposal_changed") setOpen(true);
   };
 
   if (shown.state !== "offered") {
@@ -125,7 +129,7 @@ export function WorkOfferCard({
     );
   }
 
-  const brief = (session ? shown.brief : description)?.trim();
+  const brief = (session ? shown.brief : description?.version === version ? description?.text : undefined)?.trim();
   const choiceLabel = t(remember ? "workOfferDontAsk" : "workOfferAskNext");
   return (
     <View style={s.card}>

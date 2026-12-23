@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { Autonomy, Message, PendingInput } from "@apx/protocol";
+import type { Autonomy, Message, Params, PendingInput } from "@apx/protocol";
 import { ApxClient } from "@apx/protocol/client";
 import type { TailscaleRun } from "../access.ts";
 import type { ReadProjectFiles } from "../apc/project-reader.ts";
@@ -268,6 +268,21 @@ export async function startCore(opts: StartCoreOptions) {
   };
   return { core, client, home, settle, cleanup };
 }
+
+/** Accepts a proposal as the board does: naming the version of it the owner read. */
+export const acceptProposal = async (
+  client: ApxClient,
+  task: string,
+  change: Omit<Params<"tasks.update">, "task" | "proposed"> = {},
+) => {
+  const read = await client.call("tasks.get", { task });
+  return client.call("tasks.update", {
+    task,
+    proposed: false,
+    proposal_updated_at: read.task.updated_at,
+    ...change,
+  });
+};
 
 /** The first input a run in `thread` waits on (a confirmation, a question); fails after `ms` (× TEST_TIME_SCALE). */
 /** A chat of Roby's the computer serves: Home stays on the Mac (DECISIONS.md#d-154). */

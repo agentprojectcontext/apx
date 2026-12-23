@@ -7865,7 +7865,13 @@ because the owner wanted their memory, model and face; all three are kept below,
   sends `proposed: false`, which `tasks.update` takes from an agent only when the last thing the owner said in that
   turn is a yes, the task's card was already in that chat when they said it, and the task has not changed since
   (`ownerAccepts` in `domain/owner-yes.ts`), never from an outside app's chat. Without that the tool leaves the card
-  and accepts nothing; after outside content an accept their words allow still asks, showing what starts. It names who does the work or saves a capture ([D-319](#d-319)), thaws the task
+  and accepts nothing; after outside content an accept their words allow still asks, showing what starts.
+- **What the owner accepts is the version they read** (added 2026-12-22). A task's card in Home keeps the task's
+  `updated_at` when it was offered (`task_updated_at` on `work_offer`), and `tasks.update` from the owner's apps
+  accepts only with `proposal_updated_at`. A task changed since answers `proposal_changed`: the card is refreshed and
+  the next answer starts it as it is. An agent's accept fills in only what the proposal lacks. Any agent's edit of a
+  proposal keeps the strongest mark of what outside content its writers had read (`proposal_from`), and the card says
+  it. Rejected: refusing agents' edits of a proposal (they complete it as the owner talks). It names who does the work or saves a capture ([D-319](#d-319)), thaws the task
   ([D-310](#d-310)) and starts it.
 
 **Work apart, outside Home**

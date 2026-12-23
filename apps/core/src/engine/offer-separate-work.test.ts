@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import { asksSeparateWork, OFFER_INSTEAD } from "../domain/separate-work.ts";
 import { waitFor } from "../testkit/platform.ts";
-import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
+import { acceptProposal, callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 test("the owner's words that ask for work apart, in Spanish and English, or naming another agent", () => {
   const asks = (text: string) => asksSeparateWork([text], ["Bruno", "Vera"]);
@@ -86,7 +86,7 @@ test("asked to fix something, the super-agent offers the helper's work as a card
     );
     assert.deepEqual(cards, [{ type: "task", task_id: offer.id, title: "Check the ledger totals" }]);
     // The card's Accept is the owner's "new session": Vera starts on it.
-    await env.client.call("tasks.update", { task: offer.id, proposed: false });
+    await acceptProposal(env.client, offer.id);
     await waitFor(() => env.core.store.threads.byTask(offer.id).length === 1, "accepted offer starts");
   } finally {
     await env.core.close();
