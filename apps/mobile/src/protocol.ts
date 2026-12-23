@@ -1,7 +1,7 @@
 // The native adapter supplies secure randomness; the shared client still owns every protocol call.
 import { randomUUID } from "expo-crypto";
 import { type ClientOptions, ApxClient as ProtocolClient } from "../../../packages/protocol/src/client.ts";
-import type { Params } from "../../../packages/protocol/src/index.ts";
+import type { Params, Result } from "../../../packages/protocol/src/index.ts";
 import { downloadMedia } from "../../../packages/protocol/src/media-download.ts";
 import { draftKeys as sharedDraftKeys } from "../../../packages/protocol/src/request-key.ts";
 
@@ -36,6 +36,8 @@ export type {
   SharedKind,
   Surface,
   TaskEvent,
+  TaskStage,
+  TaskWorkEntry,
   Thread,
 } from "../../../packages/protocol/src/index.ts";
 export { MAP_CREDIT, mapFrame } from "../../../packages/protocol/src/inline-map.ts";
@@ -54,6 +56,9 @@ export { type PlanStep, planSteps } from "../../../packages/protocol/src/task-pl
 
 /** The owner's answer to a pending input: a decision (with how long it lasts) or a text. */
 export type Answer = Omit<Params<"runs.respond">, "input">;
+
+/** A page of what was done on a task (tasks.work). */
+export type TaskWorkPage = Result<"tasks.work">;
 
 export class ApxClient extends ProtocolClient {
   constructor(options: ClientOptions) {

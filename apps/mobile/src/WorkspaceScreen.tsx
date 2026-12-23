@@ -42,6 +42,7 @@ import { type SettingsTopic, SettingsTopicPage } from "./pages/SettingsTopicPage
 import { SharedFilesPage } from "./pages/SharedFilesPage";
 import { TaskDetailPage } from "./pages/TaskDetailPage";
 import { TasksPage } from "./pages/TasksPage";
+import { TaskWorkPage } from "./pages/TaskWorkPage";
 import { TripPage } from "./pages/TripPage";
 import { ApxError, type Surface } from "./protocol";
 import { centerMode, voiceNoteTarget } from "./roby/center";
@@ -72,7 +73,7 @@ type Page =
   | { kind: "archived" }
   | { kind: "document"; document: DocumentRef }
   | { kind: "routine" | "routineEdit"; routine: Routine }
-  | { kind: "task"; id: string }
+  | { kind: "task" | "taskWork"; id: string }
   | { kind: "newTask" }
   | { kind: "newProject" }
   | { kind: "car" }
@@ -157,8 +158,21 @@ export function WorkspaceScreen({
       update: workspace.updateTask,
       close: workspace.closeTask,
       remove: workspace.deleteTask,
+      pause: workspace.pauseTask,
+      work: workspace.taskWork,
+      say: workspace.sayAboutTask,
+      start: workspace.startTask,
     }),
-    [workspace.taskDetail, workspace.updateTask, workspace.closeTask, workspace.deleteTask],
+    [
+      workspace.taskDetail,
+      workspace.updateTask,
+      workspace.closeTask,
+      workspace.deleteTask,
+      workspace.pauseTask,
+      workspace.taskWork,
+      workspace.sayAboutTask,
+      workspace.startTask,
+    ],
   );
   const sessionActions = useMemo(
     () => ({
@@ -344,6 +358,16 @@ export function WorkspaceScreen({
             back={back}
             actions={taskActions}
             openThread={openById}
+            openWork={() => push({ kind: "taskWork", id: item.id })}
+          />
+        );
+      case "taskWork":
+        return (
+          <TaskWorkPage
+            task={workspace.data.tasks.find((t) => t.id === item.id)}
+            data={workspace.data}
+            back={back}
+            load={taskActions.work}
           />
         );
       case "settings":
@@ -483,6 +507,7 @@ export function WorkspaceScreen({
             actions={taskActions}
             open={(item) => on.push({ kind: "task", id: item.id })}
             create={() => on.push({ kind: "newTask" })}
+            openWork={(item) => on.push({ kind: "taskWork", id: item.id })}
             openThread={on.openById}
             {...(tripNow.active ? { trip: { waiting: tripNow.waiting, open: () => on.push({ kind: "trip" }) } } : {})}
           />

@@ -123,6 +123,13 @@ const names = [
   "Car",
   "Phone",
   "AppWindow",
+  "Eye",
+  "Gift",
+  "Gauge",
+  "Code",
+  "Tag",
+  "House",
+  "Store",
 ];
 const icons = {};
 for (const name of names) {
@@ -243,9 +250,9 @@ for (const file of ["slots.ts", "cron.ts"]) {
   );
 }
 
-// The board's due dates and the way a task's history reads, so the phone and the panel say the same.
+// The two halves of Tasks, a task's look, its due dates and the way its history and work read, so the phone and the panel say the same.
 mkdirSync(resolve(mobile, "src/tasks"), { recursive: true });
-for (const file of ["when.ts", "history.ts"]) {
+for (const file of ["when.ts", "history.ts", "taskLists.ts", "taskLook.ts", "workPages.ts"]) {
   const code = readFileSync(resolve(mobile, "../web/src/tasks", file), "utf8").replace(
     'from "@apx/protocol"',
     'from "../../../../packages/protocol/src/index.ts"',

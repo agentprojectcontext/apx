@@ -361,6 +361,7 @@ test("during a trip the tasks tab leads with its banner, and errand rows show th
   );
   await fireEvent.press(ui.getByRole("button", { name: `${t("carTripOn")} · ${t("carNearby", { n: 2 })}` }));
   expect(open).toHaveBeenCalledTimes(1);
+  await fireEvent.press(ui.getByRole("tab", { name: `${t("tkPending")} · 1` }));
   expect(ui.getByText(`${t("carCatSupermarket")} +1`)).toBeVisible();
   await ui.unmount();
 });

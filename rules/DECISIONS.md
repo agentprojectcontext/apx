@@ -8223,6 +8223,9 @@ what is in the code and grows with each.
   them from Home; seeing the work, stopping and deleting are all that is done by hand. The work is a log by day (`tasks.work`): the steps
   its agents ran, by title and never their output, what they wrote and the stages that moved; nothing is answered there. Ideas, errands and commitments
   are To-dos, each with one action in its row. State groups, the state filter and dragging between groups are gone.
+- **The phone shows the same, simpler.** The two halves, a task as its progress and its work's log read the panel's own
+  rules for lists, looks and log pages (synced by `sync:design`). The pages that edit by hand stay for To-dos, and for
+  every task of a core that does not say `list` yet. The car's errands and their banner are as they were.
 
 **Going back.** The migration only adds. A core of the version before refuses a newer store, so with APX stopped
 `node apps/core/src/db/doctor-repair-main.ts --undo-task-stages` copies the store, takes the migration off and leaves
@@ -8232,4 +8235,4 @@ no later migration has run.
 Rejected: stages as JSON on the task (an edit would race another and lose its id); a full copy of the store before the
 migration (it holds the start of a large store, for a change that rewrites nothing); making up dates for old steps.
 
-Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+Docs impact: updated `office/tasks.mdx` and `devices/phone.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
