@@ -161,7 +161,8 @@ test("each agent becomes a hat under its own id and what was its goes to the pro
   assert.equal(store.memories.get(p.apart.id)?.agent_id, "vera", "a global agent's note stays apart");
 
   const talk = store.threads.get(p.talk.id);
-  assert.deepEqual([talk?.agent_ids, talk?.hat, talk?.owner_writes], [[p.lead], p.writer, true], "a task's goes on");
+  assert.deepEqual([talk?.agent_ids, talk?.hat, talk?.former], [[p.lead], p.writer, undefined], "a task's goes on");
+  assert.equal(talk?.owner_writes, false, "the owner only reads a task's work (D-331)");
   const chat = store.threads.get(p.chat.id);
   assert.deepEqual(
     [chat?.agent_ids, chat?.hat, chat?.former, chat?.owner_writes],
