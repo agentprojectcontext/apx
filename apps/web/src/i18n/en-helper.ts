@@ -42,5 +42,17 @@ export const enHelper = {
   "folder.move": "Try again",
   "folder.moved": "Moved to .apx/.",
   "folder.kept": "Moved to .apx/. Git worktrees stay in .apc/.",
-  "folder.conflicts": "Not moved: .apx/ already has other versions of {files}. Keep the one you want and try again.",
+  "folder.pickTitle": "Pick which version stays",
+  "folder.pickBody":
+    "This project has two versions of the same files: the one in use and one from before. The newer one is picked; change it if you want. A copy of the other is kept.",
+  "folder.agent": "Agent {name}",
+  "folder.settings": "Project settings",
+  "folder.memory": "Project memory",
+  "folder.which": "Which version of {name} stays",
+  "folder.inUse": "In use",
+  "folder.before": "From before",
+  "folder.newer": "{label} · newer",
+  "folder.dates": "In use: {inUse}. From before: {before}",
+  "folder.keep": "Keep these",
+  "folder.settled": "Done. The copy of the others is in {where}",
 } as const;

@@ -31,8 +31,9 @@ const es = {
   asContact: "Aprobar como contacto",
   ignore: "Ignorar",
   failed: (why: string) => `No pude terminar: ${why}`,
+  couldNot: (why: string) => `No pude terminar. ${why}`,
   contactFailed: "Ahora no puedo responder; ya le avisé a mi dueño.",
-  contactFailedOwner: (name: string, why: string) => `No pude responderle a ${name}: ${why}`,
+  contactFailedOwner: (name: string, why: string) => `No pude responderle a ${name}.${why && ` ${why}`}`,
   passedOn: (name: string, kind: string, summary: string, rest: string) =>
     `${name} ${kind === "appointment" ? "pidió un turno" : kind === "message" ? "te dejó un mensaje" : "te pidió algo"}: ${summary}${rest ? `\n${rest}` : ""}\nQuedó en tus tareas.`,
   bookingWhen: (at: Date, timeZone?: string) =>
@@ -68,7 +69,7 @@ const es = {
     `${label} llegó al tope de respuestas por hora: los mensajes de sus contactos quedan sin contestar hasta que se libere.`,
   roomCap: (room: string) =>
     `Llegué al tope de respuestas por hora en ${room}: sigo leyendo, contesto cuando se libere.`,
-  roomFailed: (room: string, why: string) => `No pude responder en ${room}: ${why}`,
+  roomFailed: (room: string, why: string) => `No pude responder en ${room}.${why && ` ${why}`}`,
   notHandled: (name: string, why: string) => `No pude procesar un mensaje de ${name}: ${why}`,
   buttonFailed: (why: string) => `No pude hacerlo: ${why}`,
   goOn: "Continuar",
@@ -149,8 +150,9 @@ const en: typeof es = {
   asContact: "Approve as contact",
   ignore: "Ignore",
   failed: (why) => `I couldn't finish: ${why}`,
+  couldNot: (why) => `I couldn't finish. ${why}`,
   contactFailed: "I can't answer right now; I've let my owner know.",
-  contactFailedOwner: (name, why) => `I couldn't answer ${name}: ${why}`,
+  contactFailedOwner: (name, why) => `I couldn't answer ${name}.${why && ` ${why}`}`,
   passedOn: (name, kind, summary, rest) =>
     `${name} ${kind === "appointment" ? "asked for an appointment" : kind === "message" ? "left you a message" : "asked you for something"}: ${summary}${rest ? `\n${rest}` : ""}\nIt's in your tasks.`,
   bookingWhen: (at, timeZone) =>
@@ -184,7 +186,7 @@ const en: typeof es = {
   accountCap: (label) =>
     `${label} hit its hourly cap of answers: its contacts' messages wait unanswered until it frees up.`,
   roomCap: (room) => `I hit the hourly cap of answers in ${room}: I keep reading and answer once it frees up.`,
-  roomFailed: (room, why) => `I couldn't answer in ${room}: ${why}`,
+  roomFailed: (room, why) => `I couldn't answer in ${room}.${why && ` ${why}`}`,
   notHandled: (name, why) => `I couldn't handle a message from ${name}: ${why}`,
   buttonFailed: (why) => `I couldn't do it: ${why}`,
   goOn: "Continue",

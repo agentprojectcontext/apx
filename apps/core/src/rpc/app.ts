@@ -8,7 +8,8 @@ import path from "node:path";
 import { BASE_PROJECT_ID, type Organization, type ProjectKind, siteOrigin } from "@apx/protocol";
 import { declaresApp } from "../../../../packages/surfaces/src/kit.ts";
 import { APX_DIR, holdsApxHome, holdsApxHomeMessage, moveLegacyFolder, needsFolderMove } from "../apc/folder.ts";
-import { tellFolderMove } from "../apc/folder-notice.ts";
+import { folderSettled, tellFolderMove } from "../apc/folder-notice.ts";
+import { folderVersions, keepVersions } from "../apc/folder-versions.ts";
 import { readOrganization, writeOrganization } from "../apc/org.ts";
 import type { ApcSync } from "../apc/sync.ts";
 import { writeProjectMeta } from "../apc/write.ts";
@@ -260,6 +261,27 @@ export function appHandlers(deps: {
       if (moved.done && moved.files)
         tellFolderMove(store, now, { state: "moved", files: moved.files, kept: moved.kept });
       return { project: publicProject(now), agents: r.agents, ...moved };
+    },
+    "projects.folder_versions": ({ project: id }) => {
+      const project = store.projects.get(id);
+      if (!project?.path) throw notFound(`project ${id}`);
+      return { files: folderVersions(project.path) };
+    },
+    "projects.keep_versions": ({ project: id, files }) => {
+      const project = store.projects.get(id);
+      if (!project?.path) throw notFound(`project ${id}`);
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const saved_in = path.join(deps.home, "replaced-agent-files", id, stamp);
+      try {
+        keepVersions(project.path, files, saved_in);
+      } catch (err) {
+        throw badRequest(errorMessage(err));
+      }
+      folderSettled(store, id);
+      const r = deps.apc.sync(id);
+      const now = store.projects.get(id);
+      if (!now) throw notFound(`project ${id}`);
+      return { project: publicProject(now), agents: r.agents, saved_in };
     },
     "projects.create": ({ name, kind, description, path: dir, parent }) => {
       const under = parent ? parentOf(parent) : undefined;

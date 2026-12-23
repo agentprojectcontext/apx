@@ -73,10 +73,6 @@ export function Sidebar({
   // back to every chat.
   const accountView = useInboxFilter((f) => soleFilter(f)?.kind === "accounts");
   const recent = useRecentChats();
-  // Unfolded, the open chat is marked on its own row.
-  const chatsFolded = usePrefs((s) => s.chatsFolded);
-  const threadId = useNav((s) => s.threadId);
-  const recentOpen = !rail && !chatsFolded && shows("chats") && recent.some((c) => c.id === threadId);
   const sidebarMenu = useSidebarMenu();
   const navOrder = usePrefs((s) => s.navOrder);
   const sectionOrder = usePrefs((s) => s.sectionOrder);
@@ -99,7 +95,7 @@ export function Sidebar({
           icon={<Icons.Inbox />}
           label={t("nav.inbox")}
           count={unread}
-          active={view === "inbox" && !accountView && !recentOpen}
+          active={view === "inbox" && !accountView}
           onClick={() => {
             if (accountView) clearFilter();
             go.inbox();

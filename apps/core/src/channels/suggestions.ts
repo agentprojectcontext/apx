@@ -105,7 +105,7 @@ export function createSuggestions(deps: {
   }
 
   /** Each draft costs a model call: past the hourly cap their messages are only kept, and the owner hears it once. */
-  function overCap(person: { id: string; name: string }): boolean {
+  function overCap(person: { id: string; name: string }, threadId: string): boolean {
     const at = Date.now();
     const times = (drafted.get(person.id) ?? []).filter((x) => at - x < HOUR_MS);
     if (times.length >= DRAFTS_PER_HOUR) {
@@ -113,7 +113,7 @@ export function createSuggestions(deps: {
       if (!capped.has(person.id)) {
         capped.add(person.id);
         const text = channelTexts(store).tooManyDrafts(person.name);
-        deps.tell({ text }, { level: "warn", title: person.name });
+        deps.tell({ text }, { level: "warn", title: person.name, thread_id: threadId });
       }
       return true;
     }
@@ -130,7 +130,7 @@ export function createSuggestions(deps: {
   ): Promise<void> {
     const thread = store.threads.get(threadId);
     if (!thread || closedTo(thread)) return;
-    if (!unanswered(threadId).length || overCap(person)) return;
+    if (!unanswered(threadId).length || overCap(person, threadId)) return;
     const agentId = thread.agent_ids[0] ?? contactAgentOf(cfg);
     const t = channelTexts(store);
     let text = "";

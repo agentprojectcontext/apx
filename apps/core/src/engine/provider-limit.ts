@@ -2,6 +2,7 @@
 // time (turn.ts); the owner hears of the stall once, not once per stopped run, whatever stopped how many agents.
 // A run that answered says nothing about it: another agent may be on another provider. Once the limit lifts, the
 // stopped turns are picked back up (`resumeLimited`), on the office clock.
+import { answersThem, LIMIT_RESUME_WITHIN_MS, withOthers } from "@apx/protocol/unanswered";
 import type { RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { agentTrip, trip } from "./breaker.ts";
@@ -34,7 +35,7 @@ export const LIMIT_RESUME_EVERY_MS = 60_000;
 /** Past the reset by this much, so the provider's clock has passed it too. */
 const RESET_GRACE_MS = 30_000;
 /** Work stopped longer ago than this stays for the owner: picking it up now would surprise them. */
-const RESUME_WITHIN_MS = 24 * 3600_000;
+const RESUME_WITHIN_MS = LIMIT_RESUME_WITHIN_MS;
 /** A turn stopped again and again is left for the owner after this many resumes. */
 const MAX_RESUMES = 3;
 
@@ -46,6 +47,16 @@ const resumesBefore = (store: Store, run: RunRecord): number => {
     r = prev;
   }
   return n;
+};
+
+/** Somebody answered them after the turn stopped (the owner, or an agent they asked): another answer would repeat it. */
+const answeredSince = (store: Store, run: RunRecord): boolean => {
+  const thread = store.threads.get(run.thread_id);
+  return Boolean(
+    thread &&
+      withOthers(thread) &&
+      store.messages.list(run.thread_id, 20).some((m) => answersThem(m) && m.created_at >= (run.ended_at ?? "")),
+  );
 };
 
 /**
@@ -69,6 +80,7 @@ export function resumeLimited(store: Store, admit: AdmitFn, at: Date): number {
     if (now < due) continue;
     // The owner wrote again, or it was already picked up: that turn is the one that goes on.
     if (store.runs.list(run.thread_id, 1)[0]?.id !== run.id) continue;
+    if (answeredSince(store, run)) continue;
     if (!store.threads.get(run.thread_id) || !store.agents.get(run.agent_id)) continue;
     if (trip(store, run.thread_id) || agentTrip(store, run.thread_id, run.agent_id)) continue;
     if (resumesBefore(store, run) >= MAX_RESUMES) continue;

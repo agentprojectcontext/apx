@@ -224,9 +224,28 @@ test("a tapped notification and a scanned link show their chat, not the menu tha
   const [home] = inboxFixtures().threads.filter((thread) => thread.id === "home");
   net.responses["threads.read"] = {};
   net.responses["threads.get"] = { thread: home, messages: [], runs: [] };
-  await ui.rerender(<WorkspaceScreen creds={credentials} onUnpair={jest.fn()} focus="home" onFocused={jest.fn()} />);
+  await ui.rerender(
+    <WorkspaceScreen creds={credentials} onUnpair={jest.fn()} focus={{ thread_id: "home" }} onFocused={jest.fn()} />,
+  );
   await closed();
   await waitFor(() => expect(shown()).toBeVisible());
+  await ui.unmount();
+});
+
+test("a tapped notice about a chat not on the list yet opens it, and one with no chat opens where it is settled", async () => {
+  const { ui, openMenu, closed, press } = await mount();
+  const tap = (data: Record<string, string>) =>
+    act(async () => mockTapped({ notification: { request: { content: { data } } } }));
+  const [home] = inboxFixtures().threads.filter((thread) => thread.id === "home");
+  net.responses["threads.read"] = {};
+  net.responses["threads.get"] = { thread: { ...home, id: "th_alex", title: "Alex" }, messages: [], runs: [] };
+  await tap({ thread_id: "th_alex", kind: "channel", ref: "unanswered:th_alex" });
+  await waitFor(() => expect(ui.queryByText("Conversation: Alex")).toBeVisible());
+  await press("button", "Leave the chat");
+  await openMenu();
+  await tap({ kind: "channel", ref: "pairing:ABC" });
+  await closed();
+  await seen(() => ui.getByRole("header", { name: t("navInbox") }));
   await ui.unmount();
 });
 

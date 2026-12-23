@@ -467,7 +467,7 @@ export function ChatComposer({
 }
 
 /** The chat's own model, tried before the agent's; "the agent's model" goes back to it. */
-function ChatModel({ thread, agent }: { thread: Thread; agent: Agent | undefined }) {
+export function ChatModel({ thread, agent }: { thread: Thread; agent: Agent | undefined }) {
   const t = useT();
   const offline = useData((s) => s.connection !== "online");
   const catalog = useModels((s) => s.catalog);

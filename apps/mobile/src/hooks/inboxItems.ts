@@ -1,3 +1,4 @@
+import { noticeTarget } from "../../../../packages/protocol/src/notice-target.ts";
 import { needsComputerReview } from "../approvalReview.ts";
 import { textOrder } from "../format.ts";
 import type { Key } from "../i18n/index.ts";
@@ -13,6 +14,8 @@ export type InboxAction =
   /** The task's own page: what a contact asked for has no conversation of its own. */
   | { kind: "task"; task: string }
   | { kind: "place"; place: "tasks" }
+  /** A project with two versions of its agents: its page asks which stays. */
+  | { kind: "folder"; project: string }
   /** Someone who wrote on a channel and waits to be let in. */
   | { kind: "pairing"; code: string; decision: "contact" | "deny" }
   | { kind: "rerun"; routine: string }
@@ -183,8 +186,9 @@ function noticeItem(
       },
     };
   if (notice.kind === "task" || notice.kind === "due") {
-    // One ready for review names its task as "review:<id>"; an agent's proposals name the agent.
-    const id = notice.ref?.replace(/^review:/, "");
+    // Only one waiting for an answer names its task alone; an agent's proposals name no task.
+    const to = noticeTarget(notice);
+    const id = to.open === "task" ? to.task : notice.ref;
     const task = data.tasks.find((item) => item.id === id);
     const blocked = notice.kind === "task";
     const reply = blocked && notice.thread_id && id === notice.ref;
@@ -199,7 +203,7 @@ function noticeItem(
         ? { label: "reply", action: { kind: "open", thread: notice.thread_id } }
         : {
             label: "view",
-            action: id?.startsWith("task_") ? { kind: "task", task: id } : { kind: "place", place: "tasks" },
+            action: to.open === "task" ? { kind: "task", task: to.task } : { kind: "place", place: "tasks" },
           },
       secondary: DONE,
     };
@@ -208,13 +212,16 @@ function noticeItem(
     // A turn that ended while the owner was away: a session (Claude Code, Codex) shows its terminal, a chat its agent.
     const failed = notice.level === "error";
     const session = thread?.kind === "code";
+    // A task's work that stopped is settled on the task.
+    const to = noticeTarget(notice);
     return {
       ...base,
       label: failed ? "inboxFailed" : "inboxFinished",
       tone: failed ? "danger" : "brand",
       context: ctx(name, thread?.title),
       icon: failed ? "TriangleAlert" : session ? "Terminal" : base.agentId ? undefined : "CircleCheck",
-      primary: viewOr(notice.thread_id),
+      primary:
+        to.open === "task" ? { label: "view", action: { kind: "task", task: to.task } } : viewOr(notice.thread_id),
       secondary: DONE,
     };
   }
@@ -242,6 +249,17 @@ function noticeItem(
       secondary: ignore,
     };
   }
+  const target = noticeTarget(notice);
+  if (target.open === "folder" && notice.level !== "info")
+    return {
+      ...base,
+      label: "inboxNotice",
+      tone: "warning",
+      context: data.projects.find((item) => item.id === target.project)?.name ?? "",
+      icon: "Folder",
+      primary: { label: "view", action: { kind: "folder", project: target.project } },
+      secondary: DONE,
+    };
   // A delegated session a limit stopped (its notice points at the session): Continue, with nothing to write.
   if (notice.kind === "agent" && notice.ref?.startsWith("th_") && notice.level === "warn")
     return {

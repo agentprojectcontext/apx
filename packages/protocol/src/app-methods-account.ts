@@ -209,6 +209,17 @@ export const appAccountMethods = {
     effect: true,
     access: "human",
   }),
+  /**
+   * Tries again the answer to a contact or a room that failed (a model at its limit, no connection): one more turn on
+   * the same message, whose answer goes out to them. Refused when somebody answered since, or nobody but the owner is
+   * answered there now.
+   */
+  "channels.answer_again": deferMethod({
+    params: () => z.object({ thread: Id }).strict(),
+    result: () => z.object({ run_id: z.string() }),
+    effect: true,
+    access: "human",
+  }),
   /** iMessage on this Mac as agent tools (read recent messages, send one with the owner's OK); off until turned on. */
   "imessage.get": deferMethod({
     params: () => z.object({}).strict(),

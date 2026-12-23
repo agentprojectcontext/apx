@@ -25,6 +25,7 @@ export {
   parseEmailBlock,
   receivedMail,
 } from "../../../packages/protocol/src/email-block.ts";
+export { folderFile } from "../../../packages/protocol/src/folder-file.ts";
 export { atName, hatName, hatsOf, offersHats } from "../../../packages/protocol/src/hat-place.ts";
 export type {
   CoreEvent,
@@ -52,11 +53,14 @@ export {
 } from "../../../packages/protocol/src/inline-ui.ts";
 export type { MailRoute, SentDraft } from "../../../packages/protocol/src/mail-methods.ts";
 export { isInMessageQueue } from "../../../packages/protocol/src/message-queue.ts";
+export { type NoticeTarget, noticeTarget } from "../../../packages/protocol/src/notice-target.ts";
 export { noticeChannelChoice, noticeText } from "../../../packages/protocol/src/notices.ts";
 export { isRestartNotice, supersededRestarts } from "../../../packages/protocol/src/restart-notice.ts";
 export { type PlanStep, planSteps } from "../../../packages/protocol/src/task-plan.ts";
+export { answersAlone, failedAnswer, withOthers } from "../../../packages/protocol/src/unanswered.ts";
 
 /** The owner's answer to a pending input: a decision (with how long it lasts) or a text. */
+export type { Result };
 export type Answer = Omit<Params<"runs.respond">, "input">;
 
 /** A page of what was done on a task (tasks.work). */

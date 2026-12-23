@@ -409,7 +409,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
     asana: d.asana,
     ...(d.integrationFetch ? { fetch: d.integrationFetch } : {}),
   });
-  const channelsH = channelHandlers(d.store, d.channels, d.nudges, d.clock);
+  const channelsH = channelHandlers(d.store, d.channels, d.nudges, d.engine.admit, d.clock);
   return {
     ...phoneLinkHandlers(d.phoneLinks),
     ...accountHandlers(d.account),

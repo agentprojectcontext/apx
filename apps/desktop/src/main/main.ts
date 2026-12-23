@@ -640,6 +640,8 @@ app.whenReady().then(() => {
     panel.webContents.send("artifact:file-opened");
   };
   ipcMain.on("quick:open-main", (e, threadId: unknown) => {
+    // The panel itself asks when one of its notices is clicked with the window closed or minimized.
+    if (e.sender === panel.webContents) return openMain();
     if (!quick.isQuick(e.sender)) return;
     quick.hide();
     openMain();
