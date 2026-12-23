@@ -385,9 +385,10 @@ preguntar antes de actuar; la decisión sigue siendo tuya, y tu toque es la conf
 como orden tuya, igual que **Crear tarea**.
 
 En el panel de la tarea o desde el menú del clic derecho, elegí **Aceptar**. Si ya tiene un agente habilitado, ves
-quién se ocupa. Si no, elegí un responsable antes de confirmar. También podés decir que sí en el chat e indicar quién
-se va a ocupar si falta. Un agente nunca acepta una propuesta en un turno que no empezaste vos, y nunca elige el modelo
-ni el modo de una tarea.
+quién se ocupa. Si no, elegí un responsable antes de confirmar. También podés decir que sí en el chat que muestra
+su tarjeta, e indicar quién se va a ocupar si falta. Un agente acepta una propuesta solo con ese sí, nunca porque
+escribiste sobre otra cosa; si la tarjeta todavía no está en el chat, la muestra y te espera. Cuando en ese mismo turno
+leyó algo de afuera, te pregunta una vez más, mostrándote la tarea. Nunca elige el modelo ni el modo de una tarea.
 
 Para una captura, la tarjeta dice que queda en el tablero sin iniciar, y **Crear tarea** la guarda; en el panel, elegí
 **Guardar en el tablero**. Si una propuesta anterior no tiene agente ni intención registrada, podés guardarla o asignar
@@ -406,8 +407,9 @@ te pregunta (un plan, una tarea por cada una o hacerlo él); si ya le dijiste c�
 
 Tu superagente hace él mismo lo que le pedís. Cuando pasaría el trabajo a otro agente, abriría una tarea o empezaría
 una sesión que no pediste, te lo ofrece: una tarjeta debajo de su mensaje, con el agente que lo haría. **Aceptar** lo
-arranca ahí; decirle "hacelo vos" lo deja en el chat. Si decís "que lo haga Bruno", "en paralelo", "abrí una tarea" o
-nombrás al agente, sigue sin preguntar.
+arranca ahí; decirle "hacelo vos" lo deja en el chat. Si decís "que lo haga Bruno", "pedile a Bruno", "en
+paralelo" o "abrí una tarea", sigue sin preguntar. Solo mencionar a un agente no es pedírselo, y un agente cuyo nombre
+es una palabra de todos los días, como Web, necesita la @: "@Web".
 
 ### Tareas desde Home
 
@@ -525,7 +527,7 @@ proyecto, el agente dice en cuál.
 - `task_get` incluye el pedido original si quedó registrado, los campos, la sesión principal y el resultado si están disponibles, el historial, las sesiones vinculadas, consultas, subtareas, uso de tokens y hasta 60 comentarios anteriores. Las evidencias guardadas (referencias a archivos, parches y resúmenes de consultas) se conservan en su mensaje; no descarga adjuntos ni inventa pruebas faltantes.
 - Cada sección tiene un límite para el modelo, con marcas cuando se omite contenido o hay comentarios anteriores. El contenido se devuelve como datos, no como instrucciones.
 - Trabajando para vos, cualquiera de tus agentes lee y trabaja tareas de todos los proyectos: `task_list` y `task_create` aceptan un `project`, y un resultado sobre una tarea de otro proyecto dice dónde está. Un chat de un contacto, una sala o una app de afuera llega sólo a las tareas de su propio proyecto y a las globales, y ahí un ID inexistente o fuera del ámbito devuelve el mismo error seguro. Un proyecto que se está moviendo guarda sus tareas para sí hasta que termina la mudanza.
-- `task_create` crea una tarea que arranca solo cuando el dueño la pidió en este turno, o en una rutina o un Flow; si no, la tarea queda propuesta. `task_update` con `accept: true` acepta una propuesta cuando el dueño dice que sí en este turno.
+- `task_create` crea una tarea que arranca solo cuando el dueño la pidió en este turno, o en una rutina o un Flow; si no, la tarea queda propuesta. `task_update` con `accept: true` acepta una propuesta cuando el dueño dice que sí en este turno a su tarjeta en ese chat; si no, le deja la tarjeta. Poner a un agente en una tarea que nadie empezó pregunta igual que crearla: si el dueño no lo pidió, la tarea queda propuesta.
 - El bloque de tarea que lee cada turno trae su título, un extracto de las palabras del dueño, el objetivo como "listo cuando", el comienzo del resumen, su estado y los pasos que quedan del plan. Cómo trabajar una tarea va en el prompt de sistema de ese chat.
 - `task_create`, `task_update` y `task_close` crean y mantienen tareas; `commitment_settle` registra el resultado acordado de un compromiso. En la sesión principal, usá `ask_owner` para preguntar, `delegate` para pedir ayuda puntual y `task_close` con una nota seguida de la respuesta final para entregar.
 - `plan` guarda la lista de pasos del agente; en el chat de una tarea es el plan de la tarea. Desde otro chat, la escribe `task_update plan`.
@@ -537,7 +539,7 @@ Para un pedido largo, usá `task_get` con `request_page: "0"` y después cada `n
 - `tasks.get` devuelve `primary_session` (la sesión principal del agente asignado) y `result` cuando están disponibles y se pueden leer. El resultado incluye `text` y, si viene de un mensaje, `thread_id` y `message_id`. Las entradas de `task.asked` pueden incluir ambos ID de origen; las antiguas pueden no tener `thread_id`.
 - En `tasks.create`, solo el dueño puede pasar directamente el ID opcional `source_message`. Debe apuntar a un mensaje válido del dueño con texto. En las tareas que crean los agentes, el pedido se captura del turno verificado del dueño; los agentes no pueden indicar un ID de origen.
 - `tasks.create` registra la intención de una propuesta. Usá `proposal_intent: "capture"` sin responsable, revisión ni fecha de inicio para guardar sin iniciar trabajo; si no, la propuesta es de trabajo.
-- `tasks.update` con `proposed: false` acepta una sola vez. Si faltan, pasá `assignee` y `description` en esa misma llamada; el agente debe estar activo y habilitado para el proyecto. Pasá `proposal_updated_at` para rechazar cambios desde la revisión. `save_proposal: true` guarda explícitamente una propuesta anterior sin responsable ni intención registrada, en vez de iniciar trabajo. Las capturas no se inician al aceptarlas. Reintentar devuelve la propuesta ya aceptada sin modificarla, salvo un `model_choice` o `mode` enviado con el reintento, que se guarda. `model_choice` y `mode` (solo vos, `null` para quitarlos) fijan el modelo y el modo de permisos de los turnos de la tarea por encima de los de sus agentes; el modo queda dentro de lo que el proyecto de la tarea permite escribir.
+- `tasks.update` con `proposed: false` acepta una sola vez. Si faltan, pasá `assignee` y `description` en esa misma llamada; el agente debe estar activo y habilitado para el proyecto. `proposal_updated_at` es obligatorio: el `updated_at` de la propuesta que revisó el dueño. Si cambió desde entonces, la llamada responde un conflicto con `reason: "proposal_changed"`. `save_proposal: true` guarda explícitamente una propuesta anterior sin responsable ni intención registrada, en vez de iniciar trabajo. Las capturas no se inician al aceptarlas. Reintentar devuelve la propuesta ya aceptada sin modificarla, salvo un `model_choice` o `mode` enviado con el reintento, que se guarda. `model_choice` y `mode` (solo vos, `null` para quitarlos) fijan el modelo y el modo de permisos de los turnos de la tarea por encima de los de sus agentes; el modo queda dentro de lo que el proyecto de la tarea permite escribir.
 - `tasks.comment` y `tasks.tidy` rechazan escrituras. Leé los comentarios anteriores con `tasks.get` y mandá los mensajes nuevos del dueño a `primary_session` con `threads.send`.
 
 ## Lo que sigue

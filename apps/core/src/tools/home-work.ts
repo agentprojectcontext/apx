@@ -1,11 +1,12 @@
 // From Home, work apart starts when the owner asked for it and is asked on a card when they did not: one decision
 // shared by start_session, task_create and delegate (DECISIONS.md#d-322).
-import type { WorkOffer } from "@apx/protocol";
-import { asksSeparateWork } from "../domain/separate-work.ts";
+import type { Task, WorkOffer } from "@apx/protocol";
+import { ownerAccepts, ownerYes, proposalCards } from "../domain/owner-yes.ts";
+import { askedApart } from "../domain/separate-work.ts";
 import { newId } from "../domain/sql.ts";
 import type { Store } from "../domain/store.ts";
-import { ownerOrderRun, ownerOrderWords, ownerSaid, ownerWordsOf } from "../domain/task-asked.ts";
-import { isDoItHere, type OfferAt, offersIn, sameWork, setOffer, workOfferPrefs } from "../domain/work-offers.ts";
+import { ownerOrderRun } from "../domain/task-asked.ts";
+import { type OfferAt, offersIn, sameWork, setOffer, taskOffered, workOfferPrefs } from "../domain/work-offers.ts";
 import type { ToolContext } from "./types.ts";
 
 /** The work a call reaches for, as its card shows it. */
@@ -22,20 +23,6 @@ const KEEP_HERE = "not started: the owner wants this done here. Do it in this ch
 const CHOSE_HERE = "not started: the owner chose to do this here. Do it in this chat.";
 const WAITS = "already offered: its card waits for the owner. Do not offer it again; say so in one line and stop.";
 
-/** The owner's words in the order this turn carries ask for work apart or name another agent. */
-function askedApart(store: Store, ctx: Pick<Ctx, "agent" | "run">): boolean {
-  const order = ownerOrderRun(store, ctx.run.id);
-  if (!order) return false;
-  // "Do it here" on a card is never an ask, even with a title that names an agent.
-  const words = ownerOrderWords(store, order).filter((w) => !isDoItHere(w));
-  if (!words.length) return false;
-  const others = store.agents
-    .list()
-    .filter((a) => a.id !== ctx.agent.id)
-    .flatMap((a) => [a.name, a.slug ?? ""]);
-  return asksSeparateWork(words, others);
-}
-
 /**
  * What the owner kept with "Don't ask again"; always start never covers a turn that read outside content or follows
  * no order of theirs (DECISIONS.md#d-266).
@@ -47,24 +34,10 @@ function kept(store: Store, ctx: Ctx, kind: Draft["kind"]): "start" | "offer" | 
   return "offer";
 }
 
-/** A plain yes: "sí", "si," or "si" alone, "dale", "ok", "arrancala", "go ahead"; never "Do it here". */
-const YES =
-  /^\s*(sí(?![\p{L}\p{N}])|sip\b|si\s*([,.!]|$)|(dale|ok|okay|okey|listo|bueno|de una|arranca(la|lo)?|empeza(la|lo)?|yes|yeah|yep|sure|go ahead|start it)\b)/u;
-/** Words that turn a yes into a condition or a no ("ok, pero hacelo acá", "bueno, no"). */
-const BUT = /\b(no|pero|aca|aqui|here)\b/u;
-
-/** Words that are a plain yes to start something. */
-export function saysYes(text: string): boolean {
-  const words = text.normalize("NFC").toLowerCase();
-  const plain = words.normalize("NFD").replace(/\p{M}/gu, "");
-  if (BUT.test(plain)) return false;
-  return YES.test(words) || YES.test(plain);
-}
-
-/** The owner's own words in this turn say yes. Only an open card makes it a yes to something (DECISIONS.md#d-322). */
-function saidYes(store: Store, runId: string): boolean {
-  if (!ownerSaid(store, runId)) return false;
-  return saysYes(ownerWordsOf(store, runId).at(-1)?.text ?? store.runs.get(runId)?.input?.text ?? "");
+/** The owner's own words in this turn say yes to this card, there before they wrote (DECISIONS.md#d-322). */
+function saidYes(store: Store, runId: string, card: OfferAt): boolean {
+  const yes = ownerYes(store, runId, [store.agents.get(card.part.agent_id ?? "")?.name ?? ""]);
+  return Boolean(yes && card.message.run_id !== runId && card.message.seq < yes.seq);
 }
 
 /** The seq of the owner's message before the one this turn answers: cards after it belong to this exchange. */
@@ -76,9 +49,8 @@ function exchangeStart(store: Store, ctx: Pick<Ctx, "thread" | "run">): number {
 }
 
 export type HomeDecision =
-  | { way: "start"; open?: OfferAt | undefined }
-  | { way: "offer" }
-  | { way: "done"; result: string };
+  /** `yes`: the owner's yes in words to `open`; without it `open` is only the card this start replaces. */
+  { way: "start"; open?: OfferAt | undefined; yes?: true } | { way: "offer" } | { way: "done"; result: string };
 
 /**
  * From Home: start (asked now, the owner's yes in words to its card still open, or kept as always start), offer it on
@@ -92,14 +64,14 @@ export function homeDecision(store: Store, ctx: Ctx, draft: Draft): HomeDecision
   const latest = cards[0];
   // Started in this very turn: never twice.
   if (latest?.part.state === "started" && latest.message.run_id === ctx.run.id) return startedIn(latest);
-  if (askedApart(store, ctx)) return { way: "start", open };
+  if (askedApart(store, ctx.agent.id, ctx.run.id)) return { way: "start", open };
   // An answer stops the same call only in the exchange right after it: the same title weeks later is new work.
   if (latest && latest.part.state !== "offered" && latest.message.seq > exchangeStart(store, ctx)) {
     if (latest.part.state === "here") return { way: "done", result: CHOSE_HERE };
     return startedIn(latest);
   }
   // The owner's yes in words to the card, in a later turn of theirs, starts it as the card's button does.
-  if (open && open.message.run_id !== ctx.run.id && saidYes(store, ctx.run.id)) return { way: "start", open };
+  if (open && saidYes(store, ctx.run.id, open)) return { way: "start", open, yes: true };
   const choice = kept(store, ctx, draft.kind);
   if (choice === "start") return { way: "start", open };
   if (choice === "here") return { way: "done", result: KEEP_HERE };
@@ -127,10 +99,11 @@ const startedIn = (o: OfferAt): HomeDecision => ({
  * always start. Its card is then the owner's confirmation, so the call needs no other (DECISIONS.md#d-322).
  */
 export function onlyCard(store: Store, ctx: Pick<Ctx, "agent" | "thread" | "run">, kind: Draft["kind"]): boolean {
-  if (ctx.thread.kind !== "home" || askedApart(store, ctx)) return false;
+  if (ctx.thread.kind !== "home" || askedApart(store, ctx.agent.id, ctx.run.id)) return false;
   if (workOfferPrefs(store)[kind] === "start") return false;
-  const open = offersIn(store, ctx.thread.id).some((o) => o.part.kind === kind && o.part.state === "offered");
-  return !(open && saidYes(store, ctx.run.id));
+  return !offersIn(store, ctx.thread.id).some(
+    (o) => o.part.kind === kind && o.part.state === "offered" && saidYes(store, ctx.run.id, o),
+  );
 }
 
 /**
@@ -159,8 +132,24 @@ export function offerCard(ctx: Ctx, draft: Draft): string {
 }
 
 /** The card a start answered settles as started, with the chat the work runs in. */
-export function cardStarted(store: Store, open: OfferAt | undefined, thread: string): void {
+function cardStarted(store: Store, open: OfferAt | undefined, thread: string): void {
   if (open) setOffer(store, open, { state: "started", thread_id: thread });
+}
+
+/**
+ * What the owner asked for started while a card for it still waited, with no yes to that card: its proposal is dropped,
+ * so nothing starts the same work twice, or the session it offered shows as this one.
+ */
+export async function cardReplaced(
+  store: Store,
+  ctx: Pick<ToolContext, "call">,
+  open: OfferAt | undefined,
+  thread: string,
+): Promise<void> {
+  const task = open?.part.task_id;
+  if (!task) return cardStarted(store, open, thread);
+  if (store.tasks.get(task)?.proposed)
+    await ctx.call("tasks.close", { task, state: "dropped", note: "Replaced by what the owner asked for." });
 }
 
 /** A work's title from its brief: the first line, cut short. */
@@ -169,17 +158,44 @@ export const briefTitle = (brief: string, max = 120): string => {
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 };
 
+/** A proposal's card in this chat: from Home the one that asks to start it, elsewhere with Accept and Drop. */
+export function showProposal(ctx: Ctx, task: Task): string {
+  if (ctx.thread.kind === "home" && task.project_id) return offerCard(ctx, taskOffered(task));
+  ctx.upsertPart((p) => p.type === "task" && p.task_id === task.id, {
+    type: "task",
+    task_id: task.id,
+    title: task.title,
+  });
+  return "";
+}
+
+/** Whether the owner's words in this turn say yes to this proposal's card in this chat (the core checks it again). */
+export const acceptedHere = (store: Store, ctx: { thread: { id: string }; run: { id: string } }, task: Task): boolean =>
+  ownerAccepts(store, { thread_id: ctx.thread.id, run_id: ctx.run.id }, task);
+
+/** The agent reached for accepting what the owner's words did not: a card of the task as it is now asks them, once. */
+export function askToAccept(store: Store, ctx: Ctx, task: Task): string {
+  if (!proposalCards(store, ctx.thread.id, task).length) showProposal(ctx, task);
+  return `not accepted: only the owner accepts ${task.id}, with its card in this chat or a yes to it in their next message. Tell them it waits, in one line.`;
+}
+
 /**
- * Starting work whose open card in the chat is an earlier task card: the owner's yes accepts that task, as its button
- * does, instead of opening a session beside it. Undefined when the card is not one.
+ * Starting work whose open card in the chat is a task card: the owner's yes accepts that task, as its button does,
+ * instead of starting beside it. Undefined when they said no yes to one.
  */
 export async function acceptTaskCard(
   store: Store,
-  ctx: Pick<ToolContext, "call">,
-  open: OfferAt | undefined,
+  ctx: Ctx & Pick<ToolContext, "call">,
+  { open, yes }: { open?: OfferAt | undefined; yes?: true | undefined } = {},
 ): Promise<string | undefined> {
-  if (open?.part.kind !== "task" || !open.part.task_id) return undefined;
-  const t = await ctx.call("tasks.update", { task: open.part.task_id, proposed: false });
+  const task = yes && open?.part.kind === "task" ? store.tasks.get(open.part.task_id ?? "") : undefined;
+  if (!task) return undefined;
+  if (!acceptedHere(store, ctx, task)) return askToAccept(store, ctx, task);
+  const t = await ctx.call("tasks.update", {
+    task: task.id,
+    proposed: false,
+    proposal_updated_at: task.updated_at,
+  });
   cardStarted(store, open, t.thread_id);
   return `accepted ${t.id}: ${t.assignee ? `${t.assignee} works it in its chat; its result is told here` : "saved"}. Do not do this work here.`;
 }

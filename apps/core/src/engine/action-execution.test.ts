@@ -46,7 +46,7 @@ for (const mode of ["creation", "assignment", "batch"] as const) {
     const env = await startCore({ llm });
     try {
       const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-      const sent = await env.client.call("threads.send", { thread: chat.id, text: "Dispatch once to Vera" });
+      const sent = await env.client.call("threads.send", { thread: chat.id, text: "Ask Vera. Dispatch once" });
       await waitFor(() => Boolean(env.core.store.runs.get(sent.run.id)?.ended_at), "source completion");
       const steps = env.core.store.runs.steps(sent.run.id);
       assert.equal(env.core.store.threads.sessions(chat.id).length, 0, "no redundant delegation session");

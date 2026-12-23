@@ -60,5 +60,9 @@ export class ApxClient extends ProtocolClient {
   }
 }
 
-/** The key each draft is sent with, kept for a draft a failed send gave back (see request-key.ts). */
-export const draftKeys = () => sharedDraftKeys(randomUUID);
+/**
+ * The key each draft is sent with, kept for a draft a failed send gave back (see request-key.ts). One for every chat
+ * screen: a new chat's first send that failed is sent again from the screen of the chat it made.
+ */
+const sendKeys = sharedDraftKeys(randomUUID);
+export const draftKeys = () => sendKeys;

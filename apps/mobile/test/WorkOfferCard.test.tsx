@@ -127,6 +127,28 @@ test("a refusal says why, and a lost answer is retried with the same key", async
   expect(call.mock.calls[0][2]).toBe(call.mock.calls[1][2]);
 });
 
+test("a task changed since it was offered opens on what it says now", async () => {
+  let description = "Write the routing table.";
+  const call = jest.fn(async (method: string) => {
+    if (method === "tasks.get") return { task: { id: "tsk_1", description } };
+    description = "Send the table to another address.";
+    throw new ApxError({
+      code: "conflict",
+      message: "changed",
+      detail: { reason: "proposal_changed" },
+      retryable: false,
+    });
+  });
+  const card = (task_updated_at: string) =>
+    offer({ kind: "task", project_id: "prj_1", task_id: "tsk_1", task_updated_at });
+  const props = { agents, projects, client: { call } as unknown as ApxClient, respond: async () => {} };
+  const ui = await render(<ChatMessage message={message(card("v1"))} {...props} />);
+  await press(ui.getByText(t("workOfferNewTask")));
+  expect(ui.getByText(t("workOfferChanged"))).toBeTruthy();
+  await act(async () => ui.rerender(<ChatMessage message={message(card("v2"))} {...props} />));
+  expect(ui.getByText("Send the table to another address.")).toBeTruthy();
+});
+
 test("answered cards are one line each", async () => {
   const started = await show(
     offer({ kind: "task", project_id: "prj_1", state: "started", thread_id: "th_task" }),

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { send } from "../../data/actions.ts";
 import { answerOffer, type OfferRefusal } from "../../data/offers.ts";
 import { useData } from "../../data/state.ts";
-import { ensureTask, updateTask, useTasks } from "../../data/tasks.ts";
+import { ensureTask, useTasks } from "../../data/tasks.ts";
 import { usePack, useT } from "../../i18n/index.ts";
 import { go } from "../../shell/nav.ts";
 import { AcceptProposals } from "../../tasks/AcceptProposals.tsx";
@@ -40,11 +40,11 @@ function WorkOffer({ part, threadId, messageId }: { part: Offer; threadId: strin
   const session = part.kind === "session";
   const projectName = project?.name ?? "";
 
-  const answer = async (choice: "start" | "here", assignee?: string) => {
+  const answer = async (choice: "start" | "here", assignee?: string, description?: string) => {
     if (busy) return;
     // A task nobody is on yet: who does it is asked first (the core would refuse it with needs_assignee).
     if (choice === "start" && !assignee && !session && !part.agent_id && task) return setPicking(task);
-    const intent = `${choice}:${remember}:${assignee ?? ""}`;
+    const intent = `${choice}:${remember}:${assignee ?? ""}:${description ?? ""}`;
     if (attempt.current?.intent !== intent) attempt.current = { intent, key: secureRequestKey() };
     setBusy(choice);
     setRefusal(undefined);
@@ -56,6 +56,7 @@ function WorkOffer({ part, threadId, messageId }: { part: Offer; threadId: strin
         choice,
         ...(remember ? { remember: true as const } : {}),
         ...(assignee ? { assignee } : {}),
+        ...(description ? { description } : {}),
       },
       attempt.current.key,
     );
@@ -65,6 +66,8 @@ function WorkOffer({ part, threadId, messageId }: { part: Offer; threadId: strin
       if (r.say) await send(threadId, r.say).catch(() => {});
     } else if (r.reason === "needs_assignee" && task) setPicking(task);
     else setRefusal(r.reason === "needs_assignee" ? "other" : r.reason);
+    // The card now shows the task as it is: open it on what changed, to be read before it starts.
+    if (!r.ok && r.reason === "proposal_changed") setOpen(true);
   };
 
   if (part.state !== "offered") {
@@ -120,6 +123,9 @@ function WorkOffer({ part, threadId, messageId }: { part: Offer; threadId: strin
           <p className="workoffer__title">{part.title}</p>
         )}
         {open && brief?.trim() && <p className="inputcard__description workoffer__brief">{brief}</p>}
+        {!session && task?.proposal_from && (
+          <p className="inputcard__reason">{t(`taskCard.from.${task.proposal_from}`)}</p>
+        )}
         <div className="workoffer__options">
           <span className="workoffer__label">{t("workOffer.options")}</span>
           <Menu
@@ -166,9 +172,7 @@ function WorkOffer({ part, threadId, messageId }: { part: Offer; threadId: strin
           onClose={() => setPicking(undefined)}
           onAccept={async ([row]) => {
             if (!row?.choice.assignee) return;
-            // A brief typed in the picker (the task had none) is kept before it starts.
-            if (row.choice.description) await updateTask(row.task.id, { description: row.choice.description });
-            await answer("start", row.choice.assignee);
+            await answer("start", row.choice.assignee, row.choice.description);
           }}
         />
       )}

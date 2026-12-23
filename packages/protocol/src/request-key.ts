@@ -15,21 +15,29 @@ export function secureRequestKey(source: RandomSource = globalThis.crypto): stri
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+/** How long a failed send's key waits for its resend: past it, the same words are a new message. */
+const RESEND_MS = 60_000;
+
 /**
- * The key a draft is sent with. A send that failed gives its draft back with its key: sending the same draft again
+ * The key a draft is sent with. A send that failed gives its draft back with its key: sending it again as it is, soon,
  * reuses it, so the core answers with the message it may already have saved instead of making a second one.
  */
-export function draftKeys(make: () => string = secureRequestKey) {
-  let kept: { draft: string; key: string } | undefined;
+export function draftKeys(make: () => string = secureRequestKey, now: () => number = Date.now) {
+  let kept: { draft: string; key: string; at: number } | undefined;
   return {
-    /** The key for this draft: the given-back one when it is the same draft, else a new one. */
+    /** The key for this draft: the given-back one when it is the same draft sent again, else a new one. */
     take(draft: string): string {
-      const key = kept?.draft === draft ? kept.key : make();
+      const again = kept?.draft === draft && now() - kept.at < RESEND_MS;
+      const key = again && kept ? kept.key : make();
       kept = undefined;
       return key;
     },
     giveBack(draft: string, key: string): void {
-      kept = { draft, key };
+      kept = { draft, key, at: now() };
+    },
+    /** The person changed what they had written: the same words typed again are a new message. */
+    edited(): void {
+      kept = undefined;
     },
   };
 }

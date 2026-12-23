@@ -35,9 +35,10 @@ const llm = scriptedLlm((req, { system, said, afterTool }) => {
     }
     return say(last);
   }
-  if (said.startsWith("create ")) {
+  const wanted = /^(?:Ask Project builder\. )?create (.+)$/s.exec(said)?.[1];
+  if (wanted) {
     if (afterTool) return say(last);
-    const args = JSON.parse(said.slice(7));
+    const args = JSON.parse(wanted);
     return callTool("create", "task_create", args);
   }
   return say("Work received.");
@@ -101,7 +102,7 @@ function assertDestination(task: Task | undefined) {
 test("the global super-agent's task tool infers the assignee's project and starts the right agent", async () => {
   const { output } = await ask(
     "superagent",
-    `create ${JSON.stringify({ title: "Direct delivery", goal: "Done as asked", description: "Prepare the delivery for review.", assignee: worker })}`,
+    `Ask Project builder. create ${JSON.stringify({ title: "Direct delivery", goal: "Done as asked", description: "Prepare the delivery for review.", assignee: worker })}`,
   );
   assert.match(output, /starts on it now/);
   assertDestination(tasks().find((t) => t.title === "Direct delivery"));

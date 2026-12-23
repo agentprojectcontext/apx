@@ -11,7 +11,8 @@ import { strictestMode } from "@apx/protocol/autonomy";
 import type { AgentRecord } from "../domain/agents.ts";
 import { inheritsFrom } from "../domain/projects.ts";
 import type { Store } from "../domain/store.ts";
-import { worksInFolder, writeOfMode } from "../domain/threads.ts";
+import { strictestWrite, worksInFolder, writeOfMode } from "../domain/threads.ts";
+import { ancestors } from "../engine/ancestry.ts";
 import { SUPER_AGENT_TOOLS } from "./agent-set.ts";
 import type { Reach } from "./folders.ts";
 import type { Confirm, Effect, KeepsCard, Tool, UntrustedWhy } from "./types.ts";
@@ -247,17 +248,20 @@ export function sessionGate(
 }
 
 /**
- * The owner's session an agent opened in a project (from Home, a card or start_session owner:true): that project's
- * write as it is now, so a later change to the project counts. Undefined for any other chat, the owner's own included,
- * which follow their agent's mode (DECISIONS.md#d-322).
+ * The owner's session an agent opened in a project (from Home, a card or start_session owner:true), or a helper's under
+ * it: that project's write as it is now, the strictest when several are above, so a later change to the project
+ * counts. Undefined for any other chat, the owner's own included, which follow their agent's mode (DECISIONS.md#d-322).
  */
 export function ownerSessionWrite(
   store: Store,
   thread: Pick<Thread, "id" | "project_id">,
 ): NonNullable<Thread["write"]> | undefined {
-  if (!thread.project_id || !store.threads.context(thread.id).opened_for_owner) return undefined;
-  const project = store.projects.get(thread.project_id);
-  return project ? writeOfMode(project.autonomy ?? DEFAULT_AUTONOMY) : undefined;
+  const [first, ...rest] = [thread, ...ancestors(store, thread.id)].flatMap((t) => {
+    if (!t.project_id || !store.threads.context(t.id).opened_for_owner) return [];
+    const project = store.projects.get(t.project_id);
+    return project ? [writeOfMode(project.autonomy ?? DEFAULT_AUTONOMY)] : [];
+  });
+  return first && strictestWrite(first, ...rest);
 }
 
 /** An edit in the folder the agent works in, as an outside agent's own tool asks for it (engine/executor.ts approve). */

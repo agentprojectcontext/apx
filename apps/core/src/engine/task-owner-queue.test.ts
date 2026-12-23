@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { waitFor } from "../testkit/platform.ts";
-import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
+import { acceptProposal, callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 test("queued owner follow-ups retain, but cannot refresh, an accepted assignment", async (t) => {
   for (const reassign of [false, true]) {
@@ -32,7 +32,7 @@ test("queued owner follow-ups retain, but cannot refresh, an accepted assignment
             propose: true,
           });
           task = created.id;
-          await env.client.call("tasks.update", { task, proposed: false });
+          await acceptProposal(env.client, task);
           await waitFor(() => held, "the assigned turn is held before the follow-up");
           const store = env.core.store;
           const work = store.threads.byTask(task).find((thread) => thread.agent_ids[0] === "vera");

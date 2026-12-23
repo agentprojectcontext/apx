@@ -48,11 +48,26 @@ export function setOffer(store: Store, offer: OfferAt, change: Partial<WorkOffer
   return part;
 }
 
+/** What a proposed task's card shows and starts: the task as it is now (DECISIONS.md#d-322). */
+export const taskOffered = (task: Task) => ({
+  kind: "task" as const,
+  title: task.title,
+  agent_id: task.assignee,
+  project_id: task.project_id,
+  task_id: task.id,
+  task_updated_at: task.updated_at,
+});
+
+/** What a card offers, as it tells one work from another. */
+export type OfferedWork = {
+  kind: WorkOffer["kind"];
+  title: string;
+  agent_id?: string | undefined;
+  project_id?: string | undefined;
+};
+
 /** The same work offered: same kind, agent, project and title. */
-export const sameWork = (
-  a: Pick<WorkOffer, "kind" | "agent_id" | "project_id" | "title">,
-  b: Pick<WorkOffer, "kind" | "agent_id" | "project_id" | "title">,
-): boolean =>
+export const sameWork = (a: OfferedWork, b: OfferedWork): boolean =>
   a.kind === b.kind &&
   a.agent_id === b.agent_id &&
   a.project_id === b.project_id &&

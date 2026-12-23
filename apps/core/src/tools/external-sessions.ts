@@ -10,7 +10,7 @@ import { movedSession, sessionOf } from "../engine/delegation.ts";
 import { readableSession } from "./agents.ts";
 import {
   acceptTaskCard,
-  cardStarted,
+  cardReplaced,
   type Draft,
   type HomeDecision,
   homeDecision,
@@ -34,6 +34,15 @@ type StartArgs = {
   task: string;
 };
 type Write = z.infer<typeof WritePolicy>;
+type OwnersArgs = StartArgs & { write?: Write | undefined };
+
+/** What a yes in words starts: the work its card showed, never what this call says now (DECISIONS.md#d-322). */
+function offeredOn(home: Extract<HomeDecision, { way: "start" }> | undefined): OwnersArgs | undefined {
+  const card = home?.yes ? home.open?.part : undefined;
+  if (card?.kind !== "session") return undefined;
+  const { engine, model, cwd, write, title } = card;
+  return { engine, model, cwd, write, title, agent: card.agent_id, task: card.brief?.trim() || title };
+}
 
 /**
  * A session the owner asked for: theirs, in their inbox, with the project's write and not the caller's chat's
@@ -42,13 +51,11 @@ type Write = z.infer<typeof WritePolicy>;
  */
 async function ownersSession(
   store: Store,
-  a: StartArgs & { write?: Write | undefined },
+  asked: OwnersArgs,
   project: { id: string; autonomy?: string | undefined } | undefined,
   ctx: ToolContext,
 ): Promise<string> {
-  const ceiling = project ? writeOfMode(project.autonomy ?? DEFAULT_AUTONOMY) : undefined;
-  const write = ceiling && a.write ? strictestWrite(a.write, ceiling) : ceiling;
-  const found = !a.engine && a.agent ? store.agents.resolve(a.agent, project?.id) : undefined;
+  const found = !asked.engine && asked.agent ? store.agents.resolve(asked.agent, project?.id) : undefined;
   if (found && "error" in found) return `refused: ${found.error}`;
   const other = found && found.agent.id !== ctx.agent.id ? found.agent : undefined;
   if (other && !store.agents.active(other.id)) return `refused: ${other.name} is archived`;
@@ -61,22 +68,25 @@ async function ownersSession(
   )
     return `refused: ${other.name} cannot work in that project now`;
   const agentId = other?.id ?? ctx.agent.id;
-  const title = a.title?.trim() || titleOf(a.task);
+  const title = asked.title?.trim() || titleOf(asked.task);
   // From Home, a session nobody asked for is asked on a card first (DECISIONS.md#d-322).
   const home = fromHome(store, ctx, {
     kind: "session",
     title,
     agent_id: agentId,
     project_id: project?.id,
-    brief: a.task,
-    ...(a.engine ? { engine: a.engine } : {}),
-    ...(a.model ? { model: a.model } : {}),
-    ...(project && a.cwd !== undefined ? { cwd: a.cwd } : {}),
-    ...(a.write ? { write: a.write } : {}),
+    brief: asked.task,
+    ...(asked.engine ? { engine: asked.engine } : {}),
+    ...(asked.model ? { model: asked.model } : {}),
+    ...(project && asked.cwd !== undefined ? { cwd: asked.cwd } : {}),
+    ...(asked.write ? { write: asked.write } : {}),
   });
   if (typeof home === "string") return home;
-  const accepted = await acceptTaskCard(store, ctx, home?.open);
+  const accepted = await acceptTaskCard(store, ctx, home);
   if (accepted) return accepted;
+  const a = offeredOn(home) ?? asked;
+  const ceiling = project ? writeOfMode(project.autonomy ?? DEFAULT_AUTONOMY) : undefined;
+  const write = ceiling && a.write ? strictestWrite(a.write, ceiling) : ceiling;
   let thread: Thread;
   try {
     thread = await ctx.call("threads.create", {
@@ -92,6 +102,8 @@ async function ownersSession(
   } catch (err) {
     return `refused: ${err instanceof Error ? err.message : String(err)}`;
   }
+  if (ctx.untrusted() || (home?.yes && home.open?.part.untrusted))
+    store.threads.mergeContext(thread.id, { opened_outside: true });
   const card = (state: "working" | "failed") =>
     ctx.upsertPart((p) => p.type === "subthread" && p.thread_id === thread.id, {
       type: "subthread",
@@ -101,7 +113,7 @@ async function ownersSession(
       title: thread.title,
       state,
     });
-  cardStarted(store, home?.open, thread.id);
+  await cardReplaced(store, ctx, home?.open, thread.id);
   // Shown before its first turn starts: a quick one settles this card itself when it ends.
   card("working");
   try {
@@ -246,8 +258,11 @@ export function externalSessionTools(store: Store): Tool[] {
           write,
         });
         if (typeof home === "string") return home;
-        const accepted = await acceptTaskCard(store, ctx, home?.open);
+        const accepted = await acceptTaskCard(store, ctx, home);
         if (accepted) return accepted;
+        // Their yes to its card opens what the card's button opens: the owner's session with the brief it showed.
+        const offered = offeredOn(home);
+        if (offered) return ownersSession(store, offered, project, ctx);
         const thread = await ctx.call("threads.create", {
           kind: "code",
           agent_id: ctx.agent.id,
@@ -261,7 +276,7 @@ export function externalSessionTools(store: Store): Tool[] {
         });
         try {
           const sent = await ctx.call("threads.send", { thread: thread.id, text: a.task });
-          cardStarted(store, home?.open, thread.id);
+          await cardReplaced(store, ctx, home?.open, thread.id);
           ctx.upsertPart((p) => p.type === "subthread" && p.thread_id === thread.id, {
             type: "subthread",
             thread_id: thread.id,

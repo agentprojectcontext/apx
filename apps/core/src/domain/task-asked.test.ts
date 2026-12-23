@@ -8,7 +8,7 @@ import { tempDir } from "../testkit/platform.ts";
 import type { Origin } from "./runs.ts";
 import { seed } from "./seed.ts";
 import { createStore } from "./store.ts";
-import { ownerOrdered, ownerRelayed } from "./task-asked.ts";
+import { ownerOrdered, ownerOrderWords, ownerRelayed } from "./task-asked.ts";
 
 function setup() {
   const dir = tempDir("apx-task-asked-");
@@ -54,9 +54,9 @@ function setup() {
   };
 }
 
-// The incident's shape: the owner's message went into a turn that a background command's end started; that turn
-// delegated to a lead, the lead's result turn delegated to a helper, and the helper's task landed as a proposal.
-test("the owner's words taken mid-turn reach a helper two delegations down", () => {
+// A turn a mail or a background command started stays theirs: what the owner says while it works says yes to a card or
+// tells it something, and orders none of its work.
+test("the owner's words taken mid-turn do not make a turn they did not start their order, nor its helpers' work", () => {
   const { store, home, helper, run, delegated, heard, close } = setup();
   try {
     const started = run(home.id, { kind: "mail", count: 1 });
@@ -73,8 +73,24 @@ test("the owner's words taken mid-turn reach a helper two delegations down", () 
       parts: [{ type: "text", text: "go with all" }],
     });
     store.runs.tookOwnerMessage(jobTurn, msg.id);
-    assert.equal(ownerRelayed(store, jobTurn), true);
-    assert.equal(ownerOrdered(store, worker, helper.id), true);
+    assert.equal(ownerRelayed(store, jobTurn), false);
+    assert.deepEqual(ownerOrderWords(store, jobTurn), [], "nor are they read as the words of an order");
+    assert.equal(ownerOrdered(store, worker, helper.id), false);
+  } finally {
+    close();
+  }
+});
+
+test("what the owner says while a turn carries on their order counts as its words", () => {
+  const { store, home, helper, run, delegated, heard, close } = setup();
+  try {
+    const say = (text: string) =>
+      store.messages.add({ thread_id: home.id, author: { kind: "user" }, parts: [{ type: "text", text }] }).id;
+    const owner = run(home.id, { kind: "user", message_id: say("check the ledger") });
+    store.runs.tookOwnerMessage(owner, say("and the invoices"));
+    const result = run(home.id, heard(run(helper.id, delegated(owner), owner)));
+    store.runs.tookOwnerMessage(result, say("make it a task"));
+    assert.deepEqual(ownerOrderWords(store, result), ["check the ledger", "and the invoices", "make it a task"]);
   } finally {
     close();
   }

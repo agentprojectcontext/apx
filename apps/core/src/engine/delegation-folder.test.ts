@@ -8,9 +8,9 @@ import { tempDir } from "../testkit/platform.ts";
 import { workspaceOf } from "./delegation.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
-// Asked to "work in <folder>", the chat's agent hands it to a worker of its own in that folder.
+// Asked for a helper to "work in <folder>", the chat's agent hands it to a worker of its own in that folder.
 const llm = scriptedLlm((_req, { said, afterTool }) => {
-  const folder = /^work in (.+)$/.exec(said)?.[1];
+  const folder = /^use a helper to work in (.+)$/.exec(said)?.[1];
   if (folder && !afterTool)
     return callTool("d1", "delegate", {
       worker: { name: "Fixer", instructions: "Fix it." },
@@ -128,7 +128,7 @@ test("for a contact, an outside app or without APX's home, a session's folder ke
 
 test("the delegate tool takes a worktree beside the owner's project as the session's folder", async () => {
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", project_id: ownId });
-  await env.client.call("threads.send", { thread: chat.id, text: `work in ${tree}` });
+  await env.client.call("threads.send", { thread: chat.id, text: `use a helper to work in ${tree}` });
   await env.settle(chat.id);
   const [session] = env.core.store.threads.sessions(chat.id);
   assert.equal(session?.cwd && realpath(session.cwd), realpath(tree));

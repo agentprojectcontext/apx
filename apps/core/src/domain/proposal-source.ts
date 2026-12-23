@@ -69,3 +69,7 @@ export function proposalFrom(store: Store, runId: string, depth = 0): ProposalFr
   }
   return ORDER.find((k) => found.has(k));
 }
+
+/** The mark that says the most of two: a proposal keeps where its text came from, whoever edits it after. */
+export const strongestFrom = (a: ProposalFrom | undefined, b: ProposalFrom | undefined): ProposalFrom | undefined =>
+  ORDER.find((k) => k === a || k === b);
