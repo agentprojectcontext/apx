@@ -169,15 +169,21 @@ export function ChatComposer({
     }
     setText("");
     const draft = [thread.id, words, ...attachments.map((a) => a.id)].join("\u0000");
-    const key = sendKeys.take(draft);
+    let key: string | undefined;
     // A send that fails gives the words and the files back, so nothing the owner wrote is lost.
     const giveBack = () => {
       if (!att.active()) return;
-      sendKeys.giveBack(draft, key);
+      if (key) sendKeys.giveBack(draft, key);
       setText((cur) => (cur ? `${value}\n\n${cur}` : value));
       att.restore(attachments);
       restoreRefs(thread.id, added);
     };
+    try {
+      key = sendKeys.take(draft);
+    } catch (e) {
+      notify(t("error.send", { error: e instanceof Error ? e.message : String(e) }));
+      return giveBack();
+    }
     const deliver = (said: string) => {
       if (!fresh) return void send(thread.id, said, { attachments, queue, key }).catch(giveBack);
       making.current = true;
