@@ -19,7 +19,6 @@ import { useWorkspace } from "./hooks/useWorkspace";
 import { t } from "./i18n";
 import { AppMenu } from "./nav/AppMenu";
 import { MoreSheet } from "./nav/MoreSheet";
-import { PlaceView } from "./nav/PlaceView";
 import { type Place, sectionOf } from "./nav/places";
 import { ResumeChat } from "./nav/ResumeChat";
 import { useLastChat, usePlaces } from "./nav/usePlaces";
@@ -54,16 +53,7 @@ import { ChatPicker } from "./ui/ChatPicker";
 import { ConnectionBanner, ConnectionEmpty } from "./ui/ConnectionState";
 import { flash } from "./ui/Flash";
 import { Icon } from "./ui/Icon";
-import {
-  BottomSheet,
-  Drawer,
-  ListRow,
-  MenuContext,
-  type StackPage,
-  StackSlide,
-  useDrawer,
-  usePageStack,
-} from "./ui/kit";
+import { BottomSheet, Drawer, ListRow, MenuContext, PageView, type StackPage, useDrawer, usePageStack } from "./ui/kit";
 import { BottomNav, type NavItem } from "./ui/kit/BottomNav";
 import { MediaClient } from "./ui/media/context";
 import { makeStyles, useTheme } from "./ui/theme";
@@ -202,7 +192,7 @@ export function WorkspaceScreen({
     });
     return () => subscription.remove();
   }, []);
-  const { push, back, replace, clear, gone } = stack;
+  const { push, back, replace, clear } = stack;
   const { readThreads } = workspace;
   const { opened: chatOpened } = lastChat;
   /** A chat opens over what is on screen; the one already on top stays as it is. */
@@ -244,7 +234,7 @@ export function WorkspaceScreen({
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (picker) setPicker(undefined);
       else if (back()) return true;
-      else if (place !== "chats") go("chats");
+      else if (place !== "chats") go("chats", -1);
       else return false;
       return true;
     });
@@ -502,13 +492,8 @@ export function WorkspaceScreen({
   const shown = KEPT.filter((id) => visited.has(id) || id === place);
   // biome-ignore lint/correctness/useExhaustiveDependencies: keptPage reads only these and the stable `on` handlers
   const kept = useMemo(
-    () =>
-      shown.map((id) => (
-        <PlaceView key={id} current={id === place} from={from}>
-          {keptPage(id)}
-        </PlaceView>
-      )),
-    [place, from, visited, find, workspace.data, inbox, chatFilter, taskActions, tripNow.active, tripNow.waiting],
+    () => shown.map((id) => ({ id, page: keptPage(id) })),
+    [place, visited, find, workspace.data, inbox, chatFilter, taskActions, tripNow.active, tripNow.waiting],
   );
   if (workspace.loading && workspace.data.threads.length === 0)
     return (
@@ -548,16 +533,20 @@ export function WorkspaceScreen({
           <View style={[s.content, bare && { paddingBottom: insets.bottom }]}>
             <View style={s.content} {...outOfReach(Boolean(top) || drawer.shown)} {...drawer.swipe}>
               <MenuContext.Provider value={drawer.open}>
-                {kept}
+                {kept.map((item) => (
+                  <PageView key={item.id} on={item.id === place && !top} hidden={item.id !== place} from={from}>
+                    {item.page}
+                  </PageView>
+                ))}
                 {isKept(place) ? null : (
-                  <PlaceView key={place} current from={from}>
+                  <PageView key={place} on={!top} from={from}>
                     {sectionPage(place)}
-                  </PlaceView>
+                  </PageView>
                 )}
               </MenuContext.Provider>
             </View>
             {stack.pages.map((item) => (
-              <StackSlide key={item.key} leaving={item.leaving} onGone={() => gone(item.key)}>
+              <PageView key={item.key} on={item.key === top?.key}>
                 <View
                   style={s.page}
                   {...outOfReach(item.key !== top?.key || drawer.shown)}
@@ -565,7 +554,7 @@ export function WorkspaceScreen({
                 >
                   {page(item)}
                 </View>
-              </StackSlide>
+              </PageView>
             ))}
           </View>
           {/* After the pages: they change over it, and it stays. The keyboard covers it. */}

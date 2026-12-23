@@ -1,8 +1,9 @@
 import { Children, type ReactNode } from "react";
-import { KeyboardAvoidingView, View } from "react-native";
+import { Animated, KeyboardAvoidingView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { makeStyles } from "../theme";
 import { Fade } from "./Fade";
+import { usePageMotion } from "./PageView";
 
 /**
  * A page: its first child, the `TopBar`, sits on the app's frame; the rest goes in a box with a rounded top that reaches
@@ -20,12 +21,13 @@ export function Page({
 }) {
   const s = useStyles();
   const { top } = useSafeAreaInsets();
+  const motion = usePageMotion();
   const [bar, ...body] = Children.toArray(children);
   const inside = (
     <>
       {bar}
       <View testID="page-box" style={s.box}>
-        {body}
+        <Animated.View style={[s.body, motion]}>{body}</Animated.View>
         {fade ? <Fade edge="bottom" /> : null}
       </View>
     </>
@@ -66,5 +68,6 @@ const useStyles = makeStyles((theme) => ({
     overflow: "hidden",
     backgroundColor: theme.bg,
   },
+  body: { flex: 1 },
   head: { zIndex: 1, paddingTop: 12, backgroundColor: theme.bg },
 }));

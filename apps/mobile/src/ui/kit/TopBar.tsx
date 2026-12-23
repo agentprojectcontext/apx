@@ -1,8 +1,9 @@
 import { createContext, type ReactNode, useContext } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Animated, Pressable, Text, TextInput, View } from "react-native";
 import { t } from "../../i18n";
 import { Icon, type IconName } from "../Icon";
 import { makeStyles, useTheme } from "../theme";
+import { usePageMotion } from "./PageView";
 import { Dot, Spinner, useType } from "./primitives";
 
 /** Opens the app's menu; set around the places it can be opened from. A page over them has a way back instead. */
@@ -110,6 +111,7 @@ export function TopBar({
   const theme = useTheme();
   const s = useStyles();
   const menu = useContext(MenuContext);
+  const motion = usePageMotion();
   const searching = search?.value !== undefined;
   const all = search
     ? [{ icon: "Search" as const, label: search.label, onPress: () => search.set("") }, ...actions]
@@ -146,7 +148,7 @@ export function TopBar({
           </Pressable>
         </View>
       ) : (
-        <>
+        <Animated.View style={[s.rest, motion]}>
           {children ?? (
             <View style={s.words}>
               <Text accessibilityRole="header" numberOfLines={1} style={s.title}>
@@ -161,7 +163,7 @@ export function TopBar({
           )}
           {right}
           <TopActions actions={all} />
-        </>
+        </Animated.View>
       )}
     </View>
   );
@@ -180,6 +182,7 @@ const useStyles = makeStyles((theme) => ({
     justifyContent: "center",
     backgroundColor: theme.fillHover,
   },
+  rest: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 },
   noLead: { width: 4 },
   brand: { backgroundColor: theme.brandSoft },
   round: {

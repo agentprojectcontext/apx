@@ -2,7 +2,7 @@ import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isNewChat } from "../chat/newChat";
 import type { Thread } from "../hooks/useWorkspace";
-import { type Place, type SectionId, sectionOf, sideOf } from "./places";
+import { type Place, type SectionId, sectionOf } from "./places";
 
 /** The section last used on this phone. */
 const LAST_SECTION = "apx.lastSection";
@@ -27,7 +27,7 @@ function useRemembered(key: string, take: (value: string) => void) {
   );
 }
 
-/** Where the owner is, the side it came from, and the section last used: the bar keeps it at hand. */
+/** Where the owner is, the side its content comes from, and the section last used: the bar keeps it at hand. */
 export function usePlaces() {
   const [at, setAt] = useState<{ place: Place; from: -1 | 0 | 1 }>({ place: "chats", from: 0 });
   const [section, setSection] = useState<SectionId>("tasks");
@@ -38,8 +38,8 @@ export function usePlaces() {
     if (last) setSection(last);
   });
   const go = useCallback(
-    (next: Place) => {
-      setAt((now) => (now.place === next ? now : { place: next, from: sideOf(next, now.place) }));
+    (next: Place, from: -1 | 1 = 1) => {
+      setAt((now) => (now.place === next ? now : { place: next, from }));
       const found = sectionOf(next)?.id;
       if (!found) return;
       setSection(found);

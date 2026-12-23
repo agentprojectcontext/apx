@@ -1,9 +1,8 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { AccessibilityInfo, Animated, Text, View } from "react-native";
 import { t } from "../src/i18n";
-import { PlaceView } from "../src/nav/PlaceView";
 import { Drawer, useDrawer } from "../src/ui/kit";
-import { glide, MOVE } from "../src/ui/motion";
+import { glide } from "../src/ui/motion";
 
 jest.mock(
   "react-native-safe-area-context",
@@ -105,25 +104,6 @@ test("a swipe let go before halfway leaves the menu closed; a tap outside closes
   await fireEvent.press(ui.getByLabelText(t("close")));
   await waitFor(() => expect(ui.queryByText("The menu")).toBeNull());
   await ui.unmount();
-});
-
-test("a place slides in from its side when it becomes the current one, off the JS thread", async () => {
-  const timing = jest.spyOn(Animated, "timing");
-  const place = (current: boolean) => (
-    <PlaceView current={current} from={1}>
-      <Text>Tasks</Text>
-    </PlaceView>
-  );
-  const ui = await render(place(false));
-  expect(timing).not.toHaveBeenCalled();
-  await ui.rerender(place(true));
-  expect(timing).toHaveBeenLastCalledWith(
-    expect.anything(),
-    expect.objectContaining({ toValue: 1, duration: MOVE.place, useNativeDriver: true }),
-  );
-  await waitFor(() => expect(ui.getByText("Tasks")).toBeVisible());
-  await ui.unmount();
-  timing.mockRestore();
 });
 
 test("whoever asked the phone for no animations gets every move at once, from the moment they ask", async () => {

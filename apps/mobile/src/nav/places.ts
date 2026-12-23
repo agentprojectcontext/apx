@@ -29,11 +29,6 @@ export const SECTIONS: readonly Section[] = [
   { id: "shared", label: "placeShared", icon: "Paperclip", tone: "neutral" },
 ];
 
-/** Left to right, as the bar and the menu have them: a place slides in from its side. */
-const ORDER: readonly Place[] = ["chats", "inbox", ...SECTIONS.map((section) => section.id), "settings", "about"];
-export const sideOf = (next: Place, now: Place): -1 | 0 | 1 =>
-  Math.sign(ORDER.indexOf(next) - ORDER.indexOf(now)) as -1 | 0 | 1;
-
 export const sectionOf = (place: string | null | undefined): Section | undefined =>
   SECTIONS.find((section) => section.id === place);
 

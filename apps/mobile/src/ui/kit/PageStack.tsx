@@ -1,16 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, StyleSheet, useWindowDimensions } from "react-native";
-import { glide, MOVE } from "../motion";
-import { makeStyles } from "../theme";
+import { useCallback, useRef, useState } from "react";
 
-/** A page opened over the tabs; `leaving` while it slides away. */
-export type StackPage<P> = P & { key: string; leaving?: boolean };
+/** A page opened over a place. */
+export type StackPage<P> = P & { key: string };
 
 let next = 0;
 
 /**
- * The pages opened over the tabs, like a chat app's: each slides in over the one under it, which stays as it was
- * (scrolled where it was), and back slides it away again.
+ * The pages opened over a place, like a chat app's: each covers the one under it, which stays as it was (scrolled where
+ * it was) until back closes the one on top.
  */
 export function usePageStack<P extends object>() {
   const [pages, setPages] = useState<Array<StackPage<P>>>([]);
@@ -19,67 +16,20 @@ export function usePageStack<P extends object>() {
   pagesRef.current = pages;
   /** Back from the top page; false when there was none to leave. */
   const back = useCallback(() => {
-    const open = pagesRef.current.filter((page) => !page.leaving);
-    const top = open.at(-1);
+    const top = pagesRef.current.at(-1);
     if (!top) return false;
-    setPages((list) => list.map((page) => (page.key === top.key ? { ...page, leaving: true } : page)));
+    setPages((list) => list.filter((page) => page.key !== top.key));
     return true;
   }, []);
   /** The top page becomes another, in place (a new chat once it is made). */
   const replace = useCallback(
     (page: P) =>
       setPages((list) => {
-        const at = list.map((item) => !item.leaving).lastIndexOf(true);
-        if (at < 0) return [...list, { ...page, key: `p${next++}` }];
-        return list.map((item, i) => (i === at ? { ...page, key: item.key } : item));
+        const top = list.at(-1);
+        return top ? [...list.slice(0, -1), { ...page, key: top.key }] : [{ ...page, key: `p${next++}` }];
       }),
     [],
   );
   const clear = useCallback(() => setPages([]), []);
-  const gone = useCallback((key: string) => setPages((list) => list.filter((page) => page.key !== key)), []);
-  const top = pages.filter((page) => !page.leaving).at(-1);
-  return { pages, top, push, back, replace, clear, gone };
+  return { pages, top: pages.at(-1), push, back, replace, clear };
 }
-
-/** One page of the stack: in from the right when it opens, out to the right when it leaves. */
-export function StackSlide({
-  leaving,
-  onGone,
-  children,
-}: {
-  leaving?: boolean | undefined;
-  onGone: () => void;
-  children: React.ReactNode;
-}) {
-  const s = useStyles();
-  const { width } = useWindowDimensions();
-  const x = useRef(new Animated.Value(width)).current;
-  useEffect(() => {
-    glide(x, 0, MOVE.page).start();
-  }, [x]);
-  const gone = useRef(onGone);
-  gone.current = onGone;
-  useEffect(() => {
-    if (!leaving) return;
-    glide(x, width, MOVE.leave, "in").start(() => gone.current());
-  }, [leaving, x, width]);
-  return (
-    <Animated.View
-      pointerEvents={leaving ? "none" : "auto"}
-      style={[StyleSheet.absoluteFill, s.page, { transform: [{ translateX: x }] }]}
-    >
-      {children}
-    </Animated.View>
-  );
-}
-
-const useStyles = makeStyles((theme) => ({
-  page: {
-    backgroundColor: theme.bg,
-    elevation: 12,
-    shadowColor: "#000",
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    shadowOffset: { width: -4, height: 0 },
-  },
-}));

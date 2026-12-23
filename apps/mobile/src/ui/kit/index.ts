@@ -12,7 +12,8 @@ export {
   useSheetDismiss,
 } from "./layout";
 export { Page, PageHead } from "./Page";
-export { type StackPage, StackSlide, usePageStack } from "./PageStack";
+export { type StackPage, usePageStack } from "./PageStack";
+export { PageView, usePageMotion } from "./PageView";
 export { PillTabs } from "./PillTabs";
 export {
   ActivityPill,
