@@ -4,14 +4,12 @@ import type { Thread } from "@apx/protocol";
 import {
   archivedThreads,
   bundleChats,
-  bundleTasks,
   delegatedByChat,
   inboxEntries,
   listedThreads,
+  ofTask,
   pinnedFirst,
   standsAlone,
-  taskTeammates,
-  tookPart,
   unreadListed,
   unreadUnder,
   unreadWhere,
@@ -35,37 +33,55 @@ const thread = (id: string, extra: Partial<Thread> = {}): Thread =>
 const rows = (threads: Record<string, Thread>, opts: Parameters<typeof inboxEntries>[1] = {}) =>
   inboxEntries(threads, opts).flatMap((e) => (e.kind === "thread" ? [e.thread.id] : e.threads.map((t) => t.id)));
 
-test("a tool-started external session stays in its task even without its parent loaded", () => {
+/** Every shape a task's chat comes in, unread, plus one chat of the owner's. */
+const taskChats = {
+  chat: thread("chat", { unread: 1, preview: "Inventory by hand" }),
+  home: thread("home", { kind: "task", unread: 1, preview: "Inventory" }),
+  work: thread("work", { task_id: "task_inventory", unread: 1, preview: "Inventory" }),
+  session: thread("session", {
+    kind: "code",
+    engine: "claude",
+    project_id: "p_acme",
+    parent_id: "home",
+    cwd: "/different/folder",
+    task_id: "task_inventory",
+    unread: 2,
+    preview: "Inventory",
+  }),
+  fromwork: thread("fromwork", { kind: "code", engine: "claude", parent_id: "work", unread: 1, preview: "Inventory" }),
+  asked: thread("asked", { kind: "a2a", parent_id: "home", project_id: "p_acme", unread: 1, preview: "Inventory" }),
+  deeper: thread("deeper", { kind: "a2a", parent_id: "asked", unread: 1, preview: "Inventory" }),
+  old: thread("old", { task_id: "task_inventory", archived: true, preview: "Inventory" }),
+};
+
+test("a task's chats are in no list: not as rows, unread, search results nor archived, in the Inbox or a project", () => {
+  assert.deepEqual(rows(taskChats, { routines: true }), ["chat"]);
+  assert.deepEqual(rows(taskChats, { query: "inventory" }), ["chat"]);
+  assert.deepEqual(unreadListed(taskChats, { routines: true }), ["chat"]);
+  assert.deepEqual(archivedThreads(taskChats, {}), []);
+  for (const list of [rows, unreadListed, listedThreads])
+    assert.deepEqual(list(taskChats, { projectId: "p_acme" }), [], "nor in the project it works in");
+  const { chat: _, ...only } = taskChats;
+  assert.deepEqual(inboxEntries(only, { routines: true }), [], "with only a task's chats the Inbox is empty");
+});
+
+test("a task's chat is told without its caller loaded: by its own task, or by the task's chat it hangs from", () => {
+  assert.deepEqual(rows({ session: taskChats.session }, { projectId: "p_acme" }), []);
+  const asked = { asked: taskChats.asked };
+  assert.deepEqual(rows(asked), ["asked"], "nothing says yet that its caller is a task's");
+  assert.deepEqual(rows(asked, { taskHomes: new Set(["home"]) }), []);
+});
+
+test("a chat of the owner's is not a task's, whatever it delegated, and a loop of callers ends", () => {
   const threads = {
-    home: thread("home", { kind: "task" }),
-    session: thread("session", {
-      kind: "code",
-      engine: "claude",
-      project_id: "p_acme",
-      parent_id: "home",
-      cwd: "/different/folder",
-      task_id: "task_inventory",
-      unread: 2,
-    }),
-    internal: thread("internal", { kind: "code", project_id: "p_acme", parent_id: "home" }),
+    chat: thread("chat"),
+    kid: thread("kid", { kind: "a2a", parent_id: "chat" }),
+    code: thread("code", { kind: "code", engine: "claude", parent_id: "chat" }),
+    loopa: thread("loopa", { kind: "a2a", parent_id: "loopb" }),
+    loopb: thread("loopb", { kind: "a2a", parent_id: "loopa" }),
   };
-  assert.deepEqual(rows(threads, { projectId: "p_acme" }), ["session"]);
-  assert.deepEqual(
-    listedThreads(threads, { projectId: "p_acme" }).map((t) => t.id),
-    ["session"],
-  );
-  const entries = inboxEntries({ session: threads.session }, { projectId: "p_acme" });
-  assert.equal(entries[0]?.kind, "task");
-  assert.deepEqual(
-    entries.flatMap((e) => (e.kind === "task" ? [e.taskId] : [])),
-    ["task_inventory"],
-  );
-  assert.deepEqual(unreadUnder(threads, [threads.session]), ["session"]);
-  assert.deepEqual(
-    archivedThreads({ session: { ...threads.session, archived: true } }, { projectId: "p_acme" }),
-    [],
-    "an archived task session does not leak back into Chats",
-  );
+  for (const t of Object.values(threads)) assert.equal(ofTask(t, threads), false, t.id);
+  assert.deepEqual(rows(threads).sort(), ["chat", "code"]);
 });
 
 test("pinned chats come first within their group, newest first among each kind", () => {
@@ -109,23 +125,6 @@ test("routine runs that told something show only when the owner lists them; quie
   const ids = (routines: boolean) => rows(all, { routines }).sort();
   assert.deepEqual(ids(false), ["a"]);
   assert.deepEqual(ids(true), ["a", "bb", "eeeee"]);
-});
-
-test("a task's chats are one row in the list, whoever works them", () => {
-  const entries = bundleTasks([
-    thread("ccc"),
-    thread("bb", { task_id: "task_1" }),
-    thread("x"),
-    thread("a", { task_id: "task_1" }),
-  ]);
-  assert.deepEqual(
-    entries.map((e) =>
-      e.kind === "thread"
-        ? e.thread.id
-        : `${e.kind === "task" ? e.taskId : e.routineId}:${e.threads.map((t) => t.id).join(",")}`,
-    ),
-    ["ccc", "task_1:bb,a", "x"],
-  );
 });
 
 test("a chat's delegated chats hang under it, newest first, and never as rows of their own", () => {
@@ -227,62 +226,19 @@ test("what a call asked the super-agent hangs under the call, never as a row of 
   assert.equal(standsAlone(threads.ask, { ask: threads.ask }), true, "its call is not loaded");
 });
 
-test("one tab's or one section's Mark all as read takes its chats and what hangs under them, nothing else", () => {
+test("one tab's Mark all as read takes its chats and what hangs under them, nothing else", () => {
   const threads = {
-    task: thread("task", { kind: "task", task_id: "t1", unread: 1 }),
-    sub: thread("sub", { kind: "a2a", parent_id: "task", unread: 3 }),
-    quiet: thread("quiet", { kind: "task", task_id: "t1" }),
+    run: thread("run", { kind: "routine", routine_id: "r1", unread: 1 }),
+    sub: thread("sub", { kind: "a2a", parent_id: "run", unread: 3 }),
+    quiet: thread("quiet", { kind: "routine", routine_id: "r1" }),
     chat: thread("chat", { unread: 2, channel: { id: "acc_1" } as Thread["channel"] }),
     other: thread("other", { unread: 1, channel: { id: "acc_2" } as Thread["channel"] }),
   };
-  assert.deepEqual(unreadUnder(threads, [threads.task, threads.quiet]).sort(), ["sub", "task"]);
+  assert.deepEqual(unreadUnder(threads, [threads.run, threads.quiet]).sort(), ["run", "sub"]);
   assert.deepEqual(unreadUnder(threads, [threads.chat]), ["chat"], "another tab's chats stay unread");
   assert.deepEqual(
     unreadWhere(threads, (t) => t.channel?.id === "acc_1"),
     ["chat"],
   );
   assert.deepEqual(unreadWhere(threads, (t) => !!t.channel).sort(), ["chat", "other"]);
-});
-
-test("a task's row counts every agent that took part, its agent first, each once", () => {
-  const chats = [thread("a", { agent_ids: ["ramiro"] }), thread("bb", { agent_ids: ["superagent", "ramiro"] })];
-  // The core counts the teammates asked on it, whose consults are not the task's chats.
-  assert.deepEqual([...tookPart(["ramiro", "bruno"], chats)], ["ramiro", "bruno", "superagent"]);
-  // A core that does not count them yet: the chats' agents still are.
-  assert.deepEqual([...tookPart(undefined, chats)], ["ramiro", "superagent"]);
-});
-
-test("a task's teammates include the chats delegated from any of its chats, not just its home", () => {
-  // The task's home chat, and the chat the agent works the task in: delegations made from the second must count too.
-  const threads = {
-    home: thread("home", { kind: "task", task_id: "task1" }),
-    work: thread("work", { task_id: "task1", updated_at: "2026-10-05T10:00:00Z" }),
-    design: thread("design", { kind: "a2a", parent_id: "work", updated_at: "2026-10-06T10:00:00Z" }),
-    build: thread("build", { kind: "a2a", parent_id: "work", updated_at: "2026-10-07T10:00:00Z" }),
-    asked: thread("asked", { kind: "a2a", parent_id: "home", updated_at: "2026-10-04T10:00:00Z" }),
-    deeper: thread("deeper", { kind: "a2a", parent_id: "build" }),
-    // A delegated chat that is itself one of the task's chats is listed once, as a chat.
-    inTask: thread("inTask", { kind: "a2a", parent_id: "home", task_id: "task1" }),
-  };
-  const got = taskTeammates(threads, "home", [threads.work, threads.inTask], { work: 3, home: 1 });
-  assert.deepEqual(
-    got.kids.map((t) => t.id),
-    ["build", "design", "asked"],
-  );
-  assert.equal(got.total, 4, "the core counts one more under the working chat than is loaded");
-  assert.deepEqual(got.short, ["work"], "the chat whose teammates are not all loaded yet");
-  assert.deepEqual(got.chats.sort(), ["home", "inTask", "work"]);
-});
-
-test("a task with no home yet still nests what its chats delegated", () => {
-  const threads = {
-    work: thread("work", { task_id: "task1" }),
-    build: thread("build", { kind: "a2a", parent_id: "work" }),
-  };
-  const got = taskTeammates(threads, undefined, [threads.work], {});
-  assert.deepEqual(
-    got.kids.map((t) => t.id),
-    ["build"],
-  );
-  assert.equal(got.total, 1);
 });

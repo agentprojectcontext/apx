@@ -335,7 +335,7 @@ export function useWorkspace(creds: Creds) {
     }
   }, [client]);
 
-  const loadSecondary = useSecondaryWorkspace(client, setData);
+  const { load: loadSecondary, loadEnded: loadEndedTasks } = useSecondaryWorkspace(client, setData);
 
   const gate = useMemo(
     () =>
@@ -854,6 +854,7 @@ export function useWorkspace(creds: Creds) {
     listen,
     refresh,
     refreshInputs: loadSecondary,
+    loadEndedTasks,
     openThread,
     readThreads,
     updateThread,

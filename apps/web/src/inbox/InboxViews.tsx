@@ -37,29 +37,23 @@ function chatLabel(thread: Thread, agent: Agent | undefined, generic: string, pr
 
 const cx = (...c: Array<string | false>) => c.filter(Boolean).join(" ");
 
-/**
- * A chat in a branch; `withAgent` names its agent first (a task's chats are several agents'), `label` replaces its
- * name, `onOpen` replaces opening it as the chat.
- */
+/** A chat in a branch; `label` replaces its name, `onOpen` replaces opening it as the chat. */
 export function SessionRow({
   thread,
   agent,
   selected,
-  withAgent = false,
   label,
   onOpen,
 }: {
   thread: Thread;
   agent: Agent | undefined;
   selected: boolean;
-  withAgent?: boolean;
   label?: string | undefined;
   onOpen?: (() => void) | undefined;
 }) {
   const t = useT();
   const actions = useThreadMenu(thread, { t, agent });
   const preview = useThreadPreview(thread);
-  const engine = useEngineLabel(thread.engine);
   const channel = useThreadChannel(thread);
   const prefetch = usePrefetch(thread.id);
   return (
@@ -84,13 +78,7 @@ export function SessionRow({
         <RoutineMark thread={thread} />
         {/* An engine session is the engine's (Claude Code, Codex), not the agent's that hosts it. */}
         <ThreadAvatar thread={thread} agent={agent} size={14} slot={16} />
-        {withAgent && !thread.channel && (
-          <span className="tree__sessionwho">{engine ?? agent?.name ?? thread.agent_ids[0]}</span>
-        )}
-        {/* Under its task, a chat's title only repeats the task's: what was said last tells them apart. */}
-        <span className="tree__sessiontitle">
-          {label ?? chatLabel(thread, agent, withAgent ? thread.title : t("chat.new"), preview)}
-        </span>
+        <span className="tree__sessiontitle">{label ?? chatLabel(thread, agent, t("chat.new"), preview)}</span>
         {channel && (
           <span className="tree__agentmeta">
             <Where thread={thread} agent={agent} />

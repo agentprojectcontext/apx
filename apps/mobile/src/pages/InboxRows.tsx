@@ -117,7 +117,6 @@ export const InboxRow = memo(function InboxRow({
   data,
   open,
   menu,
-  taskMenu,
   searching = false,
   caller,
   nested = false,
@@ -130,8 +129,6 @@ export const InboxRow = memo(function InboxRow({
   open: (thread: Thread) => void;
   /** A long press: the chat's own actions (read, archive, delete…). */
   menu?: (thread: Thread) => void;
-  /** A long press on a task's row: the task's options instead of its latest chat's, with every chat it holds. */
-  taskMenu?: (taskId: string, threads: Thread[]) => void;
   searching?: boolean;
   caller?: string | undefined;
   /** Under another row: hung from its face, the same two lines. */
@@ -178,13 +175,7 @@ export const InboxRow = memo(function InboxRow({
   // Its project, unless it is the row's above.
   const project = node.thread.project_id === within ? undefined : node.thread.project_id;
   const projectName = project && data.projects.find((item) => item.id === project)?.name;
-  const longPress = bundle
-    ? undefined
-    : node.kind === "task" && taskMenu
-      ? () => taskMenu(node.ref, threads)
-      : menu
-        ? () => menu(node.thread)
-        : undefined;
+  const longPress = !bundle && menu ? () => menu(node.thread) : undefined;
   return (
     <View>
       <Pressable

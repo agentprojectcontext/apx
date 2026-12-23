@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Thread } from "@apx/protocol";
-import { bundleTasks, inboxEntries, unreadListed } from "./groupThreads.ts";
+import { bundleRoutines, inboxEntries, unreadListed } from "./groupThreads.ts";
 
 const run = (id: string, extra: Partial<Thread> = {}): Thread => ({
   id,
@@ -19,11 +19,11 @@ const run = (id: string, extra: Partial<Thread> = {}): Thread => ({
 
 test("routine runs bundle by identity, not title or agent, preserving order", () => {
   const runs = [run("new", { title: "Renamed · Today" }), run("other", { routine_id: "other" }), run("old")];
-  const entries = bundleTasks(runs);
+  const entries = bundleRoutines(runs);
   assert.equal(entries.length, 2);
   assert.equal(entries[0]?.kind, "routine");
   assert.deepEqual(entries[0] && "threads" in entries[0] && entries[0].threads.map((t) => t.id), ["new", "old"]);
-  assert.equal(bundleTasks([run("legacy", { routine_id: undefined })])[0]?.kind, "thread");
+  assert.equal(bundleRoutines([run("legacy", { routine_id: undefined })])[0]?.kind, "thread");
 });
 
 test("a routine's runs are one row across dates, a pinned run leading it; listed only when the owner asks", () => {

@@ -168,6 +168,8 @@ const KnownPart = z.discriminatedUnion("type", [
       ms: () => z.number().int().nonnegative().optional(),
       /** In Auto, what was decided about what it deletes (DECISIONS.md#d-281). */
       auto_decision: () => AutoDecisionNote.optional(),
+      /** The task it read or changed; the owner opens it from the answer. */
+      task: () => Id.optional(),
     }),
   ),
   z.object(

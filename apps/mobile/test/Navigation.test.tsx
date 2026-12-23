@@ -140,7 +140,7 @@ test("every place has the menu, and a page over them has the way back in its pla
     expect(ui.queryByRole("button", { name: t("back") })).toBeNull();
   }
   await toSection(t("navTasks"));
-  await press("button", t("tkNew"));
+  await press("button", t("tkAdd"));
   await seen(() => ui.getByRole("button", { name: t("back") }));
   expect(ui.queryByRole("button", { name: t("menu") })).toBeNull();
   await ui.unmount();

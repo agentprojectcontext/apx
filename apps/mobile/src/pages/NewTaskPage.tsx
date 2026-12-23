@@ -16,12 +16,15 @@ export function NewTaskPage({
   back,
   create,
   created,
+  kind = "task",
 }: {
   data: Workspace;
   back: () => void;
   create: (task: NewTask) => Promise<Task>;
   /** The new task, to show its page. */
   created: (task: Task) => void;
+  /** The type it starts as: the one of the list it is added from. */
+  kind?: Task["kind"];
 }) {
   const theme = useTheme();
   const s = useStyles();
@@ -29,7 +32,7 @@ export function NewTaskPage({
   const [description, setDescription] = useState("");
   const [values, setValues] = useState<TaskValues>({
     status: data.columns[0]?.id ?? "backlog",
-    kind: "task",
+    kind,
     priority: "normal",
   });
   const [place, setPlace] = useState(() => placeForm(undefined));

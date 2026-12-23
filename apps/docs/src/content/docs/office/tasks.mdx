@@ -48,29 +48,41 @@ it cannot verify that an agent's claim of independent work is correct.
 | **Tags** | Free words (`client`, `launch`…). |
 
 At the foot of the task panel, **Mark as done** closes a task (in review, **Approve and close**); **Drop task** is in its
-**⋯** menu, and a proposal has **Accept** and **Drop** at its foot; **Reopen** brings a closed task back. The filter at the top switches between **All**,
-**Tasks**, **Commitments** and **Errands**. On the Tasks screen, the project picker beside it narrows the list to one
-project or shows **All projects**; this browser remembers the choice for the next visit. The state selector beside it shows a
-single group (for example only **In progress**), with every task in it instead of the first five.
+**⋯** menu, and a proposal has **Accept** and **Drop** at its foot; **Reopen** brings a closed task back.
 
 ### How the screen is split
 
-**Tasks** has two halves, each with its count:
+**Tasks** has four lists, each with its count:
 
 - **Tasks**: what an agent keeps. Those that need you come first, marked **Waiting for you**; the rest follow by
   latest activity. Each row says where the task stands, in its agent's words.
-- **To-dos**: what you have pending, with a filter for each kind.
-  - **Ideas**: what you saved for later and what agents propose. **Turn into a task** asks who does it and what is to
-    be done, then the work starts; with several proposals, **Accept all** takes them together. See
-    [Proposals](#proposals).
-  - **Errands**: things to do on the way, by car or on foot, with where. **Done** closes one.
-  - **Commitments**: what you promised, what others owe you, and reminders with a date that no agent does. See
-    [Commitments](#commitments).
+- **Errands**: things to do on the way, by car or on foot, with where. **Done** closes one.
+- **Ideas**: what you saved for later and what agents propose. **Turn into a task** asks who does it and what is to
+  be done, then the work starts; with several proposals, **Accept all** takes them together. See
+  [Proposals](#proposals).
+- **Commitments**: what you promised, what others owe you, and reminders with a date that no agent does. See
+  [Commitments](#commitments).
 
-Closed ones fold at the end of each half, under **Finished**. **Add**, in To-dos, creates one by hand; for the rest,
-ask your agent. Right-click a row to open or delete it; on a task you can also stop it or let it go on. Deleting stops
-the work and takes the task off your lists; **Undo** brings it back, stopped. Later, **Deleted** (at the top of Tasks in
-the panel, at the end of the list on the phone) shows what you deleted in the last 30 days, each with **Bring back**.
+Finished ones fold at the end of each list, under **Finished**. **+** adds one by hand, starting
+as what the list you are in holds; a task with nobody to do it is saved as an idea. Right-click a
+row to open or delete it; on a task you can also stop it or let it go on. Deleting stops the work and takes the task off
+your lists; **Undo** brings it back, stopped. Later, **Deleted** (at the top of Tasks in the panel, at the end of the list
+on the phone) shows what you deleted in the last 30 days, each with **Bring back**.
+
+### Filter and search
+
+The filter, beside **+**, applies to the four lists at once, and their counts follow it:
+
+- **Status**: **Everything open** (how the screen starts), **To-dos** (tasks waiting for you, and every open errand, idea
+  and commitment), **Under way**, **Stopped** or **Finished**.
+- **Project**: one project or **All projects**; this browser remembers the choice. A project's own **Tasks** tab does not
+  have it.
+- **Who does it**: one agent, or **Anyone**.
+
+What you picked shows under the lists' names; **×** takes it out.
+
+The magnifying glass looks in the four lists together, by any words of the title, where it stands, the description, the
+person or the tags, in any order and with or without accents. The filter still applies while you search. **Esc** closes it.
 
 ### When work cannot continue
 
@@ -151,42 +163,29 @@ When an agent hands you a file on a task (a video to review, the final copy), it
 next to what the agent asks, and it is kept with the task's attachments too. The same file is not shown or copied
 twice; a new file under a name the task already has is shown as its next version, such as `cut (v2).mp4`.
 
-In the Inbox's **Tasks** tab, **In progress** comes first, followed by **Waiting for you**, **Pending**, **Done**
-and **Dropped**. Pending includes proposals and reviews assigned to an agent; reviews waiting on you appear in
-Waiting for you. Each small heading counts the tasks in the current list (after filters, not every task ever
-created). All sections start expanded; click a heading or press Enter or Space to collapse it without indenting
-the task rows. Opening a chat from elsewhere reveals its section again. Each section shows its first ten tasks;
-**Show 10 more** below them adds the next ten. While the tasks load, the tab shows placeholder rows.
-
-Within a section, tasks keep their activity order. The sections themselves can go in another order: press and hold
-a section's title (a long press on a phone) and drag it up or down; while you hold it every section folds to its
-title, and the whole section moves with its tasks. With the keyboard, focus a title and press Alt+↑ or Alt+↓. Moving
-a section never changes its tasks' status. The order is kept in this browser, like the sidebar's.
-
-In the Inbox's **Tasks** tab each task is one row: the face of its latest chat, its title, its state (running, to
-do, done), how many chats and agents work it, and its project. Click it to open that chat; the arrow by the title
-lists the task's other chats, each with what its agent said last, and the conversation of each teammate asked from
-any of the task's chats, with what they were asked; clicking one opens that conversation as the chat, and seeing it marks it
-read. Right-click it to change its column, mark it
-waiting, close or reopen it, or archive its chats. Archiving preserves history: it does not close the task or restart
-work. External coding sessions an agent starts from a task stay inside that task, including older sessions whose
+A task's chats are not listed in the Inbox nor in a project's **Chats**, and they do not count as unread there: you
+reach them from the task. When a task waits for you, **Answer in the session** opens its chat. An idea, an errand or a
+commitment also lists its sessions, each with **Open**, and the teammates asked on it. A link to a task's chat still
+opens it. External coding sessions an agent starts from a task stay with that task, including older sessions whose
 saved parent chain identifies it. Sessions started from an unrelated chat stay in **Chats**; titles and folders
 alone do not link a session to a task.
 
 In a task's chat the task's state is a button at the top right, before the **···** menu: click it to see the task
 beside the chat (a wide chat moves aside for it), and again to hide it. Under the title, after who works the task,
-**Session of …** switches to another agent's chat for the same task. The opening task description preserves paragraphs and lists.
+the button that names whose session it is (**Tomás's session**) switches to another agent's chat for the same task. The opening task description preserves paragraphs and lists.
 
 ## Assigning starts the work
 
 Give a task to an agent (when you create it, or later) and it starts working right away, in **its own chat for that
-task**. That chat is a normal chat listed in the Inbox: you can open it and watch, or talk to the agent there.
+task**. That chat belongs to the task instead of the Inbox: open the task to follow its progress and write to
+your super-agent about it, and choose **See the work** in its **⋯** menu for what was done step by step.
 
 <Steps>
 
 1. Lucía creates "Write the shipping rates page" in Acme Store and picks **Tomás** in **Who does it**.
 2. Tomás’s main session opens with the request and the working summary. He reads the project and drafts the page.
-3. Tomás reports progress and shares evidence in the main session. If you change an instruction, tell him there.
+3. Tomás reports progress and shares evidence in the main session. If you change an instruction, write it in the
+   task.
    When he closes the task, the task shows his result. The conversation keeps the details of how he got there.
    Files delivered at close are kept on the task; if APX cannot save them, the agent says delivery is incomplete.
 4. When he needs a decision, he asks you, with the files it is about. The task moves to **Waiting for you** until you
@@ -223,7 +222,8 @@ An idea, an errand or a commitment opens as an entry you keep yourself:
 - At the foot, one set of actions for its state: **Mark as done**, or **Kept** for a commitment; **Accept** or
   **Drop** for a proposal; **Reopen** once closed. Dropping an open task is **Drop task** in the **⋯** menu.
 
-If you reassign the task, the new agent gets its own main session; the earlier ones stay in the Inbox.
+If you reassign the task, the new agent gets its own main session; the earlier ones stay with the task:
+the button that names whose session it is, in its chat's header, switches between them.
 
 ### Goal, what you asked and the plan
 

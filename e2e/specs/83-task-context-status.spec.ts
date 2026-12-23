@@ -4,87 +4,7 @@ import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engin
 import type { Message, Task, Thread } from "../../packages/protocol/src/index.ts";
 import { expect, open, rpc, test } from "./kit.ts";
 
-for (const mode of ["dark", "light"] as const) {
-  test(`task status hover keeps ${mode} surfaces and readable semantic colors`, async ({ page }, testInfo) => {
-    await page.addInitScript((value) => localStorage.setItem("apx.mode", value), mode);
-    await rpc("setup.finish", {});
-    const again = testInfo.retry + testInfo.repeatEachIndex;
-    const { project } = await rpc<{ project: { id: string } }>("projects.create", { name: "Task hint project" });
-    const agent = await rpc<{ id: string }>("agents.create", {
-      project_id: project.id,
-      slug: "builder",
-      name: "Builder",
-    });
-    const task = await rpc<Task>("tasks.create", {
-      // A retry (or a repeat) makes a task of its own: the first try's is still listed.
-      title: `Task hint ${mode}${again ? ` ${again}` : ""}: audit and update the documentation for the task workflow, including archived conversations and status transitions without losing any details`,
-      description: "Check the task status hint.",
-      status: "doing",
-      project: project.id,
-      assignee: agent.id,
-    });
-    await expect
-      .poll(async () => (await rpc<{ sessions: Thread[] }>("tasks.get", { task: task.id })).sessions.length)
-      .toBe(1);
-    await rpc("tasks.close", { task: task.id, state: "done" });
-    await open(page);
-    // Tasks have their own tab in the Inbox; each row keeps its state beside the title, the hover the whole title.
-    await page
-      .getByRole("radiogroup", { name: "Mostrar" })
-      .getByRole("radio", { name: /^Tareas/ })
-      .click();
-    const title = page.locator(".taskbundle__title").filter({ hasText: task.title });
-    const hint = page.locator(".apx-tooltip[data-open]");
-    // The list may redraw under the pointer while it loads: rest on the title again until its hint opens.
-    await expect(async () => {
-      await page.mouse.move(0, 0);
-      await title.hover();
-      await expect(hint.locator(".task-status-hint__title")).toHaveText(task.title, { timeout: 1500 });
-    }).toPass({ timeout: 15_000 });
-    await expect(hint.locator(".apx-badge")).toHaveText("Hecha");
-    await expect(hint).toHaveText(`${task.title}Hecha`);
-    const titleLayout = await hint.locator(".task-status-hint__title").evaluate((el) => ({
-      whiteSpace: getComputedStyle(el).whiteSpace,
-      fits: el.scrollWidth <= el.clientWidth,
-      wrapped: el.getBoundingClientRect().height > Number.parseFloat(getComputedStyle(el).lineHeight),
-    }));
-    expect(titleLayout).toEqual({ whiteSpace: "normal", fits: true, wrapped: true });
-    const colors = await hint.evaluate((el) => {
-      const rgb = (value: string) => {
-        const channels = value.match(/[\d.]+/g);
-        if (!channels || channels.length < 3) throw new Error(`Unsupported color: ${value}`);
-        return channels.map(Number);
-      };
-      const luminance = (color: number[]) =>
-        color.slice(0, 3).reduce((sum, channel, i) => {
-          const v = channel / 255;
-          return (
-            sum +
-            (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) * ([0.2126, 0.7152, 0.0722][i] ?? Number.NaN)
-          );
-        }, 0);
-      const surface = rgb(getComputedStyle(el).backgroundColor);
-      const badgeElement = el.querySelector(".apx-badge");
-      if (!badgeElement) throw new Error("Missing task status badge");
-      const badge = getComputedStyle(badgeElement);
-      const fill = rgb(badge.backgroundColor);
-      const alpha = fill[3] ?? 1;
-      const background = fill.slice(0, 3).map((v, i) => v * alpha + (surface[i] ?? Number.NaN) * (1 - alpha));
-      const foreground = luminance(rgb(badge.color));
-      const backdrop = luminance(background);
-      return {
-        surface: luminance(surface),
-        contrast: (Math.max(foreground, backdrop) + 0.05) / (Math.min(foreground, backdrop) + 0.05),
-      };
-    });
-    expect(colors.contrast).toBeGreaterThanOrEqual(4.5);
-    if (mode === "dark") expect(colors.surface).toBeLessThan(0.1);
-    else expect(colors.surface).toBeGreaterThan(0.6);
-    await expect(hint.locator(".apx-badge__dot")).toBeVisible();
-  });
-}
-
-test("task context actions keep status live and archived conversations remain readable", async ({ page }) => {
+test("a task's chat keeps the task's status live, and archived it remains readable", async ({ page }) => {
   const health = await rpc<{ code_sha: string }>("system.health", {});
   expect(health.code_sha).toBe(execFileSync("git", ["rev-parse", "--short=12", "HEAD"], { encoding: "utf8" }).trim());
   await rpc("setup.finish", {});
@@ -110,52 +30,26 @@ test("task context actions keep status live and archived conversations remain re
   await expect
     .poll(async () => (await rpc<{ sessions: Thread[] }>("tasks.get", { task: task.id })).sessions.length)
     .toBe(1);
-  await open(page);
-  await page
-    .getByRole("radiogroup", { name: "Mostrar" })
-    .getByRole("radio", { name: /^Tareas/ })
-    .click();
-  const bundle = page.locator(".taskbundle").filter({ hasText: task.title });
-  await expect(bundle).toBeVisible();
-  // The row is the task's latest chat: a click opens it, and the state is the pill beside its title.
-  const row = bundle.locator(".apx-convrow");
-  await row.click();
+  const session = (await rpc<{ sessions: Thread[] }>("tasks.get", { task: task.id })).sessions[0]?.id ?? "";
+  await open(page, `#thread=${session}`);
   const header = page.locator(".chat__header");
   const status = header.locator(".chat__taskbtn");
   await expect(status).toHaveText("En curso");
-  await row.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Mover a", exact: true }).hover();
-  const reviewOption = page.getByRole("menuitem", { name: "Revisión", exact: true });
-  await expect(reviewOption).toBeVisible();
-  const optionBounds = await reviewOption.boundingBox();
-  expect(optionBounds?.height).toBeGreaterThan(20);
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-  await row.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Espera tu respuesta", exact: true }).click();
+  await rpc("tasks.update", { task: task.id, awaits_owner: true });
   await expect(status).toHaveText("Te espera");
   await expect(status.locator(".routinerow__state")).toHaveClass(/is-waiting/);
-  await expect(row.locator(".apx-convrow__title")).toHaveText(task.title);
-  // The explicit overflow menu works on touch and from the keyboard without a right click.
-  await row.hover();
-  await bundle.getByRole("button", { name: "Acciones de la tarea" }).focus();
-  await page.keyboard.press("Enter");
-  await page.getByRole("menuitem", { name: "Mover a", exact: true }).hover();
-  await page.getByRole("menuitem", { name: "Revisión", exact: true }).click();
-  await expect.poll(async () => (await rpc<{ task: Task }>("tasks.get", { task: task.id })).task.status).toBe("review");
-  await row.hover();
-  await bundle.getByRole("button", { name: "Acciones de la tarea" }).click();
-  await page.getByRole("menuitem", { name: "Hecha", exact: true }).click();
+  await rpc("tasks.update", { task: task.id, status: "review", awaits_owner: false });
+  await expect(status).not.toHaveText("Te espera");
+  await rpc("tasks.close", { task: task.id, state: "done" });
   await expect(status).toHaveText("Listo");
   await expect(status.locator(".routinerow__state")).toHaveClass(/is-done/);
-  await row.click({ button: "right" });
-  await expect(page.getByRole("menuitem", { name: "Mover a", exact: true })).toBeDisabled();
-  await page.getByRole("menuitem", { name: "Reabrir", exact: true }).click();
+  await rpc("tasks.close", { task: task.id, state: "open" });
   await expect(status).not.toHaveText("Listo");
-  await row.hover();
-  await bundle.getByRole("button", { name: "Acciones de la tarea" }).click();
-  await page.getByRole("menuitem", { name: "Archivar chats de la tarea", exact: true }).click();
-  await expect(bundle).toHaveCount(0);
+  // Reopened, its agent may take it up again: archived once it is quiet.
+  await expect
+    .poll(async () => (await rpc<{ thread: Thread }>("threads.get", { thread: session })).thread.state)
+    .not.toMatch(/submitted|queued|working/);
+  await rpc("threads.update", { thread: session, archived: true });
   const detail = await rpc<{ task: Task; sessions: Thread[] }>("tasks.get", { task: task.id });
   expect(detail.task.state).toBe("open");
   expect(detail.sessions.every((s) => s.archived)).toBe(true);
@@ -187,11 +81,11 @@ test("task context actions keep status live and archived conversations remain re
   const bounds = await status.boundingBox();
   expect(bounds).not.toBeNull();
   expect(bounds && bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  // Back on the list, the task's chat is not among the project's, archived ones included.
   await header.getByRole("button", { name: "Volver a los chats" }).click();
-  await row.hover();
-  await bundle.getByRole("button", { name: "Acciones de la tarea" }).click();
-  await expect(page.getByRole("menuitem", { name: "Archivar chats de la tarea", exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(page.locator(".inbox__list")).toContainText("Unrelated chat");
+  await expect(page.locator(".inbox__list")).not.toContainText(task.title);
+  await expect(page.locator(".inboxsec__toggle")).toHaveCount(0);
 });
 
 test("the initial task instruction shows a formatted description without adding messages or resuming work", async ({

@@ -58,6 +58,7 @@ export function ChatScreen({
   make,
   onMade,
   onOpenThread,
+  onOpenTask,
   routineRuns,
   onOpenRun,
   onRoutine,
@@ -79,6 +80,7 @@ export function ChatScreen({
   onMade: (thread: Thread) => void;
   /** Opens another chat by id: a delegation's or a consult's, from its card. */
   onOpenThread?: (id: string) => void;
+  onOpenTask?: (id: string) => void;
   /** A routine's runs, newest first, for the picker of a routine's chat. */
   routineRuns?: (routineId: string, limit?: number) => Promise<RoutineRun[]>;
   /** Shows another run of the same routine in this chat's place. */
@@ -363,6 +365,7 @@ export function ChatScreen({
                         continueSession={(session) => continueSession(live.client, session)}
                         sessionState={(session) => sessionState(live.client, session)}
                         {...(onOpenThread ? { openThread: onOpenThread } : {})}
+                        {...(onOpenTask ? { tasks: data.tasks, openTask: onOpenTask } : {})}
                         movedTo={movedTo}
                         mailChannels={mailChannels}
                         channels={data.channels}

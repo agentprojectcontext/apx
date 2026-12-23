@@ -37,7 +37,7 @@ for (const language of ["en", "es"] as const) {
       expect(before).toMatchObject({ created_by: "creator", proposed_by: "proposer", proposed: true });
       expect(store.tasks.get(legacy.id)?.proposed_by).toBeUndefined();
       await page.goto(`${env.core.url}/?lang=${language}#view=tasks`);
-      await page.getByRole("radio", { name: language === "es" ? /^Pendientes/ : /^To-dos/ }).click();
+      await page.getByRole("tab", { name: /^Ideas/ }).click();
       const row = (title: string) => page.locator(".tasklist__row", { has: page.getByText(title, { exact: true }) });
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 844 });

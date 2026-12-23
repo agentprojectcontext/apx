@@ -1,4 +1,4 @@
-import { act, fireEvent, render, within } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { emptyWorkspace, type Workspace } from "../src/hooks/useWorkspace";
 import { t } from "../src/i18n";
@@ -120,15 +120,14 @@ test("a search and a new chat start from the menu", async () => {
   await ui.unmount();
 });
 
-test("a recent chat stands for the sessions under it, and a task's work carries the tasks icon", async () => {
+test("a recent chat stands for the sessions under it, and a task's work is not among them", async () => {
   const data = inboxFixtures();
   const { ui } = await mount({ ...data, threads: data.threads.filter((item) => !item.routine_id) });
   const chat = ui.getByRole("button", { name: "Launch planning" });
   // The session under it is the one that failed.
   expect(chat.props.accessibilityValue).toEqual(expect.objectContaining({ text: t("inboxFailed") }));
   expect(ui.queryByRole("button", { name: "Research sources" })).toBeNull();
-  expect(within(chat).queryByTestId("task-mark")).toBeNull();
-  expect(within(ui.getByRole("button", { name: "Prepare launch" })).getByTestId("task-mark")).toBeVisible();
+  expect(ui.queryByRole("button", { name: "Prepare launch" })).toBeNull();
   await ui.unmount();
 });
 

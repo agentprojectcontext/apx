@@ -197,7 +197,7 @@ La app nativa no es solo Inicio. Dos cosas están siempre:
   solo Ajustes no la tiene. Mientras escribís, el teclado la tapa.
 
 Lo que leés va en una caja de borde redondeado arriba, unida a la barra. Por encima quedan el nombre de la página y sus
-botones redondos: buscar y filtrar en Chats, buscar y **+** en Tareas y Memoria. Dentro de
+botones redondos: buscar y filtrar en Chats; buscar, filtrar y **+** en Tareas; buscar y **+** en Memoria. Dentro de
 un chat, o de cualquier página abierta sobre una sección, el primer botón es para volver en lugar del menú. Si tu
 teléfono tiene quitadas las animaciones, la app pasa de un lugar a otro sin ellas. Algunas secciones muestran resúmenes y
 pantallas de detalle, no todos los controles del escritorio; el mismo core conserva los datos.
@@ -216,8 +216,8 @@ pantallas de detalle, no todos los controles del escritorio; el mismo core conse
   ninguno, a su chat Inicio. Es el único botón de llamar de la app, también dentro de un chat: ahí siempre habla con tu
   superagente, y muestra su cara en lugar del micrófono cuando no hay llamadas. El micrófono del cuadro de mensaje es
   para el chat en el que estás.
-- **En Chats**, como en la Bandeja del escritorio, tus conversaciones, los chats de tareas y las ejecuciones de rutinas
-  tienen cada uno su lista: **Directos**, **De tareas** y **De rutinas**. **Sesiones**, la cuarta, muestra las CLIs de
+- **En Chats**, como en la Bandeja del escritorio, tus conversaciones y las ejecuciones de rutinas tienen cada una su
+  lista: **Directos** y **De rutinas**. Los chats de una tarea no están acá: abrí la tarea. **Sesiones**, la tercera, muestra las CLIs de
   tu computadora (Claude Code, Codex) con sus sesiones y su estado real, y empieza o retoma una. Un punto junto al
   nombre de una lista avisa que tiene algo sin leer. Arriba buscás en la lista abierta y filtrás; el botón redondo de
   abajo empieza un chat nuevo. El filtro (muestra un punto mientras oculta algo) lista cada cuenta de canal con chats
@@ -226,18 +226,18 @@ pantallas de detalle, no todos los controles del escritorio; el mismo core conse
   chats de cada cuenta vienen juntos en una fila con la marca de la app: tocala para desplegarlos, o apagá **Agrupar
   por canal** en el filtro para verlos uno por uno. **Mantené apretado** un chat para marcarlo como leído,
   renombrarlo, fijarlo, archivarlo o borrarlo, y mantené apretado **Chats** en la barra de abajo para marcar todo como
-  leído. Mantené apretada **Directos**, **De tareas** o **De rutinas** para marcar como leídos solo los chats de esa
+  leído. Mantené apretada **Directos** o **De rutinas** para marcar como leídos solo los chats de esa
   lista; en **Directos** también ofrece **Ver archivados**: todos los chats, tareas y ejecuciones de rutinas archivados
   en una página aparte (atrás vuelve a la lista). El chat de un contacto en un canal muestra su foto con la marca de la
   app (Telegram, WhatsApp…).
-- **Lo más nuevo arriba.** Una tarea es una fila, su chat más reciente: la flecha junto al título despliega sus otros
-  chats, con el nombre de quién trabaja en cada uno, y mantenerla apretada da las opciones de la tarea, entre ellas
-  marcar sus chats como leídos y archivar la tarea. Todo chat o sesión que sea trabajo de una tarea lleva el ícono de
-  tareas, acá, en **Sesiones** y en el menú. **De tareas** muestra primero lo que te necesita: en espera, con
-  error, corriendo, pendientes, después descartadas y al final las listas, lo más nuevo primero dentro de cada una. Una rutina
-  también es una fila; al abrirla muestra su última ejecución, y el botón del reloj (o tocar su título) lista sus
-  ejecuciones anteriores y sus ajustes. Cada chat ocupa dos
+- **Lo más nuevo arriba.** Una sesión que sea trabajo de una tarea lleva el ícono de tareas en **Sesiones**. Una tarea en
+  marcha se ve en la tira de arriba de la lista, y al tocarla se abre la tarea. Una rutina es una fila; al abrirla
+  muestra su última ejecución, y el botón del reloj (o tocar su título) lista sus ejecuciones anteriores y sus ajustes.
+  Cada chat ocupa dos
   líneas: quién lo trabaja, el título y la hora, y abajo el comienzo del último mensaje y su proyecto.
+- **Las tareas que usó una respuesta.** Cuando tu superagente, o cualquier agente, lee o cambia una tarea para
+  contestarte, la tarea aparece debajo de los pasos con cómo está ahora (te espera, en curso, detenida, terminada).
+  Tocala para abrirla.
 - **El agente escribe sobre el chat**, a todo el ancho; solo tus mensajes van en un globo, como en el escritorio.
 - **En un chat**, el trabajo del agente se ve como en el escritorio: acciones y uso de la computadora, una imagen
   generándose, páginas del navegador, archivos cambiados, las skills que usó, opciones y ofertas de conexión,
@@ -246,11 +246,14 @@ pantallas de detalle, no todos los controles del escritorio; el mismo core conse
   que van a correr: tocá ⚡ para mandar uno ya, o tocalo para editarlo, moverlo o quitarlo. Los permisos del navegador
   que tiene un agente en ese chat están en su menú **···**. Si la conexión se corta mientras un agente responde, la app
   completa lo que le faltó al reconectarse, en orden.
-- **Tareas** tiene dos mitades. **Tareas** son las que mantiene un agente, primero lo que te espera: abrí una para ver
+- **Tareas** tiene cuatro listas: **Tareas**, **Recados**, **Ideas** y **Compromisos**. El filtro (por estado, proyecto y
+  quién lo hace; un punto avisa que oculta algo) y la búsqueda valen para las cuatro a la vez: **Pendientes** es uno de
+  los estados. **Tareas** son las que mantiene un agente, primero lo que te espera: abrí una para ver
   dónde está y sus etapas, y escribí sobre ella en el cuadro de abajo (va a Home). En **···** están **Ver el trabajo**
-  (lo que se hizo, solo para leer), **Detener** o **Seguir**, y **Borrar tarea**. **Pendientes** son tus ideas, recados y
-  compromisos, cada uno con un botón: convertir una idea en tarea, o marcarlo como hecho. Abrí uno para editar sus
-  campos. **+** crea uno nuevo. Consultá [Tareas](/es/office/tasks/) para ver cómo funcionan en todos lados.
+  (lo que se hizo, solo para leer), **Detener** o **Seguir**, y **Borrar tarea**. Las ideas, los recados y
+  los compromisos tienen un botón cada uno: convertir una idea en tarea, o marcarlo como hecho. Abrí uno para editar sus
+  campos. **+** agrega uno, que empieza siendo de la lista donde estás; una tarea sin nadie que la haga queda
+  como idea. Consultá [Tareas](/es/office/tasks/) para ver cómo funcionan en todos lados.
 - **Menú › Rutinas:** abrí una rutina existente para editar instrucciones, agente y horario; su tarjeta permite
   activar/desactivar, ejecutar ahora y consultar ejecuciones recientes. Cambiar el horario no prueba que se ejecutó bien.
 - **Menú › Proyectos:** recorré proyectos registrados, abrí sus conversaciones o creá un proyecto. **Archivos** recorre

@@ -574,6 +574,7 @@ it), `make_image`, `video_transcript` and `notify_owner`. Writing files, messagi
 
 <a id="d-048"></a>
 ## D-048 — 2026-10-07 — A task is worked in its agent's own chat; the task keeps only comments
+*Amended by [D-326](#d-326) (2026-12-23): the chat is linked by `task_id` as before, and is not listed in the Inbox.*
 A turn used to run inside the task's conversation, so every tool call of the work landed among the comments.
 Now giving a task to an agent (creating it with one, or assigning it) starts the work in that agent's own chat for the
 task: a plain chat listed in the inbox, linked by `threads.task_id`, opening with the task's words (the owner's, or
@@ -4838,6 +4839,7 @@ not move the talk); answering a delegated result on every chat app it touched.
 
 <a id="d-225"></a>
 ## D-225 — 2026-11-12 — A task's teammate conversation opens as the chat
+*Amended by [D-326](#d-326) (2026-12-23): a task's chats are no longer in the Inbox; they are reached from the task.*
 Supersedes the navigation of D-220 and D-221 from the Inbox. A task's row unfolded into the conversations of the
 teammates asked on it, and a click on one opened the task's conversation with the teammate read-only beside it. The
 owner opened a session and got another conversation in the middle, the one asked about only at the side, while the
@@ -8238,12 +8240,18 @@ what is in the code and grows with each.
 - **The owner writes about a task from their own chat.** `threads.send` takes `about_task`: that turn reads how the task
   stands, as untrusted data, and the agent there answers or changes it. Only the owner sends it, to an agent that reaches
   the task. Such a message is never a yes: it accepts no card, not even that task's own.
-- **The panel's Tasks screen has two halves.** Tasks an agent keeps read as their progress, with a box that writes about
+- **The panel's Tasks screen has four lists** (tasks, errands, ideas, commitments), one filter and one search for all of
+  them. To-dos are a state of the four, not a place: what waits for the owner. A search looks in the four at once and
+  reads older finished ones too. Tasks an agent keeps read as their progress, with a box that writes about
   them from Home; seeing the work, stopping and deleting are all that is done by hand. The work is a log by day (`tasks.work`): the steps
   its agents ran, by title and never their output, what they wrote and the stages that moved; nothing is answered there. Ideas, errands and commitments
-  are To-dos, each with one action in its row. State groups, the state filter and dragging between groups are gone.
-- **The phone shows the same, simpler.** The two halves, a task as its progress and its work's log read the panel's own
-  rules for lists, looks and log pages (synced by `sync:design`). The pages that edit by hand stay for To-dos, and for
+  have one action each in their row. State groups and dragging between groups are gone.
+- **A task's chats are in the task, not among the chats.** Neither the panel's Inbox and project chats nor the phone's
+  Chats, menu and unread count list them; the owner follows the task. An answer whose steps read or changed a task says
+  so (`task` on the step, set by the core from the call that touched it) and shows it as a chip with where it stands now.
+  A proposal has its own card and a task's own chat does not point at itself, so neither gets one.
+- **The phone shows the same, simpler.** The four lists with their filter, a task as its progress and its work's log read the panel's own
+  rules for lists, looks and log pages (synced by `sync:design`). The pages that edit by hand stay for what no agent keeps, and for
   every task of a core that does not say `list` yet. The car's errands and their banner are as they were.
 
 **Going back.** The migration only adds. A core of the version before refuses a newer store, so with APX stopped

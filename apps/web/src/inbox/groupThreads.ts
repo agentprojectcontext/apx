@@ -3,8 +3,8 @@ import { inInbox, inProject, isDelegated, isTopLevel } from "../data/identity.ts
 
 export { isDelegated } from "../data/identity.ts";
 
-/** `routines`: routine runs that told something are listed too. */
-type Filter = { projectId?: string; query?: string; routines?: boolean };
+/** `routines`: routine runs that told something are listed too. `taskHomes`: each task's own chat, loaded or not. */
+type Filter = { projectId?: string; query?: string; routines?: boolean; taskHomes?: ReadonlySet<string> };
 
 const delegatedCache = new WeakMap<Record<string, Thread>, Map<string, Thread[]>>();
 
@@ -21,29 +21,18 @@ export function delegatedByChat(threads: Record<string, Thread>): Map<string, Th
 }
 
 /**
- * The teammates asked on a task: what its home and each of its chats delegated, newest first (a chat of the task itself
- * is listed as a chat, not again here). `total` counts what the core has past the few it loads; `short` are the chats
- * whose teammates are not all loaded yet.
+ * Whether a chat is a task's: an agent keeps it for one, or it hangs, however deep, from a chat that is. Those are
+ * reached from the task, so no chat list holds them.
  */
-export function taskTeammates(
-  threads: Record<string, Thread>,
-  home: string | undefined,
-  taskChats: Thread[],
-  counted: Record<string, number>,
-): { kids: Thread[]; total: number; short: string[]; chats: string[] } {
-  const chats = [...new Set([...(home ? [home] : []), ...taskChats.map((t) => t.id)])];
-  const nested = delegatedByChat(threads);
-  const own = new Set(chats);
-  const kids: Thread[] = [];
-  const short: string[] = [];
-  let total = 0;
-  for (const chat of chats) {
-    const under = (nested.get(chat) ?? []).filter((k) => !own.has(k.id));
-    kids.push(...under);
-    total += Math.max(counted[chat] ?? 0, under.length);
-    if ((counted[chat] ?? 0) > under.length) short.push(chat);
+export function ofTask(t: Thread, threads: Record<string, Thread>, taskHomes?: ReadonlySet<string>): boolean {
+  const seen = new Set<string>();
+  for (let at: Thread | undefined = t; at && !seen.has(at.id); at = at.parent_id ? threads[at.parent_id] : undefined) {
+    if (at.kind === "routine") return false;
+    if (at.task_id || at.kind === "task" || taskHomes?.has(at.id)) return true;
+    if (at.parent_id && taskHomes?.has(at.parent_id)) return true;
+    seen.add(at.id);
   }
-  return { kids: kids.sort(newest), total, short, chats };
+  return false;
 }
 
 /**
@@ -57,7 +46,7 @@ export function standsAlone(t: Thread, threads: Record<string, Thread>, projectI
   return !!projectId && inProject(t, projectId) && !inProject(parent, projectId);
 }
 
-/** Top-level chats the Inbox shows; a chat's delegated chats hang under it (`delegatedByChat`). */
+/** Top-level chats the Inbox shows, a task's left out; a chat's delegated chats hang under it (`delegatedByChat`). */
 function visible(
   threads: Record<string, Thread>,
   opts: Filter,
@@ -68,7 +57,8 @@ function visible(
     (t) =>
       keep(t) &&
       (!opts.projectId || inProject(t, opts.projectId)) &&
-      (!q || `${t.title} ${t.preview}`.toLowerCase().includes(q)),
+      (!q || `${t.title} ${t.preview}`.toLowerCase().includes(q)) &&
+      !ofTask(t, threads, opts.taskHomes),
   );
 }
 
@@ -93,9 +83,9 @@ export function listedThreads(threads: Record<string, Thread>, opts: Filter): Th
   return out;
 }
 
-/** The Inbox's rows, pinned first then newest: each chat on its own, each task's and each routine's chats bundled. */
+/** The Inbox's rows, pinned first then newest: each chat on its own, each routine's runs bundled. */
 export function inboxEntries(threads: Record<string, Thread>, opts: Filter): ListEntry[] {
-  return bundleTasks(visible(threads, opts).sort(pinnedFirst));
+  return bundleRoutines(visible(threads, opts).sort(pinnedFirst));
 }
 
 /** What "Mark all as read" reads: the unread chats the list shows, delegated ones under them included. */
@@ -104,7 +94,7 @@ export const unreadListed = (threads: Record<string, Thread>, opts: Filter): str
     .filter((t) => t.unread > 0)
     .map((t) => t.id);
 
-/** The unread among `roots` and the chats delegated under them (one tab's or one section's "Mark all as read"). */
+/** The unread among `roots` and the chats delegated under them (one tab's "Mark all as read"). */
 export function unreadUnder(threads: Record<string, Thread>, roots: readonly Thread[]): string[] {
   const nested = delegatedByChat(threads);
   const seen = new Set<string>();
@@ -128,40 +118,26 @@ export const unreadWhere = (threads: Record<string, Thread>, keep: (t: Thread) =
 
 /** The archived chats, most recent first: shown apart, under Archived. */
 export function archivedThreads(threads: Record<string, Thread>, opts: Filter): Thread[] {
-  return visible(threads, opts, (t) => !!t.archived && !t.task_id && isTopLevel(t)).sort(newest);
+  return visible(threads, opts, (t) => !!t.archived && isTopLevel(t)).sort(newest);
 }
 
-/** A row of a chat list: a chat, or (`task`) every chat the agents keep for one task, together. */
-export type ListEntry =
-  | { kind: "thread"; thread: Thread }
-  | { kind: "task"; taskId: string; threads: Thread[] }
-  | { kind: "routine"; routineId: string; threads: Thread[] };
+/** A row of a chat list: a chat, or (`routine`) every run of one routine, together. */
+export type ListEntry = { kind: "thread"; thread: Thread } | { kind: "routine"; routineId: string; threads: Thread[] };
 
-/** Chats agents keep for a task go together, where the task's most recent one would be; the rest stay as they are. */
-export function bundleTasks(list: Thread[]): ListEntry[] {
+/** A routine's runs go together, where its most recent one would be; the rest stay as they are. */
+export function bundleRoutines(list: Thread[]): ListEntry[] {
   const out: ListEntry[] = [];
-  const tasks = new Map<string, Extract<ListEntry, { kind: "task" }>>();
   const routines = new Map<string, Extract<ListEntry, { kind: "routine" }>>();
   for (const thread of list) {
-    if (thread.kind === "routine" && thread.routine_id) {
-      const bundle = routines.get(thread.routine_id);
-      if (bundle) bundle.threads.push(thread);
-      else {
-        const entry = { kind: "routine" as const, routineId: thread.routine_id, threads: [thread] };
-        routines.set(thread.routine_id, entry);
-        out.push(entry);
-      }
-      continue;
-    }
-    if (!thread.task_id) {
+    if (thread.kind !== "routine" || !thread.routine_id) {
       out.push({ kind: "thread", thread });
       continue;
     }
-    const bundle = tasks.get(thread.task_id);
+    const bundle = routines.get(thread.routine_id);
     if (bundle) bundle.threads.push(thread);
     else {
-      const entry = { kind: "task" as const, taskId: thread.task_id, threads: [thread] };
-      tasks.set(thread.task_id, entry);
+      const entry = { kind: "routine" as const, routineId: thread.routine_id, threads: [thread] };
+      routines.set(thread.routine_id, entry);
       out.push(entry);
     }
   }
@@ -208,9 +184,4 @@ export function bundleChats(list: readonly Thread[], byChannel = true): ChatEntr
     }
   }
   return out;
-}
-
-/** The agents that took part in a task: those the core counts (its agent, chats, teammates asked) and its chats'. */
-export function tookPart(agents: readonly string[] | undefined, threads: readonly Thread[]): Set<string> {
-  return new Set([...(agents ?? []), ...threads.flatMap((th) => th.agent_ids[0] ?? [])]);
 }

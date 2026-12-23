@@ -1,8 +1,7 @@
 // An agent working a task asks a teammate on it (a delegation from the main session): the asker's chat shows the question as
 // one card where it asked, its answer and the steps that failed, never a second copy of the answer. The task's
-// conversation names the agent that works it, and the task's row counts every agent that took part and unfolds to the
-// conversations of the teammates asked on it, each opening as the chat (D-225); the asker's chat lists them among the
-// agents it called. Seen anywhere, beside the chat or as the chat, a teammate's conversation is read.
+// conversation names the agent that works it; the asker's chat lists the teammates among the agents it called. Seen
+// anywhere, beside the chat or as the chat, a teammate's conversation is read.
 import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
 import { waitFor } from "../../apps/core/src/testkit/platform.ts";
 import type { Tool } from "../../apps/core/src/tools/types.ts";
@@ -150,48 +149,26 @@ test("a teammate asked on a task is one row where the asker asked, unfolding its
     await called.click();
     await expect(side).toContainText("Approved: no blocking findings.");
 
-    // The task's row counts both agents, and Ramiro's chat with Bruno's conversation.
-    // Away from the chat where it was seen, his conversation has news again.
+    store.threads.create({ kind: "loose", title: "Planning", agent_ids: ["superagent"] });
+    // Away from the chat where it was seen, his conversation has news again: the Inbox does not list it.
     await page.goto(`${env.core.url}/#view=inbox`);
     store.threads.patch(bruno, { unread: 1 }, false);
-    await page
-      .getByRole("radiogroup", { name: "Mostrar" })
-      .getByRole("radio", { name: /^Tareas/ })
-      .click();
-    const row = page.locator(".taskbundle", { hasText: "Lead cards ignore disabled attributes" });
-    await expectHint(page, row.locator(".inboxtask__count"), /^2 agentes: .*Ramiro.*Bruno|^2 agentes: .*Bruno.*Ramiro/);
-    await expectHint(page, row.locator(".inboxtask__count"), "2 chats");
-    // It unfolds to the teammates asked on it: Bruno, with what Ramiro asked him.
-    const teammate = row.locator(".tree__session", { hasText: "Bruno" });
-    await expect(teammate).toHaveCount(0);
-    await row.getByRole("button", { name: "Ver los chats de la tarea" }).click();
-    await expect(teammate).toHaveCount(1);
-    await expect(teammate).toContainText("review the finished diff, read only");
-    await expect(teammate).not.toContainText("@bruno");
-    await expect(teammate).not.toContainText("Ramiro →");
-    // Unread, the row says so.
-    await expect(teammate).toHaveClass(/is-unread/);
-    if (SHOTS) {
-      await page.screenshot({ path: `${SHOTS}/inbox-tasks.png` });
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.getByRole("button", { name: "Volver a los chats" }).click();
-      await page.screenshot({ path: `${SHOTS}/inbox-tasks-phone.png` });
-      await page.setViewportSize({ width: 1280, height: 800 });
-    }
-    // A click opens his conversation as the chat, as a delegated chat under its caller does in Chats; read, the row
-    // loses its mark.
-    await teammate.click();
-    await expect(page).toHaveURL(new RegExp(`thread=${bruno}`));
+    const inbox = page.getByRole("region", { name: "Inbox", exact: true });
+    await expect(inbox.getByRole("radio", { name: /^Chats/ })).toBeChecked();
+    await expect(inbox.locator(".inbox__list")).toContainText("Planning");
+    await expect(inbox.locator(".inbox__list")).not.toContainText("review the finished diff");
+    // By link it opens as the chat, named without his own @mention, and is read.
+    await page.evaluate((id) => {
+      location.hash = `thread=${id}`;
+    }, bruno);
     await expect(page.locator(".chat__header")).toContainText("Ramiro → Bruno: review the finished diff");
     await expect(page.locator(".chat__header")).not.toContainText("@bruno");
     await expect(page.locator(".chat .transcript").first()).toContainText("Approved: no blocking findings.");
-    await expect(teammate).toHaveClass(/is-selected/);
-    await expect(teammate).not.toHaveClass(/is-unread/);
-    await waitFor(() => unread() === 0, "his conversation is read once opened from the task's row");
+    await waitFor(() => unread() === 0, "his conversation is read once opened as the chat");
     if (SHOTS) {
-      await page.screenshot({ path: `${SHOTS}/inbox-teammate-open.png` });
+      await page.screenshot({ path: `${SHOTS}/teammate-open.png` });
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.screenshot({ path: `${SHOTS}/inbox-teammate-open-phone.png` });
+      await page.screenshot({ path: `${SHOTS}/teammate-open-phone.png` });
       await page.setViewportSize({ width: 1280, height: 800 });
     }
 

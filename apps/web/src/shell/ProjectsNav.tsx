@@ -15,6 +15,7 @@ import {
 import { rememberSidebar, setPrefs, usePrefs, useSidebarRows } from "../data/prefs.ts";
 import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
+import { ofTask } from "../inbox/groupThreads.ts";
 import { NewProjectDialog, ProjectSettings, UnregisterProjectDialog } from "../lazy.ts";
 import { go, useNav } from "./nav.ts";
 import { projectNavMenu } from "./ProjectNavActions.tsx";
@@ -59,7 +60,7 @@ export function ProjectsNav({ rail, compact = false }: { rail: boolean; compact?
     // What the Inbox would count as unread, a routine's news included when it lists them.
     const unread = new Map<string, string[]>();
     for (const th of Object.values(threads)) {
-      if (th.unread === 0 || !inInbox(th, routines)) continue;
+      if (th.unread === 0 || !inInbox(th, routines) || ofTask(th, threads)) continue;
       const pid = entries.find((p) => inProject(th, p.id))?.id ?? "";
       unread.set(pid, [...(unread.get(pid) ?? []), th.id]);
     }

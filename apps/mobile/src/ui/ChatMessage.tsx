@@ -7,9 +7,11 @@ import { isSkipAnswer } from "../chat/signals";
 import { viaOf } from "../chat/via";
 import { clock } from "../format";
 import { engineName } from "../hooks/chatSelectors";
-import type { Agent } from "../hooks/useWorkspace";
+import type { Agent, Task } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { type ApxClient, isRestartNotice, type Message, receivedMail } from "../protocol";
+import { TaskChips } from "../tasks/TaskChips";
+import { stepTasks } from "../tasks/taskLists";
 import { ActionGroup } from "./ActionGroup";
 import { AgentEventCard } from "./chat/AgentEventCard";
 import { BrowserCard } from "./chat/BrowserCard";
@@ -72,6 +74,8 @@ export function ChatMessage({
   continueSession,
   sessionState,
   openThread,
+  tasks,
+  openTask,
   movedTo,
   mailChannels,
   channels = [],
@@ -98,6 +102,9 @@ export function ChatMessage({
   sessionState?: SessionState;
   /** Opens another chat: the one a sub-thread card stands for. */
   openThread?: (id: string) => void;
+  /** The office's tasks, for the chips of those an answer worked with, and what a tap on one does. */
+  tasks?: readonly Task[];
+  openTask?: (id: string) => void;
   /** Where a delegated session goes on once the owner made it theirs (DECISIONS.md#d-322). */
   movedTo?: (id: string) => string | undefined;
   /** The email channels' ids: what a contact wrote on one shows as a mail. */
@@ -322,6 +329,7 @@ export function ChatMessage({
           ended={runState === "completed" || runState === "failed" || runState === "canceled"}
         />
       ) : null}
+      {tasks && openTask ? <TaskChips ids={stepTasks(message.parts)} tasks={tasks} open={openTask} /> : null}
       {body}
       {generating ? <ImageGenerating /> : null}
     </>

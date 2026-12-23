@@ -87,9 +87,15 @@ test.describe("barra compacta", () => {
       title: "Suelto",
     });
     const task = await rpc<{ id: string }>("threads.create", { kind: "loose", agent_id: "superagent", title: "Tarea" });
+    const run = await rpc<{ id: string }>("threads.create", {
+      kind: "loose",
+      agent_id: "superagent",
+      title: "Resumen",
+    });
     const unread = new Map([
       [chat.id, 2],
       [task.id, 3],
+      [run.id, 1],
     ]);
     await page.route("**/rpc/threads.list", async (route) => {
       const response = await route.fetch();
@@ -97,8 +103,9 @@ test.describe("barra compacta", () => {
       body.result.threads = body.result.threads.map((thread: { id: string }) => ({
         ...thread,
         unread: unread.get(thread.id) ?? 0,
-        // A chat an agent keeps for a task: listed under Tasks, not under Chats.
+        // A chat an agent keeps for a task: in no list, so nothing here counts it or reads it.
         ...(thread.id === task.id ? { task_id: "task_northwind" } : {}),
+        ...(thread.id === run.id ? { kind: "routine", routine_id: "routine_northwind" } : {}),
       }));
       await route.fulfill({ response, json: body });
     });
@@ -128,7 +135,7 @@ test.describe("barra compacta", () => {
     const read: string[] = [];
     await page.route("**/rpc/threads.read", async (route) => {
       const thread = (route.request().postDataJSON() as { thread: string }).thread;
-      if (thread === chat.id || thread === task.id) read.push(thread);
+      if ([chat.id, task.id, run.id].includes(thread)) read.push(thread);
       unread.delete(thread);
       await route.continue();
     });
@@ -142,15 +149,16 @@ test.describe("barra compacta", () => {
     const confirm = dialog.getByRole("button", { name: "Marcar todo como leído", exact: true });
 
     // A tab's own menu reads only that tab's chats.
-    await tab("Tareas").click({ button: "right" });
+    await tab("Rutinas").click({ button: "right" });
     await markAll.click();
     await expect(dialog).toContainText("Chats que se marcarán como leídos: 1.");
     await confirm.click();
-    await expect.poll(() => read).toEqual([task.id]);
+    await expect.poll(() => read).toEqual([run.id]);
     await tab("Chats").click({ button: "right" });
     await markAll.click();
+    await expect(dialog).toContainText("Chats que se marcarán como leídos: 1.");
     await confirm.click();
-    await expect.poll(() => read).toEqual([task.id, chat.id]);
+    await expect.poll(() => read).toEqual([run.id, chat.id]);
     await expect(tab("Chats")).toBeChecked();
 
     // A section's row: its "Mark all as read" first, then the sidebar's own menu.

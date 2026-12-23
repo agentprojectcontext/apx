@@ -50,3 +50,25 @@ test("initials leave out a handle in brackets and anything that is not a letter 
   assert.equal(initialsOf("(@solo)"), "SO");
   assert.equal(initialsOf("  "), "?");
 });
+
+test("an Inbox saved on a tab that is gone opens on Chats; Routines stays", async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  try {
+    for (const [saved, shown] of [
+      ["tasks", "chats"],
+      ["routines", "routines"],
+    ]) {
+      Object.defineProperty(globalThis, "localStorage", {
+        configurable: true,
+        value: { getItem: () => JSON.stringify({ inboxTab: saved, inboxTaskOrder: ["done"] }) },
+      });
+      const fresh: string = `./prefs.ts?saved=${saved}`;
+      const { prefs: loaded } = (await import(fresh)) as { prefs: typeof prefs };
+      assert.equal(loaded.get().inboxTab, shown);
+      assert.equal("inboxTaskOrder" in loaded.get(), false);
+    }
+  } finally {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
+});

@@ -52,11 +52,22 @@ export function KindHelp() {
   );
 }
 
-export function NewTask({ projectId, onClose }: { projectId?: string | undefined; onClose: () => void }) {
+export function NewTask({
+  projectId,
+  kind: first = "task",
+  onCreated,
+  onClose,
+}: {
+  projectId?: string | undefined;
+  /** The type it starts as: the one of the list it is added from. */
+  kind?: TaskKind;
+  onCreated?: (task: Task) => void;
+  onClose: () => void;
+}) {
   const t = useT();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [kind, setKind] = useState<TaskKind>("task");
+  const [kind, setKind] = useState<TaskKind>(first);
   const [project, setProject] = useState(realProjectId(projectId));
   const [assignee, setAssignee] = useState<string>();
   const [person, setPerson] = useState<string>();
@@ -84,7 +95,7 @@ export function NewTask({ projectId, onClose }: { projectId?: string | undefined
     if (uploading || saving) return;
     setSaving(true);
     const remind = remindAt(due, reminder, customRemind);
-    const ok = await createTask({
+    const made = await createTask({
       title: title.trim(),
       kind,
       priority,
@@ -99,8 +110,9 @@ export function NewTask({ projectId, onClose }: { projectId?: string | undefined
       ...(attachments.length ? { attachments: attachments.map((a) => a.id) } : {}),
     });
     setSaving(false);
-    if (ok) {
+    if (made) {
       consumed();
+      onCreated?.(made);
       onClose();
     }
   };

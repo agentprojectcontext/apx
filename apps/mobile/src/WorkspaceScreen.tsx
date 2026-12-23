@@ -9,12 +9,12 @@ import { tripSummary } from "./car/model";
 import { DocumentNavigation, type DocumentRef } from "./chat/documents";
 import { isNewChat, newChatThread } from "./chat/newChat";
 import type { Creds } from "./creds";
-import { inboxThreads } from "./hooks/chatSelectors";
+import { inboxThreads, ofTask } from "./hooks/chatSelectors";
 import { inboxItems } from "./hooks/inboxItems";
 import { useCallsReady } from "./hooks/useCallsReady";
 import { useConnection } from "./hooks/useConnection";
 import { useNotifications } from "./hooks/useNotifications";
-import type { Routine, Thread } from "./hooks/useWorkspace";
+import type { Routine, Task, Thread } from "./hooks/useWorkspace";
 import { useWorkspace } from "./hooks/useWorkspace";
 import { t } from "./i18n";
 import { AppMenu } from "./nav/AppMenu";
@@ -49,7 +49,6 @@ import { ApxError, type Surface } from "./protocol";
 import { centerMode, voiceNoteTarget } from "./roby/center";
 import { RobyButton } from "./roby/RobyButton";
 import { SurfacesScreen, SurfaceView } from "./SurfacesScreen";
-import { TaskMenu } from "./tasks/TaskMenu";
 import { ChatMenu } from "./ui/ChatMenu";
 import { ChatPicker } from "./ui/ChatPicker";
 import { Connecting, ConnectionBanner, ConnectionEmpty } from "./ui/ConnectionState";
@@ -76,7 +75,7 @@ type Page =
   | { kind: "document"; document: DocumentRef }
   | { kind: "routine" | "routineEdit"; routine: Routine }
   | { kind: "task" | "taskWork"; id: string }
-  | { kind: "newTask" }
+  | { kind: "newTask"; as?: Task["kind"] }
   | { kind: "newProject" }
   | { kind: "car" }
   | { kind: "trip" }
@@ -134,9 +133,13 @@ export function WorkspaceScreen({
   const [find, setFind] = useState(0);
   const stack = usePageStack<Page>();
   const [chatFilter, setChatFilter] = useChatFilter();
+  const { threads, tasks } = workspace.data;
   const unreadChats = useMemo(
-    () => inboxThreads(workspace.data.threads, true).reduce((n, thread) => n + thread.unread, 0),
-    [workspace.data.threads],
+    () =>
+      inboxThreads(threads, true)
+        .filter((thread) => thread.unread > 0 && !ofTask(thread, { threads, tasks }))
+        .reduce((n, thread) => n + thread.unread, 0),
+    [threads, tasks],
   );
   const fileActions = useMemo(
     () => ({ tree: workspace.fileTree, read: workspace.readFile, media: workspace.fileMedia }),
@@ -186,8 +189,6 @@ export function WorkspaceScreen({
   const [picker, setPicker] = useState<"switch" | "new">();
   /** A chat's long-press sheet, or the Chats tab's ("mark all read"). */
   const [menu, setMenu] = useState<Thread | "all">();
-  /** A task's options, from a long press on its row in Chats, with the chats that row holds. */
-  const [taskMenu, setTaskMenu] = useState<{ id: string; threads: string[] }>();
   const [noticeThread, setNoticeThread] = useState<string>();
   const top = stack.top;
   // News about the chat on screen does not sound; the others still do.
@@ -314,6 +315,7 @@ export function WorkspaceScreen({
             make={workspace.makeChat}
             onMade={(made) => showChat(made, "replace")}
             onOpenThread={openById}
+            onOpenTask={(id) => push({ kind: "task", id })}
             routineRuns={workspace.routineRuns}
             onOpenRun={(id) => void openById(id, undefined, "replace")}
             onRoutine={(id) => {
@@ -358,6 +360,7 @@ export function WorkspaceScreen({
             data={workspace.data}
             back={back}
             create={workspace.createTask}
+            {...(item.as ? { kind: item.as } : {})}
             created={(created) => replace({ kind: "task", id: created.id })}
           />
         );
@@ -487,7 +490,7 @@ export function WorkspaceScreen({
             filter={chatFilter}
             setFilter={setChatFilter}
             menu={setMenu}
-            taskMenu={(id, threads) => setTaskMenu({ id, threads: threads.map((thread) => thread.id) })}
+            openTask={(id) => on.push({ kind: "task", id })}
             openArchived={() => on.push({ kind: "archived" })}
             readThreads={workspace.readThreads}
             sessions={sessionActions}
@@ -517,7 +520,8 @@ export function WorkspaceScreen({
             data={workspace.data}
             actions={taskActions}
             open={(item) => on.push({ kind: "task", id: item.id })}
-            create={() => on.push({ kind: "newTask" })}
+            create={(as) => on.push({ kind: "newTask", as })}
+            loadEnded={workspace.loadEndedTasks}
             openWork={(item) => on.push({ kind: "taskWork", id: item.id })}
             openDeleted={() => on.push({ kind: "deletedTasks" })}
             openThread={on.openById}
@@ -539,10 +543,9 @@ export function WorkspaceScreen({
   }
   const menuThread =
     menu && menu !== "all" ? (workspace.data.threads.find((x) => x.id === menu.id) ?? menu) : undefined;
-  const taskMenuTask = taskMenu ? workspace.data.tasks.find((task) => task.id === taskMenu.id) : undefined;
-  const taskThreads = workspace.data.threads.filter((thread) => taskMenu?.threads.includes(thread.id));
-  const taskUnread = taskThreads.filter((thread) => thread.unread > 0).map((thread) => thread.id);
-  const unreadIds = workspace.data.threads.filter((thread) => thread.unread > 0).map((thread) => thread.id);
+  const unreadIds = threads
+    .filter((thread) => thread.unread > 0 && !ofTask(thread, { threads, tasks }))
+    .map((thread) => thread.id);
   const last = sectionOf(section);
   const bar: Array<NavItem<Place | "more">> = [
     { id: "chats", label: t("navChats"), icon: "MessageCircle", badge: unreadChats },
@@ -660,24 +663,6 @@ export function WorkspaceScreen({
               onRead={() => workspace.readThreads([menuThread.id])}
               update={(patch) => workspace.updateThread(menuThread.id, patch)}
               remove={() => workspace.deleteThread(menuThread.id)}
-            />
-          ) : null}
-          {taskMenuTask ? (
-            <TaskMenu
-              task={taskMenuTask}
-              data={workspace.data}
-              actions={taskActions}
-              onClose={() => setTaskMenu(undefined)}
-              onOpen={() => push({ kind: "task", id: taskMenuTask.id })}
-              openThread={openById}
-              {...(taskUnread.length ? { onRead: () => workspace.readThreads(taskUnread) } : {})}
-              {...(taskThreads.length
-                ? {
-                    onArchive: async () => {
-                      for (const thread of taskThreads) await workspace.updateThread(thread.id, { archived: true });
-                    },
-                  }
-                : {})}
             />
           ) : null}
           {menu === "all" ? (

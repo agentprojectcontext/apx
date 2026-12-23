@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
-import { expect, openPending, test } from "./kit.ts";
+import { expect, openTaskList, test } from "./kit.ts";
 
 const title = "Review Northwind onboarding";
 const original = [
@@ -53,7 +53,7 @@ test("the original chat request survives a summary edit; one responsible session
     const task = () => env.client.call("tasks.get", { task: taskId });
 
     await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-    await openPending(page);
+    await openTaskList(page, "ideas");
     await page.getByText(title, { exact: true }).click();
     const drawer = page.getByRole("complementary", { name: title });
     const viewport = page.viewportSize();
@@ -84,7 +84,7 @@ test("the original chat request survives a summary edit; one responsible session
 
     await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
     if (!(await drawer.isVisible())) {
-      await openPending(page);
+      await openTaskList(page, "ideas");
       await page.getByText(title, { exact: true }).click();
     }
     await env.client.call("tasks.update", { task: taskId, assignee: builder.id });
@@ -199,7 +199,7 @@ test("task panel keeps project scope, editable summary, status and read-only leg
 
     await page.goto(env.core.url);
     await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-    await openPending(page);
+    await openTaskList(page, "ideas");
     await page.getByText(title, { exact: true }).click();
     const drawer = page.getByRole("complementary", { name: title });
     await expect(drawer.getByText("Earlier saved request without a source link.", { exact: true })).toBeVisible();

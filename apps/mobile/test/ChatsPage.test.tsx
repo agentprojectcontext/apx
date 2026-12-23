@@ -125,33 +125,41 @@ test("chat sessions expand recursively, keep independent open actions, unread to
   await ui.unmount();
 });
 
-test("a task is its latest chat's row; its other chats nest under it by who works them", async () => {
-  const ui = await mount();
-  await showTab(ui, t("chatsOfTasks"));
-  const task = ui.getByRole("button", { name: "Prepare launch" });
-  expect(within(task).getByText("2")).toBeVisible();
-  await fireEvent.press(task);
-  expect(ui.props.open).toHaveBeenLastCalledWith(expect.objectContaining({ id: "task_chat_a" }));
-  expect(ui.queryByRole("button", { name: "Reviewer" })).toBeNull();
-  await fireEvent.press(ui.getByRole("button", { name: t("expandSessions", { name: "Prepare launch" }) }));
-  await fireEvent.press(ui.getByRole("button", { name: "Reviewer" }));
-  expect(ui.props.open).toHaveBeenLastCalledWith(expect.objectContaining({ id: "task_chat_b" }));
-  await fireEvent.press(ui.getByRole("button", { name: "Compare options" }));
-  expect(ui.props.open).toHaveBeenLastCalledWith(expect.objectContaining({ id: "task_delegate" }));
+test("a task's chats are in the task, not in Chats: no tab, no row, no unread mark, nothing found", async () => {
+  const data = inboxFixtures();
+  for (const thread of data.threads) thread.unread = thread.id.startsWith("task_") ? 2 : 0;
+  const ui = await mount({ data });
+  expect(ui.getAllByRole("tab").map((tab) => tab.props.accessibilityLabel ?? tab.props["aria-label"])).toHaveLength(2);
+  expect(ui.queryByRole("button", { name: "Prepare launch" })).toBeNull();
+  await fireEvent.press(ui.getByRole("button", { name: t("searchChats") }));
+  await fireEvent.changeText(ui.getByPlaceholderText(t("searchChats")), "Prepare launch");
+  expect(ui.getByText(t("filterNone"))).toBeVisible();
   await ui.unmount();
 });
 
-test("a long press on a task's row gives the task's options", async () => {
-  const taskMenu = jest.fn();
-  const ui = await mount({ taskMenu });
-  await showTab(ui, t("chatsOfTasks"));
-  await fireEvent(ui.getByRole("button", { name: "Prepare launch" }), "longPress");
-  // With every chat the row holds, so the menu can read or archive them all.
-  expect(taskMenu).toHaveBeenCalledWith("task_a", [
-    expect.objectContaining({ id: "task_chat_a" }),
-    expect.objectContaining({ id: "task_chat_b" }),
-    expect.objectContaining({ id: "task_delegate" }),
-  ]);
+test("a task at work shows on the strip and opens the task", async () => {
+  const data = inboxFixtures();
+  const chat = required(data.threads.find((thread) => thread.id === "task_chat_a"));
+  chat.state = "working";
+  const openTask = jest.fn();
+  const ui = await mount({ data, openTask });
+  const strip = ui.getByLabelText(t("workingNow", { n: 2 }));
+  await fireEvent.press(required(within(strip).getAllByRole("button")[0]));
+  expect(openTask).toHaveBeenCalledWith("task_a");
+  expect(ui.props.open).not.toHaveBeenCalled();
+  await ui.unmount();
+});
+
+test("a task's chat that asks something opens where it is answered", async () => {
+  const data = inboxFixtures();
+  for (const thread of data.threads) if (thread.state === "input-required") thread.state = "completed";
+  required(data.threads.find((thread) => thread.id === "task_chat_a")).state = "input-required";
+  const openTask = jest.fn();
+  const ui = await mount({ data, openTask });
+  const strip = ui.getByLabelText(t("workingNow", { n: 1 }));
+  await fireEvent.press(within(strip).getByRole("button"));
+  expect(openTask).not.toHaveBeenCalled();
+  expect(ui.props.open).toHaveBeenCalledWith(expect.objectContaining({ id: "task_chat_a" }));
   await ui.unmount();
 });
 
@@ -171,16 +179,14 @@ test("search exposes matching nested sessions with ancestry, filters unrelated r
   await ui.unmount();
 });
 
-test("chats, tasks and routines each have a tab, as in the panel", async () => {
+test("chats and routines each have a tab, as in the panel", async () => {
   const ui = await mount();
   expect(ui.getByRole("button", { name: "Launch planning" })).toBeVisible();
   expect(ui.queryByRole("button", { name: "Prepare launch" })).toBeNull();
   expect(ui.queryByRole("button", { name: "Daily review" })).toBeNull();
-  await showTab(ui, t("chatsOfTasks"));
-  expect(ui.getByRole("button", { name: "Prepare launch" })).toBeVisible();
-  expect(ui.queryByRole("button", { name: "Launch planning" })).toBeNull();
   await showTab(ui, t("chatsOfRoutines"));
   expect(ui.getAllByRole("button", { name: "Daily review" }).length).toBeGreaterThan(0);
+  expect(ui.queryByRole("button", { name: "Launch planning" })).toBeNull();
   expect(ui.queryByRole("button", { name: "Prepare launch" })).toBeNull();
   await ui.unmount();
 });
@@ -409,7 +415,7 @@ test("the top buttons are the page's own, and the menu's search opens in the fir
   await ui.unmount();
 });
 
-test("a chat that is a task's work carries the tasks icon, also in the sessions of each engine", async () => {
+test("a session that is a task's work carries the tasks icon", async () => {
   const data = inboxFixtures();
   const base = required(data.threads.find((thread) => thread.id === "home"));
   data.engines = [{ id: "claude", installed: true, ready: true }] as unknown as typeof data.engines;
@@ -419,11 +425,6 @@ test("a chat that is a task's work carries the tasks icon, also in the sessions 
     { ...session, id: "loose", title: "Loose code" },
   );
   const ui = await mount({ data, sessions: { create: jest.fn(), resume: jest.fn() } } as never);
-  expect(within(ui.getByRole("button", { name: "Launch planning" })).queryByTestId("task-mark")).toBeNull();
-  await showTab(ui, t("chatsOfTasks"));
-  expect(within(ui.getByRole("button", { name: "Prepare launch" })).getByTestId("task-mark")).toBeVisible();
-  await fireEvent.press(ui.getByRole("button", { name: t("expandSessions", { name: "Prepare launch" }) }));
-  expect(within(ui.getByRole("button", { name: "Compare options" })).getByTestId("task-mark")).toBeVisible();
   await showTab(ui, t("navSessions"));
   const row = (name: RegExp) => within(ui.getByRole("button", { name }));
   expect(row(/Launch code/).getByTestId("task-mark")).toBeVisible();

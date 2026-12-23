@@ -24,6 +24,11 @@ const threads = byId(
   thread("chat"),
   thread("call", { kind: "call" }),
   thread("taskchat", { task_id: "t1" }),
+  thread("home", { kind: "task" }),
+  thread("session", { kind: "code", engine: "claude", parent_id: "home" }),
+  thread("oldtask", { task_id: "t1", archived: true }),
+  thread("kid", { kind: "a2a", parent_id: "chat" }),
+  thread("runkid", { kind: "a2a", parent_id: "run" }),
   thread("asked", { kind: "a2a", parent_id: "taskchat" }),
   thread("askedagain", { kind: "a2a", parent_id: "asked" }),
   thread("run", { kind: "routine", routine_id: "r1" }),
@@ -34,16 +39,21 @@ const threads = byId(
   thread("loopb", { kind: "a2a", parent_id: "loopa" }),
 );
 
-test("a chat opens its own tab: chats and calls in Chats, a task's chat in Tasks, a routine run in Routines", () => {
+test("a chat opens its own tab: chats and calls in Chats, a routine run in Routines", () => {
   assert.equal(listTab(threads, "chat"), "chats");
   assert.equal(listTab(threads, "call"), "chats");
-  assert.equal(listTab(threads, "taskchat"), "tasks");
   assert.equal(listTab(threads, "run"), "routines");
 });
 
-test("a delegated chat opens the tab of the chat it hangs under, however deep", () => {
+test("a task's chat, and what it delegated however deep, is loaded but in no tab", () => {
   assert.equal(listRoot(threads, "askedagain")?.id, "taskchat");
-  assert.equal(listTab(threads, "askedagain"), "tasks");
+  for (const id of ["taskchat", "asked", "askedagain", "home", "session", "oldtask"])
+    assert.equal(listTab(threads, id), null, id);
+});
+
+test("a delegated chat opens the tab of the chat it hangs under", () => {
+  assert.equal(listTab(threads, "kid"), "chats");
+  assert.equal(listTab(threads, "runkid"), "routines");
 });
 
 test("an archived chat, and what it delegated, are under Chats", () => {
@@ -53,27 +63,29 @@ test("an archived chat, and what it delegated, are under Chats", () => {
 
 test("a delegated chat whose caller is not loaded stands on its own", () => {
   assert.equal(listRoot(threads, "orphan")?.id, "orphan");
-  assert.equal(listTab(threads, "orphan"), "tasks");
+  assert.equal(listTab(threads, "orphan"), null, "its own task says where it belongs");
+  assert.equal(listTab(byId(thread("alone", { kind: "a2a", parent_id: "gone" })), "alone"), "chats");
 });
 
-test("a teammate asked on a task hangs under the task's own chat, not loaded, and is listed in Tasks", () => {
+test("a teammate asked on a task hangs under the task's own chat, not loaded, and is in no tab", () => {
   const asked = byId(thread("bruno", { kind: "a2a", parent_id: "taskhome" }));
   assert.equal(listTab(asked, "bruno"), "chats");
-  assert.equal(listTab(asked, "bruno", new Set(["taskhome"])), "tasks");
+  assert.equal(listTab(asked, "bruno", new Set(["taskhome"])), null);
   const loaded = byId(thread("taskhome"), thread("bruno", { kind: "a2a", parent_id: "taskhome" }));
-  assert.equal(listTab(loaded, "bruno", new Set(["taskhome"])), "tasks");
+  assert.equal(listTab(loaded, "bruno", new Set(["taskhome"])), null);
 });
 
 test("a chat not loaded yet has no tab, and a loop of callers cannot trap it", () => {
   assert.equal(listTab(threads, "missing"), undefined);
   assert.equal(listTab(threads, undefined), undefined);
-  assert.ok(listTab(threads, "loopa"));
+  assert.equal(listTab(threads, "loopa"), "chats");
 });
 
-test("the tab agrees with where the Inbox lists each row", () => {
-  const listed = byId(threads.chat as Thread, threads.taskchat as Thread, threads.run as Thread);
-  for (const e of inboxEntries(listed, { routines: true })) {
-    const want = e.kind === "thread" ? "chats" : e.kind === "task" ? "tasks" : "routines";
-    for (const t of e.kind === "thread" ? [e.thread] : e.threads) assert.equal(listTab(listed, t.id), want);
-  }
+test("the tab agrees with what the Inbox lists: every row in its tab, and a chat in no tab in no row", () => {
+  const listed = new Map<string, "chats" | "routines">();
+  for (const e of inboxEntries(threads, { routines: true }))
+    for (const t of e.kind === "thread" ? [e.thread] : e.threads)
+      listed.set(t.id, e.kind === "thread" ? "chats" : "routines");
+  for (const [id, tab] of listed) assert.equal(listTab(threads, id), tab, id);
+  for (const id of Object.keys(threads)) if (listTab(threads, id) === null) assert.equal(listed.has(id), false, id);
 });

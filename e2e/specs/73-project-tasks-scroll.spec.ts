@@ -1,4 +1,4 @@
-import { expect, open, openPending, rpc, test } from "./kit.ts";
+import { expect, open, openTaskList, rpc, test } from "./kit.ts";
 
 for (const width of [1280, 850, 390]) {
   test(`project tasks scroll and keep controls at ${width}px`, async ({ page }) => {
@@ -10,7 +10,7 @@ for (const width of [1280, 850, 390]) {
 
     await page.setViewportSize({ width, height: 640 });
     await open(page, `#project=${project.id}&tab=tasks`);
-    await openPending(page);
+    await openTaskList(page, "ideas");
     const list = page.locator(".tasks__main");
     const rows = list.locator(".tasklist__row");
     await expect(rows).toHaveCount(39);
@@ -55,7 +55,7 @@ test("short project task lists do not overflow", async ({ page }) => {
   const { project } = await rpc<{ project: { id: string } }>("projects.create", { name: "Northwind short list" });
   await rpc("tasks.create", { title: "Only item", project: project.id });
   await open(page, `#project=${project.id}&tab=tasks`);
-  await openPending(page);
+  await openTaskList(page, "ideas");
   await expect(page.getByText("Only item", { exact: true })).toBeInViewport();
   const list = page.locator(".tasks__main");
   expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
@@ -66,7 +66,7 @@ test("global tasks still scroll and open their detail", async ({ page }) => {
   for (let i = 0; i < 30; i++) await rpc("tasks.create", { title: `Global scroll item ${i}` });
   await open(page, "#view=tasks");
   const view = page.getByRole("region", { name: "Tareas", exact: true });
-  await openPending(page);
+  await openTaskList(page, "ideas");
   const last = view.locator(".tasklist__row").last();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();

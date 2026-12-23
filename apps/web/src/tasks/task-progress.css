@@ -227,11 +227,6 @@
   font-size: var(--apx-text-sm);
   font-weight: var(--apx-weight-semibold);
 }
-.tasks__main > .apx-tabs {
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
 @media (max-width: 767px) {
   .tasklist__name {
     white-space: normal;

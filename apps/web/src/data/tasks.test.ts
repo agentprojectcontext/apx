@@ -243,6 +243,19 @@ test("one-time task lookup resolves events and detail reads normalize optional c
   });
 });
 
+test("an older ended task a chat names stays when the board is read again", async (t) => {
+  mockRpc(t, {
+    "tasks.get": { task: task("long_ago", "done"), events: [], sessions: [] },
+    "tasks.list": { tasks: [], columns: [], counts: {} },
+  });
+  tasks.ensureTask("long_ago");
+  await new Promise((resolve) => setImmediate(resolve));
+  await tasks.loadTasks();
+  assert.deepEqual(Object.keys(boardSnapshot().tasks), ["long_ago"]);
+  tasks.taskDeleted("long_ago");
+  assert.deepEqual(boardSnapshot().tasks, {});
+});
+
 test("failed task detail and missing lookups degrade without throwing", async (t) => {
   mockRpc(t, { "tasks.get": new Error("offline") });
   tasks.ensureTask("missing");

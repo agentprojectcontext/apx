@@ -93,6 +93,7 @@ export function ListRow({
   trailing,
   sub,
   wrap = false,
+  selected,
 }: {
   label: React.ReactNode;
   detail?: string;
@@ -103,6 +104,8 @@ export function ListRow({
   trailing?: React.ReactNode;
   sub?: string;
   wrap?: boolean;
+  /** One of several to pick from: whether it is the one picked, for a screen reader. */
+  selected?: boolean;
 }) {
   const type = useType();
   const t = useTheme();
@@ -133,6 +136,7 @@ export function ListRow({
   return (
     <Pressable
       accessibilityRole="button"
+      {...(selected === undefined ? {} : { accessibilityState: { selected } })}
       onPress={onPress}
       style={({ pressed }) => [s.row, pressed && { backgroundColor: t.fill }]}
     >

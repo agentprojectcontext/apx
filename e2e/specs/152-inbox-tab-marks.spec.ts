@@ -31,8 +31,8 @@ test("a tab shows a spinner while its chat runs and a dot for its news until it 
     await listed;
     const inbox = page.getByRole("region", { name: "Inbox" });
     const tab = (name: string) => inbox.getByRole("radio", { name: new RegExp(`^${name}`) });
-    await tab("Tareas").click();
-    await expect(tab("Tareas")).toBeChecked();
+    await tab("Rutinas").click();
+    await expect(tab("Rutinas")).toBeChecked();
 
     await env.client.call("threads.send", { thread: chat.id, text: "revisá el contrato de Northwind" });
     await expect(tab("Chats").getByRole("img", { name: "1 en curso" })).toBeVisible();
@@ -40,7 +40,7 @@ test("a tab shows a spinner while its chat runs and a dot for its news until it 
     await expect(page.locator(".chat__header")).toBeVisible();
     await expect(tab("Chats").getByRole("img", { name: "1 en curso" })).toBeVisible();
     await expect(tab("Chats").locator(".apx-spinner")).toBeVisible();
-    await expect(tab("Tareas").getByRole("img", { name: /en curso$/ })).toHaveCount(0);
+    await expect(tab("Rutinas").getByRole("img", { name: /en curso$/ })).toHaveCount(0);
 
     release();
     await env.settle(chat.id);
@@ -48,7 +48,7 @@ test("a tab shows a spinner while its chat runs and a dot for its news until it 
     // Done: the same count, now what waits to be read, by a still dot instead of the spinner.
     await expect(tab("Chats").getByRole("img", { name: "1 sin leer" })).toBeVisible();
     await expect(tab("Chats").locator(".apx-spinner")).toHaveCount(0);
-    await expect(tab("Tareas").getByRole("img", { name: /sin leer$/ })).toHaveCount(0);
+    await expect(tab("Rutinas").getByRole("img", { name: /sin leer$/ })).toHaveCount(0);
 
     // Shown, the tab keeps its count until the chat is read.
     await tab("Chats").click();
@@ -127,12 +127,12 @@ test("a tab picked while the chats still load stays picked once they arrive", as
     await page.goto(`${env.core.url}/`);
     const inbox = page.getByRole("region", { name: "Inbox" });
     const tab = (name: string) => inbox.getByRole("radio", { name: new RegExp(`^${name}`) });
-    await tab("Tareas").click();
-    await expect(tab("Tareas")).toBeChecked();
+    await tab("Rutinas").click();
+    await expect(tab("Rutinas")).toBeChecked();
     letThrough();
     await page.waitForResponse("**/rpc/threads.list");
     await expect(page.locator(".chat__header")).toBeVisible();
-    await expect(tab("Tareas")).toBeChecked();
+    await expect(tab("Rutinas")).toBeChecked();
   } finally {
     await page.goto("about:blank");
     await env.core.close();

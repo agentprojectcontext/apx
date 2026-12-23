@@ -1,9 +1,9 @@
 // The office board: tasks (tasks.*), kept current by task.updated events.
 import type { Params, Result, Task, TaskColumn, TaskState, Thread } from "@apx/protocol";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { t } from "../i18n/index.ts";
 import { client } from "./client.ts";
-import { createStore, useSlice } from "./createStore.ts";
+import { createStore, sameItems, useSlice, useSliceBy } from "./createStore.ts";
 import { notify } from "./notices.ts";
 
 type State = { tasks: Record<string, Task>; columns: TaskColumn[]; ready: boolean };
@@ -11,15 +11,39 @@ const store = createStore<State>({ tasks: {}, columns: [], ready: false });
 
 export const useTasks = <T>(select: (s: State) => T): T => useSlice(store, select);
 
+/** The most tasks.list gives at once. */
+const MOST = 500;
+
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const fail = (e: unknown) => notify(t("error.tasks", { error: errText(e) }));
 
 export const tasksLoaded = () => store.get().ready;
-/** Each task's own chat, where the teammates asked on it hang: the Inbox lists them under the task, not loaded. */
-export const taskHomes = (): Set<string> =>
-  new Set(Object.values(store.get().tasks).flatMap((task) => (task.thread_id ? [task.thread_id] : [])));
+
+const homesOf = (s: State): string[] => Object.values(s.tasks).flatMap((task) => task.thread_id ?? []);
+/** Each task's own chat, loaded or not: what hangs from it (a teammate asked there) is the task's, in no chat list. */
+export const taskHomes = (): ReadonlySet<string> => new Set(homesOf(store.get()));
+/** The same for a view: it renders again only when a task's chat comes or goes. */
+export function useTaskHomes(): ReadonlySet<string> {
+  const homes = useSliceBy(store, homesOf, sameItems);
+  useEffect(() => {
+    if (!tasksLoaded()) void loadTasks();
+  }, []);
+  return useMemo(() => new Set(homes), [homes]);
+}
 
 let loading: Promise<void> | undefined;
+
+/** How many ended ones are read: the latest few, or as many as the core gives once the owner looks for them. */
+let ended = { done: 30, dropped: 20 };
+
+/** The owner searches or filters: older ended ones are read too, now and on every later load. */
+export async function loadEndedTasks(): Promise<void> {
+  if (ended.done === MOST) return loading;
+  ended = { done: MOST, dropped: MOST };
+  // A load already on its way asked for the few.
+  await loading;
+  await loadTasks();
+}
 
 /** Open tasks plus the latest closed ones (done or dropped), so a just-finished card does not vanish. */
 export function loadTasks(): Promise<void> {
@@ -33,14 +57,21 @@ async function readTasks(): Promise<void> {
   try {
     const [open, done, dropped] = await Promise.all([
       client.call("tasks.list", { state: "open" }),
-      client.call("tasks.list", { state: "done", limit: 30 }),
-      client.call("tasks.list", { state: "dropped", limit: 20 }),
+      client.call("tasks.list", { state: "done", limit: ended.done }),
+      client.call("tasks.list", { state: "dropped", limit: ended.dropped }),
     ]);
-    store.set({
-      tasks: Object.fromEntries([...open.tasks, ...done.tasks, ...dropped.tasks].map((x) => [x.id, x])),
+    const listed = [...open.tasks, ...done.tasks, ...dropped.tasks];
+    store.set((s) => ({
+      // An older ended one a chat names is in none of the lists: it stays, or its chip would go.
+      tasks: Object.fromEntries(
+        [...Object.values(s.tasks).filter((x) => asked.has(x.id) && x.state !== "open"), ...listed].map((x) => [
+          x.id,
+          x,
+        ]),
+      ),
       columns: open.columns,
       ready: true,
-    });
+    }));
   } catch (e) {
     store.set({ ready: true });
     fail(e);
@@ -95,11 +126,12 @@ export function taskDeleted(id: string): void {
 
 export async function createTask(p: Params<"tasks.create">) {
   try {
-    taskChanged(await client.call("tasks.create", p));
-    return true;
+    const task = await client.call("tasks.create", p);
+    taskChanged(task);
+    return task;
   } catch (e) {
     fail(e);
-    return false;
+    return undefined;
   }
 }
 

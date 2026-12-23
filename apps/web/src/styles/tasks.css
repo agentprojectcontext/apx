@@ -47,9 +47,47 @@
   z-index: 2;
   background: var(--apx-bg);
 }
-.tasks__project {
-  min-width: 160px;
-  max-width: 240px;
+.tasks__lists.apx-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tasks__search {
+  flex: 1 1 150px;
+  min-width: 0;
+  max-width: 460px;
+}
+.tasks__tools {
+  display: flex;
+  margin-left: auto;
+  gap: 6px;
+}
+.tasks__noended {
+  margin: 0;
+  padding: 10px 8px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+}
+.tasksfilter.apx-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px;
+}
+.tasksfilter .apx-pickrow {
+  min-height: 34px;
+  padding: 4px 8px;
+}
+.tasksfilter__head {
+  margin: 8px 8px 4px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+  font-weight: var(--apx-weight-medium);
+}
+.tasksfilter__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .tasks__groupcount {
   color: var(--apx-fg-subtle);

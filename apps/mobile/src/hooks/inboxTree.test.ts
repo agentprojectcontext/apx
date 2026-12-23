@@ -175,6 +175,10 @@ test("filters drop task chats with their sessions, keep only the picked agents, 
     thread("old", { archived: true }),
   ];
   assert.deepEqual(ids(inboxTree(threads, { ...options, tasks: false })), ["chat", "other_agent"]);
+  // A teammate asked in a task's own chat, which is past the newest ones and so not loaded.
+  const consult = thread("consult", { kind: "a2a", parent_id: "task_home" });
+  const homes = [{ id: "t2", thread_id: "task_home" }];
+  assert.deepEqual(ids(inboxTree([consult], { ...options, tasks: false }, homes)), []);
   assert.deepEqual(ids(inboxTree(threads, { ...options, agents: ["agent_b"] })), ["other_agent"]);
   assert.deepEqual(ids(inboxTree(threads, { ...options, agents: [] })), [
     "chat",

@@ -1,10 +1,10 @@
 // Tasks: the one v1 left open came in with the import; a new one is created, opened and closed; renamed and copied.
-import { expect, open, openPending, rpc, test } from "./kit.ts";
+import { expect, open, openTaskList, rpc, test } from "./kit.ts";
 
 test("tasks: imported, created, opened and done", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-  await openPending(page);
+  await openTaskList(page, "ideas");
   const view = page.getByRole("region", { name: "Tareas" });
   await expect(view.getByText("Ship the invoice page")).toBeVisible();
 
@@ -45,7 +45,7 @@ test("a commitment: a new date agreed keeps it open, then it is marked kept", as
   });
   await open(page);
   await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-  await openPending(page);
+  await openTaskList(page, "commitments");
   const view = page.getByRole("region", { name: "Tareas" });
   await view.getByText("Send Northwind the quote").click();
 
@@ -65,7 +65,7 @@ test("a task's right-click menu deletes it, after asking", async ({ page }) => {
   const doomed = await rpc<{ id: string }>("tasks.create", { title: "Old Northwind draft", description: "desc" });
   await open(page);
   await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-  await openPending(page);
+  await openTaskList(page, "ideas");
   const view = page.getByRole("region", { name: "Tareas" });
   await view.getByText("Old Northwind draft").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Eliminar", exact: true }).click();
@@ -86,7 +86,7 @@ test("a task is renamed in its panel, and its id or a reference to it is copied 
   const task = await rpc<{ id: string }>("tasks.create", { title: "Northwind brief", description: "desc" });
   await open(page);
   await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-  await openPending(page);
+  await openTaskList(page, "ideas");
   const view = page.getByRole("region", { name: "Tareas" });
   // The list's row: once the panel is open its title box holds the same words.
   const row = (name: string) => view.getByRole("listitem").getByText(name, { exact: true });
