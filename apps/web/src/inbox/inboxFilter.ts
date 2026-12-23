@@ -22,7 +22,10 @@ const FILTER_KINDS = Object.keys(EMPTY) as FilterKind[];
 const store = createStore<InboxFilter>(EMPTY);
 export const useInboxFilter = <T>(select: (s: InboxFilter) => T): T => useSlice(store, select);
 
+/** Picking an account or an app shows the tab its chats are in. */
 export function toggleFilter(kind: FilterKind, id: string): void {
+  if ((kind === "accounts" || kind === "channels") && !store.get()[kind].includes(id))
+    setPrefs({ inboxTab: "channels" });
   store.set((s) => ({ [kind]: s[kind].includes(id) ? s[kind].filter((x) => x !== id) : [...s[kind], id] }));
 }
 

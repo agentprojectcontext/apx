@@ -54,7 +54,7 @@ test("the chat shows the computer being created, then ready, and the agent carri
 
     const chip = page.locator(".chat__computer");
     await expect(chip).toHaveText("Creando máquina virtual");
-    await expect(page.getByText("Ahora te aviso.")).toBeVisible();
+    await expect(page.locator(".transcript").getByText("Ahora te aviso.")).toBeVisible();
     boot();
     await expect(chip).toHaveText("Lista");
     await expect(page.getByText("Lista la computadora, sigo con la tienda.")).toBeVisible();

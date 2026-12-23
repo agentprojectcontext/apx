@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { markAllRead } from "../data/actions.ts";
 import { useChannels } from "../data/channels.ts";
 import { findProject, isWorking } from "../data/identity.ts";
-import { type InboxTab, setPrefs, usePrefs } from "../data/prefs.ts";
+import { INBOX_TABS, type InboxTab, setPrefs, usePrefs } from "../data/prefs.ts";
 import { useData } from "../data/state.ts";
 import { useTaskHomes } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
@@ -19,10 +19,10 @@ import { agentsOnly, filterCount, passesFilter, soleFilter, useInboxFilter } fro
 import { NewChatMenu, startChat, useChatAgents } from "./NewChatMenu.tsx";
 import "./revealOpen.ts";
 
-const TAB_ORDER = ["chats", "routines"] as const;
 // The same marks as the sidebar's; a narrow Inbox shows them in place of the names.
 const TAB_ICON = {
   chats: <Icons.MessageSquare size={14} className="inbox__tabicon" aria-hidden />,
+  channels: <Icons.Send size={14} className="inbox__tabicon" aria-hidden />,
   routines: <Icons.Clock size={14} className="inbox__tabicon" aria-hidden />,
 };
 
@@ -56,7 +56,6 @@ export function InboxList() {
 
   const byChannel = usePrefs((s) => s.inboxByChannel);
   const savedTab = usePrefs((s) => s.inboxTab);
-  const tab: InboxTab = account ? "chats" : savedTab;
   const listRef = useRef<HTMLDivElement>(null);
   const pickedAt = useRef(Number.NEGATIVE_INFINITY);
   const openThread = useNav((s) => s.threadId);
@@ -86,11 +85,19 @@ export function InboxList() {
     [threads, projectId, query, taskHomes],
   );
   const allListed = useMemo(() => entries.flatMap((e) => (e.kind === "thread" ? [e.thread] : e.threads)), [entries]);
+  // With no channel connected and no chat from one, that tab would only be empty.
+  const hasChannels = (!projectId && channels.length > 0) || allListed.some((th) => th.channel);
+  const shownTabs: readonly InboxTab[] = hasChannels
+    ? INBOX_TABS
+    : INBOX_TABS.filter((v): v is InboxTab => v !== "channels");
+  const tab: InboxTab = account ? "channels" : shownTabs.includes(savedTab) ? savedTab : "chats";
   const tabs = useMemo(() => {
     const kindOf = (id: string) => channels.find((c) => c.id === id)?.type;
     const ok = (th: Thread) => passesFilter(th, filter, projects, kindOf, hidden);
+    const alone = entries.flatMap((e) => (e.kind === "thread" && ok(e.thread) ? [e.thread] : []));
     return {
-      chats: entries.flatMap((e) => (e.kind === "thread" && ok(e.thread) ? [e.thread] : [])),
+      chats: alone.filter((th) => !th.channel),
+      channels: alone.filter((th) => th.channel),
       routines: entries.flatMap((e) => (e.kind === "routine" && e.threads.some(ok) ? [e] : [])),
     };
   }, [entries, filter, projects, channels, hidden]);
@@ -98,6 +105,7 @@ export function InboxList() {
   const unreadByTab = useMemo(
     () => ({
       chats: unreadUnder(threads, tabs.chats),
+      channels: unreadUnder(threads, tabs.channels),
       routines: unreadUnder(
         threads,
         tabs.routines.flatMap((e) => e.threads),
@@ -113,12 +121,16 @@ export function InboxList() {
     });
     return {
       chats: of(tabs.chats.map((th) => [th])),
+      channels: of(tabs.channels.map((th) => [th])),
       routines: of(tabs.routines.map((e) => e.threads)),
     };
   }, [tabs]);
   const archived = useMemo(
-    () => archivedThreads(threads, { projectId, query, taskHomes }),
-    [threads, projectId, query, taskHomes],
+    () =>
+      archivedThreads(threads, { projectId, query, taskHomes }).filter(
+        (th) => Boolean(th.channel) === (tab === "channels"),
+      ),
+    [threads, projectId, query, taskHomes, tab],
   );
   const title = projectId
     ? t("inbox.projectChats", { project: findProject(projects, projectId)?.name ?? t("project.fallback") })
@@ -232,7 +244,7 @@ export function InboxList() {
                       },
                     ];
                   }}
-                  options={TAB_ORDER.map((v) => ({
+                  options={shownTabs.map((v) => ({
                     value: v,
                     label: (
                       <>
@@ -301,10 +313,15 @@ export function InboxList() {
               title={filtered ? t("inbox.filter.none") : t("inbox.tabEmpty.routines")}
             />
           )
+        ) : tabs[tab].length === 0 && archived.length === 0 && contacts.length === 0 ? (
+          <EmptyState
+            icon={tab === "channels" ? <Icons.Send /> : <Icons.MessageSquare />}
+            title={t(filtered ? "inbox.filter.none" : query ? "inbox.noResults" : `inbox.tabEmpty.${tab}`)}
+          />
         ) : (
           // One account's own list has nothing to group.
           <ChatsTab
-            entries={tabs.chats}
+            entries={tabs[tab]}
             archived={archived}
             byChannel={byChannel && !account}
             account={Boolean(account)}

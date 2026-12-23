@@ -19,7 +19,7 @@
 }
 /* The bar over the page, beside the sidebar. Tokens only; sizes from --shell-* (shell/layout.ts). */
 .topbar {
-  --topbar-control: 34px;
+  --topbar-control: 38px;
   flex: none;
   position: relative;
   z-index: 20;
@@ -60,8 +60,8 @@
 .topbar .running {
   width: auto;
 }
-/* The bell and what is going on read as one group of round controls. */
-.topbar :is(.attention, .topbar__more, .running, .usage-btn, .engine-usage-trigger) {
+/* What is going on reads as one group of round controls; the bell stands on its own, bare until pointed at. */
+.topbar :is(.topbar__more, .running, .usage-btn, .engine-usage-trigger) {
   background: var(--apx-fill);
 }
 .topbar :is(.attention, .topbar__more, .running, .usage-btn, .engine-usage-trigger):hover {

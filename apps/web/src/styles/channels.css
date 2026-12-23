@@ -661,7 +661,7 @@
 .chips .apx-btn.chips__chip {
   height: 28px;
   padding: 0 11px;
-  border: 1px solid var(--apx-border);
+  background: var(--apx-fill);
   border-radius: 999px;
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-xs);

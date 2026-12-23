@@ -304,7 +304,7 @@ export async function open(page: Page, hash = "") {
   await expect(page.getByRole("button", { name: "Inbox" })).toBeVisible();
 }
 
-/** Opens a section of the sidebar whose items are beside its row (Canales, Sesiones externas, Apps; in the rail, Proyectos). */
+/** Opens a section of the sidebar whose items are beside its row (Proyectos, Canales, Sesiones externas, Apps). */
 export async function openSection(page: Page, name: "Canales" | "Sesiones externas" | "Apps" | "Proyectos") {
   const list = page.getByRole("dialog", { name, exact: true });
   const row = page.locator(".sidebar__nav").getByRole("button", { name: new RegExp(`^${name}`) });
@@ -316,11 +316,8 @@ export async function openSection(page: Page, name: "Canales" | "Sesiones extern
   return list;
 }
 
-/** The sidebar's projects: a list in sight, or in the rail the one beside its icon. */
-export async function projectList(page: Page) {
-  const rail = await page.locator(".sidebar.is-rail").count();
-  return rail ? openSection(page, "Proyectos") : page.getByRole("group", { name: "Proyectos", exact: true });
-}
+/** The sidebar's projects, beside their row. */
+export const projectList = (page: Page) => openSection(page, "Proyectos");
 
 /** Opens a project from the sidebar. */
 export async function openProject(page: Page, name: string) {

@@ -521,9 +521,9 @@
   gap: 6px;
   height: 30px;
   padding: 0 10px 0 6px;
-  border: 1px solid var(--apx-border);
+  border: 1px solid transparent;
   border-radius: var(--apx-control-radius);
-  background: var(--apx-bg);
+  background: var(--apx-fill);
   font-size: var(--apx-text-sm);
   cursor: pointer;
 }

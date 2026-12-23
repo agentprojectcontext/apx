@@ -207,7 +207,9 @@ test("an agent's results and A2UI cards draw as APX cards, open their details an
     await book.getByRole("button", { name: "21:00" }).click();
     await book.getByRole("button", { name: "Reservar" }).click();
     await expect(
-      page.getByText("Reservá en Hostería del Bosque: Hoy vie 14 a las 21:00, 2 personas. Confirmame antes de pagar."),
+      page
+        .locator(".transcript")
+        .getByText("Reservá en Hostería del Bosque: Hoy vie 14 a las 21:00, 2 personas. Confirmame antes de pagar."),
     ).toBeVisible();
     // Places sit on a street map, its tiles in the panel's own scheme.
     const map = views.nth(5).locator(".apx-map");

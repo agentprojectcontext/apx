@@ -59,11 +59,11 @@
   background: var(--apx-accent-hover);
 }
 .apx-btn--secondary {
-  background: var(--apx-fill);
+  background: var(--apx-control-bg);
   color: var(--apx-fg);
 }
 .apx-btn--secondary:hover:not(:disabled) {
-  background: var(--apx-fill-hover);
+  background: var(--apx-control-bg-hover);
 }
 .apx-btn--outline {
   background: transparent;
@@ -154,11 +154,11 @@
   color: var(--apx-fg);
 }
 .apx-iconbtn--secondary {
-  background: var(--apx-fill);
+  background: var(--apx-control-bg);
   color: var(--apx-fg);
 }
 .apx-iconbtn--secondary:hover:not(:disabled) {
-  background: var(--apx-fill-hover);
+  background: var(--apx-control-bg-hover);
 }
 .apx-iconbtn--outline {
   border-color: var(--apx-border);
@@ -529,7 +529,6 @@
 }
 .apx-field:focus-within {
   border-color: var(--apx-border-strong);
-  background: var(--apx-surface);
 }
 .apx-field.is-invalid {
   border-color: var(--apx-danger);
@@ -584,7 +583,6 @@
 .apx-textarea:focus {
   outline: 0;
   border-color: var(--apx-border-strong);
-  background: var(--apx-surface);
 }
 .apx-textarea.is-invalid {
   border-color: var(--apx-danger);

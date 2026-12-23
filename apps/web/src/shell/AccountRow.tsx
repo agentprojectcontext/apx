@@ -1,5 +1,5 @@
 import { Avatar, Icons, Menu, type MenuEntry } from "@apx/ui";
-import { useAccountPhoto, useOwnerName } from "../data/owner.ts";
+import { useAccountPhoto, useOwnerWhole } from "../data/owner.ts";
 import { openSetup } from "../data/setup.ts";
 import { LANGUAGE_NAMES, type T, useLanguage, useT } from "../i18n/index.ts";
 import { useLanguageItems } from "./LanguageMenu.tsx";
@@ -11,7 +11,8 @@ import { useSidebarMenu } from "./sidebarParts.ts";
 /** Sidebar footer: who is using the panel (their menu, with Settings) and which APX they are in. */
 export function AccountRow({ rail }: { rail: boolean }) {
   const t = useT();
-  const name = useOwnerName() || t("account.you");
+  const owner = useOwnerWhole();
+  const name = owner.name || t("account.you");
   const photo = useAccountPhoto();
   const languageItems = useLanguageItems();
   const language = useLanguage();
@@ -65,7 +66,12 @@ export function AccountRow({ rail }: { rail: boolean }) {
         trigger={
           <button type="button" className="account__btn" aria-label={t("account.menuOf", { name })}>
             <Avatar name={name} src={photo || undefined} size={rail ? 26 : 34} className="account__avatar" />
-            {!rail && <span className="account__name">{name}</span>}
+            {!rail && (
+              <span className="account__name">
+                {name}
+                {owner.nick && <span className="account__nick"> ({owner.nick})</span>}
+              </span>
+            )}
           </button>
         }
       />

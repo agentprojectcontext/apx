@@ -16,7 +16,7 @@ const handleError = (error: unknown) =>
 // Google beside it; signed in, the same card shows your photo, name and APX ID with Sign out.
 
 /** The card at the top: your name from this install, and the APX account when you signed in. */
-export function AccountCard({ name, account }: { name: string; account: Account }) {
+export function AccountCard({ name, nick, account }: { name: string; nick: string; account: Account }) {
   const t = useT();
   const { profile, available, loading, busy, waiting, error } = account;
   const [leaving, setLeaving] = useState(false);
@@ -30,7 +30,10 @@ export function AccountCard({ name, account }: { name: string; account: Account 
       <div className="account-card">
         <Avatar name={name} src={profile?.photo || undefined} size={52} />
         <div className="account-card__text">
-          <div className="account-card__name">{name}</div>
+          <div className="account-card__name">
+            {name}
+            {nick && nick !== name && <span className="account__nick"> ({nick})</span>}
+          </div>
           <div className="account-card__sub" role={waiting ? "status" : undefined}>
             {sub}
           </div>

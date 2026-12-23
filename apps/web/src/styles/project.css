@@ -233,9 +233,9 @@
   gap: 8px;
   max-width: 100%;
   padding: 4px 12px 4px 4px;
-  border: 1px solid var(--apx-border);
+  border: 0;
   border-radius: var(--apx-radius-pill);
-  background: transparent;
+  background: var(--apx-fill);
   color: var(--apx-fg);
 }
 .overview__pill:hover {
@@ -911,28 +911,23 @@
   line-height: 1.5;
   color: var(--apx-fg-subtle);
 }
-/* Rows run edge to edge of the card, a line between each. */
 .projside__rows {
   display: flex;
   flex-direction: column;
-  margin: 0 -16px -14px;
-  border-top: 1px solid var(--apx-border);
+  gap: 2px;
+  margin: -4px -10px -8px;
 }
 .projside__row {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding: 10px 16px;
+  padding: 7px 10px;
   border: 0;
-  border-bottom: 1px solid var(--apx-border);
+  border-radius: var(--apx-row-radius);
   background: transparent;
   color: var(--apx-fg);
   text-align: left;
-}
-.projside__row:last-child {
-  border-bottom: 0;
-  border-radius: 0 0 var(--apx-radius-lg) var(--apx-radius-lg);
 }
 .projside__row:hover {
   background: var(--apx-fill-hover);

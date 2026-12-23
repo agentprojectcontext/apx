@@ -4,7 +4,7 @@ import { type MessageKey, useT } from "../i18n/index.ts";
 import { SIMPLE_GONE, SIMPLE_OFF } from "./panelMode.ts";
 
 /** The sidebar's views and its sections (rows whose items open beside them): the owner may hide them and change their order. */
-export const SIDEBAR_VIEWS = [
+const SIDEBAR_VIEWS = [
   { id: "inbox", label: "nav.inbox" },
   { id: "tasks", label: "nav.tasks" },
   { id: "flows", label: "nav.flows" },
@@ -16,17 +16,18 @@ export const SIDEBAR_VIEWS = [
   { id: "memory", label: "nav.memory" },
 ] as const satisfies readonly { id: string; label: MessageKey }[];
 
-export const SIDEBAR_SECTIONS = [
+const SIDEBAR_SECTIONS = [
+  { id: "projects", label: "nav.projects" },
   { id: "sessions", label: "nav.externalSessions" },
   { id: "channels", label: "nav.channels" },
   { id: "apps", label: "nav.apps" },
 ] as const satisfies readonly { id: string; label: MessageKey }[];
 
-/** The lists in sight under the menu, in this order. */
-const SIDEBAR_LISTS = [
-  { id: "chats", label: "nav.recentChats" },
-  { id: "projects", label: "nav.projects" },
-] as const satisfies readonly { id: string; label: MessageKey }[];
+/** The list in sight under the menu. */
+const SIDEBAR_LISTS = [{ id: "chats", label: "nav.recentChats" }] as const satisfies readonly {
+  id: string;
+  label: MessageKey;
+}[];
 
 export type ViewId = (typeof SIDEBAR_VIEWS)[number]["id"];
 export type SectionId = (typeof SIDEBAR_SECTIONS)[number]["id"];
@@ -45,7 +46,7 @@ export function useSidebarShows(): (id: PartId) => boolean {
 }
 
 /** Ids in the owner's order: the ones they placed first, then the rest as they come. */
-export function inOrder<T extends string>(ids: readonly T[], order: readonly string[]): T[] {
+function inOrder<T extends string>(ids: readonly T[], order: readonly string[]): T[] {
   const rank = (id: string) => {
     const i = order.indexOf(id);
     return i < 0 ? order.length + ids.indexOf(id as T) : i;
@@ -53,16 +54,25 @@ export function inOrder<T extends string>(ids: readonly T[], order: readonly str
   return [...ids].sort((a, b) => rank(a) - rank(b));
 }
 
-/** Puts `id` at `index` of the current order and keeps it. */
-export function moveSidebarPart(
-  kind: "navOrder" | "sectionOrder",
-  order: readonly string[],
-  id: string,
-  index: number,
-) {
+const VIEW_IDS = SIDEBAR_VIEWS.map((v) => v.id);
+const SECTION_IDS = SIDEBAR_SECTIONS.map((v) => v.id);
+type MenuId = ViewId | SectionId;
+
+/**
+ * Every row of the menu in the owner's order. Until a row crosses between views and sections, each keeps the order it
+ * had on its own (`sectionOrder`), views first.
+ */
+export function menuOrder(navOrder: readonly string[], sectionOrder: readonly string[]): MenuId[] {
+  if (navOrder.some((id) => (SECTION_IDS as string[]).includes(id)))
+    return inOrder<MenuId>([...VIEW_IDS, ...SECTION_IDS], navOrder);
+  return [...inOrder(VIEW_IDS, navOrder), ...inOrder(SECTION_IDS, sectionOrder)];
+}
+
+/** Puts `id` at `index` of the rows in sight and keeps the whole menu's order. */
+export function moveSidebarPart(order: readonly string[], id: string, index: number) {
   const ids = order.filter((x) => x !== id);
   ids.splice(Math.max(0, Math.min(index, ids.length)), 0, id);
-  setPrefs({ [kind]: ids });
+  setPrefs({ navOrder: ids });
 }
 
 /**

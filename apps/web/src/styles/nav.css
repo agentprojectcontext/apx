@@ -190,7 +190,7 @@
   height: 8px;
   border-radius: 50%;
   box-sizing: border-box;
-  border: 2px solid var(--apx-bg);
+  border: 2px solid var(--apx-sidebar);
   background: var(--apx-brand);
 }
 .attention__count {
@@ -631,6 +631,10 @@
   white-space: nowrap;
   font-size: var(--apx-text-sm);
 }
+.account__nick {
+  font-weight: var(--apx-weight-regular);
+  color: var(--apx-fg-muted);
+}
 /* The account menu: a value at the right of an item (the language in use). */
 .account__menurow {
   display: flex;
@@ -692,7 +696,7 @@
   --apx-mark-ring: var(--apx-sidebar);
   width: 38px;
   height: 38px;
-  border-radius: var(--apx-row-radius);
+  border-radius: 50%;
 }
 .sidebar.is-rail .diskmark {
   width: 40px;

@@ -21,7 +21,7 @@ test("a suggested command runs in a terminal from the chat and its end wakes the
   await open(page, `#thread=${chat.id}`);
   await page.getByRole("textbox", { name: /^Escribile a/ }).fill("suggest a command");
   await page.getByRole("button", { name: "Enviar" }).click();
-  await expect(page.getByText("echo e2e-suggested-$((6*7))")).toBeVisible();
+  await expect(page.locator(".transcript").getByText("echo e2e-suggested-$((6*7))")).toBeVisible();
   await expect(page.locator(".runcode")).toHaveCSS("display", "flex");
   await expect(page.locator(".runcode__card")).toHaveCSS("border-top-style", "solid");
 

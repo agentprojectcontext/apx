@@ -202,8 +202,9 @@
   gap: 6px;
   margin: 0 12px 12px;
   padding: 4px 4px 4px 10px;
-  border: 1px solid var(--apx-border);
-  border-radius: 8px;
+  border: 1px solid var(--apx-input-border);
+  background: var(--apx-input-bg);
+  border-radius: var(--apx-row-radius);
   flex-shrink: 0;
 }
 .computer__prompt {
@@ -245,8 +246,8 @@
   gap: 5px;
 }
 .computer__button {
-  border: 1px solid var(--apx-border);
-  background: transparent;
+  border: 0;
+  background: var(--apx-fill);
   color: inherit;
   border-radius: var(--apx-control-radius);
   padding: 6px 9px;
