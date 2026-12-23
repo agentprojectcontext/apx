@@ -12,6 +12,7 @@ import { type Attachment, type Origin, ownerOrigin, publicRun, TERMINAL } from "
 import type { Store } from "../domain/store.ts";
 import { ownerSaid } from "../domain/task-asked.ts";
 import { acknowledgeTaskComment } from "../domain/task-input-wait.ts";
+import { boardScope, visibleTask } from "../domain/tasks.ts";
 import { previewOf } from "../domain/threads.ts";
 import { trimMessage } from "../domain/trim-parts.ts";
 import type { Aside } from "../engine/aside.ts";
@@ -323,6 +324,18 @@ export function threadHandlers(
     });
   }
 
+  /** The owner, in a chat of theirs with an agent that reaches the task, and not in the one that works it. */
+  function checkAboutTask(thread: string, id: string, ctx: CallContext): void {
+    if (ctx.actor !== "human" || ctx.agent || ctx.client || ctx.channel || ctx.flowEvent)
+      throw unauthorized("only the owner writes about a task");
+    const chat = store.threads.get(thread);
+    const agent = chat?.agent_ids[0];
+    if (!chat || !agent) throw notFound(`thread ${thread}`);
+    if (!["home", "agent", "loose"].includes(chat.kind) || chat.engine || chat.task_id || store.tasks.byThread(thread))
+      throw badRequest("write about a task in your main chat or in a chat with an agent");
+    visibleTask(store, id, boardScope(store, { id: agent, thread_id: thread }));
+  }
+
   /**
    * The owner writing in a task's conversation: a comment there, and the task's agent hears it in its chat for the task,
    * inside the turn working there or as its next one; never a second turn of its own here (DECISIONS.md#d-101).
@@ -520,8 +533,9 @@ export function threadHandlers(
         throw badRequest((err as Error).message);
       }
     },
-    "threads.send": ({ thread, text, mode, attachments, continue_run, via }, ctx) => {
+    "threads.send": ({ thread, text, mode, attachments, continue_run, via, about_task }, ctx) => {
       ownClientThread(thread, ctx);
+      if (about_task) checkAboutTask(thread, about_task, ctx);
       if (store.threads.context(thread).audience_consult_record)
         throw conflict("This consultation is a read-only record");
       const movedTo = store.threads.context(thread).moved_to;
@@ -656,16 +670,20 @@ export function threadHandlers(
           reply_to: contact ? { channel: contact.id, conversation: contact.conversation } : undefined,
         });
         // There the words need their own turn to be framed as what to answer: they never steer.
-        return post(thread, text, { kind: "user" }, mode === "steer" && !contact, {
+        return post(thread, text, { kind: "user" }, mode === "steer" && !contact && !about_task, {
           ...(mode === "send" ? { waitInChat: true } : {}),
           agent_id: agent.id,
           trigger: "user",
-          origin: { kind: "user", ...(chrome ? { via: "chrome" as const } : {}) },
+          origin: {
+            kind: "user",
+            ...(chrome ? { via: "chrome" as const } : {}),
+            ...(about_task ? { about_task } : {}),
+          },
           ...(attachments?.length ? { attachments: attachedFiles(store, thread, attachments) } : {}),
         });
       });
       // Enter behind a turn of an outside engine that cannot take words mid-turn (Codex, ACP) runs the message at once.
-      if (mode === "steer" && !contact && !sent.steered) engine.enterNow(sent.message.id);
+      if (mode === "steer" && !contact && !about_task && !sent.steered) engine.enterNow(sent.message.id);
       // The owner writing lets a paused chain go on: tasks agents gave meanwhile start (DECISIONS.md#d-082).
       startHeld(store, engine.admit, tree(store, thread));
       return sent;
