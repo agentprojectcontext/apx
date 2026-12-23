@@ -4,6 +4,50 @@ import { esMigration } from "./migration-es.ts";
 
 export const esTeam: Partial<Record<MessageKey, string>> = {
   ...esMigration,
+  "team.hats.title": "Un solo agente para todo el proyecto",
+  "team.hats.offNote":
+    "Tu superagente hace todo el trabajo acá, y toma la forma de trabajar de cada uno de estos agentes cuando hace falta.",
+  "team.hats.onNote":
+    "Tu superagente hace todo el trabajo acá. Escribí @ y un nombre para que trabaje como uno de estos.",
+  "team.hats.review": "Ver qué cambiaría",
+  "team.hats.undo": "Traer de vuelta a los agentes",
+  "team.hats.undoTitle": "¿Traer de vuelta a los agentes de {name}?",
+  "team.hats.undoBody": "Vuelven con sus tareas, notas y chats. Lo que cambiaste desde entonces queda como está ahora.",
+  "team.hats.undone": "Los agentes volvieron.",
+  "team.hats.undoneKept": "Los agentes volvieron. {n} cosas que cambiaste desde entonces quedaron como están.",
+  "team.hats.undoError":
+    "Los agentes no pudieron volver. Si hay algo en marcha en el proyecto, detenelo y volvé a intentar.",
+  "team.hats.done": "{name} ahora trabaja con un solo agente.",
+  "team.hats.model": "Prefiere {model}",
+  "team.hats.modelOut": "Prefiere {model}, que no es uno de tus modelos: se usan los tuyos",
+  "team.hats.dialogTitle": "Un solo agente para {name}",
+  "team.hats.dialogLead":
+    "{agent} hace todo el trabajo de este proyecto. Cada agente pasa a ser una forma de trabajar que toma cuando hace falta. No se borra nada y podés volver atrás.",
+  "team.hats.apply": "Cambiar a un solo agente",
+  "team.hats.error.read": "No se pudo cargar. Cerralo y volvé a intentar.",
+  "team.hats.error.apply": "No se hizo el cambio: algo cambió en el proyecto. Así está ahora.",
+  "team.hats.blocked": "Resolvé esto primero",
+  "team.hats.blocker.no_agents": "Este proyecto no tiene agentes propios.",
+  "team.hats.blocker.no_super_agent": "No hay un superagente que trabaje acá.",
+  "team.hats.blocker.folder_missing": "La carpeta del proyecto no está en esta computadora.",
+  "team.hats.blocker.active_work": "Todavía hay trabajo en marcha. Esperá a que termine o detenelo:",
+  "team.hats.blocker.agent_move": "Hay un agente en traslado a otro proyecto. Terminá eso primero:",
+  "team.hats.blocker.answers_channel":
+    "Estos agentes le contestan a gente. Elegí en Canales quién contesta en su lugar:",
+  "team.hats.blocker.flow_binding": "Estos Flows usan a uno de los agentes. Cambialos primero:",
+  "team.hats.list": "Como qué puede trabajar",
+  "team.hats.moves": "Qué se muda con ellos",
+  "team.hats.count.notes": "Notas, ahora del proyecto",
+  "team.hats.count.tasks": "Tareas",
+  "team.hats.count.routines": "Rutinas",
+  "team.hats.count.chats": "Chats",
+  "team.hats.permissions":
+    "Nunca te va a preguntar menos que ahora. Un agente que solo podía leer sigue pudiendo solo leer.",
+  "team.hats.asksMore": "Estas rutinas te van a preguntar más que hoy: {names}.",
+  "team.hats.readOnly": "{n} chats entre agentes o con otras personas quedan para leer; ahí no contesta nadie.",
+  "team.hats.apart": "{n} notas de agentes que compartís entre proyectos quedan con esos agentes.",
+  "team.move.blocker.hats":
+    "Ese proyecto trabaja con un solo agente y no recibe otros. Traé de vuelta a sus agentes primero.",
   "team.import": "Importar",
   "team.import.makesCompany":
     "Este equipo convierte el proyecto en una empresa: suma sus áreas y roles, y sus rutinas empiezan a correr.",
