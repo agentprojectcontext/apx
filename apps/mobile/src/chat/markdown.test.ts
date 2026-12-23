@@ -54,6 +54,18 @@ test("a link into the desktop panel shows as its label on the phone", () => {
   assert.deepEqual(blocks, parseMarkdown("Prendelo en Config › Escritorio."));
 });
 
+test("a task's link keeps the task it opens; the list of tasks shows as its label", () => {
+  const [block] = parseMarkdown(
+    "Vera terminó la tarea [Pedir muestras](apx:tasks/task_0a1b). Mirá [Tareas](apx:tasks).",
+  );
+  assert.deepEqual(block?.kind === "paragraph" && block.inline, [
+    { kind: "text", text: "Vera terminó la tarea " },
+    { kind: "task", text: "Pedir muestras", task: "task_0a1b" },
+    { kind: "text", text: ". Mirá Tareas." },
+  ]);
+  assert.equal(plainText(block ? [block] : []), "Vera terminó la tarea Pedir muestras. Mirá Tareas.");
+});
+
 test("a copy is the text as it reads: no marks, list markers kept, a quote's own words", () => {
   const blocks = parseMarkdown(
     "Te dejo esto:\n\n> Hi **team**!\n>\n> Docs: [site](https://example.com)\n\n- one\n- `two`",

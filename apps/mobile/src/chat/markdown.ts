@@ -4,7 +4,9 @@ export type Inline =
   | { kind: "bold"; children: Inline[] }
   | { kind: "italic"; children: Inline[] }
   | { kind: "code"; text: string }
-  | { kind: "link"; text: string; url: string };
+  | { kind: "link"; text: string; url: string }
+  /** A task the agent names: its label, and the task it opens. */
+  | { kind: "task"; text: string; task: string };
 
 /** The blocks an agent's answer is made of. */
 export type Block =
@@ -59,8 +61,8 @@ function tableAt(lines: string[], i: number): Align[] | undefined {
   return marks.map((mark) => (mark.endsWith(":") ? (mark.startsWith(":") ? "center" : "right") : "left"));
 }
 
-/** A link into the desktop panel ([Config › Desktop](apx:settings/desktop)): the phone keeps its label. */
-const APP_LINK = /\[([^\]\n]+)\]\(apx:[^)\s]*\)/gi;
+/** A link into the desktop panel ([Config › Desktop](apx:settings/desktop)): the phone keeps its label. A task opens. */
+const APP_LINK = /\[([^\]\n]+)\]\(apx:(?!tasks\/task_\w+\))[^)\s]*\)/gi;
 
 /** The common markdown agents write, as blocks; anything else stays plain text. */
 export function parseMarkdown(source: string): Block[] {
@@ -147,7 +149,8 @@ function parseBlocks(source: string, budget: MarkdownBudget, depth = 0): Block[]
   return blocks;
 }
 
-const INLINE = /(\*\*([^*]+?)\*\*|__([^_]+?)__|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|\*([^*\s][^*]*?)\*)/;
+const INLINE =
+  /(\*\*([^*]+?)\*\*|__([^_]+?)__|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+|apx:tasks\/task_\w+)\)|\*([^*\s][^*]*?)\*)/;
 
 /** Bold, *italic*, inline code and links inside one block; unmatched marks (and snake_case) stay as they are. */
 export function parseInline(text: string): Inline[] {
@@ -175,6 +178,8 @@ function inline(text: string, budget: MarkdownBudget, depth = 0): Inline[] {
     const [whole, , bold, bold2, code, linkText, url, italic] = m;
     if (bold ?? bold2) out.push({ kind: "bold", children: inline(bold ?? bold2 ?? "", budget, depth + 1) });
     else if (code !== undefined) out.push({ kind: "code", text: code });
+    else if (linkText && url?.startsWith("apx:"))
+      out.push({ kind: "task", text: linkText, task: url.slice("apx:tasks/".length) });
     else if (linkText && url) out.push({ kind: "link", text: linkText, url });
     else out.push({ kind: "italic", children: inline(italic ?? "", budget, depth + 1) });
     rest = rest.slice(m.index + whole.length);

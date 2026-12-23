@@ -220,7 +220,7 @@ export function ChatMessage({
             {mine ? (
               <Text style={s.mineText}>{part.text}</Text>
             ) : (
-              <Markdown text={part.text} selectable={false} onAsk={send} />
+              <Markdown text={part.text} selectable={false} onAsk={send} openTask={openTask} />
             )}
           </Pressable>
         );

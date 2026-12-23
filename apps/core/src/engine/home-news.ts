@@ -48,7 +48,8 @@ type Line = {
 
 const english = (store: Store) => ownerIdentity(store).language === "en";
 const nameOf = (task: Task) => oneLine(task.title, 120);
-const linkTo = (task: Task) => `[${nameOf(task).replace(/[[\]\\]/g, "\\$&")}](apx:tasks/${task.id})`;
+/** Brackets of a title would end the link's own. */
+const linkTo = (task: Task) => `[${nameOf(task).replaceAll("[", "(").replaceAll("]", ")")}](apx:tasks/${task.id})`;
 /** The task in a sentence: quoted, except in the chat, where the link shows as a button. */
 const calls = (store: Store, task: Task, link: boolean) =>
   link ? linkTo(task) : english(store) ? `"${nameOf(task)}"` : `«${nameOf(task)}»`;

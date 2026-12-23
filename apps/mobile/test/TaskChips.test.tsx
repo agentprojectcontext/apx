@@ -69,3 +69,19 @@ test("an answer shows the owner's words it handed to a task, word for word and o
   expect(ui.getAllByText("“The workshop one, WITHOUT the logo”")).toHaveLength(1);
   await ui.unmount();
 });
+
+test("a task named in a message opens on a tap", async () => {
+  const openTask = jest.fn();
+  const message = {
+    id: "m3",
+    thread_id: "home",
+    seq: 1,
+    author: { kind: "agent", id: "roby" },
+    parts: [{ type: "text", text: "- Vera finished the task [Order samples](apx:tasks/task_0a1b)." }],
+    created_at: "2026-11-09T10:00:00Z",
+  } as unknown as Message;
+  const ui = await render(<ChatMessage message={message} agents={[]} respond={jest.fn()} openTask={openTask} />);
+  await fireEvent.press(ui.getByRole("link", { name: "Order samples" }));
+  expect(openTask).toHaveBeenCalledWith("task_0a1b");
+  await ui.unmount();
+});
