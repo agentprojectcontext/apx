@@ -203,6 +203,31 @@ test("undoing keeps the link of a chat that had gone on in another before the sw
   assert.deepEqual(row(), was);
 });
 
+test("a chat and a task of two projects are given back whichever is undone first", async () => {
+  const { store } = h;
+  const other = await build();
+  const talk = store.threads.create({ kind: "task", title: "Both", agent_ids: [p.writer, other.reviewer] });
+  const task = store.tasks.create({
+    title: "Both",
+    status: "todo",
+    assignee: p.writer,
+    thread_id: talk.id,
+    by: "owner",
+  });
+  store.tasks.change(task.id, { reviewer: other.reviewer }, "owner");
+  const was = rows();
+  for (const order of [
+    [p, other],
+    [other, p],
+  ]) {
+    await h.apply(p.project);
+    await h.apply(other.project);
+    assert.deepEqual(store.threads.get(talk.id)?.agent_ids, [p.lead, other.lead]);
+    for (const { project } of order) await h.call("projects.hats_restore", { project });
+    assert.deepEqual(rows(), was);
+  }
+});
+
 test("undoing leaves what changed since as it is now", async () => {
   await h.apply(p.project);
   h.store.tasks.change(p.task.id, { assignee: "vera" }, "owner");

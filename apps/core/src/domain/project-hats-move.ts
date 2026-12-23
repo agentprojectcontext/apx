@@ -279,17 +279,24 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
           const cur = q.one(
             qb.selectFrom("tasks").select(["assignee", "hat", "reviewer", "mode"]).where("id", "=", t.id),
           );
-          if (!cur || !same(cur, t.after)) {
-            if (cur) kept++;
-            continue;
-          }
-          q.run(qb.updateTable("tasks").set(t.before).where("id", "=", t.id));
-          taskEvent(t.id, { hats: journal.id, restored: true, ...t.before }, at);
+          if (!cur) continue;
+          // Who does it and who checks it may be of two projects, each undone on its own.
+          const { reviewer, ...work } = t.before;
+          const { reviewer: checks, ...works } = t.after;
+          const back = {
+            ...(!same(works, work) && same(cur, works) ? work : {}),
+            ...(checks !== reviewer && cur.reviewer === checks ? { reviewer } : {}),
+          };
+          if (!same({ ...cur, ...back }, t.before)) kept++;
+          if (!Object.keys(back).length) continue;
+          q.run(qb.updateTable("tasks").set(back).where("id", "=", t.id));
+          taskEvent(t.id, { hats: journal.id, restored: true, ...back }, at);
         }
         for (const t of journal.threads) {
           // The agent it had answers there again, whatever hats the chat had on since.
           const cur = q.one(qb.selectFrom("threads").select("agent_ids").where("id", "=", t.id));
-          if (!cur || cur.agent_ids !== t.after) {
+          const members = cur && membersBefore(cur.agent_ids, t, journal.hats);
+          if (!members) {
             if (cur) kept++;
             continue;
           }
@@ -297,7 +304,7 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
             qb
               .updateTable("threads")
               .set({
-                agent_ids: t.before,
+                agent_ids: members,
                 context: raw<string>`json_remove(context, '$.hat', '$.hat_off', '$.hat_said', '$.was_with')`,
               })
               .where("id", "=", t.id),
@@ -347,6 +354,23 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
       return done;
     },
   };
+}
+
+/**
+ * Who a chat was with, or undefined when that changed since. In one with agents of two projects each undo gives back
+ * its own, in either order.
+ */
+function membersBefore(
+  current: string,
+  t: { before: string; after: string },
+  hats: readonly string[],
+): string | undefined {
+  if (current === t.after) return t.before;
+  const [is, was, became] = [current, t.before, t.after].map((x) => JSON.parse(x) as string[]);
+  if (!is || !was || !became || is.length !== was.length || became.length !== was.length) return undefined;
+  const mine = was.map((a) => hats.includes(a));
+  if (mine.some((m, i) => m && is[i] !== became[i])) return undefined;
+  return JSON.stringify(is.map((a, i) => (mine[i] ? was[i] : a)));
 }
 
 const kept = raw<string | null>`json_extract(context, '$.hat_record')`;
