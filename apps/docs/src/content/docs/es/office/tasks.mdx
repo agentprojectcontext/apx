@@ -55,19 +55,23 @@ cerrada. El filtro de arriba cambia entre
 lista en un solo proyecto o muestra **Todos los proyectos**; este navegador recuerda la elección para la próxima vez. El selector de
 estado de al lado muestra un solo grupo (por ejemplo solo **En curso**), con todas sus tareas en vez de las primeras cinco.
 
-### Cómo se agrupa la lista
+### Cómo se divide la pantalla
 
-- **Propuestas** (cuando hay, arriba de todo): tareas que un agente propone y que no arrancan hasta que las aceptás.
-  **Aceptar todas** en su encabezado, o **Aceptar** y **Descartar** en el panel de cada una. Mirá
-  [Propuestas](#propuestas).
-- **Te esperan** (va primero): lo que es tuyo. Un agente te preguntó algo o necesita una decisión (sigue
-  cuando respondés; también la marcás así con **Espera tu respuesta** desde el menú), o una tarea terminada que
-  revisás vos para cerrarla. Cada fila dice cuál: **Te pregunta algo** o **Revisa: Vos**.
-- **En curso**: su columna es En curso, o un agente la está trabajando ahora.
-- **Pendiente**: Por planificar o Para hacer, nadie la empezó todavía.
-- **En revisión**: terminada, y la revisa el agente que nombraste (**Quién la revisa** en el panel, o un agente que lo
-  nombra). Se le pide la revisión enseguida: si pide cambios, vuelve al que la hizo; si aprueba, pasa a la tuya.
-- **Cerradas hace poco**: hechas o descartadas, las más nuevas primero.
+**Tareas** tiene dos mitades, cada una con su cantidad:
+
+- **Tareas**: lo que lleva un agente. Primero las que te necesitan, marcadas con **Te espera**; después el resto, por
+  actividad. Cada fila dice en qué está, con las palabras de su agente.
+- **Pendientes**: lo que tenés pendiente vos, con un filtro para cada tipo.
+  - **Ideas**: lo que guardaste para después y lo que proponen los agentes. **Convertir en tarea** pregunta quién la
+    hace y qué hay que hacer, y ahí arranca el trabajo; si hay varias propuestas, **Aceptar todas** las toma juntas.
+    Mirá [Propuestas](#propuestas).
+  - **Recados**: mandados para hacer en auto o andando, con el lugar. **Hecho** lo cierra.
+  - **Compromisos**: lo que prometiste, lo que te deben y los recordatorios con fecha que no hace ningún agente. Mirá
+    [Compromisos](#compromisos).
+
+Lo cerrado queda plegado al final de cada mitad, en **Terminadas**. **Agregar**, en Pendientes, crea uno a mano; lo
+demás, pedíselo a tu agente. Con clic derecho en una fila la abrís o la eliminás; a una tarea también podés detenerla
+o dejarla seguir. Eliminar detiene el trabajo y la saca de tus listas; **Deshacer** la trae de vuelta, detenida.
 
 ### Cuando el trabajo no puede seguir
 
@@ -134,8 +138,8 @@ Las tareas ajenas quedan separadas.
 Desde la terminal: `apx tasks edit <id> --parent <parent-id>`; `--parent ""` separa la tarea. La herramienta
 `task_update` y el método `tasks.update` aceptan `parent` (el ID de una tarea existente o `null` para separarla).
 Un agente puede moverla al lado o debajo de otras, nunca más arriba: separarla o subirla hacia el inicio te toca a vos.
-Una tarea no puede ser su propia madre ni quedar debajo de una descendiente. La lista anida tareas cuando madre
-e hija aparecen en el filtro actual; abrir la madre también muestra sus subtareas.
+Una tarea no puede ser su propia madre ni quedar debajo de una descendiente. La lista muestra cada tarea en su
+fila; abrir un pendiente que tiene subtareas también las muestra.
 Separá una hija antes de moverla a otro proyecto (o separala y movela en la misma actualización). Separá todas
 las subtareas antes de mover su madre. Al crear una subtarea también debe coincidir el proyecto de su madre. El
 trabajo que tu agente le pasa al agente de otro proyecto desde el chat de una tarea global queda listado debajo de
@@ -204,7 +208,20 @@ tarea**. Ese chat es uno más del Inbox: podés abrirlo y mirar, o hablar ahí c
 
 ### El panel de la tarea
 
-Abrí una tarea y su panel se lee de arriba hacia abajo, igual en todos los estados:
+Abrí una tarea que lleva un agente y vas a leer su progreso:
+
+- En qué está, en una o dos líneas. Si te necesita, abajo está la pregunta, con **Responder en la sesión**; si la entregó
+  para que la revises, **Aprobar y cerrar**.
+- **Progreso**: sus etapas desde el inicio, cada una hecha, en curso o pendiente, con su nota, su fecha y enlaces a lo que
+  la respalda. Se ven las últimas terminadas; **Ver etapas anteriores** abre el resto.
+- **Resultado**, una vez entregada: qué hizo, qué verificó y la evidencia que adjuntó.
+- **Lo que pediste**, plegado, con tus palabras y los adjuntos.
+- Al pie, un cuadro para escribir sobre ella: el mensaje le llega a tu agente en Home, que sabe de qué tarea hablás.
+  Pedile ahí un cambio, otra fecha o una corrección.
+- En el menú **⋯**, **Ver el trabajo** abre la sesión que la hace, **Detener** la deja quieta hasta que elijas **Seguir**,
+  y **Eliminar**.
+
+Una idea, un recado o un compromiso se abre como una ficha que llevás vos:
 
 - Su **proyecto** sobre el título (lo abre), después su columna, **Te espera** o **Propuesta** cuando corresponde, el
   vencimiento (lo cambiás ahí mismo) y un dato de tiempo: cuándo empezó, cuándo se entregó, o cuándo se cerró y
@@ -213,19 +230,13 @@ Abrí una tarea y su panel se lee de arriba hacia abajo, igual en todos los esta
   una propuesta, que no empieza hasta que la aceptes.
 - **Lo que pediste**, con **Tiene que quedar** (el objetivo) bajo tus palabras; el resumen de trabajo y tus adjuntos
   se pliegan debajo. Una propuesta que nadie pidió con palabras muestra **Qué haría** en su lugar.
-- **Resultado**, una vez entregado: qué hizo, qué verificó, la evidencia que adjuntó (cada una abre donde la
-  entregó), y quién la revisa (**Cambiar** elige otro) o quién la cerró y cuándo.
-- **Sesiones**: la sesión principal, con el sombrero con que trabaja, cómo va y su última línea, y **Abrir**; debajo,
-  las otras sesiones en que se trabajó la tarea, cada una con su estado. Al pie, los tokens y turnos que llevó todo y
-  **Consultas** cuando se les preguntó a compañeros. Con el resultado a la vista, la tarjeta se pliega en una fila.
 - **Detalles** (tipo, proyecto, sombrero, quién la revisa, recordatorio, prioridad, etiquetas, la tarea madre, las
   subtareas que existan) e **Historial**, plegados. Los comentarios anteriores de una tarea vieja quedan dentro de
   Historial.
-- Al pie, las acciones de su estado: **Marcar como hecha**; **Aprobar y cerrar** o **Pedir cambios** (vuelve a En
-  curso y te lleva a su sesión para decir qué cambiar) en revisión; **Aceptar** o **Descartar** en una propuesta;
-  **Reabrir** una vez cerrada. Descartar una tarea abierta es **Descartar tarea**, en el menú **⋯**.
+- Al pie, las acciones de su estado: **Marcar como hecha**, o **Cumplido** en un compromiso; **Aceptar** o
+  **Descartar** en una propuesta; **Reabrir** una vez cerrada. Descartar una tarea abierta es **Descartar tarea**, en el menú **⋯**.
 
-Si reasignás la tarea, el nuevo agente tiene su propia sesión principal y las anteriores siguen en la lista.
+Si reasignás la tarea, el nuevo agente tiene su propia sesión principal y las anteriores siguen en el Inbox.
 
 ### Objetivo, lo que pediste y el plan
 

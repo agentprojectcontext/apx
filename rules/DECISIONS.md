@@ -8063,6 +8063,9 @@ what is in the code and grows with each.
 - **The owner writes about a task from their own chat.** `threads.send` takes `about_task`: that turn reads how the task
   stands, as untrusted data, and the agent there answers or changes it. Only the owner sends it, to an agent that reaches
   the task. Such a message is never a yes: it accepts no card, not even that task's own.
+- **The panel's Tasks screen has two halves.** Tasks an agent keeps read as their progress, with a box that writes about
+  them from Home; seeing the work, stopping and deleting are all that is done by hand. Ideas, errands and commitments
+  are To-dos, each with one action in its row. State groups, the state filter and dragging between groups are gone.
 
 **Going back.** The migration only adds. A core of the version before refuses a newer store, so with APX stopped
 `node apps/core/src/db/doctor-repair-main.ts --undo-task-stages` copies the store, takes the migration off and leaves
