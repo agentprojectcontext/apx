@@ -6,7 +6,7 @@ import { AgentSelect } from "../common/pickers/AgentSelect.tsx";
 import { claimAddress, neverRead, saveContact, setPersonRole, useChannels } from "../data/channels.ts";
 import { notify } from "../data/notices.ts";
 import { useData } from "../data/state.ts";
-import { type MessageKey, useT } from "../i18n/index.ts";
+import { type MessageKey, usePack, useT } from "../i18n/index.ts";
 import { APPOINTMENT_LABEL, APPOINTMENT_MODES } from "./appointments.ts";
 import { CardField, ChatCard } from "./ChatCard.tsx";
 import { ConsultChoice } from "./ConsultChoice.tsx";
@@ -298,6 +298,7 @@ export function ContactPanel({
 /** Silenced and supervised apply at once, each a switch that shows where it stands. */
 function ContactSwitches({ person, mailbox }: { person: Person; mailbox: boolean }) {
   const t = useT();
+  const hints = usePack("account");
   // What was just switched shows right away; the saved contact catches up.
   const [mine, setMine] = useState<{ muted?: boolean; supervised?: boolean }>({});
   const [blocking, setBlocking] = useState<boolean>();
@@ -328,7 +329,7 @@ function ContactSwitches({ person, mailbox }: { person: Person; mailbox: boolean
         <Switch
           size="sm"
           label={t("tg.role.blocked")}
-          description={t("ch.blockHint")}
+          description={hints ? t("ch.blockHint") : undefined}
           checked={blocking ?? person.role === "blocked"}
           onCheckedChange={(on) => {
             setBlocking(on);

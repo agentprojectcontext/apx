@@ -2,6 +2,7 @@
 // chat gets one turn that answers everything they sent meanwhile. The owner is always answered. See DECISIONS.md#d-136
 import { contactRightsOf, type Person } from "@apx/protocol";
 import { withinHours } from "../domain/hours.ts";
+import { answersOthers } from "../domain/others.ts";
 import { ownerTimeZone } from "../domain/owner.ts";
 import type { Store } from "../domain/store.ts";
 import type { AdmitFn } from "../engine/engine.ts";
@@ -55,6 +56,12 @@ export function createHeld(deps: {
           store.channels.held.clear(h.thread_id);
           continue;
         }
+        const agent = thread.agent_ids[0] ?? contactAgentOf(cfg);
+        // Left without anyone to answer while they waited: it stays in their chat, unread.
+        if (!answersOthers(store, agent)) {
+          store.channels.held.clear(h.thread_id);
+          continue;
+        }
         if (waitsForHours(store, cfg, person, at) || !store.channels.held.clear(h.thread_id)) continue;
         opened++;
         if (person.supervised) {
@@ -63,7 +70,7 @@ export function createHeld(deps: {
         }
         admit({
           thread_id: thread.id,
-          agent_id: thread.agent_ids[0] ?? contactAgentOf(cfg),
+          agent_id: agent,
           trigger: "channel",
           origin: {
             kind: "hours_began",

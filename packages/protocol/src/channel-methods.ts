@@ -2,7 +2,7 @@
 // every client makes them the same way. See DECISIONS.md#d-205
 import { z } from "zod";
 import { deferMethod } from "./defer-method.ts";
-import { ChannelBlock, ChannelEmail, ChannelInfo, ChannelType, Id, Person } from "./domain.ts";
+import { ChannelBlock, ChannelEmail, ChannelInfo, ChannelType, Id, OthersAnswered, Person } from "./domain.ts";
 
 export const channelMethods = {
   /** Explicit, quiet recovery of one page of a mailbox's retained history; never changes the live cursor. */
@@ -66,6 +66,23 @@ export const channelMethods = {
         })
         .strict(),
     result: () => Person,
+    effect: true,
+    access: "human",
+  }),
+  /**
+   * Whether the super-agent answers people who are not the owner, and who has (or would have) nobody to answer them
+   * without it: accounts, contacts and rooms no other agent was chosen for.
+   */
+  "channels.others": deferMethod({
+    params: () => z.object({}).strict(),
+    result: () => OthersAnswered,
+    effect: false,
+    access: "human",
+  }),
+  /** Off, what those people send is kept unanswered and the owner hears it; on again, all is as it was. */
+  "channels.others.set": deferMethod({
+    params: () => z.object({ super_agent: z.boolean() }).strict(),
+    result: () => OthersAnswered,
     effect: true,
     access: "human",
   }),

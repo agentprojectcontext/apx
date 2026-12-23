@@ -331,6 +331,7 @@ function ChannelHead({ channel }: { channel: ChannelInfo }) {
   const channels = useChannels((s) => s.channels);
   const counts = useAccountCounts();
   const kind = isChannelKind(channel.type) ? channel.type : undefined;
+  const others = useChannels((s) => s.others);
   const answerers = answerersOf(channel, agents);
   const name = accountName(channel, t);
   const flags = useAccountFlags(channel);
@@ -355,7 +356,7 @@ function ChannelHead({ channel }: { channel: ChannelInfo }) {
                   className="chan__metatext"
                   lead={[accountWhere(channel, name)]}
                   agent={answerers.owner}
-                  text={answersLine(answerers, t)}
+                  text={answersLine(answerers, t, others?.super_agent)}
                 />
                 <ContactFlags flags={flags} />
               </span>

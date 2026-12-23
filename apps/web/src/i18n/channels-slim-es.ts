@@ -12,6 +12,8 @@ export const esChannelsSlim: Partial<Record<MessageKey, string>> = {
   "ch.answers.pick": "Agente que le contesta a {name}",
   "ch.answers.otherHint": "Este agente le contesta a {name} en todas las cuentas.",
   "ch.answersBy": "Atiende {agent}",
+  "ch.answersYouOnly": "{agent} te contesta solo a vos",
+  "ch.nobodyAnswers": "Nadie contesta",
   "ch.acctFlag.ownerOnly": "Solo te contesta a vos",
   "ch.acctFlag.quiet": "Sus avisos están silenciados",
   "ch.acctFlag.hours": "Atiende a los contactos en su horario",

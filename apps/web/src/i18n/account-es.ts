@@ -1,6 +1,19 @@
 import type { enAccount } from "./account-en.ts";
 
 export const esAccount: Record<keyof typeof enAccount, string> = {
+  "ch.blockHint":
+    "Lo que mande se descarta sin leer, en todas las cuentas donde tenés su contacto. Su chat queda en el archivo.",
+  "chs.others.title": "Tu super-agente les contesta a otras personas",
+  "chs.others.on": "Donde ningún otro agente atiende una cuenta, un contacto o un grupo, contesta él.",
+  "chs.others.off": "Te contesta solo a vos. Lo que manden otros sin un agente queda en su chat y te llega un aviso.",
+  "chs.others.answersIn": "Contesta en",
+  "chs.others.nobodyIn": "Nadie contesta en",
+  "chs.others.everyone": "Todos los que escriben",
+  "chs.others.people.one": "{n} contacto",
+  "chs.others.people.other": "{n} contactos",
+  "chs.others.choose": "Elegir agente",
+  "chs.others.chooseFor": "Elegir quién contesta en {name}",
+  "tg.contactsAgentNobody": "Nadie les responde: {agent} te contesta solo a vos. Elegí otro agente.",
   "acct.newTitle": "Nuevo canal de {kind}",
   "acct.notConnected": "Sin conectar",
   "acct.group.general": "General",

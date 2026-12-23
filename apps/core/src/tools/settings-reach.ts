@@ -201,6 +201,7 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "environments.display": PANEL,
   "channels.block": BLOCK,
   "channels.unblock": BLOCK,
+  "channels.others.set": BLOCK,
   "contacts.block": BLOCK,
   "environments.screen": PANEL,
   // A call is the owner speaking: no agent opens or closes one.

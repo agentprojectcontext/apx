@@ -8058,3 +8058,30 @@ open the door. The phone app does not show the list yet.
 
 Docs impact: updated `channels/overview.mdx` and `reference/cli.mdx` under `apps/docs/src/content/docs/` in English and
 Spanish.
+
+<a id="d-324"></a>
+## D-324 — 2026-12-23 — The super-agent may answer only the owner; others need an agent chosen for them
+
+An account answers its contacts with `contacts_agent_id`, and without one with `agent_id`, which starts as the
+super-agent. So unless the owner changed it, the agent with the most reach was the one strangers talked to. Its turn with
+them is sealed ([D-014](#d-014)), but the owner wants it to serve nobody else.
+
+- **One switch for the whole office** (`settings.others.super_agent`), on by default, so nothing changes until the owner
+  turns it off. Rejected: one per account, since a new account would fall back to the super-agent unnoticed; and handing
+  the chats to an agent APX picks, since who speaks for the owner is theirs to choose.
+- **Off, nobody answers where none was chosen.** `domain/others.ts` `answersOthers` says whether an agent may answer
+  others; the entry for contacts and rooms, a chat waiting for its hours, a draft and `threads.send` from a channel all
+  ask it. The message is kept in the chat, with no turn, transcription or draft, and the owner gets a notice, at most one
+  an hour for each chat. Mail goes through its importance check as before.
+- **Nothing is moved.** Each account, contact and room keeps the agent it has, so turning it on again restores
+  everything. `channels.others` lists who has nobody without the super-agent, before and after.
+- **The owner's own orders still work**: they write to a contact themself, tell the agent in that chat what to answer, or
+  ask the super-agent to write to someone. It answers them in a room too. The consult of [D-269](#d-269) stays: there it
+  answers the contact's agent, never the contact.
+- **Only the owner changes it**, as with [D-323](#d-323).
+
+Limits: a turn already queued when it is turned off still finishes. A stranger may still get the pairing code, which is
+APX asking for approval and not an answer. The phone app does not show the switch.
+
+Docs impact: updated `channels/overview.mdx` and `reference/cli.mdx` under `apps/docs/src/content/docs/` in English and
+Spanish.

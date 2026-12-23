@@ -3,6 +3,7 @@
 // them themselves or drop it. The same choices are methods (contacts.suggestions.*) for any client.
 // See DECISIONS.md#d-088
 import type { ContactSuggestion, Thread } from "@apx/protocol";
+import { answersOthers } from "../domain/others.ts";
 import type { Store } from "../domain/store.ts";
 import { publicSuggestion } from "../domain/suggestions.ts";
 import { isSkip } from "../engine/routines.ts";
@@ -123,6 +124,7 @@ export function createSuggestions(deps: {
     const thread = store.threads.get(threadId);
     if (!thread) return;
     const agentId = thread.agent_ids[0] ?? contactAgentOf(cfg);
+    if (!answersOthers(store, agentId)) return;
     const t = channelTexts(store);
     let text = "";
     let error: string | undefined;

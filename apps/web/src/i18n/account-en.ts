@@ -1,5 +1,18 @@
 // Strings only an account's settings show: loaded when they open (usePack), never with the first screen.
 export const enAccount = {
+  "ch.blockHint":
+    "What they send is thrown away unread, on every account you know them on. Their chat waits in the archive.",
+  "chs.others.title": "Your super-agent answers other people",
+  "chs.others.on": "Where no other agent answers an account, a contact or a group, it does.",
+  "chs.others.off": "It answers only you. What others send without an agent waits in their chat, and you get a notice.",
+  "chs.others.answersIn": "It answers in",
+  "chs.others.nobodyIn": "Nobody answers in",
+  "chs.others.everyone": "Everyone who writes",
+  "chs.others.people.one": "{n} contact",
+  "chs.others.people.other": "{n} contacts",
+  "chs.others.choose": "Choose agent",
+  "chs.others.chooseFor": "Choose who answers in {name}",
+  "tg.contactsAgentNobody": "Nobody answers them: {agent} answers only you. Choose another agent.",
   "acct.newTitle": "New {kind} channel",
   "acct.notConnected": "Not connected",
   "acct.group.general": "General",

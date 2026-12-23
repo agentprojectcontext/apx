@@ -4,6 +4,7 @@ import type { AgentRecord } from "../domain/agents.ts";
 import { ownerActsOn } from "../domain/channels.ts";
 import { canReadChat, canReadOwnScope } from "../domain/chat-access.ts";
 import { mailDisplayPage, mailMessagePage } from "../domain/mail-display.ts";
+import { answersOthers } from "../domain/others.ts";
 import { ownerAgentOf, worksForOwner } from "../domain/owner-work.ts";
 import { ownerAcceptsSession } from "../domain/owner-yes.ts";
 import { OWNER_ID } from "../domain/persons.ts";
@@ -376,6 +377,8 @@ export function threadHandlers(
       if (!sent.message) throw notFound("the kept message");
       return { message: sent.message, run: publicRun(sent.run) };
     }
+    // The last word on it, whatever path brought them here (DECISIONS.md#d-324).
+    if (!owner && !answersOthers(store, agentId)) throw conflict("no agent was chosen to answer other people here");
     if (owner && mode === "interrupt") engine.interrupt(threadId);
     // Answers go back where this message came from, until the owner writes somewhere else.
     store.threads.mergeContext(threadId, {

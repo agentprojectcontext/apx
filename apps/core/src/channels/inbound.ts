@@ -13,6 +13,7 @@ import {
   type Presentation,
 } from "../domain/channels.ts";
 import { type MediaRecord, partOfMedia } from "../domain/media.ts";
+import { answersOthers } from "../domain/others.ts";
 import { OWNER_ID } from "../domain/persons.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
@@ -82,7 +83,7 @@ export function createInbound(deps: {
   const answered = new Map<string, number[]>();
   const capped = new Set<string>();
   const codesSent = new Map<string, number[]>();
-  const { report, reportMail } = createContactReporter(deps);
+  const { report, reportMail, unanswered } = createContactReporter(deps);
   /** The options ticked so far on a multi-choice question, by input. */
   const ticked = new Map<string, Set<number>>();
 
@@ -145,7 +146,10 @@ export function createInbound(deps: {
     const direct = owner && ownerActsOn(cfg.type);
     const thread = owner ? ownerThread(cfg, m.conversation) : contactThread(cfg, m.conversation, person);
     // Silenced, or on an account that answers only the owner: kept, never answered.
-    const quiet = !owner && (person.muted || cfg.owner_only === true);
+    const silenced = !owner && (person.muted || cfg.owner_only === true);
+    // The super-agent answers only the owner and nobody else was chosen for them (DECISIONS.md#d-324).
+    const nobody = !owner && !silenced && !answersOthers(store, thread.agent_ids[0] ?? contactAgentOf(cfg));
+    const quiet = silenced || nobody;
     // A supervised contact costs a draft, not an answer: suggestions.ts keeps its own hourly cap.
     const supervised = !quiet && !owner && person.supervised;
     // Outside the channel's hours a contact's message waits, unanswered, for them to begin (held.ts).
@@ -180,11 +184,14 @@ export function createInbound(deps: {
         person,
         said,
         attachments,
-        person.muted ? undefined : { answered: "no: this account answers only its owner" },
+        person.muted
+          ? undefined
+          : { answered: nobody ? "no: no agent was chosen to answer them" : "no: this account answers only its owner" },
         provenance,
       );
       keepMail(thread.id, m, kept);
-      if (person.unreviewed) report(cfg, person, m.sender.id, said, thread.id, kept);
+      if (nobody) unanswered(cfg, person, m.sender.id, said, thread.id, kept);
+      else if (person.unreviewed) report(cfg, person, m.sender.id, said, thread.id, kept);
       return "done";
     }
     if (waits) {
@@ -383,12 +390,14 @@ export function createInbound(deps: {
         const p = store.persons.create({ name, role: "contact" });
         store.persons.link(p.id, { channel: cfg.id, external_id: m.sender.id, label: name });
       });
-      deps.attention({
-        kind: "channel",
-        title: name,
-        body: t.answering(shown(cfg, name, m.sender.id), cfg.label),
-        channel: cfg.id,
-      });
+      // With nobody to answer them, their message says so itself.
+      if (answersOthers(store, contactAgentOf(cfg)))
+        deps.attention({
+          kind: "channel",
+          title: name,
+          body: t.answering(shown(cfg, name, m.sender.id), cfg.label),
+          channel: cfg.id,
+        });
       return route(cfg.id, rowId, m);
     }
     const { request, fresh } = store.channels.pairing.request({

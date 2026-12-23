@@ -90,6 +90,27 @@ export const ChannelRooms = z.object(
 );
 export type ChannelRooms = z.infer<typeof ChannelRooms>;
 
+/** An account where, without the super-agent, some people have nobody to answer them. */
+export const Unattended = z.object(
+  schemaFields({
+    channel: () => z.string(),
+    label: () => z.string(),
+    /** Whoever writes to it, new people included; false: only the contacts and rooms counted here. */
+    everyone: () => z.boolean(),
+    people: () => z.number().int(),
+    rooms: () => z.array(z.string()),
+  }),
+);
+export type Unattended = z.infer<typeof Unattended>;
+
+export const OthersAnswered = z.object(
+  schemaFields({
+    super_agent: () => z.boolean(),
+    unattended: () => z.array(Unattended),
+  }),
+);
+export type OthersAnswered = z.infer<typeof OthersAnswered>;
+
 /**
  * Someone the owner blocked on a channel account: nothing they send enters APX (DECISIONS.md#d-323). Only how many
  * messages were dropped is kept, never what they said.

@@ -7,6 +7,7 @@ import type { ChannelConfig } from "./types.ts";
 /** Reports are bounded per person; Email adds its existing importance check. */
 export function createContactReporter(deps: Parameters<typeof createMailReporter>[0]) {
   const reports = new Map<string, number[]>();
+  const told = new Map<string, number>();
   const reportMail = createMailReporter(deps);
   function report(
     cfg: ChannelConfig,
@@ -32,5 +33,28 @@ export function createContactReporter(deps: Parameters<typeof createMailReporter
     ];
     deps.tell({ text, buttons }, { title: person.name, thread_id: threadId }, "pairing");
   }
-  return { report, reportMail };
+  /** Someone nobody answers: the owner hears it once an hour for each, with their words. */
+  function unanswered(
+    cfg: ChannelConfig,
+    person: { id: string; name: string },
+    senderId: string,
+    said: string,
+    threadId: string,
+    messageId: string,
+  ): void {
+    if (channelKindRules(cfg.type).reports === "important") {
+      report(cfg, person, senderId, said, threadId, messageId);
+      return;
+    }
+    const at = Date.now();
+    if (at - (told.get(threadId) ?? 0) < 3_600_000) return;
+    told.set(threadId, at);
+    const text = channelTexts(deps.store).nobodyAnswers(
+      shown(cfg, person.name, senderId),
+      cfg.label,
+      said.slice(0, 300),
+    );
+    deps.tell({ text }, { title: person.name, thread_id: threadId });
+  }
+  return { report, reportMail, unanswered };
 }

@@ -14,6 +14,10 @@ const es = {
     `Correo de ${name} en ${label}\n${subject || "(sin asunto)"}${line ? `\n${line}` : ""}`,
   wroteFirst: (name: string, label: string, text: string) =>
     `${name} te escribió por ${label}${text ? `: «${text}»` : "."} No le contesto: quedó como contacto sin revisar.`,
+  nobodyAnswers: (name: string, label: string, text: string) =>
+    `${name} te escribió por ${label}${text ? `: «${text}»` : "."} Nadie le contesta: respondele vos o elegí un agente para esa cuenta.`,
+  roomUnanswered: (room: string, name: string) =>
+    `${name} llamó a tu agente en ${room}. Nadie contesta ahí: elegí un agente para esa sala o cuenta.`,
   answering: (name: string, label: string) => `${name} te escribió por ${label}: le contesto como contacto nuevo.`,
   answer: "Contestarle",
   willAnswer: (name: string) => `Listo: a partir de ahora le contesto a ${name}.`,
@@ -128,6 +132,10 @@ const en: typeof es = {
   pairingApp: (name, label, code) =>
     `${name} wants to talk on ${label} (code ${code}). Approve it in the ${label} list.`,
   askOwner: (name, label, text) => `${name} wrote to you on ${label}${text ? `: "${text}"` : "."} Shall I answer?`,
+  nobodyAnswers: (name, label, text) =>
+    `${name} wrote to you on ${label}${text ? `: “${text}”` : "."} Nobody answers them: reply yourself or choose an agent for that account.`,
+  roomUnanswered: (room, name) =>
+    `${name} called your agent in ${room}. Nobody answers there: choose an agent for that room or account.`,
   answering: (name, label) => `${name} wrote to you on ${label}: I'm answering them as a new contact.`,
   mailArrived: (name, label, subject, line) =>
     `Mail from ${name} on ${label}\n${subject || "(no subject)"}${line ? `\n${line}` : ""}`,

@@ -27,6 +27,7 @@ import { type AccountCounts, useAccountCounts } from "./counts.ts";
 import { ContactFlags, useAccountFlags } from "./flags.tsx";
 import { KindIcon, KindTile } from "./KindIcon.tsx";
 import { CHANNEL_KIND_IDS, CHANNEL_KINDS, isChannelKind } from "./kinds.ts";
+import { OthersSection } from "./OthersSection.tsx";
 
 const ALL = "all";
 
@@ -92,6 +93,7 @@ export function ChannelsScreen() {
                 <AccountRow key={c.id} channel={c} counts={counts.get(c.id)} />
               ))}
             </ul>
+            {channels.length > 0 && <OthersSection />}
             {channels.length > 0 && <p className="chs__hint">{t("chs.hint")}</p>}
           </>
         )}
@@ -104,6 +106,7 @@ function AccountRow({ channel, counts }: { channel: ChannelInfo; counts: Account
   const t = useT();
   const agents = useData((s) => s.agents);
   const threads = useData((s) => s.threads);
+  const others = useChannels((s) => s.others);
   const { owner, contacts } = answerersOf(channel, agents);
   const kind = isChannelKind(channel.type) ? channel.type : undefined;
   const waiting = counts?.waiting ?? 0;
@@ -141,7 +144,7 @@ function AccountRow({ channel, counts }: { channel: ChannelInfo; counts: Account
       <span className="chs__meta">
         {/* What it does for everyone on it; what it does not, dimmed. */}
         <ContactFlags className="chs__marks" flags={flags} />
-        <Tooltip content={answersLine({ owner, contacts }, t)}>
+        <Tooltip content={answersLine({ owner, contacts }, t, others?.super_agent)}>
           <span className="chs__agents">
             <span className="chs__agent">
               {owner && <AgentAvatar name={owner.name} blob={blobOf(owner)} size={18} animated={false} />}

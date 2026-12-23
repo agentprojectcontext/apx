@@ -113,8 +113,6 @@ export const enChannels = {
   "ch.room.hint.me": "Posted in {room} as you wrote it, from {agent}'s account.",
   "ch.room.hint.mine": "Posted in {room} as you wrote it, from your number. {agent} only reads this group.",
   "ch.room.noFiles": "To post files, ask {agent} to do it.",
-  "ch.blockHint":
-    "What they send is thrown away unread, on every account you know them on. Their chat waits in the archive.",
   "ch.blockDone": "You blocked {name}.",
   "ch.muted": "Silenced",
   "ch.unreviewed": "Not reviewed: not answered",

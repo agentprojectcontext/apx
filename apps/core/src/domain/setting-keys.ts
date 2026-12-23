@@ -230,6 +230,8 @@ export const SETTINGS = {
   ),
   /** iMessage on this Mac as tools: off until the owner turns it on. */
   imessage: entry(z.object({ on: z.boolean().catch(false) }), { on: false }),
+  /** Whether the super-agent answers people who are not the owner, where no other agent does (DECISIONS.md#d-324). */
+  others: entry(z.object({ super_agent: z.boolean().catch(true) }), { super_agent: true }),
   skills_off: entry(OffLists, {}),
   mcp_off: entry(OffLists, {}),
   /**
