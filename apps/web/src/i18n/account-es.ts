@@ -31,6 +31,8 @@ export const esAccount: Record<keyof typeof enAccount, string> = {
   "acct.blocked.add": "A quién bloquear",
   "acct.blocked.each": "Uno por línea o separados por comas.",
   "acct.blocked.how.phone": "Números de teléfono, con el código de país.",
+  "acct.blocked.hidden":
+    "A quien oculta su número se lo reconoce recién cuando se sabe quién es. Si ya te escribió, bloquealo desde Contactos.",
   "acct.blocked.how.email": "Direcciones de correo, o @empresa.com para todos los de ahí.",
   "acct.blocked.how.user": "Nombres de usuario o ids.",
   "acct.blocked.how.slack": "IDs de miembro: en Slack, abrí su perfil y elegí Copiar ID de miembro.",

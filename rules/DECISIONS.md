@@ -8044,7 +8044,8 @@ list they can fill beforehand, and for nothing at all to be made of what those p
   being written when the block comes is not sent: who asked is read from the message the turn came from, since a room's
   chat is nobody's own. Rejected: leaving the room, which punishes everybody else in it.
 - **A block learns.** Someone blocked by username is matched by their lasting id once seen, and a WhatsApp number by
-  its private id, so a new username or a hidden number does not get through.
+  its private id, so a new username or a hidden number does not get through. The WhatsApp adapter asks with the ids the
+  message brings before looking the number up, and again once it knows it.
 - **Only the owner.** `channels.block`, `channels.unblock` and `contacts.block` take a human, and refuse a call that
   carries an agent, an outside app, a channel or a flow, even one the owner approved: words that talk an agent into
   asking must not open this door. `contacts.set` with `role` goes through the same list and the same refusal. The
@@ -8052,8 +8053,8 @@ list they can fill beforehand, and for nothing at all to be made of what those p
 - **`role: "blocked"` stays** as what the contact's card shows; people who had it are put on the list at boot. A
   mailbox's **Never read** is another thing and stays: it keeps the mail, marked.
 
-Limits: a WhatsApp sender with only a private id is not matched to a blocked number until WhatsApp tells the device
-which number it is. A mailbox has to fetch a mail to know who sent it; nothing of it is stored. ntfy has no list, since
+Limits: a WhatsApp or Signal sender with only a private id is not matched to a blocked number until the app tells which
+number it is; the panel says so where numbers are typed. A mailbox has to fetch a mail to know who sent it; nothing of it is stored. ntfy has no list, since
 only the owner writes there. Removing a channel account keeps its list, so adding it again with the same id does not
 open the door. The phone app does not show the list yet.
 

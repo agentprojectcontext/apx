@@ -30,6 +30,8 @@ export const enAccount = {
   "acct.blocked.add": "Who to block",
   "acct.blocked.each": "One per line, or separated by commas.",
   "acct.blocked.how.phone": "Phone numbers, with the country code.",
+  "acct.blocked.hidden":
+    "Someone who hides their number is recognized only once it is known who they are. If they already wrote to you, block them from Contacts.",
   "acct.blocked.how.email": "Email addresses, or @company.com for everyone there.",
   "acct.blocked.how.user": "Usernames or ids.",
   "acct.blocked.how.slack": "Member IDs: in Slack, open their profile and choose Copy member ID.",
