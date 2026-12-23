@@ -236,6 +236,8 @@
                       "**/FilesScreen.tsx",
                       "**/FlowCard.tsx",
                       "**/InboxFilterBody.tsx",
+                      "**/FilterChips.tsx",
+                      "**/SidePanel.tsx",
                       "**/TaskStatusHint.tsx",
                       "**/ChangesPart.tsx",
                       "**/LinkMenu.tsx",

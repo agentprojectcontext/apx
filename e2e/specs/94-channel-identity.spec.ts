@@ -147,8 +147,16 @@ for (const width of [412, 1280]) {
     });
     await page.route("**/rpc/media.get", (route) => {
       const { id } = route.request().postDataJSON() as { id: string };
+      // As the core answers a file: its bytes in one block, its size and type in headers.
+      const body = id === "photo-media" ? Buffer.from(PNG, "base64") : Buffer.from("not an image");
       return route.fulfill({
-        json: { ok: true, result: { mime: "image/png", data: id === "photo-media" ? PNG : "bm90IGFuIGltYWdl" } },
+        body,
+        headers: {
+          "content-type": "application/octet-stream",
+          "x-apx-offset": "0",
+          "x-apx-size": String(body.length),
+          "x-apx-type": encodeURIComponent("image/png"),
+        },
       });
     });
     const readCalls: string[] = [];

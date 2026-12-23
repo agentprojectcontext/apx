@@ -310,6 +310,8 @@ export async function send(
   const state = data.get().threads[threadId]?.state;
   const busy = state !== undefined && isWorking(state);
   let localId: string | undefined;
+  // Whether the core may have the message: only then can its answer have been lost.
+  let asked = false;
   try {
     // The same key on every try and on a resend of the given-back draft: the core then never saves it twice.
     const key = opts.key ?? secureRequestKey();
@@ -328,6 +330,7 @@ export async function send(
       threads: busy ? s.threads : patchThread(s.threads, threadId, { state: "submitted" }),
     }));
     localId = local.id;
+    asked = true;
     const r = await client.callOnce(
       "threads.send",
       {
@@ -357,7 +360,7 @@ export async function send(
           ? patchThread(s.threads, threadId, { state: "idle" })
           : s.threads,
     }));
-    notify(e instanceof ApxError ? t("error.send", { error: errText(e) }) : t("error.sendLost"));
+    notify(asked && !(e instanceof ApxError) ? t("error.sendLost") : t("error.send", { error: errText(e) }));
     throw e;
   }
 }

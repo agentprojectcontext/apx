@@ -1,8 +1,10 @@
-import http from "node:http";
 import net from "node:net";
 import type { Duplex } from "node:stream";
 import { publicHttp } from "./egress-http.ts";
 import { type EgressPolicy, publicDestination, vmEgressPolicy } from "./egress-policy.ts";
+
+// Not an ES import of node:http: that loads fetch's client. See HISTORY.md#esm-node-http.
+const http = process.getBuiltinModule("node:http");
 
 type Dial = (address: string, port: number) => net.Socket;
 

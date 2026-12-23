@@ -154,10 +154,14 @@ export const PlusMenu = lazy(() => import("./chat/composer/PlusMenu.tsx").then((
 export const AttentionList = lazy(() =>
   import("./shell/AttentionList.tsx").then((m) => ({ default: m.AttentionList })),
 );
+// The column beside the chat, loaded when a panel first opens.
+export const SidePanel = lazy(() => import("./panel/SidePanel.tsx").then((m) => ({ default: m.SidePanel })));
 // The Inbox filter's popover body (tabs, lists and the view picker), loaded when it first opens.
 export const InboxFilterBody = lazy(() =>
   import("./inbox/InboxFilterBody.tsx").then((m) => ({ default: m.InboxFilterBody })),
 );
+// The chips of what the Inbox is narrowed to, loaded once something narrows it.
+export const FilterChips = lazy(() => import("./inbox/FilterChips.tsx").then((m) => ({ default: m.FilterChips })));
 // A task title's hover in the Inbox: its whole title and status.
 export const TaskStatusHint = lazy(() =>
   import("./common/TaskStatusHint.tsx").then((m) => ({ default: m.TaskStatusHint })),

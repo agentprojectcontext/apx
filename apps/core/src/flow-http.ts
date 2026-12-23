@@ -2,11 +2,14 @@
 // egress policy agents' computers use); the socket connects to that checked address, never to a second lookup, and
 // is checked again once connected. Redirects are not followed. Nothing is written before `onSend` commits that the
 // request may reach the service, so a crash before it leaves the step safe to run again.
-import http from "node:http";
+import type { IncomingHttpHeaders } from "node:http";
 import https from "node:https";
 import net from "node:net";
 import type { TLSSocket } from "node:tls";
 import { type EgressPolicy, vmEgressPolicy } from "./environments/egress-policy.ts";
+
+// Not an ES import of node:http: that loads fetch's client. See HISTORY.md#esm-node-http.
+const http = process.getBuiltinModule("node:http");
 
 /** Most bytes of an answer read; the rest is cut and said so. */
 export const FLOW_HTTP_READ = 256 * 1024;
@@ -32,7 +35,7 @@ export const flowHttpPolicy = (allow?: readonly string[]): FlowHttpPolicy => ({
 
 export type FlowHttpAnswer = {
   status: number;
-  headers: http.IncomingHttpHeaders;
+  headers: IncomingHttpHeaders;
   bytes: Buffer;
   truncated: boolean;
 };

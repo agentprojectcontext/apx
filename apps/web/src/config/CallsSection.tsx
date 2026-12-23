@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { loadCallStatus } from "../call/callStatus.ts";
 import { loadCatalog, models } from "../data/models.ts";
 import { notify } from "../data/notices.ts";
-import { useCoreHostName } from "../data/usage.ts";
+import { useCoreHostName } from "../data/usageStore.ts";
 import { installVoice, setVoice, useVoice } from "../data/voice.ts";
 import { useT } from "../i18n/index.ts";
 import { GreetingNote } from "./GreetingNote.tsx";

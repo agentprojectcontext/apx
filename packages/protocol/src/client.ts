@@ -180,9 +180,14 @@ export class ApxClient {
     });
   }
 
+  /** Whether this client's calls were cancelled. */
+  get cancelled(): boolean {
+    return this.#opts.signal?.aborted ?? false;
+  }
+
   /** Request/response over HTTP. Same handlers as the socket: POST /rpc/<method>. */
   async call<M extends MethodName>(method: M, params: Params<M>, idem?: string): Promise<Result<M>> {
-    const res = await this.#request(method, params, idem);
+    const res = await this.request(method, params, idem);
     const body = (await res.json()) as { ok: boolean; result?: unknown; error?: ApxErrorShape };
     if (!body.ok || body.error) {
       throw new ApxError(body.error ?? { code: "internal", message: `HTTP ${res.status}` });
@@ -190,7 +195,8 @@ export class ApxClient {
     return body.result as Result<M>;
   }
 
-  async #request<M extends MethodName>(method: M, params: Params<M>, idem?: string, binary = false) {
+  /** The raw answer of a call; `binary` asks for a file's bytes instead of JSON (media-download.ts). */
+  async request<M extends MethodName>(method: M, params: Params<M>, idem?: string, binary = false): Promise<Response> {
     const headers: Record<string, string> = { "content-type": "application/json" };
     if (binary) headers.accept = "application/octet-stream";
     if (this.#opts.token) headers.authorization = `Bearer ${this.#opts.token}`;
@@ -219,55 +225,6 @@ export class ApxClient {
     return res;
   }
 
-  /** Only retry the current block, never replay a write to the consumer. */
-  async downloadMedia(
-    id: string,
-    write: (chunk: Uint8Array<ArrayBuffer> | string, total: number) => void,
-    variant?: "poster" | "preview",
-  ) {
-    let offset = 0;
-    let total: number | undefined;
-    for (;;) {
-      let part: { chunk: Uint8Array<ArrayBuffer>; bytes: number; mime: string } | undefined;
-      try {
-        part = await this.#mediaBlock(id, offset, total, variant);
-      } catch (error) {
-        if (error instanceof ApxError || this.#opts.signal?.aborted) throw error;
-        part = await this.#mediaBlock(id, offset, total, variant);
-      }
-      if (!part) {
-        if (variant) throw new Error("Preview unsupported");
-        const legacy = await this.call("media.get", { id });
-        write(legacy.data, legacy.bytes);
-        return { bytes: legacy.bytes, mime: legacy.mime };
-      }
-      write(part.chunk, part.bytes);
-      offset += part.chunk.length;
-      total = part.bytes;
-      if (offset === total) return { bytes: total, mime: part.mime };
-    }
-  }
-
-  async #mediaBlock(id: string, offset: number, total: number | undefined, variant?: "poster" | "preview") {
-    const res = await this.#request("media.get", { id, offset, variant }, undefined, true);
-    if (!res.ok || res.headers.get("content-type") !== "application/octet-stream") {
-      const { error } = (await res.json()) as { error?: ApxErrorShape };
-      if (!offset && error?.code === "bad_request" && error.message === "invalid params") return undefined;
-      throw new ApxError(error ?? { code: "internal", message: "File unavailable" });
-    }
-    const bytes = Number(res.headers.get("x-apx-size") ?? NaN);
-    const chunk = new Uint8Array(await res.arrayBuffer());
-    if (
-      !Number.isSafeInteger(bytes) ||
-      bytes < offset ||
-      (total !== undefined && total !== bytes) ||
-      res.headers.get("x-apx-offset") !== String(offset) ||
-      chunk.length !== Math.min(variant ? 256 * 1024 : 1024 * 1024, bytes - offset)
-    )
-      throw new Error("Incomplete download");
-    return { chunk, bytes, mime: decodeURIComponent(res.headers.get("x-apx-type") ?? "application/octet-stream") };
-  }
-
   /**
    * An effect call whose answer may be lost on the way (the deadline passed, the connection dropped) is asked again
    * with the same key: the core joins the call still running or answers from the one that finished, never runs it
@@ -278,7 +235,7 @@ export class ApxClient {
       try {
         return await this.call(method, params, key);
       } catch (error) {
-        if (!answerLost(error) || this.#opts.signal?.aborted || attempt >= tries) throw error;
+        if (!answerLost(error) || this.cancelled || attempt >= tries) throw error;
       }
     }
   }

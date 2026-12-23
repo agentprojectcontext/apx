@@ -2,6 +2,7 @@
 import { randomUUID } from "expo-crypto";
 import { type ClientOptions, ApxClient as ProtocolClient } from "../../../packages/protocol/src/client.ts";
 import type { Params } from "../../../packages/protocol/src/index.ts";
+import { downloadMedia } from "../../../packages/protocol/src/media-download.ts";
 import { draftKeys as sharedDraftKeys } from "../../../packages/protocol/src/request-key.ts";
 
 export {
@@ -57,6 +58,14 @@ export type Answer = Omit<Params<"runs.respond">, "input">;
 export class ApxClient extends ProtocolClient {
   constructor(options: ClientOptions) {
     super({ ...options, requestKey: randomUUID });
+  }
+
+  downloadMedia(
+    id: string,
+    write: Parameters<typeof downloadMedia>[2],
+    variant?: Parameters<typeof downloadMedia>[3],
+  ): ReturnType<typeof downloadMedia> {
+    return downloadMedia(this, id, write, variant);
   }
 }
 
