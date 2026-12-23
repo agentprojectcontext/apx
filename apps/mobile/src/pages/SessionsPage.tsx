@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 import { listWhen, textOrder } from "../format";
-import { chatPreview, engineName, stateMark } from "../hooks/chatSelectors";
+import { chatPreview, engineName, ofTask, stateMark } from "../hooks/chatSelectors";
 import type { Engine, NativeSession, Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { EngineIcon } from "../ui/EngineIcon";
 import { Icon } from "../ui/Icon";
 import { BottomSheet, Button, Dot, EmptyState, ListRow, Screen, Spinner, useType } from "../ui/kit";
+import { TaskMark } from "../ui/TaskMark";
 import { makeStyles, useTheme } from "../ui/theme";
 
 type EngineId = "claude" | "codex";
@@ -165,9 +166,12 @@ function SessionRow({ thread, data, onPress }: { thread: Thread; data: Workspace
         )}
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={s.title}>
-          {thread.title}
-        </Text>
+        <View style={s.titled}>
+          {ofTask(thread, data) ? <TaskMark /> : null}
+          <Text numberOfLines={1} style={s.title}>
+            {thread.title}
+          </Text>
+        </View>
         <Text numberOfLines={1} style={[s.sub, failed && { color: theme.danger }]}>
           {[project, queued ? t("queued") : undefined, chatPreview(thread)].filter(Boolean).join(" · ")}
         </Text>
@@ -226,7 +230,8 @@ const useStyles = makeStyles((theme) => ({
     borderColor: theme.border,
   },
   mark: { width: 20, alignItems: "center" },
-  title: { color: theme.fg, fontSize: 14 },
+  titled: { flexDirection: "row", alignItems: "center", gap: 6 },
+  title: { flexShrink: 1, color: theme.fg, fontSize: 14 },
   sub: { color: theme.fgSubtle, fontSize: 12, fontFamily: theme.mono },
   none: { paddingHorizontal: 14, paddingBottom: 14 },
   connect: {

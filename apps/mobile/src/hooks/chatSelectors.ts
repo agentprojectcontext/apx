@@ -205,6 +205,19 @@ export function workingNow(threads: Thread[], jobs: Job[]): Array<{ thread: Thre
 }
 
 /** A row of the chat list: a chat, or (`task`) every chat the agents keep for one task, together. */
+/** Whether a chat is a task's work: the task's own, one an agent works it in, or a session started under either. */
+export function ofTask(thread: Thread, data: Pick<Workspace, "threads" | "tasks">): boolean {
+  const seen = new Set<string>();
+  let current: Thread | undefined = thread;
+  while (current && !seen.has(current.id)) {
+    const { id, parent_id }: Thread = current;
+    if (current.kind === "task" || current.task_id || data.tasks.some((task) => task.thread_id === id)) return true;
+    seen.add(id);
+    current = parent_id ? data.threads.find((item) => item.id === parent_id) : undefined;
+  }
+  return false;
+}
+
 export type ChatEntry = { kind: "thread"; thread: Thread } | { kind: "task"; taskId: string; threads: Thread[] };
 
 /** Chats agents keep for a task go together, where the task's most recent one would be; the rest stay as they are. */

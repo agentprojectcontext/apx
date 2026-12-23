@@ -2,7 +2,15 @@ import { memo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { isSkipAnswer } from "../chat/signals";
 import { listWhen } from "../format";
-import { channelIdentity, channelName, chatPreview, chatTitle, isWorking, routineName } from "../hooks/chatSelectors";
+import {
+  channelIdentity,
+  channelName,
+  chatPreview,
+  chatTitle,
+  isWorking,
+  ofTask,
+  routineName,
+} from "../hooks/chatSelectors";
 import { type InboxNode, nodeFailed, nodeThreads } from "../hooks/inboxTree";
 import { rowState } from "../hooks/rowState";
 import type { Agent, Thread, Workspace } from "../hooks/useWorkspace";
@@ -13,6 +21,7 @@ import { EngineIcon } from "../ui/EngineIcon";
 import { Icon } from "../ui/Icon";
 import { AgentAvatar, AgentPair, CountBadge, Spinner, useType } from "../ui/kit";
 import { PersonAvatar } from "../ui/PersonAvatar";
+import { TaskMark } from "../ui/TaskMark";
 import { makeStyles, useTheme } from "../ui/theme";
 
 const agentOf = (id: string | undefined, agents: Agent[]) => agents.find((agent) => agent.id === id);
@@ -204,8 +213,10 @@ export const InboxRow = memo(function InboxRow({
         </View>
         <View style={s.words}>
           <View style={[s.line, s.head]}>
-            {node.kind === "task" || node.kind === "routine" || node.thread.kind === "routine" ? (
-              <Icon name={node.kind === "task" ? "ListChecks" : "Clock"} size={12} color={theme.fgSubtle} />
+            {node.kind === "routine" || node.thread.kind === "routine" ? (
+              <Icon name="Clock" size={12} color={theme.fgSubtle} />
+            ) : !bundle && ofTask(node.thread, data) ? (
+              <TaskMark />
             ) : null}
             <Text numberOfLines={1} style={[s.title, nested && s.nestedTitle, unread > 0 && { fontWeight: "700" }]}>
               {title}

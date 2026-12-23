@@ -408,3 +408,25 @@ test("the top buttons are the page's own, and the menu's search opens in the fir
   expect(ui.getByRole("button", { name: "Launch team" })).toBeVisible();
   await ui.unmount();
 });
+
+test("a chat that is a task's work carries the tasks icon, also in the sessions of each engine", async () => {
+  const data = inboxFixtures();
+  const base = required(data.threads.find((thread) => thread.id === "home"));
+  data.engines = [{ id: "claude", installed: true, ready: true }] as unknown as typeof data.engines;
+  const session = { ...base, pinned: false, unread: 0, engine: "claude" as const };
+  data.threads.push(
+    { ...session, id: "of_task", title: "Launch code", kind: "a2a", parent_id: "task_chat_a" },
+    { ...session, id: "loose", title: "Loose code" },
+  );
+  const ui = await mount({ data, sessions: { create: jest.fn(), resume: jest.fn() } } as never);
+  expect(within(ui.getByRole("button", { name: "Launch planning" })).queryByTestId("task-mark")).toBeNull();
+  await showTab(ui, t("chatsOfTasks"));
+  expect(within(ui.getByRole("button", { name: "Prepare launch" })).getByTestId("task-mark")).toBeVisible();
+  await fireEvent.press(ui.getByRole("button", { name: t("expandSessions", { name: "Prepare launch" }) }));
+  expect(within(ui.getByRole("button", { name: "Compare options" })).getByTestId("task-mark")).toBeVisible();
+  await showTab(ui, t("navSessions"));
+  const row = (name: RegExp) => within(ui.getByRole("button", { name }));
+  expect(row(/Launch code/).getByTestId("task-mark")).toBeVisible();
+  expect(row(/Loose code/).queryByTestId("task-mark")).toBeNull();
+  await ui.unmount();
+});
