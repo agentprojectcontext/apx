@@ -34,7 +34,7 @@ import { ComputerProgress } from "./ui/chat/ComputerProgress";
 import { HatPill, HatSheet } from "./ui/chat/HatSheet";
 import { QueueTray } from "./ui/chat/QueueTray";
 import { RoutineRunsSheet, runWhen } from "./ui/chat/RoutineRunsSheet";
-import { CameFrom, SessionMove } from "./ui/chat/SessionMove";
+import { CameFrom, formerLine, SessionMove } from "./ui/chat/SessionMove";
 import { EngineIcon } from "./ui/EngineIcon";
 import { Icon } from "./ui/Icon";
 import {
@@ -104,12 +104,15 @@ export function ChatScreen({
   const live = useThread(creds, base.id, onUnpair, refreshInputs);
   const thread = (live.thread as Thread | undefined) ?? base;
   const agent = data.agents.find((item) => item.id === thread.agent_ids[0]);
+  // Kept to read: it still shows who answered there, a hat now, and goes on with its project's one agent.
+  const were = thread.former ? data.former.filter((item) => thread.agent_ids.includes(item.id)) : [];
+  const heir = data.projects.find((item) => item.id === were[0]?.project_id)?.hats;
   const contact = channelIdentity(thread, data);
   const hats = thread.hat || offersHats(thread, data.projects) ? hatsOf(data.former, thread.project_id) : [];
   const hat = thread.hat ? data.former.find((item) => item.id === thread.hat) : undefined;
   const wearing = hat ? hatName(hat) : t(thread.hat ? "hatGone" : "hatNone");
   // An engine session speaks as its engine; the agent that opened it is only who started it (DECISIONS.md#d-274).
-  const name = thread.engine ? engineName(thread.engine) : (agent?.name ?? thread.title);
+  const name = thread.engine ? engineName(thread.engine) : (agent?.name ?? were[0]?.name ?? thread.title);
   const startedBy = thread.engine && thread.parent_id && agent ? { agent, from: thread.parent_id } : undefined;
   // A routine's chat is one of its runs: its header names the routine and which run, and switches to another.
   const routineId = thread.kind === "routine" ? thread.routine_id : undefined;
@@ -310,6 +313,9 @@ export function ChatScreen({
               {thread.promoted_from && !working ? (
                 <CameFrom from={thread.promoted_from} openThread={onOpenThread} />
               ) : null}
+              {thread.follows && !working ? (
+                <CameFrom from={thread.follows} label={t("follows")} openThread={onOpenThread} />
+              ) : null}
             </View>
           </View>
         </Pressable>
@@ -402,13 +408,23 @@ export function ChatScreen({
         // The core decides where the owner writes (DECISIONS.md#d-311).
         <View style={s.readOnly}>
           <View style={s.readOnlyLine}>
-            <Icon name="Users" size={14} color={theme.fgMuted} />
+            {thread.former ? null : <Icon name="Users" size={14} color={theme.fgMuted} />}
             <Text style={s.readOnlyText}>
-              {thread.engine && agent ? t("readOnlyEngine", { engine: name, name: agent.name }) : t("readOnlyChat")}
+              {thread.former
+                ? formerLine(were)
+                : thread.engine && agent
+                  ? t("readOnlyEngine", { engine: name, name: agent.name })
+                  : t("readOnlyChat")}
             </Text>
           </View>
           {/* A delegated session's "Make it my session", or where it goes on (DECISIONS.md#d-322). */}
-          <SessionMove thread={thread} client={live.client} onMade={onMade} openThread={onOpenThread} />
+          <SessionMove
+            thread={thread}
+            client={live.client}
+            onMade={onMade}
+            openThread={onOpenThread}
+            goesOnWith={data.agents.find((item) => item.id === heir)?.name}
+          />
         </View>
       ) : (
         <>

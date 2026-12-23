@@ -8086,7 +8086,13 @@ How it is built:
   hat now is done by the project's agent with that hat on, in the stricter mode of the two unless the step has its own
   (`keptMode`); a command line tool gets the hat in its brief. It is resolved on each run: published drawings are never
   rewritten, so undoing the switch has nothing to undo in them.
-- **Read-only chats**: between agents and groups. A turn a stopped or waiting task keeps
+- **Read-only chats** (changed 2026-12-23; until then the owner's went on with the project's agent): every chat an agent
+  that is a hat now answered, so a chat never changes voice half way. The rows are not rewritten: `hat_record` marks
+  them (`former` for the apps, which offer no composer) and undoing takes the mark off. What cannot start over goes on
+  with the one agent instead: a task's chats, a Flow's step, the owner's one chat on a channel, and a session of another
+  app, which never read its agent's text. `sessions.promote` goes on with one in a new chat (`engine/former-chats.ts`):
+  the one agent, that hat on, `follows` back to it, and on its first turn the last of what was said there, as data and
+  never as the owner's words. No turn runs until the owner writes. A turn a stopped or waiting task keeps
   ([D-310](#d-310)) blocks the switch and its undo under a reason of its own, `kept_work`, with the task's name: it is
   not work to wait for, and it is never handed to another agent.
 - **Owner only**: the methods are `access: "human"`, in no client scope, and refused to a turn even when it acts for

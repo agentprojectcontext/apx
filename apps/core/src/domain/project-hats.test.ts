@@ -126,7 +126,7 @@ test("the preview counts what moves, says what blocks it, and changes nothing", 
   ]);
   assert.deepEqual(
     { notes: seen.notes, apart: seen.notes_apart, tasks: seen.tasks, chats: seen.chats, read: seen.chats_read_only },
-    { notes: 1, apart: 1, tasks: 2, chats: 3, read: 1 },
+    { notes: 1, apart: 1, tasks: 2, chats: 2, read: 2 },
   );
   assert.deepEqual(seen.routines, [
     { id: p.routine.id, name: "Weekly review", hat: p.reviewer, asks_more: false, keeps: "plan" },
@@ -138,7 +138,7 @@ test("the preview counts what moves, says what blocks it, and changes nothing", 
 
 test("each agent becomes a hat under its own id and what was its goes to the project, marked", async () => {
   const receipt = await h.apply(p.project);
-  assert.deepEqual([receipt.state, receipt.hats, receipt.notes, receipt.tasks, receipt.chats], ["on", 2, 1, 2, 3]);
+  assert.deepEqual([receipt.state, receipt.hats, receipt.notes, receipt.tasks, receipt.chats], ["on", 2, 1, 2, 2]);
   const { store } = h;
   const own = store.agents.list().filter((a) => a.project_id === p.project);
   assert.deepEqual(
@@ -160,8 +160,14 @@ test("each agent becomes a hat under its own id and what was its goes to the pro
   );
   assert.equal(store.memories.get(p.apart.id)?.agent_id, "vera", "a global agent's note stays apart");
 
+  const talk = store.threads.get(p.talk.id);
+  assert.deepEqual([talk?.agent_ids, talk?.hat, talk?.owner_writes], [[p.lead], p.writer, true], "a task's goes on");
   const chat = store.threads.get(p.chat.id);
-  assert.deepEqual([chat?.agent_ids, chat?.hat], [[p.lead], p.writer]);
+  assert.deepEqual(
+    [chat?.agent_ids, chat?.hat, chat?.former, chat?.owner_writes],
+    [[p.writer], undefined, true, false],
+    "the owner's with another agent is kept to read",
+  );
   const { messages } = await h.call("threads.get", { thread: p.chat.id });
   assert.deepEqual(messages[0]?.author, { kind: "agent", id: p.writer }, "what was said keeps its author");
   const routine = store.routines.get(p.routine.id);
@@ -257,7 +263,7 @@ test("work in any chat the undo gives back holds it: outside the project, in a s
   const { store } = h;
   const sub = await h.register(`Site ${n}`, {});
   h.db.prepare("UPDATE projects SET parent_id = ? WHERE id = ?").run(p.project, sub.project);
-  const away = store.threads.create({ kind: "loose", title: "Away", agent_ids: [p.writer] });
+  const away = store.threads.create({ kind: "loose", title: "Away", agent_ids: [p.writer], task_id: p.task.id });
   const below = store.threads.create({
     kind: "loose",
     title: "Below",
@@ -433,9 +439,9 @@ test("undoing gives back what was still to be learned, and no hat stays on what 
 
 test("a chat goes back to its agent whatever hats it had on since", async () => {
   await h.apply(p.project);
-  await h.call("threads.hat", { thread: p.chat.id, hat: "reviewer" });
+  await h.call("threads.hat", { thread: p.talk.id, hat: "reviewer" });
   await h.call("projects.hats_restore", { project: p.project });
-  const chat = h.store.threads.get(p.chat.id);
+  const chat = h.store.threads.get(p.talk.id);
   assert.deepEqual([chat?.agent_ids, chat?.hat], [[p.writer], undefined]);
 });
 

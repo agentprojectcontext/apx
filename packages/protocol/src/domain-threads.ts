@@ -114,12 +114,16 @@ export const Thread = z.object(
     auto_title: () => z.string().optional(),
     /**
      * Whether the owner may write in this chat; the core decides and refuses their words where it is false (an
-     * agent's sub-thread, a consult record). See DECISIONS.md#d-311.
+     * agent's sub-thread, a consult record, a chat whose agent is a hat now). See DECISIONS.md#d-311.
      */
     owner_writes: () => z.boolean().optional(),
     /** Someone besides the owner speaks here (an outside app, a Flow's bot): its agent puts on no hat. */
     no_hats: () => z.boolean().optional(),
-    /** A delegated session the owner made theirs (sessions.promote): the session it goes on in. */
+    /** Kept to read: who answered here is a hat now. sessions.promote goes on with it in a new chat. */
+    former: () => z.boolean().optional(),
+    /** That earlier chat, in the one that goes on from it. */
+    follows: () => Id.optional(),
+    /** A delegated session the owner made theirs, or a chat kept to read (sessions.promote): where it goes on. */
     moved_to: () => Id.optional(),
     /** A session of the owner's made from a delegated one (sessions.promote): that one. */
     promoted_from: () => Id.optional(),

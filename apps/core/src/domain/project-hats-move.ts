@@ -143,6 +143,13 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
           );
           journal.threads.push({ id: t.id, before: t.agent_ids, after });
         }
+        for (const t of plan.records)
+          q.run(
+            qb
+              .updateTable("threads")
+              .set({ context: raw<string>`json_set(context, '$.hat_record', ${project})` })
+              .where("id", "=", t),
+          );
         for (const { id: note, ...before } of plan.memories) {
           const after = {
             scope: "project",
@@ -227,6 +234,7 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
               .where("id", "=", t.id),
           );
         }
+        openRecords(q, project);
         for (const m of journal.memories) {
           const cur = q.one(
             qb.selectFrom("memories").select(["scope", "project_id", "agent_id", "hat"]).where("id", "=", m.id),
@@ -270,6 +278,19 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
       return done;
     },
   };
+}
+
+/** The chats kept to read are their agents' again; one gone on with elsewhere leaves the archive it went to for that. */
+function openRecords(q: Sql, project: string): void {
+  const kept = raw<string | null>`json_extract(context, '$.hat_record')`;
+  const moved = raw<string | null>`json_extract(context, '$.moved_to')`;
+  q.run(qb.updateTable("threads").set({ archived: 0 }).where(kept, "=", project).where(moved, "is not", null));
+  q.run(
+    qb
+      .updateTable("threads")
+      .set({ context: raw<string>`json_remove(context, '$.hat_record', '$.moved_to')` })
+      .where(kept, "=", project),
+  );
 }
 
 /**

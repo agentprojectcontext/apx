@@ -21,9 +21,9 @@ export type HatsPlan = {
   /** The stricter mode a hat's tasks and routines go on with: the agent that wears it works in a looser one. */
   keeps: Record<string, "manual" | "auto" | "plan">;
   tasks: Array<Pick<Selectable<TasksTable>, "id" | "assignee" | "hat" | "reviewer" | "state" | "mode">>;
-  /** The chats the one agent goes on in: who they were with, and that one's hat where its instructions counted. */
+  /** The chats that go on with the one agent: who they were with, and that one's hat where its instructions counted. */
   threads: Array<Pick<Selectable<ThreadsTable>, "id" | "agent_ids"> & { was: string; hat?: string }>;
-  /** Chats between agents and groups: a record from then on. */
+  /** The other ones an agent that leaves is in: kept to read, and gone on with in a new chat. */
   records: string[];
   memories: Array<Pick<Selectable<MemoriesTable>, "id" | "scope" | "project_id" | "agent_id" | "hat">>;
   /** Notes about the project that stay apart until the owner looks at them: another agent's own. */
@@ -33,15 +33,23 @@ export type HatsPlan = {
   revision: string;
 };
 
-type Row = Pick<Selectable<ThreadsTable>, "kind" | "engine" | "context" | "person_id">;
-const said = (t: Row) => JSON.parse(t.context) as Partial<Record<"group" | "member_of" | "client" | "room", unknown>>;
+type Row = Pick<Selectable<ThreadsTable>, "id" | "kind" | "engine" | "context" | "person_id" | "channel" | "task_id">;
+type Said = Partial<Record<"group" | "member_of" | "client" | "room" | "flow_step", unknown>>;
+const said = (t: Row) => JSON.parse(t.context) as Said;
 
 /** With somebody outside (a contact, a room, an app): the agent they talk to goes on there as itself, untouched. */
 const isOutside = (t: Row): boolean =>
   Boolean(said(t).client || said(t).room) || (t.person_id !== null && t.person_id !== OWNER_ID);
 
-/** Kept to read: an agent asked by another, or a group. An outside engine's session goes on. */
-const isRecord = (t: Row): boolean => (t.kind === "a2a" && !t.engine) || Boolean(said(t).group || said(t).member_of);
+/**
+ * Kept to read, in the voice of who was there. The chats of the agent that stays go on, and what cannot start over: a task's work (`tasks`: their own chats),
+ * a Flow's step, the owner's one chat on a channel, and an outside engine's session, which never read its agent's text.
+ */
+function isRecord(t: Row & { members: string[] }, tasks: ReadonlySet<string>, stays: string | undefined): boolean {
+  const c = said(t);
+  if ((t.kind === "a2a" && !t.engine) || c.group || c.member_of) return true;
+  return !(t.members[0] === stays || t.engine || t.task_id || tasks.has(t.id) || t.channel || c.flow_step);
+}
 
 /** Who the owner picked to stay, and the mode each agent works in now, its project's included. */
 export type HatsPick = { agent: string | undefined; mode(id: string): Autonomy };
@@ -84,13 +92,20 @@ export function hatsPlan(q: Sql, projectId: string, pick: HatsPick): HatsPlan {
       .orderBy("id"),
   );
   const every = q
-    .all(qb.selectFrom("threads").select(["id", "agent_ids", "kind", "engine", "context", "person_id"]).orderBy("id"))
+    .all(
+      qb
+        .selectFrom("threads")
+        .select(["id", "agent_ids", "kind", "engine", "context", "person_id", "channel", "task_id"])
+        .orderBy("id"),
+    )
     .map((t) => ({ ...t, members: JSON.parse(t.agent_ids) as string[] }))
     .filter((t) => t.members.some((id) => named.has(id)));
   const outside = new Set(every.filter(isOutside).map((t) => t.id));
   const chats = every.filter((t) => !outside.has(t.id));
+  const own = new Set(q.all(qb.selectFrom("tasks").select("thread_id")).map((t) => t.thread_id));
+  const record = new Set(chats.filter((t) => isRecord(t, own, agent?.id)).map((t) => t.id));
   const threads = chats
-    .filter((t) => !isRecord(t))
+    .filter((t) => !record.has(t.id))
     .map(({ id, agent_ids, members, engine }) => ({
       id,
       agent_ids,
@@ -155,7 +170,7 @@ export function hatsPlan(q: Sql, projectId: string, pick: HatsPick): HatsPlan {
     ),
     tasks,
     threads,
-    records: chats.filter(isRecord).map((t) => t.id),
+    records: [...record],
     memories: notes.filter((m) => mine(m) && here(m)).map(({ forgotten_at: _f, ...m }) => m),
     apart: notes.filter(
       (m) =>
