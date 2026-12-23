@@ -52,13 +52,12 @@ class View {
   }
 }
 const agents: string[] = [];
-const configuredSession = {
+const configuredSession = Object.assign(new EventEmitter(), {
   setUserAgent(ua: string) {
     agents.push(ua);
   },
   setPermissionRequestHandler() {},
-  on() {},
-};
+});
 const key = Symbol.for("apx.test.browser-host");
 Object.assign(globalThis, {
   [key]: {
@@ -86,6 +85,20 @@ async function opened(host: InstanceType<typeof BrowserHost>) {
   const view = tab.view as unknown as View;
   return { tab, view, wc: view.contents };
 }
+
+test("embedded downloads leave the save or cancel choice to Electron", async () => {
+  const { wc } = await opened(new BrowserHost());
+  configuredSession.emit(
+    "will-download",
+    { preventDefault: () => assert.fail("blocked the save dialog") },
+    {
+      cancel: () => assert.fail("cancelled before the owner chose"),
+      setSavePath: () => assert.fail("bypassed the save dialog"),
+    },
+    wc,
+  );
+  wc.close();
+});
 
 test("CDP invalidation survives a missing view wrapper and retires destroyed contents", async () => {
   const host = new BrowserHost();

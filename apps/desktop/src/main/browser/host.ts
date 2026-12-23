@@ -529,6 +529,6 @@ export class BrowserHost extends EventEmitter<{ changed: [] }> {
     // See HISTORY.md#tab-user-agent
     // Camera, mic, geolocation, notifications, clipboard-read: denied unless a later UI grants them.
     ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
-    ses.on("will-download", (e) => e.preventDefault());
+    // Leave downloads to Electron's native save dialog. Setting a save path would bypass it.
   }
 }
