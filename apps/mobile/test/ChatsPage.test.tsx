@@ -2,7 +2,7 @@ import { act, fireEvent, render, waitFor, within } from "@testing-library/react-
 import { inboxTree } from "../src/hooks/inboxTree";
 import { t } from "../src/i18n";
 import { ChatsPage } from "../src/pages/ChatsPage";
-import { InboxRow, ThreadAvatar } from "../src/pages/InboxRows";
+import { InboxRow, LIST_FACE, ThreadAvatar } from "../src/pages/InboxRows";
 import { inboxFixtures } from "../src/preview/inboxFixtures";
 import { ALL_CHATS } from "../src/viewPrefs";
 import { deferred } from "./transport.test-support";
@@ -186,7 +186,7 @@ test("chats, tasks and routines each have a tab, as in the panel", async () => {
   await ui.unmount();
 });
 
-test("the filter picks projects as it picks agents, and a new chat starts from the header", async () => {
+test("the filter picks projects as it picks agents, and a new chat starts beside the search", async () => {
   const ui = await mount({ filter: { ...ALL_CHATS, projects: ["project_b"] } });
   expect(ui.getByRole("button", { name: "Northwind review" })).toBeVisible();
   expect(ui.queryByRole("button", { name: "Launch team" })).toBeNull();
@@ -249,7 +249,9 @@ test("a group pair takes a little more than one face; a delegation pair shows th
   const row = await render(
     <InboxRow node={required(inboxTree([home], { routines: true })[0])} data={data} open={jest.fn()} />,
   );
-  expect(row.getByRole("button", { name: "Launch planning" })).toHaveStyle({ paddingVertical: 9 });
+  // In the list the face is small and on the second line, by the last message: the title starts at the row's edge.
+  expect(row.getByLabelText("Coordinator")).toHaveStyle({ width: LIST_FACE, height: LIST_FACE });
+  expect(row.getByRole("button", { name: "Launch planning" })).toHaveStyle({ paddingVertical: 5 });
   await row.unmount();
 });
 
@@ -356,5 +358,37 @@ test("the engines' sessions are a tab of Chats, and the lists come back as they 
   expect(ui.queryByRole("button", { name: "Launch planning" })).toBeNull();
   await showTab(ui, t("navChats"));
   expect(ui.getByRole("button", { name: "Launch planning" })).toBeVisible();
+  await ui.unmount();
+});
+
+test("every row keeps one line for the title and one for the last message, whatever it holds", async () => {
+  const data = inboxFixtures();
+  const long = "A long line that would not fit on a phone ".repeat(8).trim();
+  const home = { ...required(data.threads[0]), title: long, preview: long, unread: 120 };
+  const ui = await render(
+    <InboxRow node={required(inboxTree([home], { routines: true })[0])} data={data} open={jest.fn()} />,
+  );
+  const row = ui.getByRole("button", { name: long });
+  for (const line of within(row).getAllByText(long)) expect(line.props.numberOfLines).toBe(1);
+  expect(within(row).getByText("99+")).toBeVisible();
+  await ui.unmount();
+});
+
+test("a list that is not open says what waits in it", async () => {
+  const ui = await mount();
+  expect(ui.getByRole("tab", { name: t("routines") }).props.accessibilityValue).toEqual({
+    text: t("unreadChats", { n: 1 }),
+  });
+  await ui.unmount();
+  const data = inboxFixtures();
+  const read = await mount({ data: { ...data, threads: data.threads.map((thread) => ({ ...thread, unread: 0 })) } });
+  expect(read.getByRole("tab", { name: t("routines") }).props.accessibilityValue?.text).toBeUndefined();
+  await read.unmount();
+});
+
+test("the avatar beside the lists opens the owner's settings", async () => {
+  const ui = await mount();
+  await fireEvent.press(ui.getByRole("button", { name: t("settings") }));
+  expect(ui.props.account).toHaveBeenCalledTimes(1);
   await ui.unmount();
 });

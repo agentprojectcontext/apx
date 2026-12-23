@@ -55,7 +55,7 @@ test("native preview renders the real inbox without credentials, subscriptions o
   expect(ui.getByText(t("previewOpened", { name: "Launch planning (home)" }))).toBeVisible();
   await fireEvent.press(ui.getByRole("button", { name: t("newChat") }));
   expect(ui.getByText(t("previewCreate"))).toBeVisible();
-  await fireEvent.press(ui.getByRole("button", { name: t("navMore") }));
+  await fireEvent.press(ui.getByRole("button", { name: t("settings") }));
   expect(ui.getByText(t("previewAccount"))).toBeVisible();
   await act(async () => {
     await ui.getByTestId("chats-list").props.refreshControl.props.onRefresh();

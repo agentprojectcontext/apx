@@ -111,6 +111,7 @@ const names = [
   "MapPin",
   "Car",
   "Phone",
+  "AppWindow",
 ];
 const icons = {};
 for (const name of names) {

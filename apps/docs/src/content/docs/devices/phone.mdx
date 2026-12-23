@@ -134,7 +134,7 @@ What it does once paired:
   many steps are done and opens to show every step. Follow-ups show their
   current state and a Cancel button while pending; open the row to read its details. Approvals and other requests
   for your input stay visible.
-- **Lists pinned surfaces and every app** (the Apps button), even an app that is not pinned. Open one full screen.
+- **Lists pinned surfaces and every app** (**More › Apps**), even an app that is not pinned. Open one full screen.
   See [Apps and artifacts](/apps/overview/) for their purpose; the native WebView does not promise every web-panel
   integration or bridge feature.
 - **Lends the phone to the core as a node**: agents get `phone_location` and `phone_photo`, but only while the phone
@@ -165,23 +165,30 @@ assume these node capabilities remain available just because the pairing key is 
 ## Navigate the Android app
 
 The native app is more than Home chat. The bottom navigation offers **Chats**, **Inbox**, your super-agent's button in
-the middle, **Tasks** and **More**. Under More, open routines, agents, projects, channels, memory, apps, files and settings. Some sections
+the middle, the section you used last (**Tasks** at first) and **More**. It stays on screen in every section, so your
+chats are one tap away. **More** opens a sheet over what you were doing, with tasks, routines, apps, projects, agents,
+channels, memory, files and shared files; tap one to jump to it, and it takes the fourth place in the bar. Your name at
+the top of the sheet, like your picture at the top of Chats, opens settings. Some sections
 show summaries and open detail screens rather than every desktop configuration control; the same core owns their data.
 
 - **Chats** opens your conversations. **Inbox** brings together items needing attention. A queued, waiting or
   interrupted run is not a completed result. In a chat, **Send** (the lightning bolt) moves a queued message into
   the conversation without interrupting the agent. **Send now** on a waiting message interrupts for that message.
+- **From a chat to a section and back.** Inside a chat, the squares button under the message field opens the same sheet.
+  In the section you pick, a row above the bar, **Back to** with the chat's name, returns to that chat. Android's back
+  goes from any section to Chats.
 - **The button in the middle** carries your super-agent's name. When calls work (the computer has APX's voice ready),
   a tap calls it. Otherwise it shows a microphone: hold it to record a voice note, let go to send it, or slide your
   finger away to drop it. The note goes to your pinned chat with the super-agent; with none pinned, to its Home chat.
 - **In Chats**, as in the desktop's Inbox, your conversations, task chats and routine runs each have a tab: **Chats**,
   **Tasks** and **Routines**. **Sessions**, the fourth tab, shows the CLIs on your computer (Claude Code, Codex) with
-  their sessions and actual state, and starts or resumes one. The header starts a new chat, searches the open tab and filters. The filter (a dot shows
+  their sessions and actual state, and starts or resumes one. A dot by a tab's name means it has something unread. At the bottom, within reach of your thumb,
+  you filter, search the open tab and start a new chat. The filter (a dot shows
   while it hides something) lists each channel account with chats (Email, each WhatsApp or Telegram line…) with a switch
   to show or hide its chats, then keeps only the agents and the projects you tick. A chat opens over the list and
   **back** returns to the same place in it. Each account's chats come together under one row with the app's mark; tap
   it to unfold them, or turn off **Group by channel** in the filter to list them one by one. **Long-press** a chat to
-  mark it read, rename, pin, archive or delete it, and long-press the **Chats** tab at the bottom to mark every chat
+  mark it read, rename, pin, archive or delete it, and long-press **Chats** in the bottom bar to mark every chat
   read. Long-press **Chats**, **Tasks** or **Routines** at the top to mark only that tab's chats read; on **Chats** it
   also offers **See archived**, every archived chat, task and routine run in a page of its own (back returns to the
   list). A contact's chat on a channel shows that person's picture with the app's mark (Telegram, WhatsApp…).
@@ -189,8 +196,8 @@ show summaries and open detail screens rather than every desktop configuration c
   by who works them, and a long press gives the task's options, marking its chats read and archiving the task's chats.
   **Tasks** lists what needs you first: waiting for you, failed, running, pending, then dropped, and done last, the
   newest first inside each. A routine is one row too; opening it shows its latest
-  run, and the clock button (or a tap on its title) lists its past runs and its settings. The magnifier swaps the tabs
-  for a search field, so the list stays where it was.
+  run, and the clock button (or a tap on its title) lists its past runs and its settings. Each chat takes two
+  lines: its title and time, then who works it and the start of the last message.
 - **The agent writes on the chat itself**, full width; only your own messages sit in a bubble, as on the desktop.
 - **In a chat**, the agent's work shows as on the desktop: actions and computer use, a picture being made, browser
   pages, changed files, the skills it used, choices and connection offers, approvals and questions, delegated work and
@@ -205,7 +212,7 @@ show summaries and open detail screens rather than every desktop configuration c
   you enable/disable it or run it now and inspect recent runs. Changing a schedule is not proof that a run succeeded.
 - **More › Projects:** browse registered projects, open their conversations or create a project. **Files** browses
   project folders and previews supported files; it is not a general editor or a view of every file on your phone.
-- **More › Shared files:** every photo, video, audio and document sent in a chat as cards, with its project, chat,
+- **More › Shared:** every photo, video, audio and document sent in a chat as cards, with its project, chat,
   who sent it and when; videos show their first frame. Filter by kind or search by name. Tap a card to see it full
   screen or play it; **Go to chat** opens the chat at the message where it was sent, and the other buttons save it to
   the gallery or share it.

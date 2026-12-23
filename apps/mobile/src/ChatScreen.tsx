@@ -48,7 +48,7 @@ import { callAgent } from "./voice";
 export function ChatScreen({
   creds,
   onUnpair,
-  onApps,
+  onPlaces,
   base,
   focus,
   data,
@@ -65,7 +65,8 @@ export function ChatScreen({
 }: {
   creds: Creds;
   onUnpair: () => void;
-  onApps: () => void;
+  /** Opens the sections (tasks, routines…) over the chat. */
+  onPlaces: () => void;
   /** The chat as the list knows it, until the live one loads. */
   base: Thread;
   /** A message to scroll to and light for a moment once it is loaded (a shared file's). */
@@ -432,6 +433,7 @@ export function ChatScreen({
             onRemoveAttachment={files.remove}
             voice={{ ...voice, start: () => void voice.start(), stop: () => void voice.stop() }}
             onModel={() => setSheet("model")}
+            onPlaces={onPlaces}
             online={live.online && !making}
             busy={working}
             stopping={live.stopping}
@@ -505,7 +507,7 @@ export function ChatScreen({
         <ChatMenu
           thread={thread}
           onClose={() => setSheet(undefined)}
-          onApps={onApps}
+          onPlaces={onPlaces}
           onSwitch={onSwitch}
           onBrowser={() => setSheet("browser")}
           update={async (patch) => {

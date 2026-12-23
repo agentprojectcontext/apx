@@ -12,6 +12,7 @@ export function ChatComposer({
   onStop,
   onAttach,
   onModel,
+  onPlaces,
   attachments,
   onRemoveAttachment,
   voice,
@@ -28,6 +29,8 @@ export function ChatComposer({
   onStop: () => void;
   onAttach: () => void;
   onModel: () => void;
+  /** Opens the app's other sections, at the thumb's reach. */
+  onPlaces?: () => void;
   attachments: Attachment[];
   onRemoveAttachment: (key: string) => void;
   voice: { state: "idle" | "recording" | "transcribing"; seconds: number; start: () => void; stop: () => void };
@@ -141,6 +144,17 @@ export function ChatComposer({
       {/* The model sits under the words, away from send and mic, and its touch area never reaches up into the line:
           a tap meant for send must not open the model picker. */}
       <View style={s.meta}>
+        {onPlaces ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("morePlaces")}
+            onPress={onPlaces}
+            hitSlop={PLACES_SLOP}
+            style={({ pressed }) => [s.places, pressed && { backgroundColor: theme.fill }]}
+          >
+            <Icon name="LayoutGrid" size={15} color={theme.fgMuted} />
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("modelForChat")}
@@ -166,6 +180,7 @@ export function ChatComposer({
   );
 }
 
+const PLACES_SLOP = { top: 0, bottom: 12, left: 10, right: 0 };
 const MODEL_SLOP = { top: 0, bottom: 8, left: 6, right: 6 };
 
 const fileIcon = (mime: string): IconName =>
@@ -283,6 +298,16 @@ const useStyles = makeStyles((theme) => ({
     paddingRight: 8,
     marginTop: 2,
     height: 24,
+  },
+  // Under the + button, in the room left of the model.
+  places: {
+    position: "absolute",
+    left: 5,
+    width: 36,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
   model: {
     flexShrink: 1,

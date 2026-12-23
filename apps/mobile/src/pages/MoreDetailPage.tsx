@@ -3,9 +3,9 @@ import { sentenceCase } from "../format";
 import { channelName, listedThreads } from "../hooks/chatSelectors";
 import type { Agent, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
+import type { SectionId } from "../nav/places";
 import { AgentAvatar, Button, Dot, EmptyState, IconTile, ListGroup, ListRow, Screen, SubHeader } from "../ui/kit";
 import { useTheme } from "../ui/theme";
-import type { MoreId } from "./MorePage";
 
 /** The plain lists behind More: agents (tap to chat), projects (and a new one) and channels. */
 export function MoreDetailPage({
@@ -16,7 +16,7 @@ export function MoreDetailPage({
   openProject,
   newProject,
 }: {
-  id: Exclude<MoreId, "routines" | "settings" | "apps" | "memory" | "files" | "shared" | "about">;
+  id: Extract<SectionId, "agents" | "projects" | "channels">;
   data: Workspace;
   back: () => void;
   chatWith: (agent: Agent) => void;

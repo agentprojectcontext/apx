@@ -29,3 +29,4 @@ export {
   Toggle,
   useType,
 } from "./primitives";
+export { TitleTabs } from "./TitleTabs";

@@ -13,7 +13,10 @@ import { Icon } from "../ui/Icon";
 import { makeStyles, useTheme } from "../ui/theme";
 import type { CenterMode } from "./center";
 
-const SIZE = 58;
+/** With its name under it, as tall as the bar's other places. */
+const SIZE = 38;
+/** A finger holds it to record: the area around it, name included, takes the touch. */
+const SLOP = { top: 6, bottom: 18, left: 14, right: 14 };
 /** A finger this far from where it pressed drops the note. */
 const CANCEL_DISTANCE = 80;
 /** Shorter than this is a tap, not a note: it says to hold instead. */
@@ -162,9 +165,10 @@ export function RobyButton({
         onResponderMove={move}
         onResponderRelease={release}
         onResponderTerminate={terminate}
+        hitSlop={SLOP}
         style={[s.button, live && s.buttonLive, recording === "cancelling" && s.buttonCancel]}
       >
-        <Icon name={mode === "call" ? "Phone" : "Mic"} size={24} color={theme.accentFg} />
+        <Icon name={mode === "call" ? "Phone" : "Mic"} size={18} color={theme.accentFg} />
       </View>
       <Text numberOfLines={1} style={s.name}>
         {agent.name}
@@ -182,15 +186,13 @@ const useStyles = makeStyles((theme) => ({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: theme.brand,
-    borderWidth: 4,
-    borderColor: theme.sidebar,
   },
   buttonLive: { transform: [{ scale: 1.12 }] },
   buttonCancel: { backgroundColor: theme.danger },
-  name: { marginTop: 13, maxWidth: 88, color: theme.fg, fontSize: 12, fontWeight: "600" },
+  name: { marginTop: 1, maxWidth: 72, color: theme.fg, fontSize: 11, fontWeight: "600" },
   hint: {
     position: "absolute",
-    bottom: SIZE + 26,
+    bottom: SIZE + 18,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,

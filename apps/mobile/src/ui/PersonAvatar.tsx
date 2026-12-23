@@ -61,7 +61,10 @@ export function PersonAvatar({
     };
   }, [client, saved]);
   const uri = saved && picture?.person === saved ? picture?.uri : undefined;
-  const mark = Math.max(14, Math.round(size * 0.42));
+  // On a face as small as a list's, the usual mark would cover it.
+  const small = size < 24;
+  const mark = small ? Math.round(size * 0.55) : Math.max(14, Math.round(size * 0.42));
+  const box = mark + (small ? 2 : 4);
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={name} style={{ width: size, height: size }}>
       {uri ? (
@@ -72,7 +75,7 @@ export function PersonAvatar({
         </View>
       )}
       {channel ? (
-        <View style={[s.mark, { width: mark + 4, height: mark + 4, borderRadius: (mark + 4) / 2 }]}>
+        <View style={[s.mark, { width: box, height: box, borderRadius: box / 2 }]}>
           <ChannelMark type={channel} size={mark} />
         </View>
       ) : null}

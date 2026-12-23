@@ -1,5 +1,4 @@
 import * as Notifications from "expo-notifications";
-import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,6 +16,10 @@ import { useNotifications } from "./hooks/useNotifications";
 import type { Routine, Thread } from "./hooks/useWorkspace";
 import { useWorkspace } from "./hooks/useWorkspace";
 import { t } from "./i18n";
+import { MoreSheet } from "./nav/MoreSheet";
+import { type Place, sectionOf } from "./nav/places";
+import { ResumeChat } from "./nav/ResumeChat";
+import { useLastChat, usePlaces } from "./nav/usePlaces";
 import { setViewingThread } from "./notifications";
 import { AboutPage } from "./pages/AboutPage";
 import { ArchivedChatsPage } from "./pages/ArchivedChatsPage";
@@ -27,7 +30,6 @@ import { FilesPage } from "./pages/FilesPage";
 import { InboxPage } from "./pages/InboxPage";
 import { MemoryPage } from "./pages/MemoryPage";
 import { MoreDetailPage } from "./pages/MoreDetailPage";
-import { type MoreId, MorePage } from "./pages/MorePage";
 import { NewProjectPage } from "./pages/NewProjectPage";
 import { NewTaskPage } from "./pages/NewTaskPage";
 import { RoutineDetailPage } from "./pages/RoutineDetailPage";
@@ -38,9 +40,10 @@ import { SharedFilesPage } from "./pages/SharedFilesPage";
 import { TaskDetailPage } from "./pages/TaskDetailPage";
 import { TasksPage } from "./pages/TasksPage";
 import { TripPage } from "./pages/TripPage";
+import type { Surface } from "./protocol";
 import { centerMode, voiceNoteTarget } from "./roby/center";
 import { RobyButton } from "./roby/RobyButton";
-import { SurfacesScreen } from "./SurfacesScreen";
+import { SurfacesScreen, SurfaceView } from "./SurfacesScreen";
 import { TaskMenu } from "./tasks/TaskMenu";
 import { ChatMenu } from "./ui/ChatMenu";
 import { ChatPicker } from "./ui/ChatPicker";
@@ -53,21 +56,17 @@ import { makeStyles, useTheme } from "./ui/theme";
 import { useChatFilter } from "./viewPrefs";
 import { boss, callAgent, useNativeVoice } from "./voice";
 
-// Two tabs on each side of the super-agent's button; the engines' sessions are a tab of Chats.
-type Tab = "chats" | "inbox" | "tasks" | "more";
-const TABS: Array<NavItem<Tab>> = [
-  { id: "chats", label: t("navChats"), icon: "MessageCircle" },
-  { id: "inbox", label: t("navInbox"), icon: "Inbox" },
-  { id: "tasks", label: t("navTasks"), icon: "ListChecks" },
-  { id: "more", label: t("navMore"), icon: "LayoutGrid" },
-];
-/** The chat last opened on this phone: where the center button's notes go when no chat is pinned. */
-const LAST_CHAT = "apx.lastChat";
+/** The bar: two on each side of the super-agent's button. `section` is the one last used, `more` a sheet with them all. */
+type NavId = "chats" | "inbox" | "section" | "more";
+/** Kept mounted once opened, so each keeps its scroll and state while another place is shown. */
+const KEPT = ["chats", "inbox", "tasks"] as const;
+type Kept = (typeof KEPT)[number];
+const isKept = (place: Place): place is Kept => (KEPT as readonly Place[]).includes(place);
 
-/** What opens over the tabs: a chat, the apps, a routine, a task, a page of More, the archived chats. */
+/** What opens over a place and its bar: a chat, an app, a routine, a task, the archived chats. */
 type Page =
   | { kind: "chat"; thread: Thread; focus?: string }
-  | { kind: "apps" }
+  | { kind: "surface"; surface: Surface }
   | { kind: "archived" }
   | { kind: "document"; document: DocumentRef }
   | { kind: "routine" | "routineEdit"; routine: Routine }
@@ -75,8 +74,7 @@ type Page =
   | { kind: "newTask" }
   | { kind: "newProject" }
   | { kind: "car" }
-  | { kind: "trip" }
-  | { kind: "more"; id: Exclude<MoreId, "apps"> };
+  | { kind: "trip" };
 
 export function WorkspaceScreen({
   creds,
@@ -132,18 +130,12 @@ export function WorkspaceScreen({
       live = false;
     };
   }, [client, online]);
-  const lastChat = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    void SecureStore.getItemAsync(LAST_CHAT)
-      .then((id) => {
-        if (id && !lastChat.current) lastChat.current = id;
-      })
-      .catch(() => undefined);
-  }, []);
-  const [tab, setTab] = useState<Tab>("chats");
-  /** Tabs opened once stay mounted, so each keeps its scroll and state while another is shown. */
-  const [visited, setVisited] = useState<ReadonlySet<Tab>>(() => new Set(["chats"]));
-  useEffect(() => setVisited((seen) => (seen.has(tab) ? seen : new Set([...seen, tab]))), [tab]);
+  const lastChat = useLastChat(workspace.data.threads);
+  const { place, section, go } = usePlaces();
+  const [visited, setVisited] = useState<ReadonlySet<Place>>(() => new Set(["chats"]));
+  useEffect(() => setVisited((seen) => (seen.has(place) ? seen : new Set([...seen, place]))), [place]);
+  /** The sheet with every section, from the bar or from a chat. */
+  const [more, setMore] = useState(false);
   const stack = usePageStack<Page>();
   const [chatFilter, setChatFilter] = useChatFilter();
   const unreadChats = useMemo(
@@ -209,18 +201,16 @@ export function WorkspaceScreen({
   }, []);
   const { push, back, replace, clear, gone } = stack;
   const { readThreads } = workspace;
+  const { opened: chatOpened } = lastChat;
   /** A chat opens over what is on screen; the one already on top stays as it is. */
   const showChat = useCallback(
     (thread: Thread, how: "push" | "replace" = "push", focus?: string) => {
       if (viewing === thread.id && !focus) return;
       (how === "replace" ? replace : push)({ kind: "chat", thread, ...(focus ? { focus } : {}) });
-      if (!isNewChat(thread.id)) {
-        lastChat.current = thread.id;
-        void SecureStore.setItemAsync(LAST_CHAT, thread.id).catch(() => undefined);
-      }
+      chatOpened(thread);
       if (!isNewChat(thread.id) && thread.unread > 0) void readThreads([thread.id]).catch(() => undefined);
     },
-    [viewing, push, replace, readThreads],
+    [viewing, push, replace, readThreads, chatOpened],
   );
   useEffect(() => {
     const found = workspace.data.threads.find((item) => item.id === noticeThread);
@@ -241,12 +231,12 @@ export function WorkspaceScreen({
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (picker) setPicker(undefined);
       else if (back()) return true;
-      else if (tab !== "chats") setTab("chats");
+      else if (place !== "chats") go("chats");
       else return false;
       return true;
     });
     return () => sub.remove();
-  }, [picker, back, tab]);
+  }, [picker, back, place, go]);
   /** A chat by id, from the list or asked of the core; `focus` scrolls it to one of its messages. */
   const openById = (id: string, focus?: string, how: "push" | "replace" = "push") => {
     const found = workspace.data.threads.find((item) => item.id === id);
@@ -261,12 +251,17 @@ export function WorkspaceScreen({
   const toChats = (project: string) => {
     setChatFilter({ ...chatFilter, projects: project === "all" ? [] : [project] });
     clear();
-    setTab("chats");
+    go("chats");
+  };
+  /** Another place, from the bar or the sheet: what was open over the last one closes (a chat stays one tap away). */
+  const goTo = (next: Place) => {
+    clear();
+    go(next);
   };
   const page = (item: StackPage<Page>) => {
     switch (item.kind) {
-      case "apps":
-        return <SurfacesScreen creds={creds} onBack={back} />;
+      case "surface":
+        return <SurfaceView surface={item.surface} client={workspace.client} onBack={back} />;
       case "chat":
         return (
           <ChatScreen
@@ -274,14 +269,14 @@ export function WorkspaceScreen({
             key={item.thread.id}
             creds={creds}
             onUnpair={onUnpair}
-            onApps={() => push({ kind: "apps" })}
+            onPlaces={() => setMore(true)}
             base={item.thread}
             {...(item.focus ? { focus: item.focus } : {})}
             data={workspace.data}
             onSwitch={() => setPicker("switch")}
             onNewChat={newChat}
             make={workspace.makeChat}
-            onMade={(made) => replace({ kind: "chat", thread: made })}
+            onMade={(made) => showChat(made, "replace")}
             onOpenThread={openById}
             routineRuns={workspace.routineRuns}
             onOpenRun={(id) => openById(id, undefined, "replace")}
@@ -344,64 +339,75 @@ export function WorkspaceScreen({
             created={(project) => toChats(project.id)}
           />
         );
-      case "more":
-        switch (item.id) {
-          case "routines":
-            return (
-              <RoutinesPage
-                data={workspace.data}
-                back={back}
-                open={(routine) => push({ kind: "routine", routine })}
-                actions={routineActions}
-              />
-            );
-          case "about":
-            return <AboutPage data={workspace.data} url={creds.url} back={back} load={workspace.serverInfo} />;
-          case "files":
-            return <FilesPage data={workspace.data} back={back} actions={fileActions} />;
-          case "shared":
-            return (
-              <SharedFilesPage
-                data={workspace.data}
-                back={back}
-                actions={sharedActions}
-                openMessage={(thread, message) => openById(thread, message)}
-              />
-            );
-          case "memory":
-            return <MemoryPage data={workspace.data} back={back} actions={memoryActions} />;
-          case "settings":
-            return (
-              <SettingsPage
-                creds={creds}
-                data={workspace.data}
-                call={workspace.call}
-                host={host}
-                back={back}
-                disconnect={onUnpair}
-                load={workspace.noticePrefs}
-                save={workspace.setNoticePrefs}
-                openCar={() => push({ kind: "car" })}
-                voice={workspace.voiceStatus}
-                online={workspace.online}
-                saveWakeWords={workspace.setWakeWords}
-              />
-            );
-          default:
-            return (
-              <MoreDetailPage
-                id={item.id}
-                data={workspace.data}
-                back={back}
-                openProject={toChats}
-                chatWith={(agent) => showChat(newChatThread({ agent: agent.id }, t("newChat")))}
-                newProject={() => push({ kind: "newProject" })}
-              />
-            );
-        }
     }
   };
-  // The tabs under an opened page re-render only when what they show changes, not each time a page opens or closes.
+  /** A section behind More; the bar stays under it, so back and Chats both leave it. */
+  const leave = () => go("chats");
+  const sectionPage = (id: Exclude<Place, Kept>) => {
+    switch (id) {
+      case "apps":
+        return (
+          <SurfacesScreen
+            client={workspace.client}
+            onBack={leave}
+            open={(surface) => push({ kind: "surface", surface })}
+          />
+        );
+      case "routines":
+        return (
+          <RoutinesPage
+            data={workspace.data}
+            back={leave}
+            open={(routine) => push({ kind: "routine", routine })}
+            actions={routineActions}
+          />
+        );
+      case "about":
+        return <AboutPage data={workspace.data} url={creds.url} back={leave} load={workspace.serverInfo} />;
+      case "files":
+        return <FilesPage data={workspace.data} back={leave} actions={fileActions} />;
+      case "shared":
+        return (
+          <SharedFilesPage
+            data={workspace.data}
+            back={leave}
+            actions={sharedActions}
+            openMessage={(thread, message) => openById(thread, message)}
+          />
+        );
+      case "memory":
+        return <MemoryPage data={workspace.data} back={leave} actions={memoryActions} />;
+      case "settings":
+        return (
+          <SettingsPage
+            creds={creds}
+            data={workspace.data}
+            call={workspace.call}
+            host={host}
+            back={leave}
+            disconnect={onUnpair}
+            load={workspace.noticePrefs}
+            save={workspace.setNoticePrefs}
+            openCar={() => push({ kind: "car" })}
+            voice={workspace.voiceStatus}
+            online={workspace.online}
+            saveWakeWords={workspace.setWakeWords}
+          />
+        );
+      default:
+        return (
+          <MoreDetailPage
+            id={id}
+            data={workspace.data}
+            back={leave}
+            openProject={toChats}
+            chatWith={(agent) => showChat(newChatThread({ agent: agent.id }, t("newChat")))}
+            newProject={() => push({ kind: "newProject" })}
+          />
+        );
+    }
+  };
+  // The kept places under an opened page re-render only when what they show changes, not each time a page opens or closes.
   const latest = useRef({ showChat, openById, newChat, push });
   latest.current = { showChat, openById, newChat, push };
   const on = useMemo(
@@ -413,7 +419,7 @@ export function WorkspaceScreen({
     }),
     [],
   );
-  const tabContent = (id: Tab) => {
+  const keptPage = (id: Kept) => {
     switch (id) {
       case "chats":
         return (
@@ -422,7 +428,7 @@ export function WorkspaceScreen({
             online={workspace.online}
             open={on.showChat}
             create={on.newChat}
-            account={() => setTab("more")}
+            account={() => go("settings")}
             refresh={workspace.refresh}
             filter={chatFilter}
             setFilter={setChatFilter}
@@ -459,32 +465,19 @@ export function WorkspaceScreen({
             {...(tripNow.active ? { trip: { waiting: tripNow.waiting, open: () => on.push({ kind: "trip" }) } } : {})}
           />
         );
-      case "more":
-        return (
-          <MorePage
-            data={workspace.data}
-            host={host}
-            online={workspace.online}
-            onSelect={(id) => on.push(id === "apps" ? { kind: "apps" } : { kind: "more", id })}
-            freeSpace={workspace.freeSpace}
-          />
-        );
     }
   };
-  const shownTabs = TABS.filter((item) => visited.has(item.id) || item.id === tab);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: tabContent reads only these and the stable `on` handlers
-  const tabs = useMemo(
-    () => (
-      <View style={s.content}>
-        {shownTabs.map((item) => (
-          <View key={item.id} style={[s.tab, item.id !== tab && s.hidden]}>
-            {tabContent(item.id)}
-          </View>
-        ))}
-      </View>
-    ),
+  const shown = KEPT.filter((id) => visited.has(id) || id === place);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keptPage reads only these and the stable `on` handlers
+  const kept = useMemo(
+    () =>
+      shown.map((id) => (
+        <View key={id} style={[s.place, id !== place && s.hidden]}>
+          {keptPage(id)}
+        </View>
+      )),
     [
-      tab,
+      place,
       visited,
       workspace.data,
       workspace.online,
@@ -512,32 +505,45 @@ export function WorkspaceScreen({
   const taskThreads = workspace.data.threads.filter((thread) => taskMenu?.threads.includes(thread.id));
   const taskUnread = taskThreads.filter((thread) => thread.unread > 0).map((thread) => thread.id);
   const unreadIds = workspace.data.threads.filter((thread) => thread.unread > 0).map((thread) => thread.id);
+  const slot = sectionOf(section);
+  const bar: Array<NavItem<NavId>> = [
+    { id: "chats", label: t("navChats"), icon: "MessageCircle", badge: unreadChats },
+    { id: "inbox", label: t("navInbox"), icon: "Inbox", badge: inbox.length },
+    ...(slot ? [{ id: "section" as const, label: t(slot.label), icon: slot.icon }] : []),
+    { id: "more", label: t("navMore"), icon: "LayoutGrid", sheet: true },
+  ];
+  const at: NavId = place === "chats" || place === "inbox" ? place : place === section ? "section" : "more";
+  const pickNav = (id: NavId) => (id === "more" ? setMore(true) : goTo(id === "section" ? section : id));
+  const resume = place === "chats" ? undefined : lastChat.thread;
   return (
     <DocumentNavigation.Provider value={(document) => push({ kind: "document", document })}>
       <MediaClient.Provider value={workspace.client}>
         <View style={s.root}>
-          {tabs}
+          <View style={s.content}>
+            {kept}
+            {isKept(place) ? null : (
+              <View key={place} style={s.place}>
+                {sectionPage(place)}
+              </View>
+            )}
+          </View>
           {connection.offline && !top ? (
             <ConnectionBanner offline={connection.offline} checking={connection.checking} retry={retry} />
           ) : null}
+          {resume ? <ResumeChat thread={resume} data={workspace.data} open={() => showChat(resume)} /> : null}
           <BottomNav
-            items={TABS.map((item) =>
-              item.id === "inbox"
-                ? { ...item, badge: inbox.length }
-                : item.id === "chats"
-                  ? { ...item, badge: unreadChats }
-                  : item,
-            )}
-            value={tab}
-            onChange={setTab}
+            items={bar}
+            value={at}
+            onChange={pickNav}
             onLongPress={(id) => id === "chats" && unreadIds.length > 0 && setMenu("all")}
+            joined={place === "chats" || Boolean(resume)}
             center={
               lead ? (
                 <RobyButton
                   agent={lead}
                   mode={centerMode({ nativeVoice: hasNativeVoice, callsReady })}
                   client={workspace.client}
-                  target={() => voiceNoteTarget(workspace.data.threads, lead.id, lastChat.current)}
+                  target={() => voiceNoteTarget(workspace.data.threads, lead.id, lastChat.id)}
                   make={() => workspace.makeChat(newChatThread({ agent: lead.id }, t("newChat")))}
                   call={() => void callAgent(lead.id)}
                 />
@@ -556,6 +562,18 @@ export function WorkspaceScreen({
               </View>
             </StackSlide>
           ))}
+          {more ? (
+            <MoreSheet
+              data={workspace.data}
+              host={host}
+              online={workspace.online}
+              // Over a chat no section is the current one.
+              {...(top ? {} : { current: place })}
+              go={goTo}
+              onClose={() => setMore(false)}
+              freeSpace={workspace.freeSpace}
+            />
+          ) : null}
           {picker ? (
             <ChatPicker
               data={workspace.data}
@@ -619,7 +637,7 @@ export function WorkspaceScreen({
 const useStyles = makeStyles((theme) => ({
   root: { flex: 1, backgroundColor: theme.bg },
   content: { flex: 1 },
-  tab: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
+  place: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
   hidden: { display: "none" },
   page: { flex: 1 },
   loading: { flex: 1, gap: 12, alignItems: "center", justifyContent: "center", backgroundColor: theme.bg },

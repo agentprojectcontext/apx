@@ -5,14 +5,18 @@ import { Icon, type IconName } from "../Icon";
 import { makeStyles, useTheme } from "../theme";
 import { CountBadge } from "./primitives";
 
-export type NavItem<T extends string> = { id: T; label: string; icon: IconName; badge?: number };
-
-/** How far the center button rises over the bar. */
-export const NAV_RAISE = 22;
+export type NavItem<T extends string> = {
+  id: T;
+  label: string;
+  icon: IconName;
+  badge?: number;
+  /** It opens a sheet over the screen instead of going somewhere. */
+  sheet?: boolean;
+};
 
 /**
- * The tab bar: a pill behind the current tab's icon, and a red count on the tab that waits for the owner. `center`
- * sits between the two halves of the tabs, raised over the bar.
+ * The bar at the bottom: a pill behind the current place's icon, and a red count on the one that waits for the owner.
+ * `center` sits between its two halves. `joined`: a row right above belongs to the bar, so no line parts them.
  */
 export function BottomNav<T extends string>({
   items,
@@ -20,6 +24,7 @@ export function BottomNav<T extends string>({
   onChange,
   onLongPress,
   center,
+  joined = false,
 }: {
   items: Array<NavItem<T>>;
   value: T;
@@ -27,6 +32,7 @@ export function BottomNav<T extends string>({
   /** A long press on a tab: its quick actions (Chats: mark all read). */
   onLongPress?: (id: T) => void;
   center?: ReactNode;
+  joined?: boolean;
 }) {
   const t = useTheme();
   const s = useStyles();
@@ -37,7 +43,7 @@ export function BottomNav<T extends string>({
     return (
       <Pressable
         key={item.id}
-        accessibilityRole="tab"
+        accessibilityRole={item.sheet ? "button" : "tab"}
         accessibilityLabel={item.badge ? `${item.label}, ${item.badge}` : item.label}
         accessibilityState={{ selected: on }}
         onPress={() => onChange(item.id)}
@@ -60,42 +66,34 @@ export function BottomNav<T extends string>({
       </Pressable>
     );
   };
-  const bar = (
-    <View accessibilityRole="tablist" style={[s.bar, { paddingBottom: insets.bottom }]}>
-      {items.slice(0, half).map(tab)}
-      {center ? <View style={s.gap} /> : null}
-      {items.slice(half).map(tab)}
-    </View>
-  );
-  if (!center) return bar;
-  // The raised button overlaps the content above; elsewhere touches pass through to it.
   return (
-    <View pointerEvents="box-none" style={s.raised}>
-      {bar}
-      <View pointerEvents="box-none" style={s.center}>
-        {center}
-      </View>
+    <View
+      testID="bottom-nav"
+      accessibilityRole="tablist"
+      style={[s.bar, joined && { borderTopWidth: 0 }, { paddingBottom: Math.max(insets.bottom - 8, 0) }]}
+    >
+      {items.slice(0, half).map(tab)}
+      {center ? <View style={s.center}>{center}</View> : null}
+      {items.slice(half).map(tab)}
     </View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
-  raised: { marginTop: -NAV_RAISE, paddingTop: NAV_RAISE },
   bar: { flexDirection: "row", backgroundColor: t.sidebar, borderTopWidth: 1, borderColor: t.border },
-  gap: { flex: 1.1 },
-  center: { position: "absolute", top: 0, left: 0, right: 0, alignItems: "center" },
-  tab: { flex: 1, height: 76, alignItems: "center", justifyContent: "center", gap: 4 },
-  pill: { width: 60, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  tab: { flex: 1, height: 58, alignItems: "center", justifyContent: "center", gap: 2 },
+  pill: { width: 56, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
   pillOn: {
     position: "absolute",
     top: 0,
     right: 0,
     bottom: 0,
     left: 0,
-    borderRadius: 16,
+    borderRadius: 15,
     backgroundColor: t.fillStrong,
   },
-  badge: { position: "absolute", top: 1, right: 10 },
-  label: { color: t.fgMuted, fontSize: 12 },
+  badge: { position: "absolute", top: 0, right: 8 },
+  label: { color: t.fgMuted, fontSize: 11 },
   labelOn: { color: t.fg, fontWeight: "600" },
 }));

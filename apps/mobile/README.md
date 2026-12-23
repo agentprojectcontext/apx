@@ -44,9 +44,11 @@ the core on loopback; `apx pair` creates the one-time code. Network settings alw
   header. Messages queued for the agent's next turn wait in a tray above the composer.
 - **Keeps the board and the routines**: a task opens its page (title, description, column, priority, who does it, due
   date, project, type, waiting for the owner), closes as done or dropped (a commitment as kept, missed or released),
-  reopens, and shows its history; the Tasks tab writes new ones. A routine's page edits its name, prompt, agent,
+  reopens, and shows its history; the Tasks section writes new ones. A routine's page edits its name, prompt, agent,
   schedule and commands, turns it on or off and runs it now.
-- **Shows the pinned widgets and apps** (Apps button): each opens full screen in a WebView with the panel's strict CSP
+- **Keeps the chats one tap away**: `src/nav` holds the places of the bottom bar (Chats, Inbox, the section used last)
+  and the More sheet that jumps to any other; a chat opens the same sheet, and a row above the bar leads back to it.
+- **Shows the pinned widgets and apps** (More › Apps): each opens full screen in a WebView with the panel's strict CSP
   (inline code only, no network, no navigation) and the phone's light or dark colors; a widget's `sendPrompt()` after
   a real touch goes to its thread, as in the panel.
 

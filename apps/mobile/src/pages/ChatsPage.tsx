@@ -1,6 +1,15 @@
 import { useMemo, useState } from "react";
-import { FlatList, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
-import { elapsed } from "../format";
+import {
+  FlatList,
+  KeyboardAvoidingView,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { engineName, workingNow, workSubject } from "../hooks/chatSelectors";
 import { type InboxNode, inboxTree, nodeThreads, searchInbox } from "../hooks/inboxTree";
 import { byAttention } from "../hooks/rowState";
@@ -8,7 +17,7 @@ import type { Agent, Job, Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { ChatFilterSheet } from "../ui/ChatFilterSheet";
 import { Icon } from "../ui/Icon";
-import { BottomSheet, Dot, EmptyState, IconButton, ListRow, OwnerAvatar, Segmented, Spinner, useType } from "../ui/kit";
+import { BottomSheet, Dot, EmptyState, IconButton, ListRow, OwnerAvatar, Spinner, TitleTabs } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
 import { type ChatFilter, filtering } from "../viewPrefs";
 import { InboxRow, inboxTitle, ThreadAvatar } from "./InboxRows";
@@ -42,6 +51,7 @@ export function ChatsPage({
   online: boolean;
   open: (thread: Thread) => void;
   create: () => void;
+  /** The owner's own page: the avatar beside the tabs opens it. */
   account: () => void;
   refresh: () => Promise<void>;
   /** Whose chats are listed (channels, agents, projects); the filter button changes it. */
@@ -61,9 +71,9 @@ export function ChatsPage({
     resume: (engine: string, id: string) => Promise<Thread>;
   };
 }) {
-  const type = useType();
   const theme = useTheme();
   const s = useStyles();
+  const insets = useSafeAreaInsets();
   const [query, setQuery] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);
   const [filters, setFilters] = useState(false);
@@ -89,13 +99,14 @@ export function ChatsPage({
       inboxTitle(node, data),
     );
   }, [tree, listTab, query, data]);
-  const unreadIn = (which: ListTab) =>
-    tree
-      .filter((node) => tabOf(node) === which)
-      .flatMap(nodeThreads)
-      .filter((thread) => thread.unread > 0)
-      .map((thread) => thread.id);
-  const heldUnread = held ? unreadIn(held) : [];
+  const unread = useMemo(() => {
+    const ids: Record<ListTab, string[]> = { chats: [], tasks: [], routines: [] };
+    for (const node of tree)
+      for (const thread of nodeThreads(node)) if (thread.unread > 0) ids[tabOf(node)].push(thread.id);
+    return ids;
+  }, [tree]);
+  const news = (which: ListTab) => (unread[which].length ? t("unreadChats", { n: unread[which].length }) : undefined);
+  const heldUnread = held ? unread[held] : [];
   const searching = !!query?.trim();
   const archived = useMemo(
     () => inboxTree(data.threads, { routines: true, archived: true }, data.tasks).flatMap(nodeThreads).length,
@@ -113,79 +124,27 @@ export function ChatsPage({
   const projects = data.projects.filter((item) => item.registered !== false);
   const filtered = filtering(filter);
   return (
-    <View style={s.root}>
-      {/* Title, search and filters stay put; only the list under them scrolls. */}
+    // The search field sits at the bottom: the keyboard pushes it up, over the bar (see ChatScreen).
+    <KeyboardAvoidingView style={s.root} behavior="padding" keyboardVerticalOffset={insets.top}>
+      {/* The lists are the title; only what is under them scrolls. */}
       <View style={s.header}>
-        <Text accessibilityRole="header" style={s.title}>
-          {t("navChats")}
-        </Text>
-        <IconButton icon="SquarePen" label={t("newChat")} size={18} color={theme.fgMuted} onPress={create} />
-        {onSessions ? null : (
-          <>
-            <IconButton
-              icon="Search"
-              label={t(SEARCH[listTab])}
-              size={18}
-              color={query === undefined ? theme.fgMuted : theme.fg}
-              onPress={() => setQuery((q) => (q === undefined ? "" : undefined))}
-            />
-            <View>
-              <IconButton
-                icon="ListFilter"
-                label={t(filtered ? "filterChatsOn" : "filterChats")}
-                size={18}
-                color={filtered ? theme.fg : theme.fgMuted}
-                onPress={() => setFilters(true)}
-              />
-              {filtered ? <Dot size={7} style={s.filterDot} /> : null}
-            </View>
-          </>
-        )}
-        <Pressable accessibilityRole="button" accessibilityLabel={t("navMore")} onPress={account} style={s.account}>
+        <TitleTabs
+          value={tab}
+          onChange={pick}
+          onLongPress={(which) => {
+            pick(which);
+            if (which !== "sessions") setHeld(which);
+          }}
+          options={[
+            { value: "chats", label: t("navChats"), news: news("chats") },
+            { value: "tasks", label: t("navTasks"), news: news("tasks") },
+            { value: "routines", label: t("routines"), news: news("routines") },
+            ...(sessions ? [{ value: "sessions" as const, label: t("navSessions") }] : []),
+          ]}
+        />
+        <Pressable accessibilityRole="button" accessibilityLabel={t("settings")} onPress={account} style={s.account}>
           <OwnerAvatar name={data.owner} online={online} size={28} />
         </Pressable>
-      </View>
-      {/* Searching takes the tabs' place: the list under it stays where it was. */}
-      <View style={s.switch}>
-        {query !== undefined && !onSessions ? (
-          <View style={s.search}>
-            <Icon name="Search" size={15} color={theme.fgSubtle} />
-            <TextInput
-              autoFocus
-              value={query}
-              onChangeText={setQuery}
-              accessibilityLabel={t(SEARCH[listTab])}
-              placeholder={t(SEARCH[listTab])}
-              placeholderTextColor={theme.fgSubtle}
-              returnKeyType="search"
-              style={s.searchInput}
-            />
-            <IconButton
-              icon="X"
-              label={t("closeSearch")}
-              size={15}
-              color={theme.fgMuted}
-              style={s.searchClose}
-              onPress={() => setQuery(undefined)}
-            />
-          </View>
-        ) : (
-          <Segmented
-            value={tab}
-            onChange={pick}
-            onLongPress={(which) => {
-              pick(which);
-              if (which !== "sessions") setHeld(which);
-            }}
-            style={s.tabs}
-            options={[
-              { value: "chats", label: t("navChats") },
-              { value: "tasks", label: t("navTasks") },
-              { value: "routines", label: t("routines") },
-              ...(sessions ? [{ value: "sessions" as const, label: t("navSessions") }] : []),
-            ]}
-          />
-        )}
       </View>
       {onSessions && sessions ? (
         <SessionsPage data={data} open={open} create={sessions.create} resume={sessions.resume} embedded />
@@ -210,7 +169,7 @@ export function ChatsPage({
           windowSize={7}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: 24 }}
+          contentContainerStyle={{ paddingTop: 2, paddingBottom: 16 }}
           ListEmptyComponent={
             filtered || searching ? (
               <EmptyState title={t("filterNone")} icon="ListFilter" />
@@ -224,14 +183,16 @@ export function ChatsPage({
           }
           ListHeaderComponent={
             working.length > 0 ? (
-              <>
-                <Text style={[type.meta, s.workingLabel]}>{t("workingNow", { n: working.length })}</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.strip}>
-                  {working.map(({ thread, job }) => (
-                    <WorkChip key={thread.id} thread={thread} job={job} data={data} onPress={() => open(thread)} />
-                  ))}
-                </ScrollView>
-              </>
+              <ScrollView
+                horizontal
+                accessibilityLabel={t("workingNow", { n: working.length })}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={s.strip}
+              >
+                {working.map(({ thread, job }) => (
+                  <WorkChip key={thread.id} thread={thread} job={job} data={data} onPress={() => open(thread)} />
+                ))}
+              </ScrollView>
             ) : null
           }
           refreshControl={
@@ -250,6 +211,65 @@ export function ChatsPage({
           }
         />
       </View>
+      {/* Search, filters and a new chat at the thumb's reach. Sessions has its own way to start one. */}
+      {onSessions ? null : (
+        <View style={s.tools}>
+          <View>
+            <IconButton
+              icon="ListFilter"
+              label={t(filtered ? "filterChatsOn" : "filterChats")}
+              size={18}
+              color={filtered ? theme.fg : theme.fgMuted}
+              style={s.filter}
+              onPress={() => setFilters(true)}
+            />
+            {filtered ? <Dot size={8} style={s.filterDot} /> : null}
+          </View>
+          {query === undefined ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t(SEARCH[listTab])}
+              onPress={() => setQuery("")}
+              style={({ pressed }) => [s.search, pressed && { backgroundColor: theme.fillHover }]}
+            >
+              <Icon name="Search" size={16} color={theme.fgMuted} />
+              <Text numberOfLines={1} style={s.searchHint}>
+                {t(SEARCH[listTab])}
+              </Text>
+            </Pressable>
+          ) : (
+            <View style={s.search}>
+              <Icon name="Search" size={16} color={theme.fgMuted} />
+              <TextInput
+                autoFocus
+                value={query}
+                onChangeText={setQuery}
+                accessibilityLabel={t(SEARCH[listTab])}
+                placeholder={t(SEARCH[listTab])}
+                placeholderTextColor={theme.fgSubtle}
+                returnKeyType="search"
+                style={s.searchInput}
+              />
+              <IconButton
+                icon="X"
+                label={t("closeSearch")}
+                size={15}
+                color={theme.fgMuted}
+                style={s.searchClose}
+                onPress={() => setQuery(undefined)}
+              />
+            </View>
+          )}
+          <IconButton
+            icon="SquarePen"
+            label={t("newChat")}
+            size={18}
+            color={theme.accentFg}
+            style={s.create}
+            onPress={create}
+          />
+        </View>
+      )}
       {held ? (
         <BottomSheet title={t(TAB_TITLE[held])} onClose={() => setHeld(undefined)}>
           {(dismiss) => [
@@ -286,7 +306,7 @@ export function ChatsPage({
           onClose={() => setFilters(false)}
         />
       ) : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -294,7 +314,6 @@ const agentOf = (id: string | undefined, agents: Agent[]) => agents.find((agent)
 
 function WorkChip({ thread, job, data, onPress }: { thread: Thread; job?: Job; data: Workspace; onPress: () => void }) {
   const agents = data.agents;
-  const type = useType();
   const theme = useTheme();
   const s = useStyles();
   // An engine session is the engine at work, not the agent that opened it.
@@ -312,18 +331,13 @@ function WorkChip({ thread, job, data, onPress }: { thread: Thread; job?: Job; d
         thread={thread}
         agents={agents}
         data={data}
-        size={32}
+        size={20}
         caller={data.threads.find((parent) => parent.id === thread.parent_id)?.agent_ids[0]}
       />
-      <View style={{ maxWidth: 160 }}>
-        <Text numberOfLines={1} style={s.workTitle}>
-          {who}
-        </Text>
-        <Text numberOfLines={1} style={type.small}>
-          {workSubject(thread, who, data)} ·{" "}
-          {waiting ? t("waitsForYou") : (job?.activity ?? elapsed(job?.started_at ?? thread.updated_at))}
-        </Text>
-      </View>
+      <Text numberOfLines={1} style={s.workText}>
+        <Text style={s.workTitle}>{who}</Text>{" "}
+        {waiting ? t("waitsForYou") : (job?.activity ?? workSubject(thread, who, data))}
+      </Text>
       {waiting ? <Icon name="Bell" size={14} color={theme.warning} /> : <Spinner size={14} />}
     </Pressable>
   );
@@ -331,38 +345,50 @@ function WorkChip({ thread, job, data, onPress }: { thread: Thread; job?: Job; d
 
 const useStyles = makeStyles((theme) => ({
   root: { flex: 1, backgroundColor: theme.bg },
-  header: { height: 52, flexDirection: "row", alignItems: "center", gap: 2, paddingLeft: 16, paddingRight: 8 },
-  title: { flex: 1, color: theme.fg, fontSize: 22, fontWeight: "600" },
-  account: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
-  // The tabs and the search share one row of the same height.
-  switch: { height: 44, justifyContent: "center" },
-  search: {
+  header: { height: 48, flexDirection: "row", alignItems: "center", paddingRight: 8 },
+  account: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  strip: { gap: 6, paddingHorizontal: 16, paddingTop: 2, paddingBottom: 6 },
+  work: {
     height: 36,
-    marginHorizontal: 16,
-    paddingLeft: 12,
+    maxWidth: 260,
+    paddingLeft: 8,
+    paddingRight: 12,
     borderRadius: 999,
     backgroundColor: theme.fill,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  searchInput: { flex: 1, color: theme.fg, fontSize: 15, paddingVertical: 0 },
-  searchClose: { width: 36, height: 36 },
-  workingLabel: { paddingTop: 4, paddingHorizontal: 20, paddingBottom: 8 },
-  strip: { gap: 8, paddingHorizontal: 16, paddingBottom: 12 },
-  work: {
-    height: 52,
-    paddingLeft: 8,
-    paddingRight: 14,
+  workText: { flexShrink: 1, color: theme.fgMuted, fontSize: 12 },
+  workTitle: { color: theme.fg, fontWeight: "600" },
+  // One block with the bar under it.
+  tools: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 2,
+    backgroundColor: theme.sidebar,
+    borderTopWidth: 1,
+    borderColor: theme.border,
+  },
+  filter: { width: 40, height: 40, backgroundColor: theme.fill },
+  search: {
+    flex: 1,
+    height: 40,
+    paddingLeft: 14,
     borderRadius: 999,
     backgroundColor: theme.fill,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
   },
-  workTitle: { color: theme.fg, fontSize: 13, fontWeight: "500" },
-  tabs: { marginHorizontal: 16 },
+  searchHint: { flex: 1, color: theme.fgMuted, fontSize: 15 },
+  searchInput: { flex: 1, color: theme.fg, fontSize: 15, paddingVertical: 0 },
+  searchClose: { width: 36, height: 36 },
+  create: { width: 40, height: 40, backgroundColor: theme.accent },
   list: { flex: 1 },
   hidden: { display: "none" },
-  filterDot: { position: "absolute", top: 11, right: 11, backgroundColor: theme.brand },
+  filterDot: { position: "absolute", top: 1, right: 1, backgroundColor: theme.brand },
 }));
