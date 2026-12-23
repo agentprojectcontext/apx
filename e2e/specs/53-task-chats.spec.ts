@@ -1,8 +1,12 @@
-// The chats agents keep for one task sit together under that task in the chat list instead of
-// scattered under each agent.
-import { expect, expectHint, open, rpc, test } from "./kit.ts";
+// The chats agents keep for one task are not among the project's chats: a link opens one, its header leads to the
+// task's other sessions, and the task opens from inside its chat.
+import { expect, open, rpc, test } from "./kit.ts";
 
-test("a task's chats are one row under the task and open each agent's chat", async ({ page }) => {
+type Session = { id: string; agent_ids: string[] };
+
+test("a task's chats stay out of the project's Chats, and each leads to the others and to the task", async ({
+  page,
+}) => {
   await rpc("setup.finish", {});
   const { project } = await rpc<{ project: { id: string } }>("projects.create", { name: "Initech panel" });
   const ids: Record<string, string> = {};
@@ -20,31 +24,26 @@ test("a task's chats are one row under the task and open each agent's chat", asy
   });
   await rpc("tasks.update", { task: task.id, assignee: id("Quinn") });
   await expect
-    .poll(async () => (await rpc<{ sessions: unknown[] }>("tasks.get", { task: task.id })).sessions.length)
+    .poll(async () => (await rpc<{ sessions: Session[] }>("tasks.get", { task: task.id })).sessions.length)
     .toBe(2);
+  const { sessions } = await rpc<{ sessions: Session[] }>("tasks.get", { task: task.id });
+  const chatOf = (name: string) => sessions.find((s) => s.agent_ids[0] === id(name))?.id ?? "";
 
   await open(page, `#project=${project.id}&tab=chats`);
+  await expect(page.locator(".inbox .apx-empty__title")).toHaveText("No hay chats todavía");
+
+  await open(page, `#project=${project.id}&tab=chats&thread=${chatOf("Bea")}`);
+  const header = page.locator(".chat__header");
+  await expect(header).toContainText("Build the stats panel");
+  await expect(page.locator(".inbox__list .threadrow")).toHaveCount(0);
+  // Whose session this is; the others are one pick away.
+  await header.getByRole("button", { name: "Sesión de Bea", exact: true }).click();
   await page
-    .getByRole("radiogroup", { name: "Mostrar" })
-    .getByRole("radio", { name: /^Tareas/ })
+    .getByRole("menuitem")
+    .filter({ has: page.locator(".tasksess__name", { hasText: "Quinn" }) })
     .click();
-  const list = page.locator(".inbox__list");
-  const bundle = list.locator(".taskbundle", { hasText: "Build the stats panel" });
-  await expect(bundle).toHaveCount(1);
-  await expectHint(page, bundle.locator(".inboxtask__count"), "2 chats");
-  // The row is the task's latest chat; its fold lists the others, and never opens the task.
-  const fold = bundle.getByRole("button", { name: "Ver los chats de la tarea" });
-  await expect(fold).toHaveAttribute("aria-expanded", "false");
-  await expect(bundle.locator(".tree__session")).toHaveCount(0);
-  await fold.click();
-  await expect(bundle.getByRole("button", { name: "Ocultar los chats de la tarea" })).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
-  await expect(bundle.locator(".tree__session")).toHaveCount(1);
-  await expect(page.getByRole("complementary", { name: "Build the stats panel" })).toHaveCount(0);
-  await bundle.locator(".tree__session", { hasText: "Bea" }).click();
-  await expect(page.locator(".chat__header")).toContainText("Bea");
+  await expect(page).toHaveURL(new RegExp(`thread=${chatOf("Quinn")}`));
+  await expect(header.getByRole("button", { name: "Sesión de Quinn", exact: true })).toBeVisible();
   // The task opens from inside its chat.
   await page.locator(".chat__taskbtn").click();
   await expect(page.getByRole("complementary", { name: "Build the stats panel" })).toBeVisible();

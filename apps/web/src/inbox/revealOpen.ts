@@ -1,5 +1,6 @@
 // Whatever opens a chat (a notice, the palette, a link, a row), the Inbox turns to the tab that lists it, even while
-// the list is not on screen (a phone showing the chat), so going back to it finds the chat there.
+// the list is not on screen (a phone showing the chat), so going back to it finds the chat there. A task's chat, listed
+// in no tab, leaves the tab as it is.
 import { type InboxTab, prefs, setPrefs } from "../data/prefs.ts";
 import { data } from "../data/state.ts";
 import { taskHomes } from "../data/tasks.ts";
@@ -25,9 +26,9 @@ function turnTo(tab: InboxTab): void {
 
 function settle(): void {
   const tab = listTab(data.get().threads, pending, taskHomes());
-  if (!tab) return;
+  if (tab === undefined) return;
   pending = undefined;
-  turnTo(tab);
+  if (tab) turnTo(tab);
 }
 
 nav.subscribe(() => {

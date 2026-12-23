@@ -3,8 +3,9 @@ import { useMemo } from "react";
 import { inProject, isListed, type ProjectEntry } from "../data/identity.ts";
 import { usePrefs } from "../data/prefs.ts";
 import { useData } from "../data/state.ts";
+import { useTaskHomes } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
-import { standsAlone } from "../inbox/groupThreads.ts";
+import { ofTask, standsAlone } from "../inbox/groupThreads.ts";
 import { AgentFolderCard } from "./AgentFolderCard.tsx";
 import { AgentsCard, RecentChatsCard, WaitingCard } from "./OverviewCards.tsx";
 import { OverviewStats, useWaiting } from "./OverviewStats.tsx";
@@ -21,14 +22,17 @@ export function ProjectOverview({ project }: { project: ProjectEntry }) {
   const threads = useData((s) => s.threads);
   const surfaces = useData((s) => s.surfaces);
   const pid = project.id;
-  const chats = useMemo(
+  const all = useMemo(
     () =>
       Object.values(threads)
         .filter((t) => (isListed(t) && inProject(t, pid)) || standsAlone(t, threads, pid))
         .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
     [threads, pid],
   );
-  const waiting = useWaiting(pid, chats);
+  // What the project's Chats tab lists: a task's chats are reached from the task, but one that asks still waits.
+  const taskHomes = useTaskHomes();
+  const chats = useMemo(() => all.filter((t) => !ofTask(t, threads, taskHomes)), [all, threads, taskHomes]);
+  const waiting = useWaiting(pid, all);
   // A board given the whole width puts the side cards under it; with no widgets there is nothing to widen.
   const wideBoard = usePrefs((p) => p.boards[pid]?.wide) ?? false;
   const hasTiles = useMemo(

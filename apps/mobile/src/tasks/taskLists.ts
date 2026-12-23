@@ -50,6 +50,22 @@ export function standOf(t: Entry): TaskStand {
   return (t.view ? t.view === "waiting" : t.awaits_owner || t.proposed) ? "pending" : "working";
 }
 
+/** Where one task stands, for its chip in a chat. */
+export type TaskMark = "waiting" | "paused" | "scheduled" | "queued" | "working" | "pending" | "done" | "dropped";
+
+export function markOf(t: Entry): TaskMark {
+  if (t.state !== "open") return t.state === "dropped" ? "dropped" : "done";
+  const stand = standOf(t);
+  if (stand === "paused") return "paused";
+  if (stand === "pending") return listOf(t) === "tasks" ? "waiting" : "pending";
+  return t.view === "scheduled" || t.view === "queued" ? t.view : "working";
+}
+
+/** The tasks an answer's steps read or changed, each once, in order. */
+export const stepTasks = (parts: ReadonlyArray<{ type: string; task?: string | undefined }>): string[] => [
+  ...new Set(parts.flatMap((p) => (p.type === "tool" && p.task ? [p.task] : []))),
+];
+
 // Moments sort as text; the locale's rules are slow on a phone.
 const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const byActivity = (a: Entry, b: Entry) => order(b.activity_at, a.activity_at);

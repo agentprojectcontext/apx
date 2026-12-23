@@ -1,12 +1,12 @@
-/* A channel account's header and a task's bundle in the Inbox: loaded with them, not the first screen. */
-/* A task row's counts: its chats and the agents working it. */
-.inboxtask__count {
+/* A channel account's header and the Inbox's grouped rows: loaded with them, not the first screen. */
+/* How many chats a grouped row (calls, a channel account) holds. */
+.inboxbundle__count {
   display: inline-flex;
   align-items: center;
   gap: 3px;
   margin-left: 8px;
 }
-.inboxtask__count svg {
+.inboxbundle__count svg {
   flex: none;
 }
 .accountswitch.apx-popover {
@@ -59,19 +59,4 @@
 }
 .accountswitch__foot.apx-pickrow:hover {
   color: var(--apx-fg);
-}
-/* Resting on a task's title: the whole title, wrapped, beside its status. */
-.task-status-hint {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  max-width: min(420px, calc(100vw - 40px));
-}
-.task-status-hint__title {
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.task-status-hint > .apx-badge {
-  flex-shrink: 0;
 }

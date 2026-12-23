@@ -5,7 +5,7 @@ import { t } from "../i18n";
 import { EmptyState, Page, TopBar } from "../ui/kit";
 import { InboxRow } from "./InboxRows";
 
-/** The chats put away: each opens as before, and a long press brings it back or deletes it. */
+/** The chats put away (a task's stay with the task): each opens as before, and a long press brings it back or deletes it. */
 export function ArchivedChatsPage({
   data,
   back,
@@ -17,7 +17,7 @@ export function ArchivedChatsPage({
   open: (thread: Thread) => void;
   menu: (thread: Thread) => void;
 }) {
-  const rows = inboxTree(data.threads, { routines: true, archived: true }, data.tasks);
+  const rows = inboxTree(data.threads, { routines: true, archived: true, tasks: false }, data.tasks);
   return (
     <Page>
       <TopBar title={t("archivedChats")} back={back} />

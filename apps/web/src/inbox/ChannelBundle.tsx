@@ -84,7 +84,7 @@ function ChannelHead({ account, threads, onToggle }: { account: string; threads:
           <span className="threadrow__line">
             <span className="threadrow__who">
               <Tooltip content={t("inbox.channelBundle.chats", { n: threads.length })}>
-                <span className="inboxtask__count">
+                <span className="inboxbundle__count">
                   <Icons.MessageSquare size={12} /> {threads.length}
                 </span>
               </Tooltip>

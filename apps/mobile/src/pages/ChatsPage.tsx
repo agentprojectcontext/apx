@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { engineName, workingNow, workSubject } from "../hooks/chatSelectors";
+import { engineName, taskOf, workingNow, workSubject } from "../hooks/chatSelectors";
 import { type InboxNode, inboxTree, nodeThreads, searchInbox } from "../hooks/inboxTree";
-import { byAttention } from "../hooks/rowState";
 import type { Agent, Job, Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { ChatFilterSheet } from "../ui/ChatFilterSheet";
@@ -13,14 +12,12 @@ import { type ChatFilter, filtering } from "../viewPrefs";
 import { InboxRow, inboxTitle, ThreadAvatar } from "./InboxRows";
 import { SessionsPage } from "./SessionsPage";
 
-/** As the panel's Inbox: chats, task chats and routine runs in a tab each, and the engines' sessions. */
-type Tab = "chats" | "tasks" | "routines" | "sessions";
+/** As the panel's Inbox: chats and routine runs in a tab each, and the engines' sessions. A task's are in the task. */
+type Tab = "chats" | "routines" | "sessions";
 type ListTab = Exclude<Tab, "sessions">;
-const TAB_OF = { thread: "chats", channel: "chats", calls: "chats", task: "tasks", routine: "routines" } as const;
-// A run from before routines had ids is still a routine's.
-const tabOf = (node: InboxNode): ListTab => (node.thread.kind === "routine" ? "routines" : TAB_OF[node.kind]);
-const TAB_TITLE = { chats: "chatsDirect", tasks: "chatsOfTasks", routines: "chatsOfRoutines" } as const;
-const SEARCH = { chats: "searchChats", tasks: "searchTasks", routines: "searchRoutines" } as const;
+const tabOf = (node: InboxNode): ListTab => (node.thread.kind === "routine" ? "routines" : "chats");
+const TAB_TITLE = { chats: "chatsDirect", routines: "chatsOfRoutines" } as const;
+const SEARCH = { chats: "searchChats", routines: "searchRoutines" } as const;
 
 export function ChatsPage({
   data,
@@ -30,7 +27,7 @@ export function ChatsPage({
   filter,
   setFilter,
   menu,
-  taskMenu,
+  openTask,
   openArchived,
   readThreads,
   sessions,
@@ -45,8 +42,8 @@ export function ChatsPage({
   setFilter: (next: ChatFilter) => void;
   /** A long press on a chat: its own actions. */
   menu?: (thread: Thread) => void;
-  /** A long press on a task's row: the task's options, with every chat it holds. */
-  taskMenu?: (taskId: string, threads: Thread[]) => void;
+  /** What a task at work opens from the strip on top. */
+  openTask?: (taskId: string) => void;
   /** Opens the archived chats of every tab; offered from a long press on Chats. */
   openArchived?: () => void;
   /** Marks chats read; a long press on a tab offers it for that tab's chats. */
@@ -82,18 +79,15 @@ export function ChatsPage({
   /** The tab whose options a long press opened. */
   const [held, setHeld] = useState<ListTab>();
   const tree = useMemo(
-    () => inboxTree(data.threads, { ...filter, routines: true, tasks: true }, data.tasks),
+    () => inboxTree(data.threads, { ...filter, routines: true, tasks: false }, data.tasks),
     [data.threads, data.tasks, filter],
   );
   const rows = useMemo(() => {
     const shown = tree.filter((node) => tabOf(node) === listTab);
-    // Tasks go by what needs the owner: waiting and running on top, dropped and done at the end.
-    return searchInbox(listTab === "tasks" ? byAttention(shown, data.tasks) : shown, query, (node) =>
-      inboxTitle(node, data),
-    );
+    return searchInbox(shown, query, (node) => inboxTitle(node, data));
   }, [tree, listTab, query, data]);
   const unread = useMemo(() => {
-    const ids: Record<ListTab, string[]> = { chats: [], tasks: [], routines: [] };
+    const ids: Record<ListTab, string[]> = { chats: [], routines: [] };
     for (const node of tree)
       for (const thread of nodeThreads(node)) if (thread.unread > 0) ids[tabOf(node)].push(thread.id);
     return ids;
@@ -102,7 +96,8 @@ export function ChatsPage({
   const heldUnread = held ? unread[held] : [];
   const searching = !!query?.trim();
   const archived = useMemo(
-    () => inboxTree(data.threads, { routines: true, archived: true }, data.tasks).flatMap(nodeThreads).length,
+    () =>
+      inboxTree(data.threads, { routines: true, archived: true, tasks: false }, data.tasks).flatMap(nodeThreads).length,
     [data.threads, data.tasks],
   );
   const listedAgents = useMemo(
@@ -144,7 +139,6 @@ export function ChatsPage({
           }}
           options={[
             { value: "chats", label: t(TAB_TITLE.chats), news: news("chats") },
-            { value: "tasks", label: t(TAB_TITLE.tasks), news: news("tasks") },
             { value: "routines", label: t(TAB_TITLE.routines), news: news("routines") },
             ...(sessions ? [{ value: "sessions" as const, label: t("navSessions") }] : []),
           ]}
@@ -165,7 +159,6 @@ export function ChatsPage({
               data={data}
               open={open}
               {...(menu ? { menu } : {})}
-              {...(taskMenu ? { taskMenu } : {})}
               searching={searching}
               within={filter.projects.length === 1 ? filter.projects[0] : undefined}
             />
@@ -178,8 +171,6 @@ export function ChatsPage({
           ListEmptyComponent={
             filtered || searching ? (
               <EmptyState title={t("filterNone")} icon="ListFilter" />
-            ) : listTab === "tasks" ? (
-              <EmptyState title={t("emptyTaskChats")} icon="ListChecks" />
             ) : listTab === "routines" ? (
               <EmptyState title={t("emptyRoutineChats")} icon="Clock" />
             ) : (
@@ -194,9 +185,13 @@ export function ChatsPage({
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={s.strip}
               >
-                {working.map(({ thread, job }) => (
-                  <WorkChip key={thread.id} thread={thread} job={job} data={data} onPress={() => open(thread)} />
-                ))}
+                {working.map(({ thread, job }) => {
+                  // What a chat asks is answered in it; so is a task's that is no longer among the ones read.
+                  const id = thread.state === "input-required" ? undefined : taskOf(thread, data);
+                  const task = data.tasks.some((one) => one.id === id) ? id : undefined;
+                  const go = () => (task && openTask ? openTask(task) : open(thread));
+                  return <WorkChip key={thread.id} thread={thread} job={job} data={data} onPress={go} />;
+                })}
               </ScrollView>
             ) : null
           }

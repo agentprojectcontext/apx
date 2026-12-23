@@ -32,6 +32,7 @@ import {
 import { folderBinding } from "./inputs.ts";
 import { confirmPrompt, deletePrompt, deletionCard, folderPrompt, ownerCardPrompt } from "./owner-words.ts";
 import { guarded, inGitFolder, namesAgentFiles, pathsOf } from "./paths.ts";
+import { taskTouched } from "./step-task.ts";
 import { handedOff } from "./task-handoff.ts";
 import { toolTitle } from "./tool-titles.ts";
 
@@ -141,6 +142,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
     const began = now();
     // What Auto decided about the deletion, shown on the step from then on (DECISIONS.md#d-281).
     let auto: AutoDecisionNote | undefined;
+    let task: string | undefined;
     const card = (status: "running" | "ok" | "error", detail?: string) =>
       display.upsert((p) => p.type === "tool" && p.call_id === callId, {
         type: "tool",
@@ -151,6 +153,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
         ...(detail ? { detail } : {}),
         ...(status === "running" ? {} : { ms: Math.max(0, Math.round(now() - began)) }),
         ...(auto ? { auto_decision: auto } : {}),
+        ...(task ? { task } : {}),
       });
     card("running");
     signal.throwIfAborted();
@@ -413,7 +416,11 @@ export function createExecutor(o: ExecutorOptions): Executor {
       },
       callId,
       upsertPart: display.upsert,
-      call: (method, params) => o.call(method, params, { run, callId }),
+      call: async (method, params) => {
+        const result = await o.call(method, params, { run, callId });
+        task = taskTouched(store, thread, method, params, result) ?? task;
+        return result;
+      },
       // A tool that always asks, or changes what the owner set up, acts as the owner once this call passed its card
       // (answered or granted above), or where the mode or rule let it run unasked and it keeps no card
       // (DECISIONS.md#d-143, DECISIONS.md#d-203).
@@ -425,6 +432,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
               if (checkConsentAtDispatch && target && !store.approvals.allows(target, thread.id, agent.id, args))
                 throw new Error("Browser consent was revoked or expired; request approval again");
               const result = await o.call(method, params, { run, callId, owner: true });
+              task = taskTouched(store, thread, method, params, result) ?? task;
               if (pendingBrowserScope && target?.browser && method === "browser.evaluate") {
                 const state = store.runs.get(run.id)?.state;
                 // The first successful dispatch proves its context; revocation only prevents future consent.

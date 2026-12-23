@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
-import { isWorking, ofTask } from "../hooks/chatSelectors";
+import { isWorking } from "../hooks/chatSelectors";
 import { type InboxNode, inboxTree, nodeFailed, nodeThreads } from "../hooks/inboxTree";
 import type { Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
@@ -8,7 +8,6 @@ import { DiskWarning } from "../pages/DiskWarning";
 import { inboxTitle } from "../pages/InboxRows";
 import { Icon } from "../ui/Icon";
 import { Dot, OwnerAvatar, RoundButton, Spinner, useType } from "../ui/kit";
-import { TaskMark } from "../ui/TaskMark";
 import { makeStyles, useTheme } from "../ui/theme";
 import { SectionRows } from "./MoreSheet";
 import type { Place } from "./places";
@@ -47,7 +46,7 @@ export function AppMenu({
   const theme = useTheme();
   const s = useStyles();
   const recent = useMemo(
-    () => inboxTree(data.threads, { routines: false }, data.tasks).slice(0, RECENT),
+    () => inboxTree(data.threads, { routines: false, tasks: false }, data.tasks).slice(0, RECENT),
     [data.threads, data.tasks],
   );
   return (
@@ -84,7 +83,6 @@ export function AppMenu({
                   onPress={() => close(() => openChat(node.thread))}
                   style={({ pressed }) => [s.row, pressed && s.on]}
                 >
-                  {ofTask(node.thread, data) ? <TaskMark size={16} /> : null}
                   <Text numberOfLines={1} style={s.rowText}>
                     {title}
                   </Text>

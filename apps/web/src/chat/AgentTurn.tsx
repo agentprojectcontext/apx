@@ -38,6 +38,7 @@ import {
   WorkflowPart,
 } from "../lazy.ts";
 import { go } from "../shell/nav.ts";
+import { stepTasks } from "../tasks/taskLists.ts";
 import { copyableQuote } from "./CopyableQuote.tsx";
 import { replyBlock, runnableCode } from "./codeRunner.tsx";
 import { MessageActions } from "./MessageActions.tsx";
@@ -54,7 +55,7 @@ import { QuietMark } from "./QuietMark.tsx";
 import { type ReplySegment, replySegments } from "./replySegments.ts";
 import { runEnded } from "./runEnded.ts";
 import { Speaker } from "./Speaker.tsx";
-import { taskCodeSpan } from "./TaskChip.tsx";
+import { StepTasks, taskCodeSpan } from "./TaskChip.tsx";
 
 /** A message's links show as written until their menus load (lazy.ts), then gain them. */
 const linkMenu: LinkRenderer = (href, link) => (
@@ -232,6 +233,7 @@ export function AgentTurn({
         .join("\n\n")
         .trim() || undefined
     : undefined;
+  const touched = stepTasks(message.parts);
   return (
     <div className="turn">
       {avatar && <Speaker face={avatar} name={engine?.label ?? agent?.name} />}
@@ -241,6 +243,7 @@ export function AgentTurn({
         </Suspense>
       )}
       {tools.length > 0 && <ToolGroup parts={tools} waiting={waiting} ended={ended} />}
+      {touched.length > 0 && <StepTasks ids={touched} />}
       {/* What waited for the owner shows as its card, not as a line. */}
       {tools.map(
         (p) =>

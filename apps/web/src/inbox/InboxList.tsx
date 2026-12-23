@@ -6,6 +6,7 @@ import { useChannels } from "../data/channels.ts";
 import { findProject, isWorking } from "../data/identity.ts";
 import { type InboxTab, setPrefs, usePrefs } from "../data/prefs.ts";
 import { useData } from "../data/state.ts";
+import { useTaskHomes } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
 import { AccountContacts, AccountHeader } from "../lazy.ts";
 import { useNav } from "../shell/nav.ts";
@@ -13,20 +14,19 @@ import { contactsWithoutChat } from "./accountContacts.ts";
 import { archivedThreads, inboxEntries, unreadUnder } from "./groupThreads.ts";
 import { InboxFilterChips, InboxFilterMenu } from "./InboxFilterMenu.tsx";
 import { InboxSkeleton } from "./InboxSkeleton.tsx";
-import { ChatsTab, RoutinesTab, TasksTab } from "./InboxTabs.tsx";
+import { ChatsTab, RoutinesTab } from "./InboxTabs.tsx";
 import { agentsOnly, filterCount, passesFilter, soleFilter, useInboxFilter } from "./inboxFilter.ts";
 import { NewChatMenu, startChat, useChatAgents } from "./NewChatMenu.tsx";
 import "./revealOpen.ts";
 
-const TAB_ORDER = ["chats", "tasks", "routines"] as const;
+const TAB_ORDER = ["chats", "routines"] as const;
 // The same marks as the sidebar's; a narrow Inbox shows them in place of the names.
 const TAB_ICON = {
   chats: <Icons.MessageSquare size={14} className="inbox__tabicon" aria-hidden />,
-  tasks: <Icons.ListChecks size={14} className="inbox__tabicon" aria-hidden />,
   routines: <Icons.Clock size={14} className="inbox__tabicon" aria-hidden />,
 };
 
-/** Chat list: every chat grouped by project (Inbox), or one project's chats (project › Chats). */
+/** Chat list: every chat (Inbox), or one project's (project › Chats); a task's chats are reached from the task. */
 export function InboxList() {
   const t = useT();
   const projectId = useNav((s) => (s.view === "project" ? s.projectId : undefined));
@@ -80,9 +80,10 @@ export function InboxList() {
     if (!list || !ready || (!openThread && !openRoutine) || performance.now() - pickedAt.current < PICK_MS) return;
     return revealSelected(list);
   }, [openThread, openRoutine, ready]);
+  const taskHomes = useTaskHomes();
   const entries = useMemo(
-    () => inboxEntries(threads, { projectId, query, routines: true }),
-    [threads, projectId, query],
+    () => inboxEntries(threads, { projectId, query, routines: true, taskHomes }),
+    [threads, projectId, query, taskHomes],
   );
   const allListed = useMemo(() => entries.flatMap((e) => (e.kind === "thread" ? [e.thread] : e.threads)), [entries]);
   const tabs = useMemo(() => {
@@ -90,7 +91,6 @@ export function InboxList() {
     const ok = (th: Thread) => passesFilter(th, filter, projects, kindOf, hidden);
     return {
       chats: entries.flatMap((e) => (e.kind === "thread" && ok(e.thread) ? [e.thread] : [])),
-      tasks: entries.flatMap((e) => (e.kind === "task" && e.threads.some(ok) ? [e] : [])),
       routines: entries.flatMap((e) => (e.kind === "routine" && e.threads.some(ok) ? [e] : [])),
     };
   }, [entries, filter, projects, channels, hidden]);
@@ -98,10 +98,6 @@ export function InboxList() {
   const unreadByTab = useMemo(
     () => ({
       chats: unreadUnder(threads, tabs.chats),
-      tasks: unreadUnder(
-        threads,
-        tabs.tasks.flatMap((e) => e.threads),
-      ),
       routines: unreadUnder(
         threads,
         tabs.routines.flatMap((e) => e.threads),
@@ -117,11 +113,13 @@ export function InboxList() {
     });
     return {
       chats: of(tabs.chats.map((th) => [th])),
-      tasks: of(tabs.tasks.map((e) => e.threads)),
       routines: of(tabs.routines.map((e) => e.threads)),
     };
   }, [tabs]);
-  const archived = useMemo(() => archivedThreads(threads, { projectId, query }), [threads, projectId, query]);
+  const archived = useMemo(
+    () => archivedThreads(threads, { projectId, query, taskHomes }),
+    [threads, projectId, query, taskHomes],
+  );
   const title = projectId
     ? t("inbox.projectChats", { project: findProject(projects, projectId)?.name ?? t("project.fallback") })
     : t("nav.inbox");
@@ -285,15 +283,6 @@ export function InboxList() {
           >
             {query ? t("inbox.noMatch", { query }) : t("inbox.emptyBody")}
           </EmptyState>
-        ) : tab === "tasks" ? (
-          tabs.tasks.length ? (
-            <TasksTab entries={tabs.tasks} />
-          ) : (
-            <EmptyState
-              icon={<Icons.ListChecks />}
-              title={filtered ? t("inbox.filter.none") : t("inbox.tabEmpty.tasks")}
-            />
-          )
         ) : tab === "routines" ? (
           tabs.routines.length ? (
             <RoutinesTab entries={tabs.routines} />

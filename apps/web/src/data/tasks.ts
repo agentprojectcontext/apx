@@ -1,9 +1,9 @@
 // The office board: tasks (tasks.*), kept current by task.updated events.
 import type { Params, Task, TaskColumn, TaskState, Thread } from "@apx/protocol";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { t } from "../i18n/index.ts";
 import { client } from "./client.ts";
-import { createStore, useSlice } from "./createStore.ts";
+import { createStore, sameItems, useSlice, useSliceBy } from "./createStore.ts";
 import { notify } from "./notices.ts";
 
 type State = { tasks: Record<string, Task>; columns: TaskColumn[]; ready: boolean };
@@ -18,9 +18,18 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const fail = (e: unknown) => notify(t("error.tasks", { error: errText(e) }));
 
 export const tasksLoaded = () => store.get().ready;
-/** Each task's own chat, where the teammates asked on it hang: the Inbox lists them under the task, not loaded. */
-export const taskHomes = (): Set<string> =>
-  new Set(Object.values(store.get().tasks).flatMap((task) => (task.thread_id ? [task.thread_id] : [])));
+
+const homesOf = (s: State): string[] => Object.values(s.tasks).flatMap((task) => task.thread_id ?? []);
+/** Each task's own chat, loaded or not: what hangs from it (a teammate asked there) is the task's, in no chat list. */
+export const taskHomes = (): ReadonlySet<string> => new Set(homesOf(store.get()));
+/** The same for a view: it renders again only when a task's chat comes or goes. */
+export function useTaskHomes(): ReadonlySet<string> {
+  const homes = useSliceBy(store, homesOf, sameItems);
+  useEffect(() => {
+    if (!tasksLoaded()) void loadTasks();
+  }, []);
+  return useMemo(() => new Set(homes), [homes]);
+}
 
 let loading: Promise<void> | undefined;
 
@@ -51,11 +60,18 @@ async function readTasks(): Promise<void> {
       client.call("tasks.list", { state: "done", limit: ended.done }),
       client.call("tasks.list", { state: "dropped", limit: ended.dropped }),
     ]);
-    store.set({
-      tasks: Object.fromEntries([...open.tasks, ...done.tasks, ...dropped.tasks].map((x) => [x.id, x])),
+    const listed = [...open.tasks, ...done.tasks, ...dropped.tasks];
+    store.set((s) => ({
+      // An older ended one a chat names is in none of the lists: it stays, or its chip would go.
+      tasks: Object.fromEntries(
+        [...Object.values(s.tasks).filter((x) => asked.has(x.id) && x.state !== "open"), ...listed].map((x) => [
+          x.id,
+          x,
+        ]),
+      ),
       columns: open.columns,
       ready: true,
-    });
+    }));
   } catch (e) {
     store.set({ ready: true });
     fail(e);

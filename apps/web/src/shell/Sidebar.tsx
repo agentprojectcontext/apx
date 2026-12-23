@@ -5,8 +5,9 @@ import { loadChannels } from "../data/channels.ts";
 import { inInbox } from "../data/identity.ts";
 import { setPrefs, usePrefs } from "../data/prefs.ts";
 import { useData } from "../data/state.ts";
+import { useTaskHomes } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
-import { unreadListed } from "../inbox/groupThreads.ts";
+import { ofTask, unreadListed } from "../inbox/groupThreads.ts";
 import { clearFilter, soleFilter, useInboxFilter } from "../inbox/inboxFilter.ts";
 import { NewChatMenu } from "../inbox/NewChatMenu.tsx";
 import { AppsDock, CornerCards, DesktopInstallNotice } from "../lazy.ts";
@@ -62,11 +63,12 @@ export function Sidebar({
   const routines = usePrefs((s) => s.inboxRoutines);
   // The width it opens to: the one the owner dragged it to.
   const open = usePrefs((s) => s.sidebarW) || undefined;
+  const taskHomes = useTaskHomes();
   // The same chats the Inbox's own button reads.
-  const unreadIds = useMemo(() => unreadListed(threads, { routines }), [threads, routines]);
+  const unreadIds = useMemo(() => unreadListed(threads, { routines, taskHomes }), [threads, routines, taskHomes]);
   const unread = useMemo(() => {
     let n = 0;
-    for (const t of Object.values(threads)) if (inInbox(t, routines)) n += t.unread;
+    for (const t of Object.values(threads)) if (inInbox(t, routines) && !ofTask(t, threads)) n += t.unread;
     return n;
   }, [threads, routines]);
 

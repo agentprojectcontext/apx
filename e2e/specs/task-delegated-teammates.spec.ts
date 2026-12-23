@@ -1,11 +1,11 @@
-// A task's agent often works it in another chat of the task than its home: the teammates it asks from there count on
-// the task's row and unfold under it, and a limit notice says they keep going in the same conversation.
+// A task's agent often works it in another chat of the task than its home: the teammates it asks from there are the
+// task's, never rows of the Inbox, and a limit notice says they keep going in the same conversation.
 
 import { soFar } from "../../apps/core/src/engine/so-far.ts";
 import { say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
 import { expect, test } from "./kit.ts";
 
-test("teammates asked from a task's working chat nest under its row, and their limit notice stays in place", async ({
+test("teammates asked from a task's working chat are the task's, and their limit notice stays in place", async ({
   page,
 }) => {
   const env = await startCore({
@@ -67,26 +67,22 @@ test("teammates asked from a task's working chat nest under its row, and their l
     expect(detail.consults.map((consult) => consult.agent_ids[0]).sort()).toEqual([fausto.id, lorena.id].sort());
     expect(detail.comments).toEqual([]);
 
+    store.threads.create({ kind: "loose", title: "Planning", agent_ids: ["superagent"] });
     await page.goto(`${env.core.url}/#thread=${work.id}`);
     const notice = page.locator(".noticeline").filter({ hasText: "Fausto" });
     await expect(notice).toContainText("sigue en la misma conversación");
     await expect(notice).not.toContainText("chat-continuations-build");
     await expect(notice).not.toContainText("**");
 
-    await page
-      .getByRole("radiogroup", { name: "Mostrar" })
-      .getByRole("radio", { name: /^Tareas/ })
-      .click();
-    const bundle = page.locator(".inbox__list .taskbundle", { hasText: "Chat continuations" });
-    // The working chat and the two teammates it asked: three chats, and the row unfolds them.
-    await expect(bundle.locator(".inboxtask__count").first()).toHaveText("3");
-    await bundle.getByRole("button", { name: "Ver los chats de la tarea" }).click();
-    await expect(bundle.locator(".tree__session")).toHaveCount(2);
-    await expect(bundle.locator(".tree__session", { hasText: "Lorena" })).toBeVisible();
-    // Opening a teammate's conversation shows it selected under its task.
-    await bundle.locator(".tree__session", { hasText: "Fausto" }).click();
+    // Neither the working chat nor what it asked is a row of the Inbox, even with one of them open.
+    const list = page.locator(".inbox__list");
+    await expect(list).toContainText("Planning");
+    await expect(list).not.toContainText("hat continuations");
+    await page.evaluate((id) => {
+      location.hash = `thread=${id}`;
+    }, build.id);
     await expect(page.locator(".chat__header")).toContainText("Fausto");
-    await expect(bundle.locator(".tree__session.is-selected")).toContainText("Fausto");
+    await expect(list).not.toContainText("hat continuations");
   } finally {
     await page.goto("about:blank");
     await env.core.close();

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Task } from "@apx/protocol";
-import { listOf, matchesWords, sortLists, standOf } from "./taskLists.ts";
+import { listOf, markOf, matchesWords, sortLists, standOf, stepTasks } from "./taskLists.ts";
 
 const task = (id: string, more: Partial<Task> = {}): Task =>
   ({ id, title: id, state: "open", kind: "task", activity_at: "2026-01-01T00:00:00Z", ...more }) as Task;
@@ -123,4 +123,19 @@ test("the search reads the four lists by any of their words, in any order, with 
     [ids(shown.tasks), ids(shown.commitments), ids(shown.ideas), ids(folded.tasks)],
     [["Renovar el catálogo"], ["Mandar el catálogo"], [], ["Catálogo viejo"]],
   );
+});
+
+test("a task's chip says where it stands; an errand, idea or commitment is only pending or closed", () => {
+  const kept = (more: Partial<Task>) => markOf(task("t", { list: "tasks", ...more }));
+  assert.deepEqual(
+    (["waiting", "paused", "scheduled", "queued", "working"] as const).map((view) => kept({ view })),
+    ["waiting", "paused", "scheduled", "queued", "working"],
+  );
+  assert.equal(markOf(task("milk", { list: "errands", kind: "errand", view: "paused" })), "pending");
+  assert.deepEqual([kept({ state: "done" }), kept({ state: "dropped" })], ["done", "dropped"]);
+});
+
+test("an answer shows each task its steps touched once, in the order it got to them", () => {
+  const step = (id?: string) => ({ type: "tool", task: id });
+  assert.deepEqual(stepTasks([step("b"), step(), { type: "text", task: "x" }, step("a"), step("b")]), ["b", "a"]);
 });

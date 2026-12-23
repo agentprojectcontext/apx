@@ -15,6 +15,7 @@ import { parseNewChat } from "../data/newChat.ts";
 import { useData } from "../data/state.ts";
 import { FilesScreen } from "../files/FilesScreen.tsx";
 import { useT } from "../i18n/index.ts";
+import { ofTask } from "../inbox/groupThreads.ts";
 import { NewChatMenu } from "../inbox/NewChatMenu.tsx";
 import { ResourcesView } from "../resources/ResourcesView.tsx";
 import { RoutinesPane } from "../routines/RoutinesPane.tsx";
@@ -206,7 +207,7 @@ function useKeepThreadInProject(pid: string | undefined, tab: ProjectTab) {
     const draft = parseNewChat(threadId);
     if (draft && inProject({ project_id: draft.project }, pid)) return;
     const latest = Object.values(threads)
-      .filter((t) => isListed(t) && inProject(t, pid))
+      .filter((t) => isListed(t) && inProject(t, pid) && !ofTask(t, threads))
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0];
     if (latest?.id !== threadId) nav.set({ threadId: latest?.id });
   }, [pid, tab, threadId, threads]);

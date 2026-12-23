@@ -4,17 +4,15 @@ import { memo, type ReactNode, Suspense, useMemo } from "react";
 import { threadAgent } from "../data/identity.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
-import { CallBundle, ChannelBundle, InboxRoutines, InboxTasks } from "../lazy.ts";
+import { CallBundle, ChannelBundle, InboxRoutines } from "../lazy.ts";
 import { go, useNav } from "../shell/nav.ts";
 import { ListedChat } from "./Delegated.tsx";
 import { bundleChats, type ListEntry } from "./groupThreads.ts";
-import { TasksSkeleton } from "./InboxSkeleton.tsx";
 import { selectionPath } from "./selectionPath.ts";
 import { ThreadRow } from "./ThreadRow.tsx";
 import { useOpenRow } from "./useOpenRow.ts";
 
 type Routines = Extract<ListEntry, { kind: "routine" }>;
-type Tasks = Extract<ListEntry, { kind: "task" }>;
 
 /** A labelled part of the Inbox; with `foldKey` it folds, closed until the owner opens it (remembered). */
 function InboxSection({
@@ -151,15 +149,6 @@ export const ChatRow = memo(function ChatRow({
     </ListedChat>
   );
 });
-
-/** Tasks in their status sections, in the owner's order; sketched while they load, never an empty list. */
-export function TasksTab({ entries }: { entries: Tasks[] }) {
-  return (
-    <Suspense fallback={<TasksSkeleton />}>
-      <InboxTasks entries={entries} />
-    </Suspense>
-  );
-}
 
 /** Routines: one row each; it opens the routine's runs as one chat. */
 export function RoutinesTab({ entries }: { entries: Routines[] }) {

@@ -38,10 +38,9 @@ export type Prefs = {
   engineOrder: string[];
   /** Rows each sidebar section shows before the rest folds into "N more" (0 = its minimum). */
   sidebarRows: SidebarRows;
-  /** How the Inbox's Chats tab lists them: one list (pinned, recent, archived), project → agent → chats, by time, or by project. */
-  /** The Inbox's tab: chats, tasks or routines. */
+  /** The Inbox's tab: chats or routines. */
   inboxTab: InboxTab;
-  /** Rows of the Inbox the owner opened (a chat's delegated chats, a task's chats, a section): closed until opened. */
+  /** Rows of the Inbox the owner opened (a chat's delegated chats, a section): closed until opened. */
   inboxOpen: string[];
   /** The Inbox lists routine runs that told something, besides the chats. */
   inboxRoutines: boolean;
@@ -49,8 +48,6 @@ export type Prefs = {
   inboxHiddenChannels: string[];
   /** The Inbox lists each channel account's chats together, under one row that unfolds. */
   inboxByChannel: boolean;
-  /** The owner's order of the Inbox's task sections (ids from inbox/taskSections.ts; the rest keep their place after). */
-  inboxTaskOrder: string[];
   /** The Tasks screen shows one project's tasks (a nav project id) or every project's (""). */
   tasksProject: string;
   /** Columns the owner resized (px; 0 = the default) or folded away. */
@@ -102,7 +99,7 @@ export type SidebarRows = { channels: number; projects: number; engines: number 
 /** The fewest rows each sidebar section can be dragged down to, and what it shows until then. */
 export const SIDEBAR_MIN_ROWS: SidebarRows = { channels: 3, projects: 5, engines: 3 };
 
-export type InboxTab = "chats" | "tasks" | "routines";
+export type InboxTab = "chats" | "routines";
 
 const KEY = "apx.prefs";
 
@@ -127,7 +124,6 @@ const DEFAULTS: Prefs = {
   inboxRoutines: true,
   inboxHiddenChannels: [],
   inboxByChannel: false,
-  inboxTaskOrder: [],
   tasksProject: "",
   sidebarW: 0,
   sidebarCollapsed: false,
@@ -173,14 +169,13 @@ function load(): Prefs {
         ? [...new Set(raw.engineOrder.filter((id): id is string => typeof id === "string"))]
         : [],
       sidebarRows: sidebarRowsOf(raw.sidebarRows),
-      inboxTab: raw.inboxTab === "tasks" || raw.inboxTab === "routines" ? raw.inboxTab : "chats",
+      inboxTab: raw.inboxTab === "routines" ? "routines" : "chats",
       inboxOpen: Array.isArray(raw.inboxOpen)
         ? [...new Set(raw.inboxOpen.filter((id): id is string => typeof id === "string"))].slice(-500)
         : [],
       inboxRoutines: raw.inboxRoutines !== false,
       inboxHiddenChannels: idsOf(raw.inboxHiddenChannels),
       inboxByChannel: raw.inboxByChannel === true,
-      inboxTaskOrder: idsOf(raw.inboxTaskOrder),
       tasksProject: typeof raw.tasksProject === "string" ? raw.tasksProject : "",
       sidebarW: typeof raw.sidebarW === "number" ? raw.sidebarW : 0,
       sidebarCollapsed: raw.sidebarCollapsed === true,

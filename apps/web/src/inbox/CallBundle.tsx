@@ -70,7 +70,7 @@ function CallsHead({ threads, onToggle }: { threads: Thread[]; onToggle(): void 
           <span className="threadrow__line">
             <span className="threadrow__who">
               <Tooltip content={t("call.count", { n: threads.length })}>
-                <span className="inboxtask__count">
+                <span className="inboxbundle__count">
                   <Icons.Phone size={12} /> {threads.length}
                 </span>
               </Tooltip>

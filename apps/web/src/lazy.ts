@@ -169,16 +169,9 @@ export const InboxFilterBody = lazy(() =>
 );
 // The chips of what the Inbox is narrowed to, loaded once something narrows it.
 export const FilterChips = lazy(() => import("./inbox/FilterChips.tsx").then((m) => ({ default: m.FilterChips })));
-// A task title's hover in the Inbox: its whole title and status.
-export const TaskStatusHint = lazy(() =>
-  import("./common/TaskStatusHint.tsx").then((m) => ({ default: m.TaskStatusHint })),
-);
 export const ChannelBundle = lazy(() =>
   import("./inbox/ChannelBundle.tsx").then((m) => ({ default: m.ChannelBundle })),
 );
-export const TaskBundle = lazy(() => import("./inbox/TaskBundle.tsx").then((m) => ({ default: m.TaskBundle })));
-/** The Tasks tab's sections, paging and reordering. */
-export const InboxTasks = lazy(() => import("./inbox/InboxTasks.tsx").then((m) => ({ default: m.InboxTasks })));
 // The Inbox's Calls row, once there is a call.
 export const CallBundle = lazy(() => import("./inbox/CallBundle.tsx").then((m) => ({ default: m.CallBundle })));
 // The call buttons (top bar, the super-agent's chat, a call's chat) show once calls can run here; the card that places

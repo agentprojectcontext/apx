@@ -1,6 +1,6 @@
 import type { Thread } from "@apx/protocol";
 import type { InboxTab } from "../data/prefs.ts";
-import { isDelegated } from "./groupThreads.ts";
+import { isDelegated, ofTask } from "./groupThreads.ts";
 
 /** The row a chat shows under: itself, or the chat it was delegated from (and so on up), as the Inbox nests them. */
 export function listRoot(threads: Record<string, Thread>, id: string): Thread | undefined {
@@ -16,19 +16,16 @@ export function listRoot(threads: Record<string, Thread>, id: string): Thread | 
 }
 
 /**
- * The Inbox tab whose list holds a chat: a routine's runs in Routines, a task's chats in Tasks, the rest (archived
- * ones too, under their fold) in Chats. Undefined while the chat is not loaded. `taskHomes`: each task's own chat,
- * loaded or not; a teammate asked there is listed under the task.
+ * The Inbox tab whose list holds a chat: a routine's runs in Routines, the rest (archived ones too, under their fold)
+ * in Chats. Null for a task's chat, listed in no tab; undefined while the chat is not loaded.
  */
 export function listTab(
   threads: Record<string, Thread>,
   id: string | undefined,
-  taskHomes: ReadonlySet<string> = new Set(),
-): InboxTab | undefined {
+  taskHomes?: ReadonlySet<string>,
+): InboxTab | null | undefined {
   const root = id ? listRoot(threads, id) : undefined;
   if (!root) return undefined;
-  if (taskHomes.has(root.id) || (isDelegated(root) && taskHomes.has(root.parent_id as string))) return "tasks";
-  if (root.kind === "routine" && root.routine_id) return "routines";
-  if (root.archived) return "chats";
-  return root.task_id ? "tasks" : "chats";
+  if (ofTask(root, threads, taskHomes)) return null;
+  return root.kind === "routine" && root.routine_id ? "routines" : "chats";
 }
