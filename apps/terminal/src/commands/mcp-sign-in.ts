@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import type { McpServerStatus } from "@apx/protocol";
+import { signInAddress } from "@apx/protocol/browser-urls";
 import type { ApxClient } from "@apx/protocol/client";
 import { clean } from "../presentation.ts";
 
@@ -8,11 +9,19 @@ const EVERY_MS = 2_000;
 
 type Target = { scope: "global" | "project"; server: string; project?: string | undefined };
 
-/** Opens a page in this computer's browser (only when the core runs here: its sign-in comes back to this machine). */
-function openPage(url: string): void {
+/**
+ * Opens a page in this computer's browser (only when the core runs here: its sign-in comes back to this machine). The
+ * address came from the server, and the system opens whatever it is given: only a web page goes through.
+ */
+export function openPage(url: string, start: (command: string, args: string[]) => void = launch): void {
+  if (!signInAddress(url)) throw new Error("The server's sign-in page is not at an https address: not opened");
   if (process.env.APX_URL) return;
   const command = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer.exe" : "xdg-open";
-  const child = spawn(command, [url], { detached: true, stdio: "ignore" });
+  start(command, [url]);
+}
+
+function launch(command: string, args: string[]): void {
+  const child = spawn(command, args, { detached: true, stdio: "ignore" });
   child.on("error", () => {});
   child.unref();
 }

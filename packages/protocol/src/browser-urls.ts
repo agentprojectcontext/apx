@@ -7,6 +7,20 @@ export function loopbackHost(hostname: string): boolean {
   return /^(localhost|([\w-]+\.)+localhost|127(\.\d{1,3}){3}|\[::1\])$/i.test(hostname);
 }
 
+/**
+ * An address a server names for its sign-in that APX may open: https, or plain http on this computer. Anything else
+ * (`file:`, `smb:`, an app's own scheme) would make the system run something.
+ */
+export function signInAddress(raw: string | URL): boolean {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return false;
+  }
+  return u.protocol === "https:" || (u.protocol === "http:" && loopbackHost(u.hostname));
+}
+
 /** A page served by this computer, other than APX's own ports. */
 export function servedHere(url: string, blockedPorts: ReadonlySet<string>): boolean {
   let u: URL;

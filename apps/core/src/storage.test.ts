@@ -47,6 +47,7 @@ test("areas by path: caches inside the media folder, databases at the top, the r
   assert.equal(areaOf("media/posters/m1.jpg"), "caches");
   assert.equal(areaOf("media/open/m1/doc.md"), "caches");
   assert.equal(areaOf("codex-images/x.png"), "caches");
+  assert.equal(areaOf("cache/chat-video-v1/med_1-a.preview"), "caches");
   assert.equal(areaOf("computer/lima/disk"), "computers");
   assert.equal(areaOf("jobs/job_1.log"), "logs");
   assert.equal(areaOf("projects/acme/notes.md"), "projects");
@@ -58,6 +59,10 @@ test("areas by path: caches inside the media folder, databases at the top, the r
 test("what clearing may remove: posters, old copies, rotated and old logs; never the live log nor command output", () => {
   const age = (days: number) => NOW - days * DAY;
   assert.equal(clearable("media/posters/m1.jpg", age(0), NOW), true);
+  assert.equal(clearable("cache/chat-video-v1/med_1-a.preview", age(0), NOW), true);
+  assert.equal(clearable("cache/chat-video-v1/med_1-a.preview.u.partial", age(0), NOW), false, "it is being made");
+  assert.equal(clearable("cache/chat-video-v1/med_1-a.preview.u.partial", age(2), NOW), true);
+  assert.equal(clearable("cache/other/x", age(400), NOW), false);
   assert.equal(clearable("media/open/m1/doc.md", age(0), NOW), false, "a copy just opened may still be open");
   assert.equal(clearable("media/open/m1/doc.md", age(2), NOW), true);
   assert.equal(clearable("logs/core.log", age(400), NOW), false);
@@ -167,9 +172,11 @@ test("clearing removes only what APX rebuilds, never chats, memory, secrets, pro
     write(h, "jobs/job_new.log", 8 * KB, 2),
     write(h, "jobs/job_old.log", 8 * KB, 400),
     write(h, "media/open/m2/fresh.md", 8 * KB, 0),
+    write(h, "cache/chat-video-v1/med_2-a.preview.u.partial", 8 * KB, 0),
   ];
   const gone = [
     write(h, "media/posters/m1.jpg", 8 * KB),
+    write(h, "cache/chat-video-v1/med_1-a.preview", 8 * KB),
     write(h, "media/open/m1/doc.md", 8 * KB, 3),
     write(h, "codex-images/old.png", 8 * KB, 3),
     write(h, "logs/core.log.1", 8 * KB),

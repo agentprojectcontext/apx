@@ -3,12 +3,19 @@ import fs from "node:fs";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
 import { CORE_ENV_KEYS } from "@apx/protocol";
-import { describeExposure, type ExposeMode, planExposure, tailscaleDnsName } from "./expose-plan.ts";
+import {
+  describeExposure,
+  describeWifi,
+  type ExposeMode,
+  planExposure,
+  tailscaleDnsName,
+  trustNetwork,
+} from "./expose-plan.ts";
 import { apxHome, coreEnvPath, corePort, readCoreEnvFile, writeCoreEnvFile } from "./local.ts";
 import { sh } from "./service.ts";
 
 const USAGE = `apx expose tailscale   Reach the core at https://<this machine>.ts.net from your tailnet (the core stays on loopback)
-apx expose wifi <interface|off>  Local TLS for paired phones on a trusted network with Tailscale
+apx expose wifi <interface|off>  Local TLS for paired phones on the network this computer is on now, with Tailscale
 apx expose lan         Listen on every network address of this machine (needs a token, created if missing)
 apx expose off         Back to this computer only (the token is kept)
 apx expose status`;
@@ -26,17 +33,10 @@ function findTailscale(): string | undefined {
 export async function expose(sub: string | undefined, iface?: string): Promise<void> {
   if (sub === "wifi") {
     const home = apxHome();
-    const vars = readCoreEnvFile(home);
-    if (iface === "off") delete vars.APX_LAN_INTERFACE;
-    else {
-      if (!iface || !/^[\w.-]+$/.test(iface) || !Object.hasOwn(networkInterfaces(), iface))
-        throw new Error("apx expose wifi <interface|off>");
-      if (!vars.APX_TOKEN || !/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.ts\.net$/.test(vars.APX_PUBLIC_URL ?? ""))
-        throw new Error("Set up Tailscale access first");
-      vars.APX_LAN_INTERFACE = iface;
-    }
+    const vars = trustNetwork(readCoreEnvFile(home), iface, networkInterfaces());
     writeCoreEnvFile(home, vars);
-    console.log(`Local TLS: ${iface}. Restart the service to apply.`);
+    const where = vars.APX_LAN_NETWORK ? `${iface}, only on the network ${vars.APX_LAN_NETWORK}` : "off";
+    console.log(`Local TLS: ${where}. Restart the service to apply.`);
     return;
   }
   if (sub === "status") return exposeStatus();
@@ -102,7 +102,7 @@ function exposeStatus() {
     effective[k] = v;
   }
   console.log(describeExposure(effective));
-  console.log(`wifi     ${effective.APX_LAN_INTERFACE ?? "off"}`);
+  console.log(`wifi     ${describeWifi(effective)}`);
   console.log(`port     ${corePort()}${process.env.APX_URL ? ` (this terminal talks to ${process.env.APX_URL})` : ""}`);
   console.log(`token    ${effective.APX_TOKEN ? "set" : "none (the core only accepts this computer)"}`);
   console.log(`settings ${coreEnvPath(home)}${Object.keys(file).length ? "" : " (none yet)"}`);
