@@ -57,15 +57,17 @@ export const strictest = (decisions: readonly Decision[]): Decision =>
 
 /**
  * What a hat says of a tool before its mode and rules: the super-agent's own tools are not its to use, and one its
- * `tools:` does not name asks when it changes something. `known`: every tool APX has, to read its list by.
+ * `tools:` does not name asks when it changes something. `known`: every tool APX has, to read its list by;
+ * `agent`: who wears it.
  */
 export function hatSays(
   tool: Tool,
   args: Record<string, unknown>,
   limit: AgentRecord,
-  o: { known: readonly string[]; walled: boolean },
+  o: { known: readonly string[]; walled: boolean; agent: string },
 ): Decision {
-  if (limit.kind === "secretary") return { kind: "allow" };
+  // The agent as itself: its own list is a focus, never a card (DECISIONS.md#d-271).
+  if (limit.id === o.agent) return { kind: "allow" };
   const out = outsideList(limit, tool.name, o.known);
   if (out === "super" || (out && o.walled))
     return { kind: "deny", reason: `${tool.name} is not for the hat ${limit.name}; the owner takes it off to use it` };

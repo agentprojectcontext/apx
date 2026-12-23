@@ -79,7 +79,7 @@ export function TaskSubtasks({ subtasks }: { subtasks: Task[] }) {
     <div className="taskwork">
       {subtasks.map((st) => {
         const task = live[st.id] ?? st;
-        const agent = agents[task.assignee ?? ""];
+        const agent = agents[task.hat ?? task.assignee ?? ""];
         const name = agent?.name ?? task.assignee ?? t("tasks.nobody");
         return (
           <Tooltip key={task.id} content={t("tasks.subtask.open", { title: task.title })}>

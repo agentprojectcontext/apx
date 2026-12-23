@@ -36,6 +36,8 @@ export function AgentSelect({
 }) {
   const t = useT();
   const agents = useData((s) => s.agents);
+  // One that is no longer an agent (a hat of its project) keeps its name until another is picked.
+  const kept = useData((s) => (value ? s.former[value]?.name : undefined));
   const options = useAgentOptions(projectId, all, globalAgents, channel, value);
   return (
     <SearchSelect
@@ -45,7 +47,7 @@ export function AgentSelect({
       size={size ?? "md"}
       {...(className ? { className } : {})}
       value={value ?? (none ? NONE : null)}
-      placeholder={none ?? t("pickers.agent")}
+      placeholder={kept ?? none ?? t("pickers.agent")}
       options={none ? [{ value: NONE, label: none }, ...options] : options}
       onValueChange={(v) => {
         const id = v && v !== NONE ? v : undefined;

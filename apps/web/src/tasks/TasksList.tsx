@@ -340,7 +340,8 @@ function TaskRow(props: {
   const agents = useData((s) => s.agents);
   const columns = useTasks((s) => s.columns);
   const projects = useData((s) => s.projects);
-  const who = task.assignee ? agents[task.assignee] : undefined;
+  const hat = useData((s) => (task.hat ? s.former[task.hat] : undefined));
+  const who = hat ?? (task.assignee ? agents[task.assignee] : undefined);
   const due = task.due_at ? dueLabel(task.due_at) : undefined;
   // In review it says who checks it; assigned with a start still ahead, when its work begins.
   const reviewing = task.state === "open" && task.status === "review";

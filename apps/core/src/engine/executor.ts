@@ -194,7 +194,10 @@ export function createExecutor(o: ExecutorOptions): Executor {
     const args = parsed.args;
     const callLevel = tool.confirm(args, { agent, thread: o.permissions.scope(agent, thread), run });
     const said = limitsOf(agent).map((a) =>
-      strictest([authorize(tool, args, a, untrusted, callLevel), hatSays(tool, args, a, { known, walled })]),
+      strictest([
+        authorize(tool, args, a, untrusted, callLevel),
+        hatSays(tool, args, a, { known, walled, agent: agent.id }),
+      ]),
     );
     const asked = strictest(said);
     const here = await onThisComputer(tool, args, agent, untrusted, asked, signal, (method, params) =>
@@ -434,7 +437,8 @@ export function createExecutor(o: ExecutorOptions): Executor {
         const t = byName.get(n);
         if (!t) return false;
         const mayAsk = (a: AgentRecord) =>
-          strictest([authorize(t, {} as never, a, false), hatSays(t, {}, a, { known, walled })]).kind !== "allow";
+          strictest([authorize(t, {} as never, a, false), hatSays(t, {}, a, { known, walled, agent: agent.id })])
+            .kind !== "allow";
         if (!limitsOf(agent).some(mayAsk)) return true;
         return (
           !!t.approval &&

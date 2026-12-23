@@ -97,7 +97,7 @@ export async function tasks(client: ApxClient, [sub, id, ...rest]: string[], opt
         "Status",
         `${t.status}${t.state === "open" ? "" : ` (${t.state})`}${t.awaits_owner ? " · waiting for you" : ""}${t.state === "open" && t.proposed ? " · proposed, awaiting acceptance" : ""}`,
       ],
-      ["Agent", t.assignee],
+      ["Agent", t.assignee && t.hat ? `${t.assignee} · hat ${t.hat}` : t.assignee],
       ["Project", t.project_id],
       ["Due", t.due_at && when(t.due_at)],
       ["Starts", t.start_at && when(t.start_at)],
@@ -216,7 +216,7 @@ export async function tasks(client: ApxClient, [sub, id, ...rest]: string[], opt
     print(`\n${c.label}`);
     for (const t of cards)
       print(
-        `  ${t.id}  ${t.title}${t.assignee ? `  · ${t.assignee}` : ""}${t.awaits_owner ? "  · waiting for you" : ""}${t.state === "open" && t.proposed ? "  · proposed, awaiting acceptance" : ""}`,
+        `  ${t.id}  ${t.title}${t.assignee ? `  · ${t.hat ?? t.assignee}` : ""}${t.awaits_owner ? "  · waiting for you" : ""}${t.state === "open" && t.proposed ? "  · proposed, awaiting acceptance" : ""}`,
       );
   }
   if (!list.length) print(`(no open tasks)\n\n${USAGE}`);

@@ -140,7 +140,7 @@ test("a hat never asks less than the agent alone, nor than the agent it was, in 
                         limitsOf(now).map((l) =>
                           strictest([
                             authorize(tool, {}, l, outside, level),
-                            hatSays(tool, {}, l, { known: [name], walled: false }),
+                            hatSays(tool, {}, l, { known: [name], walled: false, agent: SUPER_AGENT_ID }),
                           ]),
                         ),
                       ).kind
@@ -161,7 +161,7 @@ test("a tool the agent's instructions did not name asks with its hat on, and the
   const hat = { ...(h.store.agents.get(h.writer) as AgentRecord), tools: ["file_read", "file_write"] };
   const known = ["file_read", "file_write", "shell", "agent_set"];
   const says = (name: string, effect: "none" | "local", tools = hat.tools, walled = false) =>
-    hatSays({ name, effect } as never, {}, { ...hat, tools }, { known, walled }).kind;
+    hatSays({ name, effect } as never, {}, { ...hat, tools }, { known, walled, agent: SUPER_AGENT_ID }).kind;
   assert.equal(says("file_write", "local"), "allow");
   assert.equal(says("shell", "local"), "confirm");
   assert.equal(says("shell", "none"), "allow", "it may still look");
