@@ -196,6 +196,14 @@ test("a configured install lists Google first and opens only its own flow", asyn
   await ui.unmount();
 });
 
+test("an install with no settings for Google never names it", async () => {
+  const ui = await chooser();
+  expect(google.googleLinkConfig()).toBeUndefined();
+  expect(ui.queryByText(/Google/)).toBeNull();
+  expect(ui.getByRole("button", { name: t("scan") })).toBeVisible();
+  await ui.unmount();
+});
+
 test("dismissing Google does not start discovery or show an error", async () => {
   const { ui, discover, onCancel } = await fixture("waiting", "cancel");
   expect(discover).not.toHaveBeenCalled();

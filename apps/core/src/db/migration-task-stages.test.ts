@@ -64,11 +64,12 @@ test("a plan kept before stages becomes them once, with only the dates its histo
     assert.equal(store.tasks.get("task_none")?.stage_counts, undefined);
     store.taskStages.fromPlans();
     assert.deepEqual(store.taskStages.list("task_list"), list, "a second start changes nothing");
+    const columns = Object.keys(before.rows[0] ?? {}).join(", ");
     assert.deepEqual(
       db
-        .prepare("SELECT * FROM tasks ORDER BY id")
+        .prepare(`SELECT ${columns} FROM tasks ORDER BY id`)
         .all()
-        .map(({ summary: _s, icon: _i, paused_at: _p, deleted_at: _d, ...row }) => row),
+        .map((row) => ({ ...row })),
       before.rows.map((row) => ({ ...row })),
       "the tasks themselves are untouched",
     );

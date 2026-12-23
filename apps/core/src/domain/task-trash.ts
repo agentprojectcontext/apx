@@ -5,9 +5,9 @@ import { qb, type Sql } from "./sql.ts";
 
 const now = () => new Date().toISOString();
 
-type Get = (id: string, deleted?: true) => Task | undefined;
+type Tasks = { get(id: string, deleted?: true): Task | undefined; shown(task: Task): Task };
 
-export function taskTrashRepo({ one, all, run }: Sql, bus: Bus, get: Get) {
+export function taskTrashRepo({ one, all, run }: Sql, bus: Bus, { get, shown }: Tasks) {
   const mark = (id: string, deleted_at: string | null) => {
     run(qb.updateTable("tasks").set({ deleted_at }).where("id", "=", id));
     const data = JSON.stringify({ deleted: deleted_at !== null });
@@ -23,7 +23,7 @@ export function taskTrashRepo({ one, all, run }: Sql, bus: Bus, get: Get) {
     restore(id: string): Task {
       mark(id, null);
       const task = get(id) as Task;
-      bus.emit({ type: "task.updated", task });
+      bus.emit({ type: "task.updated", task: shown(task) });
       return task;
     },
     /** A deleted task's conversation, while it can still be brought back. */

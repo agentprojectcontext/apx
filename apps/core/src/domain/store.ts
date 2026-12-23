@@ -150,7 +150,7 @@ export function createStore(db: Db, bus: Bus, inputNow?: () => number) {
     taskStages: taskStagesRepo(q, tasks),
     taskLanes: taskLanesRepo(q),
     taskWork: (o: Parameters<typeof taskWork>[1]) => taskWork(q, o),
-    taskTrash: taskTrashRepo(q, bus, tasks.get),
+    taskTrash: taskTrashRepo(q, bus, tasks),
     routines: routinesRepo(q),
     notifications: notificationsRepo(q, bus),
     extensions: extensionsRepo(q),

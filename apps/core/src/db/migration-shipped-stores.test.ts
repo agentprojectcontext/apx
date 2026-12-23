@@ -9,6 +9,8 @@ import { createStore } from "../domain/store.ts";
 import { tempDir } from "../testkit/platform.ts";
 import { openDb } from "./db.ts";
 import { MIGRATIONS } from "./migrations.ts";
+import { TASK_HOLD } from "./migrations-task-hold.ts";
+import { TASK_STAGES } from "./migrations-task-stages.ts";
 
 type Row = Record<string, unknown>;
 /** Every ordinary table's rows; the search indexes are rebuilt from them. */
@@ -118,6 +120,10 @@ for (const [from, version] of [
         ],
       );
       assert.equal(store.tasks.get("task_closed")?.state, "done");
+      const plan = store.tasks.get("task_plan");
+      assert.deepEqual([plan?.hat, plan?.paused_at], [undefined, undefined], "nothing stopped, and no hat on");
+      const left = "SELECT count(*) AS n FROM tasks WHERE deleted_at IS NOT NULL OR hat IS NOT NULL";
+      assert.deepEqual({ ...db.prepare(left).get() }, { n: 0 });
       assert.equal(store.persons.get("per_leo")?.role, "blocked");
       assert.deepEqual(store.channelBlocks.list(), [], "the blocked list starts empty; the core fills it");
     } finally {
@@ -125,5 +131,16 @@ for (const [from, version] of [
       await tmp.remove();
     }
   });
+
+test("what came after staging runs in one order: the blocked list, the stages, the stop, the hats", () => {
+  const at = (what: string) => MIGRATIONS.findIndex((m) => m.includes(what));
+  const order = [
+    at("CREATE TABLE channel_blocks "),
+    MIGRATIONS.indexOf(TASK_STAGES),
+    MIGRATIONS.indexOf(TASK_HOLD),
+    at("ALTER TABLE projects ADD COLUMN hats "),
+  ];
+  assert.deepEqual(order, [146, 147, 148, 149]);
+});
 
 const isSame = (a: Row, b: Row) => JSON.stringify(a) === JSON.stringify(b);

@@ -110,6 +110,12 @@ test("a denied ask, a telling sentence or a name said in passing asks for nothin
     assert.equal(asks(text), false, text);
 });
 
+test("an agent called like a role or an everyday word is asked for with @, and never by the bare word", () => {
+  const helper = (text: string) => asksSeparateWork([text], ["Helper"]);
+  assert.equal(helper("Ask Helper to check the ledger totals"), false);
+  assert.equal(helper("@Helper check the ledger totals"), true);
+});
+
 test("the last message that says either way decides", () => {
   assert.equal(asks("que lo haga Bruno", "no, hacelo acá"), false);
   assert.equal(asks("que lo haga Bruno", "y fijate la fecha"), true);
