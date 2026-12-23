@@ -62,17 +62,26 @@ test("notes agents saved about the owner are plain notes: nothing to confirm, on
   await expect(rows.first()).toContainText("invoices");
   const asks = page.locator(".memory").getByText(/confirmar/i);
   await expect(asks).toHaveCount(0);
-  await rows.nth(1).click();
-  await expect(page.getByRole("button", { name: "Editar nota" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /confirmar/i })).toHaveCount(0);
-  for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
+  // Desktop shows the list and the open note together; a phone, one and then the other.
+  for (const mode of ["light", "dark"] as const) {
+    await page.evaluate((m) => localStorage.setItem("apx.mode", m), mode);
+    await page.reload();
+    await expect(page.locator(`[data-apx-mode="${mode}"]`).first()).toBeVisible();
     for (const [device, width, height] of [
       ["desktop", 1280, 800],
       ["phone", 390, 844],
     ] as const) {
+      const shot = (what: string) =>
+        page.screenshot({ path: test.info().outputPath(`memory-${what}-${device}-${mode}.png`) });
       await page.setViewportSize({ width, height });
-      await page.screenshot({ path: test.info().outputPath(`memory-${device}-${scheme}.png`) });
+      await expect(rows).toHaveCount(3);
+      await rows.first().scrollIntoViewIfNeeded();
+      await shot("list");
+      await rows.nth(1).click();
+      await expect(page.getByRole("button", { name: "Editar nota" })).toBeVisible();
+      await expect(page.getByRole("button", { name: /confirmar/i })).toHaveCount(0);
+      await shot("note");
+      await page.locator(".memory").getByRole("button", { name: "Cerrar" }).click();
     }
   }
 });
