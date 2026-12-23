@@ -1092,6 +1092,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "project.tab.overview": "Resumen",
   "project.tab.chats": "Chats",
   "project.tab.shared": "Archivos",
+  "project.tab.agent": "Agente",
   "project.tab.team": "Agentes",
   "project.tab.org": "Áreas y roles",
   "project.tab.tasks": "Tareas",

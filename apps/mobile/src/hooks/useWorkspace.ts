@@ -44,6 +44,9 @@ export type Agent = {
   look?: { shape: string; color: string };
   /** That hat can be put on; without it, only the chats already wearing it show it. */
   is_hat?: boolean;
+  /** What it is called as a hat; `name` stays its own. */
+  hat_name?: string;
+  slug?: string;
 };
 export type Project = {
   id: string;

@@ -109,7 +109,7 @@ test("every project at once: who would stay, the start with that list, and how i
     "projects.hats_start": { ...going, state: "copying", projects: [{ ...row, state: "waiting" }] },
   });
   assert.match(await printed(() => projectHats(start.client, [], { all: true, apply: true })), /a copy of your data/);
-  assert.deepEqual((start.calls.at(-1)?.[1] as { projects: unknown }).projects, [
+  assert.deepEqual((start.calls.at(-1) as [string, { projects: unknown }])[1].projects, [
     { project: "p_acme", agent: agent.id },
   ]);
   const waits = [{ code: "active_work", names: ["Writer"] }];

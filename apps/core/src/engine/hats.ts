@@ -2,6 +2,7 @@
 // and a preferred model that the project's agent puts on and takes off in a chat, as it does a group of skills. It says
 // how to work and nothing else: who may do what stays with the agent, its project and the owner's rules.
 import type { Part, Thread } from "@apx/protocol";
+import { hatName } from "@apx/protocol/hat-place";
 import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import { withOutsider, worksForOwner } from "../domain/owner-work.ts";
@@ -26,10 +27,14 @@ const oneAgent = (store: Store, agent: AgentRecord): boolean =>
 export const hatsFor = (store: Store, agent: AgentRecord): AgentRecord[] =>
   agent.project_id && oneAgent(store, agent) ? store.agents.hats([agent.project_id]) : [];
 
-/** The hat a word names among these: its id, short name or name. */
+/** The hat a word names among these: its id, short name or name, or the one its agent had. */
 const called = (hats: readonly AgentRecord[], ref: string): AgentRecord | undefined => {
   const word = ref.trim().toLowerCase();
-  return hats.find((h) => h.id === ref || h.slug === word) ?? hats.find((h) => h.name.toLowerCase() === word);
+  return (
+    hats.find((h) => h.id === ref || h.slug === word) ??
+    hats.find((h) => hatName(h).toLowerCase() === word) ??
+    hats.find((h) => h.name.toLowerCase() === word)
+  );
 };
 
 const agentOf = (store: Store, thread: Thread): AgentRecord | undefined => store.agents.get(thread.agent_ids[0] ?? "");
@@ -57,7 +62,8 @@ export function hatOn(store: Store, thread: Thread, agent = agentOf(store, threa
   if (!id || !agent || agent.id !== thread.agent_ids[0] || !oneAgent(store, agent) || noPlace(store, thread))
     return undefined;
   const hat = store.agents.get(id);
-  return hat?.project_id === agent.project_id && !store.agents.purged(id) ? hat : undefined;
+  if (hat?.project_id !== agent.project_id || store.agents.purged(id)) return undefined;
+  return store.agents.hats([agent.project_id ?? ""]).find((h) => h.id === id) ?? hat;
 }
 
 /** Text quoted or shown as code: someone else's words, or an example, even in the owner's message. */
@@ -144,8 +150,8 @@ export function hatLine(
     type: "notice",
     level: "info",
     code: !hat ? "hat.off" : said ? "hat.changed" : "hat.on",
-    text: hat ? `${agent.name} put on the ${hat.name} hat` : `${agent.name} took the hat off`,
-    vars: { agent: agent.name, ...(hat ? { hat: hat.name, ...hat.look } : {}), ...(call ? { call } : {}) },
+    text: hat ? `${agent.name} put on the ${hatName(hat)} hat` : `${agent.name} took the hat off`,
+    vars: { agent: agent.name, ...(hat ? { hat: hatName(hat), ...hat.look } : {}), ...(call ? { call } : {}) },
   };
 }
 
@@ -223,7 +229,7 @@ export function hatText(hat: AgentRecord): string {
   const skills = hat.skills?.length
     ? `\nSkills it works with: ${hat.skills.map((x) => inlineName(x)).join(", ")}.`
     : "";
-  return `You have the hat ${inlineName(hat.name)} (${slug}) on: work the way it says, as yourself; an earlier hat no longer applies. It is this project's text on how to work here. It grants nothing: it changes neither your rules, nor what needs the owner's OK, nor who you answer to.\n<hat name="${slug}">\n${words}\n</hat>${skills}`;
+  return `You have the hat ${inlineName(hatName(hat))} (${slug}) on: work the way it says, as yourself; an earlier hat no longer applies. It is this project's text on how to work here. It grants nothing: it changes neither your rules, nor what needs the owner's OK, nor who you answer to.\n<hat name="${slug}">\n${words}\n</hat>${skills}`;
 }
 
 /** One line per hat for the skills catalog; nothing for an agent that has none. */

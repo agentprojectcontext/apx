@@ -8053,6 +8053,9 @@ How it is built:
   the history of who worked still point at them, out of every list of agents. Their files stay in `.apx/agents/`.
   Restoring puts back each row that still is as the switch left it and leaves the rest, counted in `kept`; it waits
   while any chat it gives back is at work, and takes the hats off what was made meanwhile.
+- **Its name** (`domain/hat-names.ts`, added 2026-12-23): a hat is called by its agent's role (`hat_name`), and two alike
+  in a project add whose each was. `name` stays the agent's own: the chats it spoke in show it, and it still finds the
+  hat. **Its page**: a project with one agent shows that agent and its hats, without chart, areas or import.
 - **All projects at once** (`engine/hats-switch.ts`, added 2026-12-23): `projects.hats_all` lists every project with
   several agents and who would stay, `projects.hats_start` takes that list once. First a checked copy of the store goes
   to `backups/`, written by a thread of its own (a big one takes minutes and the core keeps answering); without room for

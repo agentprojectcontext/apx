@@ -1,5 +1,5 @@
 import type { Agent, Thread } from "@apx/protocol";
-import { offersHats } from "@apx/protocol/hat-place";
+import { hatName, offersHats } from "@apx/protocol/hat-place";
 import { AgentAvatar, EngineIcon, Icons, Tooltip } from "@apx/ui";
 import { Suspense } from "react";
 import { AgentFace } from "../common/AgentFace.tsx";
@@ -97,7 +97,7 @@ export function ThreadAvatar({
       )}
       {/* The header says it on its own button. */}
       {look && !editable && !group && !helper && (
-        <span className="apx-sr-only">{t("agent.hat", { hat: hat.name })}</span>
+        <span className="apx-sr-only">{t("agent.hat", { hat: hatName(hat) })}</span>
       )}
       {/* A call shows who was called, with a phone on it; a voice request said by name, with a microphone. */}
       {thread.kind === "call" && agent && (

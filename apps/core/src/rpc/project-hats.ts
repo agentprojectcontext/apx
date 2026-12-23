@@ -9,8 +9,10 @@ import {
   type HatsLimit,
   type HatsPreview,
 } from "@apx/protocol";
+import { hatName } from "@apx/protocol/hat-place";
 import { projectOrchestrator } from "../domain/agent-directory.ts";
 import type { AgentRecord } from "../domain/agents.ts";
+import { hatNames } from "../domain/hat-names.ts";
 import type { Store } from "../domain/store.ts";
 import { wearNamed } from "../engine/hats.ts";
 import { type AllHats, hatsPick } from "../engine/hats-switch.ts";
@@ -27,9 +29,11 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
   };
   const hatOf = (a: AgentRecord): Hat => ({
     id: a.id,
-    name: a.name,
+    name: hatName(a),
+    ...(hatName(a) !== a.name ? { was: a.name } : {}),
     slug: a.slug ?? a.id,
     role: a.role,
+    ...(a.description ? { description: a.description } : {}),
     ...(a.blob ? { blob: a.blob } : {}),
     ...(a.look ? { look: a.look } : {}),
     ...(a.skills?.length ? { skills: a.skills } : {}),
@@ -74,10 +78,11 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
     const plan = store.projectHats.plan(project, hatsPick(store, asked ?? proposed(project, team)));
     const self = team.find((a) => a.id === plan.agent?.id);
     const looks = store.agents.looks(project);
-    const agents = plan.hats.flatMap((h) => {
-      const a = store.agents.get(h.id);
-      const look = looks.get(h.id);
-      return a ? [{ ...a, ...(look ? { look } : {}) }] : [];
+    const going = plan.hats.flatMap((h) => store.agents.get(h.id) ?? []);
+    const names = hatNames(going);
+    const agents = going.map((a) => {
+      const look = looks.get(a.id);
+      return { ...a, hat_name: names.get(a.id) ?? a.name, ...(look ? { look } : {}) };
     });
     const byId = new Map(agents.map((a) => [a.id, a]));
     return {

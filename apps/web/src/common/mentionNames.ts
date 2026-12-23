@@ -1,4 +1,5 @@
 import type { Agent } from "@apx/protocol";
+import { hatName } from "@apx/protocol/hat-place";
 
 const MENTION = /(^|[^\p{L}\p{N}_@])@([\p{L}\p{N}_-]+)/gu;
 
@@ -24,8 +25,9 @@ export function mentionOf(
   const named = (a: Agent) => a.id === name || a.slug?.toLowerCase() === lower || a.name.toLowerCase() === lower;
   const found = agents[name] ? [agents[name]] : Object.values(agents).filter(named);
   if (found[0]) return { label: found[0].name, ...(found.length === 1 ? { agent: found[0].id } : {}) };
-  const hat = Object.values(former).find((a) => a.is_hat && named(a));
-  return hat && { label: hat.name };
+  const hats = Object.values(former).filter((a) => a.is_hat);
+  const hat = hats.find((a) => hatName(a).toLowerCase() === lower) ?? hats.find(named);
+  return hat && { label: hatName(hat) };
 }
 
 /**

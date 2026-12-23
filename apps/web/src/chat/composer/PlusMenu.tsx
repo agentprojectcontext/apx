@@ -1,12 +1,18 @@
 import "../../styles/chat-cards.css";
-import type { FileEntry, Thread } from "@apx/protocol";
-import { IconButton, Icons, Menu, type MenuEntry } from "@apx/ui";
+import type { Agent, FileEntry, Thread } from "@apx/protocol";
+import { atName, hatsOf, offersHats } from "@apx/protocol/hat-place";
+import { AgentAvatar, IconButton, Icons, Menu, type MenuEntry } from "@apx/ui";
 import { useState } from "react";
+import { HatIcon } from "../../common/Hats.tsx";
 import { MOD } from "../../common/modKey.ts";
 import { client } from "../../data/client.ts";
+import { blobOf } from "../../data/identity.ts";
+import { notify } from "../../data/notices.ts";
 import { useData } from "../../data/state.ts";
 import { loadTasks, tasksLoaded, useTasks } from "../../data/tasks.ts";
 import { useT } from "../../i18n/index.ts";
+import { startChat } from "../../inbox/NewChatMenu.tsx";
+import { hatEntries } from "../hatEntries.tsx";
 import type { ContextRef } from "./contextRefs.ts";
 import type { Connector } from "./SlashMenu.tsx";
 
@@ -26,7 +32,7 @@ function twoLines(key: string, label: string, sub: string) {
 /**
  * The composer's +: a file (also ⌘/Ctrl+U), an audio to transcribe into the message; a skill, a connector, a command;
  * and context (a project, a chat, a task or a file). Every pick only writes in the composer: nothing is sent until the
- * owner sends it. `direct`: an engine's own session, which has its own skills and connectors. Last, a side question
+ * owner sends it; a hat goes on at once in a chat that exists. `direct`: an engine's own session, which has its own skills and connectors. Last, a side question
  * (`onAside`), which stays out of the chat (DECISIONS.md#d-215).
  */
 export function PlusMenu(o: {
@@ -40,6 +46,8 @@ export function PlusMenu(o: {
   onFiles: () => void;
   onAudio: () => void;
   onSkill: () => void;
+  /** Names a hat in the message, for a chat that is made with it. */
+  onHat: (tag: string) => void;
   onConnector: (name: string) => void;
   onCommands: () => void;
   onContext: (ref: ContextRef) => void;
@@ -49,6 +57,8 @@ export function PlusMenu(o: {
   const t = useT();
   const projects = useData((s) => s.projects);
   const threads = useData((s) => s.threads);
+  const agents = useData((s) => s.agents);
+  const former = useData((s) => s.former);
   const tasks = useTasks((s) => s.tasks);
   const [files, setFiles] = useState<FileEntry[] | undefined>();
 
@@ -82,6 +92,42 @@ export function PlusMenu(o: {
     .filter((x) => x.state === "open")
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 
+  const chatAgent = agents[o.thread.agent_ids[0] ?? ""];
+  const hatRow = (items: MenuEntry[]): MenuEntry[] => [
+    { type: "submenu", label: t("team.hats.plus"), icon: <HatIcon size={14} />, items },
+  ];
+  /** The hats of this chat; with the super-agent, which wears none, the agents that do. */
+  const hats = (): MenuEntry[] => {
+    if (chatAgent?.kind === "secretary" && !o.thread.channel && !o.direct) {
+      const others = projects.flatMap((p) => {
+        const agent = agents[p.hats ?? ""];
+        return agent ? [{ p, agent }] : [];
+      });
+      if (!others.length) return [];
+      return hatRow([
+        { type: "label", label: t("team.hats.plusSuper", { agent: chatAgent.name }) },
+        ...others.map(({ p, agent }) => ({
+          label: agent.name,
+          description: p.name,
+          icon: <AgentAvatar name={agent.name} blob={blobOf(agent)} size={22} animated={false} />,
+          onSelect: () => startChat(agent, p.id),
+        })),
+      ]);
+    }
+    const own = offersHats(o.thread, projects) ? hatsOf(Object.values(former), o.thread.project_id) : [];
+    if (!own.length) return [];
+    const { made } = o;
+    const agent = chatAgent?.name ?? "";
+    const onPick = (hat: Agent | null) => {
+      if (made)
+        void client
+          .call("threads.hat", { thread: made, hat: hat?.id ?? null })
+          .catch(() => notify(t("team.hats.chat.error", { agent })));
+      else if (hat) o.onHat(atName(hat));
+    };
+    return hatRow(hatEntries(t, { agent, hats: own, on: o.thread.hat, onPick }));
+  };
+
   const items: MenuEntry[] = [
     {
       label: t("composer.addFile"),
@@ -97,6 +143,7 @@ export function PlusMenu(o: {
       onSelect: o.onAudio,
     },
     { type: "separator" },
+    ...hats(),
     ...(o.direct
       ? []
       : ([

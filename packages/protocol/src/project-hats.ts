@@ -9,9 +9,13 @@ const Named = z.object({ id: z.string(), name: z.string() }).strict();
 export const Hat = z
   .object({
     id: z.string(),
+    /** What it is for; `was`, the name its agent had, when it is another one. */
     name: z.string(),
+    was: z.string().optional(),
     slug: z.string(),
     role: z.string(),
+    /** What it is for, in a sentence. */
+    description: z.string().optional(),
     blob: z.string().optional(),
     look: HatLook.optional(),
     skills: z.array(z.string()).optional(),

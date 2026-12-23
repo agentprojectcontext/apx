@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from "react-native";
 import type { Agent } from "../../hooks/useWorkspace";
 import { t } from "../../i18n";
+import { hatName } from "../../protocol";
 import { Icon } from "../Icon";
 import { BottomSheet, Button, type HatLook, HatMark } from "../kit";
 import { makeStyles, useTheme } from "../theme";
@@ -52,7 +53,7 @@ export function HatSheet({
                 <Pressable
                   key={hat.id}
                   accessibilityRole="button"
-                  accessibilityLabel={hat.name}
+                  accessibilityLabel={hatName(hat)}
                   {...(hat.role ? { accessibilityHint: hat.role } : {})}
                   accessibilityState={{ selected: on }}
                   onPress={() => dismiss(() => !on && onPick(hat.id))}
@@ -60,7 +61,7 @@ export function HatSheet({
                 >
                   <View style={s.drawing}>{hat.look ? <HatMark look={hat.look} size={56} /> : null}</View>
                   <Text numberOfLines={2} style={[s.name, on && s.nameOn]}>
-                    {hat.name}
+                    {hatName(hat)}
                   </Text>
                 </Pressable>
               );

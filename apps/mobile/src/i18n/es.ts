@@ -234,6 +234,7 @@ export const es: Record<Key, string> = {
   noChatsBody: "Probá otro filtro o empezá una conversación.",
   hatTitle: "¿Con qué sombrero sigue {name}?",
   hatChange: "Cambiar el sombrero",
+  hatRow: "Sombrero",
   hatOff: "Sacarse el sombrero",
   hatNone: "Sin sombrero",
   hatGone: "Un sombrero borrado",

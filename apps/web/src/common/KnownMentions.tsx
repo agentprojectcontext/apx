@@ -7,7 +7,7 @@ import { mentionOf } from "./mentionNames.ts";
 
 const names = (agents: Record<string, Agent>) =>
   Object.values(agents)
-    .map((a) => `${a.id} ${a.slug} ${a.name}`)
+    .map((a) => `${a.id} ${a.slug} ${a.name} ${a.hat_name ?? ""}`)
     .join("\n");
 
 /** In every text inside, an "@name" that is one of the owner's agents opens it; any other stays plain text. */

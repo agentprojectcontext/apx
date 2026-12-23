@@ -5,6 +5,7 @@ import type { Selectable } from "kysely";
 import type { AgentsTable } from "../db/schema.ts";
 import { revokeContactProjectReading } from "./contact-project-permission.ts";
 import { hatLooks } from "./hat-looks.ts";
+import { hatNames } from "./hat-names.ts";
 import { harnessOf } from "./refs.ts";
 import { now, opt, qb, type Sql } from "./sql.ts";
 
@@ -127,13 +128,27 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
           )
         : [],
     );
+  const namesIn = (projects: readonly string[]) =>
+    hatNames(
+      projects.length
+        ? all(
+            qb
+              .selectFrom("agents")
+              .select(["id", "name", "role", "project_id"])
+              .where("archived", "=", AGENT_HAT)
+              .where("project_id", "in", [...projects]),
+          )
+        : [],
+    );
   /** Agents that left their teams, with the look of each whose project works with one agent: a chat may still wear it. */
   const withLooks = (rows: Selectable<AgentsTable>[]): AgentRecord[] => {
     const projects = all(qb.selectFrom("projects").select("id").where("hats", "is not", null)).map((p) => p.id);
     const looks = looksIn(projects);
+    const names = namesIn(projects);
     return rows.map((r) => {
       const look = looks.get(r.id);
-      return { ...toAgent(r), ...(look ? { look } : {}), ...(r.archived === AGENT_HAT ? { is_hat: true } : {}) };
+      const hat = r.archived === AGENT_HAT ? { is_hat: true, hat_name: names.get(r.id) ?? r.name } : {};
+      return { ...toAgent(r), ...(look ? { look } : {}), ...hat };
     });
   };
   const repo = {
@@ -186,7 +201,7 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
       if (matches.length > 1) return { error: `"${ref}" matches ${matches.map((a) => a.id).join(", ")}; use the id` };
       const hat = repo
         .hats([...(projectId ? [projectId] : []), ...(parent ? [parent] : [])])
-        .find((h) => h.slug === ref.toLowerCase() || h.name.toLowerCase() === ref.toLowerCase());
+        .find((h) => [h.slug, h.hat_name?.toLowerCase(), h.name.toLowerCase()].includes(ref.toLowerCase()));
       if (hat) return { error: isHatOf(hat) };
       return { error: `unknown agent "${ref}"; use list_agents to find its id` };
     },

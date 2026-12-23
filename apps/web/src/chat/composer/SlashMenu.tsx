@@ -1,4 +1,5 @@
 import type { Agent, Hat, McpServerStatus, Thread } from "@apx/protocol";
+import { atName } from "@apx/protocol/hat-place";
 import { type KeyboardEvent, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { cancel, compactThread } from "../../data/actions.ts";
 import { client } from "../../data/client.ts";
@@ -88,10 +89,9 @@ export function useSlashMenu(o: {
         (o.members ?? hats ?? []).map((a) => ({
           kind: o.members ? ("agent" as const) : ("hat" as const),
           name: a.name,
-          description: a.role ?? "",
+          description: [a.role ?? "", "was" in a && a.was].filter(Boolean).join(" · "),
           look: a.look,
-          // How the core finds it: its name when it is one word, else its file name or id.
-          tag: /^[\p{L}\p{N}][\p{L}\p{N}_-]*$/u.test(a.name) ? a.name : (a.slug ?? a.id),
+          tag: atName(a),
         })),
         at.query,
       );

@@ -161,7 +161,9 @@ export const TaskStateButton = lazy(() =>
   import("./chat/TaskHeader.tsx").then((m) => ({ default: m.TaskStateButton })),
 );
 export const FolderChip = lazy(() => import("./chat/composer/FolderChip.tsx").then((m) => ({ default: m.FolderChip })));
-export const PlusMenu = lazy(() => import("./chat/composer/PlusMenu.tsx").then((m) => ({ default: m.PlusMenu })));
+export const PlusMenu = lazy(
+  withPacks(["team"], () => import("./chat/composer/PlusMenu.tsx").then((m) => ({ default: m.PlusMenu }))),
+);
 export const AttentionList = lazy(() =>
   import("./shell/AttentionList.tsx").then((m) => ({ default: m.AttentionList })),
 );

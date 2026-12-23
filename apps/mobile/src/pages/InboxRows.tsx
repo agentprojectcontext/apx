@@ -15,6 +15,7 @@ import { type InboxNode, nodeFailed, nodeThreads } from "../hooks/inboxTree";
 import { rowState } from "../hooks/rowState";
 import type { Agent, Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
+import { hatName } from "../protocol";
 import { scheduleText } from "../routines/view";
 import { ChannelMark } from "../ui/ChannelMark";
 import { EngineIcon } from "../ui/EngineIcon";
@@ -103,7 +104,7 @@ export function ThreadAvatar({
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={hat?.look ? t("agentInHat", { name, hat: hat.name }) : name}
+      accessibilityLabel={hat?.look ? t("agentInHat", { name, hat: hatName(hat) }) : name}
       style={{ width: size, height: size }}
     >
       <AgentAvatar name={name} blob={a?.blob} id={a?.id} size={size} hat={hat?.look} />
