@@ -155,7 +155,10 @@ export function promotedBrief(store: Store, thread: Pick<Thread, "id" | "engine"
     .reverse();
   const task = ctx.from_task ? store.tasks.get(ctx.from_task) : undefined;
   const caller = store.agents.get(store.threads.get(source.parent_id ?? "")?.agent_ids[0] ?? "")?.name ?? "its caller";
-  const asked = cap(redactSecrets(runs[0]?.input?.text ?? ""), PROMOTED_CHARS);
+  // A later stage's first turn is APX's: what the owner asked is on the task.
+  const staged = task && store.threads.context(source.id).stage_from;
+  const words = staged ? `${task.title}\n${task.description}` : runs[0]?.input?.text;
+  const asked = cap(redactSecrets(words ?? ""), PROMOTED_CHARS);
   const body = [
     `Title: ${source.title}`,
     asked ? `Asked: ${asked}` : "",

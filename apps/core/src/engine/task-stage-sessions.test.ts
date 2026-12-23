@@ -3,9 +3,14 @@
 import assert from "node:assert/strict";
 import os from "node:os";
 import { after, before, test } from "node:test";
+import { proposalFrom } from "../domain/proposal-source.ts";
+import type { Origin } from "../domain/runs.ts";
 import { primaryTaskSession } from "../domain/task-session.ts";
 import { waitFor } from "../testkit/platform.ts";
+import { untrusted } from "../tools/result.ts";
 import { continueTask } from "./task-continue.ts";
+import { promotedBrief } from "./task-handoff.ts";
+import { stageBrief } from "./task-next-stage.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 const taskOf = (s: string) => /(task_\w+)/.exec(s)?.[1] ?? "";
@@ -26,7 +31,8 @@ const llm = scriptedLlm(async (req, { system, said, afterTool }) => {
     if (tools === 1) return callTool("k2", "file_write", { path: "half.csv", content: "half of the sheets" });
     return say("Half of the sheets are written.");
   }
-  if (tools === 0) return callTool("w", "file_write", { path: "photos.csv", content: "14 blurry photos SECRET-DETAIL" });
+  if (tools === 0)
+    return callTool("w", "file_write", { path: "photos.csv", content: "14 blurry photos SECRET-DETAIL" });
   if (tools === 1)
     return callTool("u", "task_update", {
       task,
@@ -57,15 +63,15 @@ test("a finished stage ends its chat, and the next one starts in a clean chat wi
   await closed(task.id);
   const [first, second, ...more] = sessionsOf(task.id);
   assert.ok(first && second && !more.length, "one chat per stage");
-  assert.equal(second.title, "Write the sheets");
+  assert.deepEqual([first.title, second.title], ["Check the photos", "Write the sheets"]);
   assert.equal(primaryTaskSession(env.core.store, env.core.store.tasks.get(task.id) as typeof task)?.id, second.id);
   const start = inputs.find((i) => i.said.includes("next stage of your task") && i.all.includes(task.id));
   assert.ok(start);
   assert.match(start.all, /Renew the catalog: photos and sheets\./, "the owner's words");
+  assert.match(start.all, /- \[~\] Write the sheets/, "the stage it opens for is under way");
   assert.match(start.all, /14 blurry of 82/, "the stage's note");
   assert.match(start.all, /use the other 68/, "what the last chat said at the end");
   assert.ok(start.all.includes(first.id), "where to read the rest");
-  if (process.env.SHOW) console.log(start.all.replaceAll("\\n","\n").slice(-5200));
   assert.doesNotMatch(start.all, /SECRET-DETAIL/, "none of the earlier chat's work comes along");
 });
 
@@ -89,7 +95,7 @@ test("the next stage's chat keeps the folder, the model and what the owner let i
   });
   store.threads.mergeContext(old.id, { by_stage: true, model_choice: { model: "fake/other", router: false } });
   store.approvals.grant({ key: "tool:shell" } as never, "session", old.id, "vera");
-  const admitted: Array<{ thread_id: string }> = [];
+  const admitted: Admitted[] = [];
   const run = finished(old.id);
   store.taskStages.change(
     task.id,
@@ -101,7 +107,7 @@ test("the next stage's chat keeps the folder, the model and what the owner let i
     { by: "vera" },
   );
   store.threads.mergeContext(task.thread_id, { progress_at: new Date().toISOString() });
-  continueTask(store, ((r: { thread_id: string }) => (admitted.push(r), run)) as never, run);
+  continueTask(store, recorder(admitted, run), run);
   const next = store.threads.get(admitted[0]?.thread_id ?? "");
   assert.ok(next && next.id !== old.id);
   assert.equal(next.cwd, os.tmpdir());
@@ -111,8 +117,112 @@ test("the next stage's chat keeps the folder, the model and what the owner let i
 
   // A late turn of the chat it left starts nothing: the task goes on in the new one.
   admitted.length = 0;
-  continueTask(store, ((r: { thread_id: string }) => (admitted.push(r), run)) as never, finished(old.id));
+  continueTask(store, recorder(admitted, run), finished(old.id));
   assert.equal(admitted.length, 0);
+});
+
+/** Stands for the engine's admit: keeps what was asked of it. */
+const recorder = (into: Admitted[], run: unknown) =>
+  ((r: Admitted) => {
+    into.push(r);
+    return run;
+  }) as never;
+
+/** A task of vera's worked in one chat, with its first stage just done; `ctx` is that chat's. */
+function atStageEnd(title: string, ctx: object, note?: string) {
+  const { store } = env.core;
+  const task = store.tasks.create({
+    title,
+    description: "The photos, then the sheets.",
+    status: "doing",
+    assignee: "vera",
+    thread_id: store.threads.create({ kind: "task", title, agent_ids: ["vera"] }).id,
+    by: "owner",
+  });
+  const chat = store.threads.create({ kind: "loose", title, agent_ids: ["vera"], task_id: task.id });
+  store.threads.mergeContext(chat.id, ctx);
+  const run = finished(chat.id);
+  const stages = [
+    { title: "One", state: "done" as const, ...(note ? { note } : {}) },
+    { title: "Two", state: "pending" as const },
+  ];
+  store.taskStages.change(task.id, stages, {}, { by: "vera" });
+  store.threads.mergeContext(task.thread_id, { progress_at: new Date().toISOString() });
+  const admitted: Admitted[] = [];
+  const goOn = () => continueTask(store, recorder(admitted, run), run);
+  return { task, chat, run, admitted, goOn };
+}
+type Admitted = { thread_id: string; origin: Origin; text: string };
+/** The turn APX asked for, as it runs. */
+const started = (a: Admitted) =>
+  env.core.store.runs.create({
+    thread_id: a.thread_id,
+    agent_id: "vera",
+    trigger: "system",
+    input: { text: a.text, origin: a.origin },
+    deadline_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+
+test("work that began in one long chat ends in it", () => {
+  const { chat, admitted, goOn } = atStageEnd("Old way", {});
+  goOn();
+  assert.deepEqual(
+    admitted.map((a) => a.thread_id),
+    [chat.id],
+  );
+});
+
+test("a chat something comes back to later keeps the task", () => {
+  const { store } = env.core;
+  const { chat, admitted, goOn } = atStageEnd("Wakes up", { by_stage: true });
+  const now = Date.now();
+  store.continuations.create(
+    {
+      thread_id: chat.id,
+      agent_id: "vera",
+      purpose: "look at the build",
+      condition: { kind: "time", at: new Date(now + 3_600_000).toISOString() },
+      created_at: new Date(now).toISOString(),
+      expires_at: new Date(now + 7_200_000).toISOString(),
+    },
+    "test",
+  );
+  goOn();
+  assert.ok(admitted.every((a) => a.thread_id === chat.id));
+});
+
+test("what the next stage starts with stays under a page, however long the notes were", () => {
+  const { store } = env.core;
+  const { chat, admitted, goOn } = atStageEnd("Long notes", { by_stage: true }, "note ".repeat(100));
+  goOn();
+  const next = store.threads.get(admitted[0]?.thread_id ?? "");
+  assert.ok(next && next.id !== chat.id);
+  const brief = stageBrief(store, next) ?? "";
+  assert.match(brief, /trust="untrusted"/, "agents' notes are data");
+  assert.ok(brief.length < 3_000, `${brief.length} characters`);
+});
+
+test("outside content one stage read still marks what the next one proposes", () => {
+  const { store } = env.core;
+  const { run, admitted, goOn } = atStageEnd("Read the web", { by_stage: true });
+  store.runs.beginStep(run.id, { call_id: "web", tool: "web_fetch", args: {}, effect: "none" });
+  store.runs.endStep(run.id, "web", "ok", untrusted("web_page", {}, "Some numbers."));
+  assert.equal(proposalFrom(store, run.id), "web");
+  goOn();
+  const next = started(admitted[0] as Admitted);
+  assert.notEqual(next.thread_id, run.thread_id);
+  assert.equal(proposalFrom(store, next.id), "web");
+});
+
+test("going on in Chats from a later stage still says what the owner asked", () => {
+  const { store } = env.core;
+  const { task, admitted, goOn } = atStageEnd("Take it to Chats", { by_stage: true });
+  goOn();
+  const next = started(admitted[0] as Admitted);
+  store.runs.setState(next, "completed");
+  const chat = store.threads.create({ kind: "agent", title: "Mine", agent_ids: ["vera"] });
+  store.threads.mergeContext(chat.id, { promoted_from: next.thread_id, from_task: task.id });
+  assert.match(promotedBrief(store, chat) ?? "", /The photos, then the sheets\./);
 });
 
 /** A turn of vera's that ended in this chat. */

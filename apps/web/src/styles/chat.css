@@ -598,6 +598,7 @@
 .chat__crumb.is-task > .chat__sessions::before {
   content: none;
 }
+.chat__crumbtask,
 .chat__taskwho {
   overflow: hidden;
   text-overflow: ellipsis;

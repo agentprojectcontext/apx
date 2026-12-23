@@ -70,6 +70,11 @@ export function proposalFrom(store: Store, runId: string, depth = 0): ProposalFr
       const above = proposalFrom(store, origin.run_id, depth + 1);
       if (above) found.add(above);
     }
+    // A stage's chat starts from what the one before it left: what that one read counts here too.
+    if (origin?.kind === "task_continue" && origin.stage && origin.from_run && depth < 32) {
+      const before = proposalFrom(store, origin.from_run, depth + 1);
+      if (before) found.add(before);
+    }
     for (const text of [r.input?.text ?? "", ...store.runs.steps(r.id).map((s) => s.result ?? "")])
       for (const [, tag] of text.matchAll(ENVELOPE)) {
         const k = tag ? KINDS[tag] : undefined;

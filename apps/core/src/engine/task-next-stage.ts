@@ -54,6 +54,11 @@ export function openStage(store: Store, task: Task, from: Thread, run: RunRecord
     ...(kept_mode ? { kept_mode } : {}),
   });
   store.approvals.carrySession(from.id, thread.id);
+  // The chat it leaves is named after what was done in it: a list of them reads as the task's steps.
+  const did = store.taskStages.list(task.id).filter((s) => s.state === "done" && (s.done_at ?? "") > from.created_at);
+  if (did.length) store.threads.patch(from.id, { title: cap(did.map((s) => s.title).join(" · "), 120) });
+  if (stage.state === "pending")
+    store.taskStages.change(task.id, [{ id: stage.id, state: "doing" }], {}, { by: run.agent_id });
   designateTaskSession(store, task, thread.id);
   return thread;
 }
