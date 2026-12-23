@@ -3,7 +3,7 @@ import { fetch as nativeFetch } from "expo/fetch";
 import Constants from "expo-constants";
 import { CryptoDigestAlgorithm, digestStringAsync, getRandomBytesAsync, randomUUID } from "expo-crypto";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { discoverPhones, type LinkConfig } from "../../../packages/protocol/src/phone-link-client.ts";
 import { type Creds, saveCreds } from "./creds";
 import { t } from "./i18n";
@@ -42,6 +42,7 @@ type Setup = NonNullable<ReturnType<typeof googleLinkConfig>>;
 function useApproval(
   request: Request | undefined,
   current: { current: Request | undefined },
+  claiming: { current: boolean },
   expired: (offline: boolean) => void,
   approved: (state: boolean) => void,
 ) {
@@ -52,6 +53,11 @@ function useApproval(
     const poll = async () => {
       const state = await request.status().catch(() => undefined);
       if (closed || current.current !== request) return;
+      // The claim closes the request on the computer: its own answer decides, not this poll.
+      if (claiming.current) {
+        timer = setTimeout(() => void poll(), 2500);
+        return;
+      }
       if (!state || state === "closed" || request.until <= Date.now()) {
         expired(!state);
         return;
@@ -64,7 +70,7 @@ function useApproval(
       closed = true;
       clearTimeout(timer);
     };
-  }, [request, current, expired, approved]);
+  }, [request, current, claiming, expired, approved]);
 }
 
 type Props = { setup: Setup; onPaired: (c: Creds) => void; lock: (value: boolean) => void; onCancel?: () => void };
@@ -75,9 +81,11 @@ function useGooglePair({ setup, onPaired, lock, onCancel }: Props) {
   const [error, setError] = useState("");
   const [approved, setApproved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
   const mounted = useRef(true);
   const running = useRef(false);
   const current = useRef<Request | undefined>(undefined);
+  const claiming = useRef(false);
   const stop = useCallback(() => {
     const last = current.current;
     current.current = undefined;
@@ -98,7 +106,7 @@ function useGooglePair({ setup, onPaired, lock, onCancel }: Props) {
     },
     [stop],
   );
-  useApproval(request, current, expired, setApproved);
+  useApproval(request, current, claiming, expired, setApproved);
   const run = useCallback(
     async (action: () => Promise<void>) => {
       if (running.current) return;
@@ -128,6 +136,7 @@ function useGooglePair({ setup, onPaired, lock, onCancel }: Props) {
       return;
     }
     current.current = next;
+    setCode("");
     setApproved(false);
     setRequest(next);
     setDirectory(undefined);
@@ -158,19 +167,30 @@ function useGooglePair({ setup, onPaired, lock, onCancel }: Props) {
   const finish = async () => {
     if (!request || request !== current.current || !approved) return;
     lock(true);
-    current.current = undefined;
+    claiming.current = true;
     try {
-      const creds = await request.claim();
+      const creds = await request.claim(code);
+      current.current = undefined;
       await saveCreds(creds);
       if (mounted.current) onPaired(creds);
     } catch (error) {
+      // A wrong code keeps the request: the person may be reading another request on the computer.
+      if (error instanceof Error && error.message === "mismatch" && mounted.current) {
+        setCode("");
+        setError(t("googleCodeWrong"));
+        return;
+      }
+      current.current = undefined;
       void request.cancel().catch(() => undefined);
       throw error;
     } finally {
+      claiming.current = false;
       lock(false);
     }
   };
   return {
+    code,
+    setCode,
     busy,
     request,
     approved,
@@ -191,7 +211,8 @@ function useGooglePair({ setup, onPaired, lock, onCancel }: Props) {
 export function GooglePair(props: Props) {
   const theme = useTheme();
   const s = styles();
-  const { busy, request, approved, directory, error, run, signIn, select, finish, cancel } = useGooglePair(props);
+  const { code, setCode, busy, request, approved, directory, error, run, signIn, select, finish, cancel } =
+    useGooglePair(props);
   const button = (label: string, action: () => Promise<void>, key = label) => (
     <Pressable key={key} accessibilityRole="button" disabled={busy} onPress={() => void run(action)} style={s.action}>
       {action === signIn ? <GoogleMark size={18} /> : null}
@@ -209,8 +230,21 @@ export function GooglePair(props: Props) {
           <Text selectable style={s.phrase}>
             {request.phrase}
           </Text>
+          <TextInput
+            accessibilityLabel={t("googleCode")}
+            editable={!busy}
+            style={s.code}
+            placeholder={t("googleCode")}
+            placeholderTextColor={theme.subtle}
+            keyboardType="number-pad"
+            maxLength={6}
+            value={code}
+            onChangeText={(value) => setCode(value.replace(/[^0-9]/g, ""))}
+          />
           {approved ? (
-            button(t("googleConfirm"), finish)
+            code.length === 6 ? (
+              button(t("googleConfirm"), finish)
+            ) : null
           ) : (
             <Text accessibilityLiveRegion="polite" style={s.help}>
               {t("googleWaiting")}
@@ -253,6 +287,17 @@ const styles = makeStyles((theme) => ({
   help: { fontSize: 14, lineHeight: 20, color: theme.muted },
   error: { fontSize: 14, color: theme.danger },
   phrase: { fontSize: 20, fontWeight: "600", color: theme.fg },
+  code: {
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.borderStrong,
+    backgroundColor: theme.surface,
+    color: theme.fg,
+    fontSize: 16,
+    letterSpacing: 2,
+  },
   action: {
     flexDirection: "row",
     gap: 10,

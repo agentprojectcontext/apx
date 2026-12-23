@@ -17,7 +17,13 @@ import { APX_ACCOUNT_SESSION } from "../apps/core/src/secret-names.ts";
 import { createSecrets } from "../apps/core/src/secrets.ts";
 import { tempDir } from "../apps/core/src/testkit/platform.ts";
 import { httpHandler } from "../apps/core/src/transport/http.ts";
-import { phoneBinding, phoneDirectory, phoneOrigin, phonePhrase } from "../packages/protocol/src/phone-link.ts";
+import {
+  phoneBinding,
+  phoneCode,
+  phoneDirectory,
+  phoneOrigin,
+  phonePhrase,
+} from "../packages/protocol/src/phone-link.ts";
 import { discoverPhones } from "../packages/protocol/src/phone-link-client.ts";
 
 const digest = async (text: string) => createHash("sha256").update(text).digest("hex");
@@ -144,12 +150,17 @@ function fixture(t: TestContext) {
     dispatch(`devices.${method}`, params, { ...owner, ...ctx }, randomUUID());
   const enable = async () => assert.equal((await call("link_window", { enabled: true })).ok, true);
   const requests: Record<string, string>[] = [];
+  const openings: string[] = [];
   let rewrite = "";
   let transform = (response: string) => response;
   const discover = () =>
     discoverPhones(config, "google-assertion", {
       hash: digest,
-      random,
+      random: async () => {
+        const secret = await random();
+        openings.push(secret);
+        return secret;
+      },
       now: () => now,
       requestKey: randomUUID,
       deviceToken: () => `apxd_${randomBytes(32).toString("base64url")}`,
@@ -195,7 +206,14 @@ function fixture(t: TestContext) {
     const d = await discover();
     const target = d.targets[0];
     assert.ok(target);
-    return d.request(target);
+    const sent = requests.length;
+    const made = openings.length;
+    const phone = await d.request(target);
+    // What the owner's computer will show for this request, worked out from the phone's own values.
+    const proof = requests[sent]?.proof ?? "";
+    const opening = await digest(openings[made] ?? "");
+    const code = phoneCode(await digest(phoneBinding(target.instance, proof, phone.id, opening)));
+    return Object.assign(phone, { code });
   };
   // The phone's first poll opens its commitment; only then can the owner review the request.
   const review = async () => {
@@ -254,7 +272,7 @@ test("Google identity alone grants nothing; explicit local approval issues one r
   assert.equal(await p.status(), "waiting");
   assert.equal(f.links.state().requests[0]?.phrase, p.phrase);
   assert.equal(f.store.notifications.list({ unreadOnly: true, limit: 5 })[0]?.ref, `phone-link:${p.id}`);
-  await assert.rejects(p.claim());
+  await assert.rejects(p.claim(p.code));
   const decision = { id: p.id, approve: true };
   for (const ctx of [
     { local: false },
@@ -274,7 +292,7 @@ test("Google identity alone grants nothing; explicit local approval issues one r
       .ok,
     false,
   );
-  const claims = await Promise.allSettled([p.claim(), p.claim()]);
+  const claims = await Promise.allSettled([p.claim(p.code), p.claim(p.code)]);
   assert.deepEqual(
     claims.map((c) => c.status),
     ["fulfilled", "rejected"],
@@ -286,7 +304,7 @@ test("Google identity alone grants nothing; explicit local approval issues one r
   assert.equal(f.store.devices.list().length, 1);
   assert.equal((await f.call("revoke", { id: device })).ok, true);
   assert.equal(f.store.devices.byToken(token), undefined);
-  await assert.rejects(p.claim());
+  await assert.rejects(p.claim(p.code));
   assert.doesNotMatch(JSON.stringify([...f.records]), /apxd_|identity|refresh|assertion/);
   assert.equal(f.links.state().until, null);
 });
@@ -312,7 +330,7 @@ for (const reason of ["deny", "cancel", "expire", "switch", "logout", "disable",
     if (reason === "disable") await f.links.configure(false);
     assert.equal(await p.status(), "closed");
     assert.throws(() => f.links.decide(p.id, true));
-    await assert.rejects(p.claim());
+    await assert.rejects(p.claim(p.code));
     assert.deepEqual(f.store.devices.list(), []);
   });
 }
@@ -422,7 +440,7 @@ test("verified requests retain the sixteen-request cap and accepted proofs canno
   assert.equal(f.links.state().requests.length, 16);
   await f.call("link_decide", { id: first.id, approve: true });
   assert.equal(await first.status(), "approved");
-  const device = await first.claim();
+  const device = await first.claim(first.code);
   assert.equal(f.store.devices.byToken(device.token)?.id, device.device);
 });
 
@@ -446,7 +464,7 @@ test("a copied review link cannot reveal whether the owner approved", async (t) 
     result: { state: "closed" },
   });
   assert.equal((await f.call("link_finish", { ...statusProof, action: "claim" })).ok, false);
-  const device = await phone.claim();
+  const device = await phone.claim(phone.code);
   assert.equal(f.store.devices.byToken(device.token)?.id, device.device);
 });
 
@@ -469,21 +487,21 @@ test("a second request cannot collect another phone's approval or use its secret
   const second = await f.review();
   assert.notEqual(first.id, second.id);
   f.links.decide(first.id, true);
-  await assert.rejects(second.claim());
+  await assert.rejects(second.claim(second.code));
   const other = f.requests.at(-1);
   assert.ok(other);
   assert.throws(() => f.links.finish(first.id, "claim", other.secret ?? "", other.device_hash ?? ""));
-  const creds = await first.claim();
+  const creds = await first.claim(first.code);
   assert.equal(f.store.devices.byToken(creds.token)?.id, creds.device);
   assert.equal(await second.status(), "closed");
-  await assert.rejects(second.claim());
+  await assert.rejects(second.claim(second.code));
 });
 
 test("a concurrent caller with the same idempotency key cannot join a one-time device response", async (t) => {
   const f = fixture(t);
   await f.enable();
   const p = await f.review();
-  await assert.rejects(p.claim());
+  await assert.rejects(p.claim(p.code));
   const payload = f.requests.at(-1);
   assert.ok(payload);
   f.links.decide(p.id, true);
@@ -517,15 +535,15 @@ test("approval commits to this device hash and the server signs its final identi
   const f = fixture(t);
   await f.enable();
   const p = await f.review();
-  await assert.rejects(p.claim());
+  await assert.rejects(p.claim(p.code));
   const payload = f.requests.at(-1);
   assert.ok(payload);
   f.links.decide(p.id, true);
   assert.equal((await f.call("link_finish", { ...payload, device_hash: await random() })).ok, false);
   f.tamper((raw) => raw.replace(/"id":"dev_[^"]+"/, '"id":"dev_substituted"'));
-  await assert.rejects(p.claim(), /unverified/);
+  await assert.rejects(p.claim(p.code), /unverified/);
   assert.equal(f.store.devices.list().length, 1);
-  await assert.rejects(p.claim());
+  await assert.rejects(p.claim(p.code));
 });
 
 test("local panel approval requires an authenticated POST and a paired device cannot impersonate the owner", async (t) => {
@@ -542,7 +560,7 @@ test("local panel approval requires an authenticated POST and a paired device ca
   assert.equal(await phone.status(), "waiting");
   assert.equal((await local("link_decide", decision)).status, 200);
   assert.equal(await phone.status(), "approved");
-  const c = await phone.claim();
+  const c = await phone.claim(phone.code);
   assert.equal((await local("list", {}, c.token)).status, 200);
   assert.equal((await local("revoke", { id: c.device })).status, 200);
   assert.equal((await local("list", {}, c.token)).status, 403);
@@ -627,4 +645,39 @@ test("an opening that does not match the committed proof never shows a request t
     assert.deepEqual(await f.call("link_status", body), { ok: true, result: { state: "closed" } });
   assert.deepEqual(f.links.state().requests, []);
   assert.throws(() => f.links.decide(phone.id, true));
+});
+
+test("an approval alone cannot connect the phone: it needs the code shown on the computer that holds the request", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  const phone = await f.review();
+  const other = await f.review();
+  const shown = () => f.links.state().requests.find((r) => r.id === phone.id);
+  assert.equal(shown()?.code, phone.code);
+  assert.match(phone.code, /^[0-9]{6}$/);
+  assert.ok(!phone.phrase.includes(phone.code));
+  await f.call("link_decide", { id: phone.id, approve: true });
+  assert.equal(await phone.status(), "approved");
+  // The computer keeps showing the code of an approved request until the phone connects.
+  assert.deepEqual([shown()?.approved, shown()?.code], [true, phone.code]);
+  const sent = f.requests.length;
+  for (const typed of ["", "000000".replace(phone.code, "111111"), other.code])
+    await assert.rejects(phone.claim(typed), /mismatch/);
+  assert.equal(f.requests.length, sent, "a wrong code sends nothing to the address");
+  assert.deepEqual(f.store.devices.list(), []);
+  const device = await phone.claim(phone.code);
+  assert.equal(f.store.devices.byToken(device.token)?.id, device.device);
+});
+
+test("repeated wrong codes cancel the request instead of allowing guesses", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  const phone = await f.review();
+  await f.call("link_decide", { id: phone.id, approve: true });
+  const wrong = phone.code === "000000" ? "111111" : "000000";
+  for (let i = 0; i < 4; i++) await assert.rejects(phone.claim(wrong), /mismatch/);
+  await assert.rejects(phone.claim(wrong), /closed/);
+  assert.equal(await phone.status(), "closed");
+  await assert.rejects(phone.claim(phone.code));
+  assert.deepEqual(f.store.devices.list(), []);
 });

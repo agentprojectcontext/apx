@@ -79,7 +79,10 @@ export const es: Record<Key, string> = {
   googleHelp:
     "En APX de tu computadora, abrí Configuración › Conexiones › Dispositivos y permití la vinculación con Google. Usá acá la misma cuenta de Google.",
   googleSignIn: "Iniciar sesión con Google",
-  googleCompare: "Abrí la solicitud en APX de tu computadora. Aprobá solo si ambas pantallas muestran esta frase.",
+  googleCompare:
+    "Abrí la solicitud en APX de tu computadora. Aprobá solo si ambas pantallas muestran esta frase y escribí el código que aparece ahí.",
+  googleCode: "Código de tu computadora",
+  googleCodeWrong: "Ese no es el código de tu computadora. Abrí esta solicitud ahí y revisá la dirección de arriba.",
   googleWaiting: "Esperando aprobación…",
   googleConfirm: "Las frases coinciden. Conectar",
   googleSwitch: "Usar otra cuenta de Google",

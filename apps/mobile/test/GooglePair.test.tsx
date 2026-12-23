@@ -65,7 +65,10 @@ async function fixture(
       if (state === "offline") throw new Error("offline");
       return state;
     }),
-    claim: jest.fn(async () => creds),
+    claim: jest.fn(async (typed: string) => {
+      if (typed !== "123456") throw new Error("mismatch");
+      return creds;
+    }),
     cancel: jest.fn(async () => undefined),
   };
   const setup = {
@@ -85,6 +88,7 @@ async function fixture(
       ? await chooser(onPaired)
       : await render(<GooglePair setup={setup} onPaired={onPaired} lock={jest.fn()} onCancel={onCancel} />);
   const press = async (name: string) => fireEvent.press(await ui.findByRole("button", { name }));
+  const type = async (code: string) => fireEvent.changeText(await ui.findByLabelText(t("googleCode")), code);
   if (mode === "chooser") {
     expect(discover).not.toHaveBeenCalled();
     await press(t("pairManual"));
@@ -94,7 +98,7 @@ async function fixture(
   }
   expect(setup.native.identify).toHaveBeenCalledTimes(1);
   expect(setup.native.identify).toHaveBeenCalledWith("fixture");
-  return { ui, request, press, onPaired, onCancel, save, creds, setup, discover, start, second, target };
+  return { ui, request, press, type, onPaired, onCancel, save, creds, setup, discover, start, second, target };
 }
 
 test("leaving a pending comparison cancels it without storing a key", async () => {
@@ -107,13 +111,34 @@ test("leaving a pending comparison cancels it without storing a key", async () =
 });
 
 test("even an approved request needs confirmation on the phone before saving", async () => {
-  const { ui, request, save, onPaired, creds, press } = await fixture("approved");
+  const { ui, request, save, onPaired, creds, press, type } = await fixture("approved");
   expect(request.claim).not.toHaveBeenCalled();
+  await type("123456");
   await press(t("googleConfirm"));
   expect(save).toHaveBeenCalledWith("apx.pairing", JSON.stringify(creds));
   expect(onPaired).toHaveBeenCalledWith(creds);
   await ui.unmount();
   expect(request.cancel).not.toHaveBeenCalled();
+});
+
+test("an approval from the address alone cannot connect: the phone needs the code its computer shows", async () => {
+  const { ui, request, save, onPaired, creds, press, type } = await fixture("approved");
+  await ui.findByLabelText(t("googleCode"));
+  expect(ui.queryByText(t("googleConfirm"))).toBeNull();
+  await type("12345");
+  expect(ui.queryByText(t("googleConfirm"))).toBeNull();
+  await type("654321");
+  await press(t("googleConfirm"));
+  expect(await ui.findByText(t("googleCodeWrong"))).toBeVisible();
+  expect(save).not.toHaveBeenCalled();
+  expect(onPaired).not.toHaveBeenCalled();
+  expect(request.cancel).not.toHaveBeenCalled();
+  expect(ui.getByText(request.phrase)).toBeVisible();
+  await type("123456");
+  await press(t("googleConfirm"));
+  expect(save).toHaveBeenCalledWith("apx.pairing", JSON.stringify(creds));
+  expect(onPaired).toHaveBeenCalledWith(creds);
+  await ui.unmount();
 });
 
 test("a closed request offers a fresh sign-in without granting access", async () => {
@@ -188,8 +213,9 @@ test("several computers require a choice by host name", async () => {
 });
 
 test("failed secure storage never opens the workspace", async () => {
-  const { ui, save, onPaired, press } = await fixture("approved");
+  const { ui, save, onPaired, press, type } = await fixture("approved");
   save.mockRejectedValueOnce(new Error("storage unavailable"));
+  await type("123456");
   await press(t("googleConfirm"));
   expect(await ui.findByText(t("googleFailed"))).toBeVisible();
   expect(onPaired).not.toHaveBeenCalled();

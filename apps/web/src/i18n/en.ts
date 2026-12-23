@@ -1900,6 +1900,9 @@ export const en = {
   "devices.linkReview": "Review Android request before {time}",
   "devices.linkCompare":
     "Approve only if this phrase matches your phone. This gives it access to your APX. Expires at {time}.",
+  "devices.linkCode": "Type this code on your phone when it asks:",
+  "devices.linkApproved": "Approved. Enter the code on your phone to finish.",
+  "devices.linkShowCode": "Show the code for the approved phone",
   "devices.linkDeny": "Reject",
   "devices.linkApprove": "Phrases match, approve",
   "devices.linkMissing": "This request is unavailable. Open a current request on the computer running APX.",

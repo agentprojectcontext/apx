@@ -48,6 +48,10 @@ export function phonePhrase(digest: string) {
   return `${[...digest.slice(0, 4)].map((n) => words[Number.parseInt(n, 16)]).join(" ")} ${digest.slice(4, 8).toUpperCase()}`;
 }
 
+/** Shown only on the computer; the phone checks what the person types against its own copy before it claims. */
+export const phoneCode = (digest: string) =>
+  String(Number.parseInt(digest.slice(8, 16), 16) % 1_000_000).padStart(6, "0");
+
 export const phoneHex = /^[0-9a-f]{64}$/;
 
 export function phoneDirectory(project: string, uid: string) {

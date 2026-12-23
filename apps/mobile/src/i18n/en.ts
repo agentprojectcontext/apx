@@ -77,7 +77,10 @@ export const en = {
   googleHelp:
     "In APX on your computer, open Settings › Connections › Devices and allow Google pairing. Use the same Google account here.",
   googleSignIn: "Sign in with Google",
-  googleCompare: "Open the request in APX on your computer. Approve only if both screens show this phrase.",
+  googleCompare:
+    "Open the request in APX on your computer. Approve only if both screens show this phrase, then type the code it shows.",
+  googleCode: "Code on your computer",
+  googleCodeWrong: "That is not the code on your computer. Open this request there and check the address above.",
   googleWaiting: "Waiting for approval…",
   googleConfirm: "The phrases match. Connect",
   googleSwitch: "Use another Google account",

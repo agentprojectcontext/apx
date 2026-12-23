@@ -3,6 +3,7 @@ import {
   linkBinding,
   linkStatement,
   phoneBinding,
+  phoneCode,
   phoneDirectory,
   phoneHex,
   phoneOrigin,
@@ -125,12 +126,15 @@ export async function discoverPhones(config: LinkConfig, googleId: string, trans
         !(await verifyStatement(transport, public_key, linkStatement(instance, proof, id, until, "request"), signature))
       )
         throw new Error("unverified");
+      // Neither side can steer these: the id is fixed before the endpoint learns `cancel`.
+      const shown = await hash(phoneBinding(instance, proof, id, cancel));
+      const code = phoneCode(shown);
+      let misses = 0;
       return {
         id,
         url,
         until,
-        // Neither side can steer the phrase: the id is fixed before the endpoint learns `cancel`.
-        phrase: phonePhrase(await hash(phoneBinding(instance, proof, id, cancel))),
+        phrase: phonePhrase(shown),
         status: async () => {
           const result = await client.call("devices.link_status", { id, secret: cancel, device_hash });
           if (
@@ -148,7 +152,16 @@ export async function discoverPhones(config: LinkConfig, googleId: string, trans
         cancel: async () => {
           await client.call("devices.link_finish", { id, device_hash, secret: cancel, action: "cancel" });
         },
-        claim: async () => {
+        // The code appears only on the computer that holds this request: an address listed by someone else cannot
+        // show it there, so the phone never claims on a computer the person is not looking at.
+        claim: async (typed: string) => {
+          if (typed !== code) {
+            if (++misses < 5) throw new Error("mismatch");
+            await client
+              .call("devices.link_finish", { id, device_hash, secret: cancel, action: "cancel" })
+              .catch(() => undefined);
+            throw new Error("closed");
+          }
           if (until <= now()) throw new Error("closed");
           const result = await client.call("devices.link_finish", { id, device_hash, secret, action: "claim" });
           if (

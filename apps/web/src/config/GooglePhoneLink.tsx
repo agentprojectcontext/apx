@@ -38,12 +38,13 @@ export function GooglePhoneLink({ refresh }: { refresh: () => Promise<unknown> }
   }, [state, refresh]);
   if (!state?.origin) return selected ? <p role="alert">{t("devices.linkMissing")}</p> : null;
   const request = state.requests.find((r) => r.id === selected);
-  const act = async (fn: () => Promise<unknown>) => {
+  // After approving, the card stays: the phone still asks for the code it shows.
+  const act = async (fn: () => Promise<unknown>, stay = false) => {
     if (busy) return;
     setBusy(true);
     try {
       await fn();
-      go.config("devices");
+      if (!stay) go.config("devices");
     } catch {
       notify(t("devices.linkError"));
     } finally {
@@ -52,7 +53,8 @@ export function GooglePhoneLink({ refresh }: { refresh: () => Promise<unknown> }
     }
   };
   const toggle = () => void act(() => client.call("devices.link_window", { enabled: !state.until }));
-  const decide = (id: string, approve: boolean) => void act(() => client.call("devices.link_decide", { id, approve }));
+  const decide = (id: string, approve: boolean) =>
+    void act(() => client.call("devices.link_decide", { id, approve }), approve);
   return (
     <div className="devices__pair">
       <SubHead>{t("devices.linkTitle")}</SubHead>
@@ -63,14 +65,20 @@ export function GooglePhoneLink({ refresh }: { refresh: () => Promise<unknown> }
               {t("devices.linkCompare", { time: new Date(request.until).toLocaleTimeString() })}
             </p>
             <strong>{request.phrase}</strong>
-            <div className="devices__head">
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => decide(request.id, false)}>
-                {t("devices.linkDeny")}
-              </Button>
-              <Button size="sm" disabled={busy} onClick={() => decide(request.id, true)}>
-                {t("devices.linkApprove")}
-              </Button>
-            </div>
+            <p className="config__lead">{t("devices.linkCode")}</p>
+            <strong>{request.code}</strong>
+            {request.approved ? (
+              <p role="status">{t("devices.linkApproved")}</p>
+            ) : (
+              <div className="devices__head">
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => decide(request.id, false)}>
+                  {t("devices.linkDeny")}
+                </Button>
+                <Button size="sm" disabled={busy} onClick={() => decide(request.id, true)}>
+                  {t("devices.linkApprove")}
+                </Button>
+              </div>
+            )}
           </>
         ) : (
           <p role="status">{t("devices.linkMissing")}</p>
@@ -89,7 +97,9 @@ export function GooglePhoneLink({ refresh }: { refresh: () => Promise<unknown> }
           ) : null}
           {state.requests.map((r) => (
             <a key={r.id} href={`#phone-link=${r.id}`}>
-              {t("devices.linkReview", { time: new Date(r.until).toLocaleTimeString() })}
+              {r.approved
+                ? t("devices.linkShowCode")
+                : t("devices.linkReview", { time: new Date(r.until).toLocaleTimeString() })}
             </a>
           ))}
         </>

@@ -154,7 +154,8 @@ test("private phone directory, verified Google only, local owner decision, one-u
     assert.equal(await request.status(), "waiting");
     const pending = await owner.call("devices.link_state", {});
     assert.equal(pending.requests[0]?.phrase, request.phrase);
-    await assert.rejects(request.claim());
+    const code = pending.requests[0]?.code ?? "";
+    await assert.rejects(request.claim(code));
     const copiedLinkStatus = async () => {
       const result = await fetch(`${core.url}/rpc/devices.link_status`, {
         method: "POST",
@@ -168,8 +169,9 @@ test("private phone directory, verified Google only, local owner decision, one-u
     await owner.call("devices.link_decide", { id: request.id, approve: true });
     await copiedLinkStatus();
     assert.equal(await request.status(), "approved");
-    const creds = await request.claim();
-    await assert.rejects(request.claim());
+    await assert.rejects(request.claim(code === "000000" ? "111111" : "000000"), /mismatch/);
+    const creds = await request.claim(code);
+    await assert.rejects(request.claim(code));
     const phone = new ApxClient({ url: core.url, token: creds.token });
     await assert.rejects(phone.call("devices.link_window", { enabled: true }));
     assert.equal((await phone.call("devices.list", {})).devices[0]?.id, creds.device);

@@ -18,7 +18,16 @@ export const phoneLinkMethods = {
         origin: z.string().nullable(),
         signed_in: z.boolean(),
         until: z.number().nullable(),
-        requests: z.array(z.object({ id: key(), phrase: z.string(), until: z.number() })),
+        requests: z.array(
+          z.object({
+            id: key(),
+            phrase: z.string(),
+            /** Typed on the phone by the person at this computer. */
+            code: z.string().regex(/^[0-9]{6}$/),
+            until: z.number(),
+            approved: z.boolean(),
+          }),
+        ),
       }),
   }),
   "devices.link_window": deferMethod({

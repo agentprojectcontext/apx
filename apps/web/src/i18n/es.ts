@@ -1886,6 +1886,9 @@ export const es: Partial<Record<MessageKey, string>> = {
   "devices.linkReview": "Revisar solicitud de Android antes de las {time}",
   "devices.linkCompare":
     "Aprobá solo si esta frase coincide con la del teléfono. Le darás acceso a tu APX. Vence a las {time}.",
+  "devices.linkCode": "Escribí este código en tu teléfono cuando lo pida:",
+  "devices.linkApproved": "Aprobada. Escribí el código en tu teléfono para terminar.",
+  "devices.linkShowCode": "Ver el código del teléfono aprobado",
   "devices.linkDeny": "Rechazar",
   "devices.linkApprove": "Las frases coinciden, aprobar",
   "devices.linkMissing": "Solicitud no disponible. Abrí una solicitud vigente en la computadora que ejecuta APX.",

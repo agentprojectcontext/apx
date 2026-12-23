@@ -9,7 +9,7 @@ for (const [language, width, approve] of [
     await page.addInitScript((language) => localStorage.setItem("apx.prefs", JSON.stringify({ language })), language);
     const id = "b".repeat(64);
     const phrase = "atlas eco gato sol ABCD";
-    const request = { id, phrase, until: Date.UTC(2099, 0, 1) };
+    const request = { id, phrase, code: "402917", approved: false, until: Date.UTC(2099, 0, 1) };
     const decisions: unknown[] = [];
     await page.route("**/rpc/devices.link_state", (route) =>
       route.fulfill({
@@ -30,6 +30,7 @@ for (const [language, width, approve] of [
     });
     await page.goto(`/#phone-link=${id}`);
     await expect(page.getByText(phrase, { exact: true })).toBeVisible();
+    await expect(page.getByText(request.code, { exact: true })).toBeVisible();
     expect(decisions).toEqual([]);
     await page.screenshot({ path: test.info().outputPath("phone-request-review.png") });
     await page.getByRole("button", { name: approve ? "Phrases match, approve" : "Rechazar", exact: true }).click();

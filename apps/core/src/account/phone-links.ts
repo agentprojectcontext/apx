@@ -3,6 +3,7 @@ import {
   linkBinding,
   linkStatement,
   phoneBinding,
+  phoneCode,
   phoneDirectory,
   phoneOrigin,
   phonePhrase,
@@ -15,7 +16,7 @@ import type { Account } from "./session.ts";
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 const random = () => randomBytes(32).toString("hex");
 const invalid = () => unauthorized("phone_link_closed");
-type Pending = { id: string; proof: string; until: number; phrase?: string; approval?: string };
+type Pending = { id: string; proof: string; until: number; phrase?: string; code?: string; approval?: string };
 type Window = {
   instance: string;
   identity: ReturnType<typeof windowIdentity>;
@@ -164,8 +165,9 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
         origin: origin ?? null,
         signed_in: Boolean(origin && account.status().profile),
         until: w?.until ?? null,
-        requests: [...(w?.requests.values() ?? [])].flatMap(({ id, phrase, until, approval }) =>
-          phrase && !approval ? [{ id, phrase, until }] : [],
+        // An approved request stays listed until it is claimed: the phone still asks for its code.
+        requests: [...(w?.requests.values() ?? [])].flatMap(({ id, phrase, code, until, approval }) =>
+          phrase && code ? [{ id, phrase, code, until, approved: Boolean(approval) }] : [],
         ),
       };
     },
@@ -184,7 +186,9 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
         return { state: "closed" as const };
       // The phrase needs the phone's opening, sent after the id is fixed, so no endpoint can choose an id to match one.
       if (!r.phrase) {
-        r.phrase = phonePhrase(digest(phoneBinding(w.instance, r.proof, id, secret)));
+        const shown = digest(phoneBinding(w.instance, r.proof, id, secret));
+        r.phrase = phonePhrase(shown);
+        r.code = phoneCode(shown);
         const en = store.settings.get("owner_language") === "en";
         store.notifications.add({
           kind: "agent",
