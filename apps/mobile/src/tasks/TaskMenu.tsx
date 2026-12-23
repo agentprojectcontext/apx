@@ -24,7 +24,6 @@ export type TaskActions = {
   /** The chat where the owner goes on with it themselves; an open task stops. */
   toChat: (taskId: string) => Promise<TakeResult>;
   /** Writes about it to the super-agent, in Home. */
-  say: (taskId: string, text: string, key: string) => Promise<void>;
   start: (task: Task, choice: { assignee?: string; description?: string }) => Promise<Task>;
 };
 

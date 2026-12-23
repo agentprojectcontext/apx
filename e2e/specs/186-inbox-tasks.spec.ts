@@ -73,6 +73,7 @@ for (const width of [1280, 390]) {
         await expect(inbox).toBeVisible();
       }
     } finally {
+      await page.goto("about:blank");
       await env.core.close();
       await env.cleanup();
     }

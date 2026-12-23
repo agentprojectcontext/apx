@@ -187,6 +187,8 @@ export async function purgeDeletedTasks(
   for (const { id, thread_id } of gone) {
     // A chat the owner took out of the archive is in use again: it stays, no longer naming the task.
     const ids = chatsOf(store, { id, thread_id }).filter((c) => c === thread_id || store.threads.get(c)?.archived);
+    const talk = store.threads.aboutTask(id);
+    if (talk) ids.push(talk.id);
     if (store.threads.busy(ids)) continue;
     await beforeDelete?.(ids);
     // Brought back meanwhile, or at work: it stays for the next round.

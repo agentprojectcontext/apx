@@ -19,17 +19,6 @@
   color: var(--apx-brand-soft-fg);
   font-size: var(--apx-text-xs);
 }
-/* The task the message is about: it leads, with its own look and room for a finger. */
-.ctxrefs__chip.is-about {
-  max-width: 100%;
-  height: 36px;
-  gap: 8px;
-  padding: 0 6px;
-  border-radius: var(--apx-radius-md);
-  background: var(--apx-fill);
-  color: var(--apx-fg);
-  font-size: var(--apx-text-sm);
-}
 .ctxrefs__icon {
   display: inline-flex;
   flex: none;

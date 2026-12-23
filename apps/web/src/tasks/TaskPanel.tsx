@@ -23,6 +23,7 @@ import { columnLabel } from "./TaskForms.tsx";
 import { TaskResult } from "./TaskResult.tsx";
 import { TaskSessions } from "./TaskSessions.tsx";
 import { ProjectChip, TaskStatusLine } from "./TaskStatusLine.tsx";
+import { TaskTalk } from "./TaskTalk.tsx";
 import { TaskView } from "./TaskView.tsx";
 import { copyItems } from "./taskActions.tsx";
 import { agentKeeps } from "./taskLists.ts";
@@ -101,7 +102,12 @@ function TaskPanelBody({ task, onClose, actions, peek = false, page = false }: P
           />
         </>
       }
-      footer={<TaskFooter task={task} />}
+      footer={
+        <>
+          <TaskTalk key={task.id} task={task} />
+          <TaskFooter task={task} />
+        </>
+      }
     >
       <div className="taskpanel__body">
         <TaskStatusLine task={task} events={events} sessions={detail?.sessions} deliveredAt={detail?.result?.at} />

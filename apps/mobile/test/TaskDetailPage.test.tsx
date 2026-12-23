@@ -31,13 +31,19 @@ const actions = () => ({
   pause: jest.fn(async () => task),
   work: jest.fn(async () => ({ entries: [] })),
   toChat: jest.fn(),
-  say: jest.fn(async () => {}),
   start: jest.fn(async () => task),
 });
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
 const view = (selected: Task | undefined, api: TaskActions, back = jest.fn(), openThread = jest.fn()) => (
   <SafeAreaProvider initialMetrics={metrics}>
-    <TaskDetailPage task={selected} data={emptyWorkspace} actions={api} back={back} openThread={openThread} />
+    <TaskDetailPage
+      task={selected}
+      data={emptyWorkspace}
+      actions={api}
+      back={back}
+      openThread={openThread}
+      talk={jest.fn()}
+    />
   </SafeAreaProvider>
 );
 

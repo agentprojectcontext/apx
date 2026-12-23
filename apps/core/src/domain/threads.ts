@@ -57,6 +57,8 @@ export type ThreadContext = {
   promoted_from?: string;
   /** That one was a task's work: the task it goes on from (tasks.to_chat, DECISIONS.md#d-331). */
   from_task?: string;
+  /** The owner's chat with their agent about this task: all they write there is about it (DECISIONS.md#d-332). */
+  about_task?: string;
   /** On a task's conversation: the chat where the owner went on with it (tasks.to_chat). */
   task_chat?: string;
   /** On a task's conversation: the owner's message last handed to who works it, so none goes twice (tasks.answer). */
@@ -583,6 +585,18 @@ export function threadsRepo(
           .where("id", "=", id),
       );
       return r ? toThread(r) : undefined;
+    },
+    /** The owner's chat about this task (DECISIONS.md#d-332), put away or not. */
+    aboutTask(taskId: string): Thread | undefined {
+      const r = one(
+        qb
+          .selectFrom("threads")
+          .selectAll()
+          .where(sql<string>`json_extract(context, '$.about_task')`, "=", taskId)
+          .orderBy("created_at", "desc")
+          .limit(1),
+      );
+      return r && toThread(r);
     },
     /** The chats a task is worked in, oldest first. */
     byTask(taskId: string): Thread[] {

@@ -2,7 +2,7 @@ import type { Agent, CatalogEngine, Run, Thread } from "@apx/protocol";
 import { draftKeys } from "@apx/protocol/client";
 import { isInMessageQueue } from "@apx/protocol/message-queue";
 import { Composer, EngineIcon, IconButton, Icons, SegmentedControl, Tooltip } from "@apx/ui";
-import { type KeyboardEvent, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type KeyboardEvent, Suspense, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { MOD_ENTER } from "../../common/modKey.ts";
 import { useEngineLabel } from "../../common/useEngineLabel.ts";
 import { ModelChoicePicker } from "../../config/models/ModelPickers.tsx";
@@ -59,6 +59,7 @@ export function ChatComposer({
   prepare,
   offlineHint = true,
   placeholder,
+  draftId = thread.id,
 }: {
   thread: Thread;
   agent: Agent | undefined;
@@ -71,6 +72,8 @@ export function ChatComposer({
   prepare?: (words: string) => Promise<string | null>;
   /** The field's hint when the screen says more than "Write to <agent>" (a routine's chat). */
   placeholder?: string;
+  /** Where what is not sent is kept, for a box that stays while its chat is made. */
+  draftId?: string;
 }) {
   const t = useT();
   const offline = useData((s) => s.connection === "offline");
@@ -79,9 +82,9 @@ export function ChatComposer({
   );
   const engine = useEngineLabel(thread.engine);
   const runsById = useData((s) => s.runs);
-  const text = useSyncExternalStore(subscribeDrafts, () => draftOf(thread.id));
+  const text = useSyncExternalStore(subscribeDrafts, () => draftOf(draftId));
   const setText = (v: string | ((cur: string) => string)) => {
-    keepDraft(thread.id, typeof v === "string" ? v : v(draftOf(thread.id)));
+    keepDraft(draftId, typeof v === "string" ? v : v(draftOf(draftId)));
   };
   const fresh = isNewChat(thread.id);
   // Files and voice notes of a new chat are uploaded to no chat yet; they go with its first message.
@@ -89,7 +92,7 @@ export function ChatComposer({
   const files = useRef<HTMLInputElement>(null);
   const audio = useRef<HTMLInputElement>(null);
   const appendWords = (words: string) => setText((cur) => (cur.trim() ? `${cur.trimEnd()} ${words}` : words));
-  const att = useAttachments(thread.id, made);
+  const att = useAttachments(draftId, made);
   const box = useRef<HTMLDivElement>(null);
   // A recording that could not become words is attached instead, so nothing said is lost.
   const mic = useDictation(made, appendWords, (audio) => att.restore([audio]));
@@ -127,10 +130,10 @@ export function ChatComposer({
     [runsById, thread.id],
   );
   // The simple panel leaves folders out, as it does projects.
-  const folder = usePanelMode() === "advanced" && !group && !room && !inCall && thread.kind !== "call";
+  const folder =
+    usePanelMode() === "advanced" && !group && !room && !inCall && !thread.about_task && thread.kind !== "call";
   const usage = useThreadUsage(fresh ? undefined : thread.id, usageStamp(runs));
-  const refs = useContextRefs(thread.id);
-  const about = refs.find((r) => r.about)?.id;
+  const refs = useContextRefs(draftId);
   // Audio files being turned into words for the field (not attached).
   const [hearing, setHearing] = useState(0);
   const transcribeAudio = (picked: Iterable<File>) => {
@@ -158,10 +161,8 @@ export function ChatComposer({
     if (att.uploading) return notify(t("composer.stillUploading"), "info");
     if (group && (att.ready || refs.length)) return notify(t("group.noFiles"), "info");
     if (room && direct && refs.length) return notify(t("ch.room.noFiles", { agent: agentName }), "info");
-    // The task alone says nothing: it waits for their words.
-    if (!value.trim() && !att.ready && refs.every((r) => r.about)) return;
     const attachments = att.take();
-    const added = takeRefs(thread.id);
+    const added = takeRefs(draftId);
     const words = withRefs(value.trim() || (attachments.length ? t("composer.attachedOnly") : ""), added);
     if (!words) return;
     if (inCall) {
@@ -180,7 +181,7 @@ export function ChatComposer({
       return;
     }
     setText("");
-    const draft = [thread.id, about ?? "", words, ...attachments.map((a) => a.id)].join("\u0000");
+    const draft = [draftId, words, ...attachments.map((a) => a.id)].join("\u0000");
     let key: string | undefined;
     // A send that fails gives the words and the files back, so nothing the owner wrote is lost.
     const giveBack = () => {
@@ -188,7 +189,7 @@ export function ChatComposer({
       if (key) sendKeys.giveBack(draft, key);
       setText((cur) => (cur ? `${value}\n\n${cur}` : value));
       att.restore(attachments);
-      restoreRefs(thread.id, added);
+      restoreRefs(draftId, added);
     };
     try {
       key = sendKeys.take(draft);
@@ -196,7 +197,7 @@ export function ChatComposer({
       notify(t("error.send", { error: e instanceof Error ? e.message : String(e) }));
       return giveBack();
     }
-    const sending = { attachments, queue, ...(about ? { aboutTask: about } : {}) };
+    const sending = { attachments, queue };
     const deliver = (said: string) => {
       if (!fresh) return void send(thread.id, said, { ...sending, key }).catch(giveBack);
       making.current = true;
@@ -226,10 +227,6 @@ export function ChatComposer({
       el?.focus();
       el?.setSelectionRange(el.value.length, el.value.length);
     }, 0);
-  // Coming from a task to answer it, the next thing is typing.
-  useEffect(() => {
-    if (about) field.current?.focus();
-  }, [about]);
   const lastModel = runs.find((r) => r.model)?.model;
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (slash.onKey(e)) return true;
@@ -303,7 +300,7 @@ export function ChatComposer({
           setText(v);
         }}
         // Files or context alone can go: the agent reads them.
-        ready={(att.ready && !att.uploading) || refs.some((r) => !r.about)}
+        ready={(att.ready && !att.uploading) || refs.length > 0}
         disabled={offline || micBusy}
         busy={busy && !text.trim() && !att.ready && !refs.length}
         // While the mic records, its own button is the one stop; send comes back with the words.
@@ -324,7 +321,7 @@ export function ChatComposer({
               )}
               {refs.length > 0 && (
                 <Suspense fallback={<div role="status">{refs.map((r) => r.label).join(", ")}</div>}>
-                  <ContextChips refs={refs} onRemove={(r) => removeRef(thread.id, r)} />
+                  <ContextChips refs={refs} onRemove={(r) => removeRef(draftId, r)} />
                 </Suspense>
               )}
               {att.chips.length > 0 && (
@@ -380,7 +377,7 @@ export function ChatComposer({
                     backToField();
                   }}
                   onContext={(ref) => {
-                    addRef(thread.id, ref);
+                    addRef(draftId, ref);
                     backToField();
                   }}
                   onAside={fresh || thread.engine ? undefined : () => openAside(thread.id)}

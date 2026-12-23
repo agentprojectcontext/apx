@@ -122,6 +122,8 @@ export const officeMethods = {
         comments_truncated: z.boolean().default(false),
         sessions: z.array(Thread),
         primary_session: Thread.optional(),
+        /** The owner's chat about it (`threads.create` with `about_task`), read only by them. */
+        talk: Thread.optional(),
         /** What it waits on the owner for, oldest first; none when it does not. */
         waiting: z.array(TaskWaiting).default([]),
         /** Explicit updates passed on by the contact, never owner instructions or task comments. */

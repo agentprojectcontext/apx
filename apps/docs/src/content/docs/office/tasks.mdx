@@ -118,14 +118,19 @@ delivers what you said, also after a restart. Several recorded answers in the sa
 than starting an executor for each. Repeating the same answer cannot start another turn. Clearing a separate manual wait from the task menu resumes idle assigned
 work once; it does not dismiss unanswered cards or start a second executor while work is running.
 
-#### From Home
+#### In the task
 
-You do not have to go into the task. **Answer Roby**, on the task, opens Home with the task set over the message box
-(its **×** takes it off). Write as you would to a person:
+Every task has a box at its foot to write to Roby about it: the same one as in a chat, with files, dictation and the
+model. **Answer Roby** takes you to it. What you write opens **a chat about that task**, and the answers show right
+there, over the box. Fold it to one line with its title, **With Roby**; your next message goes on in the same chat.
 
-- If what you wrote answers the question, the task gets **your own words, exactly as you wrote them**, and goes on. Home
-  shows what it passed on under **I passed this on, word for word**. An agent never retells your answer, and
-  nothing else you write in Home meanwhile goes with it.
+The model you pick there is for that chat only: Home and your other chats keep theirs. These chats are not listed in
+Chats: you find them in their task. On the phone the box opens the chat, and going back returns to the task.
+
+Write as you would to a person:
+
+- If what you wrote answers the question, the task gets **your own words, exactly as you wrote them**, and goes on. The chat
+  shows what it passed on under **I passed this on, word for word**. An agent never retells your answer.
 - If you only ask something ("how long will it take?"), your agent answers and the task keeps waiting.
 - What you write there is kept on the task, under **What you asked**, also when it answers nothing.
 - If the task began to wait for something else after you wrote, your words are not taken as its answer.
@@ -133,7 +138,7 @@ You do not have to go into the task. **Answer Roby**, on the task, opens Home wi
 
 Approvals, sign-ins and a task that waits for several things at once are answered only in its chat: there the button is
 **Open its chat**. The question of a task
-you stopped, in review or set to start later is answered there too: from Home, it only keeps your words and does not start.
+you stopped, in review or set to start later is answered there too: from the box, it only keeps your words and does not start.
 
 #### With its card
 
@@ -345,7 +350,7 @@ work as done, an agent must say what it verified; if all its work on the task on
 ran no command, it is asked once whether a document was what the task wanted, and closes again only if it was. If it leaves changes uncommitted in its own git worktree, it is asked once to commit them on the branch and name it in the note.
 
 If a task stays in progress with nothing running on it (no turn for 20 minutes, within a day of its last one), APX asks
-its agent once to go on or say what it waits for, and tells you if it stops again. Every ten minutes APX looks at up to
+its agent once to go on or say what it waits for. Every ten minutes APX looks at up to
 100 tasks in progress and asks at most three agents, so in a large office every task gets its turn over several checks.
 A task last worked on more than a day ago is left for you.
 

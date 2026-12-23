@@ -133,6 +133,7 @@ test("once in a chat, the task and its work lead to the latest one, until the ta
         actions={{ detail: async () => ({ events: [], comments: [], sessions: [], stages: [] }) } as never}
         back={jest.fn()}
         openThread={openThread}
+        talk={jest.fn()}
       />
     </SafeAreaProvider>,
   );

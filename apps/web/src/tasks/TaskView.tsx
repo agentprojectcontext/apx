@@ -16,8 +16,8 @@ import { DeleteTask } from "./TaskForms.tsx";
 import { TaskLog } from "./TaskLog.tsx";
 import { taskMenu } from "./TaskMenu.tsx";
 import { TaskProgress } from "./TaskProgress.tsx";
-import { TaskReply } from "./TaskReply.tsx";
 import { TaskResult } from "./TaskResult.tsx";
+import { TaskTalk } from "./TaskTalk.tsx";
 import { TaskTile } from "./TaskTile.tsx";
 import { standing, viewWord } from "./taskWords.ts";
 
@@ -102,7 +102,7 @@ export function TaskView({
           />
         </>
       }
-      footer={<TaskReply task={task} />}
+      footer={<TaskTalk key={task.id} task={task} />}
     >
       <div className="taskpanel__body">
         {task.paused_at && open && (

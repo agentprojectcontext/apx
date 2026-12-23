@@ -142,7 +142,9 @@ for (const width of [1280, 390]) {
     await expect(rpc("tasks.get", { task: task.id })).rejects.toThrow(/not found/);
   });
 
-  test(`waiting on the owner: the ask at the top and answering it from Home at ${width}px`, async ({ page }, info) => {
+  test(`waiting on the owner: the ask at the top and answering it right there at ${width}px`, async ({
+    page,
+  }, info) => {
     await rpc("setup.finish", {});
     const title = `Hotfix te espera ${width}`;
     const task = await newTask(title, { status: "doing" });
@@ -159,7 +161,7 @@ for (const width of [1280, 390]) {
     await shots(page, "te-espera", width, info);
     await expect(notice.getByRole("button", { name: "Abrir su chat", exact: true })).toHaveCount(0);
     await notice.getByRole("button", { name: /^Responderle a / }).click();
-    await expect(page.locator(".chat__composer .ctxrefs__chip.is-about")).toContainText(title);
+    await expect(drawer.locator(".tasktalk textarea")).toBeFocused();
   });
 
   test(`in review: the delivery, its evidence and approving it at ${width}px`, async ({ page }, info) => {
@@ -202,9 +204,7 @@ for (const width of [1280, 390]) {
     await shots(page, "hecha", width, info);
   });
 
-  test(`changes to a delivery are asked in the box, which reaches Home about that task at ${width}px`, async ({
-    page,
-  }) => {
+  test(`changes to a delivery are asked in the box, in the chat about that task, at ${width}px`, async ({ page }) => {
     await rpc("setup.finish", {});
     const title = `Hotfix con cambios ${width}`;
     const task = await newTask(title, { status: "doing" });
@@ -214,8 +214,10 @@ for (const width of [1280, 390]) {
     const sent = page.waitForRequest((r) => r.url().endsWith("/rpc/threads.send"));
     await drawer.locator(".drawer__foot").getByRole("textbox").fill("Acortá el slide");
     await drawer.getByRole("button", { name: "Enviar", exact: true }).click();
-    expect((await sent).postDataJSON()).toMatchObject({ about_task: task.id, text: "Acortá el slide" });
-    await expect(page).toHaveURL(/thread=home/);
+    const { thread } = (await sent).postDataJSON() as { thread: string };
+    const { talk } = await rpc<{ talk?: { id: string } }>("tasks.get", { task: task.id });
+    expect(thread).toBe(talk?.id);
+    await expect(drawer.locator(".tasktalk").getByText("Acortá el slide")).toBeVisible();
   });
 
   test(`a proposal: nothing starts until accepted, accept or drop at its foot at ${width}px`, async ({

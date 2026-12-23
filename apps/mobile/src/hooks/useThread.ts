@@ -319,7 +319,7 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
     return { messages: moving.length ? [...messages.filter((m) => !ids.has(m.id)), ...moving] : messages, ids };
   }, [dispatches, messages]);
   const send = useCallback(
-    async (text: string, attachments: string[] = [], key = randomUUID(), about?: string) => {
+    async (text: string, attachments: string[] = [], key = randomUUID()) => {
       const local: Message = {
         id: `local_${randomUUID()}`,
         thread_id: threadId,
@@ -339,7 +339,6 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
             text,
             mode: "send",
             ...(attachments.length ? { attachments } : {}),
-            ...(about ? { about_task: about } : {}),
           },
           key,
         );

@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { writeAbout } from "../chat/about";
 import { taskChat } from "../hooks/taskChat";
 import { useTaskDetail } from "../hooks/useTaskDetail";
-import type { Task, Workspace } from "../hooks/useWorkspace";
+import type { Task, Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { Button, Card, Page, Screen, Spinner, TopBar, useType } from "../ui/kit";
 import { Markdown } from "../ui/Markdown";
@@ -12,7 +11,7 @@ import { KeptMenu } from "./KeptMenu";
 import { TaskAsked, TaskContactUpdates } from "./TaskAsked";
 import { failAlert, type TaskActions } from "./TaskMenu";
 import { TaskProgress } from "./TaskProgress";
-import { TaskReply } from "./TaskReply";
+import { TaskTalk, talkOf } from "./TaskTalk";
 import { TaskTile } from "./TaskTile";
 import { standing, viewWord, waitingAsk } from "./taskWords";
 
@@ -26,6 +25,7 @@ export function KeptTask({
   back,
   actions,
   openThread,
+  talk,
   openWork,
 }: {
   task: Task;
@@ -33,6 +33,8 @@ export function KeptTask({
   back: () => void;
   actions: TaskActions;
   openThread: (id: string, message?: string) => void;
+  /** Opens their chat about it, ready to write. */
+  talk: (chat: Thread) => void;
   openWork?: (() => void) | undefined;
 }) {
   const type = useType();
@@ -121,8 +123,8 @@ export function KeptTask({
                   icon="MessageCircle"
                   size="sm"
                   onPress={() => {
-                    writeAbout("home", task.id);
-                    openThread("home");
+                    const about = talkOf(task, data);
+                    if (about) talk(about);
                   }}
                 />
               )}
@@ -160,7 +162,7 @@ export function KeptTask({
           agentName={(id) => data.agents.find((agent) => agent.id === id)?.name ?? ""}
         />
       </Screen>
-      <TaskReply task={task} data={data} say={actions.say} sent={() => openThread("home")} />
+      <TaskTalk task={task} data={data} talk={talk} />
       {menu ? (
         <KeptMenu
           task={task}

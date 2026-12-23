@@ -267,6 +267,13 @@ export function threadHandlers(
     visibleTask(store, id, boardScope(store, { id: agent, thread_id: thread }));
   }
 
+  /** The task a chat of the owner's is about, for what they write there; none once the task was deleted. */
+  function chatAbout(thread: string, ctx: CallContext): string | undefined {
+    if (ctx.actor !== "human" || ctx.agent || ctx.client || ctx.channel || ctx.flowEvent) return undefined;
+    const id = store.threads.context(thread).about_task;
+    return id && store.tasks.get(id) ? id : undefined;
+  }
+
   /** A message that arrived on a channel: the owner's own words, or a contact's (a third party's). */
   function channelSend(
     threadId: string,
@@ -410,7 +417,23 @@ export function threadHandlers(
       if (!shown) throw notFound(`part ${index} of message ${message}`);
       return { part: shown };
     },
-    "threads.create": (params, ctx) => createThread(store, params, ctx),
+    "threads.create": ({ about_task, ...params }, ctx) => {
+      if (!about_task) return createThread(store, params, ctx);
+      return store.tx(() => {
+        // One per task: made meanwhile from another window or device, or its answer lost, that one goes on.
+        const known = store.threads.aboutTask(about_task);
+        if (known) {
+          checkAboutTask(known.id, about_task, ctx);
+          if (known.archived) store.threads.arrange(known.id, { archived: false });
+          return store.threads.get(known.id) ?? known;
+        }
+        const title = store.tasks.get(about_task)?.title;
+        const chat = createThread(store, { ...params, ...(title ? { title } : {}) }, ctx);
+        checkAboutTask(chat.id, about_task, ctx);
+        store.threads.mergeContext(chat.id, { about_task, titled: true });
+        return store.threads.get(chat.id) ?? chat;
+      });
+    },
     "threads.group": ({ agent_ids, title, project_id }) => {
       if (!groups) throw conflict("group chats are not available in this core");
       try {
@@ -441,8 +464,9 @@ export function threadHandlers(
         throw badRequest((err as Error).message);
       }
     },
-    "threads.send": ({ thread, text, mode, attachments, continue_run, via, about_task }, ctx) => {
+    "threads.send": ({ thread, text, mode, attachments, continue_run, via, about_task: picked }, ctx) => {
       ownClientThread(thread, ctx);
+      const about_task = picked ?? chatAbout(thread, ctx);
       if (about_task) checkAboutTask(thread, about_task, ctx);
       if (store.threads.context(thread).audience_consult_record)
         throw conflict("This consultation is a read-only record");

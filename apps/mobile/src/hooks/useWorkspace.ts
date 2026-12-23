@@ -87,6 +87,8 @@ export type Thread = {
   promoted_from?: string;
   /** The task the owner went on with in this chat (DECISIONS.md#d-331). */
   from_task?: string;
+  /** The task it is about: the owner's chat with their super-agent, read from the task. */
+  about_task?: string;
   /** Kept to read: who answered here is a hat now (DECISIONS.md#d-322). */
   former?: boolean;
   /** That earlier chat, in the one that goes on from it. */
@@ -598,11 +600,15 @@ export function useWorkspace(creds: Creds) {
         sessions: Thread[];
         consults?: Thread[];
         primary_session?: Thread;
+        talk?: Thread;
         contact_updates?: { at: string; summary: string; when?: string; details?: string }[];
         result?: { text: string; thread_id?: string; message_id?: string };
         usage?: TaskUsage[];
       }>(client, "tasks.get", { task: taskId });
       putTask(result.task);
+      // Only the latest chats are loaded: the one about this task may be older.
+      const talk = result.talk;
+      if (talk) setData((d) => (d.threads.some((x) => x.id === talk.id) ? d : { ...d, threads: [...d.threads, talk] }));
       const conversation = await rpc<{ messages: Message[] }>(client, "threads.get", {
         thread: result.task.thread_id,
       }).catch(() => undefined);
@@ -636,13 +642,6 @@ export function useWorkspace(creds: Creds) {
     [client],
   );
   const taskToChat = useCallback((taskId: string) => takeToChat(client, taskId), [client]);
-  /** Writes to the super-agent about it, in Home; asked again with the same key when the answer is lost. */
-  const sayAboutTask = useCallback(
-    async (taskId: string, text: string, key: string) => {
-      await client.callOnce("threads.send", { thread: "home", text, mode: "send", about_task: taskId }, key);
-    },
-    [client],
-  );
   /** Accepts a proposal as it was read, or turns an idea into a task. */
   const startTask = useCallback(
     async (task: Task, choice: { assignee?: string; description?: string }) =>
@@ -835,11 +834,12 @@ export function useWorkspace(creds: Creds) {
   );
 
   const createChat = useCallback(
-    async (agentId: string, projectId?: string) => {
+    async (agentId: string, projectId?: string, taskId?: string) => {
       const thread = await rpc<Thread>(client, "threads.create", {
         kind: "loose",
         agent_id: agentId,
         ...(projectId ? { project_id: projectId } : {}),
+        ...(taskId ? { about_task: taskId } : {}),
       });
       setData((d) => ({ ...d, threads: [thread, ...d.threads] }));
       return thread;
@@ -854,7 +854,7 @@ export function useWorkspace(creds: Creds) {
       if (!spec) throw new Error(`not a new chat: ${base.id}`);
       return spec.engine && spec.project
         ? createSession(spec.engine, spec.project, spec.agent)
-        : createChat(spec.agent, spec.project);
+        : createChat(spec.agent, spec.project, spec.task);
     },
     [createSession, createChat],
   );
@@ -890,7 +890,6 @@ export function useWorkspace(creds: Creds) {
     pauseTask,
     taskWork,
     taskToChat,
-    sayAboutTask,
     startTask,
     deleteTask,
     deletedTasks,

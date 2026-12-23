@@ -8481,3 +8481,26 @@ the panel (built, and the owner preferred it in the Inbox).
 
 Docs impact: updated `office/tasks.mdx`, `office/chat.mdx`, `devices/phone.mdx` and `reference/cli.mdx` under
 `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-332"></a>
+## D-332 — 2026-12-23 — What the owner writes on a task is a chat of its own, in the task
+
+The box at the foot of a task sent to Home and took the owner there. It had none of the chat's box (files, dictation,
+model), and picking a model for one question would have changed Home's. Amends [D-326](#d-326) and [D-331](#d-331).
+
+- **A task has the owner's chat with their super-agent about it**, made with its first message
+  (`threads.create` with `about_task`, kept in the chat). Each message there is about the task with nothing to add: the
+  core sets it, so no app has to. It keeps the task's title. There is
+  one per task: asked for again (another device, an answer that got lost) the same one comes back. It goes with the task
+  when the task is deleted for good.
+- **The panel shows it in the task**, wherever a task opens: the chat's own box, its messages over it, folded to a line.
+  The phone's box opens it as a chat. It is out of the chat lists, as the task's work is.
+- **Its model is its own**, as in any chat.
+- **Answering is the same as before**: `tasks.answer` hands over the owner's own words. `threads.send` still takes an
+  `about_task` for one message (`apx tasks say`, from Home). The chip that set it over Home's box is gone.
+
+Rejected: a new chat for each message (a second question would not know the first); the picker over Home (it changes the
+model of everything said there).
+
+Docs impact: updated `office/tasks.mdx` and `devices/phone.mdx` under `apps/docs/src/content/docs/` in English and
+Spanish.

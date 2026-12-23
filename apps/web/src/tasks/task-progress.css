@@ -254,21 +254,6 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.taskreply {
-  display: flex;
-  flex: 1;
-  align-items: flex-end;
-  gap: 8px;
-  min-width: 0;
-}
-.taskreply .apx-textarea {
-  flex: 1;
-  min-width: 0;
-  max-height: 140px;
-  field-sizing: content;
-  resize: none;
-}
-
 /* The list: a tile, the title and where it is; pending things carry one action. */
 .tasklist {
   margin: 0;

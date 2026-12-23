@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Pressable, type StyleProp, Text, TextInput, type TextStyle, View } from "react-native";
 import { ago, dueWhen } from "../format";
 import { type TaskDetail, useTaskDetail } from "../hooks/useTaskDetail";
-import type { Task, Workspace } from "../hooks/useWorkspace";
+import type { Task, Thread, Workspace } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
 import { planSteps, type TaskEvent } from "../protocol";
 import { ErrandPlaceEditor } from "../tasks/ErrandPlaceFields";
@@ -14,6 +14,7 @@ import { Comments } from "../tasks/TaskComments";
 import { TaskFields } from "../tasks/TaskFields";
 import { type CloseState, closeChoices, confirmClose, failAlert, type TaskActions, TaskMenu } from "../tasks/TaskMenu";
 import { TaskSessionSummary } from "../tasks/TaskSessionSummary";
+import { TaskTalk } from "../tasks/TaskTalk";
 import { WorkSheet } from "../tasks/TaskWork";
 import { PlanCard } from "../ui/chat/PlanCard";
 import { Icon } from "../ui/Icon";
@@ -72,6 +73,7 @@ type DetailProps = {
   back: () => void;
   actions: TaskActions;
   openThread: (id: string, message?: string) => void;
+  talk: (chat: Thread) => void;
 };
 
 /** A task an agent keeps is read as its progress; the owner's own entries (and an older core's tasks) by their fields. */
@@ -82,7 +84,7 @@ export function TaskDetailPage({ openWork, ...props }: DetailProps & { openWork?
 }
 
 /** The original request stays separate from the editable summary and session result. */
-function EntryPage({ task, data, back, actions, openThread }: DetailProps) {
+function EntryPage({ task, data, back, actions, openThread, talk }: DetailProps) {
   const type = useType();
   const theme = useTheme();
   const s = useStyles();
@@ -192,6 +194,7 @@ function EntryPage({ task, data, back, actions, openThread }: DetailProps) {
         </ListGroup>
         <TaskHistory key={task.id} detail={detail} data={data} />
       </Screen>
+      <TaskTalk task={task} data={data} talk={talk} />
       {work ? (
         <WorkSheet
           task={task}

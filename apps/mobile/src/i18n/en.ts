@@ -774,7 +774,7 @@ export const en = {
   tkNeedsAnswerWhere: "It did not say what it needs. Its chat shows where it stopped.",
   tkAnswer: "Answer {name}",
   tkOpenItsChat: "Open its chat",
-  tkAboutDrop: "Stop writing about {name}",
+  tkSeeTask: "See the task",
   tkPassed: "I passed this on, word for word",
   tkApprove: "Approve and close",
   tkProgress: "Progress",

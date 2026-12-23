@@ -65,24 +65,33 @@ export function TaskToChat({
   );
 }
 
-/** On top of the chat the owner took from a task: the way back to it, and how it was left. */
-export function FromTask({ task, open }: { task: Task; open: ((id: string) => void) | undefined }) {
+/** On top of a chat about a task, or one the owner took from it: the way to it, and how the taken one was left. */
+export function FromTask({
+  task,
+  about,
+  open,
+}: {
+  task: Task;
+  about: boolean;
+  open: ((id: string) => void) | undefined;
+}) {
   const type = useType();
   const theme = useTheme();
   const s = useStyles();
-  const left = task.state !== "open" ? "tkTakeEnded" : task.paused_at ? "tkTakeLeft" : undefined;
+  const words = about ? t("tkSeeTask") : t("tkTakeFrom", { title: task.title });
+  const left = about ? undefined : task.state !== "open" ? "tkTakeEnded" : task.paused_at ? "tkTakeLeft" : undefined;
   return (
     <View style={s.from}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t("tkTakeFrom", { title: task.title })}
+        accessibilityLabel={words}
         disabled={!open}
         onPress={() => open?.(task.id)}
         style={s.chip}
       >
         <TaskTile task={task} size={26} />
         <Text numberOfLines={2} style={s.chipText}>
-          {t("tkTakeFrom", { title: task.title })}
+          {words}
         </Text>
         <Icon name="ChevronRight" size={16} color={theme.fgMuted} />
       </Pressable>

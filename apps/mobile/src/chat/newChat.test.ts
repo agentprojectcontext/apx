@@ -23,6 +23,7 @@ test("a new session is a code thread with its engine; a new chat is a loose one"
   assert.equal(session.kind, "code");
   assert.equal(session.engine, "codex");
   assert.equal(session.project_id, "acme");
+  assert.equal(newChatThread({ agent: "scout", task: "task_1" }, "Catalog").about_task, "task_1");
   const chat = newChatThread({ agent: "scout" }, "New chat");
   assert.equal(chat.kind, "loose");
   assert.equal(chat.engine, undefined);

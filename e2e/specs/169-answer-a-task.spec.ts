@@ -5,7 +5,9 @@ const QUESTION = "¿Qué portada va en el catálogo: la de la mesa o la del tall
 const SAID = "La del taller, pero sin el logo de abajo";
 
 for (const width of [1280, 390]) {
-  test(`a task's question is answered from Home with the owner's own words (${width}px)`, async ({ page }, info) => {
+  test(`a task's question is answered in the task itself with the owner's own words (${width}px)`, async ({
+    page,
+  }, info) => {
     let task = "";
     let asks = 0;
     const llm = scriptedLlm((req, { afterTool }) => {
@@ -38,28 +40,49 @@ for (const width of [1280, 390]) {
       await page.goto(`${env.core.url}/?lang=es#view=tasks&task=${task}`);
       const notice = page.getByRole("region", { name: "Necesita tu respuesta para seguir" });
       await expect(notice).toContainText(QUESTION);
-      // Nobody writes in its work: the answer goes from Home.
+      // Nobody writes in its work: the answer goes in the chat about it.
       await expect(notice.getByRole("button", { name: "Abrir su chat" })).toHaveCount(0);
       await page.screenshot({ path: info.outputPath(`pregunta-${width}.png`) });
       await notice.getByRole("button", { name: /^Responderle a / }).click();
 
-      const box = page.locator(".chat__composer");
-      await expect(box.locator(".ctxrefs__chip.is-about")).toContainText("Renovar el catálogo de Acme");
-      const field = box.getByRole("textbox");
+      const talk = page.locator(".tasktalk");
+      const field = talk.getByRole("textbox", { name: /sobre esta tarea$/ });
       await expect(field).toBeFocused();
-      await expect(box.getByRole("button", { name: "Enviar" })).toBeDisabled();
+      await expect(talk.getByRole("button", { name: "Enviar" })).toBeDisabled();
+      // The same box as any chat: files, dictation and a model of its own.
+      await expect(talk.getByRole("button", { name: "Modelo de este chat" })).toBeVisible();
       await page.screenshot({ path: info.outputPath(`caja-${width}.png`) });
       await field.fill(SAID);
       await field.press("Enter");
 
-      const passed = page.locator(".passedwords");
+      const passed = talk.locator(".passedwords");
       await expect(passed).toHaveCount(1);
       await expect(passed).toContainText("Le pasé esto, tal cual");
       await expect(passed.locator("blockquote")).toHaveText(`“${SAID}”`);
-      await expect(box.locator(".ctxrefs__chip")).toHaveCount(0);
+      await expect(talk.getByText("Listo, ya se lo pasé a la tarea y sigue sola.")).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`task=${task}`));
+      expect(store.runs.list("home", 5)).toHaveLength(0);
+      const [chat, ...more] = store.threads.list().filter((t) => t.about_task === task);
+      expect(more).toHaveLength(0);
+      expect(chat?.title).toBe("Renovar el catálogo de Acme");
       expect(store.inputs.get(input)?.answer).toBe(SAID);
       expect(store.tasks.get(task)?.awaits_owner).toBe(false);
       await page.screenshot({ path: info.outputPath(`tal-cual-${width}.png`) });
+
+      // Folded, it says the last thing said; written in again, it goes on in the same chat. No chat list holds it.
+      await talk.getByRole("button", { name: /^Con / }).click();
+      await expect(passed).toHaveCount(0);
+      await field.fill("Gracias");
+      await field.press("Enter");
+      await expect
+        .poll(() => store.messages.list(chat?.id ?? "", 20).filter((m) => m.author.kind === "user").length)
+        .toBe(2);
+      expect(store.threads.list().filter((t) => t.about_task === task)).toHaveLength(1);
+      if (width === 1280) {
+        await page.goto(`${env.core.url}/?lang=es#thread=home`);
+        await expect(page.locator(".inbox .threadrow").first()).toBeVisible();
+        await expect(page.locator(".inbox").getByText("Renovar el catálogo de Acme")).toHaveCount(0);
+      }
     } finally {
       await page.goto("about:blank");
       await env.core.close();

@@ -130,6 +130,8 @@ export const Thread = z.object(
     promoted_from: () => Id.optional(),
     /** A chat of the owner's that goes on from a task's work (tasks.to_chat): that task. */
     from_task: () => Id.optional(),
+    /** The owner's chat with their agent about this task, read in the task itself (threads.create `about_task`). */
+    about_task: () => Id.optional(),
     /** Pinned by the owner: first within its group in every list. */
     pinned: () => z.boolean().optional(),
     /** Archived by the owner: out of the lists (threads.list `include_archived`) until unarchived. */

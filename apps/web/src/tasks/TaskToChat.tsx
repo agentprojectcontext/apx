@@ -49,11 +49,17 @@ export function TaskWorkFoot({ taskId }: { taskId: string }) {
 export function FromTask({ thread }: { thread: Thread }) {
   const ready = usePack("taskPanel");
   const t = useT();
-  const id = thread.from_task ?? "";
+  const id = thread.from_task ?? thread.about_task ?? "";
   const task = useTasks((s) => s.tasks[id]);
   useEffect(() => ensureTask(id), [id]);
   if (!ready || !task) return null;
-  const left = task.state !== "open" ? "taskPanel.take.ended" : task.paused_at ? "taskPanel.take.left" : undefined;
+  const left = thread.about_task
+    ? undefined
+    : task.state !== "open"
+      ? "taskPanel.take.ended"
+      : task.paused_at
+        ? "taskPanel.take.left"
+        : undefined;
   return (
     <div className="fromtask">
       <Button
@@ -63,7 +69,7 @@ export function FromTask({ thread }: { thread: Thread }) {
         trailingIcon={<Icons.ChevronRight size={14} />}
         onClick={() => go.taskInList(id)}
       >
-        {t("taskPanel.take.from", { title: task.title })}
+        {t(thread.about_task ? "taskPanel.talk.about" : "taskPanel.take.from", { title: task.title })}
       </Button>
       {left && <p>{t(left)}</p>}
     </div>

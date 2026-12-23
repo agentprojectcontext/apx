@@ -1,7 +1,6 @@
 import type { Task, TaskWaiting, Thread } from "@apx/protocol";
 import { Badge, Button, Icons } from "@apx/ui";
 import { useState } from "react";
-import { addRef } from "../chat/composer/contextRefs.ts";
 import { shortWhen } from "../common/format.ts";
 import { useData } from "../data/state.ts";
 import { closeTask, settleTask, useTasks } from "../data/tasks.ts";
@@ -9,12 +8,7 @@ import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { AcceptProposals } from "./AcceptProposals.tsx";
 import { DueField } from "./TaskFields.tsx";
-
-/** Opens the owner's chat ready to write about this task. */
-function writeAbout(task: Task): void {
-  addRef("home", { kind: "task", id: task.id, label: task.title, about: true });
-  go.thread("home");
-}
+import { talkAbout } from "./TaskTalk.tsx";
 
 /**
  * What the owner does with the task, one set per state: mark it done; approve it or ask for changes in review; accept
@@ -53,7 +47,7 @@ export function TaskFooter({ task }: { task: Task }) {
           size="sm"
           variant="secondary"
           // The owner says what to change, and their agent sends it back to work with those words.
-          onClick={() => writeAbout(task)}
+          onClick={() => talkAbout(task.id)}
         >
           {t("taskPanel.askChanges")}
         </Button>
@@ -188,7 +182,7 @@ export function TaskNotice({
               {t("taskPanel.wait.open")}
             </Button>
           ) : (
-            <Button size="sm" leadingIcon={<Icons.MessageSquare size={14} />} onClick={() => writeAbout(task)}>
+            <Button size="sm" leadingIcon={<Icons.MessageSquare size={14} />} onClick={() => talkAbout(task.id)}>
               {t("taskPanel.wait.answer", { name })}
             </Button>
           )}

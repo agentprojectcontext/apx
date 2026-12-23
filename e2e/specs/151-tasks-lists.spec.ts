@@ -34,16 +34,18 @@ test("an agent's task shows where it stands, stops and goes on, and takes the ow
   await expect.poll(paused).toBeUndefined();
   await page.screenshot({ path: info.outputPath("task.png") });
 
-  const sent = page.waitForRequest((r) => r.url().endsWith("/rpc/threads.send"));
+  const made = page.waitForRequest((r) => r.url().endsWith("/rpc/threads.create"));
   await drawer.getByRole("textbox", { name: /sobre esta tarea$/ }).fill("Use the short version");
   await page.keyboard.press("Enter");
-  expect((await sent).postDataJSON()).toMatchObject({ about_task: plain.id, text: "Use the short version" });
-  await expect(page).toHaveURL(/thread=home/);
+  expect((await made).postDataJSON()).toMatchObject({ about_task: plain.id });
+  // It is said and answered in the task: nobody is taken out of it.
+  await expect(drawer.locator(".tasktalk").getByText("Use the short version")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`task=${plain.id}`));
 });
 
-test("words about a task sent again after a lost answer reach Home once", async ({ page }) => {
+test("words about a task sent again after a lost answer are said once", async ({ page }) => {
   await rpc("setup.finish", {});
-  await rpc("tasks.create", {
+  const quote = await rpc<Task>("tasks.create", {
     title: "Quote for Northwind",
     assignee: "superagent",
     start_at: later,
@@ -66,12 +68,15 @@ test("words about a task sent again after a lost answer reach Home once", async 
   await expect(box).toHaveValue("Use the old price");
   losing = false;
   await box.press("Enter");
-  await expect(page).toHaveURL(/thread=home/);
+  await expect(box).toHaveValue("");
   expect(keys.length).toBeGreaterThan(1);
   expect(new Set(keys).size).toBe(1);
   expect(keys[0]).toBeTruthy();
+  const { threads } = await rpc<{ threads: Array<{ id: string; about_task?: string }> }>("threads.list");
+  const chats = threads.filter((chat) => chat.about_task === quote.id);
+  expect(chats).toHaveLength(1);
   const { messages } = await rpc<{ messages: Array<{ author: { kind: string }; parts: unknown[] }> }>("threads.get", {
-    thread: "home",
+    thread: chats[0]?.id,
   });
   expect(
     messages.filter((m) => m.author.kind === "user" && JSON.stringify(m.parts).includes("Use the old price")),

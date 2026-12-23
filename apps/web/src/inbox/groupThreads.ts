@@ -28,7 +28,7 @@ export function ofTask(t: Thread, threads: Record<string, Thread>, taskHomes?: R
   const seen = new Set<string>();
   for (let at: Thread | undefined = t; at && !seen.has(at.id); at = at.parent_id ? threads[at.parent_id] : undefined) {
     if (at.kind === "routine") return false;
-    if (at.task_id || at.kind === "task" || taskHomes?.has(at.id)) return true;
+    if (at.task_id || at.about_task || at.kind === "task" || taskHomes?.has(at.id)) return true;
     if (at.parent_id && taskHomes?.has(at.parent_id)) return true;
     seen.add(at.id);
   }

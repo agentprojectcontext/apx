@@ -781,7 +781,7 @@ export const es: Record<Key, string> = {
   tkNeedsAnswerWhere: "No dejó dicho qué necesita. En su chat se ve dónde quedó.",
   tkAnswer: "Responderle a {name}",
   tkOpenItsChat: "Abrir su chat",
-  tkAboutDrop: "No escribir sobre {name}",
+  tkSeeTask: "Ver la tarea",
   tkPassed: "Le pasé esto, tal cual",
   tkApprove: "Aprobar y cerrar",
   tkProgress: "Progreso",

@@ -163,7 +163,7 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
             <GroupPart part="empty" thread={thread} />
           </Suspense>
         )}
-        {rows.length === 0 && !working && !thread.from_task && thread.kind !== "group" && (
+        {rows.length === 0 && !working && !(thread.from_task || thread.about_task) && thread.kind !== "group" && (
           <EmptyState
             icon={<Icons.MessageCircle />}
             title={t("chat.with", { name: engineLabel ?? agent?.name ?? thread.title })}
@@ -171,7 +171,7 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
             {t("chat.startHint")}
           </EmptyState>
         )}
-        {thread.from_task && !older && (
+        {(thread.from_task || thread.about_task) && !older && (
           <Suspense fallback={null}>
             <FromTask thread={thread} />
           </Suspense>

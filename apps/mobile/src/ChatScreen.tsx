@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, FlatList, InteractionManager, Pressable, StyleSheet, Text, View } from "react-native";
-import { aboutOf, useAbout, writeAbout } from "./chat/about";
 import { AnswerVisibility, useAnswerVisibility } from "./chat/answerVisibility";
 import { draftOf, keepDraft } from "./chat/drafts";
 import { latestPlan } from "./chat/media";
@@ -79,6 +78,7 @@ export function ChatScreen({
   onOpenRun,
   onRoutine,
   refreshInputs,
+  write,
 }: {
   creds: Creds;
   onUnpair: () => void;
@@ -104,6 +104,8 @@ export function ChatScreen({
   /** Opens a routine's page. */
   onRoutine?: (routineId: string) => void;
   refreshInputs?: () => Promise<void>;
+  /** Opened to write in it, from a task. */
+  write?: boolean | undefined;
 }) {
   const theme = useTheme();
   const s = useStyles();
@@ -112,7 +114,7 @@ export function ChatScreen({
   const thread = (live.thread as Thread | undefined) ?? base;
   // A task's work, or its old conversation: to look at, or to go on with (DECISIONS.md#d-331).
   const work = data.tasks.find((item) => item.id === thread.task_id || item.thread_id === thread.id);
-  const from = data.tasks.find((item) => item.id === thread.from_task);
+  const from = data.tasks.find((item) => item.id === (thread.from_task ?? thread.about_task));
   const agent = data.agents.find((item) => item.id === thread.agent_ids[0]);
   // Kept to read: it still shows who answered there, a hat now, and goes on with its project's one agent.
   const were = thread.former ? data.former.filter((item) => thread.agent_ids.includes(item.id)) : [];
@@ -132,8 +134,6 @@ export function ChatScreen({
   // What is typed stays as the chat's draft until it is sent.
   const [text, setTextNow] = useState(() => draftOf(base.id));
   useEffect(() => keepDraft(base.id, text), [base.id, text]);
-  const aboutId = useAbout(base.id);
-  const about = data.tasks.find((task) => task.id === aboutId);
   const setText = (value: string) => {
     keepDraft(base.id, value);
     setTextNow(value);
@@ -214,17 +214,15 @@ export function ChatScreen({
     const words = text.trim() || (attachments.length ? t("attachedOnly") : "");
     if (!words) return;
     setText("");
-    writeAbout(base.id, undefined);
-    const draft = [base.id, about?.id ?? "", words, ...attachments].join("\u0000");
+    const draft = [base.id, words, ...attachments].join("\u0000");
     const key = sendKeys.take(draft);
     if (!fresh)
-      return void live.send(words, attachments, key, about?.id).catch(() => {
+      return void live.send(words, attachments, key).catch(() => {
         // Sent again as it is, the draft keeps its key: a message the core did save is not saved twice.
         sendKeys.giveBack(draft, key);
-        // Back with all it carried, over what was written since; a task picked since stays the one picked.
+        // Back with all it carried, over what was written since.
         setText([text.trim(), draftOf(base.id)].filter(Boolean).join("\n\n"));
         files.restore(carried);
-        if (about && !aboutOf(base.id)) writeAbout(base.id, about.id);
       });
     setMaking(true);
     make(base).then(
@@ -352,7 +350,7 @@ export function ChatScreen({
           </View>
         </Pressable>
       </TopBar>
-      {from ? <FromTask task={from} open={onOpenTask} /> : null}
+      {from ? <FromTask task={from} about={Boolean(thread.about_task)} open={onOpenTask} /> : null}
       {!settled ? (
         <View style={s.empty} />
       ) : showsStartHint({ rows: rows.length, working, fresh, loaded: Boolean(live.thread) }) ? (
@@ -490,7 +488,7 @@ export function ChatScreen({
             onSend={send}
             onStop={() => void live.stop()}
             onAttach={() => setSheet("attach")}
-            {...(about ? { about: { task: about, drop: () => writeAbout(base.id, undefined) } } : {})}
+            write={write}
             attachments={files.items}
             onRemoveAttachment={files.remove}
             voice={{ ...voice, start: () => void voice.start(), stop: () => void voice.stop() }}

@@ -242,7 +242,12 @@ test("the chat they have opens even when that agent is gone, and it is newer tha
 test("a task of an agent that became a hat goes on with the project's one agent, that hat on", async () => {
   const h = await hatsProject();
   try {
-    const task = await h.call("tasks.create", { title: "Landing copy", description: "Write it", assignee: h.writer, project: h.project });
+    const task = await h.call("tasks.create", {
+      title: "Landing copy",
+      description: "Write it",
+      assignee: h.writer,
+      project: h.project,
+    });
     const work = (await h.call("tasks.get", { task: task.id })).primary_session?.id ?? "";
     await h.env.settle(work);
     await h.call("tasks.close", { task: task.id, state: "done" });

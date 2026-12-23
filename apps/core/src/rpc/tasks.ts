@@ -325,6 +325,7 @@ export function taskHandlers(
         attachments: root.length && readsAssets ? assets.list(t.id) : [],
         sessions,
         primary_session: sessions.find((s) => s.id === primaryTaskSession(store, t)?.id),
+        ...(owner ? { talk: store.threads.aboutTask(t.id) } : {}),
         waiting: taskWaiting(store, t).filter(
           ({ input }) => !input || sessions.some((s) => s.id === store.inputs.get(input)?.thread_id),
         ),
