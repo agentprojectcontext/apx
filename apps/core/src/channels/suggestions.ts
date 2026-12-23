@@ -6,6 +6,7 @@ import type { ContactSuggestion, Thread } from "@apx/protocol";
 import { answersPerson } from "../domain/others.ts";
 import type { Store } from "../domain/store.ts";
 import { publicSuggestion } from "../domain/suggestions.ts";
+import type { RunTimers } from "../engine/engine.ts";
 import { isSkip } from "../engine/routines.ts";
 import type { Draft } from "../engine/suggest.ts";
 import { badRequest, conflict, errorMessage, notFound } from "../errors.ts";
@@ -46,12 +47,14 @@ export function createSuggestions(deps: {
   /** Whether nothing may go out in this chat: its person is blocked. */
   silenced(thread: Thread): boolean;
   burstMs?: number | undefined;
+  /** The clock a burst waits on. */
+  timers: RunTimers;
 }) {
   const { store, log } = deps;
   const burstMs = deps.burstMs ?? BURST_MS;
   const ac = new AbortController();
   /** Per chat: the burst waiting to settle, and the draft being written (the next one waits for it). */
-  const bursts = new Map<string, ReturnType<typeof setTimeout>>();
+  const bursts = new Map<string, () => void>();
   const drafting = new Map<string, Promise<void>>();
   const drafted = new Map<string, number[]>();
   const capped = new Set<string>();
@@ -66,8 +69,8 @@ export function createSuggestions(deps: {
   /** A supervised contact's message was kept: their draft comes once their burst settles. */
   function held(cfg: ChannelConfig, person: { id: string; name: string }, senderId: string, threadId: string): void {
     if (ac.signal.aborted) return;
-    clearTimeout(bursts.get(threadId));
-    const timer = setTimeout(() => {
+    bursts.get(threadId)?.();
+    const cancel = deps.timers.after(burstMs, () => {
       bursts.delete(threadId);
       const before = drafting.get(threadId) ?? Promise.resolve();
       const next = before
@@ -77,9 +80,8 @@ export function createSuggestions(deps: {
           if (drafting.get(threadId) === next) drafting.delete(threadId);
         });
       drafting.set(threadId, next);
-    }, burstMs);
-    timer.unref?.();
-    bursts.set(threadId, timer);
+    });
+    bursts.set(threadId, cancel);
   }
 
   /**
@@ -247,10 +249,10 @@ export function createSuggestions(deps: {
     held,
     /** An account changed: what waited to be drafted where nobody is answered now is not, even if it is turned on again. */
     dropClosed(): void {
-      for (const [id, timer] of bursts) {
+      for (const [id, cancel] of bursts) {
         const thread = store.threads.get(id);
         if (thread && !closedTo(thread)) continue;
-        clearTimeout(timer);
+        cancel();
         bursts.delete(id);
       }
     },
@@ -271,7 +273,7 @@ export function createSuggestions(deps: {
     },
     stop(): void {
       ac.abort();
-      for (const t of bursts.values()) clearTimeout(t);
+      for (const cancel of bursts.values()) cancel();
       bursts.clear();
       writing.clear();
     },

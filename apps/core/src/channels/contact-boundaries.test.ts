@@ -40,6 +40,7 @@ let tg: Awaited<ReturnType<typeof fakeTelegram>>;
 let desk = "";
 let next = 8200;
 const timers = manualTimers();
+const drafts = manualTimers();
 // 2026-10-21 15:00 in UTC: inside the hours below.
 let clock = new Date("2026-10-21T15:00:00Z");
 const HOURS = { days: [0, 1, 2, 3, 4, 5, 6], from: "08:00", to: "22:00" };
@@ -108,7 +109,7 @@ before(async () => {
   env = await startCore({
     llm,
     clock: () => clock,
-    suggestBurstMs: 400,
+    suggestTimers: drafts,
     roomTimers: timers,
     channelAdapters: { telegram: (c, t) => telegramAdapter(c, t, tg.url) },
   });
@@ -167,15 +168,22 @@ test("blocked while their turn runs and another message waits: neither leaves an
   assert.equal((await about(eve)).length, told);
 });
 
+/** A supervised contact writes, and their message waits for its draft. */
+async function asks(who: Who, words: string): Promise<void> {
+  const armed = drafts.armed();
+  tg.message(who, words);
+  await waitFor(() => drafts.armed() > armed, `${words} waits for its draft`);
+}
+
 test("a supervised contact blocked before their draft is written: no draft and no notice", async () => {
   const sue = await contact("Sue", { supervised: true });
-  tg.message(sue, "sue-asks-this");
-  await waitFor(() => kept(sue).includes("sue-asks-this"), "kept");
+  await asks(sue, "sue-asks-this");
   await block(sue);
   const told = (await about(sue)).length;
   // Another supervised contact's draft comes after hers would have.
   const pat = await contact("Pat", { supervised: true });
-  tg.message(pat, "pat-asks-this");
+  await asks(pat, "pat-asks-this");
+  drafts.tick(60_000);
   await waitFor(async () => (await suggestions(pat)).length === 1, "the other's draft");
   assert.ok(!read("sue-asks-this"), "no model read it");
   assert.deepEqual(await suggestions(sue), []);
@@ -187,11 +195,11 @@ const suggestions = async (who: Who) =>
 test("an account turned off before a supervised contact's draft is written: the super-agent does not write it", async () => {
   const sam = await contact("Sam", { supervised: true });
   const pia = await contact("Pia", { supervised: true, agent_id: desk });
-  tg.message(sam, "sam-asks-this");
-  await waitFor(() => kept(sam).includes("sam-asks-this"), "kept");
+  await asks(sam, "sam-asks-this");
   await account({ owner_only: true });
   // The one with an agent of its own still gets a draft, after his would have come.
-  tg.message(pia, "pia-asks-this");
+  await asks(pia, "pia-asks-this");
+  drafts.tick(60_000);
   await waitFor(async () => (await suggestions(pia)).length === 1, "the other's draft");
   assert.ok(!read("sam-asks-this"));
   assert.deepEqual(await suggestions(sam), []);
@@ -201,11 +209,11 @@ test("an account turned off before a supervised contact's draft is written: the 
 test("turned off and on again at once: what waited for a draft does not get one", async () => {
   const joe = await contact("Joe", { supervised: true });
   const liv = await contact("Liv", { supervised: true });
-  tg.message(joe, "joe-asks-this");
-  await waitFor(() => kept(joe).includes("joe-asks-this"), "kept");
+  await asks(joe, "joe-asks-this");
   await account({ owner_only: true });
   await account({ owner_only: false });
-  tg.message(liv, "liv-asks-this");
+  await asks(liv, "liv-asks-this");
+  drafts.tick(60_000);
   await waitFor(async () => (await suggestions(liv)).length === 1, "what comes after gets its draft");
   assert.ok(!read("joe-asks-this"));
   assert.deepEqual(await suggestions(joe), []);

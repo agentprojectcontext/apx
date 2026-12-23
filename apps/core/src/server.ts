@@ -214,6 +214,8 @@ export type CoreOptions = {
   followUpTimers?: RunTimers;
   /** How long a supervised contact's quick messages may keep coming before their draft (tests shorten it). */
   suggestBurstMs?: number;
+  /** The clock that wait runs on (tests move it). */
+  suggestTimers?: RunTimers;
   /** How long a turn waits for the owner's answer before it ends and the input stays open (tests shorten it). */
   inputWaits?: InputWaits;
   inputTimers?: RunTimers;
@@ -731,6 +733,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     ...(opts.roomTimers ? { roomTimers: opts.roomTimers } : {}),
     ...(opts.followUpTimers ? { followUpTimers: opts.followUpTimers } : {}),
     ...(opts.suggestBurstMs !== undefined ? { suggestBurstMs: opts.suggestBurstMs } : {}),
+    ...(opts.suggestTimers ? { suggestTimers: opts.suggestTimers } : {}),
   });
   const phoneLinks = createPhoneLinks({
     account,

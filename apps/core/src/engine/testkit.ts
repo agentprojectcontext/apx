@@ -117,6 +117,7 @@ type StartCoreOptions = {
   roomTimers?: RunTimers;
   followUpTimers?: RunTimers;
   suggestBurstMs?: number;
+  suggestTimers?: RunTimers;
   inputWaits?: InputWaits;
   inputTimers?: RunTimers;
   engineIdleMs?: number;
@@ -217,6 +218,7 @@ export async function startCore(opts: StartCoreOptions) {
       ...(opts.roomTimers ? { roomTimers: opts.roomTimers } : {}),
       ...(opts.followUpTimers ? { followUpTimers: opts.followUpTimers } : {}),
       ...(opts.suggestBurstMs !== undefined ? { suggestBurstMs: opts.suggestBurstMs } : {}),
+      ...(opts.suggestTimers ? { suggestTimers: opts.suggestTimers } : {}),
       ...(opts.inputWaits ? { inputWaits: opts.inputWaits } : {}),
       ...(opts.inputTimers ? { inputTimers: opts.inputTimers } : {}),
       ...(opts.engineIdleMs ? { engineIdleMs: opts.engineIdleMs } : {}),

@@ -112,6 +112,8 @@ export function createChannels(deps: {
   dropUnanswered?: () => void;
   /** How long a supervised contact's quick messages may keep coming before one draft answers them (tests shorten it). */
   suggestBurstMs?: number;
+  /** The clock that wait runs on (tests move it). */
+  suggestTimers?: RunTimers;
   /** The time attention hours are read against (tests move it). */
   now?: () => Date;
   /** When a question waiting in the app follows the owner to their channel (tests move it). */
@@ -128,7 +130,7 @@ export function createChannels(deps: {
   const acked = new Map<string, string>();
   const announced = new Set<string>();
   const escalations = new Map<string, () => void>();
-  const followUpTimers: RunTimers = deps.followUpTimers ?? {
+  const realTimers: RunTimers = {
     now: () => Date.now(),
     after(ms, callback) {
       const timer = setTimeout(callback, ms);
@@ -136,6 +138,7 @@ export function createChannels(deps: {
       return () => clearTimeout(timer);
     },
   };
+  const followUpTimers = deps.followUpTimers ?? realTimers;
   let unsubscribe: () => void = () => {};
   /** Settings changes of one channel apply one after another (two quick saves never leave two pollers). */
   const changing = new Map<string, Promise<unknown>>();
@@ -248,6 +251,7 @@ export function createChannels(deps: {
     sendAsOwner: outgoing.sendAsOwner,
     silenced: blocks.silenced,
     burstMs: deps.suggestBurstMs,
+    timers: deps.suggestTimers ?? realTimers,
   });
   const held = createHeld({ store, configs, suggestions, now: clock });
   const cards = createInputCards({
