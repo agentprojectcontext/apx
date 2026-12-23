@@ -8044,7 +8044,8 @@ it. How it is built:
   change it, and an agent never changes the hat a task has. A turn with a hat on makes, changes and runs routines of
   that hat alone. Naming a hat asks for no work apart: it is the same agent.
 - **A hat that is gone**: once its file is deleted it still holds its chats, tasks and routines as it was. Deleted for
-  good, nobody knows what it held, so they can only read until the owner takes it off.
+  good, nobody knows what it held, so they can only read until the owner takes it off. That holds for any agent deleted
+  for good, in a project with hats or without: a routine or a task still in its name only reads.
 - **Putting it on** (`engine/hats.ts`): "@name" in the owner's own words, or `threads.hat`, for the chat; `load_skill
   hat:<name>` for the agent's own turn, never over another hat; a routine's and a task's from their agent. The owner's
   message may carry pasted text, so with a hat on only one that is the mention and nothing else changes it or takes it

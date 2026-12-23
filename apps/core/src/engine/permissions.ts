@@ -56,7 +56,9 @@ export function createPermissions(o: { store: Store; home: string }) {
   const agentIn = (agent: AgentRecord, threadId: string): AgentRecord => {
     // A Flow step's or a routine's mode is the one the owner picked on it, over the agent's own, and its helpers work
     // in it too (DECISIONS.md#d-172, DECISIONS.md#d-223).
-    const asIn = (a: AgentRecord, thread: string) => {
+    const asIn = (a: AgentRecord, thread: string): AgentRecord => {
+      // Deleted for good, nobody knows what it was held to: what still runs as it only reads (DECISIONS.md#d-322).
+      if (store.agents.purged(a.id)) return { ...a, autonomy: "plan" };
       const ctx = store.threads.context(thread);
       const mode = ctx.flow_step?.autonomy ?? ctx.routine_autonomy;
       if (mode) return { ...a, autonomy: mode };

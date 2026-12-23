@@ -74,3 +74,16 @@ test("words a turn with a hat on sends into another chat are worked under that h
   assert.deepEqual(h.store.runs.get(h.store.runs.latestId(other) ?? "")?.input?.hat_from, [h.reviewer]);
   assert.ok(!exists("sent.txt"));
 });
+
+const runs = async (routine: string) => h.env.settle((await h.call("routines.run", { routine })).thread_id);
+
+for (const back of [true, false])
+  test(`an agent deleted for good only reads in what still runs as it${back ? ", its project's agents back" : ""}`, async () => {
+    if (back) await h.apply();
+    const routine = await routineOf(h.reviewer);
+    await h.call("agents.archive", { agent: h.reviewer });
+    await h.call("agents.delete", { agent: h.reviewer });
+    if (back) await h.call("projects.hats_restore", { project: h.project });
+    await runs(routine.id);
+    assert.ok(!exists("routine.txt"));
+  });
