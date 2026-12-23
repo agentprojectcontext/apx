@@ -52,6 +52,7 @@ import { PHONE_CENTER_BUTTON_NEWS } from "./phone-center-button.ts";
 import { PHONE_NODE_NEWS } from "./phone-node.ts";
 import { PHONE_PRIVACY_NEWS } from "./phone-privacy.ts";
 import { PORTABLE_VOICE_NEWS } from "./portable-voice.ts";
+import { PROJECT_HATS_NEWS } from "./project-hats.ts";
 import { PUBLIC_ARTIFACTS_NEWS } from "./public-artifacts.ts";
 import { QUEUED_MESSAGES_NEWS } from "./queued-messages.ts";
 import { QUICK_CHAT_NEWS } from "./quick-chat.ts";
@@ -828,6 +829,7 @@ export const NEWS: readonly NewsEntry[] = [
       },
     ],
   },
+  PROJECT_HATS_NEWS,
   ...OLDER_NEWS,
 ];
 

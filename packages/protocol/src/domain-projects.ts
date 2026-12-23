@@ -142,6 +142,8 @@ export const Project = z.object(
      * servers and apps under its own; its memory is its own. Kept by APX, never in the folder.
      */
     parent: () => Id.optional(),
+    /** It works with one agent, which puts on what its own agents were (projects.hats, DECISIONS.md#d-322). */
+    hats: () => z.boolean().optional(),
   }),
 );
 export type Project = z.infer<typeof Project>;

@@ -113,6 +113,7 @@ export function threadAdminHandlers(store: Store, home: string, beforeDelete?: (
             .sort()[0],
           titled: true,
           model_choice: context.model_choice,
+          hat: context.hat,
           compaction:
             context.compaction && (cut === undefined || context.compaction.upto < cut) ? context.compaction : undefined,
         });

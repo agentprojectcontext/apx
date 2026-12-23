@@ -23,7 +23,12 @@ export function primaryTaskSession(store: Store, task: Task) {
   const context: TaskSessionContext = store.threads.context(task.thread_id);
   const designated = context.task_session && store.threads.get(context.task_session);
   const valid = (t: Thread) =>
-    t.task_id === task.id && t.kind === "loose" && !t.engine && t.agent_ids[0] === task.assignee;
+    t.task_id === task.id &&
+    t.kind === "loose" &&
+    !t.engine &&
+    t.agent_ids[0] === task.assignee &&
+    // Each hat works a task in a session of its own, as each agent did.
+    store.threads.context(t.id).hat === task.hat;
   if (designated && valid(designated)) return designated;
   return store.threads.byTask(task.id).findLast(valid);
 }

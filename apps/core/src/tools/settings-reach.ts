@@ -39,9 +39,13 @@ const POWER = "how far agents may act stays the owner's (DECISIONS.md#d-060, DEC
 const MACHINE = "installs or controls this computer and its devices";
 const PANEL = "the panel's own view of chats, files, git and the terminal; agents have tools of their own for these";
 const AS_OWNER = "the owner's own word: their answer, their send, their read";
+const HATS = "who works in a project and with what permissions: the owner reads the preview and switches it themselves";
 
 /** Owner methods no agent calls, by reason. */
 export const OWNER_ONLY: Readonly<Record<string, string>> = {
+  "projects.hats_apply": HATS,
+  "projects.hats_restore": HATS,
+  "threads.hat": "a hat holds its agent back: only the owner puts one on a chat or takes it off, there or with @",
   "email.signature_import": "it only fills the owner's signature editor with Gmail's; saving it is theirs",
   "engines.set_usage": "the owner chooses whether APX queries and displays their external account limits",
   "secrets.set": SECRET,

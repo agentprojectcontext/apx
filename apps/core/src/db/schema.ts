@@ -449,6 +449,7 @@ export interface MemoriesTable {
   revision: Generated<number>;
   kind: string | null;
   evidence: string | null;
+  hat: string | null;
 }
 
 export interface MemoryCallReservationsTable {
@@ -681,6 +682,7 @@ export interface ProjectsTable {
   read_only_folders: string | null;
   context_chars: number | null;
   parent_id: string | null;
+  hats: string | null;
 }
 
 export interface PromptTextsTable {
@@ -891,6 +893,7 @@ export interface TasksTable {
   model_choice: string | null;
   mode: string | null;
   proposal_from: string | null;
+  hat: string | null;
 }
 
 export interface ThreadsTable {

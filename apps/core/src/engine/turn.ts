@@ -44,7 +44,7 @@ import { CallError, Canceled, DeadlineExceeded, errorMessage, Shutdown, Supersed
 import type { Harnesses, TurnIO, TurnOutcome } from "../harness/index.ts";
 import { systemNote } from "../harness/native.ts";
 import type { Log } from "../log.ts";
-import { candidates, modelSettings } from "../models/choice.ts";
+import { candidates, hatChoice, modelSettings } from "../models/choice.ts";
 import type { ChatItem, Usage } from "../providers/types.ts";
 import { ProviderError } from "../providers/types.ts";
 import { contextWindow, type WindowLookup } from "../providers/windows.ts";
@@ -104,6 +104,7 @@ import { discoveryReplyContext } from "./discovery-reply.ts";
 import { type Display, openDisplay } from "./display.ts";
 import { createExecutor, type Executor } from "./executor.ts";
 import { flowEditorBlock } from "./flow-editor.ts";
+import { hatCatalog, hatShown, hatsIn, hatText, noHatsHere } from "./hats.ts";
 import { chatHistoryBudget, project, visibleHistory } from "./history.ts";
 import type { Hooks } from "./hooks.ts";
 import { type Inputs, movesChatOn, retiredBlock } from "./inputs.ts";
@@ -373,6 +374,7 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
     inputs: deps.inputs,
     tools: mirror ? [...tools, mirror] : tools,
     late: mcpLate,
+    known: deps.tools.map((t) => t.name),
     agent: policy.agent,
     thread,
     run: () => run,
@@ -636,12 +638,15 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
   // A skill named with "/name" goes in as asked; otherwise skills are weighed while notes are recalled (both wait on
   // the embedding engine).
   const mail = turn.input.origin.kind === "mail";
-  const asked = mail ? undefined : askedSkill(turn.input.text, available);
+  // With a hat on, only its skills are offered for the message; the catalog stays, so the prompt keeps its prefix.
+  const hat = sealed ? undefined : hatShown(store, thread, agent);
+  const offered = hat ? agentSkills(hat, available) : available;
+  const asked = mail ? undefined : askedSkill(turn.input.text, offered);
   const picking = mail
     ? undefined
     : asked
       ? Promise.resolve(askedPick(asked))
-      : deps.skills?.pick(turn.input.text, available);
+      : deps.skills?.pick(turn.input.text, offered);
   const recalled = remembers
     ? await recallFor(
         store,
@@ -737,6 +742,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
             roster: rosterChanged ? roster.text : undefined,
             memory: memoryBlock,
             project: focused,
+            hat: hat && hatText(hat),
             skills: picked?.block || undefined,
             task: taskBlock(store, thread),
             plan: chatPlanBlock(store, thread),
@@ -786,7 +792,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
         all,
         ctxState.blocks_shown?.[agent.id],
         (at) => seen.has(at),
-        new Set(["task", "plan", "computer", ...(ownerTurn ? ["waiting", "flow editor", "driving"] : [])]),
+        new Set(["hat", "task", "plan", "computer", ...(ownerTurn ? ["waiting", "flow editor", "driving"] : [])]),
       )
     : undefined;
   const blocks = delta?.blocks ?? all;
@@ -819,7 +825,8 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
           : {}),
       });
   });
-  const skills = sealed ? "" : skillCatalog(available);
+  const hats = agent.kind === "secretary" && !noHatsHere(store, thread) ? hatsIn(store, thread.project_id) : [];
+  const skills = sealed ? "" : [skillCatalog(available), hatCatalog(hats)].filter(Boolean).join("\n\n");
   // A room's turn has no history of its own: only its run is in view.
   const inView = room ? new Set([run.id]) : windowRuns(entries, from, run.id);
   return { history, input, blocks, skills, picked, inView, told };
@@ -970,7 +977,8 @@ function enginePick(deps: TurnDeps, turn: Turn, start: RunRecord, history: ChatI
     return { harness: harnessOf(ref), refs: [ref] };
   }
   const fallbacks = chosenHere?.fallbacks ?? turn.agent.model_choice?.fallbacks;
-  const picked = chosenHere ?? turn.agent.model_choice;
+  const hat = hatShown(deps.store, turn.thread, turn.agent);
+  const picked = chosenHere ?? (hat && hatChoice(deps.store, hat)) ?? turn.agent.model_choice;
   const chosen = picked && fallbacks ? { ...picked, fallbacks } : picked;
   const settings = modelSettings(deps.store);
   const refs = candidates(chosen ?? settings.defaultChoice(), settings.router(), {

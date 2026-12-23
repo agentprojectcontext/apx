@@ -6,6 +6,7 @@ import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import type { Store } from "../domain/store.ts";
 import { taskMode } from "../domain/task-session.ts";
+import { isInside } from "../paths.ts";
 import { withFileReader } from "../services/file-reader.ts";
 import { accessPolicy } from "../tools/folder-policy.ts";
 import {
@@ -14,13 +15,16 @@ import {
   folderAccess,
   harnessRoots,
   judge,
+  type Reach,
   type Root,
   rootsOf,
   type workDir,
 } from "../tools/folders.ts";
+import { limitsOf, wearing } from "../tools/hat-policy.ts";
 import { actingAs, modeOf, reachOf, strictestMode, withProjectAutonomy } from "../tools/policy.ts";
 import { judgeCommand } from "../tools/shell.ts";
 import { ancestors } from "./ancestry.ts";
+import { hatsOver } from "./hats.ts";
 
 type ThreadOf = Parameters<typeof workDir>[2] & {
   id: string;
@@ -30,6 +34,9 @@ type ThreadOf = Parameters<typeof workDir>[2] & {
 
 /** Who called a method from a tool, as the router passes it (CallContext.agent). */
 export type Caller = { id: string; run_id: string; thread_id: string; call_id?: string | undefined };
+
+const REACH: Record<Reach, number> = { all: 0, read: 1, card: 2, fenced: 3 };
+const within = (roots: string[], dir: string) => roots.some((r) => isInside(r, dir));
 
 export type Permissions = ReturnType<typeof createPermissions>;
 
@@ -61,11 +68,25 @@ export function createPermissions(o: { store: Store; home: string }) {
       // A session made the owner's from a delegated one keeps its chain's mode when stricter (DECISIONS.md#d-322).
       return ctx.kept_mode ? { ...working, autonomy: strictestMode(modeOf(working), ctx.kept_mode) } : working;
     };
-    const callers = ancestors(store, threadId).flatMap((t) => {
+    const above = ancestors(store, threadId);
+    const callers = above.flatMap((t) => {
       const a = store.agents.get(t.agent_ids[0] ?? "");
       return a ? [asIn(a, t.id)] : [];
     });
-    return actingAs(asIn(agent, threadId), callers);
+    return withHats(actingAs(asIn(agent, threadId), callers), threadId, above);
+  };
+
+  /** Over everything above, routine and task modes included: a hat only makes it ask more (DECISIONS.md#d-322). */
+  const withHats = (agent: AgentRecord, threadId: string, above = ancestors(store, threadId)): AgentRecord =>
+    wearing(
+      agent,
+      hatsOver(store, threadId, above).map((h) => withProjectAutonomy(store, h)),
+    );
+  /** The acting agent of a turn with the hats on now: one put on part way holds from the next call. */
+  const asNow = (agent: AgentRecord, threadId: string): AgentRecord => {
+    const [self = agent] = limitsOf(agent);
+    const now = withHats(self, threadId);
+    return now.limits ? now : agent;
   };
 
   /** The thread as the folder rule sees it for an agent as it acts (agentIn): its reach and the folders granted for good. */
@@ -74,15 +95,22 @@ export function createPermissions(o: { store: Store; home: string }) {
     // projects' restrictions hold for it as for that project's agents (DECISIONS.md#d-269).
     if (isConsult(thread))
       return { ...thread, reach: "fenced", principal: { project: thread.project_id, owner: false }, confined: true };
-    const reach = reachOf(agent);
-    const principal = { project: agent.project_id, owner: agent.kind === "secretary" };
+    // With a hat on, the shortest reach of the two, as that project's agent, and only folders both were granted.
+    const limits = limitsOf(agent);
+    const reach = limits.map(reachOf).reduce((a, b) => (REACH[b] > REACH[a] ? b : a));
+    const as = limits[1] ?? agent;
+    const principal = { project: as.project_id, owner: as.kind === "secretary" };
     if (reach === "all" || reach === "fenced") return { ...thread, reach, principal };
-    const granted = store.approvals.writeFolders(agent.id);
+    const granted = limits
+      .filter((a) => reachOf(a) !== "all")
+      .map((a) => store.approvals.writeFolders(a.id))
+      .reduce((a, b) => [...a.filter((d) => within(b, d)), ...b.filter((d) => within(a, d) && !a.includes(d))]);
     return { ...thread, reach, principal, ...(granted.length ? { granted } : {}) };
   }
 
   return {
     agentIn,
+    asNow,
     scope,
     /** While a tool runs, the thread its call was let use, for the methods it calls; the returned function lets go. */
     hold(runId: string, callId: string, thread: FolderThread): () => void {

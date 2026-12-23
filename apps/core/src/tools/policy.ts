@@ -119,7 +119,22 @@ function focusOf(agent: AgentRecord, tools: Tool[]): (name: string) => boolean {
   return (name) => BRIDGE.has(name) || listed(name);
 }
 
-function byList(agent: AgentRecord, tools: Tool[]): (name: string) => boolean {
+/**
+ * Whether a tool is outside what an agent that is not the super-agent uses: one of the super-agent's own (`super`), or
+ * one its `tools:` list leaves out, read against every tool APX has (`known`).
+ */
+export function outsideList(agent: AgentRecord, name: string, known: readonly string[]): "super" | "unlisted" | false {
+  if (SUPER_AGENT_TOOLS.has(name)) return "super";
+  return BRIDGE.has(name) ||
+    byList(
+      agent,
+      [...known, name].map((n) => ({ name: n })),
+    )(name)
+    ? false
+    : "unlisted";
+}
+
+function byList(agent: AgentRecord, tools: ReadonlyArray<Pick<Tool, "name">>): (name: string) => boolean {
   const wanted = agent.tools?.map((t) => t.trim().toLowerCase()).filter(Boolean) ?? [];
   if (!wanted.length) return () => true;
   const bridge = (name: string) => BRIDGE.has(name) && wanted.some((w) => w === "mcp" || w.startsWith("mcp_"));

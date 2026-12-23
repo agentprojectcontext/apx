@@ -18,6 +18,7 @@ import { badRequest, Canceled, conflict, errorMessage, notFound, Shutdown, unaut
 import { addReadOnly } from "../tools/folders.ts";
 import type { Display } from "./display.ts";
 import type { AdmitFn, RunTimers } from "./engine.ts";
+import { granteesIn } from "./hats.ts";
 import { createInputDelivery } from "./input-delivery.ts";
 import { wallTimers } from "./quick-request.ts";
 
@@ -220,7 +221,9 @@ export function createInputs(deps: {
         !r.approval ||
         publicInput(r).artifact_draft ||
         // Only the owner's grant answers a card: APX's open default never stood in for it (DECISIONS.md#d-279).
-        !store.approvals.allows(r.approval, r.thread_id, r.agent_id, r.args, true)
+        !granteesIn(store, r.thread_id, r.agent_id).every((id) =>
+          store.approvals.allows(r.approval as ApprovalTarget, r.thread_id, id, r.args, true),
+        )
       )
         continue;
       const grant = store.approvals
@@ -405,11 +408,13 @@ export function createInputs(deps: {
       const settled = store.tx(() => {
         const r = store.inputs.settle(id, state, text, state === "approved" ? scope : undefined);
         if (r && state === "approved" && rec.approval && !rec.approval.browser)
-          store.approvals.grant(rec.approval, scope, rec.thread_id, rec.agent_id);
+          for (const id of granteesIn(store, rec.thread_id, rec.agent_id))
+            store.approvals.grant(rec.approval, scope, rec.thread_id, id);
         if (r && state === "denied" && rec.approval) store.approvals.decline(rec.approval, rec.thread_id, rec.agent_id);
         if (r && scope === "always" && rec.folders_write)
           for (const dir of rec.folders ?? [])
-            store.approvals.grant(writeFolderApproval(dir), "always", rec.thread_id, rec.agent_id);
+            for (const id of granteesIn(store, rec.thread_id, rec.agent_id))
+              store.approvals.grant(writeFolderApproval(dir), "always", rec.thread_id, id);
         if (r && project && rec.folders) addReadOnly(store, deps.home, project, rec.folders);
         if (!r) throw conflict(`input ${id} was answered already`);
         settleTaskInput(store, r);

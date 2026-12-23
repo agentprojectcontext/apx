@@ -4,11 +4,14 @@
 import path from "node:path";
 
 import type { AutoDecisionNote } from "@apx/protocol";
+import type { AgentRecord } from "../domain/agents.ts";
 import { type ApprovalTarget, DELETE_GRANT, deleteApproval, strictApproval } from "../domain/approvals.ts";
+import { worksForOwner } from "../domain/owner-work.ts";
 import { ownerAsked, type RunRecord } from "../domain/runs.ts";
 import { worksInFolder } from "../domain/threads.ts";
 import type { TurnIO } from "../harness/index.ts";
 import { deletionTargets } from "../tools/command-deletions.ts";
+import { hatSays, limitsOf, strictest } from "../tools/hat-policy.ts";
 import { foundLater, TOOL_RUN, TOOL_SEARCH, unwrapCall } from "../tools/mcp-bridge.ts";
 import { authorize, decide, keepsCard, modeOf, ownerSessionWrite, sessionGate } from "../tools/policy.ts";
 import { cap, UNTRUSTED_MARK } from "../tools/result.ts";
@@ -63,7 +66,25 @@ const READING = new Set(["read", "search", "think"]);
 const LOOKING = new Set([...READING, "fetch"]);
 
 export function createExecutor(o: ExecutorOptions): Executor {
-  const { store, display, signal, agent, thread } = o;
+  const { store, display, signal, thread } = o;
+  /** Who a call answers to, asked for each one: a hat put on part way through the turn holds from the next call. */
+  const acting = () => o.permissions.asNow(o.agent, thread.id);
+  /** What each of them let this call do; a hat also says which tools are its own (DECISIONS.md#d-322). */
+  const walled = !worksForOwner(store, thread);
+  const known = o.known ?? o.tools.map((t) => t.name);
+  /** Whether the owner's grants cover it: with a hat on, both the agent's and the hat's, unless one needs none. */
+  const grantedTo = (
+    agent: AgentRecord,
+    a: ApprovalTarget,
+    needs: (limit: AgentRecord) => boolean = () => true,
+    args?: Record<string, unknown>,
+    ownersOnly?: boolean,
+    chat: string | undefined = thread.id,
+  ) =>
+    // A browser consent is this run's agent's alone, given for the call the owner saw.
+    (a.browser ? [agent] : limitsOf(agent)).every(
+      (l) => !needs(l) || store.approvals.allows(a, chat, l.id, args, ownersOnly),
+    );
   const now = o.now ?? (() => performance.now());
   const byName = new Map(o.tools.map((t) => [t.name, t]));
   const offered = new Set(byName.keys());
@@ -89,6 +110,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
     callId: string,
     run: RunRecord,
     signal: AbortSignal,
+    agent: AgentRecord,
   ): Promise<{ thread: ScopedThread; asked?: true } | { card: string; text: string }> => {
     // Asked per call: a folder granted for good mid-turn counts from the next call.
     const base = o.permissions.scope(agent, thread);
@@ -124,6 +146,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
 
   const execute: TurnIO["execute"] = async (callId, called, given, step) => {
     const run = o.run();
+    const agent = acting();
     const transfer = handedOff(store, run);
     if (transfer) return { ok: false, text: transfer, endTurn: true };
     // tool_run runs the tool it names, through every check below as if the model had called that tool itself.
@@ -169,13 +192,11 @@ export function createExecutor(o: ExecutorOptions): Executor {
       return { ok: false, text: `${parsed.error}${schema}` };
     }
     const args = parsed.args;
-    const asked = authorize(
-      tool,
-      args,
-      agent,
-      untrusted,
-      tool.confirm(args, { agent, thread: o.permissions.scope(agent, thread), run }),
+    const callLevel = tool.confirm(args, { agent, thread: o.permissions.scope(agent, thread), run });
+    const said = limitsOf(agent).map((a) =>
+      strictest([authorize(tool, args, a, untrusted, callLevel), hatSays(tool, args, a, { known, walled })]),
     );
+    const asked = strictest(said);
     const here = await onThisComputer(tool, args, agent, untrusted, asked, signal, (method, params) =>
       o.call(method, params, { run, callId }),
     );
@@ -197,7 +218,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
       };
     }
     // A path outside the agent's folders asks the owner to let it, instead of being refused (DECISIONS.md#d-099).
-    const lent = await lend(tool, name, args, raw, callId, run, signal).catch((error) => ({
+    const lent = await lend(tool, name, args, raw, callId, run, signal, agent).catch((error) => ({
       card: failure(error).slice(0, CARD_DETAIL_CHARS),
       text: `not run: ${failure(error)}`,
     }));
@@ -230,12 +251,14 @@ export function createExecutor(o: ExecutorOptions): Executor {
       return { ok: false, text: `refused: this code thread is read-only; ${why}` };
     }
     // The owner's own chats follow the agent's mode (DECISIONS.md#d-106); a delegated session may ask before changes.
-    const gated = sessionGate(
-      thread,
-      decision,
-      level === "ask" || level === "always" || changesFiles,
-      ownerSessionWrite(store, thread),
-    );
+    const changes = level === "ask" || level === "always" || changesFiles;
+    const opened = ownerSessionWrite(store, thread);
+    const gated = sessionGate(thread, decision, changes, opened);
+    // Only who would ask needs the owner's grant; when nobody would, everyone's is looked at, as for an agent alone.
+    const asks = (a: AgentRecord) => {
+      const own = here ?? said[limitsOf(agent).indexOf(a)] ?? decision;
+      return gated.kind !== "confirm" || sessionGate(thread, own, changes, opened).kind !== "allow";
+    };
     const keeps = keepsCard(tool, args, agent);
     // A call that always asks has its own grant, apart from the tool's ordinary one (DECISIONS.md#d-089); one that
     // keeps its card whatever is granted offers none (DECISIONS.md#d-143).
@@ -259,7 +282,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
     const approvalVersion = target && store.approvals.browserVersion(target, thread.id, agent.id);
     // A server's tools opened by default stay behind the card while outside content is in the turn (DECISIONS.md#d-279).
     const outside = gated.kind === "confirm" && untrusted;
-    const granted = !!target && store.approvals.allows(target, thread.id, agent.id, args, outside);
+    const granted = !!target && grantedTo(agent, target, asks, args, outside);
     let checkConsentAtDispatch = !!target?.browser && granted;
     let pendingBrowserScope: "tab" | "turn" | undefined;
     // A deletion shows what goes and why, in the agent's words just before the call (DECISIONS.md#d-266); in Auto what
@@ -410,8 +433,15 @@ export function createExecutor(o: ExecutorOptions): Executor {
       usesFreely: (n) => {
         const t = byName.get(n);
         if (!t) return false;
-        if (authorize(t, {} as never, agent, false).kind === "allow") return true;
-        return !!t.approval && store.approvals.allows(t.approval, undefined, agent.id);
+        const mayAsk = (a: AgentRecord) =>
+          strictest([authorize(t, {} as never, a, false), hatSays(t, {}, a, { known, walled })]).kind !== "allow";
+        if (!limitsOf(agent).some(mayAsk)) return true;
+        return (
+          !!t.approval &&
+          limitsOf(agent).every(
+            (a) => !mayAsk(a) || store.approvals.allows(t.approval as ApprovalTarget, undefined, a.id),
+          )
+        );
       },
       see: (image) => {
         seen.push(image);
@@ -427,7 +457,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
             callAsOwner: async (method, params) => {
               if (target?.browser && store.approvals.browserVersion(target, thread.id, agent.id) !== approvalVersion)
                 throw new Error("Browser approval was revoked or declined; request approval again");
-              if (checkConsentAtDispatch && target && !store.approvals.allows(target, thread.id, agent.id, args))
+              if (checkConsentAtDispatch && target && !grantedTo(agent, target, asks, args))
                 throw new Error("Browser consent was revoked or expired; request approval again");
               const result = await o.call(method, params, { run, callId, owner: true });
               if (pendingBrowserScope && target?.browser && method === "browser.evaluate") {
@@ -496,7 +526,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
         }),
       withdrawQuestion: (inputId) => o.inputs.withdraw(inputId, agent.id),
       async requestGrant(prompt, approval) {
-        if (store.approvals.allows(approval, thread.id, agent.id)) return undefined;
+        if (grantedTo(agent, approval)) return undefined;
         const answer = await o.inputs.ask({
           run,
           agent,
@@ -563,6 +593,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
       return !handedOff(store, run);
     };
     if (handedOff(store, o.run())) return false;
+    const agent = acting();
     const base = o.workDir;
     const scope = o.permissions.scope(agent, thread);
     const paths = pathsOf(req.input);
@@ -590,7 +621,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
     const changes = !reads && (level === "ask" || level === "always" || req.kind === "edit" || req.kind === "execute");
     const decision = sessionGate(
       thread,
-      decide(level, effect, agent, untrusted, workspace),
+      strictest(limitsOf(agent).map((a) => decide(level, effect, a, untrusted, workspace))),
       changes,
       ownerSessionWrite(store, thread),
     );
@@ -606,7 +637,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
     // one in the folders it may change (a deletion elsewhere asks each time).
     const deletion = asking.why === "always" && ran && onlyDeletes(command, o.apxPort(), () => base);
     const grantable = deletion && inside;
-    if (grantable && store.approvals.allows(deleteApproval, thread.id, agent.id)) return allow();
+    if (grantable && grantedTo(agent, deleteApproval)) return allow();
     const gone = deletion ? { ...deletionTargets(command, base), root: deletionRoot(store, thread, base) } : undefined;
     // In Auto, what is plainly the agent's own, or what the judge finds the work asked for, runs (DECISIONS.md#d-281).
     const decided =

@@ -310,6 +310,10 @@ export type RunInput = {
   owner_messages?: string[];
   /** Home's turn the owner started with "Do it here" on a project's card: that project's notes and skills come in. */
   project_focus?: string;
+  /** The hat the owner's words put on the chat as this turn starts (null: they took it off). */
+  hat?: string | null;
+  /** The hat of the chat that asked for this turn, which holds for it (engine/hats.ts). */
+  hat_from?: string;
 };
 export type RunRecord = Run & { input?: RunInput; message_id?: string };
 

@@ -23,6 +23,7 @@ import type { AuxJudge } from "./deletion-judge.ts";
 import type { NotifyOwner } from "./discovery-deliver.ts";
 import type { Display } from "./display.ts";
 import { createFanout, deliverResults } from "./fanout.ts";
+import { dress, HAT_RECORD, passHat, workerFor } from "./hats.ts";
 import type { Hooks } from "./hooks.ts";
 import { createInputs, type InputWaits } from "./inputs.ts";
 import { jobDeliveryMayStart, jobRunMayStart } from "./job-authority.ts";
@@ -198,6 +199,8 @@ export type Admit = {
   continues?: string | undefined;
   /** A result turn that gave no answer, tried once more; never retried again. */
   retry_of?: string | undefined;
+  /** The hat the owner's words name for this chat (null: none), from this turn on. */
+  hat?: string | null | undefined;
 };
 
 export type AdmitFn = (a: Admit) => RunRecord;
@@ -373,7 +376,11 @@ export function createEngine(deps: {
     ...(deps.inputTimers ? { timers: deps.inputTimers } : {}),
   });
 
-  function admit(a: Admit): RunRecord {
+  function admit(given: Admit): RunRecord {
+    // Work left for an agent that became a hat is the super-agent's, in the chats that went with it.
+    const worker = workerFor(store, given.agent_id);
+    if (worker.hat && !store.threads.get(given.thread_id)?.agent_ids.includes(worker.agent)) throw conflict(HAT_RECORD);
+    const a = worker.hat ? { ...given, agent_id: worker.agent } : given;
     if (store.threads.context(a.thread_id).audience_consult_record)
       throw conflict("This consultation is a read-only record");
     // A session the owner made theirs goes on in the new one: nothing wakes it for its old caller (DECISIONS.md#d-322).
@@ -406,6 +413,8 @@ export function createEngine(deps: {
       : asked
         ? waitingFocus(store, a.thread_id, a.text)
         : undefined;
+    const hatFrom =
+      a.origin.kind === "agent" ? passHat(store, a.origin.thread_id, a.thread_id, a.origin.id) : undefined;
     const freeze = freezeOf(store, a);
     const task = taskOfChat(store, a.thread_id);
     // The owner acting on a frozen task lets what it held run first, so their turn comes after the results.
@@ -425,6 +434,8 @@ export function createEngine(deps: {
         ...(a.continues ? { continues: a.continues } : {}),
         ...(a.retry_of ? { retry_of: a.retry_of } : {}),
         ...(focus ? { project_focus: focus } : {}),
+        ...(a.hat !== undefined ? { hat: a.hat } : {}),
+        ...(hatFrom ? { hat_from: hatFrom } : {}),
       },
       depth: a.depth ?? 0,
       parent_run_id: a.parent_run_id,
@@ -487,6 +498,7 @@ export function createEngine(deps: {
       return;
     }
     // Rewind follows execution order. Reposition and clear waiting in one event without removing the bubble.
+    dress(store, run);
     const asked = askedIn(run);
     if (asked && store.messages.get(asked)?.waiting) store.messages.setWaiting(asked, undefined, true);
     const ac = new AbortController();

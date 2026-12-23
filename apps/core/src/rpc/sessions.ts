@@ -16,6 +16,7 @@ import { worksIn } from "../domain/projects.ts";
 import type { Store } from "../domain/store.ts";
 import { summary } from "../domain/surfaces.ts";
 import { strictestWrite, writeOfMode } from "../domain/threads.ts";
+import { passHat } from "../engine/hats.ts";
 import { readOutside } from "../engine/task-handoff.ts";
 import { OUTSIDE_IN_SESSION } from "../engine/turn.ts";
 import { badRequest, conflict, errorMessage, notFound, unauthorized } from "../errors.ts";
@@ -119,6 +120,7 @@ function promote(store: Store, agentIn: SessionDeps["agentIn"], id: string): Thr
       model: store.threads.context(source.id).model_choice?.model,
     });
     store.threads.mergeContext(t.id, { promoted_from: source.id, ...(kept ? { kept_mode: kept } : {}) });
+    passHat(store, source.id, t.id);
     if (source.engine) {
       store.harnessSessions.move(source.id, t.id);
       // What the engine read from outside is still in its conversation: its turns here start untrusted too.

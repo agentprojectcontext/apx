@@ -11,6 +11,7 @@ import { memorySettings } from "../domain/memory-settings.ts";
 import { procedureEvidenceIsLive } from "../domain/memory-verification.ts";
 import { placesOf, procedureSupported } from "../domain/procedure-steps.ts";
 import type { Store } from "../domain/store.ts";
+import { hatOn } from "../engine/hats.ts";
 import type { MemoryIndex } from "../engine/memory-index.ts";
 import type { MemoryMaintenance } from "../engine/memory-maintenance.ts";
 import { badRequest, notFound, unauthorized } from "../errors.ts";
@@ -195,6 +196,7 @@ export function memoryHandlers(store: Store, index: MemoryIndex, maintenance?: M
           pending: scope === "global",
           ...(kind ? { kind } : {}),
           ...(evidence ? { evidence } : {}),
+          hat: ctx.agent && scope !== "global" ? hatOn(store, ctx.agent.thread_id)?.id : undefined,
         }),
       );
       noteWaits(store, saved);

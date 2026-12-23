@@ -2,6 +2,7 @@
 import { z } from "zod";
 import type { Store } from "../domain/store.ts";
 import { projectFocus } from "../domain/work-offers.ts";
+import { hatText, wearForTurn } from "../engine/hats.ts";
 import { canonicalSkillName, readSkillFile, type SkillRoots, skillFiles, skillsFor } from "../skills/skills.ts";
 import { artifactSources } from "./folders.ts";
 import { cap } from "./result.ts";
@@ -21,6 +22,11 @@ export function skillTools(store: Store, roots: SkillRoots): Tool[] {
           ? `Read ${String(a.file).split(/[\\/]/).at(-1)} from the skill ${a.name}`
           : `Loaded the skill ${String(a.name)}`,
       async run(a, ctx) {
+        // A project that works with one agent keeps its other ones as hats (DECISIONS.md#d-322).
+        if (a.name.startsWith("hat:")) {
+          const hat = wearForTurn(store, ctx.thread, store.runs.get(ctx.run.id) ?? ctx.run, a.name.slice(4).trim());
+          return `${hatText(hat)}\nIt stays on until this turn ends, unless the owner put it on the chat.`;
+        }
         // In Home, the turn "Do it here" started on a project's card reads that project's skills too (DECISIONS.md#d-322).
         const project = ctx.thread.project_id ?? projectFocus(store, ctx.thread, ctx.run.input)?.id;
         const skill = skillsFor(store, roots, project).find((s) => s.name.toLowerCase() === canonicalSkillName(a.name));

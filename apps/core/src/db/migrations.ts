@@ -1605,4 +1605,9 @@ export const MIGRATIONS: readonly string[] = [
    ALTER TABLE tasks ADD COLUMN mode TEXT;`,
   // What outside content the turn that proposed a task had read, for its card (DECISIONS.md#d-322).
   `ALTER TABLE tasks ADD COLUMN proposal_from TEXT CHECK (proposal_from IN ('web', 'mail', 'contact', 'app'));`,
+  // One agent per project: the move that turned a project's agents into hats (null: its own agents), and the hat a task
+  // is worked with or a note came from (DECISIONS.md#d-322).
+  `ALTER TABLE projects ADD COLUMN hats TEXT;
+   ALTER TABLE tasks ADD COLUMN hat TEXT;
+   ALTER TABLE memories ADD COLUMN hat TEXT;`,
 ];

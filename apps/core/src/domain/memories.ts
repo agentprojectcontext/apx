@@ -18,6 +18,7 @@ const toMemory = (r: Selectable<MemoriesTable>): Memory => ({
   ...(r.evidence ? { evidence: JSON.parse(r.evidence) as MemoryEvidence[] } : {}),
   source: r.source === "owner" || r.source === "imported" ? r.source : "agent",
   ...opt("author_agent", r.author_agent),
+  ...opt("hat", r.hat),
   ...opt("thread_id", r.thread_id),
   ...opt("run_id", r.run_id),
   tainted: Boolean(r.tainted),
@@ -307,6 +308,8 @@ export function memoriesRepo({ one, all, run, tx }: Sql) {
       text: string;
       source: Memory["source"];
       author_agent?: string | undefined;
+      /** The hat its author had on. */
+      hat?: string | undefined;
       thread_id?: string | undefined;
       run_id?: string | undefined;
       tainted?: boolean | undefined;
@@ -330,6 +333,7 @@ export function memoriesRepo({ one, all, run, tx }: Sql) {
             evidence: m.evidence ? JSON.stringify(m.evidence) : null,
             source: m.source,
             author_agent: m.author_agent ?? null,
+            hat: m.hat ?? null,
             thread_id: m.thread_id ?? null,
             run_id: m.run_id ?? null,
             tainted: m.tainted ? 1 : 0,

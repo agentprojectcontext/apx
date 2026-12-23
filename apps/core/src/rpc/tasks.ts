@@ -32,6 +32,7 @@ import { settleTaskOffers } from "../domain/work-offers.ts";
 import { ancestors } from "../engine/ancestry.ts";
 import { agentTrip, trip } from "../engine/breaker.ts";
 import type { Engine } from "../engine/engine.ts";
+import { hatsOver, workerFor } from "../engine/hats.ts";
 import { assignmentProposalReason } from "../engine/task-assignment.ts";
 import { checkSelfHandoff, runLineage } from "../engine/task-handoff.ts";
 import { reportClose } from "../engine/task-report.ts";
@@ -205,6 +206,23 @@ export function taskHandlers(
     return t;
   };
 
+  /**
+   * Who a task named for an agent goes to: one named for a hat is the super-agent's with that hat on, and one it gives
+   * itself with a hat on keeps that hat (a hat hands nothing to another, DECISIONS.md#d-322).
+   */
+  const worked = <T extends string | null | undefined>(
+    assignee: T,
+    ctx: CallContext,
+  ): { assignee?: T | string; hat?: string } => {
+    if (!assignee) return {};
+    const to = workerFor(store, assignee);
+    const on = ctx.agent && to.agent === SUPER_AGENT_ID ? hatsOver(store, ctx.agent.thread_id)[0] : undefined;
+    if (on && to.hat && to.hat !== on.id)
+      throw badRequest(`assignee: with the hat ${on.name} on, work goes to no other hat; the owner names it`);
+    const hat = to.hat ?? on?.id;
+    return hat ? { assignee: to.agent, hat } : {};
+  };
+
   const checkTransfer = (
     ctx: CallContext,
     candidate: {
@@ -340,7 +358,8 @@ export function taskHandlers(
         comments_truncated: comments.length > 60,
       };
     },
-    "tasks.create": (p, ctx) => {
+    "tasks.create": (given, ctx) => {
+      const { hat, ...p } = { ...given, ...worked(given.assignee, ctx) };
       checkColumn(store, p.status);
       const project = taskProject(store, ctx.agent, p, ctx);
       checkAssignee(store, p.assignee, project, Boolean(ctx.agent));
@@ -378,6 +397,7 @@ export function taskHandlers(
           description: p.description,
           project_id: project,
           assignee: p.assignee,
+          hat,
           status: p.status ?? columnsOf(store)[0]?.id ?? "todo",
           parent_id: parent,
           due_at: due ?? undefined,
@@ -433,6 +453,8 @@ export function taskHandlers(
     ) => {
       const { changed, forced, requestReview } = assets.write((attach) => {
         const cur = writable(task, ctx);
+        const { hat, ...worker } = worked(c.assignee, ctx);
+        Object.assign(c, worker);
         // The transactional read is authoritative, including retries with a different idempotency key.
         const ownerYes = Boolean(
           ctx.agent &&
@@ -568,7 +590,12 @@ export function taskHandlers(
           !unassign &&
           keeper &&
           !acceptingReview &&
-          (keeper !== cur.assignee || completing || unscheduled || accepting || resuming);
+          (keeper !== cur.assignee ||
+            (hat !== undefined && hat !== cur.hat) ||
+            completing ||
+            unscheduled ||
+            accepting ||
+            resuming);
         if (starting) {
           refuseHandOn(ctx);
           checkTransfer(ctx, {
@@ -613,6 +640,7 @@ export function taskHandlers(
           task,
           {
             ...c,
+            ...(hat ? { hat } : {}),
             ...(begun ? { status: "doing" } : {}),
             ...(c.assignee && c.assignee !== cur.assignee ? { status: c.status ?? cur.status } : {}),
             ...(forced

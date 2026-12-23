@@ -56,6 +56,8 @@ export const Task = z.object(
     tags: () => z.array(z.string()),
     /** The agent working on it. */
     assignee: () => Id.optional(),
+    /** The hat its agent works it with: the id of the agent that was (DECISIONS.md#d-322). */
+    hat: () => Id.optional(),
     parent_id: () => Id.optional(),
     thread_id: () => Id,
     /** Waiting for the owner (a decision, an answer). */
