@@ -601,6 +601,19 @@ export function tasksRepo(q: Sql, bus: Bus) {
       emit(task);
       return task;
     },
+    /** A message they took back or wrote again: its words are no longer what they asked. */
+    unheard(id: string, messageId: string): void {
+      const cur = repo.get(id);
+      const asked = cur?.asked?.filter((w) => w.message_id !== messageId);
+      if (!cur || asked?.length === cur.asked?.length) return;
+      run(
+        qb
+          .updateTable("tasks")
+          .set({ asked: JSON.stringify(asked) })
+          .where("id", "=", id),
+      );
+      emit(repo.get(id) as Task);
+    },
     /** A commitment's date moved by agreement: a new date, reminded again, counted and recorded as its own event. */
     renegotiate(id: string, dueAt: string, by: string, note?: string): Task | undefined {
       const cur = repo.get(id);

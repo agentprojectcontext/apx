@@ -85,6 +85,11 @@ export function useAttachments(client: ApxClient, threadId: string | undefined) 
     setItems([]);
     return ids;
   }, [items]);
+  /** What a message that did not go carried, back in the tray. */
+  const restore = useCallback(
+    (back: Attachment[]) => setItems((list) => [...back.filter((b) => !list.some((i) => i.key === b.key)), ...list]),
+    [],
+  );
   const uploading = items.some((item) => !item.id);
-  return { items, uploading, upload, pickPhotos, takePhoto, pickFiles, remove, take };
+  return { items, uploading, upload, pickPhotos, takePhoto, pickFiles, remove, take, restore };
 }

@@ -33,7 +33,7 @@ import { folderBinding } from "./inputs.ts";
 import { bringsOthersWords, ownerText } from "./owner-only.ts";
 import { confirmPrompt, deletePrompt, deletionCard, folderPrompt, ownerCardPrompt } from "./owner-words.ts";
 import { guarded, inGitFolder, namesAgentFiles, pathsOf } from "./paths.ts";
-import { taskTouched } from "./step-task.ts";
+import { taskTouched, wordsPassed } from "./step-task.ts";
 import { handedOff } from "./task-handoff.ts";
 import { toolTitle } from "./tool-titles.ts";
 
@@ -147,6 +147,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
     // What Auto decided about the deletion, shown on the step from then on (DECISIONS.md#d-281).
     let auto: AutoDecisionNote | undefined;
     let task: string | undefined;
+    let passed: string | undefined;
     const card = (status: "running" | "ok" | "error", detail?: string) =>
       display.upsert((p) => p.type === "tool" && p.call_id === callId, {
         type: "tool",
@@ -158,6 +159,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
         ...(status === "running" ? {} : { ms: Math.max(0, Math.round(now() - began)) }),
         ...(auto ? { auto_decision: auto } : {}),
         ...(task ? { task } : {}),
+        ...(passed ? { passed } : {}),
       });
     card("running");
     signal.throwIfAborted();
@@ -434,6 +436,7 @@ export function createExecutor(o: ExecutorOptions): Executor {
       call: async (method, params) => {
         const result = await o.call(method, params, { run, callId });
         task = taskTouched(store, thread, method, params, result) ?? task;
+        passed = wordsPassed(method, result) ?? passed;
         return result;
       },
       // A tool that always asks, or changes what the owner set up, acts as the owner once this call passed its card

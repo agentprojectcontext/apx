@@ -170,6 +170,8 @@ const KnownPart = z.discriminatedUnion("type", [
       auto_decision: () => AutoDecisionNote.optional(),
       /** The task it read or changed; the owner opens it from the answer. */
       task: () => Id.optional(),
+      /** The owner's own words it handed to that task, as they wrote them. */
+      passed: () => z.string().optional(),
     }),
   ),
   z.object(

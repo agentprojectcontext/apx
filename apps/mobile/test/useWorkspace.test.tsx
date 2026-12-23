@@ -498,7 +498,7 @@ test("task detail combines comments and teammate sessions in order and survives 
   await hook.unmount();
 });
 
-test("task detail retains exact contact updates even when its conversation is unavailable", async () => {
+test("task detail retains exact contact updates and what it waits for even when its conversation is unavailable", async () => {
   const updates = [
     {
       at: "2026-10-18T10:00:00Z",
@@ -508,11 +508,13 @@ test("task detail retains exact contact updates even when its conversation is un
     },
     { at: "2026-10-18T11:00:00Z", summary: "Confirmed" },
   ];
-  net.responses["tasks.get"] = { task, events: [], sessions: [], contact_updates: updates };
+  const waiting = [{ kind: "question", text: "Table or workshop?", at: "2026-10-18T10:00:00Z", input: "inp_1" }];
+  net.responses["tasks.get"] = { task, events: [], sessions: [], contact_updates: updates, waiting };
   net.responses["threads.get"] = { messages: [] };
   const hook = await mount();
   await act(async () => {
     expect((await hook.result.current.taskDetail(task.id)).contact_updates).toEqual(updates);
+    expect((await hook.result.current.taskDetail(task.id)).waiting).toEqual(waiting);
   });
   net.responses["threads.get"] = new Error("Conversation unavailable");
   await act(async () => {
@@ -522,6 +524,7 @@ test("task detail retains exact contact updates even when its conversation is un
       sessions: [],
       comments: [],
       contact_updates: updates,
+      waiting,
       usage: [],
       primary_session: undefined,
       result: undefined,

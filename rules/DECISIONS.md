@@ -8243,6 +8243,17 @@ what is in the code and grows with each.
 - **The owner writes about a task from their own chat.** `threads.send` takes `about_task`: that turn reads how the task
   stands, as untrusted data, and the agent there answers or changes it. Only the owner sends it, to an agent that reaches
   the task. Such a message is never a yes: it accepts no card, not even that task's own.
+- **An answer reaches the task as the owner wrote it.** A message sent with `about_task` is kept in `asked` by the core
+  when its turn takes it, so no agent has to retell it and one edited or taken back in line leaves nothing. That turn
+  also reads what the task waits for. Whether the message answers it is the agent's call (`task_update
+  awaits_owner:false`), since "how long will it take?" is not an answer; what is delivered is not: `tasks.answer` takes
+  only the message that opened the turn, never what the owner steers into it later (it may be about anything), and only
+  for a wait older than that message. A question is settled through the same door as its card, which delivers it once; a
+  hold set by hand gives the words to the task's agent. The step carries what was sent (`passed`), set by the core, and
+  the answer shows it. Approvals, sign-ins and several waits at once, a hold beside a question included, stay in the
+  task's chat; a task stopped, in review or for later does not start. "Send now" gives such a message a turn of its
+  own, stopping the one at work as a message with files does, except a turn that is answering a task, which ends first.
+  A message written again takes the place of the first in `asked`.
 - **The panel's Tasks screen has four lists** (tasks, errands, ideas, commitments), one filter and one search for all of
   them. To-dos are a state of the four, not a place: what waits for the owner. A search looks in the four at once and
   reads older finished ones too. Tasks an agent keeps read as their progress, with a box that writes about

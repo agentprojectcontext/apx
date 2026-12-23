@@ -20,6 +20,7 @@ import {
   type SharedKind,
   type TaskEvent,
   type TaskStage,
+  type TaskWaiting,
   type TaskWorkPage,
 } from "../protocol";
 import { taskComments } from "../tasks/comments";
@@ -580,6 +581,7 @@ export function useWorkspace(creds: Creds) {
         task: Task;
         events: TaskEvent[];
         stages?: TaskStage[];
+        waiting?: TaskWaiting[];
         sessions: Thread[];
         consults?: Thread[];
         primary_session?: Thread;
@@ -594,6 +596,7 @@ export function useWorkspace(creds: Creds) {
       return {
         events: result.events,
         stages: result.stages ?? [],
+        ...(result.waiting ? { waiting: result.waiting } : {}),
         primary_session: result.primary_session,
         contact_updates: result.contact_updates ?? [],
         result: result.result,

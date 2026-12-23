@@ -1,13 +1,14 @@
-import type { Task, TaskEvent, Thread } from "@apx/protocol";
+import type { Task, TaskWaiting, Thread } from "@apx/protocol";
 import { Badge, Button, Icons } from "@apx/ui";
 import { useState } from "react";
+import { addRef } from "../chat/composer/contextRefs.ts";
 import { shortWhen } from "../common/format.ts";
+import { useData } from "../data/state.ts";
 import { closeTask, settleTask, updateTask, useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { AcceptProposals } from "./AcceptProposals.tsx";
 import { DueField } from "./TaskFields.tsx";
-import { waitingAsk } from "./taskMoments.ts";
 
 /**
  * What the owner does with the task, one set per state: mark it done; approve it or ask for changes in review; accept
@@ -117,19 +118,20 @@ function AcceptProposalButton({ task }: { task: Task }) {
 }
 
 /**
- * Only when it is the owner's turn: what the work waits on them for, with the session that asked and the way into it;
+ * Only when it is the owner's turn: what the work waits on them for, and answering it from Home or in its own chat;
  * or, for a proposal, that nothing starts until they accept it.
  */
 export function TaskNotice({
   task,
-  events,
+  waiting,
   main,
 }: {
   task: Task;
-  events: TaskEvent[] | undefined;
+  waiting: TaskWaiting[] | undefined;
   main: Thread | undefined;
 }) {
   const t = useT();
+  const name = useData((s) => Object.values(s.agents).find((a) => a.kind === "secretary")?.name ?? "APX");
   const parent = useTasks((s) => (task.parent_id ? s.tasks[task.parent_id] : undefined));
   if (task.state !== "open") return null;
   if (task.proposed)
@@ -151,26 +153,53 @@ export function TaskNotice({
       </section>
     );
   if (!task.awaits_owner) return null;
-  const ask = events ? waitingAsk(task, events) : undefined;
-  const from = [main?.title.trim() || t("tasks.primarySession"), ask && shortWhen(ask.at)].filter(Boolean).join(" · ");
+  const [ask, ...others] = waiting ?? [];
+  // An approval or a sign-in has its own card, and several waits one each: those are answered in its chat.
+  // So is the question of a task that is not to go on now: from Home the words would only be kept.
+  const later = Boolean(task.start_at && Date.parse(task.start_at) > Date.now());
+  const held = !task.assignee || Boolean(task.paused_at) || task.status === "review" || later;
+  const toCard = !waiting || others.length > 0 || ask?.kind === "card" || (ask?.kind === "question" && held);
   return (
     <section className="taskpanel__notice apx-tone--warning" aria-label={t("taskPanel.wait.head")}>
       <p className="taskpanel__noticehead">
         <Icons.MessageSquare size={13} />
         {t("taskPanel.wait.head")}
       </p>
-      <p className={ask?.text ? "taskpanel__noticeask" : "taskpanel__noticetext"}>
-        {ask?.text || t("taskPanel.wait.unknown")}
-      </p>
+      {waiting && !waiting.some((w) => w.text) && (
+        <p className="taskpanel__noticetext">{t("taskPanel.wait.unknown")}</p>
+      )}
+      {waiting?.map(
+        (w) =>
+          w.text && (
+            <p key={w.input ?? w.kind} className="taskpanel__noticeask">
+              {w.text}
+            </p>
+          ),
+      )}
+      {!others.length && ask?.options && <p className="taskpanel__noticetext">{ask.options.join(" · ")}</p>}
       <div className="taskpanel__noticefoot">
-        <span>{from}</span>
-        <Button
-          size="sm"
-          leadingIcon={<Icons.MessageSquare size={14} />}
-          onClick={() => go.thread(main?.id ?? task.thread_id)}
-        >
-          {t("taskPanel.wait.answer")}
-        </Button>
+        <span>{ask && shortWhen(ask.at)}</span>
+        <span className="taskpanel__noticeacts">
+          <Button
+            size="sm"
+            variant={toCard ? "primary" : "ghost"}
+            onClick={() => go.thread(main?.id ?? task.thread_id)}
+          >
+            {t("taskPanel.wait.open")}
+          </Button>
+          {!toCard && (
+            <Button
+              size="sm"
+              leadingIcon={<Icons.MessageSquare size={14} />}
+              onClick={() => {
+                addRef("home", { kind: "task", id: task.id, label: task.title, about: true });
+                go.thread("home");
+              }}
+            >
+              {t("taskPanel.wait.answer", { name })}
+            </Button>
+          )}
+        </span>
       </div>
     </section>
   );

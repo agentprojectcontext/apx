@@ -196,6 +196,8 @@ export const CallVoiceTag = lazy(
 export const SubthreadPart = lazy(() =>
   import("./chat/parts/SubthreadPart.tsx").then((m) => ({ default: m.SubthreadPart })),
 );
+export const StepTasks = lazy(() => import("./chat/AnswerTasks.tsx").then((m) => ({ default: m.StepTasks })));
+export const PassedWords = lazy(() => import("./chat/AnswerTasks.tsx").then((m) => ({ default: m.PassedWords })));
 export const WorkflowPart = lazy(() =>
   import("./chat/parts/WorkflowPart.tsx").then((m) => ({ default: m.WorkflowPart })),
 );

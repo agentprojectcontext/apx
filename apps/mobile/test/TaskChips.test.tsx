@@ -53,3 +53,19 @@ test("an answer that went through many tasks shows three, and the rest on a tap"
   expect(ui.getByText("Task t5")).toBeVisible();
   await ui.unmount();
 });
+
+test("an answer shows the owner's words it handed to a task, word for word and once", async () => {
+  const passed = { ...step("a", "t1"), tool: "task_update", passed: "The workshop one, WITHOUT the logo" };
+  const message = {
+    id: "m2",
+    thread_id: "home",
+    seq: 1,
+    author: { kind: "agent", id: "roby" },
+    parts: [passed, { ...passed, call_id: "b" }, { type: "text", text: "Done." }],
+    created_at: "2026-11-09T10:00:00Z",
+  } as unknown as Message;
+  const ui = await render(<ChatMessage message={message} agents={[]} respond={jest.fn()} />);
+  expect(ui.getByText(t("tkPassed"))).toBeVisible();
+  expect(ui.getAllByText("“The workshop one, WITHOUT the logo”")).toHaveLength(1);
+  await ui.unmount();
+});

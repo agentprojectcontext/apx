@@ -12,7 +12,7 @@ import type { Store } from "../domain/store.ts";
 import { linkedOwnerWords, ownerWordsOf } from "../domain/task-asked.ts";
 import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.ts";
 import { contactUpdateOf, taskContactUpdates } from "../domain/task-contact-updates.ts";
-import { manualTaskWait } from "../domain/task-input-wait.ts";
+import { manualTaskWait, taskWaiting } from "../domain/task-input-wait.ts";
 import { checkTaskParent, taskDepth } from "../domain/task-parents.ts";
 import { modeInProject, primaryTaskSession, taskDelivery } from "../domain/task-session.ts";
 import {
@@ -325,6 +325,9 @@ export function taskHandlers(
         attachments: root.length && readsAssets ? assets.list(t.id) : [],
         sessions,
         primary_session: sessions.find((s) => s.id === primaryTaskSession(store, t)?.id),
+        waiting: taskWaiting(store, t).filter(
+          ({ input }) => !input || sessions.some((s) => s.id === store.inputs.get(input)?.thread_id),
+        ),
         contact_updates: taskContactUpdates(store, t),
         result: readableResult ? result : undefined,
         consults,

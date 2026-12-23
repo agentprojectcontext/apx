@@ -102,6 +102,7 @@ import {
   updateHandlers,
   usageHandlers,
 } from "./rpc/system.ts";
+import { taskAnswerHandlers } from "./rpc/task-answer.ts";
 import { taskHoldHandlers } from "./rpc/task-hold.ts";
 import { taskStageHandlers } from "./rpc/task-stages.ts";
 import { taskWorkHandlers } from "./rpc/task-work-log.ts";
@@ -475,6 +476,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
     ...taskHandlers(d.store, d.engine, d.app.home, (ref) => refProblem(ref, d.engines, undefined)),
     ...taskStageHandlers(d.store),
     ...taskHoldHandlers(d.store, d.engine),
+    ...taskAnswerHandlers(d.store, d.engine),
     ...taskWorkHandlers(d.store),
     ...routineHandlers(d.store, d.scheduler, d.profileRoots),
     ...continuationHandlers(d.store, d.clock),

@@ -118,6 +118,25 @@ delivers what you said, also after a restart. Several recorded answers in the sa
 than starting an executor for each. Repeating the same answer cannot start another turn. Clearing a separate manual wait from the task menu resumes idle assigned
 work once; it does not dismiss unanswered cards or start a second executor while work is running.
 
+#### From Home
+
+You do not have to go into the task. **Answer Roby**, on the task, opens Home with the task set over the message box
+(its **×** takes it off). Write as you would to a person:
+
+- If what you wrote answers the question, the task gets **your own words, exactly as you wrote them**, and goes on. Home
+  shows what it passed on under **I passed this on, word for word**. An agent never retells your answer, and
+  nothing else you write in Home meanwhile goes with it.
+- If you only ask something ("how long will it take?"), your agent answers and the task keeps waiting.
+- What you write there is kept on the task, under **What you asked**, also when it answers nothing.
+- If the task began to wait for something else after you wrote, your words are not taken as its answer.
+- Files you add do not travel with the words: your agent adds them to the task apart.
+
+Approvals, sign-ins and a task that waits for several things at once are answered only in its chat: there the button is
+**Open its chat**. The question of a task
+you stopped, in review or set to start later is answered there too: from Home, it only keeps your words and does not start.
+
+#### In its chat
+
 Answer in the main session using the card the agent opened. For several independent decisions, use separate cards.
 A chat message cannot approve an action or clear an unrelated wait.
 
@@ -164,7 +183,7 @@ next to what the agent asks, and it is kept with the task's attachments too. The
 twice; a new file under a name the task already has is shown as its next version, such as `cut (v2).mp4`.
 
 A task's chats are not listed in the Inbox nor in a project's **Chats**, and they do not count as unread there: you
-reach them from the task. When a task waits for you, **Answer in the session** opens its chat. An idea, an errand or a
+reach them from the task. When a task waits for you, **Open its chat** takes you there. An idea, an errand or a
 commitment also lists its sessions, each with **Open**, and the teammates asked on it. A link to a task's chat still
 opens it. External coding sessions an agent starts from a task stay with that task, including older sessions whose
 saved parent chain identifies it. Sessions started from an unrelated chat stay in **Chats**; titles and folders
@@ -197,8 +216,8 @@ your super-agent about it, and choose **See the work** in its **⋯** menu for w
 
 Open a task an agent keeps and you read its progress:
 
-- Where it stands, in a line or two. When it needs you, the question is right below, with **Answer in the session**;
-  delivered for you to review, **Approve and close**.
+- Where it stands, in a line or two. When it needs you, the question is right below, with **Answer Roby** (the
+  name of your own agent) and **Open its chat** ([Answer a task](#answering-a-tasks-question)); delivered for you to review, **Approve and close**.
 - **Progress**: its stages from the start, each done, under way or still to do, with its note, its date and links to
   what backs it. Only the latest finished ones show; **See earlier stages** opens the rest.
 - **Result**, once delivered: what it did, what it checked and the evidence it attached.
@@ -213,7 +232,7 @@ An idea, an errand or a commitment opens as an entry you keep yourself:
 - Its **project** above the title (it opens the project), then its column, **Waiting for you** or **Proposed** when
   so, the due date (change it right there) and one time fact: when it started, was delivered, or closed and how
   long it took. Each column says what it means in the list where you pick it.
-- When it is your turn, a notice at the top: the question the work waits on, with **Answer in the session**; for a
+- When it is your turn, a notice at the top: the question the work waits on, with **Answer Roby** and **Open its chat**; for a
   proposal, that nothing starts until you accept it.
 - **What you asked**, with **Must end with** (the goal) under your words; the working summary and your attachments
   fold under them. A proposal nobody asked for in words shows **What it would do** instead.
@@ -518,7 +537,7 @@ on the board for Tomás" works in any chat. When the task is in another project,
 - The task block a task's turn reads carries its title, an excerpt of the owner's words, the goal as "done when", the start of the brief, its state and the plan's remaining steps. How to work a task is in that chat's system prompt.
 - `task_create`, `task_update` and `task_close` create and maintain tasks; `commitment_settle` records an agreed commitment outcome. In the main session, use `ask_owner` for a question, `delegate` for focused help, and `task_close` with a note followed by a final response for delivery.
 - Each task carries `list` (`tasks`, `ideas`, `errands` or `commitments`) and `view` (`waiting`, `working`, `queued`, `scheduled`, `paused` or `closed`), worked out by the core. A reminder with a date and no agent is in `commitments`. A proposal is in `ideas` until the owner accepts it. When an agent reaches for a saved idea nobody asked it to work on, it proposes it with a card and nothing starts.
-- `threads.send` takes `about_task` (the owner only): the agent of that chat answers with the task's state in hand. It never accepts a proposal.
+- `threads.send` takes `about_task` (the owner only): the agent of that chat answers with the task's state and what it waits for in hand, and the message is kept in `task.asked`. It never accepts a proposal. In that turn, `task_update` with `awaits_owner: false` hands the task the message that opened the turn, as written; what the owner writes into the turn later never goes.
 - `plan` keeps the agent's checklist; in a task's chat it is the task's plan. From another chat, `task_update` changes its stages. A task's stages and its plan are the same list: `task_update` also keeps a note and links on each stage, and `summary`, the line on where the task stands.
 
 For a long request, use `task_get` with `request_page: "0"`, then each returned `next_page`, to read the complete saved words. These pages remain available if the source message no longer exists. `description_page` reads the editable summary instead; do not combine both page parameters in one call.
@@ -526,6 +545,7 @@ For a long request, use `task_get` with `request_page: "0"`, then each returned 
 ### Protocol clients
 
 - `tasks.get` returns `primary_session` (the current assignee’s main session) and `result` when available and readable. The result includes `text` and, when backed by a message, `thread_id` and `message_id`. Entries in `task.asked` may include both source IDs; older entries may lack `thread_id`.
+- `tasks.get` also returns `waiting`: what the task waits on the owner for (`question`, `card` or `hold`), with its text; a hold beside a card is listed too. `tasks.answer` hands it the message that started an agent's turn with `about_task`; no other caller can use it.
 - On `tasks.create`, only a direct owner caller can supply the optional `source_message` ID. It must point to an eligible owner message with text. Agent-created tasks capture the request from the verified owner turn instead; agents cannot provide a source ID.
 - `tasks.create` records the intent of a proposal. Use `proposal_intent: "capture"` with no assignee, review or start time to save without dispatch; otherwise the proposal is for work.
 - `tasks.update` with `proposed: false` accepts once. Pass `assignee` and `description` in that same call if missing; the agent must be active and eligible for the project. `proposal_updated_at` is required: the `updated_at` of the proposal the owner reviewed. If it changed since, the call answers a conflict with `reason: "proposal_changed"`. `save_proposal: true` explicitly saves an older unassigned proposal with no recorded intent, instead of dispatching it. Capture proposals never start during acceptance. An accepted proposal is returned unchanged on retry, except a `model_choice` or `mode` sent with it, which is saved. `model_choice` and `mode` (yours only, `null` to clear) set the model and the permission mode the task's turns use over its agents' own; the mode is kept within what the task's project allows for writes.

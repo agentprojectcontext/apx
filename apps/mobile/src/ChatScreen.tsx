@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, FlatList, InteractionManager, Pressable, StyleSheet, Text, View } from "react-native";
+import { aboutOf, useAbout, writeAbout } from "./chat/about";
 import { AnswerVisibility, useAnswerVisibility } from "./chat/answerVisibility";
 import { draftOf, keepDraft } from "./chat/drafts";
 import { latestPlan } from "./chat/media";
@@ -109,6 +110,8 @@ export function ChatScreen({
   // What is typed stays as the chat's draft until it is sent.
   const [text, setTextNow] = useState(() => draftOf(base.id));
   useEffect(() => keepDraft(base.id, text), [base.id, text]);
+  const aboutId = useAbout(base.id);
+  const about = data.tasks.find((task) => task.id === aboutId);
   const setText = (value: string) => {
     keepDraft(base.id, value);
     setTextNow(value);
@@ -170,18 +173,23 @@ export function ChatScreen({
   const effective = choice ?? agent?.model_choice;
   const send = () => {
     if (making) return;
+    const carried = files.items.filter((item) => item.id);
     const attachments = files.take();
     // The core wants words with every message; files alone say so, as the panel does.
     const words = text.trim() || (attachments.length ? t("attachedOnly") : "");
     if (!words) return;
     setText("");
-    const draft = [base.id, words, ...attachments].join("\u0000");
+    writeAbout(base.id, undefined);
+    const draft = [base.id, about?.id ?? "", words, ...attachments].join("\u0000");
     const key = sendKeys.take(draft);
     if (!fresh)
-      return void live.send(words, attachments, key).catch(() => {
+      return void live.send(words, attachments, key, about?.id).catch(() => {
         // Sent again as it is, the draft keeps its key: a message the core did save is not saved twice.
         sendKeys.giveBack(draft, key);
-        setText(words);
+        // Back with all it carried, over what was written since; a task picked since stays the one picked.
+        setText([text.trim(), draftOf(base.id)].filter(Boolean).join("\n\n"));
+        files.restore(carried);
+        if (about && !aboutOf(base.id)) writeAbout(base.id, about.id);
       });
     setMaking(true);
     make(base).then(
@@ -206,6 +214,7 @@ export function ChatScreen({
       (error: unknown) => {
         setMaking(false);
         setText(words);
+        files.restore(carried);
         Alert.alert(t("couldNotCreateChat"), error instanceof Error ? error.message : String(error));
       },
     );
@@ -412,6 +421,7 @@ export function ChatScreen({
             onSend={send}
             onStop={() => void live.stop()}
             onAttach={() => setSheet("attach")}
+            {...(about ? { about: { task: about, drop: () => writeAbout(base.id, undefined) } } : {})}
             attachments={files.items}
             onRemoveAttachment={files.remove}
             voice={{ ...voice, start: () => void voice.start(), stop: () => void voice.stop() }}

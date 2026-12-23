@@ -33,6 +33,7 @@ import { engineOf, harnessOf, isCliRef } from "../domain/refs.ts";
 import { failureOf, resetLabel } from "../domain/run-failure.ts";
 import { inChrome, type RunRecord, runsOnComputer } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
+import { ownerWordsOf } from "../domain/task-asked.ts";
 import { chatChoice } from "../domain/task-session.ts";
 import { isSkip } from "../domain/text-signals.ts";
 import { previewOf, type Worker, worksInFolder } from "../domain/threads.ts";
@@ -684,6 +685,9 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
     : undefined;
   // A plugin's context is for the owner's own turns only (not other agents', apps' or contacts'), as outside data.
   const o = turn.input.origin;
+  // Kept on the task as written, once the message is taken: no agent retells it, and one edited or taken back in line
+  // leaves nothing behind (DECISIONS.md#d-326).
+  if (o.kind === "user" && o.about_task) store.tasks.heard(o.about_task, ownerWordsOf(store, run.id));
   const ownerTurn =
     o.kind === "user" ||
     o.kind === "input_answer" ||

@@ -33,11 +33,3 @@ export function taskMoment(
   if (started) return { key: "started", at: started };
   return created ? { key: "created", at: created.at } : undefined;
 }
-
-/** What the task waits on the owner for: the latest "waits for you" mark and the words that came with it. */
-export function waitingAsk(task: Task, events: readonly TaskEvent[]): { at: string; text: string } | undefined {
-  if (!task.awaits_owner || task.state !== "open") return undefined;
-  const mark = events.findLast((e) => e.data.awaits_owner !== undefined);
-  if (mark?.data.awaits_owner !== true) return undefined;
-  return { at: mark.at, text: typeof mark.data.note === "string" ? mark.data.note.trim() : "" };
-}
