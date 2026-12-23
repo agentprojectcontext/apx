@@ -385,6 +385,7 @@ export function whatsappAdapter(opts: {
     // otherwise.
     const told = alt && isPhone(alt) ? alt : jid;
     const who = m.key.fromMe ? me.pn : sock ? await numberOf(sock, told, timers) : told;
+    if (!m.key.fromMe && io.blocked?.({ id: who, also: [jid, alt] })) return;
     const name = m.key.fromMe ? "Owner" : m.verifiedBizName?.trim() || m.pushName?.trim() || `+${digitsOf(who)}`;
     const reacted = content.reactionMessage;
     if (reacted) {
@@ -465,6 +466,7 @@ export function whatsappAdapter(opts: {
     const told = alt && isPhone(alt) ? alt : normalJid(m.key.participant);
     const who = m.key.fromMe ? me.pn : sock && told ? await numberOf(sock, told, timers) : told;
     if (!who || ignorable(who)) return;
+    if (!m.key.fromMe && io.blocked?.({ id: who, also: [normalJid(m.key.participant), alt] })) return;
     const media = mediaOf(content);
     const said = textOf(content) ?? "";
     const text = said || (content.audioMessage ? "[voice note]" : media ? `[${media.kind}]` : "");

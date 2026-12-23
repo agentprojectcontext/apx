@@ -299,6 +299,8 @@ export function agentHandlers(store: Store, apc: ApcSync, engines: EngineIds, to
         onDisk(() => deleteArchivedAgentFiles(root, slug));
       }
       store.memories.removeAgentNotes(cur.id);
+      const { [cur.id]: _guide, ...guides } = store.settings.read("others_guide");
+      store.settings.write("others_guide", guides);
       store.agents.purge(cur.id);
       return { ok: true as const };
     },

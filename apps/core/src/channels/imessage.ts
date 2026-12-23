@@ -109,6 +109,7 @@ export function imessageAdapter(
         last = Math.max(last, r.id);
         // One-to-one chats only: a group's messages never reach the agent.
         if (!r.handle || r.style === GROUP_STYLE || r.chat?.startsWith("chat")) continue;
+        if (io.blocked?.({ id: r.handle })) continue;
         // An attachment stands in the text as U+FFFC.
         let text = (r.text ?? attributedText(r.body) ?? "").replace(/￼/g, "").trim();
         const { files, listed } = r.files ? attachments(conn, r.id) : { files: [] as InFile[], listed: [] as string[] };

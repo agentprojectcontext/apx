@@ -8018,3 +8018,84 @@ sessions; the skill log, then ranking.
 Docs impact: updated `office/chat.mdx`, `office/code.mdx`, `office/tasks.mdx`, `office/secretary.mdx` and
 `concepts/agents.mdx` under `apps/docs/src/content/docs/` in English and Spanish, `rules/HUMAN_MODEL.md` and
 `rules/PROMPT_SIZE.md`.
+
+<a id="d-323"></a>
+## D-323 — 2026-12-23 — What a blocked person sends never enters APX
+
+Amends [D-014](#d-014). A contact could be marked `blocked`, which stopped the answer and nothing else: they had to
+write first, their messages were stored, and in a room or from another address they came through. The owner asked for a
+list they can fill beforehand, and for nothing at all to be made of what those people send.
+
+- **A list per channel account** (`channel_blocks`): one row per person or mail domain, matched by keys
+  (`channel_block_keys`) and not by the text typed. `channels/block-keys.ts` reduces every spelling to a key: phone
+  numbers with their country code and without Argentina's 9, Mexico's old 1 or Brazil's ninth digit; mail without its
+  `+tag`, Gmail without dots; usernames in lower case; ids as they are. The core reads the sender's keys, so no channel
+  compares strings of its own.
+- **Dropped at the entry.** Every adapter hands over through `AdapterIO`, where `receive`, `action` and `reaction` ask
+  the list first. An adapter that downloads files or greets people asks `io.blocked` before that. What was stored but
+  not handled when the block came (a restart, a held message) is dropped too. Nothing is answered: a reply would tell
+  a stranger that someone reads there.
+- **Only a counter is kept**: how many, and when the last one came. Never the words, a preview or a file.
+- **What was there is archived, not deleted.** The chat goes to the archive, its queued messages and suggestions are
+  withdrawn, its running turn stops, and a waiting request closes. Unblocking brings back the chats the block archived,
+  and only those. Rejected: deleting them, since a block is often a mistake or a pause, and the owner can delete a chat
+  apart.
+- **Rooms**: the blocked person's messages are neither kept nor answered; the room goes on. Rejected: leaving the room,
+  which punishes everybody else in it.
+- **A block learns.** Someone blocked by username is matched by their lasting id once seen, and a WhatsApp number by
+  its private id, so a new username or a hidden number does not get through.
+- **Only the owner.** `channels.block`, `channels.unblock` and `contacts.block` take a human, and refuse a call that
+  carries an agent, an outside app, a channel or a flow, even one the owner approved: words that talk an agent into
+  asking must not open this door. `contacts.set` with `role` goes through the same list and the same refusal. The
+  owner's own addresses are never blocked, so they cannot lock themself out.
+- **`role: "blocked"` stays** as what the contact's card shows; people who had it are put on the list at boot. A
+  mailbox's **Never read** is another thing and stays: it keeps the mail, marked.
+
+Limits: a WhatsApp sender with only a private id is not matched to a blocked number until WhatsApp tells the device
+which number it is. A mailbox has to fetch a mail to know who sent it; nothing of it is stored. ntfy has no list, since
+only the owner writes there. Removing a channel account keeps its list, so adding it again with the same id does not
+open the door. The phone app does not show the list yet.
+
+Docs impact: updated `channels/overview.mdx` and `reference/cli.mdx` under `apps/docs/src/content/docs/` in English and
+Spanish.
+
+<a id="d-324"></a>
+## D-324 — 2026-12-23 — Each account says whether it answers other people; an agent chosen for one of them wins
+
+`owner_only` already made an account answer only its owner, but the switch sat apart from who answers, and it silenced
+even a contact or a room the owner had given an agent of its own.
+
+- **One switch per account**, **Answers other people**, beside who answers and on by default. It is `owner_only` read
+  the other way, for whichever agent answers there. Rejected: a switch for the whole office about the super-agent alone.
+- **What was chosen by hand wins.** `domain/others.ts` `answersOthers`: a contact or a room with an agent of its own is
+  answered with the account off, and such a room also with `rooms.owner_only`. An archived agent counts as none. A
+  silenced or blocked person stays unanswered.
+- **Every way to an answer asks it**: the entry, a room's burst, a chat or a room waiting for the hours, a consult. A
+  chat waiting for the hours used to be answered when they began even if the account had been turned off meanwhile.
+
+This changes accounts that were already off: a contact or a room there with its own agent begins to be answered.
+
+Limits: a turn already started when it is turned off still finishes. The phone app does not show the switch.
+
+Docs impact: updated `channels/overview.mdx` and `channels/discord-slack.mdx` under `apps/docs/src/content/docs/` in
+English and Spanish.
+
+<a id="d-325"></a>
+## D-325 — 2026-12-23 — An agent has words of its own for people who are not the owner
+
+A turn with a contact or a room read the agent's name and the account's notes and rules, and nothing the owner wrote for
+that agent. Choosing another agent ([D-324](#d-324)) changed who signed, not how they were served.
+
+- **A guide per agent** (`settings.others_guide`), written on the agent's **Prompt** page under **With other people**.
+  `audienceOf` adds it to a contact's chat, a room and a draft, after the fixed rules and before the owner's rules for
+  the account, the person and the room, so those still win. It grants nothing: the turn stays sealed.
+- **Not the agent's prompt.** Rejected: sending the whole prompt, which was written when no outsider read its effects and
+  may hold the owner's business.
+- **Kept in APX, not in `.apx/agents/`.** That file travels with the project, and an agent or anyone who can commit there
+  could change what strangers are told. For the same reason only the owner writes it, and an agent's approved call is
+  refused.
+
+Limits: the guide goes with the agent's id. It is not in an exported instance, and an agent moved to another project
+starts with none. Deleting the agent for good deletes it.
+
+Docs impact: updated `channels/overview.mdx` under `apps/docs/src/content/docs/` in English and Spanish.

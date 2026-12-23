@@ -1,6 +1,8 @@
 import type { enAccount } from "./account-en.ts";
 
 export const esAccount: Record<keyof typeof enAccount, string> = {
+  "ch.blockHint":
+    "Lo que mande se descarta sin leer, en todas las cuentas donde tenés su contacto. Su chat queda en el archivo.",
   "acct.newTitle": "Nuevo canal de {kind}",
   "acct.notConnected": "Sin conectar",
   "acct.group.general": "General",
@@ -13,6 +15,7 @@ export const esAccount: Record<keyof typeof enAccount, string> = {
   "acct.pane.spaces": "Espacios",
   "acct.pane.contacts": "Contactos",
   "acct.pane.approvals": "Aprobaciones",
+  "acct.pane.blocked": "Bloqueados",
   "acct.pane.activity": "Actividad",
   "acct.lead.account": "La conexión de esta cuenta y cómo se llama en APX.",
   "acct.lead.accountNew": "Ponele un nombre y conectá la cuenta. El resto se habilita cuando está conectada.",
@@ -23,6 +26,22 @@ export const esAccount: Record<keyof typeof enAccount, string> = {
   "acct.lead.contacts":
     "Quienes escribieron en esta cuenta y los que agregaste. Estar en la lista no le da permisos a nadie, y aprobar a alguien acá no lo aprueba en otras cuentas.",
   "acct.lead.approvals": "Quienes escribieron por primera vez y esperan que los apruebes.",
+  "acct.lead.blocked":
+    "Lo que mandan por esta cuenta se descarta antes de que alguien lo lea, y no reciben respuesta. Podés bloquear a alguien que nunca escribió.",
+  "acct.blocked.add": "A quién bloquear",
+  "acct.blocked.each": "Uno por línea o separados por comas.",
+  "acct.blocked.how.phone": "Números de teléfono, con el código de país.",
+  "acct.blocked.how.email": "Direcciones de correo, o @empresa.com para todos los de ahí.",
+  "acct.blocked.how.user": "Nombres de usuario o ids.",
+  "acct.blocked.how.slack": "IDs de miembro: en Slack, abrí su perfil y elegí Copiar ID de miembro.",
+  "acct.blocked.how.id": "Su id en {channel}.",
+  "acct.blocked.do": "Bloquear",
+  "acct.blocked.refused": "Sin bloquear, revisá que esté bien escrito y que no sea tuyo: {list}",
+  "acct.blocked.none": "Nadie bloqueado en esta cuenta.",
+  "acct.blocked.dropped.one": "1 mensaje descartado, {when}",
+  "acct.blocked.dropped.many": "{n} mensajes descartados, el último {when}",
+  "acct.blocked.quiet": "No escribió desde entonces",
+  "acct.blocked.undo": "Desbloquear a {name}",
   "acct.lead.activity": "Lo último que salió por esta cuenta.",
   "acct.noApprovals": "Nadie esperando aprobación en esta cuenta.",
   "acct.noActivity": "Todavía no salió nada por esta cuenta.",
@@ -80,8 +99,10 @@ export const esAccount: Record<keyof typeof enAccount, string> = {
     "Para agendarlas, conectá Google Calendar y poné el horario de atención de la cuenta. Mientras tanto se anotan para que las confirmes.",
   "acct.appointmentMinutes": "Cada cita dura",
   "acct.minutes": "{n} minutos",
-  "acct.ownerOnly": "Solo te contesta a vos",
-  "acct.ownerOnlyHint": "En toda la cuenta: guarda lo que escriben los demás, pero solo te responde a vos.",
+  "acct.answersOthers": "Atiende a otras personas",
+  "acct.answersOthersOn": "Les contesta a quienes escriben. Apagado, guarda sus mensajes y solo te responde a vos.",
+  "acct.answersOthersOff":
+    "Solo te responde a vos; lo que manden otros queda guardado. Un contacto o una sala con su propio agente sigue atendido.",
   "acct.limits": "Límites",
   "acct.limitsHint": "Cuántos mensajes contesta solo por hora. Pasado eso, esperan por vos y te avisa una vez.",
   "acct.perContact": "Respuestas por hora a un contacto",

@@ -161,6 +161,23 @@ export interface CarTripsTable {
   last_alert_at: string | null;
 }
 
+export interface ChannelBlockKeysTable {
+  channel: string;
+  key: string;
+  block_id: string;
+}
+
+export interface ChannelBlocksTable {
+  id: string;
+  channel: string;
+  address: string;
+  name: string | null;
+  archived: Generated<string>;
+  dropped: Generated<number>;
+  last_dropped_at: string | null;
+  created_at: string;
+}
+
 export interface ChannelHeldTable {
   thread_id: string;
   channel: string;
@@ -960,6 +977,8 @@ export interface Database {
   car_place_tiles: CarPlaceTilesTable;
   car_places: CarPlacesTable;
   car_trips: CarTripsTable;
+  channel_block_keys: ChannelBlockKeysTable;
+  channel_blocks: ChannelBlocksTable;
   channel_held: ChannelHeldTable;
   channel_inbox: ChannelInboxTable;
   chat_continuations: ChatContinuationsTable;

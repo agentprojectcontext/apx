@@ -13,6 +13,7 @@ import { APX_ACCOUNT_NEWS } from "./apx-account.ts";
 import { ARTIFACT_APP_ICONS_NEWS } from "./artifact-app-icons.ts";
 import { AUDIENCE_CONSULT_NEWS } from "./audience-consult.ts";
 import { AUTO_JUDGE_NEWS } from "./auto-judge.ts";
+import { BLOCKED_LIST_NEWS } from "./blocked-list.ts";
 import { BROWSER_EDIT_NEWS } from "./browser-edit.ts";
 import { BROWSER_JAVASCRIPT_NEWS } from "./browser-javascript.ts";
 import { BROWSER_RECIPES_NEWS } from "./browser-recipes.ts";
@@ -48,6 +49,7 @@ import { MEMORY_CONFLICTS_NEWS } from "./memory-conflicts.ts";
 import { MEMORY_REVIEW_NEWS } from "./memory-review.ts";
 import { MOVE_BACKUP_NEWS } from "./move-backup.ts";
 import { OLDER_NEWS } from "./older-entries.ts";
+import { OTHERS_ANSWERED_NEWS } from "./others-answered.ts";
 import { PHONE_CENTER_BUTTON_NEWS } from "./phone-center-button.ts";
 import { PHONE_NODE_NEWS } from "./phone-node.ts";
 import { PHONE_PRIVACY_NEWS } from "./phone-privacy.ts";
@@ -185,6 +187,8 @@ export type NewsEntry = {
 };
 
 export const NEWS: readonly NewsEntry[] = [
+  BLOCKED_LIST_NEWS,
+  OTHERS_ANSWERED_NEWS,
   MEMORY_CONFLICTS_NEWS,
   AUDIENCE_CONSULT_NEWS,
   PORTABLE_VOICE_NEWS,

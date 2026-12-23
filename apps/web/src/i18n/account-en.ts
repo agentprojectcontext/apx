@@ -1,5 +1,7 @@
 // Strings only an account's settings show: loaded when they open (usePack), never with the first screen.
 export const enAccount = {
+  "ch.blockHint":
+    "What they send is thrown away unread, on every account you know them on. Their chat waits in the archive.",
   "acct.newTitle": "New {kind} channel",
   "acct.notConnected": "Not connected",
   "acct.group.general": "General",
@@ -12,6 +14,7 @@ export const enAccount = {
   "acct.pane.spaces": "Spaces",
   "acct.pane.contacts": "Contacts",
   "acct.pane.approvals": "Approvals",
+  "acct.pane.blocked": "Blocked",
   "acct.pane.activity": "Activity",
   "acct.lead.account": "This account's connection and its name in APX.",
   "acct.lead.accountNew": "Name it and connect the account. The rest opens once it is connected.",
@@ -22,6 +25,22 @@ export const enAccount = {
   "acct.lead.contacts":
     "Everyone who wrote on this account, and those you added. Being listed gives nobody permissions, and approving someone here does not approve them on other accounts.",
   "acct.lead.approvals": "Who wrote for the first time and waits for you to let them in.",
+  "acct.lead.blocked":
+    "What they send on this account is thrown away before anyone reads it, and they get no answer. You can block someone who never wrote.",
+  "acct.blocked.add": "Who to block",
+  "acct.blocked.each": "One per line, or separated by commas.",
+  "acct.blocked.how.phone": "Phone numbers, with the country code.",
+  "acct.blocked.how.email": "Email addresses, or @company.com for everyone there.",
+  "acct.blocked.how.user": "Usernames or ids.",
+  "acct.blocked.how.slack": "Member IDs: in Slack, open their profile and choose Copy member ID.",
+  "acct.blocked.how.id": "Their id on {channel}.",
+  "acct.blocked.do": "Block",
+  "acct.blocked.refused": "Not blocked, check that it is written right and is not yours: {list}",
+  "acct.blocked.none": "Nobody blocked on this account.",
+  "acct.blocked.dropped.one": "1 message thrown away, {when}",
+  "acct.blocked.dropped.many": "{n} messages thrown away, the last one {when}",
+  "acct.blocked.quiet": "Has not written since",
+  "acct.blocked.undo": "Unblock {name}",
   "acct.lead.activity": "The latest that went out on this account.",
   "acct.noApprovals": "Nobody waiting on this account.",
   "acct.noActivity": "Nothing went out on this account yet.",
@@ -79,8 +98,10 @@ export const enAccount = {
     "To book them, connect Google Calendar and set the account's attention hours. Until then they are noted for you to confirm.",
   "acct.appointmentMinutes": "Each appointment lasts",
   "acct.minutes": "{n} minutes",
-  "acct.ownerOnly": "Only answers you",
-  "acct.ownerOnlyHint": "On the whole account: everyone else's messages are kept, but only you get answers.",
+  "acct.answersOthers": "Answers other people",
+  "acct.answersOthersOn": "Whoever writes to it is answered. Off, their messages are kept and only you get answers.",
+  "acct.answersOthersOff":
+    "Only you get answers; what others send is kept. A contact or a room you gave an agent of its own is still answered.",
   "acct.limits": "Limits",
   "acct.limitsHint":
     "How many messages it answers on its own each hour. Past that, they wait for you and you hear it once.",

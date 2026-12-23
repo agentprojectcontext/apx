@@ -5,6 +5,9 @@ const USAGE = {
   channels: `apx channels                                  List channels and their state
 apx channels add telegram <id> --agent <agent>  Add a Telegram bot; reads its token from APX_CHANNEL_TOKEN
 apx channels rm <id>                            Remove a channel (and its token)
+apx channels blocked [<channel>]                Who is blocked, and how many of their messages were dropped
+apx channels block <channel> <address…>         Block by number, @username, email, @domain or id, even before they write
+apx channels unblock <channel> <address…>       Let them in again (an address or an id from the list)
 apx channels outbox                             What was sent lately and how it went
 apx channels send <channel> <contact> <text…>   Write to a contact yourself, in their chat on that channel
                                                 (contact: an id or name from apx contacts)
@@ -13,7 +16,7 @@ apx channels recover <thread>                   Ask the channel again for files 
                                                 (WhatsApp: your phone sends those messages again; it must be online)`,
   contacts: `apx contacts                                  People and their addresses
 apx contacts add <name…>                        Add a contact (link addresses with pairing)
-apx contacts block|unblock <id>
+apx contacts block|unblock <id>                 On every channel you know them on
 apx contacts supervise|unsupervise <contact>     Their answers wait for your OK (contact: an id or name)
 apx contacts suggestions                        Suggested answers waiting for you
 apx contacts suggestions send <id> [text…]      Send one (your text instead, when given)
@@ -24,6 +27,37 @@ apx pairing me <code>                           This address is mine (the owner'
 apx pairing ok <code> [name…]                   Approve as a contact
 apx pairing no <code>`,
 };
+
+/** The blocked list: who, what of theirs was dropped, and the id to let them in again. */
+async function blockedList(client: ApxClient, channel?: string) {
+  const { blocks } = await client.call("channels.blocks", channel ? { channel } : {});
+  for (const b of blocks)
+    console.log(
+      `${b.id.padEnd(22)} ${b.channel.padEnd(14)} ${b.address}${b.name ? `  (${b.name})` : ""}${b.dropped ? `  ${b.dropped} dropped, last ${b.last_dropped_at?.slice(0, 16)}` : ""}`,
+    );
+  if (!blocks.length) console.log("(nobody blocked)");
+}
+
+async function blocking(client: ApxClient, sub: "block" | "unblock" | "blocked", [channel, ...who]: string[]) {
+  if (sub === "blocked") return blockedList(client, channel);
+  if (!channel || !who.length) throw new Error(USAGE.channels);
+  if (sub === "block") {
+    const { refused } = await client.call("channels.block", { channel, addresses: who });
+    await blockedList(client, channel);
+    if (refused.length)
+      throw new Error(`not blocked:\n${refused.map((r) => `  ${r.address}: ${r.reason}`).join("\n")}`);
+    return;
+  }
+  const { blocks } = await client.call("channels.blocks", { channel });
+  // Everything is looked up before anything is let in, so a typo leaves the list as it was.
+  const found = who.map((x) => {
+    const b = blocks.find((y) => y.id === x || y.address.toLowerCase() === x.toLowerCase());
+    if (!b) throw new Error(`${x} is not on the blocked list of ${channel} (apx channels blocked ${channel})`);
+    return b;
+  });
+  for (const b of found) await client.call("channels.unblock", { id: b.id });
+  await blockedList(client, channel);
+}
 
 export async function channels(client: ApxClient, [sub, ...rest]: string[], opts: { agent?: string | undefined }) {
   if (sub === "help") {
@@ -70,6 +104,8 @@ export async function channels(client: ApxClient, [sub, ...rest]: string[], opts
     for (const x of r.missing) console.log(`missing   ${x.message_id}: ${x.reason}`);
     console.log(r.reason ?? `${r.recovered.length} of ${r.asked} recovered`);
     return;
+  } else if (sub === "blocked" || sub === "block" || sub === "unblock") {
+    return blocking(client, sub, rest);
   } else if (sub === "outbox") {
     for (const i of (await client.call("channels.outbox", {})).items)
       console.log(

@@ -4,8 +4,10 @@ import { useState } from "react";
 import { shortWhen } from "../common/format.ts";
 import { useFlash } from "../common/useFlash.ts";
 import { respondPairing, useChannels } from "../data/channels.ts";
+import { notify } from "../data/notices.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
+import { blockAddresses } from "./blocks.ts";
 import { PersonAvatar } from "./PersonAvatar.tsx";
 import { PhoneForm, phoneOf } from "./PhoneForm.tsx";
 import { initials } from "./people.ts";
@@ -31,6 +33,12 @@ export function PairingRow({ request }: { request: PairingRequest }) {
   const answer = async (c: string, decision: "owner" | "contact" | "deny") => {
     setBusy(true);
     await respondPairing(c, decision);
+    setBusy(false);
+  };
+  const block = async () => {
+    setBusy(true);
+    const refused = await blockAddresses(request.channel, [request.external_id]);
+    if (refused && !refused.length) notify(t("ch.blockDone", { name: request.name }), "info");
     setBusy(false);
   };
   return (
@@ -82,6 +90,9 @@ export function PairingRow({ request }: { request: PairingRequest }) {
           </Button>
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => void answer(request.code, "deny")}>
             {t("tg.ignore")}
+          </Button>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void block()}>
+            {t("tg.block")}
           </Button>
           {linked && !ownNumber && (
             <Button size="sm" variant="ghost" disabled={busy} onClick={itsMe}>

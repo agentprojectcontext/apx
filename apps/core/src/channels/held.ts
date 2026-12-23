@@ -2,6 +2,7 @@
 // chat gets one turn that answers everything they sent meanwhile. The owner is always answered. See DECISIONS.md#d-136
 import { contactRightsOf, type Person } from "@apx/protocol";
 import { withinHours } from "../domain/hours.ts";
+import { answersOthers } from "../domain/others.ts";
 import { ownerTimeZone } from "../domain/owner.ts";
 import type { Store } from "../domain/store.ts";
 import type { AdmitFn } from "../engine/engine.ts";
@@ -50,8 +51,15 @@ export function createHeld(deps: {
         const cfg = deps.configs().find((c) => c.id === h.channel);
         const person = store.persons.get(h.person_id);
         const thread = store.threads.get(h.thread_id);
-        // Its channel gone or off, the person silenced or blocked: nothing is answered, so nothing waits.
-        if (!cfg?.enabled || !person || person.muted || person.role === "blocked" || !thread) {
+        // Its channel gone or off, or answering only the owner now, the person silenced or blocked: nothing waits.
+        if (
+          !cfg?.enabled ||
+          !person ||
+          person.muted ||
+          person.role === "blocked" ||
+          !thread ||
+          !answersOthers(store, cfg.owner_only, person.agent_id)
+        ) {
           store.channels.held.clear(h.thread_id);
           continue;
         }

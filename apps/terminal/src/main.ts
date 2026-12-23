@@ -112,6 +112,7 @@ Usage:
   apx sessions digest|adopt|page …     What an imported chat is about, who takes it over, its pages as widgets
   apx channels [add|rm|outbox]   Channels (Telegram bots); apx channels add telegram <id> --agent <a>
   apx channels send <channel> <contact> <text…>   Write to a contact yourself, in their chat on that channel
+  apx channels blocked|block|unblock [<channel> <address…>]   Who may not write to you: what they send is dropped
   apx channels recover <thread>   Ask the channel again for files that never arrived in a chat
   apx channels email-history <channel> [after_uid uidvalidity]   Import one page of old mail quietly
   apx contacts [add|block|rm]    People APX talks to on channels

@@ -15,7 +15,7 @@ import { blobOf } from "../../data/identity.ts";
 import { activeProfileName, loadProfiles, useProfiles } from "../../data/profiles.ts";
 import { revokeApproval } from "../../data/resources.ts";
 import { useData } from "../../data/state.ts";
-import { agentToolCatalog, getAgent, setGrant, updateAgent } from "../../data/team.ts";
+import { agentGuide, agentToolCatalog, getAgent, saveAgentGuide, setGrant, updateAgent } from "../../data/team.ts";
 import { type MessageKey, useLanguage, useT } from "../../i18n/index.ts";
 import { LAYOUT } from "../../shell/layout.ts";
 import { GrantsPage, SkillsTab, ToolsTab } from "./AgentAccess.tsx";
@@ -75,7 +75,7 @@ const SIZE = {
 } as CSSProperties;
 
 /** `lead`: it heads its team now, marked or guessed by its role, so the switch shows what the chart shows. */
-const draftOf = (a: Agent, prompt: string, lead: boolean): Draft => ({
+const draftOf = (a: Agent, prompt: string, guide: string, lead: boolean): Draft => ({
   name: a.name,
   role: a.role,
   area: a.area ?? "",
@@ -83,6 +83,7 @@ const draftOf = (a: Agent, prompt: string, lead: boolean): Draft => ({
   personality: a.personality ?? "",
   blob: blobOf(a) ?? "",
   prompt,
+  guide,
   tools: a.tools ?? [],
   skills: a.skills ?? [],
   orchestrator: a.orchestrator ?? lead,
@@ -149,9 +150,9 @@ export function AgentEditor({
   teamRef.current = team;
   useEffect(() => {
     let current = true;
-    void getAgent(agent.id).then((r) => {
-      if (!current || !r) return;
-      const start = draftOf(r.agent, r.prompt, teamLead(teamRef.current)?.id === agent.id);
+    void Promise.all([getAgent(agent.id), agentGuide(agent.id)]).then(([r, guide]) => {
+      if (!current || !r || guide === undefined) return;
+      const start = draftOf(r.agent, r.prompt, guide, teamLead(teamRef.current)?.id === agent.id);
       setBase(start);
       setD(start);
     });
@@ -177,7 +178,9 @@ export function AgentEditor({
     if (!d?.name.trim() || saving) return;
     if (!dirty) return close ? onClose() : undefined;
     setSaving(true);
-    let ok = !changed.length || (await updateAgent(agent.id, fieldsOf(d, changed)));
+    const fields = changed.filter((k) => k !== "guide");
+    let ok = !fields.length || (await updateAgent(agent.id, fieldsOf(d, fields)));
+    if (ok && changed.includes("guide")) ok = await saveAgentGuide(agent.id, d.guide);
     for (const [id, c] of Object.entries(grantChanges)) {
       const g = grants?.find((x) => grantId(x.key, x.agent_id) === id);
       if (!g) continue;

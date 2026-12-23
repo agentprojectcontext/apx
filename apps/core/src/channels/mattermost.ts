@@ -81,6 +81,7 @@ export const mattermostAdapter = ((_config, secret): ChannelAdapter => {
       .replace(/^@/, "")
       .replace(/[\p{Cc}\p{Cf}]/gu, "")
       .slice(0, 60);
+    if (io.blocked?.({ id: post.user_id, handle })) return;
     const sender = { id: post.user_id, name: handle ? `@${handle}` : `id ${post.user_id}` };
     const text = post.message ?? "";
     const picked = options.pick(post.channel_id, text);

@@ -13,6 +13,7 @@ import {
   type Presentation,
 } from "../domain/channels.ts";
 import { type MediaRecord, partOfMedia } from "../domain/media.ts";
+import { answersOthers } from "../domain/others.ts";
 import { OWNER_ID } from "../domain/persons.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
@@ -52,6 +53,8 @@ export function createInbound(deps: {
   services: Services;
   delivery: Delivery;
   configs(): ChannelConfig[];
+  /** Whether the owner blocked this sender; what they sent counts as dropped (blocks.ts). */
+  drops(cfg: ChannelConfig, who: Inbound["sender"]): boolean;
   /** A notice for the owner: the tray, and their chat app. */
   tell: TellOwner;
   /** A notice in the app's attention tray only. */
@@ -90,10 +93,9 @@ export function createInbound(deps: {
    */
   function receive(channel: string, m: Inbound): void {
     if (!m.private && !m.room) return;
-    if (!m.private) {
-      const cfg = deps.configs().find((c) => c.id === channel);
-      if (cfg && roomsOff(cfg)) return;
-    }
+    const cfg = deps.configs().find((c) => c.id === channel);
+    if (cfg && !m.private && roomsOff(cfg)) return;
+    if (cfg && deps.drops(cfg, m.sender)) return;
     const id = store.channels.inbox.add(channel, m);
     if (id) queueMicrotask(() => void process({ id, channel, payload: m }));
   }
@@ -104,6 +106,12 @@ export function createInbound(deps: {
     payload: Inbound;
   }): Promise<"done" | "ignored" | "failed"> {
     try {
+      // Blocked since it was stored (a restart in between), or old mail being brought in.
+      const cfg = deps.configs().find((c) => c.id === row.channel);
+      if (cfg && deps.drops(cfg, row.payload.sender)) {
+        store.channels.inbox.forget(row.id);
+        return "ignored";
+      }
       if (row.payload.mail_handling) return passiveMail(row);
       const state = await route(row.channel, row.id, row.payload);
       if (state === "room_waiting") return "done";
@@ -138,7 +146,7 @@ export function createInbound(deps: {
     const direct = owner && ownerActsOn(cfg.type);
     const thread = owner ? ownerThread(cfg, m.conversation) : contactThread(cfg, m.conversation, person);
     // Silenced, or on an account that answers only the owner: kept, never answered.
-    const quiet = !owner && (person.muted || cfg.owner_only === true);
+    const quiet = !owner && (person.muted || !answersOthers(store, cfg.owner_only, person.agent_id));
     // A supervised contact costs a draft, not an answer: suggestions.ts keeps its own hourly cap.
     const supervised = !quiet && !owner && person.supervised;
     // Outside the channel's hours a contact's message waits, unanswered, for them to begin (held.ts).
@@ -376,12 +384,13 @@ export function createInbound(deps: {
         const p = store.persons.create({ name, role: "contact" });
         store.persons.link(p.id, { channel: cfg.id, external_id: m.sender.id, label: name });
       });
-      deps.attention({
-        kind: "channel",
-        title: name,
-        body: t.answering(shown(cfg, name, m.sender.id), cfg.label),
-        channel: cfg.id,
-      });
+      if (cfg.owner_only !== true)
+        deps.attention({
+          kind: "channel",
+          title: name,
+          body: t.answering(shown(cfg, name, m.sender.id), cfg.label),
+          channel: cfg.id,
+        });
       return route(cfg.id, rowId, m);
     }
     const { request, fresh } = store.channels.pairing.request({
@@ -463,6 +472,8 @@ export function createInbound(deps: {
    */
   function reaction(channel: string, r: InboundReaction): void {
     if (!r.private) return;
+    const cfg = deps.configs().find((c) => c.id === channel);
+    if (cfg && deps.drops(cfg, r.sender)) return;
     const person = store.persons.byAddress(channel, r.sender.id);
     if (!person || person.role === "blocked") return;
     const sent = store.channels.outbox.byExternal(channel, r.target);

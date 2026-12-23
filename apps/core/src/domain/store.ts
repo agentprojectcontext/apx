@@ -17,6 +17,7 @@ import { carPhonesRepo } from "./car-phones.ts";
 import { carPlacesRepo } from "./car-places.ts";
 import { carPrefsRepo } from "./car-prefs.ts";
 import { carTripsRepo } from "./car-trips.ts";
+import { channelBlocksRepo } from "./channel-blocks.ts";
 import { channelsRepo } from "./channels.ts";
 import { clientsRepo } from "./clients.ts";
 import { continuationsRepo } from "./continuations.ts";
@@ -136,6 +137,7 @@ export function createStore(db: Db, bus: Bus, inputNow?: () => number) {
     carPrefs: carPrefsRepo(q),
     carPhones: carPhonesRepo(q),
     channels: channelsRepo(q),
+    channelBlocks: channelBlocksRepo(q),
     stickers: stickersRepo(q),
     surfaces: surfacesRepo(q, bus),
     tasks: tasksRepo(q, bus),

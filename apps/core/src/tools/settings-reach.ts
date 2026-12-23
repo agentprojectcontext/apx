@@ -40,6 +40,8 @@ const MACHINE = "installs or controls this computer and its devices";
 const PANEL = "the panel's own view of chats, files, git and the terminal; agents have tools of their own for these";
 const AS_OWNER = "the owner's own word: their answer, their send, their read";
 
+const BLOCK = "who may reach the owner is decided by the owner alone: outside content must never talk an agent into it";
+
 /** Owner methods no agent calls, by reason. */
 export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "email.signature_import": "it only fills the owner's signature editor with Gmail's; saving it is theirs",
@@ -197,6 +199,10 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "mcp.tools": PANEL,
   "environments.appearance": PANEL,
   "environments.display": PANEL,
+  "channels.block": BLOCK,
+  "channels.unblock": BLOCK,
+  "channels.guide.set": BLOCK,
+  "contacts.block": BLOCK,
   "environments.screen": PANEL,
   // A call is the owner speaking: no agent opens or closes one.
   "calls.start": AS_OWNER,
