@@ -12,7 +12,7 @@ test("it is its role; with none, or one too long to be a name, it keeps its own"
   assert.deepEqual(names(hat("a", "Vera", " Copy  review. ")), ["Copy review"]);
   assert.deepEqual(names(hat("a", "Vera", ""), hat("b", "Tomas", null)), ["Vera", "Tomas"]);
   assert.deepEqual(names(hat("a", "Vera", "Design, brand and everything a visitor sees first")), ["Design"]);
-  assert.deepEqual(names(hat("a", "Vera", "Looks after everything a visitor sees when the page opens")), ["Vera"]);
+  assert.deepEqual(names(hat("a", "Vera", "Writes quotes and answers clients")), ["Vera"]);
 });
 
 test("two alike in a project say whose each was; in different ones they do not meet", () => {
