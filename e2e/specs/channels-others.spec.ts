@@ -25,11 +25,11 @@ test("the owner turns off answering other people on one account, and on again", 
   await attends.scrollIntoViewIfNeeded();
   await page.screenshot({ path: "test-results/others-phone.png", animations: "disabled" });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
+  await dialog.getByRole("button", { name: /^Guardar(?! y)/ }).click();
   await until(ownerOnly);
 
   await attends.click();
-  await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
+  await dialog.getByRole("button", { name: /^Guardar(?! y)/ }).click();
   await until(async () => !(await ownerOnly()));
 });
 
