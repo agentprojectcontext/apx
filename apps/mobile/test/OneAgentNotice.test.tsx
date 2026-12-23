@@ -8,6 +8,17 @@ import { OneAgentNotice } from "../src/oneagent/OneAgentNotice";
 import type { ApxClient, CoreEvent, HatsPreview, HatsSwitch } from "../src/protocol";
 
 jest.mock("expo-crypto", () => ({ randomUUID: () => "id-1" }));
+const mockOpened = jest.fn();
+jest.mock("react-native/Libraries/Modal/Modal", () => {
+  const { useEffect } = jest.requireActual("react");
+  return {
+    __esModule: true,
+    default: ({ children }: { children: unknown }) => {
+      useEffect(() => void mockOpened(), []);
+      return children;
+    },
+  };
+});
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
 const agents = [
@@ -108,4 +119,22 @@ test("with nothing to ask, or read already, it shows nothing", async () => {
   const ui = await made;
   await act(async () => undefined);
   expect(ui.queryByRole("header")).toBeNull();
+});
+
+test("the question, how it goes and how it ended share one window", async () => {
+  let state: object = { due: ["p1"] };
+  const { ui: made, changed } = show({
+    "projects.hats_switch": () => state,
+    "projects.hats_all": () => ({ projects: [seen()] }),
+  });
+  const ui = await made;
+  expect(await ui.findByText(t("oaTitle"))).toBeTruthy();
+  mockOpened.mockClear();
+  state = { due: [], switch: going({ state: "going", projects: [row("p1", { state: "waiting" })] }) };
+  await changed();
+  expect(await ui.findByText(t("oaKeepUsing"))).toBeTruthy();
+  state = { due: [], switch: going() };
+  await changed();
+  expect(await ui.findByText(t("oaOk"))).toBeTruthy();
+  expect(mockOpened).not.toHaveBeenCalled();
 });
