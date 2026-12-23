@@ -519,6 +519,8 @@ export function tasksRepo(q: Sql, bus: Bus) {
       remind_at?: string | undefined;
       start_at?: string | undefined;
       goal?: string | undefined;
+      /** Its first stages, as a checklist. */
+      plan?: string | undefined;
       /** The owner's words of the turn that created it (see task-asked.ts). */
       asked?: TaskAsked[] | undefined;
       /** An agent's proposal: nothing starts until the owner accepts it. */
@@ -555,6 +557,7 @@ export function tasksRepo(q: Sql, bus: Bus) {
           remind_at: t.remind_at ?? null,
           start_at: t.start_at ?? null,
           goal: t.goal?.trim() || null,
+          plan: t.plan ?? null,
           asked: t.asked?.length ? JSON.stringify(keptAsked(t.asked)) : null,
           proposed: t.proposed ? 1 : 0,
           proposed_by: t.proposed ? t.by : null,
@@ -573,6 +576,7 @@ export function tasksRepo(q: Sql, bus: Bus) {
           activity_at: at,
         }),
       );
+      if (t.plan) syncPlan(q, id, t.plan, { by: t.by, at, run_id: t.from?.run });
       event(id, "create", t.by, {
         title: t.title,
         status: t.status,

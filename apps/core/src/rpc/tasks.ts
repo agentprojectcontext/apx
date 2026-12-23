@@ -1,7 +1,7 @@
 // Assigned work stays in the responsible agent's session; the root keeps read-only history.
 // Owner agents can reach other projects; scoped callers retain their boundary (DECISIONS.md#d-271).
 import { DEFAULT_AUTONOMY, type ProposalFrom, SUPER_AGENT_ID, type Task, type TaskAsked } from "@apx/protocol";
-import { planSteps } from "@apx/protocol/task-plan";
+import { planSteps, planText } from "@apx/protocol/task-plan";
 import { errandPlace } from "../car/errands.ts";
 import { ownerAgentOf } from "../domain/owner-work.ts";
 import { ownerAccepts } from "../domain/owner-yes.ts";
@@ -379,6 +379,7 @@ export function taskHandlers(
           remind_at: remind ?? undefined,
           start_at: start ?? undefined,
           goal: p.goal,
+          plan: p.stages?.length ? planText(p.stages.map((step) => ({ step, state: "pending" }))) : undefined,
           asked: sourceWords(p.source_message, ctx),
           proposed,
           proposal_intent: proposed ? (p.proposal_intent ?? "work") : undefined,

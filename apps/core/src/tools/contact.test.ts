@@ -105,11 +105,17 @@ test("a call confirmation updates its original task instead of creating another 
   assert.equal(task?.thread_id, first.thread_id);
   assert.equal(task?.status, "doing");
   assert.equal(task?.awaits_owner, true);
-  assert.match(task?.title ?? "", /Accepts the proposed call time/);
-  assert.match(task?.description ?? "", /Private negotiation notes\.[\s\S]*Monday 17:30/);
+  assert.equal(task?.title, "Owner's private title", "what the owner wrote stays theirs once they took it on");
+  assert.equal(task?.description, `${first.description}\nPrivate negotiation notes.`);
+  const [news] = (await env.client.call("tasks.get", { task: first.id })).contact_updates;
+  assert.match(news?.summary ?? "", /Accepts the proposed call time/);
+  assert.equal(news?.when, "Monday 17:30");
+  await c.submit({ kind: "appointment", summary: "Now asks for Tuesday" }, first.id);
+  assert.equal(c.tasks()[0]?.title, "Owner's private title", "nor does a second one, now that it waits again");
+  assert.equal((await env.client.call("tasks.get", { task: first.id })).contact_updates.length, 2);
   assert.match(updated.steps[0]?.result ?? "", /Confirm a time for the pricing call/);
   assert.doesNotMatch(updated.steps[0]?.result ?? "", /private title|Private negotiation notes/);
-  assert.match(updated.result, /updated.*existing task/);
+  assert.match(updated.result, /beside their task/);
   assert.equal(
     (await env.client.call("tasks.get", { task: first.id })).events.filter((e) => e.op === "create").length,
     1,
@@ -239,12 +245,12 @@ test("a full description keeps owner notes and exposes only explicitly passed-on
     "Include delivery. @owner",
     "the committed update is readable while its tool is still running",
   );
-  assert.match(updated.result, /updated/);
+  assert.match(updated.result, /beside their task/);
   assert.equal(c.tasks().length, 1);
   const task = c.tasks()[0];
   assert.equal(task?.description, notes);
   assert.equal(task?.awaits_owner, true);
-  assert.match(task?.title ?? "", /Send revised quote/);
+  assert.match(task?.title ?? "", /Send the quote/);
   const chat = await env.client.call("threads.get", { thread: original.thread_id });
   assert.equal(chat.messages.length, 0, "contact updates never write comments");
   assert.equal(chat.runs.length, 0, "contact text starts no task work");
@@ -269,7 +275,9 @@ test("only the committed overflowing call in a turn becomes a separate update, w
   await c.submit({ kind: "request", summary: "Quote" });
   const original = c.tasks()[0];
   assert.ok(original);
-  await env.client.call("tasks.update", { task: original.id, description: "x".repeat(9980) });
+  // The request grew in this same chat: nobody else touched it, so it still takes what fits.
+  const here = { thread: c.thread.id, run: "run_earlier" };
+  env.core.store.tasks.change(original.id, { description: "x".repeat(9980) }, "superagent", undefined, here);
   const { result } = await c.submit({ task: original.id, kind: "request", summary: "Small" }, undefined, c.thread.id, [
     { task: original.id, kind: "request", summary: "Revised quote", when: "Tuesday", details: "Include delivery" },
   ]);

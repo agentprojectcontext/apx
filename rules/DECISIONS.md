@@ -8040,6 +8040,14 @@ what is in the code and grows with each.
 - **Older plans become stages at start**, once, without touching the task. A date is kept only when the history proves
   it; a plan in free text is one stage with all of it in its note.
 
+- **Agents keep them with the tools they had.** `task_create` takes the first stages and `task_update` a summary, an
+  icon and the stages that change, each named by its id or title; `plan` in a task's chat still marks them. Neither
+  tool sets a priority or tags any more. A task's turn reads its summary and stages as untrusted data, like the plan
+  before.
+- **A contact's news never rewrites what the owner took on.** `pass_request` on a request that anyone but that
+  chat has changed since is kept beside the task (`contact_updates`) and has it wait for the owner. Before, it
+  replaced the title and added to the description.
+
 **Going back.** The migration only adds. A core of the version before refuses a newer store, so with APX stopped
 `node apps/core/src/db/doctor-repair-main.ts --undo-task-stages` copies the store, takes the migration off and leaves
 every task with its plan up to date. Notes, evidence, summaries and icons are left behind, in the copy. It works while
@@ -8048,4 +8056,4 @@ no later migration has run.
 Rejected: stages as JSON on the task (an edit would race another and lose its id); a full copy of the store before the
 migration (it holds the start of a large store, for a change that rewrites nothing); making up dates for old steps.
 
-Docs impact: none yet: no screen, command or tool a person uses changed.
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.

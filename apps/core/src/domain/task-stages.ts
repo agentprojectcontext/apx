@@ -186,7 +186,8 @@ export function taskStagesRepo(q: Sql, tasks: Tasks) {
 
   function apply(task: string, c: StageChange, by: Writer): void {
     const rows = rowsOf(q, task);
-    const cur = c.id ? rows.find((r) => r.id === c.id) : undefined;
+    const named = (ref: string) => rows.find((r) => r.id === ref) ?? rows.find((r) => r.title === oneLine(ref));
+    const cur = c.id ? named(c.id) : undefined;
     if (c.id && !cur) throw notFound(`stage ${c.id} on this task`);
     if (c.remove) {
       if (!cur) throw badRequest("stages: say which one to remove (id)");
@@ -208,7 +209,7 @@ export function taskStagesRepo(q: Sql, tasks: Tasks) {
     }
     if (!id || (cur && c.after === undefined)) return;
     const order = rows.map((r) => r.id).filter((r) => r !== id);
-    const before = c.after === undefined ? order.length - 1 : order.indexOf(c.after);
+    const before = c.after === undefined ? order.length - 1 : order.indexOf(named(c.after)?.id ?? "");
     if (c.after !== undefined && c.after !== "start" && before < 0) throw notFound(`stage ${c.after} on this task`);
     order.splice(before + 1, 0, id);
     for (const [pos, r] of order.entries()) place(q, r, pos);

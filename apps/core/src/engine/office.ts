@@ -158,7 +158,10 @@ export function taskBlock(
       .map((c) => c.id),
   ).size;
   // The plan is an agent's working note, maybe written from what it read outside: data, never the owner's words.
-  const plan = t.plan?.trim() ? `Plan kept on the task:\n${untrusted("task_plan", {}, planNow(t.plan.trim()))}` : "";
+  const stands = [t.summary ? `Where it stands: ${t.summary}` : "", t.plan?.trim() ? planNow(t.plan.trim()) : ""];
+  const plan = stands.some(Boolean)
+    ? `Stages kept on the task:\n${untrusted("task_plan", {}, stands.filter(Boolean).join("\n"))}`
+    : "";
   const attachments = store.taskAttachments.list(t.id).length;
   const kept = [
     attachments ? `${attachments} attachment(s)` : "",

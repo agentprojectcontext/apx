@@ -182,6 +182,12 @@ export function contactTools(store: Store): Tool[] {
             existing && eligible(existing) ? submittedRequest(store, existing, ctx.thread.id) : undefined;
           if (!existing || !submitted || submitted.kind !== a.kind)
             throw new Error("not updated: choose an open request of the same kind submitted in this contact's chat");
+          // Once anyone else touched it, it says what the owner made of it: the contact's news is kept beside it, as
+          // theirs (DECISIONS.md#d-323).
+          if (store.tasks.events(existing.id).some((e) => e.data.from_thread !== ctx.thread.id)) {
+            await ctx.call("tasks.update", { task: existing.id, awaits_owner: true });
+            return `passed on to your owner beside their task (${existing.id}); they will confirm.`;
+          }
           const update = [a.summary, description].filter(Boolean).join("\n");
           const combined = existing.description.endsWith(update)
             ? existing.description

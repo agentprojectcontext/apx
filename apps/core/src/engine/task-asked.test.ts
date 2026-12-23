@@ -21,7 +21,7 @@ const llm = scriptedLlm(async (req, { said, afterTool }) => {
   const add = /add this to (task_\w+)/.exec(said);
   if (add) return callTool("c3", "task_update", { task: add[1], description: "Owner adds: it must look animated." });
   const urgent = /make (task_\w+) urgent/.exec(said);
-  if (urgent) return callTool("c4", "task_update", { task: urgent[1], priority: "urgent" });
+  if (urgent) return callTool("c4", "task_update", { task: urgent[1], due_at: "2030-10-05" });
   if (req.messages[0]?.content?.toString().startsWith("You are Vera") && said.includes("Recount the stock"))
     return say("Which shop should I count first, the north or the south one?");
   if (said.includes("ask Vera to note it"))
@@ -103,7 +103,7 @@ test("what the owner adds later through an agent joins the task once; their word
   assert.ok(!said.includes("Said in the task itself"));
   // An update that rewrites nothing the task asks keeps no request: the owner's "make … urgent" is not kept as one.
   assert.ok(!said.includes(`make ${t.id} urgent`));
-  assert.equal(now.task.priority, "urgent");
+  assert.equal(now.task.due_at?.slice(0, 4), "2030");
 });
 
 test("a task an agent creates for another agent carries no owner's words", async () => {

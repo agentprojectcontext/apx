@@ -182,6 +182,8 @@ export const officeMethods = {
           due_at: z.string().max(40).optional(),
           remind_at: z.string().max(40).optional(),
           start_at: z.string().max(40).optional(),
+          /** Its first stages, all still to do. */
+          stages: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
           /** A proposal: it waits for the owner to accept it before anything starts. */
           propose: z.boolean().optional(),
           /** Work needs an assignee on acceptance; a capture is saved without dispatch. */
@@ -246,8 +248,8 @@ export const officeMethods = {
   }),
   /**
    * An agent working for the owner keeps a task's stages, its line on where it stands and its icon. A change with an
-   * `id` edits that stage; without one it adds it, at the end or `after` another ("start": first). What is not named
-   * stays as it was.
+   * `id` (a stage's id, or its exact title) edits that stage; without one it adds it, at the end or `after` another
+   * ("start": first). What is not named stays as it was.
    */
   "tasks.stages": deferMethod({
     params: () =>
@@ -260,7 +262,7 @@ export const officeMethods = {
             .array(
               z
                 .object({
-                  id: Id.optional(),
+                  id: z.string().min(1).max(200).optional(),
                   title: z.string().trim().min(1).max(120).optional(),
                   state: z.enum(["pending", "doing", "done"]).optional(),
                   /** What happened or what is left, in a line; null clears it. */
@@ -278,7 +280,7 @@ export const officeMethods = {
                     )
                     .max(5)
                     .optional(),
-                  after: z.string().max(80).optional(),
+                  after: z.string().max(200).optional(),
                   /** Takes it off the list; the task's history keeps it. */
                   remove: z.literal(true).optional(),
                 })
