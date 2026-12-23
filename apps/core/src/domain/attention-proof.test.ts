@@ -7,16 +7,16 @@ const phone = (value: unknown, who: string, country?: string) =>
   provesTheirs({ customer: { phone: value } }, { path: ["customer", "phone"], from: "phone", country }, who);
 
 test("a phone is the same however it is written, and never by its last digits alone", () => {
-  const ana = "+5493415550123";
-  for (const same of ["+54 9 341 555-0123", "5493415550123", "+54 341 555 0123", "0054 (341) 5550123"])
+  const ana = "+5491100000123";
+  for (const same of ["+54 9 11 0000-0123", "5491100000123", "+54 11 0000 0123", "0054 (11) 00000123"])
     assert.ok(phone(same, ana), same);
-  assert.ok(phone(3415550123, ana, "54"));
-  assert.ok(phone("0341 555-0123", ana, "54"));
+  assert.ok(phone(1100000123, ana, "54"));
+  assert.ok(phone("011 0000-0123", ana, "54"));
   // Those digits are somebody's in every country: without knowing which, they prove nothing.
-  assert.ok(!phone("3415550123", ana));
-  assert.ok(!phone("3415550123", "+13415550123", "54"));
-  assert.ok(phone("341 555 0123", "+13415550123", "1"));
-  for (const no of ["+5493415550124", "555-0123", "", null, undefined, {}, "ask for Ana +5493415550123", true])
+  assert.ok(!phone("1100000123", ana));
+  assert.ok(!phone("1100000123", "+11100000123", "54"));
+  assert.ok(phone("110 000 0123", "+11100000123", "1"));
+  for (const no of ["+5491100000124", "000-0123", "", null, undefined, {}, "ask for Ana +5491100000123", true])
     assert.ok(!phone(no, ana, "54"), String(no));
 });
 

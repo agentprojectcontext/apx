@@ -10,7 +10,7 @@ import {
   ServiceTool,
   setContactCode,
 } from "../domain/attention-grants.ts";
-import { accountsFor, answering, identitiesOf } from "../domain/attention-identity.ts";
+import { accountsFor, accountsOf, answering, identitiesOf } from "../domain/attention-identity.ts";
 import { answerFields } from "../domain/attention-proof.ts";
 import { alwaysAsks, choiceProblem, reads, suggestedChoice, toolParams } from "../domain/attention-rules.ts";
 import { OWN_PREFIX, OWN_SERVICE } from "../domain/own-tools.ts";
@@ -129,7 +129,10 @@ export function attentionHandlers(store: Store, mcp: Mcp, own: OwnTools): Pick<H
   return {
     "attention.tools": ({ agent }) => {
       agentOf(agent);
-      return { tools: grants.of(agent).map((g) => shown(agent, g)) };
+      return {
+        tools: grants.of(agent).map((g) => shown(agent, g)),
+        accounts: accountsOf(store, agent).map((c) => ({ id: c.id, label: c.label, type: c.type })),
+      };
     },
     "attention.services": ({ agent }) => ({
       services: mcp.services(agentOf(agent).project_id).map((d) => ({ id: serverApprovalId(d), name: d.name })),

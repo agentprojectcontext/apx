@@ -141,7 +141,12 @@ const ContactCodeInfo = z.object({
 export const attentionMethods = {
   "attention.tools": deferMethod({
     params: () => z.object({ agent: Id }).strict(),
-    result: () => z.object({ tools: z.array(AttentionTool) }),
+    result: () =>
+      z.object({
+        tools: z.array(AttentionTool),
+        /** Where it answers other people. */
+        accounts: z.array(z.object({ id: z.string(), label: z.string(), type: z.string() })),
+      }),
     effect: false,
     access: "human",
   }),

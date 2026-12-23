@@ -86,22 +86,26 @@ export const identitiesOf = (c: AttentionChoice): ContactIdentity[] => [
   ...(c.proof ? [c.proof.from] : []),
 ];
 
-/** How a tool goes on each account its agent answers other people on. */
-export function accountsFor(store: Store, agent: string, choice: AttentionChoice): AttentionTool["accounts"] {
+/** The accounts an agent answers other people on: all who write there, or only someone given to it. */
+export function accountsOf(store: Store, agent: string) {
   const own = store.persons.list().filter((p) => p.role === "contact" && p.agent_id === agent);
   const theirs = new Set(own.flatMap((p) => p.addresses.map((a) => a.channel)));
   return store.settings
     .read("channels")
-    .filter((c) => (c.contacts_agent_id ?? c.agent_id) === agent || theirs.has(c.id))
-    .map((c) => ({
-      id: c.id,
-      label: c.label,
-      how: !identitiesOf(choice).every((from) => saysOn(c.type, from))
-        ? "unknown"
-        : choice.mode === "ask" || (choice.data === "own" && !ownerActsOn(c.type))
-          ? "asks"
-          : "alone",
-    }));
+    .filter((c) => (!c.owner_only && (c.contacts_agent_id ?? c.agent_id) === agent) || theirs.has(c.id));
+}
+
+/** How a tool goes on each of those accounts. */
+export function accountsFor(store: Store, agent: string, choice: AttentionChoice): AttentionTool["accounts"] {
+  return accountsOf(store, agent).map((c) => ({
+    id: c.id,
+    label: c.label,
+    how: !identitiesOf(choice).every((from) => saysOn(c.type, from))
+      ? "unknown"
+      : choice.mode === "ask" || (choice.data === "own" && !ownerActsOn(c.type))
+        ? "asks"
+        : "alone",
+  }));
 }
 
 /** What the service is told of who is writing; undefined when this chat does not say it. */
