@@ -1,5 +1,5 @@
-// An email an agent drafts shows as a card: with a way to send it the owner sends it from the card after a few
-// seconds they can undo; without one, the card opens it in their mail app.
+// An email an agent drafts shows as a card: with a way to send it the owner sends it from the card after they
+// confirm it and a few seconds they can undo; without one, the card opens it in their mail app.
 import type { Page } from "@playwright/test";
 import { expect, open, rpc, test } from "./kit.ts";
 
@@ -40,13 +40,24 @@ test("a drafted email is sent from its card, and a send can be undone first", as
   });
   const card = await draftIn(page);
 
+  // Sending asks first, naming the account it goes out from and who gets it; backing out sends nothing.
+  const confirm = page.getByRole("dialog", { name: "Enviar" });
   await card.getByRole("button", { name: "Enviar", exact: true }).click();
+  await expect(confirm).toContainText("user@example.com");
+  await expect(confirm).toContainText("dana@example.com");
+  await confirm.getByRole("button", { name: "Cancelar" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(card.getByText(/^Se envía en/)).toHaveCount(0);
+
+  await card.getByRole("button", { name: "Enviar", exact: true }).click();
+  await confirm.getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(card.getByText(/^Se envía en \d s$/)).toBeVisible();
   await card.getByRole("button", { name: "Deshacer" }).click();
   await expect(card.getByRole("button", { name: "Enviar", exact: true })).toBeVisible();
   expect(sends).toHaveLength(0);
 
   await card.getByRole("button", { name: "Enviar", exact: true }).click();
+  await confirm.getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(card.getByText("Enviado desde user@example.com")).toBeVisible({ timeout: 10_000 });
   expect(sends).toHaveLength(1);
   expect(JSON.stringify(sends[0])).toContain("dana@example.com");
