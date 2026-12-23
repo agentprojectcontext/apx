@@ -85,9 +85,9 @@
 .wiz__exit {
   height: 32px;
   padding: 0 14px;
-  border: 1px solid var(--apx-border);
+  border: 0;
   border-radius: 999px;
-  background: transparent;
+  background: var(--apx-fill);
   color: var(--apx-fg-muted);
   font-size: calc(13px * var(--apx-text-scale, 1));
   cursor: pointer;
@@ -191,7 +191,7 @@
   align-items: center;
   height: 30px;
   padding: 0 6px 0 14px;
-  border: 1px solid var(--apx-border);
+  background: var(--apx-fill);
   border-radius: 999px;
   font-size: calc(13px * var(--apx-text-scale, 1));
 }

@@ -240,9 +240,9 @@
 .apx-datepop__preset {
   height: 26px;
   padding: 0 10px;
-  border: 1px solid var(--apx-border);
+  border: 0;
   border-radius: var(--apx-radius-pill);
-  background: none;
+  background: var(--apx-fill);
   color: var(--apx-fg-muted);
   font: inherit;
   font-size: var(--apx-text-xs);

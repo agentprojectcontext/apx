@@ -25,9 +25,8 @@ export type Prefs = {
   transcriptWidth: TranscriptWidth;
   /** UI language; English is the base, Spanish a translation. */
   language: Language;
-  /** The sidebar's lists the owner folded: recent chats, projects. */
+  /** The sidebar's recent chats, folded by the owner. */
   chatsFolded: boolean;
-  projectsFolded: boolean;
   /** Channels in the owner's sidebar order. */
   channelOrder: string[];
   /** A manual reorder stays in place until newer channel activity arrives. */
@@ -88,7 +87,8 @@ export type BoardPrefs = {
   widths: Record<string, number>;
 };
 
-export type InboxTab = "chats" | "routines";
+export const INBOX_TABS = ["chats", "channels", "routines"] as const;
+export type InboxTab = (typeof INBOX_TABS)[number];
 
 const KEY = "apx.prefs";
 
@@ -101,7 +101,6 @@ const DEFAULTS: Prefs = {
   transcriptWidth: "medium",
   language: defaultLanguage(),
   chatsFolded: false,
-  projectsFolded: false,
   channelOrder: [],
   channelOrderAt: "",
   projectOrder: [],
@@ -141,7 +140,6 @@ function load(): Prefs {
       transcriptWidth:
         raw.transcriptWidth === "narrow" || raw.transcriptWidth === "wide" ? raw.transcriptWidth : "medium",
       language: isLanguage(raw.language) ? raw.language : DEFAULTS.language,
-      projectsFolded: raw.projectsFolded === true,
       chatsFolded: raw.chatsFolded === true,
       channelOrder: Array.isArray(raw.channelOrder)
         ? [...new Set(raw.channelOrder.filter((id): id is string => typeof id === "string"))]
@@ -153,7 +151,7 @@ function load(): Prefs {
       engineOrder: Array.isArray(raw.engineOrder)
         ? [...new Set(raw.engineOrder.filter((id): id is string => typeof id === "string"))]
         : [],
-      inboxTab: raw.inboxTab === "routines" ? "routines" : "chats",
+      inboxTab: INBOX_TABS.find((tab) => tab === raw.inboxTab) ?? "chats",
       inboxOpen: Array.isArray(raw.inboxOpen)
         ? [...new Set(raw.inboxOpen.filter((id): id is string => typeof id === "string"))].slice(-500)
         : [],

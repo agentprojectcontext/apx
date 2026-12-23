@@ -16,8 +16,8 @@ export function listRoot(threads: Record<string, Thread>, id: string): Thread | 
 }
 
 /**
- * The Inbox tab whose list holds a chat: a routine's runs in Routines, the rest (archived ones too, under their fold)
- * in Chats. Null for a task's chat, listed in no tab; undefined while the chat is not loaded.
+ * The Inbox tab whose list holds a chat: a routine's runs in Routines, a channel's in Channels, the rest in Chats
+ * (archived ones too, under their tab's fold). Null for a task's chat, listed in no tab; undefined while the chat is not loaded.
  */
 export function listTab(
   threads: Record<string, Thread>,
@@ -27,5 +27,6 @@ export function listTab(
   const root = id ? listRoot(threads, id) : undefined;
   if (!root) return undefined;
   if (ofTask(root, threads, taskHomes)) return null;
-  return root.kind === "routine" && root.routine_id ? "routines" : "chats";
+  if (root.kind === "routine" && root.routine_id) return "routines";
+  return root.channel ? "channels" : "chats";
 }

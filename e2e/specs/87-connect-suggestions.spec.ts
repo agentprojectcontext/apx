@@ -46,6 +46,6 @@ test("connecting what the card offers wakes the agent that offered it", async ({
   await form.getByRole("button", { name: "Conectar" }).click();
   await expect(form).toHaveCount(0);
   await expect(card.getByText("Conectado")).toBeVisible();
-  await expect(page.getByText(/the owner connected .*GitHub/)).toBeVisible();
+  await expect(page.locator(".transcript").getByText(/the owner connected .*GitHub/)).toBeVisible();
   await rpc("integrations.disconnect", { id: "github" });
 });

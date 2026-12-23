@@ -1,21 +1,20 @@
 import { type ReactNode, useState } from "react";
 
+const DRAG_TYPE = "application/x-apx-sidebar-row";
+
 /**
- * One of the sidebar's views or sections the owner can move: press and drag it over another, it goes before or
+ * One of the sidebar menu's rows the owner can move: press and drag it over another, it goes before or
  * after that one. Rows that order their own items (a section's projects) keep doing so; only this element's own drag
  * moves it.
  */
 export function SidebarReorder({
   id,
-  kind,
   order,
   onMove,
   disabled = false,
   children,
 }: {
   id: string;
-  /** Views and sections are separate lists: one never drops into the other. */
-  kind: "view" | "section";
   order: readonly string[];
   onMove(id: string, index: number): void;
   disabled?: boolean;
@@ -23,7 +22,6 @@ export function SidebarReorder({
 }) {
   const [dragging, setDragging] = useState(false);
   const [drop, setDrop] = useState<"before" | "after">();
-  const type = `application/x-apx-sidebar-${kind}`;
   const after = (e: React.DragEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     return e.clientY > box.y + box.height / 2;
@@ -36,12 +34,12 @@ export function SidebarReorder({
       onDragStart={(e) => {
         // A row inside that has its own order (a project, a channel) drags itself, not the section.
         if ((e.target as HTMLElement).closest("[draggable='true']") !== e.currentTarget) return;
-        e.dataTransfer.setData(type, id);
+        e.dataTransfer.setData(DRAG_TYPE, id);
         e.dataTransfer.effectAllowed = "move";
         setDragging(true);
       }}
       onDragOver={(e) => {
-        if (!e.dataTransfer.types.includes(type)) return;
+        if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
         setDrop(after(e) ? "after" : "before");
@@ -50,7 +48,7 @@ export function SidebarReorder({
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrop(undefined);
       }}
       onDrop={(e) => {
-        const from = e.dataTransfer.getData(type);
+        const from = e.dataTransfer.getData(DRAG_TYPE);
         setDrop(undefined);
         if (!from || from === id) return;
         e.preventDefault();

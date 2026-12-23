@@ -8370,9 +8370,12 @@ Docs impact: updated concepts/memory in English and Spanish.
 The panel had two sidebars (sections as cards, or folded into rows), a search box and the APX in use in the top bar, and
 a Simple/Advanced switch beside them. The owner asked for one menu, rounder, with the chats at hand.
 
-- **One sidebar, the window's full height.** Search and new chat at the top; the views; External sessions, Channels and
-  Apps as rows that open beside them; the last five chats, external sessions included; the projects, five and "Show
-  more". The compact option, the cards and their resizing are gone.
+- **One sidebar, the window's full height.** Search and new chat at the top; the views; Projects, External sessions,
+  Channels and Apps as rows that open beside them, all in one order the owner drags; the last five chats, external
+  sessions included. The compact option, the cards and their resizing are gone. Projects was a list in sight for a day:
+  the owner works from chats, and it pushed them down.
+- **The Inbox has Chats, Channels and Routines.** What people write on a channel has its own tab, there once a channel is
+  connected, so the owner's own chats stay a short list.
 - **The account closes it**, with the APX in use under the owner's name. It switches server there, not in the top bar.
 - **The top bar says what goes on** and is the same on every screen: agents at work, AI quota, the computer, notices, and
   the super-agent with its call and its chat. A chat's header has no call button: the call is the super-agent's.

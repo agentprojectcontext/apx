@@ -1,4 +1,4 @@
-import { expect, open, openSettings, rpc, test } from "./kit.ts";
+import { expect, open, openSettings, projectList, rpc, test } from "./kit.ts";
 
 type Project = { id: string; name: string; parent?: string };
 type Agent = { id: string; kind?: string; name: string };
@@ -24,11 +24,8 @@ test.beforeAll(async () => {
 test("the sidebar lists the projects, a subproject under its own", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `#project=${web.id}&tab=overview`);
-  const list = page.getByRole("group", { name: "Proyectos", exact: true });
-  // The open project is in sight even when it is not among the first rows.
+  const list = await projectList(page);
   await expect(list.locator(`[data-project-id="${web.id}"]`)).toBeVisible();
-  const more = list.getByRole("button", { name: "Mostrar más" });
-  if (await more.isVisible()) await more.click();
   const names = await list.locator("[data-project-id] .apx-nav__label").allTextContents();
   expect(names.indexOf("Web slim")).toBe(names.indexOf("Northwind slim") + 1);
   await list.getByText("Northwind slim", { exact: true }).click();
@@ -38,7 +35,7 @@ test("the sidebar lists the projects, a subproject under its own", async ({ page
 test("Settings switches the view, and the menu behind it changes at once", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
-  const projects = page.getByRole("group", { name: "Proyectos", exact: true, includeHidden: true });
+  const projects = page.locator(".sidebar__nav").getByRole("button", { name: /^Proyectos/, includeHidden: true });
   await expect(projects).toBeVisible();
   await openSettings(page);
   const settings = page.getByRole("dialog", { name: "Configuración", exact: true });
@@ -79,8 +76,7 @@ test("a subproject shows its project, can become a project of its own and move i
   await open(page, `#project=${web.id}&tab=overview`);
   await expect(page.locator(".project__parent")).toHaveText("Northwind slim");
   await expect(page.locator(".project__subnote")).toContainText("Northwind slim");
-  const list = page.getByRole("group", { name: "Proyectos", exact: true });
-  await list.getByText("Web slim", { exact: true }).click({ button: "right" });
+  await (await projectList(page)).getByText("Web slim", { exact: true }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Separar en un proyecto aparte" }).click();
   await expect(page.getByText("Web slim ahora es un proyecto aparte")).toBeVisible();
   await expect(page.locator(".project__parent")).toHaveCount(0);
@@ -88,7 +84,7 @@ test("a subproject shows its project, can become a project of its own and move i
   expect(projects.find((p) => p.id === web.id)?.parent).toBeUndefined();
 
   // And back: any project without subprojects of its own moves into another from its menu.
-  await list.getByText("Web slim", { exact: true }).click({ button: "right" });
+  await (await projectList(page)).getByText("Web slim", { exact: true }).click({ button: "right" });
   // With every suite's projects the list is long: the pick goes by keyboard, never crossing other rows.
   await page.getByRole("menuitem", { name: "Mover dentro de" }).hover();
   const target = page.getByRole("menuitem", { name: "Northwind slim" });

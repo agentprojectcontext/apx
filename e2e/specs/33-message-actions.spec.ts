@@ -50,7 +50,7 @@ test("a bubble copies, forks the chat from it and says when there is no voice to
     await expect(page).not.toHaveURL(new RegExp(`thread=${t.id}`));
     await expect(page.locator(".chat__titles", { hasText: "Acme plan (bifurcación)" })).toBeVisible();
     await expect(main.locator("p", { hasText: "Got it: Northwind uno" })).toBeVisible();
-    await expect(main.getByText("Northwind dos")).toHaveCount(0);
+    await expect(main.locator(".transcript").getByText("Northwind dos")).toHaveCount(0);
 
     // Fork at the owner's message: up to just before it, its words ready in the new chat's composer.
     await open(page, `#view=inbox&thread=${t.id}`);
@@ -60,7 +60,7 @@ test("a bubble copies, forks the chat from it and says when there is no voice to
     await expect(mine.getByRole("button", { name: "Leer en voz alta" })).toHaveCount(0);
     await mine.getByRole("button", { name: "Bifurcar en un chat nuevo" }).click();
     await expect(page).not.toHaveURL(new RegExp(`thread=${t.id}`));
-    await expect(main.getByText("Got it: Northwind dos")).toHaveCount(0);
+    await expect(main.locator(".transcript").getByText("Got it: Northwind dos")).toHaveCount(0);
     await expect(page.getByRole("textbox", { name: /^Escribile a/ })).toHaveValue("Northwind dos");
   } finally {
     await switchVoices(true);

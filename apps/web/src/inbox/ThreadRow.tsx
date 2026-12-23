@@ -85,7 +85,7 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
           className={`threadrow${own ? " threadrow--account" : ""}${own && channel === "email" ? " threadrow--mail" : ""}`}
           selected={selected}
           onClick={onOpen}
-          avatar={<ThreadAvatar thread={thread} agent={agent} size={36} slot={40} />}
+          avatar={<ThreadAvatar thread={thread} agent={agent} size={28} slot={32} />}
           title={thread.kind === "routine" ? routineName(thread) : chatTitle(thread, t, true)}
           titleTag={
             <>

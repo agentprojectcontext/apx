@@ -127,9 +127,13 @@
   text-align: left;
 }
 .taskrow:hover {
+  border-bottom-color: transparent;
+  border-radius: var(--apx-row-radius);
   background: var(--apx-fill-hover);
 }
 .taskrow.is-selected {
+  border-bottom-color: transparent;
+  border-radius: var(--apx-row-radius);
   background: var(--apx-fill-strong);
 }
 

@@ -24,19 +24,17 @@ import { ProjectsNav } from "./ProjectsNav.tsx";
 import { RecentChats, useRecentChats } from "./RecentChats.tsx";
 import { SidebarReorder } from "./SidebarReorder.tsx";
 import {
-  inOrder,
+  menuOrder,
   moveSidebarPart,
   type SectionId,
-  SIDEBAR_SECTIONS,
-  SIDEBAR_VIEWS,
   useSidebarMenu,
   useSidebarShows,
   type ViewId,
 } from "./sidebarParts.ts";
 
 /**
- * Search and new chat · the sections, each one a screen or a row whose items open beside it · the last chats · the
- * projects · the account with the APX in use, and help. `rail` = a column of icons (LAYOUT.sidebarRailW). Its edge folds
+ * Search and new chat · the menu, each row a screen or a section whose items open beside it, in the owner's order · the
+ * last chats · the account with the APX in use, and help. `rail` = a column of icons (LAYOUT.sidebarRailW). Its edge folds
  * and unfolds it (click or drag) and sets its width; `narrow`: the window is narrow enough to fold it on its own;
  * `fixed`: a phone, where it stays a rail.
  */
@@ -85,7 +83,7 @@ export function Sidebar({
   const sidebarMenu = useSidebarMenu();
   const navOrder = usePrefs((s) => s.navOrder);
   const sectionOrder = usePrefs((s) => s.sectionOrder);
-  const views: Record<ViewId, ReactNode> = {
+  const parts: Record<ViewId | SectionId, ReactNode> = {
     inbox: (
       <ContextMenu
         items={[
@@ -185,8 +183,7 @@ export function Sidebar({
         onClick={() => go.view("computers")}
       />
     ) : null,
-  };
-  const sections: Record<SectionId, ReactNode> = {
+    projects: <ProjectsNav rail={rail} />,
     sessions: <ExternalSessionsNav rail={rail} />,
     channels: <ChannelsNav rail={rail} />,
     apps: (
@@ -195,14 +192,7 @@ export function Sidebar({
       </Suspense>
     ),
   };
-  const viewIds = inOrder(
-    SIDEBAR_VIEWS.map((v) => v.id),
-    navOrder,
-  ).filter((id) => shows(id) && views[id] != null);
-  const sectionIds = inOrder(
-    SIDEBAR_SECTIONS.map((v) => v.id),
-    sectionOrder,
-  ).filter((id) => shows(id));
+  const menuIds = menuOrder(navOrder, sectionOrder).filter((id) => shows(id) && parts[id] != null);
 
   return (
     <aside className={`sidebar${rail ? " is-rail" : ""}${desktop}`} aria-label={t("nav.label")}>
@@ -258,32 +248,18 @@ export function Sidebar({
       </div>
       <ContextMenu items={sidebarMenu} render={<div className="sidebar__scroll" />}>
         <nav className="sidebar__nav" aria-label={t("nav.showViews")}>
-          {viewIds.map((id) => (
+          {menuIds.map((id) => (
             <SidebarReorder
               key={id}
               id={id}
-              kind="view"
-              order={viewIds}
-              onMove={(moved, index) => moveSidebarPart("navOrder", viewIds, moved, index)}
+              order={menuIds}
+              onMove={(moved, index) => moveSidebarPart(menuIds, moved, index)}
             >
-              {views[id]}
+              {parts[id]}
             </SidebarReorder>
           ))}
-          {sectionIds.map((id) => (
-            <SidebarReorder
-              key={id}
-              id={id}
-              kind="section"
-              order={sectionIds}
-              onMove={(moved, index) => moveSidebarPart("sectionOrder", sectionIds, moved, index)}
-            >
-              {sections[id]}
-            </SidebarReorder>
-          ))}
-          {rail && shows("projects") && <ProjectsNav rail />}
         </nav>
         {!rail && shows("chats") && <RecentChats chats={recent} />}
-        {!rail && shows("projects") && <ProjectsNav rail={false} />}
       </ContextMenu>
       {!rail && (
         <Suspense fallback={null}>

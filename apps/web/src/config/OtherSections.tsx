@@ -69,7 +69,7 @@ export function AccountSection() {
   return (
     <>
       <SectionHead title={t("config.account")} lead={t("account.lead")} />
-      <AccountCard name={draft.trim() || you} account={account} />
+      <AccountCard name={draft.trim() || you} nick={callDraft.trim()} account={account} />
       <SettingRow title={t("mode.label")} description={t(mode === "simple" ? "mode.simpleHint" : "mode.advancedHint")}>
         <SegmentedControl
           size="sm"

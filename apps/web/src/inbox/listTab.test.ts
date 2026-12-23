@@ -33,6 +33,9 @@ const threads = byId(
   thread("askedagain", { kind: "a2a", parent_id: "asked" }),
   thread("run", { kind: "routine", routine_id: "r1" }),
   thread("old", { archived: true }),
+  thread("wa", { channel: { id: "whatsapp", conversation: "c1" } }),
+  thread("wakid", { kind: "a2a", parent_id: "wa" }),
+  thread("oldwa", { archived: true, channel: { id: "whatsapp", conversation: "c2" } }),
   thread("oldkid", { kind: "a2a", parent_id: "old" }),
   thread("orphan", { kind: "a2a", parent_id: "gone", task_id: "t2" }),
   thread("loopa", { kind: "a2a", parent_id: "loopb" }),
@@ -43,6 +46,10 @@ test("a chat opens its own tab: chats and calls in Chats, a routine run in Routi
   assert.equal(listTab(threads, "chat"), "chats");
   assert.equal(listTab(threads, "call"), "chats");
   assert.equal(listTab(threads, "run"), "routines");
+});
+
+test("a channel's chat, archived or not, and what it delegated are in Channels", () => {
+  for (const id of ["wa", "wakid", "oldwa"]) assert.equal(listTab(threads, id), "channels", id);
 });
 
 test("a task's chat, and what it delegated however deep, is loaded but in no tab", () => {
@@ -82,10 +89,10 @@ test("a chat not loaded yet has no tab, and a loop of callers cannot trap it", (
 });
 
 test("the tab agrees with what the Inbox lists: every row in its tab, and a chat in no tab in no row", () => {
-  const listed = new Map<string, "chats" | "routines">();
+  const listed = new Map<string, "chats" | "channels" | "routines">();
   for (const e of inboxEntries(threads, { routines: true }))
     for (const t of e.kind === "thread" ? [e.thread] : e.threads)
-      listed.set(t.id, e.kind === "thread" ? "chats" : "routines");
+      listed.set(t.id, e.kind === "routine" ? "routines" : t.channel ? "channels" : "chats");
   for (const [id, tab] of listed) assert.equal(listTab(threads, id), tab, id);
   for (const id of Object.keys(threads)) if (listTab(threads, id) === null) assert.equal(listed.has(id), false, id);
 });

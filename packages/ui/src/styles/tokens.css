@@ -101,7 +101,9 @@
   --apx-control-h-sm: 28px;
   --apx-control-h-md: 34px;
   --apx-control-h-lg: 42px;
-  --apx-input-bg: var(--apx-fill);
+  --apx-control-bg: var(--apx-fill);
+  --apx-control-bg-hover: var(--apx-fill-hover);
+  --apx-input-bg: var(--apx-control-bg);
   --apx-input-border: transparent;
   --apx-bubble-bg: var(--apx-fill);
   --apx-bubble-fg: var(--apx-fg);
@@ -138,8 +140,9 @@
   --apx-fill: #272726;
   --apx-fill-hover: #2e2e2c;
   --apx-fill-strong: #353533;
-  /* A field reads as a field on any panel or row in the dark: its fill alone is too close to the surface. */
-  --apx-input-border: rgb(255 255 255 / 0.07);
+  /* Fields and buttons stand out on any surface in the dark (a page, a card, a dialog): they lighten what is under. */
+  --apx-control-bg: rgb(255 255 255 / 0.08);
+  --apx-control-bg-hover: rgb(255 255 255 / 0.13);
   /* A hovered row inside a menu or popup: the plain fill barely shows on a raised surface in the dark. */
   --apx-popup-hover: var(--apx-fill-strong);
   --apx-fg: #ededeb;
@@ -223,6 +226,8 @@
   --apx-control-h-sm: 26px;
   --apx-control-h-md: 32px;
   --apx-control-h-lg: 36px;
+  --apx-control-bg: var(--apx-fill);
+  --apx-control-bg-hover: var(--apx-fill-hover);
   --apx-input-bg: transparent;
   --apx-input-border: var(--apx-border);
   --apx-bubble-bg: var(--apx-fill);

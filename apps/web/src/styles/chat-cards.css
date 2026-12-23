@@ -510,9 +510,9 @@
 .inputcard__input {
   height: 32px;
   padding: 0 10px;
-  border: 1px solid var(--apx-border);
+  border: 1px solid var(--apx-input-border);
   border-radius: var(--apx-control-radius);
-  background: var(--apx-bg);
+  background: var(--apx-input-bg);
 }
 .inputline__state {
   display: inline-flex;
