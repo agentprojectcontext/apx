@@ -116,13 +116,15 @@ export function ChatScreen({
   const agent = data.agents.find((item) => item.id === thread.agent_ids[0]);
   // Kept to read: it still shows who answered there, a hat now, and goes on with its project's one agent.
   const were = thread.former ? data.former.filter((item) => thread.agent_ids.includes(item.id)) : [];
+  const face = agent ?? were[0];
+  const agents = were.length ? [...data.agents, ...were] : data.agents;
   const heir = data.projects.find((item) => item.id === were[0]?.project_id)?.hats;
   const contact = channelIdentity(thread, data);
   const hats = thread.hat || offersHats(thread, data.projects) ? hatsOf(data.former, thread.project_id) : [];
   const hat = thread.hat ? data.former.find((item) => item.id === thread.hat) : undefined;
   const wearing = hat ? hatName(hat) : t(thread.hat ? "hatGone" : "hatNone");
   // An engine session speaks as its engine; the agent that opened it is only who started it (DECISIONS.md#d-274).
-  const name = thread.engine ? engineName(thread.engine) : (agent?.name ?? were[0]?.name ?? thread.title);
+  const name = thread.engine ? engineName(thread.engine) : (face?.name ?? thread.title);
   const startedBy = thread.engine && thread.parent_id && agent ? { agent, from: thread.parent_id } : undefined;
   // A routine's chat is one of its runs: its header names the routine and which run, and switches to another.
   const routineId = thread.kind === "routine" ? thread.routine_id : undefined;
@@ -273,7 +275,7 @@ export function ChatScreen({
   const avatar = engine ? (
     <EngineIcon engine={engine} size={22} />
   ) : (
-    <AgentAvatar name={name} blob={agent?.blob} id={agent?.id} size={22} hat={hat?.look} />
+    <AgentAvatar name={name} blob={face?.blob} id={face?.id} size={22} hat={hat?.look} />
   );
   const actions: TopAction[] = [
     routineId
@@ -282,6 +284,12 @@ export function ChatScreen({
     // A new chat has nothing to rename, archive or delete until its first message makes it.
     ...(fresh ? [] : [{ icon: "MoreHorizontal" as const, label: t("chatOptions"), onPress: () => setSheet("menu") }]),
   ];
+  // Where the conversation starts: the header has no room for it beside the hat.
+  const follows = thread.follows ? (
+    <View style={s.follows}>
+      <CameFrom from={thread.follows} label={t("follows")} openThread={onOpenThread} />
+    </View>
+  ) : null;
   return (
     <Page composer>
       <TopBar title={title} back={onBack} actions={actions}>
@@ -301,8 +309,8 @@ export function ChatScreen({
             ) : (
               <AgentAvatar
                 name={name}
-                blob={agent?.blob}
-                id={agent?.id}
+                blob={face?.blob}
+                id={face?.id}
                 size={30}
                 hat={hat?.look ?? (hats.length ? null : undefined)}
               />
@@ -345,9 +353,6 @@ export function ChatScreen({
               {thread.promoted_from && !thread.from_task && !working ? (
                 <CameFrom from={thread.promoted_from} openThread={onOpenThread} />
               ) : null}
-              {thread.follows && !working ? (
-                <CameFrom from={thread.follows} label={t("follows")} openThread={onOpenThread} />
-              ) : null}
             </View>
           </View>
         </Pressable>
@@ -358,6 +363,7 @@ export function ChatScreen({
       ) : showsStartHint({ rows: rows.length, working, fresh, loaded: Boolean(live.thread) }) ? (
         <View style={s.empty}>
           <EmptyState icon="MessageCircle" title={t("chatWith", { name })} body={t("chatStartHint")} />
+          {follows}
         </View>
       ) : (
         <MediaClient.Provider value={live.client}>
@@ -400,6 +406,7 @@ export function ChatScreen({
                   ) : null
                 }
                 ListHeaderComponentStyle={s.activity}
+                ListFooterComponent={follows}
                 renderItem={({ item }) =>
                   item.kind === "day" ? (
                     <Text style={s.day}>{dayLabel(item.at)}</Text>
@@ -411,7 +418,7 @@ export function ChatScreen({
                     <View style={item.message.id === flash ? s.flash : undefined}>
                       <ChatMessage
                         message={item.message}
-                        agents={data.agents}
+                        agents={agents}
                         waiting={live.state === "input-required"}
                         runState={live.state}
                         runStates={live.runStates}
@@ -649,6 +656,7 @@ const useStyles = makeStyles((theme) => ({
   title: { color: theme.fg, fontSize: 16, fontWeight: "600" },
   status: { flexDirection: "row", alignItems: "center", gap: 4 },
   statusText: { color: theme.fgMuted, fontSize: 12, flexShrink: 1 },
+  follows: { alignItems: "center", paddingVertical: 10 },
   startedBy: {
     flexDirection: "row",
     alignItems: "center",
