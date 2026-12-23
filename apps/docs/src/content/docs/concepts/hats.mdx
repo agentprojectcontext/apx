@@ -1,0 +1,68 @@
+---
+title: One agent with hats
+description: Let your super-agent do all the work of a project and take on what each of its agents was. Off by default, per project, and you can go back.
+sidebar:
+  label: One agent with hats
+  order: 4
+---
+
+A project can work with one agent: your super-agent. Each agent the project had becomes a **hat**, a way of working it
+puts on: that agent's instructions, its skills and its preferred model. It is off by default. A project you do not
+switch works exactly as before.
+
+## Switch a project
+
+Open the project's **Agents** tab and choose **See what would change**. You get the hats, how many notes, tasks,
+routines and chats move, which routines will ask you more than today, and anything to resolve first. Nothing changes
+until you choose **Switch to one agent**. If the project changed in the meantime, you see it again as it is now.
+
+From a terminal, `apx projects hats <project>` shows the same and prints the command that applies it. Only you can
+switch a project or undo it: agents and connected apps cannot.
+
+The switch waits while:
+
+- work is running in the project, or one of its agents is being moved to another project;
+- one of its agents answers people on a channel (choose who answers there first), or a Flow uses one;
+- the project's folder is not on this computer.
+
+## Use a hat
+
+- Write `@name` in a chat of the project. Its hat stays on in that chat until you name another hat, or your
+  super-agent, which takes it off. `apx threads hat <thread> <hat>` does the same.
+- Your super-agent can put one on by itself for one turn when the work calls for it.
+- Only one hat is on at a time, and a hat hands no work to another. Chats can wear different hats at once.
+- A chat keeps its hat while it is working: change it when the turn ends.
+
+A hat's preferred model is used only when it is one of the models in your settings.
+
+## A hat never asks you less
+
+Every action is checked for your super-agent and again for the hat, and the stricter answer holds:
+
+- an agent that could only read gives a hat that can only read, whatever mode your super-agent is in;
+- a tool the agent's instructions did not name asks you before it changes anything;
+- tools only your super-agent has, such as changing agents or settings, are off while a hat is on;
+- an "always" you gave to your super-agent does not answer for the hat. One you give while a hat is on counts for both.
+
+A hat is text from the project. It explains how to work and grants nothing.
+
+## Where everything goes
+
+| What the agent had | Where it goes |
+|---|---|
+| Notes about the project | The project's memory, marked with the hat they came from |
+| Notes of an agent you share across projects | They stay with that agent, for you to review |
+| Assigned tasks | Your super-agent, with the hat shown as who works. Open tasks that agent was to review wait for your review |
+| Routines | The same ones, run with the hat on |
+| Chats with you | They go on, with the hat on |
+| Chats between agents, groups and chats with other people | They stay to read; nobody answers in them |
+| Its file in `.apx/agents/` | It stays there. Edit it to change the hat; a new file there is a new hat |
+
+## Go back
+
+**Bring the agents back** in the same tab, or `apx projects hats undo <project>`, returns every agent with its tasks,
+notes and chats. What you changed since stays as it is now, and you are told how many things that was. Agents are never
+deleted. The switch and its undo each happen whole or not at all, so a power cut leaves the project on one side or the
+other.
+
+While a project works with one agent, no agent can be [moved into it](/concepts/agent-moves/).

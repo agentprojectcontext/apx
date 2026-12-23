@@ -1,0 +1,68 @@
+---
+title: Un solo agente con sombreros
+description: Dejá que tu superagente haga todo el trabajo de un proyecto y tome la forma de trabajar de cada uno de sus agentes. Apagado por defecto, por proyecto, y podés volver atrás.
+sidebar:
+  label: Un agente con sombreros
+  order: 4
+---
+
+Un proyecto puede trabajar con un solo agente: tu superagente. Cada agente que tenía el proyecto pasa a ser un
+**sombrero**, una forma de trabajar que se pone: las instrucciones de ese agente, sus skills y su modelo preferido.
+Está apagado por defecto. Un proyecto que no cambies funciona exactamente como antes.
+
+## Cambiar un proyecto
+
+Abrí la pestaña **Agentes** del proyecto y elegí **Ver qué cambiaría**. Vas a ver los sombreros, cuántas notas, tareas,
+rutinas y chats se mudan, qué rutinas te van a preguntar más que hoy y qué hay que resolver antes. Nada cambia hasta
+que elijas **Cambiar a un solo agente**. Si el proyecto cambió mientras tanto, lo ves de nuevo como está ahora.
+
+Desde la terminal, `apx projects hats <project>` muestra lo mismo y escribe el comando que lo aplica. Solo vos podés
+cambiar un proyecto o deshacerlo: los agentes y las apps conectadas no pueden.
+
+El cambio espera mientras:
+
+- haya trabajo en marcha en el proyecto, o uno de sus agentes se esté moviendo a otro proyecto;
+- uno de sus agentes le conteste a gente en un canal (elegí antes quién contesta ahí), o un Flow use a uno;
+- la carpeta del proyecto no esté en esta computadora.
+
+## Usar un sombrero
+
+- Escribí `@nombre` en un chat del proyecto. El sombrero queda puesto en ese chat hasta que nombres otro, o a tu
+  superagente, que se lo saca. `apx threads hat <thread> <hat>` hace lo mismo.
+- Tu superagente se puede poner uno por su cuenta durante un turno, cuando el trabajo lo pide.
+- Hay un solo sombrero puesto por vez, y un sombrero no le pasa trabajo a otro. Dos chats pueden tener sombreros distintos.
+- Un chat conserva su sombrero mientras trabaja: cambialo cuando termine el turno.
+
+El modelo preferido de un sombrero se usa solo si es uno de los modelos de tu configuración.
+
+## Un sombrero nunca te pregunta menos
+
+Cada acción se revisa para tu superagente y otra vez para el sombrero, y vale la respuesta más estricta:
+
+- un agente que solo podía leer da un sombrero que solo puede leer, sin importar el modo de tu superagente;
+- una herramienta que las instrucciones del agente no nombraban te pregunta antes de cambiar algo;
+- las herramientas que solo tiene tu superagente, como cambiar agentes o la configuración, quedan apagadas con un sombrero puesto;
+- un "siempre" que le diste a tu superagente no contesta por el sombrero. El que des con un sombrero puesto vale para los dos.
+
+Un sombrero es texto del proyecto. Explica cómo trabajar y no da permisos.
+
+## A dónde va cada cosa
+
+| Lo que tenía el agente | A dónde va |
+|---|---|
+| Notas sobre el proyecto | A la memoria del proyecto, marcadas con el sombrero del que vienen |
+| Notas de un agente que compartís entre proyectos | Quedan con ese agente, para que las revises |
+| Tareas asignadas | A tu superagente, mostrando el sombrero como quién trabaja. Las abiertas que revisaba ese agente esperan tu revisión |
+| Rutinas | Las mismas, que corren con el sombrero puesto |
+| Chats con vos | Siguen, con el sombrero puesto |
+| Chats entre agentes, grupos y chats con otras personas | Quedan para leer; ahí no contesta nadie |
+| Su archivo en `.apx/agents/` | Queda ahí. Editalo para cambiar el sombrero; un archivo nuevo es un sombrero nuevo |
+
+## Volver atrás
+
+**Traer de vuelta a los agentes** en la misma pestaña, o `apx projects hats undo <project>`, devuelve cada agente con
+sus tareas, notas y chats. Lo que cambiaste desde entonces queda como está ahora, y te dice cuántas cosas fueron. Los
+agentes nunca se borran. El cambio y su vuelta atrás ocurren enteros o no ocurren, así que un corte de luz deja al
+proyecto de un lado o del otro.
+
+Mientras un proyecto trabaja con un solo agente, no se le puede [mover otro agente](/es/concepts/agent-moves/).

@@ -7987,8 +7987,37 @@ Status (2026-12-19): built: who does the work, whose order it is, work apart out
 again", notices back to Home, making a delegated session the owner's, and a project's work from Home as the owner's
 session there, with the project's context in Home on "Do it here". Not built: the project's context when "Don't ask
 again" keeps sessions here (no card is answered, so no project is named); then, in this order, a read-only measure of what memory each view would recall, on a
-copy of a store; hats and the move of one project's agents, behind an option; memory state; a main session with its
-sessions; the skill log, then ranking.
+copy of a store; memory state; a main session with its sessions; the skill log, then ranking.
+
+Status (2026-12-22): built, off by default and per project: hats and the move of one project's agents. No real
+project has been moved. A hat keeps the agent's id, so routines, mentions and the history of who worked still point at
+it. How it is built:
+
+- **The switch** (`domain/project-hats-plan.ts`, `domain/project-hats-move.ts`): `projects.hats_preview` counts what
+  changes and what blocks it, `projects.hats_apply` takes the preview's id and revision, `projects.hats_restore`
+  undoes it. Each is one transaction with its journal in `meta`, so a cut leaves nothing half done and no recovery
+  step is needed; the same id answers the same. The project's agents stay in their table as hats
+  (`agents.archived = 3`), out of every list of agents; their files stay in `.apx/agents/`. Restoring puts back each
+  row that still is as the switch left it and leaves the rest, counted in `kept`.
+- **Whose limits hold** (`tools/hat-policy.ts`, `engine/permissions.ts`): a call is decided once for the agent and
+  once for each hat over the chat (its own and those of the chats it was asked from), and the strictest answer
+  stands. The super-agent's own tools are refused under a hat; a tool the hat's `tools:` does not name asks when it
+  changes something, and is refused in work that is not the owner's ([D-271](#d-271)). A kept yes is needed from both,
+  and one given with a hat on is kept for both. A hat put on part way through a turn holds from the next call.
+- **Putting it on** (`engine/hats.ts`): "@name" in the owner's own words, or `threads.hat`, for the chat; `load_skill
+  hat:<name>` for the agent's own turn, never over another hat; a routine's and a task's from their agent. Its text
+  comes in the turn's input, once while it stays in view, as the project's content; the system prompt gains the names
+  only in a project that switched ([PROMPT_SIZE](PROMPT_SIZE.md)).
+- **Read-only chats**: between agents, groups, and with a contact, a room or an outside app. The super-agent never
+  stands in for an agent those people talked to; an agent a channel or a Flow uses blocks the switch.
+- **Owner only**: the methods are `access: "human"`, in no client scope, and refused to a turn even when it acts for
+  the owner.
+
+Rejected for this step: a hat for one message only (the next one would silently lose its limits); the routine's own
+looser mode over the hat's; moving the agents' files (a checkout shared with others would lose them); a restore that
+refuses when anything changed since (the owner would be stuck in the new state).
+
+Docs impact: added `concepts/hats.mdx` and updated `reference/cli.mdx` in both languages.
 
 Docs impact: updated `office/chat.mdx`, `office/code.mdx`, `office/tasks.mdx`, `office/secretary.mdx` and
 `concepts/agents.mdx` under `apps/docs/src/content/docs/` in English and Spanish, `rules/HUMAN_MODEL.md` and
