@@ -1,6 +1,7 @@
 // A project's switch to one agent with hats (DECISIONS.md#d-322): what it would change, the switch itself and its
 // undo, and the owner's pick of a chat's hat. All of it is the owner's own hand.
 import { randomUUID } from "node:crypto";
+import { setImmediate as breathe } from "node:timers/promises";
 import {
   type AgentRules,
   AUTONOMY_RULES,
@@ -115,6 +116,16 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
     };
   }
 
+  /** Reads each of these projects; the core answers others between one and the next. */
+  async function eachOf<P, T>(projects: readonly P[], read: (p: P) => T): Promise<T[]> {
+    const out: T[] = [];
+    for (const p of projects) {
+      out.push(read(p));
+      await breathe();
+    }
+    return out;
+  }
+
   return {
     "projects.hats": ({ project }, ctx) => {
       owner(ctx);
@@ -137,10 +148,12 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
       owner(ctx);
       return store.projectHats.apply(project, hatsPick(store, agent), id, revision);
     },
-    "projects.hats_all": (_, ctx) => {
+    "projects.hats_all": async (_, ctx) => {
       owner(ctx);
+      // One switched, or left without a team, while the others were read is not on the list any more.
+      const projects = await eachOf(switchable(), ({ id }) => (store.projects.get(id)?.hats ? [] : [preview(id)]));
       const going = store.hatsSwitch.read();
-      return { projects: switchable().map((p) => preview(p.id)), ...(going ? { switch: going } : {}) };
+      return { projects: projects.flat(), ...(going ? { switch: going } : {}) };
     },
     "projects.hats_switch": (_, ctx) => {
       owner(ctx);
@@ -164,7 +177,7 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
         id,
         started
           ? []
-          : projects.map((p) => {
+          : await eachOf(projects, (p) => {
               const seen = preview(p.project, p.agent);
               const asks = seen.routines.filter((r) => r.asks_more).map((r) => r.name);
               const answers = seen.answers.map((a) => a.name);
