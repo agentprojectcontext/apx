@@ -42,7 +42,18 @@ export const esHelper = {
   "folder.move": "Probar de nuevo",
   "folder.moved": "Movido a .apx/.",
   "folder.kept": "Movido a .apx/. Los worktrees de git quedan en .apc/.",
-  "folder.conflicts":
-    "No se movió: .apx/ ya tiene otras versiones de {files}. Quedate con la que quieras y probá de nuevo.",
+  "folder.pickTitle": "Elegí qué versión queda",
+  "folder.pickBody":
+    "Este proyecto tiene dos versiones de los mismos archivos: la que está en uso y una de antes. Marcamos la más nueva; cambiala si querés. De la otra se guarda una copia.",
+  "folder.agent": "Agente {name}",
+  "folder.settings": "Ajustes del proyecto",
+  "folder.memory": "Memoria del proyecto",
+  "folder.which": "Qué versión queda de {name}",
+  "folder.inUse": "En uso",
+  "folder.before": "De antes",
+  "folder.newer": "{label} · más nueva",
+  "folder.dates": "En uso: {inUse}. De antes: {before}",
+  "folder.keep": "Quedarme con estas",
+  "folder.settled": "Listo. La copia de las otras quedó en {where}",
   "helper.agentReview": "Revisar borrador con el contexto del proyecto",
 } as const;

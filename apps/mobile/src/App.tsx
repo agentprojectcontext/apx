@@ -10,7 +10,7 @@ import { type Creds, clearCreds, loadCreds } from "./creds";
 import { t } from "./i18n";
 import { PairScreen } from "./PairScreen";
 import { type PhotoAsk, PhotoModal } from "./PhotoModal";
-import { fromPairedCore, parseOpenLink, parsePairingLink } from "./pairing";
+import { fromPairedCore, type NoticeRef, parseOpenLink, parsePairingLink } from "./pairing";
 import { startPhoneNode } from "./phone";
 import { InboxPreview } from "./preview/InboxPreview";
 import { ApxClient, ApxError } from "./protocol";
@@ -29,7 +29,7 @@ function ConnectedApp() {
   const [creds, setCreds] = useState<Creds | null>();
   const [link, setLink] = useState<string>();
   /** The chat a scanned link asks to open. */
-  const [focus, setFocus] = useState<string>();
+  const [focus, setFocus] = useState<NoticeRef>();
   const [photo, setPhoto] = useState<PhotoAsk>();
   // Paired: the phone lends its location and camera to the core, and registers for push.
   useEffect(() => {
@@ -98,13 +98,13 @@ function ConnectedApp() {
     const take = (url: string | null) => {
       const open = url ? parseOpenLink(url) : undefined;
       if (open) {
-        if (open.thread) setFocus(open.thread);
+        if (Object.keys(open).length) setFocus(open);
         return;
       }
       const parsed = url ? parsePairingLink(url) : undefined;
       if (!url || !parsed) return;
       setLink(url);
-      if (parsed.thread) setFocus(parsed.thread);
+      if (parsed.thread) setFocus({ thread_id: parsed.thread });
     };
     void Linking.getInitialURL().then(take);
     const sub = Linking.addEventListener("url", ({ url }) => take(url));

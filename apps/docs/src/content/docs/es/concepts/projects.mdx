@@ -61,9 +61,14 @@ recién ahí borra `.apc/`. Te llega un aviso por proyecto en la bandeja. APX nu
 git, el movimiento aparece como diff para que lo commitees. `AGENTS.md` no se mueve, y los worktrees de git dentro de
 `.apc/worktrees/` quedan donde están (movelos con `git worktree move`, o soltalos cuando su rama se mergee).
 
-Si un proyecto no se puede mover (por ejemplo, `.apx/` ya tiene otra versión de un archivo), no se borra nada: ese
-proyecto sigue funcionando desde `.apc/`, su resumen muestra **Agentes todavía en .apc/** con **Probar de nuevo**, el
-aviso dice por qué y APX vuelve a probar en el próximo inicio. Para reintentar todos esos proyectos juntos:
+Si las dos carpetas tienen versiones distintas del mismo archivo, no se mueve nada y el proyecto usa la de `.apx/`. El
+aviso abre **Elegí qué versión queda**, en la compu o en el teléfono: muestra cuándo se escribió cada versión, con la
+más nueva marcada. Tocá **Quedarme con estas** y se mueve también el resto. De cada versión que no elegiste queda una
+copia en la carpeta de APX, en `~/.apx/v2/replaced-agent-files/`.
+
+Si un proyecto no se puede mover por otro motivo, tampoco se borra nada: sigue funcionando como estaba, su resumen
+muestra **Agentes todavía en .apc/** con **Probar de nuevo** y APX vuelve a probar en el próximo inicio. Te avisa una
+vez, y de nuevo solo si algo cambió. Para reintentar todos esos proyectos juntos:
 
 <Terminal command="apx doctor --fix" title="reintentar mover proyectos a .apx/" />
 

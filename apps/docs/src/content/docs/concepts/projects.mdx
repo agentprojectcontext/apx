@@ -61,9 +61,14 @@ removes `.apc/`. You get one notice per project in the tray. APX never commits: 
 as a diff for you to commit. `AGENTS.md` does not move, and git worktrees inside `.apc/worktrees/` stay where they are
 (move one with `git worktree move`, or let it go when its branch is merged).
 
-If a project cannot be moved (say `.apx/` already has a different version of a file), nothing is removed: that
-project keeps working from `.apc/`, its overview shows **Agents still in .apc/** with **Try again**, the notice says
-why, and APX tries again at the next start. To retry every such project at once:
+If both folders have a different version of the same file, nothing is moved and the project uses the one in `.apx/`.
+The notice opens **Pick which version stays**, on the computer or the phone: it shows when each version was last
+written, with the newer one picked. Press **Keep these** and the rest moves too. A copy of every version you did not
+keep stays in APX's own folder, under `~/.apx/v2/replaced-agent-files/`.
+
+If a project cannot be moved for another reason, nothing is removed either: it keeps working as it was, its overview
+shows **Agents still in .apc/** with **Try again**, and APX tries again at the next start. You are told once, and again
+only if something changed. To retry every such project at once:
 
 <Terminal command="apx doctor --fix" title="retry moving projects to .apx/" />
 

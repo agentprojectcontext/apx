@@ -972,6 +972,26 @@
   align-items: flex-start;
   gap: 10px;
 }
+.projside__versions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.projside__versions li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.projside__version {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--apx-text-sm);
+}
 .projside__gaps {
   margin: 0;
   padding-left: 18px;

@@ -20,18 +20,21 @@ import { t } from "./i18n";
 import {
   atName,
   draftKeys,
+  failedAnswer,
   hatName,
   hatsOf,
   type Message,
   offersHats,
   type RoutineRun,
   supersededRestarts,
+  withOthers,
 } from "./protocol";
 import { BrowserConsents } from "./ui/BrowserConsents";
 import { ChatComposer } from "./ui/ChatComposer";
 import { ChatMenu } from "./ui/ChatMenu";
 import { ChatMessage } from "./ui/ChatMessage";
 import { ComputerProgress } from "./ui/chat/ComputerProgress";
+import { FailedAnswer } from "./ui/chat/FailedAnswer";
 import { HatPill, HatSheet } from "./ui/chat/HatSheet";
 import { QueueTray } from "./ui/chat/QueueTray";
 import { RoutineRunsSheet, runWhen } from "./ui/chat/RoutineRunsSheet";
@@ -151,6 +154,19 @@ export function ChatScreen({
   );
   const rows = useMemo(() => withDays(transcript).reverse(), [transcript]);
   const queue = useMemo(() => ({ actions: live.waiting }), [live.waiting]);
+  // Someone else waits for an answer that failed; the notice about it leads here.
+  const failed = useMemo(
+    () => (withOthers(thread) && !thread.archived ? failedAnswer(live.messages) : undefined),
+    [thread, live.messages],
+  );
+  // Its card goes once somebody answers: what was said instead is what to see, and the list would stay where it was.
+  const { goToLatest } = answers;
+  const offered = useRef(false);
+  useEffect(() => {
+    if (offered.current && !failed) requestAnimationFrame(goToLatest);
+    offered.current = Boolean(failed);
+  }, [failed, goToLatest]);
+  const failedRun = failed && live.messages.find((m) => m.id === failed.message_id)?.run_id;
   const planAt = useMemo(() => latestPlan(live.messages), [live.messages]);
   const restarted = useMemo(() => supersededRestarts(live.messages), [live.messages]);
   const mailChannels = useMemo(
@@ -282,7 +298,8 @@ export function ChatScreen({
                 hat={hat?.look ?? (hats.length ? null : undefined)}
               />
             )}
-            {live.online ? <View style={s.dot} /> : null}
+            {/* On a person it would cover their channel and read as them being online. */}
+            {live.online && !contact ? <View testID="connected" style={s.dot} /> : null}
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text numberOfLines={1} style={s.title}>
@@ -356,6 +373,17 @@ export function ChatScreen({
                     <ActivityPill tone="brand" label={doing} from={avatar} />
                   ) : live.state === "input-required" ? (
                     <ActivityPill tone="danger" label={t("isWaitingForYou", { name })} />
+                  ) : failed && live.client ? (
+                    <FailedAnswer
+                      key={failed.message_id}
+                      client={live.client}
+                      thread={thread.id}
+                      agent={name}
+                      name={contact?.name ?? thread.title}
+                      alone={Boolean(failedRun && live.alone[failedRun])}
+                      model={choiceLabel(effective, [], t, t("router"))}
+                      onModel={() => setSheet("model")}
+                    />
                   ) : null
                 }
                 ListHeaderComponentStyle={s.activity}

@@ -8410,3 +8410,29 @@ Rejected: keeping the cards as an option (two menus to design and test); a list 
 channel chats among the recent ones (they are one row away and would crowd out the owner's own).
 
 Docs impact: updated `start/first-steps.mdx`, `office/chat.mdx`, `office/code.mdx`, `office/calls.mdx` and `devices/phone.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-330"></a>
+## D-330 — 2026-12-23 — A notice leads to where it is settled, and one stands for one thing
+
+The owner tapped "I couldn't answer <contact>" on both the computer and the phone and nothing useful happened: the chat
+opened without saying what failed, or nothing opened. It came once per unanswered message, half in English. Another
+notice ("agents not moved") came back at every start with nothing to press.
+
+- **One place decides where a notice leads**: `noticeTarget` in `packages/protocol/src/notice-target.ts`, from its kind,
+  ref and chat. The tray, the system's notification and the phone (its Inbox, a push, an ntfy link) all read it. A push
+  carries `kind` and `ref` for that. A new notice that asks for something gets its target there.
+- **One notice per chat for an answer that failed** (`unanswered:<thread>`), rewritten in place while the person keeps
+  writing and settled by any answer. It says why in the owner's language, never the provider's text.
+- **The chat says what can be done**, under the last message: try again (`channels.answer_again`, a person only), answer
+  oneself, change the model. It reaches a real person, so nothing goes out unpressed. Kept as it was: a turn stopped by
+  a limit that lifts within a day is picked up alone (`resumeLimited`), now unless somebody answered; the card says so.
+- **Split agent files are the owner's pick.** `.apc/` and `.apx/` with different versions of a file still stop the move
+  ([D-275](#d-275)). The owner sees each version's date and picks (`projects.folder_versions`, `projects.keep_versions`);
+  the other is copied to `replaced-agent-files/` in APX's home and checked before it leaves the project.
+- **A stopped move is told once per state**: the same versions, or the same error, are not news at the next start.
+
+Rejected: picking the newer version alone (a copied or checked-out file has a new date and old words); merging the two;
+keeping the copy inside the project, where git or another tool would read it as an agent.
+
+Docs impact: updated `channels/overview.mdx` and `concepts/projects.mdx` under `apps/docs/src/content/docs/` in English
+and Spanish.

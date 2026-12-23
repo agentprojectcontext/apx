@@ -123,7 +123,14 @@ export function createInbound(deps: {
       store.channels.inbox.done(row.id, "failed", msg);
       const text = channelTexts(store).notHandled(row.payload.sender.name, msg);
       if (row.payload.mail_handling !== "history")
-        deps.tell({ text }, { level: "error", title: row.payload.sender.name });
+        deps.tell(
+          { text },
+          {
+            level: "error",
+            title: row.payload.sender.name,
+            thread_id: store.threads.byConversation(row.channel, row.payload.conversation)?.id,
+          },
+        );
       return "failed";
     }
   }
@@ -151,7 +158,7 @@ export function createInbound(deps: {
     const supervised = !quiet && !owner && person.supervised;
     // Outside the channel's hours a contact's message waits, unanswered, for them to begin (held.ts).
     const waits = !quiet && !owner && waitsForHours(store, cfg, person, deps.now());
-    if (!owner && !quiet && !supervised && !waits && overLimit(cfg, person.id, person.name)) return "ignored";
+    if (!owner && !quiet && !supervised && !waits && overLimit(cfg, person, m.conversation)) return "ignored";
     let text = m.text;
     const attachments: string[] = [];
     let voice: MediaRecord | undefined;
@@ -327,7 +334,8 @@ export function createInbound(deps: {
    * Each automatic answer to a contact costs a model call: past the account's hourly limit for that contact, or for
    * all of its contacts together, they wait and the owner hears it once.
    */
-  function overLimit(cfg: ChannelConfig, personId: string, name: string): boolean {
+  function overLimit(cfg: ChannelConfig, person: { id: string; name: string }, conversation: string): boolean {
+    const { id: personId, name } = person;
     const now = deps.now().getTime();
     const limits = cfg.limits ?? CHANNEL_DEFAULTS.limits;
     const times = (recent.get(personId) ?? []).filter((t) => now - t < HOUR_MS);
@@ -351,7 +359,8 @@ export function createInbound(deps: {
     if (!paused.has(personId)) {
       paused.add(personId);
       const text = channelTexts(store).tooMany(name);
-      deps.tell({ text }, { level: "warn", title: name });
+      const thread_id = store.threads.byConversation(cfg.id, conversation)?.id;
+      deps.tell({ text }, { level: "warn", title: name, thread_id });
     }
     return true;
   }

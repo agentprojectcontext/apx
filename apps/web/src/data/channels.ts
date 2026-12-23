@@ -341,6 +341,17 @@ export async function sendDirect(thread: string, text: string): Promise<boolean>
   }
 }
 
+/** Asks the agent for the answer that failed once more: it goes out to them when it is ready. */
+export async function answerAgain(thread: string): Promise<boolean> {
+  try {
+    await client.call("channels.answer_again", { thread });
+    return true;
+  } catch (e) {
+    notify(t("error.channels", { error: errText(e) }));
+    return false;
+  }
+}
+
 /** Asks the channel again for a chat's files that never arrived; the messages update by themselves as they come. */
 export async function recoverFiles(thread: string): Promise<void> {
   try {

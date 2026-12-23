@@ -56,6 +56,8 @@ export type Project = {
   blob?: string;
   path?: string;
   registered?: boolean;
+  /** Its agents could not be moved to their new folder yet. */
+  legacy_folder?: true;
   /** The one agent it works with, when its others are hats (DECISIONS.md#d-322). */
   hats?: string;
 };
