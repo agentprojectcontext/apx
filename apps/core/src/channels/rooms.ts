@@ -254,12 +254,16 @@ export function createRooms(deps: {
   }
 
   /** The burst settled: the last message is answered (or kept, when the model or the limits say no). */
-  async function answer(cfg: ChannelConfig, p: Pending): Promise<void> {
+  async function answer(was: ChannelConfig, p: Pending): Promise<void> {
+    // As the account stands now: it may have been turned off while the burst settled.
+    const cfg = store.settings.read("channels").find((c) => c.id === was.id) ?? was;
     const settings = cfg.rooms;
     const room = settings?.rooms.find((r) => r.id === p.m.conversation);
     if (!settings || !room || deps.blocked?.(cfg.id, p.m.sender)) return;
     const thread = roomThread(cfg, room);
     const who = authorOf(cfg, p.m);
+    if (!who.owner && !answersOthers(store, cfg.owner_only || settings.owner_only, room.agent_id))
+      return keep(cfg, thread, p.m);
     if (p.gated) {
       const used = inHour(checks, `${cfg.id}|${room.id}`);
       if (used.length >= settings.limits.checks_per_hour) return keep(cfg, thread, p.m);
@@ -280,7 +284,7 @@ export function createRooms(deps: {
     m: Inbound,
     rowId: string,
   ): Promise<void> {
-    // Turned off while their words waited for the burst or for the hours.
+    // Turned off while their words waited for the hours.
     if (!who.owner && !answersOthers(store, cfg.owner_only || cfg.rooms?.owner_only, room.agent_id))
       return keep(cfg, thread, m);
     lastReply.set(`${cfg.id}|${room.id}|${m.sender.id}`, clock());

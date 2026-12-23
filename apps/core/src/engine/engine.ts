@@ -3,6 +3,7 @@
 // See DECISIONS.md#d-009
 
 import type { RunTrigger, Thread } from "@apx/protocol";
+import { noLongerAnswered } from "../domain/others.ts";
 import { isOwnersSession } from "../domain/owner-work.ts";
 import { canInteractAcrossProjects } from "../domain/project-interaction.ts";
 import { type Attachment, type Origin, type RunInput, type RunRecord, TERMINAL } from "../domain/runs.ts";
@@ -483,6 +484,24 @@ export function createEngine(deps: {
     running.add(p);
   }
 
+  const notAnswered = (run: RunRecord): RunRecord => {
+    const done = store.runs.setState(run, "canceled", "The account answers only its owner now", { reason: "canceled" });
+    ended(done);
+    return done;
+  };
+
+  /** An account changed: turns waiting where nobody but the owner is answered now never begin (DECISIONS.md#d-324). */
+  function dropUnanswered(): void {
+    for (const threadId of store.runs.queuedThreads()) {
+      for (const id of store.runs.queuedIds(threadId)) {
+        const run = active.has(id) ? undefined : store.runs.get(id);
+        if (!run || !noLongerAnswered(store, run)) continue;
+        notAnswered(run);
+        if (!busy.has(threadId)) store.threads.patch(threadId, { state: "idle" });
+      }
+    }
+  }
+
   async function execute(run: RunRecord): Promise<void> {
     if (!jobRunMayStart(store, run)) {
       store.threads.patch(run.thread_id, { state: "idle" });
@@ -497,6 +516,11 @@ export function createEngine(deps: {
       const done = store.runs.setState(run, "failed", "The follow-up expired or its access changed before execution");
       ended(done);
       deps.afterRun?.(done);
+      return;
+    }
+    if (noLongerAnswered(store, run)) {
+      store.threads.patch(run.thread_id, { state: "idle" });
+      deps.afterRun?.(notAnswered(run));
       return;
     }
     // Rewind follows execution order. Reposition and clear waiting in one event without removing the bubble.
@@ -782,6 +806,7 @@ export function createEngine(deps: {
   return {
     admit,
     cancel,
+    dropUnanswered,
     /** Starts the thread's queued delegations that fit (after the owner lets agents go on); how many it started. */
     release: (threadId: string) => delegations.release(threadId),
     /**

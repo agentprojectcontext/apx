@@ -2,7 +2,7 @@
 // chat gets one turn that answers everything they sent meanwhile. The owner is always answered. See DECISIONS.md#d-136
 import { contactRightsOf, type Person } from "@apx/protocol";
 import { withinHours } from "../domain/hours.ts";
-import { answersOthers } from "../domain/others.ts";
+import { answersOthers, answersPerson } from "../domain/others.ts";
 import { ownerTimeZone } from "../domain/owner.ts";
 import type { Store } from "../domain/store.ts";
 import type { AdmitFn } from "../engine/engine.ts";
@@ -40,6 +40,12 @@ export function createHeld(deps: {
     /** Not waiting any more: a message of theirs in the hours is answered by its own turn, with the earlier ones in view. */
     release(threadId: string): void {
       store.channels.held.clear(threadId);
+    },
+
+    /** An account changed: whoever waited where only the owner is answered now does not, even if it is on again. */
+    dropClosed(): void {
+      for (const h of store.channels.held.list())
+        if (!answersPerson(store, h.channel, h.person_id)) store.channels.held.clear(h.thread_id);
     },
 
     /** Each tick: chats whose channel's hours have begun get their turn, the longest waiting first. */

@@ -284,6 +284,7 @@ test("only the owner: an agent, a chat on a channel, a flow and an outside app a
     ["channels.block", { channel: "tg", addresses: ["@dave_acme"] }],
     ["channels.unblock", { id }],
     ["contacts.block", { person, blocked: true }],
+    ["contacts.set", { name: "Dave", role: "blocked" }],
   ] as const) {
     for (const [who, ctx] of Object.entries(callers)) {
       const r = await env.core.dispatch(method, params, ctx as never, randomUUID());
@@ -293,6 +294,9 @@ test("only the owner: an agent, a chat on a channel, a flow and an outside app a
   }
   assert.ok((await list()).some((b) => b.id === id));
   assert.ok(!(await list()).some((b) => b.address === "@dave_acme"));
+  // Someone new has no address to put on the list yet, so not even the owner makes them blocked.
+  await assert.rejects(env.client.call("contacts.set", { name: "Dave", role: "blocked" }), /no address yet.*Blocked/);
+  assert.ok(!env.core.store.persons.list().some((p) => p.name === "Dave"), "nobody was made");
   // Nor may an outside app read who is blocked, or how an agent is told to treat people.
   for (const [method, params] of [
     ["channels.blocks", { channel: "tg" }],

@@ -317,6 +317,12 @@ export function channelHandlers(
         throw notFound(`agent ${details.agent_id}`);
       if (!id) {
         if (role === "owner") throw badRequest("there is one owner");
+        if (role === "blocked") {
+          ownerOnly(ctx);
+          throw badRequest(
+            `${name} has no address yet, so there is nothing to block: add the address to Blocked in the channel's settings`,
+          );
+        }
         const created = store.persons.create({ name, role: role ?? "contact", note: details.note });
         return store.persons.update(created.id, details) ?? created;
       }

@@ -108,6 +108,8 @@ export function createChannels(deps: {
   roomTimers?: RunTimers;
   /** The reply a supervised contact would get, drafted with the agent's model and not sent. */
   draft?: (threadId: string, agentId: string, signal?: AbortSignal) => Promise<Draft>;
+  /** Turns waiting where only the owner is answered now never begin: asked when an account changes. */
+  dropUnanswered?: () => void;
   /** How long a supervised contact's quick messages may keep coming before one draft answers them (tests shorten it). */
   suggestBurstMs?: number;
   /** The time attention hours are read against (tests move it). */
@@ -845,6 +847,9 @@ export function createChannels(deps: {
             store.channels.inbox.roomCancel(id);
           if (before && config) moveAnswerers(id, before, config);
         });
+        suggestions.dropClosed();
+        held.dropClosed();
+        deps.dropUnanswered?.();
         // Who answers, where the owner's words go, overlapping messages and strangers are read per message: the
         // connection stays up (a WhatsApp restart is seconds of "connecting"). It restarts only for what it runs
         // with, or to try again when it is down.

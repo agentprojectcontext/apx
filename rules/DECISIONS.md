@@ -8106,7 +8106,8 @@ list they can fill beforehand, and for nothing at all to be made of what those p
   On IRC it learns only a signed-in account, never a nick, which is whoever takes it next.
 - **Only the owner.** `channels.block`, `channels.unblock` and `contacts.block` take a human, and refuse a call that
   carries an agent, an outside app, a channel or a flow, even one the owner approved: words that talk an agent into
-  asking must not open this door. `contacts.set` with `role` goes through the same list and the same refusal. The
+  asking must not open this door. `contacts.set` with `role` goes through the same list and the same refusal, and makes
+  nobody new blocked: they have no address to put on the list. The
   owner's own addresses are never blocked, so they cannot lock themself out. The other two ways an account keeps people
   out open the same way: turning off "answers only the owner" (the account's or its groups'), and reading again a sender
   a mailbox never reads. An agent may still propose closing them, on a card that says so.
@@ -8134,6 +8135,10 @@ even a contact or a room the owner had given an agent of its own.
   silenced or blocked person stays unanswered.
 - **Every way to an answer asks it**: the entry, a room's burst, a chat or a room waiting for the hours, a consult. A
   chat waiting for the hours used to be answered when they began even if the account had been turned off meanwhile.
+- **Turning it off reaches what was under way.** A supervised contact's draft is not written, nor offered if it was being
+  written. A turn waiting in its chat's queue never begins (`noLongerAnswered`, asked when the account changes and again
+  when the turn would start), and a room's message waiting for its burst reaches no model. Turning the account on again
+  does not bring them back; the messages stay in the chat, for the owner.
 
 This changes accounts that were already off: a contact or a room there with its own agent begins to be answered.
 

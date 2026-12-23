@@ -14,10 +14,12 @@ const OWNER = { id: 8100, name: "Owner", username: "owner_acme" };
 const ROOM = -1001234500099;
 type Who = { id: number; name: string; username: string };
 
+const DRAFT = "Write the message you would send";
 /** What the model waits for before it answers words holding this mark. */
 const gates = new Map<string, Promise<void>>();
-const llm = scriptedLlm(async (_req, { said, afterTool }) => {
+const llm = scriptedLlm(async (req, { said, afterTool }) => {
   for (const [mark, gate] of gates) if (said.includes(mark)) await gate;
+  if (String(req.messages.at(-1)?.content).includes(DRAFT)) return say("Draft: tomorrow works");
   const ask = /PASS (\S+)/.exec(said)?.[1];
   if (ask && !afterTool)
     return callTool(`p${llm.calls.length}`, "pass_request", { kind: "request", summary: `needs ${ask}`, task: null });
@@ -35,6 +37,7 @@ const read = (words: string) => JSON.stringify(llm.calls).includes(words);
 
 let env: Awaited<ReturnType<typeof startCore>>;
 let tg: Awaited<ReturnType<typeof fakeTelegram>>;
+let desk = "";
 let next = 8200;
 const timers = manualTimers();
 // 2026-10-21 15:00 in UTC: inside the hours below.
@@ -105,12 +108,14 @@ before(async () => {
   env = await startCore({
     llm,
     clock: () => clock,
+    suggestBurstMs: 400,
     roomTimers: timers,
     channelAdapters: { telegram: (c, t) => telegramAdapter(c, t, tg.url) },
   });
   store().settings.write("owner_profile", { about: "", timezone: "UTC" });
   store().persons.owner();
   store().persons.link(OWNER_ID, { channel: "tg", external_id: String(OWNER.id), label: "Telegram" });
+  desk = (await env.client.call("agents.create", { slug: "front-desk", name: "Front desk" })).id;
   await account();
   await waitFor(async () => (await env.client.call("channels.list", {})).channels[0]?.status === "running", "running");
 });
@@ -160,6 +165,128 @@ test("blocked while their turn runs and another message waits: neither leaves an
   assert.ok(!read("PASS second-eve"));
   assert.equal(tg.messagesTo(eve.id).length, 1, "only the first answer, from before");
   assert.equal((await about(eve)).length, told);
+});
+
+test("a supervised contact blocked before their draft is written: no draft and no notice", async () => {
+  const sue = await contact("Sue", { supervised: true });
+  tg.message(sue, "sue-asks-this");
+  await waitFor(() => kept(sue).includes("sue-asks-this"), "kept");
+  await block(sue);
+  const told = (await about(sue)).length;
+  // Another supervised contact's draft comes after hers would have.
+  const pat = await contact("Pat", { supervised: true });
+  tg.message(pat, "pat-asks-this");
+  await waitFor(async () => (await suggestions(pat)).length === 1, "the other's draft");
+  assert.ok(!read("sue-asks-this"), "no model read it");
+  assert.deepEqual(await suggestions(sue), []);
+  assert.equal((await about(sue)).length, told, "the owner is told nothing of her");
+});
+const suggestions = async (who: Who) =>
+  (await env.client.call("contacts.suggestions.list", { person: personOf(who) })).suggestions;
+
+test("an account turned off before a supervised contact's draft is written: the super-agent does not write it", async () => {
+  const sam = await contact("Sam", { supervised: true });
+  const pia = await contact("Pia", { supervised: true, agent_id: desk });
+  tg.message(sam, "sam-asks-this");
+  await waitFor(() => kept(sam).includes("sam-asks-this"), "kept");
+  await account({ owner_only: true });
+  // The one with an agent of its own still gets a draft, after his would have come.
+  tg.message(pia, "pia-asks-this");
+  await waitFor(async () => (await suggestions(pia)).length === 1, "the other's draft");
+  assert.ok(!read("sam-asks-this"));
+  assert.deepEqual(await suggestions(sam), []);
+  assert.match(kept(sam), /sam-asks-this/, "the owner still has it in the chat");
+});
+
+test("turned off and on again at once: what waited for a draft does not get one", async () => {
+  const joe = await contact("Joe", { supervised: true });
+  const liv = await contact("Liv", { supervised: true });
+  tg.message(joe, "joe-asks-this");
+  await waitFor(() => kept(joe).includes("joe-asks-this"), "kept");
+  await account({ owner_only: true });
+  await account({ owner_only: false });
+  tg.message(liv, "liv-asks-this");
+  await waitFor(async () => (await suggestions(liv)).length === 1, "what comes after gets its draft");
+  assert.ok(!read("joe-asks-this"));
+  assert.deepEqual(await suggestions(joe), []);
+});
+
+/** A first message being answered and a second one waiting its turn; lets the first go on. */
+async function oneWaiting(who: Who, mark: string): Promise<() => void> {
+  const open = gate(`${mark}-first`);
+  tg.message(who, `${mark}-first`);
+  await waitFor(() => read(`${mark}-first`), "the first is being answered");
+  tg.message(who, `${mark}-second`);
+  await waitFor(() => kept(who).includes(`${mark}-second`), "the second waits");
+  return open;
+}
+
+test("an account turned off while a message waits its turn: the super-agent never reads it", async () => {
+  const max = await contact("Max");
+  const open = await oneWaiting(max, "max");
+  await account({ owner_only: true });
+  open();
+  await waitFor(() => !busy(max), "everything of his ended");
+  assert.ok(!read("max-second"), "not started, so not answered");
+  assert.match(kept(max), /max-second/, "the owner still has it in the chat");
+  await account({ owner_only: false });
+  await somebodyElse();
+  assert.ok(!read("max-second"), "nor is it once the account is on again");
+});
+
+test("turned off and on again before its turn comes: what waited is not answered, and what comes after is", async () => {
+  const ned = await contact("Ned");
+  const open = await oneWaiting(ned, "ned");
+  await account({ owner_only: true });
+  await account({ owner_only: false });
+  open();
+  await waitFor(() => !busy(ned), "everything of his ended");
+  assert.ok(!read("ned-second"));
+  const sent = tg.messagesTo(ned.id).length;
+  tg.message(ned, "ned-third");
+  await waitFor(() => tg.messagesTo(ned.id).length === sent + 1, "answered");
+});
+
+test("someone with an agent of their own is still answered what waited when the account is turned off", async () => {
+  const ivy = await contact("Ivy", { agent_id: desk });
+  const open = await oneWaiting(ivy, "ivy");
+  await account({ owner_only: true });
+  open();
+  await waitFor(() => read("ivy-second"), "read");
+  await waitFor(() => tg.messagesTo(ivy.id).length === 3, "both answered");
+});
+
+test("the owner's words that wait are answered whatever the account does with other people", async () => {
+  const open = gate("owner-first");
+  tg.message(OWNER, "owner-first");
+  await waitFor(() => read("owner-first"), "being answered");
+  tg.message(OWNER, "owner-second");
+  await waitFor(() => store().runs.queuedThreads().length === 1, "waiting");
+  await account({ owner_only: true });
+  open();
+  await waitFor(() => read("owner-second"), "answered");
+});
+
+test("a room's message that waited for its burst when the account was turned off reaches no model", async () => {
+  const rae = await contact("Rae");
+  const chat = { id: ROOM, type: "supergroup", title: "Acme" };
+  const room = () =>
+    JSON.stringify(store().messages.list(store().threads.byConversation("tg", String(ROOM))?.id ?? ""));
+  tg.message(rae, "@apx_test_bot rae-room", chat, { entities: [{ type: "mention", offset: 0, length: 13 }] });
+  await waitFor(() => store().channels.inbox.unhandled("tg").length === 1, "waiting for the burst");
+  await account({ owner_only: true });
+  timers.tick(120_000);
+  await waitFor(() => room().includes("rae-room"), "kept in the room");
+  const thread = store().threads.byConversation("tg", String(ROOM))?.id ?? "";
+  await waitFor(
+    () =>
+      store()
+        .runs.list(thread, 5)
+        .every((r) => r.ended_at),
+    "nothing left to run",
+  );
+  assert.ok(!read("rae-room"));
+  assert.deepEqual(store().runs.list(thread, 5), [], "no turn was made of it");
 });
 
 test("off: a message, one after hours, one in a room and a consultation reach no model", async () => {
