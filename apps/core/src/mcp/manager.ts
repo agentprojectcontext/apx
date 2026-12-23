@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Thread } from "@apx/protocol";
 import { z } from "zod";
-import { lineage, parentOf } from "../domain/projects.ts";
+import { parentOf } from "../domain/projects.ts";
 import type { Store } from "../domain/store.ts";
 import { badRequest, conflict, errorMessage, unavailable } from "../errors.ts";
 import { checkConnectionGeneration, connectionGenerationFields } from "../extensions/connection-generation.ts";
@@ -14,21 +14,22 @@ import { commandEnv, SECRET_NAME } from "../harness/env.ts";
 import type { Log } from "../log.ts";
 import { waitForExit } from "../process-exit.ts";
 import { onPath } from "../programs.ts";
-import { projectSecretName, type Secrets } from "../secrets.ts";
+import type { Secrets } from "../secrets.ts";
 import { cap, untrusted } from "../tools/result.ts";
 import { type Effect, invalidArguments, type ScopedThread, type Tool } from "../tools/types.ts";
 import { connectionKey, type McpTool, mcpApproval, mcpServerApproval, serverApprovalId } from "./approval.ts";
 import { bridgeArgs } from "./bridge.ts";
 import { ARGS_SECRET, type McpDef, mcpConfig } from "./config.ts";
 import type { Conn, Connected } from "./connection.ts";
-import { connectionErrors } from "./connection-errors.ts";
 import { secretNames } from "./definition-secrets.ts";
 import { fileRefs, fillFileArgs, hasFileRefs, type OpenFile, refOf } from "./file-args.ts";
 import { createStderrLogs } from "./logs.ts";
 import { createMcpOAuth, type McpAuth } from "./oauth.ts";
 import { closePosixTree } from "./posix-process-tree.ts";
 import { createProcessExits } from "./process-exits.ts";
+import { projectValues } from "./project-values.ts";
 import { watchSignIn } from "./sign-in.ts";
+import { signInNow } from "./sign-in-owner.ts";
 import type { McpStatus } from "./status.ts";
 import { allowsAll, forgetOpened, type OpenedBy, openNew, setMcpToolMode } from "./tool-mode.ts";
 import { mcpConfirm, toolName } from "./tool-policy.ts";
@@ -85,24 +86,7 @@ export function createMcp(deps: {
   /** Set below: a server whose sign-in ran out while in use waits for the owner again. */
   let lostSignIn: (d: McpDef) => void = () => {};
 
-  /** A project's own values first, then its parent's for a subproject (domain/projects.ts lineage). */
-  const valuesIn = (projectId: string | undefined) => lineage(deps.store.projects, projectId);
-  /** An owner's server in a project with its own value for one of its variables runs as a copy of its own there. */
-  const inProject = (d: McpDef, projectId: string | undefined): McpDef => {
-    if (!projectId) return d;
-    const names = secretNames(d);
-    if (!names.length) return d;
-    const projects = valuesIn(projectId);
-    const sources = names.sort().map((n) => {
-      const p = projects.find((id) => deps.secrets.has(`secret://${projectSecretName(id, n)}`));
-      return [n, p] as const;
-    });
-    if (!sources.some(([, p]) => p)) return d;
-    const revisions = new Map(deps.secrets.list().map((s) => [s.name, s.updated_at]));
-    const identity = sources.map(([n, p]) => [n, p ?? null, revisions.get(p ? projectSecretName(p, n) : n) ?? null]);
-    const credential_key = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
-    return { ...d, values_of: projectId, credential_key };
-  };
+  const { valuesIn, inProject, valuesOf, signsInAt } = projectValues(deps.store, deps.secrets);
 
   /** Never the core's own folder, which is wherever it was started from (a checkout, the owner's home). */
   const ownDir = (name: string) => {
@@ -118,23 +102,11 @@ export function createMcp(deps: {
   async function connect(d: McpDef, onSignIn?: (url: string) => void, signal?: AbortSignal): Promise<Connected> {
     if (d.args.some((a) => a.includes("secret://"))) throw new Error(ARGS_SECRET);
     if (d.missingSettings?.length) throw new Error(`Set the required settings: ${d.missingSettings.join(", ")}`);
-    const optional = new Set(d.optionalSecrets ?? []);
-    const missing = secretNames(d).filter(
-      (name) => !optional.has(name) && !deps.secrets.resolveIn(`secret://${name}`, valuesIn(d.values_of)),
-    );
+    const { missing, fill, errors } = valuesOf(d);
     if (missing.length)
       throw new Error(
         `Set the required secret${missing.length === 1 ? "" : "s"}: ${missing.map((name) => d.secretLabels?.[name] ?? name).join(", ")}`,
       );
-    const errors = connectionErrors((ref) => {
-      const value = deps.secrets.resolveIn(ref, valuesIn(d.values_of));
-      return value ?? (ref.startsWith("secret://") && optional.has(ref.slice(9)) ? "" : undefined);
-    });
-    const fill = (value: string) =>
-      value
-        .split(/(\{\{apx-literal-\d+\}\})/g)
-        .map((part) => d.literalSettings?.[part] ?? errors.fill(part))
-        .join("");
     const resolve = (values: Record<string, string>) =>
       Object.fromEntries(Object.entries(values).map(([k, v]) => [k, fill(v)]));
     // Loaded with the first server: a core with none never loads the MCP client.
@@ -170,7 +142,7 @@ export function createMcp(deps: {
       const keyed = Object.keys(headers).some((h) => h.toLowerCase() === "authorization");
       auth ??=
         oauth && !keyed
-          ? oauth.provider(d, url, (page) => {
+          ? oauth.provider({ ...d, address: url }, (page) => {
               arm(SIGN_IN_MS, `sign-in not finished in ${SIGN_IN_MS / 60_000} min`);
               onSignIn?.(page);
             })
@@ -493,7 +465,13 @@ export function createMcp(deps: {
     };
   }
 
+  // What changed while the core was off (a project gone, a variable in an address) is caught once, away from the start.
+  let checkedSignIns = false;
   const idle = setInterval(() => {
+    if (!checkedSignIns) {
+      checkedSignIns = true;
+      forgetUnusedSignIns();
+    }
     for (const [key, c] of conns)
       if (Date.now() - c.used > IDLE_MS) {
         void closeConn(c);
@@ -519,6 +497,16 @@ export function createMcp(deps: {
       ...(projectId ? projectDefs(projectId) : []),
     ];
   };
+
+  /** A global server as it runs in `projectId` (or in its own project, when it is limited to one). */
+  function find(scope: "global" | "project", name: string, projectId?: string): McpDef | undefined {
+    if (scope === "project") return projectId ? config.project(projectId).find((d) => d.name === name) : undefined;
+    const d = config.global().find((x) => x.name === name);
+    return d && (!d.only || !projectId || d.only === projectId) ? inProject(d, projectId ?? d.only) : undefined;
+  }
+
+  /** A sign-in goes with its server: removed, or moved to another address. */
+  const forgetUnusedSignIns = () => oauth?.forgetUnused((s) => signInNow(deps.store, s, find, signsInAt));
 
   return {
     config,
@@ -641,6 +629,8 @@ export function createMcp(deps: {
       return defs.map((d) => {
         const c = conns.get(keyOf(d));
         const trusted = config.trusted(d);
+        const signIn = signsInAt(d);
+        const signedIn = signIn && oauth?.status(signIn);
         const live = c && c.hash === d.hash ? c : undefined;
         // Not running now: what it listed last time, so the list tells its tools and permissions before a click.
         const known = live?.tools.length
@@ -667,7 +657,7 @@ export function createMcp(deps: {
               ? "needs-approval"
               : (live?.status ?? (waitsSignIn(d) ? "needs-sign-in" : "off")),
           ...(live?.signInUrl ? { sign_in_url: live.signInUrl } : {}),
-          ...(d.url && oauth?.status(d) ? { oauth: oauth.status(d) } : {}),
+          ...(signedIn ? { oauth: signedIn } : {}),
           tools: known.length,
           tool_names: known.map((t) => t.name),
           tool_permission_mode: permissionMode(d, known),
@@ -799,10 +789,7 @@ export function createMcp(deps: {
         if (r !== "AUTHORIZED") throw new Error("no tokens");
       });
     },
-    /** A removed server's sign-in goes with it. */
-    forgetSignIn(d: McpDef) {
-      if (d.url) oauth?.forget(d);
-    },
+    forgetUnusedSignIns,
     /** The last `n` lines a server printed on stderr while this core ran (started by an agent or a test). */
     logs(d: McpDef, n: number) {
       return stderr.read(keyOf(d), n);
@@ -850,12 +837,7 @@ export function createMcp(deps: {
       await waitForExit(Promise.all(pending), "MCP connection did not close; try again");
       await processes.wait(mine);
     },
-    /** A global server as it runs in `projectId` (or in its own project, when it is limited to one). */
-    find(scope: "global" | "project", name: string, projectId?: string): McpDef | undefined {
-      if (scope === "project") return projectId ? config.project(projectId).find((d) => d.name === name) : undefined;
-      const d = config.global().find((x) => x.name === name);
-      return d && (!d.only || !projectId || d.only === projectId) ? inProject(d, projectId ?? d.only) : undefined;
-    },
+    find,
     async close(): Promise<void> {
       clearInterval(idle);
       await Promise.allSettled([...conns.values()].map(closeConn));

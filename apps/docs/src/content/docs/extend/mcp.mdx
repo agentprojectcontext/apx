@@ -118,8 +118,8 @@ your browser and waits up to five minutes; when you allow it, the page comes bac
 complete, and the server is ready with its tools. APX keeps that sign-in as one of its own variables and renews it by
 itself, so it doesn't ask again. By default it asks for every permission the server offers and you choose on its page.
 `--scopes "read write"` asks for fewer and `--client-name "APX - Acme"` sets the name the service shows for APX;
-`apx mcps set <name> --scopes …` changes them later, and you sign in once more. Removing the server forgets its
-sign-in.
+`apx mcps set <name> --scopes …` changes them later, and you sign in once more. Removing the server, or moving
+it to another address, forgets its sign-in.
 
 A server that signs in through your browser on its own (one run with `mcp-remote`, for example) opens its sign-in page the
 first time it starts. If you don't finish, it shows **Needs you to sign in** and APX doesn't start it again by

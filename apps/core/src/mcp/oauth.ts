@@ -22,6 +22,8 @@ const DEFAULT_CLIENT = "APX";
 
 /** What APX keeps for one server: its registration with the server, the tokens and the access they were asked for. */
 type Stored = {
+  /** Whose sign-in this is, so it can go when that server does. */
+  server?: SignInServer;
   redirect?: string;
   client_name?: string;
   client?: OAuthClientInformationMixed;
@@ -29,12 +31,14 @@ type Stored = {
   scope?: string;
 };
 
-type Who = Pick<McpDef, "scope" | "project_id" | "name" | "url" | "oauth">;
+export type SignInServer = Pick<McpDef, "scope" | "project_id" | "name" | "values_of" | "extension_id">;
+/** A server at the address it runs at now, its variables and settings filled in. */
+type Who = SignInServer & Pick<McpDef, "oauth"> & { address: string };
 
 /** One sign-in waiting on the owner's browser: finished once, by its state. */
 type Flow = {
   provider: McpAuth;
-  serverUrl: string;
+  address: string;
   name: string;
   exp: number;
   done(error?: Error): void;
@@ -54,22 +58,21 @@ export function createMcpOAuth(deps: {
   /** This core's own loopback address. */
   origin: () => string;
   now?: () => number;
-  fetch?: typeof fetch;
 }) {
   const now = deps.now ?? Date.now;
   const flows = new Map<string, Flow>();
   const discovery = new Map<string, OAuthDiscoveryState>();
 
-  /** One secret per server and address: a server moved elsewhere signs in again. */
+  /** One secret per server, values and address it really runs at: moved elsewhere, it signs in again. */
   const secretOf = (d: Who) =>
     mcpOAuthSecret(
       createHash("sha256")
-        .update(JSON.stringify([d.scope, d.project_id ?? "", d.name, d.url ?? ""]))
+        .update(JSON.stringify([d.scope, d.project_id ?? "", d.values_of ?? "", d.name, d.address]))
         .digest("hex")
         .slice(0, 16),
     );
-  const read = (d: Who): Stored => {
-    const raw = deps.secrets.resolve(`secret://${secretOf(d)}`);
+  const read = (key: string): Stored => {
+    const raw = deps.secrets.resolve(`secret://${key}`);
     if (!raw) return {};
     try {
       return JSON.parse(raw) as Stored;
@@ -77,7 +80,10 @@ export function createMcpOAuth(deps: {
       return {};
     }
   };
-  const write = (d: Who, next: Stored) => deps.secrets.set(secretOf(d), JSON.stringify(next));
+  const drop = (key: string) => {
+    discovery.delete(key);
+    if (deps.secrets.has(`secret://${key}`)) deps.secrets.set(key, null);
+  };
   const redirect = () => `${deps.origin().replace(/\/$/, "")}${OAUTH_PATH}`;
   const clientName = (d: Who) => d.oauth?.client_name ?? DEFAULT_CLIENT;
   const scopeOf = (d: Who) => d.oauth?.scope ?? "";
@@ -86,7 +92,7 @@ export function createMcpOAuth(deps: {
   };
 
   /** The OAuth client for one start of a server; `onRedirect` hears the sign-in page when one is needed. */
-  function provider(d: Who, serverUrl: string, onRedirect: (url: string) => void): McpAuth {
+  function provider(d: Who, onRedirect: (url: string) => void): McpAuth {
     let verifier = "";
     let state = "";
     let settle!: { ok: () => void; fail: (e: Error) => void };
@@ -95,6 +101,9 @@ export function createMcpOAuth(deps: {
     });
     finished.catch(() => {});
     const key = secretOf(d);
+    const { scope: at, project_id, name, values_of, extension_id } = d;
+    const server: SignInServer = { scope: at, project_id, name, values_of, extension_id };
+    const write = (next: Stored) => deps.secrets.set(key, JSON.stringify({ ...next, server }));
     const p: McpAuth = {
       asked: false,
       onRedirect,
@@ -118,27 +127,27 @@ export function createMcpOAuth(deps: {
       },
       // A registration made for another return address or under another name is made again.
       clientInformation() {
-        const s = read(d);
+        const s = read(key);
         return s.redirect === redirect() && s.client_name === clientName(d) ? s.client : undefined;
       },
       saveClientInformation(client) {
-        const { tokens: _t, ...rest } = read(d);
-        write(d, { ...rest, client, redirect: redirect(), client_name: clientName(d) });
+        const { tokens: _t, ...rest } = read(key);
+        write({ ...rest, client, redirect: redirect(), client_name: clientName(d) });
       },
       // Tokens asked for other access are not used: the owner changed the scope, so they sign in again.
       tokens() {
-        const s = read(d);
+        const s = read(key);
         return (s.scope ?? "") === scopeOf(d) ? s.tokens : undefined;
       },
       saveTokens(tokens) {
-        write(d, { ...read(d), tokens, scope: scopeOf(d) });
+        write({ ...read(key), tokens, scope: scopeOf(d) });
       },
       redirectToAuthorization(url) {
         sweep();
         p.asked = true;
         flows.set(state || (url.searchParams.get("state") ?? ""), {
           provider: p,
-          serverUrl,
+          address: d.address,
           name: d.name,
           exp: now() + FLOW_MS,
           done: (error) => (error ? settle.fail(error) : settle.ok()),
@@ -161,10 +170,10 @@ export function createMcpOAuth(deps: {
         return discovery.get(key);
       },
       invalidateCredentials(what) {
-        const s = read(d);
+        const s = read(key);
         if (what === "all") deps.secrets.set(key, null);
-        else if (what === "client") write(d, { ...s, client: undefined, tokens: undefined });
-        else if (what === "tokens") write(d, { ...s, tokens: undefined });
+        else if (what === "client") write({ ...s, client: undefined, tokens: undefined });
+        else if (what === "tokens") write({ ...s, tokens: undefined });
         else if (what === "discovery") discovery.delete(key);
       },
     };
@@ -176,7 +185,7 @@ export function createMcpOAuth(deps: {
     provider,
     /** Whether APX holds a sign-in for this server (tokens for the access it asks now). */
     status(d: Who): { signed_in: boolean; scope?: string; client_name?: string } | undefined {
-      const s = read(d);
+      const s = read(secretOf(d));
       if (!d.oauth && !s.client && !s.tokens) return undefined;
       return {
         signed_in: Boolean(s.tokens) && (s.scope ?? "") === scopeOf(d),
@@ -184,10 +193,17 @@ export function createMcpOAuth(deps: {
         client_name: clientName(d),
       };
     },
-    /** Forgets a server's sign-in (removed, or the owner signs out). */
-    forget(d: Who) {
-      discovery.delete(secretOf(d));
-      if (deps.secrets.has(`secret://${secretOf(d)}`)) deps.secrets.set(secretOf(d), null);
+    /**
+     * Forgets the sign-ins no server uses: `now` says where a server runs today, "gone" when there is none, or
+     * undefined when it cannot be told (its project's folder is away), which keeps them.
+     */
+    forgetUnused(now: (server: SignInServer) => Who | "gone" | undefined) {
+      for (const { name: key } of deps.secrets.list()) {
+        if (!key.startsWith(mcpOAuthSecret("")) || !deps.secrets.has(`secret://${key}`)) continue;
+        const { server } = read(key);
+        const at = server ? now(server) : "gone";
+        if (at && (at === "gone" || secretOf(at) !== key)) drop(key);
+      }
     },
     /**
      * The browser came back: the code is exchanged for tokens here, and the start waiting on it goes on by itself.
@@ -195,7 +211,7 @@ export function createMcpOAuth(deps: {
      */
     async finish(
       p: { state: string; code?: string | undefined; error?: string | undefined; iss?: string | undefined },
-      exchange: (provider: McpAuth, serverUrl: string, code: string) => Promise<void>,
+      exchange: (provider: McpAuth, address: string, code: string) => Promise<void>,
     ): Promise<{ name: string; service?: string; icon?: string }> {
       sweep();
       const flow = flows.get(p.state);
@@ -217,7 +233,7 @@ export function createMcpOAuth(deps: {
         throw badRequest(error.message);
       }
       try {
-        await exchange(flow.provider, flow.serverUrl, p.code);
+        await exchange(flow.provider, flow.address, p.code);
       } catch (err) {
         const error = new Error(`The server did not take the sign-in: ${err instanceof Error ? err.message : err}`);
         flow.done(error);
@@ -225,7 +241,7 @@ export function createMcpOAuth(deps: {
       }
       flow.done();
       const service = issuer?.resourceMetadata?.resource_name;
-      const icon = await serviceIcon(flow.serverUrl, deps.fetch).catch(() => undefined);
+      const icon = await serviceIcon(flow.address).catch(() => undefined);
       return { name: flow.name, ...(service ? { service } : {}), ...(icon ? { icon } : {}) };
     },
   };
