@@ -14,8 +14,8 @@ export const LAYOUT = {
   listMinW: 240,
   listMaxW: 520,
   /** A folded chat list leaves this strip to open it again. */
-  listW: 320,
-  listWNarrow: 280,
+  listW: 360,
+  listWNarrow: 320,
   panelW: 420,
   panelWNarrow: 360,
   /** What the owner may drag the side panel down to (up to whatever leaves the chat its minimum). */

@@ -5,7 +5,7 @@ category: Actions
 
 Icon-only button. `label` is required (it becomes aria-label and the native title).
 
-- `shape="circle"` for floating/composer actions, `square` (default) for toolbars and row actions.
+- Round by default; `shape="square"` only where buttons tile into a grid. `variant="secondary"` gives it a filled circle (headers, bars), `primary` the one main action.
 - `variant`: `ghost` (default), `secondary`, `outline`, `primary` (the one round send/mic action).
 - `active` marks a toggled tool (e.g. tools panel open) — green icon.
 - `mark` puts a small dot on the icon's corner: `brand` for something new, `warning` for something to look at (a disk

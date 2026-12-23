@@ -65,12 +65,7 @@ export function AccountRow({ rail }: { rail: boolean }) {
         trigger={
           <button type="button" className="account__btn" aria-label={t("account.menuOf", { name })}>
             <Avatar name={name} src={photo || undefined} size={rail ? 26 : 34} className="account__avatar" />
-            {!rail && (
-              <>
-                <span className="account__name">{name}</span>
-                <Icons.Ellipsis size={16} className="account__more" />
-              </>
-            )}
+            {!rail && <span className="account__name">{name}</span>}
           </button>
         }
       />

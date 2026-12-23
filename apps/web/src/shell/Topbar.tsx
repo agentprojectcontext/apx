@@ -5,8 +5,9 @@ import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { CallButton, EngineUsageButton, RunningIndicator, UsageButton } from "../lazy.ts";
 import { AttentionTray } from "./AttentionTray.tsx";
-import { useDesktopClass } from "./desktop.ts";
-import { go, useNavHistory } from "./nav.ts";
+import { macButtons, useDesktopClass } from "./desktop.ts";
+import { NavArrows } from "./NavArrows.tsx";
+import { go } from "./nav.ts";
 import { usePanelSimple } from "./panelMode.ts";
 import { SuperAgentButton } from "./SuperAgentButton.tsx";
 import { WhatsNewPill } from "./UpdatePill.tsx";
@@ -17,31 +18,16 @@ export function Topbar({ rail }: { rail: boolean }) {
   const t = useT();
   const desktop = useDesktopClass();
   const rightRef = useTopbarFit();
-  const canBack = useNavHistory((s) => s.canBack);
-  const canForward = useNavHistory((s) => s.canForward);
   const agents = useData((s) => s.agents);
   const sec = secretary(agents);
   const homeId = useData((s) => Object.values(s.threads).find((x) => x.kind === "home")?.id);
   const simple = usePanelSimple();
   return (
     <header className={`topbar${rail ? " is-rail" : ""}${desktop}`}>
-      <div className="topbar__nav">
-        <IconButton
-          size="sm"
-          label={t("nav.back")}
-          icon={<Icons.ArrowLeft size={16} />}
-          disabled={!canBack}
-          onClick={go.back}
-        />
-        <IconButton
-          size="sm"
-          label={t("nav.forward")}
-          icon={<Icons.ArrowRight size={16} />}
-          disabled={!canForward}
-          onClick={go.forward}
-        />
-      </div>
+      {/* Beside the Mac's own buttons when the sidebar has room for them there. */}
+      {(rail || !macButtons(desktop)) && <NavArrows />}
       <div className="topbar__right" ref={rightRef}>
+        <AttentionTray />
         <WhatsNewPill />
         {/* Agents at work, and what the models and the computer spend, are for whoever runs projects: simple leaves them out. */}
         {!simple && (
@@ -86,7 +72,6 @@ export function Topbar({ rail }: { rail: boolean }) {
             />
           </>
         )}
-        <AttentionTray />
         {/* The super-agent, a call and a chat with it, together: never folded away with the rest. */}
         {sec && (
           <div className="topbar__super">

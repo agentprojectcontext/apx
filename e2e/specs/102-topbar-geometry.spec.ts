@@ -23,7 +23,7 @@ test("the bar never spills, however long the server's name, and the super-agent'
             .filter((box) => box.width > 0)
             .map((box) => box.left),
         ),
-        nav: el.querySelector(".topbar__nav")?.getBoundingClientRect().right ?? 0,
+        nav: el.querySelector(".navarrows")?.getBoundingClientRect().right ?? 0,
       }));
       expect(bar.overflow, `overflow ${width}`).toBeLessThanOrEqual(1);
       expect(bar.first, `overlap ${width}`).toBeGreaterThanOrEqual(bar.nav);

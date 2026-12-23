@@ -68,7 +68,7 @@ function ChannelHead({ account, threads, onToggle }: { account: string; threads:
         onClick={onToggle}
         avatar={
           <span className="channelbundle__face">
-            {kind ? <KindTile kind={kind} size={20} /> : <Icons.Send size={16} />}
+            {kind ? <KindTile kind={kind} size={32} /> : <Icons.Send size={20} />}
           </span>
         }
         title={name}

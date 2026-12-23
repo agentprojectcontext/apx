@@ -14,10 +14,11 @@ import { AppsDock, CornerCards, DesktopInstallNotice } from "../lazy.ts";
 import { AccountRow } from "./AccountRow.tsx";
 import { ChannelsNav } from "./ChannelsNav.tsx";
 import { DiskMark } from "./DiskMark.tsx";
-import { useDesktopClass } from "./desktop.ts";
+import { macButtons, useDesktopClass } from "./desktop.ts";
 import { ExternalSessionsNav } from "./ExternalSessionsNav.tsx";
 import { HelpMenu } from "./HelpMenu.tsx";
 import { LAYOUT } from "./layout.ts";
+import { NavArrows } from "./NavArrows.tsx";
 import { go, useNav } from "./nav.ts";
 import { ProjectsNav } from "./ProjectsNav.tsx";
 import { RecentChats, useRecentChats } from "./RecentChats.tsx";
@@ -206,7 +207,7 @@ export function Sidebar({
   return (
     <aside className={`sidebar${rail ? " is-rail" : ""}${desktop}`} aria-label={t("nav.label")}>
       {/* On a Mac the window's own buttons sit here. */}
-      <div className="sidebar__window" />
+      <div className="sidebar__window">{!rail && macButtons(desktop) && <NavArrows />}</div>
       {!fixed && (
         <ResizeHandle
           className="sidebar__resize"

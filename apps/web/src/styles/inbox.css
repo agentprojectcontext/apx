@@ -11,24 +11,18 @@
 .inbox__head {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 14px 10px;
+  gap: 14px;
+  padding: 16px 14px 12px;
 }
 .inbox__titlerow {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 8px;
+  padding-left: 6px;
 }
-.inbox__titlerow .inbox__title {
-  margin-right: 6px;
-}
-/* New chat apart from the two that narrow the list. */
-.inbox__headsep {
-  flex: none;
-  width: 1px;
-  height: 14px;
-  margin: 0 4px;
-  background: var(--apx-border);
+.apx-iconbtn.inbox__headbtn {
+  width: 34px;
+  height: 34px;
 }
 /* The tabs, or the search in their place: one row of the same height, so the list never moves. */
 .inbox__switch {
@@ -67,7 +61,7 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: var(--apx-text-lg);
+  font-size: 20px;
   font-weight: var(--apx-weight-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -270,22 +264,31 @@ button.chatprocesses {
   bottom: 0;
 }
 /* Two lines per chat, like the Slim design: title, project and time; then who and what kind. */
-/* The face close to the row's edge and to its words, as the design has it. */
 .inbox .threadrow {
-  padding: 6px 10px 6px 6px;
-  gap: 8px;
-  border-radius: 10px;
+  align-items: center;
+  padding: 11px 12px;
+  gap: 12px;
+  border-radius: 14px;
+}
+.inbox .threadrow .apx-convrow__avatar {
+  padding: 0;
+}
+.inbox .threadrow .apx-convrow__main {
+  gap: 3px;
 }
 .inbox .threadrow .apx-convrow__title {
-  font-size: var(--apx-text-md);
-  color: var(--apx-fg-muted);
+  font-size: 15px;
+  color: var(--apx-fg);
 }
 .inbox .threadrow.is-unread .apx-convrow__title {
   color: var(--apx-fg);
 }
 .inbox .threadrow .apx-convrow__preview {
-  font-size: 11.5px;
-  color: var(--apx-fg-subtle);
+  font-size: var(--apx-text-sm);
+  color: var(--apx-fg-muted);
+}
+.inbox .threadrow .apx-convrow__time {
+  font-size: var(--apx-text-xs);
 }
 .inbox .threadrow.is-unread .apx-convrow__time {
   color: var(--apx-brand-soft-fg);
@@ -345,8 +348,8 @@ button.chatprocesses {
 .threadrow__more {
   position: absolute;
   z-index: 2;
-  top: 5px;
-  right: 6px;
+  top: 8px;
+  right: 8px;
   display: none;
 }
 .threadrow__more .apx-iconbtn {
@@ -375,7 +378,7 @@ button.chatprocesses {
 .inbox__tabicon {
   display: none;
 }
-/* Running now: a green spinner and how many of its rows; done, the same count by a still green dot. */
+/* Running now: a green spinner and how many of its rows; done, the same count alone. */
 .inbox__tabwork {
   display: inline-flex;
   align-items: center;
@@ -388,13 +391,11 @@ button.chatprocesses {
 .inbox__tabwork .apx-spinner {
   color: var(--apx-brand);
 }
-.inbox__tabnewsdot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--apx-brand);
+.inbox__tabwork.is-news {
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
 }
-@container inbox-switch (max-width: 300px) {
+@container inbox-switch (max-width: 200px) {
   .inbox__tabicon {
     display: block;
   }
@@ -408,7 +409,7 @@ button.chatprocesses {
   }
   .inbox__views .apx-segmented__item {
     gap: 4px;
-    padding: 0 4px;
+    padding: 0 9px;
   }
 }
 @container inbox-switch (max-width: 140px) {
@@ -483,16 +484,21 @@ button.chatprocesses {
   vertical-align: -2px;
 }
 
-/* The tabs are the Inbox's main switch: taller, like the design's. */
+/* The tabs are the Inbox's main switch: words side by side, the open one in a pill. */
 .inbox__views.apx-segmented {
-  width: 100%;
-  height: 34px;
-  padding: 3px;
+  gap: 4px;
+  padding: 0;
+  background: none;
 }
 .inbox__views .apx-segmented__item {
-  flex: 1;
-  height: 28px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: var(--apx-radius-pill);
   font-size: var(--apx-text-sm);
+}
+.inbox__views .apx-segmented__item.is-selected {
+  background: var(--apx-fill-strong);
+  box-shadow: none;
 }
 /* The filter: agents or projects with their counts, the chosen ones ticked. */
 .inboxfilter.apx-popover {
@@ -566,14 +572,11 @@ button.chatprocesses {
   min-width: 0;
 }
 .threadrow__who {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.threadrow__dot {
-  flex: none;
 }
 /* The face of the agent who answers, before the words that name it (lists, an account's header). */
 .answerer {

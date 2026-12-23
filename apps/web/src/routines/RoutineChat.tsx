@@ -308,7 +308,9 @@ function RoutineHeader({
         </Button>
         <Menu
           align="end"
-          trigger={<IconButton size="sm" label={t("chat.more")} icon={<Icons.Ellipsis size={14} />} />}
+          trigger={
+            <IconButton size="sm" variant="secondary" label={t("chat.more")} icon={<Icons.Ellipsis size={14} />} />
+          }
           items={[
             { label: t("routines.edit"), icon: <Icons.Pencil size={14} />, onSelect: () => setEditing(true) },
             {
@@ -320,7 +322,6 @@ function RoutineHeader({
             },
           ]}
         />
-        <span className="chat__toolsdiv" />
         <PanelSwitcher wide={wide} skipUsage />
       </div>
       {shown && (

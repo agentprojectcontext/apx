@@ -80,7 +80,7 @@ export async function assertDesktopHeader(app: ElectronApplication, main: Page):
   await expect(main.locator(".topbar.is-desktop")).toBeVisible();
   const geometry = await main.locator(".topbar").evaluate((bar) => {
     const rect = bar.getBoundingClientRect();
-    const nav = bar.querySelector(".topbar__nav")?.getBoundingClientRect();
+    const nav = bar.querySelector(".navarrows")?.getBoundingClientRect();
     const right = bar.querySelector(".topbar__right")?.getBoundingClientRect();
     const search = document.querySelector(".sidebar__top")?.getBoundingClientRect();
     if (!nav || !right || !search) throw new Error("Missing topbar controls");

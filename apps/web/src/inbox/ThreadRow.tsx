@@ -36,8 +36,8 @@ export type ThreadRowProps = {
 };
 
 /**
- * A chat in a list, two lines: its title (with the chevron of its nested sessions) and when; then who speaks in it,
- * where, and its project (outside the project). Resting on it shows pin and archive; the rest is in its menu.
+ * A chat in a list, two lines: its title (with the chevron of its nested sessions) and when; then who speaks in it
+ * with what was said last, and its project (outside the project). Resting on it shows pin and archive; the rest is in its menu.
  */
 export function ThreadRow({ thread, agent, selected, account = false, bundled = false, onOpen }: ThreadRowProps) {
   const t = useT();
@@ -64,6 +64,7 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
   );
   const who = members || (engine ?? agent?.name ?? thread.title);
   const own = account && Boolean(thread.channel);
+  const said = useThreadPreview(thread).replace(/\s+/g, " ").trim();
   return (
     <fieldset
       className="threadrow-wrap"
@@ -84,7 +85,7 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
           className={`threadrow${own ? " threadrow--account" : ""}${own && channel === "email" ? " threadrow--mail" : ""}`}
           selected={selected}
           onClick={onOpen}
-          avatar={<ThreadAvatar thread={thread} agent={agent} size={own ? 32 : 22} slot={own ? 36 : 28} />}
+          avatar={<ThreadAvatar thread={thread} agent={agent} size={36} slot={40} />}
           title={thread.kind === "routine" ? routineName(thread) : chatTitle(thread, t, true)}
           titleTag={
             <>
@@ -116,28 +117,27 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
                 <span className="threadrow__who">
                   {waiting && <span className="threadrow__waiting">{t("thread.waiting")} · </span>}
                   {/* A channel chat's badge names its account, so the line does not say the app again. */}
-                  {[who, channel ? undefined : contextOf(thread, agent, t)].filter(Boolean).join(" · ")}
+                  {[who, channel ? undefined : contextOf(thread, t)].filter(Boolean).join(" · ")}
+                  {said && !isSkipAnswer(said) ? (
+                    <span className="threadrow__last"> · {said}</span>
+                  ) : (
+                    !channel && plainContext(thread, agent, t)
+                  )}
                 </span>
                 {/* Under its account's row the account is already said; elsewhere its badge names it. */}
                 {channelAccount && !bundled && (
-                  <>
-                    <span className="threadrow__dot">·</span>
-                    <ProjectBadge id={channelAccount.id} name={accountName(channelAccount, t)} channel={channel} />
-                  </>
+                  <ProjectBadge id={channelAccount.id} name={accountName(channelAccount, t)} channel={channel} />
                 )}
                 {/* A chat with no project (the super-agent's) is the base project's: its badge says so. A channel
                     chat says its project only when it has one of its own; a call already says it is personal. */}
                 {!inProject &&
                   thread.kind !== "call" &&
                   (!thread.channel || (thread.project_id && thread.project_id !== DEFAULT_PID)) && (
-                    <>
-                      <span className="threadrow__dot">·</span>
-                      <ProjectBadge
-                        id={thread.project_id ?? DEFAULT_PID}
-                        name={projectName(projects, thread.project_id)}
-                        channel={thread.channel ? undefined : channel}
-                      />
-                    </>
+                    <ProjectBadge
+                      id={thread.project_id ?? DEFAULT_PID}
+                      name={projectName(projects, thread.project_id)}
+                      channel={thread.channel ? undefined : channel}
+                    />
                   )}
               </span>
             )
@@ -212,11 +212,10 @@ export function PinMark() {
 }
 
 /**
- * Where the chat happens, after who speaks in it: the channel's app for a contact's chat, "Delegated" for a session an
- * agent opened, "External session" for an engine's, nothing for a group (its line names its members), "Personal" for a
- * call ("Hands-free" for a voice request said by name), and otherwise the agent's role (or what kind of chat it is).
+ * Where the chat happens, after who speaks in it: "Delegated" for a session an agent opened, "External session" for an
+ * engine's, "Personal" for a call ("Hands-free" for a voice request said by name). Nothing for a chat like any other.
  */
-function contextOf(thread: Thread, agent: Agent | undefined, t: T): string {
+function contextOf(thread: Thread, t: T): string {
   // Delegated or the owner's is what the owner tells sessions apart by (DECISIONS.md#d-322).
   if (thread.parent_id || thread.kind === "a2a") return t("thread.delegated");
   if (thread.engine) return t("nav.externalSession");
@@ -224,5 +223,11 @@ function contextOf(thread: Thread, agent: Agent | undefined, t: T): string {
   if (thread.kind === "call") return t(thread.call?.mode === "quick" ? "call.handsFree" : "call.personal");
   if (thread.kind === "routine") return t("thread.routineOf", { name: routineName(thread) });
   if (thread.flow) return t("thread.flowStep");
-  return agent?.role || (thread.kind === "home" ? t("thread.home") : t("thread.chat"));
+  return "";
+}
+
+/** A chat like any other with nothing said yet: its agent's role, or what kind of chat it is. */
+function plainContext(thread: Thread, agent: Agent | undefined, t: T): string {
+  if (thread.kind === "group" || contextOf(thread, t)) return "";
+  return ` · ${agent?.role || (thread.kind === "home" ? t("thread.home") : t("thread.chat"))}`;
 }

@@ -17,6 +17,10 @@ function onResize(listener: () => void): () => void {
   };
 }
 
+/** Whether `desktop` (useDesktopClass) says the Mac's own buttons sit over the window's top left corner. */
+export const macButtons = (desktop: string): boolean =>
+  desktop.includes(" is-mac") && !desktop.includes(" is-fullscreen");
+
 /**
  * Classes for a bar that shares the window with the native controls: ` is-desktop is-mac` (traffic lights on the
  * left), ` is-win`/` is-linux` (the overlay on the right), plus ` is-fullscreen` when macOS hides the traffic lights.

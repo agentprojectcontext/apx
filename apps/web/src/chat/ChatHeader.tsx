@@ -206,12 +206,13 @@ export function ChatHeader({
         {!sub && !isNewChat(thread.id) && (
           <Menu
             align="end"
-            trigger={<IconButton size="sm" label={t("chat.more")} icon={<Icons.Ellipsis size={14} />} />}
+            trigger={
+              <IconButton size="sm" variant="secondary" label={t("chat.more")} icon={<Icons.Ellipsis size={14} />} />
+            }
             items={actions.items}
             onOpenChange={actions.load}
           />
         )}
-        <span className="chat__toolsdiv" />
         {/* Usage opens from the composer's context chip; read-only chats have no composer, so it stays here. */}
         <PanelSwitcher wide={wide} skipUsage={!sub} />
       </div>

@@ -1,12 +1,4 @@
-/* ── Inbox rows: tabs, the rows under a chat and a routine (SessionRow) ─── */
-.inbox__views {
-  display: flex;
-  width: 100%;
-}
-.inbox__views .apx-segmented__item {
-  flex: 1;
-  justify-content: center;
-}
+/* ── Inbox rows: the rows under a chat and a routine (SessionRow) ─── */
 .tree__code,
 .tree__routine {
   display: inline-grid;
@@ -160,16 +152,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
 }
 .channelbundle:has(> .channelbundle__chats) {
   padding-bottom: 6px;
 }
 /* Its chats are two-line rows: the line drops from under the channel's mark and each elbow reaches a chat's face. */
 .channelbundle__chats {
-  --apx-branch-mid: 26px;
-  padding-left: 13px;
+  --apx-branch-mid: 34px;
+  padding-left: 22px;
 }
 .channelbundle .channelbundle__chats > :last-child::before {
   width: 16px;

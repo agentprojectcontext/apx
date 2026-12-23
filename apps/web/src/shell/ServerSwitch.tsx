@@ -25,7 +25,7 @@ export function ServerSwitch({ rail }: { rail: boolean }) {
   const host = window.location.hostname;
   const local = desktop ? desktop.coreLocal !== false : LOOPBACK.has(host);
   const rows = serverRows(known, { local, online: connection === "online", machine, host }, t);
-  const name = local ? t("server.thisComputer") : rows.current.title;
+  const name = rows.current.title;
   const label = t("server.label", { name });
   const dot = (
     <span

@@ -12,7 +12,7 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   icon: ReactNode;
   variant?: "ghost" | "secondary" | "outline" | "primary";
   size?: "sm" | "md" | "lg";
-  /** circle for floating/composer actions (+, mic, send); square for toolbars. */
+  /** Round everywhere; square only where buttons tile into a grid. */
   shape?: "circle" | "square";
   /** Toggle state for toolbar buttons (e.g. tools panel open). */
   active?: boolean;
@@ -32,7 +32,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
     icon,
     variant = "ghost",
     size = "md",
-    shape = "square",
+    shape = "circle",
     active = false,
     mark,
     className,

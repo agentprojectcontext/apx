@@ -158,25 +158,35 @@ export function InboxList() {
           <>
             <div className="inbox__titlerow">
               <h1 className="inbox__title">{title}</h1>
-              <NewChatMenu
-                projectId={projectId}
-                side="bottom"
-                align="start"
-                trigger={
-                  <IconButton size="sm" label={t("chat.new")} icon={<Icons.SquarePen size={15} />} disabled={!ready} />
-                }
-              />
-              <span className="inbox__headsep" aria-hidden="true" />
               <IconButton
                 size="sm"
+                variant="secondary"
+                shape="circle"
+                className="inbox__headbtn"
                 label={t("inbox.searchOpen")}
                 active={searching}
-                icon={<Icons.Search size={15} />}
+                icon={<Icons.Search />}
                 // The field keeps focus on press: its blur would close an empty search and this click open it again.
                 onMouseDown={(e) => searching && e.preventDefault()}
                 onClick={() => (searching ? closeSearch() : setSearching(true))}
               />
               <InboxFilterMenu threads={allListed} agentsOnly={Boolean(projectId)} />
+              <NewChatMenu
+                projectId={projectId}
+                side="bottom"
+                align="end"
+                trigger={
+                  <IconButton
+                    size="sm"
+                    variant="primary"
+                    shape="circle"
+                    className="inbox__headbtn"
+                    label={t("chat.new")}
+                    icon={<Icons.Plus />}
+                    disabled={!ready}
+                  />
+                }
+              />
             </div>
             {/* Searching takes the tabs' place: the list under it stays where it was. */}
             <div className="inbox__switch">
@@ -230,7 +240,7 @@ export function InboxList() {
                           {TAB_ICON[v]}
                           <span className="inbox__tabtext">{t(`inbox.tab.${v}`)}</span>
                         </span>
-                        {/* Running: a spinner and how many. Done: how many wait to be read, by a still dot. */}
+                        {/* Running: a spinner and how many. Done: how many wait to be read. */}
                         {marks[v].working > 0 ? (
                           <span
                             className="inbox__tabwork"
@@ -247,7 +257,6 @@ export function InboxList() {
                               role="img"
                               aria-label={t("inbox.tabNews", { count: marks[v].news })}
                             >
-                              <span className="inbox__tabnewsdot" />
                               <span className="inbox__tabworkn">{capped(marks[v].news)}</span>
                             </span>
                           )

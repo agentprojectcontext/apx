@@ -24,11 +24,14 @@ export function InboxFilterMenu({ threads, agentsOnly = false }: { threads: Thre
       className="inboxfilter"
       trigger={
         <IconButton
-          className={active ? "inboxfilter__btn is-on" : "inboxfilter__btn"}
+          size="sm"
+          variant="secondary"
+          shape="circle"
+          className={active ? "inbox__headbtn inboxfilter__btn is-on" : "inbox__headbtn inboxfilter__btn"}
           label={active ? t("inbox.filter.on", { n: active }) : t("inbox.filter")}
           icon={
             <>
-              <Icons.Filter size={16} />
+              <Icons.Filter />
               {active > 0 && (
                 <span className="inboxfilter__count" aria-hidden="true">
                   {active}

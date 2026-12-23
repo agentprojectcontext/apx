@@ -40,10 +40,10 @@ test("search and new chat lead the sidebar, the APX in use closes it, and the to
   expect(side?.y).toBe(0);
   expect(over?.x).toBe((side?.x ?? 0) + (side?.width ?? 0));
   await expect(bar.locator(".topbar__right > :last-child")).toHaveClass(/topbar__super/);
-  const server = sidebar.getByRole("button", { name: "APX en uso: Esta computadora", exact: true });
+  const server = sidebar.getByRole("button", { name: "APX en uso: Local", exact: true });
   // Its list: this computer, checked, and how to connect another one (a browser says where that is done).
   await server.click();
-  const list = page.getByRole("dialog", { name: "APX en uso: Esta computadora" });
+  const list = page.getByRole("dialog", { name: "APX en uso: Local" });
   await expect(list.getByText("Esta computadora")).toBeVisible();
   await list.getByRole("button", { name: "Conectar servidor remoto" }).click();
   await expect(list.getByRole("button", { name: "Conectar servidor remoto" })).toHaveAttribute("aria-expanded", "true");

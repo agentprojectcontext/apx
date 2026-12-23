@@ -34,12 +34,12 @@
 .topbar.is-rail.is-desktop {
   padding-left: max(4px, calc(var(--window-controls-start, 0px) - 30px));
 }
-.topbar__nav {
+.navarrows {
   display: flex;
   flex: none;
   gap: 2px;
 }
-.topbar__nav .apx-iconbtn:disabled {
+.navarrows .apx-iconbtn:disabled {
   opacity: 0.35;
 }
 .topbar__right {
@@ -60,11 +60,11 @@
 .topbar .running {
   width: auto;
 }
-/* What is going on reads as one group of pills. */
-.topbar :is(.running, .usage-btn, .engine-usage-trigger) {
+/* The bell and what is going on read as one group of round controls. */
+.topbar :is(.attention, .topbar__more, .running, .usage-btn, .engine-usage-trigger) {
   background: var(--apx-fill);
 }
-.topbar :is(.running, .usage-btn, .engine-usage-trigger):hover {
+.topbar :is(.attention, .topbar__more, .running, .usage-btn, .engine-usage-trigger):hover {
   background: var(--apx-fill-hover);
 }
 /* The super-agent, its call and its chat are one pill. */
@@ -274,7 +274,7 @@ html[data-shortcuts-active] [data-shortcut-modifier] {
   }
 }
 @media (max-width: 639px) {
-  .topbar__nav {
+  .navarrows {
     display: none;
   }
 }

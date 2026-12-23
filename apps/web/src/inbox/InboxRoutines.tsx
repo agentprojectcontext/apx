@@ -51,7 +51,7 @@ function RoutineChatRow({ routineId, runs }: { routineId: string; runs: Thread[]
           className="threadrow routinerow"
           selected={current === routineId || runs.some((th) => th.id === openThread)}
           onClick={() => go.routine(routineId)}
-          avatar={<ThreadAvatar thread={latest} agent={threadAgent(latest, agents)} size={24} slot={28} />}
+          avatar={<ThreadAvatar thread={latest} agent={threadAgent(latest, agents)} size={36} slot={40} />}
           title={routine?.name ?? routineName(latest)}
           time={shortWhen(latest.updated_at)}
           unread={unread}
@@ -70,7 +70,6 @@ function RoutineChatRow({ routineId, runs }: { routineId: string; runs: Thread[]
                 <Icons.RefreshCw size={12} className="routinerow__runs" /> {runs.length}
                 {routine && ` · ${scheduleText(routine.schedule, t)}`}
               </span>
-              <span className="threadrow__dot">·</span>
               <ProjectBadge id={latest.project_id ?? DEFAULT_PID} name={projectName(projects, latest.project_id)} />
             </span>
           }

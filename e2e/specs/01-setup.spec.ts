@@ -109,7 +109,7 @@ test("a new install opens the setup and imports APX v1", async ({ page }) => {
   await expect(wizard).toBeHidden();
   await expect(page).toHaveURL(/thread=home/);
   // The super-agent greets first, in the language on screen, and gets to know the owner one question at a time.
-  await expect(page.getByText(/Soy Robina, tu super-agente/)).toBeVisible();
+  await expect(page.locator(".chat").getByText(/Soy Robina, tu super-agente/)).toBeVisible();
   await page.getByRole("textbox", { name: "Tu nombre y Enter" }).fill("Ada");
   await page.keyboard.press("Enter");
   await expect(page.getByText("¡Un gusto, Ada! ¿A qué te dedicás?")).toBeVisible();

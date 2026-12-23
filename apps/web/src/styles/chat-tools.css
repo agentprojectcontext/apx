@@ -3,16 +3,14 @@
   background: var(--apx-brand-soft);
   color: var(--apx-brand-soft-fg);
 }
-.chat__toolsdiv {
-  width: 1px;
-  height: 20px;
-  margin: 0 6px;
-  background: var(--apx-border);
-}
+/* The panels share one pill, the open one lit inside it. */
 .panelswitch {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
+  padding: 2px;
+  border-radius: var(--apx-radius-pill);
+  background: var(--apx-fill);
 }
 .panelswitch__btn {
   color: var(--apx-fg-muted);
@@ -28,8 +26,8 @@
   height: var(--apx-control-h-sm);
   padding: 0 8px;
   border: 0;
-  border-radius: 8px;
-  background: transparent;
+  border-radius: var(--apx-radius-pill);
+  background: var(--apx-fill);
   color: var(--apx-fg-muted);
   cursor: pointer;
 }
@@ -215,9 +213,8 @@ textarea.inputcard__detail {
   color: var(--apx-fg-subtle);
 }
 
-/* Phone width: the name keeps the room; the role tag and the divider give it up. */
-.chat__header--compact .apx-tag,
-.chat__header--compact .chat__toolsdiv {
+/* Phone width: the name keeps the room; the role tag gives it up. */
+.chat__header--compact .apx-tag {
   display: none;
 }
 /* Phone width: every control stays on screen; the name gives way first. */

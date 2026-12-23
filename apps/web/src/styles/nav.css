@@ -347,9 +347,10 @@
   height: 38px;
 }
 .sidebar__top .sidebar__railbtn {
-  width: 40px;
+  width: 38px;
   height: 38px;
   border-radius: var(--apx-radius-pill);
+  background: var(--apx-fill);
 }
 .sidebar.is-rail .sidebar__top {
   flex-direction: column;
@@ -359,10 +360,16 @@
   display: none;
 }
 .sidebar.is-desktop.is-mac:not(.is-fullscreen) .sidebar__window {
-  display: block;
+  display: flex;
   flex: none;
-  height: 42px;
+  align-items: center;
+  /* Centred on the window's own buttons. */
+  height: 46px;
+  padding-left: 82px;
   -webkit-app-region: drag;
+}
+.sidebar__window button {
+  -webkit-app-region: no-drag;
 }
 .sidebar__scroll {
   flex: 1;
@@ -624,10 +631,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--apx-text-sm);
-}
-.account__more {
-  flex: none;
-  color: var(--apx-fg-subtle);
 }
 /* The account menu: a value at the right of an item (the language in use). */
 .account__menurow {
