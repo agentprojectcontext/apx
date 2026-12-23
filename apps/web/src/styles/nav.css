@@ -425,6 +425,21 @@
   font-size: var(--apx-text-xs);
   color: var(--apx-fg-subtle);
 }
+.sideflyout__count--note {
+  color: var(--apx-fg-muted);
+}
+.sideflyout__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--apx-border);
+}
+.sideflyout__foot .apx-btn {
+  justify-content: flex-start;
+  padding: 0 8px;
+}
 .sideflyout__chev {
   flex: none;
   color: var(--apx-fg-subtle);

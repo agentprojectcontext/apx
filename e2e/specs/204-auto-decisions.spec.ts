@@ -45,6 +45,7 @@ const auto = test.extend<{ autoCore: Awaited<ReturnType<typeof startCore>> & { r
 auto("the step says what Auto decided and the settings list every decision", async ({ page, autoCore: env }, info) => {
   try {
     await env.client.call("setup.finish", {});
+    await env.client.call("panel.set_mode", { mode: "advanced" });
     env.core.store.settings.set("model_aux", "openai/gpt-4o-mini");
     const cwd = workDir(env.core.store, env.home, {});
     await mkdir(path.join(cwd, "coverage", "all"), { recursive: true });

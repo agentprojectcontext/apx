@@ -79,8 +79,14 @@ test("on a narrow window the gauge folds into the more menu, which opens the dia
   await rpc("setup.finish");
   await page.setViewportSize({ width: 600, height: 800 });
   await open(page);
+  // As narrow as native window buttons and quotas leave it.
+  await page.locator(".topbar__right").evaluate((row: HTMLElement) => {
+    row.style.paddingRight = "400px";
+  });
+  const more = page.getByRole("button", { name: "Más opciones" });
+  await expect(more).toBeVisible();
   await expect(page.getByTestId("usage-button")).toBeHidden();
-  await page.getByRole("button", { name: "Más opciones" }).click();
+  await more.click();
   await page.getByRole("menuitem", { name: "Recursos del sistema" }).click();
   await expect(page.getByRole("dialog", { name: "Recursos del sistema" }).getByTestId("usage-detail")).toBeVisible();
 });

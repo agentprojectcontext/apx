@@ -67,7 +67,7 @@ test("a CLI is never offered as a model for agents or the router, and the core r
 test("a CLI's own screen sends its settings to External sessions", async ({ page }) => {
   await open(page);
   const list = await openSection(page, "Sesiones externas");
-  await list.getByRole("button", { name: "Claude Code", exact: true }).click({ button: "right" });
+  await list.getByRole("group", { name: "Claude Code", exact: true }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Configurar motor" }).click();
   const settings = page.getByRole("dialog", { name: "Configuración" });
   await expect(settings.locator(".engine", { hasText: "Claude Code" })).toBeVisible();

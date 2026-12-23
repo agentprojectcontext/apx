@@ -385,7 +385,8 @@ export const es: Partial<Record<MessageKey, string>> = {
   "nav.showInSidebar": "Mostrar en la barra lateral",
   "nav.showViews": "Menú",
   "nav.showSections": "Listas",
-  "nav.empty.apps": "Todavía no hay apps. Pedile a un agente que te arme una, o instalá una con la flecha.",
+  "nav.empty.apps": "Todavía no hay apps. Pedile a un agente que te arme una, o instalá una que te hayan pasado.",
+  "nav.appsRunning": "{n} andando",
   "nav.empty.sessions":
     "No hay ninguna app de código en esta computadora. Instalá Claude Code o Codex para ver sus sesiones acá.",
   "nav.itemOptions": "Opciones de {name}",

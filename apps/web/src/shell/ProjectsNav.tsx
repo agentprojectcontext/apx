@@ -14,6 +14,7 @@ import {
 } from "../data/identity.ts";
 import { rememberSidebar, setPrefs, usePrefs } from "../data/prefs.ts";
 import { useData } from "../data/state.ts";
+import { useTaskHomes } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
 import { ofTask } from "../inbox/groupThreads.ts";
 import { NewProjectDialog, ProjectSettings, UnregisterProjectDialog } from "../lazy.ts";
@@ -46,6 +47,7 @@ export function ProjectsNav({ rail }: { rail: boolean }) {
   const [settings, setSettings] = useState<ProjectEntry>();
   const [removing, setRemoving] = useState<ProjectEntry>();
   const routines = usePrefs((s) => s.inboxRoutines);
+  const taskHomes = useTaskHomes();
   const entries = useMemo(() => projectEntries(projects), [projects]);
   const { shown, rest, running, unread, ordered } = useMemo(() => {
     const entries = projectEntries(projects);
@@ -61,7 +63,7 @@ export function ProjectsNav({ rail }: { rail: boolean }) {
     // What the Inbox would count as unread, a routine's news included when it lists them.
     const unread = new Map<string, string[]>();
     for (const th of Object.values(threads)) {
-      if (th.unread === 0 || !inInbox(th, routines) || ofTask(th, threads)) continue;
+      if (th.unread === 0 || !inInbox(th, routines) || ofTask(th, threads, taskHomes)) continue;
       const pid = entries.find((p) => inProject(th, p.id))?.id ?? "";
       unread.set(pid, [...(unread.get(pid) ?? []), th.id]);
     }
@@ -84,7 +86,7 @@ export function ProjectsNav({ rail }: { rail: boolean }) {
       running,
       unread,
     };
-  }, [projects, threads, saved, routines]);
+  }, [projects, threads, saved, routines, taskHomes]);
   // In the flyout, beside each name: how many subprojects a project has, and a subproject with agents of its own.
   const asides = useMemo(() => {
     const subs = new Map<string, number>();

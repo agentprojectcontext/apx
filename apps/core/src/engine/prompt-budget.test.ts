@@ -111,6 +111,8 @@ test("a realistic owner's turns stay within their own budget", async () => {
     },
   });
   try {
+    // Projects and channels: the advanced panel. The default turn above is a new install's, on the simple one.
+    await real.client.call("panel.set_mode", { mode: "advanced" });
     const channel = async () => (await real.client.call("channels.list", {})).channels.find((c) => c.id === "whatsapp");
     await real.client.call("channels.set", {
       id: "whatsapp",

@@ -18,7 +18,9 @@ export function SidebarFlyout({
   unread = 0,
   running = false,
   active = false,
+  note,
   action,
+  foot,
   empty,
   children,
 }: {
@@ -29,8 +31,12 @@ export function SidebarFlyout({
   unread?: number;
   running?: boolean;
   active?: boolean;
+  /** Said on the row in place of its count, and with its name in the rail ("2 running"). */
+  note?: string;
   /** A control at the right of the flyout's title (its "+"). */
   action?: ReactNode;
+  /** What can be done here, under the items (or in their place while there are none). */
+  foot?: ReactNode;
   /** What the flyout says while the section has nothing in it. */
   empty?: string;
   children: ReactNode;
@@ -81,7 +87,7 @@ export function SidebarFlyout({
       className="sideflyout"
       trigger={
         <SidebarTooltipButton
-          label={title}
+          label={note ? `${title} · ${note}` : title}
           tip={rail && !open}
           aria-expanded={open}
           className={`apx-nav sideflyout__row${rail ? " apx-nav--collapsed" : ""}${active || open ? " is-active" : ""}`}
@@ -93,7 +99,11 @@ export function SidebarFlyout({
           {!rail && (
             <>
               <span className="apx-nav__label">{title}</span>
-              {count != null && count > 0 && <span className="sideflyout__count">{count}</span>}
+              {note ? (
+                <span className="sideflyout__count sideflyout__count--note">{note}</span>
+              ) : (
+                count != null && count > 0 && <span className="sideflyout__count">{count}</span>
+              )}
               <Icons.ChevronRight size={14} className="sideflyout__chev" />
             </>
           )}
@@ -113,6 +123,7 @@ export function SidebarFlyout({
           {children}
         </div>
       )}
+      {foot && <div className="sideflyout__foot">{foot}</div>}
     </Popover>
   );
 }

@@ -1,5 +1,5 @@
 // A project's board: a widget pinned in one of its chats shows live on its overview, updated by name, and comes off.
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, open, openProject, openSection, rpc, test } from "./kit.ts";
 
 test("a pinned widget lives on its project's board and is updated by its name", async ({ page }) => {
   const projects = (await rpc<{ projects: Array<{ id: string; name: string }> }>("projects.list")).projects;
@@ -20,7 +20,7 @@ test("a pinned widget lives on its project's board and is updated by its name", 
   await show("100");
 
   await open(page);
-  await page.getByRole("button", { name: "Northwind", exact: true }).click();
+  await openProject(page, "Northwind");
   const board = page.getByRole("region", { name: "Tablero" });
   const tile = board.getByRole("article", { name: "Ventas del mes" });
   await expect(tile).toBeVisible();
@@ -37,9 +37,9 @@ test("a pinned widget lives on its project's board and is updated by its name", 
   await expect(page.getByRole("menuitem", { name: "Abrir a pantalla completa" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /^Quitar del tablero/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(
-    page.getByRole("complementary", { name: "Navegación" }).getByRole("button", { name: "Ventas del mes" }),
-  ).toBeVisible();
+  const apps = await openSection(page, "Apps");
+  await expect(apps.getByRole("button", { name: "Ventas del mes" }).first()).toBeVisible();
+  await page.keyboard.press("Escape");
   await rpc("surfaces.update", { surface: (await show("250")).id, in_apps: false });
 
   await tile.getByRole("button", { name: "Más" }).click();
@@ -65,7 +65,7 @@ test("a widget never pinned is loaded onto the board, once, and opens from its p
   });
 
   await open(page);
-  await page.getByRole("button", { name: "Northwind", exact: true }).click();
+  await openProject(page, "Northwind");
   const board = page.getByRole("region", { name: "Tablero" });
   await expect(board.getByRole("article", { name: "Ventas del año" })).toHaveCount(0);
   // An empty board loads it from its Load menu; once one is there, the board's + does.
@@ -83,7 +83,7 @@ test("a widget never pinned is loaded onto the board, once, and opens from its p
   await expect(page.locator(".appscreen__title")).toHaveText("Ventas del año");
   await expect(page.frameLocator(".livelayer__box[data-shown] iframe").getByText("Año: 900")).toBeVisible();
 
-  await page.getByRole("button", { name: "Northwind", exact: true }).click();
+  await openProject(page, "Northwind");
   await page.getByRole("tab", { name: "Resumen" }).click();
   await board.getByRole("article", { name: "Ventas del año" }).getByRole("button", { name: "Más" }).click();
   await page.getByRole("menuitem", { name: /^Quitar del tablero/ }).click();
@@ -91,10 +91,7 @@ test("a widget never pinned is loaded onto the board, once, and opens from its p
 
 test("the base project's files are APX's work folder, where its chats work", async ({ page }) => {
   await open(page);
-  await page
-    .getByRole("button", { name: /^Default/ })
-    .first()
-    .click();
+  await openProject(page, "Default");
   await page.getByRole("tab", { name: "Directorio" }).click();
   await expect(page.getByText("Carpeta de trabajo de APX", { exact: true })).toBeVisible();
   await expect(page.getByText("Sin carpeta en esta máquina")).toHaveCount(0);
@@ -126,7 +123,7 @@ test("the board is ordered from the grip, takes the full width, and both stay af
     );
   try {
     await open(page);
-    await page.getByRole("button", { name: "Northwind", exact: true }).click();
+    await openProject(page, "Northwind");
     const board = page.getByRole("region", { name: "Tablero" });
     const names = () => board.getByRole("article").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
     await expect.poll(names).toEqual(["Primero", "Segundo"]);
@@ -178,7 +175,7 @@ test("a widget of another project is copied onto this board, and a new one is as
     html: "<h1>99.9%</h1>",
   });
   await open(page);
-  await page.getByRole("button", { name: "Northwind", exact: true }).click();
+  await openProject(page, "Northwind");
   const board = page.getByRole("region", { name: "Tablero" });
   await board.getByRole("button", { name: "Cargar", exact: true }).click();
   await page.getByRole("menuitem", { name: "Copiar de otro proyecto" }).hover();
@@ -202,7 +199,7 @@ test("a widget of another project is copied onto this board, and a new one is as
 
 test("an empty board says what widgets are and asks an agent for one, picked by its blob", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Northwind", exact: true }).click();
+  await openProject(page, "Northwind");
   const board = page.getByRole("region", { name: "Tablero" });
   await expect(board.getByRole("heading", { name: "Este proyecto todavía no tiene widgets" })).toBeVisible();
   await board.getByRole("button", { name: "Crear", exact: true }).click();

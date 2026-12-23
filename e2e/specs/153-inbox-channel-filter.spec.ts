@@ -1,4 +1,4 @@
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, open, pickAccount, rpc, test } from "./kit.ts";
 
 const ACCOUNTS = [
   { id: "mail-e2e", type: "email", label: "Email" },
@@ -174,9 +174,8 @@ test("one account's list shows what was written: a mail's subject and two lines,
     await route.fulfill({ response, json: body });
   });
   await open(page);
-  const sidebar = page.locator(".sidebar");
   // An account named only after its app goes by its address.
-  await sidebar.getByRole("button", { name: "ventas@example.com", exact: true }).first().click();
+  await pickAccount(page, "ventas@example.com");
   const back = page.getByRole("button", { name: "Volver a los chats", exact: true });
   if (await back.isVisible()) await back.click();
   await expect(page.locator(".inbox__accountlabel")).toHaveText("ventas@example.com");
@@ -187,7 +186,7 @@ test("one account's list shows what was written: a mail's subject and two lines,
   await expect(row.locator(".projbadge")).toHaveCount(0);
   await page.screenshot({ path: "test-results/inbox-account-mail.png" });
 
-  await sidebar.getByRole("button", { name: "WhatsApp ventas", exact: true }).first().click();
+  await pickAccount(page, "WhatsApp ventas");
   if (await back.isVisible()) await back.click();
   await expect(page.locator(".inbox__accountsubtext")).toContainText("+15550100");
   const wa = page.locator(".inbox__list .threadrow", { hasText: "Acme" });
@@ -195,7 +194,7 @@ test("one account's list shows what was written: a mail's subject and two lines,
   await expect(wa.locator(".apx-convrow__meta")).not.toContainText("WhatsApp");
   await page.screenshot({ path: "test-results/inbox-account-chat.png" });
 
-  await sidebar.getByRole("button", { name: "ventas@example.com", exact: true }).first().click();
+  await pickAccount(page, "ventas@example.com");
   await page.setViewportSize({ width: 390, height: 800 });
   // A phone may open the account's newest chat a moment later: step back whenever it shows, until the list does.
   await expect(async () => {

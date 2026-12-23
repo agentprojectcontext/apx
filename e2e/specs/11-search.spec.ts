@@ -32,7 +32,7 @@ test("⌘K finds a project, a task and a settings section, and Enter goes there"
     await box.press("Enter");
     await expect(page.getByRole("heading", { name: "Northwind" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Buscar o saltar a…" }).click();
+    await page.getByRole("button", { name: "Buscar", exact: true }).click();
     await box.fill("invoice");
     await expect(page.getByRole("option", { name: /Ship the invoice page/ })).toBeVisible();
     await page.keyboard.press("Escape");

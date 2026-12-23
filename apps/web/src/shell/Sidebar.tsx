@@ -69,9 +69,9 @@ export function Sidebar({
   const unreadIds = useMemo(() => unreadListed(threads, { routines, taskHomes }), [threads, routines, taskHomes]);
   const unread = useMemo(() => {
     let n = 0;
-    for (const t of Object.values(threads)) if (inInbox(t, routines) && !ofTask(t, threads)) n += t.unread;
+    for (const t of Object.values(threads)) if (inInbox(t, routines) && !ofTask(t, threads, taskHomes)) n += t.unread;
     return n;
-  }, [threads, routines]);
+  }, [threads, routines, taskHomes]);
 
   // An account picked under Channels narrows the Inbox to its chats: Channels is where the owner is, and Inbox leads
   // back to every chat.

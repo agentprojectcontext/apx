@@ -307,15 +307,31 @@ export async function open(page: Page, hash = "") {
 /** Opens a section of the sidebar whose items are beside its row (Canales, Sesiones externas, Apps; in the rail, Proyectos). */
 export async function openSection(page: Page, name: "Canales" | "Sesiones externas" | "Apps" | "Proyectos") {
   const list = page.getByRole("dialog", { name, exact: true });
+  const row = page.locator(".sidebar__nav").getByRole("button", { name: new RegExp(`^${name}`) });
   await expect(async () => {
-    if (!(await list.isVisible()))
-      await page
-        .locator(".sidebar__nav")
-        .getByRole("button", { name: new RegExp(`^${name}`) })
-        .click({ timeout: 2_000 });
+    // Its row says so, not the list: one still fading out is visible.
+    if ((await row.getAttribute("aria-expanded", { timeout: 2_000 })) !== "true") await row.click({ timeout: 2_000 });
     await expect(list).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 10_000 });
   return list;
+}
+
+/** The sidebar's projects: a list in sight, or in the rail the one beside its icon. */
+export async function projectList(page: Page) {
+  const rail = await page.locator(".sidebar.is-rail").count();
+  return rail ? openSection(page, "Proyectos") : page.getByRole("group", { name: "Proyectos", exact: true });
+}
+
+/** Opens a project from the sidebar. */
+export async function openProject(page: Page, name: string) {
+  const row = (await projectList(page)).getByRole("group", { name, exact: true });
+  // By its row: the button may also say it is the base project, or what is unread.
+  await row.getByRole("button").first().click();
+}
+
+/** Projects' "+". */
+export async function newProject(page: Page) {
+  await (await projectList(page)).getByRole("button", { name: "Nuevo proyecto", exact: true }).click();
 }
 
 /** Narrows the Inbox to an account, from Channels. */

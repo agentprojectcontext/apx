@@ -1,6 +1,6 @@
 // The base project becomes a company: renamed (it stays the base), its kind set, its areas and roles added, and an
 // agent given an area and a role from them.
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, open, projectList, rpc, test } from "./kit.ts";
 
 test("the base project is renamed and made a company, with areas and roles its agents take", async ({ page }) => {
   await rpc("setup.finish", {});
@@ -15,9 +15,10 @@ test("the base project is renamed and made a company, with areas and roles its a
   await settings.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByRole("heading", { name: "Northwind HQ", level: 1 })).toBeVisible();
   // Everywhere it is named: the sidebar row, with its tile's initial.
-  const row = page.locator('.sidebar [data-project-id="~default"]');
+  const row = (await projectList(page)).locator('[data-project-id="~default"]');
   await expect(row).toHaveAttribute("aria-label", "Northwind HQ");
   await expect(row).toContainText("N");
+  await page.keyboard.press("Escape");
 
   // A company shows its areas and roles.
   await page.locator(".project__tabs").getByRole("tab", { name: "Agentes" }).click();

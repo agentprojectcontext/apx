@@ -86,11 +86,16 @@ test("an opened artifact keeps running as it was left while the owner goes elsew
     location.hash = `app=${i}`;
   }, one.id);
   await expect.poll(marked).toBe(1);
+  // The row says how many run without opening anything; its list says which.
+  const row = p.locator(".sidebar__nav .sideflyout__row", { hasText: "Apps" });
+  await expect(row).toContainText("2 andando");
+  await openSection(p, "Apps");
   await expect(p.locator(".navitem__running")).toHaveCount(2);
+  await p.keyboard.press("Escape");
 
   // Closed, it is gone: opened again, it starts over from its memory.
   await p.locator(".appscreen__head").getByRole("button", { name: "Cerrar app" }).click();
-  await expect(p.locator(".navitem__running")).toHaveCount(1);
+  await expect(row).toContainText("1 andando");
   await p.evaluate((i) => {
     location.hash = `app=${i}`;
   }, one.id);
@@ -144,7 +149,7 @@ test("an .apxart file is shown for what it is before it installs, pinned and wit
   const bundle = await rpc<object>("surfaces.export", { surface: made.id, memory: true });
 
   await open(p);
-  await p.getByRole("button", { name: "Instalar artefacto" }).first().click();
+  await (await openSection(p, "Apps")).getByRole("button", { name: "Instalar artefacto" }).click();
   const dialog = p.getByRole("dialog", { name: "Instalar un artefacto" });
   await expect(dialog.getByRole("button", { name: "Instalar", exact: true })).toBeDisabled();
   await dialog.locator('input[type="file"]').setInputFiles({
@@ -233,7 +238,7 @@ test("Create an artifact opens a new chat with the super-agent, its first words 
 }) => {
   await rpc("setup.finish", {});
   await open(p);
-  await p.getByRole("button", { name: "Abrir un artefacto" }).click();
+  await (await openSection(p, "Apps")).getByRole("button", { name: "Abrir un artefacto" }).click();
   await p.getByRole("button", { name: /Crear un artefacto/ }).click();
   const composer = p.getByRole("textbox", { name: /Escribile a/ }).last();
   await expect(composer).toHaveValue("Quiero crear un artefacto: ");

@@ -29,6 +29,9 @@ turn the owner starts with "Do it here" on a project's card carries a `[project 
 chat is compacted. `start_session`'s new
 `title` is behind `tool_search` and adds nothing to the default tools (14,579).
 
+Since 2026-12-23 a new install starts on the simple panel, so the default turn carries the line that says so:
+6,325 chars, 6,572 with research on. The realistic owner below is on the advanced one, without it.
+
 Together the two stay at about 6,400 tokens, half of Hermes and OpenClaw (about 13,000): the room above today's size
 is for what a new owner needs to find their way, not for padding. A channel turned on adds its seven tools (about
 3,900 chars) and the rule for them; an image service adds make_image (843) and yt-dlp on the machine adds

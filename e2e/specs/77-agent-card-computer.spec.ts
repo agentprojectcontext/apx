@@ -27,6 +27,7 @@ test("an agent's card shows the computer off, turns it on in its settings, then 
   });
   try {
     await env.client.call("setup.finish", {});
+    await env.client.call("panel.set_mode", { mode: "advanced" });
     await page.goto(`${env.core.url}/#project=~default&tab=team`);
     await page.getByRole("button", { name: /^Ver: Scout/ }).click();
     const detail = page.locator(".teamdetail");
