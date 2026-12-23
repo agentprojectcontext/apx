@@ -71,3 +71,21 @@ test("a long log comes in pages that leave nothing out", async () => {
 test("a task that is not there has no log", async () => {
   await assert.rejects(env.client.call("tasks.work", { task: "tsk_missing" }), /unavailable/);
 });
+
+test("stages marked by writing the plan whole are in the log too, each once", async () => {
+  const task = await newTask("Plan written whole");
+  const plan = (text: string) => env.client.call("tasks.update", { task: task.id, plan: text });
+  await plan("- [~] Photos\n- [ ] Texts");
+  await plan("- [x] Photos\n- [~] Texts");
+  await plan("- [x] Photos\n- [~] Texts\n- [ ] Publish");
+  env.core.store.taskStages.change(task.id, [{ id: "Texts", state: "done" }], {}, { by: "vera" });
+  await plan("- [x] Photos\n- [x] Texts\n- [x] Publish");
+  const { entries } = await env.client.call("tasks.work", { task: task.id });
+  assert.deepEqual(
+    entries
+      .filter((e) => e.kind === "stage")
+      .map((e) => `${e.text} ${e.state}`)
+      .sort(),
+    ["Photos doing", "Photos done", "Publish done", "Texts doing", "Texts done"],
+  );
+});

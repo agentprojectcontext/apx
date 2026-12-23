@@ -1,5 +1,6 @@
 // What was done on a task, read from its chats' messages and steps and its own history (DECISIONS.md#d-326).
 import type { Message, TaskWorkEntry } from "@apx/protocol";
+import { planSteps } from "@apx/protocol/task-plan";
 import { qb, type Sql } from "./sql.ts";
 import type { StageChange } from "./task-stages.ts";
 
@@ -84,8 +85,21 @@ function stageLines(q: Sql, task: string): TaskWorkEntry[] {
   const rows = q.all(
     qb.selectFrom("task_events").select(["n", "at", "by", "data"]).where("task_id", "=", task).orderBy("n"),
   );
+  // A plan written whole says each step's state, not which moved: that is told by the plan before it.
+  let before = new Map<string, string>();
   return rows.flatMap((r) => {
-    const { stages } = JSON.parse(r.data) as { stages?: StageChange[] };
+    const { stages, plan } = JSON.parse(r.data) as { stages?: StageChange[]; plan?: string | null };
+    if (plan !== undefined) {
+      const had = before;
+      const steps = planSteps(plan ?? "") ?? [];
+      before = new Map(steps.map((s) => [s.step, s.state]));
+      if (!stages)
+        return steps.flatMap((s, i) =>
+          s.state === "pending" || had.get(s.step) === s.state
+            ? []
+            : [{ id: `stage:${r.n}:${i}`, at: r.at, kind: "stage" as const, by: r.by, text: s.step, state: s.state }],
+        );
+    }
     return (stages ?? []).flatMap((s, i) => {
       const text = s.title ?? titles.get(s.id ?? "");
       if (!text || s.remove || (s.state !== "doing" && s.state !== "done")) return [];
