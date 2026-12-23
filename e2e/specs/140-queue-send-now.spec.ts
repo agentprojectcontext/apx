@@ -73,11 +73,11 @@ test("messages in line are edited, moved and removed, and Send now has the agent
 
   // The step would sleep for 25 s: Send now stops it and the agent answers within the test's time.
   await now.click();
-  await expect(page.getByText("Got it: use metric units")).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(".transcript").getByText("Got it: use metric units")).toBeVisible({ timeout: 10_000 });
   await expect(now).toBeHidden();
   // Taken: two ticks and "Ahora" take the place of the button.
   await expect(sent.getByText("Ahora")).toBeVisible();
-  await expect(page.getByText("Got it: first, edited")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".transcript").getByText("Got it: first, edited")).toBeVisible({ timeout: 15_000 });
   await expect(line).toHaveCount(0);
 
   const order = await page
@@ -239,15 +239,15 @@ dispatchTest(
       const row = page.locator(".transcript__row").filter({ has: page.getByText("Queue alpha", { exact: true }) });
       await row.evaluate((node) => node.setAttribute("data-dispatch-probe", "same"));
       await sendNow("Queue bravo").click();
-      await expect(page.getByText("Got it: Queue bravo")).toBeVisible();
+      await expect(page.locator(".transcript").getByText("Got it: Queue bravo")).toBeVisible();
       const response = page.waitForResponse("**/rpc/runs.dispatch_queued");
       lateAck.resolve();
       await response;
       await expect(bubble("Queue bravo")).toHaveCount(1);
       await expect(sendNow("Queue bravo")).toHaveCount(0);
-      await expect(page.getByText("Got it: Queue alpha")).toBeVisible();
+      await expect(page.locator(".transcript").getByText("Got it: Queue alpha")).toBeVisible();
       await expect(row).toHaveAttribute("data-dispatch-probe", "same");
-      await expect(page.getByText("Got it: Queue charlie")).toBeVisible();
+      await expect(page.locator(".transcript").getByText("Got it: Queue charlie")).toBeVisible();
     } finally {
       sendFirst.resolve();
       lateAck.resolve();

@@ -292,7 +292,7 @@
   width: 28px;
   height: 28px;
   border: 0;
-  border-radius: var(--apx-radius-sm, 6px);
+  border-radius: var(--apx-control-radius);
   background: none;
   color: var(--apx-fg-muted);
   cursor: pointer;
@@ -317,7 +317,7 @@
 .apx-cal__day {
   height: 32px;
   border: 0;
-  border-radius: var(--apx-radius-sm, 6px);
+  border-radius: var(--apx-control-radius);
   background: none;
   color: var(--apx-fg);
   font: inherit;
@@ -361,7 +361,7 @@
   padding: 4px;
   list-style: none;
   border: 1px solid var(--apx-border);
-  border-radius: var(--apx-radius-md);
+  border-radius: calc(var(--apx-row-radius) + 4px);
   background: var(--apx-surface-raised);
   box-shadow: var(--apx-shadow-md);
   max-height: 220px;
@@ -374,7 +374,7 @@
   width: 100%;
   padding: 6px 8px;
   border: 0;
-  border-radius: calc(var(--apx-radius-md) - 4px);
+  border-radius: var(--apx-row-radius);
   background: none;
   color: var(--apx-fg);
   font: inherit;
@@ -452,7 +452,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: calc(var(--apx-radius-md) - 4px);
+  border-radius: var(--apx-control-radius);
   background: transparent;
   color: var(--apx-fg-muted);
   cursor: pointer;
@@ -466,7 +466,7 @@
   z-index: 20;
   padding: 4px;
   border: 1px solid var(--apx-border);
-  border-radius: var(--apx-radius-md);
+  border-radius: calc(var(--apx-row-radius) + 4px);
   background: var(--apx-surface-raised);
   box-shadow: var(--apx-shadow-md);
   max-height: 280px;
@@ -490,7 +490,7 @@
   width: 100%;
   padding: 6px 8px;
   border: 0;
-  border-radius: calc(var(--apx-radius-md) - 4px);
+  border-radius: var(--apx-row-radius);
   background: none;
   color: var(--apx-fg);
   font: inherit;
@@ -569,7 +569,7 @@
   min-width: 0;
   padding: 7px 8px;
   border: 1px solid var(--apx-border);
-  border-radius: var(--apx-radius-md);
+  border-radius: var(--apx-row-radius);
   background: transparent;
   color: var(--apx-fg);
   font: inherit;

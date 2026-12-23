@@ -543,7 +543,7 @@ input.wiz__name {
   align-items: center;
   height: 36px;
   padding: 0 6px 0 10px;
-  border-radius: 10px;
+  border-radius: var(--apx-row-radius);
   background: var(--apx-fill);
   font-size: calc(13px * var(--apx-text-scale, 1));
 }

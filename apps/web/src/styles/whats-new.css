@@ -26,7 +26,7 @@
   min-height: 36px;
   padding: 6px 10px;
   border: 0;
-  border-radius: var(--apx-radius-md);
+  border-radius: var(--apx-row-radius);
   background: transparent;
   text-align: left;
 }

@@ -91,8 +91,8 @@
   --apx-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05);
   --apx-shadow-md: 0 1px 3px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.08);
 
-  --apx-radius-sm: 8px;
-  --apx-radius-md: 12px;
+  --apx-radius-sm: 10px;
+  --apx-radius-md: 14px;
   --apx-radius-lg: 18px;
   --apx-radius-xl: 24px;
 
@@ -109,7 +109,8 @@
   --apx-bubble-mine-fg: var(--apx-accent-fg);
   --apx-bubble-radius: 18px;
   --apx-bubble-border: transparent;
-  --apx-row-radius: 10px;
+  /* A one-line row is a pill; a taller one keeps soft corners. */
+  --apx-row-radius: 18px;
   --apx-row-selected-bg: var(--apx-fill-strong);
   --apx-row-selected-border: transparent;
   --apx-group-bg: var(--apx-fill);

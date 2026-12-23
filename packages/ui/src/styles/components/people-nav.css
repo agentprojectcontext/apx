@@ -207,7 +207,7 @@ button.apx-agentchip:hover {
   flex: none;
   padding: 0 10px;
   border: 0;
-  border-radius: var(--apx-row-radius);
+  border-radius: var(--apx-control-radius);
   background: none;
   color: var(--apx-fg);
   font-size: var(--apx-text-md);

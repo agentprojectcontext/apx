@@ -78,7 +78,12 @@ test("in a chat with no project the block runs too, in APX's work folder", async
   await expect(page.locator(".runcode__out .runcode__screen").last()).toContainText("e2e-suggested-42", {
     timeout: 15_000,
   });
-  await expect(page.getByText(/Got it: The owner ran the command you suggested/).last()).toBeVisible({
+  await expect(
+    page
+      .locator(".transcript")
+      .getByText(/Got it: The owner ran the command you suggested/)
+      .last(),
+  ).toBeVisible({
     timeout: 15_000,
   });
 });

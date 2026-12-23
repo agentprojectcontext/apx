@@ -27,7 +27,7 @@
   /* A long label wraps instead of pushing the menu off the screen. */
   max-width: min(340px, calc(100vw - 16px));
   padding: 6px;
-  border-radius: calc(var(--apx-radius-md) + 6px);
+  border-radius: calc(var(--apx-row-radius) + 6px);
   background: var(--apx-surface-raised);
   border: 1px solid var(--apx-border);
   box-shadow: var(--apx-shadow-md);
@@ -46,7 +46,7 @@
   gap: 10px;
   height: 34px;
   padding: 0 10px;
-  border-radius: var(--apx-radius-md);
+  border-radius: var(--apx-row-radius);
   cursor: default;
   outline: 0;
   user-select: none;
@@ -192,7 +192,7 @@
   height: 28px;
   margin: -4px -6px 0 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--apx-control-radius);
   background: none;
   color: var(--apx-fg-muted);
 }

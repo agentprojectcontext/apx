@@ -112,7 +112,7 @@ test("a new install opens the setup and imports APX v1", async ({ page }) => {
   await expect(page.locator(".chat").getByText(/Soy Robina, tu super-agente/)).toBeVisible();
   await page.getByRole("textbox", { name: "Tu nombre y Enter" }).fill("Ada");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("¡Un gusto, Ada! ¿A qué te dedicás?")).toBeVisible();
+  await expect(page.locator(".chat").getByText("¡Un gusto, Ada! ¿A qué te dedicás?")).toBeVisible();
   await page.getByRole("button", { name: "Estudio", exact: true }).click();
   await expect(page.getByRole("button", { name: "Directo y breve" })).toBeVisible();
   await page.getByRole("button", { name: "Otra", exact: true }).click();

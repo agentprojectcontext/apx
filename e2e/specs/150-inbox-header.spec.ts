@@ -1,4 +1,4 @@
-// The Inbox's header: New chat, then search and filter, small. Searching takes the tabs' place so the list stays
+// The Inbox's header: search, filter, then New chat. Searching takes the tabs' place so the list stays
 // where it is; the filter picks agents or projects, with no other way of listing chats.
 import { expect, open, test } from "./kit.ts";
 
@@ -7,8 +7,8 @@ test("search opens over the tabs without moving the list, and closes back to the
   const inbox = page.getByRole("region", { name: "Inbox" });
   const x = async (name: string, role: "button" | "combobox" = "button") =>
     (await inbox.getByRole(role, { name }).boundingBox())?.x ?? -1;
-  expect(await x("Nuevo chat", "combobox")).toBeLessThan(await x("Buscar chats"));
   expect(await x("Buscar chats")).toBeLessThan(await x("Filtrar chats"));
+  expect(await x("Filtrar chats")).toBeLessThan(await x("Nuevo chat", "combobox"));
   const list = inbox.locator(".inbox__list");
   const before = (await list.boundingBox())?.y;
 

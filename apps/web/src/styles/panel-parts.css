@@ -347,7 +347,7 @@
   display: inline-flex;
   align-items: center;
   height: 28px;
-  border-radius: 8px;
+  border-radius: var(--apx-control-radius);
   color: var(--apx-fg-muted);
 }
 .ptabs__tab:hover {
@@ -365,7 +365,7 @@
   gap: 6px;
   padding: 0 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--apx-control-radius);
   background: transparent;
   color: inherit;
   font-size: calc(12px * var(--apx-text-scale, 1));
@@ -397,7 +397,7 @@
   min-width: 18px;
   margin-right: 5px;
   padding: 0;
-  border-radius: 5px;
+  border-radius: var(--apx-control-radius);
   color: var(--apx-fg-subtle);
 }
 .ptabs__tab .ptabs__close:hover {

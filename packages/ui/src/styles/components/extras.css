@@ -87,7 +87,7 @@
 .apx-popover {
   max-width: calc(100vw - 24px);
   padding: 8px;
-  border-radius: var(--apx-radius-md);
+  border-radius: calc(var(--apx-row-radius) + 6px);
   background: var(--apx-surface-raised);
   border: 1px solid var(--apx-border);
   box-shadow: var(--apx-shadow-md);

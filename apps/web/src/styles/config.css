@@ -684,7 +684,7 @@
   height: 32px;
   padding: 0 10px;
   border: 1px solid var(--apx-border);
-  border-radius: var(--apx-radius-md);
+  border-radius: var(--apx-control-radius);
   background: var(--apx-surface);
   color: var(--apx-fg);
   font-size: var(--apx-text-sm);
@@ -867,7 +867,7 @@
 .nudge__item {
   padding: 10px 12px;
   border: 1px solid var(--apx-border);
-  border-radius: var(--apx-radius-md);
+  border-radius: var(--apx-row-radius);
 }
 .nudge__head {
   display: flex;
@@ -1265,7 +1265,7 @@
   align-items: center;
   gap: var(--apx-space-3);
   padding: var(--apx-space-2);
-  border-radius: var(--apx-radius-md);
+  border-radius: var(--apx-row-radius);
 }
 .archived__row:hover {
   background: var(--apx-fill-hover);

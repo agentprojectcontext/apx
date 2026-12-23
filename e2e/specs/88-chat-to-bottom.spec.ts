@@ -14,7 +14,7 @@ test("scrolled up, a button goes back to the latest message and hides there", as
   const toBottom = page.getByRole("button", { name: "Ir al último mensaje" });
   const atEnd = () => scroller.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight < 2);
   // The answer is the last thing in the chat (the fake model echoes the last line); waiting for it keeps one match.
-  await expect(page.getByText("Got it: Line 60 of the Northwind notes")).toBeInViewport();
+  await expect(page.locator(".transcript").getByText("Got it: Line 60 of the Northwind notes")).toBeInViewport();
   await expect.poll(atEnd).toBe(true);
   await expect(toBottom).toBeHidden();
 

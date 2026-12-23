@@ -39,7 +39,7 @@ test("a group shows the answer as it is written, offers its members after @, and
   // A name alone, without @, asks that member.
   await box.fill("omar, how are sales?");
   await box.press("Enter");
-  await expect(main.getByText("Got it: omar, how are sales?")).toBeVisible();
+  await expect(main.locator(".transcript").getByText("Got it: omar, how are sales?")).toBeVisible();
   const { messages } = await rpc<{ messages: Message[] }>("threads.get", { thread: group.id });
   const last = messages.at(-1)?.author;
   expect(last?.kind === "agent" ? last.id : last?.kind).toBe(omar.id);

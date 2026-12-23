@@ -112,7 +112,7 @@
   color: var(--apx-info-soft-fg);
   background: transparent;
   border: 1px dashed var(--apx-border-strong);
-  border-radius: 6px;
+  border-radius: var(--apx-control-radius);
   padding: 0 6px;
   cursor: pointer;
 }
@@ -413,7 +413,7 @@
 }
 .inputcard__folder {
   padding: 1px 4px;
-  border-radius: var(--apx-radius-sm);
+  border-radius: var(--apx-control-radius);
   background: var(--apx-fill);
   font-family: var(--apx-font-mono);
   font-size: var(--apx-text-xs);
@@ -511,7 +511,7 @@
   height: 32px;
   padding: 0 10px;
   border: 1px solid var(--apx-border);
-  border-radius: var(--apx-radius-md);
+  border-radius: var(--apx-control-radius);
   background: var(--apx-bg);
 }
 .inputline__state {
@@ -555,7 +555,7 @@
   align-items: center;
   padding: 2px 4px;
   border: 0;
-  border-radius: var(--apx-radius-sm);
+  border-radius: var(--apx-control-radius);
   background: none;
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-xs);

@@ -356,7 +356,7 @@
   width: 24px;
   height: 24px;
   border: 0;
-  border-radius: var(--apx-radius-sm);
+  border-radius: var(--apx-control-radius);
   background: transparent;
   color: var(--apx-fg-subtle);
 }
@@ -500,7 +500,7 @@
   width: 100%;
   padding: 7px 6px;
   border: 0;
-  border-radius: var(--apx-radius-md);
+  border-radius: var(--apx-row-radius);
   background: none;
   color: inherit;
   font: inherit;
@@ -685,7 +685,7 @@
   width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--apx-border);
-  border-radius: var(--apx-radius-md);
+  border-radius: var(--apx-row-radius);
   background: var(--apx-surface);
   color: var(--apx-fg);
   font: inherit;
@@ -864,7 +864,7 @@
 }
 .agentedit__chip {
   padding: 2px 7px;
-  border-radius: 6px;
+  border-radius: var(--apx-control-radius);
   background: var(--apx-fill);
   font-family: var(--apx-font-mono);
   font-size: var(--apx-text-xs);

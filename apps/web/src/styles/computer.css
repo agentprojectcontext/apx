@@ -248,7 +248,7 @@
   border: 1px solid var(--apx-border);
   background: transparent;
   color: inherit;
-  border-radius: 6px;
+  border-radius: var(--apx-control-radius);
   padding: 6px 9px;
   font-size: calc(11px * var(--apx-text-scale, 1));
   cursor: pointer;
@@ -484,7 +484,7 @@
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--apx-row-radius);
 }
 .machines__row:hover {
   background: var(--apx-fill-hover);
