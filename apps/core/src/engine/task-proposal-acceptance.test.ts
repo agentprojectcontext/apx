@@ -137,6 +137,9 @@ test("the agent asks for a responsible choice in chat and only then accepts", as
     });
     proposal = t.id;
     const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
+    await env.client.call("threads.send", { thread: chat.id, text: "What about the brief?" });
+    await env.settle(chat.id);
+    assert.equal(env.core.store.tasks.get(proposal)?.proposed, true, "a question is not a yes: it leaves the card");
     await env.client.call("threads.send", { thread: chat.id, text: "Yes, accept that proposal." });
     await env.settle(chat.id);
     assert.equal(env.core.store.tasks.get(proposal)?.proposed, true);

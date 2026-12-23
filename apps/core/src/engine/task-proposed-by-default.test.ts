@@ -133,7 +133,11 @@ test("a task the owner asks for in the turn starts; a proposal starts when the o
     assert.match(JSON.stringify(refused), /only the owner accepts a proposed task/);
     assert.equal(env.core.store.tasks.get(proposal.id)?.proposed, true);
 
+    // Offered elsewhere, not here: a yes in this chat first brings its card, and the yes to that card accepts it.
     acceptNext(proposal.id);
+    await env.client.call("threads.send", { thread: chat.id, text: "yes, go ahead" });
+    await env.settle(chat.id);
+    assert.equal(env.core.store.tasks.get(proposal.id)?.proposed, true, "no card of it was in this chat");
     await env.client.call("threads.send", { thread: chat.id, text: "yes, go ahead" });
     await env.settle(chat.id);
     assert.equal(env.core.store.tasks.get(proposal.id)?.proposed, undefined, "the owner's yes accepted it");

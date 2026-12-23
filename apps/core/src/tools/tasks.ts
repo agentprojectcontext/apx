@@ -4,6 +4,7 @@ import { ErrandCategory, type ErrandPlace, type Task, TaskKind, TaskPriority, Ta
 import { z } from "zod";
 import { CATEGORY_GUIDE } from "../car/categories.ts";
 import { placeName } from "../domain/owner-work.ts";
+import { ownerAccepts, proposalCards } from "../domain/owner-yes.ts";
 import { ownerOrigin } from "../domain/runs.ts";
 import { homeRefusesTask, homeTaskWay, offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
@@ -23,7 +24,7 @@ import type { OfferAt } from "../domain/work-offers.ts";
 import { badRequest, CallError } from "../errors.ts";
 import { homeProjectSession, homeSessionConfirm } from "./external-sessions.ts";
 import { readsOutside } from "./folders.ts";
-import { cardStarted, homeDecision, offerCard } from "./home-work.ts";
+import { cardReplaced, cardStarted, type HomeDecision, homeDecision, offerCard } from "./home-work.ts";
 import { cap, fromTeam, inlineName, untrusted } from "./result.ts";
 import { documentsOnly, uncommittedWork } from "./task-evidence.ts";
 import { type CheckContext, defineTool, type Tool, type ToolContext } from "./types.ts";
@@ -333,7 +334,7 @@ export function taskTools(store: Store, home: string): Tool[] {
     a: { title: string; assignee?: string | undefined },
     project: string,
     ctx: ToolContext,
-  ): string | { way: "start" | "offer"; open?: OfferAt | undefined } => {
+  ): string | Exclude<HomeDecision, { way: "done" }> => {
     const found = a.assignee ? store.agents.resolve(a.assignee, project) : undefined;
     const agent = found && "agent" in found ? found.agent.id : a.assignee;
     const d = homeDecision(store, ctx, {
@@ -343,6 +344,27 @@ export function taskTools(store: Store, home: string): Tool[] {
       project_id: project,
     });
     return d.way === "done" ? d.result : d;
+  };
+  /** The owner's words in this turn say yes to this proposal's card in this chat (the core checks it again). */
+  const acceptedHere = (t: Task, ctx: Pick<CheckContext, "thread"> & { run: { id: string } }) =>
+    ownerAccepts(store, { thread_id: ctx.thread.id, run_id: ctx.run.id }, t);
+  /** A proposal's card in this chat: from Home the one that asks to start it, elsewhere with Accept and Drop. */
+  const showProposal = (t: Task, ctx: ToolContext): string => {
+    if (ctx.thread.kind === "home" && t.project_id)
+      return offerCard(ctx, {
+        kind: "task",
+        title: t.title,
+        ...(t.assignee ? { agent_id: t.assignee } : {}),
+        project_id: t.project_id,
+        task_id: t.id,
+      });
+    ctx.upsertPart((p) => p.type === "task" && p.task_id === t.id, { type: "task", task_id: t.id, title: t.title });
+    return "";
+  };
+  /** The agent reached for accepting what the owner's words did not: its card asks them, once. */
+  const askToAccept = (t: Task, ctx: ToolContext): string => {
+    if (!proposalCards(store, ctx.thread.id, t.id).length) showProposal(t, ctx);
+    return `not accepted: only the owner accepts ${t.id}, with its card in this chat or a yes to it in their next message. Tell them it waits, in one line.`;
   };
   /** The owner's yes to a task's card still open: its proposal is accepted, as the card's button does. */
   const acceptOffered = async (open: OfferAt, ctx: ToolContext): Promise<string> => {
@@ -582,7 +604,8 @@ export function taskTools(store: Store, home: string): Tool[] {
         const note = a.proposal_intent === "capture" && !a.assignee;
         const fromHome = ctx.thread.kind === "home" && project && !note ? homeTask(a, project, ctx) : undefined;
         if (typeof fromHome === "string") return fromHome;
-        if (fromHome?.open?.part.task_id) return acceptOffered(fromHome.open, ctx);
+        const replaced = fromHome?.way === "start" ? fromHome.open : undefined;
+        if (replaced?.part.task_id && fromHome?.way === "start" && fromHome.yes) return acceptOffered(replaced, ctx);
         // A task the owner did not ask for in this turn waits for them to accept it (DECISIONS.md#d-322); so does work
         // the super-agent would start apart from the chat when they did not ask for it (DECISIONS.md#d-322).
         const apart = !fromHome && Boolean(a.assignee) && !a.start_at && offerFirst(store, ctx.agent.id, ctx.run.id);
@@ -603,21 +626,10 @@ export function taskTools(store: Store, home: string): Tool[] {
           place: errandPlaceOf(a.place),
           attachments: await attachmentIds(a.attachments, ctx),
         });
+        if (!t.proposed) await cardReplaced(store, ctx, replaced, t.thread_id);
         // From Home, on the card that asks to start it; elsewhere with Accept and Drop (DECISIONS.md#d-315).
-        if (t.proposed && fromHome)
-          return offerCard(ctx, {
-            kind: "task",
-            title: t.title,
-            ...(t.assignee ? { agent_id: t.assignee } : {}),
-            project_id: project,
-            task_id: t.id,
-          });
-        if (t.proposed)
-          ctx.upsertPart((p) => p.type === "task" && p.task_id === t.id, {
-            type: "task",
-            task_id: t.id,
-            title: t.title,
-          });
+        const shown = t.proposed ? showProposal(t, ctx) : "";
+        if (fromHome && shown) return shown;
         return `${createdText(t, ctx)}${placeOf(t, ctx)}${openedFor(t, ctx)}`;
       },
     }),
@@ -653,7 +665,18 @@ export function taskTools(store: Store, home: string): Tool[] {
       }),
       effect: "local",
       outside: outsideAssets,
-      confirm: handsOff,
+      // Accepting starts work: after outside content the owner sees what starts first. One their words do not accept
+      // starts nothing, so it asks nothing here (askToAccept leaves its card).
+      confirm: (a, ctx) => {
+        const t = a.accept ? store.tasks.get(a.task) : undefined;
+        return a.accept && !(t && ctx?.run && !acceptedHere(t, { thread: ctx.thread, run: ctx.run }))
+          ? "untrusted"
+          : handsOff;
+      },
+      explain: (a) => {
+        const t = a.accept ? store.tasks.get(a.task) : undefined;
+        return t && [t.title, a.description ?? t.description].filter(Boolean).join("\n\n");
+      },
       check: (a, ctx) => {
         checkNamed(a, a.due_at, taskOf(a.task, ctx).project_id);
         // Waiting on the owner stops the work: they must be told what for, or it waits forever.
@@ -664,6 +687,7 @@ export function taskTools(store: Store, home: string): Tool[] {
       title: (a) => `Updated the task ${String(a.task ?? "")}`,
       async run({ task, why, accept, ...c }, ctx) {
         const current = taskOf(task, ctx);
+        if (accept && current.proposed && !acceptedHere(current, ctx)) return askToAccept(current, ctx);
         // From Home, putting an agent on an agent's task with no project is the same door as task_create; the owner's
         // own task, their yes and the agent already on it are not (DECISIONS.md#d-322).
         const found = c.assignee ? store.agents.resolve(c.assignee, current.project_id) : undefined;

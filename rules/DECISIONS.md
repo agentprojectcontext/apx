@@ -7855,11 +7855,16 @@ because the owner wanted their memory, model and face; all three are kept below,
   turns up, each once. Never through an outside app's chat, and never through a task given to an agent: working a
   task is not an order. A chain that starts at a routine, a check, mail or the agent's own idea has no owner's
   words: a helper's task there stays a proposal.
-- **Words the owner says while a turn works are theirs** (`input.owner_messages` on the run). `ownerSaid` counts
-  them, so a yes said mid-turn accepts a proposal, and so does opening a session of the owner's ([D-311](#d-311)).
+- **Words the owner says while a turn works are theirs** (`input.owner_messages` on the run), as words and never as
+  the order that started it: a yes said mid-turn answers a card, and in a turn carrying on their order they are read
+  with it (`ownerOrderWords`). In a turn a mail, a check or another agent started, anything they type leaves that
+  turn's own work a proposal: a "hello" must not turn a mail's text into the owner's order (`ownerSaid` looks at the
+  origin alone; amended 2026-12-22).
 - **Accepting** is the board's Accept, the card's answer, or the owner's yes in chat: `task_update accept: true`
-  sends `proposed: false`, which `tasks.update` takes from an agent only in a turn the owner's words reached, never
-  from an outside app's chat. It names who does the work or saves a capture ([D-319](#d-319)), thaws the task
+  sends `proposed: false`, which `tasks.update` takes from an agent only when the last thing the owner said in that
+  turn is a yes, the task's card was already in that chat when they said it, and the task has not changed since
+  (`ownerAccepts` in `domain/owner-yes.ts`), never from an outside app's chat. Without that the tool leaves the card
+  and accepts nothing; after outside content an accept their words allow still asks, showing what starts. It names who does the work or saves a capture ([D-319](#d-319)), thaws the task
   ([D-310](#d-310)) and starts it.
 
 **Work apart, outside Home**

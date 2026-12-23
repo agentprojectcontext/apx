@@ -10,7 +10,7 @@ import { movedSession, sessionOf } from "../engine/delegation.ts";
 import { readableSession } from "./agents.ts";
 import {
   acceptTaskCard,
-  cardStarted,
+  cardReplaced,
   type Draft,
   type HomeDecision,
   homeDecision,
@@ -75,7 +75,7 @@ async function ownersSession(
     ...(a.write ? { write: a.write } : {}),
   });
   if (typeof home === "string") return home;
-  const accepted = await acceptTaskCard(store, ctx, home?.open);
+  const accepted = await acceptTaskCard(store, ctx, home);
   if (accepted) return accepted;
   let thread: Thread;
   try {
@@ -101,7 +101,7 @@ async function ownersSession(
       title: thread.title,
       state,
     });
-  cardStarted(store, home?.open, thread.id);
+  await cardReplaced(store, ctx, home?.open, thread.id);
   // Shown before its first turn starts: a quick one settles this card itself when it ends.
   card("working");
   try {
@@ -246,7 +246,7 @@ export function externalSessionTools(store: Store): Tool[] {
           write,
         });
         if (typeof home === "string") return home;
-        const accepted = await acceptTaskCard(store, ctx, home?.open);
+        const accepted = await acceptTaskCard(store, ctx, home);
         if (accepted) return accepted;
         const thread = await ctx.call("threads.create", {
           kind: "code",
@@ -261,7 +261,7 @@ export function externalSessionTools(store: Store): Tool[] {
         });
         try {
           const sent = await ctx.call("threads.send", { thread: thread.id, text: a.task });
-          cardStarted(store, home?.open, thread.id);
+          await cardReplaced(store, ctx, home?.open, thread.id);
           ctx.upsertPart((p) => p.type === "subthread" && p.thread_id === thread.id, {
             type: "subthread",
             thread_id: thread.id,

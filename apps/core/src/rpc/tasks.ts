@@ -4,11 +4,12 @@ import { DEFAULT_AUTONOMY, type ProposalFrom, SUPER_AGENT_ID, type Task, type Ta
 import { planSteps } from "@apx/protocol/task-plan";
 import { errandPlace } from "../car/errands.ts";
 import { ownerAgentOf } from "../domain/owner-work.ts";
+import { ownerAccepts } from "../domain/owner-yes.ts";
 import { worksIn } from "../domain/projects.ts";
 import { proposalFrom } from "../domain/proposal-source.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
-import { linkedOwnerWords, ownerSaid, ownerWordsOf } from "../domain/task-asked.ts";
+import { linkedOwnerWords, ownerWordsOf } from "../domain/task-asked.ts";
 import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.ts";
 import { contactUpdateOf, taskContactUpdates } from "../domain/task-contact-updates.ts";
 import { manualTaskWait } from "../domain/task-input-wait.ts";
@@ -439,7 +440,8 @@ export function taskHandlers(
             !ctx.client &&
             ctx.channel?.role !== "contact" &&
             !store.threads.context(ctx.agent.thread_id).client &&
-            ownerSaid(store, ctx.agent.run_id),
+            // Accepted already, a retry changes nothing below.
+            (!cur.proposed || ownerAccepts(store, ctx.agent, cur)),
         );
         const ownerDirect =
           ctx.actor === "human" &&
@@ -448,7 +450,9 @@ export function taskHandlers(
           !ctx.flowEvent &&
           (!ctx.channel || ctx.channel.role === "owner");
         if (c.proposed === false && !ownerDirect && !ownerYes)
-          throw unauthorized("only the owner accepts a proposed task: ask them, and accept it when they say yes");
+          throw unauthorized(
+            "only the owner accepts a proposed task: ask them, and accept it when they say yes to its card in this chat",
+          );
         // A task's model and mode are the owner's own choice, never an agent's (DECISIONS.md#d-322).
         if ((model_choice !== undefined || mode !== undefined) && !ownerDirect)
           throw unauthorized("only the owner picks the model or the mode a task works in");

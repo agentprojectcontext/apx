@@ -58,13 +58,12 @@ export function asksSeparateWork(words: string[], otherAgents: string[]): boolea
  */
 export function offerFirst(store: Store, agentId: string, runId: string): boolean {
   if (store.agents.get(agentId)?.kind !== "secretary") return false;
-  const order = ownerOrderRun(store, runId);
-  if (!order) return false;
+  if (!ownerOrderRun(store, runId)) return false;
   const others = store.agents
     .list()
     .filter((a) => a.id !== agentId)
     .flatMap((a) => [a.name, a.slug ?? ""]);
-  return !asksSeparateWork(ownerOrderWords(store, order), others);
+  return !asksSeparateWork(ownerOrderWords(store, runId), others);
 }
 
 /** What the super-agent reads when it reached for work apart the owner did not ask for. */
@@ -108,10 +107,7 @@ const HOME_REFUSES_TASK =
 type HomeCtx = { thread: { kind: string }; run: { id: string } };
 
 /** The owner's words in the order this turn carries ask for a task. */
-function homeAskedTask(store: Store, ctx: HomeCtx): boolean {
-  const order = ownerOrderRun(store, ctx.run.id);
-  return asksForTask(order ? ownerOrderWords(store, order) : []);
-}
+const homeAskedTask = (store: Store, ctx: HomeCtx): boolean => asksForTask(ownerOrderWords(store, ctx.run.id));
 
 /**
  * What Home does with a task the super-agent reached for (DECISIONS.md#d-322): a task when the owner asked for one in
