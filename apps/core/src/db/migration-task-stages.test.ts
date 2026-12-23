@@ -9,6 +9,7 @@ import { tempDir } from "../testkit/platform.ts";
 import { openDb } from "./db.ts";
 import { undoStagesOffline } from "./doctor-repair.ts";
 import { MIGRATIONS } from "./migrations.ts";
+import { TASK_HOLD } from "./migrations-task-hold.ts";
 import { TASK_STAGES, undoTaskStages } from "./migrations-task-stages.ts";
 
 const AT = MIGRATIONS.indexOf(TASK_STAGES);
@@ -67,7 +68,7 @@ test("a plan kept before stages becomes them once, with only the dates its histo
       db
         .prepare("SELECT * FROM tasks ORDER BY id")
         .all()
-        .map(({ summary: _s, icon: _i, ...row }) => row),
+        .map(({ summary: _s, icon: _i, paused_at: _p, deleted_at: _d, ...row }) => row),
       before.rows.map((row) => ({ ...row })),
       "the tasks themselves are untouched",
     );
@@ -86,8 +87,9 @@ test("a stopped store goes back to the version before stages with its tasks and 
   store.taskStages.fromPlans();
   const third = store.taskStages.list("task_list")[2];
   store.taskStages.change("task_list", [{ id: third?.id, state: "done" }], {}, { by: "vera" });
+  store.taskTrash.put("task_free");
   // Later releases' migrations go back first: only the last one applied may be taken off.
-  const last = AT === MIGRATIONS.length - 1;
+  const last = MIGRATIONS.at(-1) === TASK_HOLD && AT === MIGRATIONS.length - 2;
   db.close();
   try {
     if (last) {
@@ -100,6 +102,7 @@ test("a stopped store goes back to the version before stages with its tasks and 
       if (last) {
         const rows = old.prepare("SELECT * FROM tasks ORDER BY id").all();
         assert.deepEqual(Object.keys(rows[0] ?? {}), Object.keys(before.rows[0] ?? {}));
+        assert.equal(rows.find((r) => r.id === "task_free")?.state, "dropped", "what was deleted stays put away");
         const plan = rows.find((r) => r.id === "task_list")?.plan;
         assert.equal(plan, "- [x] Check photos\n- [~] Write texts\n- [x] Publish", "what changed since is in the plan");
       }

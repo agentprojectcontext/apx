@@ -146,7 +146,17 @@ test("the selected request changes, not the most recent unrelated one", async ()
   assert.ok(review);
   await c.submit({ kind: "appointment", summary: "Pricing call moved to Tuesday", when: "Tuesday 11:00" }, pricing.id);
   assert.equal(c.tasks().length, 2);
-  assert.match(env.core.store.tasks.get(pricing.id)?.description ?? "", /Tuesday 11:00/);
+  const kept = env.core.store.tasks.get(pricing.id);
+  assert.deepEqual(
+    [kept?.title, kept?.description],
+    [pricing.title, pricing.description],
+    "its words stay as they were",
+  );
+  const { contact_updates } = await env.client.call("tasks.get", { task: pricing.id });
+  assert.deepEqual(
+    contact_updates.map((u) => [u.summary, u.when]),
+    [["Pricing call moved to Tuesday", "Tuesday 11:00"]],
+  );
   assert.deepEqual(env.core.store.tasks.get(review.id), review);
 });
 
@@ -157,7 +167,7 @@ test("updates still work at the five-request cap while unrelated creation is ref
   assert.ok(target);
   assert.equal(c.tasks().length, 5);
   const updated = await c.submit({ kind: "request", summary: "Order item with express shipping" }, target.id);
-  assert.match(updated.result, /updated/);
+  assert.match(updated.result, /beside their task/);
   const blocked = await c.submit({ kind: "request", summary: "A sixth unrelated request" }, null);
   assert.match(blocked.result, /5 requests waiting/);
   assert.equal(c.tasks().length, 5);
@@ -270,23 +280,23 @@ test("a full description keeps owner notes and exposes only explicitly passed-on
   assert.deepEqual((await env.client.call("tasks.get", { task: original.id })).contact_updates, detail.contact_updates);
 });
 
-test("only the committed overflowing call in a turn becomes a separate update, which survives source deletion", async () => {
+test("each committed call in a turn becomes an update of its own, which survives source deletion", async () => {
   const c = await contact();
   await c.submit({ kind: "request", summary: "Quote" });
   const original = c.tasks()[0];
   assert.ok(original);
-  // The request grew in this same chat: nobody else touched it, so it still takes what fits.
-  const here = { thread: c.thread.id, run: "run_earlier" };
-  env.core.store.tasks.change(original.id, { description: "x".repeat(9980) }, "superagent", undefined, here);
   const { result } = await c.submit({ task: original.id, kind: "request", summary: "Small" }, undefined, c.thread.id, [
     { task: original.id, kind: "request", summary: "Revised quote", when: "Tuesday", details: "Include delivery" },
   ]);
-  assert.match(result, /updated/);
+  assert.match(result, /beside their task/);
   const before = await env.client.call("tasks.get", { task: original.id });
-  assert.match(before.task.description, /Update:\nSmall$/);
+  assert.equal(before.task.description, original.description);
   assert.deepEqual(
     before.contact_updates.map(({ summary, when, details }) => ({ summary, when, details })),
-    [{ summary: "Revised quote", when: "Tuesday", details: "Include delivery" }],
+    [
+      { summary: "Small", when: undefined, details: undefined },
+      { summary: "Revised quote", when: "Tuesday", details: "Include delivery" },
+    ],
   );
   const receipt = env.core.store.tasks.events(original.id).findLast((event) => event.data.contact_update);
   assert.equal(receipt?.data.from_call, "update_0");
@@ -326,9 +336,10 @@ test("in a chat a project's head answers, a confirmation updates the request it 
     first?.id,
   );
   assert.match(updated.steps[0]?.result ?? "", /Pricing call/, "the open request is found");
-  assert.match(updated.result, /updated.*existing task/);
+  assert.match(updated.result, /beside their task/);
   assert.equal(c.tasks().length, 1);
-  assert.match(env.core.store.tasks.get(first?.id ?? "")?.description ?? "", /Tuesday/);
+  const { contact_updates } = await env.client.call("tasks.get", { task: first?.id ?? "" });
+  assert.equal(contact_updates[0]?.when, "Tuesday");
 });
 
 test("a contact's chat follows its account's rights for contacts, unless the owner set one for that person", async () => {

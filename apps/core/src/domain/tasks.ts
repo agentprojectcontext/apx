@@ -53,10 +53,16 @@ const fromField = (from: string | null) => {
   return kept ? { proposal_from: kept } : {};
 };
 /** What its agent keeps on it beside its stages; an icon that is no longer one is not shown. */
-const keptFields = (r: { summary: string | null; icon: string | null; stage_counts: string | null }) => {
+const keptFields = (r: {
+  summary: string | null;
+  icon: string | null;
+  paused_at: string | null;
+  stage_counts: string | null;
+}) => {
   const icon = r.icon ? TaskIcon.safeParse(r.icon).data : undefined;
   return {
     ...opt("summary", r.summary),
+    ...opt("paused_at", r.paused_at),
     ...(icon ? { icon } : {}),
     ...(r.stage_counts ? { stage_counts: JSON.parse(r.stage_counts) as NonNullable<Task["stage_counts"]> } : {}),
   };
@@ -267,11 +273,12 @@ const tookPart = (assignee: string | null, agents: string | null): string[] => [
   ]),
 ];
 
-/** Tasks with the name of their commitment's person. */
+/** Tasks with the name of their commitment's person; a deleted one is none until it is brought back. */
 const tasksQuery = () =>
   qb
     .selectFrom("tasks")
     .leftJoin("persons", "persons.id", "tasks.person_id")
+    .where("tasks.deleted_at", "is", null)
     .selectAll("tasks")
     .select("persons.name as person_name")
     // The chats its agents worked it in (task-work.ts).
@@ -397,6 +404,8 @@ export type TaskChange = Partial<{
   mode: Autonomy | null;
   proposal_from: ProposalFrom | null;
   awaits_owner: boolean;
+  /** Stopped: nothing starts on it until the owner lets it go on. */
+  paused: boolean;
   person_id: string | null;
   owed_by: "owner" | "person";
   outcome: CommitmentOutcome | null;
@@ -430,7 +439,12 @@ export function tasksRepo(q: Sql, bus: Bus) {
     },
     /** Whether a task of this kind and title is in the project (or in none), in any state. */
     has(o: { kind: TaskKind; project_id: string | undefined; title: string }): boolean {
-      const q = qb.selectFrom("tasks").select("id").where("kind", "=", o.kind).where("title", "=", o.title);
+      const q = qb
+        .selectFrom("tasks")
+        .select("id")
+        .where("kind", "=", o.kind)
+        .where("title", "=", o.title)
+        .where("deleted_at", "is", null);
       const scoped =
         o.project_id === undefined ? q.where("project_id", "is", null) : q.where("project_id", "=", o.project_id);
       return Boolean(one(scoped.limit(1)));
@@ -442,6 +456,7 @@ export function tasksRepo(q: Sql, bus: Bus) {
             .selectFrom("tasks")
             .select("id")
             .where("state", "=", "open")
+            .where("deleted_at", "is", null)
             .where(raw<boolean>`lower(trim(title)) = lower(trim(${title}))`)
             .$if(!!project, (q) => q.where("project_id", "=", project as string))
             .$if(!project, (q) => q.where("project_id", "is", null))
@@ -456,6 +471,7 @@ export function tasksRepo(q: Sql, bus: Bus) {
             .selectFrom("tasks")
             .select((c) => c.fn.countAll<number>().as("n"))
             .where("state", "=", "open")
+            .where("deleted_at", "is", null)
             .where("proposed", "=", 1)
             .where("proposed_by", "=", proposer),
         )?.n ?? 0
@@ -635,6 +651,10 @@ export function tasksRepo(q: Sql, bus: Bus) {
               : {}),
             ...(c.person_id === undefined && c.owed_by !== undefined && cur.person_id ? { owed_by: c.owed_by } : {}),
             ...(c.awaits_owner !== undefined ? { awaits_owner: c.awaits_owner ? 1 : 0 } : {}),
+            // Closed, nothing of it is on hold.
+            ...(c.paused !== undefined || (c.state !== undefined && c.state !== "open")
+              ? { paused_at: c.paused ? at : null }
+              : {}),
             ...(c.start_at !== undefined ? { start_at: c.start_at } : {}),
             ...(c.reviewer !== undefined ? { reviewer: c.reviewer } : {}),
             ...(c.goal !== undefined ? { goal: c.goal?.trim() || null } : {}),
@@ -773,6 +793,7 @@ export function tasksRepo(q: Sql, bus: Bus) {
           .innerJoin("messages", "messages.thread_id", "tasks.thread_id")
           .select("tasks.id")
           .where("tasks.state", "=", "open")
+          .where("tasks.deleted_at", "is", null)
           .where(raw<string>`json_extract(messages.author, '$.kind')`, "=", "agent")
           .groupBy("tasks.id")
           .having(raw<number>`count(*)`, ">=", min)

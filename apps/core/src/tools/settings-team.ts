@@ -182,11 +182,10 @@ export const TEAM: Readonly<Record<string, Setting>> = {
       `Put back the default prompt of the routine ${inlineName(store.routines.get(str(p.routine))?.name ?? str(p.routine))}`,
   },
   "tasks.delete": {
-    does: "delete a task for good, with its history and its chat (task)",
+    does: "stop and delete a task, with its history and its chat; it can be brought back for 30 days (task)",
     asks: "always",
     named: ["task"],
-    says: (p, { store }) =>
-      `Delete for good the task ${quoted(store.tasks.get(str(p.task))?.title ?? str(p.task), 80)}`,
+    says: (p, { store }) => `Delete the task ${quoted(store.tasks.get(str(p.task))?.title ?? str(p.task), 80)}`,
   },
   "threads.update": {
     does: "rename, pin or archive a chat (thread, and only what changes: title, pinned, archived)",

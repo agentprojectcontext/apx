@@ -8044,9 +8044,16 @@ what is in the code and grows with each.
   icon and the stages that change, each named by its id or title; `plan` in a task's chat still marks them. Neither
   tool sets a priority or tags any more. A task's turn reads its summary and stages as untrusted data, like the plan
   before.
-- **A contact's news never rewrites what the owner took on.** `pass_request` on a request that anyone but that
-  chat has changed since is kept beside the task (`contact_updates`) and has it wait for the owner. Before, it
-  replaced the title and added to the description.
+- **A contact's news never rewrites a task.** What `pass_request` adds to a request already left is kept beside the task
+  (`contact_updates`), as the contact's, and has it wait for the owner. Before, it replaced the title and added to the
+  description.
+- **The owner stops a task, and it stays stopped.** `tasks.pause` ends what runs in its chats, background commands too,
+  and nothing starts there again (no helper, clock, nudge or other agent) until the owner says so: with the same method,
+  through an agent they asked in that turn, or by writing in the task's chat. What arrives meanwhile is kept and read
+  first. The task's own chat cannot stop or resume itself.
+- **A deleted task can come back for 30 days.** `tasks.delete` stops it, waits for the running turn to end, archives its
+  chats and hides it everywhere; its chats take no message or turn. `tasks.restore` (the owner's only) brings it back
+  stopped. After 30 days a background check removes it with its history, conversation and files, as deleting did before.
 
 **Going back.** The migration only adds. A core of the version before refuses a newer store, so with APX stopped
 `node apps/core/src/db/doctor-repair-main.ts --undo-task-stages` copies the store, takes the migration off and leaves

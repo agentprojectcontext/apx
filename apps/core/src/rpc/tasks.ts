@@ -52,7 +52,6 @@ import { assetCaller } from "./media-access.ts";
 import type { Handlers } from "./router.ts";
 import { taskAssets } from "./task-assets.ts";
 import { startsDoing, writableTask } from "./task-writer.ts";
-import { removeThreadFiles } from "./thread-admin.ts";
 
 const SHOWN = ["title", "description", "goal", "assignee", "project_id"] as const;
 /** An agent's accept that would also change what the card showed the owner; filling in what was empty does not. */
@@ -63,7 +62,6 @@ export function taskHandlers(
   store: Store,
   engine: Engine,
   home: string,
-  beforeDelete?: (ids: string[]) => Promise<void>,
   checkModel: (ref: string) => string | undefined = () => undefined,
 ) {
   const assets = taskAssets(store, home);
@@ -722,24 +720,6 @@ export function taskHandlers(
       engine.thawTask(closed.id, !ctx.agent);
       settleTaskOffers(store, closed);
       return reported(closed, ctx);
-    },
-    "tasks.delete": async ({ task }, ctx) => {
-      const t = writable(task, ctx);
-      const ids = store.threads.get(t.thread_id) ? store.threads.family(t.thread_id) : [];
-      // Turns held while it waited never started: they go with it.
-      engine.thawTask(t.id, true, true);
-      // Refused rather than canceled, as for a chat: a turn half-way through a tool may still be changing things.
-      if (store.threads.busy(ids)) throw conflict("something is running in this task's conversation: stop it first");
-      await beforeDelete?.(ids);
-      const files = store.tx(() => {
-        store.notifications.dropThreads(ids);
-        store.notifications.resolve("task", t.id);
-        store.notifications.resolve("due", t.id);
-        store.tasks.remove(t.id);
-        return store.threads.remove(ids);
-      });
-      removeThreadFiles(home, files);
-      return { deleted: t.id };
     },
     "tasks.comment": ({ task }, ctx) => {
       visible(task, ctx);

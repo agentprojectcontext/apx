@@ -638,10 +638,10 @@ export function taskTools(store: Store, home: string): Tool[] {
       },
       deadlineMs: 5_000,
       title: (a) => `Updated the task ${String(a.task ?? "")}`,
-      async run({ task, why, accept, summary, icon, stages, ...c }, ctx) {
+      async run({ task, why, accept, summary, icon, paused, stages, ...c }, ctx) {
         const current = taskOf(task, ctx);
         // What only says how the work goes is not a change of the task: it takes none of the doors below.
-        const kept = await keepStages(ctx, { task, summary, icon, stages });
+        const kept = await keepStages(ctx, { task, summary, icon, paused, stages });
         if (kept && accept === undefined && Object.values(c).every((v) => v === undefined)) return kept;
         if (accept && current.proposed && !acceptedHere(store, ctx, current)) return askToAccept(store, ctx, current);
         // From Home, putting an agent on an agent's task with no project is the same door as task_create; the owner's
@@ -683,12 +683,12 @@ export function taskTools(store: Store, home: string): Tool[] {
         if (c.assignee && t.proposed)
           return `proposed ${t.id} for ${t.assignee}: it starts when the owner accepts it. Tell them what you proposed and why, in one line.`;
         const pending = t.assignee && !t.description.trim() && t.chats === 0 ? ` ${UNSPECIFIED}` : "";
-        const paused = !pending && t.assignee && waits(t.id, ctx) ? ` ${PAUSED(t.assignee)}` : "";
+        const waiting = !pending && t.assignee && waits(t.id, ctx) ? ` ${PAUSED(t.assignee)}` : "";
         const transferred =
           store.threads.context(ctx.thread.id).task_handoff?.run === ctx.run.id
             ? " Execution transferred to its task session. End this turn; do not do more work here."
             : "";
-        return `updated: ${taskLines([t], (x) => line(x))}${pending}${paused}${transferred}${placeOf(t, ctx)}`;
+        return `updated: ${taskLines([t], (x) => line(x))}${pending}${waiting}${transferred}${placeOf(t, ctx)}`;
       },
     }),
     defineTool({

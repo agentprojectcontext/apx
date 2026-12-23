@@ -5,6 +5,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { ApxError } from "@apx/protocol/client";
 import { realpath } from "../paths.ts";
+import { KEEP_DELETED_MS, purgeDeletedTasks } from "../rpc/task-hold.ts";
 import { removeDir, waitFor } from "../testkit/platform.ts";
 import { sectionLines } from "./context.ts";
 import { mentioned } from "./office.ts";
@@ -678,7 +679,7 @@ test("a native question creates one notice, no extra working turn, and answering
   assert.deepEqual(env.core.store.messages.list(task.thread_id), []);
 });
 
-test("deleting a task takes its history and conversation; subtasks and the agents' chats about it stay", async () => {
+test("a deleted task is gone at once and, a month later, takes its history and conversation; subtasks and the agents' chats about it stay", async () => {
   const t = await env.client.call("tasks.create", {
     title: "Retire the old landing",
     description: "Review the legacy landing.",
@@ -701,6 +702,8 @@ test("deleting a task takes its history and conversation; subtasks and the agent
   assert.deepEqual(r, { deleted: t.id });
   assert.deepEqual(seen, [t.id]);
   assert.equal(env.core.store.tasks.get(t.id), undefined);
+  assert.equal(await purgeDeletedTasks(env.core.store, env.home, new Date()), 0, "it can still be brought back");
+  assert.equal(await purgeDeletedTasks(env.core.store, env.home, new Date(Date.now() + KEEP_DELETED_MS + 1000)), 1);
   assert.equal(env.core.store.tasks.events(t.id).length, 0);
   assert.equal(env.core.store.threads.get(t.thread_id), undefined);
   assert.equal(env.core.store.tasks.get(sub.id)?.parent_id, undefined);

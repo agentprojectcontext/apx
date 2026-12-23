@@ -14,6 +14,7 @@ export const newStagesArg = z
 export const stageArgs = {
   summary: z.string().trim().max(300).optional().describe("where it stands and what is missing, for the owner"),
   icon: TaskIcon.optional(),
+  paused: z.boolean().optional().describe("when the owner asks to stop it, or to let it go on"),
   stages: z
     .array(
       z.object({
@@ -39,19 +40,26 @@ type Kept = { [K in keyof typeof stageArgs]?: z.output<(typeof stageArgs)[K]> };
 
 const STATE: Record<TaskStage["state"], string> = { pending: "to do", doing: "under way", done: "done" };
 
-/** Writes what was given of the stages, the summary and the icon; undefined when none was. */
+/** Writes what was given of the stages, the summary, the icon and the pause; undefined when none was. */
 export async function keepStages(
   ctx: ToolContext,
   { task, ...a }: Kept & { task: string },
 ): Promise<string | undefined> {
-  if (a.summary === undefined && a.icon === undefined && !a.stages?.length) return undefined;
+  const told =
+    a.paused === undefined
+      ? undefined
+      : await ctx
+          .call("tasks.pause", { task, paused: a.paused })
+          .then(() => (a.paused ? "stopped: nothing starts on it until the owner says so." : "it goes on."));
+  if (a.summary === undefined && a.icon === undefined && !a.stages?.length) return told;
   const { stages } = await ctx.call("tasks.stages", {
     task,
     summary: a.summary,
     icon: a.icon,
     stages: a.stages?.map(({ stage, ...s }) => ({ ...s, ...(stage ? { id: stage } : {}) })),
   });
-  return stages.length
+  const kept = stages.length
     ? `kept. Stages now:\n${stages.map((s) => `- ${s.title} (${s.id}, ${STATE[s.state]})`).join("\n")}`
     : "kept.";
+  return [told, kept].filter(Boolean).join("\n");
 }

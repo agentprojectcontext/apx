@@ -6,6 +6,7 @@ import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import { createLog } from "../log.ts";
 import { waitFor } from "../testkit/platform.ts";
 import type { CallContext } from "./context.ts";
+import { KEEP_DELETED_MS, purgeDeletedTasks } from "./task-hold.ts";
 
 let env: Awaited<ReturnType<typeof startCore>>;
 let calls = 0;
@@ -190,7 +191,7 @@ test("changing a proposal's stages makes it another version than the one the own
   assert.equal(store.tasks.get(task.id)?.proposed, true);
 });
 
-test("a closed task keeps its stages as they were, and deleting it takes them", async () => {
+test("a closed task keeps its stages as they were, and they go for good with it", async () => {
   const task = await newTask("Finished");
   const ctx = asAgent(chat());
   await keep({ task: task.id, stages: [{ title: "Only one", state: "done" }] }, ctx);
@@ -198,5 +199,6 @@ test("a closed task keeps its stages as they were, and deleting it takes them", 
   await assert.rejects(keep({ task: task.id, stages: [{ title: "Late" }] }, ctx), /closed/);
   assert.equal((await env.client.call("tasks.get", { task: task.id })).stages.length, 1);
   await env.client.call("tasks.delete", { task: task.id });
+  await purgeDeletedTasks(env.core.store, env.home, new Date(Date.now() + KEEP_DELETED_MS + 1000));
   assert.deepEqual(env.core.store.taskStages.list(task.id), []);
 });

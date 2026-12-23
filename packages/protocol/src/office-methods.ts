@@ -325,8 +325,17 @@ export const officeMethods = {
     effect: true,
   }),
   /**
-   * Deletes a task for good: its history and its conversation. Subtasks and the agents' own chats about it stay.
-   * Refused while a turn or a job runs in its conversation (stop it first).
+   * Stops a task (what runs in its chats, background commands too) and keeps it so, or lets it go on. Only the owner,
+   * or their agent when they asked for it in that turn.
+   */
+  "tasks.pause": deferMethod({
+    params: () => z.object({ task: Id, paused: z.boolean() }).strict(),
+    result: () => z.object({ task: Task, stopped: z.number().int() }),
+    effect: true,
+  }),
+  /**
+   * Stops a task and deletes it. For 30 days `tasks.restore` brings it back; then its history and its conversation go
+   * for good. Subtasks stay.
    */
   "tasks.delete": deferMethod({
     params: () =>
@@ -339,6 +348,13 @@ export const officeMethods = {
       z.object({
         deleted: Id,
       }),
+    effect: true,
+    access: "human",
+  }),
+  /** Brings back a task deleted in the last 30 days, stopped if it was open. */
+  "tasks.restore": deferMethod({
+    params: () => z.object({ task: Id }).strict(),
+    result: () => Task,
     effect: true,
     access: "human",
   }),

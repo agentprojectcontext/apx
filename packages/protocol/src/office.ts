@@ -119,6 +119,8 @@ export const Task = z.object(
     /** Where it stands, in a line or two its agent keeps current. */
     summary: () => z.string().optional(),
     icon: () => TaskIcon.optional(),
+    /** The owner stopped it then: nothing starts on it until they let it go on. */
+    paused_at: () => z.string().optional(),
     /** How many of its stages are in each state; absent without stages. */
     stage_counts: () =>
       z.object({ pending: z.number().int(), doing: z.number().int(), done: z.number().int() }).optional(),

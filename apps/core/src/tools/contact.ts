@@ -2,7 +2,7 @@
 // contact of the account (all off by default). Requests wait for the owner; notes stay read-only and scoped to the
 // explicitly assigned agent's project. See DECISIONS.md#d-022. Booking on the owner's calendar is in contact-booking.ts
 // (DECISIONS.md#d-239).
-import { type ContactRights, methods, type Person, type PersonRelation, type Task } from "@apx/protocol";
+import type { ContactRights, Person, PersonRelation, Task } from "@apx/protocol";
 import { z } from "zod";
 import { AUDIENCE_CONSULT } from "../domain/audience-consult.ts";
 import { contactRights } from "../domain/contact-rights.ts";
@@ -182,24 +182,10 @@ export function contactTools(store: Store): Tool[] {
             existing && eligible(existing) ? submittedRequest(store, existing, ctx.thread.id) : undefined;
           if (!existing || !submitted || submitted.kind !== a.kind)
             throw new Error("not updated: choose an open request of the same kind submitted in this contact's chat");
-          // Once anyone else touched it, it says what the owner made of it: the contact's news is kept beside it, as
-          // theirs (DECISIONS.md#d-323).
-          if (store.tasks.events(existing.id).some((e) => e.data.from_thread !== ctx.thread.id)) {
-            await ctx.call("tasks.update", { task: existing.id, awaits_owner: true });
-            return `passed on to your owner beside their task (${existing.id}); they will confirm.`;
-          }
-          const update = [a.summary, description].filter(Boolean).join("\n");
-          const combined = existing.description.endsWith(update)
-            ? existing.description
-            : [existing.description, `Update:\n${update}`].filter(Boolean).join("\n\n");
-          const fits = methods["tasks.update"].params.shape.description.safeParse(combined).success;
-          await ctx.call("tasks.update", {
-            task: existing.id,
-            title,
-            ...(fits ? { description: combined } : {}),
-            awaits_owner: true,
-          });
-          return `updated your owner's existing task (${existing.id}); they will confirm.`;
+          // Never the task's own title or description: what the contact adds is kept beside it, as theirs
+          // (DECISIONS.md#d-323).
+          await ctx.call("tasks.update", { task: existing.id, awaits_owner: true });
+          return `passed on to your owner beside their task (${existing.id}); they will confirm.`;
         }
         const waiting = store.tasks
           .list({ person: person.id, state: "open", limit: 50 })

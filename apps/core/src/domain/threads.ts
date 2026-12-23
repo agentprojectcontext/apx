@@ -177,6 +177,8 @@ export type ThreadContext = {
   stuck_told?: string;
   /** On a task's conversation: turns that came while it waited for the owner, held until they act (task-freeze.ts). */
   frozen_runs?: string[];
+  /** On a deleted task's conversation: the chats its deletion archived, to bring back with it (task-hold.ts). */
+  put_away?: string[] | undefined;
   /** On a task's conversation: its assignee was asked once whether documents alone were what it asked for. */
   documents_checked?: boolean;
   /** On a task's conversation: its assignee was asked once to commit work left in its worktree. */

@@ -908,6 +908,8 @@ export interface TasksTable {
   proposal_from: string | null;
   summary: string | null;
   icon: string | null;
+  paused_at: string | null;
+  deleted_at: string | null;
 }
 
 export interface ThreadsTable {
