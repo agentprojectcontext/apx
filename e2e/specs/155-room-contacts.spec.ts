@@ -1,7 +1,7 @@
 // A Discord account's Contacts lists the people who wrote in its rooms: the owner gives one a relation right from the
 // list (kept as a contact nobody answers until approved), marks another's account as their own and takes it back.
 import type { Person } from "../../packages/protocol/src/index.ts";
-import { expect, open, rpc, test, until, world } from "./kit.ts";
+import { expect, open, pickAccount, rpc, test, until, world } from "./kit.ts";
 
 const GENERAL = "100000000000000001";
 const ANA = { id: "7160", name: "Ana" };
@@ -33,7 +33,7 @@ test("room speakers are the account's contacts; the owner marks one as themself 
   await until(async () => (await rpc<{ seen: Seen[] }>("contacts.seen", { channel: "community" })).seen.length === 2);
 
   await open(page);
-  await page.getByRole("button", { name: "Acme Community", exact: true }).first().click();
+  await pickAccount(page, "Acme Community");
   await page.getByRole("button", { name: "Editar cuenta" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: /^Contactos/ }).click();

@@ -5,7 +5,13 @@ import { ACCOUNT_NAME, expect, open, test } from "./kit.ts";
 const SCREENS: Array<[string, Array<[role: "button" | "tab", name: string | RegExp]>]> = [
   ["inbox", []],
   ["tasks", [["button", "Tareas"]]],
-  ["project", [["button", /^Northwind/]]],
+  [
+    "project",
+    [
+      ["button", "Proyectos"],
+      ["button", /^Northwind/],
+    ],
+  ],
   [
     "team",
     [
@@ -34,7 +40,7 @@ const SCREENS: Array<[string, Array<[role: "button" | "tab", name: string | RegE
     "engine",
     [
       ["button", "Sesiones externas"],
-      ["button", "Claude Code"],
+      ["button", /^Claude Code/],
     ],
   ],
 ];

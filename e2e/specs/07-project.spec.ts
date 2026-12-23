@@ -2,11 +2,11 @@
 // own Claude Code and Codex sessions on "this Mac".
 import fs from "node:fs";
 import path from "node:path";
-import { expect, open, openSection, rpc, test, world } from "./kit.ts";
+import { expect, newProject, open, openProject, openSection, rpc, test, world } from "./kit.ts";
 
 test("the imported project shows its team", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Northwind", exact: true }).click();
+  await openProject(page, "Northwind");
   await page.getByRole("tab", { name: /^Agentes/ }).click();
   await expect(page.getByText("Dev").first()).toBeVisible();
   await expect(page.getByText("Ops").first()).toBeVisible();
@@ -14,15 +14,15 @@ test("the imported project shows its team", async ({ page }) => {
 
 test("another project opened from the sidebar keeps the tab that was open", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Northwind", exact: true }).click();
+  await openProject(page, "Northwind");
   await page.getByRole("tab", { name: "Memoria" }).click();
-  await page.getByRole("button", { name: "acme", exact: true }).click();
+  await openProject(page, "acme");
   await expect(page.getByRole("tab", { name: "Memoria" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("the imported project keeps its notes and its routine, which came in off", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Northwind", exact: true }).click();
+  await openProject(page, "Northwind");
   await page.getByRole("tab", { name: "Memoria" }).click();
   await expect(page.getByText("Deploys go out on Fridays")).toBeVisible();
   await page.getByRole("tab", { name: "Rutinas" }).click();
@@ -33,7 +33,7 @@ test("the imported project keeps its notes and its routine, which came in off", 
 
 test("a project's files open as text", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "acme", exact: true }).click();
+  await openProject(page, "acme");
   await page.getByRole("tab", { name: "Directorio" }).click();
   await page.getByRole("button", { name: "README.md" }).click();
   await expect(page.getByText("A small shop.")).toBeVisible();
@@ -43,7 +43,7 @@ test("a project's text file opens as code with line numbers, is edited and saved
   const { repo } = await world.info();
   fs.writeFileSync(path.join(repo, "price.ts"), "export const TAX = 0.21;\n");
   await open(page);
-  await page.getByRole("button", { name: "acme", exact: true }).click();
+  await openProject(page, "acme");
   await page.getByRole("tab", { name: "Directorio" }).click();
   await page.getByRole("button", { name: "price.ts" }).click();
   const code = page.locator(".cm-content");
@@ -64,7 +64,7 @@ test("the owner's Claude Code and Codex sessions are listed", async ({ page }) =
   // A row narrows the Inbox; the sessions on this computer are the row's "All sessions".
   const sessions = async (engine: string) => {
     const list = await openSection(page, "Sesiones externas");
-    await list.getByRole("button", { name: engine, exact: true }).click({ button: "right" });
+    await list.getByRole("group", { name: engine, exact: true }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Todas las sesiones" }).click();
   };
   await sessions("Claude Code");
@@ -76,7 +76,7 @@ test("the owner's Claude Code and Codex sessions are listed", async ({ page }) =
 test("a plain folder becomes a project from the sidebar and opens", async ({ page }) => {
   const { dir } = await world.info();
   await open(page);
-  await page.getByRole("button", { name: "Nuevo proyecto" }).click();
+  await newProject(page);
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Carpeta" }).fill(`${dir}/work/globex`);
   await dialog.getByRole("button", { name: "Sumar" }).click();
@@ -88,7 +88,7 @@ test("a plain folder becomes a project from the sidebar and opens", async ({ pag
 
 test("a project without a folder is made inside APX's, with its name and kind", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Nuevo proyecto" }).click();
+  await newProject(page);
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("radio", { name: "Sin carpeta" }).click();
   await dialog.getByRole("textbox", { name: "Nombre" }).fill("Ventas Q4");
@@ -113,7 +113,7 @@ test("a project file can be renamed and moved to trash from its context menu", a
   fs.writeFileSync(trashed, "remove this fixture\n");
   try {
     await open(page);
-    await page.getByRole("button", { name: "acme", exact: true }).click();
+    await openProject(page, "acme");
     await page.getByRole("tab", { name: "Directorio" }).click();
 
     await page.getByRole("button", { name: "rename-me.txt" }).click({ button: "right" });

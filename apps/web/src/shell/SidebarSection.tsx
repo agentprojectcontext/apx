@@ -16,10 +16,14 @@ export function SidebarSection({
   title: string;
   icon: ReactNode;
   action?: ReactNode;
+  /** What can be done here, under its items. */
+  foot?: ReactNode;
   unread?: number;
   count?: number;
   running?: boolean;
   active?: boolean;
+  /** Said on the row in place of its count. */
+  note?: string;
   /** What it says while it has nothing in it. */
   empty?: string;
   /** The section's own actions ("Mark all as read"). */

@@ -86,10 +86,6 @@ body:has(.projboard__grid.is-dragging) .livelayer__box[data-shown] {
 }
 
 /* The Apps dock in the sidebar (AppsDock.tsx). */
-.appsdock__actions {
-  display: inline-flex;
-  gap: 2px;
-}
 .appsdock__launcher {
   display: flex;
   flex-direction: column;

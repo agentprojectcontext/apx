@@ -1,12 +1,12 @@
 import type { Result } from "../../packages/protocol/src/index.ts";
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, newProject, open, rpc, test } from "./kit.ts";
 
 test("the new-agent check is optional, set when the project is made, and the overview says what is missing", async ({
   page,
 }) => {
   await rpc("setup.finish", {});
   await open(page);
-  await page.getByRole("button", { name: "Nuevo proyecto" }).click();
+  await newProject(page);
   const create = page.getByRole("dialog");
   const check = "Al crear un agente, avisarme si falta contexto";
   await expect(create.getByRole("checkbox", { name: check })).not.toBeChecked();
@@ -132,7 +132,7 @@ test("an imported project with its own context has nothing missing, and is still
 }) => {
   await rpc("setup.finish", {});
   await open(page);
-  await page.getByRole("button", { name: "Nuevo proyecto" }).click();
+  await newProject(page);
   const create = page.getByRole("dialog");
   await create.getByRole("radio", { name: "Importar" }).click();
   await expect(create.getByRole("combobox", { name: "Proyecto" })).toContainText("acme");

@@ -1,6 +1,6 @@
 // Importing a project from Codex or Claude Code: the new project dialog lists what is on this computer and brings a
 // project's chats in, each with its history.
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, newProject, open, rpc, test } from "./kit.ts";
 
 type Found = {
   projects: Array<{ cwd: string; project_id?: string; sessions: Array<{ id: string; thread?: string }> }>;
@@ -9,7 +9,7 @@ type Found = {
 test("a Codex project and its chats come in from the new project dialog", async ({ page }) => {
   await rpc("setup.finish", {});
   await open(page);
-  await page.getByRole("button", { name: "Nuevo proyecto" }).click();
+  await newProject(page);
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("radio", { name: "Importar" }).click();
   await expect(dialog.getByRole("radio", { name: "Codex" })).toBeChecked();

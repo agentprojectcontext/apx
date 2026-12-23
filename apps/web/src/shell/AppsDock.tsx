@@ -1,5 +1,5 @@
 import type { SurfaceSummary } from "@apx/protocol";
-import { ContextMenu, IconButton, Icons, NavItem, Popover, SearchField, Tooltip } from "@apx/ui";
+import { Button, ContextMenu, IconButton, Icons, NavItem, Popover, SearchField, Tooltip } from "@apx/ui";
 import { useMemo, useState } from "react";
 import { setSurfaceFlags } from "../data/actions.ts";
 import { projectName } from "../data/identity.ts";
@@ -22,7 +22,8 @@ const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 
 /**
  * Apps in the sidebar, like a dock: every app (an artifact listed in Apps), a dot on each one still running, then under
- * a line the artifacts opened but not pinned, each with its pin, until closed. "+" opens any artifact in the system.
+ * a line the artifacts opened but not pinned, each with its pin, until closed. Below them, opening any artifact in the system and
+ * installing one from a file.
  */
 export function AppsDock({ rail }: { rail: boolean }) {
   const t = useT();
@@ -91,19 +92,22 @@ export function AppsDock({ rail }: { rail: boolean }) {
         icon={<Icons.LayoutGrid size={16} />}
         count={pinned.length + loose.length}
         running={running.size > 0}
+        note={running.size > 0 ? t("nav.appsRunning", { n: running.size }) : undefined}
         active={view === "app"}
         empty={t("nav.empty.apps")}
-        action={
-          <span className="appsdock__actions">
-            <IconButton
-              size="sm"
-              className="sidebar__add"
-              label={t("artifact.install")}
-              icon={<Icons.Upload size={14} />}
-              onClick={() => openInstall()}
-            />
+        foot={
+          <>
             <AppLauncher running={running} />
-          </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              fullWidth
+              leadingIcon={<Icons.Upload size={14} />}
+              onClick={() => openInstall()}
+            >
+              {t("artifact.install")}
+            </Button>
+          </>
         }
       >
         {pinned.map(item)}
@@ -165,7 +169,9 @@ function AppLauncher({ running }: { running: ReadonlySet<string> }) {
       width={320}
       label={t("artifact.launcher")}
       trigger={
-        <IconButton size="sm" className="sidebar__add" label={t("artifact.launcher")} icon={<Icons.Plus size={14} />} />
+        <Button variant="ghost" size="sm" fullWidth leadingIcon={<Icons.Search size={14} />}>
+          {t("artifact.launcher")}
+        </Button>
       }
     >
       <div className="appsdock__launcher">

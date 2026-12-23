@@ -165,7 +165,7 @@ test.describe("secciones", () => {
     await page.reload();
     const section = (name: string) => page.locator(".sidebar__scroll").getByRole("button", { name, exact: true });
     await section("Proyectos").click({ button: "right" });
-    await expect(page.getByRole("menu")).toContainText("Vistas");
+    await expect(page.getByRole("menu")).toContainText("Listas");
     await markAll.click();
     await expect(dialog).toContainText("Chats que se marcarán como leídos: 1.");
     await confirm.click();
@@ -179,7 +179,7 @@ test.describe("secciones", () => {
     await page.locator('[data-channel-id="telegram"]').click({ button: "right" });
     const openItem = page.getByRole("menuitem", { name: "Abrir", exact: true });
     await expect(openItem).toBeVisible();
-    await expect(page.getByRole("menu")).not.toContainText("Vistas");
+    await expect(page.getByRole("menu")).not.toContainText("Listas");
     // Resting on the menu (outside the flyout) keeps both open, past the flyout's hover delay.
     await openItem.hover();
     await page.waitForTimeout(600);

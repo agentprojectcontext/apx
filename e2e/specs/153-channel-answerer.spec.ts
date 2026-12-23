@@ -3,7 +3,7 @@
 
 import type { Locator } from "@playwright/test";
 import type { Agent, Thread } from "../../packages/protocol/src/index.ts";
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, open, pickAccount, rpc, test } from "./kit.ts";
 
 const SHOTS = process.env.E2E_SHOTS;
 
@@ -126,7 +126,7 @@ for (const width of [1440, 412]) {
     await expect(card).toHaveCount(0);
 
     // The Inbox narrowed to the account: who answers, by face, and a way to its rooms beside its contacts.
-    await page.locator(".sidebar").getByRole("button", { name: "Community", exact: true }).first().click();
+    await pickAccount(page, "Community");
     // A phone opens the account's newest chat: its list is one step back.
     if (width < 768) await page.getByRole("button", { name: "Volver a los chats", exact: true }).click();
     const header = page.locator(".inbox__account");

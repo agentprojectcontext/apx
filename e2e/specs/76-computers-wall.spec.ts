@@ -52,6 +52,7 @@ test("the Computers view shows two screens in use as two tiles, and opens one la
   });
   try {
     await env.client.call("setup.finish", {});
+    await env.client.call("panel.set_mode", { mode: "advanced" });
     const chats: Record<string, string> = {};
     for (const [agent, title] of [
       ["superagent", "Probar la tienda"],
@@ -130,6 +131,7 @@ test("a screen kept up after its run shows on the wall as idle, opens large with
   });
   try {
     await env.client.call("setup.finish", {});
+    await env.client.call("panel.set_mode", { mode: "advanced" });
     await env.client.call("environments.permit", { agent: "superagent", on: true });
     const chat = await env.client.call("threads.create", {
       kind: "loose",
@@ -198,6 +200,7 @@ test("the wall shows an off tile per allowed agent, turns one on, and says when 
   });
   try {
     await env.client.call("setup.finish", {});
+    await env.client.call("panel.set_mode", { mode: "advanced" });
     for (const agent of ["superagent", "scout", "vera"])
       await env.client.call("environments.permit", { agent, on: true });
     await env.client.call("environments.status", {});
@@ -258,6 +261,7 @@ test("with the computer off the view shows only the global state", async ({ page
   });
   try {
     await env.client.call("setup.finish", {});
+    await env.client.call("panel.set_mode", { mode: "advanced" });
     await env.client.call("environments.permit", { agent: "superagent", on: true });
     await page.goto(`${env.core.url}/#view=computers`);
     const wall = page.locator(".computers");

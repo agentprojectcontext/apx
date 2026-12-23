@@ -53,6 +53,7 @@ for (const width of [1280, 390]) {
     });
     try {
       await env.client.call("setup.finish", {});
+      await env.client.call("panel.set_mode", { mode: "advanced" });
       project = (await env.client.call("projects.register", { path: folder.path })).project.id;
       await page.addInitScript(() => {
         if (location.protocol === "http:") localStorage.setItem("apx.prefs", JSON.stringify({ language: "es" }));

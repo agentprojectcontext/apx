@@ -406,7 +406,8 @@ export const en = {
   "nav.showInSidebar": "Show in the sidebar",
   "nav.showViews": "Menu",
   "nav.showSections": "Lists",
-  "nav.empty.apps": "No apps yet. Ask an agent to build one, or install one with the arrow.",
+  "nav.empty.apps": "No apps yet. Ask an agent to build one, or install one you were sent.",
+  "nav.appsRunning": "{n} running",
   "nav.empty.sessions":
     "No coding app found on this computer. Install Claude Code or Codex to see their sessions here.",
   "nav.itemOptions": "Options for {name}",

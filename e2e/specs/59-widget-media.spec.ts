@@ -2,7 +2,7 @@
 // show (what is refused, and why, is apps/core/src/rpc/surface-media.test.ts).
 import fs from "node:fs";
 import path from "node:path";
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, open, openProject, rpc, test } from "./kit.ts";
 
 const fixtures = path.resolve(import.meta.dirname, "../fixtures/media");
 
@@ -41,7 +41,7 @@ test("a widget plays its project's MP4 behind it and shows the project's images"
   });
 
   await open(page);
-  await page.getByRole("button", { name: "Northwind", exact: true }).click();
+  await openProject(page, "Northwind");
   const tile = page.getByRole("region", { name: "Tablero" }).getByRole("article", { name: "Tomas del reel" });
   const frame = tile.frameLocator("iframe");
   await expect(frame.getByText("Toma 1: gancho en el primer segundo")).toBeVisible();

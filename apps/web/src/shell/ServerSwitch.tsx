@@ -1,8 +1,10 @@
 import { Button, IconButton, Icons, Popover, Skeleton } from "@apx/ui";
 import { Suspense, useEffect, useState } from "react";
 import type { KnownServer } from "../apx-desktop.d.ts";
+import { client } from "../data/client.ts";
+import { usePrefs } from "../data/prefs.ts";
 import { useData } from "../data/state.ts";
-import { useCoreHostName } from "../data/usageStore.ts";
+import { usage, useCoreHostName } from "../data/usageStore.ts";
 import { useT } from "../i18n/index.ts";
 import { ServerList } from "../lazy.ts";
 import { LOOPBACK, serverRows } from "./serverRows.ts";
@@ -14,8 +16,9 @@ import { LOOPBACK, serverRows } from "./serverRows.ts";
 export function ServerSwitch({ rail }: { rail: boolean }) {
   const t = useT();
   const connection = useData((s) => s.connection);
-  // The top bar's resources gauge reads the core's usage; its computer name comes with it.
+  // The top bar's resources gauge reads the core's usage; its computer name comes with it. A simple panel has no gauge.
   const machine = useCoreHostName();
+  const simple = usePrefs((s) => s.panelMode === "simple");
   const [open, setOpen] = useState(false);
   const [known, setKnown] = useState<KnownServer[]>();
   const desktop = window.apxDesktop;
@@ -30,6 +33,14 @@ export function ServerSwitch({ rail }: { rail: boolean }) {
       aria-hidden="true"
     />
   );
+
+  useEffect(() => {
+    if (!simple || machine || connection !== "online") return;
+    client.call("system.usage", { disk: false }).then(
+      (read) => usage.set({ usage: read }),
+      () => {},
+    );
+  }, [simple, machine, connection]);
 
   useEffect(() => {
     if (machine) window.apxDesktop?.nameServer?.(machine);

@@ -1,6 +1,6 @@
 // Channels, a screen of its own: every account with who answers it and what waits there, and each account's settings
 // in a dialog of parts, saved together. Builds on the setup's Telegram and WhatsApp accounts.
-import { ACCOUNT_NAME, expect, open, pickAccount, rpc, test, until } from "./kit.ts";
+import { ACCOUNT_NAME, expect, open, openSection, pickAccount, rpc, test, until } from "./kit.ts";
 
 type Listed = {
   channels: Array<{
@@ -16,7 +16,9 @@ test("the Channels screen lists every account, filters by app and opens each one
 }) => {
   await open(page);
   // The sidebar's Channels section leads there too, narrow sidebar included.
-  await expect(page.locator(".sidebar").getByRole("button", { name: "Administrar canales" })).toBeVisible();
+  const accounts = await openSection(page, "Canales");
+  await expect(accounts.getByRole("button", { name: "Administrar canales" })).toBeVisible();
+  await page.keyboard.press("Escape");
   // From an account's Inbox, the account switcher leads to the screen with every account.
   await pickAccount(page, ACCOUNT_NAME.whatsapp);
   await page.locator(".inbox__accountbtn").click();

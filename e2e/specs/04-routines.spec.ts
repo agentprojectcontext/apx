@@ -1,10 +1,10 @@
 // Routines: one that sends a Telegram message by hand, run now; its row keeps a full strip of activation bars, and its
 // detail and the run's conversation open in a drawer at the right.
-import { expect, expectHint, open, rpc, test, until } from "./kit.ts";
+import { expect, expectHint, open, openProject, rpc, test, until } from "./kit.ts";
 
 test("a routine that sends a message is created and runs now", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Default", exact: true }).click();
+  await openProject(page, "Default");
   await page.getByRole("tab", { name: "Rutinas" }).click();
   await page.getByRole("button", { name: "Nueva rutina" }).click();
   const editor = page.getByRole("dialog");
