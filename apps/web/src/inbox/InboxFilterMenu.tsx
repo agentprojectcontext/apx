@@ -1,15 +1,10 @@
 import type { Thread } from "@apx/protocol";
-import { Button, IconButton, Icons, Popover, Spinner } from "@apx/ui";
+import { IconButton, Icons, Popover, Spinner } from "@apx/ui";
 import { Suspense } from "react";
-import { accountName } from "../channels/accountName.ts";
-import { CHANNEL_KINDS, isChannelKind } from "../channels/kinds.ts";
-import { useChannels } from "../data/channels.ts";
-import { projectEntries } from "../data/identity.ts";
 import { usePrefs } from "../data/prefs.ts";
-import { useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
-import { InboxFilterBody } from "../lazy.ts";
-import { clearAgents, clearFilter, type FilterKind, filterCount, toggleFilter, useInboxFilter } from "./inboxFilter.ts";
+import { FilterChips, InboxFilterBody } from "../lazy.ts";
+import { filterCount, useInboxFilter } from "./inboxFilter.ts";
 
 /**
  * The Inbox's filter: show or hide channel accounts, pick agents or projects (each with how many chats it has here);
@@ -51,53 +46,12 @@ export function InboxFilterMenu({ threads, agentsOnly = false }: { threads: Thre
   );
 }
 
-/** What the Inbox is narrowed to, as chips under the tabs; each one's × takes it out. */
+/** What the Inbox is narrowed to, as chips under the tabs: loaded only once something narrows it. */
 export function InboxFilterChips({ agentsOnly = false }: { agentsOnly?: boolean }) {
-  const t = useT();
-  const chips = useFilterChips().filter((c) => !agentsOnly || c.kind === "agents");
-  if (!chips.length) return null;
-  return (
-    <div className="inboxfilter__chips">
-      {chips.map(({ kind, id, label }) => (
-        <Button
-          key={`${kind}:${id}`}
-          size="sm"
-          variant="secondary"
-          className="inboxfilter__chip"
-          title={t("inbox.filter.remove", { name: label })}
-          trailingIcon={<Icons.X size={12} />}
-          onClick={() => toggleFilter(kind, id)}
-        >
-          {label}
-        </Button>
-      ))}
-      <Button size="sm" variant="ghost" onClick={agentsOnly ? clearAgents : clearFilter}>
-        {t("inbox.filter.clearShort")}
-      </Button>
-    </div>
-  );
-}
-
-/** Each thing the filter holds with the name the owner knows it by. */
-function useFilterChips(): { kind: FilterKind; id: string; label: string }[] {
-  const t = useT();
-  const agents = useShownAgents();
-  const projects = useData((s) => s.projects);
-  const engines = useData((s) => s.engines);
-  const channels = useChannels((s) => s.channels);
-  const chosen = useInboxFilter((s) => s);
-  const app = (kind: string) => (isChannelKind(kind) ? t(CHANNEL_KINDS[kind].name) : kind);
-  const names: Record<FilterKind, (id: string) => string> = {
-    agents: (id) => agents[id]?.name ?? id,
-    projects: (id) => projectEntries(projects).find((p) => p.id === id)?.name ?? id,
-    accounts: (id) => {
-      const channel = channels.find((c) => c.id === id);
-      return channel ? accountName(channel, t) : id;
-    },
-    channels: app,
-    engines: (id) => engines.find((e) => e.id === id)?.label ?? id,
-  };
-  return (Object.keys(names) as FilterKind[]).flatMap((kind) =>
-    chosen[kind].map((id) => ({ kind, id, label: names[kind](id) })),
-  );
+  const narrowed = useInboxFilter((s) => (agentsOnly ? s.agents.length : filterCount(s)) > 0);
+  return narrowed ? (
+    <Suspense fallback={null}>
+      <FilterChips agentsOnly={agentsOnly} />
+    </Suspense>
+  ) : null;
 }
