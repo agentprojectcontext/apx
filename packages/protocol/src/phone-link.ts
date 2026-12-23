@@ -21,8 +21,9 @@ export const linkStatement = (
   purpose: "request" | "approved" | "grant",
   device?: string,
 ) => JSON.stringify(["apx-link-v2", purpose, instance, proof, id, until, device ?? null]);
-export const phoneBinding = (instance: string, proof: string, request: string) =>
-  JSON.stringify(["apx-phone-v1", instance, proof, request]);
+/** The phrase's input. `reveal` is the phone's commitment opening, sent only after the request id is fixed. */
+export const phoneBinding = (instance: string, proof: string, request: string, reveal: string) =>
+  JSON.stringify(["apx-phone-v2", instance, proof, request, reveal]);
 
 /** A short comparison string, never a code accepted by a handler. */
 export function phonePhrase(digest: string) {

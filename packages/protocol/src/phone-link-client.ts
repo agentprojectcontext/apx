@@ -1,4 +1,4 @@
-import { ApxClient, type ClientOptions } from "./client.ts";
+import { ApxClient, type ClientOptions, type ClientReply } from "./client.ts";
 import {
   linkBinding,
   linkStatement,
@@ -23,7 +23,7 @@ type Send = (
     redirect: "error";
     credentials: "omit";
   },
-) => Promise<Pick<Response, "status" | "json">>;
+) => Promise<ClientReply>;
 type Transport = {
   send: Send;
   random: () => Promise<string>;
@@ -129,7 +129,8 @@ export async function discoverPhones(config: LinkConfig, googleId: string, trans
         id,
         url,
         until,
-        phrase: phonePhrase(await hash(phoneBinding(instance, proof, id))),
+        // Neither side can steer the phrase: the id is fixed before the endpoint learns `cancel`.
+        phrase: phonePhrase(await hash(phoneBinding(instance, proof, id, cancel))),
         status: async () => {
           const result = await client.call("devices.link_status", { id, secret: cancel, device_hash });
           if (

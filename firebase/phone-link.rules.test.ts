@@ -150,6 +150,8 @@ test("private phone directory, verified Google only, local owner decision, one-u
       );
     }
     const request = await directory.request(target);
+    assert.deepEqual((await owner.call("devices.link_state", {})).requests, []);
+    assert.equal(await request.status(), "waiting");
     const pending = await owner.call("devices.link_state", {});
     assert.equal(pending.requests[0]?.phrase, request.phrase);
     await assert.rejects(request.claim());
@@ -177,4 +179,94 @@ test("private phone directory, verified Google only, local owner decision, one-u
     await core.close();
     await dir.remove();
   }
+});
+
+test("directory entries are immutable, bounded, short-lived and invisible to other accounts", async () => {
+  await grant("second", Date.now() + 3600000);
+  const at = (ms: number) => ({ timestampValue: new Date(Date.now() + ms).toISOString() });
+  const send = (path: string, user: string | undefined, method: string, body?: unknown) =>
+    fetch(`${previewRoot}/${path}`, {
+      method,
+      headers: { ...(user ? { authorization: `Bearer ${token(user)}` } : {}), "content-type": "application/json" },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    }).then((r) => r.status);
+  const windows = `phoneLinks/${uid}/windows`;
+  const id = "b".repeat(64);
+  const entry = { origin: { stringValue: origin }, until: at(60000) };
+  for (const [name, fields] of [
+    [id, { ...entry, until: at(601000) }],
+    [id, { ...entry, until: at(-1000) }],
+    [id, { ...entry, until: { stringValue: "later" } }],
+    [id, { ...entry, approved: { booleanValue: true } }],
+    [id, { ...entry, origin: { stringValue: "http://apx.example.com" } }],
+    [id, { ...entry, origin: { stringValue: `https://${"a".repeat(260)}.example.com` } }],
+    [id, { until: entry.until }],
+    ["B".repeat(64), entry],
+    ["b".repeat(63), entry],
+  ] as const)
+    assert.equal(await send(`${windows}/${name}`, uid, "PATCH", { fields }), 403, JSON.stringify(fields));
+  assert.equal(await send(`${windows}/${id}`, uid, "PATCH", { fields: entry }), 200);
+  // No update rule: neither the owner nor another account can move the address or extend the lifetime.
+  assert.equal(await send(`${windows}/${id}`, uid, "PATCH", { fields: { ...entry, until: at(120000) } }), 403);
+  assert.equal(
+    await send(`${windows}/${id}`, uid, "PATCH", {
+      fields: { ...entry, origin: { stringValue: "https://b.example.com" } },
+    }),
+    403,
+  );
+  const proof = `${windows}/${id}/proofs/${"c".repeat(64)}`;
+  for (const fields of [
+    { until: at(181000) },
+    { until: at(60000), approved: { booleanValue: true } },
+    { until: at(60000), key: { stringValue: "x" } },
+  ])
+    assert.equal(await send(proof, uid, "PATCH", { fields }), 403, JSON.stringify(fields));
+  assert.equal(
+    await send(`${windows}/${"d".repeat(64)}/proofs/${"c".repeat(64)}`, uid, "PATCH", { fields: { until: at(60000) } }),
+    403,
+  );
+  assert.equal(await send(proof, uid, "PATCH", { fields: { until: at(60000) } }), 200);
+  assert.equal(await send(proof, uid, "PATCH", { fields: { until: at(90000) } }), 403);
+  assert.equal(await send(proof, uid, "DELETE"), 403);
+  const query = (limit: number) => ({
+    structuredQuery: {
+      from: [{ collectionId: "windows" }],
+      where: { fieldFilter: { field: { fieldPath: "until" }, op: "GREATER_THAN", value: at(1000) } },
+      limit,
+    },
+  });
+  const list = (user: string | undefined, body: unknown, parent = `phoneLinks/${uid}`) =>
+    send(`${parent}:runQuery`, user, "POST", body);
+  assert.equal(await list(uid, query(20)), 200);
+  assert.equal(await list(uid, query(21)), 403);
+  assert.equal(await list(uid, { structuredQuery: { from: [{ collectionId: "windows" }], limit: 20 } }), 403);
+  // Proofs cannot be listed, and no account can read across accounts with a collection-group query.
+  assert.equal(
+    await list(uid, { structuredQuery: { from: [{ collectionId: "proofs" }], limit: 5 } }, `${windows}/${id}`),
+    403,
+  );
+  assert.equal(
+    (
+      await fetch(`${previewRoot}:runQuery`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token(uid)}`, "content-type": "application/json" },
+        body: JSON.stringify({
+          structuredQuery: { from: [{ collectionId: "windows", allDescendants: true }], limit: 5 },
+        }),
+      })
+    ).status,
+    403,
+  );
+  for (const user of [undefined, "second"]) {
+    assert.equal(await list(user, query(20)), 403);
+    assert.equal(await send(`${windows}/${id}`, user, "GET"), 403);
+    assert.equal(await send(proof, user, "GET"), 403);
+    assert.equal(await send(`${windows}/${id}`, user, "DELETE"), 403);
+    assert.equal(await send(`${windows}/${"e".repeat(64)}`, user, "PATCH", { fields: entry }), 403);
+    assert.equal(
+      await send(`${windows}/${id}/proofs/${"e".repeat(64)}`, user, "PATCH", { fields: { until: at(60000) } }),
+      403,
+    );
+  }
+  assert.equal(await send(`${windows}/${id}`, uid, "DELETE"), 200);
 });

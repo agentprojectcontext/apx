@@ -17,7 +17,7 @@ import { APX_ACCOUNT_SESSION } from "../apps/core/src/secret-names.ts";
 import { createSecrets } from "../apps/core/src/secrets.ts";
 import { tempDir } from "../apps/core/src/testkit/platform.ts";
 import { httpHandler } from "../apps/core/src/transport/http.ts";
-import { phoneDirectory, phoneOrigin } from "../packages/protocol/src/phone-link.ts";
+import { phoneBinding, phoneDirectory, phoneOrigin, phonePhrase } from "../packages/protocol/src/phone-link.ts";
 import { discoverPhones } from "../packages/protocol/src/phone-link-client.ts";
 
 const digest = async (text: string) => createHash("sha256").update(text).digest("hex");
@@ -197,7 +197,14 @@ function fixture(t: TestContext) {
     assert.ok(target);
     return d.request(target);
   };
+  // The phone's first poll opens its commitment; only then can the owner review the request.
+  const review = async () => {
+    const phone = await begin();
+    assert.equal(await phone.status(), "waiting");
+    return phone;
+  };
   return {
+    review,
     links,
     http,
     dispatch,
@@ -288,7 +295,7 @@ for (const reason of ["deny", "cancel", "expire", "switch", "logout", "disable",
   test(`no grant after ${reason}`, async (t) => {
     const f = fixture(t);
     await f.enable();
-    const p = await f.begin();
+    const p = await f.review();
     const proof = f.requests[0];
     assert.ok(proof);
     assert.equal((await f.call("link_request", proof)).ok, false);
@@ -406,11 +413,11 @@ test("parallel proof checks stay bounded and release failed reservations", async
 test("verified requests retain the sixteen-request cap and accepted proofs cannot replay", async (t) => {
   const f = fixture(t);
   await f.enable();
-  const first = await f.begin();
+  const first = await f.review();
   const proof = f.requests[0];
   assert.ok(proof);
   assert.equal((await f.call("link_request", proof)).ok, false);
-  for (let i = 1; i < 16; i++) await f.begin();
+  for (let i = 1; i < 16; i++) await f.review();
   await assert.rejects(f.begin());
   assert.equal(f.links.state().requests.length, 16);
   await f.call("link_decide", { id: first.id, approve: true });
@@ -458,8 +465,8 @@ test("unknown instance, absent proof and expired window fail closed", async (t) 
 test("a second request cannot collect another phone's approval or use its secret", async (t) => {
   const f = fixture(t);
   await f.enable();
-  const first = await f.begin();
-  const second = await f.begin();
+  const first = await f.review();
+  const second = await f.review();
   assert.notEqual(first.id, second.id);
   f.links.decide(first.id, true);
   await assert.rejects(second.claim());
@@ -475,7 +482,7 @@ test("a second request cannot collect another phone's approval or use its secret
 test("a concurrent caller with the same idempotency key cannot join a one-time device response", async (t) => {
   const f = fixture(t);
   await f.enable();
-  const p = await f.begin();
+  const p = await f.review();
   await assert.rejects(p.claim());
   const payload = f.requests.at(-1);
   assert.ok(payload);
@@ -509,7 +516,7 @@ test("the request signature binds its lifetime and phone proof", async (t) => {
 test("approval commits to this device hash and the server signs its final identity", async (t) => {
   const f = fixture(t);
   await f.enable();
-  const p = await f.begin();
+  const p = await f.review();
   await assert.rejects(p.claim());
   const payload = f.requests.at(-1);
   assert.ok(payload);
@@ -570,4 +577,54 @@ test("a QR or manual code still registers one revocable device alongside a pendi
   assert.equal(f.store.devices.byToken(token), undefined);
   await phone.cancel();
   assert.deepEqual(f.store.devices.list(), []);
+});
+
+test("an endpoint that picks the request id cannot steer the phrase the phone shows", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  const phone = await f.begin();
+  const sent = f.requests[0];
+  assert.ok(sent?.instance && sent.proof);
+  assert.deepEqual(Object.keys(sent).sort(), ["instance", "proof"]);
+  // Everything the endpoint holds when it fixes the id (instance, proof, id) must leave the phrase undetermined.
+  const guesses = await Promise.all(
+    [
+      ["apx-phone-v1", sent.instance, sent.proof, phone.id],
+      ["apx-phone-v2", sent.instance, sent.proof, phone.id],
+      ["apx-phone-v2", sent.instance, sent.proof, phone.id, ""],
+      ["apx-phone-v2", sent.instance, sent.proof, phone.id, sent.proof],
+    ].map(async (parts) => phonePhrase(await digest(JSON.stringify(parts)))),
+  );
+  assert.ok(!guesses.includes(phone.phrase));
+  // The owner cannot review or approve a request whose phrase is still open to that choice.
+  assert.deepEqual(f.links.state().requests, []);
+  assert.equal(f.store.notifications.list({ unreadOnly: true, limit: 5 }).length, 0);
+  assert.equal((await f.call("link_decide", { id: phone.id, approve: true })).ok, false);
+  assert.equal(await phone.status(), "waiting");
+  const opened = f.requests.at(-1);
+  assert.ok(opened?.secret);
+  assert.equal(
+    phone.phrase,
+    phonePhrase(await digest(phoneBinding(sent.instance, sent.proof, phone.id, opened.secret))),
+  );
+  assert.deepEqual(
+    f.links.state().requests.map((r) => r.phrase),
+    [phone.phrase],
+  );
+  assert.equal(await phone.status(), "waiting");
+  assert.equal(f.store.notifications.list({ unreadOnly: true, limit: 5 }).length, 1);
+});
+
+test("an opening that does not match the committed proof never shows a request to the owner", async (t) => {
+  const f = fixture(t);
+  await f.enable();
+  const phone = await f.begin();
+  const hash = "c".repeat(64);
+  for (const body of [
+    { id: phone.id, secret: "a".repeat(64), device_hash: hash },
+    { id: phone.id, secret: hash, device_hash: "b".repeat(64) },
+  ])
+    assert.deepEqual(await f.call("link_status", body), { ok: true, result: { state: "closed" } });
+  assert.deepEqual(f.links.state().requests, []);
+  assert.throws(() => f.links.decide(phone.id, true));
 });

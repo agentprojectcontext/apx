@@ -15,7 +15,7 @@ import type { Account } from "./session.ts";
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 const random = () => randomBytes(32).toString("hex");
 const invalid = () => unauthorized("phone_link_closed");
-type Pending = { id: string; proof: string; until: number; phrase: string; approval?: string };
+type Pending = { id: string; proof: string; until: number; phrase?: string; approval?: string };
 type Window = {
   instance: string;
   identity: ReturnType<typeof windowIdentity>;
@@ -151,14 +151,7 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
     if (!Number.isFinite(until) || until <= now() || w !== live() || w.seen.size >= 16) throw invalid();
     w.seen.add(proof);
     const id = random();
-    const phrase = phonePhrase(digest(phoneBinding(instance, proof, id)));
-    w.requests.set(id, { id, proof, phrase, until });
-    const en = store.settings.get("owner_language") === "en";
-    store.notifications.add({
-      kind: "agent",
-      ref: `phone-link:${id}`,
-      title: en ? "Review an Android pairing request" : "Revisá una solicitud de vinculación de Android",
-    });
+    w.requests.set(id, { id, proof, until });
     return { id, until, public_key: w.identity.publicKey, signature: w.identity.sign(proof, id, until, "request") };
   };
   return {
@@ -171,15 +164,15 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
         origin: origin ?? null,
         signed_in: Boolean(origin && account.status().profile),
         until: w?.until ?? null,
-        requests: [...(w?.requests.values() ?? [])]
-          .filter((r) => !r.approval)
-          .map(({ id, phrase, until }) => ({ id, phrase, until })),
+        requests: [...(w?.requests.values() ?? [])].flatMap(({ id, phrase, until, approval }) =>
+          phrase && !approval ? [{ id, phrase, until }] : [],
+        ),
       };
     },
     decide(id: string, approve: boolean) {
       const w = live();
       const r = w?.requests.get(id);
-      if (!r || !w || r.approval) throw invalid();
+      if (!r || !w || r.approval || !r.phrase) throw invalid();
       if (approve) r.approval = w.identity.sign(r.proof, id, r.until, "approved");
       else w.requests.delete(id);
       resolve(r);
@@ -189,6 +182,16 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
       const r = w?.requests.get(id);
       if (!w || !r || digest(phoneProof(w.instance, deviceHash, secret)) !== r.proof)
         return { state: "closed" as const };
+      // The phrase needs the phone's opening, sent after the id is fixed, so no endpoint can choose an id to match one.
+      if (!r.phrase) {
+        r.phrase = phonePhrase(digest(phoneBinding(w.instance, r.proof, id, secret)));
+        const en = store.settings.get("owner_language") === "en";
+        store.notifications.add({
+          kind: "agent",
+          ref: `phone-link:${id}`,
+          title: en ? "Review an Android pairing request" : "Revisá una solicitud de vinculación de Android",
+        });
+      }
       return r.approval ? { state: "approved" as const, signature: r.approval } : { state: "waiting" as const };
     },
     finish(id: string, action: "cancel" | "claim", secret: string, deviceHash: string) {
@@ -204,7 +207,7 @@ export function createPhoneLinks({ account, store, project, url, now, send }: Op
         return { canceled: true as const };
       }
       // The cancel preimage cannot claim. No await between checking consent, consuming it and issuing the key.
-      if (!r.approval) throw invalid();
+      if (!r.approval || !r.phrase) throw invalid();
       forget();
       void removeListing(w);
       const device = store.devices.registerAndroid(`Android · ${r.phrase.slice(-4)}`, deviceHash);
