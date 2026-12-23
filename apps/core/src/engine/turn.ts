@@ -104,7 +104,7 @@ import { discoveryReplyContext } from "./discovery-reply.ts";
 import { type Display, openDisplay } from "./display.ts";
 import { createExecutor, type Executor } from "./executor.ts";
 import { flowEditorBlock } from "./flow-editor.ts";
-import { hatCatalog, hatShown, hatsIn, hatText, noHatsHere } from "./hats.ts";
+import { hatCatalog, hatsIn, hatsShown, hatText, noHatsHere } from "./hats.ts";
 import { chatHistoryBudget, project, visibleHistory } from "./history.ts";
 import type { Hooks } from "./hooks.ts";
 import { type Inputs, movesChatOn, retiredBlock } from "./inputs.ts";
@@ -639,8 +639,8 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
   // the embedding engine).
   const mail = turn.input.origin.kind === "mail";
   // With a hat on, only its skills are offered for the message; the catalog stays, so the prompt keeps its prefix.
-  const hat = sealed ? undefined : hatShown(store, thread, agent);
-  const offered = hat ? agentSkills(hat, available) : available;
+  const worn = sealed ? [] : hatsShown(store, thread, agent);
+  const offered = worn.reduce((left, hat) => agentSkills(hat, left), available);
   const asked = mail ? undefined : askedSkill(turn.input.text, offered);
   const picking = mail
     ? undefined
@@ -742,7 +742,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
             roster: rosterChanged ? roster.text : undefined,
             memory: memoryBlock,
             project: focused,
-            hat: hat && hatText(hat),
+            hat: worn.map(hatText).join("\n\n") || undefined,
             skills: picked?.block || undefined,
             task: taskBlock(store, thread),
             plan: chatPlanBlock(store, thread),
@@ -977,7 +977,7 @@ function enginePick(deps: TurnDeps, turn: Turn, start: RunRecord, history: ChatI
     return { harness: harnessOf(ref), refs: [ref] };
   }
   const fallbacks = chosenHere?.fallbacks ?? turn.agent.model_choice?.fallbacks;
-  const hat = hatShown(deps.store, turn.thread, turn.agent);
+  const [hat] = hatsShown(deps.store, turn.thread, turn.agent);
   const picked = chosenHere ?? (hat && hatChoice(deps.store, hat)) ?? turn.agent.model_choice;
   const chosen = picked && fallbacks ? { ...picked, fallbacks } : picked;
   const settings = modelSettings(deps.store);

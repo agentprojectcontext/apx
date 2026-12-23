@@ -23,21 +23,31 @@ const HAT_CHARS = 30_000;
 function hatById(store: Store, id: string): AgentRecord {
   const hat = store.agents.get(id);
   if (hat && !store.agents.purged(id)) return hat;
-  const gone: AgentRecord = hat ?? { id, name: id, role: "", kind: "agent", browser_profile: "isolated", prompt: "" };
-  return { ...gone, autonomy: "plan" };
+  const nobody = {
+    id,
+    name: id,
+    role: "",
+    kind: "agent",
+    source: "apc",
+    browser_profile: "isolated",
+    prompt: "",
+  } as const;
+  return { ...(hat ?? nobody), autonomy: "plan" };
 }
 
-/** The hat a chat has on: the one put on it, else the one its agent put on for the turn it is in. */
-export function hatOn(store: Store, threadId: string): AgentRecord | undefined {
+/**
+ * The hats that hold in a chat: the one put on it, then those of the turn it is in (its agent's own pick, or the ones
+ * of whoever asked for that turn). Work asked under one hat in a chat that has another is held to both.
+ */
+export function hatsOn(store: Store, threadId: string): AgentRecord[] {
   const { hat, hat_turn } = store.threads.context(threadId);
-  const forTurn = hat_turn && !store.runs.get(hat_turn.run)?.ended_at ? hat_turn.id : undefined;
-  const id = hat ?? forTurn;
-  return id ? hatById(store, id) : undefined;
+  const forTurn = hat_turn && !store.runs.get(hat_turn.run)?.ended_at ? hat_turn.ids : [];
+  return [...new Set([...(hat ? [hat] : []), ...forTurn])].map((id) => hatById(store, id));
 }
 
 /** Every hat that holds in a chat: its own, then those of the chats it was opened from. */
 export function hatsOver(store: Store, threadId: string, above: Thread[] = ancestors(store, threadId)): AgentRecord[] {
-  const hats = [threadId, ...above.map((t) => t.id)].flatMap((id) => hatOn(store, id) ?? []);
+  const hats = [threadId, ...above.map((t) => t.id)].flatMap((id) => hatsOn(store, id));
   return hats.filter((h, i) => hats.findIndex((x) => x.id === h.id) === i);
 }
 
@@ -118,18 +128,19 @@ export const HAT_RECORD =
   "this chat is kept to read: its project works with one agent now. Write in one of the project's chats instead";
 
 /**
- * Work asked from a chat with a hat on stays under it wherever it opens, also once the hat is off there. An older chat
- * keeps its own: the hat holds for the turn asked (the returned id).
+ * Work asked from a chat with a hat on stays under it wherever it opens, also once the hat is off there. A new chat
+ * puts it on; one that has another, or that was there before, is held to it for the turn asked: those are returned.
  */
-export function passHat(store: Store, from: string, to: string, by = "owner"): string | undefined {
-  const hat = from === to ? undefined : hatsOver(store, from)[0];
-  const thread = hat && store.threads.get(to);
-  if (!hat || !thread || store.threads.context(to).hat) return undefined;
+export function passHat(store: Store, from: string, to: string, by = "owner"): string[] {
+  const thread = from === to ? undefined : store.threads.get(to);
   // A teammate's own task chat runs on its own rules, as when an agent of the project gave it one.
-  if (!thread.parent_id && thread.agent_ids[0] !== SUPER_AGENT_ID) return undefined;
-  if (!thread.parent_id && store.runs.latestId(to)) return hat.id;
-  wear(store, thread, hat.id, by);
-  return undefined;
+  if (!thread || (!thread.parent_id && thread.agent_ids[0] !== SUPER_AGENT_ID)) return [];
+  const own = store.threads.context(to).hat;
+  const [first, ...rest] = hatsOver(store, from).flatMap((h) => (h.id === own ? [] : [h.id]));
+  if (!first) return [];
+  if (own || (!thread.parent_id && store.runs.latestId(to))) return [first, ...rest];
+  wear(store, thread, first, by);
+  return rest;
 }
 
 /** A turn starts: the hat the owner's words named goes on (or off), or the one that comes with who asked. */
@@ -138,14 +149,13 @@ export function dress(store: Store, run: RunRecord): void {
   if (!thread || !run.input) return;
   const { hat, hat_from } = run.input;
   if (hat !== undefined && (hat === null || !noHatsHere(store, thread))) wear(store, thread, hat);
-  if (hat_from && !store.threads.context(thread.id).hat)
-    store.threads.mergeContext(thread.id, { hat_turn: { id: hat_from, run: run.id } });
+  if (hat_from?.length) store.threads.mergeContext(thread.id, { hat_turn: { ids: hat_from, run: run.id } });
 }
 
-/** The hat an agent's turn shows it has on: its instructions are for the super-agent alone, in a chat of its own. */
-export function hatShown(store: Store, thread: Thread, agent: AgentRecord): AgentRecord | undefined {
-  if (agent.kind !== "secretary" || thread.engine || store.threads.context(thread.id).worker) return undefined;
-  return hatOn(store, thread.id);
+/** The hats an agent's turn shows it has on: their instructions are for the super-agent alone, in a chat of its own. */
+export function hatsShown(store: Store, thread: Thread, agent: AgentRecord): AgentRecord[] {
+  if (agent.kind !== "secretary" || thread.engine || store.threads.context(thread.id).worker) return [];
+  return hatsOn(store, thread.id);
 }
 
 /** The owner's own change from an app or the CLI: never under a turn at work, which the hat may be holding back. */
@@ -176,14 +186,14 @@ export function wearForTurn(
 ): AgentRecord {
   const why = noHatsHere(store, thread);
   if (why) throw badRequest(why);
-  const on = hatOn(store, thread.id);
+  const [on, ...others] = hatsOn(store, thread.id);
   const hat = hatNamed(store, ref, thread.project_id);
-  if (on && on.id !== hat.id)
+  if (on && (on.id !== hat.id || others.length))
     throw conflict(`you have the hat ${on.name} on; the owner changes it by naming another (@${hat.slug ?? hat.id})`);
   // An outside engine was told what it may do as its turn began: a stricter hat put on now would not reach it.
   if (run.harness && run.harness !== "native")
     throw conflict(`this engine takes a hat only as a turn starts: ask the owner to name it (@${hat.slug ?? hat.id})`);
-  if (!on) store.threads.mergeContext(thread.id, { hat_turn: { id: hat.id, run: run.id } });
+  if (!on) store.threads.mergeContext(thread.id, { hat_turn: { ids: [hat.id], run: run.id } });
   return hat;
 }
 

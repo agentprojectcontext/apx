@@ -235,7 +235,12 @@ function hatsBusy(q: Sql, project: string, hats: string[]): boolean {
         eb.or([
           eb("project_id", "=", project),
           eb(raw<string>`json_extract(context, '$.hat')`, "in", hats),
-          eb(raw<string>`json_extract(context, '$.hat_turn.id')`, "in", hats),
+          eb.exists(
+            eb
+              .selectFrom(raw<{ value: string }>`json_each(threads.context, '$.hat_turn.ids')`.as("turn"))
+              .select("turn.value")
+              .where("turn.value", "in", hats),
+          ),
         ]),
       ),
   );

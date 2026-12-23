@@ -5,7 +5,7 @@ import type { Routine, Schedule } from "@apx/protocol";
 import { z } from "zod";
 import type { AgentRecord } from "../domain/agents.ts";
 import type { Store } from "../domain/store.ts";
-import { hatOn } from "../engine/hats.ts";
+import { hatsOver } from "../engine/hats.ts";
 import { modeOf, withProjectAutonomy } from "./policy.ts";
 import { defineTool, type Tool } from "./types.ts";
 
@@ -132,7 +132,10 @@ export function routineTools(store: Store): Tool[] {
           was = found.routine;
         }
         // Made with a hat on, it runs with that hat on.
-        let agent = was ? store.agents.get(was.agent_id) : (hatOn(store, ctx.thread.id) ?? ctx.agent);
+        const on = was || a.agent ? [] : hatsOver(store, ctx.thread.id);
+        if (on.length > 1)
+          return `not saved: ${on.map((h) => h.name).join(" and ")} both hold here, and a routine runs with one; the owner creates it`;
+        let agent = was ? store.agents.get(was.agent_id) : (on[0] ?? ctx.agent);
         if (a.agent) {
           const found = store.agents.resolve(a.agent, ctx.thread.project_id);
           if ("error" in found) return found.error;

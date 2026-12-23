@@ -120,7 +120,13 @@ function promote(store: Store, agentIn: SessionDeps["agentIn"], id: string): Thr
       model: store.threads.context(source.id).model_choice?.model,
     });
     store.threads.mergeContext(t.id, { promoted_from: source.id, ...(kept ? { kept_mode: kept } : {}) });
-    passHat(store, source.id, t.id);
+    // The new session has one hat: with another holding the work too, a tap would let that one go.
+    const left = new Set([
+      ...passHat(store, source.id, t.id),
+      ...(store.runs.get(store.runs.latestId(source.id) ?? "")?.input?.hat_from ?? []),
+    ]);
+    left.delete(store.threads.context(t.id).hat ?? "");
+    if (left.size) throw conflict("two hats hold this session's work: start a new one instead", { reason: "two_hats" });
     if (source.engine) {
       store.harnessSessions.move(source.id, t.id);
       // What the engine read from outside is still in its conversation: its turns here start untrusted too.

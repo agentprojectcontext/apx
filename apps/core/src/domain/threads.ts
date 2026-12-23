@@ -32,8 +32,8 @@ export type EpochMemory = {
 export type ThreadContext = {
   /** The hat this chat works with: the id of the agent it was (DECISIONS.md#d-322, engine/hats.ts). */
   hat?: string;
-  /** A hat the agent put on by itself, for that turn only. */
-  hat_turn?: { id: string; run: string };
+  /** Hats that hold for one turn, beside the chat's own: the agent's own pick, or those of whoever asked for it. */
+  hat_turn?: { ids: string[]; run: string };
   /** A session an agent opened for the owner from this chat: its first words come from that agent. */
   opened_for_owner?: string;
   /** "Do it here" on a card naming a project: the owner's words it sent, and that project for the turn they start. */

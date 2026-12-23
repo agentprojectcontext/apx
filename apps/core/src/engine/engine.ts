@@ -413,8 +413,7 @@ export function createEngine(deps: {
       : asked
         ? waitingFocus(store, a.thread_id, a.text)
         : undefined;
-    const hatFrom =
-      a.origin.kind === "agent" ? passHat(store, a.origin.thread_id, a.thread_id, a.origin.id) : undefined;
+    const hatFrom = a.origin.kind === "agent" ? passHat(store, a.origin.thread_id, a.thread_id, a.origin.id) : [];
     const freeze = freezeOf(store, a);
     const task = taskOfChat(store, a.thread_id);
     // The owner acting on a frozen task lets what it held run first, so their turn comes after the results.
@@ -435,7 +434,7 @@ export function createEngine(deps: {
         ...(a.retry_of ? { retry_of: a.retry_of } : {}),
         ...(focus ? { project_focus: focus } : {}),
         ...(a.hat !== undefined ? { hat: a.hat } : {}),
-        ...(hatFrom ? { hat_from: hatFrom } : {}),
+        ...(hatFrom.length ? { hat_from: hatFrom } : {}),
       },
       depth: a.depth ?? 0,
       parent_run_id: a.parent_run_id,

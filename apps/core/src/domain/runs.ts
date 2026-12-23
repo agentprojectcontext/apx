@@ -312,8 +312,8 @@ export type RunInput = {
   project_focus?: string;
   /** The hat the owner's words put on the chat as this turn starts (null: they took it off). */
   hat?: string | null;
-  /** The hat of the chat that asked for this turn, which holds for it (engine/hats.ts). */
-  hat_from?: string;
+  /** The hats of the chat that asked for this turn, which hold for it beside its own chat's (engine/hats.ts). */
+  hat_from?: string[];
 };
 export type RunRecord = Run & { input?: RunInput; message_id?: string };
 

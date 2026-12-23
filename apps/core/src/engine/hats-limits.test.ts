@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { SUPER_AGENT_ID } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
+import { waitFor } from "../testkit/wait.ts";
 import { asCall, hatsProject } from "./hats.test-support.ts";
 import { hatCatalog, hatText } from "./hats.ts";
 import { inputOrEnd, texts } from "./testkit.ts";
@@ -95,7 +96,7 @@ test("a routine keeps the hat it runs with when the hat's file is gone", async (
   await h.call("projects.register", { path: h.root });
   const done = await runRoutine(routine.id);
   assert.equal(done.runs[0]?.agent_id, SUPER_AGENT_ID);
-  assert.equal(hatOf(done.thread.id), h.reviewer);
+  assert.equal(hatOf(done.runs[0]?.thread_id ?? ""), h.reviewer);
   assert.ok(!exists("routine.txt"));
 });
 
@@ -123,4 +124,52 @@ test("a hat deleted for good leaves its chats and routines able to read only, un
   assert.ok(!exists("a.txt") && !exists("b.txt") && !exists("routine.txt"));
   await h.call("threads.hat", { thread: loose, hat: null });
   assert.equal(await tries(loose, write("c.txt")), "ran");
+});
+
+/** What an agent's turn does through the protocol, from a chat with a hat on: it asks for corrections on a task. */
+async function rework(from: string, task: string, note: string) {
+  const run = (await h.send(from, "Hello")).runs[0];
+  assert.ok(run);
+  const session = h.store.threads.byTask(task).at(-1);
+  assert.ok(session);
+  await h.callAs(
+    "tasks.close",
+    { task, state: "open", rework: true, note },
+    { actor: "agent", agent: { id: SUPER_AGENT_ID, run_id: run.id, thread_id: from } },
+  );
+  await quiet(session.id);
+  return session.id;
+}
+
+/** Waits until every turn of a chat has ended, the ones APX starts after another included. */
+const quiet = (thread: string) =>
+  waitFor(
+    async () => {
+      const done = () => {
+        const runs = h.store.runs.list(thread, 50);
+        return runs.length > 0 && runs.every((r) => r.ended_at) ? runs.length : 0;
+      };
+      const before = done();
+      await new Promise((r) => setTimeout(r, 200));
+      return before > 0 && before === done();
+    },
+    `chat ${thread} to go quiet`,
+    { ms: 20_000 },
+  );
+
+const closedTask = async (title: string, assignee: string) => {
+  const task = await h.call("tasks.create", { title, description: "Do the page", assignee, project: h.project });
+  const session = h.store.threads.byTask(task.id).at(-1);
+  assert.ok(session);
+  await quiet(session.id);
+  await h.call("tasks.close", { task: task.id, state: "done" });
+  await quiet(session.id);
+  return task.id;
+};
+
+test("work asked with a read-only hat on stays read-only in a chat that has a looser hat of its own", async () => {
+  const task = await closedTask("Copy", h.writer);
+  await rework(await chatWith("reviewer"), task, write("via-writer.txt"));
+  assert.ok(!exists("via-writer.txt"));
+  assert.equal(h.store.tasks.get(task)?.hat, h.writer, "the task keeps its own hat");
 });

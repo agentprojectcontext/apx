@@ -216,9 +216,13 @@ export function taskHandlers(
   ): { assignee?: T | string; hat?: string } => {
     if (!assignee) return {};
     const to = workerFor(store, assignee);
-    const on = ctx.agent && to.agent === SUPER_AGENT_ID ? hatsOver(store, ctx.agent.thread_id)[0] : undefined;
+    const [on, other] = ctx.agent && to.agent === SUPER_AGENT_ID ? hatsOver(store, ctx.agent.thread_id) : [];
     if (on && to.hat && to.hat !== on.id)
       throw badRequest(`assignee: with the hat ${on.name} on, work goes to no other hat; the owner names it`);
+    if (on && other)
+      throw badRequest(
+        `assignee: ${on.name} and ${other.name} both hold here, and a task has one hat; the owner gives it`,
+      );
     const hat = to.hat ?? on?.id;
     return hat ? { assignee: to.agent, hat } : {};
   };

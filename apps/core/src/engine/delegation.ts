@@ -516,6 +516,7 @@ export function createDelegations(deps: {
         text: continueText(child),
         continues: child.id,
         ...(child.input?.task_independent ? { task_independent: true } : {}),
+        ...(child.input?.hat_from ? { hat_from: child.input.hat_from } : {}),
       },
       parent_run_id: parent.id,
       depth: child.depth,
@@ -763,7 +764,7 @@ export function createDelegations(deps: {
       // A session asked again reads as its latest request in the lists, not the first one it was opened for.
       store.threads.patch(sub.id, { title: `${from.agent.name} → ${who}: ${(req.question ?? task).slice(0, 60)}` });
     }
-    passHat(store, parentThread.id, sub.id, from.agent.id);
+    const held = passHat(store, parentThread.id, sub.id, from.agent.id);
     store.messages.add({
       thread_id: sub.id,
       author: { kind: "agent", id: from.agent.id },
@@ -794,6 +795,7 @@ export function createDelegations(deps: {
         },
         text: task,
         ...(req.independent ? { task_independent: true } : {}),
+        ...(held.length ? { hat_from: held } : {}),
       },
       parent_run_id: from.run.id,
       depth: from.run.depth + 1,
