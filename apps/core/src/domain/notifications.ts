@@ -30,6 +30,9 @@ export type NewNotification = {
   ref?: string | undefined;
 };
 
+/** Notices of a kind no longer told, left in the tray by earlier versions: no list or count has them (D-328). */
+const RETIRED = "memory";
+
 export function notificationsRepo({ one, all, run, tx }: Sql, bus: Bus) {
   const get = (id: string) => {
     const r = one(qb.selectFrom("notifications").selectAll().where("id", "=", id));
@@ -82,7 +85,7 @@ export function notificationsRepo({ one, all, run, tx }: Sql, bus: Bus) {
       return get(id) as Notification;
     },
     list(o: { unreadOnly: boolean; limit: number }): Notification[] {
-      let q = qb.selectFrom("notifications").selectAll();
+      let q = qb.selectFrom("notifications").selectAll().where("kind", "!=", RETIRED);
       if (o.unreadOnly) q = q.where("read_at", "is", null);
       return all(q.orderBy("created_at", "desc").limit(o.limit)).map(toNotification);
     },
@@ -105,6 +108,7 @@ export function notificationsRepo({ one, all, run, tx }: Sql, bus: Bus) {
           qb
             .selectFrom("notifications")
             .select((eb) => eb.fn.countAll().as("n"))
+            .where("kind", "!=", RETIRED)
             .where("read_at", "is", null),
         )?.n ?? 0,
       );

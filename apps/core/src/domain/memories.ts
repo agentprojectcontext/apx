@@ -7,6 +7,8 @@ import type { Database, MemoriesTable } from "../db/schema.ts";
 import { absoluteDates, duplicateMemory, memoryKey, sameMemory } from "./memory-content.ts";
 import { newId, now, opt, qb, type Sql } from "./sql.ts";
 
+// The column `pending` holds what the protocol calls `apart`: never standing. An earlier version set it on the notes
+// that waited for the owner's yes, which nobody vouched for either (DECISIONS.md#d-328).
 const toMemory = (r: Selectable<MemoriesTable>): Memory => ({
   id: r.id,
   scope: r.scope as MemoryScope,
@@ -21,20 +23,27 @@ const toMemory = (r: Selectable<MemoriesTable>): Memory => ({
   ...opt("hat", r.hat),
   ...opt("thread_id", r.thread_id),
   ...opt("run_id", r.run_id),
-  tainted: Boolean(r.tainted),
-  pending: Boolean(r.pending),
+  tainted: r.tainted === 1,
+  ...(r.pending ? { apart: true } : {}),
+  pending: false,
   ...opt("forgotten_at", r.forgotten_at),
   created_at: r.created_at,
   updated_at: r.updated_at,
 });
+
+/** A revision as it was kept, one that waited for the owner's yes read as toMemory reads its row. */
+const snapshotOf = (json: string): Memory => {
+  const m = JSON.parse(json) as Memory;
+  return { ...m, ...(m.pending ? { apart: true } : {}), pending: false };
+};
 
 /** What one agent in one thread may see: the owner's notes, the thread's project's and its own. */
 export type MemoryView = { agent_id: string; project_id?: string | undefined };
 
 /**
  * What one AutoDream pass tidies: an agent's own notebook in one place, or the notes its place shares (the project's,
- * or the global ones outside a project) that no one vouched for: agents' and v1's, never the owner's or one waiting
- * for the owner.
+ * or the global ones outside a project) that no one vouched for: agents' and v1's, never the owner's. A note about the
+ * owner that never stands is left alone: merged, it would take a standing one out of every chat.
  */
 export type Shelf = "notebook" | "shared";
 
@@ -44,8 +53,12 @@ const onShelf = (n: Memory | undefined, view: MemoryView, shelf: Shelf): n is Me
   (shelf === "notebook"
     ? n.source === "agent" && n.scope === "agent" && n.agent_id === view.agent_id && n.project_id === view.project_id
     : (n.source === "agent" || n.source === "imported") &&
-      !n.pending &&
-      (view.project_id ? n.scope === "project" && n.project_id === view.project_id : n.scope === "global"));
+      (view.project_id
+        ? n.scope === "project" && n.project_id === view.project_id
+        : n.scope === "global" && mayStand(n)));
+
+/** A note that may go into every chat without matching it: nothing but the owner's words was behind it. */
+export const mayStand = (m: Memory): boolean => !m.tainted && !m.apart;
 
 export const canSee = (v: MemoryView, m: Memory) =>
   m.scope === "global" ||
@@ -129,8 +142,8 @@ type Filters = {
   project_id?: string | undefined;
   agent_id?: string | undefined;
   exclude?: string[] | undefined;
-  /** Only notes waiting for the owner (true) or only the ones that stand (false). */
-  pending?: boolean | undefined;
+  /** Only the notes that may go into every chat (mayStand). */
+  standing?: true | undefined;
   /** The forgotten notes instead of the live ones (the owner's list, to bring one back). */
   forgotten?: boolean | undefined;
   /** Only notes from these sources. */
@@ -158,7 +171,7 @@ function visibleWhere(f: Filters) {
     if (f.project_id) conds.push(eb("memories.project_id", "=", f.project_id));
     if (f.agent_id) conds.push(eb("memories.agent_id", "=", f.agent_id));
     if (f.exclude?.length) conds.push(eb("memories.id", "not in", f.exclude));
-    if (f.pending !== undefined) conds.push(eb("memories.pending", "=", f.pending ? 1 : 0));
+    if (f.standing) conds.push(eb("memories.tainted", "=", 0), eb("memories.pending", "=", 0));
     if (f.sources) conds.push(eb("memories.source", "in", f.sources));
     conds.push(eb("memories.forgotten_at", f.forgotten ? "is not" : "is", null));
     return eb.and(conds);
@@ -288,16 +301,10 @@ export function memoriesRepo({ one, all, run, tx }: Sql) {
       const r = one(sameNote(m));
       return r ? repo.get(r.id) : undefined;
     },
-    /** Every note that stands (not forgotten, not waiting for the owner), oldest first. */
-    standing(limit: number): Memory[] {
+    /** Every note not forgotten, oldest first. */
+    live(limit: number): Memory[] {
       return all(
-        qb
-          .selectFrom("memories")
-          .selectAll()
-          .where("forgotten_at", "is", null)
-          .where("pending", "=", 0)
-          .orderBy("created_at")
-          .limit(limit),
+        qb.selectFrom("memories").selectAll().where("forgotten_at", "is", null).orderBy("created_at").limit(limit),
       ).map(toMemory);
     },
     /** Adds a note; the same text already in the same place (even forgotten) is returned instead of a copy. */
@@ -313,7 +320,7 @@ export function memoriesRepo({ one, all, run, tx }: Sql) {
       thread_id?: string | undefined;
       run_id?: string | undefined;
       tainted?: boolean | undefined;
-      pending?: boolean | undefined;
+      apart?: boolean | undefined;
       kind?: Memory["kind"];
       evidence?: MemoryEvidence[];
     }): Memory {
@@ -337,7 +344,7 @@ export function memoriesRepo({ one, all, run, tx }: Sql) {
             thread_id: m.thread_id ?? null,
             run_id: m.run_id ?? null,
             tainted: m.tainted ? 1 : 0,
-            pending: m.pending ? 1 : 0,
+            pending: m.apart ? 1 : 0,
             created_at: at,
             updated_at: at,
           }),
@@ -352,7 +359,7 @@ export function memoriesRepo({ one, all, run, tx }: Sql) {
       text: string,
       o: {
         tainted: boolean;
-        pending: boolean;
+        apart?: boolean | undefined;
         expectedRevision?: number;
         reason?: string;
         evidence?: MemoryEvidence[];
@@ -380,7 +387,7 @@ export function memoriesRepo({ one, all, run, tx }: Sql) {
               ...(o.provenance ?? {}),
               ...(o.source ? { source: o.source } : {}),
               tainted: o.tainted ? 1 : 0,
-              pending: o.pending ? 1 : 0,
+              pending: o.apart ? 1 : 0,
               updated_at: now(),
               embedding: null,
               embedding_model: null,
@@ -409,18 +416,6 @@ export function memoriesRepo({ one, all, run, tx }: Sql) {
       const list = [...texts];
       for (let i = 0; i < list.length; i += 400) changed += run(owners().where("text", "in", list.slice(i, i + 400)));
       return changed;
-    },
-    /** The owner confirms a note an agent wrote about them: from now on it stands like their own. */
-    confirm(id: string): Memory | undefined {
-      const note = repo.get(id);
-      return note
-        ? repo.edit(id, note.text, {
-            pending: false,
-            tainted: false,
-            reason: "confirmed",
-            ...(note.source === "imported" ? { source: "owner" as const } : {}),
-          })
-        : undefined;
     },
     /** Out of every turn and search, but kept: the owner can bring it back (or delete it for good). */
     forget(id: string): boolean {
@@ -486,7 +481,7 @@ export function memoriesRepo({ one, all, run, tx }: Sql) {
         qb.selectFrom("memory_versions").selectAll().where("memory_id", "=", id).orderBy("n", "desc").limit(100),
       ).map((row) => ({
         revision: row.revision,
-        note: JSON.parse(row.snapshot) as Memory,
+        note: snapshotOf(row.snapshot),
         reason: row.reason,
         at: row.at,
       }));
@@ -535,7 +530,7 @@ export function memoriesRepo({ one, all, run, tx }: Sql) {
         ];
         const saved = repo.edit(keep.id, keep.text, {
           tainted: ordered.some((m) => m.tainted),
-          pending: ordered.some((m) => m.pending),
+          apart: ordered.some((m) => m.apart),
           expectedRevision: keep.revision ?? 1,
           evidence,
           reason: "dream",
@@ -639,7 +634,7 @@ export function memoriesRepo({ one, all, run, tx }: Sql) {
       if (text === m.text) return undefined;
       return repo.edit(m.id, text, {
         tainted: m.tainted,
-        pending: m.pending,
+        apart: m.apart,
         expectedRevision: ref.revision,
         reason: "dream:dates",
       });
@@ -654,7 +649,8 @@ export function memoriesRepo({ one, all, run, tx }: Sql) {
         );
         const saved = repo.edit(id, previous.text, {
           tainted: previous.tainted,
-          pending: previous.pending,
+          apart: previous.apart,
+          source: previous.source,
           evidence: previous.evidence ?? [],
           ...(previous.kind ? { kind: previous.kind } : {}),
           reason: "undo",
@@ -768,7 +764,6 @@ export const shelfNotes = (memories: Memories, view: MemoryView, shelf: Shelf, l
           view,
           scope: view.project_id ? "project" : "global",
           sources: ["agent", "imported"],
-          pending: false,
           limit,
         })
         .filter((m) => onShelf(m, view, shelf));

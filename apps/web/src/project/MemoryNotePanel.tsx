@@ -39,24 +39,15 @@ export function NoteAuthor({ note }: { note: Memory }) {
   );
 }
 
-/** The badges a note carries: waiting for the owner, whose notebook. */
+/** Whose notebook the note is in, when it is an agent's own. */
 export function NoteBadges({ note }: { note: Memory }) {
   const t = useT();
   const owner = useData((s) => (note.agent_id ? s.agents[note.agent_id] : undefined));
-  return (
-    <>
-      {note.pending && !note.forgotten_at && (
-        <Tooltip content={t("memory.pendingHint")}>
-          <Badge tone="info">{t("memory.pending")}</Badge>
-        </Tooltip>
-      )}
-      {owner && <Badge>{t("memory.notebookOf", { name: owner.name })}</Badge>}
-    </>
-  );
+  return owner ? <Badge>{t("memory.notebookOf", { name: owner.name })}</Badge> : null;
 }
 
 /**
- * One note beside the list: its whole text and everything done with it — edit, confirm, forget or bring back, the chat
+ * One note beside the list: its whole text and everything done with it — edit, forget or bring back, the chat
  * it was learned in, its sources and revisions, and a review with an agent.
  */
 export function MemoryNotePanel({
@@ -162,18 +153,11 @@ export function MemoryNotePanel({
             {t("memory.restore")}
           </Button>
         ) : (
-          <>
-            {note.pending && (
-              <Button size="sm" onClick={() => void act(() => client.call("memory.confirm", { id: note.id }))()}>
-                {t("memory.confirm")}
-              </Button>
-            )}
-            {reviewerName && (
-              <Button size="sm" variant="secondary" leadingIcon={<Icons.MessageCircle size={14} />} onClick={onReview}>
-                {t("memory.review.with", { name: reviewerName })}
-              </Button>
-            )}
-          </>
+          reviewerName && (
+            <Button size="sm" variant="secondary" leadingIcon={<Icons.MessageCircle size={14} />} onClick={onReview}>
+              {t("memory.review.with", { name: reviewerName })}
+            </Button>
+          )
         )}
         {note.thread_id && (
           <Button

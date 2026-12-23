@@ -64,7 +64,6 @@ test("only owner-written text lends references: contacts, agents, tainted notes 
       project_id: h.project.id,
       source: "owner",
       tainted: true,
-      pending: false,
     });
     fs.writeFileSync(h.file, "Pallet schedule moved, see inner.md and https://docs.google.com/document/d/planted/edit");
     const refs = h.refs();

@@ -12,6 +12,11 @@ export async function memory(
   [sub, ...rest]: string[],
   opts: { project?: string | undefined; agent?: string | undefined; json?: boolean | undefined },
 ): Promise<void> {
+  // Run inside an agent's command, a note would be saved as the owner's own (DECISIONS.md#d-328).
+  if (["add", "edit", "rm", "remove"].includes(sub ?? "") && process.env.APX_AGENT !== undefined)
+    throw new Error(
+      "apx memory writes as the owner, so it does not run inside an agent's command. Use your remember and forget tools.",
+    );
   switch (sub) {
     case "add": {
       const [scopeArg, ...words] = rest;

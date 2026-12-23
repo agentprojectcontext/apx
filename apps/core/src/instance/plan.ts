@@ -592,7 +592,12 @@ function planFlows(deps: ImportDeps, file: InstanceFile, c: Ctx) {
 function planMemory(deps: ImportDeps, file: InstanceFile, c: Ctx) {
   const { store } = deps;
   for (const m of file.memory) {
-    const want = { ...m, ...(m.agent_id ? { agent_id: c.agentOf(m.agent_id) } : {}) };
+    // A file made before the mark travelled says nothing: an agent's note is not taken for the owner's word.
+    const want = {
+      ...m,
+      tainted: m.tainted ?? m.source === "agent",
+      ...(m.agent_id ? { agent_id: c.agentOf(m.agent_id) } : {}),
+    };
     const id = createHash("sha256")
       .update(JSON.stringify([want.scope, want.project_id ?? "", want.agent_id ?? "", want.text]))
       .digest("hex")

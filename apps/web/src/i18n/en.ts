@@ -1544,13 +1544,6 @@ export const en = {
   "memory.filter.forgotten": "Forgotten",
   "memory.lead.forgotten": "Notes you or an agent forgot. No agent sees them; bring one back or delete it for good.",
   "memory.empty.forgotten": "Nothing forgotten.",
-  "memory.pending": "To confirm",
-  "memory.pendingHint":
-    "An agent learned this about you. Until you confirm it, your agents use it only when it comes up.",
-  "memory.pendingBar":
-    "{n} to confirm: what your agents learned about you. Once confirmed, every agent keeps them in mind in every chat.",
-  "memory.confirm": "Confirm",
-  "memory.confirmAll": "Confirm all",
   "memory.origin": "Open the chat",
   "memory.restore": "Bring back",
   "memory.deleteForever": "Delete for good",

@@ -201,7 +201,7 @@ export const appConversationMethods = {
           scope: MemoryScope.optional(),
           project: Id.optional(),
           agent: Id.optional(),
-          /** Only the notes waiting for the owner to confirm them (true), or only the ones that stand (false). */
+          /** Kept for older apps: no note waits for the owner any more, so `true` finds none. */
           pending: z.boolean().optional(),
           /** The forgotten notes instead (the owner's only). */
           forgotten: z.boolean().optional(),
@@ -383,6 +383,8 @@ export const appConversationMethods = {
           expected_revision: z.number().int().positive().optional(),
           /** Set by an agent's tool when outside content is in its turn (agents' notes default to tainted). */
           tainted: z.boolean().optional(),
+          /** Set by an agent's tool when the chat holds more than the owner's words (Memory.apart). */
+          apart: z.boolean().optional(),
         })
         .strict(),
     result: () => Memory,
@@ -406,7 +408,7 @@ export const appConversationMethods = {
       }),
     effect: true,
   }),
-  /** The owner confirms a note an agent wrote about them, so it stands in every agent's turns. */
+  /** Kept for older apps, which still offer it: answers the note as it is and changes nothing (DECISIONS.md#d-328). */
   "memory.confirm": deferMethod({
     params: () =>
       z
@@ -418,7 +420,7 @@ export const appConversationMethods = {
     effect: true,
     access: "human",
   }),
-  /** The owner confirms several notes agents wrote about them at once; ids already confirmed or gone are skipped. */
+  /** Kept for older apps, as `memory.confirm`: confirms none. */
   "memory.confirm_all": deferMethod({
     params: () =>
       z

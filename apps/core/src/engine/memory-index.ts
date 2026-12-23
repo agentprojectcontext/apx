@@ -21,7 +21,6 @@ export type NoteSearch = {
   project_id?: string | undefined;
   agent_id?: string | undefined;
   exclude?: string[] | undefined;
-  pending?: boolean | undefined;
   query: string;
   limit: number;
 };
@@ -36,13 +35,7 @@ export function createMemoryIndex(deps: { store: Store; services: Services; log:
   const live = (o: NoteSearch, notes: Memory[]) =>
     notes.flatMap((note) => {
       const current = store.memories.get(note.id);
-      if (
-        !current ||
-        current.forgotten_at ||
-        (o.view && !canSee(o.view, current)) ||
-        (o.pending !== undefined && current.pending !== o.pending)
-      )
-        return [];
+      if (!current || current.forgotten_at || (o.view && !canSee(o.view, current))) return [];
       return [current];
     });
 

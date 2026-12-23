@@ -177,58 +177,6 @@ test("standing notes are offered again once the turn that showed them left the m
   assert.match(again.text ?? "", /short answers/);
 });
 
-test("what an agent learns about the owner waits for the owner, with the run it came from", async () => {
-  const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-  await env.client.call("threads.send", { thread: t.id, text: "note my tea" });
-  await env.settle(t.id);
-  const note = (await env.client.call("memory.list", { pending: true })).memories.find((m) => /green tea/.test(m.text));
-  assert.ok(note, "saved, waiting for the owner");
-  assert.equal(note.thread_id, t.id);
-  assert.ok(note.run_id, "the run that wrote it");
-
-  const fresh = async () => {
-    const other = await env.client.call("threads.create", { kind: "loose", agent_id: "scout" });
-    await env.client.call("threads.send", { thread: other.id, text: "hello" });
-    await env.settle(other.id);
-    return lastInput();
-  };
-  assert.doesNotMatch(await fresh(), /green tea/, "an unconfirmed note does not stand in every turn");
-  const told = () =>
-    env.core.store.notifications.list({ unreadOnly: true, limit: 50 }).filter((n) => n.kind === "memory");
-  assert.equal(told().length, 1, "the tray tells the owner a note about them waits");
-  assert.match(told()[0]?.body ?? "", /green tea/);
-  await env.client.call("memory.confirm", { id: note.id });
-  assert.equal(told().length, 0, "nothing waits any more: the notice goes");
-  assert.equal(env.core.store.memories.get(note.id)?.pending, false);
-  assert.match(await fresh(), /green tea/, "confirmed, it stands like the owner's own");
-});
-
-test("the owner confirms many notes about them at once, and only the ones still waiting", async () => {
-  const add = (text: string) =>
-    env.core.store.memories.add({
-      scope: "global",
-      text,
-      source: "agent",
-      author_agent: "superagent",
-      tainted: true,
-      pending: true,
-    });
-  const a = add("The owner walks to work on Mondays.");
-  const b = add("The owner reads the news at seven.");
-  const gone = add("The owner keeps a cat called Miso.");
-  env.core.store.memories.forget(gone.id);
-  const r = await env.client.call("memory.confirm_all", { ids: [a.id, b.id, b.id, gone.id, "mem_missing"] });
-  assert.equal(r.confirmed, 2, "each waiting note once; a forgotten or missing one is skipped");
-  for (const id of [a.id, b.id]) {
-    const note = env.core.store.memories.get(id);
-    assert.equal(note?.pending, false);
-    assert.equal(note?.tainted, false, "confirmed, it reads as the owner's word");
-  }
-  assert.equal(env.core.store.memories.get(gone.id)?.pending, true, "a forgotten note stays as it was");
-  assert.equal((await env.client.call("memory.confirm_all", { ids: [a.id] })).confirmed, 0, "already confirmed");
-  for (const id of [a.id, b.id, gone.id]) env.core.store.memories.remove(id);
-});
-
 test("a log of work done stays out of shared notes, but an agent may keep its own diary", async () => {
   const t = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", project_id: project });
   await env.client.call("threads.send", { thread: t.id, text: "note the release" });

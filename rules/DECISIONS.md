@@ -114,6 +114,7 @@ and an approval that arrives after its turn ended allows exactly one identical c
 ## D-013 — 2026-10-01 — Memory is scoped notes in the preamble; long threads get a summarized epoch
 *Amended by [D-211](#d-211) (2026-11-09): imported notes are marked, AutoDream also tidies shared notes, shared notes refuse logs, and waiting notes are told.*
 *Amended by [D-314](#d-314) (2026-12-13): a thread is summarized near its model's history budget, by the chat's own model, and a memory change drops only the summaries resting on it.*
+*Amended by [D-328](#d-328) (2026-12-23): notes about the owner wait for no one; one saved with outside content is never standing.*
 Memory is one table of short notes with a scope: `global` (about the owner, every agent), `project` (agents in a
 thread of that project) or `agent` (one agent's notebook), searched with SQLite FTS5 (accents ignored). Notes never go
 in the system prompt: the first turn of an agent in a thread gets its standing notes (global and its own) plus what
@@ -1494,6 +1495,7 @@ characters and the headings of the rest; the 200,000 limit, its marker and the o
 <a id="d-111"></a>
 ## D-111 — 2026-10-19 — Memory continuity: automatic own-chat recall, grounded capture and reversible AutoDream
 *Amended by [D-211](#d-211) (2026-11-09): AutoDream also tidies each place's shared notes.*
+*Amended by [D-328](#d-328) (2026-12-23): no note is confirmed; global notes saved with outside content stay out of AutoDream.*
 Ordinary owner turns should carry useful context into another chat without depending on a model choosing `remember`.
 Automatic recall uses existing chat access policy plus stricter participation, same-project and owner-origin checks;
 contacts, rooms, clients, subthreads, workers and direct engine sessions stay excluded. Literal historical owner
@@ -4450,6 +4452,7 @@ limit: what waits for the owner still does.
 
 <a id="d-211"></a>
 ## D-211 — 2026-11-09 — Memory the owner can keep up with: v1 notes marked, shared notes tidied, logs refused, waiting notes told
+*Amended by [D-328](#d-328) (2026-12-23): the waiting notes, their tray notice and "Confirm all" are gone.*
 The owner's Memory tab had 386 notes "about you", 348 of them v1 imports labeled "written by you", a few agent notes
 waiting under "To confirm" that nobody heard about, an "outside content" badge on nearly every agent note, and project
 notes that read like release logs. AutoDream ran daily and changed nothing: it only read each agent's private
@@ -8295,3 +8298,57 @@ no rate limit either, so all of them share the free tier's daily writes. See
 
 Docs impact: updated `firebase/README.md`, `apps/mobile/README.md`, `rules/RELEASE.md`, `rules/HUMAN_MODEL.md`, and
 `devices/phone.mdx` and `reference/privacy.mdx` in English and Spanish.
+
+<a id="d-328"></a>
+## D-328 — 2026-12-23 — No note waits for the owner; only their own words stand in every chat
+
+Every global note an agent wrote waited under "To confirm", and the owner had 124 of them: nobody goes through such a
+list, and an agent that wants to know something can ask in the chat. Confirming also did the wrong thing for safety:
+"Confirm all" took the outside-content mark off everything in one click. Amends D-013, D-111 and D-211:
+
+- **Nothing asks.** No badge, filter, bar, button or tray notice, on the panel or the phone. A note counts once saved;
+  the owner edits or removes what they do not want. Earlier `memory` notices are left out of the tray's list and count.
+- **Origin decides, in silence.** A global note carries two facts. `tainted`: outside content was in the turn; it is
+  read inside the untrusted envelope, as before. `apart`: the chat held more than the owner's words; it is read as the
+  agents' own words (team, D-071), so it adds no card to later turns. Either one keeps it out of the standing notes: it
+  is found by relevance only. So a page cannot put a line in every chat, and marked notes no longer make every new chat
+  start with outside content, which marked whatever was saved next and is how nearly all the waiting notes got the mark.
+- **Only the owner's words may stand.** The owner's yes used to back up `untrusted`, which leaves out on purpose what an
+  agent reads where it works and what the owner's other agents say (D-071, D-109). A note is therefore not `apart` only
+  when nothing else was in the chat (`engine/owner-only.ts`): the owner asked for this turn and the earlier ones in
+  view; they hold no outside or team text, picture or summary; only the few tools listed there ran; and the chat is not
+  a project's or a task's, an imported one, nor on an engine of its own (Claude Code, Codex, ACP), whose reads APX does
+  not see. The list says what is safe, so a new tool is not trusted by default. No permission changes: `untrusted` is as
+  it was. Rows of earlier chats no longer carry the chat's title, which an agent may have written.
+- **The marks are kept.** An agent's rewrite of a marked global note stays marked; only the owner's own edit clears it.
+  AutoDream leaves those notes alone, since a merge would carry the mark onto a standing one. An export carries the
+  marks, so moving to another computer does not wash them off; a file without them counts agents' notes as tainted.
+  Undoing an edit brings back the note's source along with its text.
+- **One question is kept.** When an agent wants to change or forget a note that goes into every chat, and the chat holds
+  more than the owner's words, the owner sees the old and the new text and says yes or no. It is rare and changes what
+  every chat is told. With their yes the new text stands; Total does not ask, and there the changed note becomes
+  `apart`.
+- **The owner's come first.** Their notes take the standing places before agents', so none is pushed out. A note they
+  write in the very words of a marked one makes it theirs. `apx memory add`, `edit` and `rm` refuse to run inside an
+  agent's command, where they would write as the owner.
+- **Notes already waiting stay as they were in effect.** The column `pending` now holds `apart`, so those rows read as
+  apart and not pending without being rewritten: none was lost or made standing.
+- **Older apps.** `Memory.pending` is always false, `memory.list {pending: true}` finds none, and `memory.confirm` and
+  `memory.confirm_all` answer without changing anything. The super-agent no longer has them in `apx_settings`.
+
+Rejected: treating as the owner's word what a tainted turn saves when it matches their message. The note is in the
+model's words, and the check for that (`factSupported`) is a heuristic. Requiring a literal copy still lets a page
+choose which of the owner's sentences becomes permanent, and cannot tell what they typed from what they pasted.
+Automatic capture already keeps what the owner said, from their message alone, as that agent's own unmarked note.
+Also rejected: a question for each note, which moves the list into the chat. A note that disagrees with the owner is
+already asked about on the spot (D-305).
+
+Limits: text the owner pasted or forwarded reads as theirs, and so do the skills they installed (their descriptions are
+in every prompt). The rule is strict on purpose, so few agents' notes will stand: a mark on any note a turn is shown,
+the agent's own notebook on a first turn included, keeps what it saves next `apart`, and so does a message APX posted in
+the chat. Those notes still come up by relevance and in searches. An agent's note about a project or its own work, saved
+before this from a local file, has no mark. An owner's rule that runs irreversible actions unasked skips the question,
+as Total does. `apx memory` can still be reached from an agent's script that clears its environment. An agent's notebook
+still shows its tainted notes on a first turn, inside the envelope, so those turns count as having outside content.
+
+Docs impact: updated concepts/memory in English and Spanish.

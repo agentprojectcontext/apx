@@ -5,7 +5,7 @@ import { callTool, say, scriptedLlm, startCore, texts } from "./testkit.ts";
 const first = "I always prefer CUARZO for internal reports.";
 const correction = "I now always prefer JADE for internal reports, not CUARZO.";
 
-for (const scenario of ["manual-edit", "global-pending", "global-deleted", "owner-note"] as const)
+for (const scenario of ["manual-edit", "global-kept-apart", "global-deleted", "owner-note"] as const)
   test(`capture preserves source evidence around an existing note: ${scenario}`, async () => {
     let noteId = "";
     let reviews = 0;
@@ -87,13 +87,12 @@ for (const scenario of ["manual-edit", "global-pending", "global-deleted", "owne
         assert.ok(versions.some((version) => version.note.text === correction && version.note.evidence?.length === 0));
         assert.equal(reviews, 2);
       } else {
-        const pending = original.find((note) => note.scope === "global");
+        const shared = original.find((note) => note.scope === "global");
         const privateNote = original.find((note) => note.scope === "agent");
-        assert.ok(pending?.pending);
+        assert.ok(shared);
         assert.ok(privateNote?.evidence?.some((entry) => entry.quote === first));
-        assert.equal(privateNote?.pending, false);
         assert.equal(reviews, 1);
-        await env.client.call("memory.remove", { id: pending.id, forever: scenario === "global-deleted" });
+        await env.client.call("memory.remove", { id: shared.id, forever: scenario === "global-deleted" });
         await env.client.call("memory.maintenance", { backfill: true });
         await settledMemory();
         const fresh = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });

@@ -119,7 +119,6 @@ export async function recallChats(
         lines.push(
           JSON.stringify({
             chat: source.id,
-            title: memorySensitive(source.title) ? "Private chat" : cap(source.title, 120),
             message: m.id,
             date: m.created_at,
             author: "owner",

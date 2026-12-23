@@ -221,7 +221,6 @@ export type Memory = {
   text: string;
   source: "owner" | "agent";
   author_agent?: string;
-  tainted: boolean;
   updated_at: string;
 };
 export type MemoryQuery = { query?: string; scope?: Memory["scope"]; project?: string; limit?: number };

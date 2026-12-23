@@ -93,6 +93,9 @@ export const InstanceMemory = z.object(
     text: () => z.string().min(1).max(20_000),
     kind: () => z.enum(["user", "feedback", "project", "reference", "procedure"]).optional(),
     source: () => z.enum(["owner", "agent", "imported"]),
+    /** Saved with outside content in the turn (Memory.tainted): it stays so on the computer it moves to. */
+    tainted: () => z.boolean().optional(),
+    apart: () => z.boolean().optional(),
   }),
 );
 export type InstanceMemory = z.infer<typeof InstanceMemory>;

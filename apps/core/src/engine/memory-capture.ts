@@ -8,7 +8,7 @@ import type { Store } from "../domain/store.ts";
 import type { InternalCall } from "../rpc/internal.ts";
 import { CaptureCandidates, candidateEvidence, memoryJson } from "./memory-review.ts";
 
-/** Only this notebook can deduplicate a private capture; pending global notes cannot certify it. */
+/** Only this notebook can deduplicate a private capture; global notes cannot certify it. */
 export function captureNotebook(store: Store, job: Pick<MemoryWork, "agent_id" | "project_id">): Memory[] {
   const view = { agent_id: job.agent_id, project_id: job.project_id ?? undefined };
   return store.memories
@@ -16,8 +16,7 @@ export function captureNotebook(store: Store, job: Pick<MemoryWork, "agent_id" |
     .filter((m) => m.project_id === (job.project_id ?? undefined));
 }
 
-export const captureNeedsEvidence = (note: Memory) =>
-  note.source === "agent" && !note.evidence?.length && !note.pending;
+export const captureNeedsEvidence = (note: Memory) => note.source === "agent" && !note.evidence?.length;
 
 export function captureCandidates(store: Store, job: MemoryWork, out: string) {
   const run = store.runs.get(job.run_id);

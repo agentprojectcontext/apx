@@ -247,7 +247,7 @@ export function exportInstance(deps: InstanceDeps, o: { chats: boolean; rows: bo
       .flatMap((t) => tableShape(store, t.project, t.name, o.rows) ?? [])
       .reverse(),
     flows: store.flows.list().flatMap((f) => flowShape(store, f.id, o.rows) ?? []),
-    memory: store.memories.standing(200_000).map(memoryShape),
+    memory: store.memories.live(200_000).map(memoryShape),
     channels: store.settings.read("channels").map((c) => InstanceChannel.parse(c)),
     mcps: ownMcps(store).map((d) => mcpShape(d, deps.userHome)),
     providers: store.settings.read("providers").map(providerShape),

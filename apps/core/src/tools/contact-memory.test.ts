@@ -33,20 +33,14 @@ test("an assigned contact can search its agent's project notes only while notes 
       project_id: project.id,
       channel: { id: "test", conversation: person.id, person_id: person.id },
     });
-    const save = (
-      text: string,
-      scope: "project" | "agent" | "global",
-      project_id?: string,
-      agent_id?: string,
-      pending = false,
-    ) => env.core.store.memories.add({ text, scope, project_id, agent_id, source: "agent", tainted: true, pending });
+    const save = (text: string, scope: "project" | "agent" | "global", project_id?: string, agent_id?: string) =>
+      env.core.store.memories.add({ text, scope, project_id, agent_id, source: "agent", tainted: true });
     save("Delivery project approved destination", "project", project.id);
     save("Delivery notebook approved schedule", "agent", project.id, agent.id);
     save("Delivery foreign project secret", "project", foreign.id);
     save("Delivery foreign notebook secret", "agent", project.id, other.id);
     save("Delivery unscoped notebook secret", "agent", undefined, agent.id);
     save("Delivery global automatic secret", "global");
-    save("Delivery pending secret", "project", project.id, undefined, true);
     const forgotten = save("Delivery forgotten secret", "project", project.id);
     await env.client.call("memory.remove", { id: forgotten.id });
     const ask = async () => {

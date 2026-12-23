@@ -1,6 +1,6 @@
 ---
 title: Memoria
-description: Qué recuerdan los agentes entre chats, quién lo escribe, cómo llegan las notas justas a cada turno y cómo verlas, confirmarlas y deshacerlas.
+description: Qué recuerdan los agentes entre chats, quién lo escribe, cómo llegan las notas justas a cada turno y cómo verlas, editarlas y deshacerlas.
 sidebar:
   order: 6
 ---
@@ -66,25 +66,30 @@ notas. Lo que escribís como dueño en un canal (Telegram, WhatsApp…) cuenta i
 Contactos, salas, clientes externos, subhilos, workers y sesiones directas de motor quedan excluidos del recuerdo y
 guardado automáticos.
 
-Los agentes no pueden editar ni borrar las notas que escribiste vos. Y algunas notas te esperan:
+Los agentes no pueden editar ni borrar las notas que escribiste vos. Ninguna nota te espera: un agente la guarda y ya
+vale, y vos editás o sacás la que no quieras. Dos clases de notas se usan con más cuidado:
 
-- **Para confirmar.** Una nota global que un agente escribió sobre vos queda en todos los chats recién cuando la
-  confirmás. Mientras tanto, aparece sólo cuando coincide con lo que dijiste.
 - **Traída de APX v1.** Notas que la configuración importó de APX v1. Casi todas son notas viejas de agentes, así que
   pueden estar desactualizadas: los agentes las usan sólo cuando coinciden, las leen como posiblemente viejas y pueden
   corregirlas o retirarlas. Si editás una, pasa a ser tuya. Un core que se actualiza desde una versión anterior las
   marca una sola vez, en su primer arranque, comparándolas con los archivos de notas de v1.
-- **Guardada con contenido de afuera.** Una nota que un agente guardó mientras había una página web, un mensaje de un
-  canal o el texto de otro agente en el turno: los agentes la leen como dato, no como palabra tuya, hasta que la
-  confirmes o la edites. La pestaña Memoria no la marca: casi toda nota que un agente guarda mientras trabaja es así,
-  y la marca no decía nada que pudieras hacer.
+- **Guardada con más que tus palabras.** Una nota global (sobre vos) entra en todos los chats sólo si la escribiste vos,
+  o si un agente la guardó desde un chat donde no hubo más que lo que dijiste. Si también había una página web, un
+  archivo, la respuesta de otro agente o una imagen, o era el chat de un proyecto o de una tarea, uno importado o uno en
+  Claude Code, Codex u otro programa de agentes, la nota aparece sólo cuando coincide con lo que dijiste. Así una página
+  no puede dejar una instrucción en todos tus chats. Los agentes leen esas notas como dato o como palabra de otro
+  agente, no como tuya.
+
+La pestaña Memoria no marca estas notas, porque no tenés que hacer nada con ellas. Para que una pase a ser tuya,
+editala. Los agentes te preguntan una sola cosa sobre la memoria: cuando uno quiere cambiar o sacar una nota que ya
+entra en todos los chats, y en el chat hubo más que tus palabras, ves el texto viejo y el nuevo y decís sí o no.
 
 ## Cómo llegan las notas a un turno
 
 Las notas nunca van en el prompt de sistema. En cambio, cuando un agente responde en un hilo:
 
-1. En su **primer turno** en ese hilo recibe sus notas fijas: hasta 8 de las globales y hasta 8 de su propio
-   cuaderno, las más nuevas primero, más **hasta 5 notas relacionadas con tu mensaje y turnos recientes**. Las
+1. En su **primer turno** en ese hilo recibe sus notas fijas: hasta 8 de las globales (primero las tuyas, ninguna
+   guardada con más que tus palabras) y hasta 8 de su propio cuaderno, las más nuevas primero, más **hasta 5 notas relacionadas con tu mensaje y turnos recientes**. Las
    coincidencias relevantes tienen espacio antes de las notas fijas; una nota larga no tapa las siguientes. Un chat
    que trabaja una tarea, o un turno que le pasó otro agente, es sobre esa tarea: en vez de las notas globales recibe
    las del proyecto, y una global entra sólo si comparte palabras con la tarea. Las notas traídas de APX v1 no entran
@@ -154,7 +159,7 @@ y proyecto, cuando ese agente está libre. Hace esto:
 
 Una vez al día también ordena las notas que comparte un lugar, de la misma forma: las de un proyecto o, fuera de un
 proyecto, las globales (**Sobre vos**). Sólo entran las que escribieron agentes o vinieron de APX v1; tus propias
-notas y las que esperan que las confirmes nunca se tocan. Pasadas las 40 notas, lo primero que retira son registros de
+notas y las globales guardadas con más que tus palabras nunca se tocan. Pasadas las 40 notas, lo primero que retira son registros de
 trabajo hecho (quién hizo qué tal día, commits, corridas). **Revisar duplicados ahora** hace las dos cosas.
 
 El modelo auxiliar sólo nombra notas; APX hace la reescritura por su cuenta y nunca edita notas del dueño ni promueve
@@ -179,7 +184,7 @@ Extracción y revisión semántica consumen una llamada lógica cada una dentro 
 transporte pueden generar más de una petición HTTP. Si falta cuota para revisar, conserva extracción y la retoma sin
 repetirla. Retirar una nota exige revisar misma afirmación y ámbito; una fecha más nueva no prueba reemplazo.
 
-## Ver, confirmar y deshacer
+## Ver, editar y deshacer
 
 La pestaña **Memoria** de un proyecto muestra sus notas y te deja cambiar entre **Este proyecto**, **Cuadernos de
 agentes**, **Sobre vos** y **Olvidadas**. Cada nota es una fila corta (sus dos primeras líneas, qué tipo de nota es,
@@ -194,10 +199,6 @@ de cada respuesta; una revisión que cerrás sin mandar nada no se guarda.
 
 <Shot name="memory" alt="La pestaña Memory de Acme Store: notas del proyecto con quién escribió cada una, y un buscador" caption="La pestaña Memoria de un proyecto" />
 
-- Las notas **Para confirmar** van primero en **Sobre vos**; el panel de cada una tiene **Confirmar** y un link al
-  chat donde el agente la aprendió. Una barra arriba dice cuántas esperan y **Confirmar todas** confirma las de la lista
-  de una vez. Mientras alguna espera, la campana muestra un aviso **Aprendió algo sobre vos** con la más nueva; abre
-  **Sobre vos** y se va cuando ya no queda ninguna.
 - Olvidar se puede deshacer. Una nota que sacás va a **Olvidadas**, donde ningún agente la ve; **Traer de vuelta** la
   recupera. **Borrar para siempre** elimina la nota y el texto de sus revisiones; conserva una huella mínima y los IDs
   fuente para impedir recrearla. Las fuentes olvidadas quedan fuera del recuerdo automático, herramientas de chats y reintentos.

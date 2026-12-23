@@ -69,9 +69,7 @@ export async function performMemoryJob(
   // Past the window a dream reads the newest and the oldest notes: the stalest ones are what it may retire.
   const shelf = shelfOf(job);
   const notebook = () => {
-    const all = shelfNotes(store.memories, view, shelf).filter(
-      (m) => (shelf === "shared" || !m.pending) && canUseChatMemory(store, thread, m),
-    );
+    const all = shelfNotes(store.memories, view, shelf).filter((m) => canUseChatMemory(store, thread, m));
     const half = DREAM_NOTES / 2;
     return { total: all.length, notes: all.length > DREAM_NOTES ? [...all.slice(0, half), ...all.slice(-half)] : all };
   };

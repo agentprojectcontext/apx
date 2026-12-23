@@ -106,9 +106,12 @@ export function project(
   };
 }
 
+/** Opens the summary that stands for earlier turns. */
+export const SUMMARY_NOTE = "[summary of the earlier conversation in this thread, written by APX when it got long]";
+
 /** A summary of turns that held outside content stays marked untrusted, so the policy does not relax. */
 function summaryBlock(epoch: { summary: string; untrusted: boolean }): string {
-  const note = "[summary of the earlier conversation in this thread, written by APX when it got long]";
+  const note = SUMMARY_NOTE;
   return epoch.untrusted
     ? `${note}\n${untrusted("conversation_summary", { note: "includes content from outside" }, epoch.summary)}`
     : `${note}\n${epoch.summary}`;

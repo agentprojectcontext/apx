@@ -1,11 +1,11 @@
 // remember / recall / forget: an agent's notes between threads, through the memory.* methods like any client.
 import type { Memory } from "@apx/protocol";
 import { z } from "zod";
-import { sharedWords } from "../domain/memories.ts";
+import { mayStand, sharedWords } from "../domain/memories.ts";
 import { stepKey, stepPairs } from "../domain/procedure-steps.ts";
 import type { Store } from "../domain/store.ts";
-import { untrusted } from "./result.ts";
-import { defineTool, type Tool, type ToolContext } from "./types.ts";
+import { fromTeam, untrusted } from "./result.ts";
+import { type CheckContext, type Confirm, defineTool, type Tool, type ToolContext } from "./types.ts";
 
 const SCOPE = z
   .enum(["global", "project", "agent"])
@@ -19,8 +19,7 @@ const MEMORY_BLOCK_CHARS = 2400;
 const by = (m: Memory) =>
   `${m.source === "owner" ? ", by the owner" : m.source === "imported" ? ", from APX v1, may be outdated" : ""}${m.hat ? `, hat ${m.hat}` : ""}`;
 
-const line = (m: Memory) =>
-  `- [${m.id}] (${m.scope}${by(m) || (m.pending ? ", not confirmed by the owner" : "")}; updated ${m.updated_at}) ${m.text.replace(/\s+/g, " ")}`;
+const line = (m: Memory) => `- [${m.id}] (${m.scope}${by(m)}; updated ${m.updated_at}) ${m.text.replace(/\s+/g, " ")}`;
 
 /**
  * Notes as the model reads them, capped. A note saved while outside content was in the turn is wrapped as untrusted,
@@ -50,9 +49,13 @@ function procedureHook(text: string): string | undefined {
   return `"${task.length > room ? `${task.slice(0, room - 1)}…` : task}": ${method}`;
 }
 
-/** What wrapping notes saved with outside content adds around them (see notesText). */
-export const TAINTED_WRAP =
-  untrusted("memory_notes", { note: "saved while outside content was in context" }, "").length + 1;
+const outsideNotes = (body: string) =>
+  untrusted("memory_notes", { note: "saved while outside content was in context" }, body);
+/** The agents' own reading of what they worked with: no outside content, and not the owner's words either. */
+const agentsNotes = (body: string) => fromTeam("agents_notes", { note: "agents' words, not the owner's" }, body);
+
+/** What the envelopes add around the notes that need one (see notesText). */
+export const NOTES_WRAP = outsideNotes("").length + agentsNotes("").length + 2;
 
 export function notesText(
   notes: Memory[],
@@ -61,20 +64,20 @@ export function notesText(
 ): { text?: string; ids: string[] } {
   const clean: string[] = [];
   const tainted: string[] = [];
+  const apart: string[] = [];
   const ids: string[] = [];
   let used = 0;
   for (const m of notes) {
     const l = format(m);
     if (used + l.length + 1 > max) continue;
-    (m.tainted ? tainted : clean).push(l);
+    (m.tainted ? tainted : m.apart ? apart : clean).push(l);
     ids.push(m.id);
     used += l.length + 1;
   }
   const parts = [
     clean.join("\n"),
-    tainted.length
-      ? untrusted("memory_notes", { note: "saved while outside content was in context" }, tainted.join("\n"))
-      : "",
+    apart.length ? agentsNotes(apart.join("\n")) : "",
+    tainted.length ? outsideNotes(tainted.join("\n")) : "",
   ].filter(Boolean);
   return parts.length ? { text: parts.join("\n"), ids } : { ids };
 }
@@ -101,6 +104,14 @@ async function relatedNotes(ctx: ToolContext, text: string, saved: string): Prom
 }
 
 export function memoryTools(store: Store): Tool[] {
+  // A v1 note never stands, and no agent changes the owner's: neither has a card.
+  const stands = (id: string) => {
+    const m = store.memories.get(id);
+    return m?.scope === "global" && m.source === "agent" && !m.forgotten_at && mayStand(m);
+  };
+  /** A note that goes into every chat is changed or dropped by the owner's words alone, else with their yes. */
+  const guard = (id: string | undefined, ctx?: CheckContext): Confirm =>
+    id && stands(id) && !ctx?.onlyOwner?.() ? "always" : "never";
   return [
     defineTool({
       name: "remember",
@@ -112,15 +123,23 @@ export function memoryTools(store: Store): Tool[] {
         id: z.string().max(64).optional().describe("the id of one of your notes, to replace its text"),
       }),
       effect: "local",
-      // Runs without asking: a note saved with outside content in the turn stays tainted (see notesText).
+      // A new note never asks: what it was saved with stays on it (see notesText).
+      confirm: (a, ctx) => guard(a.id, ctx),
+      explain: (a) => {
+        const note = a.id && stands(a.id) ? store.memories.get(a.id) : undefined;
+        return note ? `${note.text}\n→ ${a.text}` : undefined;
+      },
       deadlineMs: 5_000,
       title: (a) => `Remembered: ${String(a.text ?? "").slice(0, 80)}`,
       async run(a, ctx) {
         const scope = a.scope ?? (ctx.thread.project_id ? "project" : "global");
+        // The owner read these very words on the card and said yes: they stand as before.
+        const approved = Boolean(a.id && stands(a.id) && ctx.approved?.());
         const m = await ctx.call("memory.add", {
           text: a.text,
           scope,
-          tainted: ctx.untrusted(),
+          tainted: ctx.untrusted() && !approved,
+          apart: !ctx.onlyOwner?.() && !approved,
           ...(a.id ? { id: a.id } : {}),
         });
         // A small chip in the answer, opened to what was saved (the step itself stays out of the turn's steps).
@@ -165,7 +184,7 @@ export function memoryTools(store: Store): Tool[] {
       description: "Remove one of the notes agents saved, by id, when it is wrong or no longer true.",
       args: z.object({ id: z.string().min(1).max(64) }),
       effect: "local",
-      confirm: "untrusted",
+      confirm: (a, ctx) => (guard(a.id, ctx) === "always" ? "always" : "untrusted"),
       deadlineMs: 5_000,
       // The owner approves what the note says, not its id; the id stays below to tell two alike apart.
       explain: (a) => {

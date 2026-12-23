@@ -30,6 +30,8 @@ export type ExecutorOptions = {
   signal: AbortSignal;
   /** Whether untrusted text is already in the context when the turn starts (history or the input itself). */
   untrusted: boolean;
+  /** The turn starts with nothing but the owner's words and APX's own (owner-only.ts); unset, it does not. */
+  onlyOwner?: boolean | undefined;
   /** The thread's runs in the model's projected history, and this one (ToolContext.inView). */
   inView?: ReadonlySet<string>;
   /** The harness running the turn reaches tools over a deadline-bound call (Claude Code, Codex). */

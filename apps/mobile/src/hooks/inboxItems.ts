@@ -12,7 +12,7 @@ export type InboxAction =
   | { kind: "open"; thread?: string }
   /** The task's own page: what a contact asked for has no conversation of its own. */
   | { kind: "task"; task: string }
-  | { kind: "place"; place: "tasks" | "memory" }
+  | { kind: "place"; place: "tasks" }
   /** Someone who wrote on a channel and waits to be let in. */
   | { kind: "pairing"; code: string; decision: "contact" | "deny" }
   | { kind: "rerun"; routine: string }
@@ -218,16 +218,6 @@ function noticeItem(
       secondary: DONE,
     };
   }
-  if (notice.kind === "memory")
-    return {
-      ...base,
-      label: "inboxNote",
-      tone: "info",
-      context: ctx(name),
-      icon: "Brain",
-      primary: { label: "view", action: { kind: "place", place: "memory" } },
-      secondary: DONE,
-    };
   if (notice.kind === "channel" && notice.ref?.startsWith("pairing:")) {
     const code = notice.ref.slice("pairing:".length);
     const request = data.pairings.find((item) => item.code === code);
