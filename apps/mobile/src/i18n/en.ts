@@ -1,6 +1,5 @@
 // The app's words in English, the source language; every other language mirrors these keys.
 export const en = {
-  privacyTitle: "Privacy",
   privacyLocationGroup: "Location",
   privacyStatsGroup: "Usage statistics",
   privacyUnknown: "Couldn’t check the current setting",
@@ -172,6 +171,7 @@ export const en = {
   hoursMinutes: "{h} h {m} min",
   navChats: "Chats",
   navInbox: "Inbox",
+  navMore: "More sections",
   navTasks: "Tasks",
   navSessions: "Sessions",
   menu: "Menu",
@@ -440,6 +440,13 @@ export const en = {
   setQuietHelp: "What APX would say unasked waits until they end; answers and questions still arrive, without sound.",
   setBudget: "Unasked messages a day",
   setNoCap: "No limit",
+  setGroupNotices: "Notifications and sound",
+  setGroupHandsFree: "Hands free",
+  setGroupPhone: "This phone",
+  setNoticesSub: "Where they arrive, how many a day and quiet hours",
+  setVoiceSub: "Wake it by name and the phrases it listens for",
+  setPrivacy: "Location and privacy",
+  setPrivacySub: "Location, trips and usage stats",
   setSounds: "Sounds",
   setNoticeSound: "Notices sound for",
   setNoticeSoundHelp: "Requests are what waits for you: an OK, an answer, a task.",

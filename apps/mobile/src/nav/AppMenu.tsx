@@ -7,14 +7,15 @@ import { t } from "../i18n";
 import { DiskWarning } from "../pages/DiskWarning";
 import { inboxTitle } from "../pages/InboxRows";
 import { Icon } from "../ui/Icon";
-import { Dot, RoundButton, Spinner, useType } from "../ui/kit";
+import { Dot, OwnerAvatar, RoundButton, Spinner, useType } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
-import { type Place, SECTIONS, sectionDetail } from "./places";
+import { SectionRows } from "./MoreSheet";
+import type { Place } from "./places";
 
 const DISCORD = "https://discord.gg/vxdZuT5WuE";
 const RECENT = 6;
 
-/** The app's menu: the latest chats, every section, and at the thumb's reach the settings, the search and a new chat. */
+/** The app's menu: who the owner is and what the phone is paired with, the latest chats, every section, and at the thumb's reach the settings, the search and a new chat. */
 export function AppMenu({
   data,
   host,
@@ -51,9 +52,10 @@ export function AppMenu({
   return (
     <View style={s.root}>
       <View style={s.head}>
+        <OwnerAvatar name={data.owner} size={40} />
         <View style={s.words}>
-          <Text accessibilityRole="header" style={s.brand}>
-            APX
+          <Text accessibilityRole="header" numberOfLines={1} style={s.owner}>
+            {data.owner || t("you")}
           </Text>
           <View style={s.status}>
             <Dot color={online ? theme.brand : theme.warning} />
@@ -98,31 +100,7 @@ export function AppMenu({
           </>
         ) : null}
         <Text style={s.label}>{t("sections")}</Text>
-        {SECTIONS.map((section) => {
-          const detail = sectionDetail(section.id, data);
-          const here = section.id === current;
-          return (
-            <Pressable
-              key={section.id}
-              accessibilityRole="button"
-              accessibilityLabel={t(section.label)}
-              accessibilityState={{ selected: here }}
-              {...(detail.text ? { accessibilityValue: { text: detail.text } } : {})}
-              onPress={() => close(() => go(section.id))}
-              style={({ pressed }) => [s.row, (pressed || here) && s.on]}
-            >
-              <Icon name={section.icon} size={20} color={here ? theme.fg : theme.fgMuted} />
-              <Text numberOfLines={1} style={s.rowText}>
-                {t(section.label)}
-              </Text>
-              {detail.text ? (
-                <Text numberOfLines={1} style={[s.detail, detail.bad && { color: theme.danger }]}>
-                  {detail.text}
-                </Text>
-              ) : null}
-            </Pressable>
-          );
-        })}
+        <SectionRows data={data} current={current} go={(id) => close(() => go(id))} />
         <Pressable
           accessibilityRole="link"
           onPress={() => void Linking.openURL(DISCORD)}
@@ -171,9 +149,9 @@ function Mark({ is }: { is: MarkKind }) {
 
 const useStyles = makeStyles((theme) => ({
   root: { flex: 1 },
-  head: { flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 24, paddingRight: 14, height: 72 },
+  head: { flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 20, paddingRight: 14, height: 72 },
   words: { flex: 1, minWidth: 0 },
-  brand: { color: theme.fg, fontSize: 26, lineHeight: 32, fontWeight: "700" },
+  owner: { color: theme.fg, fontSize: 18, lineHeight: 24, fontWeight: "700" },
   status: { flexDirection: "row", alignItems: "center", gap: 6 },
   scroll: { flex: 1 },
   body: { paddingHorizontal: 12, paddingBottom: 16 },
@@ -188,7 +166,6 @@ const useStyles = makeStyles((theme) => ({
   },
   on: { backgroundColor: theme.fill },
   rowText: { flex: 1, color: theme.fg, fontSize: 16 },
-  detail: { flexShrink: 1, color: theme.fgSubtle, fontSize: 13 },
   foot: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
   search: {
     flex: 1,

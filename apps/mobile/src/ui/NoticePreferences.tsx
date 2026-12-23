@@ -6,7 +6,7 @@ import { t } from "../i18n";
 import { type NotificationStatus, pushBuild } from "../notifications";
 import { type NoticePrefs, noticeChannelChoice, QUIET_HOURS } from "../protocol";
 import { Icon } from "./Icon";
-import { Chip, IconTile, ListGroup, ListRow, Toggle, useType } from "./kit";
+import { Chip, GroupLabel, IconTile, ListGroup, ListRow, Toggle, useType } from "./kit";
 import { TimeButton } from "./TimeButton";
 import { makeStyles, useTheme } from "./theme";
 
@@ -45,7 +45,58 @@ export function NoticePreferences({
     on ? <Icon name="Check" size={18} color={theme.fg} /> : <View style={{ width: 18 }} />;
   return (
     <>
-      <Text style={s.label}>{t("setQuiet")}</Text>
+      <GroupLabel label={t("setPhone")} inset={4} />
+      <ListGroup>
+        <ListRow
+          label={t("setThisPhone")}
+          sub={t(phoneSub(status))}
+          leading={<IconTile icon="Smartphone" tone="brand" />}
+          chevron={false}
+        />
+      </ListGroup>
+      <GroupLabel label={t("setWhere")} inset={4} />
+      <ListGroup>
+        {channels.map((channel) => (
+          <ListRow
+            key={channel.id}
+            label={channel.label || channelName(channel.type)}
+            sub={`${channelName(channel.type)} · ${data.agents.find((a) => a.id === channel.agent_id)?.name ?? channel.agent_id}`}
+            leading={<IconTile icon="Send" tone="info" />}
+            trailing={radio(choice === channel.id)}
+            chevron={false}
+            onPress={() => change({ channel: channel.id })}
+          />
+        ))}
+        <ListRow
+          label={t("setAuto")}
+          sub={t("setAutoSub")}
+          leading={<IconTile icon="Zap" />}
+          trailing={radio(choice === "auto")}
+          chevron={false}
+          onPress={() => change({ channel: undefined })}
+        />
+        <ListRow
+          label={t("setNone")}
+          sub={t("setNoneSub")}
+          leading={<IconTile icon="BellOff" />}
+          trailing={radio(choice === "none")}
+          chevron={false}
+          onPress={() => change({ channel: "none" })}
+        />
+      </ListGroup>
+      <Text style={[type.meta, { paddingHorizontal: 4 }]}>{t("setWhereHelp")}</Text>
+      <GroupLabel label={t("setBudget")} inset={4} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+        {BUDGETS.map((n) => (
+          <Chip
+            key={n}
+            label={n ? String(n) : t("setNoCap")}
+            selected={prefs.budget_per_day === n}
+            onPress={() => change({ budget_per_day: n })}
+          />
+        ))}
+      </ScrollView>
+      <GroupLabel label={t("setQuiet")} inset={4} />
       <ListGroup>
         <ListRow
           label={t("setQuietOn")}
@@ -83,63 +134,11 @@ export function NoticePreferences({
         </View>
       ) : null}
       <Text style={[type.meta, { paddingHorizontal: 4 }]}>{t("setQuietHelp")}</Text>
-      <Text style={s.label}>{t("setPhone")}</Text>
-      <Text style={[type.meta, { paddingHorizontal: 4 }]}>{t("setWhereHelp")}</Text>
-      <ListGroup>
-        <ListRow
-          label={t("setThisPhone")}
-          sub={t(phoneSub(status))}
-          leading={<IconTile icon="Smartphone" tone="brand" />}
-          chevron={false}
-        />
-      </ListGroup>
-      <Text style={s.label}>{t("setWhere")}</Text>
-      <ListGroup>
-        {channels.map((channel) => (
-          <ListRow
-            key={channel.id}
-            label={channel.label || channelName(channel.type)}
-            sub={`${channelName(channel.type)} · ${data.agents.find((a) => a.id === channel.agent_id)?.name ?? channel.agent_id}`}
-            leading={<IconTile icon="Send" tone="info" />}
-            trailing={radio(choice === channel.id)}
-            chevron={false}
-            onPress={() => change({ channel: channel.id })}
-          />
-        ))}
-        <ListRow
-          label={t("setAuto")}
-          sub={t("setAutoSub")}
-          leading={<IconTile icon="Zap" />}
-          trailing={radio(choice === "auto")}
-          chevron={false}
-          onPress={() => change({ channel: undefined })}
-        />
-        <ListRow
-          label={t("setNone")}
-          sub={t("setNoneSub")}
-          leading={<IconTile icon="BellOff" />}
-          trailing={radio(choice === "none")}
-          chevron={false}
-          onPress={() => change({ channel: "none" })}
-        />
-      </ListGroup>
-      <Text style={s.label}>{t("setBudget")}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-        {BUDGETS.map((n) => (
-          <Chip
-            key={n}
-            label={n ? String(n) : t("setNoCap")}
-            selected={prefs.budget_per_day === n}
-            onPress={() => change({ budget_per_day: n })}
-          />
-        ))}
-      </ScrollView>
     </>
   );
 }
 
-const useStyles = makeStyles((theme) => ({
-  label: { color: theme.fgSubtle, fontSize: 12, paddingHorizontal: 4, paddingTop: 8 },
+const useStyles = makeStyles(() => ({
   chips: { gap: 8 },
   range: { flexDirection: "row", gap: 8 },
 }));

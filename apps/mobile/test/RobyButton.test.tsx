@@ -119,7 +119,6 @@ const clock = (ms: number) => jest.spyOn(Date, "now").mockReturnValue(ms);
 test("with calls ready a tap calls the super-agent, by its own name", async () => {
   const { ui, call, client } = await mount("call");
   const button = await ui.findByRole("button", { name: t("voiceCall", { name: "Roby" }) });
-  expect(ui.getByText("Roby")).toBeVisible();
   await act(async () => {
     await fireEvent(button, "responderGrant", at(0, 0));
     await fireEvent(button, "responderRelease", at(0, 0));

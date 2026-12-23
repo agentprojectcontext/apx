@@ -167,6 +167,7 @@ export function ChatsPage({
               {...(menu ? { menu } : {})}
               {...(taskMenu ? { taskMenu } : {})}
               searching={searching}
+              within={filter.projects.length === 1 ? filter.projects[0] : undefined}
             />
           )}
           initialNumToRender={14}

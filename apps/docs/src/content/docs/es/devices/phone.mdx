@@ -141,7 +141,7 @@ Lo que hace una vez vinculada:
   las integraciones ni funciones del bridge del panel web.
 - **Le presta el teléfono al core como nodo**: los agentes tienen `phone_location` y `phone_photo`, pero solo mientras
   el teléfono está conectado. La foto siempre la sacás vos en el teléfono (la app te muestra para qué la pide el
-  agente). La ubicación necesita el permiso del sistema, que das explícitamente en **Ajustes › Privacidad › Acceso a ubicación en este teléfono**, y te pide el OK cada vez que hay contenido de afuera en el turno. **Ubicación a pedido** se puede apagar ahí o en **Configuración › Avanzado › Ubicación del teléfono** en la computadora, por separado de la ubicación de viajes y de la cámara. Consultá [Privacidad](/es/reference/privacy/#la-ubicación-del-teléfono-se-elige-por-separado) para el corte remoto, las pausas sin conexión y la compatibilidad entre versiones.
+  agente). La ubicación necesita el permiso del sistema, que das explícitamente en **Ajustes › Ubicación y privacidad › Acceso a ubicación en este teléfono**, y te pide el OK cada vez que hay contenido de afuera en el turno. **Ubicación a pedido** se puede apagar ahí o en **Configuración › Avanzado › Ubicación del teléfono** en la computadora, por separado de la ubicación de viajes y de la cámara. Consultá [Privacidad](/es/reference/privacy/#la-ubicación-del-teléfono-se-elige-por-separado) para el corte remoto, las pausas sin conexión y la compatibilidad entre versiones.
 - **Recibe notificaciones**, como se cuenta abajo.
 
 Si no llega al core, la app conserva la vinculación para cuando pueda. Desvincularla (o revocarla en el panel) la
@@ -172,8 +172,10 @@ La app nativa no es solo Inicio. Dos cosas están siempre:
   mismo, que es el atrás de Android). Tiene tus últimos chats con lo que pide cada uno (una mano: te espera), todas las secciones
   (tareas, rutinas, apps, proyectos, agentes, canales, memoria, archivos y compartidos) y, abajo, los ajustes, la
   búsqueda y un chat nuevo. Para cerrarlo tocá afuera, deslizalo a la izquierda o usá el botón atrás de Android.
-- **La barra de abajo**: **Chats**, **Bandeja**, el botón de tu superagente en el medio y las dos últimas secciones que
-  usaste (al principio, **Tareas** y **Rutinas**). Queda a la vista en todas las secciones, así tus chats están siempre a
+- **La barra de abajo**: **Chats**, **Bandeja**, el botón de tu superagente en el medio, la última sección que usaste
+  (al principio, **Tareas**) y **···**, que lista todas las secciones. El botón del medio muestra un teléfono y llama
+  cuando las llamadas están listas en este teléfono; si no, muestra un micrófono: mantenelo apretado para grabar una nota
+  de voz. La barra queda a la vista en todas las secciones, así tus chats están siempre a
   un toque.
 
 Los demás botones de arriba son de cada página: buscar y filtrar en Chats, buscar y **+** en Tareas y Memoria. Dentro de
@@ -212,7 +214,7 @@ pantallas de detalle, no todos los controles del escritorio; el mismo core conse
   error, corriendo, pendientes, después descartadas y al final las listas, lo más nuevo primero dentro de cada una. Una rutina
   también es una fila; al abrirla muestra su última ejecución, y el botón del reloj (o tocar su título) lista sus
   ejecuciones anteriores y sus ajustes. Cada chat ocupa dos
-  líneas: el título y la hora, y abajo quién lo trabaja y el comienzo del último mensaje.
+  líneas: quién lo trabaja, el título y la hora, y abajo el comienzo del último mensaje y su proyecto.
 - **El agente escribe sobre el chat**, a todo el ancho; solo tus mensajes van en un globo, como en el escritorio.
 - **En un chat**, el trabajo del agente se ve como en el escritorio: acciones y uso de la computadora, una imagen
   generándose, páginas del navegador, archivos cambiados, las skills que usó, opciones y ofertas de conexión,
@@ -234,8 +236,8 @@ pantallas de detalle, no todos los controles del escritorio; el mismo core conse
   donde se mandó, y los otros botones la guardan en la galería o la comparten.
 - **Menú › Memoria:** filtrá notas por alcance, agregá una o borrala. **Agentes** abre el chat de un agente; **Canales**
   lista conexiones configuradas y su estado, sin los controles completos de configuración de canales del panel.
-- **Menú › Ajustes:** revisá permiso/registro de notificaciones, sonidos de avisos y de fin de audio, elegí apariencia
-  del sistema/clara/oscura y ajustá preferencias de avisos. **Desconectar** quita la vinculación de esta app tras
+- **Menú › Ajustes:** una fila por tema: notificaciones (permiso, app de chat, mensajes por día, horas de silencio),
+  sonidos, voz, modo auto, apariencia, ubicación y privacidad. Tu nombre, arriba, abre la conexión; ahí **Desconectar** quita la vinculación de esta app tras
   confirmar; no apaga el core ni desconecta todos los dispositivos.
 
 Crear o editar trabajo usa los mismos permisos y confirmaciones que otros clientes, no una cuenta móvil irrestricta

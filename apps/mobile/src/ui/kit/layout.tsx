@@ -29,6 +29,7 @@ import { t as tr } from "../../i18n";
 import { Icon, type IconName } from "../Icon";
 import { glide, MOVE } from "../motion";
 import { makeStyles, useTheme } from "../theme";
+import { FADE } from "./Fade";
 import { useType } from "./primitives";
 
 /** A page's scrolling body. `inset` pads the sides (cards); lists that run edge to edge leave it off. */
@@ -295,7 +296,7 @@ const useStyles = makeStyles((t) => ({
   fab: {
     position: "absolute",
     right: 16,
-    bottom: 16,
+    bottom: FADE,
     width: 56,
     height: 56,
     borderRadius: 28,

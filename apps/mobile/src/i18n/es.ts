@@ -1,7 +1,6 @@
 import type { Key } from "./en.ts";
 
 export const es: Record<Key, string> = {
-  privacyTitle: "Privacidad",
   privacyLocationGroup: "Ubicación",
   privacyStatsGroup: "Estadísticas de uso",
   privacyUnknown: "No se pudo consultar el estado",
@@ -177,6 +176,7 @@ export const es: Record<Key, string> = {
   hoursMinutes: "{h} h {m} min",
   navChats: "Chats",
   navInbox: "Bandeja",
+  navMore: "Más secciones",
   navTasks: "Tareas",
   navSessions: "Sesiones",
   menu: "Menú",
@@ -446,6 +446,13 @@ export const es: Record<Key, string> = {
     "Lo que APX diría sin que preguntes espera a que terminen; las respuestas y preguntas llegan igual, sin sonido.",
   setBudget: "Mensajes por día sin pedirlos",
   setNoCap: "Sin límite",
+  setGroupNotices: "Avisos y sonido",
+  setGroupHandsFree: "Manos libres",
+  setGroupPhone: "Este teléfono",
+  setNoticesSub: "Dónde llegan, cuántos por día y horas de silencio",
+  setVoiceSub: "Despertarlo por su nombre y las frases que escucha",
+  setPrivacy: "Ubicación y privacidad",
+  setPrivacySub: "Ubicación, viajes y estadísticas de uso",
   setSounds: "Sonidos",
   setNoticeSound: "Suenan los avisos de",
   setNoticeSoundHelp: "Pedidos es lo que espera una acción tuya: un OK, una respuesta, una tarea.",

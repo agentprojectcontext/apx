@@ -17,6 +17,7 @@ import type { Routine, Thread } from "./hooks/useWorkspace";
 import { useWorkspace } from "./hooks/useWorkspace";
 import { t } from "./i18n";
 import { AppMenu } from "./nav/AppMenu";
+import { MoreSheet } from "./nav/MoreSheet";
 import { PlaceView } from "./nav/PlaceView";
 import { type Place, sectionOf } from "./nav/places";
 import { ResumeChat } from "./nav/ResumeChat";
@@ -37,6 +38,7 @@ import { RoutineDetailPage } from "./pages/RoutineDetailPage";
 import { RoutineEditPage } from "./pages/RoutineEditPage";
 import { RoutinesPage } from "./pages/RoutinesPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { type SettingsTopic, SettingsTopicPage } from "./pages/SettingsTopicPage";
 import { SharedFilesPage } from "./pages/SharedFilesPage";
 import { TaskDetailPage } from "./pages/TaskDetailPage";
 import { TasksPage } from "./pages/TasksPage";
@@ -54,6 +56,7 @@ import { Icon } from "./ui/Icon";
 import {
   BottomSheet,
   Drawer,
+  Fade,
   ListRow,
   MenuContext,
   type StackPage,
@@ -83,7 +86,8 @@ type Page =
   | { kind: "newTask" }
   | { kind: "newProject" }
   | { kind: "car" }
-  | { kind: "trip" };
+  | { kind: "trip" }
+  | { kind: "settings"; topic: SettingsTopic };
 
 export function WorkspaceScreen({
   creds,
@@ -140,10 +144,12 @@ export function WorkspaceScreen({
     };
   }, [client, online]);
   const lastChat = useLastChat(workspace.data.threads);
-  const { place, from, sections, go } = usePlaces();
+  const { place, from, section, go } = usePlaces();
   const [visited, setVisited] = useState<ReadonlySet<Place>>(() => new Set(["chats"]));
   useEffect(() => setVisited((seen) => (seen.has(place) ? seen : new Set([...seen, place]))), [place]);
   const drawer = useDrawer();
+  /** The list of sections that rises from the bar. */
+  const [more, setMore] = useState(false);
   /** Goes up each time the menu asks for the chats' search. */
   const [find, setFind] = useState(0);
   const stack = usePageStack<Page>();
@@ -353,6 +359,23 @@ export function WorkspaceScreen({
             openThread={openById}
           />
         );
+      case "settings":
+        return (
+          <SettingsTopicPage
+            topic={item.topic}
+            back={back}
+            creds={creds}
+            data={workspace.data}
+            call={workspace.call}
+            host={host}
+            disconnect={onUnpair}
+            load={workspace.noticePrefs}
+            save={workspace.setNoticePrefs}
+            voice={workspace.voiceStatus}
+            online={workspace.online}
+            saveWakeWords={workspace.setWakeWords}
+          />
+        );
       case "car":
         return <CarModePage creds={creds} call={workspace.call} back={back} />;
       case "trip":
@@ -398,17 +421,10 @@ export function WorkspaceScreen({
       case "settings":
         return (
           <SettingsPage
-            creds={creds}
             data={workspace.data}
-            call={workspace.call}
             host={host}
-            disconnect={onUnpair}
-            load={workspace.noticePrefs}
-            save={workspace.setNoticePrefs}
+            open={(topic) => push({ kind: "settings", topic })}
             openCar={() => push({ kind: "car" })}
-            voice={workspace.voiceStatus}
-            online={workspace.online}
-            saveWakeWords={workspace.setWakeWords}
           />
         );
       default:
@@ -512,13 +528,12 @@ export function WorkspaceScreen({
   const taskThreads = workspace.data.threads.filter((thread) => taskMenu?.threads.includes(thread.id));
   const taskUnread = taskThreads.filter((thread) => thread.unread > 0).map((thread) => thread.id);
   const unreadIds = workspace.data.threads.filter((thread) => thread.unread > 0).map((thread) => thread.id);
-  const bar: Array<NavItem<Place>> = [
+  const last = sectionOf(section);
+  const bar: Array<NavItem<Place | "more">> = [
     { id: "chats", label: t("navChats"), icon: "MessageCircle", badge: unreadChats },
     { id: "inbox", label: t("navInbox"), icon: "Inbox", badge: inbox.length },
-    ...sections.flatMap((id) => {
-      const found = sectionOf(id);
-      return found ? [{ id, label: t(found.label), icon: found.icon }] : [];
-    }),
+    ...(last ? [{ id: last.id, label: t(last.label), icon: last.icon }] : []),
+    { id: "more", label: t("navMore"), icon: "MoreHorizontal" },
   ];
   // Under a page or the menu, a screen reader does not reach what is behind.
   const behind = Boolean(top) || drawer.shown;
@@ -541,6 +556,7 @@ export function WorkspaceScreen({
                 </PlaceView>
               )}
             </MenuContext.Provider>
+            <Fade edge="bottom" />
           </View>
           {connection.offline && !top ? (
             <ConnectionBanner offline={connection.offline} checking={connection.checking} retry={retry} />
@@ -549,9 +565,8 @@ export function WorkspaceScreen({
           <BottomNav
             items={bar}
             value={place}
-            onChange={goTo}
+            onChange={(id) => (id === "more" ? setMore(true) : goTo(id))}
             onLongPress={(id) => id === "chats" && unreadIds.length > 0 && setMenu("all")}
-            joined={Boolean(resume)}
             center={
               lead ? (
                 <RobyButton
@@ -594,6 +609,7 @@ export function WorkspaceScreen({
               freeSpace={workspace.freeSpace}
             />
           </Drawer>
+          {more ? <MoreSheet data={workspace.data} current={place} go={goTo} onClose={() => setMore(false)} /> : null}
           {picker ? (
             <ChatPicker
               data={workspace.data}
@@ -655,7 +671,7 @@ export function WorkspaceScreen({
   );
 }
 const useStyles = makeStyles((theme) => ({
-  root: { flex: 1, backgroundColor: theme.sidebar },
+  root: { flex: 1, backgroundColor: theme.bg },
   content: { flex: 1, backgroundColor: theme.bg },
   page: { flex: 1 },
   loading: { flex: 1, gap: 12, alignItems: "center", justifyContent: "center", backgroundColor: theme.bg },

@@ -3,6 +3,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { t } from "../../i18n";
 import { Icon, type IconName } from "../Icon";
 import { makeStyles, useTheme } from "../theme";
+import { Fade } from "./Fade";
 import { Dot, Spinner, useType } from "./primitives";
 
 /** Opens the app's menu; set around the places it can be opened from. A page over them has a way back instead. */
@@ -44,27 +45,38 @@ export function RoundButton({ icon, label, onPress, strong = false }: Omit<TopAc
   );
 }
 
-/** A page's actions, joined in one pill. */
-export function TopActions({ actions }: { actions: readonly TopAction[] }) {
+function Lead({ icon, label, onPress, brand = false }: Omit<TopAction, "dot"> & { brand?: boolean }) {
+  const theme = useTheme();
+  const s = useStyles();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={6}
+      onPress={onPress}
+      style={({ pressed }) => [s.lead, brand && s.brand, pressed && s.pressed]}
+    >
+      <Icon name={icon} size={20} color={brand ? theme.brandSoftFg : theme.fg} />
+    </Pressable>
+  );
+}
+
+/** A page's actions: plain icons, inside the bar's own capsule. */
+function TopActions({ actions }: { actions: readonly TopAction[] }) {
   const theme = useTheme();
   const s = useStyles();
   if (!actions.length) return null;
   return (
     <View style={s.group}>
-      {actions.map((action, i) => (
+      {actions.map((action) => (
         <Pressable
           key={action.label}
           accessibilityRole="button"
           accessibilityLabel={action.label}
           onPress={action.onPress}
-          style={({ pressed }) => [
-            s.joined,
-            i === 0 && s.first,
-            i === actions.length - 1 && s.last,
-            pressed && s.pressed,
-          ]}
+          style={({ pressed }) => [s.action, pressed && s.pressed]}
         >
-          <Icon name={action.icon} size={19} color={theme.fg} />
+          <Icon name={action.icon} size={20} color={theme.fg} />
           {action.dot ? <Dot size={8} color={theme.brand} style={s.dot} /> : null}
         </Pressable>
       ))}
@@ -73,9 +85,10 @@ export function TopActions({ actions }: { actions: readonly TopAction[] }) {
 }
 
 /**
- * The top of every screen. The first button is the only fixed one: the menu, or the way back where `back` says there is
- * one. The rest belongs to the page: `actions`, its `search` (which takes the title's place while open), `right` and what
- * goes `below` (its lists). The page's content starts right under it, with rounded corners.
+ * The top of every screen: one capsule, as the composer is one card, with everything in it. The first button is the only
+ * fixed one: the menu, in the brand's green, or the way back where `back` says there is one. The rest belongs to the page:
+ * `actions`, its `search` (which takes the title's place while open), `right` and what goes `below` (its lists). The
+ * page's content dissolves under it.
  */
 export function TopBar({
   title,
@@ -109,10 +122,12 @@ export function TopBar({
     <View style={s.chrome}>
       <View style={s.bar}>
         {back ? (
-          <RoundButton icon="ArrowLeft" label={t("back")} onPress={back} />
+          <Lead icon="ArrowLeft" label={t("back")} onPress={back} />
         ) : menu ? (
-          <RoundButton icon="Menu" label={t("menu")} onPress={menu} />
-        ) : null}
+          <Lead icon="Menu" label={t("menu")} onPress={menu} brand />
+        ) : (
+          <View style={s.noLead} />
+        )}
         {search && searching ? (
           <View style={s.search}>
             <TextInput
@@ -139,7 +154,7 @@ export function TopBar({
           <>
             {children ?? (
               <View style={s.words}>
-                <Text accessibilityRole="header" numberOfLines={1} style={back ? s.title : s.large}>
+                <Text accessibilityRole="header" numberOfLines={1} style={s.title}>
                   {title}
                 </Text>
                 {sub ? (
@@ -155,42 +170,30 @@ export function TopBar({
         )}
       </View>
       {below}
-      {/* Over the content, so it scrolls out of sight behind the round corners. */}
-      <View pointerEvents="none" style={s.edge} />
-      <View pointerEvents="none" style={[s.corner, { left: 0 }]}>
-        <View style={[s.ring, { left: -RING }]}>
-          <View style={s.line} />
-        </View>
-      </View>
-      <View pointerEvents="none" style={[s.corner, { right: 0 }]}>
-        <View style={[s.ring, { right: -RING }]}>
-          <View style={s.line} />
-        </View>
-      </View>
+      <Fade edge="under" />
     </View>
   );
 }
 
 const SIZE = 44;
-/** The content's corner, cut by a thick ring in the bar's colour. */
-const CORNER = 22;
-const RING = 10;
+const HEIGHT = 54;
 const useStyles = makeStyles((theme) => ({
-  chrome: { zIndex: 1, backgroundColor: theme.sidebar },
-  corner: { position: "absolute", top: "100%", width: CORNER, height: CORNER, overflow: "hidden" },
-  ring: {
-    position: "absolute",
-    top: -RING,
-    width: (CORNER + RING) * 2,
-    height: (CORNER + RING) * 2,
-    borderRadius: CORNER + RING,
-    borderWidth: RING,
-    borderColor: theme.sidebar,
+  chrome: { zIndex: 1, backgroundColor: theme.bg },
+  bar: {
+    height: HEIGHT,
+    marginHorizontal: 12,
+    marginTop: 6,
+    marginBottom: 8,
+    paddingHorizontal: 6,
+    borderRadius: HEIGHT / 2,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: theme.fill,
   },
-  // The panel's own outline: a line between the corners, and an arc in each.
-  edge: { position: "absolute", top: "100%", left: CORNER, right: CORNER, height: 1, backgroundColor: theme.border },
-  line: { flex: 1, borderRadius: CORNER, borderWidth: 1, borderColor: theme.border },
-  bar: { height: 64, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12 },
+  lead: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
+  noLead: { width: 6 },
+  brand: { backgroundColor: theme.brandSoft },
   round: {
     width: SIZE,
     height: SIZE,
@@ -201,29 +204,11 @@ const useStyles = makeStyles((theme) => ({
   },
   pressed: { backgroundColor: theme.fillStrong },
   words: { flex: 1, minWidth: 0 },
-  large: { color: theme.fg, fontSize: 24, lineHeight: 30, fontWeight: "700" },
-  title: { color: theme.fg, fontSize: 18, lineHeight: 24, fontWeight: "600" },
-  group: { flexDirection: "row", gap: 2 },
-  joined: {
-    width: SIZE,
-    height: SIZE,
-    borderRadius: theme.radiusSm,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: theme.fillHover,
-  },
-  first: { borderTopLeftRadius: SIZE / 2, borderBottomLeftRadius: SIZE / 2 },
-  last: { borderTopRightRadius: SIZE / 2, borderBottomRightRadius: SIZE / 2 },
-  dot: { position: "absolute", top: 10, right: 10 },
-  search: {
-    flex: 1,
-    height: SIZE,
-    paddingLeft: 18,
-    borderRadius: SIZE / 2,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: theme.fillHover,
-  },
+  title: { color: theme.fg, fontSize: 19, lineHeight: 24, fontWeight: "700" },
+  group: { flexDirection: "row" },
+  action: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
+  dot: { position: "absolute", top: 9, right: 9 },
+  search: { flex: 1, height: SIZE, flexDirection: "row", alignItems: "center" },
   input: { flex: 1, color: theme.fg, fontSize: 16, paddingVertical: 0 },
-  close: { width: SIZE, height: SIZE, alignItems: "center", justifyContent: "center" },
+  close: { width: 42, height: 42, alignItems: "center", justifyContent: "center" },
 }));

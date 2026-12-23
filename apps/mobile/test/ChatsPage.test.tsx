@@ -247,10 +247,19 @@ test("a group pair takes a little more than one face; a delegation pair shows th
   const row = await render(
     <InboxRow node={required(inboxTree([home], { routines: true })[0])} data={data} open={jest.fn()} />,
   );
-  // In the list the face is small and on the second line, by the last message: the title starts at the row's edge.
   expect(row.getByLabelText("Coordinator")).toHaveStyle({ width: LIST_FACE, height: LIST_FACE });
-  expect(row.getByRole("button", { name: "Launch planning" })).toHaveStyle({ paddingVertical: 5 });
   await row.unmount();
+});
+
+test("a chat's row names its project, unless the list or the row above already does", async () => {
+  const data = inboxFixtures();
+  const group = required(data.threads.find((thread) => thread.id === "group"));
+  const node = required(inboxTree([group], { routines: true })[0]);
+  const ui = await render(<InboxRow node={node} data={data} open={jest.fn()} />);
+  expect(ui.getByText("Acme")).toBeVisible();
+  await ui.rerender(<InboxRow node={node} data={data} open={jest.fn()} within="project_a" />);
+  expect(ui.queryByText("Acme")).toBeNull();
+  await ui.unmount();
 });
 
 test("a long press opens a chat's actions, holding the first list offers the archived and a filter shows its dot", async () => {

@@ -1,168 +1,111 @@
 import Constants from "expo-constants";
 import { useState } from "react";
-import { Alert, ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { hasNativeVoice } from "../../modules/apx-voice";
 import { type AppearancePref, currentAppearance, saveAppearance } from "../appearance";
-import type { Creds } from "../creds";
-import { useNoticePrefs } from "../hooks/useNoticePrefs";
-import { useNotifications } from "../hooks/useNotifications";
 import type { Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
-import type { NoticeSound } from "../noticeSound";
-import type { NoticePrefs } from "../protocol";
-import { previewSound, setSoundPrefs, useSoundPrefs } from "../sounds";
-import { Button, Chip, IconTile, ListGroup, ListRow, OwnerAvatar, Screen, Toggle, TopBar, useType } from "../ui/kit";
-import { NoticePreferences } from "../ui/NoticePreferences";
-import { NotificationCard } from "../ui/NotificationCard";
-import { PrivacySettings } from "../ui/PrivacySettings";
-import { makeStyles, useTheme } from "../ui/theme";
-import { VoiceSettings } from "../ui/VoiceSettings";
-import { boss } from "../voice";
-import type { VoiceRead } from "../wakeWords";
+import { useSoundPrefs } from "../sounds";
+import { GroupLabel, IconTile, ListGroup, ListRow, OwnerAvatar, Screen, TopBar, useType } from "../ui/kit";
+import { OptionSheet } from "../ui/OptionSheet";
+import { makeStyles } from "../ui/theme";
+import type { SettingsTopic } from "./SettingsTopicPage";
 
-const SOUND_MODES: Array<[NoticeSound, "soundAll" | "soundMessages" | "soundRequests" | "soundOff"]> = [
-  ["all", "soundAll"],
-  ["messages", "soundMessages"],
-  ["requests", "soundRequests"],
-  ["off", "soundOff"],
-];
-const LOOKS: Array<[AppearancePref, "setLookSystem" | "setLookLight" | "setLookDark"]> = [
-  ["system", "setLookSystem"],
-  ["light", "setLookLight"],
-  ["dark", "setLookDark"],
-];
+const LOOKS = { system: "setLookSystem", light: "setLookLight", dark: "setLookDark" } as const;
+const SOUNDS = { all: "soundAll", messages: "soundMessages", requests: "soundRequests", off: "soundOff" } as const;
 
-/** The few settings worth changing from a phone; the rest stay in the panel. */
+/** The few settings worth changing from a phone, a row per topic; the rest stay in the panel. */
 export function SettingsPage({
-  creds,
   data,
   host,
-  disconnect,
-  load,
-  save,
+  open,
   openCar,
-  voice,
-  saveWakeWords,
-  call,
-  online = true,
 }: {
-  creds: Creds;
-  call?: (method: string, params: Record<string, unknown>) => Promise<unknown>;
   data: Workspace;
   host: string;
-  disconnect: () => void;
-  load: () => Promise<NoticePrefs>;
-  save: (prefs: NoticePrefs) => Promise<NoticePrefs>;
+  open: (topic: SettingsTopic) => void;
   /** Car mode's page (errands on the way). */
-  openCar?: () => void;
-  voice?: () => Promise<VoiceRead>;
-  /** The core answers; Voice reads it again when it comes back. */
-  online?: boolean;
-  saveWakeWords?: (words: string[]) => Promise<{ wake_words: string[] }>;
+  openCar: () => void;
 }) {
   const type = useType();
-  const theme = useTheme();
   const s = useStyles();
-  const notifications = useNotifications(creds);
-  const { prefs, change } = useNoticePrefs(load, save);
   const [look, setLook] = useState(currentAppearance);
+  const [picking, setPicking] = useState(false);
   const sounds = useSoundPrefs();
   const pickLook = (pref: AppearancePref) => {
     setLook(pref);
     saveAppearance(pref).catch(() => undefined);
   };
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <View style={s.root}>
       <TopBar title={t("settings")} />
-      <Screen gap={12}>
-        <NotificationCard status={notifications.status} enable={notifications.enable} />
-        <Text style={s.label}>{t("setSounds")}</Text>
-        <Text style={[type.meta, { paddingHorizontal: 4 }]}>{t("setNoticeSound")}</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-          {SOUND_MODES.map(([mode, label]) => (
-            <Chip
-              key={mode}
-              label={t(label)}
-              selected={sounds.notice === mode}
-              onPress={() => {
-                setSoundPrefs({ notice: mode });
-                if (mode !== "off") previewSound("notice");
-              }}
-            />
-          ))}
-        </ScrollView>
-        <Text style={[type.meta, { paddingHorizontal: 4 }]}>{t("setNoticeSoundHelp")}</Text>
-        <ListGroup>
-          <ListRow
-            label={t("setAudioEnd")}
-            sub={t("setAudioEndHelp")}
-            leading={<IconTile icon="Music" />}
-            trailing={
-              <Toggle
-                value={sounds.audioEnd}
-                label={t("setAudioEnd")}
-                onChange={(on) => {
-                  setSoundPrefs({ audioEnd: on });
-                  if (on) previewSound("audioEnd");
-                }}
-              />
-            }
-            chevron={false}
-          />
-        </ListGroup>
-        {prefs ? (
-          <NoticePreferences prefs={prefs} change={change} data={data} status={notifications.status.state} />
-        ) : null}
-        {voice && saveWakeWords ? (
-          <VoiceSettings
-            name={boss(data.agents)?.name ?? "APX"}
-            load={voice}
-            saveWords={saveWakeWords}
-            online={online}
-          />
-        ) : null}
-        <Text style={s.label}>{t("setLook")}</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-          {LOOKS.map(([pref, label]) => (
-            <Chip key={pref} label={t(label)} selected={look === pref} onPress={() => pickLook(pref)} />
-          ))}
-        </ScrollView>
-        {openCar ? (
-          <ListGroup>
-            <ListRow label={t("carMode")} sub={t("carModeSub")} leading={<IconTile icon="Car" />} onPress={openCar} />
-          </ListGroup>
-        ) : null}
-        {call ? <PrivacySettings call={call} /> : null}
-        <Text style={s.label}>{t("setConnection")}</Text>
+      <Screen gap={8}>
         <ListGroup>
           <ListRow
             label={data.owner || t("you")}
             sub={t("connectedTo", { host })}
             leading={<OwnerAvatar name={data.owner} size={34} />}
-            chevron={false}
+            onPress={() => open("connection")}
           />
-          <ListRow label={creds.url} leading={<IconTile icon="Link" />} chevron={false} />
         </ListGroup>
-        <Button
-          label={t("disconnect")}
-          variant="secondary"
-          style={{ alignSelf: "stretch" }}
-          onPress={() =>
-            Alert.alert(t("disconnect"), t("disconnectAsk"), [
-              { text: t("cancel"), style: "cancel" },
-              { text: t("disconnect"), style: "destructive", onPress: disconnect },
-            ])
-          }
-        />
-        <Text style={[type.small, { textAlign: "center" }]}>
-          {t("setVersion", { version: Constants.expoConfig?.version ?? "" })}
-        </Text>
+        <GroupLabel label={t("setGroupNotices")} inset={4} />
+        <ListGroup>
+          <ListRow
+            label={t("notifications")}
+            sub={t("setNoticesSub")}
+            leading={<IconTile icon="Bell" />}
+            onPress={() => open("notifications")}
+          />
+          <ListRow
+            label={t("setSounds")}
+            detail={t(SOUNDS[sounds.notice])}
+            leading={<IconTile icon="Music" />}
+            onPress={() => open("sounds")}
+          />
+        </ListGroup>
+        <GroupLabel label={t("setGroupHandsFree")} inset={4} />
+        <ListGroup>
+          {hasNativeVoice ? (
+            <ListRow
+              label={t("setVoice")}
+              sub={t("setVoiceSub")}
+              leading={<IconTile icon="Mic" />}
+              onPress={() => open("voice")}
+            />
+          ) : null}
+          <ListRow label={t("carMode")} sub={t("carModeSub")} leading={<IconTile icon="Car" />} onPress={openCar} />
+        </ListGroup>
+        <GroupLabel label={t("setGroupPhone")} inset={4} />
+        <ListGroup>
+          <ListRow
+            label={t("setLook")}
+            detail={t(LOOKS[look])}
+            leading={<IconTile icon="Moon" />}
+            onPress={() => setPicking(true)}
+          />
+          <ListRow
+            label={t("setPrivacy")}
+            sub={t("setPrivacySub")}
+            leading={<IconTile icon="MapPin" />}
+            onPress={() => open("privacy")}
+          />
+        </ListGroup>
+        <Text style={[type.small, s.version]}>{t("setVersion", { version: Constants.expoConfig?.version ?? "" })}</Text>
       </Screen>
+      {picking ? (
+        <OptionSheet
+          title={t("setLook")}
+          value={look}
+          options={(Object.keys(LOOKS) as AppearancePref[]).map((value) => ({ value, label: t(LOOKS[value]) }))}
+          onPick={pickLook}
+          onClose={() => setPicking(false)}
+        />
+      ) : null}
     </View>
   );
 }
 
 const useStyles = makeStyles((theme) => ({
-  label: { color: theme.fgSubtle, fontSize: 12, paddingHorizontal: 4, paddingTop: 8 },
-  chips: { gap: 8 },
-  range: { flexDirection: "row", gap: 8 },
+  root: { flex: 1, backgroundColor: theme.bg },
+  version: { textAlign: "center", paddingTop: 12 },
 }));

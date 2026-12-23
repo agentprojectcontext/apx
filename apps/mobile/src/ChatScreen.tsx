@@ -43,6 +43,7 @@ import {
   AgentAvatar,
   BottomSheet,
   EmptyState,
+  Fade,
   IconButton,
   ListRow,
   Spinner,
@@ -380,6 +381,7 @@ export function ChatScreen({
                   )
                 }
               />
+              <Fade edge="bottom" />
               {answers.showLatest ? (
                 <IconButton icon="ArrowDown" label={t("goToLatest")} onPress={answers.goToLatest} style={s.latest} />
               ) : null}
@@ -542,7 +544,7 @@ const useStyles = makeStyles((theme) => ({
     borderRadius: 5,
     backgroundColor: theme.brand,
     borderWidth: 2,
-    borderColor: theme.sidebar,
+    borderColor: theme.fill,
   },
   title: { color: theme.fg, fontSize: 16, fontWeight: "600" },
   status: { flexDirection: "row", alignItems: "center", gap: 4 },
@@ -571,7 +573,7 @@ const useStyles = makeStyles((theme) => ({
     borderColor: theme.border,
     elevation: 4,
   },
-  transcript: { paddingHorizontal: 16, paddingVertical: 12 },
+  transcript: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 16 },
   empty: { flex: 1, justifyContent: "center" },
   activity: { paddingTop: 6 },
   day: { alignSelf: "center", color: theme.fgSubtle, fontSize: 12, paddingVertical: 8 },
@@ -585,8 +587,6 @@ const useStyles = makeStyles((theme) => ({
     gap: 8,
     paddingHorizontal: 16,
     paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.border,
   },
   readOnlyLine: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   readOnlyText: { color: theme.fgMuted, fontSize: 13, flexShrink: 1 },

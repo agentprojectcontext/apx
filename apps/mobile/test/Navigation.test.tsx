@@ -3,6 +3,7 @@ import * as SecureStore from "expo-secure-store";
 import { BackHandler } from "react-native";
 import type { Thread } from "../src/hooks/useWorkspace";
 import { t } from "../src/i18n";
+import { SECTIONS } from "../src/nav/places";
 import { inboxFixtures } from "../src/preview/inboxFixtures";
 import { WorkspaceScreen } from "../src/WorkspaceScreen";
 import { credentials, transport } from "./transport.test-support";
@@ -84,18 +85,28 @@ test("a section opens from the menu, keeps its place in the bar, and Chats is on
   expect(bar().getByRole("tab", { name: t("navTasks") })).toBeVisible();
   await toSection(t("agents"));
   await seen(() => ui.getByRole("header", { name: t("agents") }));
-  // The bar offers the section in use instead of the one used the longest ago, and marks it.
+  // The bar offers the section in use instead of the one before, and marks it.
   expect(bar().getByRole("tab", { name: t("agents") }).props.accessibilityState).toEqual({ selected: true });
-  expect(bar().getByRole("tab", { name: t("navTasks") })).toBeVisible();
-  expect(bar().queryByRole("tab", { name: t("routines") })).toBeNull();
+  expect(bar().queryByRole("tab", { name: t("navTasks") })).toBeNull();
   await act(async () => fireEvent.press(bar().getByRole("tab", { name: chats })));
   expect(ui.queryByRole("header", { name: t("agents") })).toBeNull();
   await seen(() => ui.getByRole("button", { name: "Launch planning" }));
-  // And one tap there again; the next section takes the place of the tasks, not of this one.
+  // And one tap there again.
   await act(async () => fireEvent.press(bar().getByRole("tab", { name: t("agents") })));
-  await toSection(t("memory"));
-  expect(bar().getByRole("tab", { name: t("agents") })).toBeVisible();
-  expect(bar().queryByRole("tab", { name: t("navTasks") })).toBeNull();
+  await seen(() => ui.getByRole("header", { name: t("agents") }));
+  await ui.unmount();
+});
+
+test("the sections also rise from the bar in a list, with the owner and the settings left to the side menu", async () => {
+  const { ui, bar } = await mount();
+  await act(async () => fireEvent.press(bar().getByRole("tab", { name: t("navMore") })));
+  const sheet = () => within(ui.getByTestId("more-sheet"));
+  expect(sheet().getAllByRole("button")).toHaveLength(SECTIONS.length);
+  expect(sheet().queryByText(t("settings"))).toBeNull();
+  await act(async () => fireEvent.press(sheet().getByRole("button", { name: t("memory") })));
+  await waitFor(() => expect(ui.queryByTestId("more-sheet")).toBeNull());
+  await seen(() => ui.getByRole("header", { name: t("memory") }));
+  expect(bar().getByRole("tab", { name: t("memory") }).props.accessibilityState).toEqual({ selected: true });
   await ui.unmount();
 });
 

@@ -247,9 +247,7 @@ const useStyles = makeStyles((theme) => ({
   composer: {
     padding: 8,
     borderRadius: theme.composerRadius,
-    borderWidth: 1,
-    borderColor: theme.border,
-    backgroundColor: theme.surface,
+    backgroundColor: theme.fill,
   },
   line: { flexDirection: "row", alignItems: "center", gap: 6 },
   input: {
@@ -263,7 +261,7 @@ const useStyles = makeStyles((theme) => ({
     textAlignVertical: "center",
   },
   round: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
-  filled: { backgroundColor: theme.fill },
+  filled: { backgroundColor: theme.fillStrong },
   send: { marginLeft: 2 },
   stop: { borderWidth: 1, borderColor: theme.borderStrong },
   model: {
@@ -275,7 +273,7 @@ const useStyles = makeStyles((theme) => ({
     paddingLeft: 14,
     paddingRight: 10,
     borderRadius: 19,
-    backgroundColor: theme.fill,
+    backgroundColor: theme.fillStrong,
   },
   modelText: { color: theme.fg, fontSize: 13, flexShrink: 1 },
   space: { flexGrow: 1 },

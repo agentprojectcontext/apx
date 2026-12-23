@@ -2,7 +2,7 @@ import * as Location from "expo-location";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AppState, Linking, Text } from "react-native";
 import { t } from "../i18n";
-import { Button, IconTile, ListGroup, ListRow, Toggle, useType } from "./kit";
+import { Button, GroupLabel, IconTile, ListGroup, ListRow, Toggle, useType } from "./kit";
 
 type Privacy = { location: boolean; trips: boolean; revision: string };
 type Stats = { enabled: boolean; usage: boolean | null };
@@ -77,9 +77,7 @@ export function PrivacySettings({ call }: { call: Call }) {
   };
   return (
     <>
-      <Text style={type.rowTitle}>{t("privacyTitle")}</Text>
-      <Text style={type.rowTitle}>{t("privacyLocationGroup")}</Text>
-      <Text style={type.meta}>{t("privacyScope")}</Text>
+      <GroupLabel label={t("privacyLocationGroup")} inset={4} />
       {failed || statsFailed ? (
         <>
           <Text style={type.muted}>{t("privacyUnavailable")}</Text>
@@ -134,7 +132,8 @@ export function PrivacySettings({ call }: { call: Call }) {
             : { trailing: <Button label={t("carAllow")} size="sm" onPress={() => void allow()} /> })}
         />
       </ListGroup>
-      <Text style={type.rowTitle}>{t("privacyStatsGroup")}</Text>
+      <Text style={[type.meta, { paddingHorizontal: 4 }]}>{t("privacyScope")}</Text>
+      <GroupLabel label={t("privacyStatsGroup")} inset={4} />
       <ListGroup>
         <ListRow
           wrap

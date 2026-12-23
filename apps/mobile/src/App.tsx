@@ -123,10 +123,7 @@ function ConnectedApp() {
   return (
     <SafeAreaProvider>
       <ThemeProvider scheme={scheme}>
-        <SafeAreaView
-          edges={["top", "left", "right"]}
-          style={{ flex: 1, backgroundColor: paired ? themes[scheme].sidebar : themes[scheme].bg }}
-        >
+        <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: themes[scheme].bg }}>
           <StatusBar style={scheme === "dark" ? "light" : "dark"} />
           <PhotoModal ask={photo} />
           {creds === undefined ? (

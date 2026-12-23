@@ -1,5 +1,6 @@
-// The super-agent's button in the middle of the bottom bar: a tap calls it when calls work; otherwise holding it records
-// a voice note for it, letting go sends the note and sliding away drops it.
+// The super-agent's button in the middle of the bottom bar: solid with a phone when calls work, and a tap calls it;
+// otherwise softer with a microphone, and holding it records a voice note for it: letting go sends the note and sliding
+// away drops it.
 import { useEffect, useRef, useState } from "react";
 import { type GestureResponderEvent, Text, View } from "react-native";
 import { useAttachments } from "../chat/useAttachments";
@@ -13,10 +14,9 @@ import { Icon } from "../ui/Icon";
 import { makeStyles, useTheme } from "../ui/theme";
 import type { CenterMode } from "./center";
 
-/** With its name under it, as tall as the bar's other places. */
-const SIZE = 38;
-/** A finger holds it to record: the area around it, name included, takes the touch. */
-const SLOP = { top: 6, bottom: 18, left: 14, right: 14 };
+const SIZE = 48;
+/** A finger holds it to record: the area around it takes the touch. */
+const SLOP = { top: 6, bottom: 10, left: 12, right: 12 };
 /** A finger this far from where it pressed drops the note. */
 const CANCEL_DISTANCE = 80;
 /** Shorter than this is a tap, not a note: it says to hold instead. */
@@ -166,13 +166,19 @@ export function RobyButton({
         onResponderRelease={release}
         onResponderTerminate={terminate}
         hitSlop={SLOP}
-        style={[s.button, live && s.buttonLive, recording === "cancelling" && s.buttonCancel]}
+        style={[
+          s.button,
+          mode === "record" && !live && s.buttonNote,
+          live && s.buttonLive,
+          recording === "cancelling" && s.buttonCancel,
+        ]}
       >
-        <Icon name={mode === "call" ? "Phone" : "Mic"} size={18} color={theme.accentFg} />
+        <Icon
+          name={mode === "call" ? "Phone" : "Mic"}
+          size={21}
+          color={mode === "record" && !live ? theme.brandSoftFg : theme.accentFg}
+        />
       </View>
-      <Text numberOfLines={1} style={s.name}>
-        {agent.name}
-      </Text>
     </View>
   );
 }
@@ -187,9 +193,9 @@ const useStyles = makeStyles((theme) => ({
     justifyContent: "center",
     backgroundColor: theme.brand,
   },
+  buttonNote: { backgroundColor: theme.brandSoft },
   buttonLive: { transform: [{ scale: 1.12 }] },
   buttonCancel: { backgroundColor: theme.danger },
-  name: { marginTop: 1, maxWidth: 72, color: theme.fg, fontSize: 11, fontWeight: "600" },
   hint: {
     position: "absolute",
     bottom: SIZE + 18,

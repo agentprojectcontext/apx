@@ -139,7 +139,7 @@ What it does once paired:
   integration or bridge feature.
 - **Lends the phone to the core as a node**: agents get `phone_location` and `phone_photo`, but only while the phone
   is connected. A photo is always taken by you on the phone (the app shows why the agent wants it). Location asks the
-  system's permission, granted explicitly in **Settings › Privacy › Location access on this phone**, and asks for your OK whenever outside content is in the turn. **Location on request** can be turned off there or in the computer's **Settings › Advanced › Phone location**, independently of trip location and camera. See [Privacy](/reference/privacy/#phone-location-is-a-separate-choice) for remote shutdown, offline pauses and version compatibility.
+  system's permission, granted explicitly in **Settings › Location and privacy › Location access on this phone**, and asks for your OK whenever outside content is in the turn. **Location on request** can be turned off there or in the computer's **Settings › Advanced › Phone location**, independently of trip location and camera. See [Privacy](/reference/privacy/#phone-location-is-a-separate-choice) for remote shutdown, offline pauses and version compatibility.
 - **Takes notifications**, described next.
 
 If you can't reach the core, the app keeps its pairing for when it can. Unpairing (or revoking it in the panel) sends
@@ -170,8 +170,9 @@ The native app is more than Home chat. Two things are always there:
   is Android's own back). It has your latest chats with what each one asks for (a hand: it waits for you), every section (tasks, routines, apps,
   projects, agents, channels, memory, files and shared files) and, at the bottom, settings, the search and a new chat.
   Tap outside it, swipe it to the left or press Android's back to close it.
-- **The bar at the bottom**: **Chats**, **Inbox**, your super-agent's button in the middle and the two sections you used
-  last (**Tasks** and **Routines** at first). It stays on screen in every section, so your chats are one tap away.
+- **The bar at the bottom**: **Chats**, **Inbox**, your super-agent's button in the middle, the section you used last
+  (**Tasks** at first) and **···**, which lists every section. The middle button shows a phone and calls when calls are
+  ready on this phone; otherwise it shows a microphone: hold it to record a voice note. The bar stays on screen in every section, so your chats are one tap away.
 
 The other buttons at the top belong to each page: search and filter in Chats, search and **+** in Tasks and Memory.
 Inside a chat, or any page opened over a section, the first button is the way back instead of the menu. If your phone is
@@ -204,7 +205,7 @@ detail screens rather than every desktop configuration control; the same core ow
   **From tasks** lists what needs you first: waiting for you, failed, running, pending, then dropped, and done last, the
   newest first inside each. A routine is one row too; opening it shows its latest
   run, and the clock button (or a tap on its title) lists its past runs and its settings. Each chat takes two
-  lines: its title and time, then who works it and the start of the last message.
+  lines: who works it, its title and time, then the start of the last message and its project.
 - **The agent writes on the chat itself**, full width; only your own messages sit in a bubble, as on the desktop.
 - **In a chat**, the agent's work shows as on the desktop: actions and computer use, a picture being made, browser
   pages, changed files, the skills it used, choices and connection offers, approvals and questions, delegated work and
@@ -225,8 +226,8 @@ detail screens rather than every desktop configuration control; the same core ow
   the gallery or share it.
 - **Menu › Memory:** filter notes by scope, add a note or delete one. **Agents** opens an agent's chat; **Channels**
   lists configured connections and their state, rather than offering the full channel-setup controls of the panel.
-- **Menu › Settings:** review notification permission/registration, notice sounds and the audio-end sound, choose
-  system/light/dark appearance, and adjust notice preferences. **Disconnect** removes this app's pairing after
+- **Menu › Settings:** a row per topic: notifications (permission, chat app, messages a day, quiet hours), sounds,
+  voice, car mode, appearance, location and privacy. Your name at the top opens the connection; **Disconnect** there removes this app's pairing after
   confirmation; it does not shut down the core or disconnect every device.
 
 Creating or editing work uses the same permissions and confirmations as other APX clients, not a separate

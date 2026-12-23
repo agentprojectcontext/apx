@@ -2,7 +2,7 @@ import { Pressable, Text } from "react-native";
 import { isWorking } from "../hooks/chatSelectors";
 import type { Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
-import { inboxTitle, LIST_FACE, ThreadAvatar } from "../pages/InboxRows";
+import { inboxTitle, ThreadAvatar } from "../pages/InboxRows";
 import { Icon } from "../ui/Icon";
 import { CountBadge, Spinner } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
@@ -28,9 +28,9 @@ export function ResumeChat({ thread, data, open }: { thread: Thread; data: Works
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={open}
-      style={({ pressed }) => [s.row, pressed && { backgroundColor: theme.fill }]}
+      style={({ pressed }) => [s.row, pressed && { backgroundColor: theme.fillStrong }]}
     >
-      <ThreadAvatar thread={thread} agents={data.agents} data={data} size={LIST_FACE} />
+      <ThreadAvatar thread={thread} agents={data.agents} data={data} size={18} />
       <Text numberOfLines={1} style={s.title}>
         {label}
       </Text>
@@ -43,14 +43,14 @@ export function ResumeChat({ thread, data, open }: { thread: Thread; data: Works
 
 const useStyles = makeStyles((theme) => ({
   row: {
-    height: 42,
+    height: 40,
+    marginHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingHorizontal: 16,
-    backgroundColor: theme.sidebar,
-    borderTopWidth: 1,
-    borderColor: theme.border,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    backgroundColor: theme.fill,
   },
   title: { flex: 1, color: theme.fg, fontSize: 13 },
 }));

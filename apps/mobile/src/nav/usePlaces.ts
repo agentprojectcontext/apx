@@ -4,8 +4,8 @@ import { isNewChat } from "../chat/newChat";
 import type { Thread } from "../hooks/useWorkspace";
 import { type Place, type SectionId, sectionOf, sideOf } from "./places";
 
-/** The sections last used on this phone, comma separated: the bar keeps them at hand. */
-const LAST_SECTIONS = "apx.lastSection";
+/** The section last used on this phone. */
+const LAST_SECTION = "apx.lastSection";
 /** The chat last opened on this phone: the way back from any section, and where the center button's notes may go. */
 const LAST_CHAT = "apx.lastChat";
 
@@ -27,36 +27,27 @@ function useRemembered(key: string, take: (value: string) => void) {
   );
 }
 
-type Slots = readonly [SectionId, SectionId];
-
-/** Where the owner is, the side it came from, and the two sections the bar offers: the ones last used. */
+/** Where the owner is, the side it came from, and the section last used: the bar keeps it at hand. */
 export function usePlaces() {
   const [at, setAt] = useState<{ place: Place; from: -1 | 0 | 1 }>({ place: "chats", from: 0 });
-  const [sections, setSections] = useState<Slots>(["tasks", "routines"]);
-  /** Which of the two was used last: a new section takes the other's place, so neither jumps sides. */
-  const last = useRef<SectionId>("tasks");
-  const remember = useRemembered(LAST_SECTIONS, (value) => {
+  const [section, setSection] = useState<SectionId>("tasks");
+  // Older versions kept two, comma separated.
+  const remember = useRemembered(LAST_SECTION, (value) => {
     const found = value.split(",").flatMap((id) => sectionOf(id)?.id ?? []);
-    const [first, second] = found.length === 1 ? (["tasks", found[0]] as const) : found;
-    if (!first || !second || first === second) return;
-    last.current = second;
-    setSections([first, second]);
+    const [last] = found.slice(-1);
+    if (last) setSection(last);
   });
   const go = useCallback(
     (next: Place) => {
       setAt((now) => (now.place === next ? now : { place: next, from: sideOf(next, now.place) }));
       const found = sectionOf(next)?.id;
       if (!found) return;
-      const old = last.current;
-      last.current = found;
-      if (sections.includes(found)) return;
-      const slots: Slots = sections[0] === old ? [old, found] : [found, old];
-      setSections(slots);
-      remember(slots.join(","));
+      setSection(found);
+      remember(found);
     },
-    [sections, remember],
+    [remember],
   );
-  return { ...at, sections, go };
+  return { ...at, section, go };
 }
 
 /** The chat last opened, while the list still has it. A new chat counts once its first message makes it. */
