@@ -8085,3 +8085,23 @@ APX asking for approval and not an answer. The phone app does not show the switc
 
 Docs impact: updated `channels/overview.mdx` and `reference/cli.mdx` under `apps/docs/src/content/docs/` in English and
 Spanish.
+
+<a id="d-325"></a>
+## D-325 — 2026-12-23 — An agent has words of its own for people who are not the owner
+
+A turn with a contact or a room read the agent's name and the account's notes and rules, and nothing the owner wrote for
+that agent. Choosing another agent ([D-324](#d-324)) changed who signed, not how they were served.
+
+- **A guide per agent** (`settings.others_guide`), written on the agent's **Prompt** page under **With other people**.
+  `audienceOf` adds it to a contact's chat, a room and a draft, after the fixed rules and before the owner's rules for
+  the account, the person and the room, so those still win. It grants nothing: the turn stays sealed.
+- **Not the agent's prompt.** Rejected: sending the whole prompt, which was written when no outsider read its effects and
+  may hold the owner's business.
+- **Kept in APX, not in `.apx/agents/`.** That file travels with the project, and an agent or anyone who can commit there
+  could change what strangers are told. For the same reason only the owner writes it, and an agent's approved call is
+  refused.
+
+Limits: the guide goes with the agent's id. It is not in an exported instance, and an agent moved to another project
+starts with none. Deleting the agent for good deletes it.
+
+Docs impact: updated `channels/overview.mdx` under `apps/docs/src/content/docs/` in English and Spanish.

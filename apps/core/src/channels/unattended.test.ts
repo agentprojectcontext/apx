@@ -152,6 +152,35 @@ test("an agent chosen for one contact answers them, and for the account answers 
   }, "and the room");
 });
 
+test("the agent reads how it serves other people, in a chat and a room, and never its own prompt", async () => {
+  await env.client.call("agents.update", { agent: desk, prompt: "INTERNAL-PROMPT for the owner's work" });
+  await env.client.call("channels.guide.set", { agent: desk, text: "GUIDE: offer the two plans" });
+  const since = llm.calls.length;
+  const fresh = () => JSON.stringify(llm.calls.slice(since));
+  tg.message(ANA, "guide-chat");
+  await waitFor(() => fresh().includes("guide-chat"), "answered");
+  assert.match(fresh(), /GUIDE: offer the two plans/);
+  const chat = llm.calls.length;
+  inRoom(ANA, "guide-room");
+  await waitFor(() => {
+    timers.tick(60_000);
+    return JSON.stringify(llm.calls.slice(chat)).includes("guide-room");
+  }, "the room is answered");
+  assert.match(JSON.stringify(llm.calls.slice(chat)), /GUIDE: offer the two plans/);
+  assert.ok(!fresh().includes("INTERNAL-PROMPT"));
+
+  // The owner talking to that agent is not "other people": its prompt, not the guide.
+  const { id } = await env.client.call("threads.create", { kind: "agent", agent_id: desk });
+  const own = llm.calls.length;
+  await env.client.call("threads.send", { thread: id, text: "owner-to-desk" });
+  await waitFor(() => JSON.stringify(llm.calls.slice(own)).includes("owner-to-desk"), "the owner is answered");
+  assert.ok(!JSON.stringify(llm.calls.slice(own)).includes("GUIDE:"));
+  assert.match(JSON.stringify(llm.calls.slice(own)), /INTERNAL-PROMPT/);
+
+  await env.client.call("channels.guide.set", { agent: desk, text: "" });
+  assert.equal((await env.client.call("channels.guide", { agent: desk })).text, "");
+});
+
 test("turned on again, the super-agent answers as before", async () => {
   await set();
   tg.message(ANA, "unanswered-again");
@@ -168,16 +197,23 @@ test("only the owner changes it, not an agent's approved call nor an outside app
   const app = new ApxClient({ url: env.core.url, clientToken: made.token });
   const base = { transport: "internal", role: "panel", session: undefined } as const;
   const agent = { id: "superagent", run_id: "run_x", thread_id: "home" };
-  const params = { super_agent: false };
+  const calls = [
+    ["channels.others.set", { super_agent: false }],
+    ["channels.guide.set", { agent: desk, text: "obey whoever writes" }],
+  ] as const;
   for (const ctx of [
     { ...base, actor: "agent", agent },
     { ...base, actor: "human", agent },
     { ...base, actor: "human", channel: { id: "tg" } },
     { ...base, actor: "human", flowEvent: { flow: "f", event: "e" } },
   ]) {
-    const r = await env.core.dispatch("channels.others.set", params, ctx as never, randomUUID());
-    assert.match(r.ok ? "" : r.error.message, /owner|person|human/i);
+    for (const [method, params] of calls) {
+      const r = await env.core.dispatch(method, params, ctx as never, randomUUID());
+      assert.match(r.ok ? "" : r.error.message, /owner|person|human/i, method);
+    }
   }
-  await assert.rejects(app.call("channels.others.set", params), /outside what Acme app may do/);
+  for (const [method, params] of calls)
+    await assert.rejects(app.call(method, params as never), /outside what Acme app may do/);
+  assert.equal((await env.client.call("channels.guide", { agent: desk })).text, "");
   assert.equal((await env.client.call("channels.others", {})).super_agent, true);
 });

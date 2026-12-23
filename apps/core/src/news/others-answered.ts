@@ -21,7 +21,8 @@ export const OTHERS_ANSWERED_NEWS: NewsEntry = {
     "The owner can now keep you to themself: at the bottom of Channels, a switch says whether you answer other people " +
     "(contacts, groups and rooms). Off, only an agent the owner chose for an account, a contact or a room answers them; " +
     "where there is none, what they send is kept unanswered and the owner is told. It is on until they turn it off, " +
-    "and the screen lists who would have nobody. You cannot change it: point them to the screen, or to apx channels " +
+    "and the screen lists who would have nobody. Each agent can also have words of its own for " +
+    "other people, in its editor under Prompt, With other people. You cannot change either: point them to the screen, or to apx channels " +
     "others off in the terminal.",
   actions: [],
 };

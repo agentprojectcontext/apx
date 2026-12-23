@@ -86,6 +86,22 @@ export const channelMethods = {
     effect: true,
     access: "human",
   }),
+  /**
+   * How an agent serves people who are not the owner: the only words of its own its turns with them read. Kept in APX,
+   * never in the project's agent file, which others may edit.
+   */
+  "channels.guide": deferMethod({
+    params: () => z.object({ agent: Id }).strict(),
+    result: () => z.object({ text: z.string() }),
+    effect: false,
+    access: "human",
+  }),
+  "channels.guide.set": deferMethod({
+    params: () => z.object({ agent: Id, text: z.string().trim().max(12_000) }).strict(),
+    result: () => z.object({ text: z.string() }),
+    effect: true,
+    access: "human",
+  }),
   /** Everyone blocked, on one account or on all of them, the newest first. */
   "channels.blocks": deferMethod({
     params: () => z.object({ channel: z.string().min(1).max(32).optional() }).strict(),

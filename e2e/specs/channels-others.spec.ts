@@ -30,3 +30,28 @@ test("the owner keeps the super-agent to themself and sees where nobody answers"
   await rpc("channels.others.set", { super_agent: true });
   await until(async () => (await rpc<Others>("channels.others")).super_agent);
 });
+
+test("the owner tells an agent how to serve other people, and it is kept", async ({ page }) => {
+  await rpc("setup.finish", {});
+  await rpc("agents.create", { slug: "front-desk", name: "Front desk", role: "Reception" });
+  await open(page, "#project=~default&tab=team");
+  const editor = page.getByRole("dialog", { name: "Editar a Front desk" });
+  const edit = async () => {
+    await page.locator(".teamcanvas__node", { hasText: "Front desk" }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar" }).click();
+    await editor.getByRole("button", { name: "Prompt" }).click();
+  };
+  await edit();
+  await editor.getByLabel("Con otras personas").fill("Ofrecé los dos planes.");
+  await editor.getByLabel("Con otras personas").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/others-guide.png" });
+  await editor.getByRole("button", { name: "Guardar y cerrar" }).click();
+  await expect(editor).toHaveCount(0);
+  expect((await rpc<{ text: string }>("channels.guide", { agent: "front-desk" })).text).toBe("Ofrecé los dos planes.");
+  await edit();
+  await expect(editor.getByLabel("Con otras personas")).toHaveValue("Ofrecé los dos planes.");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await editor.getByLabel("Con otras personas").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/others-guide-phone.png" });
+  await rpc("agents.archive", { agent: "front-desk" });
+});

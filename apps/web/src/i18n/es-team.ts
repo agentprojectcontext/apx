@@ -214,6 +214,10 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "agentedit.personality": "Personalidad",
   "agentedit.personalityHint": "Cómo se expresa, aparte de lo que hace. Va antes de sus instrucciones.",
   "agentedit.avatar": "Blobo (avatar)",
+  "agentedit.guide": "Con otras personas",
+  "agentedit.guideHint":
+    "Lo que lee cuando les contesta a tus contactos, grupos y salas. El prompt de arriba no llega ahí.",
+  "agentedit.guidePlaceholder": "Ej.: ofrecé los dos planes, pedí nombre y día antes de agendar y pasame los reclamos",
   "agentedit.promptSave": "⌘S guarda y sigue; ⇧⌘S guarda y cierra.",
   "agentedit.promptSize": "{chars} caracteres, unos {tokens} tokens, que van en cada llamada al modelo.",
   "agentedit.promptLong":

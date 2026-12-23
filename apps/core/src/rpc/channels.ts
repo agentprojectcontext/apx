@@ -93,6 +93,17 @@ export function channelHandlers(
       store.settings.write("others", { super_agent });
       return others();
     },
+    "channels.guide": ({ agent }) => {
+      if (!store.agents.get(agent)) throw notFound(`agent ${agent}`);
+      return { text: store.settings.read("others_guide")[agent] ?? "" };
+    },
+    "channels.guide.set": ({ agent, text }, ctx) => {
+      ownerOnly(ctx, "only the owner writes how an agent serves other people");
+      if (!store.agents.get(agent)) throw notFound(`agent ${agent}`);
+      const { [agent]: _old, ...rest } = store.settings.read("others_guide");
+      store.settings.write("others_guide", text ? { ...rest, [agent]: text } : rest);
+      return { text };
+    },
     "channels.blocks": ({ channel }) => ({ blocks: channels.blocks.list(channel) }),
     "channels.block": ({ channel, addresses }, ctx) => {
       ownerOnly(ctx);

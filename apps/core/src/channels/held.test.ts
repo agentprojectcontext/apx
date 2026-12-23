@@ -161,6 +161,7 @@ test("a message in the hours before the clock opens the chat is answered once, b
 test("a supervised contact gets its draft once the hours begin, not at night", async () => {
   const id = persons[BUYER.name] ?? "";
   await env.client.call("contacts.set", { id, name: BUYER.name, supervised: true });
+  await env.client.call("channels.guide.set", { agent: "superagent", text: "GUIDE: say the opening hours" });
   clock = new Date("2026-10-24T02:00:00Z"); // 23:00
   tg.message(BUYER, "is the order ready?");
   const thread = await threadOf(BUYER.name);
@@ -171,6 +172,8 @@ test("a supervised contact gets its draft once the hours begin, not at night", a
   clock = new Date("2026-10-24T11:00:00Z");
   env.core.scheduler.tick();
   await waitFor(async () => (await drafts()) === 1, "a draft in the morning");
+  assert.match(JSON.stringify(llm.calls.at(-1)), /GUIDE: say the opening hours/, "written as it serves other people");
+  await env.client.call("channels.guide.set", { agent: "superagent", text: "" });
   await env.client.call("contacts.set", { id, name: BUYER.name, supervised: false });
 });
 

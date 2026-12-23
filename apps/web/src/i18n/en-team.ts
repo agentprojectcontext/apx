@@ -270,6 +270,11 @@ export const enTeam = {
   "agentedit.personality": "Personality",
   "agentedit.personalityHint": "How it comes across, apart from what it does. It goes before its instructions.",
   "agentedit.avatar": "Blobo (avatar)",
+  "agentedit.guide": "With other people",
+  "agentedit.guideHint":
+    "What it reads when it answers your contacts, groups and rooms. The prompt above never reaches them.",
+  "agentedit.guidePlaceholder":
+    "E.g.: offer the two plans, ask for the name and the day before booking, and pass complaints on to me",
   "agentedit.promptSave": "⌘S saves and goes on; ⇧⌘S saves and closes.",
   "agentedit.promptSize": "{chars} characters, about {tokens} tokens, sent on every model call.",
   "agentedit.promptLong":
