@@ -48,11 +48,16 @@ export function setOffer(store: Store, offer: OfferAt, change: Partial<WorkOffer
   return part;
 }
 
+/** What a card offers, as it tells one work from another. */
+export type OfferedWork = {
+  kind: WorkOffer["kind"];
+  title: string;
+  agent_id?: string | undefined;
+  project_id?: string | undefined;
+};
+
 /** The same work offered: same kind, agent, project and title. */
-export const sameWork = (
-  a: Pick<WorkOffer, "kind" | "agent_id" | "project_id" | "title">,
-  b: Pick<WorkOffer, "kind" | "agent_id" | "project_id" | "title">,
-): boolean =>
+export const sameWork = (a: OfferedWork, b: OfferedWork): boolean =>
   a.kind === b.kind &&
   a.agent_id === b.agent_id &&
   a.project_id === b.project_id &&

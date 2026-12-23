@@ -7859,7 +7859,8 @@ because the owner wanted their memory, model and face; all three are kept below,
   the order that started it: a yes said mid-turn answers a card, and in a turn carrying on their order they are read
   with it (`ownerOrderWords`). In a turn a mail, a check or another agent started, anything they type leaves that
   turn's own work a proposal: a "hello" must not turn a mail's text into the owner's order (`ownerSaid` looks at the
-  origin alone; amended 2026-12-22).
+  origin alone; amended 2026-12-22). A session of the owner's ([D-311](#d-311)) follows the same check: a turn they
+  started, or their yes to that session's card; never the work APX starts on a task they gave.
 - **Accepting** is the board's Accept, the card's answer, or the owner's yes in chat: `task_update accept: true`
   sends `proposed: false`, which `tasks.update` takes from an agent only when the last thing the owner said in that
   turn is a yes, the task's card was already in that chat when they said it, and the task has not changed since

@@ -3,6 +3,7 @@
 import type { Message, Task } from "@apx/protocol";
 import { ownerOrigin } from "./runs.ts";
 import type { Store } from "./store.ts";
+import { type OfferedWork, offersIn, sameWork } from "./work-offers.ts";
 
 /** A plain yes: "sí", "si," or "si" alone, "dale", "ok", "arrancala", "go ahead"; never "Do it here". */
 const YES =
@@ -38,6 +39,15 @@ function ownerSpoke(store: Store, runId: string): Said[] {
 export function ownerYes(store: Store, runId: string): Message | undefined {
   const last = ownerSpoke(store, runId).at(-1);
   return last && saysYes(last.text) ? last.message : undefined;
+}
+
+/** The owner's words in the caller's turn say yes to the open card that offers this session in this chat. */
+export function ownerAcceptsSession(store: Store, caller: Caller, session: Omit<OfferedWork, "kind">): boolean {
+  const yes = ownerYes(store, caller.run_id);
+  if (!yes || yes.thread_id !== caller.thread_id) return false;
+  return offersIn(store, caller.thread_id).some(
+    (o) => o.part.state === "offered" && o.message.seq < yes.seq && sameWork(o.part, { ...session, kind: "session" }),
+  );
 }
 
 type Caller = { thread_id: string; run_id: string };
