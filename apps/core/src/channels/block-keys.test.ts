@@ -1,7 +1,7 @@
 // The same person written another way is still blocked, and nobody else is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Sender, senderKeys, typedBlock } from "./block-keys.ts";
+import { learnedKeys, type Sender, senderKeys, typedBlock } from "./block-keys.ts";
 
 /** Whether what the owner typed blocks this sender. */
 function blocks(type: string, typed: string, who: Sender, country?: "AR" | "US"): boolean {
@@ -49,6 +49,14 @@ test("a username matches in any case and as a link, an id only as itself", () =>
   assert.ok(!blocks("telegram", "@mallory_x", { id: "6602", handle: "mallory_xy" }));
   assert.ok(!blocks("telegram", "6601", { id: "9", handle: "6601" }), "an id is not somebody's username");
   assert.ok(blocks("discord", "mallory.x", { id: "660000000000000001", handle: "Mallory.X" }));
+});
+
+test("on IRC a block takes the account behind a nick, so another nick does not get through, and never the nick", () => {
+  assert.ok(blocks("irc", "Mallory", { id: "account:mal", handle: "mallory" }));
+  const learned = learnedKeys("irc", { id: "account:Mal", handle: "mallory" });
+  assert.ok(senderKeys("irc", { id: "account:mal", handle: "somebody_else" }).some((k) => learned.includes(k)));
+  assert.ok(!senderKeys("irc", { id: "nick:somebody_else", handle: "somebody_else" }).some((k) => learned.includes(k)));
+  assert.deepEqual(learnedKeys("irc", { id: "nick:mallory", handle: "mallory" }), []);
 });
 
 test("Slack, where a name is not one person, asks for the member id; ntfy has nobody to block", () => {

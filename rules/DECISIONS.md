@@ -8046,6 +8046,7 @@ list they can fill beforehand, and for nothing at all to be made of what those p
 - **A block learns.** Someone blocked by username is matched by their lasting id once seen, and a WhatsApp number by
   its private id, so a new username or a hidden number does not get through. The WhatsApp adapter asks with the ids the
   message brings before looking the number up, and again once it knows it.
+  On IRC it learns only a signed-in account, never a nick, which is whoever takes it next.
 - **Only the owner.** `channels.block`, `channels.unblock` and `contacts.block` take a human, and refuse a call that
   carries an agent, an outside app, a channel or a flow, even one the owner approved: words that talk an agent into
   asking must not open this door. `contacts.set` with `role` goes through the same list and the same refusal. The

@@ -75,9 +75,15 @@ export function senderKeys(type: string, who: Sender): string[] {
   ];
 }
 
-/** The lasting ids a block takes once its person is seen, so another username or a hidden number does not get through. */
-export const learnedKeys = (type: string, who: Sender): string[] =>
-  LEARNS.has(type) ? [who.id, ...(who.also ?? [])].flatMap((x) => (x ? idKeys(type, x) : [])) : [];
+/**
+ * The lasting ids a block takes once its person is seen, so another username or a hidden number does not get through.
+ * On IRC only a signed-in account lasts: a nick is whoever takes it next.
+ */
+export function learnedKeys(type: string, who: Sender): string[] {
+  const ids = [who.id, ...(who.also ?? [])].filter((x) => typeof x === "string");
+  if (type === "irc") return ids.filter((x) => /^account:/i.test(x)).flatMap((x) => idKeys(type, x));
+  return LEARNS.has(type) ? ids.flatMap((x) => idKeys(type, x)) : [];
+}
 
 /** What the owner typed to block, as it is shown and its keys, or why it cannot be read. */
 export function typedBlock(

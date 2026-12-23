@@ -199,9 +199,13 @@ const KINDS: Partial<Record<ChannelType, () => Promise<Sim>>> = {
       adapter: () => ircAdapter,
       token: `${irc.url} apxbot`,
       typed: "Mallory",
-      blocked: (text) => irc.message("mallory", text),
+      blocked: (text) => {
+        irc.message("mallory", text, { account: "mal" });
+        // Another nick, the same signed-in account.
+        irc.message("somebody_else", text, { account: "mal" });
+      },
       other: (text) => irc.message("ana", text),
-      sent: () => irc.sentTo("mallory").length,
+      sent: () => irc.sentTo("mallory").length + irc.sentTo("somebody_else").length,
       close: irc.close,
     };
   },
