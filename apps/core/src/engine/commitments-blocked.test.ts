@@ -2,6 +2,7 @@
 // stays as it was, and asks again once they are let in.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { taskGroupOf } from "@apx/protocol/task-groups";
 import { watchSignals } from "../domain/signals.ts";
 import { say, scriptedLlm, startCore } from "./testkit.ts";
 
@@ -85,4 +86,33 @@ test("closed while its person was blocked, it does not come back", async () => {
   await client.call("contacts.set", { id: eve.id, name: "Eve", role: "contact" });
   core.scheduler.tick();
   assert.deepEqual(await unread(t.id), []);
+});
+
+test("nor does one left for the owner's review, or an agent's proposal, wait for them meanwhile", async () => {
+  const { client, core } = env;
+  const eve = await client.call("contacts.set", { name: "Eve", role: "contact" });
+  const review = await client.call("tasks.create", { title: "Answer to Eve", person: eve.id });
+  await client.call("tasks.update", { task: review.id, status: "review" });
+  const task = { title: "Visit Eve", person: eve.id, assignee: "vera", description: "Ask her", propose: true };
+  const idea = await client.call("tasks.create", task);
+  const by = core.store.tasks.get(idea.id)?.proposed_by ?? assert.fail("nobody proposed it");
+  const listed = async (id: string) => (await client.call("tasks.list", { limit: 200 })).tasks.find((t) => t.id === id);
+  const group = async (id: string) => taskGroupOf((await listed(id)) ?? assert.fail(id), new Set());
+  const notices = async () => [...(await unread(`review:${review.id}`)), ...(await unread(`proposal-author:${by}`))];
+  assert.deepEqual([(await listed(review.id))?.view, (await listed(idea.id))?.view], ["waiting", "waiting"]);
+  assert.equal(await group(review.id), "blocked");
+  assert.deepEqual(await notices(), ["task", "task"]);
+
+  await client.call("contacts.set", { id: eve.id, name: "Eve", role: "blocked" });
+  assert.deepEqual([(await listed(review.id))?.view, (await listed(idea.id))?.view], ["working", "queued"]);
+  assert.equal(await group(review.id), "review", "the panel counts it no more among what waits for the owner");
+  assert.deepEqual(await notices(), []);
+  await client.call("tasks.update", { task: review.id, status: "doing" });
+  await client.call("tasks.update", { task: review.id, status: "review" });
+  assert.deepEqual(await notices(), [], "put in review again meanwhile, it is not told");
+
+  await client.call("contacts.set", { id: eve.id, name: "Eve", role: "contact" });
+  assert.deepEqual([(await listed(review.id))?.view, (await listed(idea.id))?.view], ["waiting", "waiting"]);
+  assert.equal(await group(review.id), "blocked");
+  assert.deepEqual(await notices(), ["task", "task"]);
 });

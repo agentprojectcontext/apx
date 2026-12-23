@@ -2,7 +2,7 @@
 // the task itself changes. What is shown meanwhile is `store.tasks.shown`. See DECISIONS.md#d-323
 import type { Person, PersonRole } from "@apx/protocol";
 import type { Store } from "./store.ts";
-import { noticeTaskWaiting } from "./task-attention.ts";
+import { noticeTaskProposed, noticeTaskReview, noticeTaskWaiting } from "./task-attention.ts";
 
 /** Everything open with one person: a page of the list is not all of it. */
 const ALL = 10_000;
@@ -18,7 +18,14 @@ export function setRole(store: Store, id: string, role: PersonRole): Person | un
       if (person.role === "blocked") {
         store.notifications.resolve("task", t.id);
         store.notifications.resolve("due", t.id);
-      } else noticeTaskWaiting(store, { ...t, awaits_owner: false }, t.awaits_owner);
+        store.notifications.resolve("task", `review:${t.id}`);
+        if (t.proposed_by && !store.tasks.countProposedBy(t.proposed_by))
+          store.notifications.resolve("task", `proposal-author:${t.proposed_by}`);
+      } else {
+        noticeTaskWaiting(store, { ...t, awaits_owner: false }, t.awaits_owner);
+        if (t.proposed) noticeTaskProposed(store, t);
+        else if (t.status === "review" && !t.reviewer) noticeTaskReview(store, t);
+      }
       store.tasks.announce(t.id);
     }
     return person;

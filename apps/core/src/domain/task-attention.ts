@@ -14,6 +14,7 @@ export function noticeTaskStalled(store: Store, task: Task, threadId: string, bo
 
 /** A task in review that is the owner's to check: told once, linked to its conversation, until it leaves review. */
 export function noticeTaskReview(store: Store, task: Task, verdict?: string): void {
+  if (store.tasks.quiet(task)) return;
   const en = store.settings.get("owner_language") === "en";
   store.notifications.add({
     kind: "task",
@@ -32,7 +33,7 @@ export function noticeTaskReview(store: Store, task: Task, verdict?: string): vo
 /** An agent's proposals waiting for the owner: one notice per agent, saying how many, until they are all decided. */
 export function noticeTaskProposed(store: Store, task: Task): void {
   const proposer = task.proposed_by;
-  if (!proposer) return;
+  if (!proposer || store.tasks.quiet(task)) return;
   const waiting = store.tasks.countProposedBy(proposer);
   const who = store.agents.get(proposer)?.name ?? proposer;
   const en = store.settings.get("owner_language") === "en";

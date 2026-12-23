@@ -8097,9 +8097,11 @@ list they can fill beforehand, and for nothing at all to be made of what those p
 - **What is open with them goes quiet.** A task or commitment with a blocked person does not wait for the owner, is not
   reminded and gives a watch no signal; its notices leave the tray. That is read from the person's role
   (`store.tasks.shown`, `quiet`), and the task keeps its own state, so letting them in brings it all back by itself: it
-  is noticed as waiting, and what is due is reminded again, even if it had been before. Every change of that role goes
-  through `domain/blocked-tasks.ts` `setRole`. Someone blocked on one account and still a contact on another is not
-  quieted. Rejected: closing or postponing the tasks, which would lose what the owner had agreed.
+  is noticed as waiting, and what is due is reminded again, even if it had been before. Whatever it waited for, a
+  question, a review or a yes to a proposal, it is shown as it would be without the owner (`Task.view`), and the counts
+  and notices say the same. Every change of that role goes through `domain/blocked-tasks.ts` `setRole`. Someone blocked
+  on one account and still a contact on another is not quieted. Rejected: closing or postponing the tasks, which would
+  lose what the owner had agreed.
 - **Rooms**: the blocked person's messages are neither kept nor answered; the room goes on. An answer to them already
   being written when the block comes is not sent: who asked is read from the message the turn came from, since a room's
   chat is nobody's own. Rejected: leaving the room, which punishes everybody else in it.

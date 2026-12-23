@@ -21,10 +21,11 @@ export function taskListOf(t: Entry): NonNullable<Task["list"]> {
   return t.due_at || t.remind_at || t.start_at ? "commitments" : "ideas";
 }
 
-export function taskViewOf(t: Entry, now = Date.now()): NonNullable<Task["view"]> {
+/** `quiet`: what it would be if it did not wait for the owner, whatever it waits for. */
+export function taskViewOf(t: Entry, now = Date.now(), quiet = false): NonNullable<Task["view"]> {
   if (t.state !== "open") return "closed";
   if (t.paused_at) return "paused";
-  if (t.proposed || t.awaits_owner || (t.status === "review" && !t.reviewer)) return "waiting";
+  if (!quiet && (t.proposed || t.awaits_owner || (t.status === "review" && !t.reviewer))) return "waiting";
   if (t.status === "doing" || t.status === "review") return "working";
   return t.start_at && Date.parse(t.start_at) > now ? "scheduled" : "queued";
 }

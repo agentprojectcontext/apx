@@ -12,6 +12,8 @@ type Grouped = {
   proposed?: boolean | undefined;
   awaits_owner?: boolean | undefined;
   reviewer?: string | null | undefined;
+  /** As the core says it: "working" in a review with no agent is one with somebody the owner blocked. */
+  view?: string | undefined;
 };
 
 /**
@@ -23,7 +25,7 @@ export function taskGroupOf(task: Grouped, running: ReadonlySet<string>): TaskGr
   if (task.state !== "open") return "closed";
   // An agent's proposal: nothing starts until the owner accepts it.
   if (task.proposed) return "proposed";
-  if (task.awaits_owner || (task.status === "review" && !task.reviewer)) return "blocked";
+  if (task.awaits_owner || (task.status === "review" && !task.reviewer && task.view !== "working")) return "blocked";
   if (task.status === "doing" || running.has(task.thread_id)) return "doing";
   if (task.status === "review") return "review";
   return "pending";

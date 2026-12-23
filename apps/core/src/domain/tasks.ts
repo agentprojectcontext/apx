@@ -242,9 +242,8 @@ export function tasksRepo(q: Sql, bus: Bus) {
     );
   /** The task as apps and agents see it: one with a blocked person does not wait for the owner until they are let in. */
   const shown = (t: Task): Task => {
-    if (!t.awaits_owner || !quiet(t)) return t;
-    const calm = { ...t, awaits_owner: false };
-    return { ...calm, view: taskViewOf(calm) };
+    if ((!t.awaits_owner && t.view !== "waiting") || !quiet(t)) return t;
+    return { ...t, awaits_owner: false, view: taskViewOf(t, Date.now(), true) };
   };
   const emit = (t: Task) => bus.emit({ type: "task.updated", task: shown(t) });
   const event = (taskId: string, op: TaskEvent["op"], by: string, data: Record<string, unknown> = {}) =>
@@ -337,6 +336,7 @@ export function tasksRepo(q: Sql, bus: Bus) {
         ),
       );
     },
+    /** Its proposals the owner is to decide: one about someone they blocked waits for nobody. */
     countProposedBy(proposer: string): number {
       return (
         one(
@@ -346,7 +346,13 @@ export function tasksRepo(q: Sql, bus: Bus) {
             .where("state", "=", "open")
             .where("deleted_at", "is", null)
             .where("proposed", "=", 1)
-            .where("proposed_by", "=", proposer),
+            .where("proposed_by", "=", proposer)
+            .where((eb) =>
+              eb.or([
+                eb("person_id", "is", null),
+                eb("person_id", "not in", eb.selectFrom("persons").select("id").where("role", "=", "blocked")),
+              ]),
+            ),
         )?.n ?? 0
       );
     },
