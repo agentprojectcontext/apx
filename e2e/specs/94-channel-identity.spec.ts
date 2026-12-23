@@ -177,8 +177,14 @@ for (const width of [412, 1280]) {
     await page.getByRole("button", { name: "Inbox", exact: true }).click();
     if (width < 768) await page.getByRole("button", { name: "Volver a los chats", exact: true }).click();
     await expect(page.locator(".inbox__list")).toBeVisible();
-    // The Inbox lists every chat in one flat list (the tree and activity views are gone).
+    // Channels lists what came through one; Chats, the owner's own.
+    const showTab = (item: (typeof cases)[number]) =>
+      page
+        .locator(".inbox")
+        .getByRole("radio", { name: item.channel ? /^Canales/ : /^Chats/ })
+        .click();
     for (const item of cases) {
+      await showTab(item);
       const row = page.locator(".inbox__list .apx-convrow").filter({ hasText: item.title }).first();
       await expect(row).toBeVisible();
       const avatar = row.locator(".threadavatar");
@@ -187,7 +193,7 @@ for (const width of [412, 1280]) {
         const image = avatar.locator("img.chan__avatarimg");
         await expect(image).toBeVisible();
         await expect.poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-        const size = 28;
+        const size = 32;
         const imageBox = await image.boundingBox();
         const parentBox = await avatar.getByRole("img", { name: item.identity, exact: true }).boundingBox();
         expect(imageBox).not.toBeNull();
@@ -210,6 +216,7 @@ for (const width of [412, 1280]) {
       if (item.platform) await expect(row.locator(".projbadge.has-channel")).toBeVisible();
     }
     for (const item of cases) {
+      await showTab(item);
       const row = page.locator(".inbox__list .apx-convrow").filter({ hasText: item.title }).first();
       await row.click();
       const header = page.locator(".chat__header, .chan__chathead").first();

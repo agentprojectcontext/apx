@@ -223,7 +223,7 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
               .updateTable("threads")
               .set({
                 agent_ids: t.before,
-                context: raw<string>`json_remove(context, '$.hat', '$.hat_off', '$.was_with')`,
+                context: raw<string>`json_remove(context, '$.hat', '$.hat_off', '$.hat_said', '$.was_with')`,
               })
               .where("id", "=", t.id),
           );
@@ -283,7 +283,7 @@ function takeOff(q: Sql, project: string): void {
   q.run(
     qb
       .updateTable("threads")
-      .set({ context: raw<string>`json_set(json_remove(context, '$.hat'), '$.hat_off', json('true'))` })
+      .set({ context: raw<string>`json_set(json_remove(context, '$.hat', '$.hat_said'), '$.hat_off', json('true'))` })
       .where(raw<string>`json_extract(context, '$.hat')`, "in", known),
   );
   q.run(qb.updateTable("tasks").set({ hat: null }).where("hat", "in", known));

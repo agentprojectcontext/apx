@@ -1,5 +1,6 @@
 import { ApxProvider } from "@apx/ui";
 import { type CSSProperties, Suspense, useEffect } from "react";
+import { KnownMentions } from "./common/KnownMentions.tsx";
 import { startLive } from "./data/live.ts";
 import { checkAccess, useGate } from "./data/pairing.ts";
 import { usePrefs } from "./data/prefs.ts";
@@ -82,7 +83,11 @@ function Main() {
           <OAuthReturn />
         </Suspense>
       )}
-      {!OAUTH_RETURN && gate === "open" && <Panel />}
+      {!OAUTH_RETURN && gate === "open" && (
+        <KnownMentions>
+          <Panel />
+        </KnownMentions>
+      )}
       <Suspense fallback={null}>
         <TitleTooltips />
       </Suspense>

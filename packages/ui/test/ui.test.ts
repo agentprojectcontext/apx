@@ -14,6 +14,7 @@ import {
   IconButton,
   Input,
   MarkdownView,
+  MentionProvider,
   Spinner,
   StepList,
   useApx,
@@ -145,14 +146,27 @@ test("Markdown custom renderers receive code, quote, inline code and app links w
   assert.deepEqual(seen.sort(), ["apx:settings/desktop", "js:let x = 1;", "quote", "thr_1"].sort());
 });
 
+const badge = (name: string) =>
+  ["scout", "Álvaro-2"].includes(name) && createElement("span", { className: "apx-mention" }, `@${name}`);
+
 test("mentions do not turn emails or embedded names into badges and preserve every character", () => {
   const html = renderToStaticMarkup(
-    createElement("p", {}, ...withMentions("Ask @scout, user@example.com, word@vera, @@no; @Álvaro-2")),
+    createElement("p", {}, ...withMentions("Ask @scout, user@example.com, word@vera, @@no; @Álvaro-2", badge)),
   );
   assert.equal((html.match(/class="apx-mention"/g) ?? []).length, 2);
   assert.match(html, />@scout<\/span>/);
   assert.match(html, />@Álvaro-2<\/span>/);
   assert.match(html, /user@example.com, word@vera, @@no/);
+});
+
+test("only a name the app knows is a mention: any other, or an address, stays plain and whole", () => {
+  const text = "@scout, write to @acme1 and @scout.app.";
+  const md = (value?: typeof badge) =>
+    renderToStaticMarkup(createElement(MentionProvider, { value }, createElement(MarkdownView, { source: text })));
+  assert.equal((md(badge).match(/class="apx-mention"/g) ?? []).length, 1);
+  assert.match(md(badge), /@scout<\/span>, write to @acme1 and @scout\.app\./);
+  assert.match(md(), /@scout, write to @acme1 and @scout\.app\./);
+  assert.doesNotMatch(md(), /apx-mention/);
 });
 
 test("list keys distinguish duplicate text and keep unaffected items stable after insertion", () => {

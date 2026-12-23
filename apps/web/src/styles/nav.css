@@ -498,6 +498,9 @@
 /* In the rail every icon sits on the same centre line, the section cards' too. */
 .sidebar .apx-nav--collapsed {
   justify-content: center;
+  width: 38px;
+  height: 38px;
+  margin-inline: auto;
   padding: 0;
 }
 /* Lucide icons sit at 16px and tiles at 20px, so labels line up like the design (44 / 48px). */
@@ -972,18 +975,23 @@
 .apx-resize.sidebar__resize {
   right: 0;
 }
-/* The list ends where the edge begins, so its scrollbar is not under the edge and can be grabbed. */
+/* The open sidebar's edge is thin and its list ends right there: the scrollbar sits beside the line, free to grab. */
+.sidebar:not(.is-rail) .sidebar__resize {
+  width: 5px;
+}
 .sidebar:not(.is-rail) .sidebar__scroll {
-  margin-right: 9px;
-  padding-right: 0;
+  margin-right: 5px;
+  padding-right: 4px;
 }
 .apx-resize.sidebar__resize::after {
-  left: 6px;
+  left: auto;
+  right: 1px;
 }
 .apx-resize.sidebar__resize:hover::after,
 .apx-resize.sidebar__resize:focus-visible::after,
 .apx-resize.sidebar__resize:active::after {
-  left: 5.5px;
+  left: auto;
+  right: 1px;
 }
 
 /* ⌘K palette: the box, then results grouped by kind; the active row follows arrows and the pointer. */

@@ -9,12 +9,12 @@ import {
   EmptyState,
   EngineIcon,
   Icons,
+  MentionText,
   Message,
   StickyScroll,
   type StickyScrollHandle,
   SystemNote,
   Tooltip,
-  withMentions,
 } from "@apx/ui";
 import { memo, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef } from "react";
 import { ReactionList, ViaFilter, ViaMark } from "../channels/MessageMarks.tsx";
@@ -26,7 +26,16 @@ import { projectDispatches } from "../data/dispatches.ts";
 import { blobOf, isWorking, routineName, threadAgent } from "../data/identity.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { isKey, type MessageKey, useLanguage, useT } from "../i18n/index.ts";
-import { AgentEvent, EmailCard, GroupPart, MediaGroup, NoticePart, OlderMessages, TaskDescription } from "../lazy.ts";
+import {
+  AgentEvent,
+  EmailCard,
+  GroupPart,
+  MediaGroup,
+  NoticePart,
+  OlderMessages,
+  TaskDescription,
+  WornHat,
+} from "../lazy.ts";
 import { nav, useNav } from "../shell/nav.ts";
 import { AgentTurn } from "./AgentTurn.tsx";
 
@@ -72,6 +81,7 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
   );
   const showTools = useNav((s) => s.tools);
   const agent = threadAgent(thread, agents);
+  const look = thread.hat ? agents[thread.hat]?.look : undefined;
   // Who is at work in it: an engine session's engine, never the agent that opened it.
   const speaker = engine?.label ?? agent?.name ?? t("chat.theAgent");
   const mailIds = useChannels((s) =>
@@ -201,7 +211,21 @@ export function Transcript({ thread, comments = false, via }: { thread: Thread; 
               engine ? (
                 <EngineIcon engine={engine.id} tile size={22} />
               ) : (
-                agent && <AgentAvatar name={agent.name} blob={blobOf(agent)} size={22} />
+                agent && (
+                  <AgentAvatar
+                    name={agent.name}
+                    blob={blobOf(agent)}
+                    // A hat is told apart from 28px on.
+                    size={look ? 30 : 22}
+                    hat={
+                      look && (
+                        <Suspense fallback={null}>
+                          <WornHat look={look} blob={blobOf(agent)} />
+                        </Suspense>
+                      )
+                    }
+                  />
+                )
               )
             }
           />
@@ -495,7 +519,11 @@ function UserText({ text, sourceOf }: { text: string; sourceOf: (quote: string) 
         ) : (
           <blockquote className="transcript__quote">{body}</blockquote>
         ))}
-      {rest && <p className="transcript__usertext">{withMentions(rest)}</p>}
+      {rest && (
+        <p className="transcript__usertext">
+          <MentionText text={rest} />
+        </p>
+      )}
     </>
   );
 }

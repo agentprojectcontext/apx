@@ -1,4 +1,4 @@
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, open, projectList, rpc, test } from "./kit.ts";
 
 test.beforeAll(async () => {
   await rpc("setup.finish");
@@ -59,8 +59,9 @@ test("Marcar todo como leído: desde la Bandeja y desde el menú del proyecto", 
   read.length = 0;
   await page.reload();
   await expect(inbox.locator(".apx-nav__count")).toHaveText("1");
-  const row = page.locator(".sidebar__scroll [data-project-id]").filter({ has: page.locator(".sidebar__unread") });
+  const row = (await projectList(page)).locator("[data-project-id]").filter({ has: page.locator(".sidebar__unread") });
   await expect(row).toHaveCount(1);
+  await projectList(page);
   await row.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Marcar todo como leído", exact: true }).click();
   await expect(dialog).toContainText("Chats que se marcarán como leídos: 1.");
@@ -69,6 +70,7 @@ test("Marcar todo como leído: desde la Bandeja y desde el menú del proyecto", 
   await expect(dialog).toHaveCount(0);
   expect(read).toEqual([]);
   await expect(inbox.locator(".apx-nav__count")).toHaveText("1");
+  await projectList(page);
   await row.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Marcar todo como leído", exact: true }).click();
   await dialog.getByRole("button", { name: "Marcar todo como leído", exact: true }).click();

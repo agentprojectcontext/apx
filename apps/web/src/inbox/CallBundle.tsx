@@ -56,8 +56,8 @@ function CallsHead({ threads, onToggle }: { threads: Thread[]; onToggle(): void 
         onClick={onToggle}
         avatar={
           <span className="channelbundle__face">
-            <span className="threadavatar__call" style={{ width: 36, height: 36 }}>
-              <Icons.Phone size={18} />
+            <span className="threadavatar__call" style={{ width: 32, height: 32 }}>
+              <Icons.Phone size={16} />
             </span>
           </span>
         }

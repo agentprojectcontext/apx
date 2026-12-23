@@ -14,7 +14,7 @@ import { WhatsNewPill } from "./UpdatePill.tsx";
 import { useTopbarFit } from "./useTopbarFit.ts";
 
 /** Over every page, beside the sidebar: back and forward, what is going on, and the super-agent with its call and chat. */
-export function Topbar({ rail }: { rail: boolean }) {
+export function Topbar({ rail, onFold }: { rail: boolean; onFold: ((fold: boolean) => void) | undefined }) {
   const t = useT();
   const desktop = useDesktopClass();
   const rightRef = useTopbarFit();
@@ -25,7 +25,7 @@ export function Topbar({ rail }: { rail: boolean }) {
   return (
     <header className={`topbar${rail ? " is-rail" : ""}${desktop}`}>
       {/* Beside the Mac's own buttons when the sidebar has room for them there. */}
-      {(rail || !macButtons(desktop)) && <NavArrows />}
+      {(rail || !macButtons(desktop)) && <NavArrows rail={rail} onFold={onFold} />}
       <div className="topbar__right" ref={rightRef}>
         <AttentionTray />
         <WhatsNewPill />

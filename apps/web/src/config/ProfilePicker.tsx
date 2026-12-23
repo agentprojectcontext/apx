@@ -52,7 +52,7 @@ export function ProfilePicker({ actions }: { actions?: ReactNode }) {
     <>
       <p className="config__lead">{t("prof.lead")}</p>
       <fieldset className="radiocards">
-        <legend className="sr-only">{t("config.profile")}</legend>
+        <legend className="apx-sr-only">{t("config.profile")}</legend>
         <label className={!current ? "radiocard is-on" : "radiocard"}>
           <input
             type="radio"

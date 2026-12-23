@@ -46,5 +46,6 @@ export function useThreadPreview(thread: Thread | undefined): string {
     // One dropped to keep memory light stays so: reading it back would drop another.
     if (thread && needsSource && !messages && !load && !wasForgotten(thread.id)) void loadThread(thread.id);
   }, [thread, needsSource, messages, load]);
-  return stickerPreviewText(preview, source?.type === "text" ? source.text : "");
+  // A list shows one plain line: bold's marks would only be asterisks there.
+  return stickerPreviewText(preview, source?.type === "text" ? source.text : "").replaceAll("**", "");
 }

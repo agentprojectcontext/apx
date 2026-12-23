@@ -11,15 +11,11 @@ import { go, nav } from "../shell/nav.ts";
 export function ThreadDialogs() {
   const open = useThreadDialog();
   const ready = usePack("threads");
-  const thread = useData((s) => (open && open.kind !== "markRead" ? s.threads[open.thread] : undefined));
-  if (!ready) return null;
-  if (open?.kind === "markRead") return <MarkReadDialog threads={open.threads} />;
-  if (!open || !thread) return null;
-  return open.kind === "rename" ? (
-    <RenameDialog key={thread.id} thread={thread} />
-  ) : (
-    <DeleteDialog key={thread.id} thread={thread} />
-  );
+  const renamed = useData((s) => (open?.kind === "rename" ? s.threads[open.thread] : undefined));
+  if (!ready || !open) return null;
+  if (open.kind === "markRead") return <MarkReadDialog threads={open.threads} />;
+  if (open.kind === "delete") return <DeleteDialog key={open.threads.join()} threads={open.threads} />;
+  return renamed ? <RenameDialog key={renamed.id} thread={renamed} /> : null;
 }
 
 function MarkReadDialog({ threads }: { threads: readonly string[] }) {
@@ -95,28 +91,38 @@ function RenameDialog({ thread }: { thread: Thread }) {
   );
 }
 
-function DeleteDialog({ thread }: { thread: Thread }) {
+function DeleteDialog({ threads }: { threads: readonly string[] }) {
   const t = useT();
+  const title = useData((s) => (threads.length === 1 ? s.threads[threads[0] ?? ""]?.title : undefined));
   const [busy, setBusy] = useState(false);
-  // The core refused because something still runs in the chat: the dialog says so and stops it first.
-  const [running, setRunning] = useState(false);
+  // What is still to delete, and in how many of them the core refused because something runs: the dialog says so and
+  // stops it first.
+  const [left, setLeft] = useState(threads);
+  const [running, setRunning] = useState(0);
   const remove = async () => {
     if (busy) return;
     setBusy(true);
-    if (running) await cancel(thread.id);
-    const r = await removeThread(thread.id, true);
+    const done = await Promise.all(
+      left.map(async (id) => {
+        if (running) await cancel(id);
+        return { id, result: await removeThread(id, true) };
+      }),
+    );
     setBusy(false);
-    if (r === "busy") setRunning(true);
-    if (r !== "deleted") return;
-    closeThreadDialog();
-    if (nav.get().threadId === thread.id) go.thread("home");
+    const kept = done.filter((d) => d.result !== "deleted");
+    const open = nav.get().threadId;
+    if (done.some((d) => d.result === "deleted" && d.id === open)) go.thread("home");
+    if (!kept.length) return closeThreadDialog();
+    setLeft(kept.map((d) => d.id));
+    setRunning(kept.filter((d) => d.result === "busy").length);
   };
+  const many = threads.length > 1;
   return (
     <Dialog
       open
       size="sm"
       onOpenChange={(o) => !o && closeThreadDialog()}
-      title={t("thread.delete.title")}
+      title={many ? t("thread.delete.titleMany", { n: threads.length }) : t("thread.delete.title")}
       description={t("thread.delete.body")}
       closeLabel={t("common.close")}
       footer={
@@ -131,9 +137,11 @@ function DeleteDialog({ thread }: { thread: Thread }) {
       }
     >
       {running ? (
-        <span role="alert">{t("thread.delete.running")}</span>
+        <span role="alert">{many ? t("thread.delete.runningMany", { n: running }) : t("thread.delete.running")}</span>
+      ) : many ? (
+        t("thread.delete.whatMany", { n: threads.length })
       ) : (
-        t("thread.delete.what", { title: thread.title })
+        t("thread.delete.what", { title: title ?? "" })
       )}
     </Dialog>
   );

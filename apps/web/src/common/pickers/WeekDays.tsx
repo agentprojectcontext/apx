@@ -8,7 +8,7 @@ export function WeekDays({ days, label, onChange }: { days: number[]; label: str
   const t = useT();
   return (
     <fieldset className="weekdays">
-      <legend className="sr-only">{label}</legend>
+      <legend className="apx-sr-only">{label}</legend>
       {WEEK.map((d) => {
         const on = days.includes(d);
         return (

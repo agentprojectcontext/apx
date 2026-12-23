@@ -96,7 +96,9 @@ export function ThreadAvatar({
         ))
       )}
       {/* The header says it on its own button. */}
-      {look && !editable && !group && !helper && <span className="sr-only">{t("agent.hat", { hat: hat.name })}</span>}
+      {look && !editable && !group && !helper && (
+        <span className="apx-sr-only">{t("agent.hat", { hat: hat.name })}</span>
+      )}
       {/* A call shows who was called, with a phone on it; a voice request said by name, with a microphone. */}
       {thread.kind === "call" && agent && (
         <span

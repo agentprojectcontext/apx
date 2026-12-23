@@ -34,7 +34,7 @@ export const esChat: Partial<Record<MessageKey, string>> = {
   "composer.stop": "Detener",
   "composer.sendHint":
     "Enter: enviar (espera en el chat si el agente está trabajando) · Ctrl/⌘+Enter: dejarlo en cola para cuando termine · Shift+Enter: nueva línea · /: comandos y skills",
-  "composer.queueHint": "{mod}+Enter para dejarlo en cola",
+  "composer.queueHint": "{keys} para poner en cola",
   "waiting.dispatch": "Enviar",
   "waiting.sendNow": "Enviar ahora",
   "waiting.taken": "Ahora",

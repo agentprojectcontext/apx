@@ -5,6 +5,7 @@ import { RECENT_CHATS, recentChats } from "./recentChats.ts";
 const chat = (id: string, minute: number, extra: object = {}) => ({
   id,
   kind: "loose" as const,
+  state: "completed" as const,
   updated_at: `2026-01-01T10:${String(minute).padStart(2, "0")}:00.000Z`,
   ...extra,
 });
@@ -19,12 +20,21 @@ test("the sidebar keeps the last chats, newest first, external sessions among th
   );
 });
 
-test("a channel's chats and the super-agent's own one leave their place to the others", () => {
+test("what works now is always in sight, the super-agent's own chat too", () => {
+  const list = [2, 3, 4, 5, 6].map((n) => chat(`c${n}`, n));
+  const shown = recentChats([...list, chat("home", 1, { kind: "home", state: "working" })]);
+  assert.deepEqual(
+    shown.map((t) => t.id),
+    ["home", "c6", "c5", "c4", "c3"],
+  );
+});
+
+test("a channel's chats leave their place to the others", () => {
   const channel = { id: "mail", type: "email" } as never;
   const shown = recentChats([
     chat("mine", 1),
-    { ...chat("home", 8), kind: "home" as const },
     { ...chat("mail", 9), channel },
+    { ...chat("busy", 8), channel, state: "working" as const },
   ]);
   assert.deepEqual(
     shown.map((t) => t.id),

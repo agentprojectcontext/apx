@@ -51,7 +51,7 @@ function RoutineChatRow({ routineId, runs }: { routineId: string; runs: Thread[]
           className="threadrow routinerow"
           selected={current === routineId || runs.some((th) => th.id === openThread)}
           onClick={() => go.routine(routineId)}
-          avatar={<ThreadAvatar thread={latest} agent={threadAgent(latest, agents)} size={36} slot={40} />}
+          avatar={<ThreadAvatar thread={latest} agent={threadAgent(latest, agents)} size={32} slot={36} />}
           title={routine?.name ?? routineName(latest)}
           time={shortWhen(latest.updated_at)}
           unread={unread}

@@ -42,6 +42,7 @@ export const palettes = {
     controlHLg: 42,
     bubbleRadius: 18,
     rowRadius: 18,
+    rowRound: 30,
     composerRadius: 26,
   },
   dark: {
@@ -87,6 +88,7 @@ export const palettes = {
     controlBgHover: "rgba(255, 255, 255, 0.13)",
     bubbleRadius: 18,
     rowRadius: 18,
+    rowRound: 30,
     composerRadius: 26,
   },
 } as const;

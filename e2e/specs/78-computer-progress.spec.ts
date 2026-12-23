@@ -57,7 +57,7 @@ test("the chat shows the computer being created, then ready, and the agent carri
     await expect(page.locator(".transcript").getByText("Ahora te aviso.")).toBeVisible();
     boot();
     await expect(chip).toHaveText("Lista");
-    await expect(page.getByText("Lista la computadora, sigo con la tienda.")).toBeVisible();
+    await expect(page.locator(".transcript").getByText("Lista la computadora, sigo con la tienda.")).toBeVisible();
     await expect(chip).toHaveCount(0, { timeout: 10_000 });
   } finally {
     boot();

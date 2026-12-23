@@ -268,43 +268,26 @@ button.chatprocesses {
   align-items: center;
   /* Rows stay apart, lit or not. */
   margin-block: 2px;
-  padding: 6px 10px;
-  gap: 10px;
-  border-radius: var(--apx-row-radius);
+  padding: 8px 14px 8px 12px;
+  gap: 12px;
 }
 .inbox .threadrow .apx-convrow__avatar {
   padding: 0;
 }
 .inbox .threadrow .apx-convrow__main {
-  gap: 1px;
+  gap: 2px;
 }
 .inbox .threadrow .apx-convrow__title {
-  font-size: var(--apx-text-sm);
   color: var(--apx-fg);
 }
 .inbox .threadrow.is-unread .apx-convrow__title {
   color: var(--apx-fg);
 }
 .inbox .threadrow .apx-convrow__preview {
-  font-size: var(--apx-text-xs);
   color: var(--apx-fg-muted);
 }
 .inbox .threadrow .apx-convrow__time {
   font-size: var(--apx-text-2xs);
-}
-/* A routine says more on its row (how it went, how many times, when): it keeps a larger one. */
-.inbox .routinerow {
-  padding: 11px 12px;
-  gap: 12px;
-}
-.inbox .routinerow .apx-convrow__main {
-  gap: 3px;
-}
-.inbox .routinerow .apx-convrow__title {
-  font-size: 15px;
-}
-.inbox .routinerow .apx-convrow__preview {
-  font-size: var(--apx-text-sm);
 }
 .inbox .threadrow.is-unread .apx-convrow__time {
   color: var(--apx-brand-soft-fg);
@@ -364,8 +347,8 @@ button.chatprocesses {
 .threadrow__more {
   position: absolute;
   z-index: 2;
-  top: 8px;
-  right: 8px;
+  top: 7px;
+  right: 12px;
   display: none;
 }
 .threadrow__more .apx-iconbtn {

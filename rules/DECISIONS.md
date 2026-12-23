@@ -8379,6 +8379,10 @@ a Simple/Advanced switch beside them. The owner asked for one menu, rounder, wit
 - **The account closes it**, with the APX in use under the owner's name. It switches server there, not in the top bar.
 - **The top bar says what goes on** and is the same on every screen: agents at work, AI quota, the computer, notices, and
   the super-agent with its call and its chat. A chat's header has no call button: the call is the super-agent's.
+- **Several chats at once** are marked by holding Shift over the list, or from a chat's menu; the marks stay while one is
+  on, so the actions can be reached without the key. Home and a task's chat take no mark: they cannot be deleted.
+- **An "@name" is marked only when the owner has it** (an agent, a hat). An account on another app or an address is
+  text: a mark that led nowhere said nothing.
 - **Memory is a view**, with a project picker; its content is the project tab's.
 - **The chat's folder sits under the composer**, with what can be done to it. The owner may point a chat of theirs (not
   Home, not a delegated one) at any folder but APX's own or a closed project's; it starts asking before each change. Only

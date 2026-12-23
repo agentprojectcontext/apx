@@ -12,11 +12,12 @@ import { data } from "./state.ts";
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export type ThreadDialog =
-  | { kind: "rename" | "delete"; thread: string }
-  | { kind: "markRead"; threads: readonly string[] }
+  | { kind: "rename"; thread: string }
+  | { kind: "markRead" | "delete"; threads: readonly string[] }
   | undefined;
 const dialogs = createStore<{ open: ThreadDialog }>({ open: undefined });
-export const openThreadDialog = (kind: "rename" | "delete", thread: string) => dialogs.set({ open: { kind, thread } });
+export const openRenameDialog = (thread: string) => dialogs.set({ open: { kind: "rename", thread } });
+export const openDeleteDialog = (threads: readonly string[]) => dialogs.set({ open: { kind: "delete", threads } });
 export const openMarkReadDialog = (threads: readonly string[]) => {
   if (threads.length) dialogs.set({ open: { kind: "markRead", threads: [...new Set(threads)] } });
 };
