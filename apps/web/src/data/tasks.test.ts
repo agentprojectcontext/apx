@@ -160,6 +160,20 @@ test("task mutations send exact fields, update cached state, and report failed d
   assert.equal(await tasks.deleteTask("task_1"), false);
 });
 
+test("a deleted task is listed and comes back to the board; one gone for good says so", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const back = { ...task("task_back"), paused_at: at };
+  const gone = { id: back.id, title: back.title, deleted_at: at };
+  mockRpc(t, { "tasks.deleted": { tasks: [gone] }, "tasks.restore": () => back });
+  assert.deepEqual(await tasks.deletedTasks(), [gone]);
+  assert.equal(await tasks.restoreTask(back.id), true);
+  assert.deepEqual(boardSnapshot().tasks[back.id], back);
+  tasks.taskDeleted(back.id);
+  mockRpc(t, { "tasks.deleted": new Error("offline"), "tasks.restore": new Error("this task cannot be brought back") });
+  assert.equal(await tasks.deletedTasks(), undefined);
+  assert.equal(await tasks.restoreTask(back.id), false);
+});
+
 test("a task being deleted is not shown changing: only if it stays is it seen stopped", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const before = task("task_going");

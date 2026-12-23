@@ -80,6 +80,7 @@ export type Thread = {
   unread: number;
   updated_at: string;
 };
+export type DeletedTask = { id: string; title: string; project_id?: string; deleted_at: string };
 /** The tokens a task's turns took with one model. */
 export type TaskUsage = { model: string; runs: number; input: number; output: number };
 export type Task = {
@@ -629,6 +630,16 @@ export function useWorkspace(creds: Creds) {
     },
     [client],
   );
+  /** What was deleted and can still come back, the latest first. */
+  const deletedTasks = useCallback(
+    async () => (await rpc<{ tasks: DeletedTask[] }>(client, "tasks.deleted", {})).tasks,
+    [client],
+  );
+  /** Brings a deleted task back; it comes back stopped. */
+  const restoreTask = useCallback(
+    async (taskId: string) => putTask(await rpc<Task>(client, "tasks.restore", { task: taskId })),
+    [client, putTask],
+  );
   /** A new project in a folder of its own inside APX's, on the computer (the phone picks no folder). */
   const createProject = useCallback(
     async (p: { name: string; kind?: string; description?: string }) => {
@@ -847,6 +858,8 @@ export function useWorkspace(creds: Creds) {
     sayAboutTask,
     startTask,
     deleteTask,
+    deletedTasks,
+    restoreTask,
     memories,
     freeSpace,
     addMemory,

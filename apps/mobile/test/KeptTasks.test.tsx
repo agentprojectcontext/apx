@@ -41,6 +41,7 @@ const api = (more: object = {}) => ({
 const list = (tasks: Task[], actions = api()) => (
   <SafeAreaProvider initialMetrics={metrics}>
     <TasksPage
+      openDeleted={jest.fn()}
       data={{ ...emptyWorkspace, agents: [agent], tasks }}
       actions={actions as never}
       open={jest.fn()}

@@ -250,6 +250,7 @@ test("only the owner stops a task: not an agent on its own, an app or the task's
   const app = { ...ctx, client: { id: "c_1", name: "App", scopes: ["chat" as const] } };
   assert.equal((await env.core.dispatch("tasks.pause", { task: t.task.id, paused: true }, app, "p-app")).ok, false);
   assert.equal((await env.core.dispatch("tasks.restore", { task: t.task.id }, app, "r-app")).ok, false);
+  assert.equal((await env.core.dispatch("tasks.deleted", {}, app, "d-app")).ok, false);
   // What an extension saw outside comes in with no agent and as nobody's app: still not the owner's word.
   const seen = {
     ...ctx,
@@ -273,10 +274,35 @@ test("deleting stops what runs and hides the task everywhere; bringing it back l
   assert.equal(store().threads.get(t.chat)?.archived, true);
   await assert.rejects(env.client.call("threads.send", { thread: t.chat, text: "go on" }), /deleted/);
   assert.throws(() => helperEnded(t.chat, "r_3"), /deleted/);
+  const gone = async () => (await env.client.call("tasks.deleted", {})).tasks.filter((x) => x.id === t.task.id);
+  const [listed] = await gone();
+  assert.equal(listed?.title, "Renew the Acme catalog");
+  assert.ok(Date.parse(listed?.deleted_at ?? "") <= Date.now());
   const back = await env.client.call("tasks.restore", { task: t.task.id });
   assert.ok(back.paused_at, "it does not start on its own");
+  assert.deepEqual(await gone(), [], "it is in the lists again");
   assert.equal(store().threads.get(t.chat)?.archived, undefined);
   await assert.rejects(env.client.call("tasks.restore", { task: t.task.id }), /brought back/);
+});
+
+test("the deleted tasks list the latest first, only while they can be brought back", async (ctx) => {
+  const [old, first, second] = [await given("One"), await given("Two"), await given("Three")];
+  const start = Date.now();
+  ctx.mock.timers.enable({ apis: ["Date"], now: start });
+  const at = async (ms: number, id: string) => {
+    ctx.mock.timers.setTime(start + ms);
+    await env.client.call("tasks.delete", { task: id });
+  };
+  await at(1, old.task.id);
+  await at(60_000, first.task.id);
+  await at(120_000, second.task.id);
+  const listed = async () => {
+    const mine = [old, first, second].map((t) => t.task.id);
+    return (await env.client.call("tasks.deleted", {})).tasks.map((x) => x.id).filter((id) => mine.includes(id));
+  };
+  assert.deepEqual(await listed(), [second.task.id, first.task.id, old.task.id]);
+  ctx.mock.timers.setTime(start + KEEP_DELETED_MS + 30_000);
+  assert.deepEqual(await listed(), [second.task.id, first.task.id]);
 });
 
 test("connecting an account, answering a card or another act on it does not start a stopped task", async () => {

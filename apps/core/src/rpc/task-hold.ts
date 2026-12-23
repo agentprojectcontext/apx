@@ -94,6 +94,16 @@ export function taskHoldHandlers(store: Store, engine: Engine) {
   const stop = (task: Task, by: Parameters<typeof stopTask>[2]): number =>
     stopIn(store, engine, [...new Set(stopTask(store, task, by).flatMap((t) => chatsOf(store, t)))]);
 
+  /** Whether whoever asks could bring this one back: a task out of their reach is not named to them. */
+  const restorable = (id: string, ctx: CallContext): boolean => {
+    try {
+      writableTask(store, id, ctx, store.taskTrash.get);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   return {
     "tasks.pause": ({ task, paused }, ctx) => {
       ownersOrder(ctx, paused);
@@ -137,6 +147,10 @@ export function taskHoldHandlers(store: Store, engine: Engine) {
         store.taskTrash.put(task);
       });
       return { deleted: task };
+    },
+    "tasks.deleted": (_params, ctx) => {
+      const since = new Date(Date.now() - KEEP_DELETED_MS).toISOString();
+      return { tasks: store.taskTrash.since(since).filter(({ id }) => restorable(id, ctx)) };
     },
     "tasks.restore": ({ task }, ctx) => {
       const chat = store.taskTrash.chat(task);

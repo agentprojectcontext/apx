@@ -237,3 +237,35 @@
     white-space: normal;
   }
 }
+
+/* The deleted tasks, each with its way back. */
+.tasktrash {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tasktrash__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+.tasktrash__row + .tasktrash__row {
+  border-top: 1px solid var(--apx-border);
+}
+.tasktrash__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.tasktrash__name {
+  font-weight: var(--apx-weight-medium);
+  overflow-wrap: anywhere;
+}
+.tasktrash__meta {
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+}

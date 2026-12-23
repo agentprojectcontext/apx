@@ -400,6 +400,14 @@ test("creating, updating and deleting a task update local state only after succe
   net.responses["tasks.delete"] = { removed: true };
   await act(() => hook.result.current.deleteTask(task.id));
   expect(hook.result.current.data.tasks).toEqual([]);
+  const gone = { id: task.id, title: task.title, deleted_at: task.activity_at };
+  net.responses["tasks.deleted"] = { tasks: [gone] };
+  expect(await hook.result.current.deletedTasks()).toEqual([gone]);
+  const back = { ...task, paused_at: task.activity_at };
+  net.responses["tasks.restore"] = back;
+  await act(() => hook.result.current.restoreTask(task.id));
+  expect(net.calls.at(-1)).toEqual({ method: "tasks.restore", params: { task: task.id } });
+  expect(hook.result.current.data.tasks).toEqual([back]);
   await hook.unmount();
 });
 

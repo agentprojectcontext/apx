@@ -27,6 +27,7 @@ import { AboutPage } from "./pages/AboutPage";
 import { ArchivedChatsPage } from "./pages/ArchivedChatsPage";
 import { CarModePage } from "./pages/CarModePage";
 import { ChatsPage } from "./pages/ChatsPage";
+import { DeletedTasksPage } from "./pages/DeletedTasksPage";
 import { DocumentPage } from "./pages/DocumentPage";
 import { FilesPage } from "./pages/FilesPage";
 import { InboxPage } from "./pages/InboxPage";
@@ -71,6 +72,7 @@ type Page =
   | { kind: "chat"; thread: Thread; focus?: string }
   | { kind: "surface"; surface: Surface }
   | { kind: "archived" }
+  | { kind: "deletedTasks" }
   | { kind: "document"; document: DocumentRef }
   | { kind: "routine" | "routineEdit"; routine: Routine }
   | { kind: "task" | "taskWork"; id: string }
@@ -325,6 +327,15 @@ export function WorkspaceScreen({
         return <DocumentPage document={item.document} client={workspace.client} back={back} />;
       case "archived":
         return <ArchivedChatsPage data={workspace.data} back={back} open={showChat} menu={setMenu} />;
+      case "deletedTasks":
+        return (
+          <DeletedTasksPage
+            projects={workspace.data.projects}
+            back={back}
+            load={workspace.deletedTasks}
+            restore={workspace.restoreTask}
+          />
+        );
       case "routine":
       case "routineEdit": {
         const routine = workspace.data.routines.find((r) => r.id === item.routine.id) ?? item.routine;
@@ -508,6 +519,7 @@ export function WorkspaceScreen({
             open={(item) => on.push({ kind: "task", id: item.id })}
             create={() => on.push({ kind: "newTask" })}
             openWork={(item) => on.push({ kind: "taskWork", id: item.id })}
+            openDeleted={() => on.push({ kind: "deletedTasks" })}
             openThread={on.openById}
             {...(tripNow.active ? { trip: { waiting: tripNow.waiting, open: () => on.push({ kind: "trip" }) } } : {})}
           />
