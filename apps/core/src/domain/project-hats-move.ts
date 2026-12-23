@@ -22,6 +22,8 @@ const Journal = z.object({
   memories: z.array(z.object({ id: z.string(), before: Note, after: Note })),
   /** Routines that had no mode of their own and got their agent's stricter one. */
   routines: z.array(z.object({ id: z.string(), mode: z.string() })),
+  /** What was still to be learned from an agent's last turns, and whose it was. */
+  learning: z.array(z.object({ id: z.string(), agent: z.string() })),
   kept: z.number().optional(),
 });
 type Journal = z.infer<typeof Journal>;
@@ -95,6 +97,7 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
           threads: [],
           memories: [],
           routines: [],
+          learning: [],
         };
 
         q.run(qb.updateTable("projects").set({ hats: only }).where("id", "=", project));
@@ -163,13 +166,17 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
           journal.routines.push({ id: r.id, mode });
         }
         // What was still to be learned from their last turns is the one agent's to write.
-        q.run(
+        const learning = q.all(
           qb
-            .updateTable("memory_work")
-            .set({ agent_id: only, updated_at: at })
+            .selectFrom("memory_work")
+            .select(["id", "agent_id"])
             .where("agent_id", "in", [...hats])
             .where("state", "=", "pending"),
         );
+        for (const w of learning) {
+          q.run(qb.updateTable("memory_work").set({ agent_id: only, updated_at: at }).where("id", "=", w.id));
+          journal.learning.push({ id: w.id, agent: w.agent_id });
+        }
         writeJournal(q, journal);
         return receiptOf(journal);
       });
@@ -231,6 +238,15 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
           if (cur && cur.autonomy !== r.mode) kept++;
           else q.run(qb.updateTable("routines").set({ autonomy: null }).where("id", "=", r.id));
         }
+        for (const w of journal.learning)
+          q.run(
+            qb
+              .updateTable("memory_work")
+              .set({ agent_id: w.agent, updated_at: at })
+              .where("id", "=", w.id)
+              .where("state", "=", "pending"),
+          );
+        takeOff(q, project);
         q.run(qb.updateTable("projects").set({ hats: null }).where("id", "=", project));
         // Every hat, the ones added while it was on included: with no switch on, each file is an agent.
         q.run(
@@ -248,6 +264,32 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
       return done;
     },
   };
+}
+
+/**
+ * With no hats in the project, what was made meanwhile has none on: another switch would bring it back. One of an agent
+ * deleted for good stays on chats and tasks, since it is what keeps that work reading only (engine/permissions.ts).
+ */
+function takeOff(q: Sql, project: string): void {
+  const former = q.all(qb.selectFrom("agents").select(["id", "archived"]).where("project_id", "=", project));
+  const known = former.filter((a) => a.archived !== 2).map((a) => a.id);
+  q.run(
+    qb
+      .updateTable("threads")
+      .set({ context: raw<string>`json_set(json_remove(context, '$.hat'), '$.hat_off', json('true'))` })
+      .where(raw<string>`json_extract(context, '$.hat')`, "in", known),
+  );
+  q.run(qb.updateTable("tasks").set({ hat: null }).where("hat", "in", known));
+  q.run(
+    qb
+      .updateTable("memories")
+      .set({ hat: null })
+      .where(
+        "hat",
+        "in",
+        former.map((a) => a.id),
+      ),
+  );
 }
 
 const same = <T extends Record<string, unknown>>(a: T, b: T): boolean =>

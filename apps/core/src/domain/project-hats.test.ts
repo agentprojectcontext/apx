@@ -403,6 +403,60 @@ test("the preview names only the limits that are lost, and a routine keeps only 
   }
 });
 
+test("undoing gives back what was still to be learned, and no hat stays on what was made meanwhile", async () => {
+  const { store } = h;
+  const run = store.runs.create({
+    thread_id: p.chat.id,
+    agent_id: p.writer,
+    trigger: "user",
+    input: { origin: { kind: "user" }, text: "Go" },
+    deadline_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+  store.runs.setState(run, "completed");
+  const id = `w-${n}`;
+  store.memoryWork.enqueue({ id, kind: "capture", agent_id: p.writer, thread_id: p.chat.id, run_id: run.id });
+  await h.apply(p.project);
+  assert.equal(store.memoryWork.get(id)?.agent_id, p.lead);
+  const chat = await h.chat(p.project, p.lead);
+  await h.call("threads.hat", { thread: chat, hat: "writer" });
+  const gone = await h.chat(p.project, p.lead);
+  await h.call("threads.hat", { thread: gone, hat: "reviewer" });
+  const given = (assignee: string) => {
+    const talk = store.threads.create({ kind: "task", title: "New", agent_ids: [p.lead], project_id: p.project });
+    return store.tasks.create({
+      title: "New",
+      status: "todo",
+      project_id: p.project,
+      thread_id: talk.id,
+      by: "owner",
+      assignee,
+    });
+  };
+  const task = given(p.writer);
+  const old = given(p.reviewer);
+  const note = store.memories.add({
+    scope: "project",
+    project_id: p.project,
+    hat: p.writer,
+    text: "Short titles",
+    source: "agent",
+  });
+  store.agents.purge(p.reviewer);
+  await h.call("projects.hats_restore", { project: p.project });
+  assert.equal(store.memoryWork.get(id)?.agent_id, p.writer);
+  const marks = () => [
+    store.threads.context(chat).hat,
+    store.tasks.get(task.id)?.hat,
+    store.memories.get(note.id)?.hat,
+  ];
+  assert.deepEqual(marks(), [undefined, undefined, undefined]);
+  assert.equal(store.tasks.get(task.id)?.assignee, p.lead, "whose work it is stays as it is now");
+  await h.apply(p.project);
+  assert.deepEqual(marks(), [undefined, undefined, undefined], "nor does it come back with another switch");
+  // Of one deleted for good, the mark is what keeps its work reading only.
+  assert.deepEqual([store.threads.context(gone).hat, store.tasks.get(old.id)?.hat], [p.reviewer, p.reviewer]);
+});
+
 test("a chat goes back to its agent whatever hats it had on since", async () => {
   await h.apply(p.project);
   await h.call("threads.hat", { thread: p.chat.id, hat: "reviewer" });
