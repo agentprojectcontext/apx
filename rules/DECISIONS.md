@@ -8033,12 +8033,15 @@ it. How it is built:
   the card asked for (`pending_inputs.asked_for`): a yes to what only the hat asked is no permission of the
   super-agent's elsewhere. A hat put on part way through a turn holds from the next call.
 - **It follows the work** (`engine/hats.ts` `hatsOwed`): a chat may be held to several at once: its own, and for one
-  turn those of the chat that asked or whose turn wrote there. What goes on with that turn (the next part, a retry, a job's end, a result, a plan
-  step) takes them from it (`runs.input.hat_from`), however long after; the owner's next words do not. A turn that takes
+  turn those of the chat that asked or whose turn wrote there, or the one its agent put on itself. What goes on with that
+  turn (the next part, a retry, a job's end, a result, a plan step, a workflow's later steps) takes them from it (`runs.input.hat_from`), however long after; the owner's next words do not. A turn that takes
   up a chat's work with no turn to name (a stalled task, going on after a pause) or a task's next part also takes
   those of the last turn someone other than the owner asked for there, whatever the owner wrote since. Such a turn
   schedules no follow-up, and a task or routine created there, or that session promoted, is refused while two hold: each
-  has one hat, and the other would be lost.
+  has one hat, and the other would be lost. A turn at work takes in words asked under a hat only when it has that hat itself.
+- **It cannot free itself** (`freesFrom`): writing agent files (`.apx/`, `AGENTS.md`) or using APX's own command or API
+  from a turn with a hat on, a helper's included, keeps its card in every mode, Total too; Codex, which cannot ask, has
+  those files closed. Without a hat, Total goes on writing them unasked.
 - **Work given to a hat asks as work given to an agent**: putting one on a task that has not begun leaves it for the
   owner to accept. The hat is part of what a proposal's card shows, so an agent accepting on the owner's yes cannot
   change it, and an agent never changes the hat a task has. A turn with a hat on makes, changes and runs routines of

@@ -405,7 +405,7 @@ test("while two hats hold, nothing that keeps only one is made of that work", as
   const later = { thread: chat, purpose: "Look again", condition: { kind: "time", at: at(1) }, expires_at: at(2) };
   await assert.rejects(
     h.callAs("continuations.create", later, { actor: "human", agent }),
-    /schedules its own follow-up/,
+    /leaves no follow-up here/,
   );
   const child = h.store.threads.create({
     kind: "a2a",

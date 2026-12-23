@@ -764,7 +764,7 @@ export function createDelegations(deps: {
       // A session asked again reads as its latest request in the lists, not the first one it was opened for.
       store.threads.patch(sub.id, { title: `${from.agent.name} → ${who}: ${(req.question ?? task).slice(0, 60)}` });
     }
-    const held = passHat(store, parentThread.id, sub.id, from.agent.id);
+    const held = passHat(store, parentThread.id, sub.id, from.agent.id, from.run.id);
     store.messages.add({
       thread_id: sub.id,
       author: { kind: "agent", id: from.agent.id },

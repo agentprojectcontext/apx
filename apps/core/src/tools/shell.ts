@@ -115,15 +115,23 @@ export function commandRisk(command: string, apxPort?: number, at?: () => string
 export const onlyDeletes = (command: string, apxPort?: number, at?: () => string | undefined) =>
   deletesWork(command, at) && riskBesides(command, apxPort) !== "always";
 
+/** A command that talks to APX's own API could act as the owner (answer its own confirmation): always asked. */
+const callsApx = (c: string, apxPort?: number): boolean =>
+  apxPort !== undefined && new RegExp(`(127\\.0\\.0\\.1|localhost|\\[::1\\]|0\\.0\\.0\\.0):${apxPort}\\b`).test(c);
+
+/** Whether a command could change what an agent is held to: agent files, or APX itself, by its API or its own CLI. */
+export function commandChangesAgents(command: string, apxPort?: number): boolean {
+  const c = command.trim();
+  return callsApx(c, apxPort) || (!readsOnly(c) && (runsApxCli(shellCode(c)) || mayChange(c, namesAgentFiles)));
+}
+
 function riskBesides(command: string, apxPort?: number): Confirm {
   const c = command.trim();
   // A heredoc fed to Python or written to a file is that program's data, not shell words (DECISIONS.md#d-266).
   const code = shellCode(c);
   if (DESTRUCTIVE.test(code) || DESTRUCTIVE.test(normalize(code))) return "always";
   if (RELEASES.test(code) || RELEASES.test(normalize(code))) return "always";
-  // A command that talks to APX's own API could act as the owner (answer its own confirmation): always asked.
-  if (apxPort && new RegExp(`(127\\.0\\.0\\.1|localhost|\\[::1\\]|0\\.0\\.0\\.0):${apxPort}\\b`).test(c))
-    return "always";
+  if (callsApx(c, apxPort)) return "always";
   // Only reading, here: where it reads is the folder rule's to judge (commandFolder), not the owner's to approve.
   // That includes APX's CLI's list and show commands (DECISIONS.md#d-197).
   if (readsOnly(c)) return "never";
@@ -380,6 +388,7 @@ export function shellTools(
           ...(own ? { place: { roots: mine, scratch: scratchDir(store, home, ctx.thread) } } : {}),
         };
       },
+      changesAgents: (a) => commandChangesAgents(a.command, apxPort()),
       keepsCard: (a) => publishCard(a.command, store.settings.read("owner_profile").publish ?? "auto"),
       // A command that could only be refused is not put to the owner.
       check(a, ctx) {

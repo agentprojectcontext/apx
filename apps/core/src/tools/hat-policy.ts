@@ -56,6 +56,15 @@ export const strictest = (decisions: readonly Decision[]): Decision =>
   );
 
 /**
+ * What could free a turn from the hats over it (agent files, the project's mode, APX through its own command) is the
+ * owner's say in every mode; a helper's too. The agent as itself (the first limit) goes by its own mode.
+ */
+export const freesFrom = (limit: AgentRecord, agent: AgentRecord, frees: boolean | undefined): Decision =>
+  frees && limitsOf(agent).indexOf(limit) > 0
+    ? { kind: "confirm", why: "always", reason: "this could change what the hat it has on holds it to" }
+    : { kind: "allow" };
+
+/**
  * What a hat says of a tool before its mode and rules: the super-agent's own tools are not its to use, and one its
  * `tools:` does not name asks when it changes something. `known`: every tool APX has, to read its list by;
  * `agent`: who wears it.

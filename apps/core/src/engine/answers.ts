@@ -5,7 +5,7 @@ import type { AgentRecord } from "../domain/agents.ts";
 import type { ApprovalTarget } from "../domain/approvals.ts";
 import type { Store } from "../domain/store.ts";
 import { isInside } from "../paths.ts";
-import { hatSays, hatSaysOfKind, limitsOf } from "../tools/hat-policy.ts";
+import { freesFrom, hatSays, hatSaysOfKind, limitsOf, strictest } from "../tools/hat-policy.ts";
 import { reachOf } from "../tools/policy.ts";
 import type { Tool } from "../tools/types.ts";
 import type { Permissions } from "./permissions.ts";
@@ -24,13 +24,13 @@ export function answersOf(o: {
   const list = (agent: AgentRecord) => ({ known, walled, agent: agent.id });
   /** Asked for each call: a hat put on part way through the turn holds from the next one. */
   const acting = () => o.permissions.asNow(o.agent, o.threadId);
-  const ofKind = (kind: string, reads: boolean, limit: AgentRecord, agent: AgentRecord) =>
-    hatSaysOfKind(kind, reads, limit, list(agent));
+  const ofKind = (kind: string, reads: boolean, limit: AgentRecord, agent: AgentRecord, frees = false) =>
+    strictest([hatSaysOfKind(kind, reads, limit, list(agent)), freesFrom(limit, agent, frees)]);
   return {
     acting,
     ofKind,
     ofTool: (tool: Tool, args: Record<string, unknown>, limit: AgentRecord, agent: AgentRecord) =>
-      hatSays(tool, args, limit, list(agent)),
+      strictest([hatSays(tool, args, limit, list(agent)), freesFrom(limit, agent, tool.changesAgents?.(args))]),
     /** Whether the owner's grants cover it: with a hat on, both the agent's and the hat's, unless one needs none. */
     grantedTo: (
       agent: AgentRecord,

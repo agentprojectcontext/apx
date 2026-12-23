@@ -15,7 +15,7 @@ import { limitsOf, strictest } from "../tools/hat-policy.ts";
 import { foundLater, TOOL_RUN, TOOL_SEARCH, unwrapCall } from "../tools/mcp-bridge.ts";
 import { authorize, decide, keepsCard, modeOf, ownerSessionWrite, sessionGate } from "../tools/policy.ts";
 import { cap, UNTRUSTED_MARK } from "../tools/result.ts";
-import { commandRisk, deletionRoot, onlyDeletes } from "../tools/shell.ts";
+import { commandChangesAgents, commandRisk, deletionRoot, onlyDeletes } from "../tools/shell.ts";
 import type { Confirm, ScopedThread, Tool, ToolContext } from "../tools/types.ts";
 import { actionRuns, judgeReasons, judgesIn, outsideReasons } from "./action-judge.ts";
 import { answersOf } from "./answers.ts";
@@ -616,8 +616,11 @@ export function createExecutor(o: ExecutorOptions): Executor {
     const reads = reading || (req.kind === "execute" && level === "never");
     const effect = reads ? "none" : req.kind === "edit" && workspace ? "local" : "external";
     const changes = !reads && (level === "ask" || level === "always" || req.kind === "edit" || req.kind === "execute");
+    const frees = ran
+      ? commandChangesAgents(command, o.apxPort())
+      : !reading && paths.some((p) => namesAgentFiles(p) || guarded(base, p));
     const says = (a: AgentRecord) =>
-      strictest([decide(level, effect, a, untrusted, workspace), ofKind(req.kind, reads, a, agent)]);
+      strictest([decide(level, effect, a, untrusted, workspace), ofKind(req.kind, reads, a, agent, frees)]);
     const decision = sessionGate(
       thread,
       strictest(limitsOf(agent).map(says)),

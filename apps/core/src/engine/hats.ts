@@ -160,16 +160,22 @@ export const isHatRecord = (store: Store, thread: Pick<Thread, "agent_ids">): bo
 export const HAT_RECORD =
   "this chat is kept to read: its project works with one agent now. Write in one of the project's chats instead";
 
+/** The hats of whoever asks for work: those of its chat, and those its turn was held to. */
+const askedUnder = (store: Store, from: string, run?: string): string[] => [
+  ...new Set([...hatsOver(store, from).map((h) => h.id), ...((run && store.runs.get(run)?.input?.hat_from) || [])]),
+];
+
 /**
  * Work asked from a chat with a hat on stays under it wherever it opens, also once the hat is off there. A new chat
  * puts it on; one that has another, or that was there before, is held to it for the turn asked: those are returned.
+ * `run`: the turn that asks, which may have ended by now with hats its chat no longer shows.
  */
-export function passHat(store: Store, from: string, to: string, by = "owner"): string[] {
+export function passHat(store: Store, from: string, to: string, by = "owner", run?: string): string[] {
   const thread = from === to ? undefined : store.threads.get(to);
   // A teammate's own task chat runs on its own rules, as when an agent of the project gave it one.
   if (!thread || (!thread.parent_id && thread.agent_ids[0] !== SUPER_AGENT_ID)) return [];
   const own = store.threads.context(to).hat;
-  const [first, ...rest] = hatsOver(store, from).flatMap((h) => (h.id === own ? [] : [h.id]));
+  const [first, ...rest] = askedUnder(store, from, run).filter((id) => id !== own);
   if (!first) return [];
   if (own || (!thread.parent_id && store.runs.latestId(to))) return [first, ...rest];
   wear(store, thread, first, by);
@@ -222,7 +228,8 @@ function goesOnFrom(store: Store, a: Admit): string[] {
  * with was already held to, however many turns ago it was asked.
  */
 export function hatsOwed(store: Store, a: Admit): string[] {
-  const asked = a.origin.kind === "agent" ? passHat(store, a.origin.thread_id, a.thread_id, a.origin.id) : [];
+  const o = a.origin;
+  const asked = o.kind === "agent" ? passHat(store, o.thread_id, a.thread_id, o.id, o.run_id) : [];
   const sent = a.sent_by ? passHat(store, a.sent_by.thread_id, a.thread_id) : [];
   const earlier = [...goesOnFrom(store, a), ...(a.sent_by ? [a.sent_by.run_id] : [])].flatMap(
     (run) => store.runs.get(run)?.input?.hat_from ?? [],
@@ -230,10 +237,18 @@ export function hatsOwed(store: Store, a: Admit): string[] {
   return [...new Set([...asked, ...sent, ...earlier])];
 }
 
-/** Whether a turn at work may take in what another one left: only when it is held to the same hats already. */
+/**
+ * Whether a turn at work may take in what another one left or asks: only when it is held to the same hats already, by
+ * itself and not by the chat that asks, whose own may be off before this turn ends.
+ */
 export function mayTakeIn(store: Store, a: Admit): boolean {
   const on = new Set(hatsOver(store, a.thread_id).map((h) => h.id));
-  return goesOnFrom(store, a).every((run) => (store.runs.get(run)?.input?.hat_from ?? []).every((id) => on.has(id)));
+  const own = new Set(hatsOn(store, a.thread_id).map((h) => h.id));
+  const asked = a.origin.kind === "agent" ? askedUnder(store, a.origin.thread_id, a.origin.run_id) : [];
+  return (
+    asked.every((id) => own.has(id)) &&
+    goesOnFrom(store, a).every((run) => (store.runs.get(run)?.input?.hat_from ?? []).every((id) => on.has(id)))
+  );
 }
 
 /** A turn starts: the hat the owner's words name goes on (or off), and those it is held to beside the chat's own. */
@@ -289,7 +304,11 @@ export function wearForTurn(
   // An outside engine was told what it may do as its turn began: a stricter hat put on now would not reach it.
   if (run.harness && run.harness !== "native")
     throw conflict(`this engine takes a hat only as a turn starts: ask the owner to name it (@${hat.slug ?? hat.id})`);
-  if (!on) store.threads.mergeContext(thread.id, { hat_turn: { ids: [hat.id], run: run.id } });
+  if (!on) {
+    store.threads.mergeContext(thread.id, { hat_turn: { ids: [hat.id], run: run.id } });
+    // Said on the turn too: what it leaves running comes back under it (hatsOwed).
+    store.runs.holdTo(run.id, [hat.id]);
+  }
   return hat;
 }
 

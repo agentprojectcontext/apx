@@ -147,7 +147,7 @@ export function codexSandbox(o: {
 
 /** Whether a Codex turn may change AGENTS.md, APC files and Claude's settings: what always asks waits, and it cannot. */
 export const codexGuards = (io: Pick<TurnIO, "agent" | "outside">): boolean =>
-  decide("always", "local", io.agent, io.outside(), true).kind !== "allow";
+  limitsOf(io.agent).length > 1 || decide("always", "local", io.agent, io.outside(), true).kind !== "allow";
 
 /** More than this in one turn is a batch the owner asked for in files, not in the chat. */
 const MAX_IMAGES = 8;

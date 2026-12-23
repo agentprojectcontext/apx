@@ -212,6 +212,8 @@ export type Tool = {
    * even a grant; `grant`, only the owner's grant for it does.
    */
   keepsCard?: ((args: Record<string, unknown>, agent: AgentRecord) => KeepsCard | undefined) | undefined;
+  /** The call could change what an agent is held to: agent files, or APX itself through its own command. */
+  changesAgents?: ((args: Record<string, unknown>) => boolean) | undefined;
   /** Checks the model's arguments; a failure goes back to the model as the tool's result. */
   parse(raw: Record<string, unknown>): { ok: true; args: Record<string, unknown> } | { ok: false; error: string };
   /** Short human title for the tool card ("Opened github.com"). Gets the raw arguments. */
@@ -250,6 +252,7 @@ export function defineTool<S extends Args>(def: {
   deletes?: (args: z.output<S>, ctx: CheckContext) => Deletion | undefined;
   ownerSetting?: (args: z.output<S>) => boolean;
   keepsCard?: (args: z.output<S>, agent: AgentRecord) => KeepsCard | undefined;
+  changesAgents?: (args: z.output<S>) => boolean;
   title(args: Partial<z.input<S>>): string;
   run(args: z.output<S>, ctx: ToolContext): Promise<string>;
 }): Tool {
@@ -302,6 +305,9 @@ export function defineTool<S extends Args>(def: {
       : {}),
     ...(def.ownerSetting
       ? { ownerSetting: (a: Record<string, unknown>) => def.ownerSetting?.(a as z.output<S>) === true }
+      : {}),
+    ...(def.changesAgents
+      ? { changesAgents: (a: Record<string, unknown>) => def.changesAgents?.(a as z.output<S>) ?? false }
       : {}),
     ...(def.keepsCard
       ? { keepsCard: (a: Record<string, unknown>, agent: AgentRecord) => def.keepsCard?.(a as z.output<S>, agent) }
