@@ -35,6 +35,8 @@ export function createAllHats(o: {
   bus: Bus;
   home: string;
   log: Log;
+  /** The owner is asked to switch; off, each project stays as it is until they ask for it. */
+  asks?: boolean;
   copy?: typeof copyStore;
   room?: typeof copyRoom;
 }) {
@@ -43,6 +45,33 @@ export function createAllHats(o: {
   let going: Promise<void> | undefined;
   let again = false;
   let on = active(store.hatsSwitch.read());
+  // Who is in each project changed since it was last settled.
+  let changed = true;
+
+  const teams = () => {
+    const by = new Map<string, string[]>();
+    for (const a of store.agents.list())
+      if (a.project_id && a.kind === "agent") by.set(a.project_id, [...(by.get(a.project_id) ?? []), a.id]);
+    return store.projects.list().flatMap((p) => (p.hats ? [] : [{ id: p.id, agents: by.get(p.id) ?? [] }]));
+  };
+
+  /** The projects the owner still has to say yes to. One they undid, or that could not switch, is theirs to ask for. */
+  function due(): string[] {
+    if (!o.asks || on) return [];
+    const last = store.hatsSwitch.read();
+    const failed = new Set(last?.projects.flatMap((p) => (p.state === "failed" ? [p.project] : [])));
+    return teams().flatMap((p) =>
+      p.agents.length > 1 && !failed.has(p.id) && store.projectHats.receipt(p.id)?.state !== "restored" ? [p.id] : [],
+    );
+  }
+
+  /** Once the owner started it: the projects with a single agent, and the ones switched before by older rules. */
+  function settle(): void {
+    if (!o.asks || !changed || !["going", "done"].includes(store.hatsSwitch.read()?.state ?? "")) return;
+    for (const p of teams()) if (p.agents[0] && p.agents.length === 1) store.projectHats.single(p.id, p.agents[0]);
+    for (const p of store.projects.list()) if (p.hats) store.projectHats.renew(p.id);
+    changed = false;
+  }
 
   /** Switches one project, says what it waits for, or leaves it as it was. */
   function one(p: Row): void {
@@ -104,6 +133,7 @@ export function createAllHats(o: {
         if (stopping.signal.aborted) return;
         one(p);
       }
+    if (!stopping.signal.aborted) settle();
     on = active(store.hatsSwitch.read());
   }
 
@@ -121,12 +151,14 @@ export function createAllHats(o: {
   const failed = (err: unknown) => log.warn({ err: errorMessage(err) }, "hats: the switch stopped, tried again soon");
 
   const offEvents = o.bus.on((e) => {
+    if (e.type === "team.updated") changed = true;
     // What a project waited for just ended.
     if (on && e.type === "run.updated" && TERMINAL.has(e.run.state)) void go().catch(failed);
   });
 
   return {
-    start(id: string, projects: ReadonlyArray<{ project: string; agent: string }>): HatsSwitch {
+    due,
+    start(id: string, projects: ReadonlyArray<Pick<Row, "project" | "agent" | "asks_more" | "answers">>): HatsSwitch {
       const s = store.hatsSwitch.begin(
         id,
         projects.map((p) => ({ ...p, id: crypto.randomUUID(), state: "waiting" as const })),
@@ -137,7 +169,7 @@ export function createAllHats(o: {
       return s;
     },
     /** Also goes on after a restart, and with what waited for something no turn tells about. */
-    check: { id: "all-hats", everyMs: 15_000, run: () => (on ? go() : undefined) } satisfies BackgroundCheck,
+    check: { id: "all-hats", everyMs: 15_000, run: () => (on ? go() : settle()) } satisfies BackgroundCheck,
     async close(): Promise<void> {
       offEvents();
       stopping.abort();

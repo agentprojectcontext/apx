@@ -14,6 +14,7 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "team.one.model": "Modelo",
   "team.one.back": "Volver atrás",
   "team.one.backHint": "Trae de vuelta a los agentes del proyecto",
+  "team.one.backUntil": "Trae de vuelta a los agentes. Podés hasta el {date}",
   "team.one.hats": "Sombreros",
   "team.one.add": "Sumar uno",
   "team.one.none": "{agent} todavía no tiene sombreros. Sumá uno por cada forma de trabajar que necesite el proyecto.",

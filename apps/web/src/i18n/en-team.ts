@@ -69,6 +69,7 @@ export const enTeam = {
   "team.one.model": "Model",
   "team.one.back": "Go back",
   "team.one.backHint": "Brings the project's agents back",
+  "team.one.backUntil": "Brings the project's agents back. You can until {date}",
   "team.one.hats": "Hats",
   "team.one.add": "Add one",
   "team.one.none": "{agent} has no hats yet. Add one for each way of working this project needs.",

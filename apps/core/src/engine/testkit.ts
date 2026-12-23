@@ -135,6 +135,8 @@ type StartCoreOptions = {
   ownersChrome?: OwnersChrome;
   /** Messages on a Mac; none by default, so a test never reads the machine's own. */
   imessage?: IMessageOps | null;
+  /** The owner is asked to switch every project to one agent. */
+  oneAgent?: boolean;
   /** The tailscale CLI (by default one that is not connected, never the machine's) and ngrok. */
   tailscale?: TailscaleRun;
   ngrok?: NgrokStart;
@@ -187,6 +189,7 @@ export async function startCore(opts: StartCoreOptions) {
       ...(opts.accountClient ? { accountClient: opts.accountClient } : {}),
       ...(opts.expoPushUrl ? { expoPushUrl: opts.expoPushUrl } : {}),
       ...(opts.flowHttpAllow ? { flowHttpAllow: opts.flowHttpAllow } : {}),
+      ...(opts.oneAgent ? { oneAgent: true } : {}),
       ...(opts.webDist ? { webDist: opts.webDist } : {}),
       ...(opts.marketplaceIndex ? { marketplaceIndex: opts.marketplaceIndex } : {}),
     }),

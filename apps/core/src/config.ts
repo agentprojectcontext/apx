@@ -106,6 +106,8 @@ export type CoreConfig = {
   googleClient: string | undefined;
   /** Public Firebase client configuration for the optional APX account. */
   accountClient: string | undefined;
+  /** Asks the owner to switch every project to one agent (APX_ONE_AGENT=on; DECISIONS.md#d-322). */
+  oneAgent: boolean;
   /** iMessage tools on a Mac; APX_IMESSAGE=off hides them (a sandbox must never reach the owner's Messages). */
   imessage: boolean;
   /**
@@ -273,6 +275,7 @@ export function loadConfig(processEnv: NodeJS.ProcessEnv = process.env, readCore
     lanNetwork: env.APX_LAN_NETWORK,
     publicUrl: env.APX_PUBLIC_URL?.replace(/\/$/, "") || undefined,
     expoPushUrl: env.APX_EXPO_PUSH_URL || "https://exp.host/--/api/v2/push/send",
+    oneAgent: env.APX_ONE_AGENT === "on",
     imessage: env.APX_IMESSAGE !== "off",
     headless: env.APX_HEADLESS === "off" ? false : env.APX_CHROME || true,
     // One registration per browser: only the owner's own core takes it, never a second core with a home of its own.

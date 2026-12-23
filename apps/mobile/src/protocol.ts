@@ -26,8 +26,11 @@ export {
   receivedMail,
 } from "../../../packages/protocol/src/email-block.ts";
 export { atName, hatName, hatsOf, offersHats } from "../../../packages/protocol/src/hat-place.ts";
+export { type HatsState, hatsStep } from "../../../packages/protocol/src/hats-step.ts";
 export type {
   CoreEvent,
+  HatsPreview,
+  HatsSwitch,
   Message,
   NoticePrefs,
   RoutineRun,

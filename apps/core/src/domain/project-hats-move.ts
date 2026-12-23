@@ -6,7 +6,7 @@ import { z } from "zod";
 import { conflict, notFound } from "../errors.ts";
 import { AGENT_HAT } from "./agents.ts";
 import { keptWork } from "./kept-work.ts";
-import { type HatsPick, type HatsPlan, hatsPlan } from "./project-hats-plan.ts";
+import { type HatsPick, type HatsPlan, hatsPlan, isRecord } from "./project-hats-plan.ts";
 import { now, qb, type Sql } from "./sql.ts";
 
 const Text = z.string().nullable();
@@ -17,6 +17,8 @@ const Journal = z.object({
   project: z.string(),
   state: z.enum(["on", "restored"]),
   at: z.string(),
+  /** The last moment it can be undone; one switched before there was a limit gets its own when it is renewed. */
+  until: z.string().optional(),
   hats: z.array(z.string()),
   tasks: z.array(z.object({ id: z.string(), before: Task, after: Task })),
   threads: z.array(z.object({ id: z.string(), before: z.string(), after: z.string() })),
@@ -29,6 +31,9 @@ const Journal = z.object({
 });
 type Journal = z.infer<typeof Journal>;
 
+const UNDO_DAYS = 30;
+const undoUntil = (at: string) => new Date(Date.parse(at) + UNDO_DAYS * 24 * 60 * 60_000).toISOString();
+
 const keyOf = (project: string) => `project-hats:${project}`;
 
 const receiptOf = (j: Journal): HatsReceipt => ({
@@ -40,6 +45,7 @@ const receiptOf = (j: Journal): HatsReceipt => ({
   notes: j.memories.length,
   tasks: j.tasks.length,
   chats: j.threads.length,
+  ...(j.until ? { until: j.until } : {}),
   ...(j.kept === undefined ? {} : { kept: j.kept }),
 });
 
@@ -93,6 +99,7 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
           project,
           state: "on",
           at,
+          until: undoUntil(at),
           hats: [...hats],
           tasks: [],
           threads: [],
@@ -191,12 +198,65 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
       changed();
       return done;
     },
+    /** A project with a single agent works with one from now on: an agent added to it is a hat. */
+    single(project: string, agent: string): void {
+      const done = q.tx(() => {
+        // Undone by the owner, or done already: theirs to change.
+        if (on(project) || readJournal(q, project)) return false;
+        q.run(qb.updateTable("projects").set({ hats: agent }).where("id", "=", project));
+        return true;
+      });
+      if (done) changed();
+    },
+    /**
+     * A project switched when its hats' chats went on with the one agent: they are kept to read like everyone's, in the
+     * voice of who was there, and its 30 days to undo start now. A chat at work is left as it is.
+     */
+    renew(project: string): void {
+      const done = q.tx(() => {
+        const journal = readJournal(q, project);
+        if (journal?.state !== "on" || journal.until) return false;
+        const own = new Set(q.all(qb.selectFrom("tasks").select("thread_id")).map((t) => t.thread_id));
+        const working = new Set(
+          [
+            ...q.all(qb.selectFrom("runs").select("thread_id").where("ended_at", "is", null)),
+            ...q.all(qb.selectFrom("jobs").select("thread_id").where("ended_at", "is", null)),
+          ].map((w) => w.thread_id),
+        );
+        const stays = q.one(qb.selectFrom("projects").select("hats").where("id", "=", project))?.hats ?? undefined;
+        const threads = journal.threads.filter((t) => {
+          const row = q.one(
+            qb
+              .selectFrom("threads")
+              .select(["id", "agent_ids", "kind", "engine", "context", "person_id", "channel", "task_id"])
+              .where("id", "=", t.id),
+          );
+          if (!row || row.agent_ids !== t.after || working.has(t.id)) return true;
+          if (!isRecord({ ...row, members: JSON.parse(t.before) }, own, stays)) return true;
+          q.run(
+            qb
+              .updateTable("threads")
+              .set({
+                agent_ids: t.before,
+                context: raw<string>`json_set(json_remove(context, '$.hat', '$.hat_off', '$.hat_said', '$.was_with'), '$.hat_record', ${project})`,
+              })
+              .where("id", "=", t.id),
+          );
+          return false;
+        });
+        writeJournal(q, { ...journal, threads, until: undoUntil(now()) });
+        return true;
+      });
+      if (done) changed();
+    },
     /** The project's agents again, each with what was theirs; a row that changed since is left as it is now. */
     restore(project: string): HatsReceipt {
       const done = q.tx(() => {
         const journal = readJournal(q, project);
         if (!journal) throw notFound("nothing to undo in this project");
         if (journal.state === "restored") return receiptOf(journal);
+        if (journal.until && now() > journal.until)
+          throw conflict("the 30 days to undo it are over", { reason: "too_late" });
         const busy = hatsBusy(q, project, journal);
         if (busy.active) throw conflict("work is still going on in this project: stop it or wait, then undo");
         if (busy.kept.length)

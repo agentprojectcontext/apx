@@ -1,8 +1,3 @@
-/* Chat header tools: wrench toggle (brand-soft when on) and the panel switcher (fill-strong when open). */
-.chat__toolsbtn.is-on {
-  background: var(--apx-brand-soft);
-  color: var(--apx-brand-soft-fg);
-}
 /* The panels share one pill, the open one lit inside it. */
 .panelswitch {
   display: flex;

@@ -62,6 +62,9 @@ export const ContextChips = lazy(() =>
 export const AttachChips = lazy(() =>
   import("./chat/composer/AttachChips.tsx").then((m) => ({ default: m.AttachChips })),
 );
+export const OneAgentNotice = lazy(
+  withPacks(["oneAgent"], () => import("./oneagent/OneAgentNotice.tsx").then((m) => ({ default: m.OneAgentNotice }))),
+);
 export const HatChip = lazy(
   withPacks(["team"], () => import("./chat/HatChip.tsx").then((m) => ({ default: m.HatChip }))),
 );

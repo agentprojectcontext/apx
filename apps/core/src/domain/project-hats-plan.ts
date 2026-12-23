@@ -26,6 +26,8 @@ export type HatsPlan = {
   /** The other ones an agent that leaves is in: kept to read, and gone on with in a new chat. */
   records: string[];
   memories: Array<Pick<Selectable<MemoriesTable>, "id" | "scope" | "project_id" | "agent_id" | "hat">>;
+  /** The hats whose agent somebody outside is talking to: it goes on answering them. */
+  answers: string[];
   /** Notes about the project that stay apart until the owner looks at them: another agent's own. */
   apart: number;
   routines: Array<{ id: string; name: string; hat: string; autonomy: string | null }>;
@@ -33,19 +35,27 @@ export type HatsPlan = {
   revision: string;
 };
 
-type Row = Pick<Selectable<ThreadsTable>, "id" | "kind" | "engine" | "context" | "person_id" | "channel" | "task_id">;
+export type ChatRow = Pick<
+  Selectable<ThreadsTable>,
+  "id" | "kind" | "engine" | "context" | "person_id" | "channel" | "task_id"
+>;
 type Said = Partial<Record<"group" | "member_of" | "client" | "room" | "flow_step", unknown>>;
-const said = (t: Row) => JSON.parse(t.context) as Said;
+const said = (t: ChatRow) => JSON.parse(t.context) as Said;
 
 /** With somebody outside (a contact, a room, an app): the agent they talk to goes on there as itself, untouched. */
-const isOutside = (t: Row): boolean =>
+const isOutside = (t: ChatRow): boolean =>
   Boolean(said(t).client || said(t).room) || (t.person_id !== null && t.person_id !== OWNER_ID);
 
 /**
- * Kept to read, in the voice of who was there. The chats of the agent that stays go on, and what cannot start over: a task's work (`tasks`: their own chats),
- * a Flow's step, the owner's one chat on a channel, and an outside engine's session, which never read its agent's text.
+ * Kept to read, in the voice of who was there. The chats of the agent that stays go on, and what cannot start over: a
+ * task's work (`tasks`: their own chats), a Flow's step, the owner's one chat on a channel, and an outside engine's
+ * session, which never read its agent's text.
  */
-function isRecord(t: Row & { members: string[] }, tasks: ReadonlySet<string>, stays: string | undefined): boolean {
+export function isRecord(
+  t: ChatRow & { members: string[] },
+  tasks: ReadonlySet<string>,
+  stays: string | undefined,
+): boolean {
   const c = said(t);
   if ((t.kind === "a2a" && !t.engine) || c.group || c.member_of) return true;
   return !(t.members[0] === stays || t.engine || t.task_id || tasks.has(t.id) || t.channel || c.flow_step);
@@ -185,5 +195,6 @@ export function hatsPlan(q: Sql, projectId: string, pick: HatsPick): HatsPlan {
   // The definitions too: an agent edited since the preview is not the one the owner read about.
   const definitions = team.map(({ created_at: _c, ...a }) => a);
   const revision = createHash("sha256").update(JSON.stringify({ plan, definitions })).digest("hex");
-  return { ...plan, revision };
+  const answers = ids.filter((id) => every.some((t) => outside.has(t.id) && t.members.includes(id)));
+  return { ...plan, answers, revision };
 }

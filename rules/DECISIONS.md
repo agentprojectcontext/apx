@@ -8062,6 +8062,13 @@ How it is built:
   it nothing starts. Then each project is its own `hats_apply`, one at a time: one that fails stays whole as it was and
   the next go on, one with work under way waits for it. The list and how each ended are in `meta` (`hats-switch`),
   written in the transaction that switches the project, so a core that stops goes on with the ones left.
+- **The owner is asked once** (`projects.hats_switch`, added 2026-12-23): with `APX_ONE_AGENT=on` (off until the owner
+  releases it) the panel and the phone show a question that is answered, not closed: who stays in each project, what is
+  lost by name, and the start. `hatsStep` in the protocol says which of the three screens every device shows, and
+  `projects.hats_seen` ends it for all. A project the owner undid or that failed is not asked about again; one with a
+  single agent works with one from then on, so an agent added to it is a hat. One switched under the older rule for
+  chats is renewed after the copy: they become read-only in their agent's voice, from the journal. Undoing lasts 30
+  days (`until` in the journal).
 - **Putting it on** (`engine/hats.ts`): for the chat, and until it is changed or taken off: the agent with `load_skill
   hat:<name>` or `hat:none`, the owner with "@name" in their own words (the agent's own name takes it off) or
   `threads.hat`. Quotes and code name none. A routine's and a task's come from the agent it was given to. A hat's text

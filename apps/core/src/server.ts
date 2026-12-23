@@ -435,7 +435,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     apc,
     bindings: (project) => migrationBindings(store, mcp, secrets, project),
   });
-  const allHats = createAllHats({ store, bus, home: config.home, log });
+  const allHats = createAllHats({ store, bus, home: config.home, log, asks: config.oneAgent });
   for (const recovery of agentMigration.recoverInterrupted())
     if (recovery.state === "needs_recovery") log.warn({ migration: recovery.id }, "project move needs recovery");
   // The port this core answers on: the configured one, or the one the OS gave (tests listen on 0).

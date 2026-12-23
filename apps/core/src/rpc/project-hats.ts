@@ -22,7 +22,7 @@ import { strictestMode } from "../tools/policy.ts";
 import type { CallContext } from "./context.ts";
 import type { Handlers } from "./router.ts";
 
-export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start">) {
+export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start" | "due">) {
   const owner = (ctx: CallContext): void => {
     if (ctx.actor !== "human" || ctx.agent || ctx.client || ctx.channel || ctx.flowEvent)
       throw unauthorized("only the owner does this");
@@ -109,6 +109,7 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
         const asks_more = !r.autonomy && !keeps && !!before && !!after && strictestMode(before, after) !== before;
         return { id: r.id, name: r.name, hat: r.hat, asks_more, ...(keeps ? { keeps } : {}) };
       }),
+      answers: agents.flatMap((a) => (plan.answers.includes(a.id) ? [{ id: a.id, name: a.name }] : [])),
       blockers: plan.blockers,
       revision: plan.revision,
     };
@@ -141,6 +142,16 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
       const going = store.hatsSwitch.read();
       return { projects: switchable().map((p) => preview(p.id)), ...(going ? { switch: going } : {}) };
     },
+    "projects.hats_switch": (_, ctx) => {
+      owner(ctx);
+      const last = store.hatsSwitch.read();
+      return { due: allHats.due(), ...(last ? { switch: last } : {}) };
+    },
+    "projects.hats_seen": ({ id }, ctx) => {
+      owner(ctx);
+      if (store.hatsSwitch.read()?.id === id) store.hatsSwitch.set({ seen: true });
+      return {};
+    },
     "projects.hats_start": async ({ id, projects }, ctx) => {
       owner(ctx);
       const can = new Map(switchable().map((p) => [p.id, teamOf(p.id)]));
@@ -149,7 +160,17 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
         if (!can.get(project)?.some((a) => a.id === agent)) throw notFound(`agent ${agent} in project ${project}`);
       if (new Set(projects.map((p) => p.project)).size !== projects.length)
         throw badRequest("a project is named twice");
-      return allHats.start(id, projects);
+      return allHats.start(
+        id,
+        started
+          ? []
+          : projects.map((p) => {
+              const seen = preview(p.project, p.agent);
+              const asks = seen.routines.filter((r) => r.asks_more).map((r) => r.name);
+              const answers = seen.answers.map((a) => a.name);
+              return { ...p, ...(asks.length ? { asks_more: asks } : {}), ...(answers.length ? { answers } : {}) };
+            }),
+      );
     },
     "projects.hats_restore": ({ project }, ctx) => {
       owner(ctx);
@@ -169,7 +190,9 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
     | "projects.hats_apply"
     | "projects.hats_preview"
     | "projects.hats_restore"
+    | "projects.hats_seen"
     | "projects.hats_start"
+    | "projects.hats_switch"
     | "threads.hat"
   >;
 }

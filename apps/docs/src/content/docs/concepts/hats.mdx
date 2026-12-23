@@ -29,6 +29,16 @@ The switch waits while:
 - a task that is stopped or waiting for you has something left to do: let it go on, or delete it;
 - the project's folder is not on this computer.
 
+## Switch every project at once
+
+When APX asks you to move all your projects, you see who stays in each one, how many chats are kept to read, which
+agents go on answering other people and which routines will ask for your OK. Press a project to keep another agent, then
+choose **Start**, on your computer or your phone: once is enough. Nothing changes before that.
+
+APX first saves a copy of your data, then switches one project at a time. You can go on using it, and if it stops
+halfway it picks up where it was. A project with work under way waits for it, and one that fails stays as it was. From a
+terminal, `apx projects hats --all` shows the same list and `--apply` starts it.
+
 ## The project's page
 
 When a project works with one agent, its **Agent** tab shows that agent and, below, its hats. There is no team chart and
@@ -101,7 +111,8 @@ chat with its hat on until you take it off.
 ## Go back
 
 **Bring the agents back** in the same tab, or `apx projects hats undo <project>`, returns every agent with its tasks,
-notes, routines and chats: the ones kept to read take messages again, and the ones you opened to go on with them stay. It waits for running work and for tasks with something left to do, like the switch. What you
+notes, routines and chats: the ones kept to read take messages again, and the ones you opened to go on with them stay. You can for 30 days after the
+switch. It waits for running work and for tasks with something left to do, like the switch. What you
 changed since stays as it is now, and you are told how many things that was. Agents
 are never deleted. The switch and its undo each happen whole or not at all, so a power cut leaves the project on one
 side or the other.
