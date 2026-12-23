@@ -10,7 +10,7 @@ import { ContactFlags, useAccountFlags } from "../channels/flags.tsx";
 import { KindTile } from "../channels/KindIcon.tsx";
 import { isChannelKind } from "../channels/kinds.ts";
 import { useChannels } from "../data/channels.ts";
-import { useData } from "../data/state.ts";
+import { useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { clearFilter } from "./inboxFilter.ts";
@@ -23,7 +23,7 @@ import { openAccount } from "./openAccount.ts";
 export function AccountHeader({ account }: { account: ChannelInfo }) {
   const t = useT();
   const channels = useChannels((s) => s.channels);
-  const agents = useData((s) => s.agents);
+  const agents = useShownAgents();
   const counts = useAccountCounts();
   const [open, setOpen] = useState(false);
   const name = (c: ChannelInfo) => accountName(c, t);

@@ -43,8 +43,6 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "team.hats.blocker.kept_work":
     "Estas tareas están detenidas o te esperan, y les quedó algo por hacer. Hacelas seguir o borralas:",
   "team.hats.blocker.agent_move": "Hay un agente en traslado a otro proyecto. Terminá eso primero:",
-  "team.hats.blocker.answers_channel":
-    "Estos agentes le contestan a gente. Elegí en Canales quién contesta en su lugar:",
   "team.hats.list": "Como qué puede trabajar {agent}",
   "team.hats.moves": "Qué se muda con ellos",
   "team.hats.count.notes": "Notas, ahora del proyecto",
@@ -58,7 +56,7 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "team.hats.lost.tools": "Hoy usa solo algunas herramientas. {agent} va a usar las suyas.",
   "team.hats.lost.rules": "Hoy tiene reglas de permisos propias. {agent} va a seguir las suyas.",
   "team.hats.asksMore": "Estas rutinas te van a preguntar más que hoy: {names}.",
-  "team.hats.readOnly": "{n} chats entre agentes o con otras personas quedan para leer; ahí no contesta nadie.",
+  "team.hats.readOnly": "{n} chats entre agentes quedan para leer; ahí no contesta nadie.",
   "team.hats.apart": "{n} notas de agentes que compartís entre proyectos quedan con esos agentes.",
   "team.move.blocker.hats":
     "Ese proyecto trabaja con un solo agente y no recibe otros. Traé de vuelta a sus agentes primero.",

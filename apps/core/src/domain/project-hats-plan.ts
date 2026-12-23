@@ -33,18 +33,15 @@ export type HatsPlan = {
   revision: string;
 };
 
-/**
- * A chat the one agent does not go on in: an agent asked by another, a group, or one with somebody outside (a contact,
- * a room, an app), where it must never stand in for the agent they talked to. An outside engine's session goes on.
- */
-const isRecord = (t: Pick<Selectable<ThreadsTable>, "kind" | "engine" | "context" | "person_id">): boolean => {
-  const context = JSON.parse(t.context) as Partial<Record<"group" | "member_of" | "client" | "room", unknown>>;
-  return (
-    (t.kind === "a2a" && !t.engine) ||
-    Boolean(context.group || context.member_of || context.client || context.room) ||
-    (t.person_id !== null && t.person_id !== OWNER_ID)
-  );
-};
+type Row = Pick<Selectable<ThreadsTable>, "kind" | "engine" | "context" | "person_id">;
+const said = (t: Row) => JSON.parse(t.context) as Partial<Record<"group" | "member_of" | "client" | "room", unknown>>;
+
+/** With somebody outside (a contact, a room, an app): the agent they talk to goes on there as itself, untouched. */
+const isOutside = (t: Row): boolean =>
+  Boolean(said(t).client || said(t).room) || (t.person_id !== null && t.person_id !== OWNER_ID);
+
+/** Kept to read: an agent asked by another, or a group. An outside engine's session goes on. */
+const isRecord = (t: Row): boolean => (t.kind === "a2a" && !t.engine) || Boolean(said(t).group || said(t).member_of);
 
 /** Who the owner picked to stay, and the mode each agent works in now, its project's included. */
 export type HatsPick = { agent: string | undefined; mode(id: string): Autonomy };
@@ -55,17 +52,6 @@ export function kept(hat: Autonomy, agent: Autonomy): "manual" | "auto" | "plan"
   // One that accepts edits is "auto" in APX, the name a routine and a task know it by.
   return hat === "accept_edits" ? "auto" : hat;
 }
-
-/** The project's agents that work no more: archived, deleted for good, or with their file gone. */
-export const formerAgents = ({ all }: Sql, projectId: string): string[] =>
-  all(
-    qb
-      .selectFrom("agents")
-      .select("id")
-      .where("project_id", "=", projectId)
-      .where("archived", "!=", 0)
-      .where("kind", "=", "agent"),
-  ).map((a) => a.id);
 
 export function hatsPlan(q: Sql, projectId: string, pick: HatsPick): HatsPlan {
   const project = q.one(qb.selectFrom("projects").selectAll().where("id", "=", projectId));
@@ -97,10 +83,12 @@ export function hatsPlan(q: Sql, projectId: string, pick: HatsPick): HatsPlan {
       .where((eb) => eb.or([eb("assignee", "in", some), eb("reviewer", "in", some)]))
       .orderBy("id"),
   );
-  const chats = q
+  const every = q
     .all(qb.selectFrom("threads").select(["id", "agent_ids", "kind", "engine", "context", "person_id"]).orderBy("id"))
     .map((t) => ({ ...t, members: JSON.parse(t.agent_ids) as string[] }))
     .filter((t) => t.members.some((id) => named.has(id)));
+  const outside = new Set(every.filter(isOutside).map((t) => t.id));
+  const chats = every.filter((t) => !outside.has(t.id));
   const threads = chats
     .filter((t) => !isRecord(t))
     .map(({ id, agent_ids, members, engine }) => ({
@@ -136,12 +124,12 @@ export function hatsPlan(q: Sql, projectId: string, pick: HatsPick): HatsPlan {
   const nameOf = (id: string | null) => agents.find((a) => a.id === id)?.name;
   const runs = q
     .all(qb.selectFrom("runs").select(["id", "agent_id", "thread_id"]).where("ended_at", "is", null))
-    .filter((r) => named.has(r.agent_id) || chatIds.has(r.thread_id));
+    .filter((r) => !outside.has(r.thread_id) && (named.has(r.agent_id) || chatIds.has(r.thread_id)));
   // Kept by a stopped or waiting task: it would go on as nobody, and only its owner lets it.
   const held = keptWork(q);
   const jobs = q
     .all(qb.selectFrom("jobs").select(["agent_id", "thread_id"]).where("ended_at", "is", null))
-    .filter((j) => (j.agent_id && named.has(j.agent_id)) || chatIds.has(j.thread_id));
+    .filter((j) => !outside.has(j.thread_id) && ((j.agent_id && named.has(j.agent_id)) || chatIds.has(j.thread_id)));
   const learning = q
     .all(qb.selectFrom("memory_work").select(["agent_id", "thread_id"]).where("state", "=", "working"))
     .filter((w) => named.has(w.agent_id));
@@ -155,14 +143,6 @@ export function hatsPlan(q: Sql, projectId: string, pick: HatsPick): HatsPlan {
       .some((p) => family.includes(p.source) || family.includes(p.destination))
   )
     block("agent_move");
-  // One that was archived, or lost its file, still answers those it was given: as a hat it would answer nobody.
-  const answerers = [...some, ...formerAgents(q, projectId)];
-  const people = q.all(qb.selectFrom("persons").select(["name", "agent_id"]).where("agent_id", "in", answerers));
-  if (people.length)
-    block(
-      "answers_channel",
-      people.map((p) => p.name),
-    );
   const plan = {
     project: { id: project.id, name: project.name },
     agent: agent && { id: agent.id, name: agent.name },

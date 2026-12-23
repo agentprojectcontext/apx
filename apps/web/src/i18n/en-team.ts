@@ -99,7 +99,6 @@ export const enTeam = {
   "team.hats.blocker.kept_work":
     "These tasks are stopped or waiting for you, with something left to do. Let them go on, or delete them:",
   "team.hats.blocker.agent_move": "An agent is being moved to another project. Finish that first:",
-  "team.hats.blocker.answers_channel": "These agents answer people. Choose who answers instead in Channels:",
   "team.hats.list": "What {agent} can work as",
   "team.hats.moves": "What moves with them",
   "team.hats.count.notes": "Notes, now the project's",
@@ -113,7 +112,7 @@ export const enTeam = {
   "team.hats.lost.tools": "Today it only uses some tools. {agent} will use its own.",
   "team.hats.lost.rules": "Today it has permission rules of its own. {agent} will follow its own.",
   "team.hats.asksMore": "These routines will ask you more than today: {names}.",
-  "team.hats.readOnly": "{n} chats between agents or with other people stay to read; nobody answers in them.",
+  "team.hats.readOnly": "{n} chats between agents stay to read; nobody answers in them.",
   "team.hats.apart": "{n} notes of agents you share across projects stay with those agents.",
   "team.move.blocker.hats": "That project works with one agent and takes no others. Bring its agents back first.",
   "team.import": "Import",

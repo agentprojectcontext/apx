@@ -209,6 +209,8 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
     isHat(id: string): boolean {
       return !!one(qb.selectFrom("agents").select("id").where("id", "=", id).where("archived", "=", AGENT_HAT));
     },
+    /** Whether it answers people: one at work, or a hat now, which goes on as itself with those it already answered. */
+    serves: (id: string): boolean => repo.active(id) || repo.isHat(id),
     /** Whether it was deleted for good: only its name and face are left (`purge`). */
     purged(id: string): boolean {
       return !!one(qb.selectFrom("agents").select("id").where("id", "=", id).where("archived", "=", 2));

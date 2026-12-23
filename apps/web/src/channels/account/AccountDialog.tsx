@@ -6,7 +6,7 @@ import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { MOD } from "../../common/modKey.ts";
 import { SectionHead } from "../../config/SectionHead.tsx";
 import { addChannel, type ChannelDraft, draftOf, loadChannels, saveChannel, useChannels } from "../../data/channels.ts";
-import { useData } from "../../data/state.ts";
+import { useShownAgents } from "../../data/state.ts";
 import { type MessageKey, usePack, useT } from "../../i18n/index.ts";
 import { LAYOUT } from "../../shell/layout.ts";
 import { type AccountEdit, go, type AccountPane as Pane, useNav } from "../../shell/nav.ts";
@@ -182,7 +182,7 @@ function Confirm({
 function AccountDialog({ edit }: { edit: AccountEdit }) {
   const t = useT();
   const channels = useChannels((s) => s.channels);
-  const agents = useData((s) => s.agents);
+  const agents = useShownAgents();
   const counts = useAccountCounts();
   const [made, setMade] = useState<string>();
   const [pane, setPane] = useState<Pane>(edit.pane);

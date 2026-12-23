@@ -25,7 +25,7 @@ import type { AuxJudge } from "./deletion-judge.ts";
 import type { NotifyOwner } from "./discovery-deliver.ts";
 import type { Display } from "./display.ts";
 import { createFanout, deliverResults } from "./fanout.ts";
-import { dress, HAT_RECORD, workerFor } from "./hats.ts";
+import { dress, HAT_RECORD, workerIn } from "./hats.ts";
 import type { Hooks } from "./hooks.ts";
 import { createInputs, type InputWaits } from "./inputs.ts";
 import { jobDeliveryMayStart, jobRunMayStart } from "./job-authority.ts";
@@ -382,7 +382,7 @@ export function createEngine(deps: {
 
   function admit(given: Admit): RunRecord {
     // Work left for an agent that became a hat is its project's agent's, in the chats that went with it.
-    const worker = workerFor(store, given.agent_id);
+    const worker = workerIn(store, given.thread_id, given.agent_id);
     if (worker.hat && !store.threads.get(given.thread_id)?.agent_ids.includes(worker.agent)) throw conflict(HAT_RECORD);
     const a = worker.hat ? { ...given, agent_id: worker.agent } : given;
     if (store.threads.context(a.thread_id).audience_consult_record)

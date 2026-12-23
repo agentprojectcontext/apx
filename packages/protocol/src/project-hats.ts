@@ -23,14 +23,7 @@ export const Hat = z
 export type Hat = z.infer<typeof Hat>;
 
 /** Why a project cannot switch now. Clients say each in their own words. */
-export const HatsBlocker = z.enum([
-  "no_agents",
-  "folder_missing",
-  "active_work",
-  "kept_work",
-  "agent_move",
-  "answers_channel",
-]);
+export const HatsBlocker = z.enum(["no_agents", "folder_missing", "active_work", "kept_work", "agent_move"]);
 export type HatsBlocker = z.infer<typeof HatsBlocker>;
 
 /** What a stricter agent was held to: `reads` changed nothing, `asks` asked the owner for more. */

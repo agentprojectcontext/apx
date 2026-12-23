@@ -79,7 +79,7 @@ function projectReadingAccess(store: Store, threadId: string, agentId: string) {
     !thread?.channel ||
     !person ||
     !agent ||
-    !store.agents.active(agent.id) ||
+    !store.agents.serves(agent.id) ||
     !project ||
     person.role !== "contact" ||
     person.agent_id !== agent.id ||
@@ -149,7 +149,7 @@ function projectNote(store: Store, a: Access, m: Memory | undefined): m is Memor
     !m.tainted &&
     m.project_id === a.project.id &&
     // Learned as another agent or with its hat on: that agent's own, which no contact of this one reads.
-    !m.hat &&
+    (!m.hat || m.hat === a.agent.id) &&
     (m.scope === "project" || (m.scope === "agent" && m.agent_id === a.agent.id)) &&
     canUseChatMemory(store, { project_id: a.project.id }, m)
   );

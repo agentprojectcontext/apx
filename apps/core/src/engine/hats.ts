@@ -4,7 +4,7 @@
 import type { Part, Thread } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
-import { worksForOwner } from "../domain/owner-work.ts";
+import { withOutsider, worksForOwner } from "../domain/owner-work.ts";
 import { kept } from "../domain/project-hats-plan.ts";
 import { lineage } from "../domain/projects.ts";
 import type { RunRecord } from "../domain/runs.ts";
@@ -191,9 +191,15 @@ export function workedBy(
   return "hat" in to && to.hat ? { assignee: to.agent.id, hat: to.hat.id } : {};
 }
 
+/** The same in a chat: with somebody outside, the agent they were given goes on as itself. */
+export function workerIn(store: Store, threadId: string, id: string): { agent: string; hat?: string } {
+  const thread = store.threads.get(threadId);
+  return thread?.agent_ids.includes(id) && withOutsider(store, thread) ? { agent: id } : workerFor(store, id);
+}
+
 /** A chat whose agent became a hat and that nobody goes on in: one between agents, or a group's. */
-export const isHatRecord = (store: Store, thread: Pick<Thread, "agent_ids">): boolean =>
-  thread.agent_ids.some((id) => store.agents.isHat(id));
+export const isHatRecord = (store: Store, thread: Thread): boolean =>
+  thread.agent_ids.some((id) => store.agents.isHat(id)) && !withOutsider(store, thread);
 
 export const HAT_RECORD =
   "this chat is kept to read: its project works with one agent now. Write in one of the project's chats instead";

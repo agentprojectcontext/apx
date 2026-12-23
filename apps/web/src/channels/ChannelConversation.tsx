@@ -19,7 +19,7 @@ import { bubbleFiles, mediaBlocks, withoutFilesNote } from "../chat/parts/mediaG
 import { shortWhen } from "../common/format.ts";
 import { loadThread, markRead, send } from "../data/actions.ts";
 import { openContactChat, type PresenceState, recoverFiles, sendDirect } from "../data/channels.ts";
-import { useData } from "../data/state.ts";
+import { useData, useShownAgents } from "../data/state.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
 import { EmailCard, MediaGroup, ReceivedMail, SubthreadPart } from "../lazy.ts";
 import { go, nav } from "../shell/nav.ts";
@@ -59,7 +59,7 @@ export function ChannelConversation(props: {
   const messages = useData((s) => s.messages[threadId]);
   const load = useData((s) => s.threadLoad[threadId]);
   const agentId = chatAgentId(channel, person, thread);
-  const agents = useData((s) => s.agents);
+  const agents = useShownAgents();
   const agent = agents[agentId];
   const [mode, setMode] = useState("agent");
   const [text, setText] = useState("");
@@ -259,7 +259,7 @@ function Bubble({ m, agentName, mail }: { m: Message; agentName: string; mail: b
   // A kept mail nobody answers (spam, automatic…) says why at its foot.
   const marks = m.parts.flatMap((p) => (p.type === "notice" && p.code.startsWith("mail.") ? [p.code] : []));
   const consultations = m.parts.filter((p) => p.type === "subthread");
-  const agents = useData((s) => s.agents);
+  const agents = useShownAgents();
   const actions = m.parts.flatMap((p) =>
     p.type === "tool" && p.status !== "error" && !(p.tool === "consult_super_agent" && consultations.length)
       ? [p.title]

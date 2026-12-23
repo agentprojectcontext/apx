@@ -5,7 +5,7 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react"
 import { ChatView } from "../chat/ChatView.tsx";
 import { shortWhen } from "../common/format.ts";
 import { loadChannels, loadPresence, type PresenceState, useChannels } from "../data/channels.ts";
-import { useData } from "../data/state.ts";
+import { useData, useShownAgents } from "../data/state.ts";
 import { useThreadPreview } from "../data/threadPreview.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
 import { SidePanel } from "../panel/SidePanel.tsx";
@@ -63,7 +63,7 @@ export function ChannelScreen() {
   const persons = useChannels((s) => s.persons);
   const pairing = useChannels((s) => s.pairing);
   const threads = useData((s) => s.threads);
-  const agents = useData((s) => s.agents);
+  const agents = useShownAgents();
   const [query, setQuery] = useState("");
   const layout = useShellLayout();
   // The list is as wide as the Inbox's, and its edge resizes both; a phone shows one column at a time.
@@ -327,7 +327,7 @@ function OpenChat({ threadId, via }: { threadId: string; via?: { channel: string
 /** The account on top: its app, name and who answers; the name switches to another account, beside contacts and settings. */
 function ChannelHead({ channel }: { channel: ChannelInfo }) {
   const t = useT();
-  const agents = useData((s) => s.agents);
+  const agents = useShownAgents();
   const channels = useChannels((s) => s.channels);
   const counts = useAccountCounts();
   const kind = isChannelKind(channel.type) ? channel.type : undefined;

@@ -56,10 +56,10 @@ test("the owner can ask for the preview with another agent staying", async () =>
 test("a blocked project says why and offers no command", async () => {
   const { client } = recordingClient({
     "projects.hats": { on: false, hats: [] },
-    "projects.hats_preview": { ...preview, blockers: [{ code: "answers_channel", names: ["Acme support"] }] },
+    "projects.hats_preview": { ...preview, blockers: [{ code: "agent_move", names: ["Writer"] }] },
   });
   const out = await printed(() => projectHats(client, ["p_acme"]));
-  assert.match(out, /answers people on a channel[^\n]*: Acme support/);
+  assert.match(out, /an agent is being moved[^\n]*: Writer/);
   assert.doesNotMatch(out, /--apply/);
 });
 

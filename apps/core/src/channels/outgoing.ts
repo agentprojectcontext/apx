@@ -7,7 +7,7 @@ import type { Store } from "../domain/store.ts";
 import { previewOf } from "../domain/threads.ts";
 import { audienceOf } from "../engine/audience.ts";
 import type { Services } from "../services/registry.ts";
-import { agentProject, answersInHome, contactAnswerer } from "./agent-project.ts";
+import { agentProject, answersInHome, contactAnswerer, openOwnersChat, ownersAgent } from "./agent-project.ts";
 import type { Blocks } from "./blocks.ts";
 import type { createDelivery } from "./delivery.ts";
 import type { createPoster, Posted } from "./post.ts";
@@ -104,8 +104,11 @@ export function createOutgoing(deps: {
           ? `${person.name} has no address on ${channel}`
           : `${person.name} has no address on any channel APX runs`,
       );
+    // One that answers there and is a hat now is the project's agent's to write as.
     const sender = (agent: string) =>
-      by && !answersInHome(store, by) ? agent === by : agent === by || answersInHome(store, agent);
+      agent === by ||
+      ownersAgent(store, agent) === by ||
+      ((!by || answersInHome(store, by)) && answersInHome(store, agent));
     // The agent that answers them there: the owner's on the channel, a contact's its contacts agent.
     const own = options.filter((o) =>
       sender(person.role === "owner" ? o.cfg.agent_id : contactAnswerer(store, o.cfg, person)),
@@ -124,14 +127,16 @@ export function createOutgoing(deps: {
     let thread =
       pick.chat ?? (owner && answersInHome(store, pick.cfg.agent_id) ? store.threads.get(HOME_THREAD_ID) : undefined);
     if (!thread) {
-      const agent = owner ? pick.cfg.agent_id : contactAnswerer(store, pick.cfg, person);
-      thread = store.threads.create({
-        kind: "channel",
-        title: person.name,
-        agent_ids: [agent],
-        project_id: agentProject(store, agent),
-        channel: { id: pick.cfg.id, conversation: pick.conversation, person_id: person.id },
-      });
+      const agent = contactAnswerer(store, pick.cfg, person);
+      thread = owner
+        ? openOwnersChat(store, pick.cfg, person.name, pick.conversation)
+        : store.threads.create({
+            kind: "channel",
+            title: person.name,
+            agent_ids: [agent],
+            project_id: agentProject(store, agent),
+            channel: { id: pick.cfg.id, conversation: pick.conversation, person_id: person.id },
+          });
       store.threads.mergeContext(thread.id, { reply_to: { channel: pick.cfg.id, conversation: pick.conversation } });
     }
     return { person, pick, owner, thread };
@@ -168,7 +173,13 @@ export function createOutgoing(deps: {
     const outbox = post(thread, pick.cfg.id, pick.conversation, text, {
       ...o,
       // A Flow's message reaches them from the channel's agent, so the chat shows it as that agent's.
-      by: o.by ?? (o.flow ? (owner ? pick.cfg.agent_id : contactAnswerer(store, pick.cfg, person)) : undefined),
+      by:
+        o.by ??
+        (o.flow
+          ? owner
+            ? ownersAgent(store, pick.cfg.agent_id)
+            : contactAnswerer(store, pick.cfg, person)
+          : undefined),
       logged: !owner && !o.flow,
       silent,
     });

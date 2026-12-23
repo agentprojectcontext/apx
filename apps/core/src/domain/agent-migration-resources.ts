@@ -19,7 +19,7 @@ export function migrationResources(q: Sql, source: string, agent: string, thread
 }
 
 /** The Flows of a project that name this agent, in their action or in any draft or revision of their graph. */
-export function flowBindings(q: Sql, source: string, agent: string): string[] {
+function flowBindings(q: Sql, source: string, agent: string): string[] {
   const flows = q.all(qb.selectFrom("flows").selectAll().where("project_id", "=", source));
   const bindings = new Set(flows.filter((f) => object(f.action).agent === agent).map((f) => f.id));
   for (const draft of q.all(qb.selectFrom("flow_graph_drafts").select(["flow_id", "graph"]))) {

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AgentSelect } from "../common/pickers/AgentSelect.tsx";
 import { draftOf, saveChannel } from "../data/channels.ts";
 import { notify } from "../data/notices.ts";
-import { useData } from "../data/state.ts";
+import { useShownAgents } from "../data/state.ts";
 import { usePack, useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { CardField, ChatCard } from "./ChatCard.tsx";
@@ -27,7 +27,7 @@ export function RoomPanel({ thread, channel, onClose }: { thread: Thread; channe
   const [rules, setRules] = useState(rooms?.rules ?? "");
   const [agentId, setAgentId] = useState(room?.agent_id);
   const [other, setOther] = useState(Boolean(room?.agent_id));
-  const accountAgent = useData((s) => s.agents[channel.contacts_agent_id ?? channel.agent_id]);
+  const accountAgent = useShownAgents()[channel.contacts_agent_id ?? channel.agent_id];
   const [busy, setBusy] = useState(false);
   const group = roomsWord(channel.type) === "groups";
   const kind = isChannelKind(channel.type) ? channel.type : undefined;

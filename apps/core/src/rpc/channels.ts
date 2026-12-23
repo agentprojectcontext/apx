@@ -143,8 +143,16 @@ export function channelHandlers(
     }),
     "channels.set": async ({ id, channel, token }, ctx) => {
       const roomAgents = (channel?.rooms?.rooms ?? []).map((r) => r.agent_id);
+      // One that answers there already stays when the rest of the account is edited, also as a hat of its project.
+      const set = channels.info().find((c) => c.id === id);
+      const kept = new Set([
+        set?.agent_id,
+        set?.contacts_agent_id,
+        ...(set?.rooms?.rooms ?? []).map((r) => r.agent_id),
+      ]);
       for (const agent of [channel?.agent_id, channel?.contacts_agent_id, ...roomAgents])
-        if (agent && !store.agents.active(agent)) throw notFound(`agent ${agent}`);
+        if (agent && !store.agents.active(agent) && !(kept.has(agent) && store.agents.serves(agent)))
+          throw notFound(`agent ${agent}`);
       if (channel?.type === "telegram" && !token && !channels.info().find((c) => c.id === id)?.token_set)
         throw badRequest("a Telegram channel needs its bot token (from @BotFather)");
       const saved = channels.info();

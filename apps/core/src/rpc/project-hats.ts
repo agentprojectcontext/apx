@@ -6,11 +6,9 @@ import {
   AUTONOMY_RULES,
   type Autonomy,
   type Hat,
-  type HatsBlocker,
   type HatsLimit,
   type HatsPreview,
 } from "@apx/protocol";
-import { contactAgentOf } from "../channels/types.ts";
 import { projectOrchestrator } from "../domain/agent-directory.ts";
 import type { AgentRecord } from "../domain/agents.ts";
 import type { HatsPick } from "../domain/project-hats-plan.ts";
@@ -37,23 +35,6 @@ export function projectHatsHandlers(store: Store) {
     ...(a.skills?.length ? { skills: a.skills } : {}),
     ...(a.model_choice?.model ? { model: a.model_choice.model, model_used: Boolean(hatChoice(store, a)) } : {}),
   });
-  /**
-   * The channels one of the project's agents answers, the one that stays aside: a hat answers nobody, so the owner
-   * picks who does first. One archived or with its file gone still answers, so it counts too.
-   */
-  const answering = (project: string, stays: string | undefined): string[] => {
-    const ids = new Set([...teamOf(project).map((a) => a.id), ...store.projectHats.former(project)]);
-    ids.delete(stays ?? "");
-    return store.settings
-      .read("channels")
-      .filter((c) =>
-        [c.agent_id, contactAgentOf(c), ...(c.rooms?.rooms ?? []).map((r) => r.agent_id)].some(
-          (id) => id !== undefined && ids.has(id),
-        ),
-      )
-      .map((c) => c.label);
-  };
-
   const teamOf = (project: string) => store.agents.list().filter((a) => a.project_id === project && a.kind === "agent");
   /** The mode an agent works in here. In APX "accept edits" does what "auto" does: only another app tells them apart. */
   const modeIn = (a: AgentRecord): Autonomy => {
@@ -109,14 +90,6 @@ export function projectHatsHandlers(store: Store) {
       return a ? [{ ...a, ...(look ? { look } : {}) }] : [];
     });
     const byId = new Map(agents.map((a) => [a.id, a]));
-    const channels = answering(project, plan.agent?.id);
-    const people = plan.blockers.find((b) => b.code === "answers_channel");
-    const blockers: Array<{ code: HatsBlocker; names: string[] }> = [
-      ...plan.blockers.filter((b) => b !== people),
-      ...(people || channels.length
-        ? [{ code: "answers_channel" as const, names: [...channels, ...(people?.names ?? [])] }]
-        : []),
-    ];
     return {
       id: randomUUID(),
       project: plan.project.id,
@@ -141,7 +114,7 @@ export function projectHatsHandlers(store: Store) {
         const asks_more = !r.autonomy && !keeps && !!before && !!after && strictestMode(before, after) !== before;
         return { id: r.id, name: r.name, hat: r.hat, asks_more, ...(keeps ? { keeps } : {}) };
       }),
-      blockers,
+      blockers: plan.blockers,
       revision: plan.revision,
     };
   }
@@ -166,11 +139,7 @@ export function projectHatsHandlers(store: Store) {
     },
     "projects.hats_apply": ({ project, agent, id, revision }, ctx) => {
       owner(ctx);
-      return store.tx(() => {
-        const channels = store.projectHats.on(project) ? [] : answering(project, agent);
-        if (channels.length) throw conflict(`its agents answer ${channels.join(", ")}: choose who answers there first`);
-        return store.projectHats.apply(project, pickOf(agent), id, revision);
-      });
+      return store.projectHats.apply(project, pickOf(agent), id, revision);
     },
     "projects.hats_restore": ({ project }, ctx) => {
       owner(ctx);
