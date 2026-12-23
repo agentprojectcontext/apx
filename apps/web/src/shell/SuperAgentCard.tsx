@@ -1,3 +1,4 @@
+import "./superagent-card.css";
 import type { Agent } from "@apx/protocol";
 import { AgentAvatar, Button, IconButton, Icons, Menu } from "@apx/ui";
 import { useMemo } from "react";

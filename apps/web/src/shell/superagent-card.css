@@ -1,0 +1,118 @@
+/* The super-agent's card, on resting over its button: who, what it does now, its last words, open or edit. */
+.superagent.apx-popover {
+  padding: 14px;
+  border-radius: 14px;
+}
+.superagent__card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.superagent__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.superagent__head > .apx-iconbtn {
+  margin-left: -6px;
+  color: var(--apx-fg-subtle);
+}
+.superagent__who {
+  flex: 1;
+  min-width: 0;
+}
+.superagent__name {
+  font-size: var(--apx-text-md);
+  font-weight: var(--apx-weight-semibold);
+}
+.superagent__role {
+  font-size: var(--apx-text-xs);
+  color: var(--apx-fg-muted);
+}
+.superagent__working {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: var(--apx-radius-pill);
+  background: var(--apx-brand-soft);
+  color: var(--apx-brand-soft-fg);
+  font-size: var(--apx-text-2xs);
+}
+.superagent__working > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--apx-brand);
+}
+.superagent__now,
+.superagent__last {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.superagent__now {
+  gap: 8px;
+}
+.superagent__label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--apx-text-2xs);
+  color: var(--apx-fg-subtle);
+}
+.superagent__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: var(--apx-text-sm);
+}
+.superagent__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.superagent__project {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--apx-text-2xs);
+  color: var(--apx-fg-subtle);
+}
+.superagent__idle {
+  font-size: var(--apx-text-sm);
+  color: var(--apx-fg-muted);
+}
+.superagent__last {
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--apx-fill);
+}
+.superagent__words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  font-size: var(--apx-text-sm);
+  overflow-wrap: anywhere;
+}
+.superagent__actions {
+  display: flex;
+  gap: 8px;
+}
+.superagent__open {
+  flex: 1;
+}
+.superagent__kbd {
+  font-size: var(--apx-text-2xs);
+  opacity: 0.7;
+}
