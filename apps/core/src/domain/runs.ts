@@ -310,8 +310,8 @@ export type RunInput = {
   owner_messages?: string[];
   /** Home's turn the owner started with "Do it here" on a project's card: that project's notes and skills come in. */
   project_focus?: string;
-  /** The hat the owner's words put on the chat as this turn starts (null: they took it off). */
-  hat?: string | null;
+  /** The owner's own words in a chat that may wear a hat: read for one they name as the turn starts. */
+  names_hat?: true;
   /** The hats of the chat that asked for this turn, which hold for it beside its own chat's (engine/hats.ts). */
   hat_from?: string[];
 };
@@ -510,6 +510,18 @@ export function runsRepo({ one, all, run }: Sql, bus: Bus) {
       const cur = repo.get(id);
       if (!cur?.input || cur.input.owner_messages?.includes(messageId)) return;
       const input: RunInput = { ...cur.input, owner_messages: [...(cur.input.owner_messages ?? []), messageId] };
+      run(
+        qb
+          .updateTable("runs")
+          .set({ input: JSON.stringify(input) })
+          .where("id", "=", id),
+      );
+    },
+    /** Holds a turn to these hats too, as whoever goes on with its work will be (engine/hats.ts). */
+    holdTo(id: string, hats: readonly string[]): void {
+      const cur = repo.get(id);
+      if (!cur?.input) return;
+      const input: RunInput = { ...cur.input, hat_from: [...new Set([...(cur.input.hat_from ?? []), ...hats])] };
       run(
         qb
           .updateTable("runs")

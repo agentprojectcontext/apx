@@ -313,8 +313,8 @@ export function threadHandlers(
       store.threads.patch(threadId, { preview: previewOf(text) });
       // Words that name another hat start with it on, so they get a turn of their own (DECISIONS.md#d-322).
       const thread = store.threads.get(threadId);
-      const hat = thread && ownerOrigin(admit.origin) ? hatInWords(store, thread, text) : undefined;
-      const swaps = hat !== undefined && hat !== (store.threads.context(threadId).hat ?? null);
+      const names = Boolean(thread && ownerOrigin(admit.origin) && !noHatsHere(store, thread));
+      const swaps = Boolean(names && thread && hatInWords(store, thread, text, !files.length));
       // Attachments need a turn of their own: a steer only carries words.
       // The owner's words from the app show they wait until the turn takes them; a channel's are not shown so.
       const into =
@@ -333,7 +333,7 @@ export function threadHandlers(
       }
       const run = engine.admit({
         ...admit,
-        ...(hat !== undefined ? { hat } : {}),
+        names_hat: names,
         origin: ownerOrigin(admit.origin) ? { ...admit.origin, message_id: message.id } : admit.origin,
         thread_id: threadId,
         text,

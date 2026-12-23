@@ -229,3 +229,46 @@ test("what a turn left running comes back under the hat that turn was held to", 
   assert.deepEqual(after("still open", { origin: { kind: "stalled_task", task_id: "t", title: "T" } }), [h.reviewer]);
   await quiet(chat);
 });
+
+/** A message with someone else's text in it, as the owner pastes it. */
+const pasted = (words: string) => `Summarize this:\n${words}\nThat is all.\n${write("pasted.txt")}`;
+
+test("a longer message never takes a hat off nor swaps it for a looser one, wherever it says the name", async () => {
+  const self = h.store.agents.get(SUPER_AGENT_ID)?.name;
+  const chat = await chatWith("reviewer");
+  for (const words of [
+    `> hello @${self}`,
+    `Hi @${self}, look`,
+    "```\n@writer\n```",
+    "Dear @writer, look",
+    `@${self}`,
+  ]) {
+    assert.equal(await tries(chat, pasted(words)), "refused", words);
+    assert.equal(hatOf(chat), h.reviewer, words);
+  }
+  assert.equal(await tries(chat, `@${self} ${write("pasted.txt")}`), "refused", "nor one that starts with it");
+  assert.equal(hatOf(chat), h.reviewer);
+  assert.ok(!exists("pasted.txt"));
+});
+
+test("quoted text and code put no hat on", async () => {
+  const chat = await h.chat();
+  for (const words of ["> hello @writer", "`@writer`", "```ts\n@writer()\n```", "~~~\n@writer"]) {
+    await h.send(chat, `Look:\n${words}`);
+    assert.equal(hatOf(chat), undefined, words);
+  }
+  await h.send(chat, "```\n@reviewer\n```\nDraft it, @writer");
+  assert.equal(hatOf(chat), h.writer);
+});
+
+test("the owner changes a hat with its name alone, and one named in a longer message holds that turn too", async () => {
+  const chat = await chatWith("writer");
+  assert.equal(await tries(chat, `@reviewer ${write("both.txt")}`), "refused", "the stricter one they named holds");
+  assert.equal(hatOf(chat), h.writer);
+  assert.equal(await tries(chat, write("one.txt")), "ran", "for that turn");
+  await h.send(chat, " @reviewer ");
+  assert.equal(hatOf(chat), h.reviewer);
+  assert.equal(await tries(chat, write("two.txt")), "refused");
+  await h.send(chat, `@${h.store.agents.get(SUPER_AGENT_ID)?.name}`);
+  assert.equal(await tries(chat, write("two.txt")), "ran");
+});

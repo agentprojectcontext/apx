@@ -46,7 +46,7 @@ test("naming a hat puts it on the chat and its instructions come in once, as the
   const { runs } = await h.call("threads.get", { thread });
   assert.deepEqual([...new Set(runs.map((r) => r.agent_id))], [SUPER_AGENT_ID], "no turn is the hat's own");
   const self = h.store.agents.get(SUPER_AGENT_ID)?.name;
-  await h.send(thread, `@${self} thanks`);
+  await h.send(thread, `@${self}`);
   assert.equal(hatOf(thread), undefined);
   assert.match(lastInput(), /no longer applies: hat/);
 });

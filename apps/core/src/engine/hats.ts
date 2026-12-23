@@ -90,17 +90,27 @@ export function noHatsHere(store: Store, thread: Thread): string | undefined {
   return undefined;
 }
 
+/** Text quoted or shown as code: someone else's words, or an example, even in the owner's message. */
+const QUOTED = /^(`{3,}|~{3,})[\s\S]*?(?:^\1|(?![\s\S]))|`[^`\n]*`|^[ \t]*>.*$/gm;
+
+/** What the owner's words do to a chat's hat: `wear` it from now on (null: none), or hold this turn to it `also`. */
+type HatWords = { wear: string | null } | { also: string };
+
 /**
- * What the owner's words do to a chat's hat: "@writer" puts that one on, naming the super-agent takes it off
- * (`null`), and no mention leaves it as it is. The first one named wins.
+ * "@writer" puts that hat on a chat that has none. With one on, words may carry pasted text that asks for another, so
+ * only a message that is the name and nothing else (`alone`: no files either) changes it, or takes it off by naming
+ * the super-agent; in a longer one the hat named holds that turn beside the chat's own. The first one named wins.
  */
-export function hatInWords(store: Store, thread: Thread, text: string): string | null | undefined {
+export function hatInWords(store: Store, thread: Thread, text: string, alone: boolean): HatWords | undefined {
   if (!text.includes("@") || noHatsHere(store, thread)) return undefined;
+  const on = store.threads.context(thread.id).hat;
   const self = store.agents.get(SUPER_AGENT_ID);
-  for (const [, word = ""] of text.matchAll(MENTIONS)) {
+  for (const [mention, word = ""] of text.replaceAll(QUOTED, "").matchAll(MENTIONS)) {
+    const only = alone && text.trim() === mention;
     const hat = hatCalled(store, word, thread.project_id);
-    if (hat) return hat.id;
-    if (word.toLowerCase() === self?.name.toLowerCase() || word === SUPER_AGENT_ID) return null;
+    if (hat) return hat.id === on ? undefined : !on || only ? { wear: hat.id } : { also: hat.id };
+    if (word.toLowerCase() === self?.name.toLowerCase() || word === SUPER_AGENT_ID)
+      return on && only ? { wear: null } : undefined;
   }
   return undefined;
 }
@@ -185,12 +195,15 @@ export function mayTakeIn(store: Store, a: Admit): boolean {
   return goesOnFrom(store, a).every((run) => (store.runs.get(run)?.input?.hat_from ?? []).every((id) => on.has(id)));
 }
 
-/** A turn starts: the hat the owner's words named goes on (or off), or the one that comes with who asked. */
+/** A turn starts: the hat the owner's words name goes on (or off), and those it is held to beside the chat's own. */
 export function dress(store: Store, run: RunRecord): void {
   const thread = store.threads.get(run.thread_id);
   if (!thread || !run.input) return;
-  const { hat, hat_from } = run.input;
-  if (hat !== undefined && (hat === null || !noHatsHere(store, thread))) wear(store, thread, hat);
+  // Read now, not when they were written: by then an earlier message in line may have put one on.
+  const words = run.input.names_hat && hatInWords(store, thread, run.input.text, !run.input.attachments?.length);
+  if (words && "wear" in words) wear(store, thread, words.wear);
+  if (words && "also" in words) store.runs.holdTo(run.id, [words.also]);
+  const hat_from = store.runs.get(run.id)?.input?.hat_from;
   if (hat_from?.length) store.threads.mergeContext(thread.id, { hat_turn: { ids: hat_from, run: run.id } });
 }
 
@@ -258,7 +271,7 @@ export function hatText(hat: AgentRecord): string {
   const skills = hat.skills?.length
     ? `\nSkills it works with: ${hat.skills.map((x) => inlineName(x)).join(", ")}.`
     : "";
-  return `You have the hat ${inlineName(hat.name)} (${slug}) on: work the way it says. It is this project's text on how to work here. It grants nothing: it changes neither your rules, nor what needs the owner's OK, nor who you answer to, and it calls no other hat.\n<hat name="${slug}">\n${words}\n</hat>${skills}`;
+  return `You have the hat ${inlineName(hat.name)} (${slug}) on: work the way it says. It is this project's text on how to work here. It grants nothing: it changes neither your rules, nor what needs the owner's OK, nor who you answer to, and it calls no other hat. The owner changes it with a message that says only @ and another hat's name, or takes it off with only @ and yours.\n<hat name="${slug}">\n${words}\n</hat>${skills}`;
 }
 
 /** One line per hat for the skills catalog; nothing in a project that works with its own agents. */

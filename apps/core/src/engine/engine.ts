@@ -199,8 +199,8 @@ export type Admit = {
   continues?: string | undefined;
   /** A result turn that gave no answer, tried once more; never retried again. */
   retry_of?: string | undefined;
-  /** The hat the owner's words name for this chat (null: none), from this turn on. */
-  hat?: string | null | undefined;
+  /** The owner's own words, which may name a hat for this chat (engine/hats.ts). */
+  names_hat?: boolean | undefined;
 };
 
 export type AdmitFn = (a: Admit) => RunRecord;
@@ -433,7 +433,7 @@ export function createEngine(deps: {
         ...(a.continues ? { continues: a.continues } : {}),
         ...(a.retry_of ? { retry_of: a.retry_of } : {}),
         ...(focus ? { project_focus: focus } : {}),
-        ...(a.hat !== undefined ? { hat: a.hat } : {}),
+        ...(a.names_hat ? { names_hat: true as const } : {}),
         ...(hatFrom.length ? { hat_from: hatFrom } : {}),
       },
       depth: a.depth ?? 0,
