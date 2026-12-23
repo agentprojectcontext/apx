@@ -72,7 +72,10 @@ const ONE =
 const WORK =
   "(?:tarea|sesion|chat|hilo|task|session|thread)(?:s|es)?(?![\\w-]| ?(?:list|manager|board|view|table|model|runner|bar|page|screen|form|queue|token|cookie|store|id|component|button|endpoint|type|name))";
 const HELPERS = "(?:sub-?agente?s?|ayudantes?|helpers?|workers?)(?![\\w.-])";
-const COUNT = "(?:un|una|dos|tres|varios|unos|a|an|another|one|two|three|both|several|some|more|mas|a few|a couple of)";
+const MANY = "dos|tres|cuatro|cinco|seis|varios|two|three|four|five|six|both|several|a few|a couple of";
+const COUNT = `(?:un|una|unos|a|an|another|one|some|more|mas|${MANY})`;
+/** Workers that are a part of a program, not someone to give work to: "two background workers". */
+const PROGRAM = "(?:web|service|background|queue|celery|cron|job|build|node|server|thread|process)";
 
 /** Agents as someone to give work to, unnamed: "otro agente", "the QA agent", "el equipo". */
 const SOMEONE =
@@ -109,6 +112,8 @@ const APART = [
   `(?<!\\w)(?:usa|usen|consulta|lanza|pone|manda|suma)~? (?:a |con )?(?:${COUNT} )?${HELPERS}`,
   `${LEAD}(?:usar|lanzar|sumar) (?:${COUNT} )?${HELPERS}`,
   `${LEAD}(?:use|start|spawn|launch|consult|ask|get|add) (?:${COUNT} )${HELPERS}`,
+  // Described, only when it says how many: "start four slow workers".
+  `${LEAD}(?:use|start|spawn|launch|consult|ask) (?:${MANY}) (?!${PROGRAM} )[a-z-]+ ${HELPERS}`,
   `${LEAD}(?:do|run|check|consult|review|research) (?:\\S+ ){1,4}with (?:${COUNT} )?${HELPERS}`,
   `${LEAD}(?:use|spawn|launch|start) (?:helpers|sub-?agents)(?![\\w.-])`,
   `(?<!\\w)(?:reparti|dividi)(?:lo|la|los|las) (?:entre|en) (?:\\S+ ){0,2}${HELPERS}`,
