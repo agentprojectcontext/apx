@@ -32,7 +32,7 @@ export const enChat = {
   "composer.stop": "Stop",
   "composer.sendHint":
     "Enter: send (waits in the chat if the agent is working) · Ctrl/⌘+Enter: put it in line for when it finishes · Shift+Enter: new line · /: commands and skills",
-  "composer.queueHint": "{mod}+Enter to put it in line",
+  "composer.queueHint": "{keys} to put it in line",
   "waiting.dispatch": "Send",
   "waiting.sendNow": "Send now",
   "waiting.taken": "Now",

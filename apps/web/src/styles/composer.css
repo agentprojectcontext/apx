@@ -534,16 +534,6 @@
   font-size: var(--apx-text-xs);
   color: var(--apx-fg-muted);
 }
-.chat__composer-hint.is-queue {
-  color: var(--apx-fg-subtle);
-  white-space: nowrap;
-}
-/* A phone has no Ctrl or ⌘. */
-@media (max-width: 560px) {
-  .chat__composer-hint.is-queue {
-    display: none;
-  }
-}
 
 /* A model picker while its list loads: the search, a few rows, what runs now and the effort, as bars. */
 .mskel {

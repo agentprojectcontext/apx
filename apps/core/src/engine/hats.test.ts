@@ -104,7 +104,24 @@ test("the chat says which hat the agent put on by itself, once, and with its dra
   assert.equal((await lines(load("hat:none")))[0]?.code, "hat.off");
   assert.deepEqual(await lines(load("hat:none")), []);
   assert.deepEqual(await lines(load("hat:nobody")), []);
-  assert.deepEqual(await lines("@writer hello"), [], "the owner put it on: nothing to tell");
+});
+
+test("the chat says the hat the owner put on, with its name or from the chat's button, when the agent works with it", async () => {
+  const thread = await h.chat();
+  const said = async (text: string) =>
+    (await h.send(thread, text)).messages
+      .at(-1)
+      ?.parts.flatMap((p) => (p.type === "notice" ? [`${p.code} ${p.vars?.hat ?? ""}`.trim()] : []));
+  assert.deepEqual(await said("Hello"), []);
+  assert.deepEqual(await said("@writer hello"), ["hat.on Writer"]);
+  assert.deepEqual(await said("And the footer"), [], "said once while it stays on");
+  await h.call("threads.hat", { thread, hat: "reviewer" });
+  assert.deepEqual(await said("Have a look"), ["hat.changed Reviewer"]);
+  await h.call("threads.hat", { thread, hat: "writer" });
+  await h.call("threads.hat", { thread, hat: "reviewer" });
+  assert.deepEqual(await said("Again"), [], "back to the one it said");
+  await h.call("threads.hat", { thread, hat: null });
+  assert.deepEqual(await said("Thanks"), ["hat.off"]);
 });
 
 test("a chat where someone besides the owner speaks says it takes no hat, and takes none", async () => {

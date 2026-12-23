@@ -1,7 +1,7 @@
 // Hats (DECISIONS.md#d-322): what a project's other agents became once it works with one. A hat is instructions, skills
 // and a preferred model that the project's agent puts on and takes off in a chat, as it does a group of skills. It says
 // how to work and nothing else: who may do what stays with the agent, its project and the owner's rules.
-import type { Thread } from "@apx/protocol";
+import type { Part, Thread } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import { worksForOwner } from "../domain/owner-work.ts";
@@ -118,6 +118,33 @@ export function dress(store: Store, run: RunRecord): void {
   if (!thread) return;
   const hat = hatInWords(store, thread, run.input?.text ?? "");
   if (hat !== undefined) wear(store, thread, hat);
+}
+
+/**
+ * The chat's own line when the hat its agent works with is not the one last said there, whoever changed it; saying it
+ * keeps it said. `call`: the tool call it changed in, which the line stands for.
+ */
+export function hatLine(
+  store: Store,
+  chat: Thread,
+  agent: AgentRecord,
+  call?: string,
+): Extract<Part, { type: "notice" }> | undefined {
+  const { hat_said: said } = store.threads.context(chat.id);
+  const thread = store.threads.get(chat.id);
+  const id = thread && hatOn(store, thread, agent)?.id;
+  if (id === said || !oneAgent(store, agent)) return undefined;
+  const hat = id ? store.agents.hats([agent.project_id ?? ""]).find((h) => h.id === id) : undefined;
+  // Its file is gone: it still works with it, and there is nothing to draw or name anew.
+  if (id && !hat) return undefined;
+  store.threads.mergeContext(chat.id, { hat_said: id });
+  return {
+    type: "notice",
+    level: "info",
+    code: !hat ? "hat.off" : said ? "hat.changed" : "hat.on",
+    text: hat ? `${agent.name} put on the ${hat.name} hat` : `${agent.name} took the hat off`,
+    vars: { agent: agent.name, ...(hat ? { hat: hat.name, ...hat.look } : {}), ...(call ? { call } : {}) },
+  };
 }
 
 /** Who does an agent's work: of one that became a hat, its project's agent with that hat on. */

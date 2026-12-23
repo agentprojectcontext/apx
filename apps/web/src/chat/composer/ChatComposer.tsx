@@ -3,7 +3,7 @@ import { draftKeys } from "@apx/protocol/client";
 import { isInMessageQueue } from "@apx/protocol/message-queue";
 import { Composer, EngineIcon, IconButton, Icons, SegmentedControl, Tooltip } from "@apx/ui";
 import { type KeyboardEvent, Suspense, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { MOD } from "../../common/modKey.ts";
+import { MOD_ENTER } from "../../common/modKey.ts";
 import { useEngineLabel } from "../../common/useEngineLabel.ts";
 import { ModelChoicePicker } from "../../config/models/ModelPickers.tsx";
 import { cancel, loadThread, makeChat, send } from "../../data/actions.ts";
@@ -98,8 +98,6 @@ export function ChatComposer({
   const group = thread.kind === "group";
   // The call going on is in this chat: typing talks to it, and its microphone is the call's.
   const inCall = useCalls((s) => thread.kind === "call" && (s.live ?? s.status?.live) === thread.id);
-  // The one shortcut worth knowing while the agent works, under the box; not while the mic has the field.
-  const queueHint = isWorking(thread.state) && !micBusy ? t("composer.queueHint", { mod: MOD }) : undefined;
   const over = useFileDrop(box, (files) => {
     if (!micBusy) att.add(files);
   });
@@ -235,6 +233,14 @@ export function ChatComposer({
     return false;
   };
 
+  const hint =
+    offline && offlineHint
+      ? t("composer.offline")
+      : room
+        ? t(direct ? "ch.room.writeMe" : "ch.room.writeAgent", { agent: agentName, room })
+        : group
+          ? t("group.placeholder", { name: thread.title })
+          : (placeholder ?? t("composer.placeholder", { name: engine ?? agentName }));
   return (
     <div
       ref={box}
@@ -274,14 +280,12 @@ export function ChatComposer({
       <Composer
         className="composer--slim"
         highlight={(value) => composerMarks(value, isKnownMention)}
+        inputLabel={hint}
+        // The one shortcut worth knowing while the agent works; its name stays the field's own.
         placeholder={
-          offline && offlineHint
-            ? t("composer.offline")
-            : room
-              ? t(direct ? "ch.room.writeMe" : "ch.room.writeAgent", { agent: agentName, room })
-              : group
-                ? t("group.placeholder", { name: thread.title })
-                : (placeholder ?? t("composer.placeholder", { name: engine ?? agentName }))
+          !offline && !direct && MOD_ENTER && isWorking(thread.state)
+            ? t("composer.queueHint", { keys: MOD_ENTER })
+            : hint
         }
         labels={{ stop: t("composer.stop"), send: t("composer.send") }}
         sendHint={t(group ? "group.sendHint" : "composer.sendHint")}
@@ -431,7 +435,6 @@ export function ChatComposer({
             </span>
           </Tooltip>
         )}
-        {queueHint && <p className="chat__composer-hint is-queue">{queueHint}</p>}
         <span className="composer__spacer" />
         {!direct && !group && <ChatModel thread={thread} agent={agent} />}
         {!group && (

@@ -75,7 +75,7 @@ export function MemorySection() {
     <>
       <SectionHead title={t("config.memory")} lead={t("mem.lead")} />
       <fieldset className="radiocards">
-        <legend className="sr-only">{t("config.memory")}</legend>
+        <legend className="apx-sr-only">{t("config.memory")}</legend>
         {MODES.map((m) => (
           <label key={m} className={s.mode === m ? "radiocard is-on" : "radiocard"}>
             <input

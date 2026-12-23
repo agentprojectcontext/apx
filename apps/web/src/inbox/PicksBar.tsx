@@ -15,7 +15,8 @@ export function PicksBar() {
   const picked = [...ids].flatMap((id) => threads[id] ?? []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !document.querySelector("[role=dialog][data-open], [role=menu][data-open]")) clearPicks();
+      if (e.key === "Escape" && !document.querySelector("[role=dialog][data-open], [role=menu][data-open]"))
+        clearPicks();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);

@@ -104,7 +104,7 @@ import { discoveryReplyContext } from "./discovery-reply.ts";
 import { type Display, openDisplay } from "./display.ts";
 import { createExecutor, type Executor } from "./executor.ts";
 import { flowEditorBlock } from "./flow-editor.ts";
-import { HAT_OFF, hatCatalog, hatOn, hatsFor, hatText, noHatsHere } from "./hats.ts";
+import { HAT_OFF, hatCatalog, hatLine, hatOn, hatsFor, hatText, noHatsHere } from "./hats.ts";
 import { chatHistoryBudget, project, visibleHistory } from "./history.ts";
 import type { Hooks } from "./hooks.ts";
 import { type Inputs, movesChatOn, retiredBlock } from "./inputs.ts";
@@ -326,6 +326,8 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
           : [];
     for (const report of answered.flatMap((id) => resultCard(store, id) ?? []))
       shown.upsert((p) => p.type === "subthread" && p.thread_id === report.thread_id, report);
+    const line = hatLine(store, thread, agent);
+    if (line) shown.upsert(() => false, line);
     return { run: store.runs.patch(working, { message_id: shown.message.id }), display: shown };
   });
   let run = started.run;

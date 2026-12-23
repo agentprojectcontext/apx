@@ -38,6 +38,12 @@ test('a chat shows the hat it has on, "@" offers them and its header changes it'
     await expect(chip.locator(".apx-hat")).toBeVisible();
     await expect(header.locator(".apx-hat--worn")).toBeVisible();
     await h.env.settle(chat);
+    // The chat says it, and its row in the list wears it with nothing written over the title.
+    await expect(page.locator(".noticeline.is-hat")).toHaveText("Rosa se puso el sombrero de Writer");
+    const face = page.locator(".threadrow").filter({ has: page.locator(".apx-hat--worn") });
+    await expect(face).toHaveCount(1);
+    const spoken = await face.getByText("Sombrero", { exact: false }).first().boundingBox();
+    expect(spoken?.width ?? 0).toBeLessThanOrEqual(1);
     await chip.click();
     await expect(page.getByRole("menuitem", { name: /Reviewer/ })).toBeEnabled();
     await shot("menu-1280");
