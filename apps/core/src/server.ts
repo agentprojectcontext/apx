@@ -725,6 +725,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     judge: upkeep.judge,
     see: upkeep.see,
     draft: createDrafter({ store, llm, fallbackModels: upkeep.auxModels }).draft,
+    dropUnanswered: () => engine.dropUnanswered(),
     ...(opts.clock ? { now: opts.clock } : {}),
     ...(opts.roomBurstMs !== undefined ? { roomBurstMs: opts.roomBurstMs } : {}),
     ...(opts.roomTimers ? { roomTimers: opts.roomTimers } : {}),
