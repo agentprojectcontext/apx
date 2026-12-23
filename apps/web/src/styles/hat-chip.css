@@ -1,5 +1,6 @@
 /* The hat a chat has on, beside who answers there. */
-.hatchip {
+.hatchip,
+.hatchip.apx-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -9,20 +10,18 @@
   padding: 0 6px 0 4px;
   border: 1px solid var(--apx-border);
   border-radius: var(--apx-radius-pill);
-  background: transparent;
   color: var(--apx-fg-muted);
-  font: inherit;
   font-size: var(--apx-text-2xs);
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-button.hatchip {
-  cursor: pointer;
-}
-button.hatchip:hover,
-button.hatchip[data-popup-open] {
+.hatchip.apx-btn:hover,
+.hatchip.apx-btn[data-popup-open] {
   color: var(--apx-fg);
   background: var(--apx-fill);
 }
-.hatchip > span {
+.hatchip .apx-btn__label {
   overflow: hidden;
   text-overflow: ellipsis;
 }

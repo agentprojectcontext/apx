@@ -1,5 +1,5 @@
 import type { Hat, Thread } from "@apx/protocol";
-import { AgentAvatar, Icons, Menu, type MenuEntry } from "@apx/ui";
+import { AgentAvatar, Button, Icons, Menu, type MenuEntry } from "@apx/ui";
 import { useState } from "react";
 import { client } from "../data/client.ts";
 import { blobOf, isPending } from "../data/identity.ts";
@@ -28,14 +28,16 @@ export function HatChip({ thread, agent }: { thread: Thread; agent: string }) {
       .catch(() => notify(t("team.hats.chat.error", { agent })));
   // One deleted for good has no name left, and still holds its chat.
   const name = on?.name ?? t("team.hats.chat.gone");
-  const face = (
-    <>
-      <AgentAvatar name={name} blob={on ? blobOf(on) : undefined} size={14} animated={false} />
-      <span>{t("team.hats.chat.as", { hat: name })}</span>
-    </>
-  );
+  const face = <AgentAvatar name={name} blob={on ? blobOf(on) : undefined} size={14} animated={false} />;
+  const label = t("team.hats.chat.as", { hat: name });
   // Work a chat asked for keeps the hat of who asked.
-  if (thread.parent_id || thread.kind === "a2a") return <span className="hatchip">{face}</span>;
+  if (thread.parent_id || thread.kind === "a2a")
+    return (
+      <span className="hatchip">
+        {face}
+        {label}
+      </span>
+    );
   const items: MenuEntry[] = [
     { type: "label", label: t(busy ? "team.hats.chat.busy" : "team.hats.chat.works", { agent }) },
     ...hats.map((h) => ({
@@ -59,10 +61,16 @@ export function HatChip({ thread, agent }: { thread: Thread; agent: string }) {
       items={items}
       onOpenChange={load}
       trigger={
-        <button type="button" className="hatchip" aria-label={t("team.hats.chat.label", { hat: name })}>
-          {face}
-          <Icons.ChevronDown size={11} />
-        </button>
+        <Button
+          size="sm"
+          variant="outline"
+          className="hatchip"
+          leadingIcon={face}
+          trailingIcon={<Icons.ChevronDown size={11} />}
+          aria-label={t("team.hats.chat.label", { hat: name })}
+        >
+          {label}
+        </Button>
       }
     />
   );
