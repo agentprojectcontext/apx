@@ -136,8 +136,8 @@ confirms that you granted access. You can close that tab and check the connectio
 
 When APX runs on a server or another computer, the sign-in page returns to a `localhost` address on that computer,
 so your browser ends on a page that does not load (`http://localhost:44776/oauth/callback?code=…`). That is
-expected. Copy that whole address, paste it in the field under the link and click **Finish**: APX opens it on its
-own computer and the server starts. Only the address of the sign-in in progress is taken, with its own code and
+expected. Copy that whole address, paste it in the field under the link and click **Finish**: APX finishes the
+sign-in on its own computer and the server starts. Only the address of the sign-in in progress is taken, with its own code and
 state. Services such as Tiendanube only accept a `localhost` return address, so this works where pointing the
 return at the server's IP is refused.
 

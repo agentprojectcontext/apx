@@ -789,6 +789,8 @@ export function createMcp(deps: {
         if (r !== "AUTHORIZED") throw new Error("no tokens");
       });
     },
+    /** Whether a sign-in's return address is this core's own page, which only a browser on this machine opens. */
+    returnsHere: (at: URL) => oauth !== undefined && `${at.origin}${at.pathname}` === oauth.redirect(),
     forgetUnusedSignIns,
     /** The last `n` lines a server printed on stderr while this core ran (started by an agent or a test). */
     logs(d: McpDef, n: number) {

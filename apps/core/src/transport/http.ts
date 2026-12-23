@@ -73,6 +73,9 @@ const MIME: Record<string, string> = {
   ".woff2": "font/woff2",
 };
 
+/** Pages whose address carries a sign-in's answer: it is not kept nor told to the next page. */
+const SIGN_IN_RETURNS: ReadonlySet<string> = new Set(["/oauth/tiendanube", "/oauth/mcp"]);
+
 /** Serves the built web panel (SPA fallback to index.html). Paths cannot escape the dist folder. */
 function serveStatic(dist: string, pathname: string, res: ServerResponse): boolean {
   const root = path.resolve(dist);
@@ -91,7 +94,7 @@ function serveStatic(dist: string, pathname: string, res: ServerResponse): boole
     ...(path.extname(file) === ".html"
       ? { "content-security-policy": "frame-ancestors 'self' chrome-extension://jiffjibeffjmombaholpgbnfdajpfigm" }
       : {}),
-    ...(decoded === "/oauth/tiendanube"
+    ...(SIGN_IN_RETURNS.has(decoded)
       ? { "referrer-policy": "no-referrer", "cache-control": "no-store" }
       : { "cache-control": file.endsWith("index.html") ? "no-cache" : "public, max-age=31536000, immutable" }),
   });

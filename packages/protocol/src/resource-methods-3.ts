@@ -144,7 +144,8 @@ export const resourceMethodsPart3 = {
           iss: z.string().max(2000).optional(),
         })
         .strict(),
-    result: () => z.object({ name: z.string(), service: z.string().optional() }),
+    /** `icon`: the service's mark as a small data: URL, only ever drawn in an `<img>`. */
+    result: () => z.object({ name: z.string(), service: z.string().optional(), icon: z.string().optional() }),
     effect: true,
     access: "human",
     open: true,

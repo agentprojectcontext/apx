@@ -154,7 +154,16 @@ export function mcpHandlers(mcp: Mcp, store: Store, switchable: (name: string) =
       if (!page) throw badRequest("this server is not waiting for a sign-in");
       const at = returnAddress(page, url);
       if (!at) throw badRequest("that is not the address this sign-in returns to");
-      if (!(await finishSignIn(at))) throw badRequest("the server did not take this sign-in: start it again");
+      const answer = (k: string) => at.searchParams.get(k) || undefined;
+      // One APX signs in to itself returns to the panel's page: its code is taken here, there is no page to open.
+      if (mcp.returnsHere(at))
+        await mcp.oauthFinish({
+          state: answer("state") ?? "",
+          code: answer("code"),
+          error: answer("error"),
+          iss: answer("iss"),
+        });
+      else if (!(await finishSignIn(at))) throw badRequest("the server did not take this sign-in: start it again");
       const s = now();
       if (!s) throw new Error("server vanished");
       return { server: s };
