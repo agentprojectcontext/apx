@@ -65,6 +65,11 @@ export const stepTasks = (parts: ReadonlyArray<{ type: string; task?: string | u
   ...new Set(parts.flatMap((p) => (p.type === "tool" && p.task ? [p.task] : []))),
 ];
 
+/** The owner's own words an answer's steps handed to a task, as they went. */
+export const wordsPassed = (parts: ReadonlyArray<{ type: string; passed?: string | undefined }>): string[] => [
+  ...new Set(parts.flatMap((p) => (p.type === "tool" && p.passed ? [p.passed] : []))),
+];
+
 // Moments sort as text; the locale's rules are slow on a phone.
 const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const byActivity = (a: Entry, b: Entry) => order(b.activity_at, a.activity_at);

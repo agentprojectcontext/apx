@@ -60,6 +60,17 @@ export function TaskChips({ ids, tasks, open }: { ids: string[]; tasks: readonly
   );
 }
 
+/** What of the owner's a task was given, word for word: they see it was not retold. */
+export function PassedWords({ words }: { words: string[] }) {
+  const s = useStyles();
+  return words.map((said) => (
+    <View key={said} style={s.passed}>
+      <Text style={s.mark}>{t("tkPassed")}</Text>
+      <Text style={s.words}>{`“${said}”`}</Text>
+    </View>
+  ));
+}
+
 const useStyles = makeStyles((theme) => ({
   chips: { alignSelf: "stretch", alignItems: "flex-start", gap: 6, marginVertical: 4 },
   chip: {
@@ -72,6 +83,17 @@ const useStyles = makeStyles((theme) => ({
     borderRadius: 999,
     backgroundColor: theme.fill,
   },
+  passed: {
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+    gap: 2,
+    marginVertical: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: theme.fill,
+  },
+  words: { color: theme.fg, fontSize: 15, lineHeight: 21 },
   more: { minHeight: 32, justifyContent: "center", paddingHorizontal: 12 },
   title: { flexShrink: 1, color: theme.fg, fontSize: 14 },
   mark: { color: theme.fgMuted, fontSize: 13 },

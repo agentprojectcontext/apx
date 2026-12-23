@@ -33,6 +33,7 @@ import {
   showProposal,
 } from "./home-work.ts";
 import { cap, fromTeam, inlineName, untrusted } from "./result.ts";
+import { answerWithTheirWords } from "./task-answer.ts";
 import { descriptionCut, descriptionPage } from "./task-description.ts";
 import { documentsOnly, uncommittedWork } from "./task-evidence.ts";
 import { goesOnUnasked, keepStages, newStagesArg, stageArgs } from "./task-stages.ts";
@@ -654,8 +655,12 @@ export function taskTools(store: Store, home: string): Tool[] {
       title: (a) => `Updated the task ${String(a.task ?? "")}`,
       async run({ task, why, accept, summary, icon, paused, stages, ...c }, ctx) {
         const current = taskOf(task, ctx);
+        // Handed over first: whatever else this call changes, the task gets what the owner said, not a retelling.
+        const answered = c.awaits_owner === false ? await answerWithTheirWords(store, ctx, task) : undefined;
+        if (answered) c.awaits_owner = undefined;
         // What only says how the work goes is not a change of the task: it takes none of the doors below.
-        const kept = await keepStages(ctx, { task, summary, icon, paused, stages });
+        const stagesKept = await keepStages(ctx, { task, summary, icon, paused, stages });
+        const kept = [answered, stagesKept].filter(Boolean).join("\n");
         if (kept && accept === undefined && Object.values(c).every((v) => v === undefined)) return kept;
         if (accept && current.proposed && !acceptedHere(store, ctx, current)) return askToAccept(store, ctx, current);
         // From Home, putting an agent on an agent's task with no project is the same door as task_create; the owner's
@@ -703,7 +708,7 @@ export function taskTools(store: Store, home: string): Tool[] {
           store.threads.context(ctx.thread.id).task_handoff?.run === ctx.run.id
             ? " Execution transferred to its task session. End this turn; do not do more work here."
             : "";
-        return `updated: ${taskLines([t], (x) => line(x))}${pending}${waiting}${transferred}${placeOf(t, ctx)}`;
+        return `${answered ? `${answered}\n` : ""}updated: ${taskLines([t], (x) => line(x))}${pending}${waiting}${transferred}${placeOf(t, ctx)}`;
       },
     }),
     defineTool({

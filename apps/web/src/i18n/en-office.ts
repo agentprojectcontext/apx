@@ -107,6 +107,7 @@ export const enOffice = {
   "tasks.parent": "Part of",
   "tasks.subtask.open": "Open {title}",
   "tasks.chipHint": "Open the task ({id})",
+  "tasks.passed": "I passed this on, word for word",
   "tasks.mark.waiting": "Waiting for you",
   "tasks.mark.paused": "Stopped",
   "tasks.mark.scheduled": "Scheduled",

@@ -157,7 +157,7 @@ for (const width of [1280, 390]) {
     await expect(notice).toContainText("¿Lo acorto o lo parto en dos slides?");
     await noSideScroll(page, title);
     await shots(page, "te-espera", width, info);
-    await notice.getByRole("button", { name: "Responder en la sesión", exact: true }).click();
+    await notice.getByRole("button", { name: "Abrir su chat", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`thread=${task.thread_id}`));
   });
 

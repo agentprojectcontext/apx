@@ -10,8 +10,8 @@ import { engineName } from "../hooks/chatSelectors";
 import type { Agent, Task } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { type ApxClient, isRestartNotice, type Message, receivedMail } from "../protocol";
-import { TaskChips } from "../tasks/TaskChips";
-import { stepTasks } from "../tasks/taskLists";
+import { PassedWords, TaskChips } from "../tasks/TaskChips";
+import { stepTasks, wordsPassed } from "../tasks/taskLists";
 import { ActionGroup } from "./ActionGroup";
 import { AgentEventCard } from "./chat/AgentEventCard";
 import { BrowserCard } from "./chat/BrowserCard";
@@ -331,6 +331,7 @@ export function ChatMessage({
       ) : null}
       {tasks && openTask ? <TaskChips ids={stepTasks(message.parts)} tasks={tasks} open={openTask} /> : null}
       {body}
+      <PassedWords words={wordsPassed(message.parts)} />
       {generating ? <ImageGenerating /> : null}
     </>
   );

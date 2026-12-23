@@ -722,15 +722,20 @@ export function threadHandlers(
       const files = from.parts.flatMap((p) =>
         (p.type === "image" || p.type === "file" || p.type === "audio") && p.media_id ? [p.media_id] : [],
       );
+      // Written again, it is still about the task they picked for it.
+      const about_task = list
+        .flatMap((m) => (m.seq > from.seq && m.run_id && store.runs.get(m.run_id)?.input?.origin) || [])
+        .flatMap((o) => (o.kind === "user" && o.message_id === from.id && o.about_task) || [])[0];
       store.tx(() => {
         store.modelLog.dropRuns(thread, store.messages.cutFrom(thread, from.seq));
+        if (about_task) store.tasks.unheard(about_task, from.id);
         // The blocks those turns carried left with them: the next turn says them again.
         store.threads.mergeContext(thread, { blocks_shown: undefined });
       });
       return post(thread, words, { kind: "user" }, false, {
         agent_id: agent.id,
         trigger: "user",
-        origin: { kind: "user" },
+        origin: { kind: "user", ...(about_task ? { about_task } : {}) },
         ...(files.length ? { attachments: attachedFiles(store, thread, files) } : {}),
       });
     },

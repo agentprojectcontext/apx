@@ -1,4 +1,4 @@
-import type { Task } from "@apx/protocol";
+import type { Task, TaskWaiting } from "@apx/protocol";
 import type { InputRecord } from "./inputs.ts";
 import { runsOnComputer } from "./runs.ts";
 import type { Store } from "./store.ts";
@@ -98,13 +98,42 @@ export function finishTaskInput(store: Store, input: InputRecord): void {
   store.threads.mergeContext(input.thread_id, { task_inputs: bindings });
 }
 
+/** The cards the task's work is stopped on now, oldest first. */
+const cardsOf = (store: Store, task: Task, ids: string[]): InputRecord[] =>
+  ids.flatMap((id) => {
+    const input = store.inputs.get(id);
+    const current =
+      input?.state === "pending" && taskOf(store, input)?.id === task.id && taskInputIsCurrent(store, input);
+    return current ? [input] : [];
+  });
+
+/**
+ * What the task waits on the owner for: each card its work is stopped on, and the words of a hold set by hand. A
+ * question takes any words of theirs; an approval or a sign-in only its own card (DECISIONS.md#d-326).
+ */
+export function taskWaiting(store: Store, task: Task): TaskWaiting[] {
+  if (task.state !== "open" || !task.awaits_owner) return [];
+  const cards = cardsOf(store, task, store.threads.context(task.thread_id).task_input_wait?.inputs ?? []);
+  const open = cards
+    .filter((c) => store.inputs.status(c) === "pending")
+    .map((c) => ({
+      kind: c.kind === "question" && !c.tool ? ("question" as const) : ("card" as const),
+      text: c.prompt,
+      at: c.created_at,
+      input: c.id,
+      ...(c.options?.length ? { options: c.options } : {}),
+    }));
+  // A hold set by hand is a wait of its own: answering the card does not end it.
+  if (cards.length && !waitOf(store, task).manual) return open;
+  const hold = store.tasks.events(task.id).findLast((e) => e.data.awaits_owner !== undefined);
+  const note = hold?.data.awaits_owner === true && typeof hold.data.note === "string" ? hold.data.note.trim() : "";
+  return [...open, { kind: "hold", text: note, at: hold?.at ?? task.created_at }];
+}
+
 /** Manual task edits cannot accidentally erase another outstanding native question. */
 export function manualTaskWait(store: Store, task: Task, manual: boolean): boolean {
   const prior = waitOf(store, task);
-  const inputs = prior.inputs.filter((id) => {
-    const input = store.inputs.get(id);
-    return input?.state === "pending" && taskOf(store, input)?.id === task.id && taskInputIsCurrent(store, input);
-  });
+  const inputs = cardsOf(store, task, prior.inputs).map((input) => input.id);
   const comment = manual ? prior.comment : false;
   store.threads.mergeContext(task.thread_id, { task_input_wait: { ...prior, inputs, manual, comment } });
   return manual || inputs.length > 0 || Boolean(comment);

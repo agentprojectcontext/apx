@@ -95,7 +95,7 @@ export function TaskView({
             </Button>
           </div>
         )}
-        <TaskNotice task={task} events={detail?.events} main={detail?.primary_session} />
+        <TaskNotice task={task} waiting={detail?.waiting} main={detail?.primary_session} />
         {inReview && !task.reviewer && (
           <div>
             <Button size="sm" leadingIcon={<Icons.Check size={14} />} onClick={() => void closeTask(task.id, "done")}>

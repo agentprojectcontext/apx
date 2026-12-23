@@ -72,43 +72,6 @@
   padding-block: 5px;
 }
 
-/* What was added as context to the next message, above the field. */
-.ctxrefs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.ctxrefs__chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 240px;
-  height: 26px;
-  padding: 0 2px 0 8px;
-  border-radius: var(--apx-radius-pill);
-  background: var(--apx-brand-soft);
-  color: var(--apx-brand-soft-fg);
-  font-size: var(--apx-text-xs);
-}
-.ctxrefs__icon {
-  display: inline-flex;
-  flex: none;
-}
-.ctxrefs__label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ctxrefs__remove.apx-iconbtn {
-  width: 22px;
-  height: 22px;
-  color: inherit;
-}
-
 /* While dictating, what the mic hears, beside it. */
 .composer__wave {
   display: inline-flex;

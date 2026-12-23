@@ -102,7 +102,7 @@ function TaskPanelBody({ task, onClose, actions, peek = false }: Props) {
     >
       <div className="taskpanel__body">
         <TaskStatusLine task={task} events={events} sessions={detail?.sessions} deliveredAt={detail?.result?.at} />
-        <TaskNotice task={task} events={events} main={main} />
+        <TaskNotice task={task} waiting={detail?.waiting} main={main} />
         <TaskRequest task={task} detail={detail} setRead={setRead} />
         {detail && <TaskContactUpdates key={`contact-updates-${task.id}`} updates={detail.contact_updates} />}
         {delivered && detail && !detail.load_error && <TaskResult task={task} result={detail.result} events={events} />}

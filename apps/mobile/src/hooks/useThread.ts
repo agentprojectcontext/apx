@@ -311,7 +311,7 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
     return { messages: moving.length ? [...messages.filter((m) => !ids.has(m.id)), ...moving] : messages, ids };
   }, [dispatches, messages]);
   const send = useCallback(
-    async (text: string, attachments: string[] = [], key = randomUUID()) => {
+    async (text: string, attachments: string[] = [], key = randomUUID(), about?: string) => {
       const local: Message = {
         id: `local_${randomUUID()}`,
         thread_id: threadId,
@@ -326,7 +326,13 @@ export function useThread(creds: Creds, threadId: string, onUnpair: () => void, 
         // Asked again with the same key when the answer is lost, so a slow core never saves it twice.
         const result = await client.callOnce(
           "threads.send",
-          { thread: threadId, text, mode: "send", ...(attachments.length ? { attachments } : {}) },
+          {
+            thread: threadId,
+            text,
+            mode: "send",
+            ...(attachments.length ? { attachments } : {}),
+            ...(about ? { about_task: about } : {}),
+          },
           key,
         );
         setMessages((current) => {

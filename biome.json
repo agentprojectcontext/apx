@@ -267,6 +267,7 @@
                       "**/SurfacePart.tsx",
                       "**/TaskDescription.tsx",
                       "**/AgentEvent.tsx",
+                      "**/AnswerTasks.tsx",
                       "**/SubthreadPart.tsx",
                       "**/ChannelBundle.tsx",
                       "**/TaskPeek.tsx",

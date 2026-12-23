@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { TaskEvent, TaskStage } from "../protocol";
+import type { TaskEvent, TaskStage, TaskWaiting } from "../protocol";
 import type { TaskComment } from "../tasks/comments";
 import type { TaskUsage, Thread } from "./useWorkspace";
 
@@ -7,6 +7,8 @@ export type TaskDetail = {
   events: TaskEvent[];
   /** Its stages, in order; a core from before them sends none. */
   stages?: TaskStage[];
+  /** What it waits on the owner for; a core from before it says none. */
+  waiting?: TaskWaiting[];
   comments: TaskComment[];
   sessions: Thread[];
   usage?: TaskUsage[];

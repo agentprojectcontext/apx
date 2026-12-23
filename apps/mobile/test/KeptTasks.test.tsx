@@ -274,3 +274,37 @@ test("the work is a log to read: the newest first, older on request, nothing to 
   expect(ui.queryByRole("button", { name: t("tkOlder") })).toBeNull();
   await ui.unmount();
 });
+
+test("a question is answered from Home, with its task set there; its chat stays one tap away", async () => {
+  const openThread = jest.fn();
+  const waiting = [
+    { kind: "question", text: "Table or workshop?", at: AT, input: "inp_1", options: ["Table", "Workshop"] },
+  ];
+  const actions = api({
+    detail: jest.fn(async () => ({ events: [], comments: [], sessions: [], stages: [], waiting })),
+  });
+  const asking = task("Catalog", { view: "waiting", awaits_owner: true, assignee: "agt_1" });
+  const ui = await render(page(asking, actions, openThread));
+  expect(await ui.findByText("Table or workshop?")).toBeVisible();
+  expect(ui.getByText("Table · Workshop")).toBeVisible();
+  await fireEvent.press(ui.getByRole("button", { name: t("tkOpenItsChat") }));
+  expect(openThread).toHaveBeenLastCalledWith("thr_Catalog");
+  await fireEvent.press(ui.getByRole("button", { name: t("tkAnswer", { name: "Nova" }) }));
+  expect(openThread).toHaveBeenLastCalledWith("home");
+  // In review it is not to go on: from Home the words would only be kept, so its chat is the one way.
+  await ui.rerender(page({ ...asking, status: "review" }, actions, openThread));
+  expect(ui.queryByRole("button", { name: t("tkAnswer", { name: "Nova" }) })).toBeNull();
+  await ui.unmount();
+});
+
+test("an approval is only answered on its card, in the task's chat", async () => {
+  const waiting = [{ kind: "card", text: "Delete the old photos?", at: AT, input: "inp_1" }];
+  const actions = api({
+    detail: jest.fn(async () => ({ events: [], comments: [], sessions: [], stages: [], waiting })),
+  });
+  const ui = await render(page(task("Photos", { view: "waiting", awaits_owner: true }), actions));
+  expect(await ui.findByText("Delete the old photos?")).toBeVisible();
+  expect(ui.queryByRole("button", { name: t("tkAnswer", { name: "Nova" }) })).toBeNull();
+  expect(ui.getByRole("button", { name: t("tkOpenItsChat") })).toBeVisible();
+  await ui.unmount();
+});

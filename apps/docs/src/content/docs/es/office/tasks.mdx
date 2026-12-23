@@ -125,6 +125,26 @@ de tarea llegan juntas, en vez de iniciar un ejecutor por cada una. Repetir la m
 reanuda una vez el trabajo asignado que esté inactivo; no descarta tarjetas sin responder ni inicia otro ejecutor
 si ya hay trabajo en curso.
 
+#### Desde Home
+
+No hace falta entrar a la tarea. **Responderle a Roby**, en la tarea, abre Home con la tarea puesta sobre el cuadro de
+mensaje (la **×** la saca). Escribí como a una persona:
+
+- Si lo que escribiste contesta la pregunta, a la tarea le llegan **tus palabras, tal como las escribiste**, y sigue.
+  Home muestra lo que le pasó bajo **Le pasé esto, tal cual**. Ningún agente cuenta tu respuesta con otras
+  palabras, y nada más de lo que escribas en Home mientras tanto va con ella.
+- Si solo preguntás algo ("¿cuánto falta?"), tu agente te contesta y la tarea sigue esperando.
+- Lo que escribís ahí queda guardado en la tarea, en **Lo que pediste**, también cuando no contesta nada.
+- Si la tarea empezó a esperar otra cosa después de que escribiste, tus palabras no se toman como su respuesta.
+- Los archivos que agregues no viajan con las palabras: tu agente los suma a la tarea aparte.
+
+Las aprobaciones, los inicios de sesión y una tarea que espera varias cosas a la vez se responden solo en su chat: ahí
+el botón es **Abrir su chat**. Ahí también se
+responde la pregunta de una tarea que detuviste, en revisión o que empieza más adelante: desde Home solo guarda tus
+palabras y no arranca.
+
+#### En su chat
+
 Respondé en la sesión principal con la tarjeta que abrió el agente. Para varias decisiones independientes, usá
 tarjetas separadas. Un mensaje de chat no aprueba una acción ni quita una espera independiente.
 
@@ -175,7 +195,7 @@ no se muestra ni se copia dos veces; uno nuevo con un nombre que la tarea ya tie
 por ejemplo `cut (v2).mp4`.
 
 Los chats de una tarea no se listan en el Inbox ni en los **Chats** de un proyecto, y ahí no cuentan como no leídos:
-llegás a ellos desde la tarea. Cuando una tarea te espera, **Responder en la sesión** abre su chat. Una idea, un recado
+llegás a ellos desde la tarea. Cuando una tarea te espera, **Abrir su chat** te lleva ahí. Una idea, un recado
 o un compromiso además lista sus sesiones, cada una con **Abrir**, y los compañeros a los que se consultó. Un enlace al
 chat de una tarea lo sigue abriendo. Las sesiones externas de programación que un agente inicia desde una tarea quedan
 con esa tarea, incluso las anteriores cuyo linaje de chats guardado permite identificarla. Las sesiones iniciadas desde
@@ -209,7 +229,8 @@ sobre ella, y elegí **Ver el trabajo** en su menú **⋯** para ver paso a paso
 
 Abrí una tarea que lleva un agente y vas a leer su progreso:
 
-- En qué está, en una o dos líneas. Si te necesita, abajo está la pregunta, con **Responder en la sesión**; si la entregó
+- En qué está, en una o dos líneas. Si te necesita, abajo está la pregunta, con **Responderle a Roby**
+  (el nombre de tu agente) y **Abrir su chat** ([Contestarle a una tarea](#responder-una-consulta-de-una-tarea)); si la entregó
   para que la revises, **Aprobar y cerrar**.
 - **Progreso**: sus etapas desde el inicio, cada una hecha, en curso o pendiente, con su nota, su fecha y enlaces a lo que
   la respalda. Se ven las últimas terminadas; **Ver etapas anteriores** abre el resto.
@@ -225,7 +246,7 @@ Una idea, un recado o un compromiso se abre como una ficha que llevás vos:
 - Su **proyecto** sobre el título (lo abre), después su columna, **Te espera** o **Propuesta** cuando corresponde, el
   vencimiento (lo cambiás ahí mismo) y un dato de tiempo: cuándo empezó, cuándo se entregó, o cuándo se cerró y
   cuánto llevó. Cada columna dice qué significa en la lista donde la elegís.
-- Cuando te toca a vos, un aviso arriba: la pregunta por la que espera el trabajo, con **Responder en la sesión**; en
+- Cuando te toca a vos, un aviso arriba: la pregunta por la que espera el trabajo, con **Responderle a Roby** y **Abrir su chat**; en
   una propuesta, que no empieza hasta que la aceptes.
 - **Lo que pediste**, con **Tiene que quedar** (el objetivo) bajo tus palabras; el resumen de trabajo y tus adjuntos
   se pliegan debajo. Una propuesta que nadie pidió con palabras muestra **Qué haría** en su lugar.
@@ -544,7 +565,7 @@ proyecto, el agente dice en cuál.
 - El bloque de tarea que lee cada turno trae su título, un extracto de las palabras del dueño, el objetivo como "listo cuando", el comienzo del resumen, su estado y los pasos que quedan del plan. Cómo trabajar una tarea va en el prompt de sistema de ese chat.
 - `task_create`, `task_update` y `task_close` crean y mantienen tareas; `commitment_settle` registra el resultado acordado de un compromiso. En la sesión principal, usá `ask_owner` para preguntar, `delegate` para pedir ayuda puntual y `task_close` con una nota seguida de la respuesta final para entregar.
 - Cada tarea trae `list` (`tasks`, `ideas`, `errands` o `commitments`) y `view` (`waiting`, `working`, `queued`, `scheduled`, `paused` o `closed`), calculados por el core. Un recordatorio con fecha y sin agente está en `commitments`. Una propuesta está en `ideas` hasta que el dueño la acepta. Si un agente toma una idea guardada que nadie le pidió, la propone con una tarjeta y no arranca nada.
-- `threads.send` acepta `about_task` (solo el dueño): el agente de ese chat contesta con el estado de la tarea a la vista. Nunca acepta una propuesta.
+- `threads.send` acepta `about_task` (solo el dueño): el agente de ese chat contesta con el estado de la tarea y lo que espera a la vista, y el mensaje queda en `task.asked`. Nunca acepta una propuesta. En ese turno, `task_update` con `awaits_owner: false` le entrega a la tarea el mensaje que abrió el turno, tal cual; lo que el dueño escriba después en ese turno nunca va.
 - `plan` guarda la lista de pasos del agente; en el chat de una tarea es el plan de la tarea. Desde otro chat, `task_update` cambia sus etapas. Las etapas de una tarea y su plan son la misma lista: `task_update` también guarda una nota y enlaces en cada etapa, y `summary`, la línea que dice cómo va la tarea.
 
 Para un pedido largo, usá `task_get` con `request_page: "0"` y después cada `next_page` devuelto para leer las palabras guardadas completas. Las páginas siguen disponibles aunque ya no exista el mensaje de origen. `description_page` lee el resumen editable; no combines los dos parámetros de página en una misma llamada.
@@ -552,6 +573,7 @@ Para un pedido largo, usá `task_get` con `request_page: "0"` y después cada `n
 ### Clientes del protocolo
 
 - `tasks.get` devuelve `primary_session` (la sesión principal del agente asignado) y `result` cuando están disponibles y se pueden leer. El resultado incluye `text` y, si viene de un mensaje, `thread_id` y `message_id`. Las entradas de `task.asked` pueden incluir ambos ID de origen; las antiguas pueden no tener `thread_id`.
+- `tasks.get` también devuelve `waiting`: por qué espera la tarea al dueño (`question`, `card` o `hold`), con su texto; una espera a mano junto a una tarjeta también aparece. `tasks.answer` le entrega el mensaje que empezó el turno de un agente con `about_task`; nadie más puede usarlo.
 - En `tasks.create`, solo el dueño puede pasar directamente el ID opcional `source_message`. Debe apuntar a un mensaje válido del dueño con texto. En las tareas que crean los agentes, el pedido se captura del turno verificado del dueño; los agentes no pueden indicar un ID de origen.
 - `tasks.create` registra la intención de una propuesta. Usá `proposal_intent: "capture"` sin responsable, revisión ni fecha de inicio para guardar sin iniciar trabajo; si no, la propuesta es de trabajo.
 - `tasks.update` con `proposed: false` acepta una sola vez. Si faltan, pasá `assignee` y `description` en esa misma llamada; el agente debe estar activo y habilitado para el proyecto. `proposal_updated_at` es obligatorio: el `updated_at` de la propuesta que revisó el dueño. Si cambió desde entonces, la llamada responde un conflicto con `reason: "proposal_changed"`. `save_proposal: true` guarda explícitamente una propuesta anterior sin responsable ni intención registrada, en vez de iniciar trabajo. Las capturas no se inician al aceptarlas. Reintentar devuelve la propuesta ya aceptada sin modificarla, salvo un `model_choice` o `mode` enviado con el reintento, que se guarda. `model_choice` y `mode` (solo vos, `null` para quitarlos) fijan el modelo y el modo de permisos de los turnos de la tarea por encima de los de sus agentes; el modo queda dentro de lo que el proyecto de la tarea permite escribir.

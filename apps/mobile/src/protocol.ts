@@ -38,6 +38,7 @@ export type {
   Surface,
   TaskEvent,
   TaskStage,
+  TaskWaiting,
   TaskWorkEntry,
   Thread,
 } from "../../../packages/protocol/src/index.ts";

@@ -30,15 +30,17 @@ import {
   MediaGroup,
   MessageLink,
   NoticePart,
+  PassedWords,
   ReceivedDialog,
   SkillsPart,
+  StepTasks,
   SubthreadPart,
   SurfacePart,
   TaskPart,
   WorkflowPart,
 } from "../lazy.ts";
 import { go } from "../shell/nav.ts";
-import { stepTasks } from "../tasks/taskLists.ts";
+import { stepTasks, wordsPassed } from "../tasks/taskLists.ts";
 import { copyableQuote } from "./CopyableQuote.tsx";
 import { replyBlock, runnableCode } from "./codeRunner.tsx";
 import { MessageActions } from "./MessageActions.tsx";
@@ -55,7 +57,7 @@ import { QuietMark } from "./QuietMark.tsx";
 import { type ReplySegment, replySegments } from "./replySegments.ts";
 import { runEnded } from "./runEnded.ts";
 import { Speaker } from "./Speaker.tsx";
-import { StepTasks, taskCodeSpan } from "./TaskChip.tsx";
+import { taskCodeSpan } from "./TaskChip.tsx";
 
 /** A message's links show as written until their menus load (lazy.ts), then gain them. */
 const linkMenu: LinkRenderer = (href, link) => (
@@ -140,6 +142,12 @@ export function AgentTurn({
   );
   const live = runState === "working" || runState === "submitted" || runState === "queued";
   // A text part's words, cut where a block draws something of its own; `whole` is the part's text, for its controls.
+  const handed = wordsPassed(message.parts);
+  const passed = handed.length > 0 && (
+    <Suspense fallback={null}>
+      <PassedWords words={handed} />
+    </Suspense>
+  );
   const items: {
     key: string;
     part: Part;
@@ -243,7 +251,11 @@ export function AgentTurn({
         </Suspense>
       )}
       {tools.length > 0 && <ToolGroup parts={tools} waiting={waiting} ended={ended} />}
-      {touched.length > 0 && <StepTasks ids={touched} />}
+      {touched.length > 0 && (
+        <Suspense fallback={null}>
+          <StepTasks ids={touched} />
+        </Suspense>
+      )}
       {/* What waited for the owner shows as its card, not as a line. */}
       {tools.map(
         (p) =>
@@ -313,9 +325,11 @@ export function AgentTurn({
             ) : (
               renderCard(part, agent, message, ended)
             )}
+            {last && passed}
           </Message>
         );
       })}
+      {items.length === 0 && passed}
       {restartLine}
       {received && message.run_id && (
         <Suspense fallback={null}>

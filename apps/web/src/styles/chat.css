@@ -502,34 +502,6 @@
   background: var(--apx-row-selected-bg);
   box-shadow: inset 0 0 0 1px var(--apx-row-selected-border);
 }
-/* The tasks an answer worked with, under its steps: easy to hit with a finger, with where each one stands. */
-.turn__tasks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 4px 0 8px;
-}
-.steptask {
-  max-width: 100%;
-}
-.steptask .apx-btn__label {
-  display: flex;
-  gap: 8px;
-  min-width: 0;
-}
-.steptask__title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.steptask__mark {
-  flex: none;
-  color: var(--apx-fg-muted);
-  font-weight: 400;
-}
-.steptask__mark.is-waiting {
-  color: var(--apx-warning-soft-fg);
-}
 .taskchip.is-closed .taskchip__title {
   color: var(--apx-fg-muted);
   text-decoration: line-through;

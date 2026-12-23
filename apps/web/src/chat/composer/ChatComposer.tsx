@@ -2,7 +2,7 @@ import type { Agent, CatalogEngine, Run, Thread } from "@apx/protocol";
 import { draftKeys } from "@apx/protocol/client";
 import { isInMessageQueue } from "@apx/protocol/message-queue";
 import { Composer, EngineIcon, IconButton, Icons, SegmentedControl, Tooltip } from "@apx/ui";
-import { type KeyboardEvent, Suspense, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type KeyboardEvent, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { MOD } from "../../common/modKey.ts";
 import { useEngineLabel } from "../../common/useEngineLabel.ts";
 import { ModelChoicePicker } from "../../config/models/ModelPickers.tsx";
@@ -120,6 +120,7 @@ export function ChatComposer({
   );
   const usage = useThreadUsage(fresh ? undefined : thread.id, usageStamp(runs));
   const refs = useContextRefs(thread.id);
+  const about = refs.find((r) => r.about)?.id;
   // Audio files being turned into words for the field (not attached).
   const [hearing, setHearing] = useState(0);
   const transcribeAudio = (picked: Iterable<File>) => {
@@ -147,6 +148,8 @@ export function ChatComposer({
     if (att.uploading) return notify(t("composer.stillUploading"), "info");
     if (group && (att.ready || refs.length)) return notify(t("group.noFiles"), "info");
     if (room && direct && refs.length) return notify(t("ch.room.noFiles", { agent: agentName }), "info");
+    // The task alone says nothing: it waits for their words.
+    if (!value.trim() && !att.ready && refs.every((r) => r.about)) return;
     const attachments = att.take();
     const added = takeRefs(thread.id);
     const words = withRefs(value.trim() || (attachments.length ? t("composer.attachedOnly") : ""), added);
@@ -167,7 +170,7 @@ export function ChatComposer({
       return;
     }
     setText("");
-    const draft = [thread.id, words, ...attachments.map((a) => a.id)].join("\u0000");
+    const draft = [thread.id, about ?? "", words, ...attachments.map((a) => a.id)].join("\u0000");
     let key: string | undefined;
     // A send that fails gives the words and the files back, so nothing the owner wrote is lost.
     const giveBack = () => {
@@ -183,15 +186,16 @@ export function ChatComposer({
       notify(t("error.send", { error: e instanceof Error ? e.message : String(e) }));
       return giveBack();
     }
+    const sending = { attachments, queue, ...(about ? { aboutTask: about } : {}) };
     const deliver = (said: string) => {
-      if (!fresh) return void send(thread.id, said, { attachments, queue, key }).catch(giveBack);
+      if (!fresh) return void send(thread.id, said, { ...sending, key }).catch(giveBack);
       making.current = true;
       void (async () => {
         try {
           // Keep the created chat on failure: retry sends the restored files without making another chat.
           const chat = created.current ?? (await makeChat(thread.id));
           created.current = chat;
-          await send(chat.id, said, { attachments, queue, key });
+          await send(chat.id, said, { ...sending, key });
           onMade(chat.id);
         } catch {
           giveBack();
@@ -212,6 +216,10 @@ export function ChatComposer({
       el?.focus();
       el?.setSelectionRange(el.value.length, el.value.length);
     }, 0);
+  // Coming from a task to answer it, the next thing is typing.
+  useEffect(() => {
+    if (about) field.current?.focus();
+  }, [about]);
   const lastModel = runs.find((r) => r.model)?.model;
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (slash.onKey(e)) return true;
@@ -279,7 +287,7 @@ export function ChatComposer({
           setText(v);
         }}
         // Files or context alone can go: the agent reads them.
-        ready={(att.ready && !att.uploading) || refs.length > 0}
+        ready={(att.ready && !att.uploading) || refs.some((r) => !r.about)}
         disabled={offline || micBusy}
         busy={busy && !text.trim() && !att.ready && !refs.length}
         // While the mic records, its own button is the one stop; send comes back with the words.

@@ -178,6 +178,21 @@ export const TaskEvent = z.object(
 );
 export type TaskEvent = z.infer<typeof TaskEvent>;
 
+/**
+ * What a task waits on the owner for: a question any words of theirs answer, a card only they answer (an approval, a
+ * sign-in), or a hold set by hand. `text` is empty when nobody said why.
+ */
+export const TaskWaiting = z.object(
+  schemaFields({
+    kind: () => z.enum(["question", "card", "hold"]),
+    text: () => z.string(),
+    at: () => z.string(),
+    input: () => Id.optional(),
+    options: () => z.array(z.string()).optional(),
+  }),
+);
+export type TaskWaiting = z.infer<typeof TaskWaiting>;
+
 /** One line of what was done on a task (tasks.work): a step an agent ran, words it wrote, or a stage that moved. */
 export const TaskWorkEntry = z.object(
   schemaFields({

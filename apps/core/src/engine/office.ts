@@ -10,7 +10,7 @@ import { worksIn } from "../domain/projects.ts";
 import type { Store } from "../domain/store.ts";
 import { linkedOwnerWords } from "../domain/task-asked.ts";
 import { noticeTaskWaiting } from "../domain/task-attention.ts";
-import { commentTaskWait } from "../domain/task-input-wait.ts";
+import { commentTaskWait, taskWaiting } from "../domain/task-input-wait.ts";
 import { asWritten } from "../domain/task-provenance.ts";
 import { previewOf } from "../domain/threads.ts";
 import { inlineName, untrusted } from "../tools/result.ts";
@@ -21,6 +21,8 @@ const MAX_MENTIONS = 3;
 /** As much of each part as a turn's task block carries; the whole stays on the task for task_get (DECISIONS.md#d-312). */
 const PLAN_CHARS = 700;
 const BRIEF_CHARS = 600;
+/** As much of what a task waits for as the turn about it reads. */
+const WAITING_CHARS = 600;
 /** The original request leads this bounded excerpt; complete snapshots remain available on the task. */
 const ASKED_CHARS = 900;
 const MENTIONS = /(?<![\p{L}\p{N}_@])@([\p{L}\p{N}][\p{L}\p{N}_-]*)/gu;
@@ -118,9 +120,21 @@ export function aboutTaskBlock(store: Store, id: string): string | undefined {
   const who = t.assignee ? (store.agents.get(t.assignee)?.name ?? t.assignee) : "nobody";
   const now = t.paused_at ? "stopped by the owner" : t.proposed ? "proposed, not accepted" : t.state;
   const stands = [t.summary ? `Where it stands: ${t.summary}` : "", t.plan?.trim() ? planNow(t.plan.trim()) : ""];
+  const waiting = taskWaiting(store, t);
+  const asks = waiting.flatMap((w) => {
+    const text = w.text.slice(0, WAITING_CHARS);
+    return text
+      ? [`It waits for: ${text}${w.options ? ` (${w.options.join(" / ").slice(0, WAITING_CHARS)})` : ""}`]
+      : [];
+  });
   return [
     `The owner's message is about task ${t.id}: ${now}${t.awaits_owner ? ", waiting for the owner" : ""}, worked by ${who}.`,
-    untrusted("task", {}, [briefOf(t), ...stands].filter(Boolean).join("\n")),
+    untrusted("task", {}, [briefOf(t), ...stands, ...asks].filter(Boolean).join("\n")),
+    ...(waiting.length
+      ? [
+          "If their message answers what it waits for, task_update awaits_owner:false hands it their own words: do not retell them. A question of theirs is not an answer.",
+        ]
+      : []),
     "Answer from this and task_get; what they ask to change, change with task_update. The work itself goes on in the task, not here.",
   ].join("\n");
 }
