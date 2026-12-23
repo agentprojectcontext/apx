@@ -180,6 +180,10 @@ test("Cerebras Inkling receives browser snapshot pictures on the next model step
 
 for (const [model, fallback, measured, endpointBound] of [
   ["gemini/gemini-helium", 1_048_576, 262_144, true],
+  ["openrouter/openai/gpt-5.5", 1_050_000, 262_144, true],
+  ["openrouter/openai/gpt-5.6-terra", 1_050_000, 262_144, true],
+  ["zen/gpt-5.5", 1_050_000, 262_144, true],
+  ["zen/gpt-5.6-terra", 1_050_000, 262_144, true],
   ["openai/gpt-5.6-luna", 1_050_000, 262_144],
   ["openai/gpt-5.6-terra", 1_050_000, 262_144],
   ["openai/gpt-6.3-astra", 1_050_000, 262_144],
