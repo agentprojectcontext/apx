@@ -33,7 +33,7 @@ import { settleTaskOffers } from "../domain/work-offers.ts";
 import { ancestors } from "../engine/ancestry.ts";
 import { agentTrip, trip } from "../engine/breaker.ts";
 import type { Engine } from "../engine/engine.ts";
-import { workedBy, workerFor } from "../engine/hats.ts";
+import { keepsToItsTasks, workedBy, workerFor } from "../engine/hats.ts";
 import { assignmentProposalReason } from "../engine/task-assignment.ts";
 import { checkSelfHandoff, runLineage } from "../engine/task-handoff.ts";
 import { reportClose } from "../engine/task-report.ts";
@@ -454,6 +454,8 @@ export function taskHandlers(
         const hat = cur.hat && !named ? undefined : given;
         if (ctx.agent && hat && cur.hat && hat !== cur.hat && !cur.proposed)
           throw unauthorized("assignee: this task has a hat already, and only the owner changes it");
+        if ([c.title, c.description, c.goal, c.plan].some((x) => x !== undefined))
+          keepsToItsTasks(store, cur, ctx.agent?.thread_id, hat);
         Object.assign(c, worker);
         // The transactional read is authoritative, including retries with a different idempotency key.
         const ownerYes = Boolean(

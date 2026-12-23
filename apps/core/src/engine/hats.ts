@@ -1,14 +1,14 @@
 // Hats (DECISIONS.md#d-322): what a project's agents became once it works with one agent. A hat is that agent's
 // instructions, skills and preferred model, under its id; the super-agent puts one on in a chat and takes it off. It
 // holds no memory, session or turn of its own, and only ever makes the agent ask more (tools/hat-policy.ts).
-import { SUPER_AGENT_ID, type Thread } from "@apx/protocol";
+import { SUPER_AGENT_ID, type Task, type Thread } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import { worksForOwner } from "../domain/owner-work.ts";
 import { lineage } from "../domain/projects.ts";
 import type { Origin, RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
-import { badRequest, conflict, notFound } from "../errors.ts";
+import { badRequest, conflict, notFound, unauthorized } from "../errors.ts";
 import { inlineName } from "../tools/result.ts";
 import { ancestors } from "./ancestry.ts";
 import type { Admit } from "./engine.ts";
@@ -151,6 +151,18 @@ export function workedBy<T extends string | null | undefined>(
     );
   const hat = to.hat ?? on?.id;
   return hat ? { assignee: to.agent, hat } : {};
+}
+
+/**
+ * Refuses words of a turn with a hat on in a task the super-agent works without it: a later turn would read them with
+ * nothing holding it back. Its own task, one under that hat and a proposal the owner still reads are fine.
+ */
+export function keepsToItsTasks(store: Store, task: Task, from: string | undefined, hat: string | undefined): void {
+  if (!from || task.proposed || task.assignee !== SUPER_AGENT_ID) return;
+  if (store.threads.get(from)?.task_id === task.id) return;
+  const other = hatsOver(store, from).find((h) => h.id !== (hat ?? task.hat));
+  if (other)
+    throw unauthorized(`with the hat ${other.name} on, only the tasks of that hat are written; tell the owner`);
 }
 
 /** A chat whose agent became a hat and that nobody goes on in: one between agents, or a group's. */

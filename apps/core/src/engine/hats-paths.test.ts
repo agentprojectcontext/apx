@@ -125,6 +125,23 @@ for (const [what, call] of Object.entries({
     assert.equal(fs.readFileSync(path.join(h.root, ".apx/agents/writer.md"), "utf8"), before);
   });
 
+test("a turn with a hat on does not reword work that runs without it", async () => {
+  const later = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  const make = (title: string, assignee: string) =>
+    h.call("tasks.create", { title, description: "Say hello", assignee, project: h.project, start_at: later });
+  const plain = await make("Plain", SUPER_AGENT_ID);
+  const own = await make("Own", h.writer);
+  const chat = await wearing("writer");
+  const run = (await h.send(chat, "Hello")).runs[0]?.id ?? "";
+  const as = { actor: "agent", agent: { id: SUPER_AGENT_ID, run_id: run, thread_id: chat } } as const;
+  for (const words of [{ description: write("late.txt") }, { title: "Other" }, { goal: "Other" }, { plan: "- [ ] x" }])
+    await assert.rejects(h.callAs("tasks.update", { task: plain.id, ...words }, as), /the hat Writer/);
+  await h.callAs("tasks.update", { task: plain.id, tags: ["web"] }, as);
+  await h.callAs("tasks.update", { task: own.id, description: "Say hello twice" }, as);
+  assert.equal(h.store.tasks.get(plain.id)?.description, "Say hello");
+  assert.equal(h.store.tasks.get(own.id)?.description, "Say hello twice");
+});
+
 test("a flow's step given to an agent that is now a hat works with it on, whatever the step allows", async () => {
   const chat = await h.chat(h.project, h.reviewer);
   h.store.threads.mergeContext(chat, { flow_step: { delegate: false, autonomy: "total" } });

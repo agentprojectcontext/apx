@@ -403,10 +403,7 @@ test("while two hats hold, nothing that keeps only one is made of that work", as
   await assert.rejects(h.callAs("tasks.create", task, { actor: "agent", agent }), /a task has one hat/);
   const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
   const later = { thread: chat, purpose: "Look again", condition: { kind: "time", at: at(1) }, expires_at: at(2) };
-  await assert.rejects(
-    h.callAs("continuations.create", later, { actor: "human", agent }),
-    /leaves no follow-up here/,
-  );
+  await assert.rejects(h.callAs("continuations.create", later, { actor: "human", agent }), /leaves no follow-up here/);
   const child = h.store.threads.create({
     kind: "a2a",
     title: "Copy",
