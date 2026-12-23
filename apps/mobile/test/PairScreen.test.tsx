@@ -52,6 +52,23 @@ test("the initial method chooser hides address fields and does not request the c
   await ui.unmount();
 });
 
+test("the heading stays while a method opens under it, named by the line above", async () => {
+  const ui = await screen();
+  const heading = `${t("pairHeading")}\n${t("pairHeadingEnd")}`;
+  expect(ui.getByRole("header")).toHaveTextContent(heading);
+  expect(ui.getByText(t("pairKicker"))).toBeVisible();
+  expect(ui.getByText(t("pairChoose"))).toBeVisible();
+  await fireEvent.press(ui.getByRole("button", { name: t("pairManual") }));
+  expect(ui.getByRole("header")).toHaveTextContent(heading);
+  expect(ui.queryByText(t("pairKicker"))).toBeNull();
+  expect(ui.queryByText(t("pairChoose"))).toBeNull();
+  expect(ui.getAllByText(t("pairManual")).length).toBe(1);
+  await fireEvent.press(ui.getByRole("button", { name: t("back") }));
+  expect(ui.getByText(t("pairKicker"))).toBeVisible();
+  expect(ui.getByRole("button", { name: t("scan") })).toBeVisible();
+  await ui.unmount();
+});
+
 test("only the selected method opens, drafts survive switching and closing never pairs", async () => {
   const fetch = jest.spyOn(globalThis, "fetch");
   const save = jest.spyOn(SecureStore, "setItemAsync");

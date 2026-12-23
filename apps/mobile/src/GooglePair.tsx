@@ -3,11 +3,13 @@ import { fetch as nativeFetch } from "expo/fetch";
 import Constants from "expo-constants";
 import { CryptoDigestAlgorithm, digestStringAsync, getRandomBytesAsync, randomUUID } from "expo-crypto";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
 import { discoverPhones, type LinkConfig } from "../../../packages/protocol/src/phone-link-client.ts";
 import { type Creds, saveCreds } from "./creds";
 import { t } from "./i18n";
+import { CodeCells } from "./ui/CodeCells";
 import { GoogleMark } from "./ui/GoogleMark";
+import { Icon } from "./ui/Icon";
 import { makeStyles, useTheme } from "./ui/theme";
 
 type Directory = Awaited<ReturnType<typeof discoverPhones>>;
@@ -180,6 +182,13 @@ function useGooglePair({ setup, onPaired, lock, onCancel }: Props) {
         setError(t("googleCodeWrong"));
         return;
       }
+      // The request is already cancelled on the computer: say why, and start over from the sign-in.
+      if (error instanceof Error && error.message === "locked" && mounted.current) {
+        current.current = undefined;
+        setRequest(undefined);
+        setError(t("googleCodeLocked"));
+        return;
+      }
       current.current = undefined;
       void request.cancel().catch(() => undefined);
       throw error;
@@ -190,7 +199,11 @@ function useGooglePair({ setup, onPaired, lock, onCancel }: Props) {
   };
   return {
     code,
-    setCode,
+    // Typing again answers the last wrong code: its message goes with it.
+    setCode: (value: string) => {
+      setCode(value);
+      setError("");
+    },
     busy,
     request,
     approved,
@@ -213,37 +226,52 @@ export function GooglePair(props: Props) {
   const s = styles();
   const { code, setCode, busy, request, approved, directory, error, run, signIn, select, finish, cancel } =
     useGooglePair(props);
-  const button = (label: string, action: () => Promise<void>, key = label) => (
-    <Pressable key={key} accessibilityRole="button" disabled={busy} onPress={() => void run(action)} style={s.action}>
+  const button = (label: string, action: () => Promise<void>, key = label, primary = false) => (
+    <Pressable
+      key={key}
+      accessibilityRole="button"
+      disabled={busy}
+      onPress={() => void run(action)}
+      style={[s.action, primary && s.primary]}
+    >
       {action === signIn ? <GoogleMark size={18} /> : null}
-      <Text style={s.label}>{label}</Text>
+      <Text style={[s.label, primary && s.primaryLabel]}>{label}</Text>
     </Pressable>
   );
   return (
     <View style={s.group}>
       {request ? (
         <>
-          <Text selectable style={s.label}>
-            {new URL(request.url).host}
-          </Text>
+          <View style={s.target}>
+            <Icon name="Link" size={16} />
+            <Text selectable style={s.label}>
+              {new URL(request.url).host}
+            </Text>
+          </View>
           <Text style={s.help}>{t("googleCompare")}</Text>
-          <Text selectable style={s.phrase}>
-            {request.phrase}
-          </Text>
-          <TextInput
-            accessibilityLabel={t("googleCode")}
-            editable={!busy}
-            style={s.code}
-            placeholder={t("googleCode")}
-            placeholderTextColor={theme.subtle}
-            keyboardType="number-pad"
-            maxLength={6}
+          <View style={s.card}>
+            <Text style={s.caption}>{t("googlePhrase")}</Text>
+            <Text selectable style={s.phrase}>
+              {request.phrase}
+            </Text>
+          </View>
+          <Text style={s.caption}>{t("googleCode")}</Text>
+          <CodeCells
+            label={t("googleCode")}
             value={code}
-            onChangeText={(value) => setCode(value.replace(/[^0-9]/g, ""))}
+            length={6}
+            disabled={busy}
+            invalid={Boolean(error)}
+            onChange={setCode}
           />
+          {error ? (
+            <Text accessibilityRole="alert" style={s.error}>
+              {error}
+            </Text>
+          ) : null}
           {approved ? (
             code.length === 6 ? (
-              button(t("googleConfirm"), finish)
+              button(t("googleConfirm"), finish, "confirm", true)
             ) : null
           ) : (
             <Text accessibilityLiveRegion="polite" style={s.help}>
@@ -273,7 +301,7 @@ export function GooglePair(props: Props) {
         </>
       )}
       {busy ? <ActivityIndicator accessibilityLabel={t("pairing")} color={theme.accent} /> : null}
-      {error ? (
+      {error && !request ? (
         <Text accessibilityRole="alert" style={s.error}>
           {error}
         </Text>
@@ -283,21 +311,20 @@ export function GooglePair(props: Props) {
 }
 
 const styles = makeStyles((theme) => ({
-  group: { gap: 12, marginTop: 16 },
-  help: { fontSize: 14, lineHeight: 20, color: theme.muted },
-  error: { fontSize: 14, color: theme.danger },
-  phrase: { fontSize: 20, fontWeight: "600", color: theme.fg },
-  code: {
-    minHeight: 48,
-    paddingHorizontal: 14,
-    borderRadius: 12,
+  group: { gap: 12 },
+  help: { fontSize: 14, lineHeight: 22, color: theme.muted },
+  error: { fontSize: 13, lineHeight: 19, color: theme.danger },
+  target: { flexDirection: "row", alignItems: "center", gap: 8 },
+  card: {
+    gap: 6,
+    padding: 16,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: theme.borderStrong,
+    borderColor: theme.border,
     backgroundColor: theme.surface,
-    color: theme.fg,
-    fontSize: 16,
-    letterSpacing: 2,
   },
+  caption: { fontSize: 12, color: theme.muted },
+  phrase: { fontSize: 22, lineHeight: 28, fontWeight: "600", color: theme.fg, letterSpacing: -0.3 },
   action: {
     flexDirection: "row",
     gap: 10,
@@ -306,9 +333,10 @@ const styles = makeStyles((theme) => ({
     borderRadius: 24,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: theme.surface,
     borderColor: theme.borderStrong,
     borderWidth: 1,
   },
+  primary: { backgroundColor: theme.accent, borderColor: theme.accent },
   label: { flexShrink: 1, color: theme.fg, fontSize: 14, fontWeight: "500" },
+  primaryLabel: { color: theme.accentFg, fontWeight: "600" },
 }));
