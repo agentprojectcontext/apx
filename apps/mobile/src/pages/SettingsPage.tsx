@@ -1,12 +1,12 @@
 import Constants from "expo-constants";
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { Text } from "react-native";
 import { hasNativeVoice } from "../../modules/apx-voice";
 import { type AppearancePref, currentAppearance, saveAppearance } from "../appearance";
 import type { Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { useSoundPrefs } from "../sounds";
-import { GroupLabel, IconTile, ListGroup, ListRow, OwnerAvatar, Screen, TopBar, useType } from "../ui/kit";
+import { GroupLabel, IconTile, ListGroup, ListRow, OwnerAvatar, Page, Screen, TopBar, useType } from "../ui/kit";
 import { OptionSheet } from "../ui/OptionSheet";
 import { makeStyles } from "../ui/theme";
 import type { SettingsTopic } from "./SettingsTopicPage";
@@ -37,7 +37,7 @@ export function SettingsPage({
     saveAppearance(pref).catch(() => undefined);
   };
   return (
-    <View style={s.root}>
+    <Page>
       <TopBar title={t("settings")} />
       <Screen gap={8}>
         <ListGroup>
@@ -101,11 +101,10 @@ export function SettingsPage({
           onClose={() => setPicking(false)}
         />
       ) : null}
-    </View>
+    </Page>
   );
 }
 
-const useStyles = makeStyles((theme) => ({
-  root: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles(() => ({
   version: { textAlign: "center", paddingTop: 12 },
 }));

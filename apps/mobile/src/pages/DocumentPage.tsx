@@ -5,7 +5,7 @@ import type { DocumentRef } from "../chat/documents";
 import { mediaFile } from "../chat/mediaFiles";
 import { type Key, t } from "../i18n";
 import { type ApxClient, ApxError, DOCUMENT_MAX_BYTES } from "../protocol";
-import { Button, EmptyState, Spinner, TopBar } from "../ui/kit";
+import { Button, EmptyState, Page, Spinner, TopBar } from "../ui/kit";
 import { Markdown } from "../ui/Markdown";
 import { makeStyles } from "../ui/theme";
 
@@ -79,7 +79,7 @@ export function DocumentPage({
     };
   }, [load]);
   return (
-    <View style={s.root}>
+    <Page>
       <TopBar title={document.title} back={back} />
       {error ? (
         <View style={s.state}>
@@ -107,12 +107,11 @@ export function DocumentPage({
           <Text style={s.note}>{t("documentLoading")}</Text>
         </View>
       )}
-    </View>
+    </Page>
   );
 }
 
 const useStyles = makeStyles((theme) => ({
-  root: { flex: 1, backgroundColor: theme.bg },
   content: { padding: 20, paddingBottom: 40 },
   state: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 20 },
   note: { color: theme.fgMuted, fontSize: 13, marginBottom: 12 },

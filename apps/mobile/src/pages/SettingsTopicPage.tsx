@@ -1,4 +1,4 @@
-import { Alert, ScrollView, Text, View } from "react-native";
+import { Alert, ScrollView, Text } from "react-native";
 import type { Creds } from "../creds";
 import { useNoticePrefs } from "../hooks/useNoticePrefs";
 import { useNotifications } from "../hooks/useNotifications";
@@ -15,6 +15,7 @@ import {
   ListGroup,
   ListRow,
   OwnerAvatar,
+  Page,
   Screen,
   Toggle,
   TopBar,
@@ -58,9 +59,8 @@ export function SettingsTopicPage({
   back,
   ...props
 }: SettingsProps & { topic: SettingsTopic; back: () => void }) {
-  const s = useStyles();
   return (
-    <View style={s.root}>
+    <Page>
       <TopBar title={t(TITLES[topic])} back={back} />
       <Screen gap={12}>
         {topic === "notifications" ? <Notifications {...props} /> : null}
@@ -76,7 +76,7 @@ export function SettingsTopicPage({
         {topic === "privacy" ? <PrivacySettings call={props.call} /> : null}
         {topic === "connection" ? <Connection {...props} /> : null}
       </Screen>
-    </View>
+    </Page>
   );
 }
 
@@ -171,8 +171,7 @@ function Connection({ creds, data, host, disconnect }: SettingsProps) {
   );
 }
 
-const useStyles = makeStyles((theme) => ({
-  root: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles(() => ({
   chips: { gap: 8 },
   help: { paddingHorizontal: 4 },
   wide: { alignSelf: "stretch" },

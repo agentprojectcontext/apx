@@ -4,7 +4,7 @@ import type { Routine, Workspace } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
 import { flowText, routineStatus, runOutcome, scheduleText } from "../routines/view";
 import { Icon } from "../ui/Icon";
-import { Card, ListGroup, Screen, Spinner, TopBar, useType } from "../ui/kit";
+import { Card, ListGroup, Page, Screen, Spinner, TopBar, useType } from "../ui/kit";
 import { type ColorKey, makeStyles, useTheme } from "../ui/theme";
 import { Bars, type RoutineActions, RoutineToggle, RunNow, useRoutineRuns } from "./RoutinesPage";
 
@@ -40,7 +40,7 @@ export function RoutineDetailPage({
   const project = data.projects.find((item) => item.id === routine.project_id)?.name ?? t("defaultProject");
   const status = routineStatus(routine, runs);
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <Page>
       <TopBar
         title={routine.name}
         back={back}
@@ -109,7 +109,7 @@ export function RoutineDetailPage({
           <Text style={[type.muted, { paddingHorizontal: 4 }]}>{t("rtNoRuns")}</Text>
         )}
       </Screen>
-    </View>
+    </Page>
   );
 }
 

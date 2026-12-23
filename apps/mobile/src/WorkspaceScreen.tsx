@@ -57,7 +57,6 @@ import { Icon } from "./ui/Icon";
 import {
   BottomSheet,
   Drawer,
-  Fade,
   ListRow,
   MenuContext,
   type StackPage,
@@ -556,7 +555,6 @@ export function WorkspaceScreen({
                   </PlaceView>
                 )}
               </MenuContext.Provider>
-              <Fade edge="bottom" />
             </View>
             {stack.pages.map((item) => (
               <StackSlide key={item.key} leaving={item.leaving} onGone={() => gone(item.key)}>
@@ -679,8 +677,8 @@ export function WorkspaceScreen({
 }
 const useStyles = makeStyles((theme) => ({
   root: { flex: 1, backgroundColor: theme.bg },
-  content: { flex: 1, backgroundColor: theme.bg },
+  content: { flex: 1 },
   page: { flex: 1 },
-  loading: { flex: 1, gap: 12, alignItems: "center", justifyContent: "center", backgroundColor: theme.bg },
+  loading: { flex: 1, gap: 12, alignItems: "center", justifyContent: "center", backgroundColor: theme.sidebar },
   error: { color: theme.danger, paddingHorizontal: 24, textAlign: "center" },
 }));

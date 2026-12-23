@@ -75,7 +75,7 @@ export function ConnectionBanner({
 }
 
 const useStyles = makeStyles((theme) => ({
-  screen: { flex: 1, justifyContent: "center", backgroundColor: theme.bg },
+  screen: { flex: 1, justifyContent: "center", backgroundColor: theme.sidebar },
   banner: {
     flexDirection: "row",
     alignItems: "center",

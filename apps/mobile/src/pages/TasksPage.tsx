@@ -8,7 +8,7 @@ import type { Task, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { type TaskActions, TaskMenu } from "../tasks/TaskMenu";
 import { Icon } from "../ui/Icon";
-import { AgentAvatar, EmptyState, GroupLabel, PillTabs, Screen, Tag, TopBar, useType } from "../ui/kit";
+import { AgentAvatar, EmptyState, GroupLabel, Page, PageHead, PillTabs, Screen, Tag, TopBar, useType } from "../ui/kit";
 import { type ColorKey, makeStyles, useTheme } from "../ui/theme";
 
 const COLORS: Record<TaskGroup["id"], ColorKey> = {
@@ -57,23 +57,23 @@ export function TasksPage({
   );
   const closed = useMemo(() => closedTasks(tasks, filter), [tasks, filter]);
   return (
-    <View style={s.root}>
+    <Page>
       <TopBar
         title={t("navTasks")}
         search={{ value: query, set: setQuery, label: t("searchTasks") }}
         actions={[{ icon: "Plus", label: t("tkNew"), onPress: create }]}
-        below={
-          <PillTabs
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: "all", label: t("tasksAll") },
-              { value: "task", label: t("tasksTasks") },
-              { value: "commitment", label: t("tasksCommitments") },
-            ]}
-          />
-        }
       />
+      <PageHead>
+        <PillTabs
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: t("tasksAll") },
+            { value: "task", label: t("tasksTasks") },
+            { value: "commitment", label: t("tasksCommitments") },
+          ]}
+        />
+      </PageHead>
       <Screen inset={false} gap={8}>
         {trip ? <TripBanner waiting={trip.waiting} onPress={trip.open} /> : null}
         {groups.length ? (
@@ -131,7 +131,7 @@ export function TasksPage({
           openThread={openThread}
         />
       ) : null}
-    </View>
+    </Page>
   );
 }
 
@@ -182,7 +182,6 @@ function TaskRow({
 }
 
 const useStyles = makeStyles((theme) => ({
-  root: { flex: 1, backgroundColor: theme.bg },
   closedLabel: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 20, paddingBottom: 12 },
   closedTitle: { color: theme.fgMuted, textDecorationLine: "line-through" },
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 10, paddingHorizontal: 20 },

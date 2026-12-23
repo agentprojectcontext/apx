@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, TextInput, View } from "react-native";
+import { Alert, TextInput } from "react-native";
 import { placeForm, placeFromForm } from "../car/model";
 import type { NewTask, Task, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
@@ -7,7 +7,7 @@ import { ErrandPlaceFields } from "../tasks/ErrandPlaceFields";
 import { applyPatch, type TaskPatch, type TaskValues } from "../tasks/fields";
 import { TaskFields } from "../tasks/TaskFields";
 import { momentOf } from "../tasks/when";
-import { Button, Card, Screen, TopBar } from "../ui/kit";
+import { Button, Card, Page, Screen, TopBar } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
 
 /** A task the owner writes on the phone: title, description and the same rows as a task's page. */
@@ -58,7 +58,7 @@ export function NewTaskPage({
       });
   };
   return (
-    <View style={s.page}>
+    <Page>
       <TopBar
         title={t("tkNew")}
         back={back}
@@ -92,12 +92,11 @@ export function NewTaskPage({
         <TaskFields data={data} value={values} onChange={change} />
         {values.kind === "errand" ? <ErrandPlaceFields value={place} onChange={setPlace} /> : null}
       </Screen>
-    </View>
+    </Page>
   );
 }
 
 const useStyles = makeStyles((theme) => ({
-  page: { flex: 1, backgroundColor: theme.bg },
   textCard: { gap: 6, paddingVertical: 10 },
   title: { color: theme.fg, fontSize: 18, fontWeight: "600", paddingVertical: 4 },
   description: { color: theme.fg, fontSize: 14, minHeight: 60, textAlignVertical: "top", paddingVertical: 4 },

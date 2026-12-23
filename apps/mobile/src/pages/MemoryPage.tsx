@@ -4,7 +4,19 @@ import { listWhen } from "../format";
 import type { Memory, MemoryQuery, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { Icon } from "../ui/Icon";
-import { BottomSheet, Button, Chip, EmptyState, Screen, Spinner, Tag, TopBar, useType } from "../ui/kit";
+import {
+  BottomSheet,
+  Button,
+  Chip,
+  EmptyState,
+  Page,
+  PageHead,
+  Screen,
+  Spinner,
+  Tag,
+  TopBar,
+  useType,
+} from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
 
 export type MemoryActions = {
@@ -73,27 +85,27 @@ export function MemoryPage({ data, actions }: { data: Workspace; actions: Memory
     [actions],
   );
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <Page>
       <TopBar
         title={t("memory")}
         sub={data.memories === undefined ? undefined : t("memCount", { n: data.memories })}
         search={{ value: query, set: setQuery, label: t("memSearch"), busy: loading && items !== undefined }}
         actions={[{ icon: "Plus", label: t("memNew"), onPress: () => setWriting(true) }]}
-        below={
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-            <Chip label={t("memAll")} selected={scope === "all"} onPress={() => setScope("all")} />
-            <Chip label={t("memGlobal")} selected={scope === "global"} onPress={() => setScope("global")} />
-            {projects.map((project) => (
-              <Chip
-                key={project.id}
-                label={project.name}
-                selected={scope === project.id}
-                onPress={() => setScope(project.id)}
-              />
-            ))}
-          </ScrollView>
-        }
       />
+      <PageHead>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+          <Chip label={t("memAll")} selected={scope === "all"} onPress={() => setScope("all")} />
+          <Chip label={t("memGlobal")} selected={scope === "global"} onPress={() => setScope("global")} />
+          {projects.map((project) => (
+            <Chip
+              key={project.id}
+              label={project.name}
+              selected={scope === project.id}
+              onPress={() => setScope(project.id)}
+            />
+          ))}
+        </ScrollView>
+      </PageHead>
       <Screen
         gap={10}
         refreshControl={
@@ -142,7 +154,7 @@ export function MemoryPage({ data, actions }: { data: Workspace; actions: Memory
           }}
         />
       ) : null}
-    </View>
+    </Page>
   );
 }
 

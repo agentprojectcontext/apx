@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Alert, Text, TextInput, View } from "react-native";
+import { Alert, Text, TextInput } from "react-native";
 import type { Project } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
-import { Button, Card, IconTile, ListGroup, ListRow, Screen, TopBar, useType } from "../ui/kit";
+import { Button, Card, IconTile, ListGroup, ListRow, Page, Screen, TopBar, useType } from "../ui/kit";
 import { OptionSheet } from "../ui/OptionSheet";
 import { makeStyles, useTheme } from "../ui/theme";
 
@@ -56,7 +56,7 @@ export function NewProjectPage({
       });
   };
   return (
-    <View style={s.page}>
+    <Page>
       <TopBar
         title={t("pjNew")}
         back={back}
@@ -105,12 +105,11 @@ export function NewProjectPage({
           onClose={() => setPicking(false)}
         />
       ) : null}
-    </View>
+    </Page>
   );
 }
 
 const useStyles = makeStyles((theme) => ({
-  page: { flex: 1, backgroundColor: theme.bg },
   textCard: { gap: 6, paddingVertical: 10 },
   title: { color: theme.fg, fontSize: 18, fontWeight: "600", paddingVertical: 4 },
   description: { color: theme.fg, fontSize: 14, minHeight: 60, textAlignVertical: "top", paddingVertical: 4 },

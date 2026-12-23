@@ -19,6 +19,7 @@ import {
   IconTile,
   ListGroup,
   ListRow,
+  Page,
   Screen,
   Toggle,
   TopBar,
@@ -33,12 +34,12 @@ export function CarModePage({ creds, call, back }: { creds: Creds; call: Call; b
   const s = useStyles();
   if (!carNative.available)
     return (
-      <View style={s.page}>
+      <Page>
         <TopBar title={t("carMode")} back={back} />
         <Screen>
           <Text style={[s.muted, s.inset]}>{t("carUnavailable")}</Text>
         </Screen>
-      </View>
+      </Page>
     );
   return <CarModeSettings creds={creds} call={call} back={back} />;
 }
@@ -162,7 +163,7 @@ function CarModeSettings({ creds, call, back }: { creds: Creds; call: Call; back
   const line = status ? statusLine(status) : undefined;
   const testing = status?.trip?.source === "manual";
   return (
-    <View style={s.page}>
+    <Page>
       <TopBar title={t("carMode")} back={back} />
       <Screen gap={12}>
         <ListGroup>
@@ -230,7 +231,7 @@ function CarModeSettings({ creds, call, back }: { creds: Creds; call: Call; back
           </>
         ) : null}
       </Screen>
-    </View>
+    </Page>
   );
 }
 
@@ -252,7 +253,6 @@ function StatusCard({ status, line }: { status: CarNativeStatus; line: NonNullab
 }
 
 const useStyles = makeStyles((theme) => ({
-  page: { flex: 1, backgroundColor: theme.bg },
   inset: { paddingHorizontal: 4 },
   muted: { color: theme.fgMuted, fontSize: 14, lineHeight: 20 },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },

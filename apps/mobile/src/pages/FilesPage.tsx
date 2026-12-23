@@ -3,7 +3,7 @@ import { Image, ScrollView, Text, View } from "react-native";
 import type { FileEntry, Project, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { Icon } from "../ui/Icon";
-import { EmptyState, IconTile, ListGroup, ListRow, Screen, Spinner, TopBar, useType } from "../ui/kit";
+import { EmptyState, IconTile, ListGroup, ListRow, Page, Screen, Spinner, TopBar, useType } from "../ui/kit";
 import { Markdown } from "../ui/Markdown";
 import { makeStyles, useTheme } from "../ui/theme";
 
@@ -30,7 +30,6 @@ const size = (bytes?: number) =>
 /** A project's files, read only: folders to walk into, and text, markdown or images to look at. */
 export function FilesPage({ data, actions }: { data: Workspace; actions: FileActions }) {
   const type = useType();
-  const theme = useTheme();
   const [project, setProject] = useState<Project>();
   // The open folders, deepest last; a file is open when `file` is set.
   const [dirs, setDirs] = useState<string[]>([]);
@@ -44,7 +43,7 @@ export function FilesPage({ data, actions }: { data: Workspace; actions: FileAct
   const dir = dirs.at(-1) ?? "";
   const title = file?.name ?? (dir ? (dir.split("/").at(-1) ?? dir) : (project?.name ?? t("files")));
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <Page>
       <TopBar title={title} back={project ? up : undefined} />
       {!project ? (
         <Screen>
@@ -77,7 +76,7 @@ export function FilesPage({ data, actions }: { data: Workspace; actions: FileAct
           open={(entry) => (entry.kind === "dir" ? setDirs((list) => [...list, entry.path]) : setFile(entry))}
         />
       )}
-    </View>
+    </Page>
   );
 }
 

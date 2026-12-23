@@ -6,7 +6,7 @@ import type { Workspace } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
 import type { SharedFile, SharedKind } from "../protocol";
 import { Icon } from "../ui/Icon";
-import { Chip, EmptyState, ProjectAvatar, Spinner, TopBar, useType } from "../ui/kit";
+import { Chip, EmptyState, Page, PageHead, ProjectAvatar, Spinner, TopBar, useType } from "../ui/kit";
 import { useMediaUri } from "../ui/media/context";
 import { SharedViewer } from "../ui/media/SharedViewer";
 import { KIND_ICON, ONE } from "../ui/media/sharedKinds";
@@ -125,7 +125,6 @@ export function SharedFilesPage({
   actions: SharedActions;
   openMessage: (thread: string, message: string) => void;
 }) {
-  const theme = useTheme();
   const s = useStyles();
   const { width } = useWindowDimensions();
   const size = Math.floor((width - 32 - GAP) / 2);
@@ -176,18 +175,18 @@ export function SharedFilesPage({
     return n === undefined ? t(LABEL[f]) : `${t(LABEL[f])} ${n}`;
   };
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <Page>
       <TopBar
         title={t("placeShared")}
         search={{ value: typed, set: setTyped, label: t("sharedSearch"), busy: loading && Boolean(items) }}
-        below={
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-            {SHARED_FILTERS.map((f) => (
-              <Chip key={f} label={label(f)} selected={filter === f} onPress={() => setFilter(f)} />
-            ))}
-          </ScrollView>
-        }
       />
+      <PageHead>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+          {SHARED_FILTERS.map((f) => (
+            <Chip key={f} label={label(f)} selected={filter === f} onPress={() => setFilter(f)} />
+          ))}
+        </ScrollView>
+      </PageHead>
       {error ? (
         <EmptyState title={t("couldNotOpen")} body={error} icon="TriangleAlert" />
       ) : !items ? (
@@ -222,7 +221,7 @@ export function SharedFilesPage({
           }}
         />
       ) : null}
-    </View>
+    </Page>
   );
 }
 

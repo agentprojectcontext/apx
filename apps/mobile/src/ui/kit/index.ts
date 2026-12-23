@@ -11,6 +11,7 @@ export {
   type SheetDismiss,
   useSheetDismiss,
 } from "./layout";
+export { Page, PageHead } from "./Page";
 export { type StackPage, StackSlide, usePageStack } from "./PageStack";
 export { PillTabs } from "./PillTabs";
 export {
@@ -30,4 +31,4 @@ export {
   Toggle,
   useType,
 } from "./primitives";
-export { MenuContext, RoundButton, type TopAction, TopBar } from "./TopBar";
+export { MenuContext, RoundButton, TOP_BAR, type TopAction, TopBar } from "./TopBar";

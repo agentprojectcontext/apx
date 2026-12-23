@@ -7,7 +7,7 @@ import type { Agent, Job, Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { ChatFilterSheet } from "../ui/ChatFilterSheet";
 import { Icon } from "../ui/Icon";
-import { BottomSheet, EmptyState, Fab, ListRow, PillTabs, Spinner, TopBar } from "../ui/kit";
+import { BottomSheet, EmptyState, Fab, ListRow, Page, PageHead, PillTabs, Spinner, TopBar } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
 import { type ChatFilter, filtering } from "../viewPrefs";
 import { InboxRow, inboxTitle, ThreadAvatar } from "./InboxRows";
@@ -117,7 +117,7 @@ export function ChatsPage({
   const projects = data.projects.filter((item) => item.registered !== false);
   const filtered = filtering(filter);
   return (
-    <View style={s.root}>
+    <Page>
       <TopBar
         title={t("navChats")}
         {...(onSessions
@@ -133,23 +133,23 @@ export function ChatsPage({
                 },
               ],
             })}
-        below={
-          <PillTabs
-            value={tab}
-            onChange={pick}
-            onLongPress={(which) => {
-              pick(which);
-              if (which !== "sessions") setHeld(which);
-            }}
-            options={[
-              { value: "chats", label: t(TAB_TITLE.chats), news: news("chats") },
-              { value: "tasks", label: t(TAB_TITLE.tasks), news: news("tasks") },
-              { value: "routines", label: t(TAB_TITLE.routines), news: news("routines") },
-              ...(sessions ? [{ value: "sessions" as const, label: t("navSessions") }] : []),
-            ]}
-          />
-        }
       />
+      <PageHead>
+        <PillTabs
+          value={tab}
+          onChange={pick}
+          onLongPress={(which) => {
+            pick(which);
+            if (which !== "sessions") setHeld(which);
+          }}
+          options={[
+            { value: "chats", label: t(TAB_TITLE.chats), news: news("chats") },
+            { value: "tasks", label: t(TAB_TITLE.tasks), news: news("tasks") },
+            { value: "routines", label: t(TAB_TITLE.routines), news: news("routines") },
+            ...(sessions ? [{ value: "sessions" as const, label: t("navSessions") }] : []),
+          ]}
+        />
+      </PageHead>
       {onSessions && sessions ? (
         <SessionsPage data={data} open={open} create={sessions.create} resume={sessions.resume} />
       ) : null}
@@ -254,7 +254,7 @@ export function ChatsPage({
           onClose={() => setFilters(false)}
         />
       ) : null}
-    </View>
+    </Page>
   );
 }
 
@@ -292,7 +292,6 @@ function WorkChip({ thread, job, data, onPress }: { thread: Thread; job?: Job; d
 }
 
 const useStyles = makeStyles((theme) => ({
-  root: { flex: 1, backgroundColor: theme.bg },
   strip: { gap: 6, paddingHorizontal: 16, paddingTop: 2, paddingBottom: 6 },
   work: {
     height: 36,

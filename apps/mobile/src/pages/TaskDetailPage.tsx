@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
-import { KeyboardAvoidingView, Pressable, type StyleProp, Text, TextInput, type TextStyle, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, type StyleProp, Text, TextInput, type TextStyle, View } from "react-native";
 import { ago, dueWhen } from "../format";
 import { type TaskDetail, useTaskDetail } from "../hooks/useTaskDetail";
 import type { Task, Workspace } from "../hooks/useWorkspace";
@@ -26,6 +25,7 @@ import {
   ListGroup,
   ListRow,
   OwnerAvatar,
+  Page,
   Screen,
   Segmented,
   Spinner,
@@ -83,16 +83,15 @@ export function TaskDetailPage({
   const theme = useTheme();
   const s = useStyles();
   const [work, setWork] = useState(false);
-  const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState<string>();
   const [menu, setMenu] = useState(false);
   const { detail, reload } = useTaskDetail(task?.id, task?.activity_at, actions.detail);
   if (!task)
     return (
-      <View style={s.page}>
+      <Page>
         <TopBar title={t("navTasks")} back={back} />
         <EmptyState title={t("tkGone")} body="" icon="ListChecks" />
-      </View>
+      </Page>
     );
   const open = task.state === "open";
   const fail = failAlert(task.title);
@@ -110,7 +109,7 @@ export function TaskDetailPage({
   const sessions = detail?.sessions.filter((session) => session.id !== detail.primary_session?.id);
   const hasRelated = Boolean(sessions?.length || detail?.usage?.some((u) => u.input + u.output > 0));
   return (
-    <KeyboardAvoidingView style={s.page} behavior="padding" keyboardVerticalOffset={insets.top}>
+    <Page composer>
       <TopBar
         title={t(KIND_KEY[task.kind])}
         back={back}
@@ -211,7 +210,7 @@ export function TaskDetailPage({
           onDeleted={back}
         />
       ) : null}
-    </KeyboardAvoidingView>
+    </Page>
   );
 }
 
@@ -497,7 +496,6 @@ function History({ events, data }: { events?: TaskEvent[]; data: Workspace }) {
 }
 
 const useStyles = makeStyles((theme) => ({
-  page: { flex: 1, backgroundColor: theme.bg },
   inset: { paddingHorizontal: 4 },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 2 },
   title: { color: theme.fg, fontSize: 22, fontWeight: "600", lineHeight: 28 },

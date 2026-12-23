@@ -1,15 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Alert,
-  FlatList,
-  InteractionManager,
-  KeyboardAvoidingView,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Alert, FlatList, InteractionManager, Pressable, StyleSheet, Text, View } from "react-native";
 import { hasNativeVoice } from "../modules/apx-voice";
 import { AnswerVisibility, useAnswerVisibility } from "./chat/answerVisibility";
 import { draftOf, keepDraft } from "./chat/drafts";
@@ -46,6 +36,7 @@ import {
   Fade,
   IconButton,
   ListRow,
+  Page,
   Spinner,
   type TopAction,
   TopBar,
@@ -100,7 +91,6 @@ export function ChatScreen({
   const theme = useTheme();
   const s = useStyles();
   const live = useThread(creds, base.id, onUnpair, refreshInputs);
-  const insets = useSafeAreaInsets();
   const thread = (live.thread as Thread | undefined) ?? base;
   const agent = data.agents.find((item) => item.id === thread.agent_ids[0]);
   const contact = channelIdentity(thread, data);
@@ -252,13 +242,7 @@ export function ChatScreen({
     ...(fresh ? [] : [{ icon: "MoreHorizontal" as const, label: t("chatOptions"), onPress: () => setSheet("menu") }]),
   ];
   return (
-    <KeyboardAvoidingView
-      style={s.root}
-      // Android draws edge to edge, so the system no longer shrinks the window for the keyboard: pad on both.
-      behavior="padding"
-      // The screen starts below the status bar; the keyboard is measured from the top of the device.
-      keyboardVerticalOffset={insets.top}
-    >
+    <Page composer>
       <TopBar title={title} back={onBack} actions={actions}>
         <Pressable
           accessibilityRole="button"
@@ -507,7 +491,7 @@ export function ChatScreen({
           }}
         />
       ) : null}
-    </KeyboardAvoidingView>
+    </Page>
   );
 }
 
@@ -537,7 +521,6 @@ function RoutinePrompt({ name, message }: { name: string; message: Message }) {
 }
 
 const useStyles = makeStyles((theme) => ({
-  root: { flex: 1, backgroundColor: theme.bg },
   // The message a shared file led to, lit for a moment.
   flash: { borderRadius: theme.radiusMd, backgroundColor: theme.brandSoft },
   who: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 9 },
@@ -550,11 +533,11 @@ const useStyles = makeStyles((theme) => ({
     borderRadius: 5,
     backgroundColor: theme.brand,
     borderWidth: 2,
-    borderColor: theme.fill,
+    borderColor: theme.sidebar,
   },
   title: { color: theme.fg, fontSize: 16, fontWeight: "600" },
   status: { flexDirection: "row", alignItems: "center", gap: 4 },
-  statusText: { color: theme.fgSubtle, fontSize: 12, flexShrink: 1 },
+  statusText: { color: theme.fgMuted, fontSize: 12, flexShrink: 1 },
   startedBy: {
     flexDirection: "row",
     alignItems: "center",

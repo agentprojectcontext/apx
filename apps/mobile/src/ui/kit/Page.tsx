@@ -1,0 +1,70 @@
+import { Children, type ReactNode } from "react";
+import { KeyboardAvoidingView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { makeStyles } from "../theme";
+import { Fade } from "./Fade";
+
+/**
+ * A page: its first child, the `TopBar`, sits on the app's frame; the rest goes in a box with a rounded top that reaches
+ * the bar at the bottom and joins it. `composer` for the one that ends in a text field: it rises with the keyboard.
+ * What it shows dissolves at the bottom unless `fade` is off (an app or a composer reach it whole).
+ */
+export function Page({
+  composer = false,
+  fade = !composer,
+  children,
+}: {
+  composer?: boolean;
+  fade?: boolean;
+  children: ReactNode;
+}) {
+  const s = useStyles();
+  const { top } = useSafeAreaInsets();
+  const [bar, ...body] = Children.toArray(children);
+  const inside = (
+    <>
+      {bar}
+      <View testID="page-box" style={s.box}>
+        {body}
+        {fade ? <Fade edge="bottom" /> : null}
+      </View>
+    </>
+  );
+  return composer ? (
+    // Android draws edge to edge, so the system does not shrink the window for the keyboard. It is measured from the top
+    // of the device, and the page starts under the status bar.
+    <KeyboardAvoidingView style={s.page} behavior="padding" keyboardVerticalOffset={top}>
+      {inside}
+    </KeyboardAvoidingView>
+  ) : (
+    <View style={s.page}>{inside}</View>
+  );
+}
+
+/** What stays at the top of a page's box while the rest scrolls under it: its lists, its chips. */
+export function PageHead({ children }: { children: ReactNode }) {
+  const s = useStyles();
+  return (
+    <View style={s.head}>
+      {children}
+      <Fade edge="under" />
+    </View>
+  );
+}
+
+const useStyles = makeStyles((theme) => ({
+  page: { flex: 1, backgroundColor: theme.sidebar },
+  box: {
+    flex: 1,
+    // The line shows along the top and its corners; the sides are the screen's.
+    marginHorizontal: -1,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: theme.border,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    overflow: "hidden",
+    backgroundColor: theme.bg,
+  },
+  head: { zIndex: 1, paddingTop: 12, backgroundColor: theme.bg },
+}));

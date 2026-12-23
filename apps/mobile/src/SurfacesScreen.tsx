@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { t } from "./i18n";
 import type { ApxClient, Surface } from "./protocol";
-import { EmptyState, IconTile, ListGroup, ListRow, Screen, Spinner, TopBar } from "./ui/kit";
+import { EmptyState, IconTile, ListGroup, ListRow, Page, Screen, Spinner, TopBar } from "./ui/kit";
 import { SurfaceWeb, turnScreen, useTurnable } from "./ui/SurfaceWeb";
 import { makeStyles } from "./ui/theme";
 
@@ -20,7 +20,7 @@ export function SurfacesScreen({ client, open }: { client: ApxClient; open: (sur
   }, [client]);
 
   return (
-    <View style={styles.root}>
+    <Page>
       <TopBar title={t("apps")} />
       <Screen>
         {list === undefined ? (
@@ -43,28 +43,26 @@ export function SurfacesScreen({ client, open }: { client: ApxClient; open: (sur
           <EmptyState title={t("apps")} body={t("noApps")} icon="LayoutGrid" />
         )}
       </Screen>
-    </View>
+    </Page>
   );
 }
 
 /** One of them, over the whole screen. */
 export function SurfaceView({ surface, client, onBack }: { surface: Surface; client: ApxClient; onBack: () => void }) {
-  const styles = useStyles();
   // Open on its own, a widget may turn with the phone to show larger.
   useTurnable(true);
   return (
-    <View style={styles.root}>
+    <Page fade={false}>
       <TopBar
         title={surface.title}
         back={onBack}
         actions={[{ icon: "RotateCcw", label: t("widgetTurn"), onPress: () => void turnScreen().catch(() => {}) }]}
       />
       <SurfaceWeb surface={surface} client={client} />
-    </View>
+    </Page>
   );
 }
 
-const useStyles = makeStyles((theme) => ({
-  root: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles(() => ({
   loading: { padding: 40, alignItems: "center" },
 }));

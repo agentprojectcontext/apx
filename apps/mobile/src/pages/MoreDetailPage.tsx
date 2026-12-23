@@ -1,10 +1,9 @@
-import { View } from "react-native";
 import { sentenceCase } from "../format";
 import { channelName, listedThreads } from "../hooks/chatSelectors";
 import type { Agent, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import type { SectionId } from "../nav/places";
-import { AgentAvatar, Dot, EmptyState, IconTile, ListGroup, ListRow, Screen, TopBar } from "../ui/kit";
+import { AgentAvatar, Dot, EmptyState, IconTile, ListGroup, ListRow, Page, Screen, TopBar } from "../ui/kit";
 import { useTheme } from "../ui/theme";
 
 /** The plain lists of the menu: agents (tap to chat), projects (and a new one) and channels. */
@@ -76,12 +75,12 @@ export function MoreDetailPage({
     return null;
   };
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <Page>
       <TopBar
         title={t(id)}
         actions={id === "projects" ? [{ icon: "Plus", label: t("pjNew"), onPress: newProject }] : []}
       />
       <Screen>{body()}</Screen>
-    </View>
+    </Page>
   );
 }
