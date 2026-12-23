@@ -3,6 +3,7 @@ import { Alert } from "react-native";
 import type { TaskDetail } from "../hooks/useTaskDetail";
 import type { Task, Workspace } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
+import type { TaskWorkPage } from "../protocol";
 import { Icon, type IconName } from "../ui/Icon";
 import { BottomSheet, ListRow, Toggle } from "../ui/kit";
 import { useTheme } from "../ui/theme";
@@ -17,6 +18,11 @@ export type TaskActions = {
   update: (taskId: string, patch: TaskPatch) => Promise<Task>;
   close: (task: Task, state: CloseState) => Promise<Task>;
   remove: (taskId: string) => Promise<void>;
+  pause: (taskId: string, paused: boolean) => Promise<Task>;
+  work: (taskId: string, before?: string) => Promise<TaskWorkPage>;
+  /** Writes about it to the super-agent, in Home. */
+  say: (taskId: string, text: string, key: string) => Promise<void>;
+  start: (task: Task, choice: { assignee?: string; description?: string }) => Promise<Task>;
 };
 
 export type CloseChoice = { state: CloseState; label: Key; icon: IconName };

@@ -8,6 +8,7 @@ import { planSteps, type TaskEvent } from "../protocol";
 import { ErrandPlaceEditor } from "../tasks/ErrandPlaceFields";
 import { columnName, KIND_KEY, PRIORITY_KEY, type TaskPatch, type TaskPriority, taskValues } from "../tasks/fields";
 import { type HistoryLine, historyLines } from "../tasks/history";
+import { KeptTask } from "../tasks/KeptTask";
 import { TaskAsked, TaskContactUpdates } from "../tasks/TaskAsked";
 import { Comments } from "../tasks/TaskComments";
 import { TaskFields } from "../tasks/TaskFields";
@@ -65,20 +66,23 @@ const OUTCOME_KEY: Record<NonNullable<Task["outcome"]>, Key> = {
   dropped: "tkOutcomeDropped",
 };
 
-/** The original request stays separate from the editable summary and session result. */
-export function TaskDetailPage({
-  task,
-  data,
-  back,
-  actions,
-  openThread,
-}: {
+type DetailProps = {
   task?: Task;
   data: Workspace;
   back: () => void;
   actions: TaskActions;
   openThread: (id: string, message?: string) => void;
-}) {
+};
+
+/** A task an agent keeps is read as its progress; the owner's own entries (and an older core's tasks) by their fields. */
+export function TaskDetailPage({ openWork, ...props }: DetailProps & { openWork?: () => void }) {
+  const { task } = props;
+  if (task?.list === "tasks") return <KeptTask key={task.id} {...props} task={task} openWork={openWork} />;
+  return <EntryPage {...props} />;
+}
+
+/** The original request stays separate from the editable summary and session result. */
+function EntryPage({ task, data, back, actions, openThread }: DetailProps) {
   const type = useType();
   const theme = useTheme();
   const s = useStyles();

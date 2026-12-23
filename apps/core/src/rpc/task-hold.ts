@@ -49,7 +49,11 @@ export function taskHoldHandlers(store: Store, engine: Engine) {
   const ownersOrder = (ctx: CallContext, paused: boolean): void => {
     // An agent's call acts as the human only once they said yes to its card (ToolContext.callAsOwner).
     const direct =
-      ctx.actor === "human" && !ctx.client && !ctx.flowEvent && (!ctx.channel || ctx.channel.role === "owner");
+      ctx.actor === "human" &&
+      !ctx.client &&
+      !ctx.flowEvent &&
+      !ctx.extensionEvent &&
+      (!ctx.channel || ctx.channel.role === "owner");
     const agent = ctx.agent;
     if (direct) return;
     const asks = paused ? ownerAsksToStop : ownerAsksToGoOn;

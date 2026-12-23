@@ -250,6 +250,17 @@ test("only the owner stops a task: not an agent on its own, an app or the task's
   const app = { ...ctx, client: { id: "c_1", name: "App", scopes: ["chat" as const] } };
   assert.equal((await env.core.dispatch("tasks.pause", { task: t.task.id, paused: true }, app, "p-app")).ok, false);
   assert.equal((await env.core.dispatch("tasks.restore", { task: t.task.id }, app, "r-app")).ok, false);
+  // What an extension saw outside comes in with no agent and as nobody's app: still not the owner's word.
+  const seen = {
+    ...ctx,
+    actor: "human" as const,
+    extensionEvent: { extension: "northwind", generation: "g1", receipt: "r1" },
+  };
+  for (const paused of [true, false])
+    assert.equal(
+      (await env.core.dispatch("tasks.pause", { task: t.task.id, paused }, seen, `p-seen-${paused}`)).ok,
+      false,
+    );
   assert.equal(store().tasks.get(t.task.id)?.paused_at, undefined);
 });
 
@@ -340,7 +351,7 @@ test("a deleted proposal comes back as a proposal, not as a stopped task", async
   store().tasks.change(task.id, { proposed: true, assignee: "vera" }, "superagent");
   await env.client.call("tasks.delete", { task: task.id });
   const back = await env.client.call("tasks.restore", { task: task.id });
-  assert.deepEqual([back.proposed, back.paused_at], [true, undefined]);
+  assert.deepEqual([back.proposed, back.paused_at, back.view], [true, undefined, "waiting"]);
 });
 
 test("bringing a task back shows only what its deletion put away, and purging takes the same chats", async () => {

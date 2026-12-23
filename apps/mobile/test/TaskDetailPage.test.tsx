@@ -28,6 +28,10 @@ const actions = () => ({
   update: jest.fn(async () => task),
   close: jest.fn(async () => task),
   remove: jest.fn(async () => {}),
+  pause: jest.fn(async () => task),
+  work: jest.fn(async () => ({ entries: [] })),
+  say: jest.fn(async () => {}),
+  start: jest.fn(async () => task),
 });
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
 const view = (selected: Task | undefined, api: TaskActions, back = jest.fn(), openThread = jest.fn()) => (

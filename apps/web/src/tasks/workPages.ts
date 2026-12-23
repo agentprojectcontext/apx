@@ -5,5 +5,6 @@ export function joinWork(had: TaskWorkEntry[], page: TaskWorkEntry[]): TaskWorkE
   const again = new Set(page.map((e) => e.id));
   const rest = had.filter((e) => !again.has(e.id));
   const newest = had[0] && page[0] && page[0].at < had[0].at ? [...rest, ...page] : [...page, ...rest];
-  return newest.sort((a, b) => b.at.localeCompare(a.at));
+  // Moments sort as text; the locale's rules are slow on a phone.
+  return newest.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }

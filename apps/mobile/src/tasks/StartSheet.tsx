@@ -1,0 +1,102 @@
+import { useState } from "react";
+import { Text, TextInput, View } from "react-native";
+import type { Task, Workspace } from "../hooks/useWorkspace";
+import { t } from "../i18n";
+import { Icon } from "../ui/Icon";
+import { AgentAvatar, BottomSheet, Button, ListGroup, ListRow, useType } from "../ui/kit";
+import { makeStyles, useTheme } from "../ui/theme";
+import { assignableAgents } from "./fields";
+import { failAlert, type TaskActions } from "./TaskMenu";
+
+/** A proposal that only keeps an idea starts no work. */
+export const onlyKeeps = (task: Task) => Boolean(task.proposed && task.proposal_intent === "capture");
+
+/** Turning an idea into a task, or accepting a proposal: who does it and, when it has none, what is to be done. */
+export function StartSheet({
+  task,
+  data,
+  start,
+  onClose,
+}: {
+  task: Task;
+  data: Workspace;
+  start: TaskActions["start"];
+  onClose: () => void;
+}) {
+  const type = useType();
+  const theme = useTheme();
+  const s = useStyles();
+  const keeps = onlyKeeps(task);
+  const agents = assignableAgents(data.agents, task.project_id).filter((agent) => agent.id !== task.reviewer);
+  const [picked, setPicked] = useState(agents.find((agent) => agent.id === task.assignee)?.id);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const described = Boolean(task.description?.trim());
+  const ready = keeps || Boolean(picked && (described || text.trim()));
+  const go = () => {
+    setBusy(true);
+    start(
+      task,
+      keeps
+        ? {}
+        : {
+            ...(picked && picked !== task.assignee ? { assignee: picked } : {}),
+            ...(described ? {} : { description: text.trim() }),
+          },
+    )
+      .then(onClose)
+      .catch(failAlert(task.title))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <BottomSheet title={task.title} onClose={onClose}>
+      <View style={s.body}>
+        {keeps ? <Text style={type.muted}>{t("tkKeepsOnly")}</Text> : null}
+        {keeps || described ? null : (
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            placeholder={t("tkBrief")}
+            placeholderTextColor={theme.fgSubtle}
+            accessibilityLabel={t("tkBrief")}
+            multiline
+            maxLength={10_000}
+            style={s.input}
+          />
+        )}
+        {keeps ? null : (
+          <>
+            <Text style={type.meta}>{t("tkAssignee")}</Text>
+            <ListGroup>
+              {agents.map((agent) => (
+                <ListRow
+                  key={agent.id}
+                  label={agent.name}
+                  leading={<AgentAvatar name={agent.name} blob={agent.blob} id={agent.id} size={28} />}
+                  chevron={false}
+                  trailing={picked === agent.id ? <Icon name="Check" size={16} color={theme.brand} /> : null}
+                  onPress={() => setPicked(agent.id)}
+                />
+              ))}
+            </ListGroup>
+          </>
+        )}
+        <Button label={t(keeps ? "tkKeep" : "tkConvert")} busy={busy} disabled={!ready} onPress={go} style={s.go} />
+      </View>
+    </BottomSheet>
+  );
+}
+
+const useStyles = makeStyles((theme) => ({
+  body: { gap: 10, paddingHorizontal: 16, paddingBottom: 8 },
+  input: {
+    minHeight: 72,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: theme.fillStrong,
+    color: theme.fg,
+    fontSize: 15,
+    textAlignVertical: "top",
+  },
+  go: { alignSelf: "stretch", marginTop: 4 },
+}));

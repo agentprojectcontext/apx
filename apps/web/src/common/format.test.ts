@@ -12,6 +12,7 @@ import {
   formatNumber,
   formatSeconds,
   hostPath,
+  momentLabel,
   sameDay,
   shortWhen,
 } from "./format.ts";
@@ -89,4 +90,11 @@ test("file and number formatting preserve boundary sizes, decimal precision and 
   assert.equal(hostPath("https://user:password@example.com/login?q=secret#fragment"), "example.com/login");
   assert.equal(hostPath("https://example.com/"), "example.com");
   assert.equal(hostPath("not a URL"), "not a URL");
+});
+
+test("a reminder says its day on either side of now, not only its hour", () => {
+  const now = new Date(2026, 9, 5, 9, 0);
+  const label = (day: number) => momentLabel(new Date(2026, 9, day, 15, 30).toISOString(), now);
+  const all = [3, 4, 5, 6, 7, 20].map(label);
+  assert.equal(new Set(all).size, all.length, all.join(" | "));
 });

@@ -19,6 +19,8 @@ import {
   type SharedFile,
   type SharedKind,
   type TaskEvent,
+  type TaskStage,
+  type TaskWorkPage,
 } from "../protocol";
 import { taskComments } from "../tasks/comments";
 import { DEFAULT_COLUMNS, type TaskColumn, type TaskPatch } from "../tasks/fields";
@@ -108,6 +110,20 @@ export type Task = {
   outcome?: "kept" | "missed" | "dropped";
   renegotiated?: number;
   activity_at: string;
+  created_at?: string;
+  updated_at?: string;
+  /** Which of the owner's lists it is in and where it stands, as the core works them out; one from before has none. */
+  list?: "tasks" | "ideas" | "errands" | "commitments";
+  view?: "waiting" | "working" | "queued" | "scheduled" | "paused" | "closed";
+  /** Where it stands, in its agent's words, and what it is about. */
+  summary?: string;
+  icon?: string;
+  paused_at?: string;
+  start_at?: string;
+  remind_at?: string;
+  proposed_by?: string;
+  /** What accepting a proposal does: keep it as an idea, or start its work. */
+  proposal_intent?: "capture" | "work";
 };
 /** A new task as the owner fills it in. */
 export type NewTask = Omit<TaskPatch, "awaits_owner" | "project" | "assignee" | "due_at" | "place"> & {
@@ -541,6 +557,7 @@ export function useWorkspace(creds: Creds) {
       const result = await rpc<{
         task: Task;
         events: TaskEvent[];
+        stages?: TaskStage[];
         sessions: Thread[];
         consults?: Thread[];
         primary_session?: Thread;
@@ -554,6 +571,7 @@ export function useWorkspace(creds: Creds) {
       }).catch(() => undefined);
       return {
         events: result.events,
+        stages: result.stages ?? [],
         primary_session: result.primary_session,
         contact_updates: result.contact_updates ?? [],
         result: result.result,
@@ -567,7 +585,38 @@ export function useWorkspace(creds: Creds) {
     },
     [client, putTask],
   );
-  /** Deletes it for good, with its history and conversation. */
+  /** Stops what runs on it and keeps it stopped, or lets it go on. */
+  const pauseTask = useCallback(
+    async (taskId: string, paused: boolean) =>
+      putTask((await rpc<{ task: Task }>(client, "tasks.pause", { task: taskId, paused })).task),
+    [client, putTask],
+  );
+  /** A page of what was done on it, newest first. */
+  const taskWork = useCallback(
+    (taskId: string, before?: string) =>
+      rpc<TaskWorkPage>(client, "tasks.work", { task: taskId, ...(before ? { before } : {}) }),
+    [client],
+  );
+  /** Writes to the super-agent about it, in Home; asked again with the same key when the answer is lost. */
+  const sayAboutTask = useCallback(
+    async (taskId: string, text: string, key: string) => {
+      await client.callOnce("threads.send", { thread: "home", text, mode: "send", about_task: taskId }, key);
+    },
+    [client],
+  );
+  /** Accepts a proposal as it was read, or turns an idea into a task. */
+  const startTask = useCallback(
+    async (task: Task, choice: { assignee?: string; description?: string }) =>
+      putTask(
+        await rpc<Task>(client, "tasks.update", {
+          task: task.id,
+          ...(task.proposed ? { proposed: false, proposal_updated_at: task.updated_at } : {}),
+          ...choice,
+        }),
+      ),
+    [client, putTask],
+  );
+  /** Deletes it: it stops and leaves every list; its chats go to the archive. */
   const deleteTask = useCallback(
     async (taskId: string) => {
       await rpc(client, "tasks.delete", { task: taskId });
@@ -787,6 +836,10 @@ export function useWorkspace(creds: Creds) {
     createProject,
     updateTask,
     closeTask,
+    pauseTask,
+    taskWork,
+    sayAboutTask,
+    startTask,
     deleteTask,
     memories,
     freeSpace,

@@ -430,6 +430,7 @@ test("task detail combines comments and teammate sessions in order and survives 
   await act(async () => {
     expect(await hook.result.current.taskDetail(task.id)).toEqual({
       events: [{ id: "event_1" }],
+      stages: [],
       comments: [{ id: "msg_comment", by: "owner", text: "Please review", at: "2026-10-18T10:00:00Z" }],
       sessions: [consult, session],
       primary_session: session,
@@ -466,6 +467,7 @@ test("task detail retains exact contact updates even when its conversation is un
   await act(async () => {
     expect(await hook.result.current.taskDetail(task.id)).toEqual({
       events: [],
+      stages: [],
       sessions: [],
       comments: [],
       contact_updates: updates,

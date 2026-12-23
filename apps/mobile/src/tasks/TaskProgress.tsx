@@ -1,0 +1,129 @@
+import { useState } from "react";
+import { Linking, Text, View } from "react-native";
+import { ago } from "../format";
+import type { Task } from "../hooks/useWorkspace";
+import { t } from "../i18n";
+import type { TaskStage } from "../protocol";
+import { Icon } from "../ui/Icon";
+import { Button, useType } from "../ui/kit";
+import { makeStyles, useTheme } from "../ui/theme";
+
+/** How many finished stages show before "See earlier stages". */
+const LAST_DONE = 3;
+const STATE = { done: "tkStageDone", doing: "tkStageDoing", pending: "tkStagePending" } as const;
+
+/** The task's stages as a line of time: done, going on, and what is left. */
+export function TaskProgress({ task, stages }: { task: Task; stages: TaskStage[] }) {
+  const type = useType();
+  const s = useStyles();
+  const [all, setAll] = useState(false);
+  const done = stages.filter((stage) => stage.state === "done");
+  const early = all ? [] : done.slice(0, Math.max(0, done.length - LAST_DONE));
+  const shown = stages.filter((stage) => !early.includes(stage));
+  return (
+    <View accessibilityLabel={t("tkProgress")}>
+      <Text accessibilityRole="header" style={s.head}>
+        {t("tkProgress")}
+      </Text>
+      <Line state="done" title={t("tkBegun")} when={task.created_at} last={!shown.length && !early.length} />
+      {early.length ? (
+        <View style={s.more}>
+          <Button
+            label={t("tkEarlierStages", { n: early.length })}
+            size="sm"
+            variant="secondary"
+            onPress={() => setAll(true)}
+          />
+        </View>
+      ) : null}
+      {shown.map((stage, i) => (
+        <Line
+          key={stage.id}
+          state={stage.state}
+          title={stage.title}
+          note={stage.note}
+          when={stage.state === "done" ? (stage.done_at ?? stage.updated_at) : stage.updated_at}
+          links={stage.evidence}
+          last={i === shown.length - 1}
+        />
+      ))}
+      {stages.length ? null : <Text style={type.muted}>{t("tkNoStages")}</Text>}
+    </View>
+  );
+}
+
+function Line({
+  state,
+  title,
+  note,
+  when,
+  links = [],
+  last,
+}: {
+  state: TaskStage["state"];
+  title: string;
+  note?: string | undefined;
+  when?: string | undefined;
+  links?: TaskStage["evidence"];
+  last: boolean;
+}) {
+  const type = useType();
+  const theme = useTheme();
+  const s = useStyles();
+  return (
+    <View style={s.stage}>
+      <View style={s.rail}>
+        <View style={[s.mark, state === "done" && s.markDone, state === "doing" && s.markDoing]}>
+          {state === "done" ? <Icon name="Check" size={12} color={theme.accentFg} strokeWidth={2.6} /> : null}
+        </View>
+        {last ? null : <View style={s.line} />}
+      </View>
+      <View style={s.words}>
+        <Text accessibilityLabel={`${title}, ${t(STATE[state])}`} style={[s.title, state === "pending" && s.pending]}>
+          {title}
+        </Text>
+        {note ? <Text style={type.muted}>{note}</Text> : null}
+        {links.map((link) =>
+          link.kind === "url" && /^https?:/.test(link.ref) ? (
+            <Text
+              key={link.ref}
+              accessibilityRole="link"
+              style={s.link}
+              onPress={() => void Linking.openURL(link.ref).catch(() => undefined)}
+            >
+              {link.label}
+            </Text>
+          ) : (
+            <Text key={`${link.kind}:${link.ref}`} style={type.muted}>
+              {link.label}
+            </Text>
+          ),
+        )}
+        {state === "pending" || !when ? null : <Text style={type.meta}>{ago(when)}</Text>}
+      </View>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((theme) => ({
+  head: { color: theme.fg, fontSize: 16, fontWeight: "600", marginBottom: 12 },
+  more: { paddingLeft: 32, paddingBottom: 14 },
+  stage: { flexDirection: "row", gap: 12 },
+  rail: { width: 20, alignItems: "center" },
+  mark: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: theme.borderStrong,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  markDone: { backgroundColor: theme.accent, borderColor: theme.accent },
+  markDoing: { borderColor: theme.fg, borderWidth: 5 },
+  line: { flex: 1, width: 2, marginVertical: 2, backgroundColor: theme.border },
+  words: { flex: 1, gap: 2, paddingBottom: 18 },
+  title: { color: theme.fg, fontSize: 15, lineHeight: 20, fontWeight: "500" },
+  pending: { color: theme.fgMuted, fontWeight: "400" },
+  link: { color: theme.brand, fontSize: 13 },
+}));

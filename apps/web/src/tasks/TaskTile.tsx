@@ -1,28 +1,10 @@
-import type { Task, TaskIcon } from "@apx/protocol";
+import type { Task } from "@apx/protocol";
 import { Icons } from "@apx/ui";
-
-const LOOK: Record<TaskIcon, [keyof typeof Icons, string]> = {
-  list: ["ListChecks", "neutral"],
-  image: ["Image", "violet"],
-  box: ["Gift", "warning"],
-  mail: ["Mail", "info"],
-  chart: ["Gauge", "brand"],
-  calendar: ["Calendar", "neutral"],
-  code: ["Code", "info"],
-  search: ["Search", "brand"],
-  document: ["FileText", "info"],
-  money: ["Tag", "brand"],
-  people: ["Users", "violet"],
-  travel: ["MapPin", "warning"],
-  home: ["House", "warning"],
-  cart: ["Store", "violet"],
-  phone: ["Phone", "brand"],
-  globe: ["Globe", "info"],
-};
+import { TASK_LOOK } from "./taskLook.ts";
 
 /** What a task is about, at a glance. */
 export function TaskTile({ task, size = 40 }: { task: Task; size?: number }) {
-  const [name, tone] = LOOK[task.icon ?? "list"] ?? LOOK.list;
+  const [name, tone] = TASK_LOOK[task.icon ?? "list"] ?? TASK_LOOK.list;
   const Icon = Icons[name];
   return (
     <span className={`tasktile apx-tone--${tone}`} style={{ width: size, height: size }} aria-hidden="true">
