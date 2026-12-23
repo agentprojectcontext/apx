@@ -211,7 +211,9 @@ export type Tool = {
    * Total and the agent's own rule `auto` do not skip this call's card (DECISIONS.md#d-143): `card`, nothing does, not
    * even a grant; `grant`, only the owner's grant for it does.
    */
-  keepsCard?: ((args: Record<string, unknown>, agent: AgentRecord) => KeepsCard | undefined) | undefined;
+  keepsCard?:
+    | ((args: Record<string, unknown>, agent: AgentRecord, ctx?: CheckContext) => KeepsCard | undefined)
+    | undefined;
   /** Checks the model's arguments; a failure goes back to the model as the tool's result. */
   parse(raw: Record<string, unknown>): { ok: true; args: Record<string, unknown> } | { ok: false; error: string };
   /** Short human title for the tool card ("Opened github.com"). Gets the raw arguments. */
@@ -249,7 +251,7 @@ export function defineTool<S extends Args>(def: {
   explain?: (args: z.output<S>) => string | undefined;
   deletes?: (args: z.output<S>, ctx: CheckContext) => Deletion | undefined;
   ownerSetting?: (args: z.output<S>) => boolean;
-  keepsCard?: (args: z.output<S>, agent: AgentRecord) => KeepsCard | undefined;
+  keepsCard?: (args: z.output<S>, agent: AgentRecord, ctx?: CheckContext) => KeepsCard | undefined;
   title(args: Partial<z.input<S>>): string;
   run(args: z.output<S>, ctx: ToolContext): Promise<string>;
 }): Tool {
@@ -304,7 +306,10 @@ export function defineTool<S extends Args>(def: {
       ? { ownerSetting: (a: Record<string, unknown>) => def.ownerSetting?.(a as z.output<S>) === true }
       : {}),
     ...(def.keepsCard
-      ? { keepsCard: (a: Record<string, unknown>, agent: AgentRecord) => def.keepsCard?.(a as z.output<S>, agent) }
+      ? {
+          keepsCard: (a: Record<string, unknown>, agent: AgentRecord, ctx?: CheckContext) =>
+            def.keepsCard?.(a as z.output<S>, agent, ctx),
+        }
       : {}),
     ...(def.local ? { local: (a: Record<string, unknown>) => def.local?.(a as z.output<S>) === true } : {}),
     ...(def.reads ? { reads: (a: Record<string, unknown>) => def.reads?.(a as z.output<S>) === true } : {}),

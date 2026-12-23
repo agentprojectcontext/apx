@@ -2,9 +2,9 @@ import net, { type AddressInfo } from "node:net";
 import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
 import { expect, test } from "./kit.ts";
 
-// The owner asks in a chat; the super-agent hands the work on. The task shows where it must arrive, the owner's words
-// as written, and its agent's plan as steps (DECISIONS.md#d-187).
-test("a task shows its goal, what the owner asked and its plan as steps", async ({ page }) => {
+// The owner asks in a chat and the super-agent keeps it as a task: its stages read as progress and the owner's words
+// stay as written (DECISIONS.md#d-187, #d-326).
+test("a task shows where it must arrive, its progress and what the owner asked", async ({ page }) => {
   const listener = net.createServer();
   await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
   const port = (listener.address() as AddressInfo).port;
@@ -38,37 +38,17 @@ test("a task shows its goal, what the owner asked and its plan as steps", async 
       task: id,
       plan: "- [x] Read the reference\n- [~] Draw the cursor\n- [ ] Record the video",
     });
-
     await page.goto(env.core.url);
     await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
     await page.getByText("Smooth pointer", { exact: true }).click();
     const drawer = page.getByRole("complementary", { name: "Smooth pointer" });
-    const words = drawer.getByRole("region", { name: "Lo que pediste" });
-    await expect(words).toContainText(asked);
-    await expect(words).toContainText("a Roby");
-    // The description reads formatted; the plan, as steps with how many are done.
-    await drawer.getByText(/^Resumen de trabajo/).click();
-    const brief = drawer.locator(".taskdetail__descview");
-    await expect(brief.getByRole("heading", { name: "Context" })).toBeVisible();
-    await expect(brief).not.toContainText("##");
-    await expect(drawer.locator(".taskdetail__descview li")).toHaveCount(2);
-    await expect(drawer.locator(".taskpanel__goal")).toContainText(
-      "Computer use moves like the reference: an animated cursor per agent",
-    );
-    await drawer.getByText("Detalles", { exact: true }).click();
-    const plan = drawer.getByRole("region", { name: "Plan del agente" });
-    await expect(plan).toContainText("1 de 3 hechos");
-    await expect(plan.locator(".apx-steps__row")).toHaveCount(3);
-    await expect(plan.locator(".apx-steps__row.is-running")).toHaveText("Draw the cursor");
-
-    // The owner sets a goal of their own: it is what the task keeps.
-    await drawer.getByRole("button", { name: "Editar lo que tiene que quedar" }).click();
-    const goal = drawer.getByRole("textbox", { name: "Tiene que quedar", exact: true });
-    await goal.fill("The cursor glides like the reference");
-    await goal.blur();
-    await expect
-      .poll(async () => (await env.client.call("tasks.get", { task: id })).task.goal)
-      .toBe("The cursor glides like the reference");
+    await expect(drawer).toContainText("Computer use moves like the reference: an animated cursor per agent");
+    const progress = drawer.getByRole("region", { name: "Progreso" });
+    await expect(progress).toContainText("Tarea iniciada");
+    await expect(progress.getByRole("listitem").filter({ hasText: "Draw the cursor" })).toBeVisible();
+    await expect(progress.getByRole("listitem").filter({ hasText: "Record the video" })).toContainText("Pendiente");
+    await drawer.getByText("Lo que pediste", { exact: true }).click();
+    await expect(drawer.locator(".taskdetail__said p")).toHaveText(asked);
   } finally {
     await page.goto("about:blank");
     await env.core.close();

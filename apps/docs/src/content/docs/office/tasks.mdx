@@ -53,19 +53,23 @@ At the foot of the task panel, **Mark as done** closes a task (in review, **Appr
 project or shows **All projects**; this browser remembers the choice for the next visit. The state selector beside it shows a
 single group (for example only **In progress**), with every task in it instead of the first five.
 
-### How the list is grouped
+### How the screen is split
 
-- **Proposed** (when there are any, on top): tasks an agent proposes and nothing starts until you accept them.
-  **Accept all** in its header, or **Accept** and **Drop** in each one's drawer. See
-  [Proposals](#proposals).
-- **Waiting for you** (first): what is yours. An agent asked you something or needs your decision (it goes on when
-  you answer; you also mark it so with **Waits for your answer** from its menu), or a finished task you review to
-  close. Each row says which: **Asks you something** or **Reviews: You**.
-- **In progress**: its column is Doing, or an agent is working on it right now.
-- **Pending**: Backlog or To do, nobody started it yet.
-- **In review**: finished, and the agent you named reviews it (**Reviewed by** in the drawer, or an agent naming one).
-  It is asked to review at once: asking for changes sends it back to whoever did it; approving makes it yours.
-- **Closed recently**: done or dropped, newest first.
+**Tasks** has two halves, each with its count:
+
+- **Tasks**: what an agent keeps. Those that need you come first, marked **Waiting for you**; the rest follow by
+  latest activity. Each row says where the task stands, in its agent's words.
+- **To-dos**: what you have pending, with a filter for each kind.
+  - **Ideas**: what you saved for later and what agents propose. **Turn into a task** asks who does it and what is to
+    be done, then the work starts; with several proposals, **Accept all** takes them together. See
+    [Proposals](#proposals).
+  - **Errands**: things to do on the way, by car or on foot, with where. **Done** closes one.
+  - **Commitments**: what you promised, what others owe you, and reminders with a date that no agent does. See
+    [Commitments](#commitments).
+
+Closed ones fold at the end of each half, under **Finished**. **Add**, in To-dos, creates one by hand; for the rest,
+ask your agent. Right-click a row to open or delete it; on a task you can also stop it or let it go on. Deleting stops
+the work and takes the task off your lists; **Undo** brings it back, stopped.
 
 ### When work cannot continue
 
@@ -125,8 +129,8 @@ not start work again or change whether a task is open or closed. Unrelated tasks
 The CLI equivalent is `apx tasks edit <id> --parent <parent-id>`; `--parent ""` detaches the task. The agent's
 `task_update` tool and `tasks.update` protocol method accept `parent` (an existing task ID, or `null` to detach).
 An agent can move a task beside or below others, never higher up: detaching it or moving it toward the top is yours.
-A task cannot become its own parent or sit below one of its descendants. The list nests tasks when both the parent
-and child are present in the current filter; opening the parent also lists its subtasks.
+A task cannot become its own parent or sit below one of its descendants. The list shows each task on its own row;
+opening a to-do that has subtasks also lists them.
 Detach a child before moving it to another project (or detach and move it in the same update). Detach all
 subtasks before moving their parent. Creating a subtask also requires the same project as its parent. Work your
 agent hands to another project's agent from a global task's chat stays listed under that task, and a subtask
@@ -191,7 +195,20 @@ task**. That chat is a normal chat listed in the Inbox: you can open it and watc
 
 ### The task panel
 
-Open a task and its panel reads top to bottom, the same in every state:
+Open a task an agent keeps and you read its progress:
+
+- Where it stands, in a line or two. When it needs you, the question is right below, with **Answer in the session**;
+  delivered for you to review, **Approve and close**.
+- **Progress**: its stages from the start, each done, under way or still to do, with its note, its date and links to
+  what backs it. Only the latest finished ones show; **See earlier stages** opens the rest.
+- **Result**, once delivered: what it did, what it checked and the evidence it attached.
+- **What you asked**, folded, with your words and the attachments.
+- At the foot, a box to write about it: your message goes to your agent in Home, which knows which task you mean. Ask
+  there for a change, a new date or a correction.
+- In the **⋯** menu, **See the work** shows what was done, by day (steps, words and stages), to look at, **Stop** keeps it still until you choose **Go on**, and
+  **Delete**.
+
+An idea, an errand or a commitment opens as an entry you keep yourself:
 
 - Its **project** above the title (it opens the project), then its column, **Waiting for you** or **Proposed** when
   so, the due date (change it right there) and one time fact: when it started, was delivered, or closed and how
@@ -200,18 +217,12 @@ Open a task and its panel reads top to bottom, the same in every state:
   proposal, that nothing starts until you accept it.
 - **What you asked**, with **Must end with** (the goal) under your words; the working summary and your attachments
   fold under them. A proposal nobody asked for in words shows **What it would do** instead.
-- **Result**, once delivered: what it did, what it checked, the evidence it attached (each opens where it was
-  delivered), and who reviews it (**Change** picks another) or who closed it and when.
-- **Sessions**: the main session, with the hat it works in, how it is going and its last line, and **Open**; under
-  it, the other sessions the task was worked in, each with its state. At its foot, the tokens and turns it all took
-  and **Consults** when teammates were asked. With the result showing, the card folds into one row.
 - **Details** (type, project, hat, reviewer, reminder, priority, tags, its parent task, existing subtasks) and
   **History**, folded. Earlier comments of an older task sit inside History.
-- At the foot, one set of actions for its state: **Mark as done**; **Approve and close** or **Ask for changes**
-  (back to work, and into its session to say what to change) in review; **Accept** or **Drop** for a proposal;
-  **Reopen** once closed. Dropping an open task is **Drop task** in the **⋯** menu.
+- At the foot, one set of actions for its state: **Mark as done**, or **Kept** for a commitment; **Accept** or
+  **Drop** for a proposal; **Reopen** once closed. Dropping an open task is **Drop task** in the **⋯** menu.
 
-If you reassign the task, the new agent gets its own main session; earlier sessions stay listed.
+If you reassign the task, the new agent gets its own main session; the earlier ones stay in the Inbox.
 
 ### Goal, what you asked and the plan
 

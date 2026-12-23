@@ -9,7 +9,7 @@ import { type OfferedWork, offersIn, sameWork } from "./work-offers.ts";
 type Said = { message: Message; text: string };
 
 /** The owner's own messages in this turn, in order: the one that started it, and those it took while it worked. */
-function ownerSpoke(store: Store, runId: string): Said[] {
+export function ownerSpoke(store: Store, runId: string): Said[] {
   const input = store.runs.get(runId)?.input;
   const origin = input?.origin;
   const start = ownerOrigin(origin) && "message_id" in origin ? origin.message_id : undefined;

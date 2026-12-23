@@ -113,6 +113,18 @@ test("a plan written whole keeps the stages it still names, with their evidence"
   assert.equal(got.stages[1]?.evidence.length, 1);
 });
 
+test("a plan of free text is lost neither by its first stage nor by a new note", async () => {
+  const task = await newTask("A plan in words");
+  const words = "First the photos.\n- [ ] Then the texts\nAsk Northwind about sizes";
+  await env.client.call("tasks.update", { task: task.id, plan: words });
+  const ctx = asAgent(chat());
+  const { stages } = await keep({ task: task.id, stages: [{ title: "Publish" }] }, ctx);
+  assert.equal((await env.client.call("tasks.get", { task: task.id })).stages[0]?.note, words);
+  await keep({ task: task.id, stages: [{ id: stages[0]?.id, note: "Photos done" }] }, ctx);
+  const { events } = await env.client.call("tasks.get", { task: task.id });
+  assert.ok(events.some((e) => e.data.plan_before === words));
+});
+
 test("a call that cannot be applied whole changes nothing", async () => {
   const task = await newTask("All or none");
   const ctx = asAgent(chat());

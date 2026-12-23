@@ -48,6 +48,12 @@ export const ownerCardPrompt = (store: Store, agent: string) =>
     ? `${agent} needs your OK for this:`
     : `${agent} necesita tu OK para esto:`;
 
+/** What the owner reads on the card that lets a task they stopped go on. */
+export const goOnCard = (store: Store, title: string) =>
+  store.settings.get("owner_language") === "en"
+    ? `Let this task you stopped go on: ${title}`
+    : `Que siga esta tarea que detuviste: ${title}`;
+
 /** The question of a folder card: an agent wants to read folders outside its own, or (`write`) change files there. */
 export const folderPrompt = (store: Store, agent: string, folders: string[], write = false) => {
   const where = folders.join(", ");

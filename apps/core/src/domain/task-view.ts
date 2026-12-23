@@ -4,12 +4,12 @@ import type { Task } from "@apx/protocol";
 
 type Entry = Omit<Task, "list" | "view">;
 
-/** Work was done or set out on it, so it stays a task when nobody is assigned any more. */
+/**
+ * Work was done on it, so it stays a task when nobody is assigned any more. What an agent only wrote about it (stages, a
+ * line on where it stands) is not work: a saved idea stays one.
+ */
 const worked = (t: Entry): boolean =>
-  t.status === "doing" ||
-  t.status === "review" ||
-  t.chats > 0 ||
-  Boolean(t.plan || t.stage_counts || t.summary || t.parent_id);
+  t.status === "doing" || t.status === "review" || t.chats > 0 || Boolean(t.parent_id);
 
 export function taskListOf(t: Entry): NonNullable<Task["list"]> {
   // Whatever it would become, what waits for the owner's yes is an idea until they give it.

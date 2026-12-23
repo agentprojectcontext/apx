@@ -1,7 +1,10 @@
 // How agents keep a task's stages: arguments of task_create and task_update (DECISIONS.md#d-326).
 import { TaskIcon, type TaskStage } from "@apx/protocol";
 import { z } from "zod";
-import type { ToolContext } from "./types.ts";
+import { ownerAsksToGoOn } from "../domain/owner-asks.ts";
+import { worksForOwner } from "../domain/owner-work.ts";
+import type { Store } from "../domain/store.ts";
+import type { CheckContext, ToolContext } from "./types.ts";
 
 const LINK_KINDS = ["thread", "message", "media", "routine", "url"] as const;
 
@@ -40,17 +43,29 @@ type Kept = { [K in keyof typeof stageArgs]?: z.output<(typeof stageArgs)[K]> };
 
 const STATE: Record<TaskStage["state"], string> = { pending: "to do", doing: "under way", done: "done" };
 
+/**
+ * A call that lets a stopped task go on with no such ask of the owner's in this turn: it waits on a card, whatever the
+ * agent's mode, and their yes is what lets it (DECISIONS.md#d-326). Who does not work for them gets no card: refused.
+ */
+export const goesOnUnasked = (store: Store, a: { task: string; paused?: boolean | undefined }, ctx?: CheckContext) =>
+  a.paused === false &&
+  Boolean(ctx?.run && store.tasks.get(a.task)?.paused_at) &&
+  worksForOwner(store, ctx?.thread as CheckContext["thread"]) &&
+  !ownerAsksToGoOn(store, { run_id: ctx?.run?.id ?? "", thread_id: ctx?.thread.id ?? "" });
+
 /** Writes what was given of the stages, the summary, the icon and the pause; undefined when none was. */
 export async function keepStages(
   ctx: ToolContext,
   { task, ...a }: Kept & { task: string },
 ): Promise<string | undefined> {
+  // Their yes on the card is their own act; without a card the call answers for itself.
+  const hold = a.paused === false && ctx.callAsOwner ? ctx.callAsOwner : ctx.call;
   const told =
     a.paused === undefined
       ? undefined
-      : await ctx
-          .call("tasks.pause", { task, paused: a.paused })
-          .then(() => (a.paused ? "stopped: nothing starts on it until the owner says so." : "it goes on."));
+      : await hold("tasks.pause", { task, paused: a.paused }).then(() =>
+          a.paused ? "stopped: nothing starts on it until the owner says so." : "it goes on.",
+        );
   if (a.summary === undefined && a.icon === undefined && !a.stages?.length) return told;
   const { stages } = await ctx.call("tasks.stages", {
     task,

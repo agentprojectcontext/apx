@@ -163,19 +163,18 @@ test("task context actions keep status live and archived conversations remain re
   const before = await rpc<{ runs: unknown[] }>("runs.list", { agent: agent.id });
   await status.click();
   const panel = page.getByRole("complementary", { name: task.title });
-  // Reopened, it is back in review: its result shows and its sessions fold into one row.
-  await panel.getByText(/^Sesiones · 1/).click();
-  await panel.locator(".taskpanel__main").getByRole("button", { name: "Abrir", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`thread=${detail.sessions[0]?.id}`));
+  await panel.getByRole("button", { name: "Más", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Ver el trabajo", exact: true }).click();
+  await expect(page.getByRole("complementary", { name: "El trabajo", exact: true })).toBeVisible();
+  await page.evaluate((id) => {
+    location.hash = `thread=${id}`;
+  }, detail.sessions[0]?.id);
   await expect(header).toContainText("Builder");
   await expect(page.locator(".chat__scroll").first()).toBeVisible();
   expect((await rpc<{ thread: Thread }>("threads.get", { thread: detail.sessions[0]?.id })).thread.archived).toBe(true);
   expect(await rpc("runs.list", { agent: agent.id })).toEqual(before);
   await open(page);
-  await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-  const taskRow = page.getByRole("region", { name: "Tareas" }).getByText(task.title, { exact: true });
-  await taskRow.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Desarchivar chats de la tarea", exact: true }).click();
+  await rpc("threads.update", { thread: detail.sessions[0]?.id, archived: false });
   await expect
     .poll(async () =>
       (await rpc<{ sessions: Thread[] }>("tasks.get", { task: task.id })).sessions.every((s) => !s.archived),
@@ -237,9 +236,6 @@ test("the initial task instruction shows a formatted description without adding 
   await expect(block).toHaveCount(1);
   expect(await rpc("threads.get", { thread: session })).toEqual(before);
   expect(await rpc("runs.list", { agent: "superagent" })).toEqual(runs);
-  await page.locator(".chat__header .chat__taskbtn").click();
-  await page.getByRole("button", { name: "Editar la descripción" }).click();
-  await expect(page.getByRole("textbox", { name: "Resumen de trabajo", exact: true })).toHaveValue(description);
   await rpc("tasks.update", { task: task.id, description: "" });
   await expect(block).toHaveCount(0);
   expect(await rpc("runs.list", { agent: "superagent" })).toEqual(runs);

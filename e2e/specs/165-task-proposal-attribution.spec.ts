@@ -37,14 +37,15 @@ for (const language of ["en", "es"] as const) {
       expect(before).toMatchObject({ created_by: "creator", proposed_by: "proposer", proposed: true });
       expect(store.tasks.get(legacy.id)?.proposed_by).toBeUndefined();
       await page.goto(`${env.core.url}/?lang=${language}#view=tasks`);
-      const row = (title: string) => page.locator(".taskrow", { has: page.getByText(title, { exact: true }) });
+      await page.getByRole("radio", { name: language === "es" ? /^Pendientes/ : /^To-dos/ }).click();
+      const row = (title: string) => page.locator(".tasklist__row", { has: page.getByText(title, { exact: true }) });
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 844 });
-        await expect(row(handoff.title).locator(".taskrow__sub")).toHaveText(
+        await expect(row(handoff.title).locator(".tasklist__meta")).toHaveText(
           language === "es" ? "Propone Proposer" : "Proposed by Proposer",
         );
         for (const task of [legacy, unknown]) {
-          await expect(row(task.title).locator(".taskrow__sub")).toHaveText(
+          await expect(row(task.title).locator(".tasklist__meta")).toHaveText(
             language === "es" ? "Propuesta" : "Proposed",
           );
         }

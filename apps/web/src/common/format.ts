@@ -39,6 +39,17 @@ export function shortWhen(iso: string, now = new Date()): string {
   return f.date.format(d);
 }
 
+/** The hour alone: "14:18". */
+export function clockOf(iso: string): string {
+  return fmt().time.format(new Date(iso));
+}
+
+/** The day alone: "Today", "Yesterday", "Sep 3". */
+export function dayOf(iso: string, now = new Date()): string {
+  const days = Math.round((dayStart(now) - dayStart(new Date(iso))) / 86_400_000);
+  return days <= 0 ? t("time.today") : days === 1 ? t("time.yesterday") : fmt().date.format(new Date(iso));
+}
+
 /** Day divider label: "Today · 14:18", "Yesterday · 09:02", "Sep 3 · 10:00". */
 export function dayLabel(iso: string, now = new Date()): string {
   const d = new Date(iso);

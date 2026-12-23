@@ -140,9 +140,12 @@ export function taskStagesRepo(q: Sql, tasks: Tasks) {
         const plan = stages.length
           ? planText(stages.map((s) => ({ step: s.title, state: s.state as PlanStepState })))
           : null;
+        // Free text is one stage with all of it in its note, which may be rewritten: the history keeps what it said.
+        const before = tasks.get(task)?.plan?.trim();
+        const plan_before = before && !planSteps(before) ? before : null;
         const changed = tasks.change(
           task,
-          { ...kept, ...(changes.length ? { plan, stages: changes } : {}) },
+          { ...kept, ...(changes.length ? { plan, stages: changes, ...opt("plan_before", plan_before) } : {}) },
           by.by,
           undefined,
           by.from,

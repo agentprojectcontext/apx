@@ -49,7 +49,7 @@ export function TasksList({ projectId }: { projectId?: string }) {
   const [closedOpen, setClosedOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Task>();
-  const [accepting, setAccepting] = useState<Task>();
+  const [accepting, setAccepting] = useState<Task[]>();
   useEffect(() => {
     void loadTasks();
   }, []);
@@ -76,11 +76,12 @@ export function TasksList({ projectId }: { projectId?: string }) {
       selected={task.id === open}
       onOpen={() => setOpen(task.id === open ? undefined : task.id)}
       onDelete={() => setDeleting(task)}
-      onConvert={() => setAccepting(task)}
+      onConvert={() => setAccepting([task])}
     />
   );
   const closed = lists.closed[half];
   const sections = PENDING_LISTS.filter((l) => (only === "all" || only === l) && lists.pending[l].length);
+  const proposals = lists.pending.ideas.filter((x) => x.proposed);
   const empty = half === "tasks" ? !lists.tasks.length : !sections.length;
   return (
     <div className={current ? "tasks has-panel" : "tasks"}>
@@ -168,6 +169,11 @@ export function TasksList({ projectId }: { projectId?: string }) {
               <h2 className="tasklist__head">
                 {LIST[l].icon}
                 {t(LIST[l].label)}
+                {l === "ideas" && proposals.length > 1 && (
+                  <Button size="sm" variant="ghost" onClick={() => setAccepting(proposals)}>
+                    {t("tasks.acceptAll")}
+                  </Button>
+                )}
               </h2>
               <ul className="tasklist">{lists.pending[l].map(row)}</ul>
             </section>
@@ -191,7 +197,7 @@ export function TasksList({ projectId }: { projectId?: string }) {
       </div>
       {current && <TaskPanel key={current.id} task={current} onClose={() => setOpen(undefined)} />}
       {creating && <NewTask projectId={projectId} onClose={() => setCreating(false)} />}
-      {accepting && <AcceptProposals tasks={[accepting]} onClose={() => setAccepting(undefined)} />}
+      {accepting && <AcceptProposals tasks={accepting} onClose={() => setAccepting(undefined)} />}
       {deleting && <DeleteTask task={deleting} onClose={() => setDeleting(undefined)} />}
     </div>
   );

@@ -327,6 +327,14 @@ export async function expectHint(page: Page, targets: Locator, text: string | Re
   throw new Error(`no hint ${String(text)} on ${String(targets)}`);
 }
 
+/** The Tasks screen's other half: ideas, errands and commitments. */
+export async function openPending(page: Page) {
+  await page
+    .locator(".tasks__bar")
+    .getByRole("radio", { name: /^(Pendientes|To-dos)/ })
+    .click();
+}
+
 /** Opens an extension's page in the Marketplace: searched by name, then its row. */
 export async function openExtension(page: Page, name: string) {
   await page.getByRole("button", { name: "Marketplace", exact: true }).first().click();

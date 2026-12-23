@@ -1,6 +1,6 @@
 // From Home, work apart starts when the owner asked for it and is asked on a card when they did not: one decision
 // shared by start_session, task_create and delegate (DECISIONS.md#d-322).
-import type { Task, WorkOffer } from "@apx/protocol";
+import type { Task, Thread, WorkOffer } from "@apx/protocol";
 import { ownerAccepts, ownerYes, proposalCards } from "../domain/owner-yes.ts";
 import { askedApart } from "../domain/separate-work.ts";
 import { newId } from "../domain/sql.ts";
@@ -12,6 +12,8 @@ import type { ToolContext } from "./types.ts";
 /** The work a call reaches for, as its card shows it. */
 export type Draft = Omit<WorkOffer, "type" | "offer_id" | "state" | "thread_id">;
 
+/** The turn that reaches for the work: what deciding needs of it. */
+type Turn = Pick<ToolContext, "agent" | "run" | "untrusted"> & { thread: Pick<Thread, "id" | "kind"> };
 type Ctx = Pick<ToolContext, "agent" | "thread" | "run" | "untrusted" | "upsertPart">;
 
 /** What the agent reads when a card now asks the owner. */
@@ -27,7 +29,7 @@ const WAITS = "already offered: its card waits for the owner. Do not offer it ag
  * What the owner kept with "Don't ask again"; always start never covers a turn that read outside content or follows
  * no order of theirs (DECISIONS.md#d-266).
  */
-function kept(store: Store, ctx: Ctx, kind: Draft["kind"]): "start" | "offer" | "here" {
+function kept(store: Store, ctx: Turn, kind: Draft["kind"]): "start" | "offer" | "here" {
   const choice = workOfferPrefs(store)[kind];
   if (choice === "here") return "here";
   if (choice === "start" && ownerOrderRun(store, ctx.run.id) && !ctx.untrusted()) return "start";
@@ -41,7 +43,7 @@ function saidYes(store: Store, runId: string, card: OfferAt): boolean {
 }
 
 /** The seq of the owner's message before the one this turn answers: cards after it belong to this exchange. */
-function exchangeStart(store: Store, ctx: Pick<Ctx, "thread" | "run">): number {
+function exchangeStart(store: Store, ctx: Pick<Turn, "thread" | "run">): number {
   const origin = ctx.run.input?.origin;
   const id = origin && "message_id" in origin && typeof origin.message_id === "string" ? origin.message_id : undefined;
   const own = id ? store.messages.get(id) : undefined;
@@ -56,7 +58,7 @@ export type HomeDecision =
  * From Home: start (asked now, the owner's yes in words to its card still open, or kept as always start), offer it on
  * a card, or what the agent reads instead (done here, already offered or started).
  */
-export function homeDecision(store: Store, ctx: Ctx, draft: Draft): HomeDecision {
+export function homeDecision(store: Store, ctx: Turn, draft: Draft): HomeDecision {
   const cards = offersIn(store, ctx.thread.id)
     .filter((o) => sameWork(o.part, draft) || earlierTaskCard(o.part, draft))
     .flatMap((o) => live(store, o));

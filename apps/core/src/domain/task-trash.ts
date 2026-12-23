@@ -5,13 +5,17 @@ import { qb, type Sql } from "./sql.ts";
 
 const now = () => new Date().toISOString();
 
-export function taskTrashRepo({ one, all, run }: Sql, bus: Bus, get: (id: string) => Task | undefined) {
+type Get = (id: string, deleted?: true) => Task | undefined;
+
+export function taskTrashRepo({ one, all, run }: Sql, bus: Bus, get: Get) {
   const mark = (id: string, deleted_at: string | null) => {
     run(qb.updateTable("tasks").set({ deleted_at }).where("id", "=", id));
     const data = JSON.stringify({ deleted: deleted_at !== null });
     run(qb.insertInto("task_events").values({ task_id: id, at: now(), op: "update", by: "owner", data }));
   };
   return {
+    /** A deleted task as it was. */
+    get: (id: string): Task | undefined => get(id, true),
     put(id: string): void {
       mark(id, now());
       bus.emit({ type: "task.deleted", task_id: id });

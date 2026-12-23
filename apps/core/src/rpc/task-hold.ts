@@ -1,9 +1,10 @@
 // Stopping a task and going on with it, and deleting one with time to bring it back (DECISIONS.md#d-326).
 import type { Task } from "@apx/protocol";
+import { ownerAsksToGoOn, ownerAsksToStop } from "../domain/owner-asks.ts";
 import { ownerAgentOf } from "../domain/owner-work.ts";
 import type { Store } from "../domain/store.ts";
-import { ownerOrdered } from "../domain/task-asked.ts";
 import type { Engine } from "../engine/engine.ts";
+import { letGoOn, stopTask } from "../engine/task-freeze.ts";
 import { type Asker, ask, startsLater, startTaskWork } from "../engine/task-work.ts";
 import { conflict, notFound, unauthorized } from "../errors.ts";
 import type { CallContext } from "./context.ts";
@@ -16,12 +17,24 @@ export const PURGE_EVERY_MS = 6 * 3600_000;
 const STOP_WAIT_MS = 10_000;
 const STOP_POLL_MS = 50;
 
-/** Every chat where the task is worked: its own, its agents' and what those opened. */
-const chatsOf = (store: Store, task: Pick<Task, "id" | "thread_id">): string[] => [
-  ...new Set(
-    [task.thread_id, ...store.threads.byTask(task.id).map((t) => t.id)].flatMap((id) => store.threads.family(id)),
-  ),
-];
+/**
+ * Every chat where the task is worked: its own, its agents' and what those opened, down to another task's (a subtask
+ * is stopped, deleted and gone on its own). The same ones when it stops, when it is deleted and when it goes for good.
+ */
+function chatsOf(store: Store, task: Pick<Task, "id" | "thread_id">): string[] {
+  const others = (id: string): boolean => {
+    const thread = store.threads.get(id);
+    return !thread || Boolean((thread.task_id ?? store.tasks.byThread(id)?.id ?? task.id) !== task.id);
+  };
+  const found = new Set<string>();
+  const add = (id: string): void => {
+    if (found.has(id) || others(id)) return;
+    found.add(id);
+    for (const child of store.threads.children(id)) add(child);
+  };
+  for (const id of [task.thread_id, ...store.threads.byTask(task.id).map((t) => t.id)]) add(id);
+  return [...found];
+}
 
 /** Stops what runs in these chats, background commands included; how many it stopped. */
 function stopIn(store: Store, engine: Engine, ids: string[]): number {
@@ -32,17 +45,20 @@ function stopIn(store: Store, engine: Engine, ids: string[]): number {
 }
 
 export function taskHoldHandlers(store: Store, engine: Engine) {
-  /** The owner in an app, or their agent in a turn they asked for. */
-  const ownersOrder = (ctx: CallContext): void => {
+  /** The owner in an app (or their yes on a card), or their agent when they ask for it in that very turn. */
+  const ownersOrder = (ctx: CallContext, paused: boolean): void => {
+    // An agent's call acts as the human only once they said yes to its card (ToolContext.callAsOwner).
     const direct =
-      ctx.actor === "human" &&
-      !ctx.agent &&
-      !ctx.client &&
-      !ctx.flowEvent &&
-      (!ctx.channel || ctx.channel.role === "owner");
+      ctx.actor === "human" && !ctx.client && !ctx.flowEvent && (!ctx.channel || ctx.channel.role === "owner");
     const agent = ctx.agent;
-    if (!direct && !(agent && ownerAgentOf(store, ctx) && ownerOrdered(store, agent.run_id, agent.thread_id)))
-      throw unauthorized("only the owner stops a task or lets it go on: do it when they ask you to");
+    if (direct) return;
+    const asks = paused ? ownerAsksToStop : ownerAsksToGoOn;
+    if (agent && ownerAgentOf(store, ctx) && asks(store, agent)) return;
+    throw unauthorized(
+      paused
+        ? "only the owner stops a task: do it when they ask you to"
+        : "only the owner lets a stopped task go on, in words of their own in this chat: tell them it is stopped",
+    );
   };
 
   /** Lets what it kept run or, with nothing kept, gives its agent a turn to go on. */
@@ -70,9 +86,13 @@ export function taskHoldHandlers(store: Store, engine: Engine) {
     });
   };
 
+  /** Stops a task and what is under it: marked first, so what a stopped turn wakes finds them already paused. */
+  const stop = (task: Task, by: Parameters<typeof stopTask>[2]): number =>
+    stopIn(store, engine, [...new Set(stopTask(store, task, by).flatMap((t) => chatsOf(store, t)))]);
+
   return {
     "tasks.pause": ({ task, paused }, ctx) => {
-      ownersOrder(ctx);
+      ownersOrder(ctx, paused);
       const cur = writableTask(store, task, ctx);
       if (cur.state !== "open") throw conflict("the task is closed: there is nothing to stop");
       if (cur.proposed) throw conflict("the task was not accepted yet: nothing has started");
@@ -80,18 +100,19 @@ export function taskHoldHandlers(store: Store, engine: Engine) {
       if (ctx.agent && ids.includes(ctx.agent.thread_id))
         throw conflict("this is the task's own chat: end your turn, or ask the owner with ask_owner");
       if (paused === Boolean(cur.paused_at)) return { task: store.tasks.shown(cur), stopped: 0 };
-      const by = ctx.agent?.id ?? "owner";
-      const from = ctx.agent && { thread: ctx.agent.thread_id, run: ctx.agent.run_id };
-      // Marked first: what a stopped turn wakes finds the task already paused.
-      const changed = store.tasks.change(task, { paused }, by, undefined, from) as Task;
-      if (paused) return { task: store.tasks.shown(changed), stopped: stopIn(store, engine, ids) };
-      goOn(changed, ctx);
-      return { task: store.tasks.shown(store.tasks.get(task) ?? changed), stopped: 0 };
+      const by = {
+        by: ctx.agent?.id ?? "owner",
+        from: ctx.agent && { thread: ctx.agent.thread_id, run: ctx.agent.run_id },
+      };
+      if (paused) return { stopped: stop(cur, by), task: store.tasks.shown(store.tasks.get(task) ?? cur) };
+      for (const t of letGoOn(store, cur, by)) goOn(t, ctx);
+      return { task: store.tasks.shown(store.tasks.get(task) ?? cur), stopped: 0 };
     },
     "tasks.delete": async ({ task }, ctx) => {
       const cur = writableTask(store, task, ctx);
       const ids = chatsOf(store, cur);
-      if (cur.state === "open" && !cur.paused_at) store.tasks.change(task, { paused: true }, "owner");
+      // A proposal never started: brought back it is still one, not a stopped task (which only the owner's yes starts).
+      if (cur.state === "open" && !cur.paused_at && !cur.proposed) stop(cur, { by: "owner" });
       engine.thawTask(task, true, true);
       stopIn(store, engine, ids);
       // A turn half-way through a tool may still be changing things: it is gone only once that ends.
@@ -113,12 +134,15 @@ export function taskHoldHandlers(store: Store, engine: Engine) {
       });
       return { deleted: task };
     },
-    "tasks.restore": ({ task }) => {
+    "tasks.restore": ({ task }, ctx) => {
       const chat = store.taskTrash.chat(task);
       if (!chat) throw notFound("this task cannot be brought back any more");
+      writableTask(store, task, ctx, store.taskTrash.get);
       return store.tx(() => {
+        // Only what its deletion put away: a chat that was archived already, or moved to another session, stays so.
         for (const id of store.threads.context(chat).put_away ?? [])
-          if (store.threads.get(id)) store.threads.arrange(id, { archived: false });
+          if (store.threads.get(id) && !store.threads.context(id).moved_to)
+            store.threads.arrange(id, { archived: false });
         store.threads.mergeContext(chat, { put_away: undefined });
         return store.tasks.shown(store.taskTrash.restore(task));
       });
@@ -134,16 +158,20 @@ export async function purgeDeletedTasks(
   beforeDelete?: (ids: string[]) => Promise<void>,
 ): Promise<number> {
   const gone = store.taskTrash.before(new Date(at.getTime() - KEEP_DELETED_MS).toISOString());
+  let purged = 0;
   for (const { id, thread_id } of gone) {
-    const ids = store.threads.get(thread_id) ? store.threads.family(thread_id) : [];
+    // A chat the owner took out of the archive is in use again: it stays, no longer naming the task.
+    const ids = chatsOf(store, { id, thread_id }).filter((c) => c === thread_id || store.threads.get(c)?.archived);
+    if (store.threads.busy(ids)) continue;
     await beforeDelete?.(ids);
-    // Brought back meanwhile: it stays.
-    if (!store.taskTrash.chat(id)) continue;
+    // Brought back meanwhile, or at work: it stays for the next round.
+    if (!store.taskTrash.chat(id) || store.threads.busy(ids)) continue;
+    purged++;
     const files = store.tx(() => {
       store.tasks.remove(id);
       return store.threads.remove(ids);
     });
     removeThreadFiles(home, files);
   }
-  return gone.length;
+  return purged;
 }
