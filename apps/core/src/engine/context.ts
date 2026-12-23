@@ -612,6 +612,8 @@ export type TurnOpts = {
   now: Date;
   roster?: string | undefined;
   memory?: string | undefined;
+  /** The hat the chat has on: how to work here, as its project wrote it (engine/hats.ts). */
+  hat?: string | undefined;
   /** The skills this message called for (see skill-pick.ts). */
   skills?: string | undefined;
   /** In a task's conversation: the task as it is now. */
@@ -658,6 +660,8 @@ export type TurnOpts = {
   told?: Sections | undefined;
   /** In the chat that told what an update brought: which release, and where its commits are (releaseBlock). */
   release?: string | undefined;
+  /** The task the owner's message is about (office.ts aboutTaskBlock). */
+  aboutTask?: string | undefined;
 };
 
 /** One named block of a turn's input ("message" is what was said, framed by who said it). */
@@ -720,8 +724,10 @@ export function turnBlocks(opts: TurnOpts): InputBlock[] {
     ["release notes", opts.release ? `[release notes] ${opts.release}` : ""],
     ["agents", opts.roster ? `[agents]\n${opts.roster}` : ""],
     ["memory", opts.memory ? `[memory: notes saved earlier]\n${opts.memory}` : ""],
+    ["hat", opts.hat ? `[hat]\n${opts.hat}` : ""],
     ["skills", opts.skills ? `[skills for this message]\n${opts.skills}` : ""],
     ["task", opts.task ? `[task]\n${opts.task}` : ""],
+    ["about task", opts.aboutTask ? `[about a task]\n${opts.aboutTask}` : ""],
     ["plan", opts.plan ? `[your plan in this chat]\n${opts.plan}` : ""],
     ["work so far", opts.work ? `[work so far, kept by APX from earlier tool calls]\n${opts.work}` : ""],
     ["flow editor", opts.flowEditor ? `[flow editor] ${opts.flowEditor}` : ""],

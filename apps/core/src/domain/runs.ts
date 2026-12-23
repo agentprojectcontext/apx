@@ -17,6 +17,8 @@ export type Origin =
       task_assignment?: { task: string; id: string } | null;
       /** Written in APX's panel in Chrome: the turn browses in the owner's Chrome (DECISIONS.md#d-198). */
       via?: "chrome";
+      /** The task the message is about: the turn reads how it stands (DECISIONS.md#d-326). */
+      about_task?: string;
     }
   | {
       kind: "agent";
@@ -310,6 +312,8 @@ export type RunInput = {
   owner_messages?: string[];
   /** Home's turn the owner started with "Do it here" on a project's card: that project's notes and skills come in. */
   project_focus?: string;
+  /** The owner's own words in a chat that may wear a hat: read for one they name as the turn starts. */
+  names_hat?: true;
 };
 export type RunRecord = Run & { input?: RunInput; message_id?: string };
 

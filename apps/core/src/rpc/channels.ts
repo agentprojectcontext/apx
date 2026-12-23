@@ -8,7 +8,9 @@ import { pairingRef } from "../channels/inbound.ts";
 import type { Channels } from "../channels/manager.ts";
 import { countryOf, whatsappDigits } from "../channels/phone.ts";
 import { autoApproves } from "../channels/stickers.ts";
+import type { ChannelConfig } from "../channels/types.ts";
 import { normalJid } from "../channels/whatsapp-address.ts";
+import { setRole } from "../domain/blocked-tasks.ts";
 import { publicOutbox } from "../domain/channels.ts";
 import { composeDiscoveryReport } from "../domain/discovery-report.ts";
 import { dayStart } from "../domain/hours.ts";
@@ -22,11 +24,21 @@ import type { Store } from "../domain/store.ts";
 import { previewOf } from "../domain/threads.ts";
 import { moveHome } from "../engine/home-channel.ts";
 import type { Nudges } from "../engine/nudges.ts";
-import { badRequest, CallError, conflict, errorMessage, notFound } from "../errors.ts";
+import { badRequest, CallError, conflict, errorMessage, notFound, unauthorized } from "../errors.ts";
+import type { CallContext } from "./context.ts";
 import type { Handlers } from "./router.ts";
 
 /** How long a send waits for the platform's answer before saying it is still queued (the tools have 15 s). */
 const SETTLE_MS = 8_000;
+
+type KeptOut = Pick<ChannelConfig, "owner_only" | "rooms" | "email">;
+/** Whether a change opens an account to people it kept out: answering only the owner, or a sender it never reads. */
+const letsMoreIn = (before: KeptOut | undefined, next: KeptOut) =>
+  Boolean(
+    (before?.owner_only && !next.owner_only) ||
+      (before?.rooms?.owner_only && next.rooms && !next.rooms.owner_only) ||
+      before?.email?.blocked?.some((x) => !next.email?.blocked?.includes(x)),
+  );
 
 export function channelHandlers(
   store: Store,
@@ -61,7 +73,52 @@ export function channelHandlers(
     if (!typed.external) throw badRequest(`"${address}" is not a ${cfg.label} address`);
     return typed.external;
   };
+  /**
+   * Who is blocked is the owner's word alone: no agent, outside app or channel changes it, not even in a call approved
+   * for something else.
+   */
+  const ownerOnly = (ctx: CallContext, what = "only the owner blocks people or lets them in again") => {
+    if (ctx.agent || ctx.client || ctx.channel || ctx.flowEvent || ctx.extensionEvent) throw unauthorized(what);
+  };
+  /** A blocked address becomes nobody's contact, and not the owner's either, until it is let in again. */
+  const refuseBlocked = (channel: string, address: string) => {
+    if (channels.blocks.blocked(channel, address))
+      throw conflict(`${address.split("@s.whatsapp.net")[0]} is blocked on this channel: take it off the list first`);
+  };
+  const orRefuse = <T>(work: () => T): T => {
+    try {
+      return work();
+    } catch (err) {
+      throw badRequest(errorMessage(err));
+    }
+  };
   return {
+    "channels.guide": ({ agent }) => {
+      if (!store.agents.get(agent)) throw notFound(`agent ${agent}`);
+      return { text: store.settings.read("others_guide")[agent] ?? "" };
+    },
+    "channels.guide.set": ({ agent, text }, ctx) => {
+      ownerOnly(ctx, "only the owner writes how an agent serves other people");
+      if (!store.agents.get(agent)) throw notFound(`agent ${agent}`);
+      const { [agent]: _old, ...rest } = store.settings.read("others_guide");
+      store.settings.write("others_guide", text ? { ...rest, [agent]: text } : rest);
+      return { text };
+    },
+    "channels.blocks": ({ channel }) => ({ blocks: channels.blocks.list(channel) }),
+    "channels.block": ({ channel, addresses }, ctx) => {
+      ownerOnly(ctx);
+      if (!channels.info().some((c) => c.id === channel)) throw notFound(`channel ${channel}`);
+      return orRefuse(() => channels.blocks.add(channel, addresses));
+    },
+    "channels.unblock": ({ id }, ctx) => {
+      ownerOnly(ctx);
+      return { removed: channels.blocks.remove(id) };
+    },
+    "contacts.block": ({ person, blocked }, ctx) => {
+      ownerOnly(ctx);
+      if (!store.persons.get(person)) throw notFound(`person ${person}`);
+      return orRefuse(() => channels.blocks.person(person, blocked));
+    },
     "channels.list": () => ({ channels: channels.info() }),
     "channels.email_history": async ({ channel, ...request }) => {
       if (!channels.info().some((c) => c.id === channel)) throw notFound(`channel ${channel}`);
@@ -84,13 +141,21 @@ export function channelHandlers(
           rooms: (c.rooms?.rooms ?? []).map((r) => ({ name: r.name || r.id, mode: r.mode })),
         })),
     }),
-    "channels.set": async ({ id, channel, token }) => {
+    "channels.set": async ({ id, channel, token }, ctx) => {
       const roomAgents = (channel?.rooms?.rooms ?? []).map((r) => r.agent_id);
       for (const agent of [channel?.agent_id, channel?.contacts_agent_id, ...roomAgents])
         if (agent && !store.agents.active(agent)) throw notFound(`agent ${agent}`);
       if (channel?.type === "telegram" && !token && !channels.info().find((c) => c.id === id)?.token_set)
         throw badRequest("a Telegram channel needs its bot token (from @BotFather)");
       const saved = channels.info();
+      if (
+        channel &&
+        letsMoreIn(
+          saved.find((c) => c.id === id),
+          channel,
+        )
+      )
+        ownerOnly(ctx, "only the owner lets an account answer other people again, or read a sender it never reads");
       const refused = channel && cannotAdd(channel.type, saved, id);
       if (refused) throw conflict(refused);
       const label = channel?.label || saved.find((c) => c.id === id)?.label;
@@ -245,16 +310,24 @@ export function channelHandlers(
       store.persons.owner();
       return { persons: store.persons.list() };
     },
-    "contacts.set": ({ id, name, role, ...details }) => {
-      if (details.agent_id && !store.agents.get(details.agent_id)) throw notFound(`agent ${details.agent_id}`);
+    "contacts.set": ({ id, name, role, ...details }, ctx) => {
+      const before = id ? store.persons.get(id) : undefined;
+      // Only a working agent is given a contact; one they already had may be gone while the rest is edited.
+      if (details.agent_id && details.agent_id !== before?.agent_id && !store.agents.active(details.agent_id))
+        throw notFound(`agent ${details.agent_id}`);
       if (!id) {
         if (role === "owner") throw badRequest("there is one owner");
         const created = store.persons.create({ name, role: role ?? "contact", note: details.note });
         return store.persons.update(created.id, details) ?? created;
       }
-      const before = store.persons.get(id);
       if (before?.role === "owner" && details.agent_id)
         throw badRequest("the owner is answered by each account's agent");
+      // Blocking, or letting in again, is what the blocked list does, however it is asked.
+      const block = role && before && before.role !== "owner" && (role === "blocked") !== (before.role === "blocked");
+      if (block) {
+        ownerOnly(ctx);
+        orRefuse(() => channels.blocks.person(id, role === "blocked"));
+      }
       return store.tx(() => {
         const p = store.persons.update(id, { name, ...(role ? { role } : {}), ...details });
         if (!p) throw notFound(`person ${id}`);
@@ -285,7 +358,8 @@ export function channelHandlers(
       if (id === OWNER_ID) throw badRequest("the owner cannot be removed");
       return { removed: store.persons.remove(id) };
     },
-    "contacts.never_read": async ({ person, channel, scope, undo }) => {
+    "contacts.never_read": async ({ person, channel, scope, undo }, ctx) => {
+      if (undo) ownerOnly(ctx);
       const cfg = channels.info().find((c) => c.id === channel);
       if (!cfg?.email) throw badRequest("only an email account has a list of senders it never reads");
       const who = store.persons.get(person);
@@ -300,10 +374,17 @@ export function channelHandlers(
       if (next.length !== list.length)
         await channels.set(channel, { ...saved, email: { ...cfg.email, blocked: next } });
       // Blocked, not forgotten: their card and chat stay, and the card can read them again.
-      store.persons.update(who.id, { role: undo ? "contact" : "blocked" });
+      setRole(store, who.id, undo ? "contact" : "blocked");
       return { blocked };
     },
-    "contacts.claim": ({ address }) => ({ moved: store.persons.giveToOwner(address) }),
+    "contacts.claim": ({ address }) => {
+      const a = store.persons
+        .list()
+        .flatMap((p) => p.addresses)
+        .find((x) => x.id === address);
+      if (a) refuseBlocked(a.channel, a.external_id);
+      return { moved: store.persons.giveToOwner(address) };
+    },
     "contacts.unclaim": ({ address }) => {
       const mine = store.persons.owner().addresses.find((a) => a.id === address);
       if (!mine) throw notFound(`address ${address} of yours`);
@@ -319,7 +400,9 @@ export function channelHandlers(
     "contacts.seen": ({ channel }) => {
       const cfg = channels.info().find((c) => c.id === channel);
       if (!cfg) throw notFound(`channel ${channel}`);
-      return { seen: store.persons.seenOn(cfg.id, cfg.type) };
+      return {
+        seen: store.persons.seenOn(cfg.id, cfg.type).filter((s) => !channels.blocks.blocked(cfg.id, s.address)),
+      };
     },
     "contacts.keep": ({ channel, address, as, relation }) => {
       const cfg = channels.info().find((c) => c.id === channel);
@@ -327,6 +410,7 @@ export function channelHandlers(
       // Only an address that wrote here, exactly as the platform wrote it: nothing typed is trusted as someone's.
       const seen = store.persons.seenOn(cfg.id, cfg.type).find((s) => s.address === address);
       if (!seen) throw notFound(`nobody wrote from ${address} on ${cfg.label}`);
+      refuseBlocked(cfg.id, address);
       const holder = store.persons.byAddress(cfg.id, address);
       if (holder)
         throw conflict(`${address} on ${cfg.label} is already ${holder.role === "owner" ? "yours" : holder.name}`);
@@ -352,6 +436,7 @@ export function channelHandlers(
       const who = person ? store.persons.get(person) : store.persons.owner();
       if (!who) throw notFound(`person ${person}`);
       const external = addressOn(cfg, address, who);
+      refuseBlocked(cfg.id, external);
       if (cfg.type === "email" && external === cfg.email?.address.toLowerCase())
         throw badRequest(`${address} is this mailbox's own address: its mail is never read as anyone's`);
       store.tx(() => store.persons.link(who.id, { channel, external_id: external, label: cfg.label }));
@@ -361,6 +446,7 @@ export function channelHandlers(
       const cfg = channels.info().find((c) => c.id === channel);
       if (!cfg) throw notFound(`channel ${channel}`);
       const external = addressOn(cfg, address);
+      refuseBlocked(cfg.id, external);
       const holder = store.persons.byAddress(channel, external);
       if (holder)
         throw conflict(`${address} on ${cfg.label} is already ${holder.role === "owner" ? "yours" : holder.name}`);

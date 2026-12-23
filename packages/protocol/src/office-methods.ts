@@ -19,8 +19,11 @@ import {
   TaskColumn,
   TaskEvent,
   TaskEvidence,
+  TaskIcon,
   TaskKind,
   TaskPriority,
+  TaskStage,
+  TaskStageLink,
   TaskState,
   TaskTag,
 } from "./office.ts";
@@ -108,6 +111,8 @@ export const officeMethods = {
     result: () =>
       z.object({
         task: Task,
+        /** Its stages, in order. */
+        stages: z.array(TaskStage).default([]),
         events: z.array(TaskEvent),
         attachments: z.array(TaskAttachment).default([]),
         /** Latest conversation messages, oldest first, including persisted evidence parts. */
@@ -177,6 +182,8 @@ export const officeMethods = {
           due_at: z.string().max(40).optional(),
           remind_at: z.string().max(40).optional(),
           start_at: z.string().max(40).optional(),
+          /** Its first stages, all still to do. */
+          stages: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
           /** A proposal: it waits for the owner to accept it before anything starts. */
           propose: z.boolean().optional(),
           /** Work needs an assignee on acceptance; a capture is saved without dispatch. */
@@ -239,6 +246,53 @@ export const officeMethods = {
     result: () => Task,
     effect: true,
   }),
+  /**
+   * An agent working for the owner keeps a task's stages, its line on where it stands and its icon. A change with an
+   * `id` (a stage's id, or its exact title) edits that stage; without one it adds it, at the end or `after` another
+   * ("start": first). What is not named stays as it was.
+   */
+  "tasks.stages": deferMethod({
+    params: () =>
+      z
+        .object({
+          task: Id,
+          summary: z.string().trim().max(300).nullable().optional(),
+          icon: TaskIcon.nullable().optional(),
+          stages: z
+            .array(
+              z
+                .object({
+                  id: z.string().min(1).max(200).optional(),
+                  title: z.string().trim().min(1).max(120).optional(),
+                  state: z.enum(["pending", "doing", "done"]).optional(),
+                  /** What happened or what is left, in a line; null clears it. */
+                  note: z.string().trim().max(300).nullable().optional(),
+                  /** Replaces what the stage had. */
+                  evidence: z
+                    .array(
+                      z
+                        .object({
+                          kind: TaskStageLink.shape.kind,
+                          ref: z.string().trim().min(1).max(2000),
+                          label: z.string().trim().min(1).max(80),
+                        })
+                        .strict(),
+                    )
+                    .max(5)
+                    .optional(),
+                  after: z.string().max(200).optional(),
+                  /** Takes it off the list; the task's history keeps it. */
+                  remove: z.literal(true).optional(),
+                })
+                .strict(),
+            )
+            .max(40)
+            .optional(),
+        })
+        .strict(),
+    result: () => z.object({ task: Task, stages: z.array(TaskStage) }),
+    effect: true,
+  }),
   /** Done, dropped, or open again. */
   "tasks.close": deferMethod({
     params: () =>
@@ -271,8 +325,17 @@ export const officeMethods = {
     effect: true,
   }),
   /**
-   * Deletes a task for good: its history and its conversation. Subtasks and the agents' own chats about it stay.
-   * Refused while a turn or a job runs in its conversation (stop it first).
+   * Stops a task (what runs in its chats, background commands too) and keeps it so, or lets it go on. Only the owner,
+   * or their agent when they asked for it in that turn.
+   */
+  "tasks.pause": deferMethod({
+    params: () => z.object({ task: Id, paused: z.boolean() }).strict(),
+    result: () => z.object({ task: Task, stopped: z.number().int() }),
+    effect: true,
+  }),
+  /**
+   * Stops a task and deletes it. For 30 days `tasks.restore` brings it back; then its history and its conversation go
+   * for good. Subtasks stay.
    */
   "tasks.delete": deferMethod({
     params: () =>
@@ -285,6 +348,13 @@ export const officeMethods = {
       z.object({
         deleted: Id,
       }),
+    effect: true,
+    access: "human",
+  }),
+  /** Brings back a task deleted in the last 30 days, stopped if it was open. */
+  "tasks.restore": deferMethod({
+    params: () => z.object({ task: Id }).strict(),
+    result: () => Task,
     effect: true,
     access: "human",
   }),

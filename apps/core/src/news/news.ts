@@ -64,15 +64,18 @@ export function createNews(deps: {
   storeSize?: () => StoreSize;
   /** APX's voice is on but its speech or hearing models are missing here. */
   voiceMissing?: () => boolean;
+  googlePhone?: () => boolean;
 }) {
   const { store, log } = deps;
   const entries = deps.entries ?? NEWS;
-  const facts_ = () =>
-    newsFacts(store, {
+  const facts_ = () => ({
+    googlePhone: deps.googlePhone?.() ?? false,
+    ...newsFacts(store, {
       hermes: !!deps.hermesHome && fs.existsSync(deps.hermesHome),
       ...(deps.storeSize ? { storeSize: deps.storeSize() } : {}),
       ...(deps.voiceMissing ? { voiceMissing: deps.voiceMissing() } : {}),
-    });
+    }),
+  });
   const ac = new AbortController();
   let running: Promise<unknown> = Promise.resolve();
 

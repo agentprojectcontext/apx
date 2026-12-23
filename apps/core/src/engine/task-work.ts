@@ -59,7 +59,10 @@ export function sessionFor(store: Store, task: Task, agentId: string, source?: T
     task_id: task.id,
     ...(source?.cwd && source.write ? { cwd: source.cwd, write: source.write } : {}),
   });
-  if (agentId === task.assignee) designateTaskSession(store, task, thread.id);
+  if (agentId === task.assignee) {
+    if (task.hat) store.threads.mergeContext(thread.id, { hat: task.hat });
+    designateTaskSession(store, task, thread.id);
+  }
   store.tasks.touched(task.id, agentId, "update");
   return thread;
 }

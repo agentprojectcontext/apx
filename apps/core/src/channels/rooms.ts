@@ -6,6 +6,7 @@ import type { ChannelRooms, RoomMode, Thread } from "@apx/protocol";
 import type { AuxAbout } from "../domain/aux-calls.ts";
 import type { Inbound } from "../domain/channels.ts";
 import { withinHours } from "../domain/hours.ts";
+import { answersOthers } from "../domain/others.ts";
 import { ownerTimeZone } from "../domain/owner.ts";
 import type { Store } from "../domain/store.ts";
 import { previewOf } from "../domain/threads.ts";
@@ -109,6 +110,8 @@ export function createRooms(deps: {
   tell: TellOwner;
   /** A cheap model's one-shot answer (the auxiliary model); none when there is no such model. */
   judge?: ((system: string, user: string, about: AuxAbout) => Promise<string | undefined>) | undefined;
+  /** Someone the owner blocked meanwhile: what they said before is not answered now. */
+  blocked?(channel: string, sender: Inbound["sender"]): boolean;
   captureClosed?(cfg: ChannelConfig, m: Inbound, rowId: string, threadId: string): boolean;
   burstMs?: number;
   now?: () => number;
@@ -254,7 +257,7 @@ export function createRooms(deps: {
   async function answer(cfg: ChannelConfig, p: Pending): Promise<void> {
     const settings = cfg.rooms;
     const room = settings?.rooms.find((r) => r.id === p.m.conversation);
-    if (!settings || !room) return;
+    if (!settings || !room || deps.blocked?.(cfg.id, p.m.sender)) return;
     const thread = roomThread(cfg, room);
     const who = authorOf(cfg, p.m);
     if (p.gated) {
@@ -277,6 +280,9 @@ export function createRooms(deps: {
     m: Inbound,
     rowId: string,
   ): Promise<void> {
+    // Turned off while their words waited for the burst or for the hours.
+    if (!who.owner && !answersOthers(store, cfg.owner_only || cfg.rooms?.owner_only, room.agent_id))
+      return keep(cfg, thread, m);
     lastReply.set(`${cfg.id}|${room.id}|${m.sender.id}`, clock());
     inHour(replies, `${cfg.id}|${room.id}`).push(clock());
     await deps.call(
@@ -303,6 +309,7 @@ export function createRooms(deps: {
     async reopen(cfg: ChannelConfig, m: Inbound, rowId: string, take: () => boolean): Promise<void> {
       const settings = cfg.rooms;
       const room = settings?.rooms.find((r) => r.id === m.conversation);
+      if (deps.blocked?.(cfg.id, m.sender)) return;
       if (!room || !settings || limited(cfg, settings, room.id, room.name || room.id, m.sender.id)) return;
       if (take()) await send(cfg, room, roomThread(cfg, room), authorOf(cfg, m), m, rowId);
     },
@@ -323,7 +330,7 @@ export function createRooms(deps: {
             mode: roomsReadOnly(cfg) ? "read" : room.mode,
             called,
             owner: who.owner,
-            ownerOnly: settings.owner_only || cfg.owner_only === true,
+            ownerOnly: !answersOthers(store, cfg.owner_only || settings.owner_only, room.agent_id),
             closed,
           });
       if (decision === "keep") {

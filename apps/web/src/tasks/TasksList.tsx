@@ -1,184 +1,87 @@
-import type { Run, Task } from "@apx/protocol";
-import {
-  AgentAvatar,
-  Button,
-  ContextMenu,
-  EmptyState,
-  Help,
-  Icons,
-  ProjectTile,
-  SegmentedControl,
-  Select,
-  Spinner,
-  Tooltip,
-} from "@apx/ui";
-import { type CSSProperties, type ReactNode, Suspense, useEffect, useMemo, useState } from "react";
+import "./task-progress.css";
+import type { Task } from "@apx/protocol";
+import { Button, ContextMenu, EmptyState, Icons, SegmentedControl, Tabs } from "@apx/ui";
+import { type ReactNode, Suspense, useEffect, useMemo, useState } from "react";
 import { ErrandChips } from "../car/ErrandPlaceField.tsx";
-import { aheadLabel, dueLabel, shortWhen } from "../common/format.ts";
+import { shortWhen } from "../common/format.ts";
 import { ProjectSelect } from "../common/ProjectSelect.tsx";
-import { useLongPressDrag } from "../common/useLongPressDrag.ts";
-import { blobOf, DEFAULT_PID, inProject, projectEntries, projectName, projectTone } from "../data/identity.ts";
+import { inProject, projectEntries, projectName } from "../data/identity.ts";
 import { setPrefs, usePrefs } from "../data/prefs.ts";
 import { useData } from "../data/state.ts";
-import { taskChatIds } from "../data/taskChats.ts";
-import { loadTasks, useTasks } from "../data/tasks.ts";
-import { type MessageKey, type T, useT } from "../i18n/index.ts";
+import { closeTask, loadTasks, settleTask, useTasks } from "../data/tasks.ts";
+import { type MessageKey, usePack, useT } from "../i18n/index.ts";
 import { CarTripCard } from "../lazy.ts";
 import { ProjectEmpty } from "../project/ProjectEmpty.tsx";
-import { nav, useNav } from "../shell/nav.ts";
+import { go, nav, useNav } from "../shell/nav.ts";
 import { AcceptProposals } from "./AcceptProposals.tsx";
 import { CommitmentMeta } from "./Commitments.tsx";
-import { kindLabel, PriorityDot } from "./TaskFields.tsx";
 import { DeleteTask, NewTask } from "./TaskForms.tsx";
+import { taskMenu } from "./TaskMenu.tsx";
 import { TaskPanel } from "./TaskPanel.tsx";
-import { dropOn, taskMenu } from "./taskActions.tsx";
-import { GROUP_ORDER, type GroupId, groupOf, groupTasks, nestTasks } from "./taskGroups.ts";
+import { TaskTile } from "./TaskTile.tsx";
+import { agentKeeps, PENDING_LISTS, type PendingList, splitLists } from "./taskLists.ts";
+import { standing, viewWord } from "./taskWords.ts";
 
-/** A task is being worked while one of these runs: a delegation queued for a slot is work taken on too. */
-const LIVE: ReadonlySet<Run["state"]> = new Set(["queued", "submitted", "working"]);
 /** The project filter's value for every project (a nav project id never is empty). */
 const ALL_PROJECTS = "";
-/** How many tasks each group shows globally before "See n more". */
-const GLOBAL_PEEK = 5;
-/** How deep subtasks indent; deeper ones line up with the last level. */
-const MAX_DEPTH = 3;
 
-const GROUP_LABEL: Record<GroupId, MessageKey> = {
-  proposed: "tasks.group.proposed",
-  doing: "tasks.group.doing",
-  pending: "tasks.group.pending",
-  review: "tasks.group.review",
-  blocked: "tasks.group.blocked",
-  closed: "tasks.group.closed",
+const LIST: Record<PendingList, { label: MessageKey; icon: ReactNode }> = {
+  ideas: { label: "taskPanel.list.ideas", icon: <Icons.Sparkles size={14} /> },
+  errands: { label: "tasks.kind.errands", icon: <Icons.MapPin size={14} /> },
+  commitments: { label: "tasks.kind.commitments", icon: <Icons.Users size={14} /> },
 };
 
-/** How a closed task ended, when a check alone does not say it: dropped, or a commitment's outcome. */
-function closedLabel(task: Task, t: T): string | undefined {
-  if (task.kind === "commitment" && task.outcome) return t(`tasks.outcome.${task.outcome}`);
-  return task.state === "dropped" ? t("tasks.dropped") : undefined;
-}
-
-/** What puts a task in each group of the list. */
-export function GroupsHelp() {
-  const t = useT();
-  return (
-    <Help
-      label={t("tasks.help.groups")}
-      title={t("tasks.help.groupsTitle")}
-      className="taskhelp__title"
-      items={GROUP_ORDER.map((g) => ({ term: t(GROUP_LABEL[g]), text: t(`tasks.help.group.${g}`) }))}
-    />
-  );
-}
-
-type Kind = "all" | "task" | "commitment" | "errand";
-const FILTERS: readonly Kind[] = ["all", "task", "commitment", "errand"];
-const FILTER_LABEL: Record<Kind, MessageKey> = {
-  all: "tasks.kind.all",
-  task: "tasks.kind.tasks",
-  commitment: "tasks.kind.commitments",
-  errand: "tasks.kind.errands",
-};
+type Half = "tasks" | "pending";
 
 /**
- * Tasks as one list grouped by where they stand, not a board: in progress on top, then pending, in review and
- * blocked; the recently closed ones folded at the end. Globally every project's (5 per group, with the project
- * column); inside a project only its own, all of them.
+ * Two halves: the tasks agents keep, what waits for the owner first; and what the owner has pending, as ideas, errands
+ * and commitments. Globally every project's; inside a project only its own.
  */
-export function TasksList({
-  projectId,
-  creating,
-  setCreating,
-}: {
-  projectId?: string;
-  creating: boolean;
-  setCreating(on: boolean): void;
-}) {
+export function TasksList({ projectId }: { projectId?: string }) {
+  const packed = usePack("taskPanel");
   const t = useT();
   const all = useTasks((s) => s.tasks);
   const ready = useTasks((s) => s.ready);
-  const runs = useData((s) => s.runs);
-  const [kind, setKind] = useState<Kind>("all");
-  /** One group alone (every task of it, no "See more"), or every group. */
-  const [state, setState] = useState<GroupId | "all">("all");
   const open = useNav((s) => s.taskId);
   const setOpen = (taskId: string | undefined) => nav.set({ taskId });
-  const [more, setMore] = useState<Set<GroupId>>(new Set());
+  const [picked, setPicked] = useState<Half>();
+  const [only, setOnly] = useState<PendingList | "all">("all");
   const [closedOpen, setClosedOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Task>();
-  const [accepting, setAccepting] = useState<Task[]>();
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const [accepting, setAccepting] = useState<Task>();
   useEffect(() => {
     void loadTasks();
   }, []);
   const global = !projectId;
   const projects = useData((s) => s.projects);
-  const picked = usePrefs((s) => s.tasksProject);
+  const saved = usePrefs((s) => s.tasksProject);
   // A remembered project that was removed since falls back to every project.
   const filter =
-    global && picked !== ALL_PROJECTS && projectEntries(projects).some((p) => p.id === picked) ? picked : undefined;
+    global && saved !== ALL_PROJECTS && projectEntries(projects).some((p) => p.id === saved) ? saved : undefined;
   const scope = projectId ?? filter;
-
   const scoped = useMemo(() => Object.values(all).filter((x) => !scope || inProject(x, scope)), [all, scope]);
-  const counts: Record<Kind, number> = {
-    all: scoped.length,
-    task: scoped.filter((x) => x.kind === "task").length,
-    commitment: scoped.filter((x) => x.kind === "commitment").length,
-    errand: scoped.filter((x) => x.kind === "errand").length,
-  };
-  const shown = scoped.filter((x) => kind === "all" || x.kind === kind);
-  const threads = useData((s) => s.threads);
-  // A task is being worked while a turn runs in one of its agents' chats (or, from before, in its own thread).
-  const running = useMemo(() => {
-    const live = Object.values(runs).flatMap((r) => (LIVE.has(r.state) ? [r.thread_id] : []));
-    const tasks = new Set(live.flatMap((id) => threads[id]?.task_id ?? []));
-    return new Set([...live, ...Object.values(all).flatMap((x) => (tasks.has(x.id) ? [x.thread_id] : []))]);
-  }, [runs, threads, all]);
-  const columns = useTasks((s) => s.columns);
-  const { drag, bind } = useLongPressDrag<Task>((task, target) => void dropOn(task, target as GroupId, columns));
-  // Subtasks sit under their parent, whatever group they are in; only the tasks at the top are grouped.
-  const { top, children } = useMemo(() => nestTasks(shown), [shown]);
-  const filled = groupTasks(top, running);
-  // While dragging every group is a place to drop, empty ones too.
-  const groups = drag
-    ? GROUP_ORDER.map((id) => filled.find((g) => g.id === id) ?? { id, items: [] })
-    : filled.filter((g) => state === "all" || g.id === state);
+  const lists = useMemo(() => splitLists(scoped), [scoped]);
   // Only a task of this list opens beside it (a project's tab never shows another project's task).
   const current = open ? scoped.find((x) => x.id === open) : undefined;
-  /** A task's row, then its subtasks' rows under it (while unfolded), indented a level each. */
-  const branch = (task: Task, group: GroupId, depth: number): ReactNode[] => {
-    const subs = children.get(task.id) ?? [];
-    const shut = folded.has(task.id);
-    const toggle = () =>
-      setFolded((f) => {
-        const next = new Set(f);
-        if (!next.delete(task.id)) next.add(task.id);
-        return next;
-      });
-    return [
-      <TaskRow
-        key={task.id}
-        task={task}
-        group={group}
-        depth={Math.min(depth, MAX_DEPTH)}
-        subtasks={
-          subs.length
-            ? { done: subs.filter((s) => s.state !== "open").length, total: subs.length, shut, toggle }
-            : undefined
-        }
-        running={running.has(task.thread_id)}
-        showProject={global && !filter}
-        selected={task.id === open}
-        dragging={drag?.item.id === task.id}
-        drag={bind(task, task.title)}
-        onOpen={() => setOpen(task.id === open ? undefined : task.id)}
-        onDelete={() => setDeleting(task)}
-        onAccept={(task) => setAccepting([task])}
-      />,
-      ...(shut ? [] : subs.flatMap((s) => branch(s, groupOf(s, running), depth + 1))),
-    ];
-  };
+  // One opened from elsewhere shows its own half until the owner picks another.
+  const half: Half = picked ?? (current && !agentKeeps(current) ? "pending" : "tasks");
+  if (!packed) return null;
 
+  const row = (task: Task) => (
+    <TaskRow
+      key={task.id}
+      task={task}
+      project={global && !filter && task.project_id ? projectName(projects, task.project_id) : undefined}
+      selected={task.id === open}
+      onOpen={() => setOpen(task.id === open ? undefined : task.id)}
+      onDelete={() => setDeleting(task)}
+      onConvert={() => setAccepting(task)}
+    />
+  );
+  const closed = lists.closed[half];
+  const sections = PENDING_LISTS.filter((l) => (only === "all" || only === l) && lists.pending[l].length);
+  const empty = half === "tasks" ? !lists.tasks.length : !sections.length;
   return (
     <div className={current ? "tasks has-panel" : "tasks"}>
       <div className="tasks__main">
@@ -186,14 +89,14 @@ export function TasksList({
           <SegmentedControl
             size="sm"
             label={t("tasks.show")}
-            value={kind}
-            onValueChange={(v) => setKind(v as Kind)}
-            options={FILTERS.map((k) => ({
-              value: k,
+            value={half}
+            onValueChange={(v) => setPicked(v as Half)}
+            options={(["tasks", "pending"] as const).map((h) => ({
+              value: h,
               label: (
                 <span className="resv__tab">
-                  {t(FILTER_LABEL[k])}
-                  <span className="resv__count">{counts[k]}</span>
+                  {t(h === "tasks" ? "tasks.kind.tasks" : "taskPanel.list.pending")}
+                  <span className="resv__count">{h === "tasks" ? lists.tasks.length : lists.pendingCount}</span>
                 </span>
               ),
             }))}
@@ -210,105 +113,85 @@ export function TasksList({
               ]}
             />
           )}
-          <Select
-            size="sm"
-            className="tasks__state"
-            label={t("tasks.stateFilter")}
-            value={state}
-            onValueChange={(v) => setState(GROUP_ORDER.find((g) => g === v) ?? "all")}
-            options={[
-              { value: "all", label: t("tasks.allStates") },
-              ...GROUP_ORDER.map((g) => ({
-                value: g,
-                label: t(GROUP_LABEL[g]),
-                hint: String(filled.find((x) => x.id === g)?.items.length ?? 0),
-              })),
-            ]}
-          />
           <span className="board__spacer" />
-          {!global && (
+          {half === "pending" && (
             <Button size="sm" leadingIcon={<Icons.Plus size={14} />} onClick={() => setCreating(true)}>
-              {t("tasks.new")}
+              {t("tasks.pending.add")}
             </Button>
           )}
         </div>
-        <Suspense fallback={null}>
-          <CarTripCard />
-        </Suspense>
+        {half === "pending" && (
+          <>
+            <Tabs
+              variant="pill"
+              value={only}
+              onValueChange={(v) => setOnly(v as PendingList | "all")}
+              items={[
+                { value: "all", label: t("taskPanel.list.all") },
+                ...PENDING_LISTS.map((l) => ({ value: l, label: t(LIST[l].label), count: lists.pending[l].length })),
+              ]}
+            />
+            <Suspense fallback={null}>
+              <CarTripCard />
+            </Suspense>
+          </>
+        )}
         {ready && !scoped.length && projectId ? (
           <ProjectEmpty name={projectName(projects, projectId)} />
-        ) : ready && !shown.length ? (
-          <EmptyState variant="dashed" size="lg" icon={<Icons.ListChecks />} title={t("tasks.emptyTitle")}>
-            {t("tasks.empty")}
-          </EmptyState>
-        ) : ready && !groups.length ? (
-          <EmptyState variant="dashed" icon={<Icons.ListChecks />} title={t("tasks.stateEmpty")}>
-            <Button size="sm" variant="secondary" onClick={() => setState("all")}>
-              {t("tasks.allStates")}
-            </Button>
-          </EmptyState>
+        ) : ready && empty ? (
+          half === "tasks" ? (
+            <EmptyState
+              variant="dashed"
+              size="lg"
+              icon={<Icons.ListChecks />}
+              title={t("tasks.emptyTitle")}
+              action={
+                <Button size="sm" onClick={() => go.thread("home")}>
+                  {t("taskPanel.ask")}
+                </Button>
+              }
+            >
+              {t("taskPanel.empty.tasks")}
+            </EmptyState>
+          ) : (
+            <EmptyState variant="dashed" size="lg" icon={<Icons.Check />} title={t("taskPanel.empty.pendingTitle")}>
+              {t("taskPanel.empty.pending")}
+            </EmptyState>
+          )
+        ) : half === "tasks" ? (
+          <ul className="tasklist" aria-label={t("tasks.kind.tasks")}>
+            {lists.tasks.map(row)}
+          </ul>
         ) : (
-          groups.map((g) => {
-            // Picked alone in the state filter, a group shows every task it has, the closed ones too.
-            const alone = state === g.id;
-            const folded = g.id === "closed" && !closedOpen && !drag && !alone;
-            const limit = global && !more.has(g.id) && !alone ? GLOBAL_PEEK : Number.POSITIVE_INFINITY;
-            const items = folded ? [] : g.items.slice(0, limit);
-            const hidden = folded ? 0 : g.items.length - items.length;
-            return (
-              <section
-                key={g.id}
-                className={`tasks__group is-${g.id}${drag ? " is-droppable" : ""}${drag?.over === g.id ? " is-over" : ""}`}
-                aria-label={t(GROUP_LABEL[g.id])}
-                data-drop={g.id}
-              >
-                <header className="tasks__grouphead">
-                  {g.id === "closed" ? (
-                    <button
-                      type="button"
-                      className="tasks__fold"
-                      aria-expanded={closedOpen}
-                      onClick={() => setClosedOpen((o) => !o)}
-                    >
-                      <Icons.ChevronRight size={14} className={closedOpen ? "is-open" : undefined} />
-                      {t(GROUP_LABEL[g.id])}
-                    </button>
-                  ) : (
-                    <>
-                      <span className="tasks__groupdot" />
-                      {t(GROUP_LABEL[g.id])}
-                    </>
-                  )}
-                  <span className="tasks__groupcount">{g.items.length}</span>
-                  {g.id === "proposed" && (
-                    <Button size="sm" variant="ghost" onClick={() => setAccepting(g.items)}>
-                      {t("tasks.acceptAll")}
-                    </Button>
-                  )}
-                  <Help label={t(GROUP_LABEL[g.id])} align="start" width={280}>
-                    {t(`tasks.help.group.${g.id}`)}
-                  </Help>
-                </header>
-                <ul className="tasks__rows">{items.flatMap((task) => branch(task, g.id, 0))}</ul>
-                {hidden > 0 && (
-                  <button type="button" className="tasks__more" onClick={() => setMore((m) => new Set([...m, g.id]))}>
-                    {t("tasks.seeMore", { n: hidden })}
-                  </button>
-                )}
-              </section>
-            );
-          })
+          sections.map((l) => (
+            <section key={l} aria-label={t(LIST[l].label)}>
+              <h2 className="tasklist__head">
+                {LIST[l].icon}
+                {t(LIST[l].label)}
+              </h2>
+              <ul className="tasklist">{lists.pending[l].map(row)}</ul>
+            </section>
+          ))
+        )}
+        {closed.length > 0 && (
+          <section aria-label={t("taskPanel.finished")}>
+            <button
+              type="button"
+              className="tasks__fold tasklist__head"
+              aria-expanded={closedOpen}
+              onClick={() => setClosedOpen((o) => !o)}
+            >
+              <Icons.ChevronRight size={14} className={closedOpen ? "is-open" : undefined} />
+              {t("taskPanel.finished")}
+              <span className="tasks__groupcount">{closed.length}</span>
+            </button>
+            {closedOpen && <ul className="tasklist">{closed.map(row)}</ul>}
+          </section>
         )}
       </div>
-      {drag && (
-        <div className="taskdrag" style={{ left: drag.x + 12, top: drag.y + 8 }} aria-hidden="true">
-          <Icons.ListChecks size={14} />
-          {drag.label}
-        </div>
-      )}
       {current && <TaskPanel key={current.id} task={current} onClose={() => setOpen(undefined)} />}
       {creating && <NewTask projectId={projectId} onClose={() => setCreating(false)} />}
-      {accepting && <AcceptProposals tasks={accepting} onClose={() => setAccepting(undefined)} />}
+      {accepting && <AcceptProposals tasks={[accepting]} onClose={() => setAccepting(undefined)} />}
       {deleting && <DeleteTask task={deleting} onClose={() => setDeleting(undefined)} />}
     </div>
   );
@@ -316,191 +199,90 @@ export function TasksList({
 
 function TaskRow(props: {
   task: Task;
-  group: GroupId;
-  /** 0 at the top; a subtask is one more than its parent. */
-  depth: number;
-  /** Its subtasks: how many are closed, and folding them away. */
-  subtasks: { done: number; total: number; shut: boolean; toggle(): void } | undefined;
-  running: boolean;
-  showProject: boolean;
+  /** Its project's name, where tasks of several are listed. */
+  project: string | undefined;
   selected: boolean;
-  dragging: boolean;
-  drag: ReturnType<ReturnType<typeof useLongPressDrag<Task>>["bind"]>;
   onOpen(): void;
   onDelete(): void;
-  onAccept(task: Task): void;
+  onConvert(): void;
 }) {
   const t = useT();
   const { task } = props;
-  const archived = useData((s) => {
-    const ids = new Set(taskChatIds(task, Object.values(s.threads)));
-    const chats = Object.values(s.threads).filter((th) => ids.has(th.id));
-    return chats.length > 0 && chats.every((th) => th.archived);
-  });
-  const agents = useData((s) => s.agents);
-  const columns = useTasks((s) => s.columns);
-  const projects = useData((s) => s.projects);
-  const who = task.assignee ? agents[task.assignee] : undefined;
-  const due = task.due_at ? dueLabel(task.due_at) : undefined;
-  // In review it says who checks it; assigned with a start still ahead, when its work begins.
-  const reviewing = task.state === "open" && task.status === "review";
-  // A reviewer since removed reads as the owner, who checks it then; never a raw id.
-  const reviewerName = (task.reviewer && agents[task.reviewer]?.name) || t("tasks.reviewerOwner");
-  const startsAt =
-    task.state === "open" && task.start_at && task.start_at > new Date().toISOString() ? task.start_at : undefined;
-  const pid = task.project_id ?? DEFAULT_PID;
-  const subs = props.subtasks;
+  const kept = agentKeeps(task);
+  const open = task.state === "open";
+  const word = kept || !open ? viewWord(task, t) : undefined;
+  const line = kept ? standing(task) : "";
   return (
-    <li className="tasks__item" style={{ "--depth": props.depth } as CSSProperties}>
-      {subs && (
+    <li className={`tasklist__item${props.selected ? " is-selected" : ""}${open ? "" : " is-closed"}`}>
+      <ContextMenu items={taskMenu(task, { t, onOpen: props.onOpen, onDelete: props.onDelete })}>
         <button
           type="button"
-          className="tasks__subfold"
-          aria-expanded={!subs.shut}
-          aria-label={t(subs.shut ? "tasks.subtasks.show" : "tasks.subtasks.hide", { title: task.title })}
-          onClick={subs.toggle}
-        >
-          <Icons.ChevronRight size={12} className={subs.shut ? undefined : "is-open"} />
-        </button>
-      )}
-      <ContextMenu
-        items={taskMenu(task, {
-          t,
-          columns,
-          agents: Object.values(agents),
-          archived,
-          onOpen: props.onOpen,
-          onAccept: () => props.onAccept(task),
-          onDelete: props.onDelete,
-        })}
-      >
-        <button
-          type="button"
-          className={`taskrow${props.showProject ? "" : " taskrow--local"}${props.selected ? " is-selected" : ""}${props.dragging ? " is-dragging" : ""}${task.state === "dropped" ? " is-dropped" : ""}${props.depth && task.state !== "open" ? " is-subclosed" : ""}`}
+          className="tasklist__row"
           aria-current={props.selected || undefined}
           onClick={props.onOpen}
-          {...props.drag}
         >
-          <Tooltip content={props.group === "blocked" ? t("tasks.blockedTip") : undefined}>
-            <span className={`taskrow__glyph is-${props.group}`}>
-              {props.running && props.group === "doing" ? (
-                <Spinner size={12} />
-              ) : props.group === "closed" ? (
-                task.state === "dropped" ? (
-                  <Icons.X size={12} />
-                ) : (
-                  <Icons.Check size={12} />
-                )
-              ) : null}
-            </span>
-          </Tooltip>
-          <span className="taskrow__main">
-            <span className="taskrow__title">
-              {task.priority !== "normal" && task.state === "open" && <PriorityDot priority={task.priority} />}
-              <span className="taskrow__name">{task.title}</span>
-              {subs && (
-                <Tooltip content={t("tasks.subtasks.count", { done: subs.done, n: subs.total })}>
-                  <span className="taskrow__subs">
-                    <Icons.ListChecks size={11} />
-                    {subs.done}/{subs.total}
-                  </span>
-                </Tooltip>
-              )}
-              {task.state !== "open" && closedLabel(task, t) && (
-                <span className={`taskrow__closed is-${task.state}`}>{closedLabel(task, t)}</span>
-              )}
-            </span>
-            {/* Every mark goes on one line under the title, side by side: kind, who it is with, date, tags. */}
-            {(task.kind !== "task" ||
-              task.person_id ||
-              task.tags.length > 0 ||
-              reviewing ||
-              startsAt ||
-              task.awaits_owner ||
-              task.proposed) && (
-              <span className="taskrow__sub">
-                {task.proposed && task.state === "open" ? (
-                  <span className="taskrow__commit">
-                    <Icons.Sparkles size={11} />
-                    {task.proposed_by && agents[task.proposed_by]
-                      ? t("tasks.row.proposedBy", { name: agents[task.proposed_by]?.name ?? "" })
-                      : t("tasks.row.proposed")}
-                  </span>
-                ) : task.awaits_owner && task.state === "open" ? (
-                  <span className="taskrow__commit">
-                    <Icons.MessageCircle size={11} />
-                    {t("tasks.row.asks")}
-                  </span>
-                ) : (
-                  reviewing && (
-                    <span className="taskrow__commit">
-                      <Icons.Eye size={11} />
-                      {t("tasks.row.reviewer", { name: reviewerName })}
-                    </span>
-                  )
-                )}
-                {startsAt && (
-                  <span className="taskrow__commit">
-                    <Icons.Clock size={11} />
-                    {t("tasks.row.starts", { when: aheadLabel(startsAt) })}
-                  </span>
-                )}
-                {task.kind !== "task" && (
-                  <span className={`taskrow__commit is-${task.kind}`}>
-                    {task.kind === "commitment" ? <Icons.Calendar size={11} /> : <Icons.MapPin size={11} />}
-                    {kindLabel(task.kind, t)}
-                  </span>
-                )}
-                {task.kind === "errand" && <ErrandChips place={task.place} />}
-                {task.person_id && <CommitmentMeta task={task} />}
-                {task.tags.slice(0, 3).map((tag) => (
-                  <span key={tag} className="taskrow__tag">
-                    <Icons.Tag size={10} />
-                    {tag}
-                  </span>
-                ))}
+          {kept && <TaskTile task={task} />}
+          <span className="tasklist__text">
+            <span className="tasklist__name">{task.title}</span>
+            {(word || line) && (
+              <span className="tasklist__line">
+                {word && <b className={task.view === "waiting" ? "is-waiting" : undefined}>{word}</b>}
+                {line}
               </span>
             )}
-          </span>
-          {props.showProject && (
-            <span className="taskrow__project">
-              <ProjectTile
-                tone={projectTone(pid)}
-                initial={projectName(projects, task.project_id).slice(0, 1)}
-                size={14}
-              />
-              {projectName(projects, task.project_id)}
-            </span>
-          )}
-          <span className="taskrow__who">
-            {who ? (
-              <>
-                <AgentAvatar name={who.name} blob={blobOf(who)} size={18} animated={false} />
-                {who.name}
-              </>
-            ) : (
-              <span className="taskrow__nobody">{t("tasks.nobody")}</span>
-            )}
-            {task.chats > 0 && (
-              <Tooltip content={t("tasks.chats", { n: String(task.chats) })}>
-                <span className="taskrow__chats">
-                  {props.running ? <Spinner size={10} /> : <Icons.MessagesSquare size={11} />}
-                  {task.chats}
-                </span>
-              </Tooltip>
-            )}
-          </span>
-          <span className={due?.late && task.state === "open" ? "taskrow__when is-late" : "taskrow__when"}>
-            {due ? due.text : shortWhen(task.activity_at)}
+            <RowMeta task={task} project={props.project} kept={kept} />
           </span>
         </button>
       </ContextMenu>
+      {open && !kept && <RowAction task={task} onConvert={props.onConvert} />}
     </li>
   );
 }
 
-/** A project's Tasks tab: only its own tasks, all of them, with its own "New task". */
+/** Whose idea it is, where an errand is done, who a commitment is with and when; the project where several mix. */
+function RowMeta({ task, project, kept }: { task: Task; project: string | undefined; kept: boolean }) {
+  const t = useT();
+  const agents = useData((s) => s.agents);
+  const from = task.proposed_by ? agents[task.proposed_by]?.name : undefined;
+  const parts = [
+    task.proposed && (from ? t("tasks.row.proposedBy", { name: from }) : t("tasks.row.proposed")),
+    task.proposed && task.proposal_from && t(`taskPanel.from.${task.proposal_from}`),
+    !task.due_at && task.remind_at && shortWhen(task.remind_at),
+    project,
+  ].filter((x): x is string => Boolean(x));
+  const chips = !kept && (task.kind === "errand" || task.person_id || task.due_at);
+  if (!parts.length && !chips) return null;
+  return (
+    <span className="tasklist__meta">
+      {task.kind === "errand" && <ErrandChips place={task.place} />}
+      {!kept && <CommitmentMeta task={task} />}
+      {parts.length > 0 && <span>{parts.join(" · ")}</span>}
+    </span>
+  );
+}
+
+/** The one thing done to a pending entry from its row: an idea becomes a task, the rest is done. */
+function RowAction({ task, onConvert }: { task: Task; onConvert(): void }) {
+  const t = useT();
+  if (task.proposed || task.list === "ideas")
+    return (
+      <Button size="sm" variant="outline" onClick={onConvert}>
+        {t(task.proposed && task.proposal_intent === "capture" ? "tasks.proposal.save" : "tasks.convert")}
+      </Button>
+    );
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      aria-label={t("taskPanel.doneNamed", { title: task.title })}
+      onClick={() => void (task.kind === "commitment" ? settleTask(task.id, "kept") : closeTask(task.id, "done"))}
+    >
+      {t("taskPanel.done")}
+    </Button>
+  );
+}
+
+/** A project's Tasks tab: only its own. */
 export function ProjectTasks({ projectId }: { projectId: string }) {
-  const [creating, setCreating] = useState(false);
-  return <TasksList projectId={projectId} creating={creating} setCreating={setCreating} />;
+  return <TasksList projectId={projectId} />;
 }

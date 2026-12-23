@@ -93,6 +93,8 @@ export const Memory = z.object(
     source: () => z.enum(["owner", "agent", "imported"]),
     /** The agent that wrote it, and the thread and run it learned it in. */
     author_agent: () => Id.optional(),
+    /** The hat it was learned with: that agent's note before its project went to one agent (DECISIONS.md#d-322). */
+    hat: () => Id.optional(),
     thread_id: () => Id.optional(),
     run_id: () => Id.optional(),
     /** A note an agent wrote about the owner (global): it waits for the owner to confirm it before it stands. */

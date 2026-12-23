@@ -2,6 +2,7 @@
 // every answer stays in the same mail thread, reading the mailbox again never repeats a turn, strangers are only
 // listed, and automatic or forged mail never reaches the agent.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -503,7 +504,22 @@ describe("the email channel", () => {
     const after = (await env.client.call("pairing.list", {})).requests.map((q) => q.external_id);
     assert.ok(!after.includes("news@service.example"));
     assert.equal(llm.calls.length, calls + 2);
-    await env.client.call("contacts.never_read", { person: person.id, channel: "email", scope: "domain", undo: true });
+    // Reading them again is the owner's alone, by the contact or by the account's list, even in a call they approved.
+    const undo = { person: person.id, channel: "email", scope: "domain", undo: true } as const;
+    const { id: _id, ...saved } = env.core.store.settings.read("channels").find((c) => c.id === "email") as never as {
+      id: string;
+      email: object;
+    };
+    const agent = { id: "superagent", run_id: "run_x", thread_id: "home" };
+    const ctx = { transport: "internal", role: "panel", session: undefined, actor: "human", agent } as never;
+    for (const [method, params] of [
+      ["contacts.never_read", undo],
+      ["channels.set", { id: "email", channel: { ...saved, email: { ...saved.email, blocked: [] } } }],
+    ] as const) {
+      const r = await env.core.dispatch(method, params, ctx, randomUUID());
+      assert.match(r.ok ? "" : r.error.message, /only the owner/, method);
+    }
+    await env.client.call("contacts.never_read", undo);
     assert.equal(env.core.store.persons.get(person.id)?.role, "contact");
     const again = (await env.client.call("channels.list", {})).channels[0];
     assert.ok(!again?.email?.blocked.includes("@service.example"), "read again: off the list");

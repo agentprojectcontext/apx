@@ -7779,15 +7779,16 @@ because the owner wanted their memory, model and face; all three are kept below,
   the same agent and prompt, with the project's context (memory, skills, connections, mode).
 - **What an agent was becomes a hat.** A hat is a way of working: instructions (from the agent's prompt, role and
   personality), its skills, and a preferred model within the ones the owner pinned. The agent puts one on when the
-  work calls for it or the owner asks ("@name", "put on the X hat"), in the same chat, and takes it off at will. Two
-  sessions may wear different hats at once. A hat never calls another hat and never makes the agent ask less. It
-  never changes the core rules: when to finish, whom to ask, what is a wall. It is not loaded until worn, and a
+  work calls for it or the owner asks ("@name", "put on the X hat"), in the same chat, and takes it off at will, like
+  a group of skills. Two sessions may wear different hats at once. A hat never calls another hat and changes nothing
+  the agent may do (2026-12-23; before, it could only add limits). The super-agent wears none: its personality is
+  fixed, and a project's hats are for the project's agent. It never changes the core rules: when to finish, whom to ask, what is a wall. It is not loaded until worn, and a
   project's hats are found like its skills.
 - **Where the rest of an agent goes:**
   - its notes in a project → the project's memory, marked with the hat they came from. A global agent's notes stay
     apart until the owner reviews them, never poured into the owner's global memory;
-  - its mode, `tools:` and rules → its hat, where they can only make the agent ask more (a read-only agent gives a
-    read-only hat);
+  - its mode, `tools:` and rules → nobody: the project's agent works with its own. The owner reads who loses a limit
+    before switching, and a stricter mode goes on with that agent's routines and open tasks;
   - its routines → the project's, run with the hat on;
   - tasks assigned to it → the project, with the hat shown as who worked;
   - a mention of it → the agent puts that hat on in that chat;
@@ -8012,9 +8013,206 @@ Status (2026-12-19): built: who does the work, whose order it is, work apart out
 again", notices back to Home, making a delegated session the owner's, and a project's work from Home as the owner's
 session there, with the project's context in Home on "Do it here". Not built: the project's context when "Don't ask
 again" keeps sessions here (no card is answered, so no project is named); then, in this order, a read-only measure of what memory each view would recall, on a
-copy of a store; hats and the move of one project's agents, behind an option; memory state; a main session with its
-sessions; the skill log, then ranking.
+copy of a store; memory state; a main session with its sessions; the skill log, then ranking.
+
+Status (2026-12-23): built, off by default and per project: hats and the move of one project's agents. No real
+project has been moved. Two owner decisions of 2026-12-23 changed what was first built the day before:
+
+- **One agent per project, one of its own.** The owner picks it in the preview, with the head of the team proposed; it
+  keeps its id, memory and permissions, and the others become its hats. The super-agent is not that agent: owners want
+  it as it is, with a fixed personality.
+- **A hat is instructions and skills, nothing else.** The first version held the agent to each hat's mode, tools and
+  rules wherever the work went on: a decision per hat for every call, limits owed across chats and turns, approvals
+  kept by who asked, files closed so a hat could not free itself. Each review found another path around it, and a
+  text the same agent takes off at will was never a wall. Now a turn's permissions are the agent's and the project's,
+  as without hats, by the same code. What is lost is said by name before the switch (`limits`), and a stricter mode is
+  copied to that agent's routines and open tasks, which already have a mode of their own. A project that needs an agent
+  that can only read keeps its agents.
+
+How it is built:
+
+- **The switch** (`domain/project-hats-plan.ts`, `domain/project-hats-move.ts`): `projects.hats_preview` counts what
+  changes and what blocks it for the agent asked or proposed, `projects.hats_apply` takes that agent and the preview's
+  id and revision, `projects.hats_restore` undoes it. Each is one transaction with its journal in `meta`, so a cut
+  leaves nothing half done and no recovery step is needed; the same id answers the same. `projects.hats` holds the id
+  of the one agent; the others stay in their table (`agents.archived = 3`) under their ids, so routines, mentions and
+  the history of who worked still point at them, out of every list of agents. Their files stay in `.apx/agents/`.
+  Restoring puts back each row that still is as the switch left it and leaves the rest, counted in `kept`; it waits
+  while any chat it gives back is at work, and takes the hats off what was made meanwhile.
+- **Putting it on** (`engine/hats.ts`): for the chat, and until it is changed or taken off: the agent with `load_skill
+  hat:<name>` or `hat:none`, the owner with "@name" in their own words (the agent's own name takes it off) or
+  `threads.hat`. Quotes and code name none. A routine's and a task's come from the agent it was given to. A hat's text
+  comes in the turn's input, once while it stays in view, as the project's content that grants nothing (rule 10); the
+  system prompt gains the names only for the one agent of a project that switched ([PROMPT_SIZE](PROMPT_SIZE.md)). Its
+  skills are the ones offered while it is on; its model counts only when the owner's settings use it.
+- **Where none is worn**: the super-agent's chats, groups, helpers, sessions of another app, and any chat with somebody
+  outside, whose text could tell them what is the owner's.
+- **Asked by name**: `delegate` to a hat says to ask the project's agent and name the hat. A task or a routine may be
+  given to a hat; it is the agent's, with that hat on. A proposal's card shows the hat, so an agent accepting on the
+  owner's yes cannot change it.
+- **What was another agent's stays from contacts**: a contact of the one agent who may read the project gets neither
+  the notes marked with a hat nor the chats the others had (`was_with` in the chat's context).
+- **An agent deleted for good**, in any project: nobody knows what it was held to, so a routine, task or chat still in
+  its name, or with its hat on, only reads (`workHat`), and only the owner takes that hat off.
+- **Read-only chats**: between agents, groups, and with a contact, a room or an outside app. An agent a channel or a
+  Flow uses blocks the switch, unless it is the one that stays.
+- **Owner only**: the methods are `access: "human"`, in no client scope, and refused to a turn even when it acts for
+  the owner.
+
+Rejected for this step: the super-agent as the project's agent (its personality is fixed); a hat that limits (above); a
+hat for one message only (nothing says when it ends); a new agent made for the project (it would start with no memory);
+moving the agents' files (a checkout shared with others would lose them); a restore that refuses when anything changed
+since (the owner would be stuck in the new state).
+
+Docs impact: added `concepts/hats.mdx` and updated `reference/cli.mdx` and `office/routines.mdx` in both languages.
 
 Docs impact: updated `office/chat.mdx`, `office/code.mdx`, `office/tasks.mdx`, `office/secretary.mdx` and
 `concepts/agents.mdx` under `apps/docs/src/content/docs/` in English and Spanish, `rules/HUMAN_MODEL.md` and
 `rules/PROMPT_SIZE.md`.
+
+<a id="d-323"></a>
+## D-323 — 2026-12-23 — What a blocked person sends never enters APX
+
+Amends [D-014](#d-014). A contact could be marked `blocked`, which stopped the answer and nothing else: they had to
+write first, their messages were stored, and in a room or from another address they came through. The owner asked for a
+list they can fill beforehand, and for nothing at all to be made of what those people send.
+
+- **A list per channel account** (`channel_blocks`): one row per person or mail domain, matched by keys
+  (`channel_block_keys`) and not by the text typed. `channels/block-keys.ts` reduces every spelling to a key: phone
+  numbers with their country code and without Argentina's 9, Mexico's old 1 or Brazil's ninth digit; mail without its
+  `+tag`, name or final dot, Gmail without dots, and never a country's shared ending ("co.uk") as if it were a company;
+  usernames in lower case; ids as they are. The core reads the sender's keys, so no channel compares strings of its own.
+- **Dropped at the entry.** Every adapter hands over through `AdapterIO`, where `receive`, `action` and `reaction` ask
+  the list first. An adapter that downloads files or greets people asks `io.blocked` before that. What was stored but
+  not handled when the block came (a restart, a held message) is dropped too. Nothing is answered: a reply would tell
+  a stranger that someone reads there.
+- **Only a counter is kept**: how many, and when the last one came. Never the words, a preview or a file.
+- **What was there is archived, not deleted.** The chat goes to the archive, its queued messages and suggestions are
+  withdrawn (one still being drafted is not offered), its running turn stops, and a waiting request closes. Unblocking
+  brings back the chats the block archived, and only those. Rejected: deleting them, since a block is often a mistake or
+  a pause, and the owner can delete a chat apart.
+- **What is open with them goes quiet.** A task or commitment with a blocked person does not wait for the owner, is not
+  reminded and gives a watch no signal; its notices leave the tray. That is read from the person's role
+  (`store.tasks.shown`, `quiet`), and the task keeps its own state, so letting them in brings it all back by itself: it
+  is noticed as waiting, and what is due is reminded again, even if it had been before. Every change of that role goes
+  through `domain/blocked-tasks.ts` `setRole`. Someone blocked on one account and still a contact on another is not
+  quieted. Rejected: closing or postponing the tasks, which would lose what the owner had agreed.
+- **Rooms**: the blocked person's messages are neither kept nor answered; the room goes on. An answer to them already
+  being written when the block comes is not sent: who asked is read from the message the turn came from, since a room's
+  chat is nobody's own. Rejected: leaving the room, which punishes everybody else in it.
+- **A block learns.** Someone blocked by username is matched by their lasting id once seen, and a WhatsApp number by
+  its private id, so a new username or a hidden number does not get through. The WhatsApp adapter asks with the ids the
+  message brings before looking the number up, and again once it knows it.
+  On IRC it learns only a signed-in account, never a nick, which is whoever takes it next.
+- **Only the owner.** `channels.block`, `channels.unblock` and `contacts.block` take a human, and refuse a call that
+  carries an agent, an outside app, a channel or a flow, even one the owner approved: words that talk an agent into
+  asking must not open this door. `contacts.set` with `role` goes through the same list and the same refusal. The
+  owner's own addresses are never blocked, so they cannot lock themself out. The other two ways an account keeps people
+  out open the same way: turning off "answers only the owner" (the account's or its groups'), and reading again a sender
+  a mailbox never reads. An agent may still propose closing them, on a card that says so.
+- **`role: "blocked"` stays** as what the contact's card shows; people who had it are put on the list at boot. A
+  mailbox's **Never read** is another thing and stays: it keeps the mail, marked.
+
+Limits: a WhatsApp or Signal sender with only a private id is not matched to a blocked number until the app tells which
+number it is; the panel says so where numbers are typed. A mailbox has to fetch a mail to know who sent it; nothing of
+it is stored. ntfy has no list, since only the owner writes there. Removing a channel account keeps its list, so adding
+it again with the same id does not open the door. The phone app does not show the list yet.
+
+Docs impact: updated `channels/overview.mdx` and `reference/cli.mdx` under `apps/docs/src/content/docs/` in English and
+Spanish.
+
+<a id="d-324"></a>
+## D-324 — 2026-12-23 — Each account says whether it answers other people; an agent chosen for one of them wins
+
+`owner_only` already made an account answer only its owner, but the switch sat apart from who answers, and it silenced
+even a contact or a room the owner had given an agent of its own.
+
+- **One switch per account**, **Answers other people**, beside who answers and on by default. It is `owner_only` read
+  the other way, for whichever agent answers there. Rejected: a switch for the whole office about the super-agent alone.
+- **What was chosen by hand wins.** `domain/others.ts` `answersOthers`: a contact or a room with an agent of its own is
+  answered with the account off, and such a room also with `rooms.owner_only`. An archived agent counts as none. A
+  silenced or blocked person stays unanswered.
+- **Every way to an answer asks it**: the entry, a room's burst, a chat or a room waiting for the hours, a consult. A
+  chat waiting for the hours used to be answered when they began even if the account had been turned off meanwhile.
+
+This changes accounts that were already off: a contact or a room there with its own agent begins to be answered.
+
+Limits: a turn already started when it is turned off still finishes. The phone app does not show the switch.
+
+Docs impact: updated `channels/overview.mdx` and `channels/discord-slack.mdx` under `apps/docs/src/content/docs/` in
+English and Spanish.
+
+<a id="d-325"></a>
+## D-325 — 2026-12-23 — An agent has words of its own for people who are not the owner
+
+A turn with a contact or a room read the agent's name and the account's notes and rules, and nothing the owner wrote for
+that agent. Choosing another agent ([D-324](#d-324)) changed who signed, not how they were served.
+
+- **A guide per agent** (`settings.others_guide`), written on the agent's **Prompt** page under **With other people**.
+  `audienceOf` adds it to a contact's chat, a room and a draft, after the fixed rules and before the owner's rules for
+  the account, the person and the room, so those still win. It grants nothing: the turn stays sealed.
+- **Not the agent's prompt.** Rejected: sending the whole prompt, which was written when no outsider read its effects and
+  may hold the owner's business.
+- **Kept in APX, not in `.apx/agents/`.** That file travels with the project, and an agent or anyone who can commit there
+  could change what strangers are told. For the same reason only the owner writes it, and an agent's approved call is
+  refused.
+
+Limits: the guide goes with the agent's id. It is not in an exported instance, and an agent moved to another project
+starts with none. Deleting the agent for good deletes it.
+
+Docs impact: updated `channels/overview.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-326"></a>
+## D-326 — 2026-12-23 — A task is a goal its agent keeps, in stages
+
+The owner asked for tasks that the agent makes and keeps: a title, where it stands, and stages that are done, under way
+or still to do. They look at them, delete them, and talk to an agent to change them. Built in steps; this entry says
+what is in the code and grows with each.
+
+**Built**
+
+- **Stages have ids** (`task_stages`), so an agent changes one without rewriting the list, and each keeps its note, its
+  dates and what shows it (a chat, a message, a file, a routine or a web page). Several may be under way at once. A
+  stage taken off stays in the store and in the task's history.
+- **`tasks.stages`** writes them with the task's line on where it stands and its icon. Only an agent working for the
+  owner calls it: never an outside app, nor a turn that a contact, mail or an app started, relayed or not
+  ([D-322](#d-322)). A stage links only to what its agent may read.
+- **One list, not two** ([D-191](#d-191)). `tasks.plan` is the same stages as a checklist. Writing either writes the
+  other: a plan sent whole keeps the stages it still names, with their evidence.
+- **Changing a proposal's stages is another version of it**: the card the owner read no longer starts it.
+- **Older plans become stages at start**, once, without touching the task. A date is kept only when the history proves
+  it; a plan in free text is one stage with all of it in its note.
+
+- **Agents keep them with the tools they had.** `task_create` takes the first stages and `task_update` a summary, an
+  icon and the stages that change, each named by its id or title; `plan` in a task's chat still marks them. Neither
+  tool sets a priority or tags any more. A task's turn reads its summary and stages as untrusted data, like the plan
+  before.
+- **A contact's news never rewrites a task.** What `pass_request` adds to a request already left is kept beside the task
+  (`contact_updates`), as the contact's, and has it wait for the owner. Before, it replaced the title and added to the
+  description.
+- **The owner stops a task, and it stays stopped.** `tasks.pause` ends what runs in its chats, background commands too,
+  and nothing starts there again (no helper, clock, nudge or other agent) until the owner says so: with the same method,
+  through an agent they asked in that turn, or by writing in the task's chat. What arrives meanwhile is kept and read
+  first. The task's own chat cannot stop or resume itself.
+- **A deleted task can come back for 30 days.** `tasks.delete` stops it, waits for the running turn to end, archives its
+  chats and hides it everywhere; its chats take no message or turn. `tasks.restore` (the owner's only) brings it back
+  stopped. After 30 days a background check removes it with its history, conversation and files, as deleting did before.
+
+- **Four lists, worked out and never stored.** `Task.list` puts each entry in Tasks (an agent keeps it), Ideas (saved by
+  the owner, or proposed by an agent), Errands or Commitments, from what the row already has: nothing is migrated and no
+  type is added. A proposal is an idea whatever its kind, and only the owner's yes takes it out (D-322). A saved idea, theirs
+  included, is proposed when an agent reaches for it, unless their words ask for that work apart. A reminder
+  (a date and no agent) is a commitment; an errand is only what is done on the way, and the car still reads `kind: "errand"`. `Task.view` says where a task stands.
+- **The owner writes about a task from their own chat.** `threads.send` takes `about_task`: that turn reads how the task
+  stands, as untrusted data, and the agent there answers or changes it. Only the owner sends it, to an agent that reaches
+  the task. Such a message is never a yes: it accepts no card, not even that task's own.
+
+**Going back.** The migration only adds. A core of the version before refuses a newer store, so with APX stopped
+`node apps/core/src/db/doctor-repair-main.ts --undo-task-stages` copies the store, takes the migration off and leaves
+every task with its plan up to date. Notes, evidence, summaries and icons are left behind, in the copy. It works while
+no later migration has run.
+
+Rejected: stages as JSON on the task (an edit would race another and lose its id); a full copy of the store before the
+migration (it holds the start of a large store, for a change that rewrites nothing); making up dates for old steps.
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.

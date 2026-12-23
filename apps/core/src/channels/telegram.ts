@@ -279,9 +279,12 @@ export const telegramAdapter = ((config, token, apiBase = "https://api.telegram.
   }
 
   /** A group message: offered to pick, and handed over only from a listed group, as a room message. */
+  const blocked = (u: TgUser, io: AdapterIO) => io.blocked?.({ id: String(u.id), handle: u.username }) ?? false;
+
   function groupMessage(u: TgUpdate, m: TgMessage & { from: TgUser }, io: AdapterIO): void {
     const id = String(m.chat.id);
     io.room?.({ id, name: m.chat.title ?? id });
+    if (listed.has(id) && blocked(m.from, io)) return;
     const words = m.text ?? m.caption;
     if (!listed.has(id) || m.from.is_bot || !words?.trim()) return;
     // The @mention of the bot itself says nothing: it is how it was called.
@@ -312,6 +315,7 @@ export const telegramAdapter = ((config, token, apiBase = "https://api.telegram.
     const m = u.message;
     if (m?.from && GROUP_TYPES.has(m.chat.type)) return groupMessage(u, { ...m, from: m.from }, io);
     if (m?.from) {
+      if (blocked(m.from, io)) return;
       const private_ = m.chat.type === "private";
       // Downloads finish before the update is persisted and confirmed to Telegram.
       const voice = private_ ? await voiceOf(m).catch(() => undefined) : undefined;
@@ -341,6 +345,7 @@ export const telegramAdapter = ((config, token, apiBase = "https://api.telegram.
     }
     const r = u.message_reaction;
     if (r?.user) {
+      if (blocked(r.user, io)) return;
       io.reaction?.({
         conversation: String(r.chat.id),
         sender: { id: String(r.user.id), name: nameOf(r.user) },
@@ -352,6 +357,7 @@ export const telegramAdapter = ((config, token, apiBase = "https://api.telegram.
     }
     const q = u.callback_query;
     if (q?.data && q.message) {
+      if (blocked(q.from, io)) return;
       // The button stops spinning now; what its message shows next is up to the press (taken off, or ticked).
       void api("answerCallbackQuery", { callback_query_id: q.id }).catch(() => {});
       io.action({

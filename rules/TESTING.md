@@ -41,12 +41,14 @@ command and static checks; they do not require rerunning application suites unle
 
 ### Evidence and run isolation
 
-- The core's speech-path regression wrapper runs Python's standard-library `unittest` suite with `python3`
-  (`python` on Windows). Python 3.10 or newer must be on the test runner's PATH: spoken-reply tests exercise the
-  async stream closer used by the voice engine. These tests stub model and audio boundaries and do not install
-  speech packages or download models. Opening, closing and spoken-question tests are part of the normal core Node
-  suite. Playback residual tests additionally need NumPy; exercise those in the isolated voice environment when
-  changing echo filtering, separately from the dependency-free wrapper.
+- The core's speech-path regression wrapper runs Python's standard-library `unittest` suite with the first Python 3.10
+  or newer on the test runner's PATH (`python3`, `python` or `python3.N`), so macOS's own 3.9 coming first does not
+  matter; with none it fails naming the versions it found: spoken-reply tests exercise the async stream closer used by
+  the voice engine. (The voice itself runs in an environment uv makes with a Python that fits, whatever the system has.)
+  These tests stub model and audio boundaries and do not install speech packages or download models. Opening, closing
+  and spoken-question tests are part of the normal core Node suite. Playback residual tests additionally need NumPy;
+  exercise those in the isolated voice environment when changing echo filtering, separately from the dependency-free
+  wrapper.
 - Use the CI-supported Node version from `.nvmrc` and a frozen dependency install. Mobile has its own install,
   typecheck and mounted React suite; an Android export proves bundling, not camera, audio, notifications or phone UI.
 - Run against a stable checkout. Parallel edits, branch switches or app builds can change the code/assets being

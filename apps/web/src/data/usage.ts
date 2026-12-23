@@ -2,10 +2,9 @@
 // while a view is mounted (see createUsagePoller).
 import { useEffect } from "react";
 import { client } from "./client.ts";
-import { createStore, useSlice } from "./createStore.ts";
+import { useSlice } from "./createStore.ts";
 import { createUsagePoller, type Snapshot, type Watch } from "./usageModel.ts";
-
-const usage = createStore<Snapshot>({ detail: false });
+import { usage } from "./usageStore.ts";
 
 const poller = createUsagePoller({
   read: async (detail) => {
@@ -36,7 +35,5 @@ export function useUsage(w: Watch | undefined): Snapshot {
   );
   return useSlice(usage, (s) => s);
 }
-
-export const useCoreHostName = (): string | undefined => useSlice(usage, (s) => s.usage?.host.name);
 
 export const refreshUsage = () => poller.refresh();

@@ -19,3 +19,7 @@ export function planSteps(plan: string | undefined): PlanStep[] | undefined {
   }
   return steps;
 }
+
+const MARK: Record<PlanStepState, string> = { pending: " ", doing: "~", done: "x" };
+/** Steps written back as the checklist the agent reads. */
+export const planText = (steps: PlanStep[]): string => steps.map((s) => `- [${MARK[s.state]}] ${s.step}`).join("\n");

@@ -17,6 +17,7 @@ import { carPhonesRepo } from "./car-phones.ts";
 import { carPlacesRepo } from "./car-places.ts";
 import { carPrefsRepo } from "./car-prefs.ts";
 import { carTripsRepo } from "./car-trips.ts";
+import { channelBlocksRepo } from "./channel-blocks.ts";
 import { channelsRepo } from "./channels.ts";
 import { clientsRepo } from "./clients.ts";
 import { continuationsRepo } from "./continuations.ts";
@@ -43,6 +44,7 @@ import { modelLogRepo } from "./model-log.ts";
 import { notificationsRepo } from "./notifications.ts";
 import { nudgesRepo } from "./nudges.ts";
 import { personsRepo } from "./persons.ts";
+import { projectHatsRepo } from "./project-hats-move.ts";
 import { projectProtectionRepo } from "./project-protection.ts";
 import { projectsRepo } from "./projects.ts";
 import { retentionRepo } from "./retention.ts";
@@ -57,6 +59,8 @@ import { suggestionsRepo } from "./suggestions.ts";
 import { surfacesRepo } from "./surfaces.ts";
 import { taskAttachmentsRepo } from "./task-attachments.ts";
 import { taskLanesRepo } from "./task-lanes.ts";
+import { taskStagesRepo } from "./task-stages.ts";
+import { taskTrashRepo } from "./task-trash.ts";
 import { tasksRepo } from "./tasks.ts";
 import { threadsRepo } from "./threads.ts";
 import { workflowsRepo } from "./workflows.ts";
@@ -74,6 +78,7 @@ export function createStore(db: Db, bus: Bus, inputNow?: () => number) {
       bus.emit({ type: "team.updated" });
     });
   };
+  const tasks = tasksRepo(q, bus);
   return {
     tx: q.tx,
     continuations: continuationsRepo(q),
@@ -107,6 +112,7 @@ export function createStore(db: Db, bus: Bus, inputNow?: () => number) {
     flowSends: flowSendsRepo(db),
     projectProtection: projectProtectionRepo(q),
     projects: projectsRepo(q, teamChanged),
+    projectHats: projectHatsRepo(q, teamChanged),
     agents: agentsRepo(q, teamChanged),
     threads: threadsRepo(q, bus, approvals.endSession),
     messages: messagesRepo(q, bus),
@@ -136,10 +142,13 @@ export function createStore(db: Db, bus: Bus, inputNow?: () => number) {
     carPrefs: carPrefsRepo(q),
     carPhones: carPhonesRepo(q),
     channels: channelsRepo(q),
+    channelBlocks: channelBlocksRepo(q),
     stickers: stickersRepo(q),
     surfaces: surfacesRepo(q, bus),
-    tasks: tasksRepo(q, bus),
+    tasks,
+    taskStages: taskStagesRepo(q, tasks),
     taskLanes: taskLanesRepo(q),
+    taskTrash: taskTrashRepo(q, bus, tasks.get),
     routines: routinesRepo(q),
     notifications: notificationsRepo(q, bus),
     extensions: extensionsRepo(q),

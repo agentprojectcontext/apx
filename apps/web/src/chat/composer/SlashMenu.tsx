@@ -1,10 +1,12 @@
-import type { Agent, McpServerStatus, Thread } from "@apx/protocol";
+import type { Agent, Hat, McpServerStatus, Thread } from "@apx/protocol";
 import { type KeyboardEvent, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { cancel, compactThread } from "../../data/actions.ts";
+import { client } from "../../data/client.ts";
 import { setThreadModel } from "../../data/composer.ts";
 import { forAgents, loadCatalog, modelOf, splitRef, useModels, withEffort } from "../../data/models.ts";
 import { isNewChat, newChatId } from "../../data/newChat.ts";
 import { listMcp, listSkills } from "../../data/resources.ts";
+import { useData } from "../../data/state.ts";
 import { SlashList } from "../../lazy.ts";
 import { go } from "../../shell/nav.ts";
 import { type CommandId, commandOf, dollarQuery, dollarRank, slashItems } from "./slash.ts";
@@ -19,7 +21,7 @@ const usable = (s: McpServerStatus) => s.enabled && !s.off_here && s.status !== 
 
 /**
  * The composer's menus: "/" at the start lists commands on the chat, then its skills; "$" at the end lists skills and
- * connectors. Arrows move, Enter or Tab picks, Esc closes. A pick only writes in the field (a command waits there for
+ * connectors; "@" at the end lists a group's members, or the hats the super-agent can put on. Arrows move, Enter or Tab picks, Esc closes. A pick only writes in the field (a command waits there for
  * Enter, a skill goes first so the core loads it, a connector is named); nothing is sent until the owner sends it. A
  * command with a list (model, effort) fills the field so typing narrows it.
  */
@@ -47,7 +49,11 @@ export function useSlashMenu(o: {
   const direct = Boolean(thread.engine);
   const slashOpen = text.startsWith("/") && !text.includes("\n") && closedFor !== text;
   const dollar = direct || closedFor === text ? undefined : dollarQuery(text);
-  const at = o.members && closedFor !== text ? dollarQuery(text, "@") : undefined;
+  // In a chat of the one agent of a project, "@" offers its hats (DECISIONS.md#d-322).
+  const project = thread.channel || o.members ? undefined : agent?.project_id;
+  const hatted = useData((s) => s.projects.some((p) => p.id === project && p.hats === agent?.id));
+  const [hats, setHats] = useState<Hat[] | undefined>();
+  const at = (o.members || hatted) && closedFor !== text ? dollarQuery(text, "@") : undefined;
   const open = slashOpen || dollar !== undefined || at !== undefined;
   // A new chat not made yet has nothing to compact.
   const fresh = isNewChat(thread.id);
@@ -66,16 +72,21 @@ export function useSlashMenu(o: {
     if (skills === undefined && !direct)
       void listSkills(thread.project_id).then((all) => setSkills((all ?? []).filter((s) => s.on !== false)));
     if (dollar) loadConnectors();
+    if (at && hatted && !hats && project)
+      void client.call("projects.hats", { project }).then(
+        (r) => setHats(r.hats),
+        () => {},
+      );
     if (catalogLoad === "idle") void loadCatalog();
-  }, [open, Boolean(dollar), skills, direct, thread.project_id, catalogLoad]);
+  }, [open, Boolean(dollar), Boolean(at), skills, direct, thread.project_id, catalogLoad]);
 
   const current = thread.model_choice?.model ?? agent?.model_choice?.model;
   const items = useMemo((): Item[] => {
     if (!open) return [];
     if (at)
       return dollarRank(
-        (o.members ?? []).map((a) => ({
-          kind: "agent" as const,
+        (o.members ?? hats ?? []).map((a) => ({
+          kind: o.members ? ("agent" as const) : ("hat" as const),
           name: a.name,
           description: a.role ?? "",
           // How the core finds it: its name when it is one word, else its file name or id.
@@ -104,7 +115,22 @@ export function useSlashMenu(o: {
     })
       .filter((i) => !(direct && i.kind === "command" && (i.id === "compact" || i.id === "skills")))
       .filter((i) => !(fresh && i.kind === "command" && i.id === "compact"));
-  }, [open, at, o.members, dollar, text, catalog, skills, connectors, direct, fresh, thread.engine, current, o.busy]);
+  }, [
+    open,
+    at,
+    o.members,
+    hats,
+    dollar,
+    text,
+    catalog,
+    skills,
+    connectors,
+    direct,
+    fresh,
+    thread.engine,
+    current,
+    o.busy,
+  ]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a change of the typed text decides it
   useEffect(() => {
@@ -146,7 +172,7 @@ export function useSlashMenu(o: {
     return true;
   };
   const pick = (item: Item) => {
-    if (item.kind === "agent") return at && setText(`${text.slice(0, at.start)}@${item.tag} `);
+    if (item.kind === "agent" || item.kind === "hat") return at && setText(`${text.slice(0, at.start)}@${item.tag} `);
     if (dollar) {
       const before = text.slice(0, dollar.start).trimEnd();
       // A skill named first is loaded whole by the core; a connector is named where it was typed.

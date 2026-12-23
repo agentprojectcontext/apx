@@ -63,3 +63,26 @@ test("back to the contacts leaves the chat; opening the same channel again keeps
   go.channel("whatsapp");
   assert.equal(nav.get().channelThread, undefined, "another channel starts on its contacts");
 });
+
+test("a phone review opens only the exact request and leaving it clears the prior decision target", () => {
+  const navigate = (hash: string) => {
+    window.location.hash = hash;
+    window.dispatchEvent(new Event("hashchange"));
+  };
+  const first = "a".repeat(64);
+  const second = "b".repeat(64);
+  navigate(`#phone-link=${first}`);
+  assert.equal(nav.get().config, "devices");
+  assert.equal(nav.get().focus, `phone-link:${first}`);
+  navigate(`#phone-link=${second}`);
+  assert.equal(nav.get().focus, `phone-link:${second}`);
+  navigate("#phone-link=invalid");
+  assert.equal(nav.get().focus, undefined);
+  assert.equal(nav.get().config, null);
+  navigate(`#phone-link=${first}&approve=true`);
+  assert.equal(nav.get().focus, undefined);
+  navigate(`#phone-link=${first}`);
+  go.config("devices");
+  assert.equal(nav.get().focus, undefined);
+  go.config(null);
+});

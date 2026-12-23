@@ -206,7 +206,7 @@ test("the plan an agent keeps on the task reaches every turn of its work, whatev
     .map((m) => String(m.content))
     .join("\n");
   const plan =
-    /Plan kept on the task:\n<task_plan[^>]*trust="untrusted">\n- \[x\] Export the old table\n- \[ \] Import into the new one/g;
+    /Stages kept on the task:\n<task_plan[^>]*trust="untrusted">\n- \[x\] Export the old table\n- \[ \] Import into the new one/g;
   assert.equal(read.match(plan)?.length, 1);
 });
 

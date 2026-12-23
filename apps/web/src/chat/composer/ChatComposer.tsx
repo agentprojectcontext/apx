@@ -19,10 +19,9 @@ import { isNewChat } from "../../data/newChat.ts";
 import { notify } from "../../data/notices.ts";
 import { useData } from "../../data/state.ts";
 import { useT } from "../../i18n/index.ts";
-import { AsidePanel, AttachChips, MicWave, PlusMenu, QueueTray, VoiceRecording } from "../../lazy.ts";
+import { AsidePanel, AttachChips, ContextChips, MicWave, PlusMenu, QueueTray, VoiceRecording } from "../../lazy.ts";
 import { go } from "../../shell/nav.ts";
 import { ContextChip } from "./ContextChip.tsx";
-import { ContextChips } from "./ContextChips.tsx";
 import { contextOf, contextRunOf, spentOf, usageStamp } from "./context.ts";
 import { addRef, removeRef, restoreRefs, takeRefs, useContextRefs, withRefs } from "./contextRefs.ts";
 import { composerMarks } from "./marks.tsx";
@@ -169,15 +168,21 @@ export function ChatComposer({
     }
     setText("");
     const draft = [thread.id, words, ...attachments.map((a) => a.id)].join("\u0000");
-    const key = sendKeys.take(draft);
+    let key: string | undefined;
     // A send that fails gives the words and the files back, so nothing the owner wrote is lost.
     const giveBack = () => {
       if (!att.active()) return;
-      sendKeys.giveBack(draft, key);
+      if (key) sendKeys.giveBack(draft, key);
       setText((cur) => (cur ? `${value}\n\n${cur}` : value));
       att.restore(attachments);
       restoreRefs(thread.id, added);
     };
+    try {
+      key = sendKeys.take(draft);
+    } catch (e) {
+      notify(t("error.send", { error: e instanceof Error ? e.message : String(e) }));
+      return giveBack();
+    }
     const deliver = (said: string) => {
       if (!fresh) return void send(thread.id, said, { attachments, queue, key }).catch(giveBack);
       making.current = true;
@@ -293,7 +298,11 @@ export function ChatComposer({
                   />
                 </Suspense>
               )}
-              {refs.length > 0 && <ContextChips refs={refs} onRemove={(r) => removeRef(thread.id, r)} />}
+              {refs.length > 0 && (
+                <Suspense fallback={<div role="status">{refs.map((r) => r.label).join(", ")}</div>}>
+                  <ContextChips refs={refs} onRemove={(r) => removeRef(thread.id, r)} />
+                </Suspense>
+              )}
               {att.chips.length > 0 && (
                 <Suspense fallback={<div role="status">{att.chips.map((chip) => chip.name).join(", ")}</div>}>
                   <AttachChips chips={att.chips} onRemove={att.remove} />

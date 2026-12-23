@@ -8,15 +8,9 @@ export function contactUpdateOf(
   store: Store,
   task: Task,
   caller: { id: string; thread_id: string; run_id: string; call_id?: string },
-  change: { title?: string; description?: string; awaits_owner?: boolean },
+  change: { description?: string; awaits_owner?: boolean },
 ): Omit<TaskContactUpdate, "at"> | undefined {
-  if (
-    !task.person_id ||
-    !caller.call_id ||
-    change.description !== undefined ||
-    !change.title ||
-    change.awaits_owner !== true
-  )
+  if (!task.person_id || !caller.call_id || change.description !== undefined || change.awaits_owner !== true)
     return undefined;
   const origin = store.tasks.events(task.id).find((event) => event.op === "create");
   if (origin?.data.from_thread !== caller.thread_id) return undefined;

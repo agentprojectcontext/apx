@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { aheadLabel, shortWhen } from "../common/format.ts";
 import { blobOf } from "../data/identity.ts";
 import { draftOf, removeRoutine, runRoutine, saveRoutine } from "../data/routines.ts";
-import { useData } from "../data/state.ts";
+import { useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { ActivationBars, useRuns } from "./ActivationBars.tsx";
 import { hasAgent } from "./runOutcome.ts";
@@ -28,7 +28,7 @@ export function RoutineList({
   onEdit(routine: Routine): void;
 }) {
   const t = useT();
-  const agents = useData((s) => s.agents);
+  const agents = useShownAgents();
   return (
     <section className="rtlist" aria-label={t("routines.title")}>
       <div className="rtlist__head" aria-hidden="true">
@@ -73,7 +73,7 @@ function RoutineRow(props: {
 }) {
   const t = useT();
   const { routine: r } = props;
-  const agent = useData((s) => s.agents[r.agent_id]);
+  const agent = useData((s) => s.agents[r.agent_id] ?? s.former[r.agent_id]);
   const runs = useRuns(r);
   const flow = [
     r.pre_command && (r.action === "shell" ? t("routines.flow.command") : t("routines.flow.pre")),

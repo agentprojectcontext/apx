@@ -40,6 +40,49 @@ export type TaskColumn = z.infer<typeof TaskColumn>;
 /** What outside content a proposal's turn read: a web page or the browser, mail, a contact's message, an outside app. */
 export const ProposalFrom = z.enum(["web", "mail", "contact", "app"]);
 export type ProposalFrom = z.infer<typeof ProposalFrom>;
+/** What a task's icon shows; the app picks its look. */
+export const TaskIcon = z.enum([
+  "list",
+  "image",
+  "box",
+  "mail",
+  "chart",
+  "calendar",
+  "code",
+  "search",
+  "document",
+  "money",
+  "people",
+  "travel",
+  "home",
+  "cart",
+  "phone",
+  "globe",
+]);
+export type TaskIcon = z.infer<typeof TaskIcon>;
+/** What backs a stage: a chat or one of its messages, a file, a routine (its id), or a web page (its address). */
+export const TaskStageLink = z.object(
+  schemaFields({
+    kind: () => z.enum(["thread", "message", "media", "routine", "url"]),
+    ref: () => z.string(),
+    label: () => z.string(),
+  }),
+);
+export type TaskStageLink = z.infer<typeof TaskStageLink>;
+/** One stage of a task: what it is, where it stands and what shows it (DECISIONS.md#d-326). */
+export const TaskStage = z.object(
+  schemaFields({
+    id: () => Id,
+    title: () => z.string(),
+    note: () => z.string().optional(),
+    state: () => z.enum(["pending", "doing", "done"]),
+    evidence: () => z.array(TaskStageLink),
+    /** Unset on a stage kept from an older plan whose time was not recorded. */
+    updated_at: () => z.string().optional(),
+    done_at: () => z.string().optional(),
+  }),
+);
+export type TaskStage = z.infer<typeof TaskStage>;
 export const Task = z.object(
   schemaFields({
     id: () => Id,
@@ -50,12 +93,21 @@ export const Task = z.object(
     status: () => z.string(),
     state: () => TaskState,
     kind: () => TaskKind,
+    /**
+     * The owner's list it goes in, worked out by the core: what an agent keeps, an idea (saved, or an agent's proposal),
+     * an errand, or a commitment (promised to or by a person, or a reminder with a date and no agent) (DECISIONS.md#d-326).
+     */
+    list: () => z.enum(["tasks", "ideas", "errands", "commitments"]).optional(),
+    /** Where it stands, worked out by the core: `waiting` is for the owner, `queued` for its agent's turn. */
+    view: () => z.enum(["waiting", "working", "queued", "scheduled", "paused", "closed"]).optional(),
     /** An errand: where it can be done (the kinds of shop, a brand, or one fixed place). */
     place: () => ErrandPlace.optional(),
     priority: () => TaskPriority,
     tags: () => z.array(z.string()),
     /** The agent working on it. */
     assignee: () => Id.optional(),
+    /** The hat its agent works it with: the id of the agent that was (DECISIONS.md#d-322). */
+    hat: () => Id.optional(),
     parent_id: () => Id.optional(),
     thread_id: () => Id,
     /** Waiting for the owner (a decision, an answer). */
@@ -73,6 +125,14 @@ export const Task = z.object(
     asked: () => z.array(TaskAsked).optional(),
     /** The plan its agent keeps: steps, what is done, what is next (Markdown). It outlives any chat's summaries. */
     plan: () => z.string().optional(),
+    /** Where it stands, in a line or two its agent keeps current. */
+    summary: () => z.string().optional(),
+    icon: () => TaskIcon.optional(),
+    /** The owner stopped it then: nothing starts on it until they let it go on. */
+    paused_at: () => z.string().optional(),
+    /** How many of its stages are in each state; absent without stages. */
+    stage_counts: () =>
+      z.object({ pending: z.number().int(), doing: z.number().int(), done: z.number().int() }).optional(),
     /** An agent proposed it: it waits for the owner to accept it (tasks.update proposed:false) before work starts. */
     proposed: () => z.boolean().optional(),
     /** Recorded proposer; absent for proposals whose provenance is unknown. */
@@ -207,7 +267,7 @@ export type RoutineAction = z.infer<typeof RoutineAction>;
  * How a routine's runs act, over its agent's own mode: ask before every change, Auto, or Total (nothing waits for the
  * owner). Absent: the agent's own mode. It never reaches the agent's other chats (DECISIONS.md#d-223).
  */
-export const RoutineAutonomy = z.enum(["manual", "auto", "total"]);
+export const RoutineAutonomy = z.enum(["manual", "auto", "total", "plan"]);
 export type RoutineAutonomy = z.infer<typeof RoutineAutonomy>;
 
 /** Work an agent does on its own on a schedule; the owner hears back only when there is something to say. */

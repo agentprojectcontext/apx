@@ -11,12 +11,13 @@ export function migrationPathSelected(paths: string[], path: string): boolean {
 
 export function migrationBlocker(
   code: string,
-): "busy" | "conflict" | "connection" | "files" | "pending" | "inheritance" | "unknown" {
+): "busy" | "conflict" | "connection" | "files" | "pending" | "inheritance" | "hats" | "unknown" {
   if (["active_run", "active_job", "active_memory_work", "active_source_work"].includes(code)) return "busy";
   if (["slug_conflict", "artifact_name_conflict", "definition_changed"].includes(code)) return "conflict";
   if (["flow_binding", "connected_chat", "group_chat", "cross_project_thread", "published_surface"].includes(code))
     return "connection";
   if (["missing_attachment", "project_skill_requires_selection"].includes(code)) return "files";
+  if (code === "hats_project") return "hats";
   if (code === "inherited_scope") return "inheritance";
   return code === "unfinished_migration" ? "pending" : "unknown";
 }

@@ -1,5 +1,6 @@
 import { supportsAudienceConsult } from "@apx/protocol";
 import type { Presentation } from "./channels.ts";
+import { answersOthers } from "./others.ts";
 import type { RunRecord } from "./runs.ts";
 import type { Store } from "./store.ts";
 
@@ -59,7 +60,7 @@ export function consultAudience(store: Store, run: RunRecord) {
       entry.mode === "read" ||
       (!entry.agent_id ? false : entry.agent_id !== run.agent_id) ||
       (cfg.self_owner && cfg.rooms?.as_owner !== true) ||
-      ((cfg.owner_only || cfg.rooms?.owner_only) && o.role !== "owner") ||
+      (o.role !== "owner" && !answersOthers(store, cfg.owner_only || cfg.rooms?.owner_only, entry.agent_id)) ||
       entry.audience_consult === false ||
       (entry.audience_consult !== true && cfg.audience_consult !== true)
     )
@@ -73,7 +74,7 @@ export function consultAudience(store: Store, run: RunRecord) {
       person?.role !== "contact" ||
       person.muted ||
       person.supervised ||
-      cfg.owner_only ||
+      !answersOthers(store, cfg.owner_only, person.agent_id) ||
       (person.perms.audience_consult !== true && cfg.audience_consult !== true)
     )
       return undefined;

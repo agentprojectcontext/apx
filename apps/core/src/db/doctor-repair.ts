@@ -5,6 +5,8 @@ import { defaultHome, legacyHome } from "../config.ts";
 import { acquireDaemonLock } from "../daemon-lock.ts";
 import { samePath } from "../paths.ts";
 import { reconcileHotfixLineage } from "./migration-hotfix.ts";
+import { MIGRATIONS } from "./migrations.ts";
+import { undoTaskStages } from "./migrations-task-stages.ts";
 
 /** Offline maintenance uses the daemon's exclusion boundary, never a second live writer. */
 export function repairOfflineDatabase(home: string): { repaired: boolean; version: number; backup: string } {
@@ -46,5 +48,25 @@ export function repairOfflineDatabase(home: string): { repaired: boolean; versio
     } finally {
       lock.release();
     }
+  }
+}
+
+/** Gives a stopped core's store back to the version before task stages, with a full copy first (DECISIONS.md#d-326). */
+export function undoStagesOffline(home: string): { version: number; backup: string } {
+  const file = path.join(home, "apx.db");
+  if (!fs.existsSync(file)) throw new Error("No existing database. Check APX_HOME; no database was created.");
+  const lock = acquireDaemonLock(home);
+  try {
+    const db = new DatabaseSync(file);
+    try {
+      const version = Number(db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get()?.value);
+      const backup = path.join(home, `apx-before-undo-${Date.now()}.db`);
+      db.prepare("VACUUM INTO ?").run(backup);
+      return { version: undoTaskStages(db, MIGRATIONS, version), backup };
+    } finally {
+      db.close();
+    }
+  } finally {
+    lock.release();
   }
 }

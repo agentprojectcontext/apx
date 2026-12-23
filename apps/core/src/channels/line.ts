@@ -245,6 +245,7 @@ export function lineAdapter(
     if (room) await sawRoom(s, signal);
     signal.throwIfAborted();
     if (!s.userId || (room && !listed.has(conversation))) return;
+    if (io.blocked?.({ id: s.userId })) return;
     const m = e.message;
     const { text, called, mentions } = textOf(m);
     if (m.id && m.quoteToken) remember(quotes, m.id, m.quoteToken);
@@ -290,6 +291,7 @@ export function lineAdapter(
     if (e.type === "postback" && e.postback?.data && s.userId) {
       const room = s.type !== "user";
       if (room && !listed.has(conversation)) return;
+      if (io.blocked?.({ id: s.userId })) return;
       const profile = await profileOf(s, signal);
       signal.throwIfAborted();
       io.action({ conversation, sender: { id: s.userId, name: profile.name }, data: e.postback.data });

@@ -154,6 +154,81 @@ test("GPT-5.6 Luna and Terra windows apply only to exact OpenAI API refs", () =>
   }
 });
 
+test("only the exact GPT-5.5 and Terra API refs at verified OpenRouter and Zen endpoints use 1,050,000", () => {
+  const provider = (base_url: string) => ({ base_url, transport: "openai-chat" as const });
+  for (const [prefix, bases] of [
+    ["openrouter/openai", ["https://openrouter.ai/api/v1"]],
+    ["zen", ["https://opencode.ai/zen/v1", "https://opencode.ai/inference/openai/v1"]],
+  ] as const) {
+    for (const name of ["gpt-5.5", "gpt-5.6-terra"]) {
+      const ref = `${prefix}/${name}`;
+      assert.equal(contextWindow(ref), 400_000, ref);
+      for (const base of bases) {
+        assert.equal(
+          contextWindow(ref, () => provider(base)),
+          1_050_000,
+          `${ref} at ${base}`,
+        );
+        assert.equal(
+          contextWindow(`${ref}#high`, () => provider(`${base}/`)),
+          1_050_000,
+        );
+      }
+      const base = bases[0];
+      for (const other of [
+        "https://gateway.example/v1",
+        "https://opencode.ai/inference/v1",
+        "https://opencode.ai/inference/go/openai/v1",
+        "https://opencode.ai/inference/anthropic/v1",
+        base.replace("https:", "http:"),
+        base.replace(/(\.ai)(\/)/, "$1.example$2"),
+        base.replace("https://", "https://user@"),
+        `${base}/other`,
+        `${base}?route=other`,
+        `${base}#other`,
+      ]) {
+        assert.equal(
+          contextWindow(ref, () => provider(other)),
+          400_000,
+          `${ref} at ${other}`,
+        );
+      }
+      assert.equal(
+        contextWindow(ref, () => ({ ...provider(base), transport: "chatgpt-responses" })),
+        400_000,
+      );
+      for (const other of [
+        `${ref}:batch`,
+        `${ref}-preview`,
+        `${ref}#alias#high`,
+        `${prefix}/${name.toUpperCase()}`,
+        `${prefix}/acme/${name}`,
+        `acme/${name}`,
+      ]) {
+        assert.equal(
+          contextWindow(other, () => provider(base)),
+          400_000,
+          other,
+        );
+      }
+    }
+    assert.equal(
+      contextWindow(`${prefix}/gpt-5.6-luna`, () => provider(bases[0])),
+      400_000,
+    );
+    assert.equal(
+      contextWindow(`${prefix}/gpt-5.6-sol`, () => provider(bases[0])),
+      1_050_000,
+    );
+  }
+  for (const prefix of ["openai", "chatgpt", "codex", "openrouter"]) {
+    assert.equal(
+      contextWindow(`${prefix}/gpt-5.5`, () => provider("https://openrouter.ai/api/v1")),
+      400_000,
+    );
+  }
+});
+
 test("documented Claude 4 windows preserve older and unrelated variants", () => {
   for (const model of ["claude-opus-4-6", "claude-opus-4-7", "claude-opus-4-8", "claude-sonnet-4-6"]) {
     assert.equal(contextWindow(`anthropic/${model}`), 1_000_000, model);

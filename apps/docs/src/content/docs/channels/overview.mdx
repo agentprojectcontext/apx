@@ -18,7 +18,7 @@ waiting; a row opens its chats, and its two buttons its contacts and its setting
 
 An account's settings are grouped in parts and saved together with **Save**: **Account** (its name, connection and
 sign-in), **Who answers** (who you talk to, where your messages go, who answers your contacts), **Behavior** (a
-message while it works, the web, hours, **Only answers you** on the whole account, **Limits**, and **What it knows and can answer** and **Rules** for
+message while it works, the web, hours, **Answers other people**, **Limits**, and **What it knows and can answer** and **Rules** for
 everyone who writes to the account; a room's or a contact's own rules go after and win), **Stickers and emoji** in chat apps, **Groups**, **Spaces** or **Rooms** where the app has them (named as the app names them),
 **Contacts** (everyone who wrote on the account, in private or in its rooms, and those you added; see
 [Who is on an account](#who-is-on-an-account)), **Approvals** (what someone new gets, and who waits) and
@@ -108,6 +108,15 @@ people who write to the channel. Changing either one moves the chats it answers 
 history; a chat you handed to another agent stays with that agent, and so do a contact or a room you gave an agent of
 their own (**Answers** on their card, below).
 
+To have a channel answer only you, turn off **Answers other people** in its settings › **Behavior**. What others send is
+kept in their chat, unanswered. A contact or a room you gave an agent of its own (**Answers** on its card) is still
+answered by that agent. New channels start with it on.
+
+An agent that answers other people does not read its prompt there, since you wrote that for its work with you. Tell it how
+to serve them in its editor › **Prompt** › **With other people**: what to offer, what to ask, when to pass something on
+to you. Your rules for the account, the person or the room win over it, and it gives the agent no new abilities: those
+are what each contact may do, below.
+
 A channel you set up before this choice existed keeps working as it did: if its agent was not your secretary and
 your messages went to Home, your secretary answers you in Home and that agent answers your contacts.
 
@@ -147,6 +156,39 @@ apx pairing ok 482913 "Ana"    # approve as a contact
 apx pairing no 482913          # drop the request
 apx pairing me 482913          # this address is mine (yours, the owner's)
 ```
+
+## Block someone
+
+A blocked person does not exist for APX on that account: what they send is thrown away as it arrives, before anyone
+reads it. No contact, no chat, no notice, no code, no answer, and no model sees it. Their pictures and files are not
+downloaded.
+
+- **From the list**: the account's settings › **Blocked**. Add one, or paste several (one per line, or separated by
+  commas), even people who never wrote. On email, `@company.com` blocks everyone there, subdomains included. An ending many
+  companies share, like `@co.uk`, is not taken.
+- **From a person**: **Block** on their request to talk, in the menu of their row in **Contacts**, or the **Blocked**
+  switch on their card, which covers every account you know them on.
+
+A number is the same person with or without its country code, and a username in any case. On Telegram, Discord, Twitch
+and Mattermost, someone blocked by username stays blocked if they change it, once they wrote. On IRC that holds only for people signed in to an
+account: a bare nick is whoever takes it. On Slack you block by
+member ID.
+
+**What was already there is not deleted.** Their chat goes to the archive, nothing more goes out in it, and a request
+that was waiting closes. **Unblock** brings the chat back; what they sent meanwhile is gone. The list shows how many
+messages were thrown away and when the last one came, never what they said. In a room or group only their messages are
+skipped; everyone else goes on as usual.
+
+What you had open with them stays in **Tasks**, but it stops waiting for you and reminding you. Once you unblock them it
+asks again, with the reminders whose date came meanwhile.
+
+Only you change this list, from the panel or the terminal: your agents can't, not even with your OK.
+An agent can propose that an account answers only you; letting it answer others again is yours alone.
+
+Two limits. On WhatsApp and Signal, someone who hides their number shows only a private ID: blocking the number reaches
+them only once the app tells whose ID it is. If they already wrote to you, block them from their request or from
+**Contacts**, which blocks that ID. And blocking stops what enters APX: to stop them on the app itself, block them there
+too.
 
 ## Who is on an account
 
@@ -352,7 +394,9 @@ In a contact's chat in the panel, **Who answers** switches between the agent (yo
 ```bash
 apx contacts                 # people and their addresses
 apx contacts add Ana Pérez   # add one by hand (link addresses with pairing)
-apx contacts block <id>      # or unblock, rm
+apx contacts block <id>      # on every account you know them on (or unblock, rm)
+apx channels block telegram-main @spammer 123456789   # by address, even before they write
+apx channels blocked         # who is blocked, and how much of theirs was dropped
 ```
 
 ## While the agent is working

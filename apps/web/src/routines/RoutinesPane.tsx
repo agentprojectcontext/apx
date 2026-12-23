@@ -2,7 +2,7 @@ import { Button, Icons } from "@apx/ui";
 import { useEffect, useState } from "react";
 import { DEFAULT_PID, projectName } from "../data/identity.ts";
 import { draftOf, loadRoutines, type RoutineDraft, useRoutines } from "../data/routines.ts";
-import { useData } from "../data/state.ts";
+import { useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { ProjectEmpty } from "../project/ProjectEmpty.tsx";
 import { go } from "../shell/nav.ts";
@@ -18,7 +18,7 @@ export function RoutinesPane({ projectId }: { projectId: string }) {
   const t = useT();
   const all = useRoutines((s) => s.routines);
   const ready = useRoutines((s) => s.ready);
-  const agents = useData((s) => s.agents);
+  const agents = useShownAgents();
   const projects = useData((s) => s.projects);
   const [editing, setEditing] = useState<RoutineDraft>();
   const [open, setOpen] = useState<string>();

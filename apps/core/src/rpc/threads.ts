@@ -12,6 +12,7 @@ import { type Attachment, type Origin, ownerOrigin, publicRun, TERMINAL } from "
 import type { Store } from "../domain/store.ts";
 import { ownerSaid } from "../domain/task-asked.ts";
 import { acknowledgeTaskComment } from "../domain/task-input-wait.ts";
+import { boardScope, visibleTask } from "../domain/tasks.ts";
 import { previewOf } from "../domain/threads.ts";
 import { trimMessage } from "../domain/trim-parts.ts";
 import type { Aside } from "../engine/aside.ts";
@@ -19,6 +20,7 @@ import { agentTripped, tree, tripped } from "../engine/breaker.ts";
 import type { Admit, Engine } from "../engine/engine.ts";
 import { goOn } from "../engine/go-on.ts";
 import { createGroup, type Groups } from "../engine/group.ts";
+import { HAT_RECORD, hatInWords, isHatRecord, noHatsHere, wearNamed, workerFor } from "../engine/hats.ts";
 import { MAX_ACTIVE_DELEGATIONS } from "../engine/limits.ts";
 import { relayOwnerWords } from "../engine/owner-relay.ts";
 import { answersOwner } from "../engine/task-inbox.ts";
@@ -61,9 +63,19 @@ function createThread(
   { kind, agent_id, title, project_id, cwd, write, engine, model, for_owner }: CreateParams,
   ctx: CallContext,
 ) {
-  const agent = store.agents.get(agent_id);
-  if (!agent) throw notFound(`agent ${agent_id}`);
-  const pid = project_id ?? agent.project_id;
+  const named = store.agents.get(agent_id);
+  // A chat with a hat is one with its project's agent, with that hat on.
+  const worker = workerFor(store, agent_id);
+  const agent = store.agents.get(worker.agent);
+  if (!named || !agent) throw notFound(`agent ${agent_id}`);
+  // An outside app asked for that agent, never for the one that wears it.
+  if (worker.hat && ctx.client) throw conflict(HAT_RECORD);
+  const pid = project_id ?? named.project_id;
+  const opened = (t: Thread): Thread => {
+    if (!worker.hat) return t;
+    wearNamed(store, t, worker.hat);
+    return store.threads.get(t.id) ?? t;
+  };
   if (ctx.client) {
     const own = ctx.client.id;
     return store.tx(() => {
@@ -100,7 +112,7 @@ function createThread(
         opener: caller.id,
       });
       linkFlow(store, ctx, t.id);
-      return t;
+      return opened(t);
     });
   const folder = kind === "code" ? codeFolder(store, pid, cwd ?? caller?.cwd) : undefined;
   if (caller?.cwd && folder && !insideReal(caller.cwd, folder))
@@ -121,7 +133,7 @@ function createThread(
     linkFlow(store, ctx, t.id);
     // The engine is the session: it always runs it, never the router.
     if (engine) store.threads.mergeContext(t.id, { model_choice: { model: model ?? engine, router: false } });
-    return engine ? (store.threads.get(t.id) ?? t) : t;
+    return opened(engine ? (store.threads.get(t.id) ?? t) : t);
   });
 }
 
@@ -297,10 +309,14 @@ export function threadHandlers(
         if (released) engine.releaseTaskInputs(released);
       }
       store.threads.patch(threadId, { preview: previewOf(text) });
+      // Words that change its hat start with that done, so they get a turn of their own (DECISIONS.md#d-322).
+      const thread = store.threads.get(threadId);
+      const names = Boolean(thread && ownerOrigin(admit.origin) && !noHatsHere(store, thread));
+      const swaps = Boolean(names && thread && hatInWords(store, thread, text) !== undefined);
       // Attachments need a turn of their own: a steer only carries words.
       // The owner's words from the app show they wait until the turn takes them; a channel's are not shown so.
       const into =
-        steer && !files.length
+        steer && !files.length && !swaps
           ? engine.steer(threadId, text, admit.origin?.kind === "user" ? message.id : undefined)
           : undefined;
       // As stored now: the engine may have marked it as waiting for the agent.
@@ -315,12 +331,25 @@ export function threadHandlers(
       }
       const run = engine.admit({
         ...admit,
+        names_hat: names,
         origin: ownerOrigin(admit.origin) ? { ...admit.origin, message_id: message.id } : admit.origin,
         thread_id: threadId,
         text,
       });
       return { message: now(), run: publicRun(run) };
     });
+  }
+
+  /** The owner, in a chat of theirs with an agent that reaches the task, and not in the one that works it. */
+  function checkAboutTask(thread: string, id: string, ctx: CallContext): void {
+    if (ctx.actor !== "human" || ctx.agent || ctx.client || ctx.channel || ctx.flowEvent)
+      throw unauthorized("only the owner writes about a task");
+    const chat = store.threads.get(thread);
+    const agent = chat?.agent_ids[0];
+    if (!chat || !agent) throw notFound(`thread ${thread}`);
+    if (!["home", "agent", "loose"].includes(chat.kind) || chat.engine || chat.task_id || store.tasks.byThread(thread))
+      throw badRequest("write about a task in your main chat or in a chat with an agent");
+    visibleTask(store, id, boardScope(store, { id: agent, thread_id: thread }));
   }
 
   /**
@@ -520,8 +549,9 @@ export function threadHandlers(
         throw badRequest((err as Error).message);
       }
     },
-    "threads.send": ({ thread, text, mode, attachments, continue_run, via }, ctx) => {
+    "threads.send": ({ thread, text, mode, attachments, continue_run, via, about_task }, ctx) => {
       ownClientThread(thread, ctx);
+      if (about_task) checkAboutTask(thread, about_task, ctx);
       if (store.threads.context(thread).audience_consult_record)
         throw conflict("This consultation is a read-only record");
       const movedTo = store.threads.context(thread).moved_to;
@@ -531,6 +561,7 @@ export function threadHandlers(
           thread: movedTo,
         });
       const { agent, thread: target } = threadAgent(thread);
+      if (isHatRecord(store, target)) throw conflict(HAT_RECORD);
       if (continue_run) {
         if (ctx.actor !== "human" || ctx.client || ctx.channel)
           throw unauthorized("only the owner can continue a stopped delegated session");
@@ -656,16 +687,20 @@ export function threadHandlers(
           reply_to: contact ? { channel: contact.id, conversation: contact.conversation } : undefined,
         });
         // There the words need their own turn to be framed as what to answer: they never steer.
-        return post(thread, text, { kind: "user" }, mode === "steer" && !contact, {
+        return post(thread, text, { kind: "user" }, mode === "steer" && !contact && !about_task, {
           ...(mode === "send" ? { waitInChat: true } : {}),
           agent_id: agent.id,
           trigger: "user",
-          origin: { kind: "user", ...(chrome ? { via: "chrome" as const } : {}) },
+          origin: {
+            kind: "user",
+            ...(chrome ? { via: "chrome" as const } : {}),
+            ...(about_task ? { about_task } : {}),
+          },
           ...(attachments?.length ? { attachments: attachedFiles(store, thread, attachments) } : {}),
         });
       });
       // Enter behind a turn of an outside engine that cannot take words mid-turn (Codex, ACP) runs the message at once.
-      if (mode === "steer" && !contact && !sent.steered) engine.enterNow(sent.message.id);
+      if (mode === "steer" && !contact && !about_task && !sent.steered) engine.enterNow(sent.message.id);
       // The owner writing lets a paused chain go on: tasks agents gave meanwhile start (DECISIONS.md#d-082).
       startHeld(store, engine.admit, tree(store, thread));
       return sent;

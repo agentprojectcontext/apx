@@ -302,6 +302,20 @@ export function channelsRepo({ one, all, run }: Sql) {
           payload: JSON.parse(r.payload) as Inbound,
         }));
       },
+      /** One stored message leaves the inbox, with everything it said. */
+      forget(id: string): void {
+        run(qb.deleteFrom("channel_inbox").where("id", "=", id));
+      },
+      /** A channel's messages not handled yet, a room's waiting for its hours too. */
+      unhandled(channel: string): InboxRow[] {
+        return all(
+          qb
+            .selectFrom("channel_inbox")
+            .selectAll()
+            .where("channel", "=", channel)
+            .where("state", "in", ["received", "room_waiting", "room_released"]),
+        ).map((r) => ({ id: r.id, channel: r.channel, payload: JSON.parse(r.payload) as Inbound, state: r.state }));
+      },
       /** The last message that came in on a conversation. */
       latest(channel: string, conversation: string): Inbound | undefined {
         const r = one(
@@ -553,6 +567,13 @@ export function channelsRepo({ one, all, run }: Sql) {
               .where("state", "=", "queued"),
           ) > 0
         );
+      },
+      /** Takes back what still waits to be sent in a chat. */
+      withdrawThread(threadId: string, error: string): void {
+        for (const r of all(
+          qb.selectFrom("outbox").select("id").where("thread_id", "=", threadId).where("state", "=", "queued"),
+        ))
+          this.withdraw(r.id, error);
       },
       fail(id: string, state: "failed" | "uncertain", error: string): void {
         run(qb.updateTable("outbox").set({ state, error, updated_at: now() }).where("id", "=", id));

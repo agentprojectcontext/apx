@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { SectionPage } from "../common/SectionPage.tsx";
 import { DEFAULT_PID, projectEntries, projectInitial, projectTone } from "../data/identity.ts";
 import { draftOf, loadRoutines, type RoutineDraft, useRoutines } from "../data/routines.ts";
-import { useData } from "../data/state.ts";
+import { useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import { RoutineDrawer } from "./RoutineDrawer.tsx";
 import { RoutineEditor } from "./RoutineEditor.tsx";
@@ -32,7 +32,7 @@ export function RoutinesScreen() {
   const all = useRoutines((s) => s.routines);
   const ready = useRoutines((s) => s.ready);
   const projects = useData((s) => s.projects);
-  const agents = useData((s) => s.agents);
+  const agents = useShownAgents();
   const [q, setQ] = useState("");
   const [project, setProject] = useState("");
   const [state, setState] = useState<State>("all");

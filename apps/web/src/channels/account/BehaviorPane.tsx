@@ -59,14 +59,6 @@ export function BehaviorPane({ channel, draft, set }: Pick<PaneProps, "channel" 
         </SettingRow>
       )}
       <Hours hours={draft.hours} set={set} discord={channel.type === "discord"} />
-      <SettingRow title={t("acct.ownerOnly")} description={t("acct.ownerOnlyHint")}>
-        <Switch
-          size="sm"
-          checked={draft.owner_only === true}
-          onCheckedChange={(on) => set({ owner_only: on })}
-          aria-label={t("acct.ownerOnly")}
-        />
-      </SettingRow>
       <SettingRow title={t("acct.limits")} description={t("acct.limitsHint")}>
         <span className="rooms__limits">
           <Limit

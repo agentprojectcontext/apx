@@ -18,7 +18,12 @@ import type { Store } from "../domain/store.ts";
 import { inlineName, untrusted } from "../tools/result.ts";
 
 /** The owner's notes and rules for every contact and room of an account. */
-export type AccountNotes = { knowledge?: string | undefined; rules?: string | undefined };
+export type AccountNotes = {
+  knowledge?: string | undefined;
+  rules?: string | undefined;
+  /** How the agent answering there serves other people, in the owner's words (DECISIONS.md#d-325). */
+  guide?: string | undefined;
+};
 
 /** A public room of a server: who is in it is a crowd, the owner included (what is said there is public). */
 export type Room = {
@@ -44,7 +49,8 @@ export type Audience =
       room?: Room;
     };
 
-export function audienceOf(store: Store, thread: Pick<Thread, "id" | "channel">): Audience {
+export function audienceOf(store: Store, thread: Pick<Thread, "id" | "channel" | "agent_ids">): Audience {
+  const guide = store.settings.read("others_guide")[thread.agent_ids[0] ?? ""];
   const ch = thread.channel;
   const room = ch ? store.threads.context(thread.id).room : undefined;
   if (ch && room) {
@@ -56,7 +62,7 @@ export function audienceOf(store: Store, thread: Pick<Thread, "id" | "channel">)
       kind: "contact",
       name: `#${name}`,
       channel: ch.id,
-      account: notesOf(cfg),
+      account: notesOf(cfg, guide),
       room: { name, settings, platform: cfg?.type, ...(cfg?.self_owner ? { ownLine: true } : {}) },
     };
   }
@@ -68,12 +74,16 @@ export function audienceOf(store: Store, thread: Pick<Thread, "id" | "channel">)
     kind: "contact",
     name: inlineName(person?.name ?? "") || "someone",
     channel: ch.id,
-    account: notesOf(store.settings.read("channels").find((c) => c.id === ch.id)),
+    account: notesOf(
+      store.settings.read("channels").find((c) => c.id === ch.id),
+      guide,
+    ),
     ...(person ? { person, rights: contactRights(store, person, ch.id) } : {}),
   };
 }
 
-const notesOf = (cfg: AccountNotes | undefined): AccountNotes => ({
+const notesOf = (cfg: AccountNotes | undefined, guide: string | undefined): AccountNotes => ({
+  ...(guide ? { guide } : {}),
   ...(cfg?.knowledge?.trim() ? { knowledge: cfg.knowledge } : {}),
   ...(cfg?.rules?.trim() ? { rules: cfg.rules } : {}),
 });
@@ -141,6 +151,7 @@ export function contactPrompt(
         ]
       : []),
     ...sections,
+    ...(who.account?.guide ? ["", "## How you serve other people (your owner's words)", who.account.guide] : []),
     ...(who.account?.knowledge
       ? ["", "## Your owner's notes for this account: what you can do and answer", who.account.knowledge]
       : []),
@@ -186,6 +197,7 @@ export function roomPrompt(
     "- For a separate request by your owner to do work needing tools unavailable here, say it is on its way and they will hear back in private, then end with a last line HANDOFF. APX removes that line and passes their own message to their private chat. Never for anyone else's message.",
     `- Short and concrete, in the language of the message (your owner's is ${LANGUAGES[ownerLanguage] ?? ownerLanguage}). Markdown is fine, but no headings or tables; under 2000 characters. Mention someone only when your owner asks you to, as the @handle the room shows for them; never @everyone or @here.`,
     "- When your owner's notes do not cover something, say you do not know; never invent.",
+    ...(account.guide ? ["", "## How you serve other people (your owner's words)", account.guide] : []),
     ...(account.knowledge ? ["", "## Your owner's notes for this account", account.knowledge] : []),
     ...(s.knowledge ? ["", "## Your owner's notes: what you can do and answer here", s.knowledge] : []),
     // The owner's rules go last, so they win over everything above (not over the safety rules); the room's go after the

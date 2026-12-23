@@ -49,7 +49,7 @@ Each routine does one of four things:
 
 | Action | What happens |
 |---|---|
-| **Agent** | An agent (Home or one of the project's) answers your prompt. It tells you only when it has something to say. |
+| **Agent** | An agent (Home or one of the project's) answers your prompt. It tells you only when it has something to say. If you delete that agent for good, the routine can only read until you give it another. |
 | **Message** | Sends you a fixed message on your channel (Telegram, WhatsApp…). No model. |
 | **Shell** | Only runs a command in the project's folder. No model, no notice. |
 | **Watcher** | Sweeps your work for what is worth a word (late tasks, commitments coming due, quiet projects, tasks set up so they cannot move) and calls the model only when something is new. |
@@ -382,6 +382,7 @@ project's own connections are not there.
 | Choice | Each run |
 |---|---|
 | **As its agent** | Asks you what its agent would ask in a chat with you. The default. |
+| **Only read** | Reads and answers, and changes nothing. A routine of an agent that only read keeps this when its project [switches to one agent](/concepts/hats/). |
 | **Manual** | Asks you before every action that changes something. |
 | **Auto** | Works in its project without asking, and asks only for messages, payments, deleting and writing outside your projects. |
 | **Total** | Works without asking permission, even if its agent usually asks. For agents that must run on their own. |
@@ -418,9 +419,9 @@ sentence; the run's chat keeps the technical reason under **Details**.
 <Terminal command="apx routines help">{`apx routines                                   Routines and when they run next
 apx routines add <name> <prompt…> --agent a [--project p] (--cron "30 8 * * 1-5" | --every 60 | --at <ISO date>)
                  [--pre "<command>"] [--call always|output|fails|never] [--post "<command>"]
-                 [--max-steps 5-200] [--autonomy manual|auto|total]
+                 [--max-steps 5-200] [--autonomy manual|auto|total|plan]
                                                 The pre-command's output reaches the prompt at {{pre_output}}
-apx routines edit <id> [--autonomy manual|auto|total|default] …
+apx routines edit <id> [--autonomy manual|auto|total|plan|default] …
                                                 Change only what is given
 apx routines run <id>                          Run now
 apx routines on|off <id>

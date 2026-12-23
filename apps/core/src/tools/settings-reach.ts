@@ -39,9 +39,15 @@ const POWER = "how far agents may act stays the owner's (DECISIONS.md#d-060, DEC
 const MACHINE = "installs or controls this computer and its devices";
 const PANEL = "the panel's own view of chats, files, git and the terminal; agents have tools of their own for these";
 const AS_OWNER = "the owner's own word: their answer, their send, their read";
+const HATS = "who works in a project and with what permissions: the owner reads the preview and switches it themselves";
+
+const BLOCK = "who may reach the owner is decided by the owner alone: outside content must never talk an agent into it";
 
 /** Owner methods no agent calls, by reason. */
 export const OWNER_ONLY: Readonly<Record<string, string>> = {
+  "projects.hats_apply": HATS,
+  "projects.hats_restore": HATS,
+  "threads.hat": "the owner's own pick for a chat; its agent puts a hat on or takes it off with load_skill",
   "email.signature_import": "it only fills the owner's signature editor with Gmail's; saving it is theirs",
   "engines.set_usage": "the owner chooses whether APX queries and displays their external account limits",
   "secrets.set": SECRET,
@@ -125,6 +131,8 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "desktop.set": MACHINE,
   "desktop.install": MACHINE,
   "desktop.install_cancel": MACHINE,
+  "devices.link_window": MACHINE,
+  "devices.link_decide": AS_OWNER,
   "devices.pair_start": MACHINE,
   "devices.pair_cancel": MACHINE,
   "devices.revoke": MACHINE,
@@ -190,6 +198,7 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "media.discard": PANEL,
   "media.reveal": PANEL,
   "tasks.detach": PANEL,
+  "tasks.restore": PANEL,
   "documents.open": PANEL,
   "channels.open": PANEL,
   "mcp.call": PANEL,
@@ -197,6 +206,10 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "mcp.tools": PANEL,
   "environments.appearance": PANEL,
   "environments.display": PANEL,
+  "channels.block": BLOCK,
+  "channels.unblock": BLOCK,
+  "channels.guide.set": BLOCK,
+  "contacts.block": BLOCK,
   "environments.screen": PANEL,
   // A call is the owner speaking: no agent opens or closes one.
   "calls.start": AS_OWNER,

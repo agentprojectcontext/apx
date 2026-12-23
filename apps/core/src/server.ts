@@ -15,6 +15,7 @@ import { prepareLocalTarget } from "../../../packages/install/src/paths.ts";
 import { desktopSessionEnv } from "../../../packages/install/src/session.ts";
 import { createAccess, type TailscaleRun } from "./access.ts";
 import { accountClient } from "./account/client.ts";
+import { createPhoneLinks } from "./account/phone-links.ts";
 import { createAccount } from "./account/session.ts";
 import { migrationBindings } from "./agent-migration/bindings.ts";
 import { createAgentMigration } from "./agent-migration/service.ts";
@@ -121,6 +122,7 @@ import { useLocalEmbedder } from "./rpc/embeddings.ts";
 import { internalCaller } from "./rpc/internal.ts";
 import { createRouter, type Dispatch } from "./rpc/router.ts";
 import { taskAssets } from "./rpc/task-assets.ts";
+import { PURGE_EVERY_MS, purgeDeletedTasks } from "./rpc/task-hold.ts";
 import { useLocalModel } from "./rpc/transcription.ts";
 import { createSecrets } from "./secrets.ts";
 import {
@@ -180,6 +182,8 @@ export type CoreOptions = {
   asanaFetch?: typeof fetch;
   /** Publication transport; tests route authenticated requests to a stand-in or Firestore emulator. */
   publicArtifactFetch?: typeof fetch;
+  /** Tests direct only the private phone directory to an isolated emulator. */
+  phoneDirectoryFetch?: typeof fetch;
   /** Answers the extension catalog and extension downloads (a test's stand-in for the net). */
   extensionFetch?: typeof fetch;
   /** What asks an integration's remote server whether it takes the owner's account; tests pass a fake. */
@@ -281,6 +285,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   // The engine exists by the time a command ends.
   const terminals = createTerminals({ bus, commandEnded: (e) => wakeAfterCommand(store, engine.admit, e) });
   const store = createStore(db, bus, opts.inputTimers?.now);
+  store.taskStages.fromPlans();
   // What the chats' history keeps is trimmed on the office clock and by `apx doctor --fix` (storage.compact).
   const retention = createRetention({ store, db });
   // Old command output and compaction copies are removed on the office clock.
@@ -726,7 +731,16 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     ...(opts.followUpTimers ? { followUpTimers: opts.followUpTimers } : {}),
     ...(opts.suggestBurstMs !== undefined ? { suggestBurstMs: opts.suggestBurstMs } : {}),
   });
+  const phoneLinks = createPhoneLinks({
+    account,
+    store,
+    project: cloudClient?.phoneLink ? cloudClient.project : undefined,
+    url: config.token ? config.publicUrl : undefined,
+    now: serviceNow,
+    send: opts.phoneDirectoryFetch ?? fetch,
+  });
   const news = createNews({
+    googlePhone: phoneLinks.available,
     store,
     llm,
     models: upkeep.voiceModels,
@@ -938,6 +952,11 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       car.check,
       storage.check,
       retention.check,
+      {
+        id: "deleted-tasks",
+        everyMs: PURGE_EVERY_MS,
+        run: (at) => purgeDeletedTasks(store, config.home, at, vm.beforeDelete).then(() => undefined),
+      },
       diskUpkeep.check,
       oldFiles.check,
       scratch.check,
@@ -1010,6 +1029,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       ...(opts.clock ? { clock: opts.clock } : {}),
       extensionEvents,
       account,
+      phoneLinks,
       publications,
       activityReview: contextual.activityReview,
       discovery: contextual.discovery,

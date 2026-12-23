@@ -20,19 +20,19 @@ test("a task consult shows as one closed row where it was asked, survives reload
   const env = await startCore({
     port: 0,
     llm: scriptedLlm(async (_req, { system, said, afterTool }) => {
-      if (system.startsWith("You are Helper")) {
+      if (system.startsWith("You are Nora")) {
         await held;
         return say("Consult evidence: tests passed.");
       }
-      if (!afterTool && said === "Ask Helper for a review")
-        return callTool("consult", "delegate", { agent: "helper", task: "check the tests", wait_s: 45 });
+      if (!afterTool && said === "Ask Nora for a review")
+        return callTool("consult", "delegate", { agent: "nora", task: "check the tests", wait_s: 45 });
       return say(afterTool ? "Holder consolidated the report." : "Ready to review.");
     }),
   });
   try {
     await env.client.call("setup.finish", {});
     await env.client.call("agents.update", { agent: "superagent", name: "Holder" });
-    const helper = await env.client.call("agents.create", { slug: "helper", name: "Helper" });
+    const nora = await env.client.call("agents.create", { slug: "nora", name: "Nora" });
     const created = await env.client.call("tasks.create", {
       title: "Check the launch",
       description: "Verify launch readiness.",
@@ -40,14 +40,14 @@ test("a task consult shows as one closed row where it was asked, survives reload
     });
     const chat = await taskSession(env, created.id);
     await page.goto(`${env.core.url}/#thread=${chat.id}`);
-    await env.client.call("threads.send", { thread: chat.id, text: "Ask Helper for a review" });
-    // The question shows where it was asked, while the helper works on it.
+    await env.client.call("threads.send", { thread: chat.id, text: "Ask Nora for a review" });
+    // The question shows where it was asked, while she works on it.
     const event = page.locator(".transcript .apx-subthread");
     await expect(event).toHaveCount(1);
-    await expect(event).toContainText("Holder → Helper");
+    await expect(event).toContainText("Holder → Nora");
     // The row already names who was asked, separately from the request.
     await expect(event).toContainText("check the tests");
-    await expect(event).not.toContainText("@helper");
+    await expect(event).not.toContainText("@nora");
     await expect(page.locator(".transcript__agent-event")).toHaveCount(0);
     await expect(event).toContainText("Trabajando");
     release();
@@ -60,18 +60,18 @@ test("a task consult shows as one closed row where it was asked, survives reload
     await expect(page.locator(".transcript__agent-event, .transcript__answered")).toHaveCount(0);
     await page.reload();
     await expect(event).toHaveCount(1);
-    await expect(event).toContainText("Holder → Helper");
+    await expect(event).toContainText("Holder → Nora");
     await expect(event).toContainText("Listo");
     const loaded = await env.client.call("threads.get", { thread: chat.id });
     expect(loaded.thread.agent_ids).toEqual(["superagent"]);
     const response = loaded.messages.flatMap((m) => m.parts.filter((p) => p.type === "subthread"))[0];
     expect((await env.client.call("tasks.get", { task: created.id })).comments).toEqual([]);
-    const row = event.getByRole("button", { name: /Holder → Helper/ });
+    const row = event.getByRole("button", { name: /Holder → Nora/ });
     await expect(row).toHaveAttribute("aria-expanded", "false");
     await row.click();
     await expect(row).toHaveAttribute("aria-expanded", "true");
     await expect(event).toContainText("Consult evidence: tests passed.");
-    await event.getByRole("button", { name: "Abrir el chat de Helper" }).click();
+    await event.getByRole("button", { name: "Abrir el chat de Nora" }).click();
     await expect(page).toHaveURL(/panel=agents/);
     await expect(page.getByRole("complementary", { name: "Panel lateral" })).toContainText(
       "Consult evidence: tests passed.",
@@ -80,7 +80,7 @@ test("a task consult shows as one closed row where it was asked, survives reload
 
     // Legacy/proactive messages have no trustworthy response link; other agents stay distinct events.
     const other = await env.client.call("agents.create", { slug: "other", name: "Other helper" });
-    for (const id of [helper.id, other.id])
+    for (const id of [nora.id, other.id])
       env.core.store.messages.add({
         thread_id: chat.id,
         author: { kind: "agent", id },
@@ -88,7 +88,7 @@ test("a task consult shows as one closed row where it was asked, survives reload
       });
     await page.goto(`${env.core.url}/#thread=${chat.id}`);
     await expect(page.locator(".transcript__agent-event")).toHaveCount(2);
-    await expect(page.locator(".transcript__agent-event > summary", { hasText: "Mensaje de Helper" })).toHaveCount(1);
+    await expect(page.locator(".transcript__agent-event > summary", { hasText: "Mensaje de Nora" })).toHaveCount(1);
     await expect(
       page.locator(".transcript__agent-event > summary", { hasText: "Mensaje de Other helper" }),
     ).toHaveCount(1);
@@ -98,10 +98,10 @@ test("a task consult shows as one closed row where it was asked, survives reload
       const group = env.core.store.threads.create({
         kind,
         title: `Team ${kind}`,
-        agent_ids: ["superagent", helper.id],
+        agent_ids: ["superagent", nora.id],
         ...(kind === "a2a" ? { parent_id: chat.id } : {}),
       });
-      for (const id of ["superagent", helper.id])
+      for (const id of ["superagent", nora.id])
         env.core.store.messages.add({
           thread_id: group.id,
           author: { kind: "agent", id },
@@ -125,7 +125,7 @@ for (const outcome of ["empty", "failed", "step_limit"] as const) {
     const env = await startCore({
       port: 0,
       llm: scriptedLlm((req, { system, said, afterTool }) => {
-        if (system.startsWith("You are Helper")) {
+        if (system.startsWith("You are Nora")) {
           if (outcome === "failed") throw new Error("Consult unavailable");
           if (outcome === "step_limit")
             return req.tools.length
@@ -135,14 +135,14 @@ for (const outcome of ["empty", "failed", "step_limit"] as const) {
               : say("Progress before the step limit.");
           return say("");
         }
-        if (!afterTool && said === "Ask Helper to check the outcome")
-          return callTool("consult", "delegate", { agent: "helper", task: "check the change", wait_s: 5 });
+        if (!afterTool && said === "Ask Nora to check the outcome")
+          return callTool("consult", "delegate", { agent: "nora", task: "check the change", wait_s: 5 });
         return say("Holder received the outcome.");
       }),
     });
     try {
       await env.client.call("setup.finish", {});
-      await env.client.call("agents.create", { slug: "helper", name: "Helper" });
+      await env.client.call("agents.create", { slug: "nora", name: "Nora" });
       const created = await env.client.call("tasks.create", {
         title: "Check the outcome",
         description: "Record the review outcome.",
@@ -150,10 +150,10 @@ for (const outcome of ["empty", "failed", "step_limit"] as const) {
       });
       const chat = await taskSession(env, created.id);
       await page.goto(`${env.core.url}/#thread=${chat.id}`);
-      await env.client.call("threads.send", { thread: chat.id, text: "Ask Helper to check the outcome" });
+      await env.client.call("threads.send", { thread: chat.id, text: "Ask Nora to check the outcome" });
       const event = page.locator(".transcript .apx-subthread");
       const status = outcome === "empty" ? "Terminó sin respuesta" : outcome === "failed" ? "Falló" : "Sin pasos";
-      await expect(event).toContainText("Roby → Helper");
+      await expect(event).toContainText("Roby → Nora");
       await expect(event).toContainText(status);
       await expect(page.locator(".transcript__agent-event")).toHaveCount(0);
       await page.reload();
@@ -166,7 +166,7 @@ for (const outcome of ["empty", "failed", "step_limit"] as const) {
       await page.goto(`${env.core.url}/#thread=${chat.id}`);
       const card = page.locator(".transcript .apx-subthread");
       await expect(card).toContainText(status);
-      await expect(card).toContainText("Roby → Helper");
+      await expect(card).toContainText("Roby → Nora");
       await env.settle(chat.id);
     } finally {
       await page.goto("about:blank");

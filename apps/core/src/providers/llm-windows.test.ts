@@ -133,6 +133,58 @@ for (const name of ["gpt-5.6-luna", "gpt-5.6-terra"]) {
   });
 }
 
+for (const [id, base, prefix] of [
+  ["openrouter", "https://openrouter.ai/api/v1", "openai/"],
+  ["zen", "https://opencode.ai/zen/v1", ""],
+] as const) {
+  test(`${id} distinguishes a 1,050,000-token window from a 922,000-token input limit`, async () => {
+    const home = tempDir("apx-api-context-");
+    try {
+      let base_url: string = base;
+      const seen: unknown[] = [];
+      const llm = createLlm({
+        firstByteMs: 1_000,
+        providers: () => [{ id, transport: "openai-chat", base_url, key: "none", models: [] }],
+        secrets: createSecrets(home.path, "file", {}),
+        fetchImpl: async (url, init) => {
+          const { model } = JSON.parse(String(init?.body));
+          seen.push([String(url), model]);
+          return Response.json({ choices: [{ message: { content: "Fits" }, finish_reason: "stop" }] });
+        },
+      });
+      const models = [`${prefix}gpt-5.5`, `${prefix}gpt-5.6-terra`];
+      for (const model of models) {
+        base_url = base;
+        const ref = `${id}/${model}#high`;
+        const messages = (length: number) => [{ role: "user" as const, content: "x".repeat(length) }];
+        const request = { models: [ref], tools: [], signal: new AbortController().signal };
+        assert.equal(llm.contextWindow?.(ref), 1_050_000);
+        const result = await llm.complete({ ...request, messages: messages(3_680_000) });
+        assert.equal(result.fallbackWindow, 1_050_000);
+        assert.equal(result.effort, "high");
+        await assert.rejects(
+          llm.complete({ ...request, messages: messages(3_700_000) }),
+          (error: unknown) =>
+            error instanceof ProviderError && error.kind === "context" && /922k tokens/.test(error.message),
+        );
+        base_url = "https://gateway.example/v1";
+        assert.equal(llm.contextWindow?.(ref), 400_000);
+        await assert.rejects(
+          llm.complete({ ...request, messages: messages(3_680_000) }),
+          (error: unknown) =>
+            error instanceof ProviderError && error.kind === "context" && /400k tokens/.test(error.message),
+        );
+      }
+      assert.deepEqual(
+        seen,
+        models.map((model) => [`${base}/chat/completions`, model]),
+      );
+    } finally {
+      await home.remove();
+    }
+  });
+}
+
 for (const model of [
   "gpt-5.6-sol",
   "gpt-6-astra",

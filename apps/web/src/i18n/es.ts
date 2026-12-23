@@ -1876,8 +1876,26 @@ export const es: Partial<Record<MessageKey, string>> = {
   "im.onlyMacBody":
     "iMessage vive en la app Mensajes de una Mac con la cuenta iniciada. Este core corre en otro sistema.",
   "config.devices": "Dispositivos",
+  "devices.linkTitle": "Vincular Android con Google",
+  "devices.linkAccount": "Iniciá sesión en tu cuenta APX en esta computadora para vincular con Google.",
+  "devices.linkExplain":
+    "Permití que teléfonos con tu cuenta de Google encuentren {url} durante 10 minutos. Aprobás cada solicitud acá.",
+  "devices.linkActive": "Elegí {url} en tu teléfono. Aprobá solo solicitudes que hayas iniciado.",
+  "devices.linkStart": "Permitir durante 10 minutos",
+  "devices.linkStop": "Detener vinculación",
+  "devices.linkReview": "Revisar solicitud de Android antes de las {time}",
+  "devices.linkCompare":
+    "Aprobá solo si esta frase coincide con la del teléfono. Le darás acceso a tu APX. Vence a las {time}.",
+  "devices.linkCode": "Escribí este código en tu teléfono cuando lo pida:",
+  "devices.linkApproved": "Aprobada. Escribí el código en tu teléfono para terminar.",
+  "devices.linkShowCode": "Ver el código del teléfono aprobado",
+  "devices.linkDeny": "Rechazar",
+  "devices.linkApprove": "Las frases coinciden, aprobar",
+  "devices.linkMissing": "Solicitud no disponible. Abrí una solicitud vigente en la computadora que ejecuta APX.",
+  "devices.linkBack": "Volver a dispositivos",
+  "devices.linkError": "No se pudo actualizar la vinculación. Revisá tu cuenta e intentá de nuevo.",
   "devices.lead":
-    "Tu teléfono u otra computadora, vinculados con un QR: cada uno habla con este core con su propia llave, y quitar uno corta solo a ese.",
+    "Conectá tu teléfono u otra computadora a APX. Podés quitar el acceso de cada dispositivo por separado.",
   "access.title": "Conexión",
   "access.coreHint":
     "La red y Tailscale corresponden a la máquina donde corre este core, incluso si es un servidor remoto.",
@@ -1953,10 +1971,12 @@ export const es: Partial<Record<MessageKey, string>> = {
   "routines.maxSteps": "Pasos por corrida",
   "routines.autonomy": "Permisos",
   "routines.autonomy.agent": "Como su agente",
+  "routines.autonomy.plan": "Solo leer",
   "routines.autonomy.manual": "Manual",
   "routines.autonomy.auto": "Auto",
   "routines.autonomy.total": "Total",
   "routines.autonomyHint.agent": "Cada corrida te pide lo que su agente te pediría en un chat con vos.",
+  "routines.autonomyHint.plan": "Cada corrida lee y contesta, y no cambia nada.",
   "routines.autonomyHint.manual": "Cada corrida te pide permiso antes de cada acción que cambia algo.",
   "routines.autonomyHint.auto":
     "Cada corrida trabaja en su proyecto sin preguntar, y pregunta solo mensajes, pagos, borrar y escribir fuera de tus proyectos.",

@@ -219,7 +219,7 @@ export function NewTask({ projectId, onClose }: { projectId?: string | undefined
   );
 }
 
-/** Asks before deleting a task for good: it, its history and its conversation go. */
+/** Asks before deleting a task: it stops and leaves the lists; it can be brought back for 30 days. */
 export function DeleteTask({ task, onClose }: { task: Task; onClose: () => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
@@ -236,7 +236,6 @@ export function DeleteTask({ task, onClose }: { task: Task; onClose: () => void 
       size="sm"
       onOpenChange={(o) => !o && onClose()}
       title={t("tasks.delete.title")}
-      description={t("thread.delete.body")}
       closeLabel={t("common.close")}
       footer={
         <>

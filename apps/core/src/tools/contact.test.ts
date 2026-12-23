@@ -105,11 +105,17 @@ test("a call confirmation updates its original task instead of creating another 
   assert.equal(task?.thread_id, first.thread_id);
   assert.equal(task?.status, "doing");
   assert.equal(task?.awaits_owner, true);
-  assert.match(task?.title ?? "", /Accepts the proposed call time/);
-  assert.match(task?.description ?? "", /Private negotiation notes\.[\s\S]*Monday 17:30/);
+  assert.equal(task?.title, "Owner's private title", "what the owner wrote stays theirs once they took it on");
+  assert.equal(task?.description, `${first.description}\nPrivate negotiation notes.`);
+  const [news] = (await env.client.call("tasks.get", { task: first.id })).contact_updates;
+  assert.match(news?.summary ?? "", /Accepts the proposed call time/);
+  assert.equal(news?.when, "Monday 17:30");
+  await c.submit({ kind: "appointment", summary: "Now asks for Tuesday" }, first.id);
+  assert.equal(c.tasks()[0]?.title, "Owner's private title", "nor does a second one, now that it waits again");
+  assert.equal((await env.client.call("tasks.get", { task: first.id })).contact_updates.length, 2);
   assert.match(updated.steps[0]?.result ?? "", /Confirm a time for the pricing call/);
   assert.doesNotMatch(updated.steps[0]?.result ?? "", /private title|Private negotiation notes/);
-  assert.match(updated.result, /updated.*existing task/);
+  assert.match(updated.result, /beside their task/);
   assert.equal(
     (await env.client.call("tasks.get", { task: first.id })).events.filter((e) => e.op === "create").length,
     1,
@@ -140,7 +146,17 @@ test("the selected request changes, not the most recent unrelated one", async ()
   assert.ok(review);
   await c.submit({ kind: "appointment", summary: "Pricing call moved to Tuesday", when: "Tuesday 11:00" }, pricing.id);
   assert.equal(c.tasks().length, 2);
-  assert.match(env.core.store.tasks.get(pricing.id)?.description ?? "", /Tuesday 11:00/);
+  const kept = env.core.store.tasks.get(pricing.id);
+  assert.deepEqual(
+    [kept?.title, kept?.description],
+    [pricing.title, pricing.description],
+    "its words stay as they were",
+  );
+  const { contact_updates } = await env.client.call("tasks.get", { task: pricing.id });
+  assert.deepEqual(
+    contact_updates.map((u) => [u.summary, u.when]),
+    [["Pricing call moved to Tuesday", "Tuesday 11:00"]],
+  );
   assert.deepEqual(env.core.store.tasks.get(review.id), review);
 });
 
@@ -151,7 +167,7 @@ test("updates still work at the five-request cap while unrelated creation is ref
   assert.ok(target);
   assert.equal(c.tasks().length, 5);
   const updated = await c.submit({ kind: "request", summary: "Order item with express shipping" }, target.id);
-  assert.match(updated.result, /updated/);
+  assert.match(updated.result, /beside their task/);
   const blocked = await c.submit({ kind: "request", summary: "A sixth unrelated request" }, null);
   assert.match(blocked.result, /5 requests waiting/);
   assert.equal(c.tasks().length, 5);
@@ -239,12 +255,12 @@ test("a full description keeps owner notes and exposes only explicitly passed-on
     "Include delivery. @owner",
     "the committed update is readable while its tool is still running",
   );
-  assert.match(updated.result, /updated/);
+  assert.match(updated.result, /beside their task/);
   assert.equal(c.tasks().length, 1);
   const task = c.tasks()[0];
   assert.equal(task?.description, notes);
   assert.equal(task?.awaits_owner, true);
-  assert.match(task?.title ?? "", /Send revised quote/);
+  assert.match(task?.title ?? "", /Send the quote/);
   const chat = await env.client.call("threads.get", { thread: original.thread_id });
   assert.equal(chat.messages.length, 0, "contact updates never write comments");
   assert.equal(chat.runs.length, 0, "contact text starts no task work");
@@ -264,21 +280,23 @@ test("a full description keeps owner notes and exposes only explicitly passed-on
   assert.deepEqual((await env.client.call("tasks.get", { task: original.id })).contact_updates, detail.contact_updates);
 });
 
-test("only the committed overflowing call in a turn becomes a separate update, which survives source deletion", async () => {
+test("each committed call in a turn becomes an update of its own, which survives source deletion", async () => {
   const c = await contact();
   await c.submit({ kind: "request", summary: "Quote" });
   const original = c.tasks()[0];
   assert.ok(original);
-  await env.client.call("tasks.update", { task: original.id, description: "x".repeat(9980) });
   const { result } = await c.submit({ task: original.id, kind: "request", summary: "Small" }, undefined, c.thread.id, [
     { task: original.id, kind: "request", summary: "Revised quote", when: "Tuesday", details: "Include delivery" },
   ]);
-  assert.match(result, /updated/);
+  assert.match(result, /beside their task/);
   const before = await env.client.call("tasks.get", { task: original.id });
-  assert.match(before.task.description, /Update:\nSmall$/);
+  assert.equal(before.task.description, original.description);
   assert.deepEqual(
     before.contact_updates.map(({ summary, when, details }) => ({ summary, when, details })),
-    [{ summary: "Revised quote", when: "Tuesday", details: "Include delivery" }],
+    [
+      { summary: "Small", when: undefined, details: undefined },
+      { summary: "Revised quote", when: "Tuesday", details: "Include delivery" },
+    ],
   );
   const receipt = env.core.store.tasks.events(original.id).findLast((event) => event.data.contact_update);
   assert.equal(receipt?.data.from_call, "update_0");
@@ -318,9 +336,10 @@ test("in a chat a project's head answers, a confirmation updates the request it 
     first?.id,
   );
   assert.match(updated.steps[0]?.result ?? "", /Pricing call/, "the open request is found");
-  assert.match(updated.result, /updated.*existing task/);
+  assert.match(updated.result, /beside their task/);
   assert.equal(c.tasks().length, 1);
-  assert.match(env.core.store.tasks.get(first?.id ?? "")?.description ?? "", /Tuesday/);
+  const { contact_updates } = await env.client.call("tasks.get", { task: first?.id ?? "" });
+  assert.equal(contact_updates[0]?.when, "Tuesday");
 });
 
 test("a contact's chat follows its account's rights for contacts, unless the owner set one for that person", async () => {

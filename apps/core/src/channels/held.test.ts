@@ -161,6 +161,7 @@ test("a message in the hours before the clock opens the chat is answered once, b
 test("a supervised contact gets its draft once the hours begin, not at night", async () => {
   const id = persons[BUYER.name] ?? "";
   await env.client.call("contacts.set", { id, name: BUYER.name, supervised: true });
+  await env.client.call("channels.guide.set", { agent: "superagent", text: "GUIDE: say the opening hours" });
   clock = new Date("2026-10-24T02:00:00Z"); // 23:00
   tg.message(BUYER, "is the order ready?");
   const thread = await threadOf(BUYER.name);
@@ -171,6 +172,8 @@ test("a supervised contact gets its draft once the hours begin, not at night", a
   clock = new Date("2026-10-24T11:00:00Z");
   env.core.scheduler.tick();
   await waitFor(async () => (await drafts()) === 1, "a draft in the morning");
+  assert.match(JSON.stringify(llm.calls.at(-1)), /GUIDE: say the opening hours/, "written as it serves other people");
+  await env.client.call("channels.guide.set", { agent: "superagent", text: "" });
   await env.client.call("contacts.set", { id, name: BUYER.name, supervised: false });
 });
 
@@ -190,14 +193,48 @@ test("a silenced contact's chat stops waiting: nothing is answered for them", as
   await env.client.call("contacts.set", { id, name: BUYER.name, muted: false });
 });
 
+test("an account turned off for other people overnight: the chat stops waiting, unless that contact has an agent", async () => {
+  const id = persons[BUYER.name] ?? "";
+  const cfg = env.core.store.settings.read("channels");
+  const only = (owner_only: boolean) =>
+    env.core.store.settings.write(
+      "channels",
+      cfg.map((c) => ({ ...c, owner_only })),
+    );
+  const thread = await threadOf(BUYER.name);
+  const night = async (at: string, words: string) => {
+    clock = new Date(at);
+    tg.message(BUYER, words);
+    await waitFor(() => Boolean(env.core.store.channels.held.get(thread)), "held");
+  };
+  await night("2026-10-25T02:30:00Z", "anyone there tonight?");
+  const calls = llm.calls.length;
+  only(true);
+  clock = new Date("2026-10-25T11:30:00Z");
+  env.core.scheduler.tick();
+  await waitFor(() => !env.core.store.channels.held.get(thread), "no longer waiting");
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(llm.calls.length, calls, "nothing is answered");
+
+  await env.client.call("contacts.set", { id, name: BUYER.name, agent_id: "superagent" });
+  only(false);
+  await night("2026-10-26T01:30:00Z", "and now?");
+  only(true);
+  const sent = texts(BUYER).length;
+  clock = new Date("2026-10-26T11:00:00Z");
+  env.core.scheduler.tick();
+  await waitFor(() => texts(BUYER).length > sent, "their own agent answers");
+  only(false);
+});
+
 test("a chat waiting overnight still opens after the core restarts", async () => {
-  clock = new Date("2026-10-26T02:00:00Z");
+  clock = new Date("2026-10-27T02:00:00Z");
   tg.message(BUYER, "are you open on Monday?");
   const thread = await threadOf(BUYER.name);
   await waitFor(() => Boolean(env.core.store.channels.held.get(thread)), "held");
   const dir = env.home;
   await env.core.close();
-  clock = new Date("2026-10-26T11:00:00Z");
+  clock = new Date("2026-10-27T11:00:00Z");
   const sent = texts(BUYER).length;
   env = await startOn(dir);
   await waitFor(async () => (await env.client.call("channels.list", {})).channels[0]?.status === "running", "running");

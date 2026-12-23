@@ -5,6 +5,7 @@ import type { Routine, Schedule } from "@apx/protocol";
 import { z } from "zod";
 import type { AgentRecord } from "../domain/agents.ts";
 import type { Store } from "../domain/store.ts";
+import { hatOn, workerFor, workerNamed } from "../engine/hats.ts";
 import { modeOf, withProjectAutonomy } from "./policy.ts";
 import { defineTool, type Tool } from "./types.ts";
 
@@ -31,7 +32,8 @@ function find(store: Store, ref: string): { routine: Routine } | { error: string
 
 /** Whether an agent already works on Total, by its own mode or its project's (never a routine run's mode over it). */
 const onTotal = (store: Store, id: string | undefined) => {
-  const agent = id ? store.agents.get(id) : undefined;
+  // One given to a hat is run by its project's agent, on that agent's own mode.
+  const agent = id ? store.agents.get(workerFor(store, id).agent) : undefined;
   return !!agent && modeOf(withProjectAutonomy(store, agent)) === "total";
 };
 
@@ -45,7 +47,7 @@ function sameTotal(store: Store, a: { routine?: string; agent?: string; autonomy
   if (found && "error" in found) return false;
   const was = found?.routine;
   if (was?.autonomy && was.autonomy !== "total") return false;
-  const named = a.agent ? store.agents.resolve(a.agent, caller.project_id) : undefined;
+  const named = a.agent ? workerNamed(store, a.agent, caller.project_id) : undefined;
   if (named && "error" in named) return false;
   return onTotal(store, named?.agent.id ?? was?.agent_id ?? caller.id);
 }
@@ -130,11 +132,13 @@ export function routineTools(store: Store): Tool[] {
           if ("error" in found) return found.error;
           was = found.routine;
         }
-        let agent = was ? store.agents.get(was.agent_id) : ctx.agent;
+        // Made with a hat on, it runs with that hat on.
+        const thread = store.threads.get(ctx.thread.id);
+        let agent = was ? store.agents.get(was.agent_id) : ((thread && hatOn(store, thread)) ?? ctx.agent);
         if (a.agent) {
-          const found = store.agents.resolve(a.agent, ctx.thread.project_id);
+          const found = workerNamed(store, a.agent, ctx.thread.project_id);
           if ("error" in found) return found.error;
-          agent = found.agent;
+          agent = ("hat" in found && found.hat) || found.agent;
         }
         if (!agent) return `no agent ${was?.agent_id ?? ""}`;
         const autonomy = sameTotal(store, a, ctx.agent) ? undefined : a.autonomy;

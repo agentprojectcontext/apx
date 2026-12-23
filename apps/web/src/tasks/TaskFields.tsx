@@ -7,7 +7,7 @@ import { currentLocale, type MessageKey, useT } from "../i18n/index.ts";
 import { duePresets, REMINDERS, type Reminder } from "./when.ts";
 
 const KINDS: readonly TaskKind[] = ["task", "commitment", "errand"];
-export const PRIORITIES: readonly TaskPriority[] = ["urgent", "high", "normal", "low"];
+const PRIORITIES: readonly TaskPriority[] = ["urgent", "high", "normal", "low"];
 
 const KIND_KEY: Record<TaskKind, MessageKey> = {
   task: "tasks.type.task",
@@ -27,10 +27,6 @@ const REMINDER_KEY: Record<Reminder, MessageKey> = {
   custom: "tasks.remind.custom",
 };
 
-export function kindLabel(kind: TaskKind, t: ReturnType<typeof useT>) {
-  return t(KIND_KEY[kind]);
-}
-
 /** A task, a commitment with someone, or an errand for the way. */
 export function KindControl({ value, onChange }: { value: TaskKind; onChange: (k: TaskKind) => void }) {
   const t = useT();
@@ -46,7 +42,7 @@ export function KindControl({ value, onChange }: { value: TaskKind; onChange: (k
 }
 
 /** A colored dot per priority (urgent red … low gray). */
-export function PriorityDot({ priority }: { priority: TaskPriority }) {
+function PriorityDot({ priority }: { priority: TaskPriority }) {
   return <span className={`prio-dot is-${priority}`} aria-hidden="true" />;
 }
 

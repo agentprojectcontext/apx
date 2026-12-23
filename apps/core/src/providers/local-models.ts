@@ -6,6 +6,10 @@ import type { Store } from "../domain/store.ts";
 import type { BackgroundCheck } from "../engine/background.ts";
 import { NO_KEY } from "./llm.ts";
 
+// Not fetch: the background check runs in every idle core, and fetch's client costs it memory it uses for nothing
+// else. See HISTORY.md#esm-node-http.
+const http = process.getBuiltinModule("node:http");
+
 const HOST = "127.0.0.1";
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const LOCAL_TIMEOUT_MS = 1500;
@@ -22,12 +26,39 @@ export function loopbackServer(url: string): string | undefined {
   }
 }
 
+/** One plain GET; rejects on anything but a 2xx answered in time. */
+function getText(url: string, signal: AbortSignal): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const req = http.get(url, { agent: false, signal }, (res) => {
+      const status = res.statusCode ?? 0;
+      if (status < 200 || status > 299) {
+        res.destroy();
+        return reject(new Error(`HTTP ${status}`));
+      }
+      let text = "";
+      res.setEncoding("utf8");
+      res.on("data", (chunk: string) => {
+        text += chunk;
+      });
+      res.on("end", () => resolve(text));
+      res.on("error", reject);
+    });
+    req.on("error", reject);
+  });
+}
+
 /** The models an OpenAI-compatible server on this computer lists; throws when it does not answer in time. */
-export async function localModelIds(base: string, fetchImpl: typeof fetch = fetch): Promise<string[]> {
+export async function localModelIds(base: string, fetchImpl?: typeof fetch): Promise<string[]> {
   if (!loopbackServer(base)) throw new Error("not on this computer");
-  const res = await fetchImpl(`${base.replace(/\/$/, "")}/models`, { signal: AbortSignal.timeout(LOCAL_TIMEOUT_MS) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const body = (await res.json()) as { data?: Array<{ id?: unknown }> };
+  const url = `${base.replace(/\/$/, "")}/models`;
+  const signal = AbortSignal.timeout(LOCAL_TIMEOUT_MS);
+  let text: string;
+  if (fetchImpl || !url.startsWith("http:")) {
+    const res = await (fetchImpl ?? fetch)(url, { signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    text = await res.text();
+  } else text = await getText(url, signal);
+  const body = JSON.parse(text) as { data?: Array<{ id?: unknown }> };
   return (body.data ?? []).flatMap((m) => (typeof m.id === "string" ? [m.id] : []));
 }
 

@@ -30,6 +30,12 @@ export type EpochMemory = {
 
 /** What the context builder, the upkeep and the channels keep per thread. */
 export type ThreadContext = {
+  /** The hat this chat works with: the id of the agent it was (DECISIONS.md#d-322, engine/hats.ts). */
+  hat?: string;
+  /** The agent it was with until its project went to one: the one that has it now took it over. */
+  was_with?: string;
+  /** It had a hat and has none: its agent is told so. */
+  hat_off?: true;
   /** A session an agent opened for the owner from this chat: its first words come from that agent. */
   opened_for_owner?: string;
   /** The turn that opened it had read outside content: its brief arrives as such (DECISIONS.md#d-322). */
@@ -177,6 +183,8 @@ export type ThreadContext = {
   stuck_told?: string;
   /** On a task's conversation: turns that came while it waited for the owner, held until they act (task-freeze.ts). */
   frozen_runs?: string[];
+  /** On a deleted task's conversation: the chats its deletion archived, to bring back with it (task-hold.ts). */
+  put_away?: string[] | undefined;
   /** On a task's conversation: its assignee was asked once whether documents alone were what it asked for. */
   documents_checked?: boolean;
   /** On a task's conversation: its assignee was asked once to commit work left in its worktree. */
@@ -574,6 +582,12 @@ export function threadsRepo({ one, all, run }: Sql, bus: Bus, endSession: (threa
       ).map((row) => projectThread({ ...row, task_id: taskId }));
     },
     /** The thread of a channel conversation. */
+    /** A person's chats on a channel account, archived ones too. */
+    ofPerson(channel: string, personId: string): Thread[] {
+      return all(
+        qb.selectFrom("threads").selectAll().where("channel", "=", channel).where("person_id", "=", personId),
+      ).map(toThread);
+    },
     byConversation(channel: string, conversation: string): Thread | undefined {
       const r = one(
         qb.selectFrom("threads").selectAll().where("channel", "=", channel).where("conversation", "=", conversation),

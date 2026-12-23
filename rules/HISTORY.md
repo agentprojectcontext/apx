@@ -182,7 +182,12 @@ where `pnpm perf` measures idle CPU (1.4% instead of 0). A minor GC does not shr
 **Why:** an ES `import` of a builtin reads every export to build its namespace, and `node:http` exports the
 `WebSocket`, `CloseEvent` and `MessageEvent` getters that load Node's fetch client (undici). That cost an idle core
 about 4 MB it never used. `process.getBuiltinModule("node:http")` returns the same module without reading them.
-**Where:** `apps/core/src/server-wiring.ts`.
+One forgotten import anywhere in the startup graph brings it back, as five later modules did, and so does one `fetch`
+in a background check: looking for model apps on this computer is a plain `node:http` GET for that reason. A test
+loads the core, and makes that check, and looks for it.
+**Where:** `apps/core/src/server-wiring.ts`, `flow-http.ts`, `transport/hooks.ts`, `environments/egress-http.ts`,
+`environments/egress-proxy.ts`, `tools/web-egress.ts`, `providers/local-models.ts`;
+`apps/core/src/startup-modules.test.ts`.
 
 ## Repo hygiene
 

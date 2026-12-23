@@ -179,3 +179,33 @@ test("blocking and unblocking preserve a contact's name; deleting uses only its 
   await assert.rejects(contacts(client, ["block", "missing"]), /no person missing/);
   assert.deepEqual(calls, [["contacts.list", {}]]);
 });
+
+const spam = { id: "blk_1", channel: "tg", address: "@spammer", name: "Spammer", dropped: 3, created_at: "" };
+
+test("block takes several addresses at once and says which it could not read", async () => {
+  const { client, calls } = recordingClient({
+    "channels.block": { blocks: [spam], refused: [{ address: "x y", reason: "not a username" }] },
+    "channels.blocks": { blocks: [{ ...spam, last_dropped_at: "2026-12-20T10:00:00.000Z" }] },
+  });
+  await assert.rejects(
+    printed(() => channels(client, ["block", "tg", "@spammer", "x y"], {})),
+    /not blocked:\n {2}x y: not a username/,
+  );
+  assert.deepEqual(calls[0], ["channels.block", { channel: "tg", addresses: ["@spammer", "x y"] }]);
+  assert.match(
+    await printed(() => channels(client, ["blocked", "tg"], {})),
+    /blk_1 .*tg .*@spammer {2}\(Spammer\) {2}3 dropped, last 2026-12-20T10:00/,
+  );
+});
+
+test("unblock finds the address or the id on the list, and lets nobody in when one is not there", async () => {
+  const { client, calls } = recordingClient({
+    "channels.blocks": { blocks: [spam] },
+    "channels.unblock": { removed: true },
+  });
+  await assert.rejects(channels(client, ["unblock", "tg", "@SPAMMER", "@other"], {}), /@other is not on the blocked/);
+  assert.ok(!calls.some(([m]) => m === "channels.unblock"));
+  await printed(() => channels(client, ["unblock", "tg", "@SPAMMER"], {}));
+  assert.ok(calls.some(([m, p]) => m === "channels.unblock" && p.id === "blk_1"));
+  await assert.rejects(channels(client, ["block", "tg"], {}), /apx channels block/);
+});

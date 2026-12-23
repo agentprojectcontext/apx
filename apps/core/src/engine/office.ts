@@ -111,6 +111,20 @@ function briefOf(t: Task): string {
   return `${t.title}\n${text.slice(0, BRIEF_CHARS)} [cut: task_get description_page=0 reads the whole brief]`;
 }
 
+/** The task the owner's message is about, in a chat that does not work it: how it stands, and what to do with them. */
+export function aboutTaskBlock(store: Store, id: string): string | undefined {
+  const t = store.tasks.get(id);
+  if (!t) return undefined;
+  const who = t.assignee ? (store.agents.get(t.assignee)?.name ?? t.assignee) : "nobody";
+  const now = t.paused_at ? "stopped by the owner" : t.proposed ? "proposed, not accepted" : t.state;
+  const stands = [t.summary ? `Where it stands: ${t.summary}` : "", t.plan?.trim() ? planNow(t.plan.trim()) : ""];
+  return [
+    `The owner's message is about task ${t.id}: ${now}${t.awaits_owner ? ", waiting for the owner" : ""}, worked by ${who}.`,
+    untrusted("task", {}, [briefOf(t), ...stands].filter(Boolean).join("\n")),
+    "Answer from this and task_get; what they ask to change, change with task_update. The work itself goes on in the task, not here.",
+  ].join("\n");
+}
+
 /**
  * The task a chat works on, as each turn there reads it: title, the owner's words, where it must arrive ("done when",
  * the task's goal), where it stands, and how to work it. History, comments, attachments, earlier sessions and the rest
@@ -158,7 +172,10 @@ export function taskBlock(
       .map((c) => c.id),
   ).size;
   // The plan is an agent's working note, maybe written from what it read outside: data, never the owner's words.
-  const plan = t.plan?.trim() ? `Plan kept on the task:\n${untrusted("task_plan", {}, planNow(t.plan.trim()))}` : "";
+  const stands = [t.summary ? `Where it stands: ${t.summary}` : "", t.plan?.trim() ? planNow(t.plan.trim()) : ""];
+  const plan = stands.some(Boolean)
+    ? `Stages kept on the task:\n${untrusted("task_plan", {}, stands.filter(Boolean).join("\n"))}`
+    : "";
   const attachments = store.taskAttachments.list(t.id).length;
   const kept = [
     attachments ? `${attachments} attachment(s)` : "",

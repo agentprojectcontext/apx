@@ -64,12 +64,12 @@ test("agent profiles: one runs once the owner approves, a declined switch keeps 
   assert.match((await h.ask({ method: "profiles.list" })).answer, /- focus: Focus coach, running with/);
 });
 
-test("tasks: deleting one for good waits for the owner", async () => {
+test("tasks: deleting one waits for the owner", async () => {
   const one = await h.env.client.call("tasks.create", { title: "Acme launch" });
   const two = await h.env.client.call("tasks.create", { title: "Northwind follow-up" });
   await h.ask({ method: "tasks.delete", params: { task: one.id } }, "deny");
   const { detail } = await h.ask({ method: "tasks.delete", params: { task: two.id } }, "approve");
-  assert.equal(detail, 'Delete for good the task "Northwind follow-up"');
+  assert.equal(detail, 'Delete the task "Northwind follow-up"');
   const left = (await h.env.client.call("tasks.list", {})).tasks.map((t) => t.id);
   assert.ok(left.includes(one.id) && !left.includes(two.id));
 });

@@ -27,6 +27,7 @@ test("every current blocking family has actionable copy and new blockers fail cl
     assert.equal(migrationBlocker(code), "connection");
   for (const code of ["missing_attachment", "project_skill_requires_selection"])
     assert.equal(migrationBlocker(code), "files");
+  assert.equal(migrationBlocker("hats_project"), "hats");
   assert.equal(migrationBlocker("unfinished_migration"), "pending");
   assert.equal(migrationBlocker("future_reason"), "unknown");
 });

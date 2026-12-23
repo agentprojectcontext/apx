@@ -2,8 +2,7 @@ import { Skeleton } from "@apx/ui";
 import { type ReactNode, Suspense } from "react";
 import { InboxList } from "../inbox/InboxList.tsx";
 import { soleFilter, useInboxFilter } from "../inbox/inboxFilter.ts";
-import { ContactPick } from "../lazy.ts";
-import { SidePanel } from "../panel/SidePanel.tsx";
+import { ContactPick, SidePanel } from "../lazy.ts";
 import { ChatPanes } from "./ChatPanes.tsx";
 import { ListColumn } from "./ListColumn.tsx";
 import type { Layout } from "./layout.ts";
@@ -34,15 +33,30 @@ export function ChatWorkspace({ layout, list = <InboxList /> }: { layout: Layout
   if (layout.compact)
     return (
       <div className="workspace">
-        {listInFront || !(threadId || routineId || contact) ? list : panel != null ? <SidePanel /> : chat(false, true)}
+        {listInFront || !(threadId || routineId || contact) ? (
+          list
+        ) : panel != null ? (
+          <PanelColumn />
+        ) : (
+          chat(false, true)
+        )}
       </div>
     );
   return (
     <div className={layout.panelFloat ? "workspace is-panelfloat" : "workspace"}>
       {layout.listW > 0 && <ListColumn width={layout.listW}>{list}</ListColumn>}
       {chat(layout.wideHeader, false)}
-      {panel != null && <SidePanel />}
+      {panel != null && <PanelColumn />}
     </div>
+  );
+}
+
+/** The side panel loads when it first opens; its column is there meanwhile. */
+function PanelColumn() {
+  return (
+    <Suspense fallback={<aside className="sidepanel" aria-busy="true" />}>
+      <SidePanel />
+    </Suspense>
   );
 }
 

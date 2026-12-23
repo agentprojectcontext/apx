@@ -1,5 +1,6 @@
 import type { Inbound, OutboxRow, Presentation } from "../domain/channels.ts";
 import { nextOpening, withinHours } from "../domain/hours.ts";
+import { answersOthers } from "../domain/others.ts";
 import { ownerTimeZone } from "../domain/owner.ts";
 import type { Store } from "../domain/store.ts";
 import type { Log } from "../log.ts";
@@ -21,8 +22,7 @@ function discordRoomEligible(store: Store, cfg: ChannelConfig, m: Inbound): bool
     !settings ||
     !room ||
     settings.off ||
-    cfg.owner_only ||
-    settings.owner_only ||
+    !answersOthers(store, cfg.owner_only || settings.owner_only, room.agent_id) ||
     room.mode === "read" ||
     roomsReadOnly(cfg) ||
     m.private ||

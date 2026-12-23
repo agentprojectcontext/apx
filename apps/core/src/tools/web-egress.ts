@@ -1,10 +1,13 @@
 // Requests that can only reach the addresses they were given: the name is not resolved again when the connection
 // opens, so the address that was checked is the one connected to.
-import http from "node:http";
+import type { ClientRequest, IncomingMessage, RequestOptions } from "node:http";
 import https from "node:https";
 import net from "node:net";
 import { pipeline, Readable } from "node:stream";
 import zlib from "node:zlib";
+
+// Not an ES import of node:http: that loads fetch's client. See HISTORY.md#esm-node-http.
+const http = process.getBuiltinModule("node:http");
 
 export type PinnedPage = { status: number; location: string | undefined; type: string; bytes: Buffer };
 
@@ -15,7 +18,7 @@ const canon = (ip: string): string => {
 };
 
 /** What unpacks a response's body as it arrives; undefined when it came plain. */
-const unpacker = (res: http.IncomingMessage) => {
+const unpacker = (res: IncomingMessage) => {
   const encoding = String(res.headers["content-encoding"] ?? "").toLowerCase();
   const flush = { flush: zlib.constants.Z_SYNC_FLUSH, finishFlush: zlib.constants.Z_SYNC_FLUSH };
   if (encoding === "gzip" || encoding === "x-gzip") return zlib.createGunzip(flush);
@@ -28,9 +31,9 @@ const unpacker = (res: http.IncomingMessage) => {
 function pinnedRequest(
   url: URL,
   addresses: readonly string[],
-  options: http.RequestOptions,
-  onResponse: (res: http.IncomingMessage) => void,
-): http.ClientRequest {
+  options: RequestOptions,
+  onResponse: (res: IncomingMessage) => void,
+): ClientRequest {
   const allowed = new Set(addresses.map(canon));
   const lookup: net.LookupFunction = (_host, options, done) => {
     const list = addresses.map((address) => ({ address, family: net.isIPv6(address) ? 6 : 4 }));

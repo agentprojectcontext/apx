@@ -185,6 +185,7 @@ test("one-time task lookup resolves events and detail reads normalize optional c
     consults: [],
     subtasks: [],
     usage: [],
+    stages: [],
     contact_updates: [],
   });
   assert.deepEqual(await taskDetail("with-detail"), {
@@ -194,6 +195,7 @@ test("one-time task lookup resolves events and detail reads normalize optional c
     consults: [],
     subtasks: [],
     usage: [],
+    stages: [],
     contact_updates: [{ at, summary: "Revised delivery", details: "Tuesday" }],
   });
 });
@@ -203,6 +205,7 @@ test("failed task detail and missing lookups degrade without throwing", async (t
   tasks.ensureTask("missing");
   assert.deepEqual(await taskDetail("missing"), {
     load_error: true,
+    stages: [],
     contact_updates: [],
     events: [],
     sessions: [],
