@@ -6,8 +6,7 @@ import { client } from "../../data/client.ts";
 import type { ProjectEntry } from "../../data/identity.ts";
 import { notify } from "../../data/notices.ts";
 import { useT } from "../../i18n/index.ts";
-import { HatRow } from "./ProjectHats.tsx";
-import "../../styles/project-hats.css";
+import { HatRow } from "./HatRow.tsx";
 
 /** What working with one agent would change in a project, and the yes to exactly that. */
 export function ProjectHatsDialog({ project, onClose }: { project: ProjectEntry; onClose(): void }) {

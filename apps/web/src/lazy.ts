@@ -432,12 +432,6 @@ export const MoveAgentDialog = lazy(
   withPacks(["team"], () => import("./project/team/MoveAgentDialog.tsx").then((m) => ({ default: m.MoveAgentDialog }))),
 );
 
-export const ProjectHatsDialog = lazy(
-  withPacks(["team"], () =>
-    import("./project/team/ProjectHatsDialog.tsx").then((m) => ({ default: m.ProjectHatsDialog })),
-  ),
-);
-
 // Plain modules loaded on first use.
 export const loadOsNotices = () => import("./shell/osNotices.ts");
 export const loadMedia = () => import("./data/mediaLoader.ts");

@@ -1,34 +1,15 @@
-import type { Hat, Result } from "@apx/protocol";
-import { AgentAvatar, Button, Dialog, Icons } from "@apx/ui";
-import { Suspense, useEffect, useState } from "react";
+import type { Result } from "@apx/protocol";
+import { Button, Dialog, Icons } from "@apx/ui";
+import { useEffect, useState } from "react";
 import { bootstrap } from "../../data/actions.ts";
 import { client } from "../../data/client.ts";
-import { blobOf, type ProjectEntry } from "../../data/identity.ts";
+import type { ProjectEntry } from "../../data/identity.ts";
 import { notify } from "../../data/notices.ts";
 import { useData } from "../../data/state.ts";
-import { type T, useT } from "../../i18n/index.ts";
-import { ProjectHatsDialog } from "../../lazy.ts";
+import { useT } from "../../i18n/index.ts";
+import { HatRow } from "./HatRow.tsx";
+import { ProjectHatsDialog } from "./ProjectHatsDialog.tsx";
 import "../../styles/project-hats.css";
-
-/** A hat as a row: whose it is, and what it holds the agent to. */
-export function HatRow({ hat, t }: { hat: Hat; t: T }) {
-  const limits = [
-    ...(hat.mode ? [t(`team.autonomy.${hat.mode}`)] : []),
-    ...(hat.model ? [t(hat.model_used ? "team.hats.model" : "team.hats.modelOut", { model: hat.model })] : []),
-  ];
-  return (
-    <li className="hats__row">
-      <AgentAvatar name={hat.name} blob={blobOf(hat)} size={28} animated={false} />
-      <span className="hats__name">
-        <b>{hat.name}</b>
-        {hat.role && <span>{hat.role}</span>}
-        {limits.map((l) => (
-          <span key={l}>{l}</span>
-        ))}
-      </span>
-    </li>
-  );
-}
 
 /** One agent with hats in this project: the way in while it has a team, and the hats and the way back once it is on. */
 export function ProjectHats({ project, team }: { project: ProjectEntry; team: number }) {
@@ -89,11 +70,7 @@ export function ProjectHats({ project, team }: { project: ProjectEntry; team: nu
           ))}
         </ul>
       )}
-      {asking === "switch" && (
-        <Suspense fallback={null}>
-          <ProjectHatsDialog project={project} onClose={() => setAsking(undefined)} />
-        </Suspense>
-      )}
+      {asking === "switch" && <ProjectHatsDialog project={project} onClose={() => setAsking(undefined)} />}
       {asking === "undo" && (
         <Dialog
           open
