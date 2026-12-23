@@ -8040,8 +8040,9 @@ list they can fill beforehand, and for nothing at all to be made of what those p
   withdrawn, its running turn stops, and a waiting request closes. Unblocking brings back the chats the block archived,
   and only those. Rejected: deleting them, since a block is often a mistake or a pause, and the owner can delete a chat
   apart.
-- **Rooms**: the blocked person's messages are neither kept nor answered; the room goes on. Rejected: leaving the room,
-  which punishes everybody else in it.
+- **Rooms**: the blocked person's messages are neither kept nor answered; the room goes on. An answer to them already
+  being written when the block comes is not sent: who asked is read from the message the turn came from, since a room's
+  chat is nobody's own. Rejected: leaving the room, which punishes everybody else in it.
 - **A block learns.** Someone blocked by username is matched by their lasting id once seen, and a WhatsApp number by
   its private id, so a new username or a hidden number does not get through.
 - **Only the owner.** `channels.block`, `channels.unblock` and `contacts.block` take a human, and refuse a call that

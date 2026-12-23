@@ -2,6 +2,7 @@
 // anything is made of it (no contact, chat, notice, code, turn, file or memory) and nothing is answered. Only the owner
 // changes the list. See DECISIONS.md#d-323
 import type { ChannelBlock, Person } from "@apx/protocol";
+import type { Origin } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { errorMessage } from "../errors.ts";
 import type { Log } from "../log.ts";
@@ -61,9 +62,17 @@ export function createBlocks(deps: {
   const typeOf = (channel: string) => deps.configs().find((c) => c.id === channel)?.type;
 
   /** Whether an address is blocked, without counting anything. */
-  function blocked(channel: string, address: string): boolean {
+  function blocked(channel: string, who: string | Sender): boolean {
     const type = typeOf(channel);
-    return Boolean(type && match({ id: channel, type }, { id: address }));
+    return Boolean(type && match({ id: channel, type }, typeof who === "string" ? { id: who } : who));
+  }
+
+  /** Whether the person whose message started a turn was blocked since: a room's chat is nobody's own. */
+  function askerBlocked(origin: Origin | undefined): boolean {
+    if (origin?.kind !== "channel" || origin.role === "owner") return false;
+    const row = origin.source_message && store.channels.inbox.get(origin.channel, origin.source_message);
+    if (row && blocked(origin.channel, row.payload.sender)) return true;
+    return store.persons.get(origin.person_id)?.role === "blocked";
   }
 
   /** Whether nothing may go out in this contact's chat: they, or every address of theirs there, are blocked. */
@@ -227,7 +236,7 @@ export function createBlocks(deps: {
     }
   }
 
-  return { adopt, drops, blocked, silenced, add, remove, person, list: blocks.list };
+  return { adopt, drops, blocked, askerBlocked, silenced, add, remove, person, list: blocks.list };
 }
 
 export type Blocks = ReturnType<typeof createBlocks>;

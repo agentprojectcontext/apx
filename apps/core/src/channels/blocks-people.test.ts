@@ -16,7 +16,15 @@ const OWNER = { id: 7000, name: "Owner", username: "owner_acme" };
 const MALLORY = { id: 7001, name: "Mallory", username: "mallory_x" };
 const ANA = { id: 7002, name: "Ana", username: "ana_acme" };
 
-const llm = scriptedLlm((_req, { said }) => say(`Heard: ${said.split("\n").at(-1)?.slice(-60)}`));
+/** Turns that say "slow-answer" wait here until they are let go. */
+const slow = { go: () => {}, gate: Promise.resolve() };
+const llm = scriptedLlm(async (_req, { said }) => {
+  if (said.includes("slow-answer")) {
+    await slow.gate;
+    return say(`Heard: ${said.match(/from-\w+/g)?.at(-1)}`);
+  }
+  return say(`Heard: ${said.split("\n").at(-1)?.slice(-60)}`);
+});
 const read = (words: string) => JSON.stringify(llm.calls).includes(words);
 
 let env: Awaited<ReturnType<typeof startCore>>;
@@ -130,6 +138,33 @@ test("in a room a blocked person is neither kept nor answered, and the others go
   assert.ok(!read("room-words-blocked"));
   assert.ok(!kept(ROOM).includes("room-words-blocked"));
   assert.ok(!chatOf(ROOM)?.archived, "the room is everybody's");
+});
+
+test("someone in a room blocked while their answer is being written does not get it; anybody else does", async () => {
+  const carol = { id: 7004, name: "Carol", username: "carol_room" };
+  const heard = (words: string) => tg.messagesTo(ROOM).some((m) => JSON.stringify(m).includes(words));
+  const asked = async (who: typeof ANA, words: string) => {
+    slow.gate = new Promise((go) => {
+      slow.go = go;
+    });
+    inRoom(who, `@apx_test_bot slow-answer ${words}`);
+    await waitFor(() => {
+      timers.tick(60_000);
+      return read(words);
+    }, `${words} is being answered`);
+  };
+  const ended = async () => {
+    slow.go();
+    await env.settle(chatOf(ROOM)?.id ?? "");
+  };
+  await asked(carol, "from-carol");
+  const { blocks } = await block("@carol_room");
+  await ended();
+  await asked(ANA, "from-ana");
+  await ended();
+  await waitFor(() => heard("from-ana"), "Ana gets hers");
+  assert.ok(!heard("from-carol"), "nothing is said to who was just blocked");
+  await env.client.call("channels.unblock", { id: blocks[0]?.id ?? "" });
 });
 
 test("the block and its count hold after a restart, for what came while APX was off too", async () => {
