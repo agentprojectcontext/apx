@@ -11,16 +11,16 @@ import {
 } from "@apx/protocol";
 import { projectOrchestrator } from "../domain/agent-directory.ts";
 import type { AgentRecord } from "../domain/agents.ts";
-import type { HatsPick } from "../domain/project-hats-plan.ts";
 import type { Store } from "../domain/store.ts";
 import { wearNamed } from "../engine/hats.ts";
-import { conflict, notFound, unauthorized } from "../errors.ts";
+import { type AllHats, hatsPick } from "../engine/hats-switch.ts";
+import { badRequest, conflict, notFound, unauthorized } from "../errors.ts";
 import { hatChoice } from "../models/choice.ts";
-import { modeOf, strictestMode, withProjectAutonomy } from "../tools/policy.ts";
+import { strictestMode } from "../tools/policy.ts";
 import type { CallContext } from "./context.ts";
 import type { Handlers } from "./router.ts";
 
-export function projectHatsHandlers(store: Store) {
+export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start">) {
   const owner = (ctx: CallContext): void => {
     if (ctx.actor !== "human" || ctx.agent || ctx.client || ctx.channel || ctx.flowEvent)
       throw unauthorized("only the owner does this");
@@ -36,19 +36,9 @@ export function projectHatsHandlers(store: Store) {
     ...(a.model_choice?.model ? { model: a.model_choice.model, model_used: Boolean(hatChoice(store, a)) } : {}),
   });
   const teamOf = (project: string) => store.agents.list().filter((a) => a.project_id === project && a.kind === "agent");
-  /** The mode an agent works in here. In APX "accept edits" does what "auto" does: only another app tells them apart. */
-  const modeIn = (a: AgentRecord): Autonomy => {
-    const mode = modeOf(withProjectAutonomy(store, a));
-    return mode === "accept_edits" ? "auto" : mode;
-  };
-  const pickOf = (agent: string | undefined): HatsPick => ({
-    agent,
-    mode: (id) => {
-      const a = store.agents.get(id);
-      if (!a) throw notFound(`agent ${id}`);
-      return modeIn(a);
-    },
-  });
+  const modeIn = (a: AgentRecord): Autonomy => hatsPick(store, undefined).mode(a.id);
+  /** The projects on this list are the ones with someone to turn into a hat. */
+  const switchable = () => store.projects.list().filter((p) => !p.hats && teamOf(p.id).length > 1);
   /** Who stays, unless the owner picks another: the project's head, else who has worked most in it. */
   function proposed(project: string, team: AgentRecord[]): string | undefined {
     const head = projectOrchestrator(team)?.agent.id;
@@ -81,7 +71,7 @@ export function projectHatsHandlers(store: Store) {
     if (store.projectHats.on(project)) throw conflict("the project already works with one agent");
     const team = teamOf(project);
     if (asked && !team.some((a) => a.id === asked)) throw notFound(`agent ${asked} in this project`);
-    const plan = store.projectHats.plan(project, pickOf(asked ?? proposed(project, team)));
+    const plan = store.projectHats.plan(project, hatsPick(store, asked ?? proposed(project, team)));
     const self = team.find((a) => a.id === plan.agent?.id);
     const looks = store.agents.looks(project);
     const agents = plan.hats.flatMap((h) => {
@@ -139,7 +129,22 @@ export function projectHatsHandlers(store: Store) {
     },
     "projects.hats_apply": ({ project, agent, id, revision }, ctx) => {
       owner(ctx);
-      return store.projectHats.apply(project, pickOf(agent), id, revision);
+      return store.projectHats.apply(project, hatsPick(store, agent), id, revision);
+    },
+    "projects.hats_all": (_, ctx) => {
+      owner(ctx);
+      const going = store.hatsSwitch.read();
+      return { projects: switchable().map((p) => preview(p.id)), ...(going ? { switch: going } : {}) };
+    },
+    "projects.hats_start": async ({ id, projects }, ctx) => {
+      owner(ctx);
+      const can = new Map(switchable().map((p) => [p.id, teamOf(p.id)]));
+      const started = store.hatsSwitch.read()?.id === id;
+      for (const { project, agent } of started ? [] : projects)
+        if (!can.get(project)?.some((a) => a.id === agent)) throw notFound(`agent ${agent} in project ${project}`);
+      if (new Set(projects.map((p) => p.project)).size !== projects.length)
+        throw badRequest("a project is named twice");
+      return allHats.start(id, projects);
     },
     "projects.hats_restore": ({ project }, ctx) => {
       owner(ctx);
@@ -154,6 +159,12 @@ export function projectHatsHandlers(store: Store) {
     },
   } satisfies Pick<
     Handlers,
-    "projects.hats" | "projects.hats_apply" | "projects.hats_preview" | "projects.hats_restore" | "threads.hat"
+    | "projects.hats"
+    | "projects.hats_all"
+    | "projects.hats_apply"
+    | "projects.hats_preview"
+    | "projects.hats_restore"
+    | "projects.hats_start"
+    | "threads.hat"
   >;
 }

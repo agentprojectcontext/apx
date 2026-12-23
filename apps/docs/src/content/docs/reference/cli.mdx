@@ -172,6 +172,7 @@ Two tasks are open in Acme Store: the spring catalog (in progress, Lucía) and t
 | `apx projects hats <project> [--agent <id>]` | [One agent in a project](/concepts/hats/): what the switch would change with that agent staying (by default, the head of its team), or its hats once it is on. `--json` for scripts. |
 | `apx projects hats <project> --apply --agent <id> --id <id> --revision <revision>` | Switch the project exactly as previewed; refused if anything changed since. |
 | `apx projects hats undo <project>` | Bring the project's agents back with what was theirs. |
+| `apx projects hats --all [--apply]` | Every project with several agents and who would stay in each. With `--apply`, APX copies your data and switches them one at a time. It goes on by itself, also after a restart; run it again without `--apply` to see how it is going. |
 | `apx projects rm <project>` | Forget it in APX; its folder and files are never deleted. |
 | `apx init [folder]` | Make a folder (this one by default) an APC project and register it; writes only what is missing (`AGENTS.md`, `.apx/`). |
 | `apx projects sync [project]` | Read the project files again. |

@@ -8053,6 +8053,12 @@ How it is built:
   the history of who worked still point at them, out of every list of agents. Their files stay in `.apx/agents/`.
   Restoring puts back each row that still is as the switch left it and leaves the rest, counted in `kept`; it waits
   while any chat it gives back is at work, and takes the hats off what was made meanwhile.
+- **All projects at once** (`engine/hats-switch.ts`, added 2026-12-23): `projects.hats_all` lists every project with
+  several agents and who would stay, `projects.hats_start` takes that list once. First a checked copy of the store goes
+  to `backups/`, written by a thread of its own (a big one takes minutes and the core keeps answering); without room for
+  it nothing starts. Then each project is its own `hats_apply`, one at a time: one that fails stays whole as it was and
+  the next go on, one with work under way waits for it. The list and how each ended are in `meta` (`hats-switch`),
+  written in the transaction that switches the project, so a core that stops goes on with the ones left.
 - **Putting it on** (`engine/hats.ts`): for the chat, and until it is changed or taken off: the agent with `load_skill
   hat:<name>` or `hat:none`, the owner with "@name" in their own words (the agent's own name takes it off) or
   `threads.hat`. Quotes and code name none. A routine's and a task's come from the agent it was given to. A hat's text

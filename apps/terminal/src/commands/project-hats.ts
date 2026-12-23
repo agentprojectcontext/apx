@@ -1,10 +1,17 @@
 // apx projects hats / threads hat: one agent in a project, and what its agents were as hats it puts on.
-import type { Hat, HatsBlocker, HatsLimit, HatsPreview } from "@apx/protocol";
+import type { Hat, HatsBlocker, HatsLimit, HatsPreview, HatsSwitch } from "@apx/protocol";
 import type { ApxClient } from "@apx/protocol/client";
 
-type Options = { agent?: string; apply?: boolean; id?: string; revision?: string; json?: boolean };
+type Options = {
+  all?: boolean;
+  agent?: string;
+  apply?: boolean;
+  id?: string;
+  revision?: string;
+  json?: boolean;
+};
 const usage =
-  "usage: apx projects hats <project> [--agent <agent>] [--json] [--apply --agent <agent> --id <preview-id> --revision <revision>] | apx projects hats undo <project>";
+  "usage: apx projects hats <project> [--agent <agent>] [--json] [--apply --agent <agent> --id <preview-id> --revision <revision>] | apx projects hats undo <project> | apx projects hats --all [--apply]";
 
 const WHY: Record<HatsBlocker, string> = {
   no_agents: "it has no agents of its own",
@@ -61,8 +68,66 @@ function previewText(p: HatsPreview): string {
   ].join("\n");
 }
 
+const NO_COPY = {
+  no_room: "there is no room on the disk for a copy of your data",
+  copy_failed: "the copy of your data could not be made",
+};
+
+/** How the switch of every project is going, one line for each. */
+function switchText(s: HatsSwitch, nameOf: (project: string) => string): string {
+  if (s.state === "stopped")
+    return `Nothing changed: ${NO_COPY[s.error ?? "copy_failed"]}. Start it again with: apx projects hats --all --apply`;
+  return [
+    s.state === "copying"
+      ? "Making a copy of your data first. You can close this; it goes on by itself."
+      : `${s.state === "done" ? "Done" : "Going on by itself"}. Your data as it was: ${s.backup}`,
+    ...s.projects.map((p) => {
+      const waits = (p.waits ?? []).map((b) => `${WHY[b.code]}${b.names.length ? `: ${b.names.join(", ")}` : ""}`);
+      const how = p.state === "failed" ? "could not switch, it stays as it was" : p.state;
+      return `  ${nameOf(p.project)}: ${how}${waits.length ? ` (${waits.join("; ")})` : ""}`;
+    }),
+  ].join("\n");
+}
+
+/** Every project at once: who would stay in each, then the start of it, with who the list shows. */
+async function allProjects(client: ApxClient, o: Options): Promise<void> {
+  const seen = await client.call("projects.hats_all", {});
+  const names = new Map((await client.call("projects.list", {})).projects.map((p) => [p.id, p.name]));
+  const nameOf = (id: string) => names.get(id) ?? id;
+  const going = seen.switch && seen.switch.state !== "done" && seen.switch.state !== "stopped";
+  if (o.apply && !going) {
+    const projects = seen.projects.flatMap((p) => (p.agent ? [{ project: p.project, agent: p.agent.id }] : []));
+    if (!projects.length) throw new Error("every project already works with one agent");
+    const s = await client.call("projects.hats_start", { id: crypto.randomUUID(), projects });
+    console.log(o.json ? JSON.stringify(s, null, 2) : switchText(s, nameOf));
+    return;
+  }
+  if (o.json) return console.log(JSON.stringify(seen, null, 2));
+  const left = going ? [] : seen.projects;
+  console.log(
+    [
+      ...(seen.switch ? [switchText(seen.switch, nameOf)] : []),
+      ...left.map(
+        (p) =>
+          `  ${p.project_name}: ${p.agent?.name ?? "?"} stays, with ${count(p.hats.length, "hat")} · ${count(p.chats, "chat")} go on${p.chats_read_only ? `, ${p.chats_read_only} kept only to read` : ""}`,
+      ),
+      left.length
+        ? "Start it: apx projects hats --all --apply. To keep another agent in one, switch that project first: apx projects hats <project> --agent <agent>"
+        : seen.switch
+          ? ""
+          : "Every project already works with one agent.",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  );
+}
+
 /** Shows what a project's switch would change (or its hats, once switched); applies only what was read. */
 export async function projectHats(client: ApxClient, args: string[], o: Options = {}): Promise<void> {
+  if (o.all) {
+    if (args.length || o.agent || o.id || o.revision) throw new Error(usage);
+    return allProjects(client, o);
+  }
   if (args[0] === "undo") {
     if (args.length !== 2 || !args[1] || o.apply || o.agent || o.id || o.revision) throw new Error(usage);
     const r = await client.call("projects.hats_restore", { project: args[1] });

@@ -94,3 +94,35 @@ test("a chat's hat goes on by name and comes off with off", async () => {
     ["threads.hat", { thread: "th_1", hat: null }],
   ]);
 });
+
+test("every project at once: who would stay, the start with that list, and how it is going", async () => {
+  const projects = { projects: [{ id: "p_acme", name: "Acme" }] };
+  const agent = { id: "acme-lead", name: "Lead" };
+  const row = { project: "p_acme", agent: agent.id, id };
+  const going = { id, state: "going", at: "2026-01-01", backup: "copy.db" };
+  const seen = { projects: [{ ...preview, agent }] };
+  const list = recordingClient({ "projects.list": projects, "projects.hats_all": seen });
+  assert.match(await printed(() => projectHats(list.client, [], { all: true })), /Lead stays[\s\S]*--all --apply/);
+  const start = recordingClient({
+    "projects.list": projects,
+    "projects.hats_all": seen,
+    "projects.hats_start": { ...going, state: "copying", projects: [{ ...row, state: "waiting" }] },
+  });
+  assert.match(await printed(() => projectHats(start.client, [], { all: true, apply: true })), /a copy of your data/);
+  assert.deepEqual((start.calls.at(-1)?.[1] as { projects: unknown }).projects, [
+    { project: "p_acme", agent: agent.id },
+  ]);
+  const waits = [{ code: "active_work", names: ["Writer"] }];
+  const now = recordingClient({
+    "projects.list": projects,
+    "projects.hats_all": { projects: [], switch: { ...going, projects: [{ ...row, state: "waiting", waits }] } },
+  });
+  // Asked to start while it goes on, it only says how it is going.
+  for (const apply of [false, true])
+    assert.match(
+      await printed(() => projectHats(now.client, [], { all: true, apply })),
+      /Going on by itself[\s\S]*Acme: waiting \(work is going on there[^\n]*: Writer\)/,
+    );
+  assert.ok(now.calls.every(([method]) => method !== "projects.hats_start"));
+  await assert.rejects(projectHats(now.client, ["p_acme"], { all: true }), /usage:/);
+});
