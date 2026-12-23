@@ -40,6 +40,8 @@ const data = (extra: Partial<Workspace>) => ({
   projects: [{ id: "p1", name: "Acme" }],
   routines: [],
   tasks: [],
+  channels: [],
+  pairings: [],
   ...extra,
 });
 
@@ -211,4 +213,98 @@ test("a deletion approval previews what goes, not the command", () => {
     }),
   );
   assert.equal(approval?.body, "build/old\nThe branch fix/old, even with work not merged");
+});
+
+/** What each button of a card does: none may promise to open something the card does not have. */
+const actions = (item: ReturnType<typeof inboxItems>[number] | undefined) => [
+  item?.primary.action,
+  item?.secondary.action,
+];
+
+test("a contact's request is a task with no conversation: its card opens the task", () => {
+  const [item] = inboxItems(
+    data({ notices: [notice("n1", { kind: "task", title: "Request from Alex: a quote", ref: "task_1" })] }),
+  );
+  assert.deepEqual(item?.primary, { label: "view", action: { kind: "task", task: "task_1" } });
+});
+
+test("a task ready for review opens the task, even when it has a conversation", () => {
+  const [item] = inboxItems(data({ notices: [notice("n1", { kind: "task", ref: "review:task_1", thread_id: "t1" })] }));
+  assert.deepEqual(item?.primary, { label: "view", action: { kind: "task", task: "task_1" } });
+});
+
+test("a due reminder with no conversation opens its task; several proposed ones open the tasks", () => {
+  const items = inboxItems(
+    data({
+      notices: [
+        notice("due", { kind: "due", ref: "task_2", created_at: "2026-10-07T12:00:00Z" }),
+        notice("proposed", { kind: "task", ref: "proposal-author:agent-1" }),
+      ],
+    }),
+  );
+  assert.deepEqual(items[0]?.primary.action, { kind: "task", task: "task_2" });
+  assert.deepEqual(items[1]?.primary.action, { kind: "place", place: "tasks" });
+});
+
+test("someone who wants to write on a channel is let in or ignored from the card", () => {
+  const [item] = inboxItems(
+    data({
+      notices: [notice("n1", { kind: "channel", title: "Alex", body: "Approve it there", ref: "pairing:ABC123" })],
+      channels: [{ id: "wa", type: "whatsapp", label: "Sales", enabled: true, agent_id: "agent-1" }],
+      pairings: [
+        { code: "ABC123", channel: "wa", external_id: "15550100000@s.whatsapp.net", name: "Alex", text: "Hi, it's me" },
+      ],
+    }),
+  );
+  assert.equal(item?.label, "inboxAccess");
+  // The name is whatever the stranger chose: where they write from is what tells who it is.
+  assert.equal(item?.from, "+15550100000");
+  assert.equal(item?.context, "WhatsApp · Sales");
+  assert.equal(item?.body, undefined);
+  assert.equal(item?.quote, "Hi, it's me");
+  assert.deepEqual(item?.primary, {
+    label: "approveContact",
+    action: { kind: "pairing", code: "ABC123", decision: "contact" },
+  });
+  assert.deepEqual(item?.secondary, {
+    label: "ignore",
+    action: { kind: "pairing", code: "ABC123", decision: "deny" },
+  });
+});
+
+test("a channel still called like its app is said once", () => {
+  const [item] = inboxItems(
+    data({
+      notices: [notice("n1", { kind: "channel", title: "Alex", ref: "pairing:ABC123" })],
+      channels: [{ id: "tg", type: "telegram", label: "Telegram", enabled: true, agent_id: "agent-1" }],
+      pairings: [{ code: "ABC123", channel: "tg", external_id: "100200", name: "Alex" }],
+    }),
+  );
+  assert.equal(item?.context, "Telegram");
+  assert.equal(item?.from, "100200");
+});
+
+test("someone whose address is not known cannot be approved, only ignored", () => {
+  const [item] = inboxItems(
+    data({ notices: [notice("n1", { kind: "channel", title: "Alex", ref: "pairing:ABC123" })] }),
+  );
+  const ignore = { label: "ignore", action: { kind: "pairing", code: "ABC123", decision: "deny" } };
+  assert.deepEqual(item?.primary, ignore);
+  assert.deepEqual(item?.secondary, ignore);
+});
+
+test("notes waiting to be confirmed open the memory", () => {
+  const [item] = inboxItems(data({ notices: [notice("n1", { kind: "memory", ref: "pending" })] }));
+  assert.deepEqual(item?.primary.action, { kind: "place", place: "memory" });
+});
+
+test("no card offers to open a conversation its notice does not have", () => {
+  const kinds = ["task", "due", "routine", "channel", "agent", "run", "memory", "engine"];
+  for (const kind of kinds)
+    for (const level of ["info", "warn", "error"] as const)
+      for (const ref of [undefined, "x", "task_1"]) {
+        const [item] = inboxItems(data({ notices: [notice("n", { kind, level, ...(ref ? { ref } : {}) })] }));
+        for (const action of actions(item))
+          assert.ok(action?.kind !== "open" || action.thread, `${kind} ${level} ${ref}: a button that opens nothing`);
+      }
 });

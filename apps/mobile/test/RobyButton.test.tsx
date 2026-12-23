@@ -119,7 +119,6 @@ const clock = (ms: number) => jest.spyOn(Date, "now").mockReturnValue(ms);
 test("with calls ready a tap calls the super-agent, by its own name", async () => {
   const { ui, call, client } = await mount("call");
   const button = await ui.findByRole("button", { name: t("voiceCall", { name: "Roby" }) });
-  expect(ui.getByText("Roby")).toBeVisible();
   await act(async () => {
     await fireEvent(button, "responderGrant", at(0, 0));
     await fireEvent(button, "responderRelease", at(0, 0));
@@ -182,4 +181,25 @@ test("sliding away drops the note, and a quick tap only says to hold", async () 
   await act(async () => await fireEvent(button, "responderRelease", at(0, 0)));
   await waitFor(() => expect(ui.queryByText(`0:03 · ${t("robySlideCancel")}`)).toBeNull());
   expect(client.call).not.toHaveBeenCalled();
+});
+
+test("inside a chat it shows its face, not a second microphone, until it records", async () => {
+  const button = (face: boolean) => (
+    <RobyButton
+      agent={agent}
+      mode="record"
+      face={face}
+      client={{} as ApxClient}
+      target={() => home}
+      make={jest.fn()}
+      call={jest.fn()}
+    />
+  );
+  const ui = await render(button(false));
+  const drawn = () => JSON.stringify(ui.toJSON());
+  const microphone = drawn();
+  await ui.rerender(button(true));
+  expect(drawn()).not.toBe(microphone);
+  expect(ui.getByRole("button", { name: t("robyHold", { name: "Roby" }) })).toBeVisible();
+  await ui.unmount();
 });

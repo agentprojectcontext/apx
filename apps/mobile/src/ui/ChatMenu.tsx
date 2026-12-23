@@ -9,13 +9,12 @@ import { makeStyles, useTheme } from "./theme";
 export type ThreadPatch = { title?: string | null; pinned?: boolean; archived?: boolean };
 
 /**
- * A chat's sheet: rename, pin, archive or delete it. From the open chat ("…") it also offers apps and switching chats;
+ * A chat's sheet: rename, pin, archive or delete it. From the open chat ("…") it also offers another section and switching chats;
  * from a list (a long press) marking it read.
  */
 export function ChatMenu({
   thread,
   onClose,
-  onApps,
   onSwitch,
   onBrowser,
   onRead,
@@ -24,7 +23,6 @@ export function ChatMenu({
 }: {
   thread: Thread;
   onClose: () => void;
-  onApps?: () => void;
   onSwitch?: () => void;
   /** What its agents may do in the browser for this chat, and taking it back. */
   onBrowser?: () => void;
@@ -99,7 +97,6 @@ export function ChatMenu({
         : item(thread.archived ? "unarchiveChat" : "archiveChat", thread.archived ? "ArchiveRestore" : "Archive", () =>
             act({ archived: !thread.archived }),
           ),
-      onApps ? item("apps", "LayoutGrid", () => dismiss(onApps)) : null,
       onSwitch ? item("switchChat", "MessageCircle", () => dismiss(onSwitch)) : null,
       onBrowser ? item("browserPermissions", "Globe", () => dismiss(onBrowser)) : null,
       thread.kind === "home"

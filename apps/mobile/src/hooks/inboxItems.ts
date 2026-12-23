@@ -3,12 +3,18 @@ import { textOrder } from "../format.ts";
 import type { Key } from "../i18n/index.ts";
 import type { IconName } from "../ui/Icon";
 import type { Tone } from "../ui/tone.ts";
+import { channelName } from "./chatSelectors.ts";
 import type { Notice, Workspace } from "./useWorkspace";
 
 /** What the card's main button does. */
 export type InboxAction =
   | { kind: "approve"; input: string; scope?: "session" | "always" }
   | { kind: "open"; thread?: string }
+  /** The task's own page: what a contact asked for has no conversation of its own. */
+  | { kind: "task"; task: string }
+  | { kind: "place"; place: "tasks" | "memory" }
+  /** Someone who wrote on a channel and waits to be let in. */
+  | { kind: "pairing"; code: string; decision: "contact" | "deny" }
   | { kind: "rerun"; routine: string }
   /** A delegated session a limit stopped: one more turn. */
   | { kind: "continue"; session: string }
@@ -25,6 +31,8 @@ export type InboxItem = {
   at: string;
   title: string;
   body?: string;
+  /** Where a stranger writes from (a number, an address): their name is only what they chose. */
+  from?: string;
   reviewOnComputer?: boolean;
   /** Words shown apart, quoted (a question's options, what a confirmation would do). */
   quote?: string;
@@ -40,7 +48,15 @@ export type InboxItem = {
   notice?: Notice;
 };
 
-type Data = Pick<Workspace, "notices" | "inputs" | "threads" | "projects" | "routines" | "tasks">;
+type Data = Pick<
+  Workspace,
+  "notices" | "inputs" | "threads" | "projects" | "routines" | "tasks" | "channels" | "pairings"
+>;
+
+const DONE = { label: "done", action: { kind: "dismiss" } } as const;
+/** Opens the conversation when there is one; without it the card only has "Done", never a button that opens nothing. */
+const viewOr = (thread: string | undefined) =>
+  thread ? ({ label: "view", action: { kind: "open", thread } } as const) : DONE;
 
 /** Waiting inputs first (newest first), then unread notices; a notice about an input that no longer waits is gone. */
 export function inboxItems(data: Data): InboxItem[] {
@@ -110,6 +126,12 @@ export function inboxItems(data: Data): InboxItem[] {
   return [...inputs.sort(byNewest), ...notices.sort(byNewest)];
 }
 
+/** A WhatsApp number as people write it; any other address as it is. */
+function addressOf(address: string): string {
+  const digits = /^(\d{6,})@s\.whatsapp\.net$/.exec(address)?.[1];
+  return digits ? `+${digits}` : address;
+}
+
 function noticeItem(
   notice: Notice,
   data: Data,
@@ -117,7 +139,6 @@ function noticeItem(
   ctx: (...parts: Array<string | undefined>) => string,
 ): InboxItem {
   const { thread, name } = projectOf(notice.thread_id);
-  const open = { kind: "open", thread: notice.thread_id } as const;
   const base = {
     id: `notice:${notice.id}`,
     at: notice.created_at,
@@ -143,8 +164,8 @@ function noticeItem(
       primary:
         failed && routine
           ? { label: "runAgain", action: { kind: "rerun", routine: routine.id } }
-          : { label: "view", action: open },
-      secondary: failed && routine ? { label: "view", action: open } : { label: "done", action: { kind: "dismiss" } },
+          : viewOr(notice.thread_id),
+      secondary: failed && routine ? viewOr(notice.thread_id) : DONE,
     };
   }
   // A calendar event's reminder names its series: it can be told never to come again.
@@ -155,15 +176,18 @@ function noticeItem(
       tone: "info",
       context: ctx(name),
       icon: "Calendar",
-      primary: { label: "done", action: { kind: "dismiss" } },
+      primary: DONE,
       secondary: {
         label: "muteEvent",
         action: { kind: "muteEvent", series: notice.ref.slice("event:".length), title: notice.title },
       },
     };
   if (notice.kind === "task" || notice.kind === "due") {
-    const task = data.tasks.find((item) => item.id === notice.ref);
+    // One ready for review names its task as "review:<id>"; an agent's proposals name the agent.
+    const id = notice.ref?.replace(/^review:/, "");
+    const task = data.tasks.find((item) => item.id === id);
     const blocked = notice.kind === "task";
+    const reply = blocked && notice.thread_id && id === notice.ref;
     return {
       ...base,
       label: blocked ? "inboxBlocked" : "inboxDue",
@@ -171,8 +195,13 @@ function noticeItem(
       context: ctx(name, task?.title ?? thread?.title),
       agentId: task?.assignee ?? base.agentId,
       icon: blocked ? undefined : "Clock",
-      primary: { label: blocked ? "reply" : "view", action: open },
-      secondary: { label: "done", action: { kind: "dismiss" } },
+      primary: reply
+        ? { label: "reply", action: { kind: "open", thread: notice.thread_id } }
+        : {
+            label: "view",
+            action: id?.startsWith("task_") ? { kind: "task", task: id } : { kind: "place", place: "tasks" },
+          },
+      secondary: DONE,
     };
   }
   if (notice.kind === "run") {
@@ -185,8 +214,42 @@ function noticeItem(
       tone: failed ? "danger" : "brand",
       context: ctx(name, thread?.title),
       icon: failed ? "TriangleAlert" : session ? "Terminal" : base.agentId ? undefined : "CircleCheck",
-      primary: { label: notice.thread_id ? "view" : "done", action: notice.thread_id ? open : { kind: "dismiss" } },
-      secondary: { label: "done", action: { kind: "dismiss" } },
+      primary: viewOr(notice.thread_id),
+      secondary: DONE,
+    };
+  }
+  if (notice.kind === "memory")
+    return {
+      ...base,
+      label: "inboxNote",
+      tone: "info",
+      context: ctx(name),
+      icon: "Brain",
+      primary: { label: "view", action: { kind: "place", place: "memory" } },
+      secondary: DONE,
+    };
+  if (notice.kind === "channel" && notice.ref?.startsWith("pairing:")) {
+    const code = notice.ref.slice("pairing:".length);
+    const request = data.pairings.find((item) => item.code === code);
+    const channel = data.channels.find((item) => item.id === request?.channel);
+    const ignore = { label: "ignore", action: { kind: "pairing", code, decision: "deny" } } as const;
+    const known = request && {
+      title: request.name,
+      body: undefined,
+      from: addressOf(request.external_id),
+      quote: request.text || undefined,
+      context: channel ? [...new Set([channelName(channel.type), channel.label])].join(" · ") : "",
+    };
+    return {
+      ...base,
+      label: "inboxAccess",
+      tone: "warning",
+      context: ctx(name),
+      icon: "MessageCircle",
+      ...known,
+      // Without their address nobody can tell who it is: only ignoring is offered.
+      primary: known ? { label: "approveContact", action: { kind: "pairing", code, decision: "contact" } } : ignore,
+      secondary: ignore,
     };
   }
   // A delegated session a limit stopped (its notice points at the session): Continue, with nothing to write.
@@ -208,7 +271,7 @@ function noticeItem(
     tone: notice.level === "error" ? "danger" : channel ? "brand" : notice.level === "warn" ? "warning" : "neutral",
     context: ctx(name, thread?.title),
     icon: channel ? "MessageCircle" : known && base.agentId ? undefined : "Bell",
-    primary: { label: notice.thread_id ? "view" : "done", action: notice.thread_id ? open : { kind: "dismiss" } },
-    secondary: { label: "done", action: { kind: "dismiss" } },
+    primary: viewOr(notice.thread_id),
+    secondary: DONE,
   };
 }

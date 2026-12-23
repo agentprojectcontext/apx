@@ -109,6 +109,12 @@ jobs:
         run: sudo apt-get install --no-install-recommends -y libgtk-3-0t64 openbox
       - name: This part of each package's tests
         run: node scripts/test-shard.ts ${{ matrix.part }}/2
+      - name: The phone's native voice (Kotlin unit tests)
+        if: ${{ !cancelled() && matrix.part == 1 }}
+        working-directory: apps/mobile
+        env:
+          APX_ANDROID_TESTS: required
+        run: npm run test:android
       - name: POSIX installer onboarding
         if: matrix.part == 1
         run: node --test e2e/install/onboarding.test.ts

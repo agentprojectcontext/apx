@@ -89,7 +89,6 @@ export function VoiceSettings({
         : t("voiceWakeHere");
   return (
     <>
-      <Text style={s.label}>{t("setVoice")}</Text>
       <ListGroup>
         <ListRow
           label={t("voiceWake")}
@@ -170,7 +169,6 @@ export function VoiceSettings({
 }
 
 const useStyles = makeStyles((theme) => ({
-  label: { color: theme.fgSubtle, fontSize: 12, paddingHorizontal: 4, paddingTop: 8 },
   words: { gap: 8, paddingHorizontal: 4 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {

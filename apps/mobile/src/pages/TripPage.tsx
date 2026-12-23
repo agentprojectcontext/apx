@@ -3,7 +3,19 @@ import { Alert, Text, View } from "react-native";
 import type { CarAction, CarAlert, CarTripView } from "../../../../packages/protocol/src/car.ts";
 import { answersFor, distanceLabel } from "../car/model";
 import { t } from "../i18n";
-import { Button, Card, EmptyState, GroupLabel, ListGroup, ListRow, Screen, SubHeader, Tag, useType } from "../ui/kit";
+import {
+  Button,
+  Card,
+  EmptyState,
+  GroupLabel,
+  ListGroup,
+  ListRow,
+  Page,
+  Screen,
+  Tag,
+  TopBar,
+  useType,
+} from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
 
 /** The trip in course: the errands offered near the way, each with its answers, then the other open errands. */
@@ -18,15 +30,14 @@ export function TripPage({
 }) {
   const type = useType();
   const theme = useTheme();
-  const s = useStyles();
   const alerts = (view?.alerts ?? []).filter((alert) => !alert.answer);
   const offered = new Set(alerts.map((alert) => alert.task_id));
   const errands = (view?.errands ?? []).filter((errand) => !offered.has(errand.task_id));
   const osm =
     alerts.some((alert) => alert.place.source === "osm") || errands.some((errand) => errand.best?.source === "osm");
   return (
-    <View style={s.page}>
-      <SubHeader title={t("carTrip")} back={back} />
+    <Page>
+      <TopBar title={t("carTrip")} back={back} />
       {!view?.trip ? (
         <EmptyState title={t("carNoTrip")} body={t("carNoTripBody")} icon="Car" />
       ) : (
@@ -59,7 +70,7 @@ export function TripPage({
           {osm ? <Text style={[type.small, { textAlign: "center" }]}>{t("carOsmCredit")}</Text> : null}
         </Screen>
       )}
-    </View>
+    </Page>
   );
 }
 
@@ -98,8 +109,7 @@ function Offer({ alert, answer }: { alert: CarAlert; answer: (id: string, action
   );
 }
 
-const useStyles = makeStyles((theme) => ({
-  page: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles(() => ({
   offer: { gap: 6 },
   head: { flexDirection: "row", alignItems: "center", gap: 8 },
   answers: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingTop: 6 },

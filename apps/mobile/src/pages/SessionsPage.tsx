@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 import { listWhen, textOrder } from "../format";
-import { chatPreview, engineName, stateMark } from "../hooks/chatSelectors";
+import { chatPreview, engineName, ofTask, stateMark } from "../hooks/chatSelectors";
 import type { Engine, NativeSession, Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { EngineIcon } from "../ui/EngineIcon";
 import { Icon } from "../ui/Icon";
-import { BottomSheet, Button, Dot, EmptyState, ListRow, PageTitle, Screen, Spinner, useType } from "../ui/kit";
+import { BottomSheet, Button, Dot, EmptyState, ListRow, Screen, Spinner, useType } from "../ui/kit";
+import { TaskMark } from "../ui/TaskMark";
 import { makeStyles, useTheme } from "../ui/theme";
 
 type EngineId = "claude" | "codex";
@@ -19,14 +20,11 @@ export function SessionsPage({
   open,
   create,
   resume,
-  embedded = false,
 }: {
   data: Workspace;
   open: (thread: Thread) => void;
   create: (engine: string, project: string) => Promise<Thread>;
   resume: (engine: string, id: string) => Promise<Thread>;
-  /** Shown as a tab of Chats, under that page's own title: only the lead line stays. */
-  embedded?: boolean;
 }) {
   const type = useType();
   const theme = useTheme();
@@ -39,11 +37,8 @@ export function SessionsPage({
   const fail = (error: unknown) =>
     Alert.alert(t("couldNotStart"), error instanceof Error ? error.message : String(error));
   return (
-    <Screen
-      gap={14}
-      {...(embedded ? {} : { header: <PageTitle title={t("navSessions")} subtitle={t("sessionsLead")} /> })}
-    >
-      {embedded ? <Text style={[type.meta, s.lead]}>{t("sessionsLead")}</Text> : null}
+    <Screen gap={14}>
+      <Text style={[type.meta, s.lead]}>{t("sessionsLead")}</Text>
       {engines.map((engine) => (
         <EngineCard
           key={engine.id}
@@ -171,9 +166,12 @@ function SessionRow({ thread, data, onPress }: { thread: Thread; data: Workspace
         )}
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={s.title}>
-          {thread.title}
-        </Text>
+        <View style={s.titled}>
+          {ofTask(thread, data) ? <TaskMark /> : null}
+          <Text numberOfLines={1} style={s.title}>
+            {thread.title}
+          </Text>
+        </View>
         <Text numberOfLines={1} style={[s.sub, failed && { color: theme.danger }]}>
           {[project, queued ? t("queued") : undefined, chatPreview(thread)].filter(Boolean).join(" · ")}
         </Text>
@@ -232,7 +230,8 @@ const useStyles = makeStyles((theme) => ({
     borderColor: theme.border,
   },
   mark: { width: 20, alignItems: "center" },
-  title: { color: theme.fg, fontSize: 14 },
+  titled: { flexDirection: "row", alignItems: "center", gap: 6 },
+  title: { flexShrink: 1, color: theme.fg, fontSize: 14 },
   sub: { color: theme.fgSubtle, fontSize: 12, fontFamily: theme.mono },
   none: { paddingHorizontal: 14, paddingBottom: 14 },
   connect: {

@@ -3,7 +3,7 @@ import { Image, ScrollView, Text, View } from "react-native";
 import type { FileEntry, Project, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { Icon } from "../ui/Icon";
-import { EmptyState, IconTile, ListGroup, ListRow, Screen, Spinner, SubHeader, useType } from "../ui/kit";
+import { EmptyState, IconTile, ListGroup, ListRow, Page, Screen, Spinner, TopBar, useType } from "../ui/kit";
 import { Markdown } from "../ui/Markdown";
 import { makeStyles, useTheme } from "../ui/theme";
 
@@ -28,9 +28,8 @@ const size = (bytes?: number) =>
         : `${(bytes / 1048576).toFixed(1)} MB`;
 
 /** A project's files, read only: folders to walk into, and text, markdown or images to look at. */
-export function FilesPage({ data, back, actions }: { data: Workspace; back: () => void; actions: FileActions }) {
+export function FilesPage({ data, actions }: { data: Workspace; actions: FileActions }) {
   const type = useType();
-  const theme = useTheme();
   const [project, setProject] = useState<Project>();
   // The open folders, deepest last; a file is open when `file` is set.
   const [dirs, setDirs] = useState<string[]>([]);
@@ -39,14 +38,13 @@ export function FilesPage({ data, back, actions }: { data: Workspace; back: () =
   const up = () => {
     if (file) setFile(undefined);
     else if (dirs.length) setDirs((list) => list.slice(0, -1));
-    else if (project) setProject(undefined);
-    else back();
+    else setProject(undefined);
   };
   const dir = dirs.at(-1) ?? "";
   const title = file?.name ?? (dir ? (dir.split("/").at(-1) ?? dir) : (project?.name ?? t("files")));
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SubHeader title={title} back={up} />
+    <Page>
+      <TopBar title={title} back={project ? up : undefined} />
       {!project ? (
         <Screen>
           {projects.length ? (
@@ -78,7 +76,7 @@ export function FilesPage({ data, back, actions }: { data: Workspace; back: () =
           open={(entry) => (entry.kind === "dir" ? setDirs((list) => [...list, entry.path]) : setFile(entry))}
         />
       )}
-    </View>
+    </Page>
   );
 }
 

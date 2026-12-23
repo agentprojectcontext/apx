@@ -9,7 +9,7 @@ import { elapsed } from "../format";
 import type { Health, Workspace } from "../hooks/useWorkspace";
 import { type Key, lang, t } from "../i18n";
 import { blobEyes } from "../ui/blobEyes";
-import { Dot, ListGroup, ListRow, Spinner, SubHeader, useType } from "../ui/kit";
+import { Dot, ListGroup, ListRow, Page, Spinner, TOP_BAR, TopBar, useType } from "../ui/kit";
 import { type ColorKey, makeStyles, useTheme } from "../ui/theme";
 
 const STATUS: Record<Health["subsystems"][string]["status"], { label: Key; color: ColorKey }> = {
@@ -22,19 +22,16 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** The portrait's height, the version badge under it, the title bar's height, and the portrait's size up there. */
 const PORTRAIT = 250;
 const BADGE = 30;
-const BAR = 56;
 const SMALL = 44;
 
 /** What APX is, drawn as on the landing, with this build and the core it talks to (as `apx status` says it). */
 export function AboutPage({
   data,
   url,
-  back,
   load,
 }: {
   data: Workspace;
   url: string;
-  back: () => void;
   load: () => Promise<{ health: Health; devices?: number }>;
 }) {
   const theme = useTheme();
@@ -60,9 +57,9 @@ export function AboutPage({
   const { width } = useWindowDimensions();
   // While the page scrolls, the portrait shrinks and flies into the title bar, on the side opposite the back arrow.
   const fromX = width / 2;
-  const fromY = BAR + PORTRAIT / 2;
+  const fromY = TOP_BAR + PORTRAIT / 2;
   const toX = width - 16 - SMALL / 2;
-  const toY = BAR / 2;
+  const toY = TOP_BAR / 2;
   const fly = { inputRange: [0, PORTRAIT], extrapolate: "clamp" as const };
   const portraitX = scroll.interpolate({ ...fly, outputRange: [0, toX - fromX] });
   const portraitY = scroll.interpolate({ ...fly, outputRange: [0, toY - fromY] });
@@ -74,8 +71,8 @@ export function AboutPage({
   const health = server?.health;
   return (
     <View style={s.root}>
-      <SubHeader title={t("about")} back={back} />
-      <View style={s.body}>
+      <Page>
+        <TopBar title={t("about")} />
         <Animated.ScrollView
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
@@ -160,7 +157,7 @@ export function AboutPage({
           )}
           <Text style={[type.small, { textAlign: "center", paddingTop: 8 }]}>{t("aboutApc")}</Text>
         </Animated.ScrollView>
-      </View>
+      </Page>
       <Animated.View
         style={[
           s.portrait,
@@ -186,10 +183,9 @@ export function AboutPage({
 }
 
 const useStyles = makeStyles((theme) => ({
-  root: { flex: 1, backgroundColor: theme.bg },
-  body: { flex: 1, overflow: "hidden" },
+  root: { flex: 1 },
   content: { paddingTop: PORTRAIT, paddingHorizontal: 16, paddingBottom: 32, gap: 12 },
-  portrait: { position: "absolute", top: BAR, left: 8, height: PORTRAIT },
+  portrait: { position: "absolute", top: TOP_BAR, left: 8, height: PORTRAIT },
   badgeRow: { height: BADGE, alignItems: "center", justifyContent: "center", marginBottom: 4 },
   badge: {
     color: theme.fgMuted,

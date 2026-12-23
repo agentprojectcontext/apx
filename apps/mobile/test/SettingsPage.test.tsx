@@ -5,6 +5,7 @@ import { NoticePrefs } from "../../../packages/protocol/src/domain";
 import { emptyWorkspace } from "../src/hooks/useWorkspace";
 import { t } from "../src/i18n";
 import { SettingsPage } from "../src/pages/SettingsPage";
+import { type SettingsTopic, SettingsTopicPage } from "../src/pages/SettingsTopicPage";
 import { credentials, deferred, transport } from "./transport.test-support";
 
 jest.mock("expo-notifications", () => ({
@@ -23,13 +24,18 @@ const view = (
   load: () => Promise<NoticePrefs>,
   save: (p: NoticePrefs) => Promise<NoticePrefs>,
   disconnect = jest.fn(),
+  topic: SettingsTopic = "notifications",
 ) => (
   <SafeAreaProvider initialMetrics={metrics}>
-    <SettingsPage
+    <SettingsTopicPage
+      topic={topic}
+      back={jest.fn()}
+      call={jest.fn(async () => ({}))}
+      voice={jest.fn(async () => ({ state: "loading" as const }))}
+      saveWakeWords={jest.fn(async (wake_words: string[]) => ({ wake_words }))}
       creds={credentials}
       data={emptyWorkspace}
       host="Acme"
-      back={jest.fn()}
       disconnect={disconnect}
       load={load}
       save={save}
@@ -48,6 +54,8 @@ test("the saved computer is described as paired, not as currently connected", as
     view(
       async () => prefs,
       async (p) => p,
+      jest.fn(),
+      "connection",
     ),
   );
   expect(ui.getByText("Paired with Acme")).toBeVisible();
@@ -63,6 +71,7 @@ test("disconnect requires native destructive confirmation", async () => {
       async () => prefs,
       async (p) => p,
       disconnect,
+      "connection",
     ),
   );
   await fireEvent.press(ui.getByRole("button", { name: t("disconnect") }));
@@ -165,4 +174,29 @@ test("save failure after leaving settings does not raise an obsolete alert", asy
   await ui.unmount();
   await act(async () => pending.reject(new Error("Late failure")));
   expect(alert).not.toHaveBeenCalled();
+});
+
+test("the settings list a row per topic, each opening its own page, and change the look in place", async () => {
+  const open = jest.fn();
+  const openCar = jest.fn();
+  const ui = await render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <SettingsPage data={emptyWorkspace} host="Acme" open={open} openCar={openCar} />
+    </SafeAreaProvider>,
+  );
+  const rows: Array<[string, SettingsTopic]> = [
+    [t("connectedTo", { host: "Acme" }), "connection"],
+    [t("notifications"), "notifications"],
+    [t("setSounds"), "sounds"],
+    [t("setPrivacy"), "privacy"],
+  ];
+  for (const [label, topic] of rows) {
+    await fireEvent.press(ui.getByText(label));
+    expect(open).toHaveBeenLastCalledWith(topic);
+  }
+  await fireEvent.press(ui.getByText(t("carMode")));
+  expect(openCar).toHaveBeenCalledTimes(1);
+  await fireEvent.press(ui.getByText(t("setLook")));
+  expect(ui.getByText(t("setLookDark"))).toBeVisible();
+  await ui.unmount();
 });

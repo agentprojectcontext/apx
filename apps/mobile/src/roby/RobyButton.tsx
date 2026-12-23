@@ -1,5 +1,6 @@
-// The super-agent's button in the middle of the bottom bar: a tap calls it when calls work; otherwise holding it records
-// a voice note for it, letting go sends the note and sliding away drops it.
+// The super-agent's button in the middle of the bottom bar: solid with a phone when calls work, and a tap calls it;
+// otherwise softer with a microphone, and holding it records a voice note for it: letting go sends the note and sliding
+// away drops it.
 import { useEffect, useRef, useState } from "react";
 import { type GestureResponderEvent, Text, View } from "react-native";
 import { useAttachments } from "../chat/useAttachments";
@@ -10,10 +11,13 @@ import { t } from "../i18n";
 import type { ApxClient } from "../protocol";
 import { flash } from "../ui/Flash";
 import { Icon } from "../ui/Icon";
+import { AgentAvatar } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
 import type { CenterMode } from "./center";
 
-const SIZE = 58;
+const SIZE = 48;
+/** A finger holds it to record: the area around it takes the touch. */
+const SLOP = { top: 6, bottom: 10, left: 12, right: 12 };
 /** A finger this far from where it pressed drops the note. */
 const CANCEL_DISTANCE = 80;
 /** Shorter than this is a tap, not a note: it says to hold instead. */
@@ -24,6 +28,7 @@ type Recording = "off" | "starting" | "on" | "cancelling" | "sending";
 export function RobyButton({
   agent,
   mode,
+  face = false,
   client,
   target,
   make,
@@ -31,6 +36,8 @@ export function RobyButton({
 }: {
   agent: Agent;
   mode: CenterMode;
+  /** The agent's face instead of the microphone: inside a chat, whose composer has a microphone of its own. */
+  face?: boolean;
   client: ApxClient;
   /** The chat a note goes to now; undefined: a new one is made with it. */
   target: () => Thread | undefined;
@@ -162,13 +169,24 @@ export function RobyButton({
         onResponderMove={move}
         onResponderRelease={release}
         onResponderTerminate={terminate}
-        style={[s.button, live && s.buttonLive, recording === "cancelling" && s.buttonCancel]}
+        hitSlop={SLOP}
+        style={[
+          s.button,
+          mode === "record" && !live && s.buttonNote,
+          live && s.buttonLive,
+          recording === "cancelling" && s.buttonCancel,
+        ]}
       >
-        <Icon name={mode === "call" ? "Phone" : "Mic"} size={24} color={theme.accentFg} />
+        {face && mode === "record" && !live ? (
+          <AgentAvatar name={agent.name} blob={agent.blob} id={agent.id} size={30} />
+        ) : (
+          <Icon
+            name={mode === "call" ? "Phone" : "Mic"}
+            size={21}
+            color={mode === "record" && !live ? theme.brandSoftFg : theme.accentFg}
+          />
+        )}
       </View>
-      <Text numberOfLines={1} style={s.name}>
-        {agent.name}
-      </Text>
     </View>
   );
 }
@@ -182,15 +200,13 @@ const useStyles = makeStyles((theme) => ({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: theme.brand,
-    borderWidth: 4,
-    borderColor: theme.sidebar,
   },
+  buttonNote: { backgroundColor: theme.brandSoft },
   buttonLive: { transform: [{ scale: 1.12 }] },
   buttonCancel: { backgroundColor: theme.danger },
-  name: { marginTop: 13, maxWidth: 88, color: theme.fg, fontSize: 12, fontWeight: "600" },
   hint: {
     position: "absolute",
-    bottom: SIZE + 26,
+    bottom: SIZE + 18,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,

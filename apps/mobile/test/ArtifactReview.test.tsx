@@ -24,7 +24,7 @@ const input: PendingInput = {
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
 const mountInbox = (pending: PendingInput, respond = jest.fn(async () => {})) => {
   const data = { ...emptyWorkspace, inputs: [pending] };
-  const open = jest.fn();
+  const open = jest.fn(async () => true);
   return {
     open,
     respond,
@@ -34,6 +34,9 @@ const mountInbox = (pending: PendingInput, respond = jest.fn(async () => {})) =>
           data={data}
           items={inboxItems(data)}
           open={open}
+          openTask={jest.fn()}
+          openPlace={jest.fn()}
+          answerAccess={jest.fn(async () => {})}
           read={jest.fn(async () => {})}
           respond={respond}
           rerun={jest.fn(async () => {})}

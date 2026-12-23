@@ -36,26 +36,25 @@ const actions = () => ({
   ),
   media: jest.fn(async (_project: string, _path: string) => ({ mime: "image/png", data: "aW1hZ2U=", bytes: 5 })),
 });
-const mount = (api: FileActions, back = jest.fn()) =>
+const mount = (api: FileActions) =>
   render(
     <SafeAreaProvider initialMetrics={metrics}>
-      <FilesPage data={data} actions={api} back={back} />
+      <FilesPage data={data} actions={api} />
     </SafeAreaProvider>,
   );
 const openProject = async (ui: Awaited<ReturnType<typeof mount>>) => {
   await fireEvent.press(ui.getByText("Acme"));
 };
 
-test("only registered projects with a local folder can be browsed, and back exits the picker", async () => {
+test("only registered projects with a local folder can be browsed, and the picker has no way back of its own", async () => {
   const api = actions();
-  const back = jest.fn();
-  const ui = await mount(api, back);
+  const ui = await mount(api);
   expect(ui.getByText("Acme")).toBeVisible();
   expect(ui.queryByText("No folder")).toBeNull();
   expect(ui.queryByText("Hidden")).toBeNull();
   expect(api.tree).not.toHaveBeenCalled();
-  await fireEvent.press(ui.getByRole("button", { name: t("back") }));
-  expect(back).toHaveBeenCalledTimes(1);
+  // It is a place of the app: the menu's button is there, once the app gives one.
+  expect(ui.queryByRole("button", { name: t("back") })).toBeNull();
   await ui.unmount();
 });
 

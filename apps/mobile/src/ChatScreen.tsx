@@ -1,16 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Alert,
-  FlatList,
-  InteractionManager,
-  KeyboardAvoidingView,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { hasNativeVoice } from "../modules/apx-voice";
+import { Alert, FlatList, InteractionManager, Pressable, StyleSheet, Text, View } from "react-native";
 import { AnswerVisibility, useAnswerVisibility } from "./chat/answerVisibility";
 import { draftOf, keepDraft } from "./chat/drafts";
 import { latestPlan } from "./chat/media";
@@ -38,17 +27,27 @@ import { RoutineRunsSheet, runWhen } from "./ui/chat/RoutineRunsSheet";
 import { CameFrom, SessionMove } from "./ui/chat/SessionMove";
 import { EngineIcon } from "./ui/EngineIcon";
 import { Icon } from "./ui/Icon";
-import { ActivityPill, AgentAvatar, BottomSheet, EmptyState, IconButton, ListRow, Spinner } from "./ui/kit";
+import {
+  ActivityPill,
+  AgentAvatar,
+  BottomSheet,
+  EmptyState,
+  Fade,
+  IconButton,
+  ListRow,
+  Page,
+  Spinner,
+  type TopAction,
+  TopBar,
+} from "./ui/kit";
 import { ModelSheet } from "./ui/ModelSheet";
 import { MediaClient } from "./ui/media/context";
 import { PersonAvatar } from "./ui/PersonAvatar";
 import { makeStyles, useTheme } from "./ui/theme";
-import { callAgent } from "./voice";
 
 export function ChatScreen({
   creds,
   onUnpair,
-  onApps,
   base,
   focus,
   data,
@@ -65,7 +64,6 @@ export function ChatScreen({
 }: {
   creds: Creds;
   onUnpair: () => void;
-  onApps: () => void;
   /** The chat as the list knows it, until the live one loads. */
   base: Thread;
   /** A message to scroll to and light for a moment once it is loaded (a shared file's). */
@@ -91,7 +89,6 @@ export function ChatScreen({
   const theme = useTheme();
   const s = useStyles();
   const live = useThread(creds, base.id, onUnpair, refreshInputs);
-  const insets = useSafeAreaInsets();
   const thread = (live.thread as Thread | undefined) ?? base;
   const agent = data.agents.find((item) => item.id === thread.agent_ids[0]);
   const contact = channelIdentity(thread, data);
@@ -226,16 +223,16 @@ export function ChatScreen({
   ) : (
     <AgentAvatar name={name} blob={agent?.blob} id={agent?.id} size={22} />
   );
+  const actions: TopAction[] = [
+    routineId
+      ? { icon: "History", label: t("rtPickRun", { name: title }), onPress: () => setSheet("runs") }
+      : { icon: "SquarePen", label: t("newChat"), onPress: onNewChat },
+    // A new chat has nothing to rename, archive or delete until its first message makes it.
+    ...(fresh ? [] : [{ icon: "MoreHorizontal" as const, label: t("chatOptions"), onPress: () => setSheet("menu") }]),
+  ];
   return (
-    <KeyboardAvoidingView
-      style={s.root}
-      // Android draws edge to edge, so the system no longer shrinks the window for the keyboard: pad on both.
-      behavior="padding"
-      // The screen starts below the status bar; the keyboard is measured from the top of the device.
-      keyboardVerticalOffset={insets.top}
-    >
-      <View style={s.header}>
-        <IconButton icon="ChevronLeft" label={t("back")} size={20} onPress={onBack} style={s.headerButton} />
+    <Page composer>
+      <TopBar title={title} back={onBack} actions={actions}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={routineId ? t("rtPickRun", { name: title }) : name}
@@ -287,47 +284,7 @@ export function ChatScreen({
             </View>
           </View>
         </Pressable>
-        {hasNativeVoice && agent && !engine && !contact && !routineId ? (
-          <IconButton
-            icon="Phone"
-            label={t("voiceCall", { name })}
-            size={17}
-            color={theme.fgMuted}
-            style={s.headerButton}
-            onPress={() => void callAgent(agent.id, thread.kind === "call" ? thread.id : undefined)}
-          />
-        ) : null}
-        {routineId ? (
-          <IconButton
-            icon="History"
-            label={t("rtPickRun", { name: title })}
-            size={17}
-            color={theme.fgMuted}
-            style={s.headerButton}
-            onPress={() => setSheet("runs")}
-          />
-        ) : (
-          <IconButton
-            icon="SquarePen"
-            label={t("newChat")}
-            size={17}
-            color={theme.fgMuted}
-            style={s.headerButton}
-            onPress={onNewChat}
-          />
-        )}
-        {/* A new chat has nothing to rename, archive or delete until its first message makes it. */}
-        {fresh ? null : (
-          <IconButton
-            icon="MoreHorizontal"
-            label={t("chatOptions")}
-            size={17}
-            color={theme.fgMuted}
-            style={s.headerButton}
-            onPress={() => setSheet("menu")}
-          />
-        )}
-      </View>
+      </TopBar>
       {!settled ? (
         <View style={s.empty} />
       ) : showsStartHint({ rows: rows.length, working, fresh, loaded: Boolean(live.thread) }) ? (
@@ -400,6 +357,7 @@ export function ChatScreen({
                   )
                 }
               />
+              <Fade edge="bottom" />
               {answers.showLatest ? (
                 <IconButton icon="ArrowDown" label={t("goToLatest")} onPress={answers.goToLatest} style={s.latest} />
               ) : null}
@@ -412,7 +370,7 @@ export function ChatScreen({
       {/* What waits for the agent's next turn sits on the composer, in the order it will run. */}
       {thread.owner_writes === false ? (
         // The core decides where the owner writes (DECISIONS.md#d-311).
-        <View style={[s.readOnly, { paddingBottom: insets.bottom + 10 }]}>
+        <View style={s.readOnly}>
           <View style={s.readOnlyLine}>
             <Icon name="Users" size={14} color={theme.fgMuted} />
             <Text style={s.readOnlyText}>
@@ -511,7 +469,6 @@ export function ChatScreen({
         <ChatMenu
           thread={thread}
           onClose={() => setSheet(undefined)}
-          onApps={onApps}
           onSwitch={onSwitch}
           onBrowser={() => setSheet("browser")}
           update={async (patch) => {
@@ -523,7 +480,7 @@ export function ChatScreen({
           }}
         />
       ) : null}
-    </KeyboardAvoidingView>
+    </Page>
   );
 }
 
@@ -553,20 +510,8 @@ function RoutinePrompt({ name, message }: { name: string; message: Message }) {
 }
 
 const useStyles = makeStyles((theme) => ({
-  root: { flex: 1, backgroundColor: theme.bg },
   // The message a shared file led to, lit for a moment.
   flash: { borderRadius: theme.radiusMd, backgroundColor: theme.brandSoft },
-  header: {
-    height: 52,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    paddingLeft: 2,
-    paddingRight: 4,
-    borderBottomWidth: 1,
-    borderColor: theme.border,
-  },
-  headerButton: { width: 40, height: 40 },
   who: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 9 },
   dot: {
     position: "absolute",
@@ -577,11 +522,11 @@ const useStyles = makeStyles((theme) => ({
     borderRadius: 5,
     backgroundColor: theme.brand,
     borderWidth: 2,
-    borderColor: theme.bg,
+    borderColor: theme.sidebar,
   },
-  title: { color: theme.fg, fontSize: 15, fontWeight: "600" },
+  title: { color: theme.fg, fontSize: 16, fontWeight: "600" },
   status: { flexDirection: "row", alignItems: "center", gap: 4 },
-  statusText: { color: theme.fgSubtle, fontSize: 12, flexShrink: 1 },
+  statusText: { color: theme.fgMuted, fontSize: 12, flexShrink: 1 },
   startedBy: {
     flexDirection: "row",
     alignItems: "center",
@@ -606,7 +551,7 @@ const useStyles = makeStyles((theme) => ({
     borderColor: theme.border,
     elevation: 4,
   },
-  transcript: { paddingHorizontal: 16, paddingVertical: 12 },
+  transcript: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 16 },
   empty: { flex: 1, justifyContent: "center" },
   activity: { paddingTop: 6 },
   day: { alignSelf: "center", color: theme.fgSubtle, fontSize: 12, paddingVertical: 8 },
@@ -619,9 +564,7 @@ const useStyles = makeStyles((theme) => ({
     alignItems: "center",
     gap: 8,
     paddingHorizontal: 16,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.border,
+    paddingVertical: 10,
   },
   readOnlyLine: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   readOnlyText: { color: theme.fgMuted, fontSize: 13, flexShrink: 1 },

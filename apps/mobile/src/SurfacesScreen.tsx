@@ -1,21 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { APP_CLIENT } from "./appInfo";
-import type { Creds } from "./creds";
 import { t } from "./i18n";
-import { ApxClient, type Surface } from "./protocol";
-import { EmptyState, IconButton, IconTile, ListGroup, ListRow, Screen, Spinner, SubHeader } from "./ui/kit";
+import type { ApxClient, Surface } from "./protocol";
+import { EmptyState, IconTile, ListGroup, ListRow, Page, Screen, Spinner, TopBar } from "./ui/kit";
 import { SurfaceWeb, turnScreen, useTurnable } from "./ui/SurfaceWeb";
 import { makeStyles } from "./ui/theme";
 
 type Summary = Omit<Surface, "html">;
 
-/** The owner's pinned widgets and apps; one opens full screen, live from the core. */
-export function SurfacesScreen({ creds, onBack }: { creds: Creds; onBack: () => void }) {
+/** The owner's pinned widgets and apps, live from the core; `open` gets the one picked, to show it full screen. */
+export function SurfacesScreen({ client, open }: { client: ApxClient; open: (surface: Surface) => void }) {
   const styles = useStyles();
-  const client = useMemo(() => new ApxClient({ url: creds.url, token: creds.token, client: APP_CLIENT }), [creds]);
   const [list, setList] = useState<Summary[]>();
-  const [open, setOpen] = useState<Surface>();
   useEffect(() => {
     client
       .call("surfaces.list", {})
@@ -23,10 +19,9 @@ export function SurfacesScreen({ creds, onBack }: { creds: Creds; onBack: () => 
       .catch(() => setList([]));
   }, [client]);
 
-  if (open) return <SurfaceView surface={open} client={client} onBack={() => setOpen(undefined)} />;
   return (
-    <View style={styles.root}>
-      <SubHeader title={t("apps")} back={onBack} />
+    <Page>
+      <TopBar title={t("apps")} />
       <Screen>
         {list === undefined ? (
           <View style={styles.loading}>
@@ -40,7 +35,7 @@ export function SurfacesScreen({ creds, onBack }: { creds: Creds; onBack: () => 
                 label={item.title}
                 sub={item.name}
                 leading={<IconTile icon="LayoutGrid" tone="brand" />}
-                onPress={() => void client.call("surfaces.get", { surface: item.id }).then(setOpen)}
+                onPress={() => void client.call("surfaces.get", { surface: item.id }).then(open)}
               />
             ))}
           </ListGroup>
@@ -48,29 +43,26 @@ export function SurfacesScreen({ creds, onBack }: { creds: Creds; onBack: () => 
           <EmptyState title={t("apps")} body={t("noApps")} icon="LayoutGrid" />
         )}
       </Screen>
-    </View>
+    </Page>
   );
 }
 
-function SurfaceView({ surface, client, onBack }: { surface: Surface; client: ApxClient; onBack: () => void }) {
-  const styles = useStyles();
+/** One of them, over the whole screen. */
+export function SurfaceView({ surface, client, onBack }: { surface: Surface; client: ApxClient; onBack: () => void }) {
   // Open on its own, a widget may turn with the phone to show larger.
   useTurnable(true);
   return (
-    <View style={styles.root}>
-      <SubHeader
+    <Page fade={false}>
+      <TopBar
         title={surface.title}
         back={onBack}
-        right={
-          <IconButton icon="RotateCcw" label={t("widgetTurn")} onPress={() => void turnScreen().catch(() => {})} />
-        }
+        actions={[{ icon: "RotateCcw", label: t("widgetTurn"), onPress: () => void turnScreen().catch(() => {}) }]}
       />
       <SurfaceWeb surface={surface} client={client} />
-    </View>
+    </Page>
   );
 }
 
-const useStyles = makeStyles((theme) => ({
-  root: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles(() => ({
   loading: { padding: 40, alignItems: "center" },
 }));

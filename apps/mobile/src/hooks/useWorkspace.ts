@@ -167,6 +167,8 @@ export type Routine = {
 export type Channel = { id: string; type: string; label: string; enabled: boolean; agent_id: string };
 /** Someone APX talks to on a channel; `addresses` say which channels know them. */
 export type Person = { id: string; name: string; role: string; addresses: Array<{ channel: string }> };
+/** Someone who wrote on a channel and waits to be let in; the name is the one they gave, the address is where from. */
+export type Pairing = { code: string; channel: string; external_id: string; name: string; text?: string };
 /** One running or finished piece of work, as jobs.list gives it. */
 export type Job = {
   id: string;
@@ -221,6 +223,7 @@ export type Workspace = {
   jobs: { running: Job[] };
   channels: Channel[];
   persons: Person[];
+  pairings: Pairing[];
   /** How many notes the office remembers (memory.settings), when known. */
   memories?: number;
   /** The owner's name as set in APX ("" until loaded or when unset). */
@@ -248,6 +251,7 @@ export const emptyWorkspace: Workspace = {
   jobs: { running: [] },
   channels: [],
   persons: [],
+  pairings: [],
   owner: "",
 };
 

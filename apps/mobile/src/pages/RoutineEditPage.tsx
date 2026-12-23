@@ -12,7 +12,19 @@ import { assignableAgents } from "../tasks/fields";
 import { momentOf, pickerValue } from "../tasks/when";
 import { DateSheet } from "../ui/DateSheet";
 import { Icon } from "../ui/Icon";
-import { AgentAvatar, Button, Card, Chip, ListGroup, ListRow, Screen, Segmented, SubHeader, useType } from "../ui/kit";
+import {
+  AgentAvatar,
+  Button,
+  Card,
+  Chip,
+  ListGroup,
+  ListRow,
+  Page,
+  Screen,
+  Segmented,
+  TopBar,
+  useType,
+} from "../ui/kit";
 import { OptionSheet } from "../ui/OptionSheet";
 import { makeStyles, useTheme } from "../ui/theme";
 
@@ -64,8 +76,8 @@ export function RoutineEditPage({
       });
   };
   return (
-    <View style={s.page}>
-      <SubHeader
+    <Page>
+      <TopBar
         title={t("rtEdit")}
         back={back}
         right={<Button label={t("save")} size="sm" busy={busy} disabled={!ready} onPress={submit} />}
@@ -129,7 +141,7 @@ export function RoutineEditPage({
           onClose={() => setPicking(false)}
         />
       ) : null}
-    </View>
+    </Page>
   );
 }
 
@@ -302,7 +314,6 @@ function EveryInput({ minutes, onChange }: { minutes: number; onChange: (s: Sche
 }
 
 const useStyles = makeStyles((theme) => ({
-  page: { flex: 1, backgroundColor: theme.bg },
   field: { gap: 8 },
   input: {
     minHeight: 44,

@@ -149,12 +149,12 @@ What it does once paired:
   many steps are done and opens to show every step. Follow-ups show their
   current state and a Cancel button while pending; open the row to read its details. Approvals and other requests
   for your input stay visible.
-- **Lists pinned surfaces and every app** (the Apps button), even an app that is not pinned. Open one full screen.
+- **Lists pinned surfaces and every app** (**menu › Apps**), even an app that is not pinned. Open one full screen.
   See [Apps and artifacts](/apps/overview/) for their purpose; the native WebView does not promise every web-panel
   integration or bridge feature.
 - **Lends the phone to the core as a node**: agents get `phone_location` and `phone_photo`, but only while the phone
   is connected. A photo is always taken by you on the phone (the app shows why the agent wants it). Location asks the
-  system's permission, granted explicitly in **Settings › Privacy › Location access on this phone**, and asks for your OK whenever outside content is in the turn. **Location on request** can be turned off there or in the computer's **Settings › Advanced › Phone location**, independently of trip location and camera. See [Privacy](/reference/privacy/#phone-location-is-a-separate-choice) for remote shutdown, offline pauses and version compatibility.
+  system's permission, granted explicitly in **Settings › Location and privacy › Location access on this phone**, and asks for your OK whenever outside content is in the turn. **Location on request** can be turned off there or in the computer's **Settings › Advanced › Phone location**, independently of trip location and camera. See [Privacy](/reference/privacy/#phone-location-is-a-separate-choice) for remote shutdown, offline pauses and version compatibility.
 - **Takes notifications**, described next.
 
 If you can't reach the core, the app keeps its pairing for when it can. Unpairing (or revoking it in the panel) sends
@@ -179,33 +179,56 @@ assume these node capabilities remain available just because the pairing key is 
 
 ## Navigate the Android app
 
-The native app is more than Home chat. The bottom navigation offers **Chats**, **Inbox**, your super-agent's button in
-the middle, **Tasks** and **More**. Under More, open routines, agents, projects, channels, memory, apps, files and settings. Some sections
-show summaries and open detail screens rather than every desktop configuration control; the same core owns their data.
+The native app is more than Home chat. Two things are always there:
 
-- **Chats** opens your conversations. **Inbox** brings together items needing attention. A queued, waiting or
+- **The menu**, the round button at the top left, or a swipe to the right (not from the very edge, which
+  is Android's own back). It has your latest chats with what each one asks for (a hand: it waits for you), every section (tasks, routines, apps,
+  projects, agents, channels, memory, files and shared files) and, at the bottom, settings, the search and a new chat.
+  Tap outside it, swipe it to the left or press Android's back to close it.
+- **The bar at the bottom**: **Chats**, **Inbox**, your super-agent's button in the middle, the section you used last
+  (**Tasks** at first) and **···**, which lists every section. The middle button shows a phone and calls when calls are
+  ready on this phone; otherwise it shows a microphone: hold it to record a voice note. The bar stays
+  on screen in every section and inside every chat, so any place is one tap away; only the settings go without it. While
+  you type, the keyboard covers it.
+
+What you read sits in a box with a rounded top that joins the bar. Above it are the page's name and its own round
+buttons: search and filter in Chats, search and **+** in Tasks and Memory.
+Inside a chat, or any page opened over a section, the first button is the way back instead of the menu. If your phone is
+set to remove animations, the app moves from one place to another without them. Some sections show summaries and open
+detail screens rather than every desktop configuration control; the same core owns their data.
+
+- **Chats** opens your conversations. **Inbox** brings together items needing attention: each
+  opens its conversation, its task or its section, and someone new writing on a channel is approved or ignored right there. Their
+  card shows the app and the number or address they write from: the name is whatever they chose, so check that before
+  approving. When the phone cannot get it, the card only lets you ignore them. A queued, waiting or
   interrupted run is not a completed result. In a chat, **Send** (the lightning bolt) moves a queued message into
   the conversation without interrupting the agent. **Send now** on a waiting message interrupts for that message.
+- **From a section back to your chat.** In every section, a row above the bar, **Back to** with the chat's name, returns to
+  the last chat you opened. Android's back goes from any section to Chats.
 - **The button in the middle** carries your super-agent's name. When calls work (the computer has APX's voice ready),
   a tap calls it. Otherwise it shows a microphone: hold it to record a voice note, let go to send it, or slide your
   finger away to drop it. The note goes to your pinned chat with the super-agent; with none pinned, to its Home chat.
-- **In Chats**, as in the desktop's Inbox, your conversations, task chats and routine runs each have a tab: **Chats**,
-  **Tasks** and **Routines**. **Sessions**, the fourth tab, shows the CLIs on your computer (Claude Code, Codex) with
-  their sessions and actual state, and starts or resumes one. The header starts a new chat, searches the open tab and filters. The filter (a dot shows
+  It is the app's only call button, inside a chat too: there it always talks to your super-agent, and it shows its face
+  instead of a microphone when calls are not ready. The microphone in the message box is for the chat you are in.
+- **In Chats**, as in the desktop's Inbox, your conversations, task chats and routine runs each have a list: **Direct**,
+  **From tasks** and **From routines**. **Sessions**, the fourth one, shows the CLIs on your computer (Claude Code,
+  Codex) with their sessions and actual state, and starts or resumes one. A dot by a list's name means it has something
+  unread. At the top you search the open list and filter; the round button at the bottom starts a new chat. The filter (a dot shows
   while it hides something) lists each channel account with chats (Email, each WhatsApp or Telegram line…) with a switch
   to show or hide its chats, then keeps only the agents and the projects you tick. A chat opens over the list and
   **back** returns to the same place in it. Each account's chats come together under one row with the app's mark; tap
   it to unfold them, or turn off **Group by channel** in the filter to list them one by one. **Long-press** a chat to
-  mark it read, rename, pin, archive or delete it, and long-press the **Chats** tab at the bottom to mark every chat
-  read. Long-press **Chats**, **Tasks** or **Routines** at the top to mark only that tab's chats read; on **Chats** it
+  mark it read, rename, pin, archive or delete it, and long-press **Chats** in the bottom bar to mark every chat
+  read. Long-press **Direct**, **From tasks** or **From routines** to mark only that list's chats read; on **Direct** it
   also offers **See archived**, every archived chat, task and routine run in a page of its own (back returns to the
   list). A contact's chat on a channel shows that person's picture with the app's mark (Telegram, WhatsApp…).
 - **Newest on top.** A task is one row, its most recent chat: the chevron by its title unfolds its other chats, named
   by who works them, and a long press gives the task's options, marking its chats read and archiving the task's chats.
-  **Tasks** lists what needs you first: waiting for you, failed, running, pending, then dropped, and done last, the
+  Any chat or session that is a task's work carries the tasks icon, here, in **Sessions** and in the menu.
+  **From tasks** lists what needs you first: waiting for you, failed, running, pending, then dropped, and done last, the
   newest first inside each. A routine is one row too; opening it shows its latest
-  run, and the clock button (or a tap on its title) lists its past runs and its settings. The magnifier swaps the tabs
-  for a search field, so the list stays where it was.
+  run, and the clock button (or a tap on its title) lists its past runs and its settings. Each chat takes two
+  lines: who works it, its title and time, then the start of the last message and its project.
 - **The agent writes on the chat itself**, full width; only your own messages sit in a bubble, as on the desktop.
 - **In a chat**, the agent's work shows as on the desktop: actions and computer use, a picture being made, browser
   pages, changed files, the skills it used, choices and connection offers, approvals and questions, delegated work and
@@ -216,18 +239,18 @@ show summaries and open detail screens rather than every desktop configuration c
 - **Tasks:** tap **+** to create a task with its title, description and available project/assignee fields. Open a task
   to update its fields, comment, inspect history or attached work, and use its available close/reopen actions. See
   [Tasks](/office/tasks/) for the shared task model.
-- **More › Routines:** open an existing routine to edit its instructions, assignee and schedule; its card also lets
+- **Menu › Routines:** open an existing routine to edit its instructions, assignee and schedule; its card also lets
   you enable/disable it or run it now and inspect recent runs. Changing a schedule is not proof that a run succeeded.
-- **More › Projects:** browse registered projects, open their conversations or create a project. **Files** browses
+- **Menu › Projects:** browse registered projects, open their conversations or create a project. **Files** browses
   project folders and previews supported files; it is not a general editor or a view of every file on your phone.
-- **More › Shared files:** every photo, video, audio and document sent in a chat as cards, with its project, chat,
+- **Menu › Shared:** every photo, video, audio and document sent in a chat as cards, with its project, chat,
   who sent it and when; videos show their first frame. Filter by kind or search by name. Tap a card to see it full
   screen or play it; **Go to chat** opens the chat at the message where it was sent, and the other buttons save it to
   the gallery or share it.
-- **More › Memory:** filter notes by scope, add a note or delete one. **Agents** opens an agent's chat; **Channels**
+- **Menu › Memory:** filter notes by scope, add a note or delete one. **Agents** opens an agent's chat; **Channels**
   lists configured connections and their state, rather than offering the full channel-setup controls of the panel.
-- **More › Settings:** review notification permission/registration, notice sounds and the audio-end sound, choose
-  system/light/dark appearance, and adjust notice preferences. **Disconnect** removes this app's pairing after
+- **Menu › Settings:** a row per topic: notifications (permission, chat app, messages a day, quiet hours), sounds,
+  voice, car mode, appearance, location and privacy. Your name at the top opens the connection; **Disconnect** there removes this app's pairing after
   confirmation; it does not shut down the core or disconnect every device.
 
 Creating or editing work uses the same permissions and confirmations as other APX clients, not a separate

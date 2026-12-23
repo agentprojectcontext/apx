@@ -57,7 +57,7 @@ const mount = (api: SharedActions, openMessage = jest.fn()) =>
   render(
     <SafeAreaProvider initialMetrics={metrics}>
       <MediaClient.Provider value={{} as ApxClient}>
-        <SharedFilesPage data={data} back={jest.fn()} actions={api} openMessage={openMessage} />
+        <SharedFilesPage data={data} actions={api} openMessage={openMessage} />
       </MediaClient.Provider>
     </SafeAreaProvider>,
   );
@@ -81,6 +81,7 @@ test("the search asks the core by name once typing pauses", async () => {
   try {
     const api = actions();
     const ui = await mount(api);
+    await fireEvent.press(ui.getByRole("button", { name: t("sharedSearch") }));
     await fireEvent.changeText(ui.getByPlaceholderText(t("sharedSearch")), "store");
     await act(async () => {
       jest.advanceTimersByTime(400);

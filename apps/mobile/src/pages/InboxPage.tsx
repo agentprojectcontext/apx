@@ -8,13 +8,16 @@ import { t } from "../i18n";
 import type { Answer } from "../protocol";
 import { EngineIcon } from "../ui/EngineIcon";
 import { Icon } from "../ui/Icon";
-import { AgentAvatar, Button, Card, EmptyState, PageTitle, Screen, Tag, useType } from "../ui/kit";
+import { AgentAvatar, Button, Card, EmptyState, Page, Screen, Tag, TopBar, useType } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
 
 export function InboxPage({
   data,
   items,
   open,
+  openTask,
+  openPlace,
+  answerAccess,
   read,
   respond,
   rerun,
@@ -23,7 +26,12 @@ export function InboxPage({
 }: {
   data: Workspace;
   items: InboxItem[];
-  open: (threadId: string) => void;
+  /** Opens a conversation; false when it could not, so its card stays. */
+  open: (threadId: string) => Promise<boolean>;
+  openTask: (id: string) => void;
+  openPlace: (place: "tasks" | "memory") => void;
+  /** Lets in, or not, someone who wrote on a channel. */
+  answerAccess: (code: string, decision: "contact" | "deny") => Promise<void>;
   read: (notice: Notice) => Promise<void>;
   respond: (input: string, response: Answer) => Promise<void>;
   rerun: (routine: string) => Promise<void>;
@@ -39,8 +47,11 @@ export function InboxPage({
     if (action.kind === "rerun") await rerun(action.routine);
     if (action.kind === "continue") await continueSession(action.session);
     if (action.kind === "muteEvent") await muteEvent(action.series, action.title);
+    if (action.kind === "pairing") await answerAccess(action.code, action.decision);
+    if (action.kind === "open" && action.thread && !(await open(action.thread))) return;
+    if (action.kind === "task") openTask(action.task);
+    if (action.kind === "place") openPlace(action.place);
     if (item.notice) await read(item.notice);
-    if (action.kind === "open" && action.thread) open(action.thread);
   };
   const subtitle =
     items.length === 0
@@ -49,13 +60,16 @@ export function InboxPage({
         ? t("inboxOneWaiting")
         : t("inboxWaiting", { n: items.length });
   return (
-    <Screen header={<PageTitle title={t("navInbox")} subtitle={subtitle} />}>
-      {items.length ? (
-        items.map((item) => <InboxCard key={item.id} item={item} data={data} act={act} />)
-      ) : (
-        <EmptyState title={t("inboxEmpty")} body={t("inboxEmptyBody")} />
-      )}
-    </Screen>
+    <Page>
+      <TopBar title={t("navInbox")} sub={subtitle} />
+      <Screen>
+        {items.length ? (
+          items.map((item) => <InboxCard key={item.id} item={item} data={data} act={act} />)
+        ) : (
+          <EmptyState title={t("inboxEmpty")} body={t("inboxEmptyBody")} />
+        )}
+      </Screen>
+    </Page>
   );
 }
 
@@ -100,6 +114,14 @@ function InboxCard({
         )}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={s.title}>{item.title}</Text>
+          {item.from ? (
+            <Text style={type.muted}>
+              <Text selectable style={s.from}>
+                {item.from}
+              </Text>
+              {`\n${t("accessName")}`}
+            </Text>
+          ) : null}
           {item.body ? (
             <Text numberOfLines={4} style={type.muted}>
               {item.body}
@@ -157,6 +179,7 @@ const useStyles = makeStyles((theme) => ({
     justifyContent: "center",
   },
   title: { color: theme.fg, fontSize: 15, fontWeight: "500" },
+  from: { color: theme.fg, fontSize: 15 },
   quote: {
     paddingVertical: 10,
     paddingHorizontal: 12,

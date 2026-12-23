@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FlatList, Image, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { FlatList, Image, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { SHARED_FILTERS, type SharedFilter, sharedCount, sharedItem } from "../chat/shared";
 import { fullWhen } from "../format";
 import type { Workspace } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
 import type { SharedFile, SharedKind } from "../protocol";
 import { Icon } from "../ui/Icon";
-import { Chip, EmptyState, ProjectAvatar, Spinner, SubHeader, useType } from "../ui/kit";
+import { Chip, EmptyState, Page, PageHead, ProjectAvatar, Spinner, TopBar, useType } from "../ui/kit";
 import { useMediaUri } from "../ui/media/context";
 import { SharedViewer } from "../ui/media/SharedViewer";
 import { KIND_ICON, ONE } from "../ui/media/sharedKinds";
@@ -118,21 +118,18 @@ function Card({
 /** Every file sent in a chat as cards, by kind and name; one opens full screen, and from there its chat. */
 export function SharedFilesPage({
   data,
-  back,
   actions,
   openMessage,
 }: {
   data: Workspace;
-  back: () => void;
   actions: SharedActions;
   openMessage: (thread: string, message: string) => void;
 }) {
-  const theme = useTheme();
   const s = useStyles();
   const { width } = useWindowDimensions();
   const size = Math.floor((width - 32 - GAP) / 2);
   const [filter, setFilter] = useState<SharedFilter>("all");
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useState<string>();
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<SharedFile[]>();
   const [counts, setCounts] = useState<Record<SharedKind, number>>();
@@ -142,7 +139,7 @@ export function SharedFilesPage({
   const [open, setOpen] = useState<SharedFile>();
 
   useEffect(() => {
-    const wait = setTimeout(() => setQuery(typed.trim()), SEARCH_WAIT_MS);
+    const wait = setTimeout(() => setQuery(typed?.trim() ?? ""), SEARCH_WAIT_MS);
     return () => clearTimeout(wait);
   }, [typed]);
 
@@ -178,27 +175,18 @@ export function SharedFilesPage({
     return n === undefined ? t(LABEL[f]) : `${t(LABEL[f])} ${n}`;
   };
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SubHeader title={t("sharedFiles")} back={back} />
-      <View style={s.search}>
-        <Icon name="Search" size={16} color={theme.fgSubtle} />
-        <TextInput
-          value={typed}
-          onChangeText={setTyped}
-          placeholder={t("sharedSearch")}
-          placeholderTextColor={theme.fgSubtle}
-          returnKeyType="search"
-          style={s.searchInput}
-        />
-        {loading && items ? <Spinner size={14} /> : null}
-      </View>
-      <View>
+    <Page>
+      <TopBar
+        title={t("placeShared")}
+        search={{ value: typed, set: setTyped, label: t("sharedSearch"), busy: loading && Boolean(items) }}
+      />
+      <PageHead>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
           {SHARED_FILTERS.map((f) => (
             <Chip key={f} label={label(f)} selected={filter === f} onPress={() => setFilter(f)} />
           ))}
         </ScrollView>
-      </View>
+      </PageHead>
       {error ? (
         <EmptyState title={t("couldNotOpen")} body={error} icon="TriangleAlert" />
       ) : !items ? (
@@ -233,23 +221,11 @@ export function SharedFilesPage({
           }}
         />
       ) : null}
-    </View>
+    </Page>
   );
 }
 
 const useStyles = makeStyles((theme) => ({
-  search: {
-    height: 40,
-    marginHorizontal: 16,
-    marginBottom: 10,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    backgroundColor: theme.fill,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  searchInput: { flex: 1, color: theme.fg, fontSize: 15, paddingVertical: 0 },
   chips: { gap: 8, paddingHorizontal: 16, paddingBottom: 12 },
   loading: { padding: 40, alignItems: "center" },
   grid: { paddingHorizontal: 16, paddingBottom: 40, gap: GAP },

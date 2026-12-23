@@ -47,19 +47,7 @@ export function ChatComposer({
   const mainStops = busy && !typed;
   const disabled = !online || stopping || uploading || (!mainStops && !typed);
   const clock = `${Math.floor(voice.seconds / 60)}:${String(voice.seconds % 60).padStart(2, "0")}`;
-  const plus = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t("attach")}
-      onPress={onAttach}
-      disabled={recording}
-      hitSlop={4}
-      style={s.round}
-    >
-      <Icon name="Plus" size={18} color={theme.fgMuted} />
-    </Pressable>
-  );
-  // One line like the panel's: + · words · mic · send; the model and how full the chat is sit under it, small.
+  // One card: the words on top; under them + and the model on the left, away from the mic and send on the right.
   return (
     <View style={s.wrap}>
       <View style={s.composer}>
@@ -70,24 +58,53 @@ export function ChatComposer({
             ))}
           </View>
         ) : null}
+        {recording || voice.state === "transcribing" ? (
+          <View style={s.recording}>
+            {recording ? <View style={s.redDot} /> : <Spinner size={14} />}
+            <Text style={s.recordingText}>{recording ? `${t("recording")} ${clock}` : t("transcribing")}</Text>
+          </View>
+        ) : (
+          <TextInput
+            accessibilityLabel={t("message")}
+            multiline
+            value={text}
+            onChangeText={onChangeText}
+            placeholder={t("writeToAgent", { name: agentName })}
+            placeholderTextColor={theme.fgSubtle}
+            style={s.input}
+          />
+        )}
         <View style={s.line}>
-          {plus}
-          {recording || voice.state === "transcribing" ? (
-            <View style={s.recording}>
-              {recording ? <View style={s.redDot} /> : <Spinner size={14} />}
-              <Text style={s.recordingText}>{recording ? `${t("recording")} ${clock}` : t("transcribing")}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("attach")}
+            onPress={onAttach}
+            disabled={recording}
+            hitSlop={4}
+            style={({ pressed }) => [s.round, s.filled, pressed && { backgroundColor: theme.fillStrong }]}
+          >
+            <Icon name="Plus" size={18} color={theme.fg} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("modelForChat")}
+            onPress={onModel}
+            hitSlop={MODEL_SLOP}
+            style={({ pressed }) => [s.model, pressed && { backgroundColor: theme.fillStrong }]}
+          >
+            {/* Cut in the middle, so the effort at its end ("· Medium") stays on a narrow phone. */}
+            <Text numberOfLines={1} ellipsizeMode="middle" style={s.modelText}>
+              {model}
+            </Text>
+            <Icon name="ChevronDown" size={13} color={theme.fgMuted} />
+          </Pressable>
+          <View style={s.space} />
+          {usage ? (
+            <View style={s.usage}>
+              <Icon name="Zap" size={12} color={theme.fgSubtle} />
+              <Text style={s.usageText}>{usage}</Text>
             </View>
-          ) : (
-            <TextInput
-              accessibilityLabel={t("message")}
-              multiline
-              value={text}
-              onChangeText={onChangeText}
-              placeholder={t("writeToAgent", { name: agentName })}
-              placeholderTextColor={theme.fgSubtle}
-              style={s.input}
-            />
-          )}
+          ) : null}
           {/* The mic stays while the agent works: a voice note goes in like typed words. */}
           {!typed ? (
             <Pressable
@@ -96,12 +113,12 @@ export function ChatComposer({
               disabled={!online || voice.state === "transcribing"}
               onPress={recording ? voice.stop : voice.start}
               hitSlop={6}
-              style={[s.round, recording && { backgroundColor: theme.danger }]}
+              style={[s.round, s.filled, recording && { backgroundColor: theme.danger }]}
             >
               <Icon
                 name={recording ? "Square" : "Mic"}
                 size={recording ? 14 : 18}
-                color={recording ? "#fff" : theme.fgMuted}
+                color={recording ? "#fff" : theme.fg}
               />
             </Pressable>
           ) : null}
@@ -138,35 +155,12 @@ export function ChatComposer({
           </Pressable>
         </View>
       </View>
-      {/* The model sits under the words, away from send and mic, and its touch area never reaches up into the line:
-          a tap meant for send must not open the model picker. */}
-      <View style={s.meta}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("modelForChat")}
-          onPress={onModel}
-          hitSlop={MODEL_SLOP}
-          style={({ pressed }) => [s.model, pressed && { backgroundColor: theme.fill }]}
-        >
-          <Icon name="Bot" size={12} color={theme.fgSubtle} />
-          {/* Cut in the middle, so the effort at its end ("· Medium") stays on a narrow phone. */}
-          <Text numberOfLines={1} ellipsizeMode="middle" style={s.metaText}>
-            {model}
-          </Text>
-          <Icon name="ChevronDown" size={11} color={theme.fgSubtle} />
-        </Pressable>
-        {usage ? (
-          <View style={s.usage}>
-            <Icon name="Zap" size={12} color={theme.fgSubtle} />
-            <Text style={s.metaText}>{usage}</Text>
-          </View>
-        ) : null}
-      </View>
     </View>
   );
 }
 
-const MODEL_SLOP = { top: 0, bottom: 8, left: 6, right: 6 };
+/** A tap meant for the words above or the mic beside must not open the model picker. */
+const MODEL_SLOP = { top: 0, right: 0, bottom: 4, left: 0 };
 
 const fileIcon = (mime: string): IconName =>
   mime.startsWith("audio/")
@@ -246,53 +240,43 @@ const useStyles = makeStyles((theme) => ({
     alignItems: "center",
     justifyContent: "center",
   },
-  recording: { flex: 1, minHeight: 36, flexDirection: "row", alignItems: "center", gap: 8 },
+  recording: { minHeight: 38, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", gap: 8 },
   redDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.danger },
   recordingText: { color: theme.fg, fontSize: 15, fontVariant: ["tabular-nums"] },
-  wrap: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 2 },
+  wrap: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 8 },
   composer: {
-    paddingHorizontal: 4,
-    paddingVertical: 4,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: theme.border,
-    backgroundColor: theme.surface,
+    padding: 8,
+    borderRadius: theme.composerRadius,
+    backgroundColor: theme.fill,
   },
-  line: { flexDirection: "row", alignItems: "flex-end", gap: 2 },
+  line: { flexDirection: "row", alignItems: "center", gap: 6 },
   input: {
-    flex: 1,
     maxHeight: 132,
-    minHeight: 36,
+    minHeight: 38,
     color: theme.fg,
-    fontSize: 15,
-    paddingHorizontal: 4,
-    paddingTop: 8,
+    fontSize: 16,
+    paddingHorizontal: 8,
+    paddingTop: 6,
     paddingBottom: 8,
     textAlignVertical: "center",
   },
-  round: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  send: { width: 34, height: 34, borderRadius: 17, margin: 1 },
-  stop: { borderWidth: 1, borderColor: theme.borderStrong, marginRight: 2 },
-  meta: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 10,
-    // Past the + button's width, so the chip lines up with the words.
-    paddingLeft: 41,
-    paddingRight: 8,
-    marginTop: 2,
-    height: 24,
-  },
+  round: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
+  filled: { backgroundColor: theme.fillStrong },
+  send: { marginLeft: 2 },
+  stop: { borderWidth: 1, borderColor: theme.borderStrong },
   model: {
+    height: 38,
     flexShrink: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
+    paddingLeft: 14,
+    paddingRight: 10,
+    borderRadius: 19,
+    backgroundColor: theme.fillStrong,
   },
-  metaText: { color: theme.fgMuted, fontSize: 13, flexShrink: 1 },
-  usage: { flexDirection: "row", alignItems: "center", gap: 3 },
+  modelText: { color: theme.fg, fontSize: 13, flexShrink: 1 },
+  space: { flexGrow: 1 },
+  usage: { flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 0 },
+  usageText: { color: theme.fgMuted, fontSize: 12 },
 }));

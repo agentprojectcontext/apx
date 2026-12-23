@@ -40,6 +40,8 @@ const names = [
   "ListChecks",
   "Terminal",
   "LayoutGrid",
+  "Menu",
+  "ArrowLeft",
   "RefreshCw",
   "Bot",
   "Folder",
@@ -120,6 +122,7 @@ const names = [
   "MapPin",
   "Car",
   "Phone",
+  "AppWindow",
 ];
 const icons = {};
 for (const name of names) {

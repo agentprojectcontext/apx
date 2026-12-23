@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { CATEGORY_KEY } from "../car/model";
 import { TripBanner } from "../car/TripBanner";
@@ -8,7 +8,7 @@ import type { Task, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { type TaskActions, TaskMenu } from "../tasks/TaskMenu";
 import { Icon } from "../ui/Icon";
-import { AgentAvatar, EmptyState, Fab, GroupLabel, PageTitle, Screen, Segmented, Tag, useType } from "../ui/kit";
+import { AgentAvatar, EmptyState, GroupLabel, Page, PageHead, PillTabs, Screen, Tag, TopBar, useType } from "../ui/kit";
 import { type ColorKey, makeStyles, useTheme } from "../ui/theme";
 
 const COLORS: Record<TaskGroup["id"], ColorKey> = {
@@ -21,7 +21,7 @@ const COLORS: Record<TaskGroup["id"], ColorKey> = {
 
 /**
  * Open tasks by group, then the latest closed ones folded; a task opens its page, a long press its options, the
- * button makes a new one.
+ * top bar searches and makes a new one.
  */
 export function TasksPage({
   data,
@@ -45,33 +45,37 @@ export function TasksPage({
   const [menu, setMenu] = useState<string>();
   const menuTask = data.tasks.find((item) => item.id === menu);
   const [showClosed, setShowClosed] = useState(false);
-  const groups = useMemo(
-    () => taskGroups(data.tasks, filter, runningThreads(data.threads, data.tasks)),
-    [data.tasks, data.threads, filter],
+  const [query, setQuery] = useState<string>();
+  const words = useDeferredValue(query)?.trim().toLocaleLowerCase();
+  const tasks = useMemo(
+    () => (words ? data.tasks.filter((task) => task.title.toLocaleLowerCase().includes(words)) : data.tasks),
+    [data.tasks, words],
   );
-  const closed = useMemo(() => closedTasks(data.tasks, filter), [data.tasks, filter]);
+  const groups = useMemo(
+    () => taskGroups(tasks, filter, runningThreads(data.threads, data.tasks)),
+    [tasks, data.tasks, data.threads, filter],
+  );
+  const closed = useMemo(() => closedTasks(tasks, filter), [tasks, filter]);
   return (
-    <View style={{ flex: 1 }}>
-      <Screen
-        inset={false}
-        gap={8}
-        header={
-          <>
-            <PageTitle title={t("navTasks")} inset />
-            {trip ? <TripBanner waiting={trip.waiting} onPress={trip.open} /> : null}
-            <Segmented
-              value={filter}
-              onChange={setFilter}
-              style={{ marginHorizontal: 16, marginBottom: 4 }}
-              options={[
-                { value: "all", label: t("tasksAll") },
-                { value: "task", label: t("tasksTasks") },
-                { value: "commitment", label: t("tasksCommitments") },
-              ]}
-            />
-          </>
-        }
-      >
+    <Page>
+      <TopBar
+        title={t("navTasks")}
+        search={{ value: query, set: setQuery, label: t("searchTasks") }}
+        actions={[{ icon: "Plus", label: t("tkNew"), onPress: create }]}
+      />
+      <PageHead>
+        <PillTabs
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: t("tasksAll") },
+            { value: "task", label: t("tasksTasks") },
+            { value: "commitment", label: t("tasksCommitments") },
+          ]}
+        />
+      </PageHead>
+      <Screen inset={false} gap={8}>
+        {trip ? <TripBanner waiting={trip.waiting} onPress={trip.open} /> : null}
         {groups.length ? (
           groups.map((group) => (
             <View key={group.id}>
@@ -87,6 +91,8 @@ export function TasksPage({
               ))}
             </View>
           ))
+        ) : words ? (
+          <EmptyState title={t("filterNone")} icon="Search" />
         ) : (
           <EmptyState title={t("noTasks")} body={t("noTasksBody")} icon="ListChecks" />
         )}
@@ -115,7 +121,6 @@ export function TasksPage({
           </View>
         ) : null}
       </Screen>
-      <Fab icon="Plus" label={t("tkNew")} onPress={create} />
       {menuTask ? (
         <TaskMenu
           task={menuTask}
@@ -126,7 +131,7 @@ export function TasksPage({
           openThread={openThread}
         />
       ) : null}
-    </View>
+    </Page>
   );
 }
 
@@ -177,7 +182,7 @@ function TaskRow({
 }
 
 const useStyles = makeStyles((theme) => ({
-  closedLabel: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 20, paddingBottom: 72 },
+  closedLabel: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 20, paddingBottom: 12 },
   closedTitle: { color: theme.fgMuted, textDecorationLine: "line-through" },
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 10, paddingHorizontal: 20 },
   note: { color: theme.warning, fontSize: 12 },

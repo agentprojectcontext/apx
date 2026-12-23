@@ -17,10 +17,10 @@ export async function microphone(): Promise<boolean> {
   return got[PermissionsAndroid.PERMISSIONS.RECORD_AUDIO] === PermissionsAndroid.RESULTS.GRANTED;
 }
 
-/** Calls an agent from its chat: the phone-call screen, carried by the phone's own voice. */
-export async function callAgent(agentId: string, thread?: string) {
+/** Calls an agent: the phone-call screen, carried by the phone's own voice. */
+export async function callAgent(agentId: string) {
   if (!(await microphone())) return;
-  nativeVoice.startCall({ mode: "call", agentId, ...(thread ? { thread } : {}), full: true });
+  nativeVoice.startCall({ mode: "call", agentId, full: true });
 }
 
 /** The super-agent: who answers when the phone hears its name. */

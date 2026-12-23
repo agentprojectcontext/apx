@@ -2,7 +2,15 @@ import { memo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { isSkipAnswer } from "../chat/signals";
 import { listWhen } from "../format";
-import { channelIdentity, channelName, chatPreview, chatTitle, isWorking, routineName } from "../hooks/chatSelectors";
+import {
+  channelIdentity,
+  channelName,
+  chatPreview,
+  chatTitle,
+  isWorking,
+  ofTask,
+  routineName,
+} from "../hooks/chatSelectors";
 import { type InboxNode, nodeFailed, nodeThreads } from "../hooks/inboxTree";
 import { rowState } from "../hooks/rowState";
 import type { Agent, Thread, Workspace } from "../hooks/useWorkspace";
@@ -13,17 +21,21 @@ import { EngineIcon } from "../ui/EngineIcon";
 import { Icon } from "../ui/Icon";
 import { AgentAvatar, AgentPair, CountBadge, Spinner, useType } from "../ui/kit";
 import { PersonAvatar } from "../ui/PersonAvatar";
+import { TaskMark } from "../ui/TaskMark";
 import { makeStyles, useTheme } from "../ui/theme";
 
 const agentOf = (id: string | undefined, agents: Agent[]) => agents.find((agent) => agent.id === id);
-/** One face in the list: small enough that more chats fit, big enough to tell agents apart. */
-export const LIST_FACE = 30;
-/** A face under another row. */
-const NESTED_FACE = 24;
-/** Room the tree's line takes left of a row under another, and how far down that row's middle is. */
+/** One face in the list, by the title; what was said last starts under the title. */
+export const LIST_FACE = 24;
+const FACE_GAP = 10;
+/** A row's own padding and its two lines: the tree under it is drawn from them. */
+const PAD = 11;
+const HEAD = 24;
+const UNDER = 20;
+/** Room the tree's line takes left of a row under another. */
 const BRANCH = 14;
-const NESTED_MIDDLE = 26;
-const RISE = 8;
+/** How far up the line starts, to leave from the face of the row above. */
+const RISE = PAD + UNDER;
 
 export function inboxTitle(node: InboxNode, data: Workspace): string {
   if (node.kind === "routine") return data.routines.find((r) => r.id === node.ref)?.name ?? routineName(node.thread);
@@ -41,7 +53,7 @@ function accountName(account: string, data: Pick<Workspace, "channels">): string
 }
 
 /** The size a pair of faces takes in the list: a little more than one face. */
-export const PAIR_SIZE = 36;
+export const PAIR_SIZE = 26;
 
 /**
  * Delegations show the target first, and the caller second, including single-agent sessions. A contact's chat shows the
@@ -66,7 +78,7 @@ export function ThreadAvatar({
   const ids = thread.kind === "a2a" ? [thread.agent_ids[0], caller ?? thread.agent_ids[1]] : thread.agent_ids;
   const [a, b] = ids.map((id) => agentOf(id, agents) ?? (id ? { id, name: id } : undefined));
   if (a && b && (thread.kind !== "a2a" || a.id !== b.id)) {
-    const pairSize = thread.kind === "a2a" ? size : size === LIST_FACE ? PAIR_SIZE : size + 4;
+    const pairSize = size === LIST_FACE ? PAIR_SIZE : thread.kind === "a2a" ? size : size + 4;
     const label =
       thread.kind === "a2a"
         ? t("delegationPair", { target: a.name, caller: b.name })
@@ -105,6 +117,7 @@ export const InboxRow = memo(function InboxRow({
   caller,
   nested = false,
   label,
+  within,
 }: {
   node: InboxNode;
   data: Workspace;
@@ -116,10 +129,12 @@ export const InboxRow = memo(function InboxRow({
   taskMenu?: (taskId: string, threads: Thread[]) => void;
   searching?: boolean;
   caller?: string | undefined;
-  /** Under another row: a smaller face, the same two lines. */
+  /** Under another row: hung from its face, the same two lines. */
   nested?: boolean;
   /** Under a task's row every chat has the task's title: who works in it tells them apart. */
   label?: string | undefined;
+  /** The project already said by the row above, or by the list's filter. */
+  within?: string | undefined;
 }) {
   const type = useType();
   const theme = useTheme();
@@ -153,9 +168,11 @@ export const InboxRow = memo(function InboxRow({
   const said = !last ? t("noMessagesYet") : isSkipAnswer(last) ? t("quietAnswer") : last;
   // A channel's row says who wrote last before what they said.
   const preview = channel ? `${chatTitle(node.thread)}: ${said}` : said;
-  const face = nested ? NESTED_FACE : LIST_FACE;
   // A session an agent opened says so: delegated or the owner's is how sessions are told apart (DECISIONS.md#d-322).
   const delegated = node.kind === "thread" && Boolean(node.thread.parent_id || node.thread.kind === "a2a");
+  // Its project, unless it is the row's above.
+  const project = node.thread.project_id === within ? undefined : node.thread.project_id;
+  const projectName = project && data.projects.find((item) => item.id === project)?.name;
   const longPress = bundle
     ? undefined
     : node.kind === "task" && taskMenu
@@ -175,31 +192,33 @@ export const InboxRow = memo(function InboxRow({
         delayLongPress={350}
         style={({ pressed }) => [s.row, nested && s.nestedRow, pressed && { backgroundColor: theme.fill }]}
       >
-        <View style={[s.avatar, { width: face, height: face }]}>
+        <View style={s.face}>
           {calls || node.thread.kind === "call" ? (
             <Icon
               name={calls || node.thread.call?.mode !== "quick" ? "Phone" : "Mic"}
-              size={face - 6}
+              size={LIST_FACE - 5}
               color={theme.fgMuted}
             />
           ) : channel ? (
-            <ChannelMark type={data.channels.find((item) => item.id === node.ref)?.type} size={face - 4} />
+            <ChannelMark type={data.channels.find((item) => item.id === node.ref)?.type} size={LIST_FACE - 3} />
           ) : (
             <ThreadAvatar
               thread={node.thread}
               agents={data.agents}
               data={data}
-              size={face}
+              size={LIST_FACE}
               caller={data.threads.find((thread) => thread.id === node.thread.parent_id)?.agent_ids[0] ?? caller}
             />
           )}
         </View>
-        <View style={s.copy}>
-          <View style={s.line}>
-            {node.kind === "task" || node.kind === "routine" || node.thread.kind === "routine" ? (
-              <Icon name={node.kind === "task" ? "ListChecks" : "Clock"} size={12} color={theme.fgSubtle} />
+        <View style={s.words}>
+          <View style={[s.line, s.head]}>
+            {node.kind === "routine" || node.thread.kind === "routine" ? (
+              <Icon name="Clock" size={12} color={theme.fgSubtle} />
+            ) : !bundle && ofTask(node.thread, data) ? (
+              <TaskMark />
             ) : null}
-            <Text numberOfLines={1} style={[s.title, nested && s.nestedTitle, unread > 0 && { fontWeight: "600" }]}>
+            <Text numberOfLines={1} style={[s.title, nested && s.nestedTitle, unread > 0 && { fontWeight: "700" }]}>
               {title}
             </Text>
             {folds && calls ? (
@@ -243,7 +262,7 @@ export const InboxRow = memo(function InboxRow({
                       : listWhen(node.thread.updated_at)}
             </Text>
           </View>
-          <View style={s.line}>
+          <View style={[s.line, s.under]}>
             {state ? (
               <View style={s.state}>
                 <View style={[s.stateDot, { backgroundColor: theme[state.color] }]} />
@@ -254,7 +273,7 @@ export const InboxRow = memo(function InboxRow({
               <Count icon={calls ? "Phone" : node.kind === "routine" ? "RefreshCw" : "MessageCircle"} n={members} />
             ) : null}
             {delegated ? <Text style={s.tag}>{t("delegated")} ·</Text> : null}
-            <Text numberOfLines={1} style={[s.preview, unread > 0 && { color: theme.fg }]}>
+            <Text numberOfLines={1} style={s.preview}>
               {routine
                 ? scheduleText(routine.schedule)
                 : !calls && node.thread.kind === "call"
@@ -266,12 +285,17 @@ export const InboxRow = memo(function InboxRow({
                       .join(" · ")
                   : preview}
             </Text>
+            {projectName ? (
+              <Text numberOfLines={1} style={s.project}>
+                {projectName}
+              </Text>
+            ) : null}
             {unread > 0 ? <CountBadge count={unread} small /> : null}
           </View>
         </View>
       </Pressable>
       {shown ? (
-        <View style={s.nested}>
+        <View style={[s.nested, nested && s.nestedDeeper]}>
           {node.children.map((child, i) => (
             <View key={child.key} style={s.branch}>
               {/* A line from the row above to each chat under it; the last one ends in a curve. */}
@@ -290,6 +314,7 @@ export const InboxRow = memo(function InboxRow({
                     : undefined
                 }
                 nested
+                within={bundle ? within : (node.thread.project_id ?? within)}
               />
             </View>
           ))}
@@ -308,31 +333,47 @@ function Count({ icon, n }: { icon: "MessageCircle" | "RefreshCw" | "Phone"; n: 
   const s = useStyles();
   return (
     <View style={s.count}>
-      <Icon name={icon} size={11} color={theme.fgSubtle} />
+      <Icon name={icon} size={11} color={theme.fgMuted} />
       <Text style={s.countText}>{n}</Text>
     </View>
   );
 }
 
 const useStyles = makeStyles((theme) => ({
-  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, paddingHorizontal: 16 },
-  nestedRow: { paddingVertical: 7, paddingLeft: 4 },
-  avatar: { alignItems: "center", justifyContent: "center" },
-  copy: { flex: 1, minWidth: 0, gap: 1 },
+  row: { flexDirection: "row", gap: FACE_GAP, paddingVertical: PAD, paddingHorizontal: 16 },
+  nestedRow: { paddingLeft: 6 },
+  face: { width: LIST_FACE, height: HEAD, alignItems: "center", justifyContent: "center" },
+  words: { flex: 1, minWidth: 0 },
+  // Fixed, so a badge or a missing one never changes the row's height.
+  head: { height: HEAD },
+  under: { height: UNDER },
   line: { flexDirection: "row", alignItems: "center", gap: 6 },
-  title: { flexShrink: 1, color: theme.fg, fontSize: 15, fontWeight: "500" },
-  nestedTitle: { fontSize: 14 },
+  title: { flexShrink: 1, color: theme.fg, fontSize: 16, lineHeight: 22, fontWeight: "600" },
+  nestedTitle: { fontSize: 15, fontWeight: "500" },
   spacer: { flex: 1, minWidth: 4 },
   fold: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  preview: { flex: 1, color: theme.fgMuted, fontSize: 13 },
+  preview: { flex: 1, color: theme.fgMuted, fontSize: 14, lineHeight: 19 },
+  // Always grey: a colour here would read as a state, next to the ones that are.
+  project: {
+    flexShrink: 0,
+    backgroundColor: theme.tones.neutral.bg,
+    color: theme.tones.neutral.fg,
+    maxWidth: 110,
+    paddingHorizontal: 7,
+    borderRadius: 999,
+    fontSize: 11,
+    lineHeight: 17,
+    overflow: "hidden",
+  },
   count: { flexDirection: "row", alignItems: "center", gap: 3 },
   state: { flexDirection: "row", alignItems: "center", gap: 4 },
   stateDot: { width: 6, height: 6, borderRadius: 3 },
-  stateText: { fontSize: 12 },
-  countText: { color: theme.fgSubtle, fontSize: 12 },
-  tag: { color: theme.fgSubtle, fontSize: 12, flexShrink: 0 },
+  stateText: { fontSize: 13 },
+  countText: { color: theme.fgMuted, fontSize: 12 },
+  tag: { color: theme.fgMuted, fontSize: 13, flexShrink: 0 },
   // Under the face of the row above: each chat hangs from one line, like the panel's tree.
-  nested: { marginLeft: 30 },
+  nested: { marginLeft: 16 + LIST_FACE / 2 },
+  nestedDeeper: { marginLeft: 6 + LIST_FACE / 2 },
   branch: { paddingLeft: BRANCH },
   // Both start under the face of the row above, not at the edge of the row.
   trunk: { position: "absolute", left: 0, top: -RISE, bottom: 0, width: 1, backgroundColor: theme.border },
@@ -341,7 +382,7 @@ const useStyles = makeStyles((theme) => ({
     left: 0,
     top: -RISE,
     width: BRANCH - 2,
-    height: NESTED_MIDDLE + RISE,
+    height: RISE + PAD + HEAD / 2,
     borderLeftWidth: 1,
     borderBottomWidth: 1,
     borderBottomLeftRadius: 8,

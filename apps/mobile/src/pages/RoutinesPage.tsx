@@ -7,7 +7,7 @@ import type { RoutineRun } from "../protocol";
 import { activationSlots } from "../routines/slots";
 import { flowText, routineStatus, runOutcome, scheduleText } from "../routines/view";
 import { Icon } from "../ui/Icon";
-import { AgentAvatar, EmptyState, Screen, Spinner, SubHeader, Toggle, useType } from "../ui/kit";
+import { AgentAvatar, EmptyState, Page, Screen, Spinner, Toggle, TopBar, useType } from "../ui/kit";
 import { type ColorKey, makeStyles, useTheme } from "../ui/theme";
 
 export type RoutineActions = {
@@ -29,23 +29,20 @@ export { useRoutineRuns } from "../hooks/useRoutineRuns";
 
 export function RoutinesPage({
   data,
-  back,
   open,
   actions,
 }: {
   data: Workspace;
-  back: () => void;
   open: (routine: Routine) => void;
   actions: RoutineActions;
 }) {
-  const theme = useTheme();
   const active = data.routines.filter((routine) => routine.enabled).length;
   const routines = [...data.routines].sort(
     (a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name),
   );
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SubHeader title={t("routines")} back={back} right={t("rtSummary", { on: active, all: data.routines.length })} />
+    <Page>
+      <TopBar title={t("routines")} sub={t("rtSummary", { on: active, all: data.routines.length })} />
       <Screen>
         {routines.length ? (
           routines.map((routine) => (
@@ -61,7 +58,7 @@ export function RoutinesPage({
           <EmptyState title={t("rtNone")} body={t("rtNoneBody")} icon="RefreshCw" />
         )}
       </Screen>
-    </View>
+    </Page>
   );
 }
 
