@@ -1,4 +1,4 @@
-import type { RunFailure } from "@apx/protocol";
+import type { RunEndReason, RunFailure, RunState, Thread } from "@apx/protocol";
 
 // Checked in order: a usage limit often travels as an HTTP 4xx, and a connection timeout is a missing connection.
 const KINDS: [RunFailure, RegExp][] = [
@@ -17,4 +17,38 @@ export function failureOf(error: string | null | undefined, endReason?: string |
   if (endReason === "deadline") return "timeout";
   if (!error) return undefined;
   return KINDS.find(([, re]) => re.test(error))?.[0] ?? "other";
+}
+
+/** When a limit lifts, in the owner's time zone: the time alone today, else the date too. */
+export function resetLabel(iso: string, timeZone: string | undefined, now = new Date()): string {
+  const at = new Date(iso);
+  const day = (d: Date) => d.toLocaleDateString("en-CA", { timeZone });
+  const time = at.toLocaleTimeString("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hour12: false });
+  return day(at) === day(now) ? time : `${day(at)} ${time}`;
+}
+
+/** What a turn a restart cut off keeps as its error, and what its chat's last line says. */
+export const INTERRUPTED = { error: "interrupted by a restart", preview: "Interrupted by a restart of APX." } as const;
+
+type Ended = {
+  state: RunState;
+  error?: string | null | undefined;
+  end_reason?: RunEndReason | string | null | undefined;
+  resets_at?: string | null | undefined;
+};
+
+/** How a run that did not finish is told, as a notice every app words in its language (protocol notices.ts). */
+export function endNotice(run: Ended, timeZone: string | undefined): NonNullable<Thread["preview_notice"]> | undefined {
+  if (run.state === "canceled") return { code: "run.canceled" };
+  if (run.state !== "failed") return undefined;
+  if (run.end_reason === "provider_limit")
+    return {
+      code: "run.noModel",
+      vars: run.resets_at
+        ? { variant: "limit", until: resetLabel(run.resets_at, timeZone) }
+        : { variant: "limitUnknown" },
+    };
+  if (run.error === INTERRUPTED.error) return { code: "run.interrupted" };
+  const kind = failureOf(run.error, run.end_reason);
+  return { code: "run.failed", vars: kind && kind !== "other" ? { variant: kind } : {} };
 }

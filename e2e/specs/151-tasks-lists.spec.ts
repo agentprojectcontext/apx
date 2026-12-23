@@ -142,3 +142,25 @@ test("the work of a task is a log to look at, on a wide screen and a narrow one"
     await open(page);
   }
 });
+
+test("a deleted task comes back from Deleted, stopped, once its Undo is gone", async ({ page }, info) => {
+  await rpc("setup.finish", {});
+  const task = await rpc<Task>("tasks.create", {
+    title: "Northwind price list",
+    description: "Compare the lists",
+    assignee: "superagent",
+    start_at: later,
+  });
+  await rpc("tasks.delete", { task: task.id });
+  await open(page, "#view=tasks");
+  await page.getByRole("button", { name: "Eliminadas", exact: true }).click();
+  const list = page.getByRole("list", { name: "Tareas eliminadas" });
+  await expect(list).toContainText("Northwind price list");
+  await page.screenshot({ path: info.outputPath("deleted.png") });
+  await page.getByRole("button", { name: "Recuperar “Northwind price list”" }).click();
+  await expect(list.getByText("Northwind price list")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("list", { name: "Tareas", exact: true })).toContainText("Northwind price list");
+  const { task: back } = await rpc<{ task: { paused_at?: string } }>("tasks.get", { task: task.id });
+  expect(back.paused_at).toBeTruthy();
+});

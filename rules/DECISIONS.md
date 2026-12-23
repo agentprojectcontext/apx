@@ -8225,8 +8225,8 @@ what is in the code and grows with each.
   line, a date, another kind), giving it to one is a proposal unless the owner asked for that work. The check is in
   `tasks.update`, not in the tool. A summary or stages alone never take an entry out of Ideas.
 - **A deleted task can come back for 30 days.** `tasks.delete` stops it, waits for the running turn to end, archives its
-  chats and hides it everywhere; its chats take no message or turn. `tasks.restore` (the owner's only) brings it back
-  stopped, with only the chats its deletion put away; a proposal comes back as a proposal. After 30 days a background
+  chats and hides it everywhere; its chats take no message or turn. `tasks.deleted` lists them and `tasks.restore` (both
+  the owner's only) brings one back stopped, with only the chats its deletion put away; a proposal comes back as a proposal. After 30 days a background
   check removes it with its history, files and the same chats, never one at work, taken out of the archive or of another
   task.
 

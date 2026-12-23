@@ -9,6 +9,7 @@
 import { channelTexts } from "./channels/texts.ts";
 import type { Presentation } from "./domain/channels.ts";
 import { ownerTimeZone } from "./domain/owner.ts";
+import { resetLabel } from "./domain/run-failure.ts";
 import type { RunRecord } from "./domain/runs.ts";
 import type { Store } from "./domain/store.ts";
 import { previewOf } from "./domain/threads.ts";
@@ -17,7 +18,7 @@ import { type BackgroundCheck, createBackground } from "./engine/background.ts";
 import { finishContinuation, tickContinuations } from "./engine/continuations.ts";
 import type { AdmitFn } from "./engine/engine.ts";
 import { createNudges } from "./engine/nudges.ts";
-import { createStallNotices, LIMIT_RESUME_EVERY_MS, resetLabel, resumeLimited } from "./engine/provider-limit.ts";
+import { createStallNotices, LIMIT_RESUME_EVERY_MS, resumeLimited } from "./engine/provider-limit.ts";
 import { createScheduler } from "./engine/routines.ts";
 import { handOwnerComments } from "./engine/task-inbox.ts";
 import { reviveStalled } from "./engine/task-stall.ts";

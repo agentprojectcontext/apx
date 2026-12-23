@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { sentenceCase } from "../format";
-import { channelIdentity, chatPreview, isWorking, listedThreads, pickAgents } from "../hooks/chatSelectors";
+import { channelIdentity, chatPreview, isWorking, listedThreads, pickAgents, said } from "../hooks/chatSelectors";
 import type { Agent, Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
@@ -46,7 +46,7 @@ export function ChatPicker({
         .filter(
           (thread) =>
             (!project || thread.project_id === project) &&
-            `${thread.title} ${thread.preview}`.toLowerCase().includes(words),
+            `${thread.title} ${said(thread)}`.toLowerCase().includes(words),
         )
         .slice(0, 60),
     [data.threads, project, words],

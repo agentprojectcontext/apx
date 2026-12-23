@@ -269,3 +269,14 @@ test("a chat a Flow's step opened says so under its preview", () => {
     `${tr("defaultProject")} · Paso de un flujo`,
   );
 });
+
+test("how a turn ended reads in the app's words, not as the core's raw line", () => {
+  const failed = thread("x", {
+    state: "failed",
+    preview: "Could not finish: acme/model-1: fetch failed (ENOTFOUND)",
+    preview_notice: { code: "run.failed", vars: { variant: "network" } },
+  });
+  assert.doesNotMatch(chatPreview(failed), /ENOTFOUND|acme/);
+  assert.match(chatPreview(failed), /no connection|sin conexión/);
+  assert.equal(chatPreview(thread("y", { preview: "Could not finish: no paint" })), "Could not finish: no paint");
+});

@@ -1,9 +1,9 @@
-import type { Agent, Result, Run } from "@apx/protocol";
+import type { Agent, Result, Run, RunFailure } from "@apx/protocol";
 import { Badge, Button, EmptyState, Icons, Skeleton } from "@apx/ui";
 import { useCallback, useEffect, useState } from "react";
 import { formatSeconds, shortWhen } from "../../common/format.ts";
 import { agentRuns } from "../../data/team.ts";
-import { type MessageKey, useT } from "../../i18n/index.ts";
+import { type MessageKey, usePack, useT } from "../../i18n/index.ts";
 import { go } from "../../shell/nav.ts";
 
 const TRIGGER: Record<Run["trigger"], MessageKey> = {
@@ -27,11 +27,17 @@ export const RUN_STATE: Record<Run["state"], MessageKey> = {
   canceled: "usage.state.canceled",
 };
 
+type Worded = Exclude<RunFailure, "other">;
+/** Why it failed, when there is a kind to say and its badge does not say it already. */
+const why = (r: Run): Worded | undefined =>
+  r.failure && r.failure !== "other" && r.end_reason !== "deadline" ? r.failure : undefined;
+
 const secs = (r: Run) => (r.ended_at ? (Date.parse(r.ended_at) - Date.parse(r.started_at)) / 1000 : undefined);
 
 /** What the agent did, newest first: where each turn came from, how it ended, how long it took; opens its chat. */
 export function AgentActivity({ agent }: { agent: Agent }) {
   const t = useT();
+  const worded = usePack("notices");
   const [page, setPage] = useState<Result<"runs.list">>();
   const [more, setMore] = useState(true);
   useEffect(() => {
@@ -77,7 +83,7 @@ export function AgentActivity({ agent }: { agent: Agent }) {
                     {t(TRIGGER[r.trigger])}
                     {r.tool_calls ? ` · ${t("agent.activity.tools", { n: r.tool_calls })}` : ""}
                     {s != null ? ` · ${formatSeconds(s)}` : ""}
-                    {r.error && r.state === "failed" ? ` · ${r.error.slice(0, 80)}` : ""}
+                    {worded && why(r) ? ` · ${t(`notice.run.failed.${why(r) as Worded}`)}` : ""}
                   </span>
                 </span>
                 {r.end_reason === "step_limit" || r.end_reason === "deadline" ? (

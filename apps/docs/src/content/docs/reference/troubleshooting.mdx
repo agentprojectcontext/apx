@@ -322,6 +322,10 @@ apx models config     # the install default, the router chain and its rules
 - **The router didn't fall back**: it moves to the next model in the chain only when a model fails **before any tool
   ran** in that turn.
 - **A model takes too long to start answering**: the core waits 45 seconds for the first byte (`APX_LLM_TIMEOUT_MS`).
+- **HTTP 401, or a card that says "Key no longer works"**: the provider no longer accepts the key APX keeps. In
+  **Settings › Engines and models**, click **Change key** on its card and paste another one. On OpenRouter's card, click
+  **Reconnect** and approve; the old key stays until the new one arrives. The card says **Active** again with the new key,
+  or as soon as an answer from that provider works.
 - **HTTP 402 from OpenRouter**: the account's credit is low. OpenRouter holds the longest answer the model could give
   against your credit; when it says how much the credit still covers, APX asks once more for an answer that size. If
   even that is too little, the error says the account is out of credit: add credit on OpenRouter or pick another model.

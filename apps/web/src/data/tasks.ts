@@ -1,5 +1,5 @@
 // The office board: tasks (tasks.*), kept current by task.updated events.
-import type { Params, Task, TaskColumn, TaskState, Thread } from "@apx/protocol";
+import type { Params, Result, Task, TaskColumn, TaskState, Thread } from "@apx/protocol";
 import { useEffect } from "react";
 import { t } from "../i18n/index.ts";
 import { client } from "./client.ts";
@@ -212,12 +212,24 @@ export async function deleteTask(task: string): Promise<boolean> {
   }
 }
 
-/** Brings back a task just deleted; it comes back stopped. */
-async function restoreTask(task: string): Promise<void> {
+/** What was deleted and can still be brought back, the latest first; undefined when it could not be read. */
+export async function deletedTasks(): Promise<Result<"tasks.deleted">["tasks"] | undefined> {
   try {
-    taskChanged(await client.call("tasks.restore", { task }));
+    return (await client.call("tasks.deleted", {})).tasks;
   } catch (e) {
     fail(e);
+    return undefined;
+  }
+}
+
+/** Brings back a deleted task; it comes back stopped. */
+export async function restoreTask(task: string): Promise<boolean> {
+  try {
+    taskChanged(await client.call("tasks.restore", { task }));
+    return true;
+  } catch (e) {
+    fail(e);
+    return false;
   }
 }
 

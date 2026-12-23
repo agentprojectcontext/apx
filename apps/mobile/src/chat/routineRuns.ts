@@ -1,5 +1,6 @@
 // A routine's runs as the picker in its chat lists them: each run's chat once, newest first.
 import { textOrder } from "../format.ts";
+import { said } from "../hooks/chatSelectors.ts";
 import type { Thread } from "../hooks/useWorkspace";
 import type { RoutineRun } from "../protocol";
 
@@ -29,7 +30,7 @@ export function runChoices(thread: Thread, threads: readonly Thread[], runs: rea
       at: run.started_at,
       state: chat?.state ?? run.state,
       unread: chat?.unread ?? 0,
-      preview: chat?.preview ?? "",
+      preview: chat ? said(chat) : "",
     });
   }
   for (const chat of [thread, ...threads]) {
@@ -39,7 +40,7 @@ export function runChoices(thread: Thread, threads: readonly Thread[], runs: rea
       at: chat.updated_at,
       state: chat.state,
       unread: chat.unread,
-      preview: chat.preview,
+      preview: said(chat),
     });
   }
   return [...out.values()].sort((a, b) => textOrder(b.at, a.at) || textOrder(a.thread_id, b.thread_id));

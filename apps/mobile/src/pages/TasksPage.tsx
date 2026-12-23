@@ -47,6 +47,7 @@ export function TasksPage({
   create,
   openThread,
   openWork,
+  openDeleted,
   trip,
 }: {
   data: Workspace;
@@ -55,6 +56,7 @@ export function TasksPage({
   create: () => void;
   openThread: (id: string) => void;
   openWork?: (task: Task) => void;
+  openDeleted: () => void;
   /** A trip in course: its banner, with how many errands wait for an answer. */
   trip?: { waiting: number; open: () => void };
 }) {
@@ -147,6 +149,10 @@ export function TasksPage({
             {showClosed ? closed.map(row) : null}
           </View>
         ) : null}
+        <Pressable accessibilityRole="button" onPress={openDeleted} style={s.closedLabel}>
+          <GroupLabel label={t("tkDeleted")} color={theme.fgSubtle} inset={0} />
+          <Icon name="ChevronRight" size={14} color={theme.fgSubtle} />
+        </Pressable>
       </Screen>
       {menuTask && agentKeeps(menuTask) ? (
         <KeptMenu

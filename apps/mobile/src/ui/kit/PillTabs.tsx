@@ -54,7 +54,15 @@ export function PillTabs<T extends string>({
 const useStyles = makeStyles((theme) => ({
   scroll: { flexGrow: 0 },
   tabs: { gap: 6, paddingHorizontal: 14, paddingBottom: 10 },
-  tab: { height: 34, paddingHorizontal: 13, borderRadius: 17, flexDirection: "row", alignItems: "center", gap: 6 },
+  tab: {
+    minHeight: 34,
+    paddingHorizontal: 13,
+    paddingVertical: 4,
+    borderRadius: 999,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
   label: { color: theme.fgMuted, fontSize: 14, fontWeight: "500" },
   labelOn: { color: theme.fg, fontWeight: "600" },
 }));

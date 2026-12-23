@@ -7,14 +7,6 @@ import type { Store } from "../domain/store.ts";
 import { agentTrip, trip } from "./breaker.ts";
 import type { AdmitFn } from "./engine.ts";
 
-/** When a limit lifts, in the owner's time zone: the time alone today, else the date too. */
-export function resetLabel(iso: string, timeZone: string | undefined, now = new Date()): string {
-  const at = new Date(iso);
-  const day = (d: Date) => d.toLocaleDateString("en-CA", { timeZone });
-  const time = at.toLocaleTimeString("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hour12: false });
-  return day(at) === day(now) ? time : `${day(at)} ${time}`;
-}
-
 /** A stall whose provider did not say when it lifts is told again after this long. */
 const UNSAID_STALL_MS = 3600_000;
 

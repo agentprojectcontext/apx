@@ -43,6 +43,7 @@ import { messagesRepo } from "./messages.ts";
 import { modelLogRepo } from "./model-log.ts";
 import { notificationsRepo } from "./notifications.ts";
 import { nudgesRepo } from "./nudges.ts";
+import { ownerTimeZone } from "./owner.ts";
 import { personsRepo } from "./persons.ts";
 import { projectHatsRepo } from "./project-hats-move.ts";
 import { projectProtectionRepo } from "./project-protection.ts";
@@ -115,7 +116,7 @@ export function createStore(db: Db, bus: Bus, inputNow?: () => number) {
     projects: projectsRepo(q, teamChanged),
     projectHats: projectHatsRepo(q, teamChanged),
     agents: agentsRepo(q, teamChanged),
-    threads: threadsRepo(q, bus, approvals.endSession),
+    threads: threadsRepo(q, bus, approvals.endSession, () => ownerTimeZone({ settings: settingsRepo(q) })),
     messages: messagesRepo(q, bus),
     modelLog: modelLogRepo(q),
     retention: retentionRepo(q),

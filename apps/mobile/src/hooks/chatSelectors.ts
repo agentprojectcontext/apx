@@ -1,6 +1,7 @@
+import { noticeText } from "../../../../packages/protocol/src/notices.ts";
 import { plainLines, previewLine } from "../chat/markdown.ts";
 import { textOrder } from "../format.ts";
-import { type Key, t } from "../i18n/index.ts";
+import { type Key, lang, t } from "../i18n/index.ts";
 import type { Agent, Job, Thread, Workspace } from "./useWorkspace";
 
 type Translate = (key: Key, vars?: Record<string, string | number>) => string;
@@ -48,6 +49,10 @@ export function inboxThreads(threads: Thread[], routines: boolean): Thread[] {
 /** A routine run's chat is titled "<routine> · <when>". */
 export const routineName = (thread: Pick<Thread, "title">): string => thread.title.split(" · ")[0] ?? thread.title;
 
+/** A chat's last words; how a turn ended reads in the app's language, not in the core's English. */
+export const said = ({ preview, preview_notice: notice }: Pick<Thread, "preview" | "preview_notice">): string =>
+  notice ? noticeText({ ...notice, text: preview }, lang) : preview;
+
 /** A routine run's words as a title (its first line, or that line's first sentence) and what follows it. */
 function splitTold(preview: string): [string, string] {
   const lines = plainLines(preview);
@@ -61,14 +66,14 @@ function splitTold(preview: string): [string, string] {
 /** A chat's name in a list: a routine run's is the first thing it told, or its routine's name when it told one thing. */
 export function chatTitle(thread: Thread): string {
   if (thread.kind !== "routine") return thread.title;
-  const [title, rest] = splitTold(thread.preview);
+  const [title, rest] = splitTold(said(thread));
   return rest ? title : routineName(thread);
 }
 
 /** A chat's second line: what was said last; a routine run's goes on after its title (all of it when it is short). */
 export function chatPreview(thread: Thread): string {
-  if (thread.kind !== "routine") return previewLine(thread.preview);
-  const [title, rest] = splitTold(thread.preview);
+  if (thread.kind !== "routine") return previewLine(said(thread));
+  const [title, rest] = splitTold(said(thread));
   return rest || title;
 }
 

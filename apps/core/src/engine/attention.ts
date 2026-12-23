@@ -4,6 +4,8 @@
 // work ends once, not at each result that wakes it. Routines, channels and tasks add their own.
 import { type CoreEvent, noticeText, type Part } from "@apx/protocol";
 import type { Bus } from "../bus.ts";
+import { ownerTimeZone } from "../domain/owner.ts";
+import { endNotice } from "../domain/run-failure.ts";
 import type { Store } from "../domain/store.ts";
 import { previewOf } from "../domain/threads.ts";
 import { engineLabel } from "../harness/labels.ts";
@@ -22,6 +24,7 @@ export function createAttention(deps: { store: Store; bus: Bus; now?: () => Date
   const { store } = deps;
   const clock = deps.now ?? (() => new Date());
   const timers = new Set<ReturnType<typeof setTimeout>>();
+  const lang = () => (store.settings.get("owner_language") === "en" ? "en" : "es");
   /** Runs already looked at: a run may report its end more than once. */
   const ended = new Set<string>();
 
@@ -84,7 +87,11 @@ export function createAttention(deps: { store: Store; bus: Bus; now?: () => Date
         // An engine session speaks as its engine, never as the agent that opened it (DECISIONS.md#d-274).
         title: now.engine ? engineLabel(store, now.engine) : (store.agents.get(run.agent_id)?.name ?? now.title),
         body: previewOf(
-          failed ? (run.error ?? now.preview) : dropped && from ? droppedWords(store, from) : now.preview,
+          failed
+            ? noticeText({ code: "run.failed", text: now.preview, ...endNotice(run, ownerTimeZone(store)) }, lang())
+            : dropped && from
+              ? droppedWords(store, from)
+              : now.preview,
         ),
         thread_id: thread.id,
         // One unread notice per chat: the latest turn replaces the one before.
@@ -107,7 +114,7 @@ export function createAttention(deps: { store: Store; bus: Bus; now?: () => Date
       kind: "agent",
       level: "warn",
       title: store.threads.get(top)?.title ?? "APX",
-      body: previewOf(noticeText(notice, store.settings.get("owner_language") === "en" ? "en" : "es")),
+      body: previewOf(noticeText(notice, lang())),
       thread_id: threadId,
       ref,
     });

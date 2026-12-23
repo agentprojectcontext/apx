@@ -307,6 +307,7 @@ test("a turn that was already resumed is not resumed again after another restart
     deadline_at: new Date(Date.now() + 60_000).toISOString(),
   });
   run = store.runs.setState(run, "working");
+  store.threads.patch(t.id, { state: "working" });
   await first.core.close();
   const second = await startCore({ llm, home: first.home });
   try {
@@ -314,6 +315,7 @@ test("a turn that was already resumed is not resumed again after another restart
     assert.equal(now.runs.length, 1);
     assert.equal(now.runs[0]?.state, "failed");
     assert.equal(now.runs[0]?.error, "interrupted by a restart");
+    assert.deepEqual(now.thread.preview_notice, { code: "run.interrupted" });
   } finally {
     await second.core.close();
     await second.cleanup();

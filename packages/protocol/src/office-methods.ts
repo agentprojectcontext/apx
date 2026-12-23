@@ -352,6 +352,16 @@ export const officeMethods = {
     effect: true,
     access: "human",
   }),
+  /** The tasks `tasks.restore` can still bring back, last deleted first. */
+  "tasks.deleted": deferMethod({
+    params: () => z.object({}).strict(),
+    result: () =>
+      z.object({
+        tasks: z.array(z.object({ id: Id, title: z.string(), project_id: Id.optional(), deleted_at: z.string() })),
+      }),
+    effect: false,
+    access: "human",
+  }),
   /** Brings back a task deleted in the last 30 days, stopped if it was open. */
   "tasks.restore": deferMethod({
     params: () => z.object({ task: Id }).strict(),

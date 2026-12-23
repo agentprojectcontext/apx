@@ -1,7 +1,7 @@
 // Tasks the owner deleted and may still bring back: until then they are nowhere, as if gone (DECISIONS.md#d-326).
 import type { Task } from "@apx/protocol";
 import type { Bus } from "../bus.ts";
-import { qb, type Sql } from "./sql.ts";
+import { opt, qb, type Sql } from "./sql.ts";
 
 const now = () => new Date().toISOString();
 
@@ -30,6 +30,21 @@ export function taskTrashRepo({ one, all, run }: Sql, bus: Bus, { get, shown }: 
     chat(id: string): string | undefined {
       return one(qb.selectFrom("tasks").select("thread_id").where("id", "=", id).where("deleted_at", "is not", null))
         ?.thread_id;
+    },
+    /** What was deleted since `at`, the latest first. */
+    since(at: string): Array<{ id: string; title: string; project_id?: string; deleted_at: string }> {
+      return all(
+        qb
+          .selectFrom("tasks")
+          .select(["id", "title", "project_id", "deleted_at"])
+          .where("deleted_at", ">=", at)
+          .orderBy("deleted_at", "desc"),
+      ).map((r) => ({
+        id: r.id,
+        title: r.title,
+        ...opt("project_id", r.project_id),
+        deleted_at: String(r.deleted_at),
+      }));
     },
     before(at: string): Array<{ id: string; thread_id: string }> {
       return all(qb.selectFrom("tasks").select(["id", "thread_id"]).where("deleted_at", "<", at));

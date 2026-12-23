@@ -6,7 +6,7 @@ import { t } from "../src/i18n";
 import { SECTIONS } from "../src/nav/places";
 import { inboxFixtures } from "../src/preview/inboxFixtures";
 import { WorkspaceScreen } from "../src/WorkspaceScreen";
-import { credentials, transport } from "./transport.test-support";
+import { credentials, deferred, transport } from "./transport.test-support";
 
 jest.mock(
   "react-native-safe-area-context",
@@ -345,5 +345,31 @@ test("a card in the inbox leads to its task or its section, and stays while its 
     code: "ABC123",
     decision: "contact",
   });
+  await ui.unmount();
+});
+
+test("while the phone connects it says so; there are no chats only once the computer answered that", async () => {
+  const held = deferred<{ threads: Thread[] }>();
+  net.responses["threads.list"] = held.promise;
+  const ui = await render(<WorkspaceScreen creds={credentials} onUnpair={jest.fn()} />);
+  expect(ui.getByText(t("connecting"))).toBeVisible();
+  expect(ui.queryByText(t("noChats"))).toBeNull();
+  await act(async () => held.resolve({ threads: [] }));
+  expect(await ui.findByText(t("noChats"))).toBeTruthy();
+  expect(ui.queryByText(t("connecting"))).toBeNull();
+  await ui.unmount();
+});
+
+test("a first read that fails is not an empty office: the phone goes on connecting", async () => {
+  let asked = 0;
+  net.responses["threads.list"] = () => {
+    asked++;
+    return new Error("Network request failed");
+  };
+  const ui = await render(<WorkspaceScreen creds={credentials} onUnpair={jest.fn()} />);
+  await waitFor(() => expect(asked).toBeGreaterThan(0));
+  await act(async () => {});
+  expect(ui.getByText(t("connecting"))).toBeVisible();
+  expect(ui.queryByText(t("noChats"))).toBeNull();
   await ui.unmount();
 });

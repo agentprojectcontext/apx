@@ -400,6 +400,14 @@ test("creating, updating and deleting a task update local state only after succe
   net.responses["tasks.delete"] = { removed: true };
   await act(() => hook.result.current.deleteTask(task.id));
   expect(hook.result.current.data.tasks).toEqual([]);
+  const gone = { id: task.id, title: task.title, deleted_at: task.activity_at };
+  net.responses["tasks.deleted"] = { tasks: [gone] };
+  expect(await hook.result.current.deletedTasks()).toEqual([gone]);
+  const back = { ...task, paused_at: task.activity_at };
+  net.responses["tasks.restore"] = back;
+  await act(() => hook.result.current.restoreTask(task.id));
+  expect(net.calls.at(-1)).toEqual({ method: "tasks.restore", params: { task: task.id } });
+  expect(hook.result.current.data.tasks).toEqual([back]);
   await hook.unmount();
 });
 
@@ -592,5 +600,19 @@ test("notice preferences round-trip unchanged through the protocol boundary", as
   expect(await hook.result.current.noticePrefs()).toEqual(prefs);
   expect(await hook.result.current.setNoticePrefs(prefs)).toEqual(prefs);
   expect(net.calls.at(-1)).toEqual({ method: "notices.set", params: prefs });
+  await hook.unmount();
+});
+
+test("new words in a chat replace how its last turn ended", async () => {
+  net.responses["threads.list"] = {
+    threads: [{ ...thread, preview: "Interrupted by a restart of APX.", preview_notice: { code: "run.interrupted" } }],
+  };
+  const hook = await mount();
+  await act(() => jest.advanceTimersByTimeAsync(1000));
+  expect(hook.result.current.data.threads[0]?.preview_notice).toEqual({ code: "run.interrupted" });
+  const message = { thread_id: thread.id, parts: [{ type: "text", text: "Going on" }], created_at: thread.updated_at };
+  await act(async () => net.sockets[0]?.event({ type: "message.created", message }));
+  expect(hook.result.current.data.threads[0]).toEqual(expect.objectContaining({ preview: "Going on" }));
+  expect(hook.result.current.data.threads[0]?.preview_notice).toBeUndefined();
   await hook.unmount();
 });

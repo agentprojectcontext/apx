@@ -14,6 +14,7 @@ export const esEngines: Record<keyof typeof enEngines, string> = {
   "plans.models": "Modelos",
   "plans.modelsCount": "{count} disponibles",
   "plans.connect": "Conectar",
+  "plans.reconnect": "Reconectar",
   "plans.manage": "Administrar",
   "plan.login.title": "Conectar ChatGPT",
   "plan.login.lead":

@@ -1249,6 +1249,8 @@ export const en = {
   "providers.add": "Add provider",
   "providers.active": "Active",
   "providers.noKey": "No key",
+  "providers.keyRefused": "Key no longer works",
+  "providers.changeKey": "Change key",
   "providers.off": "Off",
   "providers.url": "Base URL",
   "providers.key": "API key",

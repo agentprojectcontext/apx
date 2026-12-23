@@ -1,4 +1,5 @@
 import { textOrder } from "../format.ts";
+import { said } from "./chatSelectors.ts";
 import type { Thread } from "./useWorkspace";
 
 /**
@@ -174,7 +175,7 @@ export function searchInbox(
   if (!words.length) return nodes;
   return nodes.flatMap((node) => {
     const hay = (
-      node.kind === "calls" ? title(node) : `${title(node)} ${node.thread.title} ${node.thread.preview}`
+      node.kind === "calls" ? title(node) : `${title(node)} ${node.thread.title} ${said(node.thread)}`
     ).toLocaleLowerCase();
     if (words.every((word) => hay.includes(word))) return [node];
     const children = searchInbox(node.children, query, title);

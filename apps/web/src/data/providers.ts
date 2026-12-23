@@ -22,6 +22,11 @@ export async function loadProviders(): Promise<void> {
   }
 }
 
+/** Something about the providers changed in the core: only a list already shown is read again. */
+export function providersChanged(): void {
+  if (providers.get().load !== "idle") void loadProviders();
+}
+
 export type ProviderDraft = {
   id: string;
   label: string;

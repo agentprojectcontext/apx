@@ -351,6 +351,7 @@ test("during a trip the tasks tab leads with its banner, and errand rows show th
   const actions = { detail: jest.fn(), update: jest.fn(), close: jest.fn(), remove: jest.fn(), comment: jest.fn() };
   const ui = await mount(
     <TasksPage
+      openDeleted={jest.fn()}
       data={{ ...emptyWorkspace, tasks: [errand] }}
       actions={actions as never}
       open={jest.fn()}

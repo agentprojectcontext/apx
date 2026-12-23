@@ -122,6 +122,7 @@ export {
   GroupSettings,
   MailMark,
   RunEndReason,
+  RunFailure,
   RunState,
   TERMINAL_RUN_STATES,
   Thread,

@@ -22,6 +22,7 @@ import { useData, useShownAgents } from "../data/state.ts";
 import { archiveTaskChats } from "../data/taskChats.ts";
 import { ensureTask, useTasks } from "../data/tasks.ts";
 import { updateThread } from "../data/threadAdmin.ts";
+import { useSaid } from "../data/threadPreview.ts";
 import { useT } from "../i18n/index.ts";
 import { openChatBeside, TaskStatusHint } from "../lazy.ts";
 import { go } from "../shell/nav.ts";
@@ -75,6 +76,7 @@ export function TaskBundle({ taskId, threads, selected }: { taskId: string; thre
   ];
   // The row is its latest chat; unfolding lists the task's other sessions and its teammates' conversations.
   const others = sorted.slice(1);
+  const said = useSaid(others);
   const loaded = useData((s) => s.threads);
   const counted = useData((s) => s.delegated);
   // Teammates asked from any of the task's chats, not only its home: the agent often works the task in another one.
@@ -148,7 +150,7 @@ export function TaskBundle({ taskId, threads, selected }: { taskId: string; thre
                 agent={agents[th.agent_ids[0] ?? ""]}
                 selected={th.id === selected}
                 withAgent
-                label={lastSaid(th)}
+                label={lastSaid(said(th))}
               />
             </ListedChat>
           ))}
@@ -208,8 +210,8 @@ function Teammates(props: {
 }
 
 /** Under its task every chat's title is the task's: what was said there last tells them apart. */
-function lastSaid(thread: Thread): string | undefined {
-  const line = thread.preview.split("\n").find((l) => l.trim());
+function lastSaid(text: string): string | undefined {
+  const line = text.split("\n").find((l) => l.trim());
   return line ? line.replace(/\*\*|`|^\s*(#+|>|[-*])\s+/g, "") : undefined;
 }
 

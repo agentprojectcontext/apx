@@ -6,7 +6,8 @@ import { useT } from "../i18n/index.ts";
 
 /**
  * OpenRouter as a fixed card, second after the ChatGPT plan: it connects by signing in (one click, its free models
- * first) or by a key set up by hand. Never removed; switched off instead. `p` is absent until it is set up.
+ * first) or by a key set up by hand, and it can sign in again over a key it has. Never removed; switched off instead.
+ * `p` is absent until it is set up.
  */
 export function OpenRouterCard({
   p,
@@ -21,7 +22,8 @@ export function OpenRouterCard({
   // Signed in (it has its key); active is that and switched on.
   const signedIn = Boolean(p?.key_set);
   const connected = signedIn && Boolean(p?.enabled);
-  const { waiting, connect } = useOpenRouterConnect(signedIn);
+  const refused = connected && Boolean(p?.key_refused);
+  const { waiting, connect } = useOpenRouterConnect(p);
   const off = p && !p.enabled;
   return (
     <div className={off ? "pcard pcard--plan pcard--openrouter is-off" : "pcard pcard--plan pcard--openrouter"}>
@@ -31,16 +33,21 @@ export function OpenRouterCard({
           <div className="pcard__name">OpenRouter</div>
           <div className="pcard__plan">{t("providers.openrouterKind")}</div>
         </div>
-        <Badge tone={connected ? "brand" : waiting ? "info" : off ? "neutral" : "warning"} dot={!waiting}>
+        <Badge
+          tone={waiting ? "info" : refused ? "danger" : connected ? "brand" : off ? "neutral" : "warning"}
+          dot={!waiting}
+        >
           {waiting && <Spinner size={10} />}
           {t(
-            connected
-              ? "providers.active"
-              : waiting
-                ? "providers.connecting"
-                : off
-                  ? "providers.off"
-                  : "plans.notConnected",
+            waiting
+              ? "providers.connecting"
+              : refused
+                ? "providers.keyRefused"
+                : connected
+                  ? "providers.active"
+                  : off
+                    ? "providers.off"
+                    : "plans.notConnected",
           )}
         </Badge>
       </div>
@@ -62,11 +69,9 @@ export function OpenRouterCard({
         <Button size="sm" variant="secondary" onClick={onConfigure}>
           {t("providers.configure")}
         </Button>
-        {!signedIn && (
-          <Button size="sm" loading={waiting} onClick={connect}>
-            {t("plans.connect")}
-          </Button>
-        )}
+        <Button size="sm" variant={signedIn && !refused ? "secondary" : "primary"} loading={waiting} onClick={connect}>
+          {t(signedIn ? "plans.reconnect" : "plans.connect")}
+        </Button>
       </div>
     </div>
   );

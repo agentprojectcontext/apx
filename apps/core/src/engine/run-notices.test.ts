@@ -92,7 +92,8 @@ test("a failed turn is an error notice with the reason, and leaves its chat unre
   await wait(UNSEEN_MS * 2);
   const [n] = await runNotices(thread);
   assert.equal(n?.level, "error");
-  assert.match(n?.body ?? "", /engine down|No model could answer|Could not finish/);
+  // In the owner's language, as the chat's own card says it; the raw error stays in the chat.
+  assert.equal(n?.body, "No pude terminar.");
 });
 
 test("a turn with work still coming back to its chat waits for the last one to tell the owner", async () => {

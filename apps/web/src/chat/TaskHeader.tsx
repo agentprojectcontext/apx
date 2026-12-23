@@ -8,6 +8,7 @@ import { useEngineLabels } from "../common/useEngineLabel.ts";
 import { isWorking } from "../data/identity.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { ensureTask, useTasks } from "../data/tasks.ts";
+import { useSaid } from "../data/threadPreview.ts";
 import { useT } from "../i18n/index.ts";
 import { ThreadAvatar } from "../inbox/ThreadAvatar.tsx";
 import { go, nav, useNav } from "../shell/nav.ts";
@@ -60,6 +61,7 @@ export function TaskCrumb({ thread, taskId }: { thread: Thread; taskId: string }
   const agents = useShownAgents();
   const chats = useTaskChats(taskId);
   const engineLabel = useEngineLabels();
+  const said = useSaid(chats);
   const name = (th: Thread) => (th.engine ? engineLabel(th.engine) : (agents[th.agent_ids[0] ?? ""]?.name ?? th.title));
   const who = [...new Set(chats.map(name))];
   return (
@@ -81,7 +83,9 @@ export function TaskCrumb({ thread, taskId }: { thread: Thread; taskId: string }
               <span className="tasksess">
                 <span className="tasksess__name">{name(th)}</span>
                 <span className="tasksess__said">
-                  {th.preview.split("\n").find((l) => l.trim()) ?? t("tasks.header.noWords")}
+                  {said(th)
+                    .split("\n")
+                    .find((l) => l.trim()) ?? t("tasks.header.noWords")}
                 </span>
               </span>
             ),

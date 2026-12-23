@@ -18,6 +18,7 @@ import { useEngineLabels } from "../common/useEngineLabel.ts";
 import { blobOf } from "../data/identity.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import type { TaskDetail } from "../data/task-detail.ts";
+import { useThreadPreview } from "../data/threadPreview.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { formatCompact } from "./compact.ts";
@@ -272,7 +273,7 @@ const STATE_KEY: Record<SessionState, MessageKey> = {
 /** Its state and the last thing it said, in one line. */
 function StateLine({ state, chat }: { state: SessionState; chat: Thread }) {
   const t = useT();
-  const said = chat.preview.replace(/\s+/g, " ").trim();
+  const said = useThreadPreview(chat).replace(/\s+/g, " ").trim();
   const head =
     state === "done"
       ? t(STATE_KEY.done, { when: shortWhen(chat.updated_at) })

@@ -5,6 +5,7 @@ import { CONFIG_SECTION_LABELS } from "../config/sectionLabels.ts";
 import { client } from "../data/client.ts";
 import { isListed, projectInitial, projectTone } from "../data/identity.ts";
 import { useData } from "../data/state.ts";
+import { useSaid } from "../data/threadPreview.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
 import { chatTitle } from "../inbox/chatTitle.ts";
 import { type ConfigSection, go, useNav } from "./nav.ts";
@@ -38,6 +39,7 @@ export function CommandPalette() {
   const t = useT();
   const open = useNav((s) => s.palette);
   const threads = useData((s) => s.threads);
+  const said = useSaid(open ? Object.values(threads) : []);
   const projects = useData((s) => s.projects);
   const agents = useData((s) => s.agents);
   const [query, setQuery] = useState("");
@@ -115,7 +117,7 @@ export function CommandPalette() {
         key: `t:${th.id}`,
         group: "palette.chats",
         title: chatTitle(th, t) || t("palette.untitled"),
-        ...(th.preview ? { detail: th.preview } : {}),
+        ...(said(th) ? { detail: said(th) } : {}),
         icon:
           th.kind !== "call" ? (
             <Icons.MessageSquare size={15} />
@@ -177,7 +179,7 @@ export function CommandPalette() {
       ...groups.flatMap((g) => g.filter((i) => matches(`${i.title} ${i.detail ?? ""}`, words)).slice(0, MAX_PER_GROUP)),
       ...messageItems,
     ];
-  }, [query, threads, projects, agents, tasks, hits, t]);
+  }, [query, threads, projects, agents, tasks, hits, said, t]);
 
   useEffect(() => {
     list.current?.querySelector(".palette__item.is-on")?.scrollIntoView({ block: "nearest" });

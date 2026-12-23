@@ -85,9 +85,12 @@ export type Thread = {
   flow?: { id: string; step?: string };
   state: string;
   preview: string;
+  /** The last line is how a turn ended: said in the app's language (chatSelectors `said`). */
+  preview_notice?: { code: string; vars?: Record<string, string | number> };
   unread: number;
   updated_at: string;
 };
+export type DeletedTask = { id: string; title: string; project_id?: string; deleted_at: string };
 /** The tokens a task's turns took with one model. */
 export type TaskUsage = { model: string; runs: number; input: number; output: number };
 export type Task = {
@@ -295,6 +298,8 @@ export function useWorkspace(creds: Creds) {
   const [client] = useState(() => new ApxClient({ url: creds.url, token: creds.token, client: APP_CLIENT }));
   const [data, setData] = useState(emptyWorkspace);
   const [loading, setLoading] = useState(true);
+  /** The core said which chats there are at least once: only then an empty list means there are none. */
+  const [answered, setAnswered] = useState(false);
   const [online, setOnline] = useState(false);
   const [error, setError] = useState("");
   /** Pages that follow a core event of their own (car mode's trip). */
@@ -315,6 +320,7 @@ export function useWorkspace(creds: Creds) {
         include_archived: true,
       });
       setData((d) => keepSame(d, { ...d, threads: r.threads ?? [] }));
+      setAnswered(true);
       setOnline(true);
       setError("");
       setLoading(false);
@@ -403,7 +409,7 @@ export function useWorkspace(creds: Creds) {
                 ...current,
                 threads: current.threads.map((thread) =>
                   thread.id === event.message.thread_id
-                    ? { ...thread, preview, updated_at: event.message.created_at }
+                    ? { ...thread, preview, preview_notice: undefined, updated_at: event.message.created_at }
                     : thread,
                 ),
               }));
@@ -637,6 +643,16 @@ export function useWorkspace(creds: Creds) {
     },
     [client],
   );
+  /** What was deleted and can still come back, the latest first. */
+  const deletedTasks = useCallback(
+    async () => (await rpc<{ tasks: DeletedTask[] }>(client, "tasks.deleted", {})).tasks,
+    [client],
+  );
+  /** Brings a deleted task back; it comes back stopped. */
+  const restoreTask = useCallback(
+    async (taskId: string) => putTask(await rpc<Task>(client, "tasks.restore", { task: taskId })),
+    [client, putTask],
+  );
   /** A new project in a folder of its own inside APX's, on the computer (the phone picks no folder). */
   const createProject = useCallback(
     async (p: { name: string; kind?: string; description?: string }) => {
@@ -826,6 +842,7 @@ export function useWorkspace(creds: Creds) {
   return {
     data,
     loading,
+    answered,
     online,
     error,
     client,
@@ -854,6 +871,8 @@ export function useWorkspace(creds: Creds) {
     sayAboutTask,
     startTask,
     deleteTask,
+    deletedTasks,
+    restoreTask,
     memories,
     freeSpace,
     addMemory,

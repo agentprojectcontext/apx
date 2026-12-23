@@ -4,6 +4,7 @@ import type { HarnessId, Run, RunEndReason, RunState, RunTrigger } from "@apx/pr
 import { sql as raw, type Selectable } from "kysely";
 import type { Bus } from "../bus.ts";
 import type { RunsTable } from "../db/schema.ts";
+import { failureOf } from "./run-failure.ts";
 import { newId, now, opt, qb, type Sql } from "./sql.ts";
 import type { ThreadContext } from "./threads.ts";
 
@@ -342,8 +343,11 @@ const toRun = (r: Selectable<RunsTable>): RunRecord => ({
   ...opt("message_id", r.message_id),
 });
 
-/** The shape clients get: input and bookkeeping stay in the core. */
-export const publicRun = ({ input: _i, message_id: _m, ...r }: RunRecord): Run => r;
+/** The shape clients get: input and bookkeeping stay in the core; a failure goes with its kind, for the app to word. */
+export const publicRun = ({ input: _i, message_id: _m, ...r }: RunRecord): Run => {
+  const failure = r.state === "failed" ? failureOf(r.error, r.end_reason) : undefined;
+  return failure ? { ...r, failure } : r;
+};
 
 export type StepState = "running" | "ok" | "error" | "unknown" | "skipped";
 export type Step = {

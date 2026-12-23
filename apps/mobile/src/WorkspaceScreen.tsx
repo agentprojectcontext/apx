@@ -1,6 +1,6 @@
 import * as Notifications from "expo-notifications";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, Text, View } from "react-native";
+import { BackHandler, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { hasNativeVoice } from "../modules/apx-voice";
 import { ChatScreen } from "./ChatScreen";
@@ -27,6 +27,7 @@ import { AboutPage } from "./pages/AboutPage";
 import { ArchivedChatsPage } from "./pages/ArchivedChatsPage";
 import { CarModePage } from "./pages/CarModePage";
 import { ChatsPage } from "./pages/ChatsPage";
+import { DeletedTasksPage } from "./pages/DeletedTasksPage";
 import { DocumentPage } from "./pages/DocumentPage";
 import { FilesPage } from "./pages/FilesPage";
 import { InboxPage } from "./pages/InboxPage";
@@ -51,7 +52,7 @@ import { SurfacesScreen, SurfaceView } from "./SurfacesScreen";
 import { TaskMenu } from "./tasks/TaskMenu";
 import { ChatMenu } from "./ui/ChatMenu";
 import { ChatPicker } from "./ui/ChatPicker";
-import { ConnectionBanner, ConnectionEmpty } from "./ui/ConnectionState";
+import { Connecting, ConnectionBanner, ConnectionEmpty } from "./ui/ConnectionState";
 import { flash } from "./ui/Flash";
 import { Icon } from "./ui/Icon";
 import { BottomSheet, Drawer, ListRow, MenuContext, PageView, type StackPage, useDrawer, usePageStack } from "./ui/kit";
@@ -71,6 +72,7 @@ type Page =
   | { kind: "chat"; thread: Thread; focus?: string }
   | { kind: "surface"; surface: Surface }
   | { kind: "archived" }
+  | { kind: "deletedTasks" }
   | { kind: "document"; document: DocumentRef }
   | { kind: "routine" | "routineEdit"; routine: Routine }
   | { kind: "task" | "taskWork"; id: string }
@@ -325,6 +327,15 @@ export function WorkspaceScreen({
         return <DocumentPage document={item.document} client={workspace.client} back={back} />;
       case "archived":
         return <ArchivedChatsPage data={workspace.data} back={back} open={showChat} menu={setMenu} />;
+      case "deletedTasks":
+        return (
+          <DeletedTasksPage
+            projects={workspace.data.projects}
+            back={back}
+            load={workspace.deletedTasks}
+            restore={workspace.restoreTask}
+          />
+        );
       case "routine":
       case "routineEdit": {
         const routine = workspace.data.routines.find((r) => r.id === item.routine.id) ?? item.routine;
@@ -508,6 +519,7 @@ export function WorkspaceScreen({
             open={(item) => on.push({ kind: "task", id: item.id })}
             create={() => on.push({ kind: "newTask" })}
             openWork={(item) => on.push({ kind: "taskWork", id: item.id })}
+            openDeleted={() => on.push({ kind: "deletedTasks" })}
             openThread={on.openById}
             {...(tripNow.active ? { trip: { waiting: tripNow.waiting, open: () => on.push({ kind: "trip" }) } } : {})}
           />
@@ -520,15 +532,11 @@ export function WorkspaceScreen({
     () => shown.map((id) => ({ id, page: keptPage(id) })),
     [place, visited, find, workspace.data, inbox, chatFilter, taskActions, tripNow.active, tripNow.waiting],
   );
-  if (workspace.loading && workspace.data.threads.length === 0)
-    return (
-      <View style={s.loading}>
-        <ActivityIndicator color={theme.brand} />
-        {workspace.error ? <Text style={s.error}>{workspace.error}</Text> : null}
-      </View>
-    );
-  if (connection.offline && workspace.data.threads.length === 0)
-    return <ConnectionEmpty offline={connection.offline} host={host} checking={connection.checking} retry={retry} />;
+  if (workspace.data.threads.length === 0) {
+    if (connection.offline)
+      return <ConnectionEmpty offline={connection.offline} host={host} checking={connection.checking} retry={retry} />;
+    if (!workspace.answered) return <Connecting />;
+  }
   const menuThread =
     menu && menu !== "all" ? (workspace.data.threads.find((x) => x.id === menu.id) ?? menu) : undefined;
   const taskMenuTask = taskMenu ? workspace.data.tasks.find((task) => task.id === taskMenu.id) : undefined;
@@ -694,6 +702,4 @@ const useStyles = makeStyles((theme) => ({
   root: { flex: 1, backgroundColor: theme.bg },
   content: { flex: 1 },
   page: { flex: 1 },
-  loading: { flex: 1, gap: 12, alignItems: "center", justifyContent: "center", backgroundColor: theme.sidebar },
-  error: { color: theme.danger, paddingHorizontal: 24, textAlign: "center" },
 }));

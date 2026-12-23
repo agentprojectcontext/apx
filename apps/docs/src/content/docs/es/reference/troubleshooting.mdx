@@ -335,6 +335,10 @@ apx models config     # el predeterminado, la cadena del router y sus reglas
 - **El router no pasó al siguiente**: pasa al próximo modelo de la cadena solo cuando un modelo falla **antes de que
   corra alguna herramienta** en ese turno.
 - **Un modelo tarda mucho en empezar a responder**: el core espera 45 segundos el primer byte (`APX_LLM_TIMEOUT_MS`).
+- **HTTP 401, o una tarjeta que dice "La clave ya no sirve"**: el proveedor ya no acepta la clave que guarda APX. En
+  **Configuración › Motores y modelos**, hacé clic en **Cambiar clave** en su tarjeta y pegá otra. En la tarjeta de
+  OpenRouter, hacé clic en **Reconectar** y aprobá; la clave vieja queda hasta que llega la nueva. La tarjeta vuelve a
+  decir **Activo** con la clave nueva, o apenas una respuesta de ese proveedor funciona.
 - **HTTP 402 de OpenRouter**: queda poco crédito en la cuenta. OpenRouter reserva contra tu crédito la respuesta más
   larga que el modelo podría dar; cuando dice cuánto cubre todavía, APX pide una vez más una respuesta de ese tamaño. Si
   ni eso alcanza, el error dice que la cuenta se quedó sin crédito: cargá crédito en OpenRouter o elegí otro modelo.
