@@ -55,6 +55,10 @@ export const OAuthReturn = lazy(
   ),
 );
 
+export const WaitingMarks = lazy(() => import("./chat/WaitingMarks.tsx").then((m) => ({ default: m.WaitingMarks })));
+export const ContextChips = lazy(() =>
+  import("./chat/composer/ContextChips.tsx").then((m) => ({ default: m.ContextChips })),
+);
 export const AttachChips = lazy(() =>
   import("./chat/composer/AttachChips.tsx").then((m) => ({ default: m.AttachChips })),
 );
