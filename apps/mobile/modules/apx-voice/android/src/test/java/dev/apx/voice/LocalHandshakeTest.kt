@@ -64,6 +64,12 @@ class LocalHandshakeTest {
     assertFalse(call.isCanceled())
   }
 
+  @Test fun aConnectionToTheLocalAddressIsTimedAlsoWhenAnotherOneRestedTheRoute() {
+    routes.rest(host)
+    shake()
+    assertNotNull(pending)
+  }
+
   @Test fun theUsualRouteIsNotTimed() {
     shake("100.64.0.7")
     assertNull(pending)

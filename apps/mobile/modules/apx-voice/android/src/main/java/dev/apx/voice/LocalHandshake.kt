@@ -19,7 +19,7 @@ internal class LocalHandshake(
   private var stopTimer: (() -> Unit)? = null
 
   override fun connectStart(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy) {
-    local = inetSocketAddress.address != null && inetSocketAddress.address == routes.ip(call.request().url.host)
+    local = routes.isLocal(call.request().url.host, inetSocketAddress.address)
   }
 
   override fun secureConnectStart(call: Call) {

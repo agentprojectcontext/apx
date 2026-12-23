@@ -55,8 +55,7 @@ internal object WifiRoute {
     val sockets = object : SocketFactory() {
       override fun createSocket() = object : Socket() {
         override fun connect(endpoint: SocketAddress, timeout: Int) {
-          if (endpoint is InetSocketAddress && endpoint.port == 443 && tailName.matches(endpoint.hostString) &&
-              endpoint.address != null && endpoint.address == routes.ip(endpoint.hostString)) {
+          if (endpoint is InetSocketAddress && endpoint.port == 443 && routes.isLocal(endpoint.hostString, endpoint.address)) {
             if (wifi(endpoint.address) == null) throw ConnectException("Wi-Fi unavailable")
             super.connect(InetSocketAddress(endpoint.address, LanRoutes.PORT),
               if (timeout > 0) minOf(timeout, LanRoutes.CONNECT_MS) else LanRoutes.CONNECT_MS)

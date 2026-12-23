@@ -49,6 +49,24 @@ class LanRoutesTest {
     assertEquals("192.168.1.21", routes.ip(host)?.hostAddress)
   }
 
+  @Test fun anAddressGivenAsLocalStaysSoForTheConnectionThatTookIt() {
+    routes.learn(host, "192.168.1.20")
+    val given = routes.answering(host) { LanAnswer.CORE }
+    routes.rest(host)
+    assertTrue("resting", routes.isLocal(host, given))
+    routes.learn(host, "192.168.1.21")
+    assertTrue("another one learned", routes.isLocal(host, given))
+    assertFalse("the usual route", routes.isLocal(host, InetAddress.getByName("100.64.0.7")))
+    assertFalse("another core", routes.isLocal("other.example.ts.net", given))
+  }
+
+  @Test fun anAddressNeverGivenIsNotLocal() {
+    routes.learn(host, "192.168.1.20")
+    assertNull(routes.answering(host) { LanAnswer.NOT_CORE })
+    assertFalse(routes.isLocal(host, InetAddress.getByName("192.168.1.20")))
+    assertFalse(routes.isLocal(host, null))
+  }
+
   @Test fun aCoreThatIsJustOffIsTriedAgainAtOnce() {
     routes.learn(host, "192.168.1.20")
     assertNull(routes.answering(host) { LanAnswer.UNREACHABLE })

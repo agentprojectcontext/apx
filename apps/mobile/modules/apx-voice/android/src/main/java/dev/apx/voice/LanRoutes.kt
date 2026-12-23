@@ -20,8 +20,12 @@ internal class LanRoutes(
   private val now: () -> Long,
 ) {
   private val resting = ConcurrentHashMap<String, Long>()
+  private val given = ConcurrentHashMap<String, MutableSet<InetAddress>>()
 
   fun ip(host: String): InetAddress? = if ((resting[host] ?: 0L) > now()) null else privateIp(read(host))
+
+  /** Whether a lookup of that host was answered with this address, as its local one: also while it rests. */
+  fun isLocal(host: String, address: InetAddress?): Boolean = given[host]?.contains(address) == true
 
   fun learn(host: String, value: String?) {
     val lan = privateIp(value)?.hostAddress
@@ -38,7 +42,9 @@ internal class LanRoutes(
   fun answering(host: String, ask: (InetAddress) -> LanAnswer): InetAddress? {
     val ip = ip(host) ?: return null
     return when (ask(ip)) {
-      LanAnswer.CORE -> InetAddress.getByAddress(host, ip.address)
+      LanAnswer.CORE -> InetAddress.getByAddress(host, ip.address).also {
+        given.getOrPut(host) { ConcurrentHashMap.newKeySet() }.add(it)
+      }
       LanAnswer.UNREACHABLE -> null
       LanAnswer.NOT_CORE -> null.also { rest(host) }
     }
