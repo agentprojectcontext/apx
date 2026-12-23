@@ -8247,6 +8247,7 @@ migration (it holds the start of a large store, for a change that rewrites nothi
 
 Docs impact: updated `office/tasks.mdx` and `devices/phone.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
 
+<a id="d-327"></a>
 ## D-327 — 2026-12-23 — Phones find their computer in a few reusable places per account, on the free plan
 
 Pairing a phone with Google worked against a test project, with accounts let in by hand for a day and leftovers nobody
