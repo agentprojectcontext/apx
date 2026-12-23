@@ -583,7 +583,7 @@ test("outside any project the super-agent sees every project's board, each task 
   await env.settle(t.id);
   const seen = String(llm.calls.at(-1)?.messages.at(-1)?.content);
   const name = (await env.client.call("projects.list", {})).projects.find((p) => p.id === project)?.name ?? "";
-  assert.ok(seen.includes(`Northwind invoice (project ${name}, backlog, last activity `), seen);
+  assert.ok(seen.includes(`Northwind invoice (project ${name}, idea, not started, backlog, last activity `), seen);
   assert.match(seen, /last activity \d{4}-\d\d-\d\d \d\d:\d\d\)/);
   assert.match(seen, /Renew the base insurance \(project Default, /);
 });
