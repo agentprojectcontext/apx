@@ -133,11 +133,8 @@ function typedUser(type: string, text: string): { address: string; keys: string[
       if (/^\d{15,22}$/.test(user)) return byId(user);
       return /^[a-z0-9._]{2,32}$/i.test(user) ? byUser() : bad("a Discord username or numeric id");
     case "twitch":
-      return /^\w{3,25}$/.test(user)
-        ? /^\d+$/.test(user)
-          ? { address: user, keys: [...idKeys(type, user), `user:${user}`] }
-          : byUser()
-        : bad("a Twitch username");
+      // Digits alone are a username too, never somebody else's numeric id.
+      return /^\w{3,25}$/.test(user) ? byUser() : bad("a Twitch username");
     case "mattermost":
       if (/^[a-z0-9]{26}$/.test(user) && !text.startsWith("@")) return byId(user);
       return /^[a-z0-9._-]{1,64}$/i.test(user) ? byUser() : bad("a Mattermost @username or id");

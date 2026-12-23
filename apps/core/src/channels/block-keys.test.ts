@@ -51,6 +51,11 @@ test("a username matches in any case and as a link, an id only as itself", () =>
   assert.ok(blocks("discord", "mallory.x", { id: "660000000000000001", handle: "Mallory.X" }));
 });
 
+test("a Twitch username made of digits blocks that user, not whoever has that number as their id", () => {
+  assert.ok(blocks("twitch", "12345", { id: "900", handle: "12345" }));
+  assert.ok(!blocks("twitch", "12345", { id: "12345", handle: "ana" }));
+});
+
 test("on IRC a block takes the account behind a nick, so another nick does not get through, and never the nick", () => {
   assert.ok(blocks("irc", "Mallory", { id: "account:mal", handle: "mallory" }));
   const learned = learnedKeys("irc", { id: "account:Mal", handle: "mallory" });
