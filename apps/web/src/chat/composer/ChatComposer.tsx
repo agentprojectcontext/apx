@@ -19,8 +19,18 @@ import { isNewChat } from "../../data/newChat.ts";
 import { notify } from "../../data/notices.ts";
 import { useData } from "../../data/state.ts";
 import { useT } from "../../i18n/index.ts";
-import { AsidePanel, AttachChips, ContextChips, MicWave, PlusMenu, QueueTray, VoiceRecording } from "../../lazy.ts";
+import {
+  AsidePanel,
+  AttachChips,
+  ContextChips,
+  FolderChip,
+  MicWave,
+  PlusMenu,
+  QueueTray,
+  VoiceRecording,
+} from "../../lazy.ts";
 import { go } from "../../shell/nav.ts";
+import { usePanelMode } from "../../shell/panelMode.ts";
 import { ContextChip } from "./ContextChip.tsx";
 import { contextOf, contextRunOf, spentOf, usageStamp } from "./context.ts";
 import { addRef, removeRef, restoreRefs, takeRefs, useContextRefs, withRefs } from "./contextRefs.ts";
@@ -33,7 +43,7 @@ import { useFileDrop } from "./useFileDrop.ts";
 
 /**
  * The chat's composer, one line: + (files, a folder, audio, a skill, connectors, commands), the field, the mic
- * (dictates words into the field) and send; under it, the chat's model and how full the chat is. While the agent
+ * (dictates words into the field) and send; under it, its folder, the chat's model and how full the chat is. While the agent
  * works, Enter sends (its next step reads it) and
  * Ctrl/⌘+Enter puts it in line for when it finishes (DECISIONS.md#d-186).
  * A field starting with "/" opens the command and skill menu.
@@ -118,6 +128,8 @@ export function ChatComposer({
         .sort((a, b) => b.started_at.localeCompare(a.started_at)),
     [runsById, thread.id],
   );
+  // The simple panel leaves folders out, as it does projects.
+  const folder = usePanelMode() === "advanced" && !group && !room && !inCall && thread.kind !== "call";
   const usage = useThreadUsage(fresh ? undefined : thread.id, usageStamp(runs));
   const refs = useContextRefs(thread.id);
   // Audio files being turned into words for the field (not attached).
@@ -394,6 +406,11 @@ export function ChatComposer({
         }
       />
       <div className="chat__composer-foot">
+        {folder && (
+          <Suspense fallback={null}>
+            <FolderChip thread={thread} made={made} />
+          </Suspense>
+        )}
         {room && ownerOnly && (
           <p className="chat__composer-hint">{t("ch.room.hint.mine", { agent: agentName, room })}</p>
         )}

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { cardSidebar, expect, open, rpc, test } from "./kit.ts";
+import { expect, open, rpc, test } from "./kit.ts";
 
 test.beforeAll(async () => {
   await rpc("setup.finish");
@@ -22,37 +22,36 @@ async function dragEdge(page: Page, dx: number) {
   await page.mouse.up();
 }
 
-test("the topbar starts with the APX logo and the APX in use, then back and forward before search", async ({
+test("search and new chat lead the sidebar, the APX in use closes it, and the top bar keeps to what goes on", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
-  const left = page.locator(".topbar__left");
+  const sidebar = page.locator(".sidebar");
   const bar = page.locator(".topbar");
-  const x = async (selector: string) => (await bar.locator(selector).first().boundingBox())?.x ?? -1;
-  const logo = await x(".topbar__logo");
-  const server = await x(".serverswitch");
-  const back = (await bar.getByRole("button", { name: "Atrás", exact: true }).boundingBox())?.x ?? -1;
-  const forward = (await bar.getByRole("button", { name: "Adelante", exact: true }).boundingBox())?.x ?? -1;
-  const search = await x(".topbar__search");
-  expect(logo).toBeGreaterThanOrEqual(0);
-  expect(logo).toBeLessThan(server);
-  expect(server).toBeLessThan(back);
-  expect(back).toBeLessThan(forward);
-  expect(forward).toBeLessThan(search);
-  await expect(page.locator(".serverswitch")).toHaveAccessibleName("APX en uso: Local");
+  const y = async (name: string | RegExp) =>
+    (await sidebar.getByRole("button", { name }).first().boundingBox())?.y ?? -1;
+  const inbox = await y(/^Inbox/);
+  expect(await y(/^Buscar/)).toBeLessThan(inbox);
+  expect(await y(/^Tareas/)).toBeGreaterThan(inbox);
+  expect(await y(/^Cuenta/)).toBeGreaterThan(inbox);
+  // The bar over the page starts beside the sidebar, and its last controls are the super-agent's.
+  const [side, over] = await Promise.all([sidebar.boundingBox(), bar.boundingBox()]);
+  expect(side?.y).toBe(0);
+  expect(over?.x).toBe((side?.x ?? 0) + (side?.width ?? 0));
+  await expect(bar.locator(".topbar__right > :last-child")).toHaveClass(/topbar__super/);
+  const server = sidebar.getByRole("button", { name: "APX en uso: Esta computadora", exact: true });
   // Its list: this computer, checked, and how to connect another one (a browser says where that is done).
-  await page.locator(".serverswitch").click();
-  const list = page.getByRole("dialog", { name: "APX en uso: Local" });
+  await server.click();
+  const list = page.getByRole("dialog", { name: "APX en uso: Esta computadora" });
   await expect(list.getByText("Esta computadora")).toBeVisible();
   await list.getByRole("button", { name: "Conectar servidor remoto" }).click();
   await expect(list.getByRole("button", { name: "Conectar servidor remoto" })).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("Escape");
-  // Folding lives on the sidebar's edge now, not in the topbar.
-  await expect(page.locator(".topbar").getByRole("button", { name: /barra/ })).toHaveCount(0);
   for (const width of [900, 390]) {
     await page.setViewportSize({ width, height: 800 });
-    await expect(left.locator(".topbar__logo")).toBeVisible();
+    await expect(server).toBeVisible();
+    await expect(bar.locator(".topbar__super")).toBeVisible();
   }
 });
 
@@ -135,27 +134,47 @@ test("a window narrow enough for the rail opens the sidebar from its edge, and a
   await expect(edge(page)).toHaveCount(0);
 });
 
-test("in the rail each section's add button is the first icon of its card", async ({ page }) => {
+test("in the rail the projects are one icon whose list opens beside it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await cardSidebar(page);
   await open(page);
   const sidebar = page.locator(".sidebar");
   await expect(sidebar).toHaveClass(/is-rail/);
-  for (const [section, add] of [
-    ["Proyectos", "Nuevo proyecto"],
-    ["Apps", "Abrir un artefacto"],
-  ] as const) {
-    const card = sidebar.getByRole("group", { name: section, exact: true });
-    const first = card.locator("button").first();
-    await expect(first).toHaveAccessibleName(add);
-    const [button, box] = await Promise.all([first.boundingBox(), card.boundingBox()]);
-    if (!button || !box) throw new Error(`No ${section} card`);
-    // A row of the card, as wide as its other icons, not a small button beside them.
-    expect(button.height).toBe(32);
-    expect(Math.abs(button.x + button.width / 2 - (box.x + box.width / 2))).toBeLessThanOrEqual(1);
-  }
-  const projects = sidebar.getByRole("group", { name: "Proyectos", exact: true });
-  const add = await projects.getByRole("button", { name: "Nuevo proyecto" }).boundingBox();
-  const row = await projects.locator("[data-project-id]").first().boundingBox();
-  expect(add && row && add.y < row.y).toBe(true);
+  await expect(sidebar.locator("[data-project-id]")).toHaveCount(0);
+  await sidebar.getByRole("button", { name: "Proyectos", exact: true }).click();
+  const list = page.getByRole("dialog", { name: "Proyectos" });
+  await expect(list.locator('[data-project-id="~default"]')).toBeVisible();
+  await expect(list.getByRole("button", { name: "Nuevo proyecto" })).toBeVisible();
+});
+
+test.describe("recent chats", () => {
+  test.use({ recentChats: true });
+
+  test("the last five chats are a click away from any screen, and fold away", async ({ page }) => {
+    const ids: string[] = [];
+    for (const title of ["Uno", "Dos", "Tres", "Cuatro", "Cinco", "Seis"])
+      ids.push(
+        (
+          await rpc<{ id: string }>("threads.create", {
+            kind: "loose",
+            agent_id: "superagent",
+            title: `Reciente ${title}`,
+          })
+        ).id,
+      );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, "#view=tasks");
+    const rows = page.locator(".sidebar [data-recent-chat]");
+    await expect(rows).toHaveCount(5);
+    await expect(rows.first()).toContainText("Reciente Seis");
+    await rows.first().getByRole("button").click();
+    await expect(page).toHaveURL(new RegExp(`#thread=${ids.at(-1)}`));
+    // The open chat is marked on its own row, not on the Inbox too.
+    await expect(rows.first().locator(".apx-nav")).toHaveClass(/is-active/);
+    await expect(page.locator(".sidebar__nav").getByRole("button", { name: /^Inbox/ })).not.toHaveClass(/is-active/);
+    await page.getByRole("button", { name: "Chats recientes", exact: true }).click();
+    await expect(rows).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Chats recientes", exact: true })).toBeVisible();
+    await expect(rows).toHaveCount(0);
+  });
 });

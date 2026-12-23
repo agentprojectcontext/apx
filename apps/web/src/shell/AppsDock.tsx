@@ -24,9 +24,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
  * Apps in the sidebar, like a dock: every app (an artifact listed in Apps), a dot on each one still running, then under
  * a line the artifacts opened but not pinned, each with its pin, until closed. "+" opens any artifact in the system.
  */
-export function AppsDock({ rail: folded, compact = false }: { rail: boolean; compact?: boolean }) {
-  // Inside the compact flyout the rows show their names even when the sidebar is a rail.
-  const rail = folded && !compact;
+export function AppsDock({ rail }: { rail: boolean }) {
   const t = useT();
   useAppIcons();
   const surfaces = useData((s) => s.surfaces);
@@ -64,17 +62,14 @@ export function AppsDock({ rail: folded, compact = false }: { rail: boolean; com
       })}
     >
       <NavItem
-        collapsed={rail}
         icon={
           <span className="appsdock__icon">
             <KindTile kind={kindOf(a)} />
-            {/* The rail hides trailing content, so there the dot sits on the icon. */}
-            {rail && running.has(a.id) && <span className="navitem__running appsdock__dot" />}
           </span>
         }
         label={a.title}
         trailing={
-          !rail && running.has(a.id) ? (
+          running.has(a.id) ? (
             <Tooltip content={t("artifact.running")}>
               <span className="navitem__running" />
             </Tooltip>
@@ -91,18 +86,15 @@ export function AppsDock({ rail: folded, compact = false }: { rail: boolean; com
   return (
     <>
       <SidebarSection
-        rail={folded}
+        rail={rail}
         title={t("nav.apps")}
-        compact={compact}
         icon={<Icons.LayoutGrid size={16} />}
         count={pinned.length + loose.length}
         running={running.size > 0}
         active={view === "app"}
         empty={t("nav.empty.apps")}
         action={
-          // In the rail "+" leads the card, like every section's.
           <span className="appsdock__actions">
-            {rail && <AppLauncher running={running} />}
             <IconButton
               size="sm"
               className="sidebar__add"
@@ -110,7 +102,7 @@ export function AppsDock({ rail: folded, compact = false }: { rail: boolean; com
               icon={<Icons.Upload size={14} />}
               onClick={() => openInstall()}
             />
-            {!rail && <AppLauncher running={running} />}
+            <AppLauncher running={running} />
           </span>
         }
       >
@@ -119,26 +111,24 @@ export function AppsDock({ rail: folded, compact = false }: { rail: boolean; com
         {loose.map((a) => (
           <div key={a.id} className="appsdock__loose">
             {item(a)}
-            {!rail && (
-              <span className="appsdock__looseactions">
-                <IconButton
-                  size="sm"
-                  label={t("widget.installApp")}
-                  icon={<Icons.Pin size={14} />}
-                  onClick={() => void setSurfaceFlags(a.id, { in_apps: true })}
-                />
-                <IconButton
-                  size="sm"
-                  className="appsdock__close"
-                  label={t("artifact.closeApp")}
-                  icon={<Icons.X size={14} />}
-                  onClick={() => {
-                    dropLive(a.id);
-                    if (view === "app" && appId === a.id) go.inbox();
-                  }}
-                />
-              </span>
-            )}
+            <span className="appsdock__looseactions">
+              <IconButton
+                size="sm"
+                label={t("widget.installApp")}
+                icon={<Icons.Pin size={14} />}
+                onClick={() => void setSurfaceFlags(a.id, { in_apps: true })}
+              />
+              <IconButton
+                size="sm"
+                className="appsdock__close"
+                label={t("artifact.closeApp")}
+                icon={<Icons.X size={14} />}
+                onClick={() => {
+                  dropLive(a.id);
+                  if (view === "app" && appId === a.id) go.inbox();
+                }}
+              />
+            </span>
           </div>
         ))}
       </SidebarSection>

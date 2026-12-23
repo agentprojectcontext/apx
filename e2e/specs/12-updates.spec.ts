@@ -40,10 +40,10 @@ test("a newer APX: its changes, and Update now", async ({ page }) => {
   await expect(dialog.getByText("Listo. Reiniciá APX para usar la versión nueva.")).toBeVisible();
 });
 
-test("APX's own updates stay in the strip over the page, even with the compact sidebar", async ({ page }) => {
+test("APX's own updates stay in the strip over the page", async ({ page }) => {
   await answer(page, "system.updates", (r) => ({ ...r, source: "git", behind: 3, changes: ["feat: a"] }));
   await answer(page, "system.health", (r) => ({ ...r, panel: "index-NEWER000.js" }));
-  // A window this short always has the compact sidebar, whose other notices are cards at its foot.
+  // The other notices are cards at the sidebar's foot.
   await page.setViewportSize({ width: 1280, height: 700 });
   await open(page);
   const strip = page.locator(".noticestrip");

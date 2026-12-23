@@ -7,7 +7,7 @@ import { SidebarTooltipButton } from "./SidebarNavRow.tsx";
 const menuOpenIn = (el: HTMLElement | null) => Boolean(el?.querySelector("[data-popup-open]"));
 
 /**
- * A sidebar section folded into one row (the compact sidebar): its icon, name and count; resting on it or clicking it
+ * A sidebar section as one row: its icon, name and count; resting on it or clicking it
  * opens its items beside it. A dot on the icon says something there waits to be read or is working.
  */
 export function SidebarFlyout({

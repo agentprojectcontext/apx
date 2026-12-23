@@ -10,12 +10,15 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: end;
-  column-gap: 2px;
-  padding: 5px 6px;
-  border-radius: 23px;
+  column-gap: 6px;
+  padding: 7px;
+  border: 0;
+  border-radius: var(--apx-composer-radius);
+  background: var(--apx-fill);
+  box-shadow: none;
 }
-.composer--slim:has(.apx-composer__header) {
-  border-radius: 18px;
+.composer--slim.apx-composer--box:focus-within {
+  background: var(--apx-fill-hover);
 }
 .composer--slim > .apx-composer__header {
   grid-column: 1 / -1;
@@ -43,8 +46,16 @@
   grid-column: 1;
   grid-row: 2;
 }
-.composer--slim .composer__plus[data-popup-open] {
+/* + and the mic are filled circles, as on the phone. */
+.composer--slim :is(.composer__plus, .composer__mic) {
+  width: 34px;
+  height: 34px;
   background: var(--apx-fill-strong);
+  color: var(--apx-fg);
+}
+.composer--slim :is(.composer__plus, .composer__mic):hover:not(:disabled),
+.composer--slim .composer__plus[data-popup-open] {
+  background: color-mix(in srgb, var(--apx-fg) 18%, var(--apx-fill-strong));
 }
 .composer--slim .composer__voice {
   grid-column: 3;
@@ -55,9 +66,9 @@
 .composer--slim .apx-composer__send {
   grid-column: 4;
   grid-row: 2;
-  width: 28px;
-  height: 28px;
-  margin: 3px 3px 3px 2px;
+  width: 34px;
+  height: 34px;
+  margin: 0;
 }
 .composer--slim .apx-composer__input,
 .composer--slim .apx-composer__mirror {
@@ -165,10 +176,10 @@
 }
 
 /* While recording the mic turns into a stop button */
-.composer__mic.is-recording,
-.composer__mic.is-recording:hover {
-  color: var(--apx-danger);
-  background: var(--apx-danger-soft);
+.composer--slim .composer__mic.is-recording,
+.composer--slim .composer__mic.is-recording:hover:not(:disabled) {
+  color: var(--apx-surface);
+  background: var(--apx-danger);
 }
 .chat__composer.is-recording .apx-composer.is-disabled {
   opacity: 1;

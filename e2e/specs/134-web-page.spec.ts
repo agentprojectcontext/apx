@@ -1,7 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import type { Message } from "../../packages/protocol/src/domain.ts";
 import { LONG_PAGE as LONG } from "../fake-llm.ts";
-import { expect, open, rpc, test, until } from "./kit.ts";
+import { expect, open, openSection, rpc, test, until } from "./kit.ts";
 
 // A web page an agent made is a page, not a widget: in the chat it reads like an HTML block (its code, Copy, Expand,
 // Edit), it opens on a screen of its own at a computer's or a phone's width, and a long one is edited whole, scrolling
@@ -218,10 +218,12 @@ for (const width of [1280, 390]) {
     await card.getByRole("button", { name: "Más" }).click();
     await page.getByRole("menuitem", { name: "Fijar en Apps" }).click();
     // Listed in Apps, it keeps its kind: the widget's violet grid, not an app's green.
+    await openSection(page, "Apps");
     const dock = page.locator(".appsdock__icon .apx-tile").first();
     await expect(dock).toHaveClass(/apx-tile--violet/);
     await expect(card.getByText(/^Widget ·/)).toBeVisible();
     // The launcher names it as what it is, kept in Apps: never "App".
+    await openSection(page, "Apps");
     await page.getByRole("button", { name: "Abrir un artefacto" }).first().click();
     const row = page.getByRole("option", { name: /Coverage audit/ }).first();
     await expect(row).toContainText("Widget · En Apps");

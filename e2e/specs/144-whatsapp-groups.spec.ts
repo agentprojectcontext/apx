@@ -2,7 +2,7 @@
 // phone they are only read until the owner lets the agent answer there as them; on a line of its own an @mention of
 // the line is answered in the group.
 import type { Page } from "@playwright/test";
-import { ACCOUNT_NAME, expect, open, rpc, test, until, world } from "./kit.ts";
+import { ACCOUNT_NAME, expect, open, pickAccount, rpc, test, until, world } from "./kit.ts";
 
 const TEAM = { id: "120363000000000101@g.us", name: "Acme equipo" };
 const NEWS = { id: "120363000000000102@g.us", name: "Acme novedades" };
@@ -85,7 +85,7 @@ test("on the owner's own phone a group is only read until the owner lets the age
   // Both are kept in the group's chat, and nothing is said as the owner.
   await page.keyboard.press("Escape");
   await open(page);
-  await page.getByRole("button", { name: ACCOUNT_NAME.whatsapp, exact: true }).click();
+  await pickAccount(page, ACCOUNT_NAME.whatsapp);
   await page
     .getByRole("button", { name: new RegExp(TEAM.name) })
     .first()

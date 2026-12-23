@@ -1,10 +1,10 @@
 // Every layout number of the shell lives here so a re-skin touches one file.
 
 export const LAYOUT = {
-  topbarH: 46,
+  topbarH: 50,
   /** Chat, panel and app headers. */
   headerH: 56,
-  sidebarW: 236,
+  sidebarW: 252,
   sidebarRailW: 52,
   /** The main pane is a card beside the sidebar: its right margin plus its two borders. */
   mainInset: 10,

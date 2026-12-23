@@ -33,7 +33,6 @@ export function projectNavMenu(
   t: T,
   onSettings: () => void,
   onRemove: () => void,
-  onClose: () => void,
   /** Its unread chats, for "Mark all as read". */
   unread: readonly string[] = [],
   /** "New subproject" (a project that is not one itself). */
@@ -46,7 +45,6 @@ export function projectNavMenu(
       label: t("nav.open"),
       icon: <Icons.FolderOpen />,
       onSelect: () => {
-        onClose();
         go.project(project.id);
       },
     },
@@ -54,7 +52,6 @@ export function projectNavMenu(
       label: t("project.settings"),
       icon: <Icons.Settings />,
       onSelect: () => {
-        onClose();
         onSettings();
       },
     },
@@ -64,7 +61,6 @@ export function projectNavMenu(
             label: t("project.newSub"),
             icon: <Icons.FolderPlus />,
             onSelect: () => {
-              onClose();
               onNewSub();
             },
           },
@@ -79,7 +75,6 @@ export function projectNavMenu(
             items: parents.map((parent) => ({
               label: parent.name,
               onSelect: () => {
-                onClose();
                 void moveUnder(project, parent, t);
               },
             })),
@@ -92,7 +87,6 @@ export function projectNavMenu(
             label: t("project.detach"),
             icon: <Icons.FolderOutput />,
             onSelect: () => {
-              onClose();
               void detachProject(project, t);
             },
           },
@@ -103,7 +97,6 @@ export function projectNavMenu(
       icon: <Icons.CheckCheck />,
       disabled: unread.length === 0,
       onSelect: () => {
-        onClose();
         void markAllRead(unread);
       },
     },
@@ -112,7 +105,6 @@ export function projectNavMenu(
       icon: <Icons.Copy />,
       disabled: !project.path,
       onSelect: () => {
-        onClose();
         if (project.path) void copyPath(project.path, t);
       },
     },
@@ -124,7 +116,6 @@ export function projectNavMenu(
             icon: <Icons.Trash2 />,
             danger: true,
             onSelect: () => {
-              onClose();
               onRemove();
             },
           },

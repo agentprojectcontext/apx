@@ -7,7 +7,7 @@ export const esSetup: Partial<Record<MessageKey, string>> = {
   "setup.beta": "Beta",
   "setup.welcome.start": "Empezar",
   "setup.style.question": "¿Cómo vas a usar APX?",
-  "setup.style.later": "Podés cambiar cuando quieras, desde arriba del panel.",
+  "setup.style.later": "Podés cambiar cuando quieras en Configuración, en Cuenta.",
   "setup.style.simple": "Asistente personal",
   "setup.style.simpleBody":
     "Un agente que te ayuda en el día a día: tu mail, Telegram, llamadas y recordatorios. Un panel más chico.",

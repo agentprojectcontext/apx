@@ -80,38 +80,24 @@ export async function assertDesktopHeader(app: ElectronApplication, main: Page):
   await expect(main.locator(".topbar.is-desktop")).toBeVisible();
   const geometry = await main.locator(".topbar").evaluate((bar) => {
     const rect = bar.getBoundingClientRect();
-    const group = bar.querySelector(".topbar__center")?.getBoundingClientRect();
     const nav = bar.querySelector(".topbar__nav")?.getBoundingClientRect();
-    const search = bar.querySelector(".topbar__search")?.getBoundingClientRect();
     const right = bar.querySelector(".topbar__right")?.getBoundingClientRect();
-    if (!group || !nav || !search || !right) throw new Error("Missing topbar controls");
-    const sides = (selector: string) =>
-      [...(bar.querySelector(selector)?.children ?? [])]
-        .map((child) => child.getBoundingClientRect())
-        .filter((box) => box.width > 0);
-    // Between the last control on the left and the first on the right; a phone keeps it on the window's centre.
-    const between =
-      innerWidth < 640
-        ? innerWidth / 2
-        : (Math.max(...sides(".topbar__left").map((b) => b.right)) +
-            Math.min(...sides(".topbar__right").map((b) => b.left))) /
-          2;
+    const search = document.querySelector(".sidebar__top")?.getBoundingClientRect();
+    if (!nav || !right || !search) throw new Error("Missing topbar controls");
     return {
       y: rect.y,
       height: rect.height,
-      // History arrows and search form the group centred between the sides, as in the panel.
-      center: (group.left + group.right) / 2 - between,
-      navOverlap: nav.right - search.left,
-      rightOverlap: search.right - right.left,
+      navOverlap: nav.right - right.left,
+      // On a Mac the window's own buttons sit over the sidebar: its first controls start under them.
+      searchTop: search.top,
       overflow: bar.scrollWidth - bar.clientWidth,
       drag: getComputedStyle(bar).getPropertyValue("-webkit-app-region"),
     };
   });
   expect(geometry.y).toBe(0);
-  expect(geometry.height).toBe(46);
-  expect(Math.abs(geometry.center)).toBeLessThanOrEqual(1);
+  expect(geometry.height).toBe(50);
+  if (process.platform === "darwin") expect(geometry.searchTop).toBeGreaterThanOrEqual(40);
   expect(geometry.navOverlap).toBeLessThanOrEqual(0);
-  expect(geometry.rightOverlap).toBeLessThanOrEqual(0);
   expect(geometry.overflow).toBeLessThanOrEqual(1);
   expect(geometry.drag).toBe("drag");
   const bounds = await app.evaluate(({ BaseWindow, BrowserWindow }) => {

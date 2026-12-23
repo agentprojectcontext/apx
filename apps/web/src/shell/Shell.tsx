@@ -28,6 +28,7 @@ import {
   listenApxFiles,
   MarketplaceScreen,
   McpPeek,
+  MemoryScreen,
   NoticeStrip,
   PhoneDialog,
   ProjectScreen,
@@ -53,10 +54,9 @@ import { Toasts } from "./Toasts.tsx";
 import { Topbar } from "./Topbar.tsx";
 import { UpdateDialogHost } from "./UpdatePill.tsx";
 import { ShellLayout } from "./useShellLayout.ts";
-import { useSidebarCompact } from "./useSidebarCompact.ts";
 import { useViewportWidth } from "./useViewportWidth.ts";
 
-/** Topbar · Sidebar · main (chat workspace, a project, an app or a placeholder view). See SPEC §1. */
+/** The sidebar and, beside it, the top bar over the page (the chat workspace, a project, an app or a section). */
 export function Shell() {
   const width = useViewportWidth();
   const view = useNav((s) => s.view);
@@ -85,19 +85,14 @@ export function Shell() {
   const live = useAnyLive();
   const panelWide = useNav((s) => s.panelWide);
   const layout = computeLayout(width, panelOpen, chat && threadId != null, transcript, { ...own, panelWide });
-  // Compact sidebar: the notices are a deck of cards at its foot. Full: a strip over the page. APX's own updates are
-  // always in the strip.
-  const sidebarCompact = useSidebarCompact();
-  const separateModelCards = layout.rail && (layout.compact || layout.listW === 0);
+  // The notices are a deck of cards at the sidebar's foot, or over the list beside its rail; APX's own updates, a strip
+  // over the page. Where neither has room, the models' cards go over the page and the disk warning is a strip too.
+  const noCorner = layout.rail && (layout.compact || layout.listW === 0);
   useShortcuts();
   useDesktopBridge();
 
   return (
     <div className="shell" style={layoutVars(layout) as CSSProperties}>
-      <Topbar />
-      <OfflineBanner />
-      {/* The corner cards' place is missing here (see below and Sidebar): the disk warning comes as a strip. */}
-      {sidebarCompact && layout.rail && (layout.compact || layout.listW === 0) && <DiskBanner />}
       <div className="shell__body">
         <Sidebar
           rail={layout.rail}
@@ -105,49 +100,56 @@ export function Shell() {
           narrow={width < BREAKPOINTS.sidebarFull}
           fixed={layout.compact}
         />
-        <main className="shell__main">
-          {separateModelCards && (
-            <Suspense fallback={null}>
-              <CornerCards modelsOnly />
-            </Suspense>
-          )}
-          <Suspense fallback={null}>
-            <NoticeStrip updatesOnly={sidebarCompact} />
-          </Suspense>
-          <div className="shell__view">
-            <ShellLayout.Provider value={layout}>
+        <div className="shell__side">
+          <Topbar rail={layout.rail} />
+          <OfflineBanner />
+          {noCorner && <DiskBanner />}
+          <main className="shell__main">
+            {noCorner && (
               <Suspense fallback={null}>
-                {view === "app" ? (
-                  <AppScreen />
-                ) : view === "project" ? (
-                  <ProjectScreen layout={layout} />
-                ) : view === "tasks" ? (
-                  <TasksScreen />
-                ) : view === "flows" ? (
-                  <FlowsScreen key={flowProject ?? "all"} projectId={flowProject} />
-                ) : view === "routines" ? (
-                  <RoutinesScreen />
-                ) : view === "resources" ? (
-                  <ResourcesScreen />
-                ) : view === "marketplace" ? (
-                  <MarketplaceScreen />
-                ) : view === "files" ? (
-                  <FilesScreen />
-                ) : view === "computers" ? (
-                  <ComputersScreen />
-                ) : view === "channels" ? (
-                  <ChannelsScreen />
-                ) : view === "channel" ? (
-                  <ChannelScreen />
-                ) : view === "engine" ? (
-                  <ChatWorkspace layout={layout} list={<EngineSessions />} />
-                ) : (
-                  <ChatWorkspace layout={layout} />
-                )}
+                <CornerCards modelsOnly />
               </Suspense>
-            </ShellLayout.Provider>
-          </div>
-        </main>
+            )}
+            <Suspense fallback={null}>
+              <NoticeStrip />
+            </Suspense>
+            <div className="shell__view">
+              <ShellLayout.Provider value={layout}>
+                <Suspense fallback={null}>
+                  {view === "app" ? (
+                    <AppScreen />
+                  ) : view === "project" ? (
+                    <ProjectScreen layout={layout} />
+                  ) : view === "tasks" ? (
+                    <TasksScreen />
+                  ) : view === "flows" ? (
+                    <FlowsScreen key={flowProject ?? "all"} projectId={flowProject} />
+                  ) : view === "routines" ? (
+                    <RoutinesScreen />
+                  ) : view === "resources" ? (
+                    <ResourcesScreen />
+                  ) : view === "marketplace" ? (
+                    <MarketplaceScreen />
+                  ) : view === "files" ? (
+                    <FilesScreen />
+                  ) : view === "computers" ? (
+                    <ComputersScreen />
+                  ) : view === "memory" ? (
+                    <MemoryScreen />
+                  ) : view === "channels" ? (
+                    <ChannelsScreen />
+                  ) : view === "channel" ? (
+                    <ChannelScreen />
+                  ) : view === "engine" ? (
+                    <ChatWorkspace layout={layout} list={<EngineSessions />} />
+                  ) : (
+                    <ChatWorkspace layout={layout} />
+                  )}
+                </Suspense>
+              </ShellLayout.Provider>
+            </div>
+          </main>
+        </div>
       </div>
       <Suspense fallback={null}>
         <InstallArtifactDialog />
@@ -210,7 +212,7 @@ export function Shell() {
       {/* Over the foot of the list column: on a phone, or with the list hidden, it would cover the composer. */}
       {layout.rail && !layout.compact && layout.listW > 0 && (
         <Suspense fallback={null}>
-          <CornerCards floating modelsOnly={!sidebarCompact} />
+          <CornerCards floating />
         </Suspense>
       )}
       {live && (

@@ -1,5 +1,5 @@
 import type { OwnerIdentity } from "@apx/protocol";
-import { Icons, Input, SegmentedControl, SettingRow, Switch, Textarea } from "@apx/ui";
+import { Icons, Input, SegmentedControl, SettingRow, Textarea } from "@apx/ui";
 import { useEffect, useState } from "react";
 import { LanguageSelect, TimezoneSelect } from "../common/pickers/LocaleSelect.tsx";
 import { client } from "../data/client.ts";
@@ -8,6 +8,7 @@ import { ownerRead } from "../data/owner.ts";
 import { setPrefs, TEXT_SIZES, textSizeOf, usePrefs } from "../data/prefs.ts";
 import { isLanguage, LANGUAGE_NAMES, LANGUAGES, useLanguage, useT } from "../i18n/index.ts";
 import { go, useNav } from "../shell/nav.ts";
+import { setPanelMode, usePanelMode } from "../shell/panelMode.ts";
 import { PublishedCopies } from "../surfaces/PublishedCopies.tsx";
 import { AccountCard, AccountHandle, AccountNameChoice } from "./CloudAccount.tsx";
 import { EmailSignatures } from "./EmailSignatures.tsx";
@@ -24,6 +25,7 @@ export function AccountSection() {
   const stored = usePrefs((s) => s.displayName);
   const asked = usePrefs((s) => s.accountNameAsked);
   const you = t("account.you");
+  const mode = usePanelMode();
   const account = useCloudAccount();
   const profile = account.profile;
   const [owner, setOwner] = useState<OwnerIdentity>();
@@ -68,6 +70,18 @@ export function AccountSection() {
     <>
       <SectionHead title={t("config.account")} lead={t("account.lead")} />
       <AccountCard name={draft.trim() || you} account={account} />
+      <SettingRow title={t("mode.label")} description={t(mode === "simple" ? "mode.simpleHint" : "mode.advancedHint")}>
+        <SegmentedControl
+          size="sm"
+          label={t("mode.label")}
+          value={mode}
+          onValueChange={(v) => setPanelMode(v === "simple" ? "simple" : "advanced")}
+          options={[
+            { value: "simple", label: t("mode.simple") },
+            { value: "advanced", label: t("mode.advanced") },
+          ]}
+        />
+      </SettingRow>
       <SettingRow title={t("account.name")} description={t("account.nameHint")}>
         <Input
           size="sm"
@@ -148,7 +162,6 @@ export function AppearanceSection() {
   const look = usePrefs((s) => s.look);
   const font = usePrefs((s) => s.font);
   const textSize = usePrefs((s) => s.textSize);
-  const compact = usePrefs((s) => s.sidebarCompact);
   const width = usePrefs((s) => s.transcriptWidth);
   const lang = useLanguage();
   return (
@@ -173,13 +186,6 @@ export function AppearanceSection() {
           value={String(textSize)}
           onValueChange={(v) => setPrefs({ textSize: textSizeOf(Number(v)) })}
           options={TEXT_SIZES.map((size) => ({ value: String(size), label: `${size}%` }))}
-        />
-      </SettingRow>
-      <SettingRow title={t("appearance.compact")} description={t("appearance.compactHint")}>
-        <Switch
-          checked={compact}
-          aria-label={t("appearance.compact")}
-          onCheckedChange={(on) => setPrefs({ sidebarCompact: on })}
         />
       </SettingRow>
       <SettingRow title={t("appearance.width")} description={t("appearance.widthHint")}>

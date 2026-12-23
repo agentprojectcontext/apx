@@ -16,14 +16,9 @@ export function accountItems(
   t: T,
   waiting: number,
   threads: Record<string, Thread>,
-  before?: () => void,
 ): MenuEntry[] {
   const unread = unreadWhere(threads, (thread) => thread.channel?.id === channel.id);
   const kind = isChannelKind(channel.type) ? channel.type : undefined;
-  const run = (f: () => void) => () => {
-    before?.();
-    f();
-  };
   return [
     {
       type: "label",
@@ -34,25 +29,25 @@ export function accountItems(
         </span>
       ),
     },
-    { label: t("nav.open"), icon: <Icons.MessageCircle />, onSelect: run(() => go.channel(channel.id)) },
+    { label: t("nav.open"), icon: <Icons.MessageCircle />, onSelect: () => go.channel(channel.id) },
     ...(kind
       ? [
           {
             label: t("chs.menu.edit"),
             icon: <Icons.Pencil />,
-            onSelect: run(() => go.channelSettings(kind, channel.id)),
+            onSelect: () => go.channelSettings(kind, channel.id),
           },
           {
             label: t("chs.menu.contacts"),
             icon: <Icons.Users />,
-            onSelect: run(() => go.channelSettings(kind, channel.id, "contacts")),
+            onSelect: () => go.channelSettings(kind, channel.id, "contacts"),
           },
           ...(waiting
             ? [
                 {
                   label: t("chs.waiting", { n: waiting }),
                   icon: <Icons.Check />,
-                  onSelect: run(() => go.channelSettings(kind, channel.id, "approvals")),
+                  onSelect: () => go.channelSettings(kind, channel.id, "approvals"),
                 },
               ]
             : []),
@@ -61,18 +56,18 @@ export function accountItems(
     {
       label: t(channel.quiet ? "chs.menu.unquiet" : "chs.menu.quiet"),
       icon: channel.quiet ? <Icons.Bell /> : <Icons.BellOff />,
-      onSelect: run(() => void saveChannel(channel.id, { ...draftOf(channel), quiet: !channel.quiet })),
+      onSelect: () => void saveChannel(channel.id, { ...draftOf(channel), quiet: !channel.quiet }),
     },
     {
       label: t(channel.enabled ? "chs.turnOff" : "chs.turnOn"),
       icon: <Icons.Power />,
-      onSelect: run(() => void saveChannel(channel.id, { ...draftOf(channel), enabled: !channel.enabled })),
+      onSelect: () => void saveChannel(channel.id, { ...draftOf(channel), enabled: !channel.enabled }),
     },
     {
       label: t("inbox.markAllRead"),
       icon: <Icons.CheckCheck />,
       disabled: unread.length === 0,
-      onSelect: run(() => markAllRead(unread)),
+      onSelect: () => markAllRead(unread),
     },
     ...(kind
       ? [
@@ -81,10 +76,10 @@ export function accountItems(
             label: t("chs.menu.disconnect"),
             icon: <Icons.X />,
             danger: true,
-            onSelect: run(() => {
+            onSelect: () => {
               askRemove(channel.id);
               go.channelSettings(kind, channel.id);
-            }),
+            },
           },
         ]
       : []),

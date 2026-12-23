@@ -5,8 +5,8 @@ import type { Store } from "./store.ts";
 
 const KEY = "panel_mode";
 
-/** Advanced until a setup or the owner says simple: installs from before simple existed keep their whole panel. */
-export const panelMode = (store: Store): PanelMode => (store.settings.get(KEY) === "simple" ? "simple" : "advanced");
+/** Simple until the setup or the owner says advanced; a store in use from before keeps its whole panel (a migration). */
+export const panelMode = (store: Store): PanelMode => (store.settings.get(KEY) === "advanced" ? "advanced" : "simple");
 
 export function setPanelMode(store: Store, mode: PanelMode): PanelMode {
   store.settings.set(KEY, mode);

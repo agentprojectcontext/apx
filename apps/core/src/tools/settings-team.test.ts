@@ -88,6 +88,8 @@ test("chats: in Manual, renamed once the owner approves; how one writes stays th
     h.ask({ method: "threads.update", params: { thread: chat.id, pinned: true } }, "deny"),
   );
   assert.ok(!(await h.env.client.call("threads.get", { thread: chat.id })).thread.pinned);
+  const move = { method: "threads.update", params: { thread: chat.id, cwd: "~/work" } };
+  assert.match((await h.ask(move)).answer, /the owner's to pick/);
   const write = { method: "threads.update", params: { thread: chat.id, write: "auto" } };
   assert.match((await h.ask(write)).answer, /write stays the owner's/);
 });

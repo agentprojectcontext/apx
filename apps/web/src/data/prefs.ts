@@ -25,19 +25,15 @@ export type Prefs = {
   transcriptWidth: TranscriptWidth;
   /** UI language; English is the base, Spanish a translation. */
   language: Language;
-  /** Sidebar: the Projects section is folded. */
+  /** The sidebar's lists the owner folded: recent chats, projects. */
+  chatsFolded: boolean;
   projectsFolded: boolean;
-  /** Sidebar sections retain their folding independently. */
-  channelsFolded: boolean;
-  externalSessionsFolded: boolean;
-  /** Channels in the owner's sidebar order; the first three stay visible. */
+  /** Channels in the owner's sidebar order. */
   channelOrder: string[];
   /** A manual reorder stays in place until newer channel activity arrives. */
   channelOrderAt: string;
   projectOrder: string[];
   engineOrder: string[];
-  /** Rows each sidebar section shows before the rest folds into "N more" (0 = its minimum). */
-  sidebarRows: SidebarRows;
   /** The Inbox's tab: chats or routines. */
   inboxTab: InboxTab;
   /** Rows of the Inbox the owner opened (a chat's delegated chats, a section): closed until opened. */
@@ -53,8 +49,6 @@ export type Prefs = {
   /** Columns the owner resized (px; 0 = the default) or folded away. */
   sidebarW: number;
   sidebarCollapsed: boolean;
-  /** Each sidebar section is one row whose items open beside it; off, sections are cards (only when the window is tall enough). */
-  sidebarCompact: boolean;
   /** Sidebar views and sections the owner hid from it (ids from shell/sidebarParts.ts). */
   navHidden: string[];
   /** The owner's order of the sidebar's views and of its sections (ids; the rest keep their place after them). */
@@ -94,11 +88,6 @@ export type BoardPrefs = {
   widths: Record<string, number>;
 };
 
-export type SidebarRows = { channels: number; projects: number; engines: number };
-
-/** The fewest rows each sidebar section can be dragged down to, and what it shows until then. */
-export const SIDEBAR_MIN_ROWS: SidebarRows = { channels: 3, projects: 5, engines: 3 };
-
 export type InboxTab = "chats" | "routines";
 
 const KEY = "apx.prefs";
@@ -111,14 +100,12 @@ const DEFAULTS: Prefs = {
   textSize: 100,
   transcriptWidth: "medium",
   language: defaultLanguage(),
+  chatsFolded: false,
   projectsFolded: false,
-  channelsFolded: false,
-  externalSessionsFolded: false,
   channelOrder: [],
   channelOrderAt: "",
   projectOrder: [],
   engineOrder: [],
-  sidebarRows: { channels: 0, projects: 0, engines: 0 },
   inboxTab: "chats",
   inboxOpen: [],
   inboxRoutines: true,
@@ -127,7 +114,6 @@ const DEFAULTS: Prefs = {
   tasksProject: "",
   sidebarW: 0,
   sidebarCollapsed: false,
-  sidebarCompact: true,
   navHidden: [],
   navOrder: [],
   sectionOrder: [],
@@ -139,7 +125,7 @@ const DEFAULTS: Prefs = {
   noticeSound: "all",
   quotaBar: "full",
   resourcesBar: "full",
-  panelMode: "advanced",
+  panelMode: "simple",
   simpleOn: [],
 };
 
@@ -156,8 +142,7 @@ function load(): Prefs {
         raw.transcriptWidth === "narrow" || raw.transcriptWidth === "wide" ? raw.transcriptWidth : "medium",
       language: isLanguage(raw.language) ? raw.language : DEFAULTS.language,
       projectsFolded: raw.projectsFolded === true,
-      channelsFolded: raw.channelsFolded === true,
-      externalSessionsFolded: raw.externalSessionsFolded === true,
+      chatsFolded: raw.chatsFolded === true,
       channelOrder: Array.isArray(raw.channelOrder)
         ? [...new Set(raw.channelOrder.filter((id): id is string => typeof id === "string"))]
         : [],
@@ -168,7 +153,6 @@ function load(): Prefs {
       engineOrder: Array.isArray(raw.engineOrder)
         ? [...new Set(raw.engineOrder.filter((id): id is string => typeof id === "string"))]
         : [],
-      sidebarRows: sidebarRowsOf(raw.sidebarRows),
       inboxTab: raw.inboxTab === "routines" ? "routines" : "chats",
       inboxOpen: Array.isArray(raw.inboxOpen)
         ? [...new Set(raw.inboxOpen.filter((id): id is string => typeof id === "string"))].slice(-500)
@@ -179,7 +163,6 @@ function load(): Prefs {
       tasksProject: typeof raw.tasksProject === "string" ? raw.tasksProject : "",
       sidebarW: typeof raw.sidebarW === "number" ? raw.sidebarW : 0,
       sidebarCollapsed: raw.sidebarCollapsed === true,
-      sidebarCompact: raw.sidebarCompact !== false,
       navOrder: idsOf(raw.navOrder),
       sectionOrder: idsOf(raw.sectionOrder),
       navHidden: Array.isArray(raw.navHidden)
@@ -196,7 +179,7 @@ function load(): Prefs {
           : "all",
       quotaBar: raw.quotaBar === "mini" ? "mini" : "full",
       resourcesBar: raw.resourcesBar === "mini" ? "mini" : "full",
-      panelMode: raw.panelMode === "simple" ? "simple" : "advanced",
+      panelMode: raw.panelMode === "advanced" ? "advanced" : "simple",
       simpleOn: idsOf(raw.simpleOn),
     };
   } catch {
@@ -206,12 +189,6 @@ function load(): Prefs {
 
 function idsOf(raw: unknown): string[] {
   return Array.isArray(raw) ? [...new Set(raw.filter((id): id is string => typeof id === "string"))] : [];
-}
-
-function sidebarRowsOf(raw: unknown): SidebarRows {
-  const v = (raw && typeof raw === "object" ? raw : {}) as Partial<Record<keyof SidebarRows, unknown>>;
-  const rows = (n: unknown) => (typeof n === "number" && n > 0 ? Math.round(n) : 0);
-  return { channels: rows(v.channels), projects: rows(v.projects), engines: rows(v.engines) };
 }
 
 /** Only well-formed boards survive a stored value written by an older (or a hand-edited) panel. */
@@ -249,16 +226,6 @@ export function setPrefs(patch: Partial<Prefs>): void {
   } catch {
     // Storage blocked: the change still applies to this session.
   }
-}
-
-/** Rows a sidebar section shows now: what the owner dragged it to, never under its minimum. */
-export function useSidebarRows(section: keyof SidebarRows): number {
-  const rows = usePrefs((s) => s.sidebarRows[section]);
-  return Math.max(SIDEBAR_MIN_ROWS[section], rows);
-}
-
-export function setSidebarRows(section: keyof SidebarRows, rows: number): void {
-  setPrefs({ sidebarRows: { ...prefs.get().sidebarRows, [section]: rows } });
 }
 
 export function usePrefs<T>(select: (s: Prefs) => T): T {

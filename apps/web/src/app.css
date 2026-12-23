@@ -65,15 +65,21 @@ body {
   display: flex;
   background: var(--apx-sidebar);
 }
-/* The main pane is a card on the sidebar's colour, open at the bottom (its frame is --shell-main-inset). */
-.shell__main {
+.shell__side {
   flex: 1;
   min-width: 0;
   display: flex;
-  margin-right: calc(var(--shell-main-inset) - 2px);
+  flex-direction: column;
+}
+/* The main pane is a sheet on the sidebar's colour (its frame is --shell-main-inset). */
+.shell__main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  margin: 0 calc(var(--shell-main-inset) - 2px) calc(var(--shell-main-inset) - 2px) 0;
   border: 1px solid var(--apx-border);
-  border-bottom: 0;
-  border-radius: 14px 14px 0 0;
+  border-radius: 20px;
   background: var(--apx-bg);
   overflow: hidden;
 }

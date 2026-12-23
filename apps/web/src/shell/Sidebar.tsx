@@ -1,4 +1,4 @@
-import { ContextMenu, Icons, NavItem, ResizeHandle } from "@apx/ui";
+import { ContextMenu, IconButton, Icons, Kbd, NavItem, ResizeHandle } from "@apx/ui";
 import { type ReactNode, Suspense, useEffect, useMemo } from "react";
 import { markAllRead } from "../data/actions.ts";
 import { loadChannels } from "../data/channels.ts";
@@ -14,12 +14,13 @@ import { AppsDock, CornerCards, DesktopInstallNotice } from "../lazy.ts";
 import { AccountRow } from "./AccountRow.tsx";
 import { ChannelsNav } from "./ChannelsNav.tsx";
 import { DiskMark } from "./DiskMark.tsx";
+import { useDesktopClass } from "./desktop.ts";
 import { ExternalSessionsNav } from "./ExternalSessionsNav.tsx";
 import { HelpMenu } from "./HelpMenu.tsx";
 import { LAYOUT } from "./layout.ts";
 import { go, useNav } from "./nav.ts";
 import { ProjectsNav } from "./ProjectsNav.tsx";
-import { SidebarTooltipButton } from "./SidebarNavRow.tsx";
+import { RecentChats, useRecentChats } from "./RecentChats.tsx";
 import { SidebarReorder } from "./SidebarReorder.tsx";
 import {
   inOrder,
@@ -31,12 +32,12 @@ import {
   useSidebarShows,
   type ViewId,
 } from "./sidebarParts.ts";
-import { useSidebarCompact } from "./useSidebarCompact.ts";
 
 /**
- * New chat · Inbox · Tasks · Flows · Routines · Resources · Files (pinned) · Projects · External sessions · Channels ·
- * Apps · account (with Settings). Compact (the owner's choice, or a short window): each section is one row. `rail` = a column of icons (LAYOUT.sidebarRailW). Its edge folds and unfolds it (click or drag) and sets its width; `narrow`: the
- * window is narrow enough to fold it on its own; `fixed`: a phone, where it stays a rail.
+ * Search and new chat · the sections, each one a screen or a row whose items open beside it · the last chats · the
+ * projects · the account with the APX in use, and help. `rail` = a column of icons (LAYOUT.sidebarRailW). Its edge folds
+ * and unfolds it (click or drag) and sets its width; `narrow`: the window is narrow enough to fold it on its own;
+ * `fixed`: a phone, where it stays a rail.
  */
 export function Sidebar({
   rail,
@@ -58,7 +59,7 @@ export function Sidebar({
     void loadChannels();
   }, []);
 
-  const compact = useSidebarCompact();
+  const desktop = useDesktopClass();
   const shows = useSidebarShows();
   const routines = usePrefs((s) => s.inboxRoutines);
   // The width it opens to: the one the owner dragged it to.
@@ -75,6 +76,11 @@ export function Sidebar({
   // An account picked under Channels narrows the Inbox to its chats: Channels is where the owner is, and Inbox leads
   // back to every chat.
   const accountView = useInboxFilter((f) => soleFilter(f)?.kind === "accounts");
+  const recent = useRecentChats();
+  // Unfolded, the open chat is marked on its own row.
+  const chatsFolded = usePrefs((s) => s.chatsFolded);
+  const threadId = useNav((s) => s.threadId);
+  const recentOpen = !rail && !chatsFolded && shows("chats") && recent.some((c) => c.id === threadId);
   const sidebarMenu = useSidebarMenu();
   const navOrder = usePrefs((s) => s.navOrder);
   const sectionOrder = usePrefs((s) => s.sectionOrder);
@@ -97,7 +103,7 @@ export function Sidebar({
           icon={<Icons.Inbox />}
           label={t("nav.inbox")}
           count={unread}
-          active={view === "inbox" && !accountView}
+          active={view === "inbox" && !accountView && !recentOpen}
           onClick={() => {
             if (accountView) clearFilter();
             go.inbox();
@@ -159,6 +165,15 @@ export function Sidebar({
         onClick={() => go.view("files")}
       />
     ),
+    memory: (
+      <NavItem
+        collapsed={rail}
+        icon={<Icons.Brain />}
+        label={t("nav.memory")}
+        active={view === "memory"}
+        onClick={() => go.view("memory")}
+      />
+    ),
     computers: computers ? (
       <NavItem
         collapsed={rail}
@@ -171,12 +186,11 @@ export function Sidebar({
     ) : null,
   };
   const sections: Record<SectionId, ReactNode> = {
-    projects: <ProjectsNav rail={rail} compact={compact} />,
-    sessions: <ExternalSessionsNav rail={rail} compact={compact} />,
-    channels: <ChannelsNav rail={rail} compact={compact} />,
+    sessions: <ExternalSessionsNav rail={rail} />,
+    channels: <ChannelsNav rail={rail} />,
     apps: (
       <Suspense fallback={null}>
-        <AppsDock rail={rail} compact={compact} />
+        <AppsDock rail={rail} />
       </Suspense>
     ),
   };
@@ -190,7 +204,9 @@ export function Sidebar({
   ).filter((id) => shows(id));
 
   return (
-    <aside className={rail ? "sidebar is-rail" : "sidebar"} aria-label={t("nav.label")}>
+    <aside className={`sidebar${rail ? " is-rail" : ""}${desktop}`} aria-label={t("nav.label")}>
+      {/* On a Mac the window's own buttons sit here. */}
+      <div className="sidebar__window" />
       {!fixed && (
         <ResizeHandle
           className="sidebar__resize"
@@ -209,53 +225,68 @@ export function Sidebar({
           hint={t(rail ? "nav.unfoldHint" : "nav.resizeHint")}
         />
       )}
-      <ContextMenu items={sidebarMenu} render={<div className="sidebar__top" />}>
+      <div className="sidebar__top">
+        {rail ? (
+          <IconButton
+            className="sidebar__railbtn"
+            label={t("nav.search")}
+            tooltipSide="right"
+            icon={<Icons.Search />}
+            onClick={() => go.palette(true)}
+          />
+        ) : (
+          <button type="button" className="sidebar__search" onClick={() => go.palette(true)}>
+            <Icons.Search size={16} />
+            <span className="sidebar__searchlabel">{t("nav.search")}</span>
+            <Kbd keys={["⌘", "K"]} data-shortcut-modifier />
+          </button>
+        )}
         <NewChatMenu
           projectId={undefined}
           trigger={
-            <SidebarTooltipButton
+            <IconButton
+              className="sidebar__newchat"
+              variant="primary"
+              shape="circle"
               label={t("nav.newChat")}
-              tip={rail}
-              className={`apx-nav sidebar__newchat${rail ? " apx-nav--collapsed" : ""}`}
-            >
-              <span className="apx-nav__icon">
-                <Icons.SquarePen size={16} />
-              </span>
-              {!rail && <span className="apx-nav__label">{t("nav.newChat")}</span>}
-            </SidebarTooltipButton>
+              tooltipSide={rail ? "right" : "bottom"}
+              icon={<Icons.SquarePen />}
+            />
           }
         />
-        {viewIds.map((id) => (
-          <SidebarReorder
-            key={id}
-            id={id}
-            kind="view"
-            order={viewIds}
-            onMove={(moved, index) => moveSidebarPart("navOrder", viewIds, moved, index)}
-          >
-            {views[id]}
-          </SidebarReorder>
-        ))}
-      </ContextMenu>
-      <ContextMenu
-        items={sidebarMenu}
-        render={<div className={compact ? "sidebar__scroll is-compact" : "sidebar__scroll"} />}
-      >
-        {sectionIds.map((id) => (
-          <SidebarReorder
-            key={id}
-            id={id}
-            kind="section"
-            order={sectionIds}
-            onMove={(moved, index) => moveSidebarPart("sectionOrder", sectionIds, moved, index)}
-          >
-            {sections[id]}
-          </SidebarReorder>
-        ))}
+      </div>
+      <ContextMenu items={sidebarMenu} render={<div className="sidebar__scroll" />}>
+        <nav className="sidebar__nav" aria-label={t("nav.showViews")}>
+          {viewIds.map((id) => (
+            <SidebarReorder
+              key={id}
+              id={id}
+              kind="view"
+              order={viewIds}
+              onMove={(moved, index) => moveSidebarPart("navOrder", viewIds, moved, index)}
+            >
+              {views[id]}
+            </SidebarReorder>
+          ))}
+          {sectionIds.map((id) => (
+            <SidebarReorder
+              key={id}
+              id={id}
+              kind="section"
+              order={sectionIds}
+              onMove={(moved, index) => moveSidebarPart("sectionOrder", sectionIds, moved, index)}
+            >
+              {sections[id]}
+            </SidebarReorder>
+          ))}
+          {rail && shows("projects") && <ProjectsNav rail />}
+        </nav>
+        {!rail && shows("chats") && <RecentChats chats={recent} />}
+        {!rail && shows("projects") && <ProjectsNav rail={false} />}
       </ContextMenu>
       {!rail && (
         <Suspense fallback={null}>
-          <CornerCards modelsOnly={!compact} />
+          <CornerCards />
         </Suspense>
       )}
       {!window.apxDesktop && (

@@ -1,6 +1,6 @@
 // An account's list in the Inbox ends with its saved contacts nobody wrote to yet: picking one opens a chat to write
 // them right there, and what is sent first makes it a chat of the list. WhatsApp is linked by 10-whatsapp.
-import { ACCOUNT_NAME, expect, open, rpc, test, until, world } from "./kit.ts";
+import { ACCOUNT_NAME, expect, open, pickAccount, rpc, test, until, world } from "./kit.ts";
 
 const IRIS = "5491100000021@s.whatsapp.net";
 
@@ -9,7 +9,7 @@ test("an account's list keeps its contacts with no chat, and one is written to f
   await rpc("contacts.address", { channel: "whatsapp", address: "+54 9 11 0000-0021", person: iris.id });
 
   await open(page);
-  await page.locator(".sidebar").getByRole("button", { name: ACCOUNT_NAME.whatsapp, exact: true }).first().click();
+  await pickAccount(page, ACCOUNT_NAME.whatsapp);
   const back = page.getByRole("button", { name: "Volver a los chats", exact: true });
   if (await back.isVisible()) await back.click();
   const list = page.locator(".inbox__list");

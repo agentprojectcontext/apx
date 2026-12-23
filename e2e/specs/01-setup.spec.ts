@@ -3,7 +3,7 @@
 
 import type { Page } from "@playwright/test";
 import { AGENT_NAMES } from "../../packages/protocol/src/constants.ts";
-import { expect, rpc, test, until, world } from "./kit.ts";
+import { expect, openSection, openSettings, rpc, test, until, world } from "./kit.ts";
 
 /**
  * Opens the setup the way a new install does: the page is told this core has not finished it (the rest of the core,
@@ -144,7 +144,8 @@ test("a new install opens the setup and imports APX v1", async ({ page }) => {
   const services = (await rpc<{ services: Array<{ id: string; kind: string }> }>("services.list")).services;
   expect(services.map((s) => `${s.kind}:${s.id}`)).toEqual(expect.arrayContaining(["image:homelab", "speech:qvox"]));
   expect((await rpc<{ done: boolean }>("setup.status")).done).toBe(true);
-  await expect(page.getByRole("button", { name: /Northwind/ })).toBeVisible();
+  const list = await openSection(page, "Proyectos");
+  await expect(list.getByRole("button", { name: /Northwind/ }).first()).toBeVisible();
 });
 
 test("the setup opens again from the account menu and starts from scratch", async ({ page }) => {
@@ -231,11 +232,10 @@ test("a personal assistant takes a few steps, meets the owner while things get r
   await wizard.getByRole("button", { name: "Entrar a APX" }).click();
   await expect(wizard).toBeHidden();
   expect((await rpc<{ mode: string }>("panel.mode")).mode).toBe("simple");
-  // The simple panel: no projects, and Advanced at the top brings them back.
-  await expect(
-    page.getByRole("button", { name: "Simple", exact: true }).or(page.getByRole("radio", { name: "Simple" })),
-  ).toBeVisible();
-  await page.getByRole("radio", { name: "Avanzado" }).click();
+  // The simple panel: no projects, and the view in Settings brings them back.
+  await openSettings(page);
+  await expect(page.getByRole("radio", { name: "Simple", exact: true })).toBeChecked();
+  await page.getByRole("radio", { name: "Avanzada", exact: true }).click();
   await until(async () => (await rpc<{ mode: string }>("panel.mode")).mode === "advanced");
 });
 

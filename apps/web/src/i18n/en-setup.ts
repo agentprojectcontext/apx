@@ -5,7 +5,7 @@ export const enSetup = {
   "setup.beta": "Beta",
   "setup.welcome.start": "Start",
   "setup.style.question": "How will you use APX?",
-  "setup.style.later": "You can switch between them any time, from the top of the panel.",
+  "setup.style.later": "You can switch between them any time in Settings, under Account.",
   "setup.style.simple": "Personal assistant",
   "setup.style.simpleBody":
     "One agent that helps you every day: your mail, Telegram, calls and reminders. A smaller panel.",

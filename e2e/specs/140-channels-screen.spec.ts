@@ -1,6 +1,6 @@
 // Channels, a screen of its own: every account with who answers it and what waits there, and each account's settings
 // in a dialog of parts, saved together. Builds on the setup's Telegram and WhatsApp accounts.
-import { ACCOUNT_NAME, expect, open, rpc, test, until } from "./kit.ts";
+import { ACCOUNT_NAME, expect, open, pickAccount, rpc, test, until } from "./kit.ts";
 
 type Listed = {
   channels: Array<{
@@ -18,7 +18,7 @@ test("the Channels screen lists every account, filters by app and opens each one
   // The sidebar's Channels section leads there too, narrow sidebar included.
   await expect(page.locator(".sidebar").getByRole("button", { name: "Administrar canales" })).toBeVisible();
   // From an account's Inbox, the account switcher leads to the screen with every account.
-  await page.getByRole("button", { name: ACCOUNT_NAME.whatsapp, exact: true }).click();
+  await pickAccount(page, ACCOUNT_NAME.whatsapp);
   await page.locator(".inbox__accountbtn").click();
   await page.getByRole("dialog", { name: "Cuentas" }).getByRole("button", { name: "Administrar canales" }).click();
   const screen = page.getByRole("region", { name: "Canales" });
@@ -147,8 +147,7 @@ test("New channel lists every app; a new account's other parts wait until it is 
   expect(await ids()).toEqual(before);
 });
 
-test("in the folded, compact sidebar the channels list names Manage channels in words", async ({ page }) => {
-  // Narrow enough for the rail, short enough for every section to be one row that opens beside it.
+test("in the folded sidebar the channels list names Manage channels in words", async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 560 });
   await open(page);
   const sidebar = page.locator(".sidebar");
@@ -164,7 +163,9 @@ test("in the folded, compact sidebar the channels list names Manage channels in 
 test("an account picked under Channels lights Channels, and Inbox leads back to every chat", async ({ page }) => {
   await open(page);
   const sidebar = page.locator(".sidebar");
-  await sidebar.getByRole("button", { name: ACCOUNT_NAME.whatsapp, exact: true }).first().click();
+  await sidebar.getByRole("button", { name: /^Canales/ }).click();
+  const list = page.getByRole("dialog", { name: "Canales" });
+  await list.getByRole("button", { name: ACCOUNT_NAME.whatsapp, exact: true }).click();
   // The Inbox narrowed to that account: its header, and Channels is where the owner is.
   await expect(page.locator(".inbox__accountbtn")).toBeVisible();
   const inbox = sidebar.getByRole("button", { name: /^Inbox/ }).first();
@@ -184,7 +185,7 @@ test("an account picked under Channels opens its newest chat, not the one that w
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0];
   expect(newest).toBeTruthy();
   await open(page, "#thread=home");
-  await page.locator(".sidebar").getByRole("button", { name: ACCOUNT_NAME.whatsapp, exact: true }).first().click();
+  await pickAccount(page, ACCOUNT_NAME.whatsapp);
   await expect(page.locator(".inbox__accountbtn")).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`thread=${newest?.id}`));
 });

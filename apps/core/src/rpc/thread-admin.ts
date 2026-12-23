@@ -9,6 +9,7 @@ import type { Store } from "../domain/store.ts";
 import { previewOf } from "../domain/threads.ts";
 import { badRequest, conflict, notFound } from "../errors.ts";
 import { isInside } from "../paths.ts";
+import { ownerFolder } from "../tools/folders.ts";
 import type { Handlers } from "./router.ts";
 import { codeFolder } from "./threads.ts";
 
@@ -18,6 +19,15 @@ const textOf = (m: Message) => m.parts.flatMap((p) => (p.type === "text" ? [p.te
 export function removeThreadFiles(home: string, files: { media: string[]; jobs: string[] }): void {
   const owned = [...files.media, ...files.jobs.map((id) => path.join(home, "jobs", `${id}.log`))];
   for (const file of owned) if (isInside(home, file)) fs.rmSync(file, { force: true });
+}
+
+/** The folder the owner picked for a chat of theirs: anywhere on this computer but APX's own or a closed project's. */
+function pickedFolder(store: Store, home: string, projectId: string | undefined, cwd: string): string {
+  try {
+    return ownerFolder(store, home, projectId, cwd, { anywhere: true }).dir;
+  } catch (err) {
+    throw badRequest((err as Error).message);
+  }
 }
 
 export function threadAdminHandlers(store: Store, home: string, beforeDelete?: (ids: string[]) => Promise<void>) {
@@ -30,9 +40,11 @@ export function threadAdminHandlers(store: Store, home: string, beforeDelete?: (
       if (archived && isHome(t.id, t.kind)) throw badRequest("Home cannot be archived");
       let folder: string | undefined;
       if (cwd !== undefined) {
-        if (t.kind !== "code") throw badRequest("only a code session can change its working folder");
+        if (!["loose", "agent", "code"].includes(t.kind) || isHome(t.id, t.kind))
+          throw badRequest("only a chat of yours or a code session can change its working folder");
         if (store.threads.busy([thread])) throw conflict("something is running in this chat: stop it first");
-        folder = codeFolder(store, t.project_id, cwd);
+        folder =
+          t.kind === "code" ? codeFolder(store, t.project_id, cwd) : pickedFolder(store, home, t.project_id, cwd);
       }
       if (write !== undefined) {
         if (!["loose", "agent", "code"].includes(t.kind)) throw badRequest("only a chat of yours can work in a folder");

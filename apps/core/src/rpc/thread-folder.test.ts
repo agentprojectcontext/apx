@@ -34,7 +34,7 @@ test("changing a code session folder stays within its project and waits for its 
     });
     for (const cwd of [outside.path, file, path.join(dir.path, "missing")])
       await assert.rejects(client.call("threads.update", { thread: thread.id, cwd }));
-    await assert.rejects(client.call("threads.update", { thread: "home", cwd: child }), /only a code session/);
+    await assert.rejects(client.call("threads.update", { thread: "home", cwd: child }), /only a chat of yours/);
     await assert.rejects(
       client.call("threads.update", { thread: thread.id, cwd: dir.path, write: null }),
       /always works in its folder/,
@@ -53,6 +53,26 @@ test("changing a code session folder stays within its project and waits for its 
     assert.deepEqual((await client.call("threads.get", { thread: thread.id })).messages, before.messages);
   } finally {
     release?.();
+    await env.core.close();
+    await env.cleanup();
+  }
+});
+
+test("the owner points a chat of theirs at any folder but APX's own, and takes it back", async () => {
+  await using dir = tempDir("apx-chat-folder-");
+  const env = await startCore({ llm: scriptedLlm(async () => say("ok")) });
+  try {
+    const { client } = env;
+    const thread = await client.call("threads.create", { kind: "loose", agent_id: "superagent" });
+    for (const cwd of [env.home, path.join(dir.path, "missing"), "relative"])
+      await assert.rejects(client.call("threads.update", { thread: thread.id, cwd }));
+    const moved = await client.call("threads.update", { thread: thread.id, cwd: dir.path });
+    assert.ok(samePath(moved.cwd ?? "", dir.path));
+    assert.equal(moved.write, "ask");
+    assert.ok(samePath((await client.call("files.tree", { thread: thread.id })).root, dir.path));
+    const back = await client.call("threads.update", { thread: thread.id, write: null });
+    assert.equal(back.cwd, undefined);
+  } finally {
     await env.core.close();
     await env.cleanup();
   }

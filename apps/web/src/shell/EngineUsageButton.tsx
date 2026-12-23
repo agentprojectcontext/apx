@@ -66,7 +66,7 @@ export default function EngineUsageButton() {
       trigger={
         <IconButton
           size="sm"
-          className="engine-usage-trigger topbar__icon"
+          className="engine-usage-trigger"
           label={t("engineUsage.title")}
           tooltip={tooltip}
           data-testid="engine-usage-button"

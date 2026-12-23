@@ -70,8 +70,9 @@ export const enWelcome = {
     "Each message is answered by the agent it is meant for, and you watch it write. Name someone, with or without @, to ask them.",
   "welcome.group-card.title": "Each one with its model",
   "welcome.group-card.text": "In Group you choose the model each agent answers with, and add or remove agents.",
-  "welcome.sidebar.title": "A compact sidebar",
-  "welcome.sidebar.text": "Right-click the sidebar to make it compact. Each section opens its list beside it.",
+  "welcome.sidebar.title": "Everything in the sidebar",
+  "welcome.sidebar.text":
+    "Your last chats and projects are a click away. Right-click the sidebar to choose what it shows.",
   "welcome.projects.title": "Projects inside projects",
   "welcome.projects.text":
     "Move a project inside another from its menu. Each project's summary has a board you arrange by dragging.",

@@ -1,7 +1,7 @@
 // Engines and models: the ChatGPT plan first among the model APIs (named ChatGPT, signed in from APX, never removed), then
 // the APIs, known ones shown before they are set up (and removable from the list). The CLIs live in External sessions,
 // never in a picker of models for agents.
-import { expect, open, openSettings, rpc, test } from "./kit.ts";
+import { expect, open, openSection, openSettings, rpc, test } from "./kit.ts";
 
 test("the ChatGPT plan comes first as ChatGPT, fixed, and connects with its own sign-in", async ({ page }) => {
   await rpc("setup.finish", {});
@@ -66,7 +66,8 @@ test("a CLI is never offered as a model for agents or the router, and the core r
 
 test("a CLI's own screen sends its settings to External sessions", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Claude Code", exact: true }).first().click({ button: "right" });
+  const list = await openSection(page, "Sesiones externas");
+  await list.getByRole("button", { name: "Claude Code", exact: true }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Configurar motor" }).click();
   const settings = page.getByRole("dialog", { name: "Configuración" });
   await expect(settings.locator(".engine", { hasText: "Claude Code" })).toBeVisible();

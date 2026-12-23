@@ -74,7 +74,7 @@ test("a forged sign-in link is ignored: no screen opens and no session is made",
   expect((await rpc<{ profile: unknown }>("account.get")).profile).toBeNull();
 });
 
-test("the desktop header shares the native title bar and centers history with search", async () => {
+test("the desktop header shares the native title bar, and the sidebar clears the window buttons", async () => {
   await assertDesktopHeader(app, await page("main"));
 });
 

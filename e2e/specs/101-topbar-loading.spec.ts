@@ -229,7 +229,7 @@ test("cuatro engines se ven de un vistazo y colapsan en una barra ocupada y con 
       const button = document.createElement("button");
       button.className = "updatepill";
       button.innerHTML = '<svg width="14" height="14"></svg><span class="updatepill__label">Update available</span>';
-      (right.querySelector(".topbar__activity") ?? right).append(button);
+      right.append(button);
     }
   });
   for (const platform of ["", "is-desktop is-win", "is-desktop is-linux", "is-desktop is-mac"]) {
@@ -242,36 +242,17 @@ test("cuatro engines se ven de un vistazo y colapsan en una barra ocupada y con 
       await page.setViewportSize({ width, height: 900 });
       await expect(async () => {
         const metrics = await page.locator(".topbar").evaluate((bar) => {
-          const search = bar.querySelector(".topbar__search")?.getBoundingClientRect();
-          // The history arrows lead the search box: the pair is what sits in the middle.
-          const group = bar.querySelector(".topbar__center")?.getBoundingClientRect();
-          const right = bar.querySelector(".topbar__right")?.getBoundingClientRect();
-          const sides = (selector: string) =>
-            [...(bar.querySelector(selector)?.children ?? [])]
-              .map((child) => child.getBoundingClientRect())
-              .filter((box) => box.width > 0);
-          // Between the last control on the left and the first on the right; a phone keeps it on the window's centre.
-          const between =
-            innerWidth < 640
-              ? innerWidth / 2
-              : (Math.max(...sides(".topbar__left").map((b) => b.right)) +
-                  Math.min(...sides(".topbar__right").map((b) => b.left))) /
-                2;
-          const controls = [...bar.querySelectorAll(".topbar__left > button, .topbar__right button, .topbar__search")]
+          const controls = [...bar.querySelectorAll("button")]
             .map((button) => button.getBoundingClientRect())
             .filter((rect) => rect.width > 0 && rect.height > 0);
           return {
             overflow: bar.scrollWidth - bar.clientWidth,
-            overlap: search && right ? search.right - right.left : 999,
-            center: group ? Math.abs(group.left + group.width / 2 - between) : 999,
             collisions: controls.flatMap((a, i) =>
               controls.slice(i + 1).filter((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1),
             ).length,
           };
         });
         expect(metrics.overflow, `${platform} overflow ${width}`).toBeLessThanOrEqual(1);
-        expect(metrics.overlap, `${platform} overlap ${width}`).toBeLessThanOrEqual(0);
-        expect(metrics.center, `${platform} center ${width}`).toBeLessThanOrEqual(1);
         expect(metrics.collisions, `${platform} controls ${width}`).toBe(0);
       }).toPass({ timeout: 7000 });
       await expect(page.getByTestId("engine-usage-button")).toBeVisible();
@@ -288,13 +269,9 @@ test("barra compacta sin overflow conserva accesos, idioma en submenú y tema ac
   for (const width of [1440, 1280, 900, 768, 600, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const metrics = await page.locator(".topbar").evaluate((bar) => {
-      const search = bar.querySelector(".topbar__search")?.getBoundingClientRect();
-      const right = bar.querySelector(".topbar__right")?.getBoundingClientRect();
-      if (!search || !right) throw new Error("Missing topbar groups");
-      return { overflow: bar.scrollWidth - bar.clientWidth, overlap: search.right - right.left };
+      return { overflow: bar.scrollWidth - bar.clientWidth };
     });
     expect(metrics.overflow, `overflow at ${width}`).toBeLessThanOrEqual(1);
-    expect(metrics.overlap, `overlap at ${width}`).toBeLessThanOrEqual(0);
     await expect(page.getByTestId("engine-usage-button")).toBeVisible();
     await expect(
       page.locator(".topbar").getByRole("button", { name: /teléfono|idioma|modo oscuro|modo claro/i }),

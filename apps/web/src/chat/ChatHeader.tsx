@@ -17,7 +17,6 @@ import { useThreadChannel } from "../inbox/useThreadChannel.ts";
 import { useThreadMenu } from "../inbox/useThreadMenu.ts";
 import {
   CallAgain,
-  CallButton,
   CallVoiceTag,
   ChannelFace,
   DelegationActions,
@@ -70,16 +69,10 @@ export function ChatHeader({
   const room = Boolean(thread.channel && !thread.channel.person_id);
   const channelKind = useThreadChannel(thread);
   const group = thread.kind === "group";
-  // A call to the agent of a one-agent chat, as long as it is still on the team (the top bar has the super-agent's).
-  const callable = useData((s) =>
-    agent && !engine && !thread.channel && ["home", "agent", "loose"].includes(thread.kind)
-      ? Boolean(s.agents[agent.id])
-      : false,
-  );
   const actions = useThreadMenu(thread, {
     t,
     agent,
-    header: { folder: Boolean(project?.path && project.present), tools },
+    header: { folder: Boolean(thread.cwd || (project?.path && project.present)), tools },
   });
 
   // A new chat is not made yet: a hat goes on it by name, with its first message.
@@ -197,7 +190,6 @@ export function ChatHeader({
       <div className="chat__tools">
         {!compact && hatChip}
         <Suspense fallback={null}>
-          {callable && agent && <CallButton agent={agent} />}
           {thread.kind === "call" && <CallAgain thread={thread.id} agent={thread.agent_ids[0]} />}
         </Suspense>
         {thread.task_id && (
