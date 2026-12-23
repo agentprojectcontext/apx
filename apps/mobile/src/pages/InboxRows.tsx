@@ -55,6 +55,9 @@ function accountName(account: string, data: Pick<Workspace, "channels">): string
 /** The size a pair of faces takes in the list: a little more than one face. */
 export const PAIR_SIZE = 26;
 
+/** The hat a chat's agent has on, if any. */
+export const hatWorn = (thread: Thread, former: Agent[] = []) => (thread.hat ? agentOf(thread.hat, former) : undefined);
+
 /**
  * Delegations show the target first, and the caller second, including single-agent sessions. A contact's chat shows the
  * contact, with their app's mark, when `data` knows the channels.
@@ -70,7 +73,7 @@ export function ThreadAvatar({
   agents: Agent[];
   size: number;
   caller?: string | undefined;
-  data?: Pick<Workspace, "channels" | "persons">;
+  data?: Pick<Workspace, "channels" | "persons" | "former">;
 }) {
   if (thread.engine === "claude" || thread.engine === "codex") return <EngineIcon engine={thread.engine} size={size} />;
   const contact = data && channelIdentity(thread, data);
@@ -94,14 +97,16 @@ export function ThreadAvatar({
       </View>
     );
   }
+  const name = a?.name ?? thread.title;
+  const hat = hatWorn(thread, data?.former);
   return (
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={a?.name ?? thread.title}
+      accessibilityLabel={hat?.look ? t("agentInHat", { name, hat: hat.name }) : name}
       style={{ width: size, height: size }}
     >
-      <AgentAvatar name={a?.name ?? thread.title} blob={a?.blob} id={a?.id} size={size} />
+      <AgentAvatar name={name} blob={a?.blob} id={a?.id} size={size} hat={hat?.look} />
     </View>
   );
 }

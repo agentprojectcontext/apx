@@ -4,11 +4,11 @@ import { isRestartNotice } from "@apx/protocol/restart-notice";
 import { ActionGroup, Button, Icons } from "@apx/ui";
 import { Suspense } from "react";
 import { isKey, type MessageKey, usePack, useT } from "../../i18n/index.ts";
-import { ComputerNotice, ContinuationNotice, DelegationActions, GoOn } from "../../lazy.ts";
+import { ComputerNotice, ContinuationNotice, DelegationActions, GoOn, HatMark } from "../../lazy.ts";
 import { appPlace } from "../appLinks.ts";
 import { QuietMark } from "../QuietMark.tsx";
 import { ChipPart } from "./ChipPart.tsx";
-import { isChip } from "./chips.ts";
+import { isChip, isHatLine } from "./chips.ts";
 
 type NoticeData = Extract<Part, { type: "notice" }>;
 
@@ -54,6 +54,17 @@ export function NoticePart({ part, parts }: { part: NoticeData; parts?: readonly
   const linkKey = `notice.${part.code}.link`;
   const linkLabel = isKey(linkKey) ? t(linkKey) : undefined;
   const open = typeof part.vars?.link === "string" && linkLabel ? appPlace(part.vars.link)?.open : undefined;
+  if (isHatLine(part))
+    return (
+      <div className="noticeline is-hat" role="status">
+        {part.vars?.shape && (
+          <Suspense fallback={<span className="noticeline__hat" />}>
+            <HatMark look={{ shape: String(part.vars.shape), color: String(part.vars.color) }} size={22} />
+          </Suspense>
+        )}
+        <span className="noticeline__text">{text}</span>
+      </div>
+    );
   const thread = part.code.startsWith("breaker.") && typeof part.vars?.thread === "string" ? part.vars.thread : "";
   const resolved = part.vars?.resolved === "reset" || part.vars?.resolved === "release";
   // A delegated run that hit a limit: its session to open and, while APX keeps it going, to stop.

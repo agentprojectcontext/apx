@@ -1,5 +1,6 @@
 import type { Agent } from "@apx/protocol";
 import { AgentAvatar, Tooltip } from "@apx/ui";
+import type { ReactNode } from "react";
 import { blobOf, projectName } from "../data/identity.ts";
 import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
@@ -24,12 +25,15 @@ export function AgentFace({
   editable = false,
   online = false,
   animated = false,
+  hat,
 }: {
   agent: Agent;
   size: number;
   editable?: boolean;
   online?: boolean;
   animated?: boolean;
+  /** The hat it has on in this chat (`WornHat`). */
+  hat?: ReactNode;
 }) {
   const t = useT();
   const hint = useAgentHint(agent, editable);
@@ -41,6 +45,7 @@ export function AgentFace({
       animated={animated}
       status={online ? "online" : undefined}
       statusLabel={t("presence.online")}
+      hat={hat}
     />
   );
   return (

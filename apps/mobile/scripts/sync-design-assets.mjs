@@ -171,6 +171,11 @@ out(
   `// Synced from packages/ui/src/engine-marks.ts by scripts/sync-design-assets.mjs.\n${readFileSync(resolve(shared, "src/engine-marks.ts"), "utf8")}`,
 );
 
+out(
+  resolve(target, "hatArt.ts"),
+  `// Synced from packages/ui/src/hats/art.ts by scripts/sync-design-assets.mjs.\n${readFileSync(resolve(shared, "src/hats/art.ts"), "utf8")}`,
+);
+
 // The panel's minimal look, light and dark (dark overrides the light block), as plain native colors and numbers.
 const css = readFileSync(resolve(shared, "src/styles/tokens.css"), "utf8");
 const block = (selector) => {

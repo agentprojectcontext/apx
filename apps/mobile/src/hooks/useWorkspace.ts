@@ -40,6 +40,10 @@ export type Agent = {
   role?: string;
   project_id?: string;
   model_choice?: { model?: string; router: boolean };
+  /** Only one that became a hat: how it is drawn. */
+  look?: { shape: string; color: string };
+  /** That hat can be put on; without it, only the chats already wearing it show it. */
+  is_hat?: boolean;
 };
 export type Project = {
   id: string;
@@ -48,6 +52,8 @@ export type Project = {
   blob?: string;
   path?: string;
   registered?: boolean;
+  /** The one agent it works with, when its others are hats (DECISIONS.md#d-322). */
+  hats?: string;
 };
 export type Thread = {
   id: string;
@@ -62,6 +68,10 @@ export type Thread = {
   archived?: boolean;
   pinned?: boolean;
   engine?: string;
+  /** The hat its agent has on here: one of `Workspace.former`. */
+  hat?: string;
+  /** Someone besides the owner speaks here: its agent puts on no hat. */
+  no_hats?: boolean;
   /** Whether the owner may write here: the core decides (DECISIONS.md#d-311). */
   owner_writes?: boolean;
   /** A delegated session the owner made theirs: the session it goes on in (DECISIONS.md#d-322). */
@@ -227,6 +237,8 @@ export type Workspace = {
   threads: Thread[];
   projects: Project[];
   agents: Agent[];
+  /** Agents no longer on a team, among them each project's hats. */
+  former: Agent[];
   tasks: Task[];
   /** The board's columns, as tasks.list gives them. */
   columns: TaskColumn[];
@@ -256,6 +268,7 @@ export const emptyWorkspace: Workspace = {
   threads: [],
   projects: [],
   agents: [],
+  former: [],
   tasks: [],
   columns: DEFAULT_COLUMNS,
   notices: [],

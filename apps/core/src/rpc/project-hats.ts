@@ -33,6 +33,7 @@ export function projectHatsHandlers(store: Store) {
     slug: a.slug ?? a.id,
     role: a.role,
     ...(a.blob ? { blob: a.blob } : {}),
+    ...(a.look ? { look: a.look } : {}),
     ...(a.skills?.length ? { skills: a.skills } : {}),
     ...(a.model_choice?.model ? { model: a.model_choice.model, model_used: Boolean(hatChoice(store, a)) } : {}),
   });
@@ -101,7 +102,12 @@ export function projectHatsHandlers(store: Store) {
     if (asked && !team.some((a) => a.id === asked)) throw notFound(`agent ${asked} in this project`);
     const plan = store.projectHats.plan(project, pickOf(asked ?? proposed(project, team)));
     const self = team.find((a) => a.id === plan.agent?.id);
-    const agents = plan.hats.flatMap((h) => store.agents.get(h.id) ?? []);
+    const looks = store.agents.looks(project);
+    const agents = plan.hats.flatMap((h) => {
+      const a = store.agents.get(h.id);
+      const look = looks.get(h.id);
+      return a ? [{ ...a, ...(look ? { look } : {}) }] : [];
+    });
     const byId = new Map(agents.map((a) => [a.id, a]));
     const channels = answering(project, plan.agent?.id);
     const people = plan.blockers.find((b) => b.code === "answers_channel");

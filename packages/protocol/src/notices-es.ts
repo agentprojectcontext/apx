@@ -120,6 +120,9 @@ export const noticeEs: Record<NoticeKey, string> = {
   "notice.thread.compacted": "Se resumió la charla",
   "notice.memory.saved": "Se guardó en memoria",
   "notice.research.updated": "Se actualizó la investigación",
+  "notice.hat.on": "{agent} se puso {hat}",
+  "notice.hat.changed": "{agent} se cambió a {hat}",
+  "notice.hat.off": "{agent} se sacó el sombrero",
   "notice.task.stalled": "No había nada corriendo en esta tarea: APX le pidió al agente que siga o diga qué espera.",
   "notice.pairing.request": "Alguien nuevo quiere hablar por un canal: aprobalo en Canales.",
 };

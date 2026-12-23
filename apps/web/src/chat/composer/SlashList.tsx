@@ -1,8 +1,9 @@
 // The composer's "/", "$" and "@" menus as drawn (SlashMenu.tsx keeps what they hold and the keys): loaded when one
 // first opens.
 import { Icons } from "@apx/ui";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 import { type MessageKey, useT } from "../../i18n/index.ts";
+import { HatMark } from "../../lazy.ts";
 import type { CommandId } from "./slash.ts";
 import type { Item } from "./slashItem.ts";
 
@@ -86,7 +87,15 @@ function Row({ item, dollar }: { item: Item; dollar: boolean }) {
     return (
       <>
         <span className="slash__icon">
-          {item.kind === "mcp" ? <Icons.Layers size={14} /> : <Icons.AtSign size={14} />}
+          {item.kind === "mcp" ? (
+            <Icons.Layers size={14} />
+          ) : item.kind === "hat" && item.look ? (
+            <Suspense fallback={null}>
+              <HatMark look={item.look} size={22} />
+            </Suspense>
+          ) : (
+            <Icons.AtSign size={14} />
+          )}
         </span>
         <span className="slash__name">{item.name}</span>
         <span className="slash__desc">{item.description}</span>

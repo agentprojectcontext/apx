@@ -263,6 +263,11 @@ textarea.inputcard__detail {
 .noticeline > svg {
   flex: none;
 }
+/* Room for a hat's drawing while it loads. */
+.noticeline__hat {
+  flex: none;
+  width: 22px;
+}
 /* The words keep the icon beside them; the buttons drop below, to the right, when the line is full. */
 .noticeline__text {
   flex: 1 1 260px;

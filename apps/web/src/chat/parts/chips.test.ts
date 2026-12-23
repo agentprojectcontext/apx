@@ -14,6 +14,14 @@ const memory = (call: string, detail: string): Part => ({
   vars: { call },
 });
 
+test("each change of hat is a line of its own, in place of its step", () => {
+  const hat = (call: string, code: string): Part => ({ type: "notice", level: "info", code, text: "", vars: { call } });
+  const parts = [tool("h1", "load_skill"), hat("h1", "hat.on"), tool("h2", "load_skill"), hat("h2", "hat.on")];
+  const { later, calls } = chipFold(parts);
+  assert.deepEqual([...calls], ["h1", "h2"]);
+  assert.equal(later.size, 0);
+});
+
 test("a turn's notes saved and research added are one chip each, and their steps leave the steps", () => {
   const research: Part = {
     type: "notice",

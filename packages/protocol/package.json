@@ -19,6 +19,7 @@
     "./notices-en": "./src/notices-en.ts",
     "./message-queue": "./src/message-queue.ts",
     "./restart-notice": "./src/restart-notice.ts",
+    "./hat-place": "./src/hat-place.ts",
     "./notices-es": "./src/notices-es.ts",
     "./task-plan": "./src/task-plan.ts",
     "./flow-shape": "./src/flow-shape.ts",

@@ -6,12 +6,12 @@
   gap: 4px;
   min-width: 0;
   max-width: 200px;
-  height: 20px;
-  padding: 0 6px 0 4px;
+  height: 26px;
+  padding: 0 8px 0 6px;
   border: 1px solid var(--apx-border);
   border-radius: var(--apx-radius-pill);
   color: var(--apx-fg-muted);
-  font-size: var(--apx-text-2xs);
+  font-size: var(--apx-text-xs);
   font-weight: 400;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -24,6 +24,11 @@
 .hatchip .apx-btn__label {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* With no hat on, it only offers one. */
+.hatchip.is-bare.apx-btn {
+  padding-inline: 10px 8px;
+  border-color: transparent;
 }
 /* On a phone it goes under who answers there, so the header grows. */
 .chat__header--compact:has(.hatchip) {

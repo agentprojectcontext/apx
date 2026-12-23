@@ -116,6 +116,36 @@ export const ModelAnnouncement = z.object({
 });
 export type ModelAnnouncement = z.infer<typeof ModelAnnouncement>;
 
+/** The drawings a hat may have (packages/ui/src/hats draws each). */
+export const HAT_SHAPES = [
+  "bowler",
+  "hardhat",
+  "beret",
+  "cap",
+  "tophat",
+  "beanie",
+  "deerstalker",
+  "gaucho",
+  "mortarboard",
+  "pointed",
+  "chef",
+] as const;
+export const HAT_COLORS = [
+  "red",
+  "orange",
+  "amber",
+  "green",
+  "aqua",
+  "blue",
+  "violet",
+  "pink",
+  "graphite",
+  "bone",
+] as const;
+/** What a hat looks like. Plain words, so an app from before a new shape still reads the rest. */
+export const HatLook = z.object({ shape: z.string(), color: z.string() });
+export type HatLook = z.infer<typeof HatLook>;
+
 export const Agent = z.object(
   schemaFields({
     id: () => Id,
@@ -123,6 +153,10 @@ export const Agent = z.object(
     role: () => z.string().default(""),
     kind: () => z.enum(["secretary", "agent"]),
     blob: () => z.string().optional(),
+    /** One that left the team of a project working with one agent: what its hat looks like (DECISIONS.md#d-322). */
+    look: () => HatLook.optional(),
+    /** That hat can be put on. Without it, only a chat that already wears it goes on showing it. */
+    is_hat: () => z.boolean().optional(),
     project_id: () => Id.optional(),
     /** Browser profile this agent may use: shared jar, an isolated jar, or always incognito. */
     browser_profile: () => z.enum(["shared", "isolated", "incognito"]).default("shared"),

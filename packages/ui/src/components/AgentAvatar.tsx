@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { BLOB_VIEWBOX, BLOBS, type BlobName } from "../blobs/catalog";
 import { hashSeed } from "../blobs/seed";
 import { cx } from "../cx";
@@ -17,6 +17,8 @@ export interface AgentAvatarProps {
   status?: "online" | "busy" | "away" | "offline";
   /** Spoken name of `status` (translations); defaults to the status id. */
   statusLabel?: string;
+  /** The hat it has on: `<WornHat>` from `@apx/ui/hats`, which also moves when the hat changes. */
+  hat?: ReactNode;
   className?: string;
   style?: CSSProperties;
 }
@@ -32,6 +34,7 @@ export function AgentAvatar({
   animated = true,
   status,
   statusLabel,
+  hat,
   className,
   style,
 }: AgentAvatarProps) {
@@ -40,6 +43,20 @@ export function AgentAvatar({
     return (
       <Avatar name={name} size={size} status={status} statusLabel={statusLabel} className={className} style={style} />
     );
+  const face = (
+    <>
+      <img className="apx-blob__body" src={p.src} alt="" draggable={false} />
+      <svg className="apx-blob__eyes" viewBox={`0 0 ${BLOB_VIEWBOX} ${BLOB_VIEWBOX}`} aria-hidden="true">
+        <g className="apx-blob__look">
+          <g className="apx-blob__blink">
+            {p.eyes.map((e) => (
+              <rect key={`${e.x},${e.y}`} x={e.x} y={e.y} width={e.w} height={e.h} rx={e.rx} fill={p.eyeColor} />
+            ))}
+          </g>
+        </g>
+      </svg>
+    </>
+  );
   const delay = `-${(hashSeed(name) % 40) / 10}s`;
   return (
     <span
@@ -49,16 +66,14 @@ export function AgentAvatar({
       aria-label={status ? `${name} (${statusLabel ?? status})` : name}
     >
       <span className="apx-blob__bob">
-        <img className="apx-blob__body" src={p.src} alt="" draggable={false} />
-        <svg className="apx-blob__eyes" viewBox={`0 0 ${BLOB_VIEWBOX} ${BLOB_VIEWBOX}`} aria-hidden="true">
-          <g className="apx-blob__look">
-            <g className="apx-blob__blink">
-              {p.eyes.map((e) => (
-                <rect key={`${e.x},${e.y}`} x={e.x} y={e.y} width={e.w} height={e.h} rx={e.rx} fill={p.eyeColor} />
-              ))}
-            </g>
-          </g>
-        </svg>
+        {hat === undefined ? (
+          face
+        ) : (
+          <span className="apx-blob__worn">
+            {face}
+            {hat}
+          </span>
+        )}
       </span>
       {status && <span className={cx("apx-avatar__status", `is-${status}`)} />}
     </span>

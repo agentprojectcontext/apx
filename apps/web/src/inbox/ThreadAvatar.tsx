@@ -1,10 +1,12 @@
 import type { Agent, Thread } from "@apx/protocol";
+import { offersHats } from "@apx/protocol/hat-place";
 import { AgentAvatar, EngineIcon, Icons, Tooltip } from "@apx/ui";
 import { Suspense } from "react";
 import { AgentFace } from "../common/AgentFace.tsx";
+import { blobOf } from "../data/identity.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
-import { ChannelFace } from "../lazy.ts";
+import { ChannelFace, WornHat } from "../lazy.ts";
 
 /**
  * Keep the avatar column aligned; a delegated session shows its recipient with its caller as a small badge, a call the
@@ -30,6 +32,15 @@ export function ThreadAvatar({
 }) {
   const t = useT();
   const agents = useShownAgents();
+  // Where a hat may go on, its place is there from the start: the drawing moves when the hat changes.
+  const offers = useData((s) => offersHats(thread, s.projects));
+  const hat = thread.hat ? agents[thread.hat] : undefined;
+  const look = hat?.look;
+  const worn = (look || (animated && offers)) && agent && (
+    <Suspense key={thread.id} fallback={null}>
+      <WornHat look={look} blob={blobOf(agent)} />
+    </Suspense>
+  );
   const parent = useData((s) => (thread.parent_id ? s.threads[thread.parent_id] : undefined));
   const caller = agents[parent?.agent_ids[0] ?? ""];
   const group = thread.kind === "group";
@@ -76,6 +87,7 @@ export function ThreadAvatar({
                 editable={editable}
                 online={online}
                 animated={animated}
+                hat={group ? undefined : worn || undefined}
               />
             ) : (
               fallback
@@ -83,6 +95,8 @@ export function ThreadAvatar({
           </span>
         ))
       )}
+      {/* The header says it on its own button. */}
+      {look && !editable && !group && !helper && <span className="sr-only">{t("agent.hat", { hat: hat.name })}</span>}
       {/* A call shows who was called, with a phone on it; a voice request said by name, with a microphone. */}
       {thread.kind === "call" && agent && (
         <span

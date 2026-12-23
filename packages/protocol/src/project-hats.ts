@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { deferMethod } from "./defer-method.ts";
+import { HatLook } from "./domain-models.ts";
 import { Autonomy } from "./domain-projects.ts";
 
 const Named = z.object({ id: z.string(), name: z.string() }).strict();
@@ -12,6 +13,7 @@ export const Hat = z
     slug: z.string(),
     role: z.string(),
     blob: z.string().optional(),
+    look: HatLook.optional(),
     skills: z.array(z.string()).optional(),
     /** Its preferred model, and whether it is one the owner's settings use (any other is left out). */
     model: z.string().optional(),
