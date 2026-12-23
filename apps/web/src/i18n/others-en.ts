@@ -17,6 +17,12 @@ export const enOthers = {
   "others.off": "Not connected",
   "others.hats": "Hats for serving people",
   "others.hatChanged": "{name}: it changed, check it",
+  "others.changedHint":
+    "It changed since you added it, so it is off. Look at it and save it if it still works for you.",
+  "others.madeOf": "What it does, as it is now",
+  "others.hatRead": "This is what it tells the agent when it answers.",
+  "others.hatChangedHint": "It changed since you picked it, so it is off. This is what it says now.",
+  "others.hatUse": "Use with other people",
   "others.hatsHint": "It puts on the one each chat needs. They change how it serves, not what it can do.",
   "others.guide": "How it serves",
   "others.guideHint": "In your words: what to offer, what to ask and when to hand you the chat.",

@@ -4,6 +4,7 @@ import type { AttentionBlock, AttentionChoice, AttentionLock, ContactIdentity } 
 import type { ServiceTool } from "./attention-grants.ts";
 import {
   ALWAYS_ASKS,
+  CATALOG,
   CODE,
   describesSomeone,
   FOR_ANYONE,
@@ -133,6 +134,15 @@ const showsSomeones = (t: ServiceTool): boolean =>
 const picksSomeones = (p: ToolParam | undefined): boolean =>
   !!p && !p.narrow && hasAny(p.name, SOMEONES) && !hasAny(p.name, FOR_ANYONE);
 
+/** The name people see says it is for anyone, and nothing else said of it is about people's things. */
+const saysForAnyone = (t: ServiceTool): boolean => {
+  const seen = calledAs(t).at(-1) ?? "";
+  return (
+    (hasAny(seen, FOR_ANYONE) || hasAny(seen, CATALOG)) &&
+    ![...calledAs(t), t.description ?? ""].some((n) => hasAny(n, SOMEONES))
+  );
+};
+
 /** Why this tool asks every time, whatever the owner would choose. */
 export function alwaysAsks(t: ServiceTool): AttentionLock | undefined {
   if (reads(t)) return undefined;
@@ -194,8 +204,8 @@ const SOME_PROOF = { path: ["-"], from: "code" as const };
 
 /**
  * Where the owner starts from: the most careful way the tool still works, once they decided the doubts it needs.
- * `careful`: a tool the owner made says nothing of whose its answers are, so it starts asking for a proof unless its name
- * says it is for anyone.
+ * One that can be asked for something in particular starts asking for a proof, unless all that is said of it is for
+ * anyone; `careful`: a tool the owner made does too, whatever it is asked.
  */
 export function suggestedChoice(t: ServiceTool, careful = false): Suggestion | { blocked: AttentionBlock } {
   const params = toolParams(t);
@@ -208,8 +218,8 @@ export function suggestedChoice(t: ServiceTool, careful = false): Suggestion | {
   const doubtful = rest.filter((p) => !p.narrow);
   const needs = doubtful.filter((p) => p.required).map((p) => p.name);
   const picks = rest.some(picksSomeones);
-  const forAnyone = calledAs(t).some((n) => hasAny(n, FOR_ANYONE));
-  const needsProof = !own && reads(t) && (showsSomeones(t) || picks || (careful && !forAnyone));
+  const particular = careful || doubtful.length > 0 || hasAny(t.description ?? "", SOMEONES);
+  const needsProof = !own && reads(t) && (showsSomeones(t) || picks || (particular && !saysForAnyone(t)));
   const choice = (open: string[]): AttentionChoice => ({
     data: own || needsProof ? "own" : "public",
     bind,
@@ -227,6 +237,6 @@ export function suggestedChoice(t: ServiceTool, careful = false): Suggestion | {
   for (const p of rest) if (p.narrow && (p.required || works([...open, p.name]))) open.push(p.name);
   if (!works(open)) return { blocked: "unclear_inputs" };
   const doubts = doubtful.map((p) => p.name).filter((n) => !open.includes(n) && works([...open, n]));
-  const publicOk = !own && !choiceProblem(t, { ...choice(open), data: "public" });
+  const publicOk = !own && !choiceProblem(t, { ...choice([...new Set([...open, ...needs])]), data: "public" });
   return { choice: choice(open), doubts, needsProof, publicOk };
 }

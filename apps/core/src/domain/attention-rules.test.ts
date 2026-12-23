@@ -107,6 +107,24 @@ test("a reading tool about people's things needs its answer to say whose they ar
     assert.ok("choice" in suggestedChoice(tool(name, { day: str })), name);
 });
 
+test("a tool that can be asked for something in particular never starts as anyone's, and the owner is asked", () => {
+  const about = { ...str, description: "Its number" };
+  for (const [name, description] of [
+    ["lookup", "Returns an order with the customer's name and address"],
+    ["get_details", undefined],
+    ["product_lookup", "Products and who bought them, by customer"],
+  ] as const) {
+    const t = { ...tool(name, { id: about }, { required: ["id"] }), ...(description ? { description } : {}) };
+    const s = suggestedChoice(t);
+    assert.ok("choice" in s && s.needsProof && s.publicOk, name);
+    assert.deepEqual([s.choice.data, s.choice.open], ["own", ["id"]], name);
+  }
+  // One a catalog needs says so too: it is the owner who opens it.
+  const s = suggestedChoice(tool("product_price", { product_id: str }, { required: ["product_id"] }));
+  assert.ok("choice" in s && !s.needsProof && s.publicOk);
+  assert.deepEqual([s.choice.open, s.doubts], [[], ["product_id"]]);
+});
+
 test("money, messages to others and what takes something away always ask, whatever the service says of it", () => {
   const own = { customer_phone: str };
   for (const name of [
@@ -233,6 +251,8 @@ test("a tool that says it only reads and is named for paying, sending or deletin
     "sendmessage",
     "cancelorder",
     "pagar_cuota",
+    "ver y cancelar pedido",
+    "get_and_delete",
   ]) {
     const t = tool(name, { customer_phone: str });
     assert.equal(reads(t), false, name);
@@ -258,6 +278,14 @@ test("a tool the owner made goes by its whole name, not only by the short one th
   }
   const hours = suggestedChoice(made("consulta", "Horarios de atención"), true);
   assert.ok("choice" in hours && !hours.needsProof && hours.choice.data === "public");
+  // Renamed, or named for anyone and for someone at once, it is not for anyone.
+  for (const [name, title] of [
+    ["horarios", "Fichas"],
+    ["consulta", "Estado por tipo de cliente"],
+  ] as const) {
+    const s = suggestedChoice(made(name, title), true);
+    assert.ok("choice" in s && s.needsProof && s.choice.data === "own", title);
+  }
   const order = suggestedChoice(made("consulta", "Estado de pedido"), true);
   assert.ok("choice" in order && order.needsProof && !order.publicOk);
 });

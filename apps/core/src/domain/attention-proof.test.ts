@@ -60,7 +60,32 @@ test("what an answer carries of another person is not handed over with theirs", 
   assert.deepEqual(onlyTheirs(answer, proof, mine), {
     order: { phone: mine, state: "on its way", lines: [{ sku: "A" }] },
     others: [{ phone: mine, state: "ready" }],
-    next: { deep: {}, open: true },
+  });
+});
+
+test("another person's record goes whole, however it names them, and what is theirs stays", () => {
+  const byPhone = { path: ["order", "customer", "phone"], from: "phone" as const };
+  const mine = "+5491100000123";
+  const order = { id: 1042, items: [{ id: 7, name: "Mate" }], customer: { name: "Ana", id: 5, phone: mine } };
+  const left = (more: object, proof: Parameters<typeof onlyTheirs>[1] = byPhone, who = mine) => {
+    const answer = { order, ...more };
+    assert.ok(provesTheirs(answer, proof, who));
+    const { order: kept, ...rest } = onlyTheirs(answer, proof, who) as Record<string, unknown>;
+    assert.deepEqual(kept, order, "their own order comes whole");
+    return rest;
+  };
+  const theirs = { id: 3, customer: { name: "Ana", phone: mine } };
+  const bobs = { id: 2, address: "PRIVATE", items: [1], customer: { phone: "+5491100000124" } };
+  assert.deepEqual(left({ recent: [bobs, theirs] }), { recent: [theirs] });
+  assert.deepEqual(left({ related: [{ email: "bob@example.com", address: "PRIVATE" }] }), { related: [] });
+  assert.deepEqual(left({ courier: { name: "Bob", phone: { number: "+5491100000999" } } }), {});
+  assert.deepEqual(left({ store: { name: "Acme", open: true } }), { store: { name: "Acme", open: true } });
+
+  // An "id" says a person only inside the customer; everywhere else it is the thing's own.
+  const byCode = { path: ["order", "customer", "id"], from: "code" as const };
+  assert.deepEqual(left({ recent: [{ customer_id: "78", address: "PRIVATE" }], page: { id: 1 } }, byCode, "5"), {
+    recent: [],
+    page: { id: 1 },
   });
 });
 

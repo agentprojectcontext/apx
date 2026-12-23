@@ -172,3 +172,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.others__words {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  font: inherit;
+  font-size: var(--apx-text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

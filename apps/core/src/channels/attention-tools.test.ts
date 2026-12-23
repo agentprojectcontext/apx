@@ -62,8 +62,17 @@ async function ask(who: Who, words: string): Promise<string> {
 }
 const does = (who: Who, tool: string, args: object = {}) => ask(who, `DO ${tool} ${JSON.stringify(args)} `);
 
-const allow = (tool: string, choice: Partial<AttentionChoice> & Pick<AttentionChoice, "data" | "mode">) =>
-  env.client.call("attention.allow", { agent: desk, service: shop, tool, choice: { per_day: 30, ...choice } });
+const seen = async (tool: string) =>
+  (await env.client.call("attention.offers", { agent: desk, service: shop })).tools.find((t) => t.tool === tool)
+    ?.seen ?? "none";
+const allow = async (tool: string, choice: Partial<AttentionChoice> & Pick<AttentionChoice, "data" | "mode">) =>
+  env.client.call("attention.allow", {
+    agent: desk,
+    service: shop,
+    tool,
+    seen: await seen(tool),
+    choice: { per_day: 30, ...choice },
+  });
 const mine = { data: "own" as const, bind: [{ param: "customer_id", from: "address" as const }] };
 
 before(async () => {
@@ -123,11 +132,18 @@ test("an order given by its number is answered only when it is theirs, and any o
     agent: desk,
     service: shop,
     tool: "get_order",
+    seen: await seen("get_order"),
     args: { number: "1042" },
   });
   assert.ok(tried.fields.some((f) => f.path.join(".") === "customer.telegram" && f.value === "9001"));
   await assert.rejects(
-    env.client.call("attention.try", { agent: desk, service: shop, tool: "cancel_order", args: {} }),
+    env.client.call("attention.try", {
+      agent: desk,
+      service: shop,
+      tool: "cancel_order",
+      seen: await seen("cancel_order"),
+      args: {},
+    }),
     /only a tool that reads/,
   );
 

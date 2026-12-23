@@ -16,7 +16,15 @@ const CHANGED = "it changed since it was allowed";
 
 /** Lets Node load this one file, as it was, and nothing else but its own modules. */
 const nodeGuard = (file: string, sum: string) => `import { createHash } from "node:crypto";
-import { registerHooks } from "node:module";
+import { registerHooks, syncBuiltinESMExports } from "node:module";
+import threads from "node:worker_threads";
+const flags = [...process.execArgv];
+threads.Worker = class extends threads.Worker {
+  constructor(file, o) {
+    super(file, { ...o, execArgv: flags });
+  }
+};
+syncBuiltinESMExports();
 registerHooks({
   resolve(name, context, next) {
     const found = next(name, context);
@@ -33,9 +41,19 @@ registerHooks({
   },
 });`;
 
-/** The same for Python: isolated, so a module left beside the file is never found. */
-const PYTHON = `import sys, hashlib
-file, digest = sys.argv[1:3]
+/** The same for Python: isolated, and code of the project that is not this file never runs, however it is found. */
+const PYTHON = `import sys, os, hashlib
+file, digest, folder = sys.argv[1:4]
+def guard(own=[os.path.realpath(p) for p in [*sys.path, sys.base_prefix] if p], folder=os.path.realpath(folder), me=os.path.realpath(file), real=os.path.realpath, sep=os.sep, exists=os.path.exists):
+    inside = lambda p, d: p == d or p.startswith(d.rstrip(sep) + sep)
+    def check(event, args):
+        name = args[1] if event == "import" else getattr(args[0], "co_filename", None) if event == "exec" else None
+        if not isinstance(name, str) or not exists(name): return
+        at = real(name)
+        if at != me and inside(at, folder) and not any(inside(at, d) for d in own):
+            raise ImportError("it uses another file (" + at[len(folder) + 1:] + "): all it needs has to be in this one")
+    return check
+sys.addaudithook(guard())
 code = open(file, "rb").read()
 if hashlib.sha256(code).hexdigest() != digest: sys.exit(${JSON.stringify(CHANGED)})
 sys.argv = [file]
@@ -50,12 +68,12 @@ const RUNS = {
 export const runnable = (file: string): boolean =>
   Object.values(RUNS).some((l) => l.includes(path.extname(file).toLowerCase()));
 
-function programFor(file: string, content: Buffer): { command: string; args: string[] } {
+function programFor(file: string, content: Buffer, folder: string): { command: string; args: string[] } {
   const ending = path.extname(file).toLowerCase();
   const sum = createHash("sha256").update(content).digest("hex");
   const win = process.platform === "win32";
   if (RUNS.python.includes(ending))
-    return { command: win ? "python" : "python3", args: ["-I", "-c", PYTHON, file, sum] };
+    return { command: win ? "python" : "python3", args: ["-I", "-c", PYTHON, file, sum, folder] };
   if (RUNS.shell.includes(ending))
     return { command: win ? commandShell().file : "sh", args: ["-c", content.toString("utf8"), file] };
   const guard = `data:text/javascript,${encodeURIComponent(nodeGuard(file, sum))}`;
@@ -71,7 +89,7 @@ export function runFile(
   signal?: AbortSignal,
 ): Promise<unknown> {
   return new Promise((resolve, reject) => {
-    const program = programFor(file, content);
+    const program = programFor(file, content, folder);
     const child = spawn(program.command, program.args, {
       cwd: folder,
       // Its commands are an agent's: `apx` refuses from there what only the owner does.

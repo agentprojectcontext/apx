@@ -175,6 +175,26 @@ test("updates still work at the five-request cap while unrelated creation is ref
   assert.equal(c.tasks().length, 5);
 });
 
+test("people the owner does not know cannot fill their tasks with made-up names; who they know still gets through", async () => {
+  const { store } = env.core;
+  for (let i = 0; i < 10; i++) {
+    const p = store.persons.create({ name: `Someone ${i}`, role: "contact" });
+    store.persons.link(p.id, { channel: "test", external_id: `x${i}` });
+    for (let n = 0; n < 5; n++)
+      await env.client.call("tasks.create", { title: `Ask ${i}.${n}`, person: p.id, owed_by: "owner" });
+  }
+  for (const t of store.tasks.list({ commitments: true, state: "open", limit: 200 }))
+    if (t.title.startsWith("Ask ")) await env.client.call("tasks.update", { task: t.id, awaits_owner: true });
+  const c = await contact();
+  store.persons.link(c.person.id, { channel: "test", external_id: "acme-buyer" });
+  assert.match((await c.submit({ kind: "request", summary: "Order oat milk" }, null)).result, /too many requests/);
+  assert.equal(c.tasks().length, 0);
+  store.persons.update(c.person.id, { relation: "client" });
+  assert.match((await c.submit({ kind: "request", summary: "Order oat milk" }, null)).result, /passed on/);
+  for (const t of store.tasks.list({ commitments: true, state: "open", limit: 200 }))
+    if (t.title.startsWith("Ask ")) await env.client.call("tasks.update", { task: t.id, status: "done" });
+});
+
 test("another contact, another chat, owner-created tasks and closed requests cannot be changed", async () => {
   const c = await contact();
   const other = await contact();

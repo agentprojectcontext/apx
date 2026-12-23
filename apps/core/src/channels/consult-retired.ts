@@ -30,14 +30,21 @@ export function retireConsult(store: Store, db: Db): void {
     }>;
     if (!raw?.includes(`"${KEY}"`) && !people.length) return;
     const accounts = parsed(raw);
+    const saved = Array.isArray(accounts) ? accounts.map(object) : [];
+    /** Where the owner had said no to requests, and where they are taken from now on. */
+    const refused = new Set(saved.flatMap((a) => (object(a.contacts).requests === false ? [String(a.id)] : [])));
+    const opened = new Set(
+      saved.flatMap((a) => (a[KEY] === true && object(a.contacts).requests === undefined ? [String(a.id)] : [])),
+    );
     const allowed = new Set<string>();
     for (const p of people) {
       const { [KEY]: had, ...perms } = object(parsed(p.perms));
+      const rows = db.prepare("SELECT DISTINCT channel FROM addresses WHERE person_id = ?").all(p.id);
+      const at = rows.map((a) => String(object(a).channel));
       if (had === true) {
-        perms.requests ??= true;
-        const at = db.prepare("SELECT DISTINCT channel FROM addresses WHERE person_id = ?").all(p.id);
-        for (const a of at) allowed.add(String(object(a).channel));
-      }
+        if (!at.some((id) => refused.has(id))) perms.requests ??= true;
+        for (const id of at) allowed.add(id);
+      } else if (had === false && at.some((id) => opened.has(id))) perms.requests ??= false;
       db.prepare("UPDATE persons SET perms = ? WHERE id = ?").run(JSON.stringify(perms), p.id);
     }
     if (!Array.isArray(accounts)) return;

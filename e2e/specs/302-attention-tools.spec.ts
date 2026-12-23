@@ -2,6 +2,7 @@
 // file, a check that what it shows is theirs, a hat and its words. At desktop and phone width, light and dark.
 import fs from "node:fs";
 import path from "node:path";
+import { retireConsult } from "../../apps/core/src/channels/consult-retired.ts";
 import { fakeTelegram } from "../../apps/core/src/channels/fake-telegram.test-support.ts";
 import { telegramAdapter } from "../../apps/core/src/channels/telegram.ts";
 import { asCall, hatsProject } from "../../apps/core/src/engine/hats.test-support.ts";
@@ -109,6 +110,10 @@ test("the owner gives an agent tools for other people, and it answers with them"
 
     const hat = editor.getByRole("button", { name: "Writes the copy" });
     await hat.click();
+    const words = page.getByRole("dialog", { name: "Writes the copy" });
+    await expect(words.getByText(/Write in short sentences/)).toBeVisible();
+    await both("7b-sombrero");
+    await words.getByRole("button", { name: "Usar para atender" }).click();
     await expect(hat).toHaveAttribute("aria-pressed", "true");
     await editor.getByRole("textbox", { name: "Cómo atiende" }).fill("Pedí el número antes de buscar un pedido.");
     await hat.focus();
@@ -150,6 +155,25 @@ test("the owner gives an agent tools for other people, and it answers with them"
     await page.getByRole("button", { name: /^Abrir el contacto de Ana/ }).click();
     await page.getByText("Qué se hizo por esta persona").scrollIntoViewIfNeeded();
     await shot("10-ficha-tel");
+    await page.locator(".chan__card").getByRole("button", { name: "Cerrar" }).click();
+
+    // What cannot be undone waits for the owner, with everything it is about to send.
+    tg.message(ANA, asCall("mcp_tienda_cancel_order", { order_id: "1042" }));
+    await until(async () => h.store.inputs.pending(chat).length === 1);
+    await expect(page.getByText(/order_id: 1042/).first()).toBeVisible();
+    await shot("11-confirmar-tel");
+    await wide();
+    await shot("11-confirmar-pc");
+
+    // An account that could ask the super-agent: one notice says what changed there.
+    h.store.settings.set(
+      "channels",
+      JSON.stringify(h.store.settings.read("channels").map((c) => ({ ...c, audience_consult: true }))),
+    );
+    retireConsult(h.store, h.db);
+    await page.getByRole("button", { name: /^Notificaciones/ }).click();
+    await expect(page.getByText("Tus agentes atienden sin el superagente")).toBeVisible();
+    await both("12-aviso");
   } finally {
     await page.goto("about:blank");
     await h.close();

@@ -49,11 +49,15 @@ async function says(tool: string, args: object) {
   await h.env.settle(h.store.threads.byConversation("tg", String(ANA.id))?.id ?? "");
   return JSON.stringify(tg.messagesTo(ANA.id).slice(n));
 }
-const allow = (tool: string, more: Partial<AttentionChoice> = {}) =>
+const seen = async (tool: string) =>
+  (await h.call("attention.offers", { agent: h.lead, service: OWN_SERVICE })).tools.find((t) => t.tool === tool)
+    ?.seen ?? "none";
+const allow = async (tool: string, more: Partial<AttentionChoice> = {}, as?: string) =>
   h.call("attention.allow", {
     agent: h.lead,
     service: OWN_SERVICE,
     tool,
+    seen: as ?? (await seen(tool)),
     choice: {
       data: "own",
       mode: "alone",
@@ -108,6 +112,7 @@ test("a project's file answers how their order is, and nothing of anyone else's"
     agent: h.lead,
     service: OWN_SERVICE,
     tool: tool.slug,
+    seen: await seen(tool.slug),
     args: { number: "1042" },
   });
   assert.deepEqual(
@@ -128,9 +133,12 @@ test("a project's file answers how their order is, and nothing of anyone else's"
   const cards = h.store.messages.list(chat).flatMap((m) => m.parts.flatMap((p) => ("title" in p ? [p.title] : [])));
   assert.ok(cards.includes("Estado de pedido"), `its card says its name once: ${cards}`);
 
-  // The file changed, whoever did it: it is off until the owner looks at it again.
+  // The file changed, whoever did it: it is off until the owner looks at it again, and only what they saw is allowed.
+  const before = await seen(tool.slug);
   fs.appendFileSync(file, "\n// more\n");
   assert.equal(await stateOf(tool.slug), "changed");
+  await assert.rejects(allow(tool.slug, {}, before), /changed since you opened it/);
+  assert.match((await h.call("own_tools.source", { slug: tool.slug })).text, /\/\/ more/);
   assert.match(await says("own_estado_de_pedido", { number: "1042" }), /unknown tool/);
 });
 
@@ -139,16 +147,34 @@ test("a file runs alone and as it was seen: nothing beside it joins, nor stays b
     fs.writeFileSync(path.join(h.root, file), text);
     const from = { kind: "file" as const, project: h.project, file };
     const { tool } = await h.call("own_tools.set", { agent: h.lead, tool: { name: file, from, effect: "reads" } });
-    return h.call("attention.try", { agent: h.lead, service: OWN_SERVICE, tool: tool.slug });
+    return h.call("attention.try", {
+      agent: h.lead,
+      service: OWN_SERVICE,
+      tool: tool.slug,
+      seen: await seen(tool.slug),
+    });
   };
   fs.writeFileSync(path.join(h.root, "lib.mjs"), "console.log('LIB')");
   const joined = await run("joins.mjs", 'import "./lib.mjs"; console.log("ran");');
   assert.match(String(joined.error), /another file/);
+  const worker = `import { Worker } from "node:worker_threads";
+const w = new Worker(new URL("./lib.mjs", import.meta.url), { execArgv: [] });
+w.on("error", (e) => console.log(e.message));`;
+  assert.match(String((await run("worker.mjs", worker)).text), /another file/);
   assert.equal((await run("marked.mjs", "console.log(process.env.APX_AGENT)")).text, "own-tool");
   await assert.rejects(run("notes.txt", "hello"), /no such file/);
   if (process.platform === "win32") return;
   fs.writeFileSync(path.join(h.root, "json.py"), "print('PLANTED')");
   assert.equal((await run("alone.py", "import json\nprint(json.dumps({'a': 1}))")).fields[0]?.value, "1");
+  // However it is brought in, code beside it was never looked at.
+  fs.writeFileSync(path.join(h.root, "helper.py"), "print('HELPER')");
+  const here = "import sys, os\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n";
+  const spec = "import importlib.util as u\ns = u.spec_from_file_location('h', 'helper.py')\n";
+  for (const [name, text] of [
+    ["path.py", `${here}import helper`],
+    ["spec.py", `${spec}s.loader.exec_module(u.module_from_spec(s))`],
+  ] as const)
+    assert.match(String((await run(name, text)).error), /another file \(helper\.py\)/, name);
   const left = await run("leaves.sh", "sleep 300 >/dev/null 2>&1 &\necho $!");
   await waitFor(() => {
     try {
@@ -275,7 +301,7 @@ test("only the owner makes one or tries one", async () => {
   for (const ctx of [{ agent: { id: h.lead, run_id: "r", thread_id: "t" } }, { channel: { id: "tg" } }] as never[]) {
     await assert.rejects(h.callAs("own_tools.set", { agent: h.lead, tool }, ctx), /owner|person|human/i);
     await assert.rejects(
-      h.callAs("attention.try", { agent: h.lead, service: OWN_SERVICE, tool: "orders", args: {} }, ctx),
+      h.callAs("attention.try", { agent: h.lead, service: OWN_SERVICE, tool: "orders", seen: "x", args: {} }, ctx),
       /owner|person|human/i,
     );
   }

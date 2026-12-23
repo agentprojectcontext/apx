@@ -21,6 +21,8 @@ type Now = {
   tool: ServiceTool;
   key: string;
   project: string;
+  /** What the file says, for one made of a file. */
+  text?: string;
   run(args: Record<string, unknown>, signal?: AbortSignal): Promise<unknown>;
 };
 
@@ -54,6 +56,7 @@ export function createOwnTools(deps: { store: Store; flows: Pick<Flows, "ask">; 
       tool: asServiceTool(t, t.effect),
       key: digest([t, folder, digest(content)]),
       project,
+      text: content.toString("utf8"),
       run: (args, signal) => runFile(file, content, folder, args, signal),
     };
   }

@@ -142,6 +142,12 @@ export const FOR_ANYONE = new Set([
   ...["disponible", "disponibilidad", "libre", "horario", "opcion", "metodo", "politica", "tipo", "precio"],
 ]);
 
+/** What a business shows to anybody. It only decides where the owner starts from. */
+export const CATALOG = new Set([
+  ...["product", "catalog", "catalogue", "store", "shop", "branch", "location", "faq", "news", "weather", "menu"],
+  ...["producto", "catalogo", "tienda", "local", "sucursal", "carta", "novedad", "clima", "promocion", "promotion"],
+]);
+
 const KNOWN = [PERSONAL, PICKS, SOMEONES, ALWAYS_ASKS, CODE, SEARCH];
 /** The word itself, or stuck to another one known here: "userid", "sendmessage". */
 const knows = (w: string, words: ReadonlySet<string>): boolean => {
@@ -160,10 +166,15 @@ const LOOKS = new Set([
   ...["get", "list", "search", "find", "read", "show", "view", "check", "lookup", "fetch", "describe", "count"],
   ...["ver", "buscar", "listar", "consultar", "obtener", "leer", "mostrar"],
 ]);
-/** Whether a tool is named for doing something that asks. */
+const JOINS = new Set(["and", "or", "then", "y", "e", "o", "u", "luego"]);
+/** Whether a tool is named for doing something that asks: each thing it says it does counts, "ver y cancelar" too. */
 export const namedForDoing = (name: string): boolean => {
-  const words = wordsOf(name);
-  return !has(LOOKS, words[0] ?? "") && words.some((w) => knows(w, DOES));
+  const said: string[][] = [[]];
+  for (const w of wordsOf(name.replace(/[&+,;/]/g, " and "))) {
+    if (JOINS.has(w)) said.push([]);
+    else said.at(-1)?.push(w);
+  }
+  return said.some((words) => !has(LOOKS, words[0] ?? "") && words.some((w) => knows(w, DOES)));
 };
 
 /** Moments: they narrow what is shown and name nobody. */

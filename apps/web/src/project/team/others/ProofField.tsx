@@ -47,7 +47,7 @@ export function ProofField({
       given[p.name] = p.type === "boolean" ? raw === "true" : number && Number.isFinite(n) ? n : raw;
     }
     try {
-      const r = await client.call("attention.try", { agent, service, tool: offer.tool, args: given });
+      const r = await client.call("attention.try", { agent, service, tool: offer.tool, seen: offer.seen, args: given });
       if (r.error) setProblem(t("others.tryFailed", { error: r.error }));
       else if (!r.fields.length) setProblem(t("others.tryNothing"));
       else setFound(r.fields);

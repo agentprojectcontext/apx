@@ -1,6 +1,18 @@
 import "../../../styles/others.css";
 import type { Agent, AttentionTool, Result } from "@apx/protocol";
-import { Badge, Button, Card, ChannelIcon, Icons, IntegrationIcon, PickRow, Skeleton, Tag, Textarea } from "@apx/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  ChannelIcon,
+  Dialog,
+  Icons,
+  IntegrationIcon,
+  PickRow,
+  Skeleton,
+  Tag,
+  Textarea,
+} from "@apx/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { client } from "../../../data/client.ts";
 import { notify } from "../../../data/notices.ts";
@@ -129,29 +141,32 @@ function OthersPageBody({ agent, onCount }: Props) {
   );
 }
 
+type Hat = Result<"attention.hats">["hats"][number];
+
 /** The hats it may put on for other people; nothing when it has none. */
 function Hats({ agent }: { agent: string }) {
   const t = useT();
-  const [hats, setHats] = useState<Result<"attention.hats">["hats"]>([]);
-  useEffect(() => {
-    let current = true;
-    client
-      .call("attention.hats", { agent })
-      .then((r) => current && setHats(r.hats))
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [agent]);
+  const [hats, setHats] = useState<Hat[]>([]);
+  const [reading, setReading] = useState<Hat>();
+  const load = useCallback(
+    () =>
+      client
+        .call("attention.hats", { agent })
+        .then((r) => setHats(r.hats))
+        .catch(() => {}),
+    [agent],
+  );
+  useEffect(() => void load(), [load]);
   if (!hats.length) return null;
-  const mark = async (id: string, serves: boolean) => {
-    const set = (on: boolean) => setHats((l) => l.map((h) => (h.id === id ? { ...h, serves: on, changed: false } : h)));
-    set(serves);
+  const mark = async (h: Hat, serves: boolean) => {
+    setReading(undefined);
+    setHats((l) => l.map((x) => (x.id === h.id ? { ...x, serves, changed: false } : x)));
     try {
-      await client.call("attention.hats.mark", { agent, hat: id, serves });
+      await client.call("attention.hats.mark", { agent, hat: h.id, serves, ...(serves ? { seen: h.seen } : {}) });
     } catch (e) {
-      set(!serves);
       notify(t("error.save", { error: errorText(e) }));
+      // Its words may be others by now: what is shown is what there is.
+      void load();
     }
   };
   return (
@@ -165,13 +180,26 @@ function Hats({ agent }: { agent: string }) {
             variant={h.serves ? "primary" : "secondary"}
             aria-pressed={h.serves}
             leadingIcon={h.serves ? <Icons.Check /> : undefined}
-            onClick={() => void mark(h.id, !h.serves)}
+            onClick={() => (h.serves ? void mark(h, false) : setReading(h))}
           >
             {h.changed ? t("others.hatChanged", { name: h.name }) : h.name}
           </Button>
         ))}
       </fieldset>
       <p className="config__hint">{t("others.hatsHint")}</p>
+      {reading && (
+        <Dialog
+          open
+          size="md"
+          title={reading.name}
+          description={t(reading.changed ? "others.hatChangedHint" : "others.hatRead")}
+          closeLabel={t("common.close")}
+          onOpenChange={(o) => !o && setReading(undefined)}
+          footer={<Button onClick={() => void mark(reading, true)}>{t("others.hatUse")}</Button>}
+        >
+          <pre className="others__words">{reading.words}</pre>
+        </Dialog>
+      )}
     </section>
   );
 }

@@ -15,6 +15,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { client } from "../../../data/client.ts";
 import { useT } from "../../../i18n/index.ts";
 import { choiceOf, errorText, type Form, formOf, gapOf, worded } from "./choice.ts";
+import { MadeOf } from "./MadeOf.tsx";
 import { MakeForm } from "./MakeForm.tsx";
 import { ToolForm } from "./ToolForm.tsx";
 
@@ -104,6 +105,7 @@ export function ToolDialog({
         agent,
         service: step.service.id,
         tool: step.offer.tool,
+        seen: step.offer.seen,
         choice: choiceOf(step.offer, form),
       });
       onSaved();
@@ -200,7 +202,18 @@ export function ToolDialog({
     if (step.at === "tools") return list(step.service);
     if (step.at === "form" && form)
       return (
-        <ToolForm agent={agent} service={step.service.id} offer={step.offer} had={had} form={form} onChange={setForm} />
+        <>
+          {had?.state === "changed" && <p className="config__hint">{t("others.changedHint")}</p>}
+          {own && <MadeOf tool={own} />}
+          <ToolForm
+            agent={agent}
+            service={step.service.id}
+            offer={step.offer}
+            had={had}
+            form={form}
+            onChange={setForm}
+          />
+        </>
       );
     if (!services) return problem ? null : <Skeleton shape="block" height={160} />;
     return (

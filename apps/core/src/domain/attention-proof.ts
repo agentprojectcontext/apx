@@ -48,36 +48,62 @@ export function provesTheirs(answer: unknown, proof: AttentionProof, who: string
   return proof.path.length > 0 && walk(answer, proof.path);
 }
 
+type Kind = "phone" | "mail" | "id" | "address" | "other";
+const NUMBERED = /(^|_|\b|[a-z])(id|code|number|numero|codigo|nro|no)$/i;
+const kindOf = (from: ContactIdentity): Kind =>
+  from === "phone" || from === "phone_digits"
+    ? "phone"
+    : from === "email"
+      ? "mail"
+      : from === "address"
+        ? "address"
+        : "id";
+
+/** How a field names a person, told from its name and the one it is inside of; undefined when it names nobody. */
+function naming(key: string, inside: string | undefined, proof: AttentionProof): Kind | undefined {
+  const last = proof.path.at(-1) ?? "";
+  // A name like "id" says a person only where the proof found it: inside "customer", not in every record.
+  if (key === last && (hasAny(last, PERSONAL) || inside === proof.path.at(-2))) return kindOf(proof.from);
+  const within = inside !== undefined && hasAny(inside, PERSONAL);
+  if (hasAny(key, PHONE) || (within && hasAny(inside, PHONE))) return "phone";
+  if (hasAny(key, MAIL) || (within && hasAny(inside, MAIL))) return "mail";
+  if (hasAny(key, PERSONAL)) return NUMBERED.test(key) ? "id" : "other";
+  return within ? (NUMBERED.test(key) ? "id" : "other") : undefined;
+}
+
 /**
- * What is handed over of an answer that proved theirs: a record or a field elsewhere in it that names another person is
- * left out.
+ * What is handed over of an answer that proved theirs: the records that prove it, and of the rest only what names
+ * nobody else. A record elsewhere that names someone goes whole, unless it says it is theirs too.
  */
 export function onlyTheirs(answer: unknown, proof: AttentionProof, who: string): unknown {
-  const kind =
-    proof.from === "phone" || proof.from === "phone_digits" ? PHONE : proof.from === "email" ? MAIL : undefined;
-  const last = proof.path.at(-1);
-  const names = (k: string) => k === last || (kind !== undefined && hasAny(k, kind));
-  const others = (v: unknown): boolean =>
-    Array.isArray(v)
-      ? v.some(others)
-      : v !== null && v !== "" && !record(v) && !same(v, who, proof.from, proof.country);
-  /** `path`: what is left of the proof's path, for the records on it. */
-  const walk = (v: unknown, path: readonly string[] | undefined): unknown => {
-    if (Array.isArray(v)) return v.map((x) => walk(x, path)).filter((x) => x !== undefined);
-    if (!record(v)) return v;
-    const out: [string, unknown][] = [];
-    for (const [k, x] of Object.entries(v)) {
-      const on = path?.[0] === k;
-      if (!on && names(k) && others(x)) {
-        if (path) continue;
-        return undefined;
-      }
-      const kept = walk(x, on ? path?.slice(1) : undefined);
-      if (kept !== undefined) out.push([k, kept]);
-    }
-    return Object.fromEntries(out);
+  const kind = kindOf(proof.from);
+  const theirs = (v: unknown) => same(v, who, proof.from, proof.country);
+  /** Every way a value names a person: `true` is them, `false` someone else, undefined cannot be told. */
+  const named = (v: unknown, key: string, inside: string | undefined): (boolean | undefined)[] => {
+    if (Array.isArray(v)) return v.flatMap((x) => named(x, key, inside));
+    if (record(v)) return Object.entries(v).flatMap(([k, x]) => named(x, k, key));
+    const how = v === null || v === "" ? undefined : naming(key, inside, proof);
+    return how === undefined ? [] : [how === kind ? theirs(v) : undefined];
   };
-  return walk(answer, proof.path);
+  const elsewhere = (v: unknown, key: string, inside: string | undefined): unknown => {
+    if (Array.isArray(v)) return v.map((x) => elsewhere(x, key, inside)).filter((x) => x !== undefined);
+    const all = named(v, key, inside);
+    return all.includes(false) || (all.length > 0 && !all.includes(true)) ? undefined : v;
+  };
+  const walk = (v: unknown, path: readonly string[], key: string | undefined): unknown => {
+    if (Array.isArray(v)) return v.map((x) => walk(x, path, key));
+    if (!record(v)) return v;
+    return Object.fromEntries(
+      Object.entries(v).flatMap(([k, x]) => {
+        if (k === path[0]) return [[k, walk(x, path.slice(1), k)]];
+        // A plain field of a record that is theirs is theirs, unless it is someone else's number of the same kind.
+        const plain = Array.isArray(x) ? !x.some((y) => typeof y === "object" && y !== null) : !record(x);
+        const kept = plain ? (named(x, k, undefined).includes(false) ? undefined : x) : elsewhere(x, k, key);
+        return kept === undefined ? [] : [[k, kept]];
+      }),
+    );
+  };
+  return walk(answer, proof.path, undefined);
 }
 
 export type AnswerField = { path: string[]; value: string; whose?: ContactIdentity };

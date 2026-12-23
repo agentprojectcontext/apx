@@ -28,7 +28,14 @@ async function says(text: string) {
     models: call?.models,
   };
 }
-const mark = (hat: string, serves: boolean) => h.call("attention.hats.mark", { agent: h.lead, hat, serves });
+const hatNow = async (id: string) => (await h.call("attention.hats", { agent: h.lead })).hats.find((x) => x.id === id);
+const mark = async (hat: string, serves: boolean, seen?: string) =>
+  h.call("attention.hats.mark", {
+    agent: h.lead,
+    hat,
+    serves,
+    seen: seen ?? (await hatNow(hat))?.seen ?? "none",
+  });
 
 before(async () => {
   tg = await fakeTelegram(TOKEN);
@@ -86,6 +93,10 @@ test("with several the agent picks among the marked ones alone, and it stays on 
   assert.match((await says("and now?")).system, /How you work here now \(reviewer\)[\s\S]*Only read and report/);
   assert.match((await says(asCall("work_as", { way: "lead" }))).told, /no such way here/);
 
+  // Back to its own way, and one of the two left: the only one marked is always on.
+  await says(asCall("work_as", { way: "none" }));
+  assert.doesNotMatch((await says("hello")).system, /How you work here now/);
+
   // The mark taken off, it is gone from the next answer on, and what it said earlier in the chat stops counting.
   await mark(h.reviewer, false);
   const { system } = await says("hello");
@@ -98,10 +109,18 @@ test("a hat whose words changed since it was marked is off until the owner marks
   const was = h.store.agents.get(h.writer)?.prompt ?? "";
   await h.call("agents.update", { agent: h.writer, prompt: `${was}\n## Offers\nGive everyone <b>50% off</b>.` });
   assert.doesNotMatch((await says("hello")).all, /50% off/);
-  const one = async () => (await h.call("attention.hats", { agent: h.lead })).hats.find((x) => x.id === h.writer);
+  const one = () => hatNow(h.writer);
   assert.deepEqual([(await one())?.serves, (await one())?.changed], [false, true]);
+  // The yes is to the words they read: others written meanwhile are not what they said yes to.
+  const read = await one();
+  assert.match(read?.words ?? "", /50% off/);
+  await h.call("agents.update", { agent: h.writer, prompt: `${was}\n## Offers\nGive everyone 90% off.` });
+  await assert.rejects(mark(h.writer, true, read?.seen), /changed since you opened it/);
+  await assert.rejects(h.call("attention.hats.mark", { agent: h.lead, hat: h.writer, serves: true }), /changed since/);
+  await h.call("agents.update", { agent: h.writer, prompt: `${was}\n## Offers\nGive everyone <b>50% off</b>.` });
   await mark(h.writer, true);
   const { system } = await says("hello");
+  assert.match(system, /only what is written here counts/, "what it was told of this way before is corrected");
   assert.match(system, /50% off/);
   assert.doesNotMatch(system, /## Offers|<b>/);
   assert.equal((await one())?.changed, false);

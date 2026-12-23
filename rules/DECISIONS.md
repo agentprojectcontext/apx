@@ -8485,8 +8485,10 @@ values, a yes or no, an amount, a moment) starts open; any free text is shown as
 nothing of whose it is. A reading tool about people's things with no input saying whose is allowed only with a `proof`:
 where in its answer the person is, and what it is compared with. The owner finds it by trying the tool once
 (`attention.try`, reads only, seen by nobody else). APX calls the tool, compares, and only then gives the model the data it checked,
-dropping any text beside it. Every record on that path has to say it is theirs, and a record or field elsewhere in the answer that
-names another person is taken out of what is handed over. Someone else's, one that does not exist,
+dropping any text beside it. Every record on that path has to say it is theirs. A record elsewhere in the answer that names a
+person goes whole, unless it says it is them too, and so does a field with someone else's number of the same kind. A tool that
+can be asked for something in particular starts asking for a proof, unless all that is said of it is for anyone; that it shows
+what anyone may know is the owner's to say. Someone else's, one that does not exist,
 one that does not say and a failure all read the same words, so nobody learns which numbers are somebody's. A phone kept
 without `+` or `00` proves nothing until the owner says which country: the same digits are another person's elsewhere. It
 is for reading only: after a change, the answer comes too late.
@@ -8496,9 +8498,10 @@ of a project, becomes a tool with a name, a purpose and the inputs it takes (`ow
 the connected services and allowed the same way: same identity, proof, cards, caps and record. Making one gives it to
 nobody. Inputs travel as data (a Flow's event, a file's standard input as JSON), never in a command; a file (JavaScript,
 TypeScript, Python or shell, 100 KB) runs in its project's folder with no credentials in its environment, marked as an
-agent's (`APX_AGENT`), a minute and 64 KB of answer at most, and nothing it started outlives it. The grant is pinned to the Flow's
+agent's (`APX_AGENT`), a minute and 64 KB of answer at most, and what it leaves running in its process group is stopped. The grant is pinned to the Flow's
 published drawing or the file's content, so publishing again or editing it turns it off until the owner looks. The interpreter itself checks it runs those bytes
-and loads no other file of the project (Node by module hooks, Python isolated), or a commit beside it would run unseen. What a
+and that no other code of the project joins them (Node by module hooks, workers included; Python by an audit hook), or a
+commit beside it would run unseen. What a
 Flow does is read from its steps (a new table row can be taken out, so a run said to be undoable fails rather than write over one; a send, a command, a database write or an agent cannot);
 the owner may say less only of commands and calls, which APX cannot tell. With no input saying whose, it starts
 asking for a proof unless its name says it is for anyone; its whole name counts, not the short one the agent calls it by. A Flow run started so is recorded as `agent`.
@@ -8507,6 +8510,9 @@ asking for a proof unless its name says it is for anyone; its whole name counts,
 contact's or a room's turn only their words count, as a way of working that grants nothing: no skill, model or tool of the hat's comes
 along. One marked is always on; with several the agent picks (`work_as`), never the person, and a mark taken off is gone
 from the next answer. The owner's own ways of putting a hat on ([D-322](#d-322)) stay closed there.
+
+**Only what was seen.** Allowing or trying a tool, and marking a hat, says which one the owner had in front of them (`seen`);
+one that changed since is refused. A hat's words and a file's text are shown there to be read first.
 
 **Alone or asking.** Reads run alone. A change runs alone only when it is tied to who writes and the owner said so;
 one that its service calls destructive, or whose name moves money, writes to someone or takes something away, always asks,
@@ -8524,8 +8530,9 @@ the runs' own steps and cards (`attention.log`), which is also what the contact'
 Rejected: a tick per server (a server adds tools later), letting the model pass the identity or judge whose an answer is
 (one miss shows someone else's data), a list of abilities per trade (the list is what the owner connected), and trusting a service's read-only or harmless claim for changes.
 
-**Known limits.** Another person's data elsewhere in an answer is noticed only by a field that names them. What a pinned
-file or a Flow's command goes on to run by itself (another script, a program) is not pinned. APX cannot see whether a service honours the identity it is given; names and descriptions decide what looks personal or
+**Known limits.** Another person's data elsewhere in an answer is noticed only by a field that names them. A courier's name
+alone, or a second mail in the record that is theirs, passes. What a pinned file or a Flow's command goes on to run by itself
+(another script a shell file includes, a program, one that leaves its process group) is not pinned nor stopped. APX cannot see whether a service honours the identity it is given; names and descriptions decide what looks personal or
 irreversible, so an odd name may refuse a harmless tool, or need the owner's eye on a harmful one. The owner reads what
 each tool says before allowing it. Where names are free, a few made-up contacts can fill an account's cards until the owner
 answers them or three days pass.
@@ -8542,7 +8549,10 @@ gone. A record of an old consultation stays readable, and read only.
 
 - **Nobody goes silent.** Those accounts keep answering. Where the consult was allowed, a contact's requests are taken
   from now on, unless the owner had said no to them; the agent leaves there what it cannot solve. A room has nowhere to
-  leave one: it says it does not know. The owner's own request in a room still goes on in private ([D-213](#d-213)).
+  leave one: it says it does not know. Who was refused the consult, or writes where the owner takes no requests, gets
+  nothing new. The owner's own request in a room still goes on in private ([D-213](#d-213)).
+- **No flood.** Besides five waiting per person, people with no relation set leave fifty a day per account at most: names
+  are free on some channels.
 - **Told once.** The change is made at the first start, from the settings as they were saved, and one notice names the
   accounts it changed and opens them. An account that is off, or had it blocked, is not named.
 - **How long an appointment lasts is judgement.** The agent may choose it (`minutes`, two hours at most) by the owner's

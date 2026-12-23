@@ -20,6 +20,9 @@ import { defineTool, type Tool, type ToolContext } from "./types.ts";
 
 /** Requests one contact may leave waiting for the owner at a time: their chat cannot flood the owner's tasks. */
 const OPEN_REQUESTS_PER_PERSON = 5;
+/** Those that people the owner does not know yet may leave on an account in a day: names are free on some channels. */
+const REQUESTS_FROM_UNKNOWN_A_DAY = 50;
+const DAY_MS = 86_400_000;
 /** What a contact may leave for the owner: a request, an appointment, or a message to pass on. */
 const KINDS = ["request", "appointment", "message"] as const;
 type Kind = (typeof KINDS)[number];
@@ -192,6 +195,19 @@ export function contactTools(store: Store): Tool[] {
           throw new Error(
             `${person.name} already has ${waiting} requests waiting for your owner; say they will be looked at`,
           );
+        const account = ctx.thread.channel?.id;
+        const fromUnknown = (t: Task) => {
+          const by = t.awaits_owner && t.person_id ? store.persons.get(t.person_id) : undefined;
+          return by && !by.relation && by.addresses.some((x) => x.channel === account);
+        };
+        if (!person.relation) {
+          const since = new Date(Date.now() - DAY_MS).toISOString();
+          const today = store.tasks
+            .list({ commitments: true, state: "open", limit: 500 })
+            .filter((t) => t.created_at >= since && fromUnknown(t)).length;
+          if (today >= REQUESTS_FROM_UNKNOWN_A_DAY)
+            throw new Error("too many requests are waiting for your owner today; ask them to write again tomorrow");
+        }
         const task = await ctx.call("tasks.create", {
           title,
           ...(description ? { description } : {}),

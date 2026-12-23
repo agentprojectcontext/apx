@@ -41,15 +41,17 @@ test("an account that could ask the super-agent takes requests instead, and one 
         account("never", { rooms: room() }),
       ]),
     );
-    const person = (name: string, perms: object) => {
+    const person = (name: string, perms: object, on = "person") => {
       const p = store.persons.create({ name, role: "contact" });
-      store.persons.link(p.id, { channel: "person", external_id: name, label: name });
+      store.persons.link(p.id, { channel: on, external_id: name, label: name });
       db.prepare("UPDATE persons SET perms = ? WHERE id = ?").run(JSON.stringify(perms), p.id);
       return () => store.persons.get(p.id)?.perms;
     };
     const kim = person("Kim", { audience_consult: true, notes: true });
     const lee = person("Lee", { audience_consult: true, requests: false });
     const max = person("Max", { audience_consult: false });
+    const noThere = person("Noa", { audience_consult: true }, "refused");
+    const noHere = person("Pat", { audience_consult: false }, "on");
 
     retireConsult(store, db);
 
@@ -61,6 +63,8 @@ test("an account that could ask the super-agent takes requests instead, and one 
     assert.equal(contacts.room, undefined);
     assert.equal(contacts.never, undefined);
     assert.deepEqual([kim(), lee(), max()], [{ notes: true, requests: true }, { requests: false }, {}]);
+    assert.deepEqual(noThere(), {}, "nobody gets what the owner refused to their whole account");
+    assert.deepEqual(noHere(), { requests: false }, "who was refused the consult gets nothing new");
 
     const told = () => store.notifications.list({ unreadOnly: true, limit: 10 });
     assert.equal(told().length, 1);

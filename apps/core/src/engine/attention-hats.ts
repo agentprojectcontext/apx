@@ -14,7 +14,7 @@ import { hatsFor, hatWords } from "./hats.ts";
 /** As much of one as a turn with someone outside carries. */
 const WORDS = 12_000;
 
-type Marked = { hat: AgentRecord; serves: boolean; changed: boolean };
+type Marked = { hat: AgentRecord; serves: boolean; changed: boolean; words: string; seen: string };
 /** An agent's hats, each with whether the owner marked it to serve other people and it still says what they saw. */
 export const markedHats = (store: Store, agent: AgentRecord): Marked[] => {
   const marks = store.settings.read("attention_hats");
@@ -22,17 +22,20 @@ export const markedHats = (store: Store, agent: AgentRecord): Marked[] => {
     .filter((h) => !store.agents.purged(h.id))
     .map((hat) => {
       const mark = Object.hasOwn(marks, hat.id) ? marks[hat.id] : undefined;
-      const serves = mark !== undefined && mark === markOf(store, hat);
-      return { hat, serves, changed: mark !== undefined && !serves };
+      const words = wordsOf(store, hat);
+      const seen = markOf(hat, words);
+      const serves = mark !== undefined && mark === seen;
+      return { hat, serves, changed: mark !== undefined && !serves, words, seen };
     });
 };
-const markOf = (store: Store, h: AgentRecord): string => digest([slugOf(h), hatName(h), whatFor(h), wordsOf(store, h)]);
+const markOf = (h: AgentRecord, words: string): string => digest([slugOf(h), hatName(h), whatFor(h), words]);
 const serving = (store: Store, agent: AgentRecord) =>
   markedHats(store, agent).flatMap((h) => (h.serves ? [h.hat] : []));
 
-export function markHat(store: Store, hat: AgentRecord, serves: boolean): void {
-  const { [hat.id]: _old, ...rest } = store.settings.read("attention_hats");
-  store.settings.write("attention_hats", serves ? { ...rest, [hat.id]: markOf(store, hat) } : rest);
+/** `seen`: the words the owner read when they marked it; without it, the mark comes off. */
+export function markHat(store: Store, hat: string, seen: string | undefined): void {
+  const { [hat]: _old, ...rest } = store.settings.read("attention_hats");
+  store.settings.write("attention_hats", seen ? { ...rest, [hat]: seen } : rest);
 }
 
 const agentOf = (store: Store, thread: Pick<Thread, "agent_ids">) => store.agents.get(thread.agent_ids[0] ?? "");
@@ -48,7 +51,7 @@ const wordsOf = (store: Store, h: AgentRecord) =>
 /** The one on in a chat with someone outside: the agent's pick there, or the only one there is. */
 function onHere(store: Store, thread: Pick<Thread, "id" | "agent_ids">, hats: readonly AgentRecord[]) {
   const { attention_hat: picked } = store.threads.context(thread.id);
-  return hats.find((h) => h.id === picked) ?? (hats.length === 1 && picked !== "none" ? hats[0] : undefined);
+  return hats.length === 1 ? hats[0] : hats.find((h) => h.id === picked);
 }
 
 /** What the prompt of a turn with someone outside says of them; nothing with none marked. */
@@ -56,9 +59,8 @@ export function attentionHatLines(store: Store, thread: Pick<Thread, "id" | "age
   const agent = agentOf(store, thread);
   const hats = agent ? serving(store, agent) : [];
   const on = onHere(store, thread, hats);
-  // What a way put on earlier said is still in the chat: it stops counting with its mark.
-  const { attention_hat: picked } = store.threads.context(thread.id);
-  const gone = picked !== undefined && picked !== on?.id ? ["", WAY_OFF] : [];
+  // What a way put on earlier said is still in the chat, whatever became of its mark or its words since.
+  const gone = store.threads.context(thread.id).attention_hat === undefined ? [] : ["", ONLY_HERE];
   if (!hats.length) return gone;
   return [
     ...gone,
@@ -82,7 +84,8 @@ export function attentionHatLines(store: Store, thread: Pick<Thread, "id" | "age
 }
 
 const WORK_AS = "work_as";
-const WAY_OFF = "Any way of working told earlier in this chat no longer applies.";
+const ONLY_HERE =
+  "Any way of working told earlier in this chat no longer applies: only what is written here counts, if anything.";
 
 /** The agent's own choice among them, offered only when there is one to make. */
 export function attentionHatTools(store: Store, thread: Pick<Thread, "id" | "agent_ids">): Tool[] {

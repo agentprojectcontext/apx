@@ -96,6 +96,8 @@ export type AttentionTool = z.infer<typeof AttentionTool>;
 
 export const AttentionOffer = z.object({
   tool: z.string(),
+  /** What it is now: allowing or trying it says which one the owner saw, and is refused if it changed since. */
+  seen: z.string(),
   title: z.string(),
   description: z.string().optional(),
   reads: z.boolean(),
@@ -170,7 +172,15 @@ export const attentionMethods = {
   /** Allows one tool, or changes how it is allowed. */
   "attention.allow": deferMethod({
     params: () =>
-      z.object({ agent: Id, service: z.string().min(1), tool: z.string().min(1), choice: AttentionChoice }).strict(),
+      z
+        .object({
+          agent: Id,
+          service: z.string().min(1),
+          tool: z.string().min(1),
+          seen: z.string().min(1),
+          choice: AttentionChoice,
+        })
+        .strict(),
     result: () => z.object({ tool: AttentionTool }),
     effect: true,
     access: "human",
@@ -186,6 +196,7 @@ export const attentionMethods = {
           agent: Id,
           service: z.string().min(1),
           tool: z.string().min(1),
+          seen: z.string().min(1),
           args: z.record(ParamName, z.union([z.string().max(2000), z.number(), z.boolean()])).default({}),
         })
         .strict(),
@@ -216,15 +227,21 @@ export const attentionMethods = {
             name: z.string(),
             about: z.string(),
             serves: z.boolean(),
-            /** It was marked and its words changed since: off until marked again. */ changed: z.boolean(),
+            /** It was marked and its words changed since: off until marked again. */
+            changed: z.boolean(),
+            /** What it tells the agent, for the owner to read before marking it. */
+            words: z.string(),
+            /** Those words, to say which ones were read (`attention.hats.mark`). */
+            seen: z.string(),
           }),
         ),
       }),
     effect: false,
     access: "human",
   }),
+  /** `seen`: needed to mark it, and refused when its words are no longer those. */
   "attention.hats.mark": deferMethod({
-    params: () => z.object({ agent: Id, hat: Id, serves: z.boolean() }).strict(),
+    params: () => z.object({ agent: Id, hat: Id, serves: z.boolean(), seen: z.string().optional() }).strict(),
     result: () => z.object({ serves: z.boolean() }),
     effect: true,
     access: "human",

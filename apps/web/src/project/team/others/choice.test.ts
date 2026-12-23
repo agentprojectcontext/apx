@@ -5,6 +5,7 @@ import { askedWhy, choiceOf, formOf, gapOf, wantsProof, whoseIsOpen } from "./ch
 
 const input = (name: string, more = {}) => ({ name, required: true, personal: false, type: "string", ...more });
 const offer = (o: Partial<AttentionOffer>): AttentionOffer => ({
+  seen: "k",
   tool: "x",
   title: "X",
   reads: true,

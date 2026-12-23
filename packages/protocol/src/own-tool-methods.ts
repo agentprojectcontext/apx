@@ -63,6 +63,13 @@ export const ownToolMethods = {
     effect: false,
     access: "human",
   }),
+  /** The file one is made of, for the owner to read before allowing it. */
+  "own_tools.source": deferMethod({
+    params: () => z.object({ slug: z.string().min(1) }).strict(),
+    result: () => z.object({ text: z.string() }),
+    effect: false,
+    access: "human",
+  }),
   "own_tools.set": deferMethod({
     params: () => z.object({ agent: Id, slug: z.string().optional(), tool: OwnToolDraft }).strict(),
     result: () => z.object({ tool: OwnTool }),

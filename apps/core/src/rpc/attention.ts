@@ -16,7 +16,7 @@ import { alwaysAsks, choiceProblem, reads, suggestedChoice, toolParams } from ".
 import { OWN_PREFIX, OWN_SERVICE } from "../domain/own-tools.ts";
 import type { Store } from "../domain/store.ts";
 import { markedHats, markHat } from "../engine/attention-hats.ts";
-import { badRequest, errorMessage, notFound, unauthorized } from "../errors.ts";
+import { badRequest, conflict, errorMessage, notFound, unauthorized } from "../errors.ts";
 import { mcpApproval, serverApprovalId } from "../mcp/approval.ts";
 import { hasFileRefs } from "../mcp/file-args.ts";
 import type { Mcp } from "../mcp/manager.ts";
@@ -49,6 +49,7 @@ const titleOf = (t: ServiceTool): string => {
     .toLowerCase();
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}`.slice(0, 120);
 };
+const CHANGED = "it changed since you opened it: look at it again";
 const plainText = (v: unknown) => (typeof v === "string" ? v : (JSON.stringify(v) ?? ""));
 const byCode = (g: AttentionGrant): boolean => identitiesOf(g.choice).includes("code");
 const described = (t: ServiceTool) => (t.description ? { description: t.description.slice(0, 1000) } : {});
@@ -94,9 +95,11 @@ export function attentionHandlers(store: Store, mcp: Mcp, own: OwnTools): Pick<H
       .filter((t) => t.name !== d.monitorTool)
       .map((t) => ({ name: d.name, tool: ServiceTool.parse(t), key: mcpApproval(d, t).key }));
   };
-  const oneOffered = async (agent: string, service: string, tool: string) => {
+  /** The tool as the owner saw it: one that changed since is not what they are deciding on. */
+  const oneOffered = async (agent: string, service: string, tool: string, seen: string) => {
     const found = (await offered(agent, service)).find((t) => t.tool.name === tool);
     if (!found) throw notFound(`tool ${tool}`);
+    if (found.key !== seen) throw conflict(CHANGED);
     return found;
   };
   const shown = (agent: string, g: AttentionGrant): AttentionTool => ({
@@ -145,12 +148,13 @@ export function attentionHandlers(store: Store, mcp: Mcp, own: OwnTools): Pick<H
         const listed = await offered(agent, service);
         const mine = grants.of(agent).filter((g) => g.service_id === service);
         return {
-          tools: listed.map(({ tool }) => {
+          tools: listed.map(({ tool, key }) => {
             const s = suggestedChoice(tool, service === OWN_SERVICE);
             const lock = alwaysAsks(tool);
             const had = mine.find((g) => g.tool.name === tool.name);
             return {
               tool: tool.name,
+              seen: key,
               title: titleOf(tool),
               ...described(tool),
               reads: reads(tool),
@@ -168,17 +172,17 @@ export function attentionHandlers(store: Store, mcp: Mcp, own: OwnTools): Pick<H
         return { tools: [], error: errorMessage(err, 300) };
       }
     },
-    "attention.allow": async ({ agent, service, tool, choice }, ctx) => {
+    "attention.allow": async ({ agent, service, tool, seen, choice }, ctx) => {
       ownerOnly(ctx);
-      const { name, tool: kept, key } = await oneOffered(agent, service, tool);
+      const { name, tool: kept, key } = await oneOffered(agent, service, tool, seen);
       const problem = choiceProblem(kept, choice);
       if (problem) throw badRequest(problem);
       const g = grants.allow(agent, { service_id: service, service: name, key, tool: kept, choice });
       return { tool: shown(agent, g) };
     },
-    "attention.try": async ({ agent, service, tool, args }, ctx) => {
+    "attention.try": async ({ agent, service, tool, seen, args }, ctx) => {
       ownerOnly(ctx);
-      const { name, tool: kept, key } = await oneOffered(agent, service, tool);
+      const { name, tool: kept, key } = await oneOffered(agent, service, tool, seen);
       if (!reads(kept)) throw badRequest("only a tool that reads can be tried");
       if (hasFileRefs(args)) throw badRequest("files cannot be sent from here");
       const pin = { service_id: service, service: name, key, tool: kept };
@@ -199,19 +203,22 @@ export function attentionHandlers(store: Store, mcp: Mcp, own: OwnTools): Pick<H
       return { removed: grants.remove(agent, id) };
     },
     "attention.hats": ({ agent }) => ({
-      hats: markedHats(store, agentOf(agent)).map(({ hat, serves, changed }) => ({
+      hats: markedHats(store, agentOf(agent)).map(({ hat, serves, changed, words, seen }) => ({
         id: hat.id,
         name: hatName(hat),
         about: (hat.description || hat.role || "").slice(0, 300),
         serves,
         changed,
+        words,
+        seen,
       })),
     }),
-    "attention.hats.mark": ({ agent, hat, serves }, ctx) => {
+    "attention.hats.mark": ({ agent, hat, serves, seen }, ctx) => {
       ownerOnly(ctx);
       const mine = markedHats(store, agentOf(agent)).find((h) => h.hat.id === hat);
       if (!mine) throw notFound(`hat ${hat}`);
-      markHat(store, mine.hat, serves);
+      if (serves && mine.seen !== seen) throw conflict(CHANGED);
+      markHat(store, hat, serves ? mine.seen : undefined);
       return { serves };
     },
     "attention.log": ({ person, limit }) => {

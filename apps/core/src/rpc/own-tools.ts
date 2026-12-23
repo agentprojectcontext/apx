@@ -8,7 +8,7 @@ import type { OwnTools } from "../own-tools.ts";
 import type { CallContext } from "./context.ts";
 import type { Handlers } from "./router.ts";
 
-type Methods = "own_tools.list" | "own_tools.set" | "own_tools.remove";
+type Methods = "own_tools.list" | "own_tools.source" | "own_tools.set" | "own_tools.remove";
 
 export function ownToolHandlers(store: Store, own: OwnTools): Pick<Handlers, Methods> {
   const ownerOnly = (ctx: CallContext) => {
@@ -40,6 +40,12 @@ export function ownToolHandlers(store: Store, own: OwnTools): Pick<Handlers, Met
           ];
         }),
       };
+    },
+    "own_tools.source": ({ slug }) => {
+      const made = own.get(slug);
+      const text = made && own.now(made)?.text;
+      if (text === undefined) throw notFound(`file of ${slug}`);
+      return { text };
     },
     "own_tools.set": ({ agent, slug, tool }, ctx) => {
       ownerOnly(ctx);
