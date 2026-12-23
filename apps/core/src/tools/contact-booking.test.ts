@@ -23,6 +23,8 @@ const llm = scriptedLlm((req, { said, afterTool }) => {
   }
   if (said.includes("book me")) return callTool("look", BOOK_TOOL, {});
   if (at) return callTool("at", BOOK_TOOL, { start: at });
+  if (said.includes("first visit") && !afterTool) return callTool("long", BOOK_TOOL, { minutes: 90 });
+  if (said.includes("whole day")) return callTool("day", BOOK_TOOL, { minutes: 480 });
   if (said.includes("cancel mine")) return callTool("cancel", CANCEL_BOOKING_TOOL, {});
   return say("hi");
 });
@@ -129,6 +131,12 @@ test("a contact books a free time on the owner's calendar, the owner is told and
     (n) => n.ref === `booking:${booking.id}`,
   );
   assert.ok(after?.read_at, "the notice leaves the tray");
+});
+
+test("how long it lasts is the agent's to choose by the owner's words, up to a limit", async () => {
+  const eve = await contact("Acme First Visit");
+  assert.match((await eve.says("a first visit please")).result, /^Free times \(90 minutes each\)/);
+  assert.doesNotMatch((await eve.says("the whole day")).result, /^(Free times|booked)/);
 });
 
 test("a time the tool did not offer, or one taken on the calendar, is never booked", async () => {

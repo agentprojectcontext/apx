@@ -16,13 +16,6 @@ import {
 import { readOrganization } from "../apc/org.ts";
 import { ownerDriving, voiceWhileDriving } from "../car/driving.ts";
 import type { AgentRecord } from "../domain/agents.ts";
-import {
-  AUDIENCE_CONSULT,
-  consultStep,
-  consultText,
-  PUBLISH_CONSULT,
-  requestedRoomConsult,
-} from "../domain/audience-consult.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import type { InputRecord } from "../domain/inputs.ts";
 import { memorySettings } from "../domain/memory-settings.ts";
@@ -74,7 +67,6 @@ import {
   roomPrompt,
   sealedWeb,
 } from "./audience.ts";
-import { consultationRecord, publicationInstruction } from "./audience-consult-record.ts";
 import { changedBlocks } from "./block-deltas.ts";
 import { gitChanges, gitSnapshot, turnChanges } from "./changes.ts";
 import { memoryQuery, recallChats } from "./chat-recall.ts";
@@ -411,7 +403,6 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
         }
       : {}),
   });
-  const sealedConsultDraft = tools.some((tool) => tool.name === AUDIENCE_CONSULT);
   const directText = thread.engine ? directPrompt(store, thread.project_id) : undefined;
   const system = () =>
     directText !== undefined
@@ -425,12 +416,9 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
           deps.vm?.hasThread(thread.id) ? AGENT_WORKSPACE : scratchDir(store, deps.home, thread),
           Boolean(deps.desktopLinked?.()) && !deps.hasCap?.(COMPUTER_CAP),
           prepared.told,
-          sealedConsultDraft,
           audience.kind === "contact" ? attentionLines(tools) : [],
         );
-  const explicitConsult = sealedConsultDraft ? requestedRoomConsult(store, run) : undefined;
   const mailAnnouncement = turn.input.origin.kind === "mail" && turn.input.origin.source === "email";
-  let initialNote: ChatItem | undefined;
   const io = (): TurnIO => ({
     agent: policy.agent,
     thread,
@@ -438,21 +426,17 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
     system: system().text,
     history,
     input,
-    ...(initialNote ? { initialNote } : {}),
-    tools: explicitConsult ? [] : tools.map(toSpec),
+    tools: tools.map(toSpec),
     ...(mirror ? { mirrorsPlan: true } : {}),
     steps: stepsFor(store, run),
     models: [],
     signal,
     sessionId: undefined,
     outside: () => exec.untrusted,
-    // A consultation can replace the draft at completion; only validated text may enter the panel.
     onText: (draft) => {
-      if (!sealedConsultDraft && turn.input.origin.kind !== "mail") display.text(draft);
+      if (turn.input.origin.kind !== "mail") display.text(draft);
     },
-    onThinking: (thinking) => {
-      if (!sealedConsultDraft) display.thinking(thinking);
-    },
+    onThinking: (thinking) => display.thinking(thinking),
     onModel: (model) => display.setModel(model, model !== undefined),
     // Kept as it grows: a turn that fails or is canceled still shows what it spent.
     onUsage: (u) => {
@@ -460,10 +444,7 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
     },
     execute: async (id, name, args, step) => {
       if (mailAnnouncement) return { ok: false, text: "Email announcements cannot call tools." };
-      if (explicitConsult) return { ok: false, text: "No tools may be called after an explicit room consultation." };
-      const out = await exec.execute(id, name, args, step);
-      if (name !== AUDIENCE_CONSULT || !out.ok || !out.text.startsWith("reply:\n")) return out;
-      return { ...out, text: publicationInstruction(out.text) };
+      return exec.execute(id, name, args, step);
     },
     approve: mailAnnouncement ? async () => false : exec.approve,
     refusal: exec.refusal,
@@ -499,16 +480,6 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
   });
   try {
     if ("err" in chosen) throw chosen.err;
-    if (explicitConsult) {
-      const result = await exec.execute(`${run.id}-consult`, AUDIENCE_CONSULT, { kind: explicitConsult });
-      initialNote = systemNote(
-        result.ok && result.text.startsWith("reply:\n")
-          ? publicationInstruction(result.text)
-          : result.ok && result.text === "usage"
-            ? "APX will publish the measured usage. Do not calculate or report it yourself."
-            : "No reply was approved for this consultation. Do not answer or hand it off.",
-      );
-    }
     const outcome = await runEngine(deps, chosen.engine, { io, input, signal, thread, run: () => run });
     // An engine keeps its own session: what it read from outside stays in its context for the next turns too.
     if (thread.engine && exec.untrusted && !startedUntrusted)
@@ -522,7 +493,6 @@ export async function runTurn(deps: TurnDeps, start: RunRecord, signal: AbortSig
       log: deps.log,
       before,
       signal,
-      explicitConsult: Boolean(explicitConsult),
     });
   } catch (err) {
     run = failRun(deps, { run, turn, display, signal, err });
@@ -917,7 +887,6 @@ function systemFor(
   scratch = "",
   computerOff = false,
   told: Sections = {},
-  canConsult = false,
   services: string[] = [],
 ): { text: string; parts: PromptPart[] } {
   const lang = store.settings.get("owner_language") || "es";
@@ -925,7 +894,7 @@ function systemFor(
   if (turn.audience.kind === "contact")
     return plain(
       turn.audience.room
-        ? roomPrompt(turn.agent, turn.audience.room, lang, turn.web, turn.audience.account, canConsult, services)
+        ? roomPrompt(turn.agent, turn.audience.room, lang, turn.web, turn.audience.account, services)
         : contactPrompt(turn.agent, turn.audience, lang, turn.web, [...services, ...sectionLines(told)]),
     );
   // The thread's project when it has one (a global agent working there needs its AGENTS.md too).
@@ -1091,7 +1060,6 @@ async function finishRun(
     display: Display;
     exec: Executor;
     outcome: TurnOutcome;
-    explicitConsult: boolean;
     log: Log;
     /** The folder's snapshot when the turn started (changes.ts), when there was one. */
     before?: Promise<string | undefined> | undefined;
@@ -1146,27 +1114,10 @@ function endRun(
     ...(outcome.modelConfirmed !== false ? { model: outcome.model } : {}),
     ...(usage ? { usage } : {}),
   });
-  const proposed = outcome.text.trim();
-  const consult = run.trigger === "channel" ? consultStep(store, run.id) : undefined;
-  const approved = consult && !outcome.outOfSteps ? consultText(store, run) : undefined;
-  // An exact echo approves delivery, but the registered answer remains the only source of public text.
-  const publishConsult =
-    consult?.args.kind === "usage" ? outcome.usageComplete : proposed === PUBLISH_CONSULT || proposed === approved;
-  const text =
-    consult || t.explicitConsult
-      ? publishConsult
-        ? (approved ?? "")
-        : ""
-      : run.trigger === "channel" && proposed === PUBLISH_CONSULT
-        ? ""
-        : proposed;
+  const text = outcome.text.trim();
   const empty = t.exec.toolsRan ? "Finished without a message." : "The model gave no answer.";
-  if (consult) {
-    const record = consultationRecord(store, run, text);
-    if (record) display.upsert(() => false, record);
-  }
   const quietMail = t.run.input?.origin.kind === "mail" && (!text || isSkip(text));
-  if (consult || text !== proposed || text) display.finalText(quietMail ? "" : text);
+  if (text) display.finalText(quietMail ? "" : text);
   if (!text && !quietMail) display.notice("info", "run.empty", empty);
   // Out of steps is not finished: the owner and any caller see it, never a plain completion.
   if (outcome.outOfSteps) display.notice("warn", "run.stepLimit", STEP_LIMIT, { vars: {} });

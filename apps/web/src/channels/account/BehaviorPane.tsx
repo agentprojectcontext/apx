@@ -1,11 +1,10 @@
 import type { ChannelHours, ChannelResearch } from "@apx/protocol";
-import { CHANNEL_DEFAULTS, channelKindRules, supportsAudienceConsult } from "@apx/protocol/client";
+import { CHANNEL_DEFAULTS, channelKindRules } from "@apx/protocol/client";
 import { Input, SegmentedControl, SettingRow, Switch, Textarea } from "@apx/ui";
 import { WeekDays } from "../../common/pickers/WeekDays.tsx";
 import type { ChannelDraft } from "../../data/channels.ts";
 import { useOwnerTimeZone } from "../../data/owner.ts";
 import { useT } from "../../i18n/index.ts";
-import { ConsultChoice } from "../ConsultChoice.tsx";
 import { AnswerPane } from "./AnswerPane.tsx";
 import { Limit } from "./parts.tsx";
 import type { PaneProps } from "./types.ts";
@@ -53,11 +52,6 @@ export function BehaviorPane({ channel, draft, set }: Pick<PaneProps, "channel" 
           ]}
         />
       </SettingRow>
-      {supportsAudienceConsult(channel.type) && (
-        <SettingRow title={t("ch.audienceConsult")} description={t("ch.audienceConsultHint")}>
-          <ConsultChoice account value={draft.audience_consult} change={(value) => set({ audience_consult: value })} />
-        </SettingRow>
-      )}
       <Hours hours={draft.hours} set={set} discord={channel.type === "discord"} />
       <SettingRow title={t("acct.limits")} description={t("acct.limitsHint")}>
         <span className="rooms__limits">

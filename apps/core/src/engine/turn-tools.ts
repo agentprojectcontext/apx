@@ -2,7 +2,6 @@
 // a phone chat) and what is turned on; MCP's join behind the bridge on first use; in a
 // contact's turn, only those the owner allowed one by one.
 import { BROWSER_CAP, CHROME_CAP } from "@apx/protocol";
-import { AUDIENCE_CONSULT, consultAudience } from "../domain/audience-consult.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import { memorySettings } from "../domain/memory-settings.ts";
 import { worksForOwner } from "../domain/owner-work.ts";
@@ -190,12 +189,7 @@ export async function turnTools(deps: TurnDeps, turn: Turn, run: RunRecord) {
   // see the contact-only tools.
   const forContact =
     turn.audience.kind === "contact"
-      ? new Set([
-          ...contactToolNames(contactHolder(turn.audience)),
-          ...(turn.web ? WEB_TOOLS : []),
-          ...(consultAudience(deps.store, run) ? [AUDIENCE_CONSULT] : []),
-          STICKER_TOOL,
-        ])
+      ? new Set([...contactToolNames(contactHolder(turn.audience)), ...(turn.web ? WEB_TOOLS : []), STICKER_TOOL])
       : new Set<string>();
   // Working for the owner, its `tools:` list is focus; for anyone else it stays a wall (DECISIONS.md#d-271).
   const walled = sealed || consult || Boolean(step?.bot) || !worksForOwner(deps.store, turn.thread);

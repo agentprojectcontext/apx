@@ -15,8 +15,6 @@ export type TurnIO = {
   history: ChatItem[];
   /** This turn's user item, already framed (preamble + origin envelope) and logged. */
   input: ChatItem & { role: "user" };
-  /** A runtime note recorded after this input, before the first native model call. */
-  initialNote?: ChatItem;
   tools: ToolSpec[];
   /** The engine's own checklist is shown through `plan`, which its model is not offered (DECISIONS.md#d-313). */
   mirrorsPlan?: boolean;
@@ -102,8 +100,6 @@ export type TurnOutcome = {
   outOfSteps?: boolean | undefined;
   sessionId?: string | undefined;
   usage?: Usage | undefined;
-  /** The native provider reported usage for every completed model call. */
-  usageComplete?: boolean | undefined;
   /** The outside session's running total, from an engine that reports only that (Codex): the engine takes the delta. */
   sessionUsage?: Usage | undefined;
 };

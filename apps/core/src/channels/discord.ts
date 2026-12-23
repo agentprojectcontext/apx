@@ -390,18 +390,6 @@ export const discordAdapter = ((
         );
       }
     },
-    async sendConsult(conversation, text, replyTo, authorize) {
-      try {
-        if (!replyTo || !/^\d+$/.test(replyTo)) throw new SendError("fatal", "missing original Discord message");
-        const room = config.rooms?.rooms.some((r) => r.id === conversation);
-        if (room && (await api<DcChannel>("GET", `/channels/${conversation}`)).type === 15)
-          throw new SendError("fatal", "cannot reply inside a Discord forum parent");
-        authorize();
-        return { external_id: await sendText(conversation, text, undefined, replyTo, [], true) };
-      } catch (err) {
-        throw err instanceof SendError ? err : toSendError(err, 0);
-      }
-    },
     async send(conversation, p, files = [], authorize) {
       const { text, users } = pings(p.text, p.mentions ?? []);
       const texts = text.trim() ? splitText(text, MAX_CHARS) : [];

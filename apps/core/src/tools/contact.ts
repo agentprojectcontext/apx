@@ -4,7 +4,6 @@
 // (DECISIONS.md#d-239).
 import type { ContactRights, Person, PersonRelation, Task } from "@apx/protocol";
 import { z } from "zod";
-import { AUDIENCE_CONSULT } from "../domain/audience-consult.ts";
 import { contactRights } from "../domain/contact-rights.ts";
 import { memorySettings } from "../domain/memory-settings.ts";
 import type { Store } from "../domain/store.ts";
@@ -46,7 +45,6 @@ function submittedRequest(store: Store, task: Task, thread: string) {
 }
 
 export const CONTACT_TOOLS: ReadonlySet<string> = new Set([
-  AUDIENCE_CONSULT,
   "pass_request",
   "search_owner_notes",
   CONSULT_CONTACT_SOURCES,

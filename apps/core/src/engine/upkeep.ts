@@ -444,17 +444,6 @@ export function createUpkeep(deps: { store: Store; llm: Llm; log: Log }) {
         ...(models?.length ? { models } : {}),
         ...(timeoutMs ? { timeoutMs } : {}),
       }),
-    /** No turn, history, tools, profile instructions or project enter this consultation. */
-    publicConsult: (system: string, user: string, thread_id: string, agentId: string, signal: AbortSignal) => {
-      const [model] = auxModels(agentId);
-      if (!model) return Promise.resolve(undefined);
-      return ask({ purpose: "audience_consult", thread_id }, agentId, system, user, {
-        models: [model],
-        timeoutMs: 8_000,
-        maxOutputTokens: 400,
-        signal,
-      });
-    },
     decide: (system: string, user: string, about: AuxAbout, timeoutMs?: number) => {
       const [first] = auxModels();
       if (!first) return Promise.resolve(undefined);

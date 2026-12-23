@@ -26,6 +26,7 @@ import { createBus } from "./bus.ts";
 import { type CarDeps, createCar } from "./car/service.ts";
 import { actionLabel, CHAT_ACTIONS, chatText } from "./car/wording.ts";
 import { builtinFactories } from "./channels/builtin-factories.ts";
+import { retireConsult } from "./channels/consult-retired.ts";
 import { createChannels } from "./channels/manager.ts";
 import { carPresentation } from "./channels/notices.ts";
 import type { AdapterFactory } from "./channels/types.ts";
@@ -164,7 +165,6 @@ import { countUsage } from "./telemetry-counts.ts";
 import { type TelemetrySink, telemetrySink } from "./telemetry-sink.ts";
 import { createTerminals } from "./terminal/terminals.ts";
 import { asanaTools } from "./tools/asana.ts";
-import { audienceConsultTool } from "./tools/audience-consult.ts";
 import { bookingTools } from "./tools/contact-booking.ts";
 import { projectReadingTools } from "./tools/contact-project-reading.ts";
 import { scratchRoot } from "./tools/folders.ts";
@@ -326,6 +326,7 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
   const secrets = createSecrets(config.home, config.secrets);
   // Who may sign in where with a stored secret: shared by the agents' tool and the method it calls.
   const signIn = createSignIn(secrets);
+  retireConsult(store, db);
   seed(store, config.agentName, config.superAgentAutonomy);
   const releases =
     opts.releases ?? (config.whatsNew ? localReleases(path.resolve(import.meta.dirname, "../../..")) : undefined);
@@ -555,7 +556,6 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
       ...googleTools(google),
       ...bookingTools(store, google),
       ...projectReadingTools(store, google),
-      audienceConsultTool(store, upkeep.publicConsult),
       ...asanaTools(asana, store),
       ...(opts.extraTools ?? []),
     ],

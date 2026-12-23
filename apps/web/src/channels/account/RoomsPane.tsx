@@ -1,12 +1,10 @@
 import type { ChannelInfo, ChannelRooms, RoomMode } from "@apx/protocol";
-import { supportsAudienceConsult } from "@apx/protocol/client";
 import { Button, Icons, Input, Select, SettingRow, Switch, Tag, Textarea, Tooltip } from "@apx/ui";
 import { useEffect, useState } from "react";
 import { SubHead } from "../../config/SectionHead.tsx";
 import { client } from "../../data/client.ts";
 import { useShownAgents } from "../../data/state.ts";
 import { type MessageKey, useT } from "../../i18n/index.ts";
-import { ConsultChoice } from "../ConsultChoice.tsx";
 import { type RoomsKind, roomsWord } from "../kinds.ts";
 import { Limit } from "./parts.tsx";
 
@@ -217,24 +215,6 @@ export function RoomsSection({
                 description: t(`rooms.modeHint.${m}`),
               }))}
             />
-            {supportsAudienceConsult(channel.type) && (
-              <ConsultChoice
-                room={shown(r)}
-                value={r.audience_consult}
-                disabled={readOnly || r.mode === "read" || channel.audience_consult === false}
-                change={(value) =>
-                  set({
-                    rooms: cur.rooms.map((x) => {
-                      if (x.id !== r.id) return x;
-                      const updated = { ...x };
-                      if (value === undefined) delete updated.audience_consult;
-                      else updated.audience_consult = value;
-                      return updated;
-                    }),
-                  })
-                }
-              />
-            )}
             <Button
               size="sm"
               variant="ghost"

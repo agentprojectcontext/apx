@@ -8,7 +8,6 @@ import { type ChannelInfo, type CoreEvent, noticeText, type Part } from "@apx/pr
 import { answersThem } from "@apx/protocol/unanswered";
 import type { Bus } from "../bus.ts";
 import { voiceWhileDriving } from "../car/driving.ts";
-import { consultReply, consultStep, PUBLISH_CONSULT } from "../domain/audience-consult.ts";
 import type { AuxAbout } from "../domain/aux-calls.ts";
 import type { Presentation } from "../domain/channels.ts";
 import { bookingDone, bookingRef, contactBookings } from "../domain/contact-bookings.ts";
@@ -435,20 +434,6 @@ export function createChannels(deps: {
       .trim();
     // The "on it" line already went out on its own (an engine may keep it in front of the answer, or replace it).
     if (ack && out.startsWith(ack)) out = out.slice(ack.length).trim();
-    if (run.trigger === "channel" && consultStep(store, run.id)) {
-      const approved = consultReply(store, run);
-      if (approved && run.message_id && !store.channels.outbox.latestFor(run.message_id)) {
-        delivery.enqueue({
-          ...approved,
-          thread_id: run.thread_id,
-          message_id: run.message_id,
-          kind: "reply",
-          body: { ...approved.body, ...checkRoom },
-        });
-      }
-      return;
-    }
-    if (out === PUBLISH_CONSULT) return;
     if (run.trigger !== "surface" && (await signals.handle(run, out, checkRoom.room_hours ? undefined : to))) return;
     // A stopped turn's half-written answer is not news: the owner stopped it.
     if (!to || run.trigger === "surface" || run.state === "canceled") return;

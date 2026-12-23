@@ -8529,3 +8529,28 @@ file or a Flow's command goes on to run by itself (another script, a program) is
 irreversible, so an odd name may refuse a harmless tool, or need the owner's eye on a harmful one. The owner reads what
 each tool says before allowing it. Where names are free, a few made-up contacts can fill an account's cards until the owner
 answers them or three days pass.
+
+Docs impact: updated `channels/overview.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-332"></a>
+## D-332 — 2026-12-23 — Nobody but the owner reaches the super-agent for a general answer
+
+A chat could be allowed to ask the super-agent for a second opinion (`audience_consult`, per account, room and contact).
+The owner wants the super-agent to understand nobody but them, and with tools of its own ([D-331](#d-331)) whoever answers
+people has no need of it. The tool, its settings, its rows on the screens and the special way its answer was sent are
+gone. A record of an old consultation stays readable, and read only.
+
+- **Nobody goes silent.** Those accounts keep answering. Where the consult was allowed, a contact's requests are taken
+  from now on, unless the owner had said no to them; the agent leaves there what it cannot solve. A room has nowhere to
+  leave one: it says it does not know. The owner's own request in a room still goes on in private ([D-213](#d-213)).
+- **Told once.** The change is made at the first start, from the settings as they were saved, and one notice names the
+  accounts it changed and opens them. An account that is off, or had it blocked, is not named.
+- **How long an appointment lasts is judgement.** The agent may choose it (`minutes`, two hours at most) by the owner's
+  words or a hat; the account's own length is what it uses otherwise. What protects the calendar stays in code
+  ([D-239](#d-239)): free times only, the account's hours, one coming per person, three a day.
+
+Left as it was: a contact the owner lets read their agent's project ([D-263](#d-263)) may still have a question answered
+from that project alone ([D-269](#d-269)). It is off unless set for that person.
+
+Docs impact: updated `channels/overview.mdx` and `reference/whats-new.mdx` under `apps/docs/src/content/docs/` in English
+and Spanish.

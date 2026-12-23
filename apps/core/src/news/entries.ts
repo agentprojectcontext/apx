@@ -12,7 +12,6 @@ import { AGENTS_REACH_NEWS } from "./agents-reach.ts";
 import { APX_ACCOUNT_NEWS } from "./apx-account.ts";
 import { ARTIFACT_APP_ICONS_NEWS } from "./artifact-app-icons.ts";
 import { ATTENTION_TOOLS_NEWS } from "./attention-tools.ts";
-import { AUDIENCE_CONSULT_NEWS } from "./audience-consult.ts";
 import { AUTO_JUDGE_NEWS } from "./auto-judge.ts";
 import { BLOCKED_LIST_NEWS } from "./blocked-list.ts";
 import { BROWSER_EDIT_NEWS } from "./browser-edit.ts";
@@ -196,7 +195,6 @@ export const NEWS: readonly NewsEntry[] = [
   GOOGLE_PHONE_NEWS,
   MEMORY_CONFLICTS_NEWS,
   ATTENTION_TOOLS_NEWS,
-  AUDIENCE_CONSULT_NEWS,
   PORTABLE_VOICE_NEWS,
   ARTIFACT_APP_ICONS_NEWS,
   PHONE_CENTER_BUTTON_NEWS,

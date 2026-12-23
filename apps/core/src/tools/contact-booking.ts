@@ -20,6 +20,8 @@ import { defineTool, type Tool } from "./types.ts";
 const BOOKINGS_PER_DAY = 3;
 /** How long a booked appointment lasts when the account does not say. */
 const DEFAULT_APPOINTMENT_MINUTES = 30;
+/** The longest one an agent may choose: past it, the owner decides. */
+const LONGEST_APPOINTMENT_MINUTES = 120;
 
 /** Their names are what domain/contact-bookings.ts `bookingDone` reads in a turn's steps. */
 export const BOOK_TOOL = "book_appointment";
@@ -101,6 +103,15 @@ export function bookingTools(store: Store, google: Google | undefined, now: () =
           .regex(/^\d{4}-\d{2}-\d{2}$/)
           .optional()
           .describe("only free times on this day"),
+        minutes: z
+          .number()
+          .int()
+          .min(10)
+          .max(LONGEST_APPOINTMENT_MINUTES)
+          .optional()
+          .describe(
+            "how long it lasts, only when your owner's words or way of working give it for this kind; the same in every call",
+          ),
         reason: z.string().trim().min(3).max(300).optional().describe("what the appointment is for, in their words"),
       }),
       // Bounded here (hours, free/busy, caps), and the owner turned booking on for this person or account.
@@ -112,7 +123,8 @@ export function bookingTools(store: Store, google: Google | undefined, now: () =
       async run(a, ctx) {
         const who = bookerIn(store, g, ctx.thread);
         if (!who) throw new Error("appointments are not booked in this chat: pass the request on instead");
-        const { person, account, hours, minutes } = who;
+        const { person, account, hours } = who;
+        const minutes = a.minutes ?? who.minutes;
         const at = now();
         const coming = bookings.comingFor(person.id, at);
         if (coming)

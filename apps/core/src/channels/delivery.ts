@@ -2,7 +2,6 @@
 // backoff (from the part where it stopped, for long replies); one that may have gone out is marked uncertain and
 // never repeated.
 import { withoutAppLinks } from "@apx/protocol";
-import { consultReply } from "../domain/audience-consult.ts";
 import type { OutboxRow, Presentation } from "../domain/channels.ts";
 import type { Store } from "../domain/store.ts";
 import { errorMessage } from "../errors.ts";
@@ -76,25 +75,6 @@ export function createDelivery(deps: {
       return;
     }
     if (!store.channels.outbox.claim(o.id)) return;
-    const consultId = o.body.audience_consult;
-    const authorizeConsult = () => {
-      if (!consultId) throw new SendError("fatal", "missing consultation");
-      const r = store.runs.get(consultId);
-      const approved = r && consultReply(store, r);
-      if (
-        !r ||
-        !approved ||
-        r.thread_id !== o.thread_id ||
-        r.message_id !== o.message_id ||
-        approved.channel !== o.channel ||
-        approved.conversation !== o.conversation ||
-        approved.body.reply_to !== o.body.reply_to ||
-        approved.body.text !== o.body.text ||
-        deps.target(o.channel)?.adapter !== target.adapter ||
-        !deps.target(o.channel)?.running
-      )
-        throw new SendError("fatal", "consultation no longer approved");
-    };
     // Answered elsewhere while it waited to go out: its buttons would ask nothing.
     const input = o.kind === "input" && o.body.input_id ? store.inputs.get(o.body.input_id) : undefined;
     if (input && input.state !== "pending") {
@@ -111,20 +91,7 @@ export function createDelivery(deps: {
         const f = deps.media(m.id);
         return f ? [{ kind: m.kind, mime: f.mime, data: f.data, ...(m.name ? { name: m.name } : {}) }] : [];
       });
-      if (consultId) {
-        authorizeConsult();
-        if (!target.adapter.sendConsult) throw new SendError("fatal", "channel does not support consultations");
-      }
-      const r =
-        consultId && target.adapter.sendConsult
-          ? {
-              ...(await target.adapter.sendConsult(o.conversation, o.body.text, o.body.reply_to, () => {
-                authorizeConsult();
-                authorizeRoom?.();
-              })),
-              address: undefined,
-            }
-          : await target.adapter.send(o.conversation, o.body, files, authorizeRoom);
+      const r = await target.adapter.send(o.conversation, o.body, files, authorizeRoom);
       store.channels.outbox.sent(o.id, r.external_id);
       if (latest(o)) store.messages.setDelivery(o.message_id, "sent");
       // The platform uses another address for this chat (a number missing its country code): the contact and the

@@ -108,8 +108,6 @@ export type Presentation = {
   refused_by?: string[];
   /** Internal correlation for free-form replies to an input; adapters ignore it. */
   input_id?: string;
-  /** A consultation's run, rechecked by the outbox before sending. */
-  audience_consult?: string;
   /** A Discord room send with a live source check; the notice belongs to one upcoming opening. */
   room_hours?: { source: string; opening?: number };
 };

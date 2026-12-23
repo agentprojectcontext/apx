@@ -297,9 +297,9 @@ test("a room's message that waited for its burst when the account was turned off
   assert.deepEqual(store().runs.list(thread, 5), [], "no turn was made of it");
 });
 
-test("off: a message, one after hours, one in a room and a consultation reach no model", async () => {
-  const kim = await contact("Kim", { perms: { requests: true, project_reading: true, audience_consult: true } });
-  await account({ owner_only: true, hours: HOURS, audience_consult: true });
+test("off: a message, one after hours and one in a room reach no model", async () => {
+  const kim = await contact("Kim", { perms: { requests: true, project_reading: true } });
+  await account({ owner_only: true, hours: HOURS });
   const calls = llm.calls.length;
   tg.message(kim, "kim-direct ask the super-agent PASS kim");
   await waitFor(() => kept(kim).includes("kim-direct"), "kept");

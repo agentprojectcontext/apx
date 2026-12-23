@@ -80,14 +80,6 @@ agentes, al agente se le pide que diga cuál en vez de elegir una por vos.
 Una cuenta que empezás a agregar queda guardada cuando se conecta; si queda sin conectar, desaparece la próxima vez
 que arranca APX. iMessage es uno por Mac.
 
-## Consultá al superagente desde un chat
-
-En Discord, WhatsApp y Telegram, **Consultar al super-agente** viene desactivado en **Comportamiento** de la cuenta. Elegí **Solo donde lo permitas** para habilitarlo en salas registradas o contactos puntuales, **Permitir** para habilitarlo en todos los chats habilitados para responder, o **Bloquear** para desactivarlo en toda la cuenta. En una sala, **Consulta: usar el ajuste general** toma el valor de **Comportamiento** del canal. Podés bloquearlo para una sala o un contacto aunque la cuenta lo permita. Esto no agrega salas, no admite contactos nuevos ni habilita respuestas donde la cuenta o la sala no las permite.
-
-Para una pregunta técnica general, el agente que responde puede pedir una segunda opinión. Comparte solo la pregunta actual, no el resto del chat, Home, archivos ni datos personales privados. La consulta no puede navegar, ejecutar código ni hacer acciones; sí puede sugerir un ejemplo corto de código como texto. Devuelve una respuesta para el chat original o no publica nada. En una sala también podés pedirle a APX los tokens registrados de la respuesta que hace la consulta. APX no estima los que faltan ni revela consumos de otros turnos o totales de cuentas. Los encargos privados que hacés desde una sala siguen volviendo en privado.
-
-Para pedir una consulta directamente en una sala habilitada, mencioná al bot y empezá el mensaje con «Consultá al superagente», seguido de tu pregunta. APX inicia la consulta antes de que el bot responda. Para ver el uso de tokens, preguntá explícitamente por **esta respuesta**. En el panel de APX, abrí la consulta debajo del mensaje del canal para leer su registro: la pregunta cuando se puede mostrar de forma segura, y la respuesta aprobada o la decisión de no publicar. El registro es de solo lectura: no abre Home ni permite continuar la consulta.
-
 ## Adónde van tus mensajes
 
 Cuando **vos** le escribís a tu agente por un canal, tu mensaje va a **Home**: una sola conversación con tu
@@ -138,6 +130,9 @@ Lo que sumás va en una de dos listas: **Lo hace solo** y **Te pregunta antes**.
 únicamente si se puede deshacer, está atado a quien escribe y vos lo decís. Lo que no se puede deshacer, cobra o le escribe a otra persona
 siempre te pregunta, elijas lo que elijas. Te llega una tarjeta con todo lo que va a mandar, y la persona se entera de que
 lo están viendo.
+
+Tu superagente habla solo con vos: un agente nunca lo consulta en nombre de otra persona. Lo que un agente no sepa o no
+pueda resolverle a un contacto te queda como pedido, donde aceptes pedidos suyos; en un grupo dice que no lo sabe.
 
 **Cada persona ve solo lo suyo.** APX completa quién escribe, por su teléfono, su mail, su usuario en el canal o el
 número de cliente que le diste a APX; el agente no lo ve ni lo elige. Si algo se busca por un número que cualquiera puede escribir,
@@ -398,7 +393,9 @@ Cuando un contacto pide una cita, la cuenta (o su ficha) dice qué pasa:
 - **No**: su agente no toma citas.
 - **Anotar**: queda como tarea para que la confirmes, y te aviso por tu canal en el momento. No se agenda nada.
 - **Agendar**: va directo a tu Google Calendar. Hace falta Google Calendar conectado y el horario de atención de la
-  cuenta; mientras falte alguno, las citas se anotan. Elegí cuánto dura cada una (de 15 a 60 minutos).
+  cuenta; mientras falte alguno, las citas se anotan. Elegí cuánto dura cada una (de 15 a 60 minutos),
+  o decilo en **Cómo atiende** o en un sombrero, como «la primera visita lleva 90 minutos»: el agente elige según lo que
+  escribiste, hasta dos horas.
 
 Una cita agendada cae siempre en un horario libre de tu calendario, dentro del horario de atención de la cuenta, con
 dos horas de anticipación como mínimo y hasta dos semanas adelante. El agente ve solo qué horarios están libres, nunca

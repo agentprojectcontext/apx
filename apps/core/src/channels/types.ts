@@ -146,13 +146,6 @@ export interface ChannelAdapter {
     files?: OutFile[],
     authorize?: () => void,
   ): Promise<{ external_id?: string; address?: string }>;
-  /** One text reply, with no destination fallback. Authorize immediately before the platform write. */
-  sendConsult?(
-    conversation: string,
-    text: string,
-    replyTo: string | undefined,
-    authorize: () => void,
-  ): Promise<{ external_id?: string }>;
   /** Reads a bounded page of retained mail, quietly, through the same durable inbox and security checks. */
   mailHistory?(request: MailHistoryRequest, receive: RestoreMail): Promise<MailHistoryResult>;
   /** A new mail the owner wrote (a mailbox channel): sent from its address as they reviewed it, signed. */
