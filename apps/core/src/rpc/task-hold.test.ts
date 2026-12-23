@@ -340,7 +340,7 @@ test("a deleted proposal comes back as a proposal, not as a stopped task", async
   store().tasks.change(task.id, { proposed: true, assignee: "vera" }, "superagent");
   await env.client.call("tasks.delete", { task: task.id });
   const back = await env.client.call("tasks.restore", { task: task.id });
-  assert.deepEqual([back.proposed, back.paused_at], [true, undefined]);
+  assert.deepEqual([back.proposed, back.paused_at, back.view], [true, undefined, "waiting"]);
 });
 
 test("bringing a task back shows only what its deletion put away, and purging takes the same chats", async () => {
