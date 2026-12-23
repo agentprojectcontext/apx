@@ -11,9 +11,10 @@
     "typecheck": "tsc --noEmit",
     "sync:design": "node scripts/sync-design-assets.mjs",
     "android:release": "node scripts/android-release.mjs",
-    "test": "npm run test:unit && npm run test:ui",
+    "test": "npm run test:unit && npm run test:ui && npm run test:android",
     "test:unit": "node --test \"src/**/*.test.ts\"",
-    "test:ui": "jest --runInBand"
+    "test:ui": "jest --runInBand",
+    "test:android": "node scripts/android-test.mjs"
   },
   "dependencies": {
     "@react-native-community/datetimepicker": "9.1.0",

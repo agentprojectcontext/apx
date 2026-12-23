@@ -361,8 +361,12 @@ through `world.whatsapp`), so the real adapter runs with no test path in the pro
 cd apps/mobile && npm install && npm run typecheck && npm test
 npm run test:unit                       # pure logic under node:test
 npm run test:ui                         # React hooks and native components under Jest Expo
+npm run test:android                    # the native voice's Kotlin unit tests, on the JVM (part of `npm test`)
 npx expo export --platform android     # Metro bundles the app: proof it resolves, without a device
 ```
+`test:android` needs the Android SDK and JDK 17 or 21; a computer without them skips it and says so. CI runs it in a step
+of its own (`APX_ANDROID_TESTS=required`), where not being able to run it fails.
+
 It installs outside the pnpm workspace (React Native never weighs on the rest). On a device: pair it from
 Config › Devices with the core listening on the network (`APX_HOST=0.0.0.0` and `APX_TOKEN`, or Tailscale).
 Jest Expo, its Jest version, Jest types and React Native Testing Library are development dependencies required to
@@ -439,7 +443,7 @@ start together:
 | Job | What | Machines |
 |---|---|---|
 | Static checks and lightness budgets | commits, `pnpm preflight:static` (private terms, schema, lint, UI controls and tokens, dead code, typecheck, test quality), mobile types, Android bundle; then `pnpm build:web` with coverage maps and `scripts/perf.ts` | 1 Linux |
-| Unit tests | every package's tests, `node scripts/test-shard.ts <i>/2`, plus the POSIX installer onboarding | 2 Linux |
+| Unit tests | every package's tests, `node scripts/test-shard.ts <i>/2`, plus the POSIX installer onboarding and the phone's Kotlin unit tests | 2 Linux |
 | Coverage | `node scripts/test-coverage.ts --e2e --part=…`: unit, panel in eight (`--part=web --shard=i/8`), desktop | 10 Linux |
 | Coverage report | merges the parts (`--merge --expect-parts=10`: a function ran if any part ran it; a part that never uploaded fails it) | 1 Linux |
 | Unit tests (portability) | the unit tests only, `test-shard.ts` over 4 Windows and 2 macOS machines | 6 |
