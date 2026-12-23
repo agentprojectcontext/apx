@@ -1,4 +1,4 @@
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, open, openPending, rpc, test } from "./kit.ts";
 
 async function expectDiscarded(id: string) {
   await expect
@@ -17,7 +17,8 @@ test("task creation waits for uploads and keeps selected assets after a failed s
   await rpc("setup.finish", {});
   await open(page);
   await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-  await page.getByRole("button", { name: "Nueva tarea", exact: true }).click();
+  await openPending(page);
+  await page.getByRole("button", { name: "Agregar", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Título" }).fill("Northwind pending attachment");
   let release = () => {};
@@ -61,7 +62,8 @@ test("removing or cancelling draft assets discards only pending uploads", async 
   await rpc("setup.finish", {});
   await open(page);
   await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-  await page.getByRole("button", { name: "Nueva tarea", exact: true }).click();
+  await openPending(page);
+  await page.getByRole("button", { name: "Agregar", exact: true }).click();
   const dialog = page.getByRole("dialog");
   const uploaded = page.waitForResponse("**/rpc/media.upload");
   await dialog
@@ -100,7 +102,8 @@ test("cancelling during upload discards the late result and stops the batch", as
   await rpc("setup.finish", {});
   await open(page);
   await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
-  await page.getByRole("button", { name: "Nueva tarea", exact: true }).click();
+  await openPending(page);
+  await page.getByRole("button", { name: "Agregar", exact: true }).click();
   const dialog = page.getByRole("dialog");
   let release = () => {};
   const held = new Promise<void>((resolve) => {
@@ -136,6 +139,7 @@ test("a refused attach discards its temporary source without changing task asset
   const task = await rpc<{ id: string }>("tasks.create", { title: "Northwind refused attachment" });
   await open(page);
   await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
+  await openPending(page);
   await page.getByText("Northwind refused attachment", { exact: true }).click();
   const panel = page.getByRole("complementary", { name: "Northwind refused attachment" });
   await page.route("**/rpc/tasks.attach", (route) =>

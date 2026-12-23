@@ -1,31 +1,23 @@
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, open, openPending, rpc, test } from "./kit.ts";
 
 for (const width of [1280, 850, 390]) {
-  test(`project tasks scroll through expanded subtasks and keep controls at ${width}px`, async ({ page }) => {
+  test(`project tasks scroll and keep controls at ${width}px`, async ({ page }) => {
     await rpc("setup.finish", {});
     const { project } = await rpc<{ project: { id: string } }>("projects.create", {
       name: `Northwind scroll ${width}`,
     });
-    for (let i = 0; i < 30; i++)
-      await rpc("tasks.create", {
-        title: `Prepare item ${i}`,
-        project: project.id,
-        status: i % 2 ? "review" : "doing",
-      });
-    const parent = await rpc<{ id: string }>("tasks.create", { title: "Final parent", project: project.id });
-    // Pending is the last open group (what needs the owner comes first): the parent's subtasks are the list's end.
-    for (let i = 0; i < 8; i++)
-      await rpc("tasks.create", { title: `Expanded child ${i}`, project: project.id, parent: parent.id });
+    for (let i = 0; i < 39; i++) await rpc("tasks.create", { title: `Prepare item ${i}`, project: project.id });
 
     await page.setViewportSize({ width, height: 640 });
     await open(page, `#project=${project.id}&tab=tasks`);
+    await openPending(page);
     const list = page.locator(".tasks__main");
-    const rows = list.locator(".taskrow");
+    const rows = list.locator(".tasklist__row");
     await expect(rows).toHaveCount(39);
     const first = rows.first();
     const last = rows.last();
     await expect(first).toBeInViewport();
-    await expect(last).toContainText("Expanded child 7");
+    await expect(last).toContainText("Prepare item 0");
     await expect(last).not.toBeInViewport();
     const header = page.locator(".project__head");
     const controls = page.locator(".tasks__bar");
@@ -44,7 +36,7 @@ for (const width of [1280, 850, 390]) {
     expect(scrollTop).toBeGreaterThan(0);
 
     await last.click();
-    const drawer = page.getByRole("complementary", { name: "Expanded child 7" });
+    const drawer = page.getByRole("complementary", { name: "Prepare item 0" });
     await expect(drawer).toBeInViewport();
     await expect(drawer.getByRole("button", { name: "Marcar como hecha", exact: true })).toBeInViewport();
     await page.keyboard.press("Escape");
@@ -63,6 +55,7 @@ test("short project task lists do not overflow", async ({ page }) => {
   const { project } = await rpc<{ project: { id: string } }>("projects.create", { name: "Northwind short list" });
   await rpc("tasks.create", { title: "Only item", project: project.id });
   await open(page, `#project=${project.id}&tab=tasks`);
+  await openPending(page);
   await expect(page.getByText("Only item", { exact: true })).toBeInViewport();
   const list = page.locator(".tasks__main");
   expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
@@ -73,8 +66,8 @@ test("global tasks still scroll and open their detail", async ({ page }) => {
   for (let i = 0; i < 30; i++) await rpc("tasks.create", { title: `Global scroll item ${i}` });
   await open(page, "#view=tasks");
   const view = page.getByRole("region", { name: "Tareas", exact: true });
-  for (const more of await view.locator(".tasks__more").all()) await more.click();
-  const last = view.locator(".taskrow").last();
+  await openPending(page);
+  const last = view.locator(".tasklist__row").last();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
   expect(await view.locator(".secpage__body").evaluate((el) => el.scrollTop)).toBeGreaterThan(0);

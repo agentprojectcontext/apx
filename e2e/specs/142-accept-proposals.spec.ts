@@ -1,5 +1,5 @@
 import type { Task } from "../../packages/protocol/src/index.ts";
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, open, openPending, rpc, test } from "./kit.ts";
 
 test("accept all proposals requires confirmation and preserves the reviewed selection", async ({ page }) => {
   await rpc("setup.finish", {});
@@ -26,6 +26,7 @@ test("accept all proposals requires confirmation and preserves the reviewed sele
   });
   await open(page);
   await page.getByRole("button", { name: "Tareas", exact: true }).first().click();
+  await openPending(page);
   await page.getByRole("combobox", { name: "Proyecto", exact: true }).click();
   await page.getByRole("option", { name: "Proposal confirmation" }).click();
   const acceptAll = page.getByRole("button", { name: "Aceptar todas", exact: true });
@@ -76,7 +77,7 @@ test("accept all proposals requires confirmation and preserves the reviewed sele
 });
 
 for (const language of ["en", "es"] as const) {
-  test(`the ${language} task context menu accepts only its open proposal`, async ({ page }, info) => {
+  test(`the ${language} row accepts only its open proposal`, async ({ page }, info) => {
     const { project } = await rpc<{ project: { id: string } }>("projects.create", { name: `Accept one ${language}` });
     // Other specs in the same world propose a task with this title too: each language keeps its own.
     const name = `Review the draft (${language})`;
@@ -103,19 +104,14 @@ for (const language of ["en", "es"] as const) {
       if (request.url().endsWith("/rpc/tasks.update")) writes.push(request.postData() ?? "");
     });
     await open(page, "#view=tasks");
-    const title = page.getByText(name, { exact: true });
-    await title.click({ button: "right" });
-    const accept = page.getByRole("menuitem", {
-      name: language === "es" ? "Guardar en el tablero" : "Save to board",
-      exact: true,
-    });
-    await expect(accept).toBeVisible();
+    await openPending(page);
+    const row = (title: string) => page.getByRole("listitem").filter({ hasText: title });
+    const accept = (title: string) =>
+      row(title).getByRole("button", { name: language === "es" ? "Guardar en el tablero" : "Save to board" });
+    await expect(accept(name)).toBeVisible();
     expect(writes).toHaveLength(0);
-    await page.screenshot({ path: info.outputPath(`context-accept-${language}.png`) });
-    await page.keyboard.press("Escape");
-    expect((await rpc<{ task: Task }>("tasks.get", { task: first.id })).task.proposed).toBe(true);
-    await title.click({ button: "right" });
-    await accept.click();
+    await page.screenshot({ path: info.outputPath(`row-accept-${language}.png`) });
+    await accept(name).click();
     await page
       .getByRole("dialog")
       .getByRole("button", { name: language === "es" ? "Guardar en el tablero" : "Save to board" })
@@ -127,20 +123,13 @@ for (const language of ["en", "es"] as const) {
     expect(writes).toHaveLength(1);
     expect(JSON.parse(writes[0] ?? "{}")).toMatchObject({ task: first.id, proposed: false });
     await expect(page.getByRole("dialog")).toBeHidden();
-    await title.click({ button: "right" });
-    await expect(accept).toHaveCount(0);
-    await page.keyboard.press("Escape");
+    await expect(row(name)).toBeVisible();
+    await expect(accept(name)).toHaveCount(0);
     await rpc("tasks.close", { task: second.id, state: "dropped" });
-    const closedLabel = language === "es" ? "Cerradas hace poco" : "Closed recently";
-    const closedSection = page.getByRole("region", { name: closedLabel, exact: true });
-    const expandClosed = closedSection
-      .getByRole("button", { name: closedLabel, exact: true })
-      .filter({ hasText: closedLabel });
-    await expect(expandClosed).toHaveAttribute("aria-expanded", "false");
-    await expandClosed.click();
-    await expect(expandClosed).toHaveAttribute("aria-expanded", "true");
-    await page.getByText("Check the figures", { exact: true }).click({ button: "right" });
-    await expect(accept).toHaveCount(0);
+    await expect(row("Check the figures")).toHaveCount(0);
+    await page.getByRole("button", { name: language === "es" ? /^Terminadas/ : /^Finished/ }).click();
+    await expect(row("Check the figures")).toBeVisible();
+    await expect(accept("Check the figures")).toHaveCount(0);
     expect(writes).toHaveLength(1);
   });
 }
@@ -158,6 +147,7 @@ for (const change of ["modified", "dropped", "accepted", "deleted"] as const) {
       localStorage.setItem("apx.prefs", JSON.stringify({ language: "es", tasksProject: project }));
     }, project.id);
     await open(page, "#view=tasks");
+    await openPending(page);
     await page.getByRole("button", { name: "Aceptar todas", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -201,6 +191,7 @@ test("partial acceptance leaves a visible error and the failed proposal availabl
     localStorage.setItem("apx.prefs", JSON.stringify({ language: "es", tasksProject: project }));
   }, project.id);
   await open(page, "#view=tasks");
+  await openPending(page);
   await page.route("**/rpc/tasks.update", (route) => {
     if (route.request().postDataJSON().task === second.id) {
       return route.fulfill({ json: { ok: false, error: { code: "unavailable", message: "Second proposal refused" } } });
@@ -233,6 +224,7 @@ test("a lost response after acceptance reports uncertainty instead of failure", 
     localStorage.setItem("apx.prefs", JSON.stringify({ language: "es", tasksProject: project }));
   }, project.id);
   await open(page, "#view=tasks");
+  await openPending(page);
   let writes = 0;
   await page.route("**/rpc/tasks.update", async (route) => {
     writes++;
@@ -240,7 +232,7 @@ test("a lost response after acceptance reports uncertainty instead of failure", 
     expect(response.ok()).toBe(true);
     await route.abort("aborted");
   });
-  await page.getByRole("button", { name: "Aceptar todas", exact: true }).click();
+  await page.getByRole("listitem").getByRole("button", { name: "Guardar en el tablero", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Guardar en el tablero", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(
@@ -273,7 +265,10 @@ for (const language of ["en", "es"] as const) {
         { language, project: project.id },
       );
       await open(page, "#view=tasks");
-      await page.getByRole("button", { name: language === "es" ? "Aceptar todas" : "Accept all", exact: true }).click();
+      await openPending(page);
+      await page
+        .getByRole("button", { name: language === "es" ? "Convertir en tarea" : "Turn into a task", exact: true })
+        .click();
       const dialog = page.getByRole("dialog", {
         name: language === "es" ? "¿Aceptar esta propuesta?" : "Accept this proposal?",
         exact: true,
@@ -305,7 +300,9 @@ for (const language of ["en", "es"] as const) {
       await page.route("**/rpc/tasks.update", (route) =>
         route.fulfill({ json: { ok: false, error: { code: "unavailable", message: "Proposal acceptance refused" } } }),
       );
-      await page.getByRole("button", { name: language === "es" ? "Aceptar todas" : "Accept all", exact: true }).click();
+      await page
+        .getByRole("button", { name: language === "es" ? "Convertir en tarea" : "Turn into a task", exact: true })
+        .click();
       await fill();
       await finish.click();
       const failure = page.getByText(
@@ -326,7 +323,7 @@ for (const language of ["en", "es"] as const) {
       await expect(failure).toHaveCount(0);
       await rpc("tasks.delete", { task: proposal.id });
       await expect(
-        page.getByRole("button", { name: language === "es" ? "Aceptar todas" : "Accept all", exact: true }),
+        page.getByRole("button", { name: language === "es" ? "Convertir en tarea" : "Turn into a task", exact: true }),
       ).toBeHidden();
       await page.screenshot({ path: info.outputPath(`empty-${language}-${width}.png`) });
     });

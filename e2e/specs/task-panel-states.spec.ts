@@ -1,5 +1,5 @@
-// The task panel follows the work: one action per state at its foot, dropping in its ⋯ menu, what waits on the owner
-// at the top, and the result readable in review.
+// A task under way reads as its progress: what waits on the owner at the top, its work and stopping it in the ⋯ menu,
+// the result readable in review. A proposal keeps its own actions at the foot.
 import type { Page } from "@playwright/test";
 import { expect, open, rpc, test } from "./kit.ts";
 
@@ -119,7 +119,7 @@ async function shots(page: Page, name: string, width: number, info: { outputPath
 }
 
 for (const width of [1280, 390]) {
-  test(`in progress: its sessions in one card, done at the foot and dropping in ⋯ at ${width}px`, async ({
+  test(`in progress: its stages, a box to write about it, and its work, stopping and deleting in ⋯ at ${width}px`, async ({
     page,
   }, info) => {
     await rpc("setup.finish", {});
@@ -127,31 +127,19 @@ for (const width of [1280, 390]) {
     const task = await newTask(title, { status: "doing" });
     await withSessions(page, task);
     const drawer = await panelOf(page, task, title, width);
-    await expect(drawer.getByRole("button", { name: /^Abrir Northwind/ })).toBeVisible();
-    await expect(drawer.getByRole("combobox", { name: "Columna", exact: true })).toContainText("En curso");
-    await expect(drawer.locator(".taskpanel__since")).toContainText("Empezó");
-    await expect(drawer.locator(".taskpanel__goal")).toContainText("La versión probada en escritorio");
-    const main = drawer.locator(".taskpanel__main");
-    await expect(main).toContainText("Sesión principal");
-    await expect(main).toContainText("Trabajando · Integró el arreglo");
-    await expect(drawer.locator(".taskpanel__kid")).toHaveCount(3);
-    await expect(drawer.getByText("2 de 3 terminaron", { exact: true })).toBeVisible();
-    const foot = drawer.locator(".taskpanel__cardfoot");
-    await expect(foot).toContainText("212K tokens · 58 turnos");
+    await expect(drawer.locator(".taskview__standing")).toContainText("La versión probada en escritorio");
+    await expect(drawer.getByRole("region", { name: "Progreso" })).toContainText("Tarea iniciada");
+    await expect(drawer.getByRole("region", { name: "Resultado" })).toHaveCount(0);
+    await expect(drawer.locator(".drawer__foot").getByRole("textbox")).toBeInViewport();
     await noSideScroll(page, title);
     await shots(page, "en-curso", width, info);
-    await foot.getByRole("button", { name: "Consultas · 1" }).click();
-    await expect(drawer.getByText("Consulta", { exact: true })).toBeVisible();
-    await expect(drawer.getByRole("region", { name: "Resultado" })).toHaveCount(0);
-    const done = drawer.locator(".drawer__foot").getByRole("button", { name: "Marcar como hecha", exact: true });
-    await expect(done).toBeInViewport();
 
     await drawer.getByRole("button", { name: "Más", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Descartar tarea", exact: true }).click();
-    await expect
-      .poll(async () => (await rpc<{ task: { state: string } }>("tasks.get", { task: task.id })).task.state)
-      .toBe("dropped");
-    await expect(drawer.locator(".drawer__foot").getByRole("button", { name: "Reabrir", exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitem")).toHaveText(["Ver el trabajo", "Detener", "Eliminar"]);
+    await page.getByRole("menuitem", { name: "Eliminar", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Eliminar", exact: true }).click();
+    await expect(drawer).toBeHidden();
+    await expect(rpc("tasks.get", { task: task.id })).rejects.toThrow(/not found/);
   });
 
   test(`waiting on the owner: the ask at the top and a way into its session at ${width}px`, async ({ page }, info) => {
@@ -165,18 +153,15 @@ for (const width of [1280, 390]) {
     });
     await withSessions(page, task, {}, task.thread_id);
     const drawer = await panelOf(page, task, title, width);
-    await expect(drawer.locator(".taskpanel__status")).toContainText("Te espera");
     const notice = drawer.getByRole("region", { name: "Necesita tu respuesta para seguir" });
     await expect(notice).toContainText("¿Lo acorto o lo parto en dos slides?");
-    await expect(drawer.locator(".taskpanel__kid").filter({ hasText: "Te espera" })).toHaveCount(1);
-    await expect(drawer.locator(".drawer__foot").getByRole("button", { name: "Marcar como hecha" })).toBeVisible();
     await noSideScroll(page, title);
     await shots(page, "te-espera", width, info);
     await notice.getByRole("button", { name: "Responder en la sesión", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`thread=${task.thread_id}`));
   });
 
-  test(`in review: the delivery, its evidence and approve or ask for changes at ${width}px`, async ({ page }, info) => {
+  test(`in review: the delivery, its evidence and approving it at ${width}px`, async ({ page }, info) => {
     await rpc("setup.finish", {});
     const title = `Hotfix en revisión ${width}`;
     const task = await newTask(title, { status: "doing" });
@@ -199,44 +184,37 @@ for (const width of [1280, 390]) {
       },
     });
     const drawer = await panelOf(page, task, title, width);
-    await expect(drawer.locator(".taskpanel__since")).toContainText("Entregada");
     const result = drawer.getByRole("region", { name: "Resultado" });
     await expect(result).toContainText("Qué hizo");
     await expect(result).toContainText("Qué verificó");
     await expect(result).toContainText("Evidencia · 3");
     await expect(result.locator(".taskpanel__ev")).toHaveCount(3);
     await expect(result).toContainText("La revisás vos");
-    // With the result showing, the sessions fold into one row.
-    await expect(drawer.getByText("Sesiones · 4", { exact: true })).toBeVisible();
-    await expect(drawer.locator(".taskpanel__main")).toBeHidden();
-    const foot = drawer.locator(".drawer__foot");
-    await expect(foot.getByRole("button", { name: "Pedir cambios", exact: true })).toBeVisible();
     await noSideScroll(page, title);
     await shots(page, "revision", width, info);
-    await foot.getByRole("button", { name: "Aprobar y cerrar", exact: true }).click();
+    await drawer.getByRole("button", { name: "Aprobar y cerrar", exact: true }).click();
     await expect
       .poll(async () => (await rpc<{ task: { state: string } }>("tasks.get", { task: task.id })).task.state)
       .toBe("done");
     await expect(result).toContainText("Aprobada por vos");
-    await expect(foot.getByRole("button", { name: "Reabrir", exact: true })).toBeVisible();
-    await expect(drawer.locator(".taskpanel__since")).toContainText("Cerrada");
     await noSideScroll(page, title);
     await shots(page, "hecha", width, info);
   });
 
-  test(`asking for changes sends it back to work and into its session at ${width}px`, async ({ page }) => {
+  test(`changes to a delivery are asked in the box, which reaches Home about that task at ${width}px`, async ({
+    page,
+  }) => {
     await rpc("setup.finish", {});
     const title = `Hotfix con cambios ${width}`;
     const task = await newTask(title, { status: "doing" });
     await rpc("tasks.update", { task: task.id, status: "review", why: "Listo para revisar." });
-    await withSessions(page, task, {}, task.thread_id);
     const drawer = await panelOf(page, task, title, width);
     await expect(drawer.getByRole("region", { name: "Resultado" })).toContainText("Listo para revisar.");
-    await drawer.locator(".drawer__foot").getByRole("button", { name: "Pedir cambios", exact: true }).click();
-    await expect
-      .poll(async () => (await rpc<{ task: { status: string } }>("tasks.get", { task: task.id })).task.status)
-      .toBe("doing");
-    await expect(page).toHaveURL(new RegExp(`thread=${task.thread_id}`));
+    const sent = page.waitForRequest((r) => r.url().endsWith("/rpc/threads.send"));
+    await drawer.locator(".drawer__foot").getByRole("textbox").fill("Acortá el slide");
+    await drawer.getByRole("button", { name: "Enviar", exact: true }).click();
+    expect((await sent).postDataJSON()).toMatchObject({ about_task: task.id, text: "Acortá el slide" });
+    await expect(page).toHaveURL(/thread=home/);
   });
 
   test(`a proposal: nothing starts until accepted, accept or drop at its foot at ${width}px`, async ({
