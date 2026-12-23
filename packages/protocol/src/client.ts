@@ -207,7 +207,7 @@ export class ApxClient {
   }
 
   /** The raw answer of a call; `binary` asks for a file's bytes instead of JSON (media-download.ts). */
-  async request<M extends MethodName>(method: M, params: Params<M>, idem?: string, binary = false): Promise<Response> {
+  async request<M extends MethodName>(method: M, params: Params<M>, idem?: string, binary = false): Promise<ClientReply> {
     const headers: Record<string, string> = { "content-type": "application/json" };
     if (binary) headers.accept = "application/octet-stream";
     if (this.#opts.token) headers.authorization = `Bearer ${this.#opts.token}`;
