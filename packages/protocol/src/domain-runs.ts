@@ -2,7 +2,7 @@ import { z } from "zod";
 import { RunUsage } from "./domain-messages.ts";
 import { HarnessId } from "./domain-models.ts";
 import { Id } from "./domain-projects.ts";
-import { RunEndReason, RunState } from "./domain-threads.ts";
+import { RunEndReason, RunFailure, RunState } from "./domain-threads.ts";
 import { schemaFields } from "./schema-fields.ts";
 
 /** What an auxiliary model call was for: a chat's title, a long chat's summary, a room's gate, a sticker's meaning… */
@@ -49,6 +49,8 @@ export const Run = z.object(
     model: () => z.string().optional(),
     error: () => z.string().optional(),
     end_reason: () => RunEndReason.optional(),
+    /** A failed run: why, as a kind the app words. */
+    failure: () => RunFailure.optional(),
     /** A run stopped by a provider limit: when the provider said that limit lifts. */
     resets_at: () => z.string().optional(),
     started_at: () => z.string(),

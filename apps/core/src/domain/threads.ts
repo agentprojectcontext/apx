@@ -1,11 +1,12 @@
 // Threads, what was said in them (messages, for people) and what the model saw (model_log, for the model).
 // Two projections of one conversation: the UI never reads the model log and the model never reads display parts.
-import type { Autonomy, CallMode, MailMark, ModelChoice, RoutineAutonomy, Thread } from "@apx/protocol";
+import type { Autonomy, CallMode, MailMark, ModelChoice, RoutineAutonomy, RunState, Thread } from "@apx/protocol";
 import type { Updateable } from "kysely";
 import { sql } from "kysely";
 import type { Bus } from "../bus.ts";
 import type { ThreadsTable } from "../db/schema.ts";
 import { OWNER_ID } from "./persons.ts";
+import { endNotice, INTERRUPTED } from "./run-failure.ts";
 import { newId, now, qb, type Sql } from "./sql.ts";
 import { joinModelLogs, moveChatRows } from "./thread-join.ts";
 import { toThread as projectThread } from "./thread-projection.ts";
@@ -262,6 +263,8 @@ export const writeOfMode = (mode: string): Write =>
 export const modeWithin = (mode: Autonomy, ceiling: Write): Autonomy =>
   strictestWrite(writeOfMode(mode), ceiling) === writeOfMode(mode) ? mode : ceiling === "read-only" ? "plan" : "manual";
 
+type ThreadRow = Parameters<typeof projectThread>[0];
+
 const PREVIEW_CHARS = 160;
 /**
  * A chat's last line in a list; a mail's leading "[subject: …]" (email.ts) shows as its subject, and the note on mail
@@ -273,7 +276,13 @@ export const previewOf = (text: string) =>
     .replace(/^\[subject: ([^\]\n]*)\]\n?/, "$1 · ")
     .slice(0, PREVIEW_CHARS);
 
-export function threadsRepo({ one, all, run }: Sql, bus: Bus, endSession: (thread: string) => void = () => {}) {
+export function threadsRepo(
+  { one, all, run }: Sql,
+  bus: Bus,
+  endSession: (thread: string) => void = () => {},
+  /** Where the owner reads times (domain/owner.ts). */
+  timeZone: () => string | undefined = () => undefined,
+) {
   function inheritedTask(parent: string | null): string | undefined {
     if (!parent) return undefined;
     // Stop at the nearest explicit task; UNION also terminates malformed parent cycles.
@@ -304,11 +313,31 @@ export function threadsRepo({ one, all, run }: Sql, bus: Bus, endSession: (threa
       )?.task_id ?? undefined
     );
   }
-  const toThread = (row: Parameters<typeof projectThread>[0]): Thread =>
-    projectThread({
+  /** A chat whose last line is how its last turn ended, not something said: that end, for the apps to word. */
+  function endedLine(row: ThreadRow): Pick<Thread, "preview_notice"> {
+    if (row.state !== "failed" && row.state !== "canceled") return {};
+    const last = one(
+      qb
+        .selectFrom("runs")
+        .select(["state", "error", "end_reason", "resets_at"])
+        .where("thread_id", "=", row.id)
+        .orderBy("created_at", "desc")
+        .limit(1),
+    );
+    if (!last?.error) return {};
+    // Something may have been said since (a message posted without a turn): that line is nobody's failure.
+    const own = last.error === INTERRUPTED.error ? INTERRUPTED.preview : previewOf(last.error);
+    if (row.preview !== own) return {};
+    const notice = endNotice({ ...last, state: last.state as RunState }, timeZone());
+    return notice ? { preview_notice: notice } : {};
+  }
+  const toThread = (row: ThreadRow): Thread => ({
+    ...projectThread({
       ...row,
       task_id: row.task_id ?? (row.kind === "code" && row.engine ? inheritedTask(row.parent_id) : null) ?? null,
-    });
+    }),
+    ...endedLine(row),
+  });
   const repo = {
     list(
       opts: {
@@ -581,7 +610,7 @@ export function threadsRepo({ one, all, run }: Sql, bus: Bus, endSession: (threa
             ]),
           )
           .orderBy("threads.created_at"),
-      ).map((row) => projectThread({ ...row, task_id: taskId }));
+      ).map((row) => toThread({ ...row, task_id: taskId }));
     },
     /** The thread of a channel conversation. */
     /** A person's chats on a channel account, archived ones too. */

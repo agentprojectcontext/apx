@@ -3,6 +3,7 @@ import { ConversationRow, Icons, Spinner, Tooltip } from "@apx/ui";
 import { shortWhen } from "../common/format.ts";
 import { isWorking } from "../data/identity.ts";
 import { useData } from "../data/state.ts";
+import { useThreadPreview } from "../data/threadPreview.ts";
 import { useT } from "../i18n/index.ts";
 import { ChatRow } from "./InboxTabs.tsx";
 import { FoldContext, useRowFold } from "./RowFold.tsx";
@@ -44,7 +45,10 @@ function CallsHead({ threads, onToggle }: { threads: Thread[]; onToggle(): void 
   const latest = threads[0];
   const unread = threads.reduce((n, th) => n + th.unread, 0);
   const working = threads.some((th) => isWorking(th.state));
-  const said = latest?.preview.split("\n").find((l) => l.trim()) ?? "";
+  const said =
+    useThreadPreview(latest)
+      .split("\n")
+      .find((l) => l.trim()) ?? "";
   return (
     <div className="threadrow-wrap" ref={fold.wrap}>
       <ConversationRow

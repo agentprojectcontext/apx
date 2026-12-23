@@ -69,7 +69,7 @@ export function RoutineRunsSheet({
           </View>
           {choices.map((choice) => {
             const current = choice.thread_id === thread.id;
-            const said = chatPreview({ ...thread, preview: choice.preview });
+            const said = chatPreview({ ...thread, preview: choice.preview, preview_notice: undefined });
             return (
               <Pressable
                 key={choice.thread_id}

@@ -594,3 +594,17 @@ test("notice preferences round-trip unchanged through the protocol boundary", as
   expect(net.calls.at(-1)).toEqual({ method: "notices.set", params: prefs });
   await hook.unmount();
 });
+
+test("new words in a chat replace how its last turn ended", async () => {
+  net.responses["threads.list"] = {
+    threads: [{ ...thread, preview: "Interrupted by a restart of APX.", preview_notice: { code: "run.interrupted" } }],
+  };
+  const hook = await mount();
+  await act(() => jest.advanceTimersByTimeAsync(1000));
+  expect(hook.result.current.data.threads[0]?.preview_notice).toEqual({ code: "run.interrupted" });
+  const message = { thread_id: thread.id, parts: [{ type: "text", text: "Going on" }], created_at: thread.updated_at };
+  await act(async () => net.sockets[0]?.event({ type: "message.created", message }));
+  expect(hook.result.current.data.threads[0]).toEqual(expect.objectContaining({ preview: "Going on" }));
+  expect(hook.result.current.data.threads[0]?.preview_notice).toBeUndefined();
+  await hook.unmount();
+});

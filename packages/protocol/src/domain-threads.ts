@@ -17,6 +17,10 @@ export const TERMINAL_RUN_STATES: readonly RunState[] = ["completed", "failed", 
 export const RunEndReason = z.enum(["normal", "step_limit", "failed", "canceled", "deadline", "provider_limit"]);
 export type RunEndReason = z.infer<typeof RunEndReason>;
 
+/** Why a run failed, in kinds a person understands: the app words each one (the raw error stays in the run). */
+export const RunFailure = z.enum(["network", "timeout", "limit", "signed_out", "refused", "down", "restart", "other"]);
+export type RunFailure = z.infer<typeof RunFailure>;
+
 /** `call`: a voice call with an agent (call-methods.ts). */
 export const ThreadKind = z.enum([
   "home",
@@ -123,6 +127,16 @@ export const Thread = z.object(
     archived: () => z.boolean().optional(),
     state: () => RunState.or(z.literal("idle")),
     preview: () => z.string().default(""),
+    /** The last line says how a turn ended, not something said: the notice each app words in its own language. */
+    preview_notice: () =>
+      z
+        .object(
+          schemaFields({
+            code: () => z.string(),
+            vars: () => z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+          }),
+        )
+        .optional(),
     unread: () => z.number().int().nonnegative().default(0),
     created_at: () => z.string(),
     updated_at: () => z.string(),

@@ -75,6 +75,8 @@ export type Thread = {
   flow?: { id: string; step?: string };
   state: string;
   preview: string;
+  /** The last line is how a turn ended: said in the app's language (chatSelectors `said`). */
+  preview_notice?: { code: string; vars?: Record<string, string | number> };
   unread: number;
   updated_at: string;
 };
@@ -393,7 +395,7 @@ export function useWorkspace(creds: Creds) {
                 ...current,
                 threads: current.threads.map((thread) =>
                   thread.id === event.message.thread_id
-                    ? { ...thread, preview, updated_at: event.message.created_at }
+                    ? { ...thread, preview, preview_notice: undefined, updated_at: event.message.created_at }
                     : thread,
                 ),
               }));

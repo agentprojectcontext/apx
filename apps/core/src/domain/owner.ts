@@ -1,6 +1,7 @@
 // Who the owner is, for their agents: the name is the owner's person, the rest are settings. Agents read it in their
 // system prompt (name, about) and their turn context (language, time zone).
 import type { OwnerIdentity } from "@apx/protocol";
+import type { settingsRepo } from "./settings.ts";
 import type { Store } from "./store.ts";
 
 export function ownerIdentity(store: Store): OwnerIdentity {
@@ -48,7 +49,7 @@ export function adoptAccountName(store: Store, name: string): boolean {
 }
 
 /** The owner's time zone when it is a real one; undefined: this machine's. */
-export function ownerTimeZone(store: Store): string | undefined {
+export function ownerTimeZone(store: { settings: Pick<ReturnType<typeof settingsRepo>, "read"> }): string | undefined {
   const tz = store.settings.read("owner_profile").timezone;
   if (!tz) return undefined;
   try {

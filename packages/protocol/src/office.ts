@@ -1,7 +1,7 @@
 // The office: tasks and commitments, routines and the attention tray (extensions: extensions.ts).
 import { z } from "zod";
 import { ErrandPlace } from "./car.ts";
-import { Autonomy, Id, ModelChoice, RunState } from "./domain.ts";
+import { Autonomy, Id, ModelChoice, RunFailure, RunState } from "./domain.ts";
 import { schemaFields } from "./schema-fields.ts";
 
 /**
@@ -241,10 +241,6 @@ export const Schedule = z.discriminatedUnion("kind", [
   ),
 ]);
 export type Schedule = z.infer<typeof Schedule>;
-
-/** Why a run failed, in kinds a person understands: the app words each one (the raw error stays in the run). */
-export const RunFailure = z.enum(["network", "timeout", "limit", "signed_out", "refused", "down", "restart", "other"]);
-export type RunFailure = z.infer<typeof RunFailure>;
 
 /** One run of a routine: its own conversation, and whether the owner was told (false = nothing worth saying). */
 export const RoutineRun = z.object(

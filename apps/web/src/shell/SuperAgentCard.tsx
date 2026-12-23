@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { shortWhen } from "../common/format.ts";
 import { blobOf, projectName } from "../data/identity.ts";
 import { useData } from "../data/state.ts";
+import { useThreadPreview } from "../data/threadPreview.ts";
 import { useT } from "../i18n/index.ts";
 import { go } from "./nav.ts";
 import { lastAgentWords, superAgentNow } from "./superAgentNow.ts";
@@ -28,7 +29,9 @@ export function SuperAgentCard({
   const projects = useData((s) => s.projects);
   const messages = useData((s) => (homeId ? s.messages[homeId] : undefined));
   const now = useMemo(() => superAgentNow(threads, agent.id), [threads, agent.id]);
-  const last = lastAgentWords(homeId ? threads[homeId] : undefined, messages);
+  const home = homeId ? threads[homeId] : undefined;
+  const said = useThreadPreview(home);
+  const last = lastAgentWords(home && { ...home, preview: said }, messages);
   const more = [
     {
       label: t("agent.openPanel", { name: agent.name }),

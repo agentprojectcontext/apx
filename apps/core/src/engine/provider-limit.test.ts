@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { noticeText } from "@apx/protocol";
+import { resetLabel } from "../domain/run-failure.ts";
 import { ProviderError } from "../providers/types.ts";
-import { LIMIT_RESUME_NOTE, resetLabel } from "./provider-limit.ts";
+import { LIMIT_RESUME_NOTE } from "./provider-limit.ts";
 import { say, scriptedLlm, startCore } from "./testkit.ts";
 
 let now = new Date("2026-03-02T10:00:00Z");
@@ -62,6 +64,13 @@ test("a run a provider limit stopped keeps the reset and a reason of its own, an
   assert.match(notice?.type === "notice" ? (notice.detail ?? "") : "", /usage_limit_reached/);
   const thread = await env.client.call("threads.get", { thread: t.id });
   assert.match(thread.thread.preview ?? "", /lifts at (2026-03-02 )?14:30/);
+  // A list words the chat's last line itself, in the language of the app, from the same notice its card shows.
+  const { preview, preview_notice } = thread.thread;
+  assert.equal(preview_notice?.code, "run.noModel");
+  assert.match(
+    noticeText({ text: preview, ...(preview_notice as { code: string }) }, "es"),
+    /^Frenado por el límite de uso del proveedor de modelos, que se libera a las (2026-03-02 )?14:30\.$/,
+  );
 });
 
 test("other failures keep their own reason", async () => {
@@ -72,6 +81,13 @@ test("other failures keep their own reason", async () => {
   const notice = t.messages.at(-1)?.parts.find((p) => p.type === "notice");
   assert.equal(notice?.type === "notice" && notice.code, "run.failed");
   assert.deepEqual(notice?.type === "notice" && notice.vars, { variant: "signed_out" });
+  const listed = async () =>
+    (await env.client.call("threads.list", {})).threads.find((x) => x.id === t.id)?.preview_notice;
+  assert.deepEqual(await listed(), { code: "run.failed", vars: { variant: "signed_out" } });
+  // The next words said in the chat are its last line again.
+  await env.client.call("threads.send", { thread: t.id, text: "hello" });
+  await env.settle(t.id);
+  assert.equal(await listed(), undefined);
 });
 
 test("the owner hears once per stall, not once per stopped run; a new stall after the reset is told again", async () => {
@@ -108,6 +124,8 @@ test("a limit with no reset said is still a provider limit, told without a time"
   assert.equal(t.runs[0]?.resets_at, undefined);
   const notice = t.messages.at(-1)?.parts.find((p) => p.type === "notice");
   assert.deepEqual(notice?.type === "notice" && notice.vars, { variant: "limitUnknown" });
+  const { thread } = await env.client.call("threads.get", { thread: t.id });
+  assert.deepEqual(thread.preview_notice, { code: "run.noModel", vars: { variant: "limitUnknown" } });
   assert.match(stallNotices()[0]?.body ?? "", /did not say until when|no dijo hasta cuándo/);
 });
 

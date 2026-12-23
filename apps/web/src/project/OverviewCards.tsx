@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { shortWhen } from "../common/format.ts";
 import { blobOf, DEFAULT_PID, isWorking, type ProjectEntry, threadAgent } from "../data/identity.ts";
 import { useData } from "../data/state.ts";
+import { useSaid } from "../data/threadPreview.ts";
 import { useT } from "../i18n/index.ts";
 import { ThreadAvatar } from "../inbox/ThreadAvatar.tsx";
 import { go } from "../shell/nav.ts";
@@ -86,6 +87,7 @@ export function WaitingCard({ waiting, pid }: { waiting: Waiting; pid: string })
 
 export function RecentChatsCard({ chats, pid }: { chats: Thread[]; pid: string }) {
   const t = useT();
+  const said = useSaid(chats);
   const agents = useData((s) => s.agents);
   return (
     <OverviewCard
@@ -100,7 +102,7 @@ export function RecentChatsCard({ chats, pid }: { chats: Thread[]; pid: string }
               <ThreadAvatar thread={th} agent={threadAgent(th, agents)} size={24} animated={false} />
               <span className="projside__rowtext">
                 <span className="projside__rowname">{th.title}</span>
-                {firstLine(th.preview) && <span className="projside__rowsub">{firstLine(th.preview)}</span>}
+                {firstLine(said(th)) && <span className="projside__rowsub">{firstLine(said(th))}</span>}
               </span>
               {isWorking(th.state) ? (
                 <Spinner size={12} />

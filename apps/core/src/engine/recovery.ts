@@ -1,6 +1,7 @@
 // Ending a turn honestly, also when the process died in the middle of it. The model log of an interrupted turn is
 // closed so the next turn sees what may have happened; the owner's view loses its spinners.
 import type { Part } from "@apx/protocol";
+import { INTERRUPTED } from "../domain/run-failure.ts";
 import type { RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { systemNote } from "../harness/native.ts";
@@ -127,7 +128,7 @@ export function recoverInterrupted(
     } catch (err) {
       failed(run, err, "closing it");
       try {
-        out.push({ run: store.runs.setState(run, "failed", "interrupted by a restart"), resume: false });
+        out.push({ run: store.runs.setState(run, "failed", INTERRUPTED.error), resume: false });
         freeStuckThread(store, run.thread_id);
       } catch (again) {
         failed(run, again, "marking it failed");
@@ -139,15 +140,15 @@ export function recoverInterrupted(
 
 function recoverOne(store: Store, run: RunRecord, delegated: string): { run: RunRecord; resume: boolean } {
   const resume = resumable(store, run);
-  const text = resume ? "Interrupted by a restart of APX; picking it back up." : "Interrupted by a restart of APX.";
+  const text = resume ? "Interrupted by a restart of APX; picking it back up." : INTERRUPTED.preview;
   closeTurnLog(store, run, `This turn was interrupted by a restart of APX.${delegated}`);
-  settleMessage(store, run, "interrupted by a restart", {
+  settleMessage(store, run, INTERRUPTED.error, {
     type: "notice",
     level: "warn",
     code: resume ? "run.resumed" : "run.interrupted",
     text,
   });
-  const done = store.runs.setState(run, "failed", "interrupted by a restart");
+  const done = store.runs.setState(run, "failed", INTERRUPTED.error);
   if (!resume && store.threads.get(run.thread_id)?.state !== "idle")
     store.threads.patch(run.thread_id, { state: "failed", preview: text });
   return { run: done, resume };
