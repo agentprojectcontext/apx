@@ -11,7 +11,6 @@ const note: Memory = {
   text: "Review every change",
   scope: "global",
   source: "owner",
-  tainted: false,
   updated_at: "2026-10-18T10:00:00Z",
 };
 const data: Workspace = {
