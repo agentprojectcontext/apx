@@ -7,8 +7,8 @@ export function createArtifactWindows(opts: {
   url: () => string;
   preload: string;
   partition: string;
-  /** Web links from the artifact's page go to the system browser, as from the panel. */
-  links: (wc: WebContents) => void;
+  /** Keeps the window on APX's own pages; its web links go to the system browser, as from the panel. */
+  guard: (wc: WebContents) => void;
   /** The panel hears when one opens or closes, so it shows a note where the app was. */
   changed: (id: string, open: boolean) => void;
   /** The artifact's own icon for its window (Windows, Linux), when it has one. */
@@ -35,7 +35,7 @@ export function createArtifactWindows(opts: {
         show: false,
         webPreferences: { partition: opts.partition, sandbox: true, preload: opts.preload },
       });
-      opts.links(win.webContents);
+      opts.guard(win.webContents);
       win.once("ready-to-show", () => win.show());
       win.on("closed", () => {
         open.delete(id);

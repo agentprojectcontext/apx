@@ -1,5 +1,6 @@
 // The first run asks how APX is used on this computer (server or client); the answer is kept.
 import fs from "node:fs";
+import http from "node:http";
 import net, { type AddressInfo } from "node:net";
 import path from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
@@ -442,6 +443,110 @@ test("APX_URL stays connect-only even with a saved local choice", async () => {
     await app.close();
   }
   expect((await fetch(`${core}/health`)).ok).toBe(true);
+});
+
+/** A web page on this computer that is not APX, and how many times it was asked for. */
+async function otherSite(respond: http.RequestListener) {
+  let hits = 0;
+  const server = http.createServer((req, res) => {
+    hits++;
+    respond(req, res);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    hits: () => hits,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
+  };
+}
+const html = (res: http.ServerResponse, title: string) =>
+  res.writeHead(200, { "content-type": "text/html" }).end(`<title>${title}</title>`);
+
+/** Sends the page somewhere and says what the main process answered to the navigation (or the redirect on its way). */
+async function leaving(app: ElectronApplication, page: Page, to: string, event: "will-navigate" | "will-redirect") {
+  await app.evaluate(
+    ({ webContents }, { from, event }) => {
+      const contents = webContents.getAllWebContents().find((c) => c.getURL() === from);
+      if (!contents) throw new Error(`No page at ${from}`);
+      Object.assign(globalThis, {
+        // Registered after the app's own guard, so it sees that guard's answer.
+        apxTestLeaving: new Promise((resolve) =>
+          contents.once(event as "will-navigate", (e) => resolve({ url: e.url, refused: e.defaultPrevented })),
+        ),
+      });
+    },
+    { from: page.url(), event },
+  );
+  await page.evaluate((url) => window.location.assign(url), to);
+  return app.evaluate(() => (globalThis as unknown as { apxTestLeaving: Promise<unknown> }).apxTestLeaving);
+}
+
+test("the window never leaves APX, and a page from elsewhere cannot read the local core's token", async () => {
+  const site = await otherSite((_req, res) => html(res, "Other"));
+  const app = await launch({ APX_CONNECTION: "local", APX_TOKEN: "e2e-desktop-token" });
+  const bridge = (page: Page) =>
+    page.evaluate(() => {
+      const { coreToken, coreLocal } =
+        (window as { apxDesktop?: { coreLocal: boolean; coreToken?: string } }).apxDesktop ?? {};
+      return { coreToken, coreLocal };
+    });
+  try {
+    const panel = await windowAt(app, (u) => u.startsWith(core));
+    expect(await bridge(panel)).toEqual({ coreToken: "e2e-desktop-token", coreLocal: true });
+    const quick = () => app.windows().find((p) => p.url().startsWith(`${core}/?quick=1`));
+    await expect.poll(() => Boolean(quick())).toBe(true);
+    for (const page of [panel, quick() as Page]) {
+      const at = page.url();
+      expect(await leaving(app, page, `${site.url}/`, "will-navigate")).toEqual({
+        url: `${site.url}/`,
+        refused: true,
+      });
+      expect(page.url()).toBe(at);
+    }
+    expect(site.hits()).toBe(0);
+
+    // Even if another page did get into the window, the main process gives it nothing.
+    await app.evaluate(
+      async ({ webContents }, { from, to }) => {
+        await webContents
+          .getAllWebContents()
+          .find((c) => c.getURL() === from)
+          ?.loadURL(to);
+      },
+      { from: panel.url(), to: site.url },
+    );
+    const strange = await windowAt(app, (u) => u.startsWith(site.url));
+    expect(await bridge(strange)).toEqual({ coreToken: undefined, coreLocal: false });
+  } finally {
+    await app.close();
+    await site.close();
+  }
+});
+
+test("a server the window is connected to cannot redirect it elsewhere", async () => {
+  const site = await otherSite((_req, res) => html(res, "Other"));
+  const server = await otherSite((req, res) => {
+    if (req.url === "/away") res.writeHead(302, { location: `${site.url}/` }).end();
+    else html(res, "Server");
+  });
+  const app = await launch({ APX_URL: server.url });
+  try {
+    const panel = await windowAt(app, (u) => u.startsWith(server.url));
+    expect(await leaving(app, panel, `${server.url}/away`, "will-redirect")).toEqual({
+      url: `${site.url}/`,
+      refused: true,
+    });
+    expect(panel.url()).toBe(`${server.url}/`);
+    expect(site.hits()).toBe(0);
+  } finally {
+    await app.close();
+    await server.close();
+    await site.close();
+  }
 });
 
 test("a local port belonging to another home is not adopted", async () => {

@@ -9,7 +9,7 @@ const origin = `http://${host}`;
 const database = `projects/${project}/databases/(default)`;
 const root = `${origin}/v1/${database}/documents`;
 const profiles = createAccountProfiles({ project, origin });
-const token = (uid: string) => {
+const token = (uid: string, provider = "google.com") => {
   const json = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
   return `${json({ alg: "none", typ: "JWT" })}.${json({
     sub: uid,
@@ -18,14 +18,17 @@ const token = (uid: string) => {
     iss: `https://securetoken.google.com/${project}`,
     iat: 1,
     exp: 4102444800,
-    firebase: { sign_in_provider: "google.com", identities: {} },
+    firebase: { sign_in_provider: provider, identities: {} },
   })}.`;
 };
 const field = (value: string) => ({ stringValue: value });
-async function call(uid: string | undefined, path: string, body?: unknown, method?: string) {
+async function call(uid: string | undefined, path: string, body?: unknown, method?: string, provider?: string) {
   return fetch(`${root}${path}`, {
     method: method ?? (body ? "POST" : "GET"),
-    headers: { ...(uid ? { authorization: `Bearer ${token(uid)}` } : {}), "content-type": "application/json" },
+    headers: {
+      ...(uid ? { authorization: `Bearer ${token(uid, provider)}` } : {}),
+      "content-type": "application/json",
+    },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
 }
@@ -144,4 +147,23 @@ test("a missing handle reservation can be recovered only by its profile owner du
   assert.equal(renamed.status, 200);
   assert.equal((await profiles.ensure(uid, token(uid), "Acme", "")).handle, "recovered");
   assert.equal((await call("second", "/accountHandles/recovered", undefined, "DELETE")).status, 403);
+});
+
+test("only a Google sign-in reaches account data: the same person through another provider is refused", async () => {
+  const uid = "provider-check";
+  for (const provider of ["anonymous", "password", "custom"]) {
+    await assert.rejects(profiles.ensure(uid, token(uid, provider), "Acme", ""), `${provider} creates no profile`);
+    assert.equal((await call(uid, `/users/${uid}`, undefined, "GET", provider)).status, 403);
+  }
+  assert.equal((await call(uid, `/users/${uid}`)).status, 404, "nothing was created above");
+  const created = await profiles.ensure(uid, token(uid), "Acme", "");
+  await profiles.rename(uid, token(uid), "provider_check");
+  const paths = [`/users/${uid}`, `/accountIds/${created.id}`, "/accountHandles/provider_check"];
+  for (const path of paths) {
+    assert.equal((await call(uid, path)).status, 200, path);
+    for (const provider of ["anonymous", "password", "custom"])
+      assert.equal((await call(uid, path, undefined, "GET", provider)).status, 403, `${provider} ${path}`);
+  }
+  await assert.rejects(profiles.rename(uid, token(uid, "anonymous"), "taken_over"));
+  assert.equal((await profiles.ensure(uid, token(uid), "Acme", "")).handle, "provider_check");
 });

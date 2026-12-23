@@ -27,6 +27,7 @@ async function token(claims: Record<string, unknown> = {}, header: Record<string
     exp: now / 1000 + 3600,
     iat: now / 1000,
     auth_time: now / 1000,
+    firebase: { sign_in_provider: "google.com", identities: {} },
     ...claims,
   });
   const signature = await crypto.subtle.sign(
@@ -78,6 +79,23 @@ test("rejects other audiences, issuers, expired and future tokens, bad subjects 
     await assert.rejects(f.verify(`Bearer ${await token(claims)}`), /sign_in_required/);
   for (const header of [{ alg: "none" }, { alg: "HS256" }, { crit: ["exp"] }])
     await assert.rejects(f.verify(`Bearer ${await token({}, header)}`), /sign_in_required/);
+  assert.equal(f.requests(), 0);
+});
+
+test("only a Google sign-in is an account: other providers and tokens without one are refused", async () => {
+  const f = fixture();
+  for (const firebase of [
+    { sign_in_provider: "anonymous", identities: {} },
+    { sign_in_provider: "password", identities: {} },
+    { sign_in_provider: "custom", identities: {} },
+    // A linked Google identity is not how this session signed in.
+    { sign_in_provider: "password", identities: { "google.com": ["1"] } },
+    { identities: {} },
+    "google.com",
+    null,
+    undefined,
+  ])
+    await assert.rejects(f.verify(`Bearer ${await token({ firebase })}`), /sign_in_required/);
   assert.equal(f.requests(), 0);
 });
 

@@ -37,6 +37,11 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.telemetry_reader == true;
     }
 
+    // Owner data takes Google sign-in only: any other provider turned on in the project (anonymous, email) stays out.
+    function signedIn() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
     function artifactCode(code) {
       return code.matches('^[0-9abcdefghjkmnpqrstvwxyz]{8}$');
     }
@@ -47,26 +52,26 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/artifactOwners/$(code)).data;
     }
     function artifactOwned(code) {
-      return request.auth != null && artifactOwner(code).uid == request.auth.uid;
+      return signedIn() && artifactOwner(code).uid == request.auth.uid;
     }
     function artifactOwnedAfter(code) {
       let owner = getAfter(/databases/$(database)/documents/artifactOwners/$(code)).data;
-      return request.auth != null && owner.uid == request.auth.uid
+      return signedIn() && owner.uid == request.auth.uid
         && getAfter(/databases/$(database)/documents/artifactAccounts/$(owner.uid)/slots/$(owner.slot)).data.code == code;
     }
     match /artifactOwners/{code} {
-      allow get: if request.auth != null && artifactCode(code)
+      allow get: if signedIn() && artifactCode(code)
         && (resource == null || resource.data.uid == request.auth.uid);
       allow list, update, delete: if false;
-      allow create: if request.auth != null && artifactCode(code)
+      allow create: if signedIn() && artifactCode(code)
         && request.resource.data.keys().hasOnly(['uid', 'slot'])
         && request.resource.data.uid == request.auth.uid && artifactSlot(request.resource.data.slot)
         && getAfter(/databases/$(database)/documents/artifactAccounts/$(request.auth.uid)/slots/$(request.resource.data.slot)).data.code == code
         && existsAfter(/databases/$(database)/documents/publicArtifacts/$(code));
     }
     match /artifactAccounts/{uid}/slots/{slot} {
-      allow get, list: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid && artifactSlot(slot)
+      allow get, list: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid && artifactSlot(slot)
         && request.resource.data.keys().hasOnly(['code']) && artifactCode(request.resource.data.code)
         && getAfter(/databases/$(database)/documents/artifactOwners/$(request.resource.data.code)).data.uid == uid
         && getAfter(/databases/$(database)/documents/artifactOwners/$(request.resource.data.code)).data.slot == slot
@@ -74,7 +79,7 @@ service cloud.firestore {
         && (!exists(/databases/$(database)/documents/artifactAccounts/$(uid)/slots/$(slot))
           || resource.data.code == request.resource.data.code
           || !existsAfter(/databases/$(database)/documents/publicArtifacts/$(resource.data.code)));
-      allow delete: if request.auth != null && request.auth.uid == uid
+      allow delete: if signedIn() && request.auth.uid == uid
         && !existsAfter(/databases/$(database)/documents/publicArtifacts/$(resource.data.code));
     }
     match /publicArtifacts/{code} {
@@ -94,7 +99,7 @@ service cloud.firestore {
     }
 
     function owns(uid) {
-      return request.auth != null && request.auth.uid == uid;
+      return signedIn() && request.auth.uid == uid;
     }
     function userAfter(uid) {
       return getAfter(/databases/$(database)/documents/users/$(uid)).data;
@@ -121,21 +126,21 @@ service cloud.firestore {
           || !existsAfter(/databases/$(database)/documents/accountHandles/$(resource.data.handle)));
     }
     match /accountIds/{id} {
-      allow get: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow get: if signedIn() && resource.data.uid == request.auth.uid;
       allow list, update, delete: if false;
-      allow create: if request.auth != null
+      allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == request.auth.uid
         && userAfter(request.auth.uid).id == id;
     }
     match /accountHandles/{handle} {
-      allow get: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow get: if signedIn() && resource.data.uid == request.auth.uid;
       allow list, update: if false;
-      allow create: if request.auth != null
+      allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == request.auth.uid
         && userAfter(request.auth.uid).handle == handle;
-      allow delete: if request.auth != null
+      allow delete: if signedIn()
         && (exists(/databases/$(database)/documents/accountHandles/$(handle))
           ? resource.data.uid == request.auth.uid
           : get(/databases/$(database)/documents/users/$(request.auth.uid)).data.handle == handle)
