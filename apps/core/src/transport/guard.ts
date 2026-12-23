@@ -1,5 +1,6 @@
 // Who may talk to the core. Browsers always send Origin: only the APX panel's own origins pass.
 // Native clients (terminal, desktop main process) send none. A token, when configured, is required everywhere.
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { type DevicePlatform, PHONE_CAPS } from "@apx/protocol";
 
@@ -23,6 +24,11 @@ export function originsFor(coreUrl: string, extra: readonly string[] = []): Set<
   return set;
 }
 
+const digest = (value: string) => createHash("sha256").update(value).digest();
+/** Same time whatever matches: digests make both sides one length, so neither content nor length shows. */
+const sameToken = (presented: string | null | undefined, expected: string) =>
+  typeof presented === "string" && timingSafeEqual(digest(presented), digest(expected));
+
 /**
  * undefined = allowed; otherwise the reason to refuse. `knownClient`: the request carries a valid client token, which
  * stands in for the core's token (the app still acts as a model, within its scopes). `open`: a method callable without
@@ -43,7 +49,7 @@ export function refuse(
   if (gate.token && !knownClient && !open) {
     const auth = req.headers.authorization;
     const bearer = auth?.startsWith("Bearer ") ? auth.slice(7) : undefined;
-    if (bearer === gate.token || tokenFromQuery === gate.token) return undefined;
+    if (sameToken(bearer, gate.token) || sameToken(tokenFromQuery, gate.token)) return undefined;
     const presented = bearer ?? tokenFromQuery ?? undefined;
     if (!presented || !gate.device?.(presented)) return "missing or bad token";
   }
