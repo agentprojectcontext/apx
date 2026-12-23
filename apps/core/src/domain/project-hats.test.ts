@@ -309,6 +309,14 @@ test("an agent that answers people outside is not a hat until the owner picks wh
       h.call("projects.hats_apply", { project: p.project, agent: p.lead, id: seen.id, revision: seen.revision }),
       /Acme support/,
     );
+    // Archived, it goes on answering there: as a hat it would leave them with nobody.
+    h.store.agents.archive(p.writer);
+    const again = await h.call("projects.hats_preview", { project: p.project });
+    assert.deepEqual(again.blockers, seen.blockers);
+    await assert.rejects(
+      h.call("projects.hats_apply", { project: p.project, agent: p.lead, id: again.id, revision: again.revision }),
+      /Acme support/,
+    );
   } finally {
     h.store.settings.write("channels", []);
   }

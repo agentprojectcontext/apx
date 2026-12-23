@@ -36,9 +36,14 @@ export function projectHatsHandlers(store: Store) {
     ...(a.skills?.length ? { skills: a.skills } : {}),
     ...(a.model_choice?.model ? { model: a.model_choice.model, model_used: Boolean(hatChoice(store, a)) } : {}),
   });
-  /** The channels one of these agents answers: a hat answers nobody, so the owner picks who does first. */
-  const answering = (ids: ReadonlySet<string>): string[] =>
-    store.settings
+  /**
+   * The channels one of the project's agents answers, the one that stays aside: a hat answers nobody, so the owner
+   * picks who does first. One archived or with its file gone still answers, so it counts too.
+   */
+  const answering = (project: string, stays: string | undefined): string[] => {
+    const ids = new Set([...teamOf(project).map((a) => a.id), ...store.projectHats.former(project)]);
+    ids.delete(stays ?? "");
+    return store.settings
       .read("channels")
       .filter((c) =>
         [c.agent_id, contactAgentOf(c), ...(c.rooms?.rooms ?? []).map((r) => r.agent_id)].some(
@@ -46,6 +51,7 @@ export function projectHatsHandlers(store: Store) {
         ),
       )
       .map((c) => c.label);
+  };
 
   const teamOf = (project: string) => store.agents.list().filter((a) => a.project_id === project && a.kind === "agent");
   /** The mode an agent works in here. In APX "accept edits" does what "auto" does: only another app tells them apart. */
@@ -97,7 +103,7 @@ export function projectHatsHandlers(store: Store) {
     const self = team.find((a) => a.id === plan.agent?.id);
     const agents = plan.hats.flatMap((h) => store.agents.get(h.id) ?? []);
     const byId = new Map(agents.map((a) => [a.id, a]));
-    const channels = answering(new Set(byId.keys()));
+    const channels = answering(project, plan.agent?.id);
     const people = plan.blockers.find((b) => b.code === "answers_channel");
     const blockers: Array<{ code: HatsBlocker; names: string[] }> = [
       ...plan.blockers.filter((b) => b !== people),
@@ -155,8 +161,7 @@ export function projectHatsHandlers(store: Store) {
     "projects.hats_apply": ({ project, agent, id, revision }, ctx) => {
       owner(ctx);
       return store.tx(() => {
-        const others = teamOf(project).filter((a) => a.id !== agent);
-        const channels = store.projectHats.on(project) ? [] : answering(new Set(others.map((a) => a.id)));
+        const channels = store.projectHats.on(project) ? [] : answering(project, agent);
         if (channels.length) throw conflict(`its agents answer ${channels.join(", ")}: choose who answers there first`);
         return store.projectHats.apply(project, pickOf(agent), id, revision);
       });

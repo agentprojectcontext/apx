@@ -56,6 +56,17 @@ function kept(hat: Autonomy, agent: Autonomy): "manual" | "auto" | "plan" | unde
   return hat === "accept_edits" ? "auto" : hat;
 }
 
+/** The project's agents that work no more: archived, deleted for good, or with their file gone. */
+export const formerAgents = ({ all }: Sql, projectId: string): string[] =>
+  all(
+    qb
+      .selectFrom("agents")
+      .select("id")
+      .where("project_id", "=", projectId)
+      .where("archived", "!=", 0)
+      .where("kind", "=", "agent"),
+  ).map((a) => a.id);
+
 export function hatsPlan(q: Sql, projectId: string, pick: HatsPick): HatsPlan {
   const project = q.one(qb.selectFrom("projects").selectAll().where("id", "=", projectId));
   if (!project?.registered) throw notFound(`project ${projectId}`);
@@ -140,7 +151,9 @@ export function hatsPlan(q: Sql, projectId: string, pick: HatsPick): HatsPlan {
       .some((p) => family.includes(p.source) || family.includes(p.destination))
   )
     block("agent_move");
-  const people = q.all(qb.selectFrom("persons").select(["name", "agent_id"]).where("agent_id", "in", some));
+  // One that was archived, or lost its file, still answers those it was given: as a hat it would answer nobody.
+  const answerers = [...some, ...formerAgents(q, projectId)];
+  const people = q.all(qb.selectFrom("persons").select(["name", "agent_id"]).where("agent_id", "in", answerers));
   if (people.length)
     block(
       "answers_channel",

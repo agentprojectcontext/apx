@@ -5,7 +5,7 @@ import { sql as raw } from "kysely";
 import { z } from "zod";
 import { conflict, notFound } from "../errors.ts";
 import { AGENT_HAT } from "./agents.ts";
-import { type HatsPick, type HatsPlan, hatsPlan } from "./project-hats-plan.ts";
+import { formerAgents, type HatsPick, type HatsPlan, hatsPlan } from "./project-hats-plan.ts";
 import { now, qb, type Sql } from "./sql.ts";
 
 const Text = z.string().nullable();
@@ -68,6 +68,7 @@ export function projectHatsRepo(q: Sql, changed: () => void) {
   return {
     on,
     plan: (project: string, pick: HatsPick): HatsPlan => hatsPlan(q, project, pick),
+    former: (project: string): string[] => formerAgents(q, project),
     receipt(project: string): HatsReceipt | undefined {
       const j = readJournal(q, project);
       return j && receiptOf(j);

@@ -1,7 +1,10 @@
 // Where one agent with hats meets the blocked list, the accounts that answer only their owner and the tasks that are
 // stopped, deleted and brought back (DECISIONS.md#d-322, #d-323, #d-324, #d-326).
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { after, before, test } from "node:test";
+import { APX_DIR } from "../apc/folder.ts";
 import { fakeTelegram } from "../channels/fake-telegram.test-support.ts";
 import { telegramAdapter } from "../channels/telegram.ts";
 import { waitFor } from "../testkit/platform.ts";
@@ -20,10 +23,10 @@ const account = (more: object = {}) =>
   });
 /** A project of its own with a lead, a writer and a reviewer. */
 async function project(name: string) {
-  const { project: id } = await h.register(name, TEAM);
+  const { root, project: id } = await h.register(name, TEAM);
   const of = (slug: string) =>
     h.store.agents.list().find((a) => a.project_id === id && a.slug === slug)?.id ?? assert.fail(slug);
-  return { id, lead: of("lead"), writer: of("writer") };
+  return { root, id, lead: of("lead"), writer: of("writer") };
 }
 /** Someone the super-agent answers until the owner gives them an agent. */
 async function contact(name: string) {
@@ -80,6 +83,33 @@ test("a blocked contact's agent is no hat until the owner picks who answers them
   assert.equal(hatWorn("let in again"), false, "with no hat on");
   assert.equal(JSON.stringify(h.llm.calls).includes("while blocked"), false);
   await account({ owner_only: false });
+});
+
+test("one whose agent has its file gone still answers, so the owner picks who does before the switch", async () => {
+  const p = await project("Acme market");
+  const file = path.join(p.root, APX_DIR, "agents", "writer.md");
+  const bea = await contact("Bea");
+  const answered = async (words: string) => {
+    const sent = bea.answers();
+    bea.write(words);
+    await waitFor(() => bea.answers() === sent + 1, words);
+    return bea.answeredBy();
+  };
+  await bea.set({ agent_id: p.writer });
+  fs.rmSync(file);
+  await h.call("projects.register", { path: p.root });
+  assert.equal(await answered("with its file gone"), p.writer);
+  const seen = await h.call("projects.hats_preview", { project: p.id });
+  assert.deepEqual(seen.blockers, [{ code: "answers_channel", names: ["Bea"] }]);
+  await assert.rejects(h.apply(p.id), /not possible yet: answers_channel/);
+  assert.equal(await answered("held, and nobody else took over"), p.writer);
+  await bea.set({ agent_id: p.lead });
+  await h.apply(p.id);
+  assert.equal(await answered("after the switch"), p.lead);
+  fs.writeFileSync(file, TEAM.writer);
+  await h.call("projects.register", { path: p.root });
+  assert.equal(h.store.agents.isHat(p.writer), true);
+  assert.equal(await answered("with its file back, as a hat"), p.lead);
 });
 
 test("a task with a hat is stopped, deleted and brought back with the same agent, hat and stop", async () => {
