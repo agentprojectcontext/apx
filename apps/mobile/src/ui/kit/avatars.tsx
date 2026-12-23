@@ -54,14 +54,6 @@ export function agentBlob(
   return { ...(source ? { source } : {}), eyes: look?.eyes ?? [], ...(look ? { eyeColor: look.color } : {}) };
 }
 
-const PROJECT_TONES = ["violet", "info", "warning", "danger", "brand"] as const;
-
-/** A project's own colour, picked from its id as the panel does. */
-export function projectTone(id: string): (typeof PROJECT_TONES)[number] {
-  const hash = [...id].reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 0);
-  return PROJECT_TONES[hash % PROJECT_TONES.length] ?? "violet";
-}
-
 /** Muted hues behind an agent's initials, one set per scheme so the text keeps its contrast. */
 const INITIALS_BG = {
   dark: ["#23453b", "#392b51", "#26384d", "#493128", "#492d3c", "#274147", "#47402a", "#3e2e48"],

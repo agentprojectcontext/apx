@@ -37,7 +37,8 @@ export function Screen({
   children,
   inset = true,
   gap = 12,
-  bottom = 24,
+  // Past the fade, so the last thing on the page can be read whole.
+  bottom = FADE + 16,
   refreshControl,
 }: {
   children: React.ReactNode;
@@ -124,7 +125,7 @@ export function ListRow({
           {detail}
         </Text>
       ) : null}
-      {trailing}
+      {trailing ? <View style={s.trailing}>{trailing}</View> : null}
       {chevron && onPress ? <Icon name="ChevronRight" size={16} color={t.fgSubtle} /> : null}
     </>
   );
@@ -291,6 +292,7 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: 8,
   },
   detail: { fontSize: 13, maxWidth: "45%" },
+  trailing: { flexShrink: 0 },
   groupLabel: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 12, paddingBottom: 6 },
   groupDot: { width: 8, height: 8, borderRadius: 4 },
   fab: {

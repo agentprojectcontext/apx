@@ -11,9 +11,9 @@ import { scheduleText } from "../routines/view";
 import { ChannelMark } from "../ui/ChannelMark";
 import { EngineIcon } from "../ui/EngineIcon";
 import { Icon } from "../ui/Icon";
-import { AgentAvatar, AgentPair, CountBadge, projectTone, Spinner, useType } from "../ui/kit";
+import { AgentAvatar, AgentPair, CountBadge, Spinner, useType } from "../ui/kit";
 import { PersonAvatar } from "../ui/PersonAvatar";
-import { makeStyles, type Theme, useTheme } from "../ui/theme";
+import { makeStyles, useTheme } from "../ui/theme";
 
 const agentOf = (id: string | undefined, agents: Agent[]) => agents.find((agent) => agent.id === id);
 /** One face in the list, by the title; what was said last starts under the title. */
@@ -274,8 +274,8 @@ export const InboxRow = memo(function InboxRow({
                       .join(" · ")
                   : preview}
             </Text>
-            {projectName && project ? (
-              <Text numberOfLines={1} style={[s.project, projectColors(theme, project)]}>
+            {projectName ? (
+              <Text numberOfLines={1} style={s.project}>
                 {projectName}
               </Text>
             ) : null}
@@ -313,12 +313,6 @@ export const InboxRow = memo(function InboxRow({
   );
 });
 
-/** The project's name wears its own colour, the one it has in the panel. */
-function projectColors(theme: Theme, id: string) {
-  const { bg, fg } = theme.tones[projectTone(id)];
-  return { backgroundColor: bg, color: fg };
-}
-
 /** A chat kept for a task (the task's own or one an agent works it in), not a session one of them started. */
 const sameTask = (thread: Thread) => Boolean(thread.task_id) || thread.kind === "task";
 
@@ -348,8 +342,11 @@ const useStyles = makeStyles((theme) => ({
   spacer: { flex: 1, minWidth: 4 },
   fold: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   preview: { flex: 1, color: theme.fgMuted, fontSize: 14, lineHeight: 19 },
+  // Always grey: a colour here would read as a state, next to the ones that are.
   project: {
     flexShrink: 0,
+    backgroundColor: theme.tones.neutral.bg,
+    color: theme.tones.neutral.fg,
     maxWidth: 110,
     paddingHorizontal: 7,
     borderRadius: 999,

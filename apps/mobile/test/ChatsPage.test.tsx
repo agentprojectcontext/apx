@@ -4,6 +4,7 @@ import { t } from "../src/i18n";
 import { ChatsPage } from "../src/pages/ChatsPage";
 import { InboxRow, LIST_FACE, ThreadAvatar } from "../src/pages/InboxRows";
 import { inboxFixtures } from "../src/preview/inboxFixtures";
+import { themes } from "../src/ui/theme";
 import { ALL_CHATS } from "../src/viewPrefs";
 import { deferred } from "./transport.test-support";
 
@@ -256,7 +257,7 @@ test("a chat's row names its project, unless the list or the row above already d
   const group = required(data.threads.find((thread) => thread.id === "group"));
   const node = required(inboxTree([group], { routines: true })[0]);
   const ui = await render(<InboxRow node={node} data={data} open={jest.fn()} />);
-  expect(ui.getByText("Acme")).toBeVisible();
+  expect(ui.getByText("Acme")).toHaveStyle({ color: themes.dark.tones.neutral.fg });
   await ui.rerender(<InboxRow node={node} data={data} open={jest.fn()} within="project_a" />);
   expect(ui.queryByText("Acme")).toBeNull();
   await ui.unmount();
