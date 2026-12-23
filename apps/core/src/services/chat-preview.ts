@@ -1,10 +1,11 @@
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, rename, rm, stat } from "node:fs/promises";
+import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { MediaRecord } from "../domain/media.ts";
 import { receivedVideo } from "./received-video.ts";
+import { CHAT_VIDEO } from "./video-cache.ts";
 
 const run = promisify(execFile);
 type Variant = "poster" | "preview";
@@ -86,10 +87,18 @@ async function encode(input: string, out: string, variant: Variant) {
 }
 
 export function chatPreviews(home: string, make = encode) {
-  const dir = path.join(home, "cache", "chat-video-v1");
+  const dir = path.join(home, ...CHAT_VIDEO.split("/"));
   const jobs = new Map<string, Promise<number>>();
+  // What a core that stopped half way left; the first conversion waits, so its own is never taken for one.
+  const swept = readdir(dir)
+    .catch(() => [])
+    .then((names) =>
+      Promise.all(names.filter((n) => n.endsWith(".partial")).map((n) => rm(path.join(dir, n), { force: true }))),
+    )
+    .catch(() => {});
   async function build(input: string, file: string, variant: Variant) {
     const temp = `${file}.${randomUUID()}.partial`;
+    await swept;
     await mkdir(dir, { recursive: true, mode: 0o700 });
     try {
       await make(input, temp, variant);
@@ -104,8 +113,8 @@ export function chatPreviews(home: string, make = encode) {
   return async (record: MediaRecord, variant: Variant) => {
     const source = await stat(record.path);
     if (source.size !== record.bytes || !source.isFile()) throw new Error("Incomplete video");
-    const key = createHash("sha256").update(`${record.id}:${source.size}:${source.mtimeMs}`).digest("hex");
-    const file = path.join(dir, `${key}.${variant}`);
+    const version = createHash("sha256").update(`${source.size}:${source.mtimeMs}`).digest("hex").slice(0, 16);
+    const file = path.join(dir, `${record.id}-${version}.${variant}`);
     let bytes = (await stat(file).catch(() => undefined))?.size;
     if (!bytes) {
       let job = jobs.get(file);
