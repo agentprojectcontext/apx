@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { ApxError } from "@apx/protocol/client";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
+import { hatsProject } from "../engine/hats.test-support.ts";
 import { callTool, say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import { waitFor } from "../testkit/platform.ts";
 
@@ -235,5 +236,25 @@ test("the chat they have opens even when that agent is gone, and it is newer tha
     assert.equal((await env.client.call("tasks.to_chat", { task: id })).id, chat.id);
   } finally {
     store.agents.unarchive("vera");
+  }
+});
+
+test("a task of an agent that became a hat goes on with the project's one agent, that hat on", async () => {
+  const h = await hatsProject();
+  try {
+    const task = await h.call("tasks.create", { title: "Landing copy", description: "Write it", assignee: h.writer, project: h.project });
+    const work = (await h.call("tasks.get", { task: task.id })).primary_session?.id ?? "";
+    await h.env.settle(work);
+    await h.call("tasks.close", { task: task.id, state: "done" });
+    await h.apply();
+    const chat = await h.call("tasks.to_chat", { task: task.id });
+    assert.deepEqual(
+      [chat.agent_ids, chat.hat, chat.from_task, chat.owner_writes],
+      [[h.lead], h.writer, task.id, true],
+    );
+    await h.send(chat.id, "Shorter, please");
+    assert.equal(h.store.runs.list(chat.id, 1)[0]?.state, "completed");
+  } finally {
+    await h.close();
   }
 });
