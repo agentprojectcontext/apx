@@ -4,7 +4,7 @@ import { z } from "zod";
 import { CATEGORY_GUIDE } from "../car/categories.ts";
 import { placeName } from "../domain/owner-work.ts";
 import { ownerOrigin } from "../domain/runs.ts";
-import { homeRefusesTask, homeTaskWay, offerFirst } from "../domain/separate-work.ts";
+import { askedApart, homeRefusesTask, homeTaskWay, offerFirst } from "../domain/separate-work.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerOrdered, ownerWordsOf } from "../domain/task-asked.ts";
 import { taskSide } from "../domain/task-provenance.ts";
@@ -665,7 +665,11 @@ export function taskTools(store: Store, home: string): Tool[] {
         const start = fromHome?.way === "start" ? fromHome : undefined;
         const accepted = await acceptTaskCard(store, ctx, start);
         if (accepted) return accepted;
-        const propose = begins && (fromHome ? fromHome.way === "offer" : unasked(ctx));
+        // A saved idea, the owner's own included, is no work yet: only their asking for it apart starts it, not any
+        // message of theirs (DECISIONS.md#d-323).
+        const idea = Boolean(onAgent && !accept && !current.proposed && current.list === "ideas");
+        const wanted = ownerOrdered(store, ctx.run.id, ctx.thread.id) && askedApart(store, ctx.agent.id, ctx.run.id);
+        const propose = (idea && !start && !wanted) || (begins && (fromHome ? fromHome.way === "offer" : unasked(ctx)));
         const attachments = await attachmentIds(c.attachments, ctx);
         const t = await ctx.call("tasks.update", {
           task,

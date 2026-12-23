@@ -13,19 +13,18 @@ import { linkedOwnerWords, ownerWordsOf } from "../domain/task-asked.ts";
 import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.ts";
 import { contactUpdateOf, taskContactUpdates } from "../domain/task-contact-updates.ts";
 import { manualTaskWait } from "../domain/task-input-wait.ts";
+import { checkTaskParent, taskDepth } from "../domain/task-parents.ts";
 import { modeInProject, primaryTaskSession, taskDelivery } from "../domain/task-session.ts";
 import {
   boardScope,
   checkAssignee,
   checkColumn,
   checkSettle,
-  checkTaskParent,
   columnsOf,
   dueOf,
   personOf,
   reaches,
   tagsOf,
-  taskDepth,
   taskProject,
   visibleTask,
 } from "../domain/tasks.ts";

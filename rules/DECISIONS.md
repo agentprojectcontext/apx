@@ -8055,6 +8055,11 @@ what is in the code and grows with each.
   chats and hides it everywhere; its chats take no message or turn. `tasks.restore` (the owner's only) brings it back
   stopped. After 30 days a background check removes it with its history, conversation and files, as deleting did before.
 
+- **Four lists, worked out and never stored.** `Task.list` puts each entry in Tasks (an agent keeps it), Ideas (saved by
+  the owner, or proposed by an agent), Errands or Commitments, from what the row already has: nothing is migrated and no
+  type is added. A proposal is an idea whatever its kind, and only the owner's yes takes it out (D-322). A saved idea, theirs
+  included, is proposed when an agent reaches for it, unless their words ask for that work apart. An entry with a
+  date and no agent goes with the errands; the car still reads only `kind: "errand"`. `Task.view` says where a task stands.
 - **The owner writes about a task from their own chat.** `threads.send` takes `about_task`: that turn reads how the task
   stands, as untrusted data, and the agent there answers or changes it. Only the owner sends it, to an agent that reaches
   the task. Such a message is never a yes: it accepts no card, not even that task's own.

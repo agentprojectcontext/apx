@@ -93,6 +93,13 @@ export const Task = z.object(
     status: () => z.string(),
     state: () => TaskState,
     kind: () => TaskKind,
+    /**
+     * The owner's list it goes in, worked out by the core: what an agent keeps, an idea (saved, or an agent's proposal),
+     * an errand, or something promised to or by a person (DECISIONS.md#d-323).
+     */
+    list: () => z.enum(["tasks", "ideas", "errands", "commitments"]).optional(),
+    /** Where it stands, worked out by the core: `waiting` is for the owner, `queued` for its agent's turn. */
+    view: () => z.enum(["waiting", "working", "queued", "scheduled", "paused", "closed"]).optional(),
     /** An errand: where it can be done (the kinds of shop, a brand, or one fixed place). */
     place: () => ErrandPlace.optional(),
     priority: () => TaskPriority,
