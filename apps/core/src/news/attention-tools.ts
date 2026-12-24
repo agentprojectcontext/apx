@@ -20,7 +20,7 @@ export const ATTENTION_TOOLS_NEWS: NewsEntry = {
   applies: (facts) => facts.channels > 0,
   text:
     "An agent that answers other people can now use tools of its own with them, such as looking up how an order is " +
-    "going or booking. The owner allows each one in the agent's editor under With other people: from a connected " +
+    "going or booking. The owner allows each one in the agent's card under What it can do with people: from a connected " +
     "service, a published Flow or a file of a project. APX holds each person to their own data, and what cannot be " +
     "undone, charges or writes to someone else asks the owner every time. You cannot allow any of it: point the owner " +
     "to that page.",
