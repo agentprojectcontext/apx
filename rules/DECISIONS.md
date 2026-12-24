@@ -8636,7 +8636,7 @@ a record: one they share with others (the seller's mail, the account), their nam
 or a referral vouches for nothing. When something was left out the model is told so, or it would say there is none.
 Telling by names alone was broken in each independent review, one way or the other: so **the agent reads only the values
 the owner left marked** (`proof.reads`) when they tried the tool. Off the way to
-the proof, a list starts unmarked unless it shows it is of things (called so, and with a price or a quantity), and so does a part
+the proof, a list starts unmarked unless it shows it is of things (called so, and with a quantity, a stock or a product code), and so does a part
 that names a person, whatever it is called; a value the owner was never shown is left out, also when the service adds it later.
 The comparison above is a second wall, for what they did mark: a list of theirs may still bring someone else in. A tool that
 can be asked for something in particular starts asking for a proof, unless all that is said of it is for anyone; that it shows
@@ -8688,7 +8688,8 @@ and shapes of what a service answers, which are many, so the owner looks at a re
 that brings only what was asked is the safest. A bare
 name with nothing else that says it is a person's (a courier's, "name" beside an "address"), a service's own word for a person, or a phone
 with neither its country nor a field that says it is one, gets past the comparison, and is why lists start unmarked: more to mark for a clinic's visits, nothing of anybody's
-unless the owner looked. What still reaches the agent is somebody named in free text the owner left marked, a person's name used as a field's, a single value beside
+unless the owner looked. What still reaches the agent is somebody named in free text the owner left marked, a person's name used as a field's, one thing alone with
+a name that is a person's, a single value beside
 the proof about someone the field does not say, and a list marked by hand whose rows turn out to be somebody else's with a word nobody knows here. The other way round, a branch's phone and what is beside it, or
 a companion on their booking, are left out.
 A file can still read data and run it as code, a zip opened by hand included: the owner read that it does. What a pinned file or a Flow's command goes on to run by itself

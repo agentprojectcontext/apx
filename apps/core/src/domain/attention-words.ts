@@ -102,11 +102,8 @@ export const THINGS = new Set([
   ...["producto", "articulo", "linea", "renglon", "renglones", "servicio", "variante", "opcion", "opciones"],
   ...["categoria", "etiqueta", "plato", "dish", "dishes"],
 ]);
-/** What a row of things has, and one of people does not: "items" alone may be a list of anything. */
-export const OF_THINGS = new Set([
-  ...["sku", "price", "cost", "qty", "quantity", "unit", "stock", "amount", "subtotal"],
-  ...["precio", "costo", "cantidad", "unidad", "unidades", "importe"],
-]);
+/** What a row of things has, and one of people does not: "items" may be of anything, and a debt has an amount too. */
+export const OF_THINGS = new Set(["sku", "qty", "quantity", "stock", "cantidad"]);
 export const NAMED = new Set([
   ...["name", "fullname", "firstname", "lastname", "surname", "nick", "nickname", "alias"],
   ...["nombre", "apellido", "apodo", "nome", "nom"],

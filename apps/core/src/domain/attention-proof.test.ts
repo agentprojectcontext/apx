@@ -129,9 +129,11 @@ test("a list may be of anybody unless it shows it is of things; a part is somebo
   for (const key of ["children", "hijos", "spouse", "receiver", "destinatario", "companions", "agenda", "residents"])
     assert.equal(peopleIn({ [key]: [{ name: "Bob", detail: "x" }] })[`${key}.detail`], true, key);
   for (const key of ["items", "products", "lineas", "servicios"])
-    assert.equal(peopleIn({ [key]: [{ name: "Mate", price: 3, detail: "x" }] })[`${key}.detail`], false, key);
+    assert.equal(peopleIn({ [key]: [{ name: "Mate", quantity: 3, detail: "x" }] })[`${key}.detail`], false, key);
   for (const key of ["items", "waiting_line", "plan", "services", "options"])
     assert.equal(peopleIn({ [key]: [{ name: "Bob", detail: "x" }] })[`${key}.detail`], true, `${key} of people`);
+  for (const more of [{ unit: "4B" }, { amount: 3000 }, { price: 3000 }])
+    assert.equal(peopleIn({ items: [{ name: "Bob", ...more, detail: "x" }] })["items.detail"], true);
   for (const name of ["name", "nombre_completo", "displayName", "full name", "name_1", "alias", "hour"])
     assert.equal(peopleIn({ agenda: [{ [name]: "Bob", detail: "x" }] })["agenda.detail"], true, name);
   assert.equal(peopleIn({ next: { name: "Bob", detail: "x" } })["next.detail"], true);
