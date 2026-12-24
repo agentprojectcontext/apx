@@ -181,6 +181,7 @@ export type ThreadContext = {
   look_told?: string;
   /** The end date its agent was already asked to close it by. */
   last_look?: string;
+  last_look_at?: string;
   /** When its latest look began (the progress guard counts from it), and how many in a row failed before it. */
   looked_at?: string;
   look_fails?: number | undefined;

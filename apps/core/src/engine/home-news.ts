@@ -107,7 +107,8 @@ function ended(store: Store, at: Date): { lines: Line[]; told: () => void } {
     lines,
     told: () => {
       store.threads.mergeContext(HOME_THREAD_ID, { task_news: undefined });
-      for (const { task } of lines) store.threads.mergeContext(task.thread_id, { look_news: undefined });
+      for (const { task } of lines.slice(0, LINES))
+        store.threads.mergeContext(task.thread_id, { look_news: undefined });
     },
   };
 }
@@ -222,11 +223,13 @@ function waiting(store: Store, at: Date): Line[] {
 /** What active tasks found that their agents want the owner to know: each at most once a day (DECISIONS.md#d-335). */
 function found(store: Store, at: Date, room: number): Line[] {
   const en = english(store);
+  const ending = new Set((store.threads.context(HOME_THREAD_ID).task_news ?? []).map((n) => n.task));
   const lines = store.taskLanes.withNews().flatMap((id): Line[] => {
     const task = store.tasks.get(id);
-    if (!task || !homeFollows(store, task)) return [];
+    // One about to be told as ended takes its news with it.
+    if (!task || !homeFollows(store, task) || ending.has(id)) return [];
     const { look_news: news, look_told: told } = store.threads.context(task.thread_id);
-    if (!news?.length || (told && at.getTime() - Date.parse(told) < NEWS_EVERY_MS)) return [];
+    if (!news?.length || (task.state === "open" && told && at.getTime() - Date.parse(told) < NEWS_EVERY_MS)) return [];
     return [
       {
         task,

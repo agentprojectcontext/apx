@@ -8582,7 +8582,9 @@ lives seven days and expires if the computer slept, and a task ends when its wor
 - **It always ends.** On the last day the agent is asked, once, for the summary that closes it. If it does not close it,
   APX does, with the task's last line on where it stands. A question, a pause of the agent's or a helper still out hold
   it six hours past its end, no more. A task the owner stopped neither looks nor ends until they let it go on. One with
-  nobody on it, or whose work never began, ends as dropped.
+  nobody on it, or whose work never began, ends as dropped. One a teammate reviews ends by its date too; one in the
+  owner's hands to check has their two weeks ([D-333](#d-333)). If the computer was off on its last day, it is asked
+  first and has its six hours from then.
 - **Each look has the progress guard's whole measure** ([D-188](#d-188)): counted across looks, the guard would stop a
   good watch on its twelfth. What bounds it instead is the end date, one look per 15 minutes at most, no automatic
   follow-up after a look that asked for none, and an hour's wait after a failure that doubles up to a day.

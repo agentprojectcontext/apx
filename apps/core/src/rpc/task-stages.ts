@@ -13,8 +13,8 @@ import { readableMedia } from "./media-access.ts";
 import type { Handlers } from "./router.ts";
 import { startsDoing, writableTask } from "./task-writer.ts";
 
-/** Findings of an active task kept for the one time a day Home tells them. */
-const NEWS_KEPT = 5;
+/** Findings of an active task kept for the one time a day Home tells them: past these, its agent sums them up. */
+const NEWS_KEPT = 12;
 
 export function taskStageHandlers(store: Store) {
   /** A link the caller may read itself: a stage never points where its agent has no way in. */
@@ -55,7 +55,9 @@ export function taskStageHandlers(store: Store) {
       const look = look_at === undefined ? undefined : lookAt(cur, look_at);
       if (news) {
         const kept = store.threads.context(cur.thread_id).look_news ?? [];
-        const look_news = [...kept, { text: news, at: new Date().toISOString() }].slice(-NEWS_KEPT);
+        if (kept.length >= NEWS_KEPT)
+          throw conflict("news: the owner has many to read already; put the rest in the summary or tell it tomorrow");
+        const look_news = [...kept, { text: news, at: new Date().toISOString() }];
         store.threads.mergeContext(cur.thread_id, { look_news });
       }
       const changed = store.taskStages.change(

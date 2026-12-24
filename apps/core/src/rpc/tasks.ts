@@ -81,7 +81,7 @@ export function taskHandlers(
       owner: ctx.agent
         ? store.threads.get(ctx.agent.thread_id)?.task_id !== cur?.id &&
           ownerRelayed(store, ctx.agent.run_id) &&
-          !proposalFrom(store, ctx.agent.run_id)
+          !proposalFrom(store, ctx.agent.run_id, 1)
         : true,
     });
   /** What outside content a proposal comes from: what its agent's turn read, or who called (DECISIONS.md#d-322). */

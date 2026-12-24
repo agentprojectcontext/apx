@@ -54,8 +54,11 @@ export function fromOutside(store: Store, runId: string, depth = 0): boolean {
   return Boolean(above && depth < 8 && fromOutside(store, above, depth + 1));
 }
 
-/** The kind of outside content the run `runId` (and the turns before it in its chat) read, or undefined for none. */
-export function proposalFrom(store: Store, runId: string): ProposalFrom | undefined {
+/**
+ * The kind of outside content the run `runId` (and the `earlier` turns before it in its chat) read, or undefined for
+ * none.
+ */
+export function proposalFrom(store: Store, runId: string, earlier = EARLIER_RUNS): ProposalFrom | undefined {
   const found = new Set<ProposalFrom>();
   // Nearest first, and each turn once: a month of looks in a few chats leads back to the same ones many times.
   const from = [{ id: runId, depth: 0 }];
@@ -72,7 +75,7 @@ export function proposalFrom(store: Store, runId: string): ProposalFrom | undefi
     // Newest first: this run and the ones before it, never a later one.
     const recent = store.runs.list(run.thread_id, EARLIER_RUNS * 2);
     const at = recent.findIndex((r) => r.id === run.id);
-    for (const r of at < 0 ? [run] : recent.slice(at, at + EARLIER_RUNS)) {
+    for (const r of at < 0 ? [run] : recent.slice(at, at + earlier)) {
       if (read.has(r.id)) continue;
       read.add(r.id);
       const origin = r.input?.origin;

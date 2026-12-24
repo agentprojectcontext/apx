@@ -9,6 +9,7 @@ import { primaryTaskSession } from "../domain/task-session.ts";
 import { settleTaskOffers } from "../domain/work-offers.ts";
 import { agentTrip, trip } from "./breaker.ts";
 import type { AdmitFn } from "./engine.ts";
+import { resumes } from "./provider-limit.ts";
 import { awaiting } from "./task-continue.ts";
 import { openStage, staysPut } from "./task-next-stage.ts";
 import { reportClose } from "./task-report.ts";
@@ -46,7 +47,7 @@ function look(
   store.tx(() => {
     const fails = store.threads.context(task.thread_id).look_fails ?? 0;
     store.threads.mergeContext(task.thread_id, {
-      ...(kind === "last" ? { last_look: task.active_until } : {}),
+      ...(kind === "last" ? { last_look: task.active_until, last_look_at: at.toISOString() } : {}),
       // Each look has the progress guard's whole measure: a month of them is no agent going round in circles.
       looked_at: new Date().toISOString(),
       look_fails: failed(last) ? fails + 1 : undefined,
@@ -85,7 +86,11 @@ function closeEnded(store: Store, admit: AdmitFn, task: Task, last?: RunRecord):
   );
   if (!closed) return;
   settleTaskOffers(store, closed);
-  reportClose(store, admit, task.id);
+  try {
+    reportClose(store, admit, task.id);
+  } catch {
+    // Whoever gave it cannot be told now; it ended all the same, and the others go on.
+  }
 }
 
 const endedWords = (store: Store) =>
@@ -143,27 +148,31 @@ function step(store: Store, task: Task & { active_until: string }, now: Date): S
   // Not begun yet: the office's pickup starts it, unless its end came first.
   if (!thread || !work) return over ? { kind: "end" } : undefined;
   const chats = [task.thread_id, ...store.threads.byTask(task.id).flatMap((t) => store.threads.family(t.id))];
-  const late = now.getTime() - Date.parse(task.active_until) >= GRACE_MS;
-  // Nothing holds it past its end and that grace: a question left unanswered, a pause of its agent's, a helper. Only a
-  // turn at work is let finish.
-  if (late) {
-    const working = chats.some((id) => store.runs.list(id, 5).some((r) => r.state === "working"));
-    return working ? undefined : { kind: "end", last: work };
-  }
+  const { last_look, last_look_at, look_fails = 0 } = store.threads.context(task.thread_id);
+  const asked = last_look === task.active_until;
   const last = lastTurn(store, chats);
-  if (!last?.ended_at || store.threads.busy(chats) || now.getTime() - Date.parse(last.ended_at) < MIN) return undefined;
-  const { last_look, look_fails = 0 } = store.threads.context(task.thread_id);
-  if (
+  const held =
+    !last ||
+    store.threads.busy(chats) ||
+    // A teammate checks what it delivered: no other look, and its end comes all the same.
+    task.status === "review" ||
     task.awaits_owner ||
     awaiting(store, thread.id) ||
-    trip(store, thread.id) ||
-    agentTrip(store, thread.id, work.agent_id)
-  )
-    return undefined;
-  // A turn its provider's limit stopped is picked up once the limit lifts (provider-limit.ts): no other one meanwhile.
-  const lifts = last.end_reason === "provider_limit" ? Date.parse(last.resets_at ?? last.ended_at) + RETRY_MS : 0;
-  if (now.getTime() < lifts) return undefined;
-  if (over) return last_look === task.active_until ? { kind: "end", last: work } : { kind: "last", thread, last: work };
+    Boolean(trip(store, thread.id) || agentTrip(store, thread.id, work.agent_id)) ||
+    // Its provider's limit stopped it: that clock picks the turn up, never both.
+    resumes(store, last, now);
+  if (held || !last.ended_at) {
+    // Nothing holds it past its end (or its last look) and that grace; only a turn at work is let finish.
+    const since = Date.parse((asked && last_look_at) || task.active_until);
+    if (
+      now.getTime() - since < GRACE_MS ||
+      chats.some((id) => store.runs.list(id, 5).some((r) => r.state === "working"))
+    )
+      return undefined;
+    return { kind: "end", last: work };
+  }
+  if (now.getTime() - Date.parse(last.ended_at) < MIN) return undefined;
+  if (over) return asked ? { kind: "end", last: work } : { kind: "last", thread, last: work };
   if (task.look_at) return task.look_at <= at ? { kind: "again", thread, last: work } : undefined;
   const wait = failed(last) ? Math.min(RETRY_MS * 2 ** look_fails, DEFAULT_LOOK_MS) : DEFAULT_LOOK_MS;
   const next = new Date(Date.parse(last.ended_at) + wait).toISOString();

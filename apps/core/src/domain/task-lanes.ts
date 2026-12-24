@@ -108,22 +108,29 @@ export function taskLanesRepo({ all }: Sql) {
           .orderBy("tasks.id"),
       ).map((r) => r.id);
     },
-    /** Agents' tasks that follow something until a date and are not stopped by the owner nor in their hands to check. */
+    /**
+     * Agents' tasks that follow something until a date and are not stopped by the owner nor in their hands to check:
+     * that wait has a clock of its own.
+     */
     active(): string[] {
       return all(
         withAgent()
           .where("tasks.active_until", "is not", null)
           .where("tasks.paused_at", "is", null)
-          .where("tasks.status", "!=", "review")
+          .where((eb) => eb.or([eb("tasks.status", "!=", "review"), eb("tasks.reviewer", "is not", null)]))
           .orderBy("tasks.active_until")
           .orderBy("tasks.id"),
       ).map((r) => r.id);
     },
-    /** Agents' tasks that found something Home has not told, whether or not they still follow it. */
+    /** Tasks whose agent found something Home has not told, ended ones too. */
     withNews(): string[] {
       return all(
-        withAgent()
+        qb
+          .selectFrom("tasks")
           .innerJoin("threads", "threads.id", "tasks.thread_id")
+          .select("tasks.id")
+          .where("tasks.deleted_at", "is", null)
+          .where("tasks.proposed", "=", 0)
           .where(raw<boolean>`json_array_length(threads.context, '$.look_news') > 0`)
           .orderBy("tasks.id"),
       ).map((r) => r.id);

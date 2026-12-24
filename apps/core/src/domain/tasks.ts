@@ -550,6 +550,8 @@ export function tasksRepo(q: Sql, bus: Bus) {
               : {}),
             ...(c.start_at !== undefined ? { start_at: c.start_at } : {}),
             ...(c.active_until !== undefined ? { active_until: c.active_until } : {}),
+            // Only work an agent follows ends by date: a commitment of the owner's never closes by itself.
+            ...(c.kind !== undefined && c.kind !== "task" ? { active_until: null, look_at: null } : {}),
             // Opened again after its last day, it is a task like any other.
             ...(c.state === "open" && cur.active_until && cur.active_until <= at ? { active_until: null } : {}),
             ...(c.look_at !== undefined || (c.state !== undefined && c.state !== cur.state)
