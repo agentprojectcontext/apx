@@ -188,6 +188,8 @@ export const officeMethods = {
           due_at: z.string().max(40).optional(),
           remind_at: z.string().max(40).optional(),
           start_at: z.string().max(40).optional(),
+          /** A task that follows something for days: when it ends, a month from now at most. */
+          active_until: z.string().max(40).optional(),
           /** Its first stages, all still to do. */
           stages: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
           /** A proposal: it waits for the owner to accept it before anything starts. */
@@ -227,6 +229,8 @@ export const officeMethods = {
           due_at: z.string().max(40).nullable().optional(),
           remind_at: z.string().max(40).nullable().optional(),
           start_at: z.string().max(40).nullable().optional(),
+          /** Now or earlier (the owner only): it ends now, with its summary. null: it no longer ends by date. */
+          active_until: z.string().max(40).nullable().optional(),
           /** Who checks it in review: "owner" or an agent (id or name); null: the owner again. */
           reviewer: z.string().max(80).nullable().optional(),
           goal: z.string().trim().max(500).nullable().optional(),
@@ -264,6 +268,10 @@ export const officeMethods = {
           task: Id,
           summary: z.string().trim().max(300).nullable().optional(),
           icon: TaskIcon.nullable().optional(),
+          /** An active task: when its agent looks again. */
+          look_at: z.string().max(40).optional(),
+          /** An active task: what changed that the owner would want to know; Home tells it, at most once a day. */
+          news: z.string().trim().min(1).max(600).optional(),
           stages: z
             .array(
               z

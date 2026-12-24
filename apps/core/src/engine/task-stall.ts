@@ -22,7 +22,7 @@ const STALL_WITHIN_MS = QUIET_MS;
 type Stall = { task: Task; thread: Thread; last: RunRecord; ids: string[]; quiet: number; up: string };
 
 /** The latest finished turn in these threads, or undefined when one is still running, queued or asking the owner. */
-function lastTurn(store: Store, ids: string[]): RunRecord | undefined {
+export function lastTurn(store: Store, ids: string[]): RunRecord | undefined {
   if (store.threads.busy(ids) || ids.some((id) => store.inputs.blocks(id))) return undefined;
   return ids
     .flatMap((id) => store.runs.list(id, 1))

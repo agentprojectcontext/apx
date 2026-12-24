@@ -212,6 +212,8 @@ export type TaskChange = Partial<{
   due_at: string | null;
   remind_at: string | null;
   start_at: string | null;
+  active_until: string | null;
+  look_at: string | null;
   reviewer: string | null;
   goal: string | null;
   plan: string | null;
@@ -416,6 +418,7 @@ export function tasksRepo(q: Sql, bus: Bus) {
       due_at?: string | undefined;
       remind_at?: string | undefined;
       start_at?: string | undefined;
+      active_until?: string | undefined;
       goal?: string | undefined;
       plan?: string | undefined;
       /** The owner's words of the turn that created it (see task-asked.ts). */
@@ -455,6 +458,7 @@ export function tasksRepo(q: Sql, bus: Bus) {
           due_at: t.due_at ?? null,
           remind_at: t.remind_at ?? null,
           start_at: t.start_at ?? null,
+          active_until: t.active_until ?? null,
           goal: t.goal?.trim() || null,
           plan: t.plan ?? null,
           asked: t.asked?.length ? JSON.stringify(keptAsked(t.asked)) : null,
@@ -545,6 +549,12 @@ export function tasksRepo(q: Sql, bus: Bus) {
               ? { paused_at: c.paused ? at : null }
               : {}),
             ...(c.start_at !== undefined ? { start_at: c.start_at } : {}),
+            ...(c.active_until !== undefined ? { active_until: c.active_until } : {}),
+            // Opened again after its last day, it is a task like any other.
+            ...(c.state === "open" && cur.active_until && cur.active_until <= at ? { active_until: null } : {}),
+            ...(c.look_at !== undefined || (c.state !== undefined && c.state !== cur.state)
+              ? { look_at: c.look_at ?? null }
+              : {}),
             ...(c.reviewer !== undefined ? { reviewer: c.reviewer } : {}),
             ...(c.goal !== undefined ? { goal: c.goal?.trim() || null } : {}),
             ...(c.plan !== undefined ? { plan: c.plan } : {}),

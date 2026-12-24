@@ -930,6 +930,8 @@ export interface TasksTable {
   paused_at: string | null;
   deleted_at: string | null;
   hat: string | null;
+  active_until: string | null;
+  look_at: string | null;
 }
 
 export interface ThreadsTable {

@@ -1,9 +1,10 @@
 import type { Task, TaskStage, TaskStageLink } from "@apx/protocol";
 import { Button, Icons } from "@apx/ui";
 import { useState } from "react";
-import { shortWhen } from "../common/format.ts";
+import { aheadLabel, shortWhen, untilDay } from "../common/format.ts";
 import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
+import { activeNow } from "./taskWords.ts";
 
 /** How many finished stages show before "See earlier stages". */
 const LAST_DONE = 3;
@@ -99,9 +100,32 @@ export function TaskProgress({
             </div>
           </li>
         ))}
+        {activeNow(task) && (
+          <>
+            {task.look_at && task.look_at < task.active_until && (
+              <Ahead title={t("taskPanel.lookAgain")} when={aheadLabel(task.look_at)} />
+            )}
+            <Ahead title={t("taskPanel.tellEnd")} when={untilDay(task.active_until).day} />
+          </>
+        )}
       </ol>
-      {!stages.length && <p className="progress__none">{t("taskPanel.noStages")}</p>}
+      {!stages.length && !activeNow(task) && <p className="progress__none">{t("taskPanel.noStages")}</p>}
     </section>
+  );
+}
+
+/** What APX does by itself on an active task: look again, and tell how it ended. */
+function Ahead({ title, when }: { title: string; when: string }) {
+  return (
+    <li className="progress__stage is-pending">
+      <Mark state="pending" />
+      <div>
+        <h4>{title}</h4>
+        <p className="progress__when">
+          <time>{when}</time>
+        </p>
+      </div>
+    </li>
   );
 }
 

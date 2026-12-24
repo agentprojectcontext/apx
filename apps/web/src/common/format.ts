@@ -130,6 +130,18 @@ export function momentLabel(iso: string, now = new Date()): string {
   return new Date(iso) < now ? dayLabel(iso, now) : aheadLabel(iso, now);
 }
 
+/** The day something ends, in words: "Tuesday 30", and with its month when it is more than a week away. */
+export function untilDay(iso: string, now = new Date()): { day: string; left: number } {
+  const d = new Date(iso);
+  const left = Math.max(0, Math.round((dayStart(d) - dayStart(now)) / 86_400_000));
+  const far = left > 6 || d.getMonth() !== now.getMonth();
+  const words = new Intl.DateTimeFormat(currentLocale(), {
+    day: "numeric",
+    ...(far ? { month: "long" } : { weekday: "long" }),
+  });
+  return { day: words.format(d), left };
+}
+
 /**
  * A due date for lists: "Today 18:00", "Tomorrow", "Fri" this week, else "Oct 9". A bare day (09:00 local, how
  * a date without a time is stored) shows no time. `late` says it is already past.

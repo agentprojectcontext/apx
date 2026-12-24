@@ -87,6 +87,8 @@ export type Origin =
       from_run?: string;
       /** The stage this turn opens a chat for (engine/task-next-stage.ts). */
       stage?: string;
+      /** An active task's turn to look again, or its last one (engine/task-active.ts). */
+      look?: "again" | "last";
     }
   /**
    * A chat's own plan going on after a result turn that only reported, or after the owner's turn that stopped with

@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Linking, Text, View } from "react-native";
-import { ago } from "../format";
+import { ago, ahead, untilDay } from "../format";
 import type { Task } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import type { TaskStage } from "../protocol";
 import { Icon } from "../ui/Icon";
 import { Button, useType } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
+import { activeNow } from "./taskWords";
 
 /** How many finished stages show before "See earlier stages". */
 const LAST_DONE = 3;
@@ -32,12 +33,13 @@ export function TaskProgress({
   const done = stages.filter((stage) => stage.state === "done");
   const early = all ? [] : done.slice(0, Math.max(0, done.length - LAST_DONE));
   const shown = stages.filter((stage) => !early.includes(stage));
+  const active = activeNow(task);
   return (
     <View accessibilityLabel={t("tkProgress")}>
       <Text accessibilityRole="header" style={s.head}>
         {t("tkProgress")}
       </Text>
-      <Line state="done" title={t("tkBegun")} when={task.created_at} last={!shown.length && !early.length} />
+      <Line state="done" title={t("tkBegun")} when={task.created_at} last={!shown.length && !early.length && !active} />
       {early.length ? (
         <View style={s.more}>
           <Button
@@ -58,10 +60,14 @@ export function TaskProgress({
           links={stage.evidence}
           {...(stage.state === "doing" && waits ? { waits } : {})}
           {...(stage.state === "done" && onWork ? { onWork } : {})}
-          last={i === shown.length - 1}
+          last={i === shown.length - 1 && !active}
         />
       ))}
-      {stages.length ? null : <Text style={type.muted}>{t("tkNoStages")}</Text>}
+      {active && task.look_at && task.look_at < task.active_until ? (
+        <Line state="pending" title={t("tkLookAgain")} at={ahead(task.look_at)} last={false} />
+      ) : null}
+      {active ? <Line state="pending" title={t("tkTellEnd")} at={untilDay(task.active_until).day} last /> : null}
+      {stages.length || active ? null : <Text style={type.muted}>{t("tkNoStages")}</Text>}
     </View>
   );
 }
@@ -70,6 +76,7 @@ function Line({
   state,
   title,
   note,
+  at,
   when,
   links = [],
   waits,
@@ -79,6 +86,8 @@ function Line({
   state: TaskStage["state"];
   title: string;
   note?: string | undefined;
+  /** When APX does it by itself. */
+  at?: string;
   when?: string | undefined;
   links?: TaskStage["evidence"];
   waits?: string;
@@ -117,6 +126,7 @@ function Line({
             </Text>
           ),
         )}
+        {at ? <Text style={type.meta}>{at}</Text> : null}
         {waits ? (
           <Text style={type.meta}>{t("tkStageWaits", { when: ago(waits) })}</Text>
         ) : state === "pending" || !when ? null : (

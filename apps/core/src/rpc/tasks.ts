@@ -9,7 +9,8 @@ import { worksIn } from "../domain/projects.ts";
 import { proposalFrom, strongestFrom } from "../domain/proposal-source.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
-import { linkedOwnerWords, ownerWordsOf } from "../domain/task-asked.ts";
+import { activeUntil } from "../domain/task-active.ts";
+import { linkedOwnerWords, ownerRelayed, ownerWordsOf } from "../domain/task-asked.ts";
 import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.ts";
 import { contactUpdateOf, taskContactUpdates } from "../domain/task-contact-updates.ts";
 import { manualTaskWait, taskWaiting } from "../domain/task-input-wait.ts";
@@ -60,6 +61,10 @@ const SHOWN = ["title", "description", "goal", "assignee", "hat", "project_id"] 
 const rewritesProposal = (cur: Task, change: Partial<Record<(typeof SHOWN)[number], string | null | undefined>>) =>
   SHOWN.some((k) => change[k] !== undefined && cur[k] && change[k] !== cur[k]);
 
+/** Its next look, when its end moves: never after it, and none for a task that no longer ends by date. */
+const lookBefore = (cur: Task, until: string | null) =>
+  until && cur.look_at ? (cur.look_at < until ? cur.look_at : until) : null;
+
 export function taskHandlers(
   store: Store,
   engine: Engine,
@@ -69,6 +74,14 @@ export function taskHandlers(
   const assets = taskAssets(store, home);
   const agentScope = (ctx: CallContext) => boardScope(store, ctx.agent, ctx);
   const by = (ctx: CallContext) => ctx.agent?.id ?? "owner";
+  /** Its end is the owner's to push back: not its own agent's, whoever asked for the task (DECISIONS.md#d-335). */
+  const endsWhen = (text: string | null, ctx: CallContext, cur?: Task) =>
+    activeUntil(text, {
+      cur: cur?.active_until,
+      owner: ctx.agent
+        ? store.threads.get(ctx.agent.thread_id)?.task_id !== cur?.id && ownerRelayed(store, ctx.agent.run_id)
+        : true,
+    });
   /** What outside content a proposal comes from: what its agent's turn read, or who called (DECISIONS.md#d-322). */
   const outsideOf = (ctx: CallContext): ProposalFrom | undefined =>
     ctx.agent
@@ -355,6 +368,9 @@ export function taskHandlers(
       const due = dueOf(p.due_at);
       const remind = dueOf(p.remind_at);
       const start = dueOf(p.start_at);
+      const until = p.active_until ? endsWhen(p.active_until, ctx) : undefined;
+      if (until && ((p.kind ?? "task") !== "task" || person || until <= (start ?? new Date().toISOString())))
+        throw badRequest("active_until: for a task an agent works for days, and after its start");
       const forced = ctx.agent ? proposalReason(store, parent, p.assignee, ctx.agent.id) : undefined;
       const proposed = Boolean(p.propose) || Boolean(forced);
       if (p.proposal_intent === "capture" && (p.assignee || p.status === "review" || start))
@@ -386,6 +402,7 @@ export function taskHandlers(
           due_at: due ?? undefined,
           remind_at: remind ?? undefined,
           start_at: start ?? undefined,
+          active_until: until ?? undefined,
           goal: p.goal,
           plan: p.stages?.length ? planText(p.stages.map((step) => ({ step, state: "pending" }))) : undefined,
           asked: sourceWords(p.source_message, ctx),
@@ -427,6 +444,7 @@ export function taskHandlers(
         due_at,
         remind_at,
         start_at,
+        active_until,
         reviewer,
         project,
         parent,
@@ -518,6 +536,9 @@ export function taskHandlers(
         if (ctx.agent && taskDepth(store, taskParent) < taskDepth(store, cur.parent_id))
           throw unauthorized("parent: an agent cannot move a task higher up; the owner can");
         checkAssignee(store, c.assignee, target, Boolean(ctx.agent));
+        const until = active_until === undefined ? undefined : endsWhen(active_until, ctx, cur);
+        if (until && ((c.kind ?? cur.kind) !== "task" || cur.state !== "open"))
+          throw badRequest("active_until: for an open task an agent works for days");
         const checker = reviewerOf(reviewer, target);
         // Verified owner-started execution counts actual transfers, not the task's historical hierarchy.
         const assignment =
@@ -664,6 +685,7 @@ export function taskHandlers(
             ...(due_at !== undefined ? { due_at: dueOf(due_at) } : {}),
             ...(remind_at !== undefined ? { remind_at: dueOf(remind_at) } : {}),
             ...(start_at !== undefined ? { start_at: dueOf(start_at) } : {}),
+            ...(until !== undefined ? { active_until: until, look_at: lookBefore(cur, until) } : {}),
             ...(checker !== undefined ? { reviewer: checker } : {}),
             ...choice(target),
             ...(rescoped && looserThanOwn(cur, unassign ? null : keeper) ? { mode: null } : {}),

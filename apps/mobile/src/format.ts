@@ -103,6 +103,15 @@ export function ahead(iso?: string, now = new Date(), language: Lang = lang): st
   return `${listWhen(iso, now, language)} ${clock(iso, language)}`;
 }
 
+/** The day something ends, in words: "Tuesday 30", and with its month when it is more than a week away. */
+export function untilDay(iso: string, now = new Date(), language: Lang = lang): { day: string; left: number } {
+  const at = parse(iso) ?? now;
+  const left = Math.max(0, dayOffset(at, now));
+  const far = left > 6 || at.getMonth() !== now.getMonth();
+  const words = format(language, { day: "numeric", ...(far ? { month: "long" } : { weekday: "long" }) });
+  return { day: words.format(at), left };
+}
+
 /** How long something has been running: "12 min", "1 h 5 min". */
 export function elapsed(iso?: string, now = new Date(), language: Lang = lang): string {
   const at = parse(iso);

@@ -137,6 +137,25 @@
   color: var(--apx-fg);
   font-weight: var(--apx-weight-medium);
 }
+.taskview__active {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--apx-radius-lg);
+  background: var(--apx-brand-soft);
+}
+.taskview__active > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--apx-brand-soft-fg);
+}
+.taskview__active strong {
+  color: var(--apx-brand-soft-fg);
+  font-weight: var(--apx-weight-semibold);
+}
+.taskview__active p {
+  margin: 2px 0 0;
+}
 .taskview__paused {
   display: flex;
   flex-wrap: wrap;
@@ -321,6 +340,9 @@
 }
 .tasklist__line b.is-waiting {
   color: var(--apx-warning-soft-fg);
+}
+.tasklist__line b.is-active {
+  color: var(--apx-brand-soft-fg);
 }
 .tasklist__meta {
   display: flex;

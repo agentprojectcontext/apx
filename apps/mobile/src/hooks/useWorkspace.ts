@@ -151,6 +151,8 @@ export type Task = {
   icon?: string;
   paused_at?: string;
   start_at?: string;
+  active_until?: string;
+  look_at?: string;
   remind_at?: string;
   proposed_by?: string;
   /** What accepting a proposal does: keep it as an idea, or start its work. */

@@ -108,6 +108,17 @@ export function taskLanesRepo({ all }: Sql) {
           .orderBy("tasks.id"),
       ).map((r) => r.id);
     },
+    /** Agents' tasks that follow something until a date and are not stopped by the owner nor in their hands to check. */
+    active(): string[] {
+      return all(
+        withAgent()
+          .where("tasks.active_until", "is not", null)
+          .where("tasks.paused_at", "is", null)
+          .where("tasks.status", "!=", "review")
+          .orderBy("tasks.active_until")
+          .orderBy("tasks.id"),
+      ).map((r) => r.id);
+    },
     /**
      * Tasks in progress with an agent and no open subtask, after `after` in id order: the stall check walks them a page
      * at a time, so each is looked at whatever its activity.
@@ -119,6 +130,8 @@ export function taskLanesRepo({ all }: Sql) {
           .select("tasks.id")
           .where("tasks.state", "=", "open")
           .where("tasks.status", "=", "doing")
+          // One that follows something for days has a clock of its own (engine/task-active.ts).
+          .where("tasks.active_until", "is", null)
           .where("tasks.deleted_at", "is", null)
           .where("tasks.paused_at", "is", null)
           .where("tasks.awaits_owner", "=", 0)

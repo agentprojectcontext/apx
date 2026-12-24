@@ -9,7 +9,7 @@ import { CommitmentMeta } from "./Commitments.tsx";
 import { taskMenu } from "./TaskMenu.tsx";
 import { TaskTile } from "./TaskTile.tsx";
 import { agentKeeps } from "./taskLists.ts";
-import { standing, viewWord } from "./taskWords.ts";
+import { activeNow, standing, viewWord } from "./taskWords.ts";
 
 /** One entry of the Tasks lists: a task with where it stands, or an errand, idea or commitment with its one action. */
 export function TaskRow(props: {
@@ -41,7 +41,11 @@ export function TaskRow(props: {
             <span className="tasklist__name">{task.title}</span>
             {(word || line) && (
               <span className="tasklist__line">
-                {word && <b className={task.view === "waiting" ? "is-waiting" : undefined}>{word}</b>}
+                {word && (
+                  <b className={task.view === "waiting" ? "is-waiting" : activeNow(task) ? "is-active" : undefined}>
+                    {word}
+                  </b>
+                )}
                 {line}
               </span>
             )}

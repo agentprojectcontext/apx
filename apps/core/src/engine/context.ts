@@ -555,6 +555,8 @@ export function frameInput(origin: Origin, text: string): string {
     case "added":
       return `APX: the owner just added the ${origin.what} ${inlineName(origin.name)} (${origin.id}). Offer them in one or two lines to look at it and adapt it (${origin.what === "project" ? "its agents, its AGENTS.md and how it fits their other projects" : "its role, model, project and what it may do"}), asking before you change anything. Nothing else.`;
     case "task_continue":
+      if (origin.look)
+        return `APX: ${origin.look === "last" ? "today is the last day of" : "time to look again at"} your task "${inlineName(origin.title, 120)}" (${origin.task_id}). What the earlier looks found is here. ${origin.look === "last" ? LAST_LOOK : LOOK_AGAIN}`;
       if (origin.stage)
         return `APX: the next stage of your task "${inlineName(origin.title, 120)}" (${origin.task_id}): "${inlineName(origin.stage, 120)}". This chat starts clean: what is asked, the stages and what the earlier ones left are here. Do this stage and verify it, without repeating what is done. It ends: mark it done with a note for whoever goes on, and end your turn; APX opens the next one. It was the last: close the task with task_close and say what you verified. Waiting on the owner: task_update awaits_owner=true with why. Blocked by something you cannot fix: say exactly what.`;
       return `APX: your task "${inlineName(origin.title, 120)}" (${origin.task_id}) is still in progress and your last turn ended without closing it. Part ${origin.part}${origin.of ? ` of at most ${origin.of}` : ""}: check the recorded results, then do only what is left and verify it. Do not repeat successful actions. Done: close it with task_close and say what you verified. Waiting on the owner: task_update awaits_owner=true with why (what they need to do). Blocked by something you cannot fix: say exactly what. Do not stop just to report progress.`;
@@ -579,6 +581,12 @@ export function frameInput(origin: Origin, text: string): string {
       return `${origin.results.map((r) => delegationBlock(r, r.answer)).join("\n")}These are the results of the ${origin.results.length} tasks you delegated together, all that came in. Finish the owner's request with them (what is left is yours), then tell them what matters in one answer; do not delegate the same tasks again. ${REDIRECT_NOTE}`;
   }
 }
+
+/** An active task's turns (DECISIONS.md#d-335). */
+const LOOK_AGAIN =
+  "Look at what it follows and compare. Something the owner would want to know changed: task_update news, in a line or two; APX tells them, at most once a day. Nothing changed: no news. What you find may change what is worth following: change the stages. Before you end, say here in a few lines what you saw and set look_at for when it is worth looking again. What it was for already happened: close it with task_close.";
+const LAST_LOOK =
+  "Start nothing new. Look once more if it helps, then close it with task_close: the note is the owner's summary of all it found since it began, in their language, in a few lines.";
 
 /** Chat apps show plain text on a phone. */
 export const CHAT_CHANNELS = new Set(["telegram", "whatsapp", "slack", "discord", "imessage"]);

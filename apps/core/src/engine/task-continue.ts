@@ -82,6 +82,8 @@ export function continueTask(store: Store, admit: AdmitFn, run: RunRecord): RunR
     tellStuck(store, thread.id);
     return undefined;
   }
+  // Its agent said when to look again, or it was its last turn: the clock goes on from here (engine/task-active.ts).
+  if (task.active_until && (task.look_at || ctx.last_look === task.active_until)) return undefined;
   const stage = nextStage(store, task, thread);
   if (stage && tooManyStages(store, task)) {
     leaveToOwner(store, task, thread.id, "stages");

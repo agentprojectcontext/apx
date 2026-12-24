@@ -46,6 +46,11 @@ const attachmentsArg = z
   .describe("med_ ids or readable file paths to copy into the task; include the request's screenshot");
 const goalArg = z.string().trim().max(500).optional().describe("what the owner checks to call it done");
 const descriptionArg = z.string().max(3000).optional();
+const untilArg = z
+  .string()
+  .max(40)
+  .optional()
+  .describe("to watch or follow something for days: when it ends (none said: in a week; a month at most)");
 const isMediaId = (value: string) => /^med_[0-9a-f]{16}$/.test(value);
 const attachmentIds = async (refs: string[] | undefined, ctx: ToolContext) =>
   refs &&
@@ -73,6 +78,7 @@ const line = (t: Task, project?: string) =>
         : `owed to ${inlineName(t.person_name)}`
       : "",
     t.due_at ? `due ${t.due_at}` : "",
+    t.active_until ? `active until ${t.active_until}` : "",
     t.outcome ?? "",
     t.renegotiated ? `date moved ${t.renegotiated}×` : "",
     // When it last moved: what "moved today" and "quiet for days" are read from.
@@ -522,6 +528,7 @@ export function taskTools(store: Store, home: string): Tool[] {
         ...described(shapeArgs),
         ...described(commitmentArgs),
         start_at: z.string().max(40).optional().describe("work begins"),
+        until: untilArg,
         propose: z.boolean().optional().describe("a chip the owner accepts before work starts"),
         proposal_intent: z.enum(["work", "capture"]).optional().describe("capture saves without starting work"),
       }),
@@ -537,7 +544,11 @@ export function taskTools(store: Store, home: string): Tool[] {
         } catch {
           return handsOff;
         }
-        const way = homeTaskWay(store, { thread: ctx.thread, run: ctx.run }, { ...a, project_id: project });
+        const way = homeTaskWay(
+          store,
+          { thread: ctx.thread, run: ctx.run },
+          { ...a, active_until: a.until, project_id: project },
+        );
         return way === "session" ? homeSessionConfirm(store, ctx) : handsOff;
       },
       check: (a, ctx) => {
@@ -548,7 +559,8 @@ export function taskTools(store: Store, home: string): Tool[] {
       },
       deadlineMs: 5_000,
       title: (a) => `Created the task ${String(a.title ?? "").slice(0, 60)}`,
-      async run(a, ctx) {
+      async run({ until: active_until, ...given }, ctx) {
+        const a = { ...given, active_until };
         const project = taskProject(store, { id: ctx.agent.id, thread_id: ctx.thread.id }, a);
         // From Home a project's work is the owner's session there; a task is what they ask for or a date to track.
         const way = homeTaskWay(store, ctx, { ...a, project_id: project });
@@ -618,6 +630,7 @@ export function taskTools(store: Store, home: string): Tool[] {
           .max(1000)
           .optional()
           .describe("awaits_owner: a separate manual blocker, not an ask_owner card"),
+        until: z.string().max(40).optional(),
         ...stageArgs,
         reviewer: z.string().max(80).optional().describe('"owner" or agent'),
         accept: z.boolean().optional().describe("the owner said yes now; pass their chosen assignee if needed"),
@@ -653,13 +666,14 @@ export function taskTools(store: Store, home: string): Tool[] {
       },
       deadlineMs: 5_000,
       title: (a) => `Updated the task ${String(a.task ?? "")}`,
-      async run({ task, why, accept, summary, icon, paused, stages, ...c }, ctx) {
+      async run({ task, why, accept, summary, icon, look_at, news, paused, stages, until, ...rest }, ctx) {
+        const c = { ...rest, active_until: until };
         const current = taskOf(task, ctx);
         // Handed over first: whatever else this call changes, the task gets what the owner said, not a retelling.
         const answered = c.awaits_owner === false ? await answerWithTheirWords(store, ctx, task) : undefined;
         if (answered) c.awaits_owner = undefined;
         // What only says how the work goes is not a change of the task: it takes none of the doors below.
-        const stagesKept = await keepStages(ctx, { task, summary, icon, paused, stages });
+        const stagesKept = await keepStages(ctx, { task, summary, icon, look_at, news, paused, stages });
         const kept = [answered, stagesKept].filter(Boolean).join("\n");
         if (kept && accept === undefined && Object.values(c).every((v) => v === undefined)) return kept;
         if (accept && current.proposed && !acceptedHere(store, ctx, current)) return askToAccept(store, ctx, current);

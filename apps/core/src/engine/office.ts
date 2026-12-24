@@ -153,6 +153,10 @@ export function aboutTaskBlock(store: Store, id: string): string | undefined {
   ].join("\n");
 }
 
+/** How its agent works a task that follows something for days (DECISIONS.md#d-335). */
+const activeNote = (until: string) =>
+  `Active until ${until}: it follows something until then. After each look, end your turn with task_update look_at (when to look again): APX brings you back. What changed and the owner should know goes in task_update news. That day APX asks you for the summary that closes it.`;
+
 /**
  * The task a chat works on, as each turn there reads it: title, the owner's words, where it must arrive ("done when",
  * the task's goal), where it stands, and how to work it. History, comments, attachments, earlier sessions and the rest
@@ -218,6 +222,7 @@ export function taskBlock(
     `${asked ? `Brief by ${creator}` : "What it is"}:\n${taskWords(asWritten(store, t), briefOf(t))}`,
     brief,
     state,
+    t.active_until && t.state === "open" && !parent ? activeNote(t.active_until) : "",
     plan,
     // Transferred findings open the session; later turns have them in their history, not again here.
     store.runs.list(thread.id, 2).length <= 1 ? handoffBrief(store, thread.id) : "",

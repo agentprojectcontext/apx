@@ -129,7 +129,7 @@ export function taskStagesRepo(q: Sql, tasks: Tasks) {
     change(
       task: string,
       changes: StageChange[],
-      kept: Pick<TaskChange, "summary" | "icon" | "status" | "proposal_from">,
+      kept: Pick<TaskChange, "summary" | "icon" | "look_at" | "status" | "proposal_from">,
       by: { by: string; from?: { thread: string; run: string } },
     ): Task {
       return q.tx(() => {

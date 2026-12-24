@@ -392,6 +392,21 @@ que siga, aunque el agente siga asignado, y el motivo que dio queda en el histor
 a tu superagente que la siga o la asignás de nuevo. Una tarea nueva que todavía no salió de esa columna se trabaja
 como siempre.
 
+### Seguir algo unos días
+
+Pedile a tu superagente que mire o siga algo ("fijate los precios de Northwind esta semana") y crea una tarea que queda
+activa hasta una fecha: una semana si no decís otra, un mes como máximo. La tarea muestra hasta cuándo, cuándo vuelve a
+mirar su agente y que el último día te cuenta cómo terminó.
+
+- **Su agente decide cuándo volver a mirar**, y puede cambiar lo que sigue según lo que encuentra. Si no lo dice, mira
+  al día siguiente. En el medio no corre nada.
+- **Home te cuenta solo lo que cambió**, como mucho una vez por día por tarea, aunque tus agentes estén sin cupo.
+- **Siempre termina.** El último día escribe un resumen de todo lo que encontró y se cierra. Si no puede, se cierra con
+  lo último que se sabía. Una pregunta que no contestaste la demora unas horas, no más.
+- **Alargala o terminala antes** desde su menú (**Una semana más**, **Terminar ahora**) o diciéndoselo a tu
+  superagente. Su propio agente puede terminarla antes, nunca alargarla.
+- **La que detuviste no mira ni termina** hasta que la dejes seguir.
+
 ### Cuando se cierra la tarea de un agente
 
 El agente asignado deja una nota de cierre y da su respuesta final en la sesión principal. **Resultado** muestra
@@ -619,6 +634,7 @@ proyecto, el agente dice en cuál.
 - `task_create`, `task_update` y `task_close` crean y mantienen tareas; `commitment_settle` registra el resultado acordado de un compromiso. En la sesión principal, usá `ask_owner` para preguntar, `delegate` para pedir ayuda puntual y `task_close` con una nota seguida de la respuesta final para entregar.
 - Cada tarea trae `list` (`tasks`, `ideas`, `errands` o `commitments`) y `view` (`waiting`, `working`, `queued`, `scheduled`, `paused` o `closed`), calculados por el core. Un recordatorio con fecha y sin agente está en `commitments`. Una propuesta está en `ideas` hasta que el dueño la acepta. Si un agente toma una idea guardada que nadie le pidió, la propone con una tarjeta y no arranca nada.
 - `threads.send` acepta `about_task` (solo el dueño): el agente de ese chat contesta con el estado de la tarea y lo que espera a la vista, y el mensaje queda en `task.asked`. Nunca acepta una propuesta. En ese turno, `task_update` con `awaits_owner: false` le entrega a la tarea el mensaje que abrió el turno, tal cual; lo que el dueño escriba después en ese turno nunca va.
+- `until` en `task_create` y `task_update` hace que una tarea siga algo hasta una fecha (`active_until`). Su agente marca `look_at` (cuándo volver a mirar, con 15 minutos como mínimo) y `news` (qué cambió, para el dueño) con `task_update`.
 - `plan` guarda la lista de pasos del agente; en el chat de una tarea es el plan de la tarea. Desde otro chat, `task_update` cambia sus etapas. Las etapas de una tarea y su plan son la misma lista: `task_update` también guarda una nota y enlaces en cada etapa, y `summary`, la línea que dice cómo va la tarea.
 
 Para un pedido largo, usá `task_get` con `request_page: "0"` y después cada `next_page` devuelto para leer las palabras guardadas completas. Las páginas siguen disponibles aunque ya no exista el mensaje de origen. `description_page` lee el resumen editable; no combines los dos parámetros de página en una misma llamada.

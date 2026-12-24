@@ -120,6 +120,10 @@ export const Task = z.object(
     remind_at: () => z.string().optional(),
     /** When its work starts: an assigned task waits until then (unset: at once). */
     start_at: () => z.string().optional(),
+    /** It follows something for days and ends then, with what it found (DECISIONS.md#d-335). */
+    active_until: () => z.string().optional(),
+    /** When its agent looks again, between two looks of an active task. */
+    look_at: () => z.string().optional(),
     /** Who checks it in review: "owner" or an agent's id. */
     reviewer: () => z.string().optional(),
     /** Where the work must arrive: the result someone checks to call it done, in a line or two. */

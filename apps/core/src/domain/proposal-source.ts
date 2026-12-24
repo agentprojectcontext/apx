@@ -3,6 +3,7 @@
 import type { ProposalFrom } from "@apx/protocol";
 import { type Origin, outsideAgent } from "./runs.ts";
 import type { Store } from "./store.ts";
+import { MAX_STAGES_BACK } from "./task-active.ts";
 
 /** Each untrusted envelope that counts, by its tag; any other (command output, files, chats…) does not. */
 const KINDS: Record<string, ProposalFrom> = {
@@ -71,7 +72,7 @@ export function proposalFrom(store: Store, runId: string, depth = 0): ProposalFr
       if (above) found.add(above);
     }
     // A stage's chat starts from what the one before it left: what that one read counts here too.
-    if (origin?.kind === "task_continue" && origin.stage && origin.from_run && depth < 32) {
+    if (origin?.kind === "task_continue" && origin.stage && origin.from_run && depth < MAX_STAGES_BACK) {
       const before = proposalFrom(store, origin.from_run, depth + 1);
       if (before) found.add(before);
     }

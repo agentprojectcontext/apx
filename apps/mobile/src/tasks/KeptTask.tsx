@@ -1,19 +1,21 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
+import { untilDay } from "../format";
 import { taskChat } from "../hooks/taskChat";
 import { useTaskDetail } from "../hooks/useTaskDetail";
 import type { Task, Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
+import { Icon } from "../ui/Icon";
 import { Button, Card, Page, Screen, Spinner, TopBar, useType } from "../ui/kit";
 import { Markdown } from "../ui/Markdown";
-import { makeStyles } from "../ui/theme";
+import { makeStyles, useTheme } from "../ui/theme";
 import { KeptMenu } from "./KeptMenu";
 import { TaskAsked, TaskContactUpdates } from "./TaskAsked";
 import { failAlert, type TaskActions } from "./TaskMenu";
 import { TaskProgress } from "./TaskProgress";
 import { TaskTalk, talkOf } from "./TaskTalk";
 import { TaskTile } from "./TaskTile";
-import { standing, viewWord, waitingAsk } from "./taskWords";
+import { activeNow, standing, viewWord, waitingAsk } from "./taskWords";
 
 /**
  * A task an agent keeps: where it stands, what waits for the owner, its stages, and a box to write about it. Nothing
@@ -44,8 +46,9 @@ export function KeptTask({
   const { detail, reload } = useTaskDetail(task.id, task.activity_at, actions.detail);
   const open = task.state === "open";
   const inReview = open && task.status === "review" && !task.reviewer;
-  // Waiting has its own card below; the word would say it twice.
-  const word = task.view === "waiting" ? undefined : viewWord(task);
+  // Waiting and being active have their own card below; the word would say it twice.
+  const active = activeNow(task);
+  const word = task.view === "waiting" || active ? undefined : viewWord(task);
   const line = standing(task);
   const chat = taskChat(task, data.threads);
   const [ask, ...others] = detail?.waiting ?? [];
@@ -82,6 +85,7 @@ export function KeptTask({
             {line}
           </Text>
         ) : null}
+        {active ? <ActiveUntil until={task.active_until} /> : null}
         {task.paused_at && open ? (
           <Card style={s.notice}>
             <Text style={type.body}>{t(chat ? "tkStoppedChat" : "tkStoppedHelp")}</Text>
@@ -176,11 +180,32 @@ export function KeptTask({
   );
 }
 
+/** A task that follows something: until when, and what happens that day. */
+function ActiveUntil({ until }: { until: string }) {
+  const type = useType();
+  const theme = useTheme();
+  const s = useStyles();
+  const { day, left } = untilDay(until);
+  return (
+    <View style={s.active}>
+      <Icon name="Clock" size={18} color={theme.brandSoftFg} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={s.activeTitle}>{t("tkActiveUntil", { day })}</Text>
+        <Text style={type.body}>
+          {left === 0 ? t("tkActiveToday") : left === 1 ? t("tkActiveOne") : t("tkActiveLeft", { n: left })}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 const useStyles = makeStyles((theme) => ({
   head: { flexDirection: "row", alignItems: "center", gap: 12 },
   title: { flex: 1, color: theme.fg, fontSize: 20, fontWeight: "600", lineHeight: 26 },
   standing: { color: theme.fgMuted, fontSize: 15, lineHeight: 21 },
   word: { color: theme.fg, fontWeight: "600" },
+  active: { flexDirection: "row", gap: 12, padding: 14, borderRadius: 16, backgroundColor: theme.brandSoft },
+  activeTitle: { color: theme.brandSoftFg, fontSize: 15, fontWeight: "600", lineHeight: 20 },
   notice: { gap: 10 },
   acts: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   ask: { color: theme.warningSoftFg, fontSize: 13, fontWeight: "600" },

@@ -136,6 +136,8 @@ export type ThreadContext = {
   asked_from?: string;
   /** A task's chat that leaves its next stage to a chat of its own (engine/task-next-stage.ts). */
   by_stage?: true;
+  /** One of an active task's looks, not a stage: APX's clock opened it (engine/task-active.ts). */
+  look?: true;
   /** It is named after the stages worked in it: one of several chats of its task. */
   stage?: true;
   /** The chat and turn this stage's chat goes on from. */
@@ -174,6 +176,11 @@ export type ThreadContext = {
   member_of?: string;
   /** A task chat that stalled: when APX last asked its agent to go on, and the stop since then the owner was told of. */
   stall?: { revived_at: string; told?: string };
+  /** An active task's conversation: what its agent found and Home has not told, and when Home last told the owner. */
+  look_news?: Array<{ text: string; at: string }>;
+  look_told?: string;
+  /** The end date its agent was already asked to close it by. */
+  last_look?: string;
   /** Home's: tasks that ended and it has not said yet (engine/home-news.ts). */
   task_news?: Array<{ task: string; at: string }>;
   /** A task's conversation: since when it waits for the owner, when Home told them and when it reminded them. */

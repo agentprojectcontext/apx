@@ -1,5 +1,5 @@
 // What Home tells the owner about their tasks, written by APX with no model, so it goes out even with none left: one
-// ended, one needs them, one got stuck. What comes at once is one message. And every task ends: one that waits for them
+// ended, one needs them, one got stuck, one that follows something found it. What comes at once is one message. And every task ends: one that waits for them
 // is reminded and then expires, and one nobody touches in a month is asked about once (DECISIONS.md#d-333).
 import type { Task } from "@apx/protocol";
 import { postAgentWords } from "../domain/agent-words.ts";
@@ -24,6 +24,8 @@ const HOLD_MS = 2 * MIN;
 export const WAIT_SEEN_MS = MIN;
 const REMIND_MS = 3 * DAY;
 const EXPIRE_MS = 14 * DAY;
+/** A day, less what a look at the same hour may take off it. */
+const NEWS_EVERY_MS = 20 * 60 * MIN;
 /** With no activity for this long, a task is asked about. */
 export const QUIET_MS = 30 * DAY;
 /** Who a stuck task's wait is recorded as. */
@@ -41,7 +43,14 @@ type Line = {
   /** What an agent said about it, under the sentence. */
   detail?: string;
   /** Why it is told, for the super-agent's own history. */
-  why: "done" | "dropped" | "expired" | "stuck" | "waiting for the owner" | "in review by the owner";
+  why:
+    | "done"
+    | "dropped"
+    | "expired"
+    | "stuck"
+    | "waiting for the owner"
+    | "in review by the owner"
+    | "found something";
   /** Their chat app already has it: a question goes there as its own card. */
   known?: boolean;
 };
@@ -199,6 +208,26 @@ function waiting(store: Store, at: Date): Line[] {
   });
 }
 
+/** What active tasks found that their agents want the owner to know: each at most once a day (DECISIONS.md#d-335). */
+function found(store: Store, at: Date): Line[] {
+  const en = english(store);
+  return store.taskLanes.active().flatMap((id): Line[] => {
+    const task = store.tasks.get(id);
+    if (!task || !homeFollows(store, task)) return [];
+    const { look_news: news, look_told: told } = store.threads.context(task.thread_id);
+    if (!news?.length || (told && at.getTime() - Date.parse(told) < NEWS_EVERY_MS)) return [];
+    store.threads.mergeContext(task.thread_id, { look_news: undefined, look_told: at.toISOString() });
+    return [
+      {
+        task,
+        why: "found something",
+        detail: news.map((n) => n.text).join("\n"),
+        say: (name) => (en ? `${name} has news.` : `${name} tiene novedades.`),
+      },
+    ];
+  });
+}
+
 /** A line's sentence with what the task waits with, for the owner to read. */
 const sentence = (line: Line, name: string) => line.say(name, line.asks ? ` ${line.asks}` : "");
 
@@ -291,7 +320,7 @@ export function homeNews(store: Store, at: Date, notify?: Notify, thaw?: (task: 
   const expired: string[] = [];
   const count = store.tx(() => {
     const { lines: ends, told } = ended(store, at);
-    const lines = [...ends, ...waiting(store, at)];
+    const lines = [...ends, ...waiting(store, at), ...found(store, at)];
     told();
     if (lines.length) {
       const report = ({ task, why, detail, asks }: Line) =>

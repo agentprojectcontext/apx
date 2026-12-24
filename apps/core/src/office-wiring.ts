@@ -21,6 +21,7 @@ import { HOME_NEWS_EVERY_MS, homeNews } from "./engine/home-news.ts";
 import { createNudges } from "./engine/nudges.ts";
 import { createStallNotices, LIMIT_RESUME_EVERY_MS, resumeLimited } from "./engine/provider-limit.ts";
 import { createScheduler } from "./engine/routines.ts";
+import { ACTIVE_CHECK_EVERY_MS, tickActive } from "./engine/task-active.ts";
 import { handOwnerComments } from "./engine/task-inbox.ts";
 import { reviveStalled } from "./engine/task-stall.ts";
 import { PICKUP_EVERY_MS, pickUpTasks, startScheduled } from "./engine/task-work.ts";
@@ -81,6 +82,7 @@ export function officeScheduler(deps: {
         if (revived || told) deps.log.info({ revived, told }, "stalled tasks");
       },
     },
+    { id: "active-tasks", everyMs: ACTIVE_CHECK_EVERY_MS, run: (at) => void tickActive(store, deps.admit, at) },
     { id: "home-news", everyMs: HOME_NEWS_EVERY_MS, run: (at) => void homeNews(store, at, deps.tellHome, deps.thaw) },
     {
       id: "limit-resume",

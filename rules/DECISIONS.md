@@ -8567,3 +8567,27 @@ Rejected: a session per stage forced by the core (cutting a turn loses what it h
 pay for a fresh start); the super-agent starting each stage (a turn of it per stage, and none with no model left).
 
 Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-335"></a>
+## D-335 — 2026-12-23 — A task that follows something has an end, and a clock of its own
+
+"Keep an eye on this for a week" had no shape: a routine never ends and asks for a schedule, a chat's one-time check
+lives seven days and expires if the computer slept, and a task ends when its work does. Amends [D-333](#d-333).
+
+- **A task with `active_until`** (a week when nobody says, a month from today at most). Only the owner pushes it back,
+  from its menu or through an agent they ask; the agent that works it may only bring it closer.
+- **Its agent says when to look again** (`look_at`, 15 minutes away at least); with nothing said, a day later. The office
+  clock (`engine/task-active.ts`) brings it back then, in a session per day that starts from what is kept, as stages do
+  ([D-334](#d-334)). These sessions are not stages: they do not count towards the twenty that stop a task.
+- **It always ends.** On the last day the agent is asked, once, for the summary that closes it. If it does not close it,
+  APX does, with the task's last line on where it stands. A question, a pause of the agent's or a helper still out hold
+  it six hours past its end, no more. A task the owner stopped neither looks nor ends until they let it go on.
+- **Home tells what changed, once a day at most per task**, with no model: the agent leaves it as `news`, and what comes
+  within the day is told together. This is the one reason to speak of a task that is going well.
+- **A computer that slept** finds at most three tasks to bring back per check, and each looks once, not once per missed
+  look.
+
+Rejected: a routine with an end date (its results live apart from the task's stages and summary); the chat's own
+continuation (seven days, one shot, drops what is late); telling every look (the owner asked not to be on top of it).
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.

@@ -1,6 +1,7 @@
 // Release news worth acting on: what a release lets the super-agent do for this owner. Each entry is told once, and
 // only to an owner it applies to. See rules/DECISIONS.md#d-117
 
+import { ACTIVE_TASKS_NEWS } from "./active-tasks.ts";
 import { ACTIVITY_REVIEW_NEWS } from "./activity-review.ts";
 import { ACTIVITY_REVIEW_HISTORY_NEWS } from "./activity-review-history.ts";
 import { AGENT_FALLBACKS_NEWS } from "./agent-fallbacks.ts";
@@ -206,6 +207,7 @@ export const NEWS: readonly NewsEntry[] = [
   SERVER_BROWSER_CONTROL_NEWS,
   AUTO_JUDGE_NEWS,
   EXTENSION_SESSIONS_NEWS,
+  ACTIVE_TASKS_NEWS,
   STALLED_TASKS_NEWS,
   MCP_OPEN_NEWS,
   AGENT_FOLDER_NEWS,

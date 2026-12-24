@@ -4,6 +4,7 @@ import type { Task } from "@apx/protocol";
 import { Button, IconButton, Icons, Menu, Skeleton } from "@apx/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { Drawer } from "../common/Drawer.tsx";
+import { untilDay } from "../common/format.ts";
 import { type TaskDetail, taskDetail } from "../data/task-detail.ts";
 import { useTaskChat } from "../data/taskChat.ts";
 import { closeTask, pauseTask } from "../data/tasks.ts";
@@ -19,7 +20,7 @@ import { TaskProgress } from "./TaskProgress.tsx";
 import { TaskResult } from "./TaskResult.tsx";
 import { TaskTalk } from "./TaskTalk.tsx";
 import { TaskTile } from "./TaskTile.tsx";
-import { standing, viewWord } from "./taskWords.ts";
+import { activeNow, standing, viewWord } from "./taskWords.ts";
 
 /**
  * A task an agent keeps: where it stands, what waits for the owner, its stages, and a box to write about it. Nothing
@@ -68,8 +69,9 @@ export function TaskView({
     );
   const open = task.state === "open";
   const inReview = open && task.status === "review";
-  // Waiting has its own notice below; the word would say it twice.
-  const word = task.view === "waiting" ? undefined : viewWord(task, t);
+  // Waiting and being active have their own notice below; the word would say it twice.
+  const active = activeNow(task);
+  const word = task.view === "waiting" || active ? undefined : viewWord(task, t);
   return (
     <Drawer
       className="taskpanel taskview"
@@ -118,6 +120,7 @@ export function TaskView({
             </Button>
           </div>
         )}
+        {active && <ActiveUntil until={task.active_until} />}
         <TaskNotice task={task} waiting={detail?.waiting} main={detail?.primary_session} />
         {inReview && !task.reviewer && (
           <div>
@@ -183,6 +186,27 @@ export function TaskView({
       </div>
       {deleting && <DeleteTask task={task} onClose={() => setDeleting(false)} />}
     </Drawer>
+  );
+}
+
+/** A task that follows something: until when, and what happens that day. */
+function ActiveUntil({ until }: { until: string }) {
+  const t = useT();
+  const { day, left } = untilDay(until);
+  const text =
+    left === 0
+      ? t("taskPanel.active.today")
+      : left === 1
+        ? t("taskPanel.active.one")
+        : t("taskPanel.active.left", { n: left });
+  return (
+    <div className="taskview__active">
+      <Icons.Clock size={16} />
+      <div>
+        <strong>{t("taskPanel.active", { day })}</strong>
+        <p>{text}</p>
+      </div>
+    </div>
   );
 }
 

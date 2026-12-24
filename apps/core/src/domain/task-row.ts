@@ -144,6 +144,8 @@ const toEntry = (
   ...opt("due_at", r.due_at),
   ...opt("remind_at", r.remind_at),
   ...opt("start_at", r.start_at),
+  ...opt("active_until", r.active_until),
+  ...opt("look_at", r.look_at),
   ...opt("reviewer", r.reviewer),
   ...opt("goal", r.goal),
   ...askedField(r.asked),
