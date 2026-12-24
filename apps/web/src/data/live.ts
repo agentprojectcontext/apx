@@ -22,7 +22,7 @@ import { setLiveSocket } from "./socketCall.ts";
 import { data, sameThread, upsertMessage } from "./state.ts";
 import { loadDiskStatus } from "./storage.ts";
 import { loadTasks, taskChanged, taskDeleted, tasksLoaded } from "./tasks.ts";
-import { teamChanged } from "./team.ts";
+import { teamChanged } from "./teamSync.ts";
 import { forgetThreads } from "./threadAdmin.ts";
 import { needsPairing } from "./token.ts";
 import { loadUpdates, notePanel } from "./updates.ts";

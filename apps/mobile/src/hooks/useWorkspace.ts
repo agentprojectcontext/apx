@@ -43,7 +43,7 @@ export type Agent = {
   project_id?: string;
   model_choice?: { model?: string; router: boolean };
   /** Only one that became a hat: how it is drawn. */
-  look?: { shape: string; color: string };
+  look?: { shape: string };
   /** That hat can be put on; without it, only the chats already wearing it show it. */
   is_hat?: boolean;
   /** What it is called as a hat; `name` stays its own. */

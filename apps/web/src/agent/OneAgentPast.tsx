@@ -8,6 +8,7 @@ import { notify } from "../data/notices.ts";
 import { useData } from "../data/state.ts";
 import { useLanguage, useT } from "../i18n/index.ts";
 import { HatWords } from "../project/team/HatWords.tsx";
+import { go } from "../shell/nav.ts";
 
 /** What a project had before it worked with one agent: the text left out of this one, and the way back while it lasts. */
 export function OneAgentPast({ agent, project }: { agent: Agent; project: string }) {
@@ -34,6 +35,9 @@ export function OneAgentPast({ agent, project }: { agent: Agent; project: string
     try {
       const { kept } = await client.call("projects.hats_restore", { project });
       await bootstrap();
+      // This card was of the project's one agent: its team is back, in its tab.
+      go.agent(null);
+      go.project(project, "team");
       notify(kept ? t("team.hats.undoneKept", { n: kept }) : t("team.hats.undone"), "info");
     } catch (e) {
       const why = e instanceof ApxError ? (e.detail as { reason?: string; names?: string[] } | undefined) : undefined;

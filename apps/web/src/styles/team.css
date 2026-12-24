@@ -704,6 +704,9 @@
   align-items: center;
   gap: 6px;
 }
+.teambudget__field .nudge__num {
+  width: 104px;
+}
 .agentedit__crown {
   flex: none;
   color: var(--apx-warning);

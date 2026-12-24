@@ -98,8 +98,10 @@ test("a project with one agent has it in sight with its hats, takes new ones, an
     await card.locator(".acard__more > summary").click();
     await card.getByRole("button", { name: /^Traer de vuelta a los agentes/ }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Traer de vuelta a los agentes" }).click();
-    await page.goto(`${h.env.core.url}/#project=${h.project}&tab=team`);
+    // The team is back in its tab, and the card of the one agent goes.
     await expect(page.getByRole("button", { name: "Importar" })).toBeVisible();
+    await expect(card).toHaveCount(0);
+    await expect(page).toHaveURL(/tab=team/);
   } finally {
     await page.goto("about:blank");
     await h.close();

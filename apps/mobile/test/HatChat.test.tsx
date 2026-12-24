@@ -24,17 +24,17 @@ jest.mock("../src/ui/ChatComposer", () => {
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
 const hats = [
-  { id: "h1", name: "Edición", project_id: "p", look: { shape: "cap", color: "blue" }, is_hat: true },
+  { id: "h1", name: "Edición", project_id: "p", look: { shape: "cap" }, is_hat: true },
   {
     id: "h2",
     name: "Ciro",
     hat_name: "Código",
     slug: "ciro",
     project_id: "p",
-    look: { shape: "beret", color: "red" },
+    look: { shape: "beret" },
     is_hat: true,
   },
-  { id: "h3", name: "Vieja", project_id: "p", look: { shape: "chef", color: "pink" } },
+  { id: "h3", name: "Vieja", project_id: "p", look: { shape: "chef" } },
 ] as Agent[];
 const data = {
   ...emptyWorkspace,

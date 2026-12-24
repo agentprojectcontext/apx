@@ -1,5 +1,6 @@
 // Several chats at once: Shift over the list offers the marks, the marked ones are pinned, archived or deleted
 // together; and an "@name" in a message is a link only when it is one of the owner's agents.
+import { agentCard } from "../card.ts";
 import { expect, open, rpc, test, until } from "./kit.ts";
 
 const make = async (title: string) =>
@@ -79,5 +80,5 @@ test("an @name that is an agent opens it; any other, or an address, is plain tex
   await expect(said).toHaveText("Pasale esto a @Scout, a @acme1 y a @scout.app");
   await expect(said.locator(".apx-mention")).toHaveCount(1);
   await said.getByRole("button", { name: "@Scout" }).click();
-  await expect(page.getByRole("complementary", { name: "Panel lateral" })).toContainText("Scout");
+  await expect(agentCard(page).getByRole("heading", { name: "Scout" })).toBeVisible();
 });

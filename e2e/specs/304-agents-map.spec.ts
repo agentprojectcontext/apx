@@ -44,6 +44,10 @@ test("the page of agents ties each to its project and its channels, and opens it
     await card.getByRole("button", { name: "De un sombrero" }).click();
     await page.getByRole("menuitem", { name: "Calm" }).click();
     await expect(card.getByRole("textbox", { name: "Personalidad" })).toHaveValue("Answer calmly.");
+    await shot("personality-1280");
+    // It is read there first: people are answered with it only once the owner says so.
+    expect((await h.call("channels.guide", { agent: door.id })).text).toBe("");
+    await card.getByRole("button", { name: "Usar con la gente" }).click();
     await expect.poll(async () => (await h.call("channels.guide", { agent: door.id })).text).toBe("Answer calmly.");
     await card.getByRole("button", { name: /^Volver a / }).click();
     await expect(card.getByRole("button", { name: /^Personalidad/ })).toContainText("Answer calmly.");
