@@ -47,6 +47,8 @@ export function cloneAgents(store: Store, apc: ApcSync, p: CloneParams) {
     if (!a) skipped.push({ agent: id, reason: "not found" });
     else if (a.kind === "secretary")
       skipped.push({ agent: a.name, reason: "the super-agent is one for the whole install" });
+    else if (a.serving && root)
+      skipped.push({ agent: a.name, reason: "it answers other people: it works for no project" });
     else if (a.project_id === p.project_id && !p.rename)
       skipped.push({ agent: a.name, reason: "already in this project (clone it with new names)" });
     else sources.push(a);

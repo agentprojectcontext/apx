@@ -28,10 +28,14 @@ const toAgent = (r: Selectable<AgentsTable>): AgentRecord => ({
   ...opt("description", r.description),
   source: r.source === "apc" ? "apc" : "local",
   ...policyOf(r.extra),
+  ...(r.source !== "apc" && servingIn(r.extra) ? { serving: true } : {}),
   prompt: r.prompt,
 });
 
-type Policy = Pick<Agent, "tools" | "autonomy" | "skills" | "area" | "personality" | "orchestrator" | "rules">;
+type Policy = Pick<
+  Agent,
+  "tools" | "autonomy" | "skills" | "area" | "personality" | "orchestrator" | "rules" | "serving"
+>;
 
 /** `rules:` as `risk=policy` pairs ("write=ask"); unknown risks or policies are left out. */
 function rulesOf(v: unknown): AgentRules | undefined {
@@ -61,6 +65,15 @@ function orchestratorOf(v: unknown): Pick<Agent, "orchestrator"> {
 /** The pairs an agent's file writes for its rules. */
 export const rulesText = (r: AgentRules | null | undefined): string[] =>
   Object.entries(r ?? {}).flatMap(([k, v]) => (v ? [`${k}=${v}`] : []));
+
+/** Whether it was made to answer other people: APX's own mark, which an agent's file cannot write or take off. */
+function servingIn(extra: string | null): boolean {
+  try {
+    return (JSON.parse(extra ?? "{}") as { serving?: unknown }).serving === true;
+  } catch {
+    return false;
+  }
+}
 
 /** `tools:`, `autonomy:`, `skills:` and `area:` as the agent's file wrote them; unknown autonomy values mean the default. */
 function policyOf(extra: string | null): Policy {
@@ -368,6 +381,10 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
           .where("id", "=", id),
       );
     },
+    /** Takes out one made a moment ago that nothing uses yet: no name of it stays, unlike `purge`. */
+    discard(id: string): void {
+      write(qb.deleteFrom("agents").where("id", "=", id));
+    },
     /** Archives the project's file-defined agents that are not in `keep` (their files are gone). */
     archiveMissing(projectId: string, keep: string[]): number {
       const ids = all(
@@ -385,6 +402,8 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
     },
     upsert(a: Omit<Agent, "source"> & { source?: Agent["source"]; prompt?: string }): void {
       revokeProjectReadingOnMove(a.id, a.project_id);
+      // Once made to answer other people it stays so, whatever the edit says or leaves out (DECISIONS.md#d-338).
+      const serving = a.serving || repo.get(a.id)?.serving;
       write(
         qb
           .insertInto("agents")
@@ -401,7 +420,7 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
             model_choice: a.model_choice ? JSON.stringify(a.model_choice) : null,
             description: a.description ?? null,
             parent: a.parent ?? null,
-            extra: extraOf(a),
+            extra: extraOf({ ...a, ...(serving ? { serving } : {}) }),
           })
           .onConflict((c) =>
             c.column("id").doUpdateSet((eb) => ({
@@ -434,6 +453,7 @@ function extraOf(a: Policy): string | null {
     ...(a.personality ? { personality: a.personality } : {}),
     ...(a.orchestrator !== undefined ? { orchestrator: a.orchestrator } : {}),
     ...(a.rules && rulesText(a.rules).length ? { rules: rulesText(a.rules) } : {}),
+    ...(a.serving ? { serving: true } : {}),
   };
   return Object.keys(e).length ? JSON.stringify(e) : null;
 }

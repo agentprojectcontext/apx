@@ -28,7 +28,7 @@ import { channelSecret } from "../secret-names.ts";
 import type { Secrets } from "../secrets.ts";
 import { splitSpoken } from "../services/audio.ts";
 import type { Services } from "../services/registry.ts";
-import { addedUnconnected, dropUnconnected, keptConnected, kindFixed, restartsFor } from "./accounts.ts";
+import { addedUnconnected, dropUnconnected, finished, keptConnected, kindFixed, restartsFor } from "./accounts.ts";
 import { agentProject, ownersAgent, roomAnswerer } from "./agent-project.ts";
 import { createBlocks } from "./blocks.ts";
 import { createChannelMail } from "./channel-mail.ts";
@@ -844,6 +844,7 @@ export function createChannels(deps: {
           )
             store.channels.inbox.roomCancel(id);
           if (before && config) moveAnswerers(id, before, config);
+          if (!config) finished(store, id);
         });
         suggestions.dropClosed();
         held.dropClosed();

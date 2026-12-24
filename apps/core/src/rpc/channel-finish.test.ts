@@ -1,0 +1,169 @@
+// A new account from the moment it connects to its first answer (DECISIONS.md#d-338), on Telegram: nobody is answered nor
+// sent a code before the owner finishes it, and the agent made for it has nothing of the owner's.
+import assert from "node:assert/strict";
+import { type TestContext, test } from "node:test";
+import { NEW_ACCOUNT } from "@apx/protocol";
+import { fakeTelegram } from "../channels/fake-telegram.test-support.ts";
+import { telegramAdapter } from "../channels/telegram.ts";
+import { offeredIn, say, scriptedLlm, startCore } from "../engine/testkit.ts";
+import { waitFor } from "../testkit/platform.ts";
+
+const TOKEN = "123456:TEST-channel-finish";
+const ANA = { id: 9001, name: "Ana", username: "ana_acme" };
+const LEO = { id: 9002, name: "Leo", username: "leo_acme" };
+const PRIVATE = "The owner keeps bees in Northwind";
+
+async function desk(t: TestContext) {
+  const tg = await fakeTelegram(TOKEN);
+  const llm = scriptedLlm(() => say("Hello from the desk"));
+  const env = await startCore({ llm, channelAdapters: { telegram: (c, x) => telegramAdapter(c, x, tg.url) } });
+  t.after(async () => {
+    await env.core.close();
+    await tg.close();
+    await env.cleanup();
+  });
+  const { id } = await env.client.call("channels.add", { type: "telegram", label: "Acme desk", token: TOKEN });
+  const saved = async () => {
+    const found = (await env.client.call("channels.list", {})).channels.find((c) => c.id === id);
+    assert.ok(found);
+    return found;
+  };
+  await waitFor(async () => (await saved()).status === "running", "connected");
+  const store = env.core.store;
+  const heard = async (who: typeof ANA, words: string) => {
+    tg.message(who, words);
+    await waitFor(() => {
+      const chat = store.threads.byConversation(id, String(who.id));
+      return JSON.stringify(chat ? store.messages.list(chat.id) : []).includes(words);
+    }, `${who.name} is kept`);
+  };
+  const runsOf = (who: typeof ANA) => {
+    const chat = store.threads.byConversation(id, String(who.id));
+    return chat ? store.runs.list(chat.id, 20) : [];
+  };
+  return { ...env, tg, llm, id, saved, store, heard, runsOf };
+}
+
+test("before it is finished nobody gets an answer or a code, and what they said is kept", async (t) => {
+  const env = await desk(t);
+  await env.heard(ANA, "is anybody there");
+  assert.equal((await env.client.call("pairing.list", {})).requests.length, 0);
+  assert.equal(env.tg.messagesTo(ANA.id).length, 0);
+  assert.equal(env.runsOf(ANA).length, 0);
+});
+
+test("a business account answers from the first message, by an agent of its own and with a cap per person", async (t) => {
+  const env = await desk(t);
+  const before = env.store.agents.list().length;
+  const r = await env.client.call("channels.finish", { id: env.id, line: "business", answers: { kind: "new" } });
+  const now = await env.saved();
+  const agent = env.store.agents.get(now.contacts_agent_id ?? "");
+  assert.ok(agent?.serving);
+  assert.equal(env.store.agents.list().length, before + 1);
+  assert.equal(now.strangers, "answer");
+  assert.equal(now.limits?.per_contact_hour, NEW_ACCOUNT.business.limits.per_contact_hour);
+  assert.ok(now.limits.per_contact_hour > 0);
+  assert.equal(now.agent_id, "superagent", "the owner still talks to the super-agent there");
+
+  await env.heard(LEO, "what are your prices");
+  await waitFor(() => env.tg.messagesTo(LEO.id).length === 1, "answered");
+  assert.equal(env.runsOf(LEO)[0]?.agent_id, agent.id);
+  assert.equal((await env.client.call("pairing.list", {})).requests.length, 0);
+
+  const chat = env.store.threads.get(r.thread ?? "");
+  assert.deepEqual(chat?.agent_ids, [agent.id]);
+  assert.match(JSON.stringify(env.store.messages.list(chat.id)), /Acme desk/, "it opens the chat");
+  await assert.rejects(
+    env.client.call("channels.finish", { id: env.id, line: "personal", answers: { kind: "nobody" } }),
+    /set up already/,
+    "an account in use is never set up again",
+  );
+});
+
+test("a personal account answers nobody until the owner accepts, and nobody means only the owner", async (t) => {
+  const env = await desk(t);
+  await env.client.call("channels.finish", {
+    id: env.id,
+    line: "personal",
+    answers: { kind: "agent", agent: "superagent" },
+  });
+  const now = await env.saved();
+  assert.deepEqual([now.strangers, now.contacts_agent_id, now.owner_only], ["ask", "superagent", undefined]);
+  await env.heard(ANA, "hello you");
+  assert.equal(env.tg.messagesTo(ANA.id).length, 0);
+  assert.equal(env.runsOf(ANA).length, 0);
+
+  const alone = await desk(t);
+  const before = alone.store.agents.list().length;
+  const r = await alone.client.call("channels.finish", {
+    id: alone.id,
+    line: "business",
+    answers: { kind: "nobody" },
+  });
+  const kept = await alone.saved();
+  assert.deepEqual([kept.owner_only, kept.strangers, r.thread], [true, "ask", undefined]);
+  assert.equal(alone.store.agents.list().length, before, "no agent is made");
+});
+
+test("an agent that is not there, or a save that fails, leaves the account as it was and no agent behind", async (t) => {
+  const env = await desk(t);
+  const before = env.store.agents.list().length;
+  await assert.rejects(
+    env.client.call("channels.finish", { id: env.id, line: "business", answers: { kind: "agent", agent: "nobody" } }),
+    /nobody/,
+  );
+  t.mock.method(env.core.channels, "set", async () => {
+    throw new Error("the disk is full");
+  });
+  await assert.rejects(
+    env.client.call("channels.finish", { id: env.id, line: "business", answers: { kind: "new" } }),
+    /disk is full|internal/i,
+  );
+  assert.equal(env.store.agents.list().length, before);
+  assert.equal(env.store.agents.former().length, 0);
+  assert.equal((await env.saved()).strangers, "ask");
+  t.mock.restoreAll();
+  await env.client.call("channels.finish", { id: env.id, line: "business", answers: { kind: "new" } });
+  assert.equal((await env.saved()).strangers, "answer", "it can be finished again");
+});
+
+test("with the owner too, it has the web and a question, and nothing of theirs", async (t) => {
+  const env = await desk(t);
+  await env.client.call("agents.create", { slug: "acme-dev", name: "Acme Dev", role: "Developer", prompt: "Code." });
+  await env.client.call("owner.set", { name: "Sam", about: PRIVATE });
+  const r = await env.client.call("channels.finish", { id: env.id, line: "business", answers: { kind: "new" } });
+  const agent = (await env.saved()).contacts_agent_id ?? "";
+  // What its settings say changes neither its reach nor what it is.
+  await env.client.call("agents.update", {
+    agent,
+    name: "Front",
+    autonomy: "total",
+    tools: ["shell", "file_read", "recall", "delegate"],
+  });
+  assert.equal(env.store.agents.get(agent)?.serving, true);
+  await env.client.call("threads.send", { thread: r.thread ?? "", text: "what do you know about me?" });
+  await waitFor(() => env.llm.calls.length > 0, "it answers");
+  const call = env.llm.calls[0];
+  const offered = offeredIn(call);
+  assert.ok(offered.includes("ask_owner"));
+  assert.deepEqual(
+    offered.filter((n) => !["web_search", "web_read", "ask_owner"].includes(n)),
+    [],
+  );
+  const read = JSON.stringify(call?.messages);
+  assert.ok(!read.includes(PRIVATE), "nor what the owner wrote about themselves");
+  assert.ok(!read.includes("Acme Dev"), "nor who else is in the team");
+
+  await assert.rejects(
+    env.client.call("threads.group", { agent_ids: ["superagent", agent] }),
+    /answers other people/,
+    "it does not read the owner's group chats",
+  );
+  await assert.rejects(env.client.call("threads.create", { kind: "code", agent_id: agent }), /coding sessions/);
+  // Another agent's team does not list it.
+  env.llm.calls.length = 0;
+  const other = await env.client.call("threads.create", { kind: "loose", agent_id: "acme-dev" });
+  await env.client.call("threads.send", { thread: other.id, text: "hi" });
+  await waitFor(() => env.llm.calls.length > 0, "the other answers");
+  assert.ok(!JSON.stringify(env.llm.calls[0]?.messages).includes(agent));
+});

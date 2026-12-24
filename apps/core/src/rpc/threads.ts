@@ -39,6 +39,7 @@ type SendMode = "queue" | "interrupt" | "steer" | "send";
 type ChannelSender = NonNullable<CallContext["channel"]>;
 type CreateParams = Parameters<Handlers["threads.create"]>[0];
 
+import { NO_ENGINE_SERVING } from "../engine/serving.ts";
 import type { Handlers } from "./router.ts";
 
 /**
@@ -90,6 +91,7 @@ function createThread(
       return t;
     });
   }
+  if (agent.serving && kind === "code") throw badRequest(NO_ENGINE_SERVING);
   if (engine && kind !== "code") throw badRequest("an engine session is a code thread: it works in a folder");
   if (model && (!engine || engineOf(model) !== engine))
     throw badRequest("a session's model must belong to its external engine");

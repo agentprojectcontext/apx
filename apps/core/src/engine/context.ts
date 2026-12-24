@@ -476,8 +476,10 @@ export function rosterBlock(
   thread: Thread,
   worksHere: (a: AgentRecord) => boolean = (a) => !a.project_id || a.project_id === thread.project_id,
 ): { text: string; hash: string } {
-  const inScope = roster.filter((a) => a.id !== agent.id && worksHere(a));
-  const hidden = roster.length - inScope.length - 1;
+  // One made to answer other people takes no work from the team (DECISIONS.md#d-338).
+  const team = roster.filter((a) => a.id !== agent.id && !a.serving);
+  const inScope = team.filter(worksHere);
+  const hidden = team.length - inScope.length;
   const lines = inScope.map((a) => `- ${a.name} (id: ${a.id})${a.role ? `: ${a.role}` : ""}`);
   const text = [
     lines.length

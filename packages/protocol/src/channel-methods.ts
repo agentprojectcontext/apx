@@ -1,6 +1,7 @@
 // Adding a channel account and a contact: the core names the account and fills in what a new one starts with, so
 // every client makes them the same way. See DECISIONS.md#d-205
 import { z } from "zod";
+import { CHANNEL_LINES } from "./constants.ts";
 import { deferMethod } from "./defer-method.ts";
 import { ChannelBlock, ChannelEmail, ChannelInfo, ChannelType, Id, Person } from "./domain.ts";
 
@@ -52,6 +53,27 @@ export const channelMethods = {
         id: z.string(),
         channels: z.array(ChannelInfo),
       }),
+    effect: true,
+    access: "human",
+  }),
+  /**
+   * The last step of a new account: whose it is and who answers there. Until then nobody but the owner is answered. A new
+   * agent is made here, only to answer people, and `thread` is a chat with whoever answers, opened by them.
+   */
+  "channels.finish": deferMethod({
+    params: () =>
+      z
+        .object({
+          id: z.string().min(1).max(32),
+          line: z.enum(CHANNEL_LINES),
+          answers: z.discriminatedUnion("kind", [
+            z.object({ kind: z.literal("new"), name: z.string().trim().min(1).max(60).optional() }).strict(),
+            z.object({ kind: z.literal("agent"), agent: Id }).strict(),
+            z.object({ kind: z.literal("nobody") }).strict(),
+          ]),
+        })
+        .strict(),
+    result: () => z.object({ channels: z.array(ChannelInfo), thread: Id.optional() }),
     effect: true,
     access: "human",
   }),
