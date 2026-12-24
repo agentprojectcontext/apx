@@ -1,7 +1,17 @@
 // Whether what a service answered belongs to who is writing: a contact can give any order number, so the answer itself
 // has to say it is theirs before an agent reads it (DECISIONS.md#d-336). What of it is handed over: attention-theirs.ts.
 import { ANSWER_FIELDS, type AttentionProof, type ContactIdentity } from "@apx/protocol";
-import { hasAny, MAIL, PERSONAL, PHONE, SOMEBODY_ELSE, SOMEONES_PLACE, THINGS } from "./attention-words.ts";
+import {
+  hasAny,
+  MAIL,
+  NAMED,
+  OF_THINGS,
+  PERSONAL,
+  PHONE,
+  SOMEBODY_ELSE,
+  SOMEONES_PLACE,
+  THINGS,
+} from "./attention-words.ts";
 
 /** What in an answer says whose it is. */
 export type Whose = Omit<AttentionProof, "reads">;
@@ -84,15 +94,13 @@ export function onlyReads(answer: unknown, reads: readonly string[][]): unknown 
   return pick(answer, marked, 0) ?? {};
 }
 
-const FULL_NAME = /^(first|last|full|middle)[_-]?name$/i;
-const NAME = /^(name|nombre)$/i;
-/** A name that is somebody's number, as in "balances": { "C-77": … }; "address_1" is not one. */
-const CODE_NAME = /^(?![a-z_ ]+\d{1,2}$).*\d/i;
+/** The longest name of a field that can be marked. */
+const NAME_CHARS = 200;
 /** How many values are looked at before it is taken as not seen whole. */
 const LOOKED_AT = 20_000;
 /**
  * `people`: how many names of the path lead to a part that may be about somebody, for each such part, or to the value
- * itself. One that was not seen whole may be.
+ * itself. A list may, unless it shows it is of things; so may what was not seen whole.
  */
 export type AnswerField = { path: string[]; value: string; whose?: ContactIdentity; people: number[] };
 
@@ -102,22 +110,20 @@ export function answerFields(answer: unknown): AnswerField[] {
   const somebodys = new Set<string>();
   let looked = 0;
   let whole = true;
-  const walk = (v: unknown, path: string[], depth: number, rowOf: "list" | "record" | undefined): void => {
-    if (++looked > LOOKED_AT || depth > DEEPEST || path.length > 12) {
+  const walk = (v: unknown, path: string[], depth: number, listed: boolean): void => {
+    const name = path.at(-1) ?? "";
+    if (++looked > LOOKED_AT || depth > DEEPEST || path.length > 12 || name.length > NAME_CHARS) {
       whole = false;
       return;
     }
     const here = JSON.stringify(path);
     if (Array.isArray(v)) {
-      // Rows of a table: what each cell is, nothing in them says.
-      if (rowOf === "list") somebodys.add(here);
-      for (const x of v) walk(x, path, depth + 1, "list");
+      const things = hasAny(name, THINGS) && !listed;
+      if (!things || v.some((x) => record(x) && !Object.keys(x).some((k) => hasAny(k, OF_THINGS)))) somebodys.add(here);
+      for (const x of v) walk(x, path, depth + 1, true);
     } else if (record(v)) {
-      const names = Object.keys(v);
-      const listed = rowOf === "list" && names.some((k) => NAME.test(k)) && !hasAny(path.at(-1) ?? "", THINGS);
-      if (listed || names.some((k) => CODE_NAME.test(k))) somebodys.add(here);
-      for (const k of names) walk(v[k], [...path, k], depth + 1, "record");
-    } else if (path.length && path.every((p) => p.length <= 200)) {
+      for (const [k, x] of Object.entries(v)) walk(x, [...path, k], depth + 1, false);
+    } else if (path.length) {
       if (out.get(here)?.value) return;
       if (out.size >= ANSWER_FIELDS * 3 && !out.has(here)) {
         whole = false;
@@ -128,17 +134,22 @@ export function answerFields(answer: unknown): AnswerField[] {
       out.set(here, { path, value, ...(whose ? { whose } : {}), people: [] });
     }
   };
-  walk(answer, [], 0, undefined);
+  walk(answer, [], 0, false);
   const fields = [...out.values()];
-  const about = (name: string) => hasAny(name, SOMEONES_PLACE) || FULL_NAME.test(name);
+  const about = (name: string) => hasAny(name, SOMEONES_PLACE);
   for (const { path } of fields) {
+    const last = path.at(-1) ?? "";
+    // A name with a number in it may be somebody's: "balances": { "C-77": … }.
+    const code = /\d/.test(last);
+    const named = hasAny(last, NAMED) && !hasAny(last, THINGS) && !hasAny(path.at(-2) ?? "", THINGS);
+    if (code || hasAny(last, SOMEBODY_ELSE)) somebodys.add(JSON.stringify(path));
     // From the last name up: a part is somebody's by what it is called or by anything in it.
-    let found = about(path.at(-1) ?? "");
+    let found = about(last) || code || named || !whole;
     for (let n = path.length - 1; n > 0; n--) {
-      found ||= about(path[n - 1] ?? "") || !whole;
-      if (found) somebodys.add(JSON.stringify(path.slice(0, n)));
+      const part = JSON.stringify(path.slice(0, n));
+      found ||= about(path[n - 1] ?? "") || /\d/.test(path[n - 1] ?? "") || somebodys.has(part);
+      if (found) somebodys.add(part);
     }
-    if (hasAny(path.at(-1) ?? "", SOMEBODY_ELSE)) somebodys.add(JSON.stringify(path));
   }
   for (const f of fields)
     f.people = f.path.flatMap((_, i) => (somebodys.has(JSON.stringify(f.path.slice(0, i + 1))) ? [i + 1] : []));

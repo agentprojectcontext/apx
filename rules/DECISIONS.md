@@ -8635,8 +8635,9 @@ of people kept by their number, only theirs stays. Only a number, a phone or a m
 a record: one they share with others (the seller's mail, the account), their name, or a mention of them in a note
 or a referral vouches for nothing. When something was left out the model is told so, or it would say there is none.
 Telling by names alone was broken in each independent review, one way or the other: so **the agent reads only the values
-the owner left marked** (`proof.reads`) when they tried the tool. What sits in a part that may be about somebody, other than
-the one that proves whose the answer is, starts unmarked; a value the owner was never shown is left out, also when the service adds it later.
+the owner left marked** (`proof.reads`) when they tried the tool. Off the way to
+the proof, a list starts unmarked unless it shows it is of things (called so, and with a price or a quantity), and so does a part
+that names a person, whatever it is called; a value the owner was never shown is left out, also when the service adds it later.
 The comparison above is a second wall, for what they did mark: a list of theirs may still bring someone else in. A tool that
 can be asked for something in particular starts asking for a proof, unless all that is said of it is for anyone; that it shows
 what anyone may know is the owner's to say. Someone else's, one that does not exist,
@@ -8686,10 +8687,9 @@ Rejected: a tick per server (a server adds tools later), letting the model pass 
 and shapes of what a service answers, which are many, so the owner looks at a real answer before allowing the tool, and one
 that brings only what was asked is the safest. A bare
 name with nothing else that says it is a person's (a courier's, "name" beside an "address"), a service's own word for a person, or a phone
-with neither its country nor a field that says it is one, gets past the comparison; so where such a part is starts unmarked: rows with a
-name that are not of things, tables without names for their cells, numbers used as names, parts not seen whole, empty values.
-What still reaches the agent is somebody named in free text the owner left marked, a person's name used as a field's, and
-a row that says it is somebody else's only later, with a word nobody knows here. The other way round, a branch's phone and what is beside it, or
+with neither its country nor a field that says it is one, gets past the comparison, and is why lists start unmarked: more to mark for a clinic's visits, nothing of anybody's
+unless the owner looked. What still reaches the agent is somebody named in free text the owner left marked, a person's name used as a field's, a single value beside
+the proof about someone the field does not say, and a list marked by hand whose rows turn out to be somebody else's with a word nobody knows here. The other way round, a branch's phone and what is beside it, or
 a companion on their booking, are left out.
 A file can still read data and run it as code, a zip opened by hand included: the owner read that it does. What a pinned file or a Flow's command goes on to run by itself
 (another script a shell file includes, a program, one that leaves its process group) is not pinned nor stopped. APX cannot see whether a service honours the identity it is given; names and descriptions decide what looks personal or

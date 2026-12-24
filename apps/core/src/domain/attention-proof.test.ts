@@ -123,20 +123,28 @@ test("each part of an answer that may be about somebody says so, by its name or 
   });
 });
 
-test("a part is somebody's by what it is called, by a name in its rows, or because nothing says what it is", () => {
+test("a list may be of anybody unless it shows it is of things; a part is somebody's by what is in it or its name", () => {
   const peopleIn = (answer: unknown) =>
     Object.fromEntries(answerFields(answer).map((f) => [f.path.join("."), f.people.length > 0]));
   for (const key of ["children", "hijos", "spouse", "receiver", "destinatario", "companions", "agenda", "residents"])
     assert.equal(peopleIn({ [key]: [{ name: "Bob", detail: "x" }] })[`${key}.detail`], true, key);
   for (const key of ["items", "products", "lineas", "servicios"])
-    assert.equal(peopleIn({ [key]: [{ name: "Mate", detail: "x" }] })[`${key}.detail`], false, key);
+    assert.equal(peopleIn({ [key]: [{ name: "Mate", price: 3, detail: "x" }] })[`${key}.detail`], false, key);
+  for (const key of ["items", "waiting_line", "plan", "services", "options"])
+    assert.equal(peopleIn({ [key]: [{ name: "Bob", detail: "x" }] })[`${key}.detail`], true, `${key} of people`);
+  for (const name of ["name", "nombre_completo", "displayName", "full name", "name_1", "alias", "hour"])
+    assert.equal(peopleIn({ agenda: [{ [name]: "Bob", detail: "x" }] })["agenda.detail"], true, name);
+  assert.equal(peopleIn({ next: { name: "Bob", detail: "x" } })["next.detail"], true);
+  assert.equal(peopleIn({ week: { monday: { nombre_completo: "Bob", detail: "x" } } })["week.monday.detail"], true);
+  assert.equal(peopleIn({ payment: { method: "card" } })["payment.method"], false);
   assert.deepEqual(peopleIn({ table: { columns: ["a"], rows: [["Bob", "x"]] } }), {
-    "table.columns": false,
+    "table.columns": true,
     "table.rows": true,
   });
-  assert.deepEqual(peopleIn({ balances: { "C-77": 3 }, address_1: "x", total: 3, delivered_at: "x" }), {
+  assert.deepEqual(peopleIn({ balances: { "C-77": 3, C78: 3 }, "C-79": 3, total: 3, delivered_at: "x" }), {
     "balances.C-77": true,
-    address_1: false,
+    "balances.C78": true,
+    "C-79": true,
     total: false,
     delivered_at: false,
   });
@@ -149,5 +157,7 @@ test("a part is somebody's by what it is called, by a name in its rows, or becau
   const notes = Array.from({ length: 9 }, (_, id) => ({ id, note: "x" }));
   assert.equal(peopleIn({ recent: [...notes, { id: 9, note: "x", customer_name: "Bob" }] })["recent.note"], true);
   const long = Array.from({ length: 30_000 }, () => 1);
-  assert.equal(peopleIn({ recent: notes, long })["recent.note"], true, "not seen whole, so it may be");
+  const seen = peopleIn({ next: { note: "x" }, long });
+  assert.equal(seen["next.note"], true, "not seen whole, so it may be");
+  assert.deepEqual(answerFields({ ["k".repeat(201)]: [{ name: "Bob" }] }), [], "too long a name to be marked");
 });

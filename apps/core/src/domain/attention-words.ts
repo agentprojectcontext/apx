@@ -71,7 +71,23 @@ export const SOMEBODY_ELSE = new Set([
   ...["payer", "holder", "spouse", "child", "children", "relative", "dependent", "beneficiary", "beneficiaries"],
   ...["resident", "emergency", "courier", "driver", "staff", "family"],
   ...["destinatario", "pasajero", "invitado", "titular", "asistente", "acompanante", "conyuge", "esposo", "esposa"],
-  ...["hijo", "hija", "familiar", "familia", "beneficiario", "residente", "emergencia", "repartidor", "recibe"],
+  ...[
+    "hijo",
+    "hija",
+    "familiar",
+    "familia",
+    "madre",
+    "padre",
+    "tutor",
+    "mother",
+    "father",
+    "kin",
+    "beneficiario",
+    "residente",
+    "emergencia",
+    "repartidor",
+    "recibe",
+  ],
   ...["huesped", "amigo", "referido", "pagador", "vecino"],
 ]);
 /** What a part of an answer about somebody has, whatever the part is called. */
@@ -80,11 +96,20 @@ export const SOMEONES_PLACE = new Set([
   ...["address", "street", "birth", "birthday", "firstname", "lastname", "surname"],
   ...["direccion", "domicilio", "calle", "nacimiento", "apellido"],
 ]);
-/** Lists of these have names that are nobody's. */
+/** Called so, a name is not a person's. */
 export const THINGS = new Set([
   ...["item", "product", "line", "article", "service", "variant", "option", "category", "categories", "tag", "plan"],
   ...["producto", "articulo", "linea", "renglon", "renglones", "servicio", "variante", "opcion", "opciones"],
   ...["categoria", "etiqueta", "plato", "dish", "dishes"],
+]);
+/** What a row of things has, and one of people does not: "items" alone may be a list of anything. */
+export const OF_THINGS = new Set([
+  ...["sku", "price", "cost", "qty", "quantity", "unit", "stock", "amount", "subtotal"],
+  ...["precio", "costo", "cantidad", "unidad", "unidades", "importe"],
+]);
+export const NAMED = new Set([
+  ...["name", "fullname", "firstname", "lastname", "surname", "nick", "nickname", "alias"],
+  ...["nombre", "apellido", "apodo", "nome", "nom"],
 ]);
 /** A question written in a language of the service's own: with it, whose data is asked for is not ours to hold. */
 export const CODE = new Set([
