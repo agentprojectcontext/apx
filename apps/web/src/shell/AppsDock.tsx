@@ -13,6 +13,7 @@ import { openInstall } from "../surfaces/installRequest.ts";
 import { dropLive, useRunningApps } from "../surfaces/livePool.ts";
 import { createArtifact } from "../surfaces/widgetChatActions.ts";
 import { go, useNav } from "./nav.ts";
+import { QuickMark } from "./quickItem.tsx";
 import { SidebarSection } from "./SidebarSection.tsx";
 import "../styles/artifacts.css";
 import { KindTile, kindLabel, kindOf } from "../surfaces/artifactKind.tsx";
@@ -70,11 +71,14 @@ export function AppsDock({ rail }: { rail: boolean }) {
         }
         label={a.title}
         trailing={
-          running.has(a.id) ? (
-            <Tooltip content={t("artifact.running")}>
-              <span className="navitem__running" />
-            </Tooltip>
-          ) : undefined
+          <>
+            <QuickMark kind="app" id={a.id} />
+            {running.has(a.id) && (
+              <Tooltip content={t("artifact.running")}>
+                <span className="navitem__running" />
+              </Tooltip>
+            )}
+          </>
         }
         active={view === "app" && appId === a.id}
         onClick={() => go.app(a.id)}

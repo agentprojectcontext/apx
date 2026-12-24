@@ -15,6 +15,7 @@ import { useThreadPreview } from "../data/threadPreview.ts";
 import { type T, useT } from "../i18n/index.ts";
 import { AccountLine, TaskChatFace } from "../lazy.ts";
 import { useNav } from "../shell/nav.ts";
+import { QuickMark } from "../shell/quickItem.tsx";
 import { chatDrag } from "./chatDrag.ts";
 import { canPick, togglePick, usePicked, usePicking } from "./chatPicks.ts";
 import { chatTitle } from "./chatTitle.ts";
@@ -106,6 +107,7 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
               <ChatProcesses thread={thread.id} />
               {working && <Spinner size={12} className="threadrow__spin" />}
               {/* An account's list puts every mark at the end of the line under it. */}
+              <QuickMark kind="chat" id={thread.id} />
               {!own && <ContactMarks person={thread.channel?.person_id} />}
             </>
           }

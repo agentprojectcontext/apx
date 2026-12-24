@@ -53,6 +53,9 @@ export type Prefs = {
   /** The owner's order of the sidebar's views and of its sections (ids; the rest keep their place after them). */
   navOrder: string[];
   sectionOrder: string[];
+  /** Quick access, in order: what each shortcut is and its id ("project:p_1"), see shell/quickItem.tsx. */
+  quick: string[];
+  quickFolded: boolean;
   /** Unfolded by the owner in a window narrow enough to show the icon rail on its own. */
   sidebarOpen: boolean;
   listW: number;
@@ -116,6 +119,8 @@ const DEFAULTS: Prefs = {
   navHidden: [],
   navOrder: [],
   sectionOrder: [],
+  quick: [],
+  quickFolded: false,
   sidebarOpen: false,
   listW: 0,
   panelW: 0,
@@ -163,6 +168,8 @@ function load(): Prefs {
       sidebarCollapsed: raw.sidebarCollapsed === true,
       navOrder: idsOf(raw.navOrder),
       sectionOrder: idsOf(raw.sectionOrder),
+      quick: idsOf(raw.quick),
+      quickFolded: raw.quickFolded === true,
       navHidden: Array.isArray(raw.navHidden)
         ? [...new Set(raw.navHidden.filter((id): id is string => typeof id === "string"))]
         : [],

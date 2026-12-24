@@ -5,6 +5,7 @@ import { notify } from "../data/notices.ts";
 import { updateProject } from "../data/projects.ts";
 import type { T } from "../i18n/index.ts";
 import { go } from "./nav.ts";
+import { quickItem } from "./quickItem.tsx";
 
 async function copyPath(path: string, t: T): Promise<void> {
   try {
@@ -48,6 +49,7 @@ export function projectNavMenu(
         go.project(project.id);
       },
     },
+    quickItem("project", project.id),
     {
       label: t("project.settings"),
       icon: <Icons.Settings />,

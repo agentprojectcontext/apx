@@ -6,6 +6,7 @@ import { blobOf } from "../data/identity.ts";
 import { draftOf, removeRoutine, runRoutine, saveRoutine } from "../data/routines.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
+import { QuickMark, quickItem } from "../shell/quickItem.tsx";
 import { ActivationBars, useRuns } from "./ActivationBars.tsx";
 import { hasAgent } from "./runOutcome.ts";
 import { scheduleText } from "./scheduleText.ts";
@@ -100,7 +101,9 @@ function RoutineRow(props: {
             </span>
           )}
           <span className="rtrow__names">
-            <span className="rtrow__name">{r.name}</span>
+            <span className="rtrow__name">
+              {r.name} <QuickMark kind="routine" id={r.id} />
+            </span>
             <span className="rtrow__when">{scheduleText(r.schedule, t)}</span>
           </span>
         </button>
@@ -136,6 +139,7 @@ function RoutineRow(props: {
             trigger={<IconButton size="sm" label={t("common.more")} icon={<Icons.Ellipsis size={14} />} />}
             items={[
               { label: t("routines.edit"), icon: <Icons.Pencil size={14} />, onSelect: props.onEdit },
+              quickItem("routine", r.id),
               { type: "separator" },
               {
                 label: t("routines.remove"),

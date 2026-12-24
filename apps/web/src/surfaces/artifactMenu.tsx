@@ -6,6 +6,7 @@ import { projectName } from "../data/identity.ts";
 import { data } from "../data/state.ts";
 import type { t as tr } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
+import { quickItem } from "../shell/quickItem.tsx";
 import { addAppIcon, appIconPlatform, hasAppIcon, removeAppIcon } from "./appIcons.ts";
 import { popOut } from "./artifactWindows.ts";
 import { dropLive } from "./livePool.ts";
@@ -71,6 +72,7 @@ export function placeEntries(s: SurfaceSummary, t: typeof tr, after?: { removedF
         if (s.in_apps) after?.removedFromApps?.();
       },
     },
+    quickItem("app", s.id),
   ];
 }
 

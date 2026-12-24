@@ -12,16 +12,22 @@ import { ThreadAvatar } from "../inbox/ThreadAvatar.tsx";
 import { usePrefetch } from "../inbox/usePrefetch.ts";
 import { useThreadMenu } from "../inbox/useThreadMenu.ts";
 import { go, useNav } from "./nav.ts";
-import { recentChats } from "./recentChats.ts";
+import { QuickMark } from "./quickItem.tsx";
+import { chatsBeside, recentChats } from "./recentChats.ts";
 import { SidebarList } from "./SidebarList.tsx";
 
 /** The last chats the owner had, external sessions among them. */
 export function useRecentChats(): Thread[] {
   const threads = useData((s) => s.threads);
   const homes = useTaskHomes();
+  const most = usePrefs((s) => chatsBeside(s.quickFolded || s.navHidden.includes("quick") ? 0 : s.quick.length));
   return useMemo(
-    () => recentChats(Object.values(threads).filter((t) => isListed(t) && !ofTask(t, threads, homes))),
-    [threads, homes],
+    () =>
+      recentChats(
+        Object.values(threads).filter((t) => isListed(t) && !ofTask(t, threads, homes)),
+        most,
+      ),
+    [threads, homes, most],
   );
 }
 
@@ -53,13 +59,16 @@ function RecentChat({ chat, agent, active }: { chat: Thread; agent: Agent | unde
           icon={<ThreadAvatar thread={chat} agent={agent} size={20} />}
           label={chatTitle(chat, t)}
           trailing={
-            isWorking(chat.state) ? (
-              <Spinner size={12} />
-            ) : waiting ? (
-              <span className="sidebar__waiting" role="img" aria-label={t("thread.waiting")} />
-            ) : chat.unread > 0 ? (
-              <span className="sidebar__unread" role="img" aria-label={t("inbox.unread")} />
-            ) : undefined
+            <>
+              <QuickMark kind="chat" id={chat.id} />
+              {isWorking(chat.state) ? (
+                <Spinner size={12} />
+              ) : waiting ? (
+                <span className="sidebar__waiting" role="img" aria-label={t("thread.waiting")} />
+              ) : (
+                chat.unread > 0 && <span className="sidebar__unread" role="img" aria-label={t("inbox.unread")} />
+              )}
+            </>
           }
           active={active}
           onClick={() => go.inboxThread(chat.id)}

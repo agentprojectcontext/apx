@@ -20,6 +20,7 @@ import { ofTask } from "../inbox/groupThreads.ts";
 import { NewProjectDialog, ProjectSettings, UnregisterProjectDialog } from "../lazy.ts";
 import { go, useNav } from "./nav.ts";
 import { projectNavMenu } from "./ProjectNavActions.tsx";
+import { QuickMark } from "./quickItem.tsx";
 import { SidebarNavRow } from "./SidebarNavRow.tsx";
 import { SidebarSection } from "./SidebarSection.tsx";
 
@@ -137,6 +138,7 @@ export function ProjectsNav({ rail }: { rail: boolean }) {
       trailing={
         <>
           {aside(p) && <span className="sidebar__aside">{aside(p)}</span>}
+          <QuickMark kind="project" id={p.id} />
           {p.isDefault && <Icons.Lock size={12} aria-label={t("nav.baseProject")} />}
           {running.has(p.id) ? (
             <Tooltip content={t("common.running")}>

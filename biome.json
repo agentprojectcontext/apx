@@ -274,6 +274,7 @@
                       "**/ProjectsNav.tsx",
                       "**/ExternalSessionsNav.tsx",
                       "**/ChannelsNav.tsx",
+                      "**/QuickAccess.tsx",
                       "**/TaskLog.tsx",
                       "**/NewChatPicker.tsx",
                       "**/TaskPeek.tsx",

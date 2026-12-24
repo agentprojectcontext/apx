@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RECENT_CHATS, recentChats } from "./recentChats.ts";
+import { chatsBeside, RECENT_CHATS, recentChats } from "./recentChats.ts";
 
 const chat = (id: string, minute: number, extra: object = {}) => ({
   id,
@@ -40,4 +40,8 @@ test("a channel's chats leave their place to the others", () => {
     shown.map((t) => t.id),
     ["mine"],
   );
+});
+
+test("shortcuts in quick access take the place of the oldest chats, never of the last five", () => {
+  assert.deepEqual([0, 2, 3, 4, 5, 12].map(chatsBeside), [8, 8, 7, 6, 5, 5]);
 });

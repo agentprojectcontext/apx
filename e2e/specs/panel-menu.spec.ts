@@ -146,4 +146,5 @@ test("the menu that hides rows starts at its words, with the check at the end", 
   });
   expect(lead).toBeLessThanOrEqual(12);
   await expect(item.locator(".apx-menu__check")).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Acceso rápido", exact: true })).toBeVisible();
 });

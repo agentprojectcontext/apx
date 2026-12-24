@@ -295,6 +295,7 @@ export const ExternalSessionsNav = lazy(() =>
   import("./shell/ExternalSessionsNav.tsx").then((m) => ({ default: m.ExternalSessionsNav })),
 );
 export const ChannelsNav = lazy(() => import("./shell/ChannelsNav.tsx").then((m) => ({ default: m.ChannelsNav })));
+export const QuickAccess = lazy(() => import("./shell/QuickAccess.tsx").then((m) => ({ default: m.QuickAccess })));
 export const AppsDock = lazy(() => import("./shell/AppsDock.tsx").then((m) => ({ default: m.AppsDock })));
 export const DesktopInstallNotice = lazy(() =>
   import("./shell/DesktopInstallNotice.tsx").then((m) => ({ default: m.DesktopInstallNotice })),

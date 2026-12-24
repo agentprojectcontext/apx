@@ -26,6 +26,7 @@ const SIDEBAR_SECTIONS = [
 /** The lists in sight under the menu. */
 const SIDEBAR_LISTS = [
   { id: "chats", label: "nav.recentChats" },
+  { id: "quick", label: "shortcuts.title" },
 ] as const satisfies readonly { id: string; label: MessageKey }[];
 
 export type ViewId = (typeof SIDEBAR_VIEWS)[number]["id"];

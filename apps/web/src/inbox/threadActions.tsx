@@ -8,6 +8,7 @@ import { addPack, type T } from "../i18n/index.ts";
 import { openChatBeside } from "../lazy.ts";
 import { BREAKPOINTS } from "../shell/layout.ts";
 import { go, nav, showsChat } from "../shell/nav.ts";
+import { quickItem } from "../shell/quickItem.tsx";
 import { splitChats } from "../shell/splitChats.ts";
 import { MAX_CHAT_PANES } from "../shell/splitLayout.ts";
 import { togglePick } from "./chatPicks.ts";
@@ -94,6 +95,7 @@ export function threadMenu(thread: Thread, o: ThreadMenuOptions): MenuEntry[] {
           icon: <Icons.Pin />,
           onSelect: () => void updateThread(thread.id, { pinned: true }),
         },
+    quickItem("chat", thread.id),
     { label: t("thread.menu.rename"), icon: <Icons.Pencil />, onSelect: () => openRenameDialog(thread.id) },
     thread.archived
       ? {

@@ -1237,6 +1237,13 @@
 .sidebar__nav:has(.is-dragging) .sidebar-reorder.is-empty {
   display: block;
 }
+/* On something that is also in quick access. */
+.quickmark {
+  display: inline-grid;
+  flex: none;
+  margin-left: 6px;
+  color: var(--apx-fg-subtle);
+}
 .sidebar-navrow.is-dragging {
   opacity: 0.5;
 }

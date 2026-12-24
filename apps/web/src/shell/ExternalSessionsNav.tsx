@@ -1,5 +1,5 @@
 import type { EngineStatus } from "@apx/protocol";
-import { EngineIcon, engineBrand, Icons, Tooltip } from "@apx/ui";
+import { Icons, Tooltip } from "@apx/ui";
 import { useEffect, useMemo } from "react";
 import { markAllRead } from "../data/actions.ts";
 import { rememberSidebar, setPrefs, usePrefs } from "../data/prefs.ts";
@@ -8,6 +8,8 @@ import { useT } from "../i18n/index.ts";
 import { unreadWhere } from "../inbox/groupThreads.ts";
 import { onlyFilter, soleFilter, useInboxFilter } from "../inbox/inboxFilter.ts";
 import { go, useNav } from "./nav.ts";
+import { QuickMark, quickItem } from "./quickItem.tsx";
+import { SessionIcon } from "./SessionIcon.tsx";
 import { orderItems, SidebarNavRow } from "./SidebarNavRow.tsx";
 import { SidebarSection } from "./SidebarSection.tsx";
 
@@ -59,13 +61,19 @@ export function ExternalSessionsNav({ rail }: { rail: boolean }) {
       label={engine.label}
       rail={false}
       icon={<SessionIcon engine={engine.id} />}
-      trailing={<EngineState engine={engine} />}
+      trailing={
+        <>
+          <QuickMark kind="engine" id={engine.id} />
+          <EngineState engine={engine} />
+        </>
+      }
       active={(view === "engine" && engineId === engine.id) || (view === "inbox" && filtered === engine.id)}
       onPick={() => open(engine.id)}
       order={order}
       onMove={move}
       items={[
         { label: t("nav.open"), icon: <Icons.Inbox />, onSelect: () => open(engine.id) },
+        quickItem("engine", engine.id),
         { label: t("nav.engineSessions"), icon: <Icons.Terminal />, onSelect: () => sessions(engine.id) },
         { label: t("nav.engineSettings"), icon: <Icons.Settings />, onSelect: () => go.config("external") },
         {
@@ -115,20 +123,4 @@ function EngineState({ engine }: { engine: EngineStatus | undefined }) {
       </Tooltip>
     );
   return <span className="sidebar__soon">{engine.installed ? t("engine.noSession") : t("engine.install")}</span>;
-}
-
-/**
- * An engine's logo in the list: Claude Code and Codex (and the other model makers) as their own round app icons; a
- * coding agent's one-colour mark bare, with no tile around it.
- */
-function SessionIcon({ engine }: { engine: string }) {
-  const brand = engineBrand(engine);
-  const app = brand === "claude" || brand === "codex" || brand === "gemini" || brand === "openai" || brand === "ollama";
-  return app ? (
-    <EngineIcon engine={engine} tile size={20} />
-  ) : (
-    <span className="kindtile" style={{ width: 20, height: 20 }}>
-      <EngineIcon engine={engine} size={17} />
-    </span>
-  );
 }

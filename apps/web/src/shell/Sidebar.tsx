@@ -4,7 +4,7 @@ import { loadChannels } from "../data/channels.ts";
 import { setPrefs, usePrefs } from "../data/prefs.ts";
 import { useT } from "../i18n/index.ts";
 import { NewChatMenu } from "../inbox/NewChatMenu.tsx";
-import { CornerCards, DesktopInstallNotice } from "../lazy.ts";
+import { CornerCards, DesktopInstallNotice, QuickAccess } from "../lazy.ts";
 import { AccountRow } from "./AccountRow.tsx";
 import { DiskMark } from "./DiskMark.tsx";
 import { macButtons, useDesktopClass } from "./desktop.ts";
@@ -17,7 +17,8 @@ import { SidebarMenu } from "./SidebarMenu.tsx";
 import { useSidebarMenu, useSidebarShows } from "./sidebarParts.ts";
 
 /**
- * Search and the fold button, in line with the top bar · new chat · the menu · the last chats · the account with the APX in use, and help. `rail` = a column of icons (LAYOUT.sidebarRailW). Its edge
+ * Search and the fold button, in line with the top bar · new chat · the menu · the last chats and the owner's
+ * shortcuts · the account with the APX in use, and help. `rail` = a column of icons (LAYOUT.sidebarRailW). Its edge
  * folds and unfolds it (click or drag) and sets its width, as `onFold` does; without `onFold` (a phone) it stays a rail.
  */
 export function Sidebar({ rail, width, onFold }: { rail: boolean; width: number; onFold: OnFold }) {
@@ -95,6 +96,9 @@ export function Sidebar({ rail, width, onFold }: { rail: boolean; width: number;
       <ContextMenu items={sidebarMenu} render={<div className="sidebar__scroll" />}>
         <SidebarMenu rail={rail} />
         {!rail && shows("chats") && <RecentChats chats={recent} />}
+        <Suspense fallback={null}>
+          <QuickAccess rail={rail} />
+        </Suspense>
       </ContextMenu>
       {!rail && (
         <Suspense fallback={null}>
