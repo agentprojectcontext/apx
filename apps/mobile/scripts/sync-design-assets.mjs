@@ -255,9 +255,9 @@ for (const file of ["slots.ts", "cron.ts"]) {
   );
 }
 
-// The two halves of Tasks, a task's look, its due dates and the way its history and work read, so the phone and the panel say the same.
+// The two halves of Tasks, a task's look and icon, its due dates and the way its history and work read, so the phone and the panel say the same.
 mkdirSync(resolve(mobile, "src/tasks"), { recursive: true });
-for (const file of ["when.ts", "history.ts", "taskLists.ts", "taskLook.ts", "workPages.ts"]) {
+for (const file of ["when.ts", "history.ts", "taskLists.ts", "taskLook.ts", "taskIcon.ts", "workPages.ts"]) {
   const code = readFileSync(resolve(mobile, "../web/src/tasks", file), "utf8").replace(
     'from "@apx/protocol"',
     'from "../../../../packages/protocol/src/index.ts"',
