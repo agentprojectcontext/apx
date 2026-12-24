@@ -64,6 +64,8 @@ test("Shift marks chats to pin, archive or delete them together; without it a cl
   await expect(dialog).toHaveCount(0);
   await expect.poll(async () => [await thread(two), await thread(three)]).toEqual([undefined, undefined]);
   expect(await thread(one)).toBeTruthy();
+  // The specs after this one start without an archived chat.
+  await rpc("threads.delete", { thread: one });
 });
 
 test("an @name that is an agent opens it; any other, or an address, is plain text", async ({ page }) => {

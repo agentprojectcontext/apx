@@ -1,21 +1,22 @@
 // Usability guards over the main screens: every control has a name a screen reader can say, and on a phone-sized
 // window nothing scrolls sideways.
-import { ACCOUNT_NAME, expect, open, test } from "./kit.ts";
+import { ACCOUNT_NAME, expect, menuRow, open, test } from "./kit.ts";
 
-const SCREENS: Array<[string, Array<[role: "button" | "tab", name: string | RegExp]>]> = [
+/** Each screen by the clicks that lead to it; "row" is one of the sidebar's menu. */
+const SCREENS: Array<[string, Array<["row", string] | [role: "button" | "tab", name: string | RegExp]>]> = [
   ["inbox", []],
-  ["tasks", [["button", "Tareas"]]],
+  ["tasks", [["row", "Tareas"]]],
   [
     "project",
     [
-      ["button", "Proyectos"],
+      ["row", "Proyectos"],
       ["button", /^Northwind/],
     ],
   ],
   [
     "team",
     [
-      ["button", "Proyectos"],
+      ["row", "Proyectos"],
       ["button", /^Northwind/],
       ["tab", /^Agentes/],
     ],
@@ -23,23 +24,23 @@ const SCREENS: Array<[string, Array<[role: "button" | "tab", name: string | RegE
   [
     "files",
     [
-      ["button", "Proyectos"],
+      ["row", "Proyectos"],
       ["button", /^acme$/i],
       ["tab", /^Archivos/],
     ],
   ],
-  ["resources", [["button", "Recursos"]]],
+  ["resources", [["row", "Recursos"]]],
   [
     "telegram",
     [
-      ["button", "Canales"],
+      ["row", "Canales"],
       ["button", ACCOUNT_NAME.telegram],
     ],
   ],
   [
     "engine",
     [
-      ["button", "Sesiones externas"],
+      ["row", "Sesiones externas"],
       ["button", /^Claude Code/],
     ],
   ],
@@ -49,10 +50,12 @@ for (const [name, clicks] of SCREENS)
   test(`${name}: every control has an accessible name`, async ({ page }) => {
     await open(page);
     for (const [role, label] of clicks)
-      await page
-        .getByRole(role, { name: label, exact: typeof label === "string" })
-        .first()
-        .click();
+      if (role === "row") await (await menuRow(page, label)).click();
+      else
+        await page
+          .getByRole(role, { name: label, exact: typeof label === "string" })
+          .first()
+          .click();
     await page.waitForTimeout(300);
     const unnamed = await page.evaluate(() =>
       [...document.querySelectorAll("button,[role=button],[role=tab],[role=radio],input,textarea,select")]

@@ -81,6 +81,14 @@ test("Proyectos: último acceso, arrastre, menús v1, copia y confirmación ante
   const acme = projects[0];
   const northwind = projects[1];
   if (!acme || !northwind) throw new Error("Missing project fixtures");
+  // Its own first in the list, however many other specs left: the drag below needs both rows in view.
+  await page.addInitScript(
+    (projectOrder) => {
+      const prefs = JSON.parse(localStorage.getItem("apx.prefs") ?? "{}");
+      if (!prefs.projectOrder) localStorage.setItem("apx.prefs", JSON.stringify({ ...prefs, projectOrder }));
+    },
+    projects.map((p) => p.id),
+  );
   await open(page, "#view=tasks");
   const list = await projectList(page);
   const ids = () =>

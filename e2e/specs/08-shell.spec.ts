@@ -12,7 +12,7 @@ test("the chat list resizes from its edge and never folds away; an icon button s
   await open(page);
   await expect(page.getByRole("button", { name: "Plegar la lista" })).toHaveCount(0);
   // The chat's icon buttons are named on hover; the tools switch lives in its "Más" menu.
-  const more = page.getByRole("button", { name: "Más", exact: true });
+  const more = page.getByRole("main").getByRole("button", { name: "Más", exact: true });
   await more.hover();
   await expect(page.locator(".apx-tooltip[data-open]")).toHaveText("Más");
   await more.click();
