@@ -62,7 +62,6 @@ export {
   AgentListing,
   CatalogEngine,
   EngineStatus,
-  HAT_COLORS,
   HAT_SHAPES,
   HarnessId,
   HatLook,

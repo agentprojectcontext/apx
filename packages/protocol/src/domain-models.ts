@@ -116,7 +116,7 @@ export const ModelAnnouncement = z.object({
 });
 export type ModelAnnouncement = z.infer<typeof ModelAnnouncement>;
 
-/** The drawings a hat may have (packages/ui/src/hats draws each). */
+/** The drawings a hat may have, each with its own color (packages/ui/src/hats draws them). */
 export const HAT_SHAPES = [
   "bowler",
   "hardhat",
@@ -125,25 +125,37 @@ export const HAT_SHAPES = [
   "tophat",
   "beanie",
   "deerstalker",
-  "gaucho",
+  "cowboy",
   "mortarboard",
-  "pointed",
+  "wizard",
   "chef",
+  "boater",
+  "bucket",
+  "safari",
+  "headlamp",
+  "rain",
+  "conical",
+  "captain",
+  "police",
+  "garrison",
+  "medic",
+  "nurse",
+  "snapback",
+  "propeller",
+  "visor",
+  "goggles",
+  "ski",
+  "watchcap",
+  "bandana",
+  "pirate",
+  "crown",
+  "mushroom",
+  "party",
+  "jester",
+  "santa",
 ] as const;
-export const HAT_COLORS = [
-  "red",
-  "orange",
-  "amber",
-  "green",
-  "aqua",
-  "blue",
-  "violet",
-  "pink",
-  "graphite",
-  "bone",
-] as const;
-/** What a hat looks like. Plain words, so an app from before a new shape still reads the rest. */
-export const HatLook = z.object({ shape: z.string(), color: z.string() });
+/** What a hat looks like. A plain word, so an app from before a new drawing still reads the rest. */
+export const HatLook = z.object({ shape: z.string() });
 export type HatLook = z.infer<typeof HatLook>;
 
 export const Agent = z.object(

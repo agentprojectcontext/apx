@@ -1,13 +1,14 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { HAT_COLORS, HAT_SHAPES } from "../../../packages/protocol/src/index.ts";
+import { HAT_SHAPES } from "../../../packages/protocol/src/index.ts";
 import type { Agent, Thread } from "../src/hooks/useWorkspace";
 import { t } from "../src/i18n";
 import { hatWorn, ThreadAvatar } from "../src/pages/InboxRows";
 import type { Message } from "../src/protocol";
 import { ChatMessage } from "../src/ui/ChatMessage";
 import { HatPill, HatSheet } from "../src/ui/chat/HatSheet";
-import { HAT_ART, HAT_TONES } from "../src/ui/hatArt";
+import { HAT_ART } from "../src/ui/hatArt";
+import { HAT_IMAGES } from "../src/ui/hatImages";
 import { AgentAvatar, HatMark } from "../src/ui/kit";
 
 jest.mock("../src/chat/mediaFiles", () => ({}));
@@ -16,21 +17,21 @@ jest.mock("expo-video", () => ({ VideoView: "VideoView", useVideoPlayer: jest.fn
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 20, right: 0, bottom: 20, left: 0 } };
 const mount = (children: React.ReactNode) =>
   render(<SafeAreaProvider initialMetrics={metrics}>{children}</SafeAreaProvider>);
-const cap = { shape: "cap", color: "blue" };
+const cap = { shape: "cap" };
 const hats: Agent[] = [
   { id: "h1", name: "Edición", role: "Escribe los textos", look: cap, is_hat: true },
-  { id: "h2", name: "Código", look: { shape: "hardhat", color: "amber" }, is_hat: true },
+  { id: "h2", name: "Código", look: { shape: "hardhat" }, is_hat: true },
 ];
 
 test("the phone draws every hat the core may give, and one it does not know yet", async () => {
   expect(Object.keys(HAT_ART).sort()).toEqual([...HAT_SHAPES].sort());
-  expect(Object.keys(HAT_TONES).sort()).toEqual([...HAT_COLORS].sort());
+  expect(Object.keys(HAT_IMAGES).sort()).toEqual([...HAT_SHAPES].sort());
   // A value the native drawing does not take is only a warning, and draws nothing.
   const warned = jest.spyOn(console, "warn").mockImplementation(() => undefined);
   const ui = await mount(
     <>
-      {[...HAT_SHAPES, "from-a-newer-core"].map((shape, i) => (
-        <HatMark key={shape} look={{ shape, color: HAT_COLORS[i % HAT_COLORS.length] ?? "" }} />
+      {[...HAT_SHAPES, "from-a-newer-core"].map((shape) => (
+        <HatMark key={shape} look={{ shape }} />
       ))}
       <AgentAvatar name="Nilo" hat={cap} />
       <AgentAvatar name="Nilo" hat={null} />

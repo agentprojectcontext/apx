@@ -31,13 +31,50 @@
   transform-origin: 50% 100%;
   transition: transform 0.3s ease;
 }
-.apx-blob__worn:has(.apx-hat--worn:not(.is-leaving)) {
+.apx-blob__worn:has(.apx-hat--worn[data-room="60"]:not(.is-leaving)) {
+  transform: scale(0.6);
+}
+.apx-blob__worn:has(.apx-hat--worn[data-room="64"]:not(.is-leaving)) {
+  transform: scale(0.64);
+}
+.apx-blob__worn:has(.apx-hat--worn[data-room="68"]:not(.is-leaving)) {
+  transform: scale(0.68);
+}
+.apx-blob__worn:has(.apx-hat--worn[data-room="72"]:not(.is-leaving)) {
+  transform: scale(0.72);
+}
+.apx-blob__worn:has(.apx-hat--worn[data-room="76"]:not(.is-leaving)) {
+  transform: scale(0.76);
+}
+.apx-blob__worn:has(.apx-hat--worn[data-room="80"]:not(.is-leaving)) {
+  transform: scale(0.8);
+}
+.apx-blob__worn:has(.apx-hat--worn[data-room="84"]:not(.is-leaving)) {
   transform: scale(0.84);
 }
-.apx-hat__eyes {
+.apx-blob__worn:has(.apx-hat--worn[data-room="88"]:not(.is-leaving)) {
+  transform: scale(0.88);
+}
+.apx-blob__worn:has(.apx-hat--worn[data-room="92"]:not(.is-leaving)) {
+  transform: scale(0.92);
+}
+/* A deep brim: the eyes look out from under it. */
+.apx-blob__worn .apx-blob__eyes {
+  transition: translate 0.3s ease;
+}
+.apx-blob__worn:has(.apx-hat--worn[data-eyes="4"]:not(.is-leaving)) .apx-blob__eyes {
+  translate: 0 1.6%;
+}
+.apx-blob__worn:has(.apx-hat--worn[data-eyes="8"]:not(.is-leaving)) .apx-blob__eyes {
+  translate: 0 3.1%;
+}
+.apx-blob__worn:has(.apx-hat--worn[data-eyes="12"]:not(.is-leaving)) .apx-blob__eyes {
+  translate: 0 4.7%;
+}
+/* It swings on the head it sits on. */
+.apx-hat__move {
   transform-box: fill-box;
-  transform-origin: center;
-  animation: apx-blob-blink 5.4s ease-in-out infinite;
+  transform-origin: 50% 100%;
 }
 .apx-hat__move.is-on {
   animation: apx-hat-on 0.55s cubic-bezier(0.3, 0, 0.5, 1) both;
@@ -76,10 +113,10 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .apx-blob__worn {
+  .apx-blob__worn,
+  .apx-blob__worn .apx-blob__eyes {
     transition: none;
   }
-  .apx-hat__eyes,
   .apx-hat__move.is-on {
     animation: none;
   }

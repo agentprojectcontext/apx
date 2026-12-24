@@ -123,7 +123,7 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
         ? all(
             qb
               .selectFrom("agents")
-              .select(["id", "project_id", "created_at"])
+              .select(["id", "name", "role", "project_id", "created_at"])
               .where("project_id", "in", [...projects]),
           )
         : [],

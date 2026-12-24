@@ -8038,10 +8038,11 @@ project has been moved. Two owner decisions of 2026-12-23 changed what was first
   copied to that agent's routines and open tasks, which already have a mode of their own. A project that needs an agent
   that can only read keeps its agents.
 
-- **A hat is seen.** Each one has a shape and a color of its own (`HAT_SHAPES` and `HAT_COLORS` in the protocol, drawn
-  in `packages/ui/src/hats`), worked out from all the agents the project ever had, oldest first (`domain/hat-looks.ts`):
-  nothing is stored, no two in a project look the same while there are combinations left, and one that comes or goes
-  redraws no other. The agent's face wears it in the chat and in lists, on the panel and the phone, also once the hat's
+- **A hat is seen.** Each one has a drawing with a color of its own (`HAT_SHAPES` in the protocol, 35 images in
+  `packages/ui/src/hats`; 2026-12-24, before that eleven shapes in ten colors), the one that goes with its job
+  (`domain/hat-looks.ts`), worked out from all the agents the project ever had, oldest first: no two in a project look
+  the same while there are drawings left, and one that comes or goes redraws no other. Where each sits on each face is
+  a sum over measured numbers (`hats/art.ts`), shared with the phone. The agent's face wears it in the chat and in lists, on the panel and the phone, also once the hat's
   file is gone (`is_hat` says which can still be put on). The chat's button is there with no hat too, saying so, except
   where the core would refuse one (`no_hats`: an outside app or a Flow's bot speaks there). A hat the agent puts on or
   takes off by itself leaves one line in the chat (`hat.on`, `hat.changed`, `hat.off`) with the drawing it had then; one

@@ -59,7 +59,7 @@ export function NoticePart({ part, parts }: { part: NoticeData; parts?: readonly
       <div className="noticeline is-hat" role="status">
         {part.vars?.shape && (
           <Suspense fallback={<span className="noticeline__hat" />}>
-            <HatMark look={{ shape: String(part.vars.shape), color: String(part.vars.color) }} size={22} />
+            <HatMark look={{ shape: String(part.vars.shape) }} size={22} />
           </Suspense>
         )}
         <span className="noticeline__text">{text}</span>
