@@ -76,7 +76,7 @@ function taskChats(store: Store, task: Task): string[] {
 
 /**
  * What agents spent on `threadId`'s task without finishing a step of its plan, when it is past STUCK_LIMITS: counted
- * since the last step done, the owner's last word in its chats, or their go on.
+ * since the last step done, an active task's latest look, the owner's last word in its chats, or their go on.
  */
 export function stuckTrip(store: Store, threadId: string): Extract<Trip, { limit: "progress" }> | undefined {
   const task = taskOf(store, threadId);
@@ -87,7 +87,9 @@ export function stuckTrip(store: Store, threadId: string): Extract<Trip, { limit
   const ctx = store.threads.context(task.thread_id);
   const progress = ctx.progress_at ?? task.created_at;
   const verified = ctx.verified_progress?.milestone === progress ? ctx.verified_progress.at : undefined;
-  const after = [progress, verified ?? "", top.budget_from ?? "", top.released_at ?? ""].sort().at(-1) ?? progress;
+  const after =
+    [progress, verified ?? "", ctx.looked_at ?? "", top.budget_from ?? "", top.released_at ?? ""].sort().at(-1) ??
+    progress;
   const u = store.runs.unattended(taskChats(store, task), after, { startedOnly: true });
   const t = over(max, u);
   return t && { limit: "progress", by: t.limit, spent: t.spent, task, since: [after, u.since].sort().at(-1) ?? after };

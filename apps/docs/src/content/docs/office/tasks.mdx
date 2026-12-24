@@ -380,9 +380,12 @@ looks again and, on its last day, that it tells you how it ended.
   looks a day later. Nothing runs in between.
 - **Home tells you only what changed**, at most once a day per task, even when your agents are out of model quota.
 - **It always ends.** On its last day it writes a summary of all it found and closes. If it can't, it closes with where
-  it stood. A question you haven't answered holds it a few hours past that, no more.
+  it stood and whatever it had found that Home had not told you. A question you haven't answered holds it a few hours
+  past that, no more.
+- **If its model fails**, it tries again later, less often each time, and tells you once.
 - **Make it last longer or end it sooner** from its menu (**One more week**, **End it now**) or by telling your
-  super-agent. Its own agent can end it sooner, never make it longer.
+  super-agent. Its own agent can end it sooner, never make it longer,
+  and nothing it reads outside APX can either.
 - **One you stopped neither looks nor ends** until you let it go on.
 
 ### When an agent's task closes

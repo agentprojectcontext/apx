@@ -22,6 +22,16 @@ export function viewWord(task: Task): string | undefined {
 export const activeNow = (task: Task): task is Task & { active_until: string } =>
   task.state === "open" && Boolean(task.active_until) && !task.paused_at && task.status !== "review";
 
+/** When it looks again by itself: not while it waits for the owner, nor a time already past. */
+export const looksAgain = (task: Task, now = Date.now()): string | undefined =>
+  activeNow(task) &&
+  task.view !== "waiting" &&
+  task.look_at &&
+  task.look_at < task.active_until &&
+  Date.parse(task.look_at) > now
+    ? task.look_at
+    : undefined;
+
 const DAY = 86_400_000;
 /** A week more than its end now, a month from today at most; undefined when it already lasts that long. */
 export function weekMore(until: string, now = Date.now()): string | undefined {

@@ -9,7 +9,7 @@ import { worksIn } from "../domain/projects.ts";
 import { proposalFrom, strongestFrom } from "../domain/proposal-source.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
-import { activeUntil } from "../domain/task-active.ts";
+import { activeUntil, untilOnAccept } from "../domain/task-active.ts";
 import { linkedOwnerWords, ownerRelayed, ownerWordsOf } from "../domain/task-asked.ts";
 import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.ts";
 import { contactUpdateOf, taskContactUpdates } from "../domain/task-contact-updates.ts";
@@ -79,7 +79,9 @@ export function taskHandlers(
     activeUntil(text, {
       cur: cur?.active_until,
       owner: ctx.agent
-        ? store.threads.get(ctx.agent.thread_id)?.task_id !== cur?.id && ownerRelayed(store, ctx.agent.run_id)
+        ? store.threads.get(ctx.agent.thread_id)?.task_id !== cur?.id &&
+          ownerRelayed(store, ctx.agent.run_id) &&
+          !proposalFrom(store, ctx.agent.run_id)
         : true,
     });
   /** What outside content a proposal comes from: what its agent's turn read, or who called (DECISIONS.md#d-322). */
@@ -536,7 +538,11 @@ export function taskHandlers(
         if (ctx.agent && taskDepth(store, taskParent) < taskDepth(store, cur.parent_id))
           throw unauthorized("parent: an agent cannot move a task higher up; the owner can");
         checkAssignee(store, c.assignee, target, Boolean(ctx.agent));
-        const until = active_until === undefined ? undefined : endsWhen(active_until, ctx, cur);
+        const until =
+          active_until === undefined ? (accepting ? untilOnAccept(cur) : undefined) : endsWhen(active_until, ctx, cur);
+        const end = until === undefined ? cur.active_until : until;
+        if (end && start_at && (dueOf(start_at) ?? "") >= end)
+          throw badRequest("start_at: before its last day (active_until)");
         if (until && ((c.kind ?? cur.kind) !== "task" || cur.state !== "open"))
           throw badRequest("active_until: for an open task an agent works for days");
         const checker = reviewerOf(reviewer, target);

@@ -8581,7 +8581,12 @@ lives seven days and expires if the computer slept, and a task ends when its wor
   ([D-334](#d-334)). These sessions are not stages: they do not count towards the twenty that stop a task.
 - **It always ends.** On the last day the agent is asked, once, for the summary that closes it. If it does not close it,
   APX does, with the task's last line on where it stands. A question, a pause of the agent's or a helper still out hold
-  it six hours past its end, no more. A task the owner stopped neither looks nor ends until they let it go on.
+  it six hours past its end, no more. A task the owner stopped neither looks nor ends until they let it go on. One with
+  nobody on it, or whose work never began, ends as dropped.
+- **Each look has the progress guard's whole measure** ([D-188](#d-188)): counted across looks, the guard would stop a
+  good watch on its twelfth. What bounds it instead is the end date, one look per 15 minutes at most, no automatic
+  follow-up after a look that asked for none, and an hour's wait after a failure that doubles up to a day.
+- **Its turns send no notice of their own** when they end well; a run of failures is told once.
 - **Home tells what changed, once a day at most per task**, with no model: the agent leaves it as `news`, and what comes
   within the day is told together. This is the one reason to speak of a task that is going well.
 - **A computer that slept** finds at most three tasks to bring back per check, and each looks once, not once per missed

@@ -55,32 +55,40 @@ export function fromOutside(store: Store, runId: string, depth = 0): boolean {
 }
 
 /** The kind of outside content the run `runId` (and the turns before it in its chat) read, or undefined for none. */
-export function proposalFrom(store: Store, runId: string, depth = 0): ProposalFrom | undefined {
-  const run = store.runs.get(runId);
-  if (!run) return undefined;
+export function proposalFrom(store: Store, runId: string): ProposalFrom | undefined {
   const found = new Set<ProposalFrom>();
-  // Newest first: this run and the ones before it, never a later one.
-  const recent = store.runs.list(run.thread_id, EARLIER_RUNS * 2);
-  const at = recent.findIndex((r) => r.id === run.id);
-  for (const r of at < 0 ? [run] : recent.slice(at, at + EARLIER_RUNS)) {
-    const origin = r.input?.origin;
-    const kind = fromOrigin(origin);
-    if (kind) found.add(kind);
-    // A brief from a turn that read outside content: what that turn read.
-    if (origin?.kind === "agent" && origin.outside && depth < 3) {
-      const above = proposalFrom(store, origin.run_id, depth + 1);
-      if (above) found.add(above);
+  // Nearest first, and each turn once: a month of looks in a few chats leads back to the same ones many times.
+  const from = [{ id: runId, depth: 0 }];
+  const seen = new Set([runId]);
+  const read = new Set<string>();
+  const follow = (id: string, depth: number) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    from.push({ id, depth });
+  };
+  for (const { id, depth } of from) {
+    const run = store.runs.get(id);
+    if (!run) continue;
+    // Newest first: this run and the ones before it, never a later one.
+    const recent = store.runs.list(run.thread_id, EARLIER_RUNS * 2);
+    const at = recent.findIndex((r) => r.id === run.id);
+    for (const r of at < 0 ? [run] : recent.slice(at, at + EARLIER_RUNS)) {
+      if (read.has(r.id)) continue;
+      read.add(r.id);
+      const origin = r.input?.origin;
+      const kind = fromOrigin(origin);
+      if (kind) found.add(kind);
+      // A brief from a turn that read outside content: what that turn read.
+      if (origin?.kind === "agent" && origin.outside && depth < 3) follow(origin.run_id, depth + 1);
+      // A stage's chat starts from what the one before it left: what that one read counts here too.
+      if (origin?.kind === "task_continue" && origin.stage && origin.from_run && depth < MAX_STAGES_BACK)
+        follow(origin.from_run, depth + 1);
+      for (const text of [r.input?.text ?? "", ...store.runs.steps(r.id).map((s) => s.result ?? "")])
+        for (const [, tag] of text.matchAll(ENVELOPE)) {
+          const k = tag ? KINDS[tag] : undefined;
+          if (k) found.add(k);
+        }
     }
-    // A stage's chat starts from what the one before it left: what that one read counts here too.
-    if (origin?.kind === "task_continue" && origin.stage && origin.from_run && depth < MAX_STAGES_BACK) {
-      const before = proposalFrom(store, origin.from_run, depth + 1);
-      if (before) found.add(before);
-    }
-    for (const text of [r.input?.text ?? "", ...store.runs.steps(r.id).map((s) => s.result ?? "")])
-      for (const [, tag] of text.matchAll(ENVELOPE)) {
-        const k = tag ? KINDS[tag] : undefined;
-        if (k) found.add(k);
-      }
   }
   return ORDER.find((k) => found.has(k));
 }

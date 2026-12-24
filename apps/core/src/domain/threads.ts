@@ -181,6 +181,9 @@ export type ThreadContext = {
   look_told?: string;
   /** The end date its agent was already asked to close it by. */
   last_look?: string;
+  /** When its latest look began (the progress guard counts from it), and how many in a row failed before it. */
+  looked_at?: string;
+  look_fails?: number | undefined;
   /** Home's: tasks that ended and it has not said yet (engine/home-news.ts). */
   task_news?: Array<{ task: string; at: string }>;
   /** A task's conversation: since when it waits for the owner, when Home told them and when it reminded them. */

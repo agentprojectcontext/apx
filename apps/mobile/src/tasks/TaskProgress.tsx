@@ -7,7 +7,7 @@ import type { TaskStage } from "../protocol";
 import { Icon } from "../ui/Icon";
 import { Button, useType } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
-import { activeNow } from "./taskWords";
+import { activeNow, looksAgain } from "./taskWords";
 
 /** How many finished stages show before "See earlier stages". */
 const LAST_DONE = 3;
@@ -34,6 +34,7 @@ export function TaskProgress({
   const early = all ? [] : done.slice(0, Math.max(0, done.length - LAST_DONE));
   const shown = stages.filter((stage) => !early.includes(stage));
   const active = activeNow(task);
+  const again = looksAgain(task);
   return (
     <View accessibilityLabel={t("tkProgress")}>
       <Text accessibilityRole="header" style={s.head}>
@@ -63,9 +64,7 @@ export function TaskProgress({
           last={i === shown.length - 1 && !active}
         />
       ))}
-      {active && task.look_at && task.look_at < task.active_until ? (
-        <Line state="pending" title={t("tkLookAgain")} at={ahead(task.look_at)} last={false} />
-      ) : null}
+      {again ? <Line state="pending" title={t("tkLookAgain")} at={ahead(again)} last={false} /> : null}
       {active ? (
         <Line state="pending" title={t("tkTellEnd")} at={sentenceCase(untilDay(task.active_until).day)} last />
       ) : null}

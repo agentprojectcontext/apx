@@ -34,6 +34,13 @@ export function activeUntil(
   return until;
 }
 
+/** The end of a proposal the owner accepts late: as long as it was going to last, from now. */
+export function untilOnAccept(task: Pick<Task, "active_until" | "created_at">, now = Date.now()): string | undefined {
+  if (!task.active_until || Date.parse(task.active_until) > now) return undefined;
+  const lasted = Date.parse(task.active_until) - Date.parse(task.created_at);
+  return new Date(now + Math.min(Math.max(lasted, DAY), MAX_ACTIVE_MS)).toISOString();
+}
+
 /** When its agent looks again, kept between the soonest it may and the task's end. */
 export function lookAt(task: Pick<Task, "active_until">, text: string, now = new Date()): string {
   if (!task.active_until) throw badRequest("look_at: only for a task with an end date (until)");

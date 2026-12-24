@@ -42,6 +42,8 @@ type Line = {
   asks?: string;
   /** What an agent said about it, under the sentence. */
   detail?: string;
+  /** It is kept nowhere else, so it is never cut to its first line. */
+  whole?: boolean;
   /** Why it is told, for the super-agent's own history. */
   why:
     | "done"
@@ -82,11 +84,14 @@ function ended(store: Store, at: Date): { lines: Line[]; told: () => void } {
     // Opened again meanwhile: there is nothing to tell.
     if (!task || !close) return [];
     const { closer, state, shown } = close;
+    // What it found and Home had not told yet goes with its end.
+    const found = (store.threads.context(task.thread_id).look_news ?? []).filter((n) => !shown.includes(n.text));
     return [
       {
         task,
         why: state,
-        detail: shown,
+        detail: [excerpt(shown), ...found.map((n) => n.text)].join("\n\n"),
+        whole: found.length > 0,
         say: (name) =>
           state === "done"
             ? en
@@ -98,7 +103,13 @@ function ended(store: Store, at: Date): { lines: Line[]; told: () => void } {
       },
     ];
   });
-  return { lines, told: () => store.threads.mergeContext(HOME_THREAD_ID, { task_news: undefined }) };
+  return {
+    lines,
+    told: () => {
+      store.threads.mergeContext(HOME_THREAD_ID, { task_news: undefined });
+      for (const { task } of lines) store.threads.mergeContext(task.thread_id, { look_news: undefined });
+    },
+  };
 }
 
 /** What a task waits on the owner for: the question or the reason, since when, and whether their chat app has it. */
@@ -209,23 +220,28 @@ function waiting(store: Store, at: Date): Line[] {
 }
 
 /** What active tasks found that their agents want the owner to know: each at most once a day (DECISIONS.md#d-335). */
-function found(store: Store, at: Date): Line[] {
+function found(store: Store, at: Date, room: number): Line[] {
   const en = english(store);
-  return store.taskLanes.active().flatMap((id): Line[] => {
+  const lines = store.taskLanes.withNews().flatMap((id): Line[] => {
     const task = store.tasks.get(id);
     if (!task || !homeFollows(store, task)) return [];
     const { look_news: news, look_told: told } = store.threads.context(task.thread_id);
     if (!news?.length || (told && at.getTime() - Date.parse(told) < NEWS_EVERY_MS)) return [];
-    store.threads.mergeContext(task.thread_id, { look_news: undefined, look_told: at.toISOString() });
     return [
       {
         task,
         why: "found something",
         detail: news.map((n) => n.text).join("\n"),
+        whole: true,
         say: (name) => (en ? `${name} has news.` : `${name} tiene novedades.`),
       },
     ];
   });
+  // The ones this message has no room for stay for the next one.
+  const telling = lines.slice(0, Math.max(0, room));
+  for (const { task } of telling)
+    store.threads.mergeContext(task.thread_id, { look_news: undefined, look_told: at.toISOString() });
+  return telling;
 }
 
 /** A line's sentence with what the task waits with, for the owner to read. */
@@ -261,11 +277,12 @@ function compose(store: Store, lines: Line[], link: boolean): string {
   if (!first) return "";
   if (lines.length === 1) {
     const detail = first.detail?.trim();
-    return `${sentence(first, name(first.task))}${detail ? `\n\n${nameTasks(store, excerpt(detail), link)}` : ""}`;
+    return `${sentence(first, name(first.task))}${detail ? `\n\n${nameTasks(store, first.whole ? detail : excerpt(detail), link)}` : ""}`;
   }
   const en = english(store);
   const shown = lines.slice(0, LINES).map((l) => {
-    const detail = oneLine(l.detail?.trim().split("\n")[0] ?? "", 160);
+    const said = l.detail?.trim() ?? "";
+    const detail = l.whole ? oneLine(said, said.length) : oneLine(said.split("\n")[0] ?? "", 160);
     return `- ${sentence(l, name(l.task))}${detail ? ` ${nameTasks(store, detail, link)}` : ""}`;
   });
   return [en ? "News from your tasks:" : "Novedades de tus tareas:", ...shown, ...rest(store, lines.length)].join("\n");
@@ -320,7 +337,8 @@ export function homeNews(store: Store, at: Date, notify?: Notify, thaw?: (task: 
   const expired: string[] = [];
   const count = store.tx(() => {
     const { lines: ends, told } = ended(store, at);
-    const lines = [...ends, ...waiting(store, at), ...found(store, at)];
+    const before = [...ends, ...waiting(store, at)];
+    const lines = [...before, ...found(store, at, LINES - before.length)];
     told();
     if (lines.length) {
       const report = ({ task, why, detail, asks }: Line) =>

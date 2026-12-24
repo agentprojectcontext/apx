@@ -119,6 +119,32 @@ export function taskLanesRepo({ all }: Sql) {
           .orderBy("tasks.id"),
       ).map((r) => r.id);
     },
+    /** Agents' tasks that found something Home has not told, whether or not they still follow it. */
+    withNews(): string[] {
+      return all(
+        withAgent()
+          .innerJoin("threads", "threads.id", "tasks.thread_id")
+          .where(raw<boolean>`json_array_length(threads.context, '$.look_news') > 0`)
+          .orderBy("tasks.id"),
+      ).map((r) => r.id);
+    },
+    /** Tasks past their last day with no agent on them, so nothing else would end them. */
+    endedUnheld(at: string): string[] {
+      return all(
+        qb
+          .selectFrom("tasks")
+          .select("tasks.id")
+          .where("tasks.state", "=", "open")
+          .where("tasks.deleted_at", "is", null)
+          .where("tasks.paused_at", "is", null)
+          .where("tasks.proposed", "=", 0)
+          .where("tasks.active_until", "<=", at)
+          .where((eb) =>
+            eb.not(eb.exists(eb.selectFrom("agents").select("agents.id").whereRef("agents.id", "=", "tasks.assignee"))),
+          )
+          .orderBy("tasks.id"),
+      ).map((r) => r.id);
+    },
     /**
      * Tasks in progress with an agent and no open subtask, after `after` in id order: the stall check walks them a page
      * at a time, so each is looked at whatever its activity.

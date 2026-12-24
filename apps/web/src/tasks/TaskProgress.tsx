@@ -4,7 +4,7 @@ import { useState } from "react";
 import { aheadLabel, shortWhen, untilDay } from "../common/format.ts";
 import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
-import { activeNow } from "./taskWords.ts";
+import { activeNow, looksAgain } from "./taskWords.ts";
 
 /** How many finished stages show before "See earlier stages". */
 const LAST_DONE = 3;
@@ -51,6 +51,7 @@ export function TaskProgress({
 }) {
   const t = useT();
   const [all, setAll] = useState(false);
+  const again = looksAgain(task);
   const done = stages.filter((s) => s.state === "done");
   const early = all ? [] : done.slice(0, Math.max(0, done.length - LAST_DONE));
   const shown = stages.filter((s) => !early.includes(s));
@@ -102,9 +103,7 @@ export function TaskProgress({
         ))}
         {activeNow(task) && (
           <>
-            {task.look_at && task.look_at < task.active_until && (
-              <Ahead title={t("taskPanel.lookAgain")} when={aheadLabel(task.look_at)} />
-            )}
+            {again && <Ahead title={t("taskPanel.lookAgain")} when={aheadLabel(again)} />}
             <Ahead title={t("taskPanel.tellEnd")} when={untilDay(task.active_until).day} />
           </>
         )}

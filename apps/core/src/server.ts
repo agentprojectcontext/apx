@@ -970,6 +970,10 @@ export async function createCore(config: CoreConfig, opts: CoreOptions = {}) {
     notifyOwner: (body, threadId) => channels.notifyOwner(body, "notice", threadId, { context: "nudge" }),
     tellHome: (body, threadId, messageId) => channels.notifyOwner(body, "notice", threadId, { messageId }),
     thaw: (task) => void engine.thawTask(task, true),
+    endTask: (task) => {
+      engine.thawTask(task, true);
+      for (const chat of store.threads.byTask(task)) engine.cancel(chat.id);
+    },
     openHeld: () => channels.openHeld((a) => engine.admit(a)),
     flowTick: (at) => flows.tick(at),
     checks: (remind) => [

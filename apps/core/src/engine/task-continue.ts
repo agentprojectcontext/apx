@@ -109,6 +109,9 @@ export function continueTask(store: Store, admit: AdmitFn, run: RunRecord): RunR
     );
   const done = parts(store, thread.id);
   const capped = run.end_reason === "step_limit" && (run.harness ?? "native") === "native";
+  // A look that ended without saying when to look again found nothing to do: the next one is a day later.
+  const began = recent[done.length]?.input?.origin;
+  if (task.active_until && !capped && began?.kind === "task_continue" && began.look) return undefined;
   if (!capped && done.length >= MAX_AUTO_PARTS) return undefined;
   const previous = recent.slice(1);
   if (capped) {

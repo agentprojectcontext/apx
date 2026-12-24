@@ -81,6 +81,9 @@ export function resumeLimited(store: Store, admit: AdmitFn, at: Date): number {
     // The owner wrote again, or it was already picked up: that turn is the one that goes on.
     if (store.runs.list(run.thread_id, 1)[0]?.id !== run.id) continue;
     if (answeredSince(store, run)) continue;
+    const { origin } = run.input;
+    // Its task ended meanwhile: there is nothing to go on with.
+    if (origin.kind === "task_continue" && store.tasks.get(origin.task_id)?.state !== "open") continue;
     if (!store.threads.get(run.thread_id) || !store.agents.get(run.agent_id)) continue;
     if (trip(store, run.thread_id) || agentTrip(store, run.thread_id, run.agent_id)) continue;
     if (resumesBefore(store, run) >= MAX_RESUMES) continue;
