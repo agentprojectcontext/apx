@@ -29,6 +29,8 @@ export function phoneKey(text: string, country?: string): string | undefined {
 
 export function same(value: unknown, who: string, from: ContactIdentity, country: string | undefined): boolean {
   if (typeof value !== "string" && typeof value !== "number") return false;
+  // Beyond what a number holds exactly, two of them read as one.
+  if (typeof value === "number" && !Number.isSafeInteger(value)) return false;
   const text = String(value).trim();
   if (!text || !who) return false;
   if (from === "phone" || from === "phone_digits") {

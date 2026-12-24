@@ -8627,11 +8627,13 @@ values, a yes or no, an amount or a page by its name, a moment) starts open; any
 nothing of whose it is. A reading tool about people's things with no input saying whose is allowed only with a `proof`:
 where in its answer the person is, and what it is compared with. The owner finds it by trying the tool once
 (`attention.try`, reads only, seen by nobody else). APX calls the tool, compares, and only then gives the model the data it checked,
-dropping any text beside it. Every record on that path has to say it is theirs. A record elsewhere in the answer that names a
-person goes whole, unless it says it is them too, and so does a field with someone else's number of the same kind, or
-called by one. What their own record says beside the proof (a
-mail, a phone, its number) is learned from it, and everything else is compared with that. Each record speaks for itself: however deep the person is named, and with nothing vouched by the one beside it. When
-something was left out the model is told so, or it would say there is none. A tool that
+dropping any text beside it. Every record on that path has to say it is theirs. Everywhere else in the answer, inside their own
+record too, **whatever names a person has to be them, and what cannot be told goes**: what their own record says beside
+the proof (a mail, a phone, a name, its number) is learned from it, and each record is compared with that. One that names
+somebody else, or a person nothing says is them, goes whole, and so does what it is a part of up to the row of its list;
+of people kept by their number, only theirs stays. Only a number, a phone or a mail that is the person's alone speaks for
+a record: one they share with others (the seller's mail, the account), their name, or a mention of them in a note
+or a referral vouches for nothing. When something was left out the model is told so, or it would say there is none. A tool that
 can be asked for something in particular starts asking for a proof, unless all that is said of it is for anyone; that it shows
 what anyone may know is the owner's to say. Someone else's, one that does not exist,
 one that does not say and a failure all read the same words, so nobody learns which numbers are somebody's. A phone kept
@@ -8674,12 +8676,14 @@ in 24 hours, three cards open per contact and twenty in three days per account, 
 the runs' own steps and cards (`attention.log`), which is also what the contact's card shows: no second ledger.
 
 Rejected: a tick per server (a server adds tools later), letting the model pass the identity or judge whose an answer is
-(one miss shows someone else's data), a list of abilities per trade (the list is what the owner connected), and trusting a service's read-only or harmless claim for changes.
+(one miss shows someone else's data), letting a field that agrees with them vouch for the ones beside it (a shared mail or a note did), a list of abilities per trade (the list is what the owner connected), and trusting a service's read-only or harmless claim for changes.
 
 **Known limits.** Another person's data elsewhere in an answer is noticed only by a field that names them: by the names
 and shapes of what a service answers, which are many, so the owner looks at a real answer before allowing the tool, and one
-that brings only what was asked is the safest. A courier's name
-alone, a second mail in the record that is theirs, or a phone with neither its country nor a field that says it is one, passes.
+that brings only what was asked is the safest. A bare
+name with nothing else that says it is a person's (a courier's, "name" beside an "address"), a service's own word for a person, or a phone
+with neither its country nor a field that says it is one, passes. The other way round, a branch's phone and what is beside it, or
+a companion on their booking, are left out.
 A file can still read data and run it as code, a zip opened by hand included: the owner read that it does. What a pinned file or a Flow's command goes on to run by itself
 (another script a shell file includes, a program, one that leaves its process group) is not pinned nor stopped. APX cannot see whether a service honours the identity it is given; names and descriptions decide what looks personal or
 irreversible, so an odd name may refuse a harmless tool, or need the owner's eye on a harmful one. The owner reads what

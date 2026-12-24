@@ -82,12 +82,15 @@ const asShown = (v: unknown): unknown => {
 };
 /** What a schema says of the values it takes, and nothing written for whoever reads it. */
 const SHAPE = new Set([
-  ...["type", "enum", "const", "format", "pattern", "required", "nullable", "$ref", "properties", "patternProperties"],
+  ...["type", "enum", "const", "format", "required", "nullable", "$ref", "properties"],
   ...["additionalProperties", "propertyNames", "items", "prefixItems", "contains", "anyOf", "oneOf", "allOf", "not"],
   ...["if", "then", "else", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength"],
   ...["maxLength", "minItems", "maxItems", "uniqueItems", "minProperties", "maxProperties", "$defs", "definitions"],
 ]);
-const NAMED = new Set(["properties", "patternProperties", "$defs", "definitions"]);
+const NAMED = new Set(["properties", "$defs", "definitions"]);
+/** What a type or a format is called: one word, never a sentence. */
+const ONE_WORD = /^[a-z][a-z-]{0,23}$/i;
+const oneWord = (x: unknown): boolean => (Array.isArray(x) ? x : [x]).every((w) => ONE_WORD.test(String(w)));
 const withoutWords = (v: unknown): unknown => {
   if (Array.isArray(v)) return v.map(withoutWords);
   if (!v || typeof v !== "object") return v;
@@ -96,7 +99,12 @@ const withoutWords = (v: unknown): unknown => {
       if (!SHAPE.has(k)) return [];
       if (NAMED.has(k) && x && typeof x === "object")
         return [[k, Object.fromEntries(Object.entries(x).map(([n, one]) => [n, withoutWords(one)]))]];
-      return [[k, ["enum", "const", "required"].includes(k) ? x : withoutWords(x)]];
+      if (k === "type" || k === "format") return oneWord(x) ? [[k, x]] : [];
+      if (k === "required") {
+        const inputs = "properties" in v && v.properties ? v.properties : {};
+        return Array.isArray(x) ? [[k, x.filter((n) => Object.hasOwn(inputs, String(n)))]] : [];
+      }
+      return [[k, ["enum", "const"].includes(k) ? x : withoutWords(x)]];
     }),
   );
 };

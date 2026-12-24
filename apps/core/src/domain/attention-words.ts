@@ -22,6 +22,7 @@ export const PHONE = new Set([
   "whatsapp",
   "msisdn",
   "telefono",
+  "telefone",
   "celular",
   "movil",
 ]);

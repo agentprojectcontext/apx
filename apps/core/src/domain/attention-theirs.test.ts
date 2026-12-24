@@ -277,3 +277,134 @@ test("megabytes of odd text are read at once", () => {
       );
     }
 });
+
+const MINE = "+5491122223333";
+const byPhone = { path: ["customer", "phone"], from: "phone" as const };
+const me = { id: 77, phone: MINE };
+/** Whether anything of the other person's got through, as the agent would read it. */
+const leaks = (answer: unknown, proof: Parameters<typeof onlyTheirs>[1] = byPhone, who = MINE) => {
+  assert.ok(provesTheirs(answer, proof, who), JSON.stringify(answer));
+  return JSON.stringify(onlyTheirs(answer, proof, who)).includes("PRIVATE");
+};
+const PRIVATE = { address: "PRIVATE" };
+
+test("another person beside them never gets through, however the service names them", () => {
+  const named: object[] = [
+    { customer_ids: [78] },
+    { customers: [78] },
+    { members: [78, 79] },
+    { users: [77, 78], customer_name: "Bob" },
+    { id_clientes: 78 },
+    { "1": 10, "77": 5, customer_name: "Bob" },
+    { customer_name: "Bob", note: "cc ana@example.com" },
+    { customer_name: "Bob", note: MINE },
+    { customer_name: "Bob", referred_by_phone: MINE },
+    { customer: { id: 78, name: "Bob" }, referred_by: { phone: MINE } },
+    { client_id: 78 },
+    { customerid: 78 },
+  ];
+  for (const key of ["phone1", "telefono2", "tel1", "whatsApp", "WhatsApp", "customerphonenumber", "telefone"])
+    named.push({ name: "Bob", [key]: "11 5555-0000" });
+  const odd = ["11 5555–0000", "11 5555‑0000", "11 5555\u200b0000", "11_5555_0000", "１１５５５５００００", "4521"];
+  for (const phone of odd) named.push({ name: "Bob", phone });
+  for (const email of ["bob@localhost", '"bob"@example.com', "bob＠example.com"]) named.push({ name: "Bob", email });
+  for (const known of [{}, { email: "ana@example.com", name: "Ana" }])
+    for (const x of named)
+      for (const answer of [
+        { customer: { ...me, ...known }, recent: [{ id: 9, ...x, ...PRIVATE }] },
+        { customer: { ...me, ...known }, previous: { id: 9, ...x, ...PRIVATE } },
+      ])
+        assert.ok(!leaks(answer), JSON.stringify(x));
+});
+
+test("inside their own record, one that is somebody else's goes, as deep as it says so", () => {
+  const named: object[] = [
+    { customer: { id: 78, phone: "+5491155550000", name: "Bob" } },
+    { detail: { customer: { id: 78 } } },
+    { customer: "Bob" },
+    { customer_name: "Bob" },
+    { customer_phone_1: "+5491155550000" },
+    { customerphone: "+5491155550000" },
+    { customer_email_address: "bob@example.com" },
+    { passport: "AAB123456" },
+    { curp: "PEXB850101MDFRRB09" },
+    { phone: "+34 1122223333" },
+    { phone: "4521" },
+  ];
+  for (const key of ["client_id", "customerid", "customer_no", "customer_key", "clientId"]) named.push({ [key]: 78 });
+  for (const key of ["documento", "document_number", "cuit", "rut", "dni"]) named.push({ [key]: "30111222" });
+  for (const known of [{}, { name: "Ana", passport: "XK123456", curp: "GOMA850101HDFLRN09" }])
+    for (const x of named) {
+      const order = { id: 2, ...x, ship_to: "PRIVATE" };
+      assert.ok(!leaks({ customer: { ...me, ...known, orders: [order] } }), JSON.stringify(x));
+      const many = { customers: [{ ...me, ...known, orders: [order] }] };
+      assert.ok(!leaks(many, { path: ["customers", "phone"], from: "phone" }), `${JSON.stringify(x)} (a list)`);
+    }
+});
+
+test("what they share with others never vouches for a record", () => {
+  for (const shared of [
+    { owner_email: "seller@example.com" },
+    { account_phone: "+5491100000999" },
+    { seller: { email: "seller@example.com" } },
+  ])
+    for (const x of [{ customer_name: "Bob" }, { name: "Bob" }, { client_id: 78 }]) {
+      const answer = { customer: { ...me, ...shared }, recent: [{ ...x, ...shared, ...PRIVATE }] };
+      assert.ok(!leaks(answer), JSON.stringify(answer));
+    }
+});
+
+test("of people kept by their number, only theirs is handed over", () => {
+  const byId = { path: ["customer", "id"], from: "code" as const };
+  const left = (more: object) => {
+    const { customer: _c, ...rest } = onlyTheirs({ customer: { id: "C-1" }, ...more }, byId, "C-1") as Record<
+      string,
+      unknown
+    >;
+    return rest;
+  };
+  const ana = { "C-1": { name: "Ana" } };
+  assert.deepEqual(left({ customers: { ...ana, "C-2": { name: "Bob", ...PRIVATE } } }), { customers: ana });
+  assert.deepEqual(left({ balances: { "C-1": 10, "C-2": 3000 } }), { balances: { "C-1": 10 } });
+  const phones = { customer: me, people: { [MINE]: { city: "Rosario" }, bob: PRIVATE } };
+  assert.ok(!leaks(phones));
+  // Beyond what a number holds exactly, two of them read as one.
+  const big =
+    '{"customer":{"id":1234567890123456789},"recent":[{"customer_id":1234567890123456700,"address":"PRIVATE"}]}';
+  assert.equal(provesTheirs(JSON.parse(big), byId, "1234567890123456789"), false);
+});
+
+test("what is theirs stays, whatever the shape it comes in", () => {
+  const phone = (...path: string[]) => ({ path, from: "phone" as const });
+  const same = (answer: unknown, proof: Parameters<typeof onlyTheirs>[1]) =>
+    assert.deepEqual(onlyTheirs(answer, proof, MINE), answer);
+  const order = { id: 1, customer_id: 77, total: 3 };
+  same({ customers: [me], orders: [order] }, phone("customers", "phone"));
+  same({ id: 77, phone: MINE, email: "ana@example.com", name: "Ana", orders: [order] }, phone("phone"));
+  same({ data: { id: 77, phone: MINE, email: "ana@example.com", orders: [order] } }, phone("data", "phone"));
+  same(
+    { order: { customer_phone: MINE, customer_email: "ana@example.com", total: 3 } },
+    phone("order", "customer_phone"),
+  );
+  same(
+    { customer: { ...me, name: "Ana Paz", orders: [{ id: 1, customer_name: "Ana Paz", customer: { id: 77 } }] } },
+    byPhone,
+  );
+  same(
+    { customer: { ...me, dni: "30111222", orders: [{ id: 1, dni: "N/A", dni_type: "D", passport_expiry: "2030" }] } },
+    byPhone,
+  );
+  same({ customer: me, items: [{ name: "Mate", user_rating: 4.5 }], rooms: [{ guests: "2" }, { guests: 3 }] }, byPhone);
+  same({ customer: me, documents: [{ title: "Terms", url: "https://example.com/terms" }] }, byPhone);
+  same({ customer: { ...me, whatsapp: { messages: [{ id: "1234567890", text: "Hi" }] } } }, byPhone);
+  same({ customer: { ...me, account: { plan: "Pro", balance: 3 }, contact_email: "ana@example.com" } }, byPhone);
+});
+
+test("a long name of a field, or thousands of people, never hold the core", () => {
+  // Read again for each value, either of these takes minutes.
+  const named = { customer: me, ["foo bar baz ".repeat(1600)]: Array(10_000).fill("x") };
+  assert.deepEqual(onlyTheirs(named, byPhone, MINE), { customer: me });
+  const many = Array.from({ length: 10_000 }, (_, i) => ({ phone: MINE, mobile: `+54911${20_000_000 + i}` }));
+  const others = many.map((_, i) => ({ phone: `11 ${50_000_000 + i}` }));
+  assert.ok(!leaks({ customer: many, others }));
+});
