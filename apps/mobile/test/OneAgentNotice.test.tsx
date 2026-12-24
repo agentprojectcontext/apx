@@ -91,6 +91,34 @@ test("it says what changes, takes another agent and starts with the ones shown",
   expect(await ui.findByText(t("oaGoing"))).toBeTruthy();
 });
 
+test("the agent picked shows at once and stays when the projects are read again", async () => {
+  let answer = (_: HatsPreview) => {};
+  const slow = new Promise<HatsPreview>((done) => {
+    answer = done;
+  });
+  let due = ["p1"];
+  const { ui: made, changed } = show({
+    "projects.hats_switch": () => ({ due }),
+    "projects.hats_all": () => ({ projects: [seen(), { ...seen(), project: "p2", project_name: "Shop" }] }),
+    "projects.hats_preview": () => slow,
+  });
+  const ui = await made;
+  await fireEvent.press(await ui.findByLabelText(t("oaRow", { agent: "Nilo", project: "Acme" })));
+  await fireEvent.press(await ui.findByText("Checks"));
+  // Before the core answers, and after a change elsewhere reads the list again.
+  const vera = t("oaRow", { agent: "Vera", project: "Acme" });
+  expect(await ui.findByLabelText(vera)).toBeTruthy();
+  await changed();
+  expect(ui.getByLabelText(vera)).toBeTruthy();
+  await act(async () => answer(seen(agents[1])));
+  expect(ui.getByLabelText(vera)).toBeTruthy();
+  // Another project joins the list.
+  due = ["p1", "p2"];
+  await changed();
+  expect(await ui.findByLabelText(t("oaRow", { agent: "Nilo", project: "Shop" }))).toBeTruthy();
+  expect(ui.getByLabelText(vera)).toBeTruthy();
+});
+
 test("started on the computer, it follows it there and says how it ended until it is read", async () => {
   let now: object = { due: [], switch: going({ state: "going", projects: [row("p1", { state: "waiting" })] }) };
   const openRoutines = jest.fn();

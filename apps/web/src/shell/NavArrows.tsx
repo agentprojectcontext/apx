@@ -12,8 +12,7 @@ const keepFocus = (el: HTMLButtonElement | null) => {
   el.focus();
 };
 
-/** Folds or opens the sidebar, always at its edge: the end of the open sidebar's bar, or the start of the top bar. */
-export function FoldButton({ rail, onFold }: { rail: boolean; onFold: NonNullable<OnFold> }) {
+function FoldButton({ rail, onFold }: { rail: boolean; onFold: NonNullable<OnFold> }) {
   const t = useT();
   return (
     <IconButton
@@ -30,29 +29,17 @@ export function FoldButton({ rail, onFold }: { rail: boolean; onFold: NonNullabl
   );
 }
 
-/** Search as an icon: in the rail, or in the top bar where the Mac's own buttons sit over the rail. */
-export function SearchIcon({ className, side }: { className: string; side: "right" | "bottom" }) {
-  const t = useT();
-  return (
-    <IconButton
-      className={className}
-      label={t("nav.search")}
-      tooltipSide={side}
-      icon={<Icons.Search />}
-      onClick={() => go.palette(true)}
-    />
-  );
-}
-
-/** The start of the top bar: with the sidebar folded its button (and search, on a Mac), then back and forward. */
-export function NavArrows({ rail, search, onFold }: { rail: boolean; search: boolean; onFold: OnFold }) {
+/**
+ * Fold or open the sidebar (`onFold`; a phone's rail has none), back and forward: beside the window's own buttons on a
+ * Mac with the sidebar open, else at the start of the top bar.
+ */
+export function NavArrows({ rail, onFold }: { rail: boolean; onFold: OnFold }) {
   const t = useT();
   const canBack = useNavHistory((s) => s.canBack);
   const canForward = useNavHistory((s) => s.canForward);
   return (
     <div className="navarrows">
-      {search && <SearchIcon className="navarrows__search" side="bottom" />}
-      {rail && onFold && <FoldButton rail onFold={onFold} />}
+      {onFold && <FoldButton rail={rail} onFold={onFold} />}
       <IconButton
         size="sm"
         label={t("nav.back")}

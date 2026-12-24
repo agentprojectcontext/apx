@@ -1,6 +1,6 @@
 // Every project with one agent (DECISIONS.md#d-322): what changes and the owner's start, how it goes, how it ended.
 import { randomUUID } from "expo-crypto";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Agent, Project } from "../hooks/useWorkspace";
@@ -21,6 +21,10 @@ const FIRST = 4;
 const HATS = 5;
 const NAMES = 4;
 type Row = HatsSwitch["projects"][number];
+type Picks = Readonly<Record<string, string | undefined>>;
+/** The one the owner picked while it is still in the project, else the one proposed. */
+const staysIn = (p: HatsPreview, picks: Picks): HatsPreview["agent"] =>
+  p.agents.find((a) => a.id === picks[p.project]) ?? p.agent;
 type Known = { agents: Agent[]; projects: Project[] };
 
 export function OneAgentNotice({
@@ -69,7 +73,6 @@ export function OneAgentNotice({
   if (step === "ask")
     page = (
       <Ask
-        key={state?.due.join()}
         {...known}
         client={client}
         due={state?.due ?? []}
@@ -152,26 +155,54 @@ function Ask({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<"start">();
   const [picking, setPicking] = useState<HatsPreview>();
-  const read = useCallback(
-    () =>
-      client.call("projects.hats_all", {}).then(
-        (r) => setSeen(r.projects.filter((p) => p.agent && due.includes(p.project))),
-        () => undefined,
-      ),
-    [client, due],
-  );
+  // Who the owner picked in each project: shown at once, and kept when the list is read again.
+  const [picks, setPicks] = useState<Picks>({});
+  const picked = useRef(picks);
+  const setPick = (project: string, agent: string | undefined) => {
+    picked.current = { ...picked.current, [project]: agent };
+    setPicks(picked.current);
+  };
+  const read = useCallback(async () => {
+    try {
+      const { projects } = await client.call("projects.hats_all", {});
+      const list = projects.filter((p) => p.agent && due.includes(p.project));
+      setSeen(
+        await Promise.all(
+          list.map((p) => {
+            const agent = staysIn(p, picked.current)?.id;
+            if (!agent || agent === p.agent?.id) return p;
+            return client.call("projects.hats_preview", { project: p.project, agent }).catch(() => p);
+          }),
+        ),
+      );
+    } catch {
+      // Read again with the next change.
+    }
+  }, [client, due]);
   useEffect(() => void read(), [read]);
   if (!seen?.length) return null;
-  const pick = (project: string, agent: string) =>
-    client.call("projects.hats_preview", { project, agent }).then(
-      (p) => setSeen((list) => list?.map((x) => (x.project === project ? p : x))),
-      () => void read(),
-    );
+  const pick = async (project: string, agent: string) => {
+    const before = picked.current[project];
+    setPick(project, agent);
+    // An answer for one they changed again since is not theirs any more.
+    const still = () => picked.current[project] === agent;
+    try {
+      const p = await client.call("projects.hats_preview", { project, agent });
+      if (still()) setSeen((list) => list?.map((x) => (x.project === project ? p : x)));
+    } catch {
+      if (!still()) return;
+      setPick(project, before);
+      void read();
+    }
+  };
   const start = async () => {
     setBusy(true);
     setError(undefined);
     try {
-      const chosen = seen.flatMap((p) => (p.agent ? [{ project: p.project, agent: p.agent.id }] : []));
+      const chosen = seen.flatMap((p) => {
+        const agent = staysIn(p, picks)?.id;
+        return agent ? [{ project: p.project, agent }] : [];
+      });
       onStarted(await client.call("projects.hats_start", { id: randomUUID(), projects: chosen }, randomUUID()));
     } catch {
       setError("start");
@@ -211,12 +242,12 @@ function Ask({
           <Pressable
             key={p.project}
             accessibilityRole="button"
-            accessibilityLabel={t("oaRow", { agent: p.agent?.name ?? "", project: p.project_name })}
+            accessibilityLabel={t("oaRow", { agent: staysIn(p, picks)?.name ?? "", project: p.project_name })}
             disabled={busy}
             onPress={() => setPicking(p)}
             style={({ pressed }) => [s.row, i > 0 && s.line, pressed && s.pressed]}
           >
-            <Who agent={agentOf(p.agent?.id)} project={p.project_name} changes />
+            <Who agent={agentOf(staysIn(p, picks)?.id)} project={p.project_name} changes />
             <View style={s.hats}>
               {p.hats.slice(0, HATS).map((h) => (h.look ? <HatMark key={h.id} look={h.look} size={22} /> : null))}
               {p.hats.length > HATS ? <Text style={s.muted}>+{p.hats.length - HATS}</Text> : null}
@@ -244,7 +275,7 @@ function Ask({
           {(dismiss) =>
             picking.agents.map((a) => {
               const agent = agentOf(a.id);
-              const on = a.id === picking.agent?.id;
+              const on = a.id === staysIn(picking, picks)?.id;
               return (
                 <ListRow
                   key={a.id}

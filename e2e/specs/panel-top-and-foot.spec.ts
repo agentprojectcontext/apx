@@ -20,50 +20,52 @@ async function start(page: Page, os?: "darwin" | "win32") {
 const FOLD = "Plegar la barra";
 const UNFOLD = "Abrir la barra";
 
-/** The top row's controls from left to right, with where each one sits. */
-const topRow = (page: Page, fold: string) =>
-  page.evaluate((fold) => {
-    const boxes = [...document.querySelectorAll<HTMLElement>(".sidebar__top button, .topbar .navarrows button")].map(
-      (b) => ({ name: b.getAttribute("aria-label"), box: b.getBoundingClientRect() }),
-    );
-    boxes.sort((a, b) => a.box.left - b.box.left);
-    const button = boxes.find((b) => b.name === fold)?.box;
-    const edge = document.querySelector(".sidebar")?.getBoundingClientRect().right ?? 0;
-    return {
-      names: boxes.map((b) => b.name),
-      left: boxes[0]?.box.left ?? 0,
-      middles: boxes.map((b) => Math.round(b.box.top + b.box.height / 2)),
-      // From the sidebar's edge to the near side of the button, on whichever side of it the button is.
-      toEdge: button ? Math.min(Math.abs(edge - button.right), Math.abs(button.left - edge)) : -1,
-    };
-  }, fold);
+const box = async (page: Page, css: string) => {
+  const b = await page.locator(css).first().boundingBox();
+  if (!b) throw new Error(`${css} is not there`);
+  return { ...b, right: b.x + b.width, middle: b.y + b.height / 2 };
+};
 
 for (const [where, os] of [
   ["a browser", undefined],
   ["the Mac app", "darwin"],
   ["the Windows app", "win32"],
 ] as const)
-  test(`in ${where} the top row is search, fold, back and forward, in one line, open and folded`, async ({ page }) => {
+  test(`in ${where} a wide search has new chat beside it, and the fold button keeps its place and the keyboard`, async ({
+    page,
+  }, info) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await start(page, os);
     const mac = os === "darwin";
-    const check = async (fold: string, near: number) => {
-      const row = await topRow(page, fold);
-      expect(row.names).toEqual(["Buscar", fold, "Atrás", "Adelante"]);
-      expect(Math.max(...row.middles) - Math.min(...row.middles)).toBeLessThanOrEqual(1);
-      expect(row.toEdge).toBeLessThanOrEqual(near);
-      // The Mac's own buttons end at 78.
-      if (mac) expect(row.left).toBeGreaterThanOrEqual(78);
-    };
-    await check(FOLD, 8);
+    const side = await box(page, ".sidebar");
+    const search = await box(page, ".sidebar__search");
+    const chat = await box(page, ".sidebar__newchat");
+    expect(Math.abs(search.middle - chat.middle)).toBeLessThanOrEqual(1);
+    expect(chat.width).toBe(38);
+    // The two take the sidebar's width, and search the most of it.
+    expect(chat.x - search.right).toBeLessThanOrEqual(8);
+    expect(side.right - chat.right).toBeLessThanOrEqual(12);
+    expect(search.width).toBeGreaterThan(side.width * 0.7);
+    const arrows = () =>
+      page
+        .locator(".navarrows .apx-iconbtn")
+        .evaluateAll((all) =>
+          all.map((b) => [b.getAttribute("aria-label"), Math.round(b.getBoundingClientRect().left)]),
+        );
+    const open = await arrows();
+    expect(open.map(([name]) => name)).toEqual([FOLD, "Atrás", "Adelante"]);
+    if (mac) {
+      // The Mac's own buttons end at 78, and search is under them.
+      expect(open[0]?.[1]).toBeGreaterThanOrEqual(78);
+      expect(search.y).toBeGreaterThanOrEqual(40);
+    }
+    await page.screenshot({ path: info.outputPath(`top-${os ?? "web"}.png`) });
     await page.getByRole("button", { name: FOLD, exact: true }).press("Enter");
-    // Folded on a Mac its own buttons and search come first: it cannot sit closer than that.
-    await check(UNFOLD, mac ? 80 : 8);
-    // The button moved to the other bar and kept the keyboard: the same key opens it again.
     await expect(page.getByRole("button", { name: UNFOLD, exact: true })).toBeFocused();
+    if (mac) await expect.poll(async () => (await arrows()).map(([, x]) => x)).toEqual(open.map(([, x]) => x));
+    await page.screenshot({ path: info.outputPath(`top-${os ?? "web"}-folded.png`) });
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: FOLD, exact: true })).toBeFocused();
-    await check(FOLD, 8);
   });
 
 test("search and new chat still open from the sidebar, open and folded", async ({ page }) => {

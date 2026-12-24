@@ -24,7 +24,8 @@ export function Topbar({ rail, onFold }: { rail: boolean; onFold: OnFold }) {
   const simple = usePanelSimple();
   return (
     <header className={`topbar${rail ? " is-rail" : ""}${desktop}`}>
-      <NavArrows rail={rail} search={rail && macButtons(desktop)} onFold={onFold} />
+      {/* Beside the Mac's own buttons when the sidebar has room for them there. */}
+      {(rail || !macButtons(desktop)) && <NavArrows rail={rail} onFold={onFold} />}
       <div className="topbar__right" ref={rightRef}>
         <AttentionTray />
         <WhatsNewPill />

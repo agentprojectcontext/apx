@@ -1,6 +1,6 @@
 import type { HatsPreview } from "@apx/protocol";
 import { AgentAvatar, Button, Dialog, Icons, Menu, ProjectTile } from "@apx/ui";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { HatMark } from "../common/Hats.tsx";
 import { client } from "../data/client.ts";
 import { blobOf, projectInitial, projectTone } from "../data/identity.ts";
@@ -12,6 +12,11 @@ import type { Switch } from "./OneAgentNotice.tsx";
 const FIRST = 4;
 const HATS = 5;
 const NAMES = 4;
+
+type Picks = Readonly<Record<string, string | undefined>>;
+/** The one the owner picked while it is still in the project, else the one proposed. */
+const staysIn = (p: HatsPreview, picks: Picks): HatsPreview["agent"] =>
+  p.agents.find((a) => a.id === picks[p.project]) ?? p.agent;
 
 /** The main agent of each project, what happens with the rest, and the start. It is answered, not closed. */
 export function AskOneAgent({
@@ -31,11 +36,29 @@ export function AskOneAgent({
   const [busy, setBusy] = useState(false);
   const [again, setAgain] = useState(0);
   const [error, setError] = useState<"start">();
+  // Who the owner picked in each project: shown at once, and kept when the list is read again.
+  const [picks, setPicks] = useState<Picks>({});
+  const picked = useRef(picks);
+  const setPick = (project: string, agent: string | undefined) => {
+    picked.current = { ...picked.current, [project]: agent };
+    setPicks(picked.current);
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: `again` asks for a fresh reading
   useEffect(() => {
     let live = true;
-    client.call("projects.hats_all", {}).then(
-      (r) => live && setSeen(r.projects.filter((p) => p.agent && due.includes(p.project))),
+    const read = async () => {
+      const { projects } = await client.call("projects.hats_all", {});
+      const list = projects.filter((p) => p.agent && due.includes(p.project));
+      return Promise.all(
+        list.map((p) => {
+          const agent = staysIn(p, picked.current)?.id;
+          if (!agent || agent === p.agent?.id) return p;
+          return client.call("projects.hats_preview", { project: p.project, agent }).catch(() => p);
+        }),
+      );
+    };
+    read().then(
+      (list) => live && setSeen(list),
       () => undefined,
     );
     return () => {
@@ -45,10 +68,16 @@ export function AskOneAgent({
   if (!seen?.length) return null;
 
   const pick = async (project: string, agent: string) => {
+    const before = picked.current[project];
+    setPick(project, agent);
+    // An answer for one they changed again since is not theirs any more.
+    const still = () => picked.current[project] === agent;
     try {
       const p = await client.call("projects.hats_preview", { project, agent });
-      setSeen((s) => s?.map((x) => (x.project === project ? p : x)));
+      if (still()) setSeen((s) => s?.map((x) => (x.project === project ? p : x)));
     } catch (e) {
+      if (!still()) return;
+      setPick(project, before);
       notify(e instanceof Error ? e.message : String(e), "error");
       setAgain((n) => n + 1);
     }
@@ -60,7 +89,10 @@ export function AskOneAgent({
       onStarted(
         await client.call("projects.hats_start", {
           id: crypto.randomUUID(),
-          projects: seen.flatMap((p) => (p.agent ? [{ project: p.project, agent: p.agent.id }] : [])),
+          projects: seen.flatMap((p) => {
+            const agent = staysIn(p, picks)?.id;
+            return agent ? [{ project: p.project, agent }] : [];
+          }),
         }),
       );
     } catch {
@@ -129,7 +161,7 @@ export function AskOneAgent({
         <ul className="oneask__list">
           {(all || more < 1 ? seen : seen.slice(0, FIRST)).map((p) => (
             <li key={p.project}>
-              <StaysRow seen={p} disabled={busy} onPick={(id) => void pick(p.project, id)} />
+              <StaysRow seen={p} stays={staysIn(p, picks)} disabled={busy} onPick={(id) => void pick(p.project, id)} />
             </li>
           ))}
         </ul>
@@ -152,10 +184,19 @@ export function AskOneAgent({
 }
 
 /** A project's agent with the hats it will have; pressing it picks another of its agents. */
-function StaysRow({ seen: p, disabled, onPick }: { seen: HatsPreview; disabled: boolean; onPick(id: string): void }) {
+function StaysRow({
+  seen: p,
+  stays,
+  disabled,
+  onPick,
+}: {
+  seen: HatsPreview;
+  stays: HatsPreview["agent"];
+  disabled: boolean;
+  onPick(id: string): void;
+}) {
   const t = useT();
   const agents = useData((s) => s.agents);
-  const stays = p.agent;
   if (!stays) return null;
   const over = p.hats.length - HATS;
   return (

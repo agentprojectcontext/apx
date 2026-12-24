@@ -133,8 +133,24 @@ test("a project with many agents offers every one of them, down to the last", as
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.wheel(0, 2000);
     await expect(last).toBeInViewport();
+    // It shows at once, before the core answers, and a change in the projects does not bring the other one back.
+    let answer = () => {};
+    const held = new Promise<void>((go) => {
+      answer = go;
+    });
+    await page.route("**/rpc/projects.hats_preview", async (route) => {
+      await held;
+      await route.continue();
+    });
     await last.click();
-    await expect(page.getByRole("button", { name: "Desk P es el agente principal de Aaa. Cambiar" })).toBeVisible();
+    const picked = page.getByRole("button", { name: "Desk P es el agente principal de Aaa. Cambiar" });
+    await expect(picked).toBeVisible({ timeout: 1_000 });
+    answer();
+    const reads = page.waitForResponse("**/rpc/projects.hats_all");
+    await h.register("Later", TEAM);
+    await reads;
+    await expect(page.getByRole("button", { name: /agente principal de Later/ })).toBeVisible();
+    await expect(picked).toBeVisible();
   } finally {
     await page.goto("about:blank");
     await h.close();

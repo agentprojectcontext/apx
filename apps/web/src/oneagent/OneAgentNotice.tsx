@@ -34,7 +34,6 @@ export function OneAgentNotice() {
   if (step === "ask")
     return (
       <AskOneAgent
-        key={state.due.join()}
         due={state.due}
         failed={last?.state === "stopped" ? last.error : undefined}
         onStarted={(s) => setState({ due: [], switch: s })}

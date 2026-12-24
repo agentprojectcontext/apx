@@ -313,16 +313,10 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: var(--shell-topbar-h);
-  padding-inline: 10px 6px;
-}
-.sidebar__new {
-  flex: none;
-  padding: 2px 10px 10px;
+  gap: 8px;
+  padding: 6px 10px 10px;
 }
 .sidebar__search {
-  container-type: inline-size;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -347,22 +341,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Beside the Mac's buttons there is little room: the shortcut goes first, then the word. */
-@container (max-width: 110px) {
-  .sidebar__search .apx-kbd {
-    display: none;
-  }
-}
-@container (max-width: 66px) {
-  .sidebar__searchlabel {
-    display: none;
-  }
-}
-.sidebar__new .sidebar__newchat {
-  height: 38px;
-}
-.sidebar.is-rail .sidebar__newchat {
+.sidebar__top .sidebar__newchat {
   width: 38px;
+  height: 38px;
 }
 .sidebar__top .sidebar__railbtn {
   width: 38px;
@@ -370,25 +351,24 @@
   border-radius: var(--apx-radius-pill);
   background: var(--apx-fill);
 }
-.sidebar.is-rail :is(.sidebar__top, .sidebar__new) {
-  display: grid;
-  place-items: center;
+.sidebar.is-rail .sidebar__top {
+  flex-direction: column;
 }
-/* In the desktop app this strip moves the window, as the top bar does; on a Mac its buttons come first. */
-.sidebar.is-desktop .sidebar__top {
-  -webkit-app-region: drag;
+/* The Mac's window buttons, over the sidebar; the strip moves the window. */
+.sidebar__window {
+  display: none;
 }
-.sidebar__top button {
-  -webkit-app-region: no-drag;
-}
-.sidebar.is-mac:not(.is-fullscreen) .sidebar__top {
+.sidebar.is-desktop.is-mac:not(.is-fullscreen) .sidebar__window {
+  display: flex;
+  flex: none;
+  align-items: center;
   /* Centred on the window's own buttons. */
   height: 46px;
   padding-left: 82px;
+  -webkit-app-region: drag;
 }
-.sidebar.is-mac:not(.is-fullscreen) .sidebar__search {
-  height: 32px;
-  padding: 0 8px 0 10px;
+.sidebar__window button {
+  -webkit-app-region: no-drag;
 }
 .sidebar__scroll {
   flex: 1;
@@ -409,7 +389,7 @@
   gap: 2px;
 }
 /* The rail: icons on one centre line with only the room their highlight needs around them. */
-.sidebar.is-rail :is(.sidebar__top, .sidebar__new, .sidebar__foot) {
+.sidebar.is-rail :is(.sidebar__top, .sidebar__foot) {
   padding-inline: 6px;
 }
 .sidebar.is-rail .sidebar__scroll {

@@ -1,4 +1,4 @@
-import { Button, ContextMenu, IconButton, Icons, Kbd, ResizeHandle } from "@apx/ui";
+import { ContextMenu, IconButton, Icons, Kbd, ResizeHandle } from "@apx/ui";
 import { Suspense, useEffect } from "react";
 import { loadChannels } from "../data/channels.ts";
 import { setPrefs, usePrefs } from "../data/prefs.ts";
@@ -10,14 +10,14 @@ import { DiskMark } from "./DiskMark.tsx";
 import { macButtons, useDesktopClass } from "./desktop.ts";
 import { HelpMenu } from "./HelpMenu.tsx";
 import { LAYOUT } from "./layout.ts";
-import { FoldButton, type OnFold, SearchIcon } from "./NavArrows.tsx";
+import { NavArrows, type OnFold } from "./NavArrows.tsx";
 import { go } from "./nav.ts";
 import { RecentChats, useRecentChats } from "./RecentChats.tsx";
 import { SidebarMenu } from "./SidebarMenu.tsx";
 import { useSidebarMenu, useSidebarShows } from "./sidebarParts.ts";
 
 /**
- * Search and the fold button, in line with the top bar · new chat · the menu · the last chats and the owner's
+ * Search and new chat, side by side · the menu · the last chats and the owner's
  * shortcuts · the account with the APX in use, and help. `rail` = a column of icons (LAYOUT.sidebarRailW). Its edge
  * folds and unfolds it (click or drag) and sets its width, as `onFold` does; without `onFold` (a phone) it stays a rail.
  */
@@ -35,6 +35,8 @@ export function Sidebar({ rail, width, onFold }: { rail: boolean; width: number;
   const sidebarMenu = useSidebarMenu();
   return (
     <aside className={`sidebar${rail ? " is-rail" : ""}${desktop}`} aria-label={t("nav.label")}>
+      {/* On a Mac the window's own buttons sit here. */}
+      <div className="sidebar__window">{!rail && macButtons(desktop) && <NavArrows rail={rail} onFold={onFold} />}</div>
       {onFold && (
         <ResizeHandle
           className="sidebar__resize"
@@ -49,9 +51,16 @@ export function Sidebar({ rail, width, onFold }: { rail: boolean; width: number;
           hint={t(rail ? "nav.unfoldHint" : "nav.resizeHint")}
         />
       )}
-      {/* The Mac's own buttons come first here; folded, they take the whole strip and search moves to the top bar. */}
       <div className="sidebar__top">
-        {!rail ? (
+        {rail ? (
+          <IconButton
+            className="sidebar__railbtn"
+            label={t("nav.search")}
+            tooltipSide="right"
+            icon={<Icons.Search />}
+            onClick={() => go.palette(true)}
+          />
+        ) : (
           <button
             type="button"
             className="sidebar__search"
@@ -62,34 +71,18 @@ export function Sidebar({ rail, width, onFold }: { rail: boolean; width: number;
             <span className="sidebar__searchlabel">{t("nav.search")}</span>
             <Kbd keys={["⌘", "K"]} data-shortcut-modifier />
           </button>
-        ) : (
-          !macButtons(desktop) && <SearchIcon className="sidebar__railbtn" side="right" />
         )}
-        {!rail && onFold && <FoldButton rail={false} onFold={onFold} />}
-      </div>
-      <div className="sidebar__new">
         <NewChatMenu
           projectId={undefined}
           trigger={
-            rail ? (
-              <IconButton
-                className="sidebar__newchat"
-                variant="primary"
-                label={t("nav.newChat")}
-                tooltipSide="right"
-                icon={<Icons.SquarePen />}
-              />
-            ) : (
-              // A picker's button takes no name from its words.
-              <Button
-                aria-label={t("nav.newChat")}
-                className="sidebar__newchat"
-                fullWidth
-                leadingIcon={<Icons.SquarePen size={16} />}
-              >
-                {t("nav.newChat")}
-              </Button>
-            )
+            <IconButton
+              className="sidebar__newchat"
+              variant="primary"
+              shape="circle"
+              label={t("nav.newChat")}
+              tooltipSide={rail ? "right" : "bottom"}
+              icon={<Icons.SquarePen />}
+            />
           }
         />
       </div>
