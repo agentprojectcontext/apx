@@ -99,12 +99,16 @@ test("an order saved before Más existed is kept, and a hidden row keeps its pla
   const navOrder = ["projects", "inbox", "apps", "memory", "tasks", "flows", "routines", "files", "resources"];
   await prefs(page, { language: "es", panelMode: "advanced", chatsFolded: true, navOrder, navHidden: ["inbox"] });
   await page.goto("/");
-  await expect.poll(() => names(page)).toEqual(["Proyectos", "Apps", "Memoria", "Tareas", "Flows", "Rutinas", "Más"]);
-  await nav(page).getByRole("button", { name: "Rutinas" }).dragTo(more(page));
-  await nav(page).getByRole("button", { name: "Tareas" }).click({ button: "right" });
+  await expect
+    .poll(() => names(page))
+    .toEqual(["Proyectos", "Agentes", "Sombreros", "Apps", "Memoria", "Tareas", "Más"]);
+  await nav(page).getByRole("button", { name: "Tareas" }).dragTo(more(page));
+  await nav(page).getByRole("button", { name: "Memoria" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Inbox", exact: true }).click();
   await page.keyboard.press("Escape");
-  await expect.poll(() => names(page)).toEqual(["Proyectos", "Inbox", "Apps", "Memoria", "Tareas", "Flows", "Más"]);
+  await expect
+    .poll(() => names(page))
+    .toEqual(["Proyectos", "Agentes", "Sombreros", "Inbox", "Apps", "Memoria", "Más"]);
 });
 
 test("the row of the screen in sight stays out of Más while they are there", async ({ page }) => {

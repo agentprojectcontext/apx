@@ -41,7 +41,8 @@ test("with nothing saved, the first six rows of the owner's order stay in sight"
 
 test("More keeps the place it was given, whatever is hidden or new", () => {
   const saved = ["inbox", "projects", MORE, "tasks", "apps"];
-  assert.deepEqual(menuRows(saved, [], all).slice(0, 4), ["inbox", "projects", MORE, "tasks"]);
+  // Agents and Hats, newer than this order, do not take a place in sight nobody gave them.
+  assert.deepEqual(menuRows(saved, [], all).slice(0, 6), ["inbox", "projects", MORE, "agents", "hats", "tasks"]);
   assert.equal(menuRows(saved, [], (id) => id !== "projects").indexOf(MORE), 2);
   assert.equal(new Set(menuRows(saved, [], all)).size, menuOrder([], []).length + 1);
   // Everything above it, or everything under it.
