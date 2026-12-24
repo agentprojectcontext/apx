@@ -344,7 +344,7 @@ test("an account approved as a contact by mistake becomes the owner's: its chat 
   );
 
   tg.message(SECOND, "one more thing");
-  await waitFor(() => env.core.store.threads.ofPerson("telegram", person?.id ?? "").length === 1, "their chat");
+  await waitFor(() => env.core.store.threads.ofPerson("tg", person?.id ?? "").length === 1, "their chat");
   const told: Array<string | undefined> = [];
   const off = env.core.bus.on((e) => {
     if (e.type === "thread.updated") told.push(e.thread.channel?.person_id);
