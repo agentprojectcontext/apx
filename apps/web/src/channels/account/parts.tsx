@@ -4,10 +4,11 @@ import { channelKindRules } from "@apx/protocol/client";
 import { Badge, Button, Input, SettingRow, Switch, TagInput } from "@apx/ui";
 import { type ReactNode, useMemo, useState } from "react";
 import { SubHead } from "../../config/SectionHead.tsx";
-import { addOwnerAddress, respondPairing, unlinkAddress, useChannels } from "../../data/channels.ts";
+import { useChannels } from "../../data/channels.ts";
 import { useT } from "../../i18n/index.ts";
 import { KindTile } from "../KindIcon.tsx";
 import { isChannelKind } from "../kinds.ts";
+import { addOwnerAddress, respondPairing, unlinkAddress } from "../personWrites.ts";
 import { ownerOn } from "../StartRows.tsx";
 import type { PaneProps } from "./types.ts";
 

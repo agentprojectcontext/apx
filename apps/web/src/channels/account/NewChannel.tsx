@@ -1,11 +1,11 @@
 // A new channel, in the least it takes: the app, its sign-in, and who answers. Everything else is in its settings.
 import type { ChannelInfo } from "@apx/protocol";
-import { channelKindRules } from "@apx/protocol/client";
+import { newAccountLine } from "@apx/protocol/new-account";
 import { Button, Dialog, Icons, PickRow, Spinner } from "@apx/ui";
 import { useEffect, useRef, useState } from "react";
 import { QrCode } from "../../common/QrCode.tsx";
 import { PublicAddress } from "../../config/PublicAddress.tsx";
-import { addChannel, draftOf, finishChannel, saveChannel, useChannels } from "../../data/channels.ts";
+import { draftOf, saveChannel, useChannels } from "../../data/channels.ts";
 import { useT } from "../../i18n/index.ts";
 import { go } from "../../shell/nav.ts";
 import { KindTile } from "../KindIcon.tsx";
@@ -18,6 +18,7 @@ import { useFreshChannels } from "./polling.ts";
 import type { Create } from "./types.ts";
 import { ScanSteps } from "./WhatsAppAccount.tsx";
 import { type Answer, FIRST_ANSWER, WhoAnswers } from "./WhoAnswers.tsx";
+import { addChannel, finishChannel } from "./writes.ts";
 
 /** The apps offered at first; the rest are one tap away. */
 const FIRST = ["whatsapp", "telegram", "discord", "email"] as const;
@@ -147,7 +148,7 @@ export function NewChannel({ kind }: { kind: ChannelKind }) {
     const at = channel.account ?? channel.email?.address;
     return (
       <Dialog
-        title={t(channelKindRules(kind).line === "owner" ? "new.title" : "new.who")}
+        title={t(newAccountLine(kind) === "owner" ? "new.title" : "new.who")}
         description={at ? t("new.connected", { app, account: at }) : t("new.connectedOnly", { app })}
         closeLabel={t("common.close")}
         open

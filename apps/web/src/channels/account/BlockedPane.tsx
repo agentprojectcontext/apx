@@ -3,10 +3,11 @@ import { Button, EmptyState, Field, Icons, Textarea } from "@apx/ui";
 import { useEffect, useMemo, useState } from "react";
 import { shortWhen } from "../../common/format.ts";
 import { SearchSelect } from "../../common/pickers/SearchSelect.tsx";
-import { setPersonRole, useChannels } from "../../data/channels.ts";
+import { useChannels } from "../../data/channels.ts";
 import { type MessageKey, useT } from "../../i18n/index.ts";
 import { blockAddresses, loadBlocks, splitAddresses, unblock, useBlocks } from "../blocks.ts";
 import { CHANNEL_KINDS, isChannelKind } from "../kinds.ts";
+import { setPersonRole } from "../personWrites.ts";
 import { accountPeople, useSeen } from "./seen.ts";
 
 const PHONES = ["whatsapp", "signal", "sms", "imessage"];

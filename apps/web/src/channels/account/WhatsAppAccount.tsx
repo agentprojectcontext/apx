@@ -2,9 +2,10 @@ import { Button, EmptyState, IconButton, Icons, SettingRow, Spinner, Switch } fr
 import { useMemo } from "react";
 import { QrCode } from "../../common/QrCode.tsx";
 import { SubHead } from "../../config/SectionHead.tsx";
-import { unlinkAddress, useChannels } from "../../data/channels.ts";
+import { useChannels } from "../../data/channels.ts";
 import { useT } from "../../i18n/index.ts";
 import { PhoneForm, phoneOf } from "../PhoneForm.tsx";
+import { unlinkAddress } from "../personWrites.ts";
 import { ConnectionCard } from "./parts.tsx";
 import type { PaneProps } from "./types.ts";
 

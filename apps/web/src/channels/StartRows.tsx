@@ -3,7 +3,7 @@ import { Button, Icons, Input } from "@apx/ui";
 import { useState } from "react";
 import { shortWhen } from "../common/format.ts";
 import { useFlash } from "../common/useFlash.ts";
-import { respondPairing, useChannels } from "../data/channels.ts";
+import { useChannels } from "../data/channels.ts";
 import { notify } from "../data/notices.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
@@ -11,6 +11,7 @@ import { blockAddresses } from "./blocks.ts";
 import { PersonAvatar } from "./PersonAvatar.tsx";
 import { PhoneForm, phoneOf } from "./PhoneForm.tsx";
 import { initials } from "./people.ts";
+import { respondPairing } from "./personWrites.ts";
 
 /**
  * Someone who wrote and waits to be let in, first in the list with what they said. "It's me" asks for the code the
@@ -153,8 +154,8 @@ const OWNER_LINE: OwnerLine = { home: "ch.waPhoneHome", own: "ch.waPhoneOwn", no
 const ownerLine = (c: ChannelInfo) => (c.type !== "whatsapp" ? OWNER_BOT : c.self_owner ? OWNER_WA : OWNER_LINE);
 
 /**
- * WhatsApp on a line of its own, until the owner's phone is linked: write to the line and tap "It's my number" when it
- * shows up in the list, or type the number.
+ * WhatsApp on a line of its own, until the owner's phone is linked: write to the line and say on that chat that it is
+ * theirs, or type the number.
  */
 export function LinkPhone({ channel }: { channel: ChannelInfo }) {
   const t = useT();
@@ -165,7 +166,11 @@ export function LinkPhone({ channel }: { channel: ChannelInfo }) {
         {t("ch.linkPhone.title")}
       </div>
       <ol className="chan__linksteps">
-        <li>{t("ch.linkPhone.step1", { line: channel.account ?? channel.label })}</li>
+        <li>
+          {t(channel.strangers === "pair" ? "ch.linkPhone.step1" : "ch.linkPhone.open", {
+            line: channel.account ?? channel.label,
+          })}
+        </li>
         <li>{t("ch.linkPhone.step2")}</li>
       </ol>
       <div className="chan__pendingact is-flat">

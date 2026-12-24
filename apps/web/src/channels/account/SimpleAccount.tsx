@@ -1,7 +1,8 @@
 // The few things most people change on an account. The first rows are the same on every app, in the same order; the
 // app's own come after them. What the full settings say that these do not is told in a line that opens it.
 import type { ChannelInfo } from "@apx/protocol";
-import { CHANNEL_DEFAULTS, channelKindRules } from "@apx/protocol/client";
+import { CHANNEL_DEFAULTS } from "@apx/protocol/client";
+import { newAccountLine } from "@apx/protocol/new-account";
 import { Button, Select, SettingRow, Switch, TagInput, Textarea } from "@apx/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { DAY_KEY } from "../../common/dayKeys.ts";
@@ -37,7 +38,7 @@ export function SimpleAccount({ kind, channel, draft, set, people, waiting, open
   const persons = useChannels((s) => s.persons);
   const boss = useData((s) => Object.values(s.agents).find((a) => a.kind === "secretary")?.id);
   // An app only the owner writes on has nobody to answer, know about or block.
-  const ownerOnly = channelKindRules(kind).line === "owner";
+  const ownerOnly = newAccountLine(kind) === "owner";
   const alone = ownerOnly || draft.owner_only === true;
   const answerer = agents[draft.contacts_agent_id ?? draft.agent_id];
   const notes = ownerOnly ? [] : simpleNotes(channel, persons, waiting, boss);

@@ -1,9 +1,9 @@
 // Adding a channel account and a contact: the core names the account and fills in what a new one starts with, so
 // every client makes them the same way. See DECISIONS.md#d-205
 import { z } from "zod";
-import { CHANNEL_LINES } from "./constants.ts";
 import { deferMethod } from "./defer-method.ts";
 import { ChannelBlock, ChannelEmail, ChannelInfo, ChannelType, Id, Person } from "./domain.ts";
+import { CHANNEL_LINES } from "./new-account.ts";
 
 /** An agent made to answer people: its name, and how it is with them (`channels.guide` keeps it). */
 const NewAnswerer = {

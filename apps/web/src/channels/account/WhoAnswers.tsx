@@ -1,5 +1,5 @@
 import type { Agent, ChannelLine } from "@apx/protocol";
-import { channelKindRules, NEW_ACCOUNT, nextName } from "@apx/protocol/client";
+import { NEW_ACCOUNT, newAccountLine, nextName } from "@apx/protocol/new-account";
 import { AgentAvatar, Icons, PickRow, SegmentedControl, SettingRow } from "@apx/ui";
 import { useMemo } from "react";
 import { servingAgents } from "../../common/pickers/agents.ts";
@@ -25,7 +25,7 @@ const freeName = (agents: readonly Agent[]) =>
 
 /** What is chosen when the question opens. */
 export function FIRST_ANSWER(kind: ChannelKind): Answer {
-  const { line } = channelKindRules(kind);
+  const line = newAccountLine(kind);
   if (line === "owner") return { kind: "nobody", line: "personal", manner: "" };
   return { kind: NEW_ACCOUNT.answers, name: freeName(Object.values(data.get().agents)), line, manner: "" };
 }
@@ -55,7 +55,7 @@ export function WhoAnswers({
   const name = useMemo(() => freeName(Object.values(agents)), [agents]);
   const { line, manner } = answer;
   const mark = <Icons.Check size={16} />;
-  if (channelKindRules(kind).line === "owner")
+  if (newAccountLine(kind) === "owner")
     return <PickRow selected title={t("simple.nobody")} leading={<Icons.UserRound size={18} />} trailing={mark} />;
   const alone = answer.kind === "nobody";
   // Only on WhatsApp the account may be the owner's own phone, which matters though nobody else is answered.

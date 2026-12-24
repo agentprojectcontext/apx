@@ -1,9 +1,10 @@
 import type { ChannelInfo } from "@apx/protocol";
 import { Button, Icons } from "@apx/ui";
 import { AgentSelect } from "../../common/pickers/AgentSelect.tsx";
-import { type ChannelDraft, newAnswerer } from "../../data/channels.ts";
+import type { ChannelDraft } from "../../data/channels.ts";
 import { useT } from "../../i18n/index.ts";
 import type { PaneProps } from "./types.ts";
+import { newAnswerer } from "./writes.ts";
 
 /** Who answers the people on an account in use: an agent made for that, a new one, or whoever does it today. */
 export function AnswererSelect({

@@ -8736,7 +8736,7 @@ code signed by the super-agent. The owner wants to pick the app, connect it, say
 
 - **Three questions.** Which app, its sign-in (a QR is asked for by itself), and who answers. `channels.add` makes the
   account; `channels.finish` takes the last answers in one call. The choices behind them are one constant,
-  `NEW_ACCOUNT` in `packages/protocol/src/constants.ts`.
+  `NEW_ACCOUNT` in `packages/protocol/src/new-account.ts`.
 - **Until it is finished nobody is answered, and nobody gets a code.** A new account keeps what others write
   (`strangers: "ask"`; mail lists them, as before). `finish` works once, on an account just added: it never rewrites one
   in use, so the accounts that existed keep every setting they had.

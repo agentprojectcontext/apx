@@ -2,7 +2,7 @@ import type { ChannelInfo, Person } from "@apx/protocol";
 import { Button, Icons, Input, SegmentedControl, Select, Switch, Textarea, Tooltip } from "@apx/ui";
 import { useEffect, useRef, useState } from "react";
 import { AgentSelect } from "../common/pickers/AgentSelect.tsx";
-import { claimAddress, neverRead, saveContact, setPersonRole, useChannels } from "../data/channels.ts";
+import { saveContact, useChannels } from "../data/channels.ts";
 import { notify } from "../data/notices.ts";
 import { setPrefs } from "../data/prefs.ts";
 import { useData, useShownAgents } from "../data/state.ts";
@@ -13,6 +13,7 @@ import { CardField, ChatCard } from "./ChatCard.tsx";
 import { ContactTools } from "./ContactTools.tsx";
 import { PersonAvatar } from "./PersonAvatar.tsx";
 import { initials, RELATION_KEY, RELATIONS } from "./people.ts";
+import { claimAddress, neverRead, setPersonRole } from "./personWrites.ts";
 import { ownerOn } from "./StartRows.tsx";
 
 /** The rights a contact's card sets, in the order it shows them. */

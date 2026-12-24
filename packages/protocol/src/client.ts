@@ -21,8 +21,6 @@ export {
   ErrorCode,
   EXTENSION_ARCHIVE_EXT,
   EXTENSION_ARCHIVE_MAX,
-  NEW_ACCOUNT,
-  nextName,
   PERSON_RELATIONS,
   PROTOCOL_VERSION,
   pairingLink,

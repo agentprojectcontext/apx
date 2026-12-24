@@ -66,28 +66,6 @@ export const CHANNEL_DEFAULTS = {
   limits: { per_contact_hour: 20, per_account_hour: 0 },
 } as const;
 
-/** `base`, or with the first number that leaves it unlike the names in use ("Reception 2"). */
-export function nextName(base: string, used: readonly string[]): string {
-  const taken = new Set(used.map((n) => n.toLowerCase()));
-  let name = base;
-  for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${base} ${i}`;
-  return name;
-}
-
-/** Whose a new account is: a business one answers whoever writes, a personal one only who the owner accepts. */
-export const CHANNEL_LINES = ["business", "personal"] as const;
-export type ChannelLine = (typeof CHANNEL_LINES)[number];
-/**
- * How a new account starts, the one place each choice is made (DECISIONS.md#d-338): what each line gives someone new, and
- * who answers unless the owner picks somebody else, and whether it may search the web for people. Until the owner finishes it, an account is as strict as a personal one.
- */
-export const NEW_ACCOUNT = {
-  business: { strangers: "answer", limits: { per_contact_hour: 20, per_account_hour: 0 } },
-  personal: { strangers: "ask" },
-  answers: "new",
-  research: "off",
-} as const;
-
 /**
  * What a kind of channel fixes instead of offering, because the choice does not fit how it is used. A chat app (the
  * default) offers everything. Email: the owner types their own addresses (trusted only when their server verified the
@@ -108,15 +86,8 @@ export type ChannelKindRules = {
    * ones, as sender, subject and one short line (like a mail app's alert).
    */
   reports: "full" | "important";
-  /** Whose a new account of it is until the owner says: the business's, their own, or "owner", one only they write on. */
-  line: ChannelLine | "owner";
 };
-const CHAT_RULES: ChannelKindRules = {
-  ownerLink: "code",
-  strangersListed: false,
-  reports: "full",
-  line: "business",
-};
+const CHAT_RULES: ChannelKindRules = { ownerLink: "code", strangersListed: false, reports: "full" };
 const KIND_RULES: Readonly<Record<string, ChannelKindRules>> = {
   email: {
     ownerLink: "address",
@@ -124,10 +95,7 @@ const KIND_RULES: Readonly<Record<string, ChannelKindRules>> = {
     ownerThread: "own",
     concurrency: "queue",
     reports: "important",
-    line: "personal",
   },
-  imessage: { ...CHAT_RULES, line: "personal" },
-  ntfy: { ...CHAT_RULES, line: "owner" },
 };
 export const channelKindRules = (type: string): ChannelKindRules => KIND_RULES[type] ?? CHAT_RULES;
 
