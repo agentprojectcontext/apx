@@ -13,7 +13,7 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 type State = { hats: OwnerHat[]; projects: HatPlace[]; ready: boolean };
 const store = createStore<State>({ hats: [], projects: [], ready: false });
 
-export async function loadHats(): Promise<void> {
+async function loadHats(): Promise<void> {
   try {
     store.set({ ...(await client.call("hats.list", {})), ready: true });
   } catch {

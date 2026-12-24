@@ -192,7 +192,6 @@ export const en = {
   "agent.tab.activity": "Activity",
   "agent.tab.routines": "Routines",
   "agent.edit.open": "Edit agent",
-  "agent.edit.title": "Edit {name}",
   "agent.edit.file": "Saved to {file}",
   "agent.edit.name": "Name",
   "agent.edit.role": "Role",
@@ -201,11 +200,6 @@ export const en = {
   "agent.edit.personality": "Personality",
   "agent.edit.personalityPlaceholder": "E.g.: kind, direct, with a dry sense of humor.",
   "agent.edit.prompt": "Prompt",
-  "agent.edit.superTitle": "Edit the super-agent",
-  "agent.edit.superNote":
-    "APX's main agent: it is in every project, coordinates the others and talks to you on every channel. It cannot be deleted.",
-  "agent.edit.superPrompt": "Extra instructions",
-  "agent.edit.superPromptHint": "They add to its super-agent role, never replace it. ⌘S saves.",
   "agent.access.allTools": "All tools",
   "agent.access.mcpTools": "MCP tools",
   "agent.access.allSkills": "All skills",
@@ -1105,7 +1099,6 @@ export const en = {
   "project.tab.overview": "Overview",
   "project.tab.chats": "Chats",
   "project.tab.shared": "Files",
-  "project.tab.agent": "Agent",
   "project.tab.team": "Agents",
   "project.tab.org": "Areas and roles",
   "project.tab.tasks": "Tasks",
@@ -2082,6 +2075,7 @@ export type MessageKey =
   | keyof typeof enThreadDialogs
   | keyof typeof enOneAgent
   | keyof typeof import("./hats-en.ts").enHats
+  | keyof typeof import("./card-en.ts").enCard
   | keyof typeof enIngress
   | keyof typeof enFlow
   | keyof typeof enSecretary

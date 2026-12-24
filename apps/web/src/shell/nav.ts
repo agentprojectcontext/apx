@@ -6,7 +6,26 @@ import { rememberSidebar } from "../data/prefs.ts";
 import { type ProjectTab, projectTabFrom } from "./projectTabs.ts";
 
 /** The super-agent editor's pages a link can open it on. */
-export type SuperEditPage = "identity" | "profile" | "reach";
+/** What an agent's card opens on, besides itself. */
+export type CardPage =
+  | "name"
+  | "photo"
+  | "personality"
+  | "own"
+  | "role"
+  | "model"
+  | "profile"
+  | "reach"
+  | "tools"
+  | "skills"
+  | "others"
+  | "autonomy"
+  | "rules"
+  | "granted"
+  | "browser"
+  | "computer"
+  | "routines"
+  | "activity";
 
 export type PanelKind =
   | "computer"
@@ -16,7 +35,6 @@ export type PanelKind =
   | "changes"
   | "widget"
   | "usage"
-  | "agent"
   | "agents"
   | "processes"
   | "document";
@@ -110,8 +128,6 @@ export type NavState = {
   panelTerminal: string | undefined;
   /** The file to show in the files or changes panel (picked from a chat's list of changed files). */
   panelFile: PanelFile | undefined;
-  /** The agent the "agent" side panel shows (opened from its face or name in a chat). */
-  panelAgent: string | undefined;
   panelThread: string | undefined;
   panelParent: string | undefined;
   mode: ApxMode;
@@ -119,8 +135,8 @@ export type NavState = {
   tools: boolean;
   /** Config modal section, or null when closed. */
   config: ConfigSection | null;
-  /** The super-agent's editor, open on that page, or null when closed. */
-  superEdit: SuperEditPage | null;
+  /** An agent's card, open over the page on its right, by the agent's id; "super" is the super-agent. */
+  card: { agent: string; page?: CardPage | undefined } | null;
   /** "New channel": the kinds to pick from, open over the screen. */
   channelPick: boolean;
   /** A channel account's settings, open over the screen. */
@@ -288,13 +304,12 @@ export const nav = createStore<NavState>({
   panelWidget: undefined,
   panelTerminal: undefined,
   panelFile: undefined,
-  panelAgent: undefined,
   panelThread: undefined,
   panelParent: undefined,
   mode: initialMode(),
   tools: true,
   config: null,
-  superEdit: null,
+  card: null,
   channelPick: false,
   channelEdit: null,
   phone: false,
@@ -351,7 +366,6 @@ const PLACE = [
   "browserTab",
   "panelDocument",
   "panelWidget",
-  "panelAgent",
   "panelThread",
   "panelParent",
 ] as const satisfies readonly (keyof NavState)[];
@@ -465,6 +479,8 @@ nav.subscribe(() => {
       return;
     }
   }
+  // A card belongs to where it was opened: going somewhere else leaves it.
+  if (s.card && !samePlace(placeOf(s), currentPlace)) return nav.set({ card: null });
   // Before the place is remembered, so Back never stops on one that was only half left. A contact picked before they
   // have a chat gives way to whatever opens next: a chat, a routine, another screen.
   if (s.contactId && (s.threadId || s.routineId || s.view !== "inbox")) return nav.set({ contactId: undefined });
@@ -684,10 +700,6 @@ export const go = {
   config(section: ConfigSection | null = "account") {
     nav.set({ config: section, ...(nav.get().focus?.startsWith("phone-link:") ? { focus: undefined } : {}) });
   },
-  /** The super-agent's editor on one of its pages (its profile, how it reaches the owner); null closes it. */
-  superEdit(page: SuperEditPage | null = "identity") {
-    nav.set({ config: null, superEdit: page });
-  },
   /** "New channel": pick the kind; with `kind`, the setup of a new account of it right away. */
   newChannel(kind?: ChannelKind) {
     nav.set(
@@ -710,9 +722,9 @@ export const go = {
   usageDialog(open: boolean) {
     nav.set({ usageDialog: open });
   },
-  /** An agent's block beside the chat: its settings, prompt and routines, with Edit. */
-  agent(agentId: string) {
-    nav.set({ panel: "agent", panelAgent: agentId });
+  /** An agent's card, from anywhere: its id is enough ("super" for the super-agent). Null closes it. */
+  agent(agent: string | null, page?: CardPage) {
+    nav.set({ config: null, card: agent ? { agent, page } : null });
   },
   /**
    * A sub-chat beside the open chat, in its agents; with no chat open (Tasks, a task over the screen) it opens as a

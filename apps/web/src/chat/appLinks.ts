@@ -44,7 +44,7 @@ export function appPlace(href: string): AppPlace | undefined {
       // Channels left Settings for a screen of their own; links written before still reach it.
       if (a === "channels") return { kind: "channels", open: () => go.view("channels") };
       // The super-agent's profile left Settings for its editor; links written before open it there.
-      if (a === "profile") return { kind: "superAgent", open: () => go.superEdit("profile") };
+      if (a === "profile") return { kind: "superAgent", open: () => go.agent("super", "profile") };
       const section: ConfigSection | undefined = a === undefined ? "account" : isIn(CONFIG_SECTIONS, a) ? a : undefined;
       return section ? { kind: "settings", section, open: () => go.config(section) } : undefined;
     }

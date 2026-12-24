@@ -40,6 +40,8 @@ export function ProjectOverview({ project }: { project: ProjectEntry }) {
     [surfaces, pid],
   );
 
+  const one = useData((s) => s.projects.find((p) => p.id === pid)?.hats);
+
   return (
     <div className={`overview${wideBoard && hasTiles ? " is-wide" : ""}`}>
       <div className="overview__main">
@@ -51,7 +53,8 @@ export function ProjectOverview({ project }: { project: ProjectEntry }) {
         {!project.isDefault && <ProjectHelper key={pid} project={pid} />}
         <WaitingCard waiting={waiting} pid={pid} />
         <RecentChatsCard chats={chats} pid={pid} />
-        <AgentsCard project={project} />
+        {/* With one agent, it floats over this same page. */}
+        {!one && <AgentsCard project={project} />}
         <SubprojectsBlock project={project} />
       </aside>
     </div>

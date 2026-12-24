@@ -10,6 +10,8 @@ import { enCall } from "./call-en.ts";
 import { esCall } from "./call-es.ts";
 import { enCar } from "./car-en.ts";
 import { esCar } from "./car-es.ts";
+import { enCard } from "./card-en.ts";
+import { esCard } from "./card-es.ts";
 import { enCards } from "./cards-en.ts";
 import { esCards } from "./cards-es.ts";
 import { enCloudAccount } from "./cloud-account-en.ts";
@@ -267,6 +269,7 @@ const en = {
   ...enThreadDialogs,
   ...enOneAgent,
   ...enHats,
+  ...enCard,
   ...enIngress,
   ...enFlow,
   ...enSecretary,
@@ -295,6 +298,7 @@ const es = {
   ...esThreadDialogs,
   ...esOneAgent,
   ...esHats,
+  ...esCard,
   ...esIngress,
   ...esFlow,
   ...esSecretary,

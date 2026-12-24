@@ -1,7 +1,8 @@
 // The switch of every project to one agent: the notice, how it goes and how it ended.
 export const enOneAgent = {
   "oneagent.title": "Each project now has a single agent",
-  "oneagent.lead": "These are the ones that stay. The others become hats: ways of working they put on when needed.",
+  "oneagent.lead":
+    "These are the ones that stay. The others become hats: ways of working you put on them when you want.",
   "oneagent.who": "Who stays in {project}?",
   "oneagent.row": "{agent} stays in {project}. Change",
   "oneagent.head": "Leads the team",

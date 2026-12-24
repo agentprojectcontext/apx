@@ -18,12 +18,10 @@ import { ProjectEmpty } from "./ProjectEmpty.tsx";
 import { ProjectOrg } from "./ProjectOrg.tsx";
 import { AgentDetail } from "./team/AgentDetail.tsx";
 import { DeleteAgentDialog, NewAgentDialog } from "./team/AgentDialogs.tsx";
-import { AgentEditor } from "./team/AgentEditor.tsx";
 import { ArchivedAgents } from "./team/ArchivedAgents.tsx";
 import { type AgentActions, agentMenu } from "./team/agentMenu.tsx";
 import { ImportDialog } from "./team/ImportDialog.tsx";
 import { teamLead } from "./team/lead.ts";
-import { OneAgent } from "./team/OneAgent.tsx";
 import { ProjectHats } from "./team/ProjectHats.tsx";
 import { TeamCanvas } from "./team/TeamCanvas.tsx";
 import { useTeamInfo } from "./team/useTeamInfo.tsx";
@@ -33,7 +31,6 @@ export function ProjectAgents({ project }: { project: ProjectEntry }) {
   const t = useT();
   const agents = useData((s) => s.agents);
   const [view, setView] = useState<"agents" | "org">("agents");
-  const one = useData((s) => s.projects.find((p) => p.id === project.id)?.hats);
   const count = useMemo(() => teamOf(agents, project.id).length, [agents, project.id]);
   const areas = useOrg(project.id)?.areas.length ?? 0;
   const switcher = (
@@ -48,7 +45,6 @@ export function ProjectAgents({ project }: { project: ProjectEntry }) {
       ]}
     />
   );
-  if (one) return <OneAgent project={project} agentId={one} />;
   return view === "org" ? (
     <ProjectOrg project={project} switcher={switcher} />
   ) : (
@@ -64,7 +60,6 @@ function ProjectTeam({ project, switcher }: { project: ProjectEntry; switcher?: 
   const [selected, setSelected] = useState<string>();
   const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState<Agent>();
   const [deleting, setDeleting] = useState<Agent>();
   const [moving, setMoving] = useState<Agent>();
   useMoveNotice(t);
@@ -81,7 +76,7 @@ function ProjectTeam({ project, switcher }: { project: ProjectEntry; switcher?: 
       setMode("tree");
       setSelected(a.id);
     },
-    onEdit: setEditing,
+    onEdit: (a) => go.agent(a.id),
     onChat: (a) => startChat(a, project.id),
     // During a call it goes back to it, as the call button does.
     ...(canCall
@@ -190,8 +185,6 @@ function ProjectTeam({ project, switcher }: { project: ProjectEntry; switcher?: 
         setCreating={setCreating}
         moving={moving}
         setMoving={setMoving}
-        editing={editing}
-        setEditing={setEditing}
         deleting={deleting}
         setDeleting={setDeleting}
         selected={selected}
@@ -231,8 +224,6 @@ function TeamDialogs(p: {
   setCreating(v: boolean): void;
   moving?: Agent;
   setMoving(v?: Agent): void;
-  editing?: Agent;
-  setEditing(v?: Agent): void;
   deleting?: Agent;
   setDeleting(v?: Agent): void;
   selected?: string;
@@ -255,7 +246,6 @@ function TeamDialogs(p: {
           <MoveAgentDialog agent={p.moving} onClose={() => p.setMoving(undefined)} />
         </Suspense>
       )}
-      {p.editing && <AgentEditor agent={p.editing} onClose={() => p.setEditing(undefined)} />}
       {p.deleting && (
         <DeleteAgentDialog
           agent={p.deleting}

@@ -161,7 +161,7 @@
                     "group": [
                       "**/AboutScreen.tsx",
                       "**/AgentDialogs.tsx",
-                      "**/AgentPanel.tsx",
+                      "**/agent/AgentCard.tsx",
                       "**/AppScreen.tsx",
                       "**/AppsDock.tsx",
                       "**/ArtifactWindow.tsx",

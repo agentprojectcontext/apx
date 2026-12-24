@@ -618,8 +618,8 @@
 .agentedit__blob {
   display: inline-grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 64px;
+  height: 64px;
   border: 1px solid transparent;
   border-radius: var(--apx-radius-md);
   background: var(--apx-fill);
@@ -642,16 +642,6 @@
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 6px 14px;
   padding-left: 24px;
-}
-
-/* The same block beside a chat: the side panel's whole column, no card frame. */
-.teamdetail.is-panel {
-  width: auto;
-  align-self: stretch;
-  height: 100%;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
 }
 .teamdetail__prompt {
   display: flex;
@@ -714,59 +704,14 @@
   align-items: center;
   gap: 6px;
 }
-
-/* The agent editor: Config's layout (nav + content) with a footer that saves the whole agent. */
-.agentedit__main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.agentedit__who {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 6px 12px;
-}
-.agentedit__whotext {
-  min-width: 0;
-}
-.agentedit__whoname {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: var(--apx-weight-semibold);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .agentedit__crown {
   flex: none;
   color: var(--apx-warning);
-}
-.agentedit__whoproject {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--apx-text-xs);
-  color: var(--apx-fg-muted);
-}
-.agentedit__meta {
-  font-size: var(--apx-text-xs);
-  color: var(--apx-fg-subtle);
 }
 .agentedit__links {
   display: flex;
   gap: 8px;
   margin-top: 16px;
-}
-.agentedit__foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 40px;
-  border-top: 1px solid var(--apx-border);
 }
 .agentedit__file {
   flex: 1;
@@ -777,12 +722,6 @@
   font-size: var(--apx-text-xs);
   font-family: var(--apx-font-mono);
   color: var(--apx-fg-subtle);
-}
-.agentedit__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--apx-warning);
 }
 .agentedit__rows {
   display: flex;
@@ -798,11 +737,6 @@
 .agentedit__struck {
   text-decoration: line-through;
   color: var(--apx-fg-subtle);
-}
-.agentedit__mono {
-  font-family: var(--apx-font-mono);
-  font-size: var(--apx-text-xs);
-  color: var(--apx-fg-muted);
 }
 .agentedit__hint {
   font-size: var(--apx-text-xs);
@@ -1074,7 +1008,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.agentedit .agentaccess__tools {
+.acard .agentaccess__tools {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .agentaccess__skills {

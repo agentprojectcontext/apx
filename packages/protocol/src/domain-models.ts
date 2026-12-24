@@ -204,6 +204,11 @@ export const Agent = z.object(
     orchestrator: () => z.boolean().optional(),
     /** Its own rules by risk, over its autonomy. From `rules:`. */
     rules: () => AgentRules.optional(),
+    /**
+     * Made to answer other people on the owner's accounts, with nothing of the owner's: no files, commands, chats or
+     * notes, not even in a chat with them. Set by the core when it is made and never taken off (DECISIONS.md#d-338).
+     */
+    serving: () => z.boolean().optional(),
   }),
 );
 export type Agent = z.infer<typeof Agent>;

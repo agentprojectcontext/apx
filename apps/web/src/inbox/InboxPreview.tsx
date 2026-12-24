@@ -20,7 +20,7 @@ data.set({
 export default function InboxPreview() {
   const t = useT();
   const selected = useNav((s) => s.threadId);
-  const panelAgent = useNav((s) => s.panelAgent);
+  const panelAgent = useNav((s) => s.card?.agent);
   const thread = previewThreads.find((th) => th.id === selected);
   const [narrow, setNarrow] = useState(false);
   return (

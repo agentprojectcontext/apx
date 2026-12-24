@@ -25,6 +25,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.hatchip__pair {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
 /* With no hat on, it only offers one. */
 .hatchip.is-bare.apx-btn {
   padding-inline: 10px 8px;

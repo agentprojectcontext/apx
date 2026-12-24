@@ -1,6 +1,6 @@
 import type { Thread } from "@apx/protocol";
 import { hatName, hatsOf } from "@apx/protocol/hat-place";
-import { Button, Icons, Menu } from "@apx/ui";
+import { Button, IconButton, Icons, Menu } from "@apx/ui";
 import { HatMark } from "../common/Hats.tsx";
 import { client } from "../data/client.ts";
 import { notify } from "../data/notices.ts";
@@ -24,21 +24,32 @@ export function HatChip({ thread, agent }: { thread: Thread; agent: string }) {
   const name = !thread.hat ? t("team.hats.chat.none") : on ? hatName(on) : t("team.hats.chat.gone");
   const items = hatEntries(t, { agent, hats, on: thread.hat, onPick: (h) => wear(h?.id ?? null) });
   return (
-    <Menu
-      align="end"
-      items={items}
-      trigger={
-        <Button
+    <span className="hatchip__pair">
+      <Menu
+        align="end"
+        items={items}
+        trigger={
+          <Button
+            size="sm"
+            variant="outline"
+            className={thread.hat ? "hatchip" : "hatchip is-bare"}
+            leadingIcon={on?.look && <HatMark look={on.look} size={20} />}
+            trailingIcon={<Icons.ChevronDown size={11} />}
+            aria-label={t("team.hats.chat.label", { hat: name })}
+          >
+            {name}
+          </Button>
+        }
+      />
+      {thread.hat && (
+        <IconButton
           size="sm"
-          variant="outline"
-          className={thread.hat ? "hatchip" : "hatchip is-bare"}
-          leadingIcon={on?.look && <HatMark look={on.look} size={20} />}
-          trailingIcon={<Icons.ChevronDown size={11} />}
-          aria-label={t("team.hats.chat.label", { hat: name })}
-        >
-          {name}
-        </Button>
-      }
-    />
+          shape="circle"
+          label={t("team.hats.chat.takeOff", { hat: name })}
+          icon={<Icons.X size={13} />}
+          onClick={() => wear(null)}
+        />
+      )}
+    </span>
   );
 }

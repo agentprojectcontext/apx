@@ -13,7 +13,7 @@ import {
   Tag,
   Textarea,
 } from "@apx/ui";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { client } from "../../../data/client.ts";
 import { notify } from "../../../data/notices.ts";
 import { agentGuide, saveAgentGuide } from "../../../data/team.ts";
@@ -25,9 +25,11 @@ type Props = {
   agent: Agent;
   /** How many things it may do, for whoever lists this page. */
   onCount?(n: number): void;
+  /** Its personality has a place of its own (an agent made for a channel), so no hats here. */
+  noHats?: boolean;
 };
 
-function OthersPageBody({ agent, onCount }: Props) {
+function OthersPageBody({ agent, onCount, noHats }: Props) {
   const t = useT();
   const [now, setNow] = useState<Result<"attention.tools">>();
   const [problem, setProblem] = useState("");
@@ -126,7 +128,7 @@ function OthersPageBody({ agent, onCount }: Props) {
           </Button>
         </div>
       </section>
-      <Hats agent={agent.id} />
+      {!noHats && <ServingHats agent={agent.id} />}
       <Guide agent={agent.id} />
       {open && (
         <ToolDialog
@@ -143,8 +145,19 @@ function OthersPageBody({ agent, onCount }: Props) {
 
 type Hat = Result<"attention.hats">["hats"][number];
 
-/** The hats it may put on for other people; nothing when it has none. */
-function Hats({ agent }: { agent: string }) {
+/** The hats it may put on for other people, each read before it is used; one of no project has one at a time. */
+export function ServingHats({
+  agent,
+  title,
+  hint,
+  none,
+}: {
+  agent: string;
+  title?: string;
+  hint?: string;
+  /** What to say, and do, when there are none. */
+  none?: ReactNode;
+}) {
   const t = useT();
   const [hats, setHats] = useState<Hat[]>([]);
   const [reading, setReading] = useState<Hat>();
@@ -157,22 +170,21 @@ function Hats({ agent }: { agent: string }) {
     [agent],
   );
   useEffect(() => void load(), [load]);
-  if (!hats.length) return null;
+  if (!hats.length) return none;
   const mark = async (h: Hat, serves: boolean) => {
     setReading(undefined);
-    setHats((l) => l.map((x) => (x.id === h.id ? { ...x, serves, changed: false } : x)));
     try {
       await client.call("attention.hats.mark", { agent, hat: h.id, serves, ...(serves ? { seen: h.seen } : {}) });
     } catch (e) {
       notify(t("error.save", { error: errorText(e) }));
-      // Its words may be others by now: what is shown is what there is.
-      void load();
     }
+    // What is shown is what there is: its words may be others by now, and one put on takes another's place.
+    void load();
   };
   return (
     <section className="others__section">
-      <h3 className="others__sectiontitle">{t("others.hats")}</h3>
-      <fieldset className="others__chips" aria-label={t("others.hats")}>
+      <h3 className="others__sectiontitle">{title ?? t("others.hats")}</h3>
+      <fieldset className="others__chips" aria-label={title ?? t("others.hats")}>
         {hats.map((h) => (
           <Button
             key={h.id}
@@ -186,7 +198,7 @@ function Hats({ agent }: { agent: string }) {
           </Button>
         ))}
       </fieldset>
-      <p className="config__hint">{t("others.hatsHint")}</p>
+      <p className="config__hint">{hint ?? t("others.hatsHint")}</p>
       {reading && (
         <Dialog
           open

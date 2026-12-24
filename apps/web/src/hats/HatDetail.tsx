@@ -13,7 +13,7 @@ import { deleteHat, type HatForm, hatForm, keepHat, setHatIn } from "./store.ts"
 const USED = ["chats", "tasks", "routines"] as const;
 
 /** What goes on without a hat, in words; empty when nothing works with it. */
-export function usedWords(t: T, hat: OwnerHat): string {
+function usedWords(t: T, hat: OwnerHat): string {
   return [
     ...USED.flatMap((k) => {
       const n = hat.now[k];

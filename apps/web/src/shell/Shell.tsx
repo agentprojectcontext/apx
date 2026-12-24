@@ -9,6 +9,7 @@ import { data } from "../data/state.ts";
 import { useThreadDialog } from "../data/threadAdmin.ts";
 import { useWake } from "../data/wake.ts";
 import {
+  AgentCard,
   AppScreen,
   CallCard,
   CallCompanion,
@@ -70,6 +71,7 @@ export function Shell() {
   const own = usePrefs((s) => s);
   const config = useNav((s) => s.config != null);
   const channelDialog = useNav((s) => s.channelPick || s.channelEdit != null);
+  const agentCard = useNav((s) => s.card != null);
   const palette = useNav((s) => s.palette);
   const threadDialog = useThreadDialog() != null;
   const phone = useNav((s) => s.phone);
@@ -203,6 +205,11 @@ export function Shell() {
       {widgetChat && (
         <Suspense fallback={null}>
           <WidgetChatHost />
+        </Suspense>
+      )}
+      {agentCard && (
+        <Suspense fallback={null}>
+          <AgentCard />
         </Suspense>
       )}
       {peek && (
