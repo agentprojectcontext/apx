@@ -1,4 +1,14 @@
 /* What was done on a task: a day, and its lines with their hour. */
+.tasklog {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.tasklog__lines,
+.tasklog > .taskview__paused,
+.tasklog > .taskpanel__skeleton {
+  width: 100%;
+}
 .tasklog__task,
 .tasklog__none {
   margin: 0;

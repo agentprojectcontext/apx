@@ -153,6 +153,11 @@ The steps above prove the code works; these prove the screen makes sense.
   literal colour in a screen. Fields take values a person knows; JSON, IDs and
   paths are for the CLI and docs. Write the copy with the screen, by rule 31: each fact once, each list item with
   only the action it needs.
+- **Implement:** what opens at the side follows one idea. A thing of its own that opens from many places and has a ×
+  (a task, a routine, an agent) is a floating window that pushes the page aside: `Drawer`
+  (`apps/web/src/common/Drawer.tsx`). What is part of what is open (the work done on a task) is one more column of the
+  page: `SidePane` (`apps/web/src/common/SidePane.tsx`). The shell shares the room (`atSide`, `shell/layout.ts`); a
+  screen never makes room by itself.
 - **Review:** the designer opens the running build and attaches screenshots at desktop and phone width, in English
   and Spanish, with the empty, filled and error states. Read every string aloud as the person: if it explains how
   APX works instead of what they can do, rewrite it. A static read of the diff is not a UI review.

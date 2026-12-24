@@ -34,6 +34,7 @@ import {
   ProjectScreen,
   ResourcesScreen,
   RoutinesScreen,
+  TaskLog,
   TaskPeek,
   TasksScreen,
   ThreadDialogs,
@@ -50,6 +51,7 @@ import { BREAKPOINTS, computeLayout, layoutVars } from "./layout.ts";
 import { go, nav, showsChat, useNav } from "./nav.ts";
 import { OfflineBanner } from "./OfflineBanner.tsx";
 import { Sidebar } from "./Sidebar.tsx";
+import { sideWindows } from "./sideWindows.ts";
 import { Toasts } from "./Toasts.tsx";
 import { Topbar } from "./Topbar.tsx";
 import { UpdateDialogHost } from "./UpdatePill.tsx";
@@ -79,12 +81,19 @@ export function Shell() {
   const wakeOn = useWake((s) => s.on && !s.problem);
   const mcpDialog = useSlice(mcpPeek, (s) => s.target != null);
   const extensionInstall = useExtensionInstall() != null;
-  // A task opened from a chat floats over it; the Tasks screen shows its own beside the list.
+  const beside = useSlice(sideWindows, (s) => s);
+  // A task opened from a chat floats beside it; the Tasks screen shows its own beside the list.
   const peek = useNav((s) => s.peekTaskId != null && s.view !== "tasks");
   const widgetChat = useSlice(widgetChatOpen, (s) => s.threadId != null);
   const live = useAnyLive();
   const panelWide = useNav((s) => s.panelWide);
-  const layout = computeLayout(width, panelOpen, chat && threadId != null, transcript, { ...own, panelWide });
+  const layout = computeLayout(width, panelOpen, chat && threadId != null, transcript, {
+    ...own,
+    panelWide,
+    floatW: beside.floatW,
+    work: beside.work != null,
+    page: !chat,
+  });
   // The notices are a deck of cards at the sidebar's foot, or over the list beside its rail; APX's own updates, a strip
   // over the page. Where neither has room, the models' cards go over the page and the disk warning is a strip too.
   const noCorner = layout.rail && (layout.compact || layout.listW === 0);
@@ -100,7 +109,7 @@ export function Shell() {
   useDesktopBridge();
 
   return (
-    <div className="shell" style={layoutVars(layout) as CSSProperties}>
+    <div className="shell" data-pushed={layout.floatW > 0 || undefined} style={layoutVars(layout) as CSSProperties}>
       <div className="shell__body">
         <Sidebar rail={layout.rail} width={layout.sidebarW} onFold={onFold} />
         <div className="shell__side">
@@ -149,6 +158,11 @@ export function Shell() {
                     <ChatWorkspace layout={layout} />
                   )}
                 </Suspense>
+                {beside.work && (
+                  <Suspense fallback={null}>
+                    <TaskLog />
+                  </Suspense>
+                )}
               </ShellLayout.Provider>
             </div>
           </main>

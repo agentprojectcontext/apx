@@ -87,7 +87,8 @@ function TaskPanelBody({ task, onClose, actions, peek = false, page = false }: P
             trigger={<IconButton size="sm" label={t("common.more")} icon={<Icons.Ellipsis size={14} />} />}
             items={[
               ...copyItems(task, t),
-              ...(open && !task.proposed
+              // A commitment is released from its foot; the rest have it there.
+              ...(open && !task.proposed && task.kind === "commitment"
                 ? [
                     { type: "separator" as const },
                     {
@@ -102,6 +103,7 @@ function TaskPanelBody({ task, onClose, actions, peek = false, page = false }: P
           />
         </>
       }
+      bar={<TaskStatusLine task={task} events={events} sessions={detail?.sessions} deliveredAt={detail?.result?.at} />}
       footer={
         <>
           <TaskTalk key={task.id} task={task} />
@@ -110,7 +112,6 @@ function TaskPanelBody({ task, onClose, actions, peek = false, page = false }: P
       }
     >
       <div className="taskpanel__body">
-        <TaskStatusLine task={task} events={events} sessions={detail?.sessions} deliveredAt={detail?.result?.at} />
         <TaskNotice task={task} waiting={detail?.waiting} main={main} />
         <TaskRequest task={task} detail={detail} setRead={setRead} />
         {detail && <TaskContactUpdates key={`contact-updates-${task.id}`} updates={detail.contact_updates} />}

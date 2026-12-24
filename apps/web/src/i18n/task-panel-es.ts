@@ -63,6 +63,7 @@ export const esTaskPanel: Record<keyof typeof enTaskPanel, string> = {
   "taskPanel.dropTask": "Descartar tarea",
   "taskPanel.view.paused": "Detenida",
   "taskPanel.view.queued": "Espera su turno",
+  "taskPanel.view.review": "En revisión",
   "taskPanel.seeWork": "Ver el trabajo",
   "taskPanel.log": "El trabajo",
   "taskPanel.log.back": "Volver a la tarea",

@@ -1,0 +1,61 @@
+/* A pane of the page's grid (SidePane.tsx): the side panel's look (styles/side-panel.css), its body in sections. */
+.sidepane {
+  width: var(--shell-work-w);
+}
+.sidepane__title {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--apx-text-md);
+  font-weight: var(--apx-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidepane__bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+.sidepane__body {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 16px 16px;
+  overflow-y: auto;
+}
+.sidepane__foot {
+  flex: none;
+  display: flex;
+  padding: 12px 16px;
+  border-top: 1px solid var(--apx-border);
+}
+/* No room for one more column: it stands where the floating window it came from is, over it. */
+.sidepane.is-over {
+  position: fixed;
+  top: calc(var(--shell-topbar-h) + 12px);
+  right: 12px;
+  bottom: 12px;
+  z-index: 16;
+  width: var(--shell-float-w, min(560px, calc(100vw - 24px)));
+  overflow: hidden;
+  border: 1px solid var(--apx-border);
+  border-radius: 16px;
+  background: var(--apx-surface-raised);
+  box-shadow: var(--apx-shadow-md);
+}
+@media (max-width: 767px) {
+  .sidepane.is-over {
+    top: var(--shell-topbar-h);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    border: 0;
+    border-radius: 0;
+  }
+}
+/* What it covers is out of the keyboard's way too. */
+.shell:has(.sidepane.is-over) .drawer--float.taskpanel {
+  visibility: hidden;
+}

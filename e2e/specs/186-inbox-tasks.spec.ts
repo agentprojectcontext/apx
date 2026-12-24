@@ -43,8 +43,7 @@ for (const width of [1280, 390]) {
         await list.getByText("Renew the Acme catalog").click();
       } else await expect(list.locator("[aria-current]")).toContainText("Renew the Acme catalog");
 
-      await opened.getByRole("button", { name: "Más", exact: true }).click();
-      await page.getByRole("menuitem", { name: "Ver el trabajo", exact: true }).click();
+      await opened.locator(".drawer__bar").getByRole("button", { name: "Ver el trabajo", exact: true }).click();
       const work = page.getByRole("complementary", { name: "El trabajo", exact: true });
       await expect(work).toContainText("Fourteen photos are blurry.");
       await work.getByRole("button", { name: "Seguir en Chats", exact: true }).click();

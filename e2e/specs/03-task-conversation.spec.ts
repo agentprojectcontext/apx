@@ -93,14 +93,13 @@ test("the original chat request survives a summary edit; one responsible session
     const primary = (await task()).primary_session;
     if (!primary) throw new Error("The responsible session is missing");
     const seeWork = async () => {
-      await drawer.getByRole("button", { name: "Más", exact: true }).click();
-      await page.getByRole("menuitem", { name: "Ver el trabajo", exact: true }).click();
+      await drawer.locator(".drawer__bar").getByRole("button", { name: "Ver el trabajo", exact: true }).click();
     };
     await seeWork();
     const log = page.getByRole("complementary", { name: "El trabajo", exact: true });
     await expect(log).toContainText("Ready in this session.");
     await expect(log.getByRole("textbox")).toHaveCount(0);
-    await log.getByRole("button", { name: "Volver a la tarea", exact: true }).click();
+    await log.getByRole("button", { name: /^(Volver a la tarea|Cerrar)$/ }).click();
     await expect(drawer).toBeVisible();
     await page.evaluate((id) => {
       location.hash = `thread=${id}`;
@@ -275,8 +274,7 @@ test("task panel keeps project scope, editable summary, status and read-only leg
     await expect.poll(async () => (await task()).task.status).toBe("todo");
     await env.client.call("tasks.update", { task: created.id, status: "doing", awaits_owner: false });
     expect((await env.client.call("threads.get", { thread: created.thread_id })).runs).toHaveLength(0);
-    await drawer.getByRole("button", { name: "Más", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Ver el trabajo", exact: true }).click();
+    await drawer.locator(".drawer__bar").getByRole("button", { name: "Ver el trabajo", exact: true }).click();
     await expect(page.getByRole("complementary", { name: "El trabajo", exact: true })).toContainText("Ready.");
     await page.evaluate((id) => {
       location.hash = `thread=${id}`;

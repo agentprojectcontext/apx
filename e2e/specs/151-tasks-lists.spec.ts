@@ -24,8 +24,7 @@ test("an agent's task shows where it stands, stops and goes on, and takes the ow
   await list.getByText("Acme landing copy").click();
   const drawer = page.getByRole("complementary", { name: "Acme landing copy" });
   await expect(drawer.getByRole("region", { name: "Progreso" })).toContainText("Tarea iniciada");
-  await drawer.getByRole("button", { name: "Más", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Detener", exact: true }).click();
+  await drawer.getByRole("button", { name: "Detener", exact: true }).click();
   await expect(drawer.getByText("La detuviste.", { exact: false })).toBeVisible();
   const paused = async () =>
     (await rpc<{ task: { paused_at?: string } }>("tasks.get", { task: plain.id })).task.paused_at;
@@ -213,14 +212,13 @@ test("the work of a task is a log to look at, on a wide screen and a narrow one"
     await page.setViewportSize({ width, height: 844 });
     await open(page, `#view=tasks&task=${task.id}`);
     const drawer = page.getByRole("complementary", { name: "Renew the Northwind catalog" });
-    await drawer.getByRole("button", { name: "Más", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Ver el trabajo", exact: true }).click();
+    await drawer.locator(".drawer__bar").getByRole("button", { name: "Ver el trabajo", exact: true }).click();
     const log = page.getByRole("complementary", { name: "El trabajo", exact: true });
     await expect(log.getByRole("heading", { name: "Hoy", exact: true })).toBeVisible();
     await expect(log.getByRole("listitem").first()).toBeVisible();
     await expect(log.getByRole("textbox")).toHaveCount(0);
     await page.screenshot({ path: info.outputPath(`log-${width}.png`) });
-    await log.getByRole("button", { name: "Volver a la tarea", exact: true }).click();
+    await log.getByRole("button", { name: /^(Volver a la tarea|Cerrar)$/ }).click();
     await expect(drawer).toBeVisible();
     await open(page);
   }

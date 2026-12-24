@@ -1,4 +1,4 @@
-/* ── Drawer: a detail over the right edge; the list beside it keeps its place and width ─ */
+/* ── Drawer: a floating window at the right edge; the shell pushes the page aside for it ─ */
 .drawer {
   position: fixed;
   top: calc(var(--shell-topbar-h) + 12px);
@@ -34,6 +34,15 @@
   font-weight: var(--apx-weight-semibold);
   overflow-wrap: anywhere;
 }
+/* How it stands, and what is done to it. */
+.drawer__bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 /* Its actions stay at the bottom edge, full width on a phone. */
 .drawer__foot {
   position: sticky;
@@ -51,20 +60,6 @@
     flex: 1;
   }
 }
-/* The page under an open drawer makes room for it, so the list sits beside the detail; a narrow page keeps ~480px
-   of list and lets the drawer cover the rest. */
-@media (min-width: 768px) {
-  .page:has(.drawer:not(.drawer--inset, .drawer--peek, .drawer--docked, .drawer--page)),
-  .project__body:has(.drawer:not(.drawer--inset, .drawer--peek, .drawer--docked, .drawer--page)) {
-    padding-right: min(584px, max(0px, 100% - 480px));
-  }
-}
-@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
-  .page,
-  .project__body {
-    transition: padding-right 0.2s ease;
-  }
-}
 @media (max-width: 767px) {
   .drawer {
     top: var(--shell-topbar-h);
@@ -76,29 +71,16 @@
     border-radius: 0;
   }
 }
-/* A detail opened from a chat (its task, its routine): under the chat's header, and a wide chat steps aside for it
-   instead of being covered. */
+/* Opened from a chat it is narrower, and where it has to cover it the chat's header stays in sight. */
 @media (min-width: 768px) {
   .drawer.drawer--peek {
     top: calc(var(--shell-topbar-h) + var(--shell-header-h) + 10px);
     width: min(440px, calc(100vw - 24px));
   }
-}
-@container chat (min-width: 860px) {
-  body.has-peek .workspace:not(:has(> .sidepanel)) > .chat > :not(.chat__header, .drawer) {
-    margin-right: 452px;
-  }
-  /* The composer fits the room left, centred under the transcript, instead of keeping its full width. */
-  body.has-peek .workspace:not(:has(> .sidepanel)) > .chat > .chat__composer {
-    width: auto;
-    max-width: none;
-    margin-left: 0;
-    padding-inline: max(24px, calc((100% - 452px - var(--shell-transcript-w)) / 2 + 24px));
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .chat > :not(.chat__header, .drawer) {
-    transition: margin-right 0.2s ease;
+  /* With the page pushed aside (shell/layout.ts), the width it was given and the window's whole height. */
+  .shell[data-pushed] .drawer.drawer--float {
+    top: calc(var(--shell-topbar-h) + 12px);
+    width: var(--shell-float-w);
   }
 }
 /* A column of its parent's row (a tab's body), beside the list there; on a phone it takes the row's whole width. */

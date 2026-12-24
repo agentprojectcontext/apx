@@ -18,6 +18,22 @@ export function viewWord(task: Task, t: T): string | undefined {
   return undefined;
 }
 
+type Tone = "neutral" | "brand" | "violet" | "info" | "warning";
+
+/** How a task stands, always said: what stands out about it, else that it is being worked, in review or ended. */
+export function stateOf(task: Task, t: T): { word: string; tone: Tone } {
+  if (task.state === "dropped") return { word: viewWord(task, t) ?? t("tasks.dropped"), tone: "neutral" };
+  if (task.state === "done") return { word: t("tasks.done"), tone: "brand" };
+  const word = viewWord(task, t);
+  if (task.view === "waiting") return { word: word ?? t("tasks.awaitsYou"), tone: "warning" };
+  if (task.view === "paused") return { word: word ?? t("taskPanel.view.paused"), tone: "neutral" };
+  if (task.status === "review") return { word: t("taskPanel.view.review"), tone: "violet" };
+  if (activeNow(task) && word) return { word, tone: "brand" };
+  if (task.view === "queued" || (task.view === "scheduled" && word))
+    return { word: word ?? t("taskPanel.view.queued"), tone: "neutral" };
+  return { word: t("taskPanel.stage.doing"), tone: "info" };
+}
+
 /** Whether it is following something until a date (DECISIONS.md#d-335). */
 export const activeNow = (task: Task): task is Task & { active_until: string } =>
   task.state === "open" && Boolean(task.active_until) && !task.paused_at && task.status !== "review";

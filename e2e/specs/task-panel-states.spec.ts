@@ -119,7 +119,7 @@ async function shots(page: Page, name: string, width: number, info: { outputPath
 }
 
 for (const width of [1280, 390]) {
-  test(`in progress: its stages, a box to write about it, and its work, stopping and deleting in ⋯ at ${width}px`, async ({
+  test(`in progress: its state, its work and stopping it in sight, its stages, and deleting in ⋯ at ${width}px`, async ({
     page,
   }, info) => {
     await rpc("setup.finish", {});
@@ -134,8 +134,16 @@ for (const width of [1280, 390]) {
     await noSideScroll(page, title);
     await shots(page, "en-curso", width, info);
 
+    const bar = drawer.locator(".drawer__bar");
+    await expect(bar.locator(".taskstate")).toHaveText("En curso");
+    await expect(bar.getByRole("button")).toHaveText(["Ver el trabajo", "Detener"]);
+    await bar.getByRole("button", { name: "Detener", exact: true }).click();
+    await expect(bar.locator(".taskstate")).toHaveText("Detenida");
+    await expect(bar.getByRole("button")).toHaveText(["Ver el trabajo"]);
+    await drawer.getByRole("button", { name: "Seguir", exact: true }).click();
+    await expect(bar.locator(".taskstate")).not.toHaveText("Detenida");
     await drawer.getByRole("button", { name: "Más", exact: true }).click();
-    await expect(page.getByRole("menuitem")).toHaveText(["Ver el trabajo", "Detener", "Eliminar"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Eliminar"]);
     await page.getByRole("menuitem", { name: "Eliminar", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Eliminar", exact: true }).click();
     await expect(drawer).toBeHidden();
@@ -237,7 +245,7 @@ for (const width of [1280, 390]) {
     await expect(foot.getByRole("button", { name: "Aceptar", exact: true })).toBeVisible();
     await drawer.getByRole("button", { name: "Más", exact: true }).click();
     await expect(page.getByRole("menuitem").first()).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Descartar tarea" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem")).toHaveText(["Copiar ID", "Copiar referencia"]);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menuitem")).toHaveCount(0);
     await noSideScroll(page, title);

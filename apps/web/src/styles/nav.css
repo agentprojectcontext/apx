@@ -1295,4 +1295,11 @@
   min-height: 0;
   min-width: 0;
   display: flex;
+  /* A floating window (common/Drawer.tsx) pushes the page aside by its width. */
+  padding-right: var(--shell-pushed-w, 0px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shell__view {
+    transition: padding-right 0.2s ease;
+  }
 }

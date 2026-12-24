@@ -11,8 +11,8 @@ import { DueField } from "./TaskFields.tsx";
 import { talkAbout } from "./TaskTalk.tsx";
 
 /**
- * What the owner does with the task, one set per state: mark it done; approve it or ask for changes in review; accept
- * or drop a proposal; reopen it closed. A commitment ends kept, missed or released instead.
+ * What the owner does with the task, one set per state: mark it done or drop it; approve it or ask for changes in
+ * review; accept or drop a proposal; reopen it closed. A commitment ends kept, missed or released instead.
  */
 export function TaskFooter({ task }: { task: Task }) {
   const t = useT();
@@ -32,9 +32,7 @@ export function TaskFooter({ task }: { task: Task }) {
     return (
       <>
         <AcceptProposalButton task={task} />
-        <Button size="sm" variant="ghost" onClick={() => void closeTask(task.id, "dropped")}>
-          {t("tasks.drop")}
-        </Button>
+        <DropButton task={task} />
       </>
     );
   if (task.status === "review")
@@ -51,16 +49,29 @@ export function TaskFooter({ task }: { task: Task }) {
         >
           {t("taskPanel.askChanges")}
         </Button>
+        <DropButton task={task} />
       </>
     );
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      leadingIcon={<Icons.Check size={14} />}
-      onClick={() => void closeTask(task.id, "done")}
-    >
-      {t("taskPanel.markDone")}
+    <>
+      <Button
+        size="sm"
+        variant="outline"
+        leadingIcon={<Icons.Check size={14} />}
+        onClick={() => void closeTask(task.id, "done")}
+      >
+        {t("taskPanel.markDone")}
+      </Button>
+      <DropButton task={task} />
+    </>
+  );
+}
+
+function DropButton({ task }: { task: Task }) {
+  const t = useT();
+  return (
+    <Button size="sm" variant="ghost" onClick={() => void closeTask(task.id, "dropped")}>
+      {t("tasks.drop")}
     </Button>
   );
 }

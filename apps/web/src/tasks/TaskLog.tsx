@@ -1,32 +1,36 @@
 import "./task-log.css";
+import "./task-progress.css";
 import type { Task, TaskWorkEntry } from "@apx/protocol";
 import { Button, Icons, Skeleton } from "@apx/ui";
 import { useEffect, useRef, useState } from "react";
 import { stepLabel } from "../chat/parts/toolKind.ts";
-import { Drawer } from "../common/Drawer.tsx";
 import { clockOf, dayOf, sameDay } from "../common/format.ts";
+import { SidePane } from "../common/SidePane.tsx";
 import { client } from "../data/client.ts";
+import { useSlice } from "../data/createStore.ts";
 import { useData, useShownAgents } from "../data/state.ts";
+import { useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
+import { closeWork, sideWindows } from "../shell/sideWindows.ts";
+import { TaskState } from "./TaskState.tsx";
 import { TaskToChat } from "./TaskToChat.tsx";
 import { joinWork } from "./workPages.ts";
 
+/** The work of the task open beside it (shell/sideWindows.ts): a pane of the page, closed with the task. */
+export function TaskLog() {
+  const work = useSlice(sideWindows, (s) => s.work);
+  const task = useTasks((s) => (work ? s.tasks[work.task] : undefined));
+  return task ? <Log key={task.id} task={task} stage={work?.stage} /> : null;
+}
+
 /** What was done on a task, by day, newest first: to look at, with nothing to answer or change. */
-export function TaskLog({
+function Log({
   task,
-  onBack,
-  onClose,
-  peek,
-  page,
   stage,
 }: {
   task: Task;
-  onBack(): void;
-  onClose(): void;
-  peek: boolean;
-  page: boolean;
   /** The stage whose work was asked for: the log opens there when it is among the latest. */
-  stage?: string | undefined;
+  stage: string | undefined;
 }) {
   const t = useT();
   const agents = useShownAgents();
@@ -75,18 +79,20 @@ export function TaskLog({
   const several = new Set(entries.map((e) => e.by)).size > 1;
   const nameOf = (id: string) => (id === "owner" ? t("taskPanel.log.you") : (agents[id]?.name ?? id));
   return (
-    <Drawer
-      className="taskpanel tasklog"
-      peek={peek}
-      page={page}
+    <SidePane
       label={t("taskPanel.log")}
       title={t("taskPanel.log")}
-      back={{ label: t("taskPanel.log.back"), onClick: onBack }}
-      onClose={onClose}
+      back={t("taskPanel.log.back")}
+      bar={
+        <>
+          <span className="tasklog__task">{task.title}</span>
+          <TaskState task={task} />
+        </>
+      }
+      onClose={() => closeWork(task.id)}
       footer={<TaskToChat task={task} />}
     >
-      <div className="taskpanel__body">
-        <p className="tasklog__task">{task.title}</p>
+      <div className="tasklog">
         {!log && !failed && (
           <div className="taskpanel__skeleton" aria-busy="true">
             {[60, 75, 50].map((w) => (
@@ -131,7 +137,7 @@ export function TaskLog({
           </Button>
         )}
       </div>
-    </Drawer>
+    </SidePane>
   );
 }
 

@@ -124,10 +124,19 @@
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-sm);
 }
-.taskview__word {
-  margin-right: 8px;
+/* What is done to the task, in sight: at the end of its state's row, and in the notice of an active one. */
+.taskview__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.taskview__acts [aria-pressed="true"] {
+  background: var(--apx-fill-strong);
   color: var(--apx-fg);
-  font-weight: var(--apx-weight-medium);
+  box-shadow: inset 0 0 0 1px var(--apx-border-strong);
+}
+.taskview__active .taskview__acts {
+  margin-top: 10px;
 }
 .progress__ahead {
   display: inline-block;

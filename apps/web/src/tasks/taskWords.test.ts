@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Task } from "@apx/protocol";
 import { untilDay } from "../common/format.ts";
-import { looksAgain, weekMore } from "./taskWords.ts";
+import type { T } from "../i18n/index.ts";
+import { looksAgain, stateOf, weekMore } from "./taskWords.ts";
 
 const now = new Date(2026, 9, 5, 15);
 const at = (day: number, hour = 15) => new Date(2026, 9, day, hour);
@@ -31,4 +32,22 @@ test("the next look shows only while it is to come and nothing waits for the own
   assert.equal(looksAgain(task({ look_at, view: "waiting" }), now.getTime()), undefined);
   assert.equal(looksAgain(task({ look_at }), at(7).getTime()), undefined, "already past");
   assert.equal(looksAgain(task({ look_at: at(9).toISOString() }), now.getTime()), undefined, "the end says it");
+});
+
+test("a task always says how it stands, whatever that is", () => {
+  const t = ((key: string) => key) as unknown as T;
+  const open = { state: "open", status: "doing" };
+  for (const [fields, word, tone] of [
+    [{ ...open, view: "working" }, "taskPanel.stage.doing", "info"],
+    [{ ...open, view: "waiting", awaits_owner: true }, "tasks.awaitsYou", "warning"],
+    [{ ...open, view: "paused", paused_at: at(1).toISOString() }, "taskPanel.view.paused", "neutral"],
+    [{ ...open, status: "todo", view: "queued" }, "taskPanel.view.queued", "neutral"],
+    [{ ...open, status: "review", view: "working" }, "taskPanel.view.review", "violet"],
+    [{ ...open, view: "working", active_until: at(9).toISOString() }, "taskPanel.until", "brand"],
+    // From a core before it said the view.
+    [open, "taskPanel.stage.doing", "info"],
+    [{ state: "done", status: "doing", view: "closed" }, "tasks.done", "brand"],
+    [{ state: "dropped", status: "doing", view: "closed" }, "tasks.dropped", "neutral"],
+  ] as const)
+    assert.deepEqual(stateOf(fields as unknown as Task, t), { word, tone });
 });

@@ -62,6 +62,7 @@ export const enTaskPanel = {
   "taskPanel.dropTask": "Drop task",
   "taskPanel.view.paused": "Stopped",
   "taskPanel.view.queued": "Waiting its turn",
+  "taskPanel.view.review": "In review",
   "taskPanel.seeWork": "See the work",
   "taskPanel.log": "The work",
   "taskPanel.log.back": "Back to the task",

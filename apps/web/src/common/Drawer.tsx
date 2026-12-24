@@ -1,20 +1,27 @@
 import "./drawer.css";
 import { IconButton, Icons } from "@apx/ui";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { useT } from "../i18n/index.ts";
+import { floatWindow } from "../shell/sideWindows.ts";
+import { useEscape } from "./useEscape.ts";
 
-/** Escape inside an open menu, list or dialog closes that first; only a bare Escape closes the drawer. */
-const POPUP = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
-const OPEN_POPUP = '[role="dialog"][data-open], [role="menu"][data-open], [role="listbox"][data-open]';
+/** The width each kind asks for; the shell may give it less, or none beside the page (shell/layout.ts). */
+const WIDTH = { usual: 560, peek: 440 };
 
 /**
- * A panel over the right edge of the page: the list beside it keeps its place and width; on a narrow window it takes
- * the whole width. × or Escape closes it; `back` steps out of a nested view (a routine's run → the routine).
- * `inset` floats it over its positioned parent instead of the page (a canvas), and as a bottom sheet on a phone.
- * `peek` sits it beside the open chat, under its header, and a wide chat steps aside for it.
- * `page` makes it the page's own column beside its list, with nothing to close; on a phone it takes the list's place.
- * `docked` makes it a column of its parent's row instead (a tab's body): the header and tabs above stay in place.
- * `footer` stays at the bottom edge while the body scrolls: what the person does with the thing shown.
+ * A floating window at the right edge, for a thing opened from many places (a task, a routine, an agent): it has a ×
+ * and pushes the page aside, whatever the page is, so nothing stays under it. The shell makes that room by itself
+ * (shell/sideWindows.ts): whoever uses it only renders it. Where the page would be left too narrow it covers it, and
+ * on a phone it takes the whole width. What is part of the page itself goes in a SidePane instead.
+ *
+ * - `title`, `actions`: its first row, then the ×. `back` steps out of a nested view (a routine's run → the routine).
+ * - `bar`: a row under the title for the thing's state and what is done to it.
+ * - `footer`: stays at the bottom edge while the body scrolls.
+ * - `peek`: a narrower one, for a thing opened from a chat; covering, it stays under the chat's header.
+ *
+ * × or Escape closes it. Three kinds do not float: `inset` lies over its positioned parent (a canvas), a bottom sheet on
+ * a phone; `page` is the page's own column beside its list, with nothing to close; `docked` is a column of its
+ * parent's row (a tab's body), with the header and tabs above left in place.
  */
 export function Drawer(props: {
   label: string;
@@ -22,6 +29,7 @@ export function Drawer(props: {
   onClose: () => void;
   back?: { label: string; onClick: () => void };
   actions?: ReactNode;
+  bar?: ReactNode;
   className?: string;
   inset?: boolean;
   peek?: boolean;
@@ -32,31 +40,16 @@ export function Drawer(props: {
 }) {
   const t = useT();
   const self = useRef<HTMLElement>(null);
-  const close = useRef(props.onClose);
-  close.current = props.back?.onClick ?? props.onClose;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      const target = e.target instanceof Element ? e.target : null;
-      // A dialog the drawer itself sits in (a full-screen editor) is not a popup over it.
-      const popup = target?.closest(POPUP);
-      if ((popup && !popup.contains(self.current)) || document.querySelector(OPEN_POPUP)) return;
-      close.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-  // A class, not :has(): a chat's width query is not looked at again when a drawer comes or goes.
-  useEffect(() => {
-    if (!props.peek) return;
-    document.body.classList.add("has-peek");
-    return () => document.body.classList.remove("has-peek");
-  }, [props.peek]);
+  useEscape(self, props.back?.onClick ?? props.onClose);
+  const floats = !props.inset && !props.docked && !props.page;
+  const wants = !floats ? 0 : props.peek ? WIDTH.peek : WIDTH.usual;
+  useLayoutEffect(() => (wants ? floatWindow(wants) : undefined), [wants]);
   return (
     <aside
       ref={self}
       className={[
         "drawer",
+        floats && "drawer--float",
         props.inset && "drawer--inset",
         props.peek && "drawer--peek",
         props.docked && "drawer--docked",
@@ -86,6 +79,7 @@ export function Drawer(props: {
           onClick={props.onClose}
         />
       </header>
+      {props.bar && <div className="drawer__bar">{props.bar}</div>}
       {props.children}
       {props.footer && <footer className="drawer__foot">{props.footer}</footer>}
     </aside>

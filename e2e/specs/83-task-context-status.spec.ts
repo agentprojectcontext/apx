@@ -57,8 +57,7 @@ test("a task's chat keeps the task's status live, and archived it remains readab
   const before = await rpc<{ runs: unknown[] }>("runs.list", { agent: agent.id });
   await status.click();
   const panel = page.getByRole("complementary", { name: task.title });
-  await panel.getByRole("button", { name: "Más", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Ver el trabajo", exact: true }).click();
+  await panel.locator(".drawer__bar").getByRole("button", { name: "Ver el trabajo", exact: true }).click();
   await expect(page.getByRole("complementary", { name: "El trabajo", exact: true })).toBeVisible();
   await page.evaluate((id) => {
     location.hash = `thread=${id}`;

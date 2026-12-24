@@ -4,18 +4,17 @@ import { pauseTask, updateTask } from "../data/tasks.ts";
 import type { T } from "../i18n/index.ts";
 import { activeNow, weekMore } from "./taskWords.ts";
 
-/** All that is done to a task by hand: see its work, stop it or let it go on, and delete it. The rest is asked for. */
-export function taskMenu(
-  task: Task,
-  o: { t: T; onWork?: (() => void) | undefined; onOpen?: (() => void) | undefined; onDelete(): void },
-): MenuEntry[] {
+/**
+ * All that is done by hand to a task of a list: open it, stop it or let it go on, how long it lasts, and delete it.
+ * Open, a task has these in sight (TaskView.tsx).
+ */
+export function taskMenu(task: Task, o: { t: T; onOpen(): void; onDelete(): void }): MenuEntry[] {
   const { t } = o;
   const until = activeNow(task) ? task.active_until : undefined;
   const more = until && weekMore(until);
   const goes = task.state === "open" && !task.proposed;
   return [
-    ...(o.onOpen ? [{ label: t("tasks.menu.open"), icon: <Icons.PanelRight />, onSelect: o.onOpen }] : []),
-    ...(o.onWork ? [{ label: t("taskPanel.seeWork"), icon: <Icons.Eye />, onSelect: o.onWork }] : []),
+    { label: t("tasks.menu.open"), icon: <Icons.PanelRight />, onSelect: o.onOpen },
     ...(goes
       ? [
           {

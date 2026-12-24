@@ -5,26 +5,27 @@ import { Button, IconButton, Icons, Menu, Skeleton } from "@apx/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { Drawer } from "../common/Drawer.tsx";
 import { untilDay } from "../common/format.ts";
+import { useSlice } from "../data/createStore.ts";
 import { type TaskDetail, taskDetail } from "../data/task-detail.ts";
 import { useTaskChat } from "../data/taskChat.ts";
-import { closeTask, pauseTask } from "../data/tasks.ts";
+import { closeTask, pauseTask, updateTask } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
+import { closeWork, sideWindows } from "../shell/sideWindows.ts";
 import { TaskAttachments } from "./TaskAttachments.tsx";
 import { TaskAsked, TaskContactUpdates } from "./TaskBrief.tsx";
 import { TaskNotice } from "./TaskFooter.tsx";
 import { DeleteTask } from "./TaskForms.tsx";
-import { TaskLog } from "./TaskLog.tsx";
-import { taskMenu } from "./TaskMenu.tsx";
 import { TaskProgress } from "./TaskProgress.tsx";
 import { TaskResult } from "./TaskResult.tsx";
+import { TaskState } from "./TaskState.tsx";
 import { TaskTalk } from "./TaskTalk.tsx";
 import { TaskTile } from "./TaskTile.tsx";
-import { activeNow, standing, viewWord } from "./taskWords.ts";
+import { activeNow, standing, weekMore } from "./taskWords.ts";
 
 /**
  * A task an agent keeps: where it stands, what waits for the owner, its stages, and a box to write about it. Nothing
- * here is edited by hand: the owner asks (DECISIONS.md#d-326).
+ * here is edited by hand: the owner asks (DECISIONS.md#d-326). Its work opens as a pane beside it (TaskLog.tsx).
  */
 export function TaskView({
   task,
@@ -43,7 +44,9 @@ export function TaskView({
   const [read, setRead] = useState<TaskDetail & { task: string }>();
   const [deleting, setDeleting] = useState(false);
   const [tries, setTries] = useState(0);
-  const [work, setWork] = useState<{ task: string; stage?: string }>();
+  const working = useSlice(sideWindows, (s) => s.work?.task === task.id);
+  // Its work is part of it: closing the task closes both.
+  useEffect(() => () => closeWork(task.id), [task.id]);
   const detail = read?.task === task.id ? read : undefined;
   const movedAt = task.activity_at;
   // biome-ignore lint/correctness/useExhaustiveDependencies: read again whenever the task moves, or on a retry.
@@ -56,22 +59,8 @@ export function TaskView({
   }, [task.id, movedAt, tries]);
   const chat = useTaskChat(task);
   const asked = detail?.original_requests ?? task.asked ?? [];
-  if (work?.task === task.id)
-    return (
-      <TaskLog
-        task={task}
-        stage={work.stage}
-        onBack={() => setWork(undefined)}
-        onClose={onClose}
-        peek={peek}
-        page={page}
-      />
-    );
   const open = task.state === "open";
   const inReview = open && task.status === "review";
-  // Waiting and being active have their own notice below; the word would say it twice.
-  const active = activeNow(task);
-  const word = task.view === "waiting" || active ? undefined : viewWord(task, t);
   return (
     <Drawer
       className="taskpanel taskview"
@@ -84,7 +73,6 @@ export function TaskView({
           <span>
             {task.title}
             <small className="taskview__standing">
-              {word && <b className={`taskview__word is-${open ? (task.view ?? "working") : "closed"}`}>{word}</b>}
               <Line key={task.id} text={standing(task)} />
             </small>
           </span>
@@ -96,12 +84,38 @@ export function TaskView({
           {actions}
           <Menu
             trigger={<IconButton size="sm" label={t("common.more")} icon={<Icons.Ellipsis size={14} />} />}
-            items={taskMenu(task, {
-              t,
-              onWork: detail?.primary_session && (() => setWork({ task: task.id })),
-              onDelete: () => setDeleting(true),
-            })}
+            items={[
+              { label: t("tasks.delete"), icon: <Icons.Trash2 />, danger: true, onSelect: () => setDeleting(true) },
+            ]}
           />
+        </>
+      }
+      bar={
+        <>
+          <TaskState task={task} />
+          <span className="taskview__acts">
+            {detail?.primary_session && (
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-pressed={working}
+                leadingIcon={<Icons.Eye size={14} />}
+                onClick={() => (working ? closeWork(task.id) : sideWindows.set({ work: { task: task.id } }))}
+              >
+                {t("taskPanel.seeWork")}
+              </Button>
+            )}
+            {open && !task.proposed && !task.paused_at && (
+              <Button
+                size="sm"
+                variant="secondary"
+                leadingIcon={<Icons.Square size={12} />}
+                onClick={() => void pauseTask(task.id, true)}
+              >
+                {t("taskPanel.stop")}
+              </Button>
+            )}
+          </span>
         </>
       }
       footer={<TaskTalk key={task.id} task={task} />}
@@ -120,7 +134,7 @@ export function TaskView({
             </Button>
           </div>
         )}
-        {active && <ActiveUntil until={task.active_until} />}
+        {activeNow(task) && <ActiveUntil task={task} />}
         <TaskNotice task={task} waiting={detail?.waiting} main={detail?.primary_session} />
         {inReview && !task.reviewer && (
           <div>
@@ -147,7 +161,7 @@ export function TaskView({
                 task={task}
                 stages={detail.stages}
                 waits={task.view === "waiting" ? detail.waiting?.[0]?.at : undefined}
-                onWork={detail.primary_session && ((stage) => setWork({ task: task.id, stage }))}
+                onWork={detail.primary_session && ((stage) => sideWindows.set({ work: { task: task.id, stage } }))}
               />
               <TaskContactUpdates key={`contact-${task.id}`} updates={detail.contact_updates} />
             </div>
@@ -189,9 +203,11 @@ export function TaskView({
   );
 }
 
-/** A task that follows something: until when, and what happens that day. */
-function ActiveUntil({ until }: { until: string }) {
+/** A task that follows something: until when, what happens that day, and lasting longer or ending now. */
+function ActiveUntil({ task }: { task: Task & { active_until: string } }) {
   const t = useT();
+  const until = task.active_until;
+  const more = weekMore(until);
   const { day, left } = untilDay(until);
   const text =
     left === 0
@@ -205,6 +221,20 @@ function ActiveUntil({ until }: { until: string }) {
       <div>
         <strong>{t("taskPanel.active", { day })}</strong>
         <p>{text}</p>
+        <span className="taskview__acts">
+          {more && (
+            <Button size="sm" variant="secondary" onClick={() => void updateTask(task.id, { active_until: more })}>
+              {t("taskPanel.weekMore")}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void updateTask(task.id, { active_until: new Date().toISOString() })}
+          >
+            {t("taskPanel.endNow")}
+          </Button>
+        </span>
       </div>
     </div>
   );
