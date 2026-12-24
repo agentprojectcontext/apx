@@ -76,4 +76,10 @@ export const esCard: Record<keyof typeof enCard, string> = {
   "agents.noHat": "Sin sombrero",
   "agents.openProject": "Abrir el proyecto {name}",
   "agents.openChannel": "Abrir {name}",
+  "agents.view": "Cómo verlos",
+  "agents.view.map": "Mapa",
+  "agents.view.list": "Lista",
+  "agents.search": "Buscar un agente",
+  "agents.none": "Nadie coincide con “{query}”",
+  "agents.noneHint": "Probá con su nombre, un proyecto o un canal.",
 };

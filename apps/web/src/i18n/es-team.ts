@@ -194,6 +194,7 @@ export const esTeam: Partial<Record<MessageKey, string>> = {
   "team.zoomOut": "Alejar",
   "team.zoomIn": "Acercar",
   "team.fit": "Ajustar al ancho",
+  "team.whole": "Ver todo",
   "team.inherit": "Hereda",
   "team.stat.chats": "Chats",
   "team.stat.tasks": "Tareas abiertas",

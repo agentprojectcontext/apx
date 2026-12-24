@@ -25,6 +25,18 @@
   inset: 0;
   overflow: auto;
 }
+/* Shown whole: in the middle of its paper, which drags. */
+.teamcanvas.is-whole .teamcanvas__scroll {
+  display: flex;
+  cursor: grab;
+}
+.teamcanvas.is-whole .teamcanvas__scroll:active {
+  cursor: grabbing;
+}
+.teamcanvas.is-whole .teamcanvas__sizer {
+  flex: none;
+  margin: auto;
+}
 .teamcanvas__sizer {
   position: relative;
   margin: 0 auto;

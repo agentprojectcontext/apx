@@ -75,4 +75,10 @@ export const enCard = {
   "agents.noHat": "No hat on",
   "agents.openProject": "Open the project {name}",
   "agents.openChannel": "Open {name}",
+  "agents.view": "How to see them",
+  "agents.view.map": "Map",
+  "agents.view.list": "List",
+  "agents.search": "Find an agent",
+  "agents.none": "Nobody matches “{query}”",
+  "agents.noneHint": "Try a name, a project or a channel.",
 } as const;

@@ -250,6 +250,7 @@ export const enTeam = {
   "team.zoomOut": "Zoom out",
   "team.zoomIn": "Zoom in",
   "team.fit": "Fit to width",
+  "team.whole": "See everything",
   "team.inherit": "Inherit",
   "team.stat.chats": "Chats",
   "team.stat.tasks": "Open tasks",

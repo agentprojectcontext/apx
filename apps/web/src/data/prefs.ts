@@ -76,11 +76,15 @@ export type Prefs = {
   panelMode: PanelMode;
   /** An account's settings and a contact's card: the few things most people change, or everything. */
   channelView: PanelMode;
+  /** The page of agents: drawn with their ties, or as rows. */
+  agentsView: AgentsView;
   /** Sidebar views a simple panel leaves off until the owner turns them on (Flows). */
   simpleOn: string[];
 };
 
 export type PanelMode = "simple" | "advanced";
+
+type AgentsView = "map" | "list";
 
 export type BarShow = "full" | "mini";
 
@@ -133,6 +137,7 @@ const DEFAULTS: Prefs = {
   resourcesBar: "full",
   panelMode: "simple",
   channelView: "simple",
+  agentsView: "map",
   simpleOn: [],
 };
 
@@ -189,6 +194,7 @@ function load(): Prefs {
       resourcesBar: raw.resourcesBar === "mini" ? "mini" : "full",
       panelMode: raw.panelMode === "advanced" ? "advanced" : "simple",
       channelView: raw.channelView === "advanced" ? "advanced" : "simple",
+      agentsView: raw.agentsView === "list" ? "list" : "map",
       simpleOn: idsOf(raw.simpleOn),
     };
   } catch {

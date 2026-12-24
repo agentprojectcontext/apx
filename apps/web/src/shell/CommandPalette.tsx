@@ -1,6 +1,7 @@
 import type { Task } from "@apx/protocol";
 import { AgentAvatar, Dialog, Icons, Kbd, ProjectTile } from "@apx/ui";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { hasWords, wordsOf } from "../common/find.ts";
 import { CONFIG_SECTION_LABELS } from "../config/sectionLabels.ts";
 import { client } from "../data/client.ts";
 import { isListed, projectInitial, projectTone } from "../data/identity.ts";
@@ -18,18 +19,6 @@ const SEARCH_MIN = 2;
 const SEARCH_WAIT_MS = 180;
 
 type Hit = { thread_id: string; message_id: string; snippet: string };
-
-/** Lowercase, without accents: "Acción" matches "accion". */
-const fold = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
-/** Every word of the query appears in the text, in any order. */
-const matches = (text: string, words: string[]) => {
-  const t = fold(text);
-  return words.every((w) => t.includes(w));
-};
 
 /**
  * ⌘K: one box to jump anywhere — chats, projects, agents, open tasks, the places of the app (Tasks, Resources,
@@ -76,7 +65,7 @@ export function CommandPalette() {
   }, [open, query]);
 
   const items = useMemo((): Item[] => {
-    const words = fold(query).split(/\s+/).filter(Boolean);
+    const words = wordsOf(query);
     const close = (fn: () => void) => () => {
       go.palette(false);
       fn();
@@ -102,6 +91,7 @@ export function CommandPalette() {
         icon: <Icons.Paperclip size={15} />,
         run: close(() => go.view("files")),
       },
+      { key: "p:agents", title: t("nav.agents"), icon: <Icons.Bot size={15} />, run: close(() => go.view("agents")) },
       ...(Object.entries(CONFIG_SECTION_LABELS) as Array<[ConfigSection, MessageKey]>).map(([id, label]) => ({
         key: `c:${id}`,
         title: t(label),
@@ -144,13 +134,7 @@ export function CommandPalette() {
       title: a.name,
       ...(a.role ? { detail: a.role } : {}),
       icon: <AgentAvatar name={a.name} blob={a.blob} size={18} animated={false} />,
-      run: close(() => {
-        const chat = Object.values(threads)
-          .filter((th) => isListed(th) && !th.about_task && th.kind !== "call" && th.agent_ids?.[0] === a.id)
-          .sort((x, y) => y.updated_at.localeCompare(x.updated_at))[0];
-        if (chat) go.thread(chat.id);
-        else go.inbox();
-      }),
+      run: close(() => go.agent(a.id)),
     }));
     const taskItems: Item[] = tasks.map((task) => ({
       key: `k:${task.id}`,
@@ -176,7 +160,9 @@ export function CommandPalette() {
     if (!words.length) return [...chats.slice(0, 5), ...places];
     // The core already matched the messages (words and their starts): they are listed as they came.
     return [
-      ...groups.flatMap((g) => g.filter((i) => matches(`${i.title} ${i.detail ?? ""}`, words)).slice(0, MAX_PER_GROUP)),
+      ...groups.flatMap((g) =>
+        g.filter((i) => hasWords(`${i.title} ${i.detail ?? ""}`, words)).slice(0, MAX_PER_GROUP),
+      ),
       ...messageItems,
     ];
   }, [query, threads, projects, agents, tasks, hits, said, t]);
