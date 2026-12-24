@@ -206,6 +206,7 @@
                       "**/GoOn.tsx",
                       "**/ComputerNotice.tsx",
                       "**/HandBack.tsx",
+                      "**/HatsScreen.tsx",
                       "**/InputPart.tsx",
                       "**/InstallArtifact.tsx",
                       "**/ArtifactDialogs.tsx",

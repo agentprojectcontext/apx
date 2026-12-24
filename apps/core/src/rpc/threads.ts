@@ -18,7 +18,7 @@ import { agentTripped, tree, tripped } from "../engine/breaker.ts";
 import type { Engine } from "../engine/engine.ts";
 import { goOn } from "../engine/go-on.ts";
 import { createGroup, type Groups } from "../engine/group.ts";
-import { HAT_RECORD, isHatRecord, wearNamed, workerFor } from "../engine/hats.ts";
+import { checkWorker, HAT_RECORD, isHatRecord, wearNamed, workerFor } from "../engine/hats.ts";
 import { MAX_ACTIVE_DELEGATIONS } from "../engine/limits.ts";
 import { relayOwnerWords } from "../engine/owner-relay.ts";
 import { startHeld } from "../engine/task-work.ts";
@@ -68,7 +68,8 @@ function createThread(
   const named = store.agents.get(agent_id);
   // A chat with a hat is one with its project's agent, with that hat on. An outside app asked for that agent, never for
   // the one that wears it: it goes on with that one.
-  const worker = ctx.client ? { agent: agent_id } : workerFor(store, agent_id);
+  const worker = ctx.client ? { agent: agent_id } : workerFor(store, agent_id, project_id);
+  checkWorker(store, worker);
   const agent = store.agents.get(worker.agent);
   if (!named || !agent) throw notFound(`agent ${agent_id}`);
   const pid = project_id ?? named.project_id;

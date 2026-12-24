@@ -169,6 +169,8 @@ export const Agent = z.object(
     look: () => HatLook.optional(),
     /** That hat can be put on. Without it, only a chat that already wears it goes on showing it. */
     is_hat: () => z.boolean().optional(),
+    /** One of the owner's own hats: the projects whose agent may put it on. A project's hat is its `project_id`'s. */
+    hat_in: () => z.array(Id).optional(),
     /** What it is called as a hat: what it is for. `name` stays its own, for the chats it spoke in. */
     hat_name: () => z.string().optional(),
     project_id: () => Id.optional(),

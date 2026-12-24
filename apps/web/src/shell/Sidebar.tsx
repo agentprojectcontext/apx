@@ -1,4 +1,4 @@
-import { ContextMenu, IconButton, Icons, Kbd, NavItem, ResizeHandle } from "@apx/ui";
+import { ContextMenu, HatIcon, IconButton, Icons, Kbd, NavItem, ResizeHandle } from "@apx/ui";
 import { type ReactNode, Suspense, useEffect, useMemo } from "react";
 import { markAllRead } from "../data/actions.ts";
 import { loadChannels } from "../data/channels.ts";
@@ -177,6 +177,15 @@ export function Sidebar({
       />
     ) : null,
     projects: <ProjectsNav rail={rail} />,
+    hats: (
+      <NavItem
+        collapsed={rail}
+        icon={<HatIcon />}
+        label={t("nav.hats")}
+        active={view === "hats"}
+        onClick={() => go.hats()}
+      />
+    ),
     sessions: <ExternalSessionsNav rail={rail} />,
     channels: <ChannelsNav rail={rail} />,
     apps: (

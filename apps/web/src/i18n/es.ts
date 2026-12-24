@@ -412,6 +412,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "nav.channelFirst": "Mostrar primero",
   "nav.channelUp": "Subir",
   "nav.channelDown": "Bajar",
+  "nav.hats": "Sombreros",
   "nav.channels": "Canales",
   "nav.projects": "Proyectos",
   "nav.newProject": "Nuevo proyecto",

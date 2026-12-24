@@ -434,6 +434,7 @@ export const en = {
   "nav.channelFirst": "Show first",
   "nav.channelUp": "Move up",
   "nav.channelDown": "Move down",
+  "nav.hats": "Hats",
   "nav.channels": "Channels",
   "nav.projects": "Projects",
   "nav.newProject": "New project",
@@ -2080,6 +2081,7 @@ export type MessageKey =
   | keyof typeof enEmailSignatures
   | keyof typeof enThreadDialogs
   | keyof typeof enOneAgent
+  | keyof typeof import("./hats-en.ts").enHats
   | keyof typeof enIngress
   | keyof typeof enFlow
   | keyof typeof enSecretary

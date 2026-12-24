@@ -10,14 +10,21 @@ import { tempDir } from "../testkit/platform.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 /** Runs the call a message names (`{"name": …, "args": …}`), then says what the tool answered. */
-const callingLlm = () =>
-  scriptedLlm((req, { said, afterTool }) => {
+const callingLlm = () => {
+  /** A call the model makes on its own, once, whatever the message says. */
+  const own: { next?: { name: string; args: object } | undefined } = {};
+  const llm = scriptedLlm((req, { said, afterTool }) => {
+    const call = own.next;
+    own.next = undefined;
+    if (call) return callTool("own", call.name, call.args);
     if (afterTool) return say(`done: ${String(req.messages.at(-1)?.content)}`);
     const at = said.indexOf('{"name"');
     if (at < 0) return say("ok");
     const { name, args } = JSON.parse(said.slice(at, said.lastIndexOf("}") + 1)) as { name: string; args: object };
     return callTool("c1", name, args);
   });
+  return Object.assign(own, llm);
+};
 
 export const TEAM = {
   lead: "---\nname: Rosa\nrole: Runs the project\norchestrator: true\nautonomy: total\n---\n\nYou look after the page.\n",

@@ -27,6 +27,7 @@ import { flowMethods } from "./flow-methods.ts";
 import { hermesMethods } from "./hermes-methods.ts";
 import { instanceMethods } from "./instance-methods.ts";
 import { mailMethods } from "./mail-methods.ts";
+import { myHatsMethods } from "./my-hats.ts";
 import { ownToolMethods } from "./own-tool-methods.ts";
 import { phoneLinkMethods } from "./phone-link-methods.ts";
 import { projectHatsMethods } from "./project-hats.ts";
@@ -166,6 +167,7 @@ export const methods = {
   ...discoveryMethods,
   ...carMethods,
   ...agentMigrationMethods,
+  ...myHatsMethods,
   ...projectHatsMethods,
   ...instanceMethods,
   ...engineUsageMethods,

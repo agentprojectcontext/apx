@@ -4,8 +4,8 @@ import { client } from "../data/client.ts";
 import { type PanelMode, prefs, setPrefs, usePrefs } from "../data/prefs.ts";
 import { type ConfigSection, go, nav } from "./nav.ts";
 
-/** What a simple panel has no place for: projects, the coding CLIs' sessions, the isolated computers. */
-export const SIMPLE_GONE: ReadonlySet<string> = new Set(["projects", "sessions", "computers"]);
+/** What a simple panel has no place for: projects and the hats of their agents, the coding CLIs' sessions, the isolated computers. */
+export const SIMPLE_GONE: ReadonlySet<string> = new Set(["projects", "hats", "sessions", "computers"]);
 /** Views a simple panel leaves off until the owner turns them on from the sidebar's menu. */
 export const SIMPLE_OFF: ReadonlySet<string> = new Set(["flows"]);
 
@@ -51,6 +51,6 @@ export function shown(mode: PanelMode): void {
   setPrefs({ panelMode: mode });
   if (mode === "advanced") return;
   const { view, config } = nav.get();
-  if (view === "project" || view === "engine" || view === "computers") go.inbox();
+  if (view === "project" || view === "engine" || view === "computers" || view === "hats") go.inbox();
   if (config && !configShows(mode, config)) go.config("account");
 }

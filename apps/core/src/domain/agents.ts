@@ -1,12 +1,13 @@
 // Agents are always addressed by id. Names are for people and models; turning a name into an id is an explicit,
 // scoped lookup (`resolve`) that refuses ambiguity instead of picking one.
 import { type Agent, type AgentRules, Autonomy, type ModelChoice, RulePolicy, ToolRisk } from "@apx/protocol";
-import type { Selectable } from "kysely";
-import type { AgentsTable } from "../db/schema.ts";
+import type { ExpressionBuilder, Selectable } from "kysely";
+import type { AgentsTable, Database } from "../db/schema.ts";
 import { revokeContactProjectReading } from "./contact-project-permission.ts";
 import { hatLooks } from "./hat-looks.ts";
 import { hatNames } from "./hat-names.ts";
 import { harnessOf } from "./refs.ts";
+import type { settingsRepo } from "./settings.ts";
 import { now, opt, qb, type Sql } from "./sql.ts";
 
 export type AgentRecord = Agent & { prompt: string };
@@ -98,7 +99,14 @@ const withChoice = (c: ModelChoice | undefined): Pick<Agent, "model_choice" | "h
 export type Resolved = { agent: AgentRecord } | { error: string };
 
 /** `changed` is called after a write that changed a row (the store turns it into one `team.updated`). */
-export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
+export function agentsRepo(
+  { one, all, run }: Sql,
+  settings: Pick<ReturnType<typeof settingsRepo>, "read">,
+  changed: () => void,
+) {
+  /** One of the owner's own hats: of no project (my-hats.ts). */
+  const ownHat = (eb: ExpressionBuilder<Database, "agents">) =>
+    eb.and([eb("archived", "=", AGENT_HAT), eb("project_id", "is", null)]);
   const write = (q: Parameters<Sql["run"]>[0]) => {
     if (run(q)) changed();
   };
@@ -119,14 +127,13 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
   /** What each agent of these projects looks like as a hat: worked out from all of them, so none that goes redraws the rest. */
   const looksIn = (projects: readonly string[]) =>
     hatLooks(
-      projects.length
-        ? all(
-            qb
-              .selectFrom("agents")
-              .select(["id", "name", "role", "project_id", "created_at"])
-              .where("project_id", "in", [...projects]),
-          )
-        : [],
+      all(
+        qb
+          .selectFrom("agents")
+          .select(["id", "name", "role", "project_id", "created_at"])
+          .where((eb) => eb.or([ownHat(eb), ...(projects.length ? [eb("project_id", "in", [...projects])] : [])])),
+      ),
+      settings.read("hat_looks"),
     );
   const namesIn = (projects: readonly string[]) =>
     hatNames(
@@ -219,13 +226,20 @@ export function agentsRepo({ one, all, run }: Sql, changed: () => void) {
         ),
       );
     },
+    /** The owner's own hats, of no project. */
+    mine(): AgentRecord[] {
+      return withLooks(all(qb.selectFrom("agents").selectAll().where(ownHat).orderBy("name")));
+    },
+    isMine(id: string): boolean {
+      return !!one(qb.selectFrom("agents").select("id").where("id", "=", id).where(ownHat));
+    },
     /** What each agent of a project looks like as a hat. */
     looks: (project: string) => looksIn([project]),
     isHat(id: string): boolean {
       return !!one(qb.selectFrom("agents").select("id").where("id", "=", id).where("archived", "=", AGENT_HAT));
     },
     /** Whether it answers people: one at work, or a hat now, which goes on as itself with those it already answered. */
-    serves: (id: string): boolean => repo.active(id) || repo.isHat(id),
+    serves: (id: string): boolean => repo.active(id) || (repo.isHat(id) && !repo.isMine(id)),
     /** Whether it was deleted for good: only its name and face are left (`purge`). */
     purged(id: string): boolean {
       return !!one(qb.selectFrom("agents").select("id").where("id", "=", id).where("archived", "=", 2));

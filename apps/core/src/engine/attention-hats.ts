@@ -15,19 +15,29 @@ import { onlyVisible } from "./hidden-text.ts";
 /** As much of one as a turn with someone outside carries. */
 const WORDS = 12_000;
 
+/**
+ * What an agent may be given to serve people with: a project's one agent, that project's hats; one of no project, made
+ * for a channel, any of the owner's own, which is its personality there.
+ */
+const candidates = (store: Store, agent: AgentRecord): AgentRecord[] => {
+  if (agent.project_id) return hatsFor(store, agent).filter((h) => h.project_id && !store.agents.purged(h.id));
+  return agent.kind === "agent" ? store.agents.mine() : [];
+};
+/** One of the owner's own hats may serve on several agents, each read and marked for itself. */
+const keyOf = (agent: AgentRecord, hat: AgentRecord): string => (hat.project_id ? hat.id : `${agent.id}/${hat.id}`);
+
 type Marked = { hat: AgentRecord; serves: boolean; changed: boolean; words: string; seen: string };
 /** An agent's hats, each with whether the owner marked it to serve other people and it still says what they saw. */
 export const markedHats = (store: Store, agent: AgentRecord): Marked[] => {
   const marks = store.settings.read("attention_hats");
-  return hatsFor(store, agent)
-    .filter((h) => !store.agents.purged(h.id))
-    .map((hat) => {
-      const mark = Object.hasOwn(marks, hat.id) ? marks[hat.id] : undefined;
-      const words = wordsOf(store, hat);
-      const seen = markOf(agent, hat, words);
-      const serves = mark !== undefined && mark === seen;
-      return { hat, serves, changed: mark !== undefined && !serves, words, seen };
-    });
+  return candidates(store, agent).map((hat) => {
+    const key = keyOf(agent, hat);
+    const mark = Object.hasOwn(marks, key) ? marks[key] : undefined;
+    const words = wordsOf(store, hat);
+    const seen = markOf(agent, hat, words);
+    const serves = mark !== undefined && mark === seen;
+    return { hat, serves, changed: mark !== undefined && !serves, words, seen };
+  });
 };
 /** For this agent alone: the hat of a project whose agent changes is not marked for the next one. */
 const markOf = (agent: AgentRecord, h: AgentRecord, words: string): string =>
@@ -35,10 +45,16 @@ const markOf = (agent: AgentRecord, h: AgentRecord, words: string): string =>
 const serving = (store: Store, agent: AgentRecord) =>
   markedHats(store, agent).flatMap((h) => (h.serves ? [h.hat] : []));
 
-/** `seen`: the words the owner read when they marked it; without it, the mark comes off. */
-export function markHat(store: Store, hat: string, seen: string | undefined): void {
-  const { [hat]: _old, ...rest } = store.settings.read("attention_hats");
-  store.settings.write("attention_hats", seen ? { ...rest, [hat]: seen } : rest);
+/**
+ * `seen`: the words the owner read when they marked it; without it, the mark comes off. An agent of no project has one
+ * at a time, so marking another takes the place of the one it had.
+ */
+export function markHat(store: Store, agent: AgentRecord, hat: AgentRecord, seen: string | undefined): void {
+  const key = keyOf(agent, hat);
+  const rest = Object.entries(store.settings.read("attention_hats")).filter(
+    ([k]) => k !== key && (hat.project_id || !k.startsWith(`${agent.id}/`)),
+  );
+  store.settings.write("attention_hats", Object.fromEntries(seen ? [...rest, [key, seen]] : rest));
 }
 
 const agentOf = (store: Store, thread: Pick<Thread, "agent_ids">) => store.agents.get(thread.agent_ids[0] ?? "");

@@ -242,6 +242,10 @@ export const SETTINGS = {
   attention_hats: entry(z.record(z.string(), z.string()).catch({}), {}),
   /** The number or code a service knows each contact by, as the owner wrote it (DECISIONS.md#d-336). */
   contact_codes: entry(z.record(z.string(), ContactCode).catch({}), {}),
+  /** The drawing the owner picked for a hat, by hat; the others get the one of their job (hat-looks.ts). */
+  hat_looks: entry(z.record(z.string(), z.string()).catch({}), {}),
+  /** Which of the owner's own hats each project uses; one nobody chose for is not here (my-hats.ts). */
+  hat_picks: entry(z.record(z.string(), z.union([z.literal("all"), z.array(z.string())])).catch({}), {}),
   skills_off: entry(OffLists, {}),
   mcp_off: entry(OffLists, {}),
   /**

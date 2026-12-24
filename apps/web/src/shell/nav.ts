@@ -36,6 +36,7 @@ type View =
   | "files"
   | "computers"
   | "memory"
+  | "hats"
   | "channels"
   | "channel"
   | "engine";
@@ -196,6 +197,7 @@ const VIEWS: readonly string[] = [
   "files",
   "computers",
   "memory",
+  "hats",
   "channels",
 ];
 
@@ -421,6 +423,7 @@ function syncHash(s: NavState): void {
     s.view === "files" ||
     s.view === "computers" ||
     s.view === "memory" ||
+    s.view === "hats" ||
     s.view === "channels"
   ) {
     h.set("view", s.view);
@@ -636,6 +639,10 @@ export const go = {
   },
   view(view: "tasks" | "routines" | "resources" | "marketplace" | "files" | "computers" | "memory" | "channels") {
     nav.set({ view });
+  },
+  /** Every hat; with one, that one open, and with "" a new one. */
+  hats(hat?: string) {
+    nav.set({ view: "hats", ...(hat === undefined ? {} : { focus: `hat:${hat}` }) });
   },
   /** The Marketplace, on a section and, with `item`, that item's page. */
   marketplace(section?: MarketSection, item?: string) {

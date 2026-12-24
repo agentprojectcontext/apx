@@ -18,6 +18,7 @@ const SIDEBAR_VIEWS = [
 
 const SIDEBAR_SECTIONS = [
   { id: "projects", label: "nav.projects" },
+  { id: "hats", label: "nav.hats" },
   { id: "sessions", label: "nav.externalSessions" },
   { id: "channels", label: "nav.channels" },
   { id: "apps", label: "nav.apps" },
@@ -63,9 +64,14 @@ type MenuId = ViewId | SectionId;
  * had on its own (`sectionOrder`), views first.
  */
 export function menuOrder(navOrder: readonly string[], sectionOrder: readonly string[]): MenuId[] {
-  if (navOrder.some((id) => (SECTION_IDS as string[]).includes(id)))
-    return inOrder<MenuId>([...VIEW_IDS, ...SECTION_IDS], navOrder);
-  return [...inOrder(VIEW_IDS, navOrder), ...inOrder(SECTION_IDS, sectionOrder)];
+  const order: MenuId[] = navOrder.some((id) => (SECTION_IDS as string[]).includes(id))
+    ? inOrder<MenuId>([...VIEW_IDS, ...SECTION_IDS], navOrder)
+    : [...inOrder(VIEW_IDS, navOrder), ...inOrder(SECTION_IDS, sectionOrder)];
+  if (navOrder.includes("hats")) return order;
+  // A row newer than the order they keep goes beside the one it belongs with, not to the end.
+  const ids: MenuId[] = order.filter((id) => id !== "hats");
+  ids.splice(ids.indexOf("projects") + 1, 0, "hats");
+  return ids;
 }
 
 /** Puts `id` at `index` of the rows in sight and keeps the whole menu's order. */

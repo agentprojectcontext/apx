@@ -134,11 +134,14 @@ export function routineTools(store: Store): Tool[] {
         }
         // Made with a hat on, it runs with that hat on.
         const thread = store.threads.get(ctx.thread.id);
+        let where = ctx.thread.project_id;
         let agent = was ? store.agents.get(was.agent_id) : ((thread && hatOn(store, thread)) ?? ctx.agent);
         if (a.agent) {
           const found = workerNamed(store, a.agent, ctx.thread.project_id);
           if ("error" in found) return found.error;
           agent = ("hat" in found && found.hat) || found.agent;
+          // One of the owner's own hats is of no project: it runs where the agent that wears it works.
+          where = found.agent.project_id ?? where;
         }
         if (!agent) return `no agent ${was?.agent_id ?? ""}`;
         const autonomy = sameTotal(store, a, ctx.agent) ? undefined : a.autonomy;
@@ -153,8 +156,8 @@ export function routineTools(store: Store): Tool[] {
             ...(was ? { id: was.id } : {}),
             name,
             agent: agent.id,
-            ...(was?.project_id || agent.project_id || ctx.thread.project_id
-              ? { project: was?.project_id ?? agent.project_id ?? ctx.thread.project_id }
+            ...(was?.project_id || agent.project_id || where
+              ? { project: was?.project_id ?? agent.project_id ?? where }
               : {}),
             schedule: next,
             prompt,

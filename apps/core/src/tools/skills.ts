@@ -28,7 +28,7 @@ export function skillTools(store: Store, roots: SkillRoots): Tool[] {
           const ref = a.name.slice(4).trim();
           const thread = store.threads.get(ctx.thread.id);
           if (!thread) throw notFound(`thread ${ctx.thread.id}`);
-          const hat = wearNamed(store, thread, ref === "none" ? null : ref, ctx.agent.id);
+          const hat = wearNamed(store, thread, ref === "none" ? null : ref, { agent: ctx.agent.id, run: ctx.run });
           const line = hatLine(store, thread, store.agents.get(ctx.agent.id) ?? ctx.agent, ctx.callId);
           if (line)
             ctx.upsertPart(

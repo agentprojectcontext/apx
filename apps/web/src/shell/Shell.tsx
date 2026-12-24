@@ -22,6 +22,7 @@ import {
   EngineSessions,
   FilesScreen,
   FlowsScreen,
+  HatsScreen,
   InstallArtifactDialog,
   InstallExtensionDialog,
   LiveLayer,
@@ -139,6 +140,8 @@ export function Shell() {
                     <ComputersScreen />
                   ) : view === "memory" ? (
                     <MemoryScreen />
+                  ) : view === "hats" ? (
+                    <HatsScreen />
                   ) : view === "channels" ? (
                     <ChannelsScreen />
                   ) : view === "channel" ? (

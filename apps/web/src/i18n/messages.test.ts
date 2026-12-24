@@ -28,6 +28,8 @@ import { esSetup } from "./es-setup.ts";
 import { esTeam } from "./es-team.ts";
 import { enFlow } from "./flow-en.ts";
 import { esFlow } from "./flow-es.ts";
+import { enHats } from "./hats-en.ts";
+import { esHats } from "./hats-es.ts";
 import { enIngress } from "./ingress-en.ts";
 import { esIngress } from "./ingress-es.ts";
 import { enLogs } from "./logs-en.ts";
@@ -264,6 +266,7 @@ const en = {
   ...enEmailSignatures,
   ...enThreadDialogs,
   ...enOneAgent,
+  ...enHats,
   ...enIngress,
   ...enFlow,
   ...enSecretary,
@@ -291,6 +294,7 @@ const es = {
   ...esEmailSignatures,
   ...esThreadDialogs,
   ...esOneAgent,
+  ...esHats,
   ...esIngress,
   ...esFlow,
   ...esSecretary,

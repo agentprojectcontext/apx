@@ -59,6 +59,8 @@ function clientDeadline(method: string, params: unknown, fallback: number): numb
   // Opening a tab in the owner's Chrome may start Chrome first and wait for its extension (the server: about 30 s).
   if (method === "browser.open" && (params as { chrome?: unknown })?.chrome === true) return 40_000;
   if (method === "mcp.call" || method === "attention.try") return 180_000;
+  // A light model writes it (the server gives up at 180 s).
+  if (method === "hats.draft") return 200_000;
   if (method === "mcp.describe" || method === "mcp.tools" || method === "mcp.test" || method === "mcp.signIn")
     return 45_000;
   // Reading a service's tools starts it.

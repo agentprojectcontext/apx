@@ -227,7 +227,7 @@ export function attentionHandlers(store: Store, mcp: Mcp, own: OwnTools): Pick<H
       const mine = markedHats(store, agentOf(agent)).find((h) => h.hat.id === hat);
       if (!mine) throw notFound(`hat ${hat}`);
       if (serves && mine.seen !== seen) throw conflict(CHANGED);
-      markHat(store, hat, serves ? mine.seen : undefined);
+      markHat(store, agentOf(agent), mine.hat, serves ? mine.seen : undefined);
       return { serves };
     },
     "attention.log": ({ person, limit }) => {

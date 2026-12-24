@@ -165,6 +165,9 @@ export const projectHatsMethods = {
           on: z.boolean(),
           agent: Named.optional(),
           hats: z.array(Hat),
+          /** The owner's own hats it uses, and whether that is all of them. */
+          mine: z.array(Hat),
+          uses: z.enum(["all", "chosen"]),
           move: HatsReceipt.optional(),
           /** Who has something left out of their instructions: what spoke of the team they had. */
           trimmed: z.array(z.string()),

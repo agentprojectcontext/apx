@@ -92,6 +92,10 @@ const PACKS = {
     en: () => import("./one-agent-en.ts").then((m) => m.enOneAgent),
     es: () => import("./one-agent-es.ts").then((m) => m.esOneAgent),
   },
+  hats: {
+    en: () => import("./hats-en.ts").then((m) => m.enHats),
+    es: () => import("./hats-es.ts").then((m) => m.esHats),
+  },
   signatures: {
     en: () => import("./en-email-signatures.ts").then((m) => m.enEmailSignatures),
     es: () => import("./es-email-signatures.ts").then((m) => m.esEmailSignatures),

@@ -78,6 +78,7 @@ import { mailHandlers } from "./rpc/mail.ts";
 import { mcpHandlers } from "./rpc/mcp.ts";
 import { mediaHandlers } from "./rpc/media.ts";
 import { memoryHandlers } from "./rpc/memory.ts";
+import { myHatsHandlers } from "./rpc/my-hats.ts";
 import { noticeHandlers } from "./rpc/notices.ts";
 import { notificationHandlers } from "./rpc/notifications.ts";
 import { offerHandlers } from "./rpc/offers.ts";
@@ -420,6 +421,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
     ...accountHandlers(d.account),
     ...agentMigrationHandlers(d.agentMigration),
     ...projectHatsHandlers(d.store, d.allHats),
+    ...myHatsHandlers(d.store, d.engines, d.upkeep.study),
     ...publicArtifactHandlers({ store: d.store, publications: d.publications }),
     ...environmentHandlers(d.store, d.vm, d.engine.cancel),
     ...desktopInstallHandlers(d.desktopInstaller),
