@@ -12,8 +12,15 @@ import {
 } from "../domain/attention-grants.ts";
 import { accountsFor, accountsOf, answering, identitiesOf } from "../domain/attention-identity.ts";
 import { answerFields } from "../domain/attention-proof.ts";
-import { alwaysAsks, choiceProblem, reads, suggestedChoice, toolParams } from "../domain/attention-rules.ts";
-import { OWN_PREFIX, OWN_SERVICE } from "../domain/own-tools.ts";
+import {
+  alwaysAsks,
+  choiceProblem,
+  reads,
+  SHOWN_DESCRIPTION,
+  suggestedChoice,
+  toolParams,
+} from "../domain/attention-rules.ts";
+import { digest, OWN_PREFIX, OWN_SERVICE } from "../domain/own-tools.ts";
 import type { Store } from "../domain/store.ts";
 import { markedHats, markHat } from "../engine/attention-hats.ts";
 import { badRequest, conflict, errorMessage, notFound, unauthorized } from "../errors.ts";
@@ -52,7 +59,7 @@ const titleOf = (t: ServiceTool): string => {
 const CHANGED = "it changed since you opened it: look at it again";
 const plainText = (v: unknown) => (typeof v === "string" ? v : (JSON.stringify(v) ?? ""));
 const byCode = (g: AttentionGrant): boolean => identitiesOf(g.choice).includes("code");
-const described = (t: ServiceTool) => (t.description ? { description: t.description.slice(0, 1000) } : {});
+const described = (t: ServiceTool) => (t.description ? { description: t.description.slice(0, SHOWN_DESCRIPTION) } : {});
 
 export function attentionHandlers(store: Store, mcp: Mcp, own: OwnTools): Pick<Handlers, Methods> {
   const grants = attentionGrants(store);
@@ -95,11 +102,13 @@ export function attentionHandlers(store: Store, mcp: Mcp, own: OwnTools): Pick<H
       .filter((t) => t.name !== d.monitorTool)
       .map((t) => ({ name: d.name, tool: ServiceTool.parse(t), key: mcpApproval(d, t).key }));
   };
+  /** All of it as it was shown, its words too: a grant's key is only what it takes and where it comes from. */
+  const seenOf = (o: { tool: ServiceTool; key: string }) => digest([o.key, o.tool]);
   /** The tool as the owner saw it: one that changed since is not what they are deciding on. */
   const oneOffered = async (agent: string, service: string, tool: string, seen: string) => {
     const found = (await offered(agent, service)).find((t) => t.tool.name === tool);
     if (!found) throw notFound(`tool ${tool}`);
-    if (found.key !== seen) throw conflict(CHANGED);
+    if (seenOf(found) !== seen) throw conflict(CHANGED);
     return found;
   };
   const shown = (agent: string, g: AttentionGrant): AttentionTool => ({
@@ -154,7 +163,7 @@ export function attentionHandlers(store: Store, mcp: Mcp, own: OwnTools): Pick<H
             const had = mine.find((g) => g.tool.name === tool.name);
             return {
               tool: tool.name,
-              seen: key,
+              seen: seenOf({ tool, key }),
               title: titleOf(tool),
               ...described(tool),
               reads: reads(tool),

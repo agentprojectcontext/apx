@@ -39,11 +39,13 @@ test("an account that could ask the super-agent takes requests instead, and one 
         account("blocked", { audience_consult: false, rooms: room(true) }),
         account("paused", { audience_consult: true, enabled: false }),
         account("never", { rooms: room() }),
+        account("takes", { contacts: { requests: true } }),
       ]),
     );
-    const person = (name: string, perms: object, on = "person") => {
+    const person = (name: string, perms: object, ...on: string[]) => {
       const p = store.persons.create({ name, role: "contact" });
-      store.persons.link(p.id, { channel: on, external_id: name, label: name });
+      for (const channel of on.length ? on : ["person"])
+        store.persons.link(p.id, { channel, external_id: name, label: name });
       db.prepare("UPDATE persons SET perms = ? WHERE id = ?").run(JSON.stringify(perms), p.id);
       return () => store.persons.get(p.id)?.perms;
     };
@@ -52,6 +54,9 @@ test("an account that could ask the super-agent takes requests instead, and one 
     const max = person("Max", { audience_consult: false });
     const noThere = person("Noa", { audience_consult: true }, "refused");
     const noHere = person("Pat", { audience_consult: false }, "on");
+    // What is set for a person holds on every account they write on: one account's answer never decides the others.
+    const wider = person("Sol", { audience_consult: true }, "on", "never");
+    const both = person("Teo", { audience_consult: false }, "on", "takes");
 
     retireConsult(store, db);
 
@@ -64,11 +69,12 @@ test("an account that could ask the super-agent takes requests instead, and one 
     assert.equal(contacts.never, undefined);
     assert.deepEqual([kim(), lee(), max()], [{ notes: true, requests: true }, { requests: false }, {}]);
     assert.deepEqual(noThere(), {}, "nobody gets what the owner refused to their whole account");
+    assert.deepEqual([wider(), both()], [{}, {}]);
     assert.deepEqual(noHere(), { requests: false }, "who was refused the consult gets nothing new");
 
     const told = () => store.notifications.list({ unreadOnly: true, limit: 10 });
     assert.equal(told().length, 1);
-    assert.match(told()[0]?.body ?? "", /^Acme on, Acme refused, Acme room y Acme person: /);
+    assert.match(told()[0]?.body ?? "", /^Acme on, Acme refused, Acme room, Acme person y Acme never: /);
     assert.match(told()[0]?.body ?? "", /te llega como pedido/);
 
     // Another start finds nothing left to change or tell.

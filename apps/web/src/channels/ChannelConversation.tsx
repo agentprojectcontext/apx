@@ -21,7 +21,7 @@ import { loadThread, markRead, send } from "../data/actions.ts";
 import { openContactChat, type PresenceState, recoverFiles, sendDirect } from "../data/channels.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
-import { EmailCard, MediaGroup, ReceivedMail, SubthreadPart } from "../lazy.ts";
+import { EmailCard, InputPart, MediaGroup, ReceivedMail, SubthreadPart } from "../lazy.ts";
 import { go, nav } from "../shell/nav.ts";
 import { chatAgentId } from "./answerers.ts";
 import { addressText, ContactFace } from "./ContactRow.tsx";
@@ -273,6 +273,8 @@ function Bubble({ m, agentName, mail }: { m: Message; agentName: string; mail: b
   const files = bubbleFiles(m.parts).filter((p) => p !== formatted);
   // A kept mail nobody answers (spam, automatic…) says why at its foot.
   const marks = m.parts.flatMap((p) => (p.type === "notice" && p.code.startsWith("mail.") ? [p.code] : []));
+  // What its agent asked the owner here: only they see it, and here they answer it.
+  const asked = m.parts.filter((p) => p.type === "input");
   const consultations = m.parts.filter((p) => p.type === "subthread");
   const agents = useShownAgents();
   const actions = m.parts.flatMap((p) =>
@@ -302,6 +304,13 @@ function Bubble({ m, agentName, mail }: { m: Message; agentName: string; mail: b
         <div key={part.thread_id} className="chan__consult">
           <Suspense fallback={<Skeleton height={32} />}>
             <SubthreadPart compact part={part} from={m.author.kind === "agent" ? agents[m.author.id] : undefined} />
+          </Suspense>
+        </div>
+      ))}
+      {asked.map((part) => (
+        <div key={part.input_id} className="chan__consult">
+          <Suspense fallback={<Skeleton height={96} />}>
+            <InputPart part={part} />
           </Suspense>
         </div>
       ))}

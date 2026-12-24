@@ -161,6 +161,25 @@ test("every input is decided once, and what the tool needs is filled in by someb
   assert.equal(choiceProblem(t, choice({ fixed: { list: "web" } })), undefined);
 });
 
+test("a number that is not an amount may be somebody's: it never starts as anyone's", () => {
+  for (const [name, param, description] of [
+    ["ver_expediente", "expediente", undefined],
+    ["get_case", "case", undefined],
+    ["get_policy", "policy", "Coverage and holder of an insurance policy"],
+    ["track", "guia", undefined],
+    ["get_data", "n", undefined],
+  ] as const) {
+    const t = { ...tool(name, { [param]: num }, { required: [param] }), ...(description ? { description } : {}) };
+    const s = suggestedChoice(t);
+    assert.ok("choice" in s, name);
+    const anyones = s.choice.data === "public" && s.choice.open.includes(param);
+    assert.ok(!anyones && (s.needsProof || s.doubts.includes(param)), `${name}: ${JSON.stringify(s)}`);
+  }
+  const s = suggestedChoice(tool("catalog", { page: num, max_price: num, nights: num, year: num }));
+  assert.ok("choice" in s);
+  assert.deepEqual([s.choice.open, s.doubts], [["page", "max_price", "nights", "year"], []]);
+});
+
 test("nothing that may name someone or search freely starts open; code to run is never allowed", () => {
   const start = (t: ServiceTool) => {
     const s = suggestedChoice(t);

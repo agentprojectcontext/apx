@@ -160,7 +160,7 @@ test("the owner gives an agent tools for other people, and it answers with them"
     // What cannot be undone waits for the owner, with everything it is about to send.
     tg.message(ANA, asCall("mcp_tienda_cancel_order", { order_id: "1042" }));
     await until(async () => h.store.inputs.pending(chat).length === 1);
-    await expect(page.getByText(/order_id: 1042/).first()).toBeVisible();
+    await expect(page.getByText(/cancel order \(1042\)/i).first()).toBeVisible();
     await shot("11-confirmar-tel");
     await wide();
     await shot("11-confirmar-pc");
@@ -171,7 +171,7 @@ test("the owner gives an agent tools for other people, and it answers with them"
       JSON.stringify(h.store.settings.read("channels").map((c) => ({ ...c, audience_consult: true }))),
     );
     retireConsult(h.store, h.db);
-    await page.getByRole("button", { name: /^Notificaciones/ }).click();
+    await page.getByRole("button", { name: /avisos? para vos$/ }).click();
     await expect(page.getByText("Tus agentes atienden sin el superagente")).toBeVisible();
     await both("12-aviso");
   } finally {

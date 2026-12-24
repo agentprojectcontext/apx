@@ -7,12 +7,13 @@ import { type AttentionGrant, attentionGrants, type ServiceTool } from "../domai
 import { identitiesOf, identityOf, provenWriter, type Writer, writerIn } from "../domain/attention-identity.ts";
 import { NOT_SENT } from "../domain/attention-log.ts";
 import { onlyTheirs, provesTheirs } from "../domain/attention-proof.ts";
-import { choiceProblem, reads } from "../domain/attention-rules.ts";
+import { choiceProblem, reads, SHOWN_DESCRIPTION, SHOWN_INPUT } from "../domain/attention-rules.ts";
 import type { Store } from "../domain/store.ts";
 import { errorMessage } from "../errors.ts";
 import { hasFileRefs } from "../mcp/file-args.ts";
 import { cap, inlineName, untrusted } from "../tools/result.ts";
 import { invalidArguments, type Tool, type ToolContext } from "../tools/types.ts";
+import { showsNothing } from "./hidden-text.ts";
 import { forContactLines, forContactPrompt } from "./owner-words.ts";
 
 const DAY_MS = 24 * 3600_000;
@@ -27,11 +28,6 @@ const OPEN_CARDS_PER_ACCOUNT = 20;
 /** What a card shows whole; a longer request is not asked. */
 const CARD_CHARS = 3000;
 const CARDS_WAIT_MS = 3 * DAY_MS;
-/** Characters that show nothing, or show the text in another order than it is sent in. */
-const HIDDEN = /[\p{Default_Ignorable_Code_Point}\p{Bidi_Control}\u2800]/u;
-/** The ones an emoji, or a word in a script that joins its letters, is written with. */
-const JOINS =
-  /(?<=\p{Extended_Pictographic}|\p{Emoji_Modifier}|\uFE0F)\u200D(?=\p{Extended_Pictographic})|(?<=[\p{Emoji}\p{Extended_Pictographic}])\uFE0F|(?<=[\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Bengali}])[\u200C\u200D](?=[\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Bengali}])/gu;
 
 const UNAVAILABLE = "this service could not answer now. Say it is not available at the moment, and do not guess.";
 
@@ -75,6 +71,14 @@ function serves(store: Store, g: AttentionGrant, who: Asker): boolean {
 const asksOwner = (g: AttentionGrant, who: Asker): boolean =>
   g.choice.mode === "ask" || (g.choice.data === "own" && !(who.writer && provenWriter(who.writer)));
 
+/** An input as the owner was shown it: a longer text is cut for the model where it was for them. */
+const asShown = (v: unknown): unknown => {
+  const d = v && typeof v === "object" && "description" in v ? v.description : undefined;
+  return typeof d === "string" && d.length > SHOWN_INPUT
+    ? { ...(v as object), description: d.slice(0, SHOWN_INPUT) }
+    : v;
+};
+
 /** The inputs the model reads: only the ones the owner left to the agent. */
 function visibleSchema(tool: ServiceTool, open: string[]): Record<string, unknown> {
   const s = tool.inputSchema as { properties?: Record<string, unknown>; required?: unknown };
@@ -83,7 +87,7 @@ function visibleSchema(tool: ServiceTool, open: string[]): Record<string, unknow
   return {
     type: "object",
     properties: Object.fromEntries(
-      open.flatMap((n) => (s.properties && n in s.properties ? [[n, s.properties[n]]] : [])),
+      open.flatMap((n) => (s.properties && n in s.properties ? [[n, asShown(s.properties[n])]] : [])),
     ),
     ...(required.length ? { required } : {}),
     additionalProperties: false,
@@ -169,8 +173,7 @@ function wrap(store: Store, service: GrantedService, g: AttentionGrant, base: To
         `refused: ${extra.map((e) => plain(e).slice(0, 60)).join(", ")} is not yours to give. The service already knows who is writing, and this chat never sees anyone else's data.`,
       );
     if (hasFileRefs(args)) throw new Error("refused: files cannot be sent from this chat");
-    if (HIDDEN.test(JSON.stringify(args).replace(JOINS, "")))
-      throw new Error("refused: write it again without hidden characters");
+    if (showsNothing(JSON.stringify(args))) throw new Error("refused: write it again without hidden characters");
   };
   const personOf = (a: Asker) => a.writer?.person.id;
   /** `started`: this call is already recorded, so it counts itself. */
@@ -220,9 +223,9 @@ function wrap(store: Store, service: GrantedService, g: AttentionGrant, base: To
   return {
     name: base.name,
     description:
-      `[${g.service}] ${g.tool.description ?? label}${own ? `\nIt works only on what belongs to the person writing: ${g.choice.proof ? "APX checks the answer is theirs before you read it." : "APX tells the service who they are."}` : ""}${asks ? "\nIt waits for your owner's yes each time." : ""}`.slice(
+      `[${g.service}] ${(g.tool.description ?? label).slice(0, SHOWN_DESCRIPTION)}${own ? `\nIt works only on what belongs to the person writing: ${g.choice.proof ? "APX checks the answer is theirs before you read it." : "APX tells the service who they are."}` : ""}${asks ? "\nIt waits for your owner's yes each time." : ""}`.slice(
         0,
-        1200,
+        SHOWN_DESCRIPTION + 200,
       ),
     parameters,
     // By its own words it may only read, and by its name it does not.

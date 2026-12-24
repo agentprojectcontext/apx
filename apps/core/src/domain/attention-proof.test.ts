@@ -89,6 +89,31 @@ test("another person's record goes whole, however it names them, and what is the
   });
 });
 
+test("someone else is noticed however deep they are, beside what is theirs, and by the name of a field", () => {
+  const proof = { path: ["order", "customer_phone"], from: "phone" as const };
+  const mine = "+5491100000123";
+  const left = (more: object, inside: object = {}) => {
+    const answer = { order: { id: 1042, customer_phone: mine, ...inside }, ...more };
+    assert.ok(provesTheirs(answer, proof, mine));
+    const { order, ...rest } = onlyTheirs(answer, proof, mine) as { order: Record<string, unknown> };
+    const { id: _id, customer_phone: _phone, ...own } = order;
+    return { ...own, ...rest };
+  };
+  const bob = { customer: { profile: { name: "Bob", street: "PRIVATE" } } };
+  assert.deepEqual(left({ previous: { id: 6, ...bob } }), {});
+  assert.deepEqual(left({}, { previous_order: { customer: { data: { first_name: "Bob" } } } }), {});
+  // One of a list never vouches for the next one, nor for what the list is part of.
+  const members = [{ phone: mine }, { name: "Bob", email: "bob@example.com" }];
+  assert.deepEqual(left({ members }), { members: [{ phone: mine }] });
+  assert.deepEqual(left({ thread: { subject: "PRIVATE", members } }), {});
+  assert.deepEqual(left({ balances: { "+5491100000124": 3000 } }), {});
+  assert.deepEqual(left({ balances: { "bob@example.com": 3000 }, open: true }), { open: true });
+  assert.deepEqual(left({ balances: { [mine]: 10 }, days: { "2026-12-01": "open" } }), {
+    balances: { [mine]: 10 },
+    days: { "2026-12-01": "open" },
+  });
+});
+
 test("the owner is shown what an answer holds, what looks like a person first", () => {
   const fields = answerFields({
     order: { id: 1042, lines: [{ sku: "A" }, { sku: "B" }], customer: { id: "77", email: "a@x.co", mobile: "+1" } },

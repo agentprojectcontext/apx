@@ -59,51 +59,95 @@ const kindOf = (from: ContactIdentity): Kind =>
         ? "address"
         : "id";
 
-/** How a field names a person, told from its name and the one it is inside of; undefined when it names nobody. */
-function naming(key: string, inside: string | undefined, proof: AttentionProof): Kind | undefined {
+/** Values that are somebody's whatever their field is called: a mail, or a number long enough to be a phone. */
+const IS_MAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const IS_PHONE = /^\+\d[\d\s().-]{6,}$/;
+const LONG_NUMBER = /^\+?\d[\d\s().-]{6,}$/;
+const IS_DATE = /^\d{4}-\d{2}-\d{2}/;
+
+/**
+ * How a field names a person, told from its name, its value and what it is inside of (`person`: the nearest field
+ * above it that is about one); undefined when it names nobody.
+ */
+function naming(key: string, value: unknown, person: string | undefined, proof: AttentionProof): Kind | undefined {
   const last = proof.path.at(-1) ?? "";
   // A name like "id" says a person only where the proof found it: inside "customer", not in every record.
-  if (key === last && (hasAny(last, PERSONAL) || inside === proof.path.at(-2))) return kindOf(proof.from);
-  const within = inside !== undefined && hasAny(inside, PERSONAL);
-  if (hasAny(key, PHONE) || (within && hasAny(inside, PHONE))) return "phone";
-  if (hasAny(key, MAIL) || (within && hasAny(inside, MAIL))) return "mail";
-  if (hasAny(key, PERSONAL)) return NUMBERED.test(key) ? "id" : "other";
-  return within ? (NUMBERED.test(key) ? "id" : "other") : undefined;
+  if (key === last && (hasAny(last, PERSONAL) || (person !== undefined && person === proof.path.at(-2))))
+    return kindOf(proof.from);
+  const text = typeof value === "string" ? value.trim() : "";
+  if (hasAny(key, PHONE) || (person !== undefined && hasAny(person, PHONE)) || IS_PHONE.test(text)) return "phone";
+  if (hasAny(key, MAIL) || (person !== undefined && hasAny(person, MAIL)) || IS_MAIL.test(text)) return "mail";
+  if (hasAny(key, PERSONAL) || person !== undefined) return NUMBERED.test(key) ? "id" : "other";
+  return undefined;
 }
+
+type Kept = { value: unknown; theirs: boolean };
 
 /**
  * What is handed over of an answer that proved theirs: the records that prove it, and of the rest only what names
- * nobody else. A record elsewhere that names someone goes whole, unless it says it is theirs too.
+ * nobody else. Each record elsewhere speaks for itself alone: one that names someone goes whole unless it says it is
+ * them, and takes with it the record it is part of unless that one says so too.
  */
 export function onlyTheirs(answer: unknown, proof: AttentionProof, who: string): unknown {
   const kind = kindOf(proof.from);
-  const theirs = (v: unknown) => same(v, who, proof.from, proof.country);
-  /** Every way a value names a person: `true` is them, `false` someone else, undefined cannot be told. */
-  const named = (v: unknown, key: string, inside: string | undefined): (boolean | undefined)[] => {
-    if (Array.isArray(v)) return v.flatMap((x) => named(x, key, inside));
-    if (record(v)) return Object.entries(v).flatMap(([k, x]) => named(x, k, key));
-    const how = v === null || v === "" ? undefined : naming(key, inside, proof);
-    return how === undefined ? [] : [how === kind ? theirs(v) : undefined];
+  const is = (v: unknown) => same(v, who, proof.from, proof.country);
+  /** `true` names them, `false` someone else, "?" someone it cannot tell, undefined nobody. */
+  const names = (v: unknown, key: string, person: string | undefined): boolean | "?" | undefined => {
+    const how = v === null || v === "" ? undefined : naming(key, v, person, proof);
+    return how === undefined ? undefined : how === kind ? is(v) : "?";
   };
-  const elsewhere = (v: unknown, key: string, inside: string | undefined): unknown => {
-    if (Array.isArray(v)) return v.map((x) => elsewhere(x, key, inside)).filter((x) => x !== undefined);
-    const all = named(v, key, inside);
-    return all.includes(false) || (all.length > 0 && !all.includes(true)) ? undefined : v;
+  /** A field called by somebody's number or mail: "balances": { "+54…": 3000 }. */
+  const calledBySomeone = (key: string, person: string | undefined) =>
+    (IS_MAIL.test(key) ||
+      (LONG_NUMBER.test(key) && !IS_DATE.test(key)) ||
+      (person !== undefined && /^\d+$/.test(key))) &&
+    !is(key);
+  const flat = (v: unknown): v is unknown[] => Array.isArray(v) && !v.some((x) => typeof x === "object" && x !== null);
+
+  /** `vouched`: it is part of a person's record that said it is theirs. */
+  const elsewhere = (v: unknown, key: string, above: string | undefined, vouched: boolean): Kept | undefined => {
+    if (Array.isArray(v)) {
+      const kept = v.map((x) => (record(x) || Array.isArray(x) ? elsewhere(x, key, above, false) : { value: x }));
+      return { value: kept.flatMap((k) => (k ? [k.value] : [])), theirs: false };
+    }
+    if (!record(v)) return { value: v, theirs: false };
+    const person = hasAny(key, PERSONAL) ? key : above;
+    const fields = Object.entries(v);
+    if (fields.some(([k]) => calledBySomeone(k, person))) return undefined;
+    const said = fields.flatMap(([k, x]) =>
+      (flat(x) ? x : record(x) || Array.isArray(x) ? [] : [x]).map((y) => names(y, k, person)),
+    );
+    if (said.includes(false)) return undefined;
+    let theirs = said.includes(true);
+    const vouches = vouched || (theirs && person !== undefined);
+    let less = false;
+    const out: [string, unknown][] = [];
+    for (const [k, x] of fields) {
+      const kept = flat(x) ? { value: x, theirs: false } : elsewhere(x, k, person, vouches);
+      theirs ||= kept?.theirs ?? false;
+      less ||= kept === undefined || (Array.isArray(x) && Array.isArray(kept.value) && kept.value.length < x.length);
+      if (kept) out.push([k, kept.value]);
+    }
+    return !theirs && !vouched && (less || said.includes("?")) ? undefined : { value: Object.fromEntries(out), theirs };
   };
-  const walk = (v: unknown, path: readonly string[], key: string | undefined): unknown => {
+  const walk = (v: unknown, path: readonly string[], key: string): unknown => {
     if (Array.isArray(v)) return v.map((x) => walk(x, path, key));
     if (!record(v)) return v;
+    // The record the proof is in is theirs, and so is what is inside it when it is a person's.
+    const vouched = path.length === 1 && hasAny(key, PERSONAL);
     return Object.fromEntries(
       Object.entries(v).flatMap(([k, x]) => {
         if (k === path[0]) return [[k, walk(x, path.slice(1), k)]];
-        // A plain field of a record that is theirs is theirs, unless it is someone else's number of the same kind.
-        const plain = Array.isArray(x) ? !x.some((y) => typeof y === "object" && y !== null) : !record(x);
-        const kept = plain ? (named(x, k, undefined).includes(false) ? undefined : x) : elsewhere(x, k, key);
-        return kept === undefined ? [] : [[k, kept]];
+        if (calledBySomeone(k, undefined)) return [];
+        // A plain field of a record that is theirs is theirs, unless it is someone else's of the same kind.
+        const plain = flat(x) || (!record(x) && !Array.isArray(x));
+        if (plain) return (flat(x) ? x : [x]).some((y) => names(y, k, undefined) === false) ? [] : [[k, x]];
+        const kept = elsewhere(x, k, vouched ? key : undefined, vouched);
+        return kept === undefined ? [] : [[k, kept.value]];
       }),
     );
   };
-  return walk(answer, proof.path, undefined);
+  return walk(answer, proof.path, "");
 }
 
 export type AnswerField = { path: string[]; value: string; whose?: ContactIdentity };

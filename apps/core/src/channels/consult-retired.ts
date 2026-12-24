@@ -36,15 +36,20 @@ export function retireConsult(store: Store, db: Db): void {
     const opened = new Set(
       saved.flatMap((a) => (a[KEY] === true && object(a.contacts).requests === undefined ? [String(a.id)] : [])),
     );
+    const taken = new Set([
+      ...opened,
+      ...saved.flatMap((a) => (object(a.contacts).requests === true ? [String(a.id)] : [])),
+    ]);
     const allowed = new Set<string>();
     for (const p of people) {
       const { [KEY]: had, ...perms } = object(parsed(p.perms));
       const rows = db.prepare("SELECT DISTINCT channel FROM addresses WHERE person_id = ?").all(p.id);
       const at = rows.map((a) => String(object(a).channel));
       if (had === true) {
-        if (!at.some((id) => refused.has(id))) perms.requests ??= true;
+        // Theirs alone holds on every account they write on: set only where it gives them nothing they had not.
+        if (at.length === 1 ? !refused.has(at[0] ?? "") : at.every((id) => taken.has(id))) perms.requests ??= true;
         for (const id of at) allowed.add(id);
-      } else if (had === false && at.some((id) => opened.has(id))) perms.requests ??= false;
+      } else if (had === false && at.length > 0 && at.every((id) => opened.has(id))) perms.requests ??= false;
       db.prepare("UPDATE persons SET perms = ? WHERE id = ?").run(JSON.stringify(perms), p.id);
     }
     if (!Array.isArray(accounts)) return;

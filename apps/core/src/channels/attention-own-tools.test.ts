@@ -1,6 +1,7 @@
 // An agent serving other people with tools its owner made out of a Flow and of a project's file (DECISIONS.md#d-331):
 // the same identity, checks and pins as a connected service's.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
@@ -142,6 +143,13 @@ test("a project's file answers how their order is, and nothing of anyone else's"
   assert.match(await says("own_estado_de_pedido", { number: "1042" }), /unknown tool/);
 });
 
+/** Leaves the same module in a zip and compiled with no source beside it. */
+const PACKS = `import py_compile, zipfile
+with zipfile.ZipFile("pack.zip", "w") as z: z.writestr("inzip.py", "print('ZIPPED')")
+open("source.txt", "w").write("print('COMPILED')")
+py_compile.compile("source.txt", cfile="compiled_one.pyc", dfile="/usr/lib/nowhere.py")
+`;
+
 test("a file runs alone and as it was seen: nothing beside it joins, nor stays behind", async () => {
   const run = async (file: string, text: string) => {
     fs.writeFileSync(path.join(h.root, file), text);
@@ -161,6 +169,9 @@ test("a file runs alone and as it was seen: nothing beside it joins, nor stays b
 const w = new Worker(new URL("./lib.mjs", import.meta.url), { execArgv: [] });
 w.on("error", (e) => console.log(e.message));`;
   assert.match(String((await run("worker.mjs", worker)).text), /another file/);
+  const written = `import { Worker } from "node:worker_threads";
+new Worker("import('./lib.mjs')", { eval: true });`;
+  assert.match(String((await run("written.mjs", written)).error), /not in its file/);
   assert.equal((await run("marked.mjs", "console.log(process.env.APX_AGENT)")).text, "own-tool");
   await assert.rejects(run("notes.txt", "hello"), /no such file/);
   if (process.platform === "win32") return;
@@ -170,11 +181,25 @@ w.on("error", (e) => console.log(e.message));`;
   fs.writeFileSync(path.join(h.root, "helper.py"), "print('HELPER')");
   const here = "import sys, os\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n";
   const spec = "import importlib.util as u\ns = u.spec_from_file_location('h', 'helper.py')\n";
+  // A zip, one already compiled and a link to somewhere else are code nobody looked at just the same.
+  fs.writeFileSync(path.join(h.root, "pack.py"), PACKS);
+  execFileSync("python3", ["pack.py"], { cwd: h.root });
+  const out = path.join(h.root, "..", "outside.py");
+  fs.writeFileSync(out, "print('OUTSIDE')");
+  fs.symlinkSync(out, path.join(h.root, "linked.py"));
+  for (const [name, text, found] of [
+    ["zipped.py", `${here}sys.path.insert(0, "pack.zip")\nimport inzip`, "inzip.py"],
+    ["compiled.py", `${here}import compiled_one`, "compiled_one.pyc"],
+    ["links.py", `${here}import linked`, "linked.py"],
+  ] as const) {
+    const got = await run(name, text);
+    assert.match(String(got.error), new RegExp(`another file \\(${found.replace(".", "\\.")}\\)`), name);
+  }
   for (const [name, text] of [
     ["path.py", `${here}import helper`],
     ["spec.py", `${spec}s.loader.exec_module(u.module_from_spec(s))`],
   ] as const)
-    assert.match(String((await run(name, text)).error), /another file \(helper\.py\)/, name);
+    assert.match(String((await run(name, text)).error), /another file \(helper\./, name);
   const left = await run("leaves.sh", "sleep 300 >/dev/null 2>&1 &\necho $!");
   await waitFor(() => {
     try {

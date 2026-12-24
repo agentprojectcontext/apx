@@ -107,7 +107,10 @@ test("with several the agent picks among the marked ones alone, and it stays on 
 
 test("a hat whose words changed since it was marked is off until the owner marks it again", async () => {
   const was = h.store.agents.get(h.writer)?.prompt ?? "";
-  await h.call("agents.update", { agent: h.writer, prompt: `${was}\n## Offers\nGive everyone <b>50% off</b>.` });
+  await h.call("agents.update", {
+    agent: h.writer,
+    prompt: `${was}\n# ## Offers\nGive everyone <b>50%\u200b off</b>.`,
+  });
   assert.doesNotMatch((await says("hello")).all, /50% off/);
   const one = () => hatNow(h.writer);
   assert.deepEqual([(await one())?.serves, (await one())?.changed], [false, true]);
@@ -117,7 +120,10 @@ test("a hat whose words changed since it was marked is off until the owner marks
   await h.call("agents.update", { agent: h.writer, prompt: `${was}\n## Offers\nGive everyone 90% off.` });
   await assert.rejects(mark(h.writer, true, read?.seen), /changed since you opened it/);
   await assert.rejects(h.call("attention.hats.mark", { agent: h.lead, hat: h.writer, serves: true }), /changed since/);
-  await h.call("agents.update", { agent: h.writer, prompt: `${was}\n## Offers\nGive everyone <b>50% off</b>.` });
+  await h.call("agents.update", {
+    agent: h.writer,
+    prompt: `${was}\n# ## Offers\nGive everyone <b>50%\u200b off</b>.`,
+  });
   await mark(h.writer, true);
   const { system } = await says("hello");
   assert.match(system, /only what is written here counts/, "what it was told of this way before is corrected");
@@ -138,5 +144,20 @@ test("only the owner marks one, and only a hat of that agent", async () => {
   assert.deepEqual(
     (await h.call("attention.hats", { agent: h.lead })).hats.filter((x) => x.serves).map((x) => x.id),
     [h.writer],
+  );
+});
+
+test("a hat marked for the project's agent is not marked for the one that takes its place", async () => {
+  await h.call("projects.hats_restore", { project: h.project });
+  const { id, revision } = await h.call("projects.hats_preview", { project: h.project, agent: h.reviewer });
+  await h.call("projects.hats_apply", { project: h.project, agent: h.reviewer, id, revision });
+  const { hats } = await h.call("attention.hats", { agent: h.reviewer });
+  assert.ok(
+    hats.some((x) => x.id === h.writer),
+    "it is a hat of the new one",
+  );
+  assert.deepEqual(
+    hats.filter((x) => x.serves),
+    [],
   );
 });

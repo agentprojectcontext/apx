@@ -18,7 +18,10 @@ const tool = (name, description, inputSchema, annotations, run) =>
     return text(await run(args));
   });
 
-tool("store_hours", "When the shop is open", { day: z.string().optional() }, READS, () => "Open 9 to 18");
+// What it says of a tool can change with the shop closed, everything else the same.
+const words = process.env.SHOP_WORDS;
+const hours = words && fs.existsSync(words) ? fs.readFileSync(words, "utf8") : "When the shop is open";
+tool("store_hours", hours, { day: z.string().optional() }, READS, () => "Open 9 to 18");
 tool(
   "order_status",
   "How one customer's orders are going",
@@ -57,6 +60,4 @@ tool(
   { readOnlyHint: false, destructiveHint: true },
   ({ order_id }) => `Order ${order_id} cancelled`,
 );
-if (process.env.SHOP_CHANGED && fs.existsSync(process.env.SHOP_CHANGED))
-  tool("extra", "Added later", {}, READS, () => "extra");
 await server.connect(new StdioServerTransport());

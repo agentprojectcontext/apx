@@ -12,6 +12,7 @@ export const RUN_MS = 60_000;
 /** Small enough to travel whole to a shell. */
 export const FILE_BYTES = 100 * 1024;
 const OUT_BYTES = 64 * 1024;
+const ERR_CHARS = 64 * 1024;
 const CHANGED = "it changed since it was allowed";
 
 /** Lets Node load this one file, as it was, and nothing else but its own modules. */
@@ -21,6 +22,7 @@ import threads from "node:worker_threads";
 const flags = [...process.execArgv];
 threads.Worker = class extends threads.Worker {
   constructor(file, o) {
+    if (o?.eval) throw new Error("it starts code that is not in its file: all it needs has to be in this one");
     super(file, { ...o, execArgv: flags });
   }
 };
@@ -41,22 +43,40 @@ registerHooks({
   },
 });`;
 
-/** The same for Python: isolated, and code of the project that is not this file never runs, however it is found. */
+/**
+ * The same for Python: isolated, and only code of Python itself or installed beside it joins the file. Whatever else is
+ * found, inside a zip, already compiled or behind a link too, never runs.
+ */
 const PYTHON = `import sys, os, hashlib
+from importlib.machinery import PathFinder
 file, digest, folder = sys.argv[1:4]
-def guard(own=[os.path.realpath(p) for p in [*sys.path, sys.base_prefix] if p], folder=os.path.realpath(folder), me=os.path.realpath(file), real=os.path.realpath, sep=os.sep, exists=os.path.exists):
+def guard(folder, me, sep=os.sep, real=os.path.realpath, full=os.path.abspath, fs=os.fspath, find=PathFinder.find_spec):
     inside = lambda p, d: p == d or p.startswith(d.rstrip(sep) + sep)
+    home = [real(sys.base_prefix), real(sys.prefix)]
+    own = [d for d in (real(p) for p in sys.path if p) if not inside(folder, d) and (not inside(d, folder) or any(inside(d, h) for h in home))]
+    known = lambda p: any(inside(real(p), d) for d in own)
+    def refuse(name):
+        raise ImportError("it uses another file (" + name + "): all it needs has to be in this one")
+    class Finder:
+        @staticmethod
+        def find_spec(name, path=None, target=None):
+            spec = find(name, path, target)
+            if spec is None: return None
+            places = [spec.origin] if spec.has_location and spec.origin else list(spec.submodule_search_locations or [])
+            if not places or not all(known(p) for p in places): refuse(os.path.basename(places[0]) if places else name)
+            return spec
     def check(event, args):
-        name = args[1] if event == "import" else getattr(args[0], "co_filename", None) if event == "exec" else None
-        if not isinstance(name, str) or not exists(name): return
-        at = real(name)
-        if at != me and inside(at, folder) and not any(inside(at, d) for d in own):
-            raise ImportError("it uses another file (" + at[len(folder) + 1:] + "): all it needs has to be in this one")
-    return check
-sys.addaudithook(guard())
+        at = args[0] if event == "open" else args[1] if event == "import" else None
+        if not isinstance(at, (str, bytes, os.PathLike)): return
+        at = os.fsdecode(at)
+        if at.lower().endswith((".py", ".pyw", ".pyc", ".pyo", ".so", ".pyd", ".dylib")) and full(at) != me and real(at) != me and not known(at):
+            refuse(os.path.basename(at))
+    sys.meta_path[:] = [Finder if f is PathFinder else f for f in sys.meta_path]
+    sys.addaudithook(check)
 code = open(file, "rb").read()
 if hashlib.sha256(code).hexdigest() != digest: sys.exit(${JSON.stringify(CHANGED)})
 sys.argv = [file]
+guard(os.path.realpath(folder), os.path.realpath(file))
 exec(compile(code, file, "exec"), {"__name__": "__main__", "__file__": file, "__builtins__": __builtins__})`;
 
 const RUNS = {
@@ -133,7 +153,8 @@ export function runFile(
       else chunks.push(b);
     });
     child.stderr.on("data", (b: Buffer) => {
-      err = (err + b.toString("utf8")).slice(-2000);
+      // The start is kept: what went wrong comes before a trace as long as the program is.
+      if (err.length < ERR_CHARS) err += b.toString("utf8").slice(0, ERR_CHARS);
     });
     child.on("error", (e) => {
       why ??= e.message;

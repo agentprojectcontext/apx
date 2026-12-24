@@ -135,6 +135,19 @@ export const SOMEONES = new Set([
   ...PERSONAL,
   ...["order", "booking", "appointment", "reservation", "ticket", "invoice", "payment", "debt", "balance", "shipment"],
   ...["delivery", "history", "subscription", "message", "conversation", "purchase", "profile", "lead", "record"],
+  ...[
+    "holder",
+    "insured",
+    "case",
+    "claim",
+    "file",
+    "titular",
+    "asegurado",
+    "expediente",
+    "caso",
+    "reclamo",
+    "siniestro",
+  ],
   ...["pedido", "turno", "reserva", "factura", "pago", "deuda", "saldo", "envio", "historial", "compra", "perfil"],
 ]);
 export const FOR_ANYONE = new Set([
@@ -180,6 +193,15 @@ export const namedForDoing = (name: string): boolean => {
 /** Moments: they narrow what is shown and name nobody. */
 export const MOMENTS = new Set([
   ...["day", "date", "week", "month", "year", "time", "hour", "dia", "fecha", "semana", "mes", "hora"],
+]);
+
+/** Numbers that measure: how many, how much, which page. Any other number may pick out one thing of somebody's. */
+export const AMOUNTS = new Set([
+  ...["page", "limit", "offset", "skip", "top", "size", "count", "quantity", "qty", "amount", "total", "min", "max"],
+  ...["minimum", "maximum", "price", "budget", "latitude", "longitude", "lat", "lng", "lon", "radius", "distance"],
+  ...["minute", "night", "week", "duration", "pax", "adult", "children", "weight", "height", "width", "length"],
+  ...["pagina", "limite", "cantidad", "precio", "monto", "presupuesto", "minuto", "noche", "duracion", "distancia"],
+  ...["radio", "adulto", "peso", "alto", "ancho", "largo", "minimo", "maximo"],
 ]);
 
 const LINKS = new Set(["of", "the", "a", "de", "del", "la", "el", "un", "una"]);

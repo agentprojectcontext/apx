@@ -10,6 +10,7 @@ import type { Store } from "../domain/store.ts";
 import { inlineName } from "../tools/result.ts";
 import { defineTool, type Tool } from "../tools/types.ts";
 import { hatsFor, hatWords } from "./hats.ts";
+import { onlyVisible } from "./hidden-text.ts";
 
 /** As much of one as a turn with someone outside carries. */
 const WORDS = 12_000;
@@ -23,12 +24,14 @@ export const markedHats = (store: Store, agent: AgentRecord): Marked[] => {
     .map((hat) => {
       const mark = Object.hasOwn(marks, hat.id) ? marks[hat.id] : undefined;
       const words = wordsOf(store, hat);
-      const seen = markOf(hat, words);
+      const seen = markOf(agent, hat, words);
       const serves = mark !== undefined && mark === seen;
       return { hat, serves, changed: mark !== undefined && !serves, words, seen };
     });
 };
-const markOf = (h: AgentRecord, words: string): string => digest([slugOf(h), hatName(h), whatFor(h), words]);
+/** For this agent alone: the hat of a project whose agent changes is not marked for the next one. */
+const markOf = (agent: AgentRecord, h: AgentRecord, words: string): string =>
+  digest([agent.id, slugOf(h), hatName(h), whatFor(h), words]);
 const serving = (store: Store, agent: AgentRecord) =>
   markedHats(store, agent).flatMap((h) => (h.serves ? [h.hat] : []));
 
@@ -40,13 +43,17 @@ export function markHat(store: Store, hat: string, seen: string | undefined): vo
 
 const agentOf = (store: Store, thread: Pick<Thread, "agent_ids">) => store.agents.get(thread.agent_ids[0] ?? "");
 const slugOf = (h: AgentRecord) => h.slug ?? h.id;
-const whatFor = (h: AgentRecord) => (h.description || h.role || "").replace(/\s+/g, " ").trim().slice(0, 140);
+const whatFor = (h: AgentRecord) =>
+  onlyVisible(h.description || h.role || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 140);
 /** Its words with nothing that could pass for a part of the prompt. */
 const wordsOf = (store: Store, h: AgentRecord) =>
-  hatWords(store, h)
+  onlyVisible(hatWords(store, h))
     .slice(0, WORDS)
     .replaceAll("<", "‹")
-    .replace(/^\s*#{1,6}\s+/gm, "");
+    .replace(/^\s*(?:#+\s+)+/gm, "");
 
 /** The one on in a chat with someone outside: the agent's pick there, or the only one there is. */
 function onHere(store: Store, thread: Pick<Thread, "id" | "agent_ids">, hats: readonly AgentRecord[]) {

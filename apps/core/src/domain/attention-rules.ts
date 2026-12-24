@@ -4,6 +4,7 @@ import type { AttentionBlock, AttentionChoice, AttentionLock, ContactIdentity } 
 import type { ServiceTool } from "./attention-grants.ts";
 import {
   ALWAYS_ASKS,
+  AMOUNTS,
   CATALOG,
   CODE,
   describesSomeone,
@@ -18,6 +19,10 @@ import {
   SEARCH,
   SOMEONES,
 } from "./attention-words.ts";
+
+/** As much of what a tool, or one of its inputs, says of itself as the owner is shown; the model reads no more. */
+export const SHOWN_DESCRIPTION = 1000;
+export const SHOWN_INPUT = 300;
 
 /** Calls a contact gets in a day unless the owner says otherwise. */
 const READS_A_DAY = 30;
@@ -78,7 +83,7 @@ function narrow(name: string, v: unknown, root: Record<string, unknown>): boolea
       (t) =>
         t === "boolean" ||
         (t === "string" && moment && !names) ||
-        ((t === "number" || t === "integer") && !names) ||
+        ((t === "number" || t === "integer") && !names && (hasAny(name, AMOUNTS) || hasAny(name, MOMENTS))) ||
         (t === "array" && narrow(name, s.items, root)),
     )
   );
@@ -116,7 +121,7 @@ export function toolParams(t: ServiceTool): ToolParam[] {
     const type = Array.isArray(s.type) ? s.type.find((x) => x !== "null") : s.type;
     return {
       name,
-      ...(typeof s.description === "string" ? { description: s.description.slice(0, 300) } : {}),
+      ...(typeof s.description === "string" ? { description: s.description.slice(0, SHOWN_INPUT) } : {}),
       ...(typeof type === "string" ? { type } : {}),
       required: required.has(name),
       personal: asksWhose(name, v, t.inputSchema),
