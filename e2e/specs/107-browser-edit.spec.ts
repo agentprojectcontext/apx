@@ -214,6 +214,8 @@ for (const width of [1280, 390]) {
       node.close();
       await node.closed;
       await landing.close();
+      // The specs after it take the project's own agent, not one of these.
+      await rpc("agents.archive", { agent: `web-maker-${width}` });
     }
   });
 }
