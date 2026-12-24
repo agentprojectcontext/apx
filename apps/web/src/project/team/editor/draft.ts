@@ -32,23 +32,6 @@ export type Draft = {
 export type GrantChange = { revoke?: boolean; condition?: string; expires_at?: string };
 export const grantId = (key: string, agent?: string) => `${key}|${agent ?? ""}`;
 
-const PAGES = [
-  "identity",
-  "prompt",
-  "team",
-  "profile",
-  "reach",
-  "tools",
-  "skills",
-  "others",
-  "autonomy",
-  "rules",
-  "granted",
-  "browser",
-  "computer",
-] as const;
-export type PageId = (typeof PAGES)[number];
-
 export const RISKS: readonly ToolRisk[] = ["read", "write", "outside", "irreversible"];
 export const POLICIES: readonly RulePolicy[] = ["auto", "ask", "off"];
 

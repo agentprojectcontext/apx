@@ -41,6 +41,8 @@ const PANEL = "the panel's own view of chats, files, git and the terminal; agent
 const AS_OWNER = "the owner's own word: their answer, their send, their read";
 const HATS = "who works in a project and with what permissions: the owner reads the preview and switches it themselves";
 
+const MY_HATS = "the owner writes their own hats and says which projects use them, so what one says is always theirs";
+
 const BLOCK = "who may reach the owner is decided by the owner alone: outside content must never talk an agent into it";
 
 /** Owner methods no agent calls, by reason. */
@@ -48,6 +50,10 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "projects.hats_apply": HATS,
   "projects.hats_start": HATS,
   "projects.hats_restore": HATS,
+  "hats.save": MY_HATS,
+  "hats.look": MY_HATS,
+  "hats.delete": MY_HATS,
+  "projects.hats_pick": MY_HATS,
   "projects.hat_words_set": "the owner reads what was left out of a hat's instructions and picks the text themselves",
   "projects.hats_seen": "the owner closes what they read",
   "threads.hat": "the owner's own pick for a chat; its agent puts a hat on or takes it off with load_skill",

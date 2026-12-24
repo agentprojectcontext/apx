@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
@@ -174,6 +174,15 @@ out(
 out(
   resolve(target, "hatArt.ts"),
   `// Synced from packages/ui/src/hats/art.ts by scripts/sync-design-assets.mjs.\n${readFileSync(resolve(shared, "src/hats/art.ts"), "utf8")}`,
+);
+// Metro takes each drawing by a path of its own.
+const hatImages = readdirSync(resolve(shared, "src/hats/images")).map((file) => file.replace(/\.webp$/, ""));
+out(
+  resolve(target, "hatImages.ts"),
+  `// Generated from packages/ui/src/hats/images by scripts/sync-design-assets.mjs.\nexport const HAT_IMAGES: Record<string, number> = {\n${hatImages
+    .sort()
+    .map((name) => `  ${name}: require("../../../../packages/ui/src/hats/images/${name}.webp"),`)
+    .join("\n")}\n};\n`,
 );
 
 // The panel's minimal look, light and dark (dark overrides the light block), as plain native colors and numbers.

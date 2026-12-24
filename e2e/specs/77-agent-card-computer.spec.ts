@@ -40,12 +40,12 @@ test("an agent's card shows the computer off, turns it on in its settings, then 
     await expect(page.locator(".apx-tooltip")).toContainText("Una computadora Linux aparte de este equipo");
 
     await row.getByRole("button", { name: "Activar", exact: true }).click();
-    const editor = page.getByRole("dialog", { name: /^Editar a/ });
+    const editor = page.locator(".acard");
     const allowed = editor.getByRole("switch", { name: "Computadora aislada" });
     await expect(allowed).not.toBeChecked();
     await allowed.click();
     await expect(allowed).toBeChecked();
-    await page.keyboard.press("Escape");
+    await editor.getByRole("button", { name: "Cerrar", exact: true }).click();
     await expect(editor).toHaveCount(0);
 
     await expect(row).toContainText("Permitida (detenida)");

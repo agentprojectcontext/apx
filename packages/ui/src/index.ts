@@ -130,6 +130,7 @@ export { Textarea, type TextareaProps } from "./components/Textarea";
 export { Tooltip, type TooltipProps } from "./components/Tooltip";
 export { UnsavedBar, type UnsavedBarProps } from "./components/UnsavedBar";
 export { VoiceNote, type VoiceNoteProps } from "./components/VoiceNote";
+export { HatIcon } from "./hats/icon";
 export { Icons } from "./icons";
 export {
   MENTION,

@@ -6,6 +6,7 @@ import { retireConsult } from "../../apps/core/src/channels/consult-retired.ts";
 import { fakeTelegram } from "../../apps/core/src/channels/fake-telegram.test-support.ts";
 import { telegramAdapter } from "../../apps/core/src/channels/telegram.ts";
 import { asCall, hatsProject } from "../../apps/core/src/engine/hats.test-support.ts";
+import { agentCard, cardPage } from "../card.ts";
 import { expect, test, until } from "./kit.ts";
 
 const SHOP = path.join(import.meta.dirname, "../../apps/core/src/mcp/fake-shop.test-support.mjs");
@@ -46,9 +47,9 @@ test("the owner gives an agent tools for other people, and it answers with them"
     });
     await wide();
     await page.goto(`${h.env.core.url}/#project=${h.project}&tab=team`);
-    await page.getByRole("button", { name: "Editar", exact: true }).click();
-    const editor = page.getByRole("dialog", { name: "Editar a Rosa" });
-    await editor.getByRole("button", { name: /^Con otras personas/ }).click();
+    // The project's one agent has its card instead of a tab: a link to the tab opens it.
+    const editor = agentCard(page);
+    await cardPage(page, "Qué puede hacer con la gente");
     await expect(editor.getByRole("button", { name: "Sumar algo" })).toBeVisible();
     await expect(editor.getByText("Acme", { exact: true }).last()).toBeVisible();
     await both("1-vacia");
@@ -91,7 +92,7 @@ test("the owner gives an agent tools for other people, and it answers with them"
       .or(add.getByRole("button", { name: "Un archivo" }))
       .click();
     await add.getByRole("textbox", { name: "Archivo del proyecto" }).fill("pedidos.mjs");
-    await add.getByRole("textbox", { name: "Qué es, ej.: Número de pedido" }).fill("Número de pedido");
+    await add.getByRole("textbox", { name: "Qué es, ej.: El número" }).fill("Número de pedido");
     await add.getByRole("button", { name: "Agregar" }).click();
     await both("6-hacer");
     await add.getByRole("button", { name: "Seguir" }).click();

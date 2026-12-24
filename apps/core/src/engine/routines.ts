@@ -13,7 +13,7 @@ import { previewOf } from "../domain/threads.ts";
 import { conflict, errorMessage, notFound } from "../errors.ts";
 import type { Log } from "../log.ts";
 import type { AdmitFn } from "./engine.ts";
-import { workerFor } from "./hats.ts";
+import { checkWorker, workerFor } from "./hats.ts";
 
 const TICK_MS = 15_000;
 /** How long a started run holds its routine; longer than any run, and a crashed core's hold expires by itself. */
@@ -69,7 +69,8 @@ export function createScheduler(deps: {
       });
       if (!store.agents.get(r.agent_id)) throw notFound(`agent ${r.agent_id}`);
       // A routine keeps the id of the agent it was given to; as a hat, its project's agent runs it with that hat on.
-      const worker = workerFor(store, r.agent_id);
+      const worker = workerFor(store, r.agent_id, r.project_id);
+      checkWorker(store, worker);
       const when = at.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
       const thread = store.threads.create({
         kind: "routine",

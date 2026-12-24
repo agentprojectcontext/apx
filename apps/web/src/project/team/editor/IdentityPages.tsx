@@ -1,5 +1,5 @@
-// The agent editor's general pages: identity (with area and role picked from the project or created on the spot),
-// prompt, and model and team.
+// The pages of an agent's card about who it is: its name, its face, its role in a team (with area and role picked from
+// the project or created on the spot), the text it has of its own and its model.
 import type { Agent, Organization } from "@apx/protocol";
 import {
   AgentAvatar,
@@ -45,13 +45,38 @@ function freshSlug(name: string, taken: string[]): string {
   return slug;
 }
 
-export function IdentityPage({
-  agent,
-  draft: d,
-  edit,
-  isSuper,
-  team,
-}: PageProps & { isSuper: boolean; team: Agent[] }) {
+/** What it is called. */
+export function NamePage({ draft: d, edit }: PageProps) {
+  const t = useT();
+  return (
+    <Field label={t("agentedit.name")} hint={t("agentedit.nameHint")}>
+      {(id) => <Input id={id} autoFocus value={d.name} onChange={(e) => edit({ name: e.currentTarget.value })} />}
+    </Field>
+  );
+}
+
+/** The face it is drawn with. */
+export function PhotoPage({ draft: d, edit }: PageProps) {
+  return (
+    <div className="agentedit__blobs">
+      {BLOB_NAMES.map((b) => (
+        <button
+          key={b}
+          type="button"
+          aria-pressed={d.blob === b}
+          aria-label={b}
+          className={`agentedit__blob${d.blob === b ? " is-on" : ""}`}
+          onClick={() => edit({ blob: b })}
+        >
+          <AgentAvatar name={d.name} blob={b} size={52} animated={false} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What it does in its team: its area, its role, who it reports to and whether it leads. */
+export function RolePage({ agent, draft: d, edit, team }: PageProps & { team: Agent[] }) {
   const t = useT();
   const pid = agent.project_id ?? DEFAULT_PID;
   const org = useOrg(pid);
@@ -66,6 +91,23 @@ export function IdentityPage({
       ...(d.role ? [d.role] : []),
     ]),
   ];
+  // A parent names a project agent by its slug and a global one (which has none) by its id.
+  const keyOf = (a: Agent) => a.slug ?? (a.project_id ? undefined : a.id);
+  // Its own reports cannot become its parent: the core refuses loops, the list does not offer them.
+  const below = new Set<string>();
+  const walk = (key: string | undefined) => {
+    for (const a of team) {
+      const k = keyOf(a);
+      if (key && a.parent === key && k && !below.has(k)) {
+        below.add(k);
+        walk(k);
+      }
+    }
+  };
+  walk(keyOf(agent));
+  const parents = team.filter(
+    (a) => a.kind !== "secretary" && a.id !== agent.id && keyOf(a) && !below.has(keyOf(a) as string),
+  );
   const pickRole = (v: string | null) => {
     if (v === NEW) return setCreating("role");
     const role = !v || v === NONE ? "" : v;
@@ -76,102 +118,82 @@ export function IdentityPage({
 
   return (
     <div className="agentedit__rows">
-      {isSuper && <p className="config__hint">{t("agent.edit.superNote")}</p>}
-      <SettingRow title={t("agentedit.name")} description={t("agentedit.nameHint")}>
-        <Input
-          aria-label={t("agentedit.name")}
+      <SettingRow
+        title={<span className={company ? undefined : "agentedit__struck"}>{t("agentedit.area")}</span>}
+        description={company ? t("agentedit.areaHint") : t("agentedit.areaCompanyOnly")}
+      >
+        <Select
+          label={t("agentedit.area")}
           className="agentedit__control"
-          value={d.name}
-          onChange={(e) => edit({ name: e.currentTarget.value })}
+          disabled={!company}
+          value={d.area || NONE}
+          onValueChange={(v) => (v === NEW ? setCreating("area") : edit({ area: !v || v === NONE ? "" : v }))}
+          options={[
+            { value: NONE, label: t("agentedit.noArea") },
+            ...(org?.areas.map((a) => ({ value: a.slug, label: a.name })) ?? []),
+            // An area written by hand, not in the list, is kept as it is.
+            ...(d.area && !org?.areas.some((a) => a.slug === d.area) ? [{ value: d.area, label: d.area }] : []),
+            { value: NEW, label: t("agentedit.newArea") },
+          ]}
         />
       </SettingRow>
-      {!isSuper && (
-        <>
-          <SettingRow
-            title={<span className={company ? undefined : "agentedit__struck"}>{t("agentedit.area")}</span>}
-            description={company ? t("agentedit.areaHint") : t("agentedit.areaCompanyOnly")}
-          >
-            <Select
-              label={t("agentedit.area")}
-              className="agentedit__control"
-              disabled={!company}
-              value={d.area || NONE}
-              onValueChange={(v) => (v === NEW ? setCreating("area") : edit({ area: !v || v === NONE ? "" : v }))}
-              options={[
-                { value: NONE, label: t("agentedit.noArea") },
-                ...(org?.areas.map((a) => ({ value: a.slug, label: a.name })) ?? []),
-                // An area written by hand, not in the list, is kept as it is.
-                ...(d.area && !org?.areas.some((a) => a.slug === d.area) ? [{ value: d.area, label: d.area }] : []),
-                { value: NEW, label: t("agentedit.newArea") },
-              ]}
-            />
-          </SettingRow>
-          <SettingRow title={t("agentedit.role")} description={t("agentedit.roleHint")}>
-            <Select
-              label={t("agentedit.role")}
-              className="agentedit__control"
-              value={d.role || NONE}
-              onValueChange={pickRole}
-              options={[
-                { value: NONE, label: t("agentedit.noRole") },
-                ...roles.map((r) => {
-                  const area = company ? org?.roles.find((x) => x.name === r)?.area : undefined;
-                  return { value: r, label: r, ...(area ? { hint: areaName(area) } : {}) };
-                }),
-                { value: NEW, label: t("agentedit.newRole") },
-              ]}
-            />
-          </SettingRow>
-          <SettingRow
-            title={
-              <span className="agentedit__orch">
-                <Icons.Crown size={14} className={d.orchestrator ? "agentedit__crown" : undefined} />
-                {t("agentedit.orchestrator")}
-              </span>
-            }
-            description={t("agentedit.orchestratorHint")}
-          >
-            <Switch
-              aria-label={t("agentedit.orchestrator")}
-              checked={d.orchestrator}
-              onCheckedChange={(orchestrator) => edit({ orchestrator })}
-            />
-          </SettingRow>
-          <SettingRow stacked title={t("agentedit.description")} description={t("agentedit.descriptionHint")}>
-            <Textarea
-              aria-label={t("agentedit.description")}
-              rows={3}
-              value={d.description}
-              placeholder={t("agentedit.descriptionPlaceholder")}
-              onChange={(e) => edit({ description: e.currentTarget.value })}
-            />
-          </SettingRow>
-        </>
+      <SettingRow title={t("agentedit.role")} description={t("agentedit.roleHint")}>
+        <Select
+          label={t("agentedit.role")}
+          className="agentedit__control"
+          value={d.role || NONE}
+          onValueChange={pickRole}
+          options={[
+            { value: NONE, label: t("agentedit.noRole") },
+            ...roles.map((r) => {
+              const area = company ? org?.roles.find((x) => x.name === r)?.area : undefined;
+              return { value: r, label: r, ...(area ? { hint: areaName(area) } : {}) };
+            }),
+            { value: NEW, label: t("agentedit.newRole") },
+          ]}
+        />
+      </SettingRow>
+      {parents.length > 0 && (
+        <SettingRow title={t("agentedit.parent")} description={t("agentedit.parentHint")}>
+          <Select
+            label={t("agentedit.parent")}
+            className="agentedit__control"
+            value={d.parent || NONE}
+            onValueChange={(v) => edit({ parent: !v || v === NONE ? "" : v })}
+            options={[
+              { value: NONE, label: t("team.parent.none") },
+              ...parents.map((p) => ({
+                value: keyOf(p) ?? "",
+                label: p.name,
+                ...(p.role ? { hint: p.role } : {}),
+              })),
+            ]}
+          />
+        </SettingRow>
       )}
-      <SettingRow stacked title={t("agentedit.personality")} description={t("agentedit.personalityHint")}>
-        <Textarea
-          aria-label={t("agentedit.personality")}
-          rows={3}
-          value={d.personality}
-          placeholder={t("agent.edit.personalityPlaceholder")}
-          onChange={(e) => edit({ personality: e.currentTarget.value })}
+      <SettingRow
+        title={
+          <span className="agentedit__orch">
+            <Icons.Crown size={14} className={d.orchestrator ? "agentedit__crown" : undefined} />
+            {t("agentedit.orchestrator")}
+          </span>
+        }
+        description={t("agentedit.orchestratorHint")}
+      >
+        <Switch
+          aria-label={t("agentedit.orchestrator")}
+          checked={d.orchestrator}
+          onCheckedChange={(orchestrator) => edit({ orchestrator })}
         />
       </SettingRow>
-      <SettingRow stacked title={t("agentedit.avatar")}>
-        <div className="agentedit__blobs">
-          {BLOB_NAMES.map((b) => (
-            <button
-              key={b}
-              type="button"
-              aria-pressed={d.blob === b}
-              aria-label={b}
-              className={`agentedit__blob${d.blob === b ? " is-on" : ""}`}
-              onClick={() => edit({ blob: b })}
-            >
-              <AgentAvatar name={d.name} blob={b} size={32} animated={false} />
-            </button>
-          ))}
-        </div>
+      <SettingRow stacked title={t("agentedit.description")} description={t("agentedit.descriptionHint")}>
+        <Textarea
+          aria-label={t("agentedit.description")}
+          rows={3}
+          value={d.description}
+          placeholder={t("agentedit.descriptionPlaceholder")}
+          onChange={(e) => edit({ description: e.currentTarget.value })}
+        />
       </SettingRow>
       {creating && (
         <OrgQuickCreate
@@ -285,56 +307,33 @@ function OrgQuickCreate(props: {
   );
 }
 
-/** Past this, instructions weigh on every model call: the editor says so (rules/PROMPT_SIZE.md). */
+/** Past this, instructions weigh on every model call: the page says so (rules/PROMPT_SIZE.md). */
 const PROMPT_LONG_CHARS = 4_000;
 
-export function PromptPage({ draft: d, edit, isSuper }: PageProps & { isSuper: boolean }) {
+/** The text an agent has of its own, from before hats. */
+export function OwnWordsPage({ draft: d, edit }: PageProps) {
   const t = useT();
   const chars = d.prompt.length;
   const size = { chars: chars.toLocaleString(), tokens: Math.round(chars / 4).toLocaleString() };
   return (
     <div className="agentedit__prompt">
       <Textarea
-        aria-label={isSuper ? t("agent.edit.superPrompt") : t("agentedit.page.prompt")}
+        aria-label={t("card.page.own")}
         className="agentedit__prompttext"
-        rows={20}
+        rows={16}
         value={d.prompt}
         onChange={(e) => edit({ prompt: e.currentTarget.value })}
       />
       <span className={`agentedit__hint${chars > PROMPT_LONG_CHARS ? " is-long" : ""}`} role="status">
         {t(chars > PROMPT_LONG_CHARS ? "agentedit.promptLong" : "agentedit.promptSize", size)}
       </span>
-      <span className="agentedit__hint">{isSuper ? t("agent.edit.superPromptHint") : t("agentedit.promptSave")}</span>
     </div>
   );
 }
 
-export function TeamPage({
-  agent,
-  draft: d,
-  edit,
-  isSuper,
-  team,
-  file,
-}: PageProps & { isSuper: boolean; team: Agent[]; file: string | undefined }) {
+/** The model it works with, and which ones go on when that one fails. */
+export function ModelPage({ agent }: { agent: Agent }) {
   const t = useT();
-  // A parent names a project agent by its slug and a global one (which has none) by its id.
-  const keyOf = (a: Agent) => a.slug ?? (a.project_id ? undefined : a.id);
-  // Its own reports cannot become its parent: the core refuses loops, the list does not offer them.
-  const below = new Set<string>();
-  const walk = (key: string | undefined) => {
-    for (const a of team) {
-      const k = keyOf(a);
-      if (key && a.parent === key && k && !below.has(k)) {
-        below.add(k);
-        walk(k);
-      }
-    }
-  };
-  walk(keyOf(agent));
-  const parents = team.filter(
-    (a) => a.kind !== "secretary" && a.id !== agent.id && keyOf(a) && !below.has(keyOf(a) as string),
-  );
   return (
     <div className="agentedit__rows">
       <SettingRow title={t("agentedit.model")} description={t("agentedit.modelHint")}>
@@ -343,25 +342,6 @@ export function TeamPage({
       {agent.model_choice?.model && (
         <SettingRow stacked title={t("agentedit.fallbacks")} description={t("agentedit.fallbacksHint")}>
           <AgentFallbacks agent={agent} />
-        </SettingRow>
-      )}
-      {!isSuper && (
-        <SettingRow title={t("agentedit.parent")} description={t("agentedit.parentHint")}>
-          <Select
-            label={t("agentedit.parent")}
-            className="agentedit__control"
-            value={d.parent || NONE}
-            onValueChange={(v) => edit({ parent: !v || v === NONE ? "" : v })}
-            options={[
-              { value: NONE, label: t("team.parent.none") },
-              ...parents.map((p) => ({ value: keyOf(p) ?? "", label: p.name, ...(p.role ? { hint: p.role } : {}) })),
-            ]}
-          />
-        </SettingRow>
-      )}
-      {file && (
-        <SettingRow title={t("agentedit.file")} description={t("agentedit.fileHint")}>
-          <code className="agentedit__mono">{file}</code>
         </SettingRow>
       )}
     </div>

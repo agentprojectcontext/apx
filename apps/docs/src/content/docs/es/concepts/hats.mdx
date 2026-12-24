@@ -1,17 +1,36 @@
 ---
 title: Un solo agente con sombreros
-description: Dejá que uno de los agentes de un proyecto haga todo el trabajo y se ponga lo que sabe cada uno de los otros, como un grupo de skills. Apagado por defecto, por proyecto, y podés volver atrás.
+description: Formas de trabajar que le ponés al agente de un proyecto cuando querés. Escribí los tuyos y dejá que un solo agente haga todo el trabajo de un proyecto.
 sidebar:
   label: Un agente con sombreros
   order: 4
 ---
 
-Un proyecto puede trabajar con un solo agente: uno de los que ya tiene. Cada uno de los otros pasa a ser un
-**sombrero**, una forma de trabajar que ese agente se pone y se saca: instrucciones, skills y un modelo preferido.
-Está apagado por defecto. Un proyecto que no cambies funciona exactamente como antes.
+Un **sombrero** es una forma de trabajar que le ponés a un agente y le sacás: instrucciones, skills y un modelo
+preferido. Un proyecto puede trabajar con un solo agente, uno de los que ya tiene, y cada uno de los otros pasa a ser un
+sombrero de ese proyecto. También podés escribir sombreros tuyos y usarlos en cualquier proyecto que trabaje con un solo
+agente. Está apagado por defecto: un proyecto que no cambies funciona exactamente como antes.
 
 El agente que se queda mantiene su nombre, su personalidad, su memoria y sus permisos. Tu superagente nunca usa un
 sombrero: siempre es él mismo, y le pide el trabajo al agente del proyecto cuando hace falta.
+
+## Tus sombreros
+
+**Sombreros**, en el menú de la compu, tiene todos: los tuyos y los que son de un solo proyecto. Elegí uno para leer cómo
+trabaja, qué skills usa, qué modelo prefiere y dónde se usa.
+
+- **Nuevo sombrero**: elegí un dibujo, ponele nombre, decí para qué sirve y escribí cómo trabajar con él puesto.
+  **Escribilo por mí** arma esa última parte con tu IA a partir de para qué sirve; la leés y la cambiás antes de guardar.
+- **Listos para sumar** trae ocho para empezar: Revisión, Diseño, Código, Números, Ventas, Soporte, Ideas y Edición. Son
+  tuyos recién cuando apretás **Sumar**.
+- **Duplicar** empieza uno nuevo a partir de otro. **Abrir desde un archivo** pasa un archivo de texto tuyo al editor; no
+  queda nada hasta que lo guardes.
+- Antes de borrar uno te dice quién lo usa. Lo que lo usaba sigue sin sombrero.
+
+### Qué sombreros tiene un proyecto
+
+Abrí el agente del proyecto y apretá **Elegir**, al lado de sus sombreros. **Todos los míos** le da todos los tuyos,
+también los que escribas después. **Elegidos** le da solo los que marques. Los propios del proyecto están siempre.
 
 ## Cambiar un proyecto
 
@@ -41,9 +60,9 @@ terminal, `apx projects hats --all` muestra la misma lista y `--apply` empieza.
 
 ## La página del proyecto
 
-Cuando un proyecto trabaja con un solo agente, su pestaña **Agente** muestra a ese agente y, abajo, sus sombreros. Ya no
-hay organigrama ni áreas y roles. Con **Sumar uno** escribís un sombrero nuevo: cómo se llama, para qué sirve y cómo
-trabajar con él puesto.
+Cuando un proyecto trabaja con un solo agente, ya no hay pestaña **Agentes**, organigrama ni áreas. El agente está siempre
+a la vista, abajo en la página del proyecto, con el sombrero que tiene puesto. Apretalo para abrir
+[su ficha](/es/concepts/agents/#la-ficha-del-agente).
 
 Un sombrero se llama por lo que hace, según el rol que tenía su agente: "Revisión", y al lado "Era Vera". Si dos hacen
 lo mismo, el nombre dice de quién era cada uno. Un agente sin rol, o con una frase entera como rol, conserva su nombre. Los dos
@@ -56,23 +75,24 @@ las frases que solo hablaban del equipo de antes: a quién le respondía o a qui
 y no puede escribir ninguna. Solo se puede ir una frase que nombra a alguien del equipo o habla de uno. Los límites, lo
 que tiene que consultarte y las frases con números, enlaces o código siempre se quedan.
 
-Tocá el ojo al lado de un sombrero para leer cómo trabaja. **Original** muestra el texto completo con lo que se sacó
-tachado, y **Usar el original** vuelve a él. Para el agente que queda, elegí **Ver qué se sacó**. Tus archivos no
+Abrí el sombrero en **Sombreros** y elegí **Lo que se sacó** en su menú. **Original** muestra el texto completo con lo que se sacó
+tachado, y **Usar el original** vuelve a él. Para el agente que queda, lo mismo está en su ficha, en **Más ajustes**. Tus archivos no
 cambian. Si editás uno, vale todo su texto hasta que se lea de nuevo. Si no hay IA disponible, todos trabajan con el
 original y APX prueba más tarde.
 
 ## Usar un sombrero
 
-- El agente del proyecto se pone uno cuando el trabajo lo pide, lo cambia y se lo saca, en el mismo chat.
-- Para elegirlo vos, escribí `@` en un chat con ese agente y elegí un sombrero, o escribí su `@nombre`. Queda puesto en
+- El agente trabaja sin sombrero hasta que le ponés uno. Nunca elige solo: se lo pone cuando se lo decís con tus palabras,
+  como "ponete el sombrero de revisión".
+- Para ponerle uno, escribí `@` en un chat con ese agente y elegí un sombrero, o escribí su `@nombre`. Queda puesto en
   ese chat. El `@nombre` del propio agente se lo saca. Los nombres en citas o en código no hacen nada.
 - También podés usar el botón del sombrero, arriba en el chat, en la compu o en la app móvil. Dice cuál tiene puesto, o
-  "Sin sombrero", y ahí elegís otro o se lo sacás. En la terminal, usá `apx threads hat <thread> <hat>`.
+  "Sin sombrero", y ahí elegís otro. En la compu, la **×** de al lado se lo saca. En la terminal, usá `apx threads hat <thread> <hat>`.
 - En la compu, el **+** del chat también tiene **Sombrero**. En la app móvil está debajo de **Archivo**. En un chat con tu
   superagente, la compu te ofrece los agentes de tus proyectos que sí usan.
-- Cada sombrero tiene su dibujo y su color. El agente lo lleva puesto en la cara, en el chat y en tu lista de chats, así
+- Cada sombrero tiene su dibujo, uno que va con su trabajo. El agente lo lleva puesto en la cara, en el chat y en tu lista de chats, así
   sabés de qué está trabajando antes de abrir uno.
-- Cuando el agente se cambia el sombrero por su cuenta, el chat lo dice en ese momento.
+- Cuando el sombrero cambia porque lo pediste en un mensaje, el chat lo dice en ese momento.
 - Un chat tiene un sombrero a la vez, y dos chats pueden tener sombreros distintos. Una tarea o una rutina puede nombrar
   uno: el agente hace ese trabajo con el sombrero puesto.
 
@@ -125,7 +145,7 @@ su sombrero puesto hasta que se lo saques.
 
 ## Volver atrás
 
-**Traer de vuelta a los agentes** en la misma pestaña, o `apx projects hats undo <project>`, devuelve cada agente con
+**Traer de vuelta a los agentes**, en **Más ajustes** de la ficha del agente, o `apx projects hats undo <project>`, devuelve cada agente con
 sus tareas, notas, rutinas y chats: en los que quedaron para leer se vuelve a escribir, y los que abriste para seguirlos
 quedan. Podés hasta 30 días
 después del cambio. Espera al trabajo en marcha y a las tareas con algo por hacer, igual que el cambio.

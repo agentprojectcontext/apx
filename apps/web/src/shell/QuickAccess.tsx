@@ -6,6 +6,7 @@ import { type DragEvent, type ReactNode, useEffect, useMemo, useState } from "re
 import { accountName } from "../channels/accountName.ts";
 import { KindTile as ChannelTile } from "../channels/KindIcon.tsx";
 import { isChannelKind } from "../channels/kinds.ts";
+import { HatMark } from "../common/Hats.tsx";
 import { useChannels } from "../data/channels.ts";
 import { client } from "../data/client.ts";
 import { blobOf, projectEntries, projectInitial, projectTone, threadAgent } from "../data/identity.ts";
@@ -128,9 +129,14 @@ function shortcutOf(kind: QuickKind, id: string, state: From): Shortcut | undefi
   if (!a || (kind === "agent" && a.is_hat)) return;
   return {
     label: kind === "hat" ? hatName(a) : a.name,
-    icon: <AgentAvatar name={a.name} blob={blobOf(a)} size={20} animated={false} />,
-    open: () => (kind === "hat" && a.project_id ? go.project(a.project_id, "team") : go.agent(id)),
-    here: (n) => n.panel === "agent" && n.panelAgent === id,
+    icon:
+      kind === "hat" && a.look ? (
+        <HatMark look={a.look} size={20} />
+      ) : (
+        <AgentAvatar name={a.name} blob={blobOf(a)} size={20} animated={false} />
+      ),
+    open: () => (kind === "hat" ? go.hats(id) : go.agent(id)),
+    here: (n) => kind === "agent" && n.card?.agent === id,
   };
 }
 

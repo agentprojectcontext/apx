@@ -86,7 +86,9 @@ export function agentTools(store: Store): Tool[] {
               : "";
           const worn = store.agents.get(x.id);
           const hats = worn ? hatsFor(store, worn).map((h) => h.slug ?? h.id) : [];
-          const wears = hats.length ? ` · Hats it can work with (say which: hat:<name>): ${hats.join(", ")}` : "";
+          const wears = hats.length
+            ? ` · Hats it can work with, if the owner asks for one (say which: hat:<name>): ${hats.join(", ")}`
+            : "";
           const up = x.reports_to ? ` · Reports to: ${x.reports_to.name} (id: ${x.reports_to.id})` : "";
           return `- ${x.name} (id: ${x.id}) [${place}]${x.role ? `: ${x.role}` : ""} · ${relation} · Is orchestrator: ${x.is_orchestrator ? "yes" : "no"}${team}${up}${wears}${own ? ` · own budget used: ${own}` : ""}`;
         });

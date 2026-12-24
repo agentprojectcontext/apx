@@ -4,7 +4,6 @@ import { setPrefs } from "../data/prefs.ts";
 import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
 import {
-  AgentPanel,
   AgentsPanel,
   BrowserPanel,
   ChangesPanel,
@@ -66,10 +65,6 @@ export function SidePanel() {
       ) : panel === "agents" ? (
         <Suspense fallback={null}>
           <AgentsPanel key={threadId} />
-        </Suspense>
-      ) : panel === "agent" ? (
-        <Suspense fallback={null}>
-          <AgentPanel />
         </Suspense>
       ) : panel === "changes" && thread ? (
         <Suspense fallback={null}>

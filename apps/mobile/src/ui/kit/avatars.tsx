@@ -1,7 +1,7 @@
 import { Image, Text, View } from "react-native";
 import { blobEyes } from "../blobEyes";
 import { makeStyles, useTheme } from "../theme";
-import { type HatLook, WornHat } from "./hats";
+import { type HatLook, hatSeat, WornHat } from "./hats";
 
 const BLOBS: Record<string, number> = {
   menta: require("../../../../../packages/ui/src/blobs/bodies/menta.webp"),
@@ -92,6 +92,7 @@ export function AgentAvatar({
   const blobName = blob || Object.keys(BLOBS)[hash % Object.keys(BLOBS).length];
   const hue = hash % 8;
   const colors = INITIALS_BG[t.scheme];
+  const seat = hat ? hatSeat(hat, blobName) : undefined;
   const face = (
     <>
       {blobName && BLOBS[blobName] ? (
@@ -109,7 +110,7 @@ export function AgentAvatar({
               style={{
                 position: "absolute",
                 left: (eye.x * size) / 256,
-                top: (eye.y * size) / 256,
+                top: ((eye.y + (seat?.eyes ?? 0)) * size) / 256,
                 width: (eye.w * size) / 256,
                 height: (eye.h * size) / 256,
                 borderRadius: (eye.rx * size) / 256,
@@ -126,7 +127,7 @@ export function AgentAvatar({
         face
       ) : (
         // The head makes room, so the hat stays inside the avatar's square.
-        <View style={{ width: size, height: size, transformOrigin: "bottom", transform: [{ scale: hat ? 0.84 : 1 }] }}>
+        <View style={{ width: size, height: size, transformOrigin: "bottom", transform: [{ scale: seat?.room ?? 1 }] }}>
           {face}
           <WornHat look={hat} blob={blobName} size={size} />
         </View>

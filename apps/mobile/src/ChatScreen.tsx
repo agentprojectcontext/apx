@@ -534,7 +534,7 @@ export function ChatScreen({
             <ListRow
               label={t("hatRow")}
               detail={wearing}
-              leading={<HatMark look={(hat ?? hats[0])?.look ?? { shape: "", color: "" }} size={24} />}
+              leading={<HatMark look={(hat ?? hats[0])?.look ?? { shape: "" }} size={24} />}
               onPress={() => setSheet("hat")}
             />
           ) : null}

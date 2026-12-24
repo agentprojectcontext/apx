@@ -11,7 +11,7 @@ export function openNotice(n: Notification): void {
   const to = noticeTarget(n);
   if (to.open === "nothing") return;
   // What covers the screen would hide where this leads.
-  nav.set({ config: null, superEdit: null });
+  nav.set({ config: null, card: null });
   if (to.open === "task") go.task(to.task);
   else if (to.open === "thread") {
     go.inboxThread(to.thread);

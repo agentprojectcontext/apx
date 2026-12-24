@@ -1,5 +1,6 @@
 import { sentencesOf } from "../../apps/core/src/domain/hat-words.ts";
 import { hatsProject } from "../../apps/core/src/engine/hats.test-support.ts";
+import { agentCard } from "../card.ts";
 import { expect, test } from "./kit.ts";
 
 test("what was left out of a hat's instructions is shown crossed out, and the owner uses the original again", async ({
@@ -37,10 +38,14 @@ test("what was left out of a hat's instructions is shown crossed out, and the ow
     const shot = (name: string) => page.screenshot({ path: info.outputPath(`${name}.png`) });
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`${h.env.core.url}/#project=${project}&tab=team`);
-    await expect(page.getByRole("button", { name: "Ver qué se sacó" })).toBeVisible();
+    const card = agentCard(page);
+    await card.locator(".acard__more > summary").click();
+    await expect(card.getByRole("button", { name: /^Lo que se sacó de su texto/ })).toBeVisible();
     await shot("page-1280");
 
-    await page.getByRole("button", { name: "Ver cómo trabaja Revisión" }).click();
+    await card.getByRole("button", { name: "Ver Revisión" }).click();
+    await page.getByRole("button", { name: "Más de Revisión" }).click();
+    await page.getByRole("menuitem", { name: "Lo que se sacó" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Probá cada cosa")).toBeVisible();
     await expect(dialog.getByText("Respondés a Nilo.")).toHaveCount(0);

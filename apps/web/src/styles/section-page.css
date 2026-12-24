@@ -96,6 +96,20 @@
   .secpage__head {
     padding: 14px 16px 12px;
   }
+  /* The lead gets the whole width under the title and its action. */
+  .secpage__top {
+    flex-wrap: wrap;
+  }
+  .secpage__titles {
+    display: contents;
+  }
+  .secpage__title {
+    flex: 1;
+  }
+  .secpage__lead {
+    order: 1;
+    flex-basis: 100%;
+  }
   .secpage__search {
     flex-basis: 100%;
     max-width: none;

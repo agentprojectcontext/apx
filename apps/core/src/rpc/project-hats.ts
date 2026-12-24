@@ -23,23 +23,28 @@ import { strictestMode } from "../tools/policy.ts";
 import type { CallContext } from "./context.ts";
 import type { Handlers } from "./router.ts";
 
+/** Only the owner's own hand, on a device of theirs. */
+export const owner = (ctx: CallContext): void => {
+  if (ctx.actor !== "human" || ctx.agent || ctx.client || ctx.channel || ctx.flowEvent)
+    throw unauthorized("only the owner does this");
+};
+
+/** A hat as the apps show it. */
+export const hatShown = (store: Store, a: AgentRecord): Hat => ({
+  id: a.id,
+  name: hatName(a),
+  ...(hatName(a) !== a.name ? { was: a.name } : {}),
+  slug: a.slug ?? a.id,
+  role: a.role,
+  ...(a.description ? { description: a.description } : {}),
+  ...(a.blob ? { blob: a.blob } : {}),
+  ...(a.look ? { look: a.look } : {}),
+  ...(a.skills?.length ? { skills: a.skills } : {}),
+  ...(a.model_choice?.model ? { model: a.model_choice.model, model_used: Boolean(hatChoice(store, a)) } : {}),
+});
+
 export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start" | "due">) {
-  const owner = (ctx: CallContext): void => {
-    if (ctx.actor !== "human" || ctx.agent || ctx.client || ctx.channel || ctx.flowEvent)
-      throw unauthorized("only the owner does this");
-  };
-  const hatOf = (a: AgentRecord): Hat => ({
-    id: a.id,
-    name: hatName(a),
-    ...(hatName(a) !== a.name ? { was: a.name } : {}),
-    slug: a.slug ?? a.id,
-    role: a.role,
-    ...(a.description ? { description: a.description } : {}),
-    ...(a.blob ? { blob: a.blob } : {}),
-    ...(a.look ? { look: a.look } : {}),
-    ...(a.skills?.length ? { skills: a.skills } : {}),
-    ...(a.model_choice?.model ? { model: a.model_choice.model, model_used: Boolean(hatChoice(store, a)) } : {}),
-  });
+  const hatOf = (a: AgentRecord) => hatShown(store, a);
   const teamOf = (project: string) => store.agents.list().filter((a) => a.project_id === project && a.kind === "agent");
   const modeIn = (a: AgentRecord): Autonomy => hatsPick(store, undefined).mode(a.id);
   /** The projects on this list are the ones with someone to turn into a hat. */
@@ -149,6 +154,8 @@ export function projectHatsHandlers(store: Store, allHats: Pick<AllHats, "start"
         on,
         ...(agent ? { agent: { id: agent.id, name: agent.name } } : {}),
         hats: hats.map(hatOf),
+        mine: store.myHats.usedIn(project).map(hatOf),
+        uses: store.myHats.pick(project) === "all" ? ("all" as const) : ("chosen" as const),
         ...(move ? { move } : {}),
         trimmed: trimmed.map((a) => a.id),
       };

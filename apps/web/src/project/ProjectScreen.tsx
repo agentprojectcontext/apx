@@ -1,6 +1,7 @@
 import "../styles/screens.css";
 import { Badge, Button, EmptyState, IconButton, Icons, ProjectTile, Tabs, Tooltip } from "@apx/ui";
 import { type ReactNode, useEffect, useState } from "react";
+import { ProjectAgent } from "../agent/ProjectAgent.tsx";
 import { loadProjectThreads } from "../data/actions.ts";
 import {
   findProject,
@@ -58,6 +59,14 @@ export function ProjectScreen({ layout }: { layout: Layout }) {
     if (realId) void loadProjectThreads(realId);
   }, [realId]);
 
+  // The project's one agent has its card instead of a tab: a link to the tab opens it over the overview.
+  const one = useData((s) => s.projects.find((p) => p.id === project?.id)?.hats);
+  useEffect(() => {
+    if (!one || tab !== "team") return;
+    go.projectTab("overview");
+    go.agent(one);
+  }, [one, tab]);
+
   if (!project) {
     return (
       <section className="project project--missing">
@@ -85,6 +94,8 @@ export function ProjectScreen({ layout }: { layout: Layout }) {
         {/* Each tab takes the whole width: the overview keeps the project's subprojects and agents in its own column. */}
         <TabBody project={project} tab={tab} layout={layout} />
       </div>
+      {/* In Chats, the open one already has its agent in the header. */}
+      {one && tab !== "chats" && <ProjectAgent id={one} />}
     </section>
   );
 }
@@ -132,21 +143,14 @@ function ProjectHeader({ project, tab }: { project: ProjectEntry; tab: ProjectTa
           </div>
           <div className="project__path">{project.path ?? t("project.basePath")}</div>
         </div>
-        {/* The Agent tab of a project with one has it beside that agent. */}
-        {!(one && tab === "team") && (
-          <NewChatMenu
-            projectId={project.id}
-            trigger={
-              <Button
-                className="project__newchat"
-                leadingIcon={<Icons.SquarePen size={14} />}
-                aria-label={t("chat.new")}
-              >
-                <span className="project__newchatlabel">{t("chat.new")}</span>
-              </Button>
-            }
-          />
-        )}
+        <NewChatMenu
+          projectId={project.id}
+          trigger={
+            <Button className="project__newchat" leadingIcon={<Icons.SquarePen size={14} />} aria-label={t("chat.new")}>
+              <span className="project__newchatlabel">{t("chat.new")}</span>
+            </Button>
+          }
+        />
         <IconButton
           variant="secondary"
           size="lg"
@@ -167,11 +171,11 @@ function ProjectHeader({ project, tab }: { project: ProjectEntry; tab: ProjectTa
         className="project__tabs"
         value={tab}
         onValueChange={(v) => go.projectTab(v as ProjectTab)}
-        items={PROJECT_TABS.map((x) => ({
+        items={PROJECT_TABS.filter((x) => !(one && x.id === "team")).map((x) => ({
           value: x.id,
-          label: t(one && x.id === "team" ? "project.tab.agent" : x.label),
+          label: t(x.label),
           icon: TAB_ICONS[x.id],
-          count: one && x.id === "team" ? undefined : counts[x.id],
+          count: counts[x.id],
         }))}
       />
       <ProjectSettings project={project} open={settings} onOpenChange={setSettings} />

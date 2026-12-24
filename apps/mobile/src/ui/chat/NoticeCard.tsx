@@ -38,12 +38,12 @@ export function NoticeCard({
   const s = useStyles();
   if (part.code === "continuation.receipt") return <ContinuationNotice part={part} client={client} />;
   if (isHatLine(part)) {
-    const { shape, color } = part.vars ?? {};
+    const { shape } = part.vars ?? {};
     return (
       <CompactRow
         compact
         title={noticeText(part, lang)}
-        leading={shape ? <HatMark look={{ shape: String(shape), color: String(color) }} size={22} /> : undefined}
+        leading={shape ? <HatMark look={{ shape: String(shape) }} size={22} /> : undefined}
       />
     );
   }

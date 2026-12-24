@@ -116,7 +116,7 @@ export const ModelAnnouncement = z.object({
 });
 export type ModelAnnouncement = z.infer<typeof ModelAnnouncement>;
 
-/** The drawings a hat may have (packages/ui/src/hats draws each). */
+/** The drawings a hat may have, each with its own color (packages/ui/src/hats draws them). */
 export const HAT_SHAPES = [
   "bowler",
   "hardhat",
@@ -125,25 +125,37 @@ export const HAT_SHAPES = [
   "tophat",
   "beanie",
   "deerstalker",
-  "gaucho",
+  "cowboy",
   "mortarboard",
-  "pointed",
+  "wizard",
   "chef",
+  "boater",
+  "bucket",
+  "safari",
+  "headlamp",
+  "rain",
+  "conical",
+  "captain",
+  "police",
+  "garrison",
+  "medic",
+  "nurse",
+  "snapback",
+  "propeller",
+  "visor",
+  "goggles",
+  "ski",
+  "watchcap",
+  "bandana",
+  "pirate",
+  "crown",
+  "mushroom",
+  "party",
+  "jester",
+  "santa",
 ] as const;
-export const HAT_COLORS = [
-  "red",
-  "orange",
-  "amber",
-  "green",
-  "aqua",
-  "blue",
-  "violet",
-  "pink",
-  "graphite",
-  "bone",
-] as const;
-/** What a hat looks like. Plain words, so an app from before a new shape still reads the rest. */
-export const HatLook = z.object({ shape: z.string(), color: z.string() });
+/** What a hat looks like. A plain word, so an app from before a new drawing still reads the rest. */
+export const HatLook = z.object({ shape: z.string() });
 export type HatLook = z.infer<typeof HatLook>;
 
 export const Agent = z.object(
@@ -157,6 +169,8 @@ export const Agent = z.object(
     look: () => HatLook.optional(),
     /** That hat can be put on. Without it, only a chat that already wears it goes on showing it. */
     is_hat: () => z.boolean().optional(),
+    /** One of the owner's own hats: the projects whose agent may put it on. A project's hat is its `project_id`'s. */
+    hat_in: () => z.array(Id).optional(),
     /** What it is called as a hat: what it is for. `name` stays its own, for the chats it spoke in. */
     hat_name: () => z.string().optional(),
     project_id: () => Id.optional(),
@@ -190,6 +204,11 @@ export const Agent = z.object(
     orchestrator: () => z.boolean().optional(),
     /** Its own rules by risk, over its autonomy. From `rules:`. */
     rules: () => AgentRules.optional(),
+    /**
+     * Made to answer other people on the owner's accounts, with nothing of the owner's: no files, commands, chats or
+     * notes, not even in a chat with them. Set by the core when it is made and never taken off (DECISIONS.md#d-338).
+     */
+    serving: () => z.boolean().optional(),
   }),
 );
 export type Agent = z.infer<typeof Agent>;

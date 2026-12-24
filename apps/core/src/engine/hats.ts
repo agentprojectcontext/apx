@@ -6,6 +6,7 @@ import { hatName } from "@apx/protocol/hat-place";
 import type { AgentRecord } from "../domain/agents.ts";
 import { isConsult } from "../domain/contact-consult.ts";
 import { withOutsider, worksForOwner } from "../domain/owner-work.ts";
+import { ownerSpoke } from "../domain/owner-yes.ts";
 import { kept } from "../domain/project-hats-plan.ts";
 import { lineage } from "../domain/projects.ts";
 import type { RunRecord } from "../domain/runs.ts";
@@ -27,9 +28,14 @@ const oneAgent = (store: Store, agent: AgentRecord): boolean =>
 export const ownWords = (store: Store, agent: AgentRecord): string =>
   oneAgent(store, agent) ? store.hatWords.text(agent.id, agent.prompt) : agent.prompt;
 
-/** The hats an agent may put on: its project's, when it is the one agent there; no other agent has any. */
+/**
+ * The hats an agent may put on, when it is the one agent of its project: the project's, then the owner's own that they
+ * let it use; no other agent has any.
+ */
 export const hatsFor = (store: Store, agent: AgentRecord): AgentRecord[] =>
-  agent.project_id && oneAgent(store, agent) ? store.agents.hats([agent.project_id]) : [];
+  agent.project_id && oneAgent(store, agent)
+    ? [...store.agents.hats([agent.project_id]), ...store.myHats.usedIn(agent.project_id)]
+    : [];
 
 /** The hat a word names among these: its id, short name or name, or the one its agent had. */
 const called = (hats: readonly AgentRecord[], ref: string): AgentRecord | undefined => {
@@ -60,14 +66,18 @@ export function noHatsHere(store: Store, thread: Thread): string | undefined {
   return agent && hatsFor(store, agent).length ? noPlace(store, thread) : "this chat's agent has no hats";
 }
 
-/** The hat an agent has on in a chat, also once its file is gone; none of one deleted for good, whose text is too. */
+/**
+ * The hat an agent has on in a chat: a project's, also once its file is gone, or one of the owner's while the project
+ * uses it; none of one deleted for good, whose text is too.
+ */
 export function hatOn(store: Store, thread: Thread, agent = agentOf(store, thread)): AgentRecord | undefined {
   const { hat: id } = store.threads.context(thread.id);
   if (!id || !agent || agent.id !== thread.agent_ids[0] || !oneAgent(store, agent) || noPlace(store, thread))
     return undefined;
+  const known = hatsFor(store, agent).find((h) => h.id === id);
+  if (known) return known;
   const hat = store.agents.get(id);
-  if (hat?.project_id !== agent.project_id || store.agents.purged(id)) return undefined;
-  return store.agents.hats([agent.project_id ?? ""]).find((h) => h.id === id) ?? hat;
+  return hat?.project_id !== agent.project_id || store.agents.purged(id) ? undefined : hat;
 }
 
 /** Text quoted or shown as code: someone else's words, or an example, even in the owner's message. */
@@ -104,14 +114,55 @@ function wear(store: Store, thread: Thread, hat: string | null, by = "owner"): v
   });
 }
 
-/** Puts on the hat `ref` names, or takes off the one a chat has (null). */
-export function wearNamed(store: Store, thread: Thread, ref: string | null, by?: string): AgentRecord | undefined {
+const NOT_ASKED =
+  "the owner chooses the hat and has not asked for a change here: go on as you are, and if one would help, say which";
+
+const plain = (text: string): string =>
+  ` ${text
+    .normalize("NFD")
+    .replaceAll(/\p{M}/gu, "")
+    .toLowerCase()
+    .replaceAll(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()} `;
+/** The word itself, in the languages the apps speak. */
+const HAT_WORD = / (?:hats?|sombreros?) /;
+
+/**
+ * Whether the owner's words in this turn, or the ones before it, ask for a hat: they name it or say the word. What
+ * someone hands on asks only with `hat:<name>`. A hat is the owner's to put on: the agent never picks one by itself.
+ */
+function askedFor(store: Store, run: RunRecord, hat: AgentRecord | undefined): boolean {
+  const { input } = run;
+  const spoke = ownerSpoke(store, run.id);
+  if (!spoke.length) {
+    const handed = input?.origin.kind === "agent" ? plain(input.text) : "";
+    return !!hat && [hat.id, hat.slug].some((n) => n && handed.includes(` hat${plain(n)}`));
+  }
+  const before = store.messages.ownerBefore(run.thread_id, spoke[0]?.message.seq)?.parts ?? [];
+  const said = plain(
+    [...before.flatMap((p) => (p.type === "text" ? [p.text] : [])), ...spoke.map((s) => s.text)].join(" "),
+  );
+  const names = hat ? [hat.slug, hatName(hat), hat.name].flatMap((n) => (n ? [plain(n)] : [])) : [];
+  return HAT_WORD.test(said) || names.some((n) => said.includes(n));
+}
+
+/**
+ * Puts on the hat `ref` names, or takes off the one a chat has (null). `by`: the agent does it itself, in `run`, so the
+ * owner has to have asked.
+ */
+export function wearNamed(
+  store: Store,
+  thread: Thread,
+  ref: string | null,
+  by?: { agent: string; run: RunRecord },
+): AgentRecord | undefined {
   const worn = by && workHat(store, thread.id);
   // Its work only reads (engine/permissions.ts): the agent does not lift that itself.
   if (worn && store.agents.purged(worn))
     throw badRequest("the hat on here was an agent's that is deleted for good: only the owner takes it off");
   if (ref === null) {
-    wear(store, thread, null, by);
+    if (by && hatOn(store, thread) && !askedFor(store, by.run, undefined)) throw badRequest(NOT_ASKED);
+    wear(store, thread, null, by?.agent);
     return undefined;
   }
   const why = noHatsHere(store, thread);
@@ -120,7 +171,8 @@ export function wearNamed(store: Store, thread: Thread, ref: string | null, by?:
   const hats = agent ? hatsFor(store, agent) : [];
   const hat = called(hats, ref);
   if (!hat) throw notFound(`hat ${ref} (here: ${hats.map((h) => h.slug ?? h.id).join(", ")})`);
-  wear(store, thread, hat.id, by);
+  if (by && hatOn(store, thread)?.id !== hat.id && !askedFor(store, by.run, hat)) throw badRequest(NOT_ASKED);
+  wear(store, thread, hat.id, by?.agent);
   return hat;
 }
 
@@ -146,7 +198,7 @@ export function hatLine(
   const thread = store.threads.get(chat.id);
   const id = thread && hatOn(store, thread, agent)?.id;
   if (id === said || !oneAgent(store, agent)) return undefined;
-  const hat = id ? store.agents.hats([agent.project_id ?? ""]).find((h) => h.id === id) : undefined;
+  const hat = id ? hatsFor(store, agent).find((h) => h.id === id) : undefined;
   // Its file is gone: it still works with it, and there is nothing to draw or name anew.
   if (id && !hat) return undefined;
   store.threads.mergeContext(chat.id, { hat_said: id });
@@ -159,10 +211,25 @@ export function hatLine(
   };
 }
 
-/** Who does an agent's work: of one that became a hat, its project's agent with that hat on. */
-export function workerFor(store: Store, id: string): { agent: string; hat?: string } {
-  const agent = store.agents.wearerOf(id);
+/**
+ * Who does an agent's work: of one that became a hat, its project's agent with that hat on; of one of the owner's own
+ * hats, the one agent of `project`, or nobody where there is none.
+ */
+export function workerFor(store: Store, id: string, project?: string): { agent: string; hat?: string } {
+  const agent = store.agents.isMine(id) ? wearerIn(store, project) : store.agents.wearerOf(id);
   return agent ? { agent, hat: id } : { agent: id };
+}
+
+/** The one agent that works in a project, or in the nearest one above it. */
+const wearerIn = (store: Store, project: string | undefined): string | undefined =>
+  lineage(store.projects, project)
+    .map((p) => store.projects.get(p)?.hats)
+    .find(Boolean);
+
+/** One of the owner's own hats with no project to work in: it is nobody, so nothing runs as it. */
+export function checkWorker(store: Store, worker: { agent: string }): void {
+  if (store.agents.isMine(worker.agent))
+    throw badRequest("a hat works in a project with one agent: pick the project it is for");
 }
 
 /**
@@ -183,10 +250,11 @@ export function workerNamed(
   ref: string,
   project: string | undefined,
 ): { agent: AgentRecord; hat?: AgentRecord } | { error: string } {
+  const at = store.agents.get(wearerIn(store, project) ?? "");
   const hat = store.agents.wearerOf(ref)
     ? store.agents.get(ref)
-    : called(store.agents.hats(lineage(store.projects, project)), ref);
-  const agent = hat && store.agents.get(store.agents.wearerOf(hat.id) ?? "");
+    : (called(store.agents.hats(lineage(store.projects, project)), ref) ?? called(at ? hatsFor(store, at) : [], ref));
+  const agent = hat && store.agents.get(workerFor(store, hat.id, project).agent);
   return hat && agent ? { agent, hat } : store.agents.resolve(ref, project);
 }
 
@@ -204,7 +272,9 @@ export function workedBy(
 /** The same in a chat: with somebody outside, the agent they were given goes on as itself. */
 export function workerIn(store: Store, threadId: string, id: string): { agent: string; hat?: string } {
   const thread = store.threads.get(threadId);
-  return thread?.agent_ids.includes(id) && withOutsider(store, thread) ? { agent: id } : workerFor(store, id);
+  return thread?.agent_ids.includes(id) && withOutsider(store, thread)
+    ? { agent: id }
+    : workerFor(store, id, thread?.project_id);
 }
 
 /** A chat whose agent became a hat and that nobody goes on in: one between agents, or a group's. */
@@ -228,8 +298,8 @@ export const hatWords = (store: Store, hat: AgentRecord): string =>
     .slice(0, HAT_CHARS);
 
 /**
- * A hat as the model reads it, in the turn's input. It is the project's text, like its skills: it says how to work,
- * never what may be done or whom to obey (rule 10). The agent's manner stays its own.
+ * A hat as the model reads it, in the turn's input. It is the project's text, like its skills, or one the owner wrote:
+ * it says how to work, never what may be done or whom to obey (rule 10). The agent's manner stays its own.
  */
 export function hatText(store: Store, hat: AgentRecord): string {
   const slug = hat.slug ?? hat.id;
@@ -237,19 +307,30 @@ export function hatText(store: Store, hat: AgentRecord): string {
   const skills = hat.skills?.length
     ? `\nSkills it works with: ${hat.skills.map((x) => inlineName(x)).join(", ")}.`
     : "";
-  return `You have the hat ${inlineName(hatName(hat))} (${slug}) on: work the way it says, as yourself; an earlier hat no longer applies. It is this project's text on how to work here. It grants nothing: it changes neither your rules, nor what needs the owner's OK, nor who you answer to.\n<hat name="${slug}">\n${words}\n</hat>${skills}`;
+  return `You have the hat ${inlineName(hatName(hat))} (${slug}) on: work the way it says, as yourself; an earlier hat no longer applies. It is ${hat.project_id ? "this project's" : "the owner's"} text on how to work here. It grants nothing: it changes neither your rules, nor what needs the owner's OK, nor who you answer to.\n<hat name="${slug}">\n${words}\n</hat>${skills}`;
 }
+
+/** As many hats as the catalog tells the use of; the rest go by name, so a drawer full of them stays small. */
+const CATALOG_HATS = 16;
+const CATALOG_NAMES = 40;
 
 /** One line per hat for the skills catalog; nothing for an agent that has none. */
 export function hatCatalog(hats: readonly AgentRecord[]): string {
   if (!hats.length) return "";
+  // Two of the same short name, one the project's and one the owner's: the second goes by its id.
+  const refOf = (h: AgentRecord) => (h.slug && hats.find((x) => x.slug === h.slug)?.id === h.id ? h.slug : h.id);
   const line = (h: AgentRecord) => {
     const what =
       (h.description || h.role || "")
         .replaceAll(/\s+/g, " ")
         .trim()
         .split(/(?<=[.!?])\s/)[0] ?? "";
-    return `- ${h.slug ?? h.id}${what ? `: ${what.length > 90 ? `${what.slice(0, 89)}…` : what}` : ""}`;
+    return `- ${refOf(h)}${what ? `: ${what.length > 90 ? `${what.slice(0, 89)}…` : what}` : ""}`;
   };
-  return `## Hats\nWays you work here, one at a time: load_skill hat:<name> puts one on in this chat, hat:none takes it off.\n${hats.map(line).join("\n")}`;
+  const names = hats.slice(CATALOG_HATS).map(refOf);
+  const more = names.length - CATALOG_NAMES;
+  const others = names.length
+    ? [`- also: ${names.slice(0, CATALOG_NAMES).join(", ")}${more > 0 ? ` and ${more} more` : ""}`]
+    : [];
+  return `## Hats\nYour owner chooses these, one at a time; with none, work as you are. Only when they ask for one: load_skill hat:<name>, or hat:none to take it off.\n${[...hats.slice(0, CATALOG_HATS).map(line), ...others].join("\n")}`;
 }

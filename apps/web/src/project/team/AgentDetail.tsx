@@ -14,11 +14,10 @@ import { useTasks } from "../../data/tasks.ts";
 import { getAgent, setAgentParent, updateAgent } from "../../data/team.ts";
 import { useLanguage, useT } from "../../i18n/index.ts";
 import { CallButton, MoveAgentDialog } from "../../lazy.ts";
-import { go } from "../../shell/nav.ts";
+import { type CardPage, go, useNav } from "../../shell/nav.ts";
 import { AgentActivity } from "./AgentActivity.tsx";
 import { AgentBudgetField } from "./AgentBudgetField.tsx";
 import { AgentComputer } from "./AgentComputer.tsx";
-import { AgentEditor } from "./AgentEditor.tsx";
 import { AgentRoutines } from "./AgentRoutines.tsx";
 import { engineOf } from "./useTeamInfo.tsx";
 
@@ -37,22 +36,19 @@ export function AgentDetail({
   team,
   onClose,
   onChat,
-  inPanel = false,
 }: {
   agent: Agent;
   team: Agent[];
   onClose(): void;
   onChat(): void;
-  /** Beside a chat (the side panel) instead of the team canvas. */
-  inPanel?: boolean;
 }) {
   const t = useT();
   const [pending, setPending] = useState<string>();
   const [tab, setTab] = useState("summary");
   const [moving, setMoving] = useState(false);
-  const [editing, setEditing] = useState<false | "identity" | "prompt" | "computer" | "profile">(false);
-  /** Bumped when the editor closes, so the prompt shown is read again. */
-  const [edits, setEdits] = useState(0);
+  const edit = (page?: CardPage) => go.agent(agent.id, page);
+  // The prompt shown is read again once its card, where it is changed, closes.
+  const carded = useNav((s) => s.card != null);
   const threads = useData((s) => s.threads);
   const tasks = useTasks((s) => s.tasks);
   const routines = useRoutines((s) => s.routines);
@@ -153,7 +149,7 @@ export function AgentDetail({
       <dd>
         <AgentBudgetField agentId={agent.id} />
       </dd>
-      <AgentComputer key={agent.id} agent={agent.id} onTurnOn={() => setEditing("computer")} />
+      <AgentComputer key={agent.id} agent={agent.id} onTurnOn={() => edit("computer")} />
       {fromFile && (
         <>
           <dt>{t("team.file")}</dt>
@@ -164,24 +160,19 @@ export function AgentDetail({
   );
 
   return (
-    <aside className={inPanel ? "teamdetail is-panel" : "teamdetail"} aria-label={agent.name}>
+    <aside className="teamdetail" aria-label={agent.name}>
       <header className="teamdetail__head">
         <AgentAvatar name={agent.name} blob={blobOf(agent)} size={40} animated={false} />
         <div className="teamdetail__names">
           <div className="teamdetail__name">{agent.name}</div>
           {!isSuper && <div className="teamdetail__slug">{agent.slug ?? agent.id}</div>}
         </div>
-        <IconButton
-          size="sm"
-          label={t("agent.edit.open")}
-          icon={<Icons.Pencil size={14} />}
-          onClick={() => setEditing("identity")}
-        />
+        <IconButton size="sm" label={t("agent.edit.open")} icon={<Icons.Pencil size={14} />} onClick={() => edit()} />
         <IconButton size="sm" label={t("common.close")} icon={<Icons.X size={14} />} onClick={onClose} />
       </header>
       {agent.role && <div className="teamdetail__role">{agent.role}</div>}
       {agent.description && <p className="teamdetail__desc">{agent.description}</p>}
-      {agent.kind === "secretary" && <SuperAgentLinks onProfile={() => setEditing("profile")} />}
+      {agent.kind === "secretary" && <SuperAgentLinks onProfile={() => edit("profile")} />}
       {moving && (
         <Suspense fallback={null}>
           <MoveAgentDialog agent={agent} onClose={() => setMoving(false)} />
@@ -218,7 +209,7 @@ export function AgentDetail({
           {
             value: "prompt",
             label: t("agent.tab.prompt"),
-            content: <AgentPrompt key={edits} agent={agent} onEdit={() => setEditing("prompt")} />,
+            content: <AgentPrompt key={String(carded)} agent={agent} onEdit={() => edit("own")} />,
           },
           { value: "activity", label: t("agent.tab.activity"), content: <AgentActivity agent={agent} /> },
           {
@@ -229,16 +220,6 @@ export function AgentDetail({
           },
         ]}
       />
-      {editing && (
-        <AgentEditor
-          agent={agent}
-          start={editing}
-          onClose={() => {
-            setEditing(false);
-            setEdits((n) => n + 1);
-          }}
-        />
-      )}
 
       {pending !== undefined && (
         <Dialog

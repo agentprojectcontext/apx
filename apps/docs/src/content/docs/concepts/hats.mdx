@@ -1,17 +1,36 @@
 ---
 title: One agent with hats
-description: Let one of a project's agents do all its work and put on what each of the others knows, like a group of skills. Off by default, per project, and you can go back.
+description: Ways of working you put on a project's agent when you want them. Write your own, and let one agent do all the work of a project.
 sidebar:
   label: One agent with hats
   order: 4
 ---
 
-A project can work with one agent: one of those it already has. Each of the others becomes a **hat**, a way of working
-that agent puts on and takes off: instructions, skills and a preferred model. It is off by default. A project you do
-not switch works exactly as before.
+A **hat** is a way of working you put on an agent and take off: instructions, skills and a preferred model. A project can
+work with one agent, one of those it already has, and each of the others becomes a hat of that project. You can also
+write hats of your own and use them in any project that works with one agent. It is off by default: a project you do not
+switch works exactly as before.
 
 The agent that stays keeps its name, its personality, its memory and its permissions. Your super-agent never wears a
 hat: it is always itself, and asks the project's agent when there is work for one.
+
+## Your hats
+
+**Hats**, in the menu on your computer, has every hat: yours, and the ones that belong to one project. Pick one to read
+how it works, which skills it uses, the model it prefers and where it is used.
+
+- **New hat**: choose a drawing, give it a name, say what it is for and write how to work with it on. **Write it for me**
+  drafts that last part with your AI from what it is for; you read it and change it before saving.
+- **Ready to add** has eight to start with: Review, Design, Code, Numbers, Sales, Support, Ideas and Editing. They are
+  only yours once you press **Add**.
+- **Duplicate** starts a new one from another. **Open from a file** reads a text file of yours into the editor; nothing
+  is kept until you save it.
+- Deleting one says who is using it first. What used it goes on without a hat.
+
+### Which hats a project has
+
+Open the project's agent and choose **Choose** beside its hats. **All mine** gives it every hat of yours, also the ones
+you write later. **Chosen** gives it only the ones you mark. The project's own hats are always there.
 
 ## Switch a project
 
@@ -41,8 +60,8 @@ terminal, `apx projects hats --all` shows the same list and `--apply` starts it.
 
 ## The project's page
 
-When a project works with one agent, its **Agent** tab shows that agent and, below, its hats. There is no team chart and
-no areas and roles. **Add one** lets you write a new hat: what it is called, what it is for and how to work with it on.
+When a project works with one agent, there is no **Agents** tab, team chart or areas. The agent is always in sight at the
+bottom of the project's page, with the hat it has on. Press it to open [its card](/concepts/agents/#the-agents-card).
 
 A hat is called by what it does, after the role its agent had: "Review", with "Was Vera" beside it. When two do the same,
 the name says whose each was. An agent with no role, or whose role is a whole sentence, keeps its name. Both names work after `@`.
@@ -54,23 +73,24 @@ leaves out the sentences that only spoke of the old team: who it answered to, or
 sentences and cannot write any. Only a sentence that names someone on the team, or speaks of one, can go. Limits, things
 to ask you for, and sentences with figures, links or code always stay.
 
-Press the eye next to a hat to read how it works. **Original** shows the whole text with what was left out crossed out,
-and **Use the original** goes back to it. For the agent that stays, choose **See what was left out**. Your files are not
+Open the hat in **Hats** and choose **What was left out** in its menu. **Original** shows the whole text with what was left out crossed out,
+and **Use the original** goes back to it. For the agent that stays, its card has the same under **More settings**. Your files are not
 changed. If you edit one, all of its text counts until it is read again. With no AI available, everyone works with the
 original and APX tries again later.
 
 ## Use a hat
 
-- The project's agent puts one on when the work calls for it, changes it and takes it off, in the same chat.
-- To choose it yourself, write `@` in a chat with that agent and pick a hat, or write its `@name`. It stays on in that
+- The agent works without a hat until you put one on. It never chooses one by itself: it does when you say so in your own
+  words, such as "put on the review hat".
+- To put one on, write `@` in a chat with that agent and pick a hat, or write its `@name`. It stays on in that
   chat. The agent's own `@name` takes it off. Names in quotes or code do nothing.
 - You can also use the hat button at the top of the chat, on your computer or in the mobile app. It says which hat is
-  on, or "No hat", and lets you pick another or take it off. In a terminal, use `apx threads hat <thread> <hat>`.
+  on, or "No hat", and lets you pick another. On your computer, the **×** beside it takes it off. In a terminal, use `apx threads hat <thread> <hat>`.
 - On your computer, the chat's **+** also has **Hat**. In the mobile app it is below **File**. In a chat with your
   super-agent, your computer offers the agents of your projects that do wear them.
-- Each hat has its own drawing and color. The agent's face wears it in the chat and in your list of chats, so you can
+- Each hat has its own drawing, one that goes with its job. The agent's face wears it in the chat and in your list of chats, so you can
   tell what it is working as before you open one.
-- When the agent changes hats by itself, the chat says so at that point.
+- When the hat changes because you asked for it in a message, the chat says so at that point.
 - A chat has one hat at a time, and two chats can wear different hats at once. A task or a routine can name one: the
   agent does that work with it on.
 
@@ -122,7 +142,7 @@ chat with its hat on until you take it off.
 
 ## Go back
 
-**Bring the agents back** in the same tab, or `apx projects hats undo <project>`, returns every agent with its tasks,
+**Bring the agents back**, under **More settings** in the agent's card, or `apx projects hats undo <project>`, returns every agent with its tasks,
 notes, routines and chats: the ones kept to read take messages again, and the ones you opened to go on with them stay. You can for 30 days after the
 switch. It waits for running work and for tasks with something left to do, like the switch. What you
 changed since stays as it is now, and you are told how many things that was. Agents

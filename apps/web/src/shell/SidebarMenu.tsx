@@ -1,4 +1,4 @@
-import { ContextMenu, Icons, NavItem } from "@apx/ui";
+import { ContextMenu, HatIcon, Icons, NavItem } from "@apx/ui";
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { markAllRead } from "../data/actions.ts";
 import { inInbox, isListed, isWorking } from "../data/identity.ts";
@@ -175,6 +175,24 @@ export function SidebarMenu({ rail }: { rail: boolean }) {
       />
     ) : null,
     projects: <ProjectsNav rail={rail} />,
+    agents: (
+      <NavItem
+        collapsed={rail}
+        icon={<Icons.Bot />}
+        label={t("nav.agents")}
+        active={view === "agents"}
+        onClick={() => go.view("agents")}
+      />
+    ),
+    hats: (
+      <NavItem
+        collapsed={rail}
+        icon={<HatIcon />}
+        label={t("nav.hats")}
+        active={view === "hats"}
+        onClick={() => go.hats()}
+      />
+    ),
     sessions: <ExternalSessionsNav rail={rail} />,
     channels: <ChannelsNav rail={rail} />,
     apps: <AppsDock rail={rail} />,

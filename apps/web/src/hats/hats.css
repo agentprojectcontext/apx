@@ -1,0 +1,362 @@
+/* The Hats page: the list with the ones ready to add, one hat, and the form that writes it. */
+.hatlist {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding-bottom: 24px;
+}
+.hatlist__rows,
+.hatlist__ready {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hatlist .apx-pickrow {
+  padding: 8px 12px;
+}
+.hatlist .apx-pickrow__lead,
+.hatlist__ready > li > .apx-hat {
+  flex: none;
+  width: 36px;
+}
+.hatlist__title {
+  margin: 0;
+  padding: 6px 12px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+  font-weight: var(--apx-weight-regular);
+}
+.hatlist__ready > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+}
+.hatlist__what {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--apx-text-sm);
+}
+.hatlist__what b {
+  font-weight: var(--apx-weight-medium);
+}
+.hatlist__what span {
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.hatlist__none {
+  margin: 0;
+  padding: 12px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+}
+
+.hatview {
+  display: grid;
+  gap: 32px;
+  max-width: 760px;
+  padding: 8px 8px 48px;
+}
+.hatview__head {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+.hatview__head > .apx-hat {
+  flex: none;
+}
+.hatview__who {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.hatview__who h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 24px;
+  font-weight: var(--apx-weight-semibold);
+}
+.hatview p {
+  margin: 0;
+}
+.hatview__who p,
+.hatview__quiet {
+  color: var(--apx-fg-muted);
+}
+.hatview__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.hatview h3 {
+  margin: 0 0 10px;
+  font-size: var(--apx-text-md);
+  font-weight: var(--apx-weight-semibold);
+}
+.hatview__text {
+  max-width: 68ch;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.hatview__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 32px;
+}
+.hatview__skills {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hatview__skills li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.hatview__places {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.hatview__places:empty {
+  display: none;
+}
+.hatview__place {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px 0 8px;
+  border-radius: 999px;
+  background: var(--apx-fill);
+  font-size: var(--apx-text-sm);
+}
+.hatview__place:has(button) {
+  padding-right: 4px;
+}
+.hatview__places + p {
+  margin-top: 10px;
+}
+
+.hatform {
+  display: grid;
+  gap: 24px;
+  max-width: 980px;
+  padding: 0 8px 48px;
+}
+.hatform__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hatform__head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  font-weight: var(--apx-weight-semibold);
+}
+.hatform__alert {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--apx-fill);
+  font-size: var(--apx-text-sm);
+}
+.hatform__body {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: start;
+  gap: 32px;
+}
+.hatform__look {
+  display: grid;
+  gap: 16px;
+}
+.hatform__preview {
+  display: grid;
+  height: 250px;
+  place-items: center;
+  border-radius: 18px;
+  background: var(--apx-fill);
+}
+.hatform__shapes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.hatform__shape {
+  display: grid;
+  height: 58px;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  cursor: pointer;
+}
+.hatform__shape:hover {
+  background: var(--apx-fill);
+}
+.hatform__shape.is-on {
+  background: var(--apx-fill-strong);
+}
+.hatform__shape:focus-visible {
+  outline: 2px solid var(--apx-accent);
+}
+.hatform__fields {
+  display: grid;
+  gap: 16px;
+}
+.hatform__write {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hatform__write > span:not([class]),
+.hatform__note {
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+  line-height: 1.5;
+}
+.hatform__write > .apx-btn {
+  flex: none;
+}
+.hatform__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.hatform__pair .selectbtn {
+  width: 100%;
+  max-width: none;
+}
+.hatform__pair .selectbtn__text {
+  flex: 1;
+  text-align: left;
+}
+.hatform__note {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+.hatform__note > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.hatskills {
+  display: grid;
+  gap: 10px;
+}
+.hatskills__list {
+  display: grid;
+  gap: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+/* Which of the owner's hats a project uses. */
+.hatpick {
+  display: grid;
+  gap: 16px;
+}
+.hatpick__list {
+  display: grid;
+  gap: 2px;
+  max-height: 340px;
+  margin: 0;
+  overflow-y: auto;
+  padding: 0;
+  list-style: none;
+}
+.hatpick__list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+}
+.hatpick__list .apx-hat {
+  flex: none;
+}
+.hatpick__list > li > :last-child {
+  flex: 1;
+}
+
+@media (max-width: 900px) {
+  .hatform__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hatform__look {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hatform__shapes {
+    grid-template-rows: repeat(2, 58px);
+    grid-template-columns: none;
+    grid-auto-columns: 60px;
+    grid-auto-flow: column;
+    overflow-x: auto;
+  }
+}
+@media (max-width: 560px) {
+  .hatview__head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .hatform__preview {
+    height: 190px;
+  }
+}
+.hatpick__modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.hatpick__mode {
+  display: flex;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--apx-border);
+  border-radius: 14px;
+  font-size: var(--apx-text-sm);
+  cursor: pointer;
+}
+.hatpick__mode.is-on {
+  border-color: var(--apx-accent);
+}
+.hatpick__mode input {
+  margin: 3px 0 0;
+  accent-color: var(--apx-accent);
+}
+.hatpick__mode > span {
+  display: grid;
+  gap: 2px;
+}
+.hatpick__mode b {
+  font-weight: var(--apx-weight-semibold);
+}
+.hatpick__mode span > span {
+  color: var(--apx-fg-muted);
+}
+.hatpick__count {
+  margin-right: auto;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+}

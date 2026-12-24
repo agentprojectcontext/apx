@@ -14,18 +14,18 @@ const { menuOrder, menuRows, MORE } = await import("./sidebarParts.ts");
 test("the menu starts with its views, then its sections, Projects first among them", () => {
   const order = menuOrder([], []);
   assert.equal(order[0], "inbox");
-  assert.deepEqual(order.slice(-4), ["projects", "sessions", "channels", "apps"]);
+  assert.deepEqual(order.slice(-6), ["projects", "agents", "hats", "sessions", "channels", "apps"]);
 });
 
 test("an order kept when views and sections were two lists still stands, each in its place", () => {
   const order = menuOrder(["tasks", "inbox"], ["apps", "channels"]);
   assert.deepEqual(order.slice(0, 2), ["tasks", "inbox"]);
-  assert.deepEqual(order.slice(-4), ["apps", "channels", "projects", "sessions"]);
+  assert.deepEqual(order.slice(-6), ["apps", "channels", "projects", "agents", "hats", "sessions"]);
 });
 
 test("a section moved among the views stays where the owner put it, and nothing is lost", () => {
   const order = menuOrder(["inbox", "projects", "tasks"], ["apps"]);
-  assert.deepEqual(order.slice(0, 3), ["inbox", "projects", "tasks"]);
+  assert.deepEqual(order.slice(0, 5), ["inbox", "projects", "agents", "hats", "tasks"]);
   assert.equal(new Set(order).size, menuOrder([], []).length);
 });
 
@@ -61,4 +61,10 @@ test("a row the menu gets later goes beside its own in an order saved without it
   assert.deepEqual(menuOrder(saved, [], later).slice(0, 3), ["projects", "memory", "tasks"]);
   // One already placed by hand stays where it is.
   assert.deepEqual(menuOrder(["memory", "projects"], [], later).slice(0, 2), ["memory", "projects"]);
+});
+
+test("Agents and Hats go right after Projects in an order kept from before them, and where the owner moved them after", () => {
+  const old = menuOrder(["inbox", "projects", "tasks"], []);
+  assert.deepEqual(old.slice(0, 5), ["inbox", "projects", "agents", "hats", "tasks"]);
+  assert.deepEqual(menuOrder(["hats", "inbox", "projects"], []).slice(0, 4), ["hats", "inbox", "projects", "agents"]);
 });

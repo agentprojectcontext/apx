@@ -14,7 +14,7 @@ agent is reading something it shouldn't take orders from.
 
 ## Five permission modes
 
-Each agent works in a permission mode. Set it in the agent's side panel (**Permission mode**), for every agent of a
+Each agent works in a permission mode. Set it in the agent's card (**Permissions**), for every agent of a
 project in its settings, or in the agent's file as `autonomy:`. An agent with none of its own uses its project's, and a
 project with none is on **Auto**.
 
@@ -126,7 +126,7 @@ set to ask before changes keeps asking even if the agent normally works in Auto.
 
 An agent can also have its own rule for each kind of action, over its autonomy: **read and look**, **change the
 project**, **act outside in your name** and **irreversible**. Each one runs without asking, asks, or is off (its tools
-are taken away). Set them in the agent's editor under **Rules by case**, or in its file as
+are taken away). Set them in the agent's card under **Rules by case**, or in its file as
 `rules: write=auto, outside=ask`. An agent that used the project's autonomy takes that mode as its own the first time you
 change a rule, with only that case changed, so later changes to the project no longer reach it; **Use the project's
 again** undoes both.
@@ -216,7 +216,7 @@ work would be lost. Paths of a `git -C <folder>` command are read in that folder
 `git checkout -- <paths>` count only for files with edits not yet committed: bringing back files deleted in the working
 tree loses nothing and runs without asking.
 
-In the agent's editor, **Granted** lists what you allowed for good. You can narrow a grant to some paths, domains or
+In the agent's card, **Always allowed** lists what you allowed for good. You can narrow a grant to some paths, domains or
 names (`app/Http/, github.com`: only calls whose arguments match run without asking) or give it an end date, after
 which it asks again.
 

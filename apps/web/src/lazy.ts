@@ -268,6 +268,12 @@ export const WidgetChatHost = lazy(() =>
   import("./surfaces/WidgetChat.tsx").then((m) => ({ default: m.WidgetChatHost })),
 );
 export const PhoneDialog = lazy(() => import("./shell/PhoneDialog.tsx").then((m) => ({ default: m.PhoneDialog })));
+export const AgentsScreen = lazy(
+  withPacks(["team", "card"], () => import("./agents/AgentsScreen.tsx").then((m) => ({ default: m.AgentsScreen }))),
+);
+export const HatsScreen = lazy(
+  withPacks(["hats", "team"], () => import("./hats/HatsScreen.tsx").then((m) => ({ default: m.HatsScreen }))),
+);
 export const TasksScreen = lazy(
   withPacks(["taskPanel"], () => import("./tasks/TasksScreen.tsx").then((m) => ({ default: m.TasksScreen }))),
 );
@@ -304,9 +310,9 @@ export const DesktopInstallNotice = lazy(() =>
 // The notices over the page with the full sidebar: none on most screens.
 export const NoticeStrip = lazy(() => import("./shell/NoticeStrip.tsx").then((m) => ({ default: m.NoticeStrip })));
 
-// The agent editor, opened from the super-agent's card in the top bar.
-export const AgentEditor = lazy(
-  withPacks(["team"], () => import("./project/team/AgentEditor.tsx").then((m) => ({ default: m.AgentEditor }))),
+// An agent's card, over whatever page it is opened from.
+export const AgentCard = lazy(
+  withPacks(["team", "hats", "card"], () => import("./agent/AgentCard.tsx").then((m) => ({ default: m.AgentCard }))),
 );
 
 // Project dialogs, opened rarely.
@@ -340,9 +346,6 @@ export const TerminalPanel = lazy(() =>
   import("./panel/TerminalPanel.tsx").then((m) => ({ default: m.TerminalPanel })),
 );
 export const WidgetPanel = lazy(() => import("./panel/WidgetPanel.tsx").then((m) => ({ default: m.WidgetPanel })));
-export const AgentPanel = lazy(
-  withPacks(["team"], () => import("./panel/AgentPanel.tsx").then((m) => ({ default: m.AgentPanel }))),
-);
 export const DocumentPanel = lazy(() =>
   import("./panel/DocumentPanel.tsx").then((m) => ({ default: m.DocumentPanel })),
 );

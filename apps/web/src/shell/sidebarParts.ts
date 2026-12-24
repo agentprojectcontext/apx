@@ -18,6 +18,8 @@ const SIDEBAR_VIEWS = [
 
 const SIDEBAR_SECTIONS = [
   { id: "projects", label: "nav.projects" },
+  { id: "agents", label: "nav.agents" },
+  { id: "hats", label: "nav.hats" },
   { id: "sessions", label: "nav.externalSessions" },
   { id: "channels", label: "nav.channels" },
   { id: "apps", label: "nav.apps" },
@@ -46,7 +48,7 @@ export function useSidebarShows(): (id: PartId) => boolean {
 }
 
 /** Rows the menu got later, each with the one it goes after in an order saved before it existed. */
-const LATER: Readonly<Record<string, string>> = {};
+const LATER: Readonly<Record<string, string>> = { agents: "projects", hats: "agents" };
 
 /** Ids in the owner's order: the ones they placed first, then the rest as they come; a later row beside its own. */
 function inOrder<T extends string>(ids: readonly T[], order: readonly string[], later: typeof LATER): T[] {

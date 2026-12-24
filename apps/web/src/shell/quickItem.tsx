@@ -1,5 +1,5 @@
 // Quick access: shortcuts the owner leaves at the end of the sidebar. The list itself (QuickAccess.tsx) loads late.
-import { Icons, type MenuEntry, Tooltip } from "@apx/ui";
+import { IconButton, Icons, type MenuEntry, Tooltip } from "@apx/ui";
 import { prefs, setPrefs, usePrefs } from "../data/prefs.ts";
 import { useT } from "../i18n/index.ts";
 
@@ -39,5 +39,19 @@ export function QuickMark({ kind, id }: { kind: QuickKind; id: string }) {
         <Icons.Pin size={11} fill="currentColor" />
       </span>
     </Tooltip>
+  );
+}
+
+/** The same for a window with no menu of its own: a pin among its header's buttons. */
+export function QuickPin({ kind, id }: { kind: QuickKind; id: string }) {
+  const t = useT();
+  const on = usePrefs((s) => s.quick.includes(keyOf(kind, id)));
+  return (
+    <IconButton
+      size="sm"
+      label={t(on ? "shortcuts.remove" : "shortcuts.add")}
+      icon={<Icons.Pin size={14} fill={on ? "currentColor" : "none"} />}
+      onClick={() => toggleQuick(kind, id)}
+    />
   );
 }

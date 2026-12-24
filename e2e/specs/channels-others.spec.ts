@@ -1,5 +1,6 @@
 // Whether an account answers other people, beside who answers there, and how an agent serves them; at desktop and phone
 // width.
+import { agentCard, cardPage } from "../card.ts";
 import { ACCOUNT_NAME, expect, open, rpc, test, until } from "./kit.ts";
 
 type Channels = { channels: Array<{ id: string; owner_only?: boolean }> };
@@ -37,11 +38,11 @@ test("the owner tells an agent how to serve other people, and it is kept", async
   await rpc("setup.finish", {});
   await rpc("agents.create", { slug: "front-desk", name: "Front desk", role: "Reception" });
   await open(page, "#project=~default&tab=team");
-  const editor = page.getByRole("dialog", { name: "Editar a Front desk" });
+  const editor = agentCard(page);
   const edit = async () => {
     await page.locator(".teamcanvas__node", { hasText: "Front desk" }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Editar" }).click();
-    await editor.getByRole("button", { name: /^Con otras personas/ }).click();
+    await cardPage(page, "Qué puede hacer con la gente");
   };
   await edit();
   await editor.getByLabel("Cómo atiende").fill("Ofrecé los dos planes.");

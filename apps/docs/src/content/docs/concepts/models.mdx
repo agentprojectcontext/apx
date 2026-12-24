@@ -232,13 +232,13 @@ Three places pick a model, most specific first:
 | Where | How | It means |
 |---|---|---|
 | A chat | The model picker in the composer | Only this chat. |
-| An agent | The agent's panel, or `apx agents model` | A fixed model, a model with the router behind it (`--router`), the router alone, or the install default. |
+| An agent | The agent's card, or `apx agents model` | A fixed model, a model with the router behind it (`--router`), the router alone, or the install default. |
 | The install | `apx models default`, or the router's chain | Every agent without its own choice. |
 
 ### An agent's own fallbacks
 
-An agent with a model of its own can have up to five **fallback models**, in order. You set them in the agent's editor
-under **Model and team › Fallback models**, where you can add, reorder and remove them. You can also use
+An agent with a model of its own can have up to five **fallback models**, in order. You set them in the agent's card
+under **Model › Fallback models**, where you can add, reorder and remove them. You can also use
 `apx agents model <agent> <ref> --fallbacks <ref>,<ref>`, or ask your super-agent ("give Robina Groq and Gemini as
 fallbacks"), which shows you the change and waits for your yes. An agent that runs only on the router has no
 fallbacks, so pick its model first.

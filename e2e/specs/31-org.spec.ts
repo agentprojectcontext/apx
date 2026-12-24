@@ -1,5 +1,6 @@
 // The base project becomes a company: renamed (it stays the base), its kind set, its areas and roles added, and an
 // agent given an area and a role from them.
+import { agentCard, cardPage, saveCard } from "../card.ts";
 import { expect, open, projectList, rpc, test } from "./kit.ts";
 
 test("the base project is renamed and made a company, with areas and roles its agents take", async ({ page }) => {
@@ -42,12 +43,12 @@ test("the base project is renamed and made a company, with areas and roles its a
   await page.locator(".team__tabs").getByRole("tab", { name: "Agentes" }).click();
   await page.locator(".teamcanvas__node", { hasText: "Scout" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Editar" }).click();
-  const editor = page.getByRole("dialog", { name: /^Editar a / });
+  const editor = agentCard(page);
+  await cardPage(page, "Rol y equipo");
   await editor.getByRole("combobox", { name: "Rol" }).click();
   await page.getByRole("option", { name: /Chief Financial Officer/ }).click();
   await expect(editor.getByRole("combobox", { name: "Área" })).toHaveText(/Finanzas/);
-  await editor.getByRole("button", { name: "Guardar y cerrar" }).click();
-  await expect(editor).toHaveCount(0);
+  await saveCard(page);
   const scout = await rpc<{ agent: { role: string; area?: string } }>("agents.get", { agent: "scout" });
   expect([scout.agent.role, scout.agent.area]).toEqual(["Chief Financial Officer", "finanzas"]);
   // Its pill on the chart says the area's name, not its id.

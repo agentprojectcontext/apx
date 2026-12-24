@@ -1,313 +1,295 @@
 // Synced from packages/ui/src/hats/art.ts by scripts/sync-design-assets.mjs.
-// The hats an agent puts on, in the blobs' silicone. Drawn as data, so the panel and the phone (npm run sync:design in
-// apps/mobile) draw the same ones. The hat's opening is centred on 0,0 and 100 wide; it all goes up from there.
+// The hats an agent puts on, as measured from their drawings (images/*.webp), and where each goes on each face. Data and
+// sums only, so the panel and the phone (npm run sync:design in apps/mobile) seat them the same.
 
-/** An SVG tag and its attributes. A `fill` or `stroke` may be a HatPaint, which the color decides. */
-type HatNode = readonly [tag: "path" | "circle" | "ellipse" | "rect", attrs: Record<string, string | number>];
-/** Lit sides, sides in shade, a pompom, the band, its little lights, a band or a tassel with a color of its own, a shine. */
-type HatPaint = "body" | "under" | "pom" | "dark" | "led" | "trim" | "tassel" | "shine";
-export type HatArt = {
-  /** How it sits on a head: degrees, and how much bigger than its opening. */
-  tilt: number;
-  scale: number;
-  /** The space it takes drawn on its own, tilted: x, y, width, height. */
-  box: readonly [number, number, number, number];
-  nodes: readonly HatNode[];
+type HatArt = {
+  /** The middle of its opening, as parts of the drawing's width and height, and how wide that opening is. */
+  at: readonly [x: number, y: number, opening: number];
+  /** Height over width. */
+  ratio: number;
+  /** Where it ends below, in hundredths of its height, in twenty steps from left to right: what may cover the eyes. */
+  low: readonly number[];
 };
-export type HatTone = { light: string; base: string; deep: string; led: string; trim?: string };
-
-const HAT_DARK = "#26262a";
-
-const fill = (paint: HatPaint, d: string): HatNode => ["path", { d, fill: paint }];
-const led = (cx: number, cy: number, r: number): HatNode => ["circle", { cx, cy, r, fill: "led" }];
-const seam = (d: string): HatNode => [
-  "path",
-  { d, fill: "none", stroke: "#000", strokeOpacity: 0.22, strokeWidth: 1.3, strokeLinecap: "round" },
-];
-const shine = (cx: number, cy: number, rx: number, ry: number, turn = -20): HatNode => [
-  "ellipse",
-  { cx, cy, rx: rx * 1.5, ry: ry * 1.5, transform: `rotate(${turn} ${cx} ${cy})`, fill: "shine" },
-];
-
-export const HAT_TONES: Record<string, HatTone> = {
-  red: { light: "#ff8a74", base: "#f0432f", deep: "#9d1a12", led: "#5ff0c0" },
-  orange: { light: "#ffb45e", base: "#fb7d16", deep: "#a94605", led: "#fff0b0" },
-  amber: { light: "#ffe08a", base: "#f7b21f", deep: "#a96a05", led: "#fff6cf" },
-  green: { light: "#7df2c0", base: "#17c98a", deep: "#077a53", led: "#c9ffe6" },
-  aqua: { light: "#86f1f1", base: "#17c3cc", deep: "#077680", led: "#d5ffff" },
-  blue: { light: "#79b0ff", base: "#1f6dfb", deep: "#0b3aa3", led: "#a9f3ff" },
-  violet: { light: "#b79bff", base: "#7a3cf5", deep: "#42169f", led: "#f0c8ff" },
-  pink: { light: "#ffb3d1", base: "#f2559a", deep: "#9a1f59", led: "#ffe0ee" },
-  graphite: { light: "#9a9aa4", base: "#5c5c66", deep: "#33333a", led: "#3ae7b0", trim: "#0fbf85" },
-  bone: { light: "#f7f5f0", base: "#d9d5cb", deep: "#8d887d", led: "#3ae7b0" },
+type Head = {
+  /** Where a hat rests on it, in the face's 256 units, and how wide (100 = 1). Move these to seat hats elsewhere. */
+  at: readonly [x: number, y: number, width: number];
+  /** How wide the head is there and every 5 units below. */
+  wide: readonly number[];
 };
+export type HatEye = { x: number; y: number; w: number };
 
 export const HAT_ART: Record<string, HatArt> = {
   bowler: {
-    tilt: -9,
-    scale: 1,
-    box: [-74, -63, 147, 86],
-    nodes: [
-      fill("under", "M-72,-9 C-74,-16 -64,-17 -58,-10 L58,-10 C64,-17 74,-16 72,-9 C62,18 -62,18 -72,-9Z"),
-      fill("body", "M-48,-4 C-56,-74 56,-74 48,-4 C30,7 -30,7 -48,-4Z"),
-      fill("dark", "M-49.5,-17 C-28,-7 28,-7 49.5,-17 L48,-3 C28,8 -28,8 -48,-3Z"),
-      led(-11, -4.19, 2.6),
-      led(0, -4, 2.6),
-      led(11, -4.19, 2.6),
-      shine(-19, -42, 15, 8),
-    ],
+    at: [0.5, 0.84, 0.7],
+    ratio: 0.69,
+    low: [79, 85, 90, 92, 95, 96, 97, 98, 99, 99, 99, 99, 98, 97, 96, 95, 92, 90, 86, 80],
   },
   hardhat: {
-    tilt: -4,
-    scale: 1.03,
-    box: [-65, -67, 130, 86],
-    nodes: [
-      fill("under", "M-64,0 C-66,-8 -58,-9 -54,-8 L54,-8 C58,-9 66,-8 64,0 C50,19 -50,19 -64,0Z"),
-      fill("body", "M-54,-2 C-62,-74 62,-74 54,-2 C34,8 -34,8 -54,-2Z"),
-      fill("body", "M-12,2 C-16,-30 -15,-52 -10,-63 C-5,-67 5,-67 10,-63 C15,-52 16,-30 12,2Z"),
-      seam("M-12.5,1 C-16,-30 -15,-50 -10.5,-61"),
-      seam("M12.5,1 C16,-30 15,-50 10.5,-61"),
-      ["circle", { cx: 0, cy: -16, r: 11.5, fill: "dark" }],
-      ["circle", { cx: 0, cy: -16, r: 6, fill: "none", stroke: "led", strokeWidth: 3 }],
-      shine(-32, -36, 9, 14, 20),
-    ],
+    at: [0.5, 0.84, 0.9],
+    ratio: 0.75,
+    low: [78, 81, 83, 86, 88, 91, 94, 96, 98, 98, 99, 99, 98, 98, 98, 96, 95, 94, 92, 89],
   },
   beret: {
-    tilt: 5,
-    scale: 1.02,
-    box: [-71, -63, 144, 77],
-    nodes: [
-      [
-        "path",
-        { d: "M8,-50 C7,-58 10,-63 15,-64", fill: "none", stroke: "dark", strokeWidth: 6, strokeLinecap: "round" },
-      ],
-      fill("body", "M-44,1 C-78,-4 -80,-34 -46,-44 C-10,-57 58,-56 68,-29 C73,-12 58,0 44,1 C20,9 -20,9 -44,1Z"),
-      fill("dark", "M-47,-7 C-24,3 24,3 47,-7 L46,3 C26,12 -26,12 -46,3Z"),
-      seam("M8,-50 C-2,-38 -14,-24 -38,-12"),
-      seam("M12,-50 C24,-38 34,-26 44,-12"),
-      led(22, 3.23, 2.3),
-      led(31, 2.46, 2.3),
-      shine(-30, -31, 18, 8, -14),
-    ],
+    at: [0.46, 0.93, 0.76],
+    ratio: 0.64,
+    low: [60, 79, 88, 91, 94, 95, 96, 97, 98, 98, 99, 98, 98, 97, 96, 95, 93, 89, 86, 81],
   },
   cap: {
-    tilt: -5,
-    scale: 1,
-    box: [-55, -61, 155, 71],
-    nodes: [
-      fill("under", "M8,-10 C40,-16 84,-12 98,0 C103,6 96,11 88,9 C60,5 30,8 0,8Z"),
-      fill("body", "M-50,-1 C-56,-72 52,-74 50,-5 C30,7 -30,8 -50,-1Z"),
-      ["ellipse", { cx: -2, cy: -57, rx: 7, ry: 4, fill: "dark" }],
-      seam("M-2,-54 C-22,-44 -30,-22 -30,2"),
-      seam("M-2,-54 C18,-44 26,-24 26,2"),
-      ["rect", { x: -13, y: -31, width: 24, height: 17, rx: 7, fill: "dark" }],
-      [
-        "path",
-        {
-          d: "M-7,-24.5h2.5M-2,-24.5h2.5M3,-24.5h2.5",
-          fill: "none",
-          stroke: "led",
-          strokeWidth: 4,
-          strokeLinecap: "round",
-          transform: "translate(0,2)",
-        },
-      ],
-      shine(-34, -30, 7, 13, 18),
-    ],
+    at: [0.42, 0.76, 0.82],
+    ratio: 0.73,
+    low: [74, 76, 77, 80, 86, 91, 95, 98, 99, 99, 98, 96, 93, 91, 88, 87, 85, 87, 90, 90],
   },
   tophat: {
-    tilt: 8,
-    scale: 0.92,
-    box: [-77, -97, 155, 117],
-    nodes: [
-      fill("under", "M-76,-12 C-78,-20 -66,-20 -60,-11 L60,-11 C66,-20 78,-20 76,-12 C64,17 -64,17 -76,-12Z"),
-      fill("body", "M-42,-2 L-49,-80 C-46,-94 46,-94 49,-80 L42,-2 C28,8 -28,8 -42,-2Z"),
-      ["ellipse", { cx: 0, cy: -82, rx: 48, ry: 9, fill: "#fff", opacity: 0.12 }],
-      fill("trim", "M-44,-24 C-26,-15 26,-15 44,-24 L42.5,-5 C26,5 -26,5 -42.5,-5Z"),
-      led(-10, -9.16, 2.6),
-      led(0, -9, 2.6),
-      led(10, -9.16, 2.6),
-      shine(-28, -50, 6, 22, 4),
-    ],
+    at: [0.5, 0.88, 0.68],
+    ratio: 0.89,
+    low: [82, 87, 91, 93, 95, 96, 98, 98, 99, 99, 99, 99, 98, 98, 97, 95, 94, 91, 88, 83],
   },
   beanie: {
-    tilt: -6,
-    scale: 1,
-    box: [-55, -83, 110, 103],
-    nodes: [
-      ["circle", { cx: 0, cy: -67, r: 15, fill: "pom" }],
-      fill("body", "M-48,-6 C-52,-74 52,-74 48,-6Z"),
-      seam("M-20,-14 C-22,-38 -14,-52 -6,-58"),
-      seam("M20,-14 C22,-38 14,-52 6,-58"),
-      seam("M0,-14 V-58"),
-      fill(
-        "under",
-        "M-53,-16 C-55,-22 -48,-24 -44,-22 C-20,-14 20,-14 44,-22 C48,-24 55,-22 53,-16 L52,2 C51,8 46,9 42,9 C20,16 -20,16 -42,9 C-46,9 -51,8 -52,2Z",
-      ),
-      seam("M-38,-15 v20"),
-      seam("M-25,-13.57 v20"),
-      seam("M-12,-12.14 v20"),
-      seam("M0,-10.82 v20"),
-      seam("M12,-12.14 v20"),
-      seam("M25,-13.57 v20"),
-      seam("M38,-15 v20"),
-      shine(-24, -40, 8, 13, 24),
-    ],
+    at: [0.5, 0.92, 0.95],
+    ratio: 1.03,
+    low: [90, 93, 95, 96, 97, 97, 98, 99, 99, 99, 99, 99, 99, 98, 98, 97, 96, 95, 93, 90],
   },
   deerstalker: {
-    tilt: -3,
-    scale: 0.98,
-    box: [-86, -74, 173, 91],
-    nodes: [
-      fill("under", "M-40,-10 C-62,-14 -84,-2 -86,8 C-86,15 -76,14 -68,11 C-54,7 -44,8 -36,6Z"),
-      fill("under", "M40,-10 C62,-14 84,-2 86,8 C86,15 76,14 68,11 C54,7 44,8 36,6Z"),
-      fill("body", "M-50,-1 C-58,-72 58,-72 50,-1 C32,9 -32,9 -50,-1Z"),
-      seam("M-41,-27 C-18,-17 18,-17 41,-27"),
-      seam("M-29,-46 C-13,-39 13,-39 29,-46"),
-      seam("M-22,3 C-26,-22 -20,-46 -10,-56"),
-      seam("M22,3 C26,-22 20,-46 10,-56"),
-      fill(
-        "under",
-        "M0,-58 C-10,-76 -30,-76 -27,-63 C-25,-54 -10,-54 0,-58 C10,-54 25,-54 27,-63 C30,-76 10,-76 0,-58Z",
-      ),
-      ["circle", { cx: 0, cy: -59, r: 5.5, fill: "dark" }],
-      fill("dark", "M-50.5,-9 C-30,1 30,1 50.5,-9 L50,1 C32,11 -32,11 -50,1Z"),
-      led(-7, 1.92, 2.2),
-      led(0, 2, 2.2),
-      led(7, 1.92, 2.2),
-      shine(-28, -38, 8, 11, 24),
-    ],
+    at: [0.5, 0.78, 0.74],
+    ratio: 0.78,
+    low: [78, 78, 77, 78, 80, 81, 82, 85, 91, 95, 97, 99, 99, 99, 99, 98, 97, 95, 94, 91],
   },
-  gaucho: {
-    tilt: -4,
-    scale: 0.98,
-    box: [-96, -50, 191, 70],
-    nodes: [
-      fill("under", "M-94,-7 C-98,-15 -88,-17 -78,-14 C-40,-6 40,-6 78,-14 C88,-17 98,-15 94,-7 C72,20 -72,20 -94,-7Z"),
-      seam("M-82,-5 C-50,13 50,13 82,-5"),
-      fill("body", "M-46,-5 L-43,-38 C-42,-50 42,-50 43,-38 L46,-5 C28,6 -28,6 -46,-5Z"),
-      ["ellipse", { cx: 0, cy: -41, rx: 40, ry: 6, fill: "#fff", opacity: 0.16 }],
-      fill("dark", "M-45,-20 C-28,-11 28,-11 45,-20 L46,-7 C28,4 -28,4 -46,-7Z"),
-      fill("led", "M28,-13 l8,4 l-9,5z M28,-13 l-8,5 l8,4z"),
-      shine(-24, -31, 9, 6),
-    ],
+  cowboy: {
+    at: [0.494, 0.74, 0.612],
+    ratio: 0.65,
+    low: [68, 72, 75, 78, 81, 85, 87, 91, 93, 95, 97, 98, 99, 99, 99, 98, 96, 94, 89, 82],
   },
   mortarboard: {
-    tilt: -5,
-    scale: 1,
-    box: [-91, -83, 174, 93],
-    nodes: [
-      fill("under", "M-46,-1 C-48,-20 -46,-34 -42,-40 L42,-40 C46,-34 48,-20 46,-1 C30,9 -30,9 -46,-1Z"),
-      fill(
-        "under",
-        "M-6,-70 C-2,-72 2,-72 6,-70 L80,-47 C86,-45 86,-41 80,-39 L6,-16 C2,-14 -2,-14 -6,-16 L-80,-39 C-86,-41 -86,-45 -80,-47Z",
-      ),
-      fill(
-        "body",
-        "M-6,-74 C-2,-76 2,-76 6,-74 L80,-51 C86,-49 86,-46 80,-44 L6,-21 C2,-19 -2,-19 -6,-21 L-80,-44 C-86,-46 -86,-49 -80,-51Z",
-      ),
-      ["ellipse", { cx: 0, cy: -48, rx: 6, ry: 3.5, fill: "dark" }],
-      [
-        "path",
-        {
-          d: "M0,-48 C28,-44 52,-42 61,-36 V-14",
-          fill: "none",
-          stroke: "tassel",
-          strokeWidth: 3.5,
-          strokeLinecap: "round",
-        },
-      ],
-      ["rect", { x: 55.5, y: -18, width: 11, height: 17, rx: 5, fill: "tassel" }],
-      shine(-30, -52, 20, 5, -16),
-    ],
+    at: [0.52, 0.84, 0.58],
+    ratio: 0.66,
+    low: [38, 41, 97, 99, 99, 82, 85, 89, 92, 96, 96, 94, 90, 86, 83, 80, 76, 45, 42, 39],
   },
-  pointed: {
-    tilt: 6,
-    scale: 0.96,
-    box: [-81, -104, 164, 123],
-    nodes: [
-      fill("under", "M-80,-10 C-84,-20 -70,-20 -62,-13 L62,-13 C70,-20 84,-20 80,-10 C66,18 -66,18 -80,-10Z"),
-      fill(
-        "body",
-        "M-46,-4 C-36,-34 -26,-66 -8,-88 C6,-104 34,-102 44,-88 C48,-80 38,-78 32,-80 C20,-82 20,-72 24,-62 C32,-42 40,-24 46,-4 C28,6 -28,6 -46,-4Z",
-      ),
-      fill("dark", "M-51,-19 C-28,-9 28,-9 41,-17 L46,-3 C28,8 -28,8 -46,-3Z"),
-      led(-8, -34, 3.6),
-      led(12, -48, 2.6),
-      led(-3, -62, 2),
-      seam("M24,-62 C16,-60 8,-62 4,-68"),
-      shine(-20, -48, 5, 15, 24),
-    ],
+  wizard: {
+    at: [0.5, 0.86, 0.62],
+    ratio: 0.85,
+    low: [88, 91, 93, 95, 96, 97, 98, 99, 99, 99, 99, 99, 99, 98, 97, 96, 95, 93, 91, 88],
   },
   chef: {
-    tilt: -6,
-    scale: 0.95,
-    box: [-76, -93, 140, 103],
-    nodes: [
-      fill("body", "M-42,-22 C-74,-26 -76,-66 -44,-68 C-38,-92 38,-92 44,-68 C76,-66 74,-26 42,-22Z"),
-      seam("M-18,-26 C-20,-40 -26,-48 -34,-52"),
-      seam("M18,-26 C20,-40 26,-48 34,-52"),
-      fill("under", "M-45,-28 C-28,-20 28,-20 45,-28 L45,-2 C28,9 -28,9 -45,-2Z"),
-      fill("dark", "M-45,-13 C-28,-4 28,-4 45,-13 L45,-3 C28,8 -28,8 -45,-3Z"),
-      led(-7, -0.58, 2.2),
-      led(0, -0.5, 2.2),
-      led(7, -0.58, 2.2),
-      shine(-30, -58, 14, 8),
-    ],
+    at: [0.5, 0.94, 0.7],
+    ratio: 0.88,
+    low: [49, 54, 57, 93, 95, 97, 98, 99, 99, 99, 99, 99, 99, 98, 97, 95, 92, 57, 54, 49],
+  },
+  boater: {
+    at: [0.512, 0.8, 0.648],
+    ratio: 0.57,
+    low: [82, 87, 90, 93, 95, 96, 97, 98, 98, 98, 98, 98, 98, 97, 96, 95, 93, 91, 87, 83],
+  },
+  bucket: {
+    at: [0.5, 0.78, 0.72],
+    ratio: 0.67,
+    low: [84, 89, 91, 94, 96, 97, 98, 98, 99, 99, 99, 99, 98, 98, 97, 96, 94, 92, 89, 84],
+  },
+  safari: {
+    at: [0.5, 0.8, 0.76],
+    ratio: 0.67,
+    low: [85, 89, 92, 94, 95, 97, 98, 98, 99, 99, 99, 98, 98, 98, 97, 95, 94, 92, 89, 85],
+  },
+  headlamp: {
+    at: [0.5, 0.8, 0.76],
+    ratio: 0.67,
+    low: [85, 89, 92, 94, 95, 97, 98, 98, 99, 99, 99, 99, 98, 98, 97, 96, 94, 92, 89, 85],
+  },
+  rain: {
+    at: [0.5, 0.8, 0.74],
+    ratio: 0.77,
+    low: [82, 88, 92, 94, 96, 98, 99, 99, 99, 99, 99, 98, 97, 96, 94, 92, 90, 87, 83, 78],
+  },
+  conical: {
+    at: [0.491, 0.84, 0.727],
+    ratio: 0.59,
+    low: [80, 86, 89, 92, 94, 96, 97, 98, 98, 99, 99, 98, 98, 97, 96, 94, 92, 89, 86, 81],
+  },
+  captain: {
+    at: [0.52, 0.78, 0.78],
+    ratio: 0.69,
+    low: [54, 58, 76, 78, 79, 81, 87, 91, 94, 96, 97, 98, 99, 99, 99, 98, 97, 95, 93, 90],
+  },
+  police: {
+    at: [0.52, 0.76, 0.78],
+    ratio: 0.71,
+    low: [51, 55, 74, 77, 78, 80, 86, 90, 93, 96, 98, 98, 99, 99, 99, 98, 97, 96, 93, 89],
+  },
+  garrison: {
+    at: [0.5, 0.9, 0.92],
+    ratio: 0.82,
+    low: [73, 81, 85, 88, 90, 92, 93, 95, 96, 97, 98, 98, 98, 98, 98, 98, 98, 97, 92, 85],
+  },
+  medic: {
+    at: [0.42, 0.76, 0.82],
+    ratio: 0.71,
+    low: [74, 76, 77, 81, 87, 92, 96, 98, 98, 98, 98, 96, 93, 90, 88, 86, 85, 85, 88, 89],
+  },
+  nurse: {
+    at: [0.5, 0.92, 0.8],
+    ratio: 0.69,
+    low: [60, 84, 89, 92, 95, 96, 97, 98, 99, 99, 99, 99, 98, 97, 96, 94, 92, 89, 84, 64],
+  },
+  snapback: {
+    at: [0.42, 0.8, 0.82],
+    ratio: 0.72,
+    low: [74, 78, 80, 84, 88, 92, 95, 97, 98, 99, 99, 99, 98, 98, 97, 95, 93, 91, 89, 86],
+  },
+  propeller: {
+    at: [0.42, 0.8, 0.82],
+    ratio: 0.86,
+    low: [78, 80, 81, 83, 88, 93, 96, 99, 99, 99, 98, 97, 95, 92, 90, 89, 88, 90, 92, 92],
+  },
+  visor: {
+    at: [0.42, 0.72, 0.78],
+    ratio: 0.68,
+    low: [77, 81, 81, 81, 79, 85, 91, 96, 98, 99, 99, 98, 95, 92, 89, 86, 84, 84, 87, 87],
+  },
+  goggles: {
+    at: [0.47, 0.88, 0.9],
+    ratio: 0.76,
+    low: [86, 92, 95, 97, 98, 99, 99, 99, 99, 98, 98, 97, 96, 94, 92, 90, 88, 86, 82, 73],
+  },
+  ski: {
+    at: [0.5, 0.88, 0.92],
+    ratio: 0.96,
+    low: [91, 94, 96, 97, 98, 98, 99, 99, 99, 99, 99, 99, 98, 97, 97, 96, 94, 92, 90, 76],
+  },
+  watchcap: {
+    at: [0.5, 0.9, 0.95],
+    ratio: 0.78,
+    low: [87, 91, 93, 95, 96, 97, 98, 98, 99, 99, 99, 99, 98, 98, 98, 96, 95, 94, 91, 87],
+  },
+  bandana: {
+    at: [0.6, 0.84, 0.74],
+    ratio: 0.64,
+    low: [68, 99, 99, 97, 92, 79, 82, 84, 86, 86, 87, 87, 87, 87, 87, 86, 85, 83, 80, 77],
+  },
+  pirate: {
+    at: [0.6, 0.86, 0.76],
+    ratio: 0.64,
+    low: [89, 89, 88, 84, 87, 91, 94, 96, 98, 99, 99, 99, 99, 98, 97, 96, 94, 91, 88, 82],
+  },
+  crown: {
+    at: [0.5, 0.92, 0.84],
+    ratio: 0.77,
+    low: [32, 86, 91, 93, 95, 96, 98, 98, 99, 99, 99, 99, 98, 98, 97, 95, 93, 91, 86, 34],
+  },
+  mushroom: {
+    at: [0.5, 0.8, 0.6],
+    ratio: 0.69,
+    low: [83, 88, 91, 93, 95, 96, 97, 98, 98, 99, 99, 98, 98, 97, 96, 95, 93, 90, 88, 83],
+  },
+  party: {
+    at: [0.5, 0.95, 0.98],
+    ratio: 1.35,
+    low: [90, 93, 95, 96, 97, 98, 98, 99, 99, 99, 99, 99, 99, 98, 98, 97, 96, 95, 93, 90],
+  },
+  jester: {
+    at: [0.533, 0.92, 0.622],
+    ratio: 0.58,
+    low: [79, 80, 78, 53, 90, 94, 96, 97, 98, 99, 99, 99, 98, 97, 96, 93, 90, 61, 62, 62],
+  },
+  santa: {
+    at: [0.6, 0.9, 0.74],
+    ratio: 0.73,
+    low: [72, 75, 75, 75, 89, 95, 97, 97, 99, 99, 99, 98, 98, 98, 97, 95, 93, 92, 89, 86],
   },
 };
 
-/** Where a hat sits on each blob, in its 256-unit canvas: x, y and how wide its head is over 100. */
-export const HAT_FIT: Record<string, readonly [x: number, y: number, width: number]> = {
-  amatista: [134, 64, 1.4],
-  aqua: [129, 87.8, 0.998],
-  brasa: [123, 66, 1.36],
-  campana: [127, 66.5, 1.123],
-  caracol: [122, 87.2, 1.28],
-  carbon: [128, 75.6, 1.38],
-  cobalto: [128, 71.6, 1.38],
-  cometa: [123, 75, 1.123],
-  coral: [136, 116, 0.92],
-  cubi: [128, 72.3, 1.186],
-  eclipse: [128, 50, 1.24],
-  faro: [127, 78.3, 1.248],
-  gajo: [127, 73.6, 1.248],
-  iris: [131, 88.9, 0.98],
-  kiwi: [127, 66.1, 0.998],
-  laguna: [132, 61.6, 1.28],
-  lila: [126, 86.6, 0.98],
-  menta: [131, 70.1, 1.331],
-  nimbo: [127, 69.5, 1.373],
-  noche: [129, 86, 1.248],
-  onyx: [135, 100, 0.98],
-  orbita: [125, 78.7, 0.998],
-  ovni: [128, 85.2, 1.12],
-  papa: [127, 60, 1.29],
-  parche: [125, 64.9, 1.38],
-  peon: [127, 67, 1.04],
-  perla: [125, 87.3, 1.206],
-  pino: [128, 100, 1.061],
-  quad: [127, 46.9, 1.22],
-  rubi: [129, 66.4, 0.98],
-  saturno: [131, 88, 1.165],
-  trebol: [130, 96, 1.061],
-  trino: [127, 86, 0.96],
-  volcan: [125, 76.3, 1.206],
-  zafiro: [130, 92, 1.019],
+export const HAT_HEADS: Record<string, Head> = {
+  amatista: { at: [134, 64, 1.4], wide: [166, 174, 178, 183, 191, 198, 204] },
+  aqua: { at: [129, 87.8, 0.998], wide: [93, 101, 108, 114, 119, 123, 126] },
+  brasa: { at: [123, 66, 1.36], wide: [151, 160, 168, 173, 179, 184, 187] },
+  campana: { at: [127, 66.5, 1.123], wide: [17, 38, 44, 60, 78, 88, 100] },
+  caracol: { at: [122, 87.2, 1.28], wide: [142, 149, 154, 157, 163, 170, 176] },
+  carbon: { at: [128, 75.6, 1.38], wide: [111, 126, 139, 149, 157, 166, 175] },
+  cobalto: { at: [128, 71.6, 1.38], wide: [98, 114, 129, 142, 151, 159, 166] },
+  cometa: { at: [123, 75, 1.123], wide: [76, 88, 97, 108, 116, 124, 132] },
+  coral: { at: [136, 116, 0.92], wide: [90, 93, 96, 99, 102, 105, 111] },
+  cubi: { at: [128, 72.3, 1.186], wide: [104, 114, 126, 134, 144, 152, 160] },
+  eclipse: { at: [128, 50, 1.24], wide: [125, 133, 142, 148, 156, 160, 165] },
+  faro: { at: [127, 78.3, 1.248], wide: [17, 38, 51, 63, 83, 97, 110] },
+  gajo: { at: [127, 73.6, 1.248], wide: [88, 104, 112, 122, 130, 137, 144] },
+  iris: { at: [131, 88.9, 0.98], wide: [64, 72, 80, 87, 93, 101, 114] },
+  kiwi: { at: [127, 66.1, 0.998], wide: [61, 75, 85, 94, 101, 107, 112] },
+  laguna: { at: [132, 61.6, 1.28], wide: [127, 137, 145, 151, 159, 165, 170] },
+  lila: { at: [126, 86.6, 0.98], wide: [78, 86, 93, 99, 106, 110, 114] },
+  menta: { at: [131, 70.1, 1.331], wide: [131, 138, 148, 154, 161, 165, 170] },
+  nimbo: { at: [127, 69.5, 1.373], wide: [113, 126, 137, 147, 155, 162, 168] },
+  noche: { at: [129, 86, 1.248], wide: [125, 132, 137, 142, 146, 148, 150] },
+  onyx: { at: [135, 100, 0.98], wide: [92, 100, 106, 112, 119, 124, 129] },
+  orbita: { at: [125, 78.7, 0.998], wide: [58, 68, 77, 85, 93, 99, 107] },
+  ovni: { at: [128, 85.2, 1.12], wide: [15, 15, 19, 46, 66, 106, 130] },
+  papa: { at: [127, 60, 1.29], wide: [139, 147, 155, 161, 167, 173, 178] },
+  parche: { at: [125, 64.9, 1.38], wide: [103, 117, 136, 144, 150, 156, 162] },
+  peon: { at: [127, 67, 1.04], wide: [55, 73, 84, 93, 100, 104, 106] },
+  perla: { at: [125, 87.3, 1.206], wide: [109, 119, 129, 136, 142, 148, 152] },
+  pino: { at: [128, 100, 1.061], wide: [106, 112, 118, 124, 131, 136, 140] },
+  quad: { at: [127, 46.9, 1.22], wide: [89, 192, 196, 201, 204, 207, 208] },
+  rubi: { at: [129, 66.4, 0.98], wide: [75, 81, 90, 97, 105, 111, 118] },
+  saturno: { at: [131, 88, 1.165], wide: [116, 125, 132, 140, 145, 150, 154] },
+  trebol: { at: [130, 96, 1.061], wide: [106, 110, 114, 114, 117, 122, 135] },
+  trino: { at: [127, 86, 0.96], wide: [103, 109, 114, 120, 126, 131, 137] },
+  volcan: { at: [125, 76.3, 1.206], wide: [81, 97, 108, 116, 121, 124, 126] },
+  zafiro: { at: [130, 92, 1.019], wide: [104, 109, 117, 122, 128, 138, 147] },
 };
-/** On a blob with no place of its own. */
-export const HAT_FIT_ANY: readonly [number, number, number] = [128, 84, 1.15];
 
-/** A shape or color this app does not know (a newer core's) is drawn as the first one. */
-export const hatArt = (shape: string): HatArt => HAT_ART[shape] ?? (HAT_ART.bowler as HatArt);
-export const hatTone = (color: string): HatTone => HAT_TONES[color] ?? (HAT_TONES.red as HatTone);
+/** Drawings of earlier versions, still named in old chats. */
+const BEFORE: Record<string, string> = { gaucho: "cowboy", pointed: "wizard" };
 
-/** What a paint is in a color: a plain one, or the id of a gradient. */
-export function hatPaint(value: string | number | undefined, tone: HatTone, gradient: (name: string) => string) {
-  if (value === "body" || value === "under" || value === "pom" || value === "shine") return gradient(value);
-  if (value === "dark") return HAT_DARK;
-  if (value === "led") return tone.led;
-  if (value === "trim") return tone.trim ?? HAT_DARK;
-  if (value === "tassel") return tone.trim ?? tone.led;
-  return value;
+/** The drawing a name stands for; one this app does not know yet is drawn as the first. */
+export function hatName(shape: string): string {
+  const name = BEFORE[shape] ?? shape;
+  return Object.hasOwn(HAT_ART, name) ? name : "bowler";
+}
+
+export const hatRatio = (shape: string): number => HAT_ART[hatName(shape)]?.ratio ?? 1;
+
+export type HatSeat = {
+  /** The drawing's corner and size, in the face's 256 units. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** How far down the eyes move to stay in sight. */
+  eyes: number;
+  /** How much the head shrinks, towards its feet, for the hat to fit in the face's square. */
+  room: number;
+};
+
+const FACE = 256;
+/** Deepest a hat goes on a head, and the most it may cover before the eyes move out of its way. */
+const DEEPEST = 30;
+const COVERS = 9;
+const between = (min: number, n: number, max: number) => Math.min(max, Math.max(min, n));
+
+/** Where a hat goes on a face: as deep and as wide as the head takes it without hiding its eyes. */
+export function seatHat(shape: string, blob: string | undefined, eyes: readonly HatEye[]): HatSeat {
+  const art = HAT_ART[hatName(shape)] as HatArt;
+  const head = HAT_HEADS[blob ?? ""] ?? (HAT_HEADS.menta as Head);
+  const [cx, cy, opening] = art.at;
+  const [hx, hy, size] = head.at;
+  const own = (100 * size) / opening;
+  let seat: Omit<HatSeat, "room"> | undefined;
+  for (let deep = 0; deep <= DEEPEST; deep++) {
+    const step = Math.min(head.wide.length - 2, Math.floor(deep / 5));
+    const from = head.wide[step] ?? 0;
+    const here = from + ((head.wide[step + 1] ?? from) - from) * (deep / 5 - step);
+    const width = between(own * 1.12, (here * 1.05) / opening, own * 1.32);
+    const height = width * art.ratio;
+    const x = hx - cx * width;
+    const y = hy + deep - cy * height;
+    let covers = 0;
+    for (const eye of eyes)
+      for (const at of [eye.x, eye.x + eye.w / 2, eye.x + eye.w]) {
+        const low = art.low[Math.floor(((at - x) / width) * art.low.length)];
+        if (low !== undefined) covers = Math.max(covers, y + (low / 100) * height + 4 - eye.y);
+      }
+    if (seat && covers > COVERS) break;
+    seat = { x, y, width, height, eyes: Math.min(covers, 12) };
+  }
+  const { x, y, width } = seat as Omit<HatSeat, "room">;
+  const half = FACE / 2;
+  const room = Math.min(FACE / (FACE - y), half / Math.max(half - x, x + width - half), 0.94);
+  return { ...(seat as Omit<HatSeat, "room">), room };
 }

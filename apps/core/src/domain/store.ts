@@ -44,6 +44,7 @@ import { memorySourcesRepo } from "./memory-sources.ts";
 import { memoryWorkRepo } from "./memory-work.ts";
 import { messagesRepo } from "./messages.ts";
 import { modelLogRepo } from "./model-log.ts";
+import { myHatsRepo } from "./my-hats.ts";
 import { notificationsRepo } from "./notifications.ts";
 import { nudgesRepo } from "./nudges.ts";
 import { ownerTimeZone } from "./owner.ts";
@@ -84,6 +85,7 @@ export function createStore(db: Db, bus: Bus, inputNow?: () => number) {
     });
   };
   const tasks = tasksRepo(q, bus);
+  const agents = agentsRepo(q, settingsRepo(q), teamChanged);
   return {
     tx: q.tx,
     continuations: continuationsRepo(q),
@@ -120,7 +122,8 @@ export function createStore(db: Db, bus: Bus, inputNow?: () => number) {
     projectHats: projectHatsRepo(q, teamChanged),
     hatsSwitch: hatsSwitchRepo(q, teamChanged),
     hatWords: hatWordsRepo(q, teamChanged),
-    agents: agentsRepo(q, teamChanged),
+    agents,
+    myHats: myHatsRepo(q, agents, settingsRepo(q), teamChanged),
     threads: threadsRepo(q, bus, approvals.endSession, () => ownerTimeZone({ settings: settingsRepo(q) })),
     messages: messagesRepo(q, bus),
     modelLog: modelLogRepo(q),

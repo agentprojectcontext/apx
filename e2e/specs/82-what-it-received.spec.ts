@@ -1,5 +1,6 @@
 // What a model call carried, for the owner: an answer opens what its turn received (sizes by part, then the texts),
-// and the agent editor says how long its instructions are and when they get long.
+// and the page of an agent's own instructions says how long they are and when they get long.
+import { agentCard, cardPage } from "../card.ts";
 import { expect, open, rpc, test } from "./kit.ts";
 
 test("an answer shows what its turn received: the parts' sizes, the system prompt, the input and the tools", async ({
@@ -30,15 +31,17 @@ test("an answer shows what its turn received: the parts' sizes, the system promp
   await expect(dialog).toHaveCount(0);
 });
 
-test("the agent editor says how long its instructions are, and warns once they are long", async ({ page }) => {
+test("the page of an agent's own instructions says how long they are, and warns once they are long", async ({
+  page,
+}) => {
   await rpc("setup.finish", {});
-  await rpc("agents.create", { slug: "ledger-size", name: "Ledger" });
+  await rpc("agents.create", { slug: "tally-size", name: "Tally" });
   await open(page, "#project=~default&tab=team");
-  await page.locator(".teamcanvas__node", { hasText: "Ledger" }).click({ button: "right" });
+  await page.locator(".teamcanvas__node", { hasText: "Tally" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Editar" }).click();
-  const editor = page.getByRole("dialog", { name: "Editar a Ledger" });
-  await editor.getByRole("button", { name: "Prompt" }).click();
-  const text = editor.getByRole("textbox", { name: "Prompt" });
+  const editor = agentCard(page);
+  await cardPage(page, "Instrucciones propias");
+  const text = editor.getByRole("textbox", { name: "Instrucciones propias" });
   await text.fill("Keep the books of Northwind.");
   await expect(editor.getByRole("status")).toHaveText(
     "28 caracteres, unos 7 tokens, que van en cada llamada al modelo.",

@@ -1,35 +1,61 @@
 // What each hat looks like: told apart inside a project, and the same every time it is read.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { HAT_COLORS, HAT_SHAPES } from "@apx/protocol";
+import { HAT_SHAPES } from "@apx/protocol";
 import { hatsProject, TEAM } from "../engine/hats.test-support.ts";
-import { hatLooks } from "./hat-looks.ts";
+import { hatLooks, shapesFor } from "./hat-looks.ts";
 
-const rows = (n: number, project = "p_acme") =>
+const rows = (n: number, project = "p_acme", role = "") =>
   Array.from({ length: n }, (_, i) => ({
     id: `${project}/agent-${i}`,
+    name: `Agent ${i}`,
+    role,
     project_id: project,
     created_at: `2026-01-01T00:00:${String(i % 60).padStart(2, "0")}Z`,
   }));
-const pairs = (looks: ReturnType<typeof hatLooks>) => [...looks.values()].map((l) => `${l.shape}:${l.color}`);
+const shapes = (looks: ReturnType<typeof hatLooks>) => [...looks.values()].map((l) => l.shape);
 
-test("the hats of a project share neither shape nor color while there are enough of each", () => {
-  const looks = [...hatLooks(rows(HAT_COLORS.length)).values()];
-  assert.equal(new Set(looks.map((l) => l.shape)).size, HAT_COLORS.length);
-  assert.equal(new Set(looks.map((l) => l.color)).size, HAT_COLORS.length);
-});
-
-test("no two hats of a project look the same until every combination is taken", () => {
-  const all = HAT_SHAPES.length * HAT_COLORS.length;
-  assert.equal(new Set(pairs(hatLooks(rows(all)))).size, all);
-  assert.equal(hatLooks(rows(all + 3)).size, all + 3);
+test("no two hats of a project look the same until every drawing is taken, whatever their jobs", () => {
+  for (const role of ["", "Revisión"]) {
+    assert.equal(new Set(shapes(hatLooks(rows(HAT_SHAPES.length, "p_acme", role)))).size, HAT_SHAPES.length);
+    assert.equal(hatLooks(rows(HAT_SHAPES.length + 3, "p_acme", role)).size, HAT_SHAPES.length + 3);
+  }
 });
 
 test("a hat added later changes no other one, whatever its name, and another project's do not count", () => {
   const before = hatLooks(rows(6));
-  const later = { id: "p_acme/a-first-by-name", project_id: "p_acme", created_at: "2026-02-01T00:00:00Z" };
+  const later = { ...rows(1)[0], id: "p_acme/a-first-by-name", created_at: "2026-02-01T00:00:00Z" } as ReturnType<
+    typeof rows
+  >[number];
   const now = hatLooks([later, ...rows(6).reverse(), ...rows(8, "p_northwind")]);
   for (const [id, look] of before) assert.deepEqual(now.get(id), look, id);
+});
+
+test("a hat gets the drawing of its job, in English and in Spanish, by what it says first", () => {
+  for (const [role, shape] of [
+    ["Revisión", "deerstalker"],
+    ["Reviews what ships", "deerstalker"],
+    ["Diseño", "beret"],
+    ["Diseño de la web", "beret"],
+    ["Código", "visor"],
+    ["Backend engineer", "visor"],
+    ["Números", "bowler"],
+    ["Ventas", "boater"],
+    ["Soporte", "cap"],
+    ["Customer support", "cap"],
+    ["Ideas", "wizard"],
+    ["Edición de textos", "beanie"],
+    ["DevOps", "hardhat"],
+  ] as const)
+    assert.equal(shapesFor(role)[0], shape, role);
+  assert.deepEqual(shapesFor("Vera", null), [], "a name says no job");
+  assert.deepEqual(shapesFor(null, "Ventas Norte"), shapesFor("Ventas"), "with no role, its name may");
+});
+
+test("the drawing somebody chose stays, and the others step past it", () => {
+  const looks = hatLooks(rows(2, "p_acme", "Diseño"), { "p_acme/agent-1": "beret" });
+  assert.equal(looks.get("p_acme/agent-1")?.shape, "beret");
+  assert.notEqual(looks.get("p_acme/agent-0")?.shape, "beret");
 });
 
 let h: Awaited<ReturnType<typeof hatsProject>>;

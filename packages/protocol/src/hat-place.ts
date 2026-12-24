@@ -31,8 +31,17 @@ export const hatName = (a: { name: string; hat_name?: string | undefined }): str
 export const atName = (a: { id: string; name: string; slug?: string | undefined; hat_name?: string | undefined }) =>
   /^[\p{L}\p{N}][\p{L}\p{N}_-]*$/u.test(hatName(a)) ? hatName(a) : (a.slug ?? a.id);
 
-/** The hats of a project that can be put on, among the agents that are no longer on a team. */
-export const hatsOf = <A extends { project_id?: string | undefined; is_hat?: boolean | undefined }>(
-  former: readonly A[],
-  project: string | undefined,
-): A[] => (project ? former.filter((a) => a.is_hat && a.project_id === project) : []);
+type HatAgent = {
+  project_id?: string | undefined;
+  is_hat?: boolean | undefined;
+  hat_in?: readonly string[] | undefined;
+};
+/** The hats that can be put on in a project, among the agents on no team: its own, then the owner's it uses. */
+export const hatsOf = <A extends HatAgent>(former: readonly A[], project: string | undefined): A[] => {
+  if (!project) return [];
+  const hats = former.filter((a) => a.is_hat);
+  return [
+    ...hats.filter((a) => a.project_id === project),
+    ...hats.filter((a) => !a.project_id && a.hat_in?.includes(project)),
+  ];
+};

@@ -14,7 +14,7 @@ el agente está leyendo algo de lo que no debería tomar órdenes.
 
 ## Cinco modos de permisos
 
-Cada agente trabaja en un modo de permisos. Lo definís en su panel lateral (**Modo de permisos**), para todos los
+Cada agente trabaja en un modo de permisos. Lo definís en su ficha (**Permisos**), para todos los
 agentes de un proyecto en su configuración, o en el archivo del agente como `autonomy:`. Un agente sin modo propio usa
 el de su proyecto, y un proyecto sin modo está en **Auto**.
 
@@ -130,7 +130,7 @@ delegada configurada para preguntar antes de hacer cambios sigue preguntando aun
 
 Un agente también puede tener su propia regla para cada tipo de acción, por encima de su autonomía: **leer y mirar**,
 **cambiar cosas del proyecto**, **actuar afuera en tu nombre** e **irreversible**. Cada una corre sin preguntar,
-pregunta, o está apagada (le saca esas herramientas). Se ajustan en el editor del agente, en **Reglas por caso**, o en
+pregunta, o está apagada (le saca esas herramientas). Se ajustan en la ficha del agente, en **Reglas por caso**, o en
 su archivo como `rules: write=auto, outside=ask`. Un agente que usaba la autonomía del proyecto toma ese modo como
 propio la primera vez que cambiás una regla, y solo cambia ese caso, así los cambios del proyecto ya no le llegan;
 **Volver a usar las del proyecto** deshace las dos cosas. Lo que le concediste para siempre sigue corriendo sin preguntar, y un ayudante
@@ -224,7 +224,7 @@ carpeta si se perdería trabajo. Las rutas de un comando `git -C <carpeta>` se l
 `git checkout -- <rutas>` cuentan solo para archivos con cambios sin commitear: traer de vuelta archivos borrados en la
 carpeta no pierde nada y corre sin preguntar.
 
-En el editor del agente, **Concedidos** lista lo que le permitiste para siempre. Podés limitar un permiso a ciertas
+En la ficha del agente, **Permitido siempre** lista lo que le permitiste para siempre. Podés limitar un permiso a ciertas
 rutas, dominios o nombres (`app/Http/, github.com`: sólo corren sin preguntar las llamadas cuyos argumentos coinciden)
 o ponerle vencimiento, y después vuelve a preguntar.
 

@@ -1,0 +1,234 @@
+/* An agent's card in the side drawer: its face, its hats, and every setting as a row. */
+.acard__home {
+  display: grid;
+  gap: 24px;
+  margin-top: -36px;
+  padding-bottom: 16px;
+}
+/* The home starts beside the cross, never over it. */
+.acard > .drawer__head > .drawer__close {
+  position: relative;
+  z-index: 1;
+}
+.acard__head {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 40px 0 0;
+}
+.acard__head > :first-child {
+  flex: none;
+}
+.acard__head h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 24px;
+  font-weight: var(--apx-weight-semibold);
+}
+.acard__head p,
+.acard__note {
+  margin: 4px 0 0;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+}
+.acard__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.acard__group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.acard__group > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+}
+.acard__group h3 {
+  margin: 0;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+  font-weight: var(--apx-weight-regular);
+}
+.acard__rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--apx-fill);
+}
+.acard__rows > .apx-pickrow {
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 0;
+}
+.acard__rows > * + * {
+  border-top: 1px solid var(--apx-border);
+}
+.acard__rows .apx-pickrow__title {
+  flex: none;
+}
+.acard__value,
+.acard__fact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+}
+.acard__value > span {
+  overflow: hidden;
+  max-width: 260px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acard__value > svg {
+  flex: none;
+}
+.acard__fact {
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 10px 14px;
+}
+.acard__fact > span {
+  color: var(--apx-fg);
+}
+.acard__fact > code {
+  overflow-wrap: anywhere;
+  font-size: var(--apx-text-xs);
+}
+.acard__hats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+.acard__hat {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 8px 10px;
+  justify-items: center;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: var(--apx-fill);
+  color: inherit;
+  font: inherit;
+  font-size: var(--apx-text-sm);
+  text-align: center;
+  cursor: pointer;
+}
+.acard__hat > :first-child {
+  display: grid;
+  height: 42px;
+  place-items: center;
+}
+.acard__hat > span:last-child {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.acard__hat:hover {
+  background: var(--apx-fill-hover);
+}
+.acard__hat.is-on {
+  border-color: var(--apx-brand);
+}
+.acard__hat:focus-visible {
+  outline: 2px solid var(--apx-accent);
+}
+.acard__own {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--apx-border);
+  border-radius: 14px;
+  font-size: var(--apx-text-sm);
+}
+.acard__own > span {
+  flex: 1 1 200px;
+}
+.acard__more > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  padding: 4px 0;
+  font-size: var(--apx-text-sm);
+  list-style: none;
+  cursor: pointer;
+}
+.acard__more > summary::-webkit-details-marker {
+  display: none;
+}
+.acard__more[open] > summary {
+  margin-bottom: 8px;
+}
+.acard__more[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.acard__unsaved {
+  margin-right: auto;
+  align-self: center;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.acard .agentedit__blobs {
+  justify-content: start;
+}
+/* The pages were laid out for a wide dialog: here a control goes under its text when both do not fit. */
+.acard .agentedit__control {
+  width: 200px;
+}
+.acard .agentedit__rows > .apx-setting:first-child {
+  border-top: 0;
+}
+.acard .agentaccess__skills {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 560px) {
+  .acard .agentedit__control {
+    width: 150px;
+  }
+}
+
+/* A project's agent, always in sight in its page. */
+.projagent {
+  position: absolute;
+  right: 20px;
+  bottom: 18px;
+  z-index: 5;
+  display: grid;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  border: 1px solid var(--apx-border);
+  border-radius: 50%;
+  background: var(--apx-surface-raised);
+  box-shadow: var(--apx-shadow-md);
+  place-items: center;
+  cursor: pointer;
+}
+.projagent:focus-visible {
+  outline: 2px solid var(--apx-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .projagent > * {
+    transition: transform 0.2s ease;
+  }
+  .projagent:hover > * {
+    transform: translateY(-4px);
+  }
+}
+@media (max-width: 767px) {
+  .projagent {
+    right: 10px;
+    bottom: 12px;
+  }
+}

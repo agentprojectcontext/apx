@@ -35,21 +35,11 @@ export function SuperAgentCard({
   const last = lastAgentWords(home && { ...home, preview: said }, messages);
   const more = [
     {
-      label: t("agent.openPanel", { name: agent.name }),
-      icon: <Icons.PanelRight />,
-      disabled: !homeId,
-      onSelect: () => {
-        onClose();
-        if (homeId) go.inboxThread(homeId);
-        go.agent(agent.id);
-      },
-    },
-    {
       label: t("agent.super.profile"),
       icon: <Icons.Calendar />,
       onSelect: () => {
         onClose();
-        go.superEdit("profile");
+        go.agent(agent.id, "profile");
       },
     },
     {

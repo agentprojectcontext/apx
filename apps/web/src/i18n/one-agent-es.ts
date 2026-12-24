@@ -3,7 +3,7 @@ import type { enOneAgent } from "./one-agent-en.ts";
 export const esOneAgent: Record<keyof typeof enOneAgent, string> = {
   "oneagent.title": "Cada proyecto pasa a tener un solo agente",
   "oneagent.lead":
-    "Estos son los que quedan. Los demás pasan a ser sombreros: formas de trabajar que se ponen cuando hacen falta.",
+    "Estos son los que quedan. Los demás pasan a ser sombreros: formas de trabajar que les ponés cuando querés.",
   "oneagent.who": "¿Quién queda en {project}?",
   "oneagent.row": "{agent} queda en {project}. Cambiar",
   "oneagent.head": "Encabeza el equipo",

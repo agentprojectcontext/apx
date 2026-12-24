@@ -100,6 +100,16 @@ export function agentHandlers(store: Store, apc: ApcSync, engines: EngineIds, to
     return publicAgent(a);
   };
 
+  /** One of the owner's own hats says where it may be put on, so each chat offers its project's. */
+  const withPlaces = (former: AgentRecord[]): AgentRecord[] => {
+    const places = store.myHats.places();
+    return places.size ? former.map((a) => (places.has(a.id) ? { ...a, hat_in: places.get(a.id) } : a)) : former;
+  };
+  /** One of the owner's own hats is no agent: it is written from its page alone (rpc/my-hats.ts). */
+  const notMine = (id: string): void => {
+    if (store.agents.isMine(id)) throw badRequest("that is a hat of the owner's own: they change it in Hats");
+  };
+
   const reviewedCurrent = (id: string, revision: string): AgentRecord => {
     const before = store.agents.get(id);
     if (before?.source === "apc" && before.project_id) apc.register(rootOf(before.project_id));
@@ -114,7 +124,7 @@ export function agentHandlers(store: Store, apc: ApcSync, engines: EngineIds, to
     "agents.list": ({ project_id }) => ({
       agents: project_id === undefined ? agentDirectory(store) : teamIn(project_id),
       // A deleted agent's prompt and settings are gone already; what is left is who it was.
-      former: store.agents.former().map(publicAgent),
+      former: withPlaces(store.agents.former()).map(publicAgent),
     }),
     "agents.tools": () => ({ tools: toolCatalog(tools) }),
     "agents.get": ({ agent }) => {
@@ -177,6 +187,7 @@ export function agentHandlers(store: Store, apc: ApcSync, engines: EngineIds, to
       return { ok: true as const };
     },
     "agents.update": (p) => {
+      notMine(p.agent);
       const cur = p.if_revision ? reviewedCurrent(p.agent, p.if_revision) : store.agents.get(p.agent);
       if (!cur) throw notFound(`agent ${p.agent}`);
       const model_choice = p.model_choice;
@@ -250,6 +261,7 @@ export function agentHandlers(store: Store, apc: ApcSync, engines: EngineIds, to
     },
 
     "agents.archive": ({ agent }) => {
+      notMine(agent);
       const cur = store.agents.get(agent);
       if (!cur) throw notFound(`agent ${agent}`);
       if (cur.kind === "secretary") throw badRequest("the secretary cannot be archived");
