@@ -1,7 +1,7 @@
 // Whose an answer is, told from the answer itself (DECISIONS.md#d-331).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answerFields, onlyTheirs, provesTheirs } from "./attention-proof.ts";
+import { answerFields, provesTheirs } from "./attention-proof.ts";
 
 const phone = (value: unknown, who: string, country?: string) =>
   provesTheirs({ customer: { phone: value } }, { path: ["customer", "phone"], from: "phone", country }, who);
@@ -43,75 +43,6 @@ test("every record has to say it: one that is someone else's, or says nothing, h
   for (const odd of [undefined, null, "client 7", 7, [], { orders: "7" }, { client: "7" }])
     assert.ok(!provesTheirs(odd, proof, "7"));
   assert.ok(!provesTheirs({}, { path: ["constructor", "name"], from: "code" }, "Object"));
-});
-
-test("what an answer carries of another person is not handed over with theirs", () => {
-  const proof = { path: ["order", "phone"], from: "phone" as const };
-  const mine = "+5491100000123";
-  const answer = {
-    order: { phone: mine, state: "on its way", courier_phone: "+5491100000999", lines: [{ sku: "A" }] },
-    others: [
-      { phone: "+5491100000124", address: "PRIVATE" },
-      { phone: mine, state: "ready" },
-    ],
-    next: { deep: { customer: { phone: "1", address: "PRIVATE" } }, open: true },
-  };
-  assert.ok(provesTheirs(answer, proof, mine));
-  assert.deepEqual(onlyTheirs(answer, proof, mine), {
-    order: { phone: mine, state: "on its way", lines: [{ sku: "A" }] },
-    others: [{ phone: mine, state: "ready" }],
-  });
-});
-
-test("another person's record goes whole, however it names them, and what is theirs stays", () => {
-  const byPhone = { path: ["order", "customer", "phone"], from: "phone" as const };
-  const mine = "+5491100000123";
-  const order = { id: 1042, items: [{ id: 7, name: "Mate" }], customer: { name: "Ana", id: 5, phone: mine } };
-  const left = (more: object, proof: Parameters<typeof onlyTheirs>[1] = byPhone, who = mine) => {
-    const answer = { order, ...more };
-    assert.ok(provesTheirs(answer, proof, who));
-    const { order: kept, ...rest } = onlyTheirs(answer, proof, who) as Record<string, unknown>;
-    assert.deepEqual(kept, order, "their own order comes whole");
-    return rest;
-  };
-  const theirs = { id: 3, customer: { name: "Ana", phone: mine } };
-  const bobs = { id: 2, address: "PRIVATE", items: [1], customer: { phone: "+5491100000124" } };
-  assert.deepEqual(left({ recent: [bobs, theirs] }), { recent: [theirs] });
-  assert.deepEqual(left({ related: [{ email: "bob@example.com", address: "PRIVATE" }] }), { related: [] });
-  assert.deepEqual(left({ courier: { name: "Bob", phone: { number: "+5491100000999" } } }), {});
-  assert.deepEqual(left({ store: { name: "Acme", open: true } }), { store: { name: "Acme", open: true } });
-
-  // An "id" says a person only inside the customer; everywhere else it is the thing's own.
-  const byCode = { path: ["order", "customer", "id"], from: "code" as const };
-  assert.deepEqual(left({ recent: [{ customer_id: "78", address: "PRIVATE" }], page: { id: 1 } }, byCode, "5"), {
-    recent: [],
-    page: { id: 1 },
-  });
-});
-
-test("someone else is noticed however deep they are, beside what is theirs, and by the name of a field", () => {
-  const proof = { path: ["order", "customer_phone"], from: "phone" as const };
-  const mine = "+5491100000123";
-  const left = (more: object, inside: object = {}) => {
-    const answer = { order: { id: 1042, customer_phone: mine, ...inside }, ...more };
-    assert.ok(provesTheirs(answer, proof, mine));
-    const { order, ...rest } = onlyTheirs(answer, proof, mine) as { order: Record<string, unknown> };
-    const { id: _id, customer_phone: _phone, ...own } = order;
-    return { ...own, ...rest };
-  };
-  const bob = { customer: { profile: { name: "Bob", street: "PRIVATE" } } };
-  assert.deepEqual(left({ previous: { id: 6, ...bob } }), {});
-  assert.deepEqual(left({}, { previous_order: { customer: { data: { first_name: "Bob" } } } }), {});
-  // One of a list never vouches for the next one, nor for what the list is part of.
-  const members = [{ phone: mine }, { name: "Bob", email: "bob@example.com" }];
-  assert.deepEqual(left({ members }), { members: [{ phone: mine }] });
-  assert.deepEqual(left({ thread: { subject: "PRIVATE", members } }), {});
-  assert.deepEqual(left({ balances: { "+5491100000124": 3000 } }), {});
-  assert.deepEqual(left({ balances: { "bob@example.com": 3000 }, open: true }), { open: true });
-  assert.deepEqual(left({ balances: { [mine]: 10 }, days: { "2026-12-01": "open" } }), {
-    balances: { [mine]: 10 },
-    days: { "2026-12-01": "open" },
-  });
 });
 
 test("the owner is shown what an answer holds, what looks like a person first", () => {

@@ -8487,7 +8487,9 @@ where in its answer the person is, and what it is compared with. The owner finds
 (`attention.try`, reads only, seen by nobody else). APX calls the tool, compares, and only then gives the model the data it checked,
 dropping any text beside it. Every record on that path has to say it is theirs. A record elsewhere in the answer that names a
 person goes whole, unless it says it is them too, and so does a field with someone else's number of the same kind, or
-called by one. Each record speaks for itself: however deep the person is named, and with nothing vouched by the one beside it. A tool that
+called by one. What their own record says beside the proof (a
+mail, a phone, its number) is learned from it, and everything else is compared with that. Each record speaks for itself: however deep the person is named, and with nothing vouched by the one beside it. When
+something was left out the model is told so, or it would say there is none. A tool that
 can be asked for something in particular starts asking for a proof, unless all that is said of it is for anyone; that it shows
 what anyone may know is the owner's to say. Someone else's, one that does not exist,
 one that does not say and a failure all read the same words, so nobody learns which numbers are somebody's. A phone kept
@@ -8533,7 +8535,8 @@ Rejected: a tick per server (a server adds tools later), letting the model pass 
 (one miss shows someone else's data), a list of abilities per trade (the list is what the owner connected), and trusting a service's read-only or harmless claim for changes.
 
 **Known limits.** Another person's data elsewhere in an answer is noticed only by a field that names them. A courier's name
-alone, or a second mail in the record that is theirs, passes. What a pinned file or a Flow's command goes on to run by itself
+alone, a second mail in the record that is theirs, or a phone with neither its country nor a field that says it is one, passes.
+A file can still read data and run it as code, a zip opened by hand included: the owner read that it does. What a pinned file or a Flow's command goes on to run by itself
 (another script a shell file includes, a program, one that leaves its process group) is not pinned nor stopped. APX cannot see whether a service honours the identity it is given; names and descriptions decide what looks personal or
 irreversible, so an odd name may refuse a harmless tool, or need the owner's eye on a harmful one. The owner reads what
 each tool says before allowing it. Where names are free, a few made-up contacts can fill an account's cards until the owner
@@ -8554,8 +8557,9 @@ gone. A record of an old consultation stays readable, and read only.
   leave one: it says it does not know. Who was refused the consult, or writes where the owner takes no requests, gets
   nothing new. The owner's own request in a room still goes on in private ([D-213](#d-213)).
 - **No flood.** Besides five waiting per person, people with no relation set leave fifty a day per account at most, also
-  when the owner clears them the same day: names are free on some channels.
-- **A person on several accounts.** What was set for them moves only when it means the same on every account they write on.
+  when the owner closes them the same day (deleting them makes room): names are free on some channels.
+- **A person on several accounts.** What was set for them holds on all of them, so it moves only when it gives nothing new on
+  any, nor takes away what the owner allowed on another.
 - **Told once.** The change is made at the first start, from the settings as they were saved, and one notice names the
   accounts it changed and opens them. An account that is off, or had it blocked, is not named.
 - **How long an appointment lasts is judgement.** The agent may choose it (`minutes`, two hours at most) by the owner's

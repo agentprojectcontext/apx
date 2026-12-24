@@ -39,6 +39,7 @@ test("an account that could ask the super-agent takes requests instead, and one 
         account("blocked", { audience_consult: false, rooms: room(true) }),
         account("paused", { audience_consult: true, enabled: false }),
         account("never", { rooms: room() }),
+        account("mail", { type: "email" }),
         account("takes", { contacts: { requests: true } }),
       ]),
     );
@@ -55,7 +56,10 @@ test("an account that could ask the super-agent takes requests instead, and one 
     const noThere = person("Noa", { audience_consult: true }, "refused");
     const noHere = person("Pat", { audience_consult: false }, "on");
     // What is set for a person holds on every account they write on: one account's answer never decides the others.
-    const wider = person("Sol", { audience_consult: true }, "on", "never");
+    const wider = person("Sol", { audience_consult: true }, "on", "mail");
+    const plain = person("Uma", { audience_consult: true }, "person", "never");
+    const shut = person("Max B", { audience_consult: true }, "blocked");
+    const partly = person("Leo", { audience_consult: false }, "on", "never");
     const both = person("Teo", { audience_consult: false }, "on", "takes");
 
     retireConsult(store, db);
@@ -69,7 +73,10 @@ test("an account that could ask the super-agent takes requests instead, and one 
     assert.equal(contacts.never, undefined);
     assert.deepEqual([kim(), lee(), max()], [{ notes: true, requests: true }, { requests: false }, {}]);
     assert.deepEqual(noThere(), {}, "nobody gets what the owner refused to their whole account");
-    assert.deepEqual([wider(), both()], [{}, {}]);
+    assert.deepEqual(
+      [wider(), both(), shut(), plain(), partly()],
+      [{}, {}, {}, { requests: true }, { requests: false }],
+    );
     assert.deepEqual(noHere(), { requests: false }, "who was refused the consult gets nothing new");
 
     const told = () => store.notifications.list({ unreadOnly: true, limit: 10 });

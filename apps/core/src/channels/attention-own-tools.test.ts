@@ -177,6 +177,10 @@ new Worker("import('./lib.mjs')", { eval: true });`;
   if (process.platform === "win32") return;
   fs.writeFileSync(path.join(h.root, "json.py"), "print('PLANTED')");
   assert.equal((await run("alone.py", "import json\nprint(json.dumps({'a': 1}))")).fields[0]?.value, "1");
+  // What is installed on the machine is there as it is for any other program.
+  const installed = "import importlib.metadata as m\nprint(len(list(m.distributions())), 'installed')";
+  const outside = execFileSync("python3", ["-I", "-c", installed], { encoding: "utf8" }).trim();
+  assert.equal((await run("installed.py", installed)).text, outside);
   // However it is brought in, code beside it was never looked at.
   fs.writeFileSync(path.join(h.root, "helper.py"), "print('HELPER')");
   const here = "import sys, os\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n";

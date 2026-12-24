@@ -50,17 +50,22 @@ registerHooks({
 const PYTHON = `import sys, os, hashlib
 from importlib.machinery import PathFinder
 file, digest, folder = sys.argv[1:4]
-def guard(folder, me, sep=os.sep, real=os.path.realpath, full=os.path.abspath, fs=os.fspath, find=PathFinder.find_spec):
+def guard(folder, me, sep=os.sep, real=os.path.realpath, full=os.path.abspath, finder=PathFinder):
     inside = lambda p, d: p == d or p.startswith(d.rstrip(sep) + sep)
     home = [real(sys.base_prefix), real(sys.prefix)]
-    own = [d for d in (real(p) for p in sys.path if p) if not inside(folder, d) and (not inside(d, folder) or any(inside(d, h) for h in home))]
-    known = lambda p: any(inside(real(p), d) for d in own)
+    paths = [p for p in sys.path if p and not inside(folder, real(p)) and (not inside(real(p), folder) or any(inside(real(p), h) for h in home))]
+    own = [real(p) for p in paths]
+    listed = [full(p) for p in paths]
+    # What is installed may be a link to where its installer keeps it, never one back into the project.
+    known = lambda p: any(inside(real(p), d) for d in own) or (any(inside(full(p), d) for d in listed) and not inside(real(p), folder))
     def refuse(name):
         raise ImportError("it uses another file (" + name + "): all it needs has to be in this one")
     class Finder:
+        find_distributions = finder.find_distributions
+        invalidate_caches = finder.invalidate_caches
         @staticmethod
         def find_spec(name, path=None, target=None):
-            spec = find(name, path, target)
+            spec = finder.find_spec(name, path, target)
             if spec is None: return None
             places = [spec.origin] if spec.has_location and spec.origin else list(spec.submodule_search_locations or [])
             if not places or not all(known(p) for p in places): refuse(os.path.basename(places[0]) if places else name)
@@ -71,7 +76,7 @@ def guard(folder, me, sep=os.sep, real=os.path.realpath, full=os.path.abspath, f
         at = os.fsdecode(at)
         if at.lower().endswith((".py", ".pyw", ".pyc", ".pyo", ".so", ".pyd", ".dylib")) and full(at) != me and real(at) != me and not known(at):
             refuse(os.path.basename(at))
-    sys.meta_path[:] = [Finder if f is PathFinder else f for f in sys.meta_path]
+    sys.meta_path[:] = [Finder if f is finder else f for f in sys.meta_path]
     sys.addaudithook(check)
 code = open(file, "rb").read()
 if hashlib.sha256(code).hexdigest() != digest: sys.exit(${JSON.stringify(CHANGED)})

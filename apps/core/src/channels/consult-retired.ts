@@ -36,20 +36,27 @@ export function retireConsult(store: Store, db: Db): void {
     const opened = new Set(
       saved.flatMap((a) => (a[KEY] === true && object(a.contacts).requests === undefined ? [String(a.id)] : [])),
     );
-    const taken = new Set([
-      ...opened,
-      ...saved.flatMap((a) => (object(a.contacts).requests === true ? [String(a.id)] : [])),
-    ]);
+    const taken = new Set(saved.flatMap((a) => (object(a.contacts).requests === true ? [String(a.id)] : [])));
+    /** Where nothing kept a contact from the consult. */
+    const could = new Set(
+      saved.flatMap((a) =>
+        HAD_IT.has(String(a.type)) && a[KEY] !== false && !refused.has(String(a.id)) ? [String(a.id)] : [],
+      ),
+    );
     const allowed = new Set<string>();
+    const given = new Set<string>();
     for (const p of people) {
       const { [KEY]: had, ...perms } = object(parsed(p.perms));
       const rows = db.prepare("SELECT DISTINCT channel FROM addresses WHERE person_id = ?").all(p.id);
       const at = rows.map((a) => String(object(a).channel));
       if (had === true) {
         // Theirs alone holds on every account they write on: set only where it gives them nothing they had not.
-        if (at.length === 1 ? !refused.has(at[0] ?? "") : at.every((id) => taken.has(id))) perms.requests ??= true;
+        if (at.every((id) => could.has(id) || taken.has(id))) perms.requests ??= true;
         for (const id of at) allowed.add(id);
-      } else if (had === false && at.length > 0 && at.every((id) => opened.has(id))) perms.requests ??= false;
+        if (perms.requests === true) for (const id of at) given.add(id);
+        // Nor does it take from them what the owner said yes to on another account.
+      } else if (had === false && at.some((id) => opened.has(id)) && !at.some((id) => taken.has(id)))
+        perms.requests ??= false;
       db.prepare("UPDATE persons SET perms = ? WHERE id = ?").run(JSON.stringify(perms), p.id);
     }
     if (!Array.isArray(accounts)) return;
@@ -66,7 +73,7 @@ export function retireConsult(store: Store, db: Db): void {
       const used = had === true || (had !== false && (allowed.has(id) || list.some((r) => r[KEY] === true)));
       if (used && account.enabled !== false && HAD_IT.has(String(account.type))) {
         changed.push(inlineName(String(account.label ?? "") || id));
-        requests ||= allowed.has(id) || object(account.contacts).requests === true;
+        requests ||= given.has(id) || object(account.contacts).requests === true;
       }
       return account;
     });

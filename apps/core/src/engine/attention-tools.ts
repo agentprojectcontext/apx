@@ -6,8 +6,9 @@ import { z } from "zod";
 import { type AttentionGrant, attentionGrants, type ServiceTool } from "../domain/attention-grants.ts";
 import { identitiesOf, identityOf, provenWriter, type Writer, writerIn } from "../domain/attention-identity.ts";
 import { NOT_SENT } from "../domain/attention-log.ts";
-import { onlyTheirs, provesTheirs } from "../domain/attention-proof.ts";
+import { provesTheirs } from "../domain/attention-proof.ts";
 import { choiceProblem, reads, SHOWN_DESCRIPTION, SHOWN_INPUT } from "../domain/attention-rules.ts";
+import { onlyTheirs } from "../domain/attention-theirs.ts";
 import type { Store } from "../domain/store.ts";
 import { errorMessage } from "../errors.ts";
 import { hasFileRefs } from "../mcp/file-args.ts";
@@ -32,6 +33,8 @@ const CARDS_WAIT_MS = 3 * DAY_MS;
 const UNAVAILABLE = "this service could not answer now. Say it is not available at the moment, and do not guess.";
 
 /** Every way of not finding it says the same, so nobody learns which numbers are somebody else's. */
+const LEFT_OUT =
+  "Part of the answer was left out, as it does not say it is theirs. If what they ask for is not here, say you cannot see it, never that there is none.";
 const NOT_THEIRS =
   "nothing of theirs was found with that. Say you could not find it among their things and ask them to check what they gave you. Never say whether it exists or belongs to someone else, and do not try others yourself.";
 
@@ -71,19 +74,39 @@ function serves(store: Store, g: AttentionGrant, who: Asker): boolean {
 const asksOwner = (g: AttentionGrant, who: Asker): boolean =>
   g.choice.mode === "ask" || (g.choice.data === "own" && !(who.writer && provenWriter(who.writer)));
 
-/** An input as the owner was shown it: a longer text is cut for the model where it was for them. */
+/** An input as the owner was shown it: its text as short, and none of what a part of it says of itself. */
 const asShown = (v: unknown): unknown => {
-  const d = v && typeof v === "object" && "description" in v ? v.description : undefined;
-  return typeof d === "string" && d.length > SHOWN_INPUT
-    ? { ...(v as object), description: d.slice(0, SHOWN_INPUT) }
-    : v;
+  if (!v || typeof v !== "object") return v;
+  const said = "description" in v && typeof v.description === "string" ? v.description.slice(0, SHOWN_INPUT) : "";
+  return { ...(withoutWords(v) as object), ...(said ? { description: said } : {}) };
+};
+/** What a schema says of the values it takes, and nothing written for whoever reads it. */
+const SHAPE = new Set([
+  ...["type", "enum", "const", "format", "pattern", "required", "nullable", "$ref", "properties", "patternProperties"],
+  ...["additionalProperties", "propertyNames", "items", "prefixItems", "contains", "anyOf", "oneOf", "allOf", "not"],
+  ...["if", "then", "else", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength"],
+  ...["maxLength", "minItems", "maxItems", "uniqueItems", "minProperties", "maxProperties", "$defs", "definitions"],
+]);
+const NAMED = new Set(["properties", "patternProperties", "$defs", "definitions"]);
+const withoutWords = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(withoutWords);
+  if (!v || typeof v !== "object") return v;
+  return Object.fromEntries(
+    Object.entries(v).flatMap(([k, x]) => {
+      if (!SHAPE.has(k)) return [];
+      if (NAMED.has(k) && x && typeof x === "object")
+        return [[k, Object.fromEntries(Object.entries(x).map(([n, one]) => [n, withoutWords(one)]))]];
+      return [[k, ["enum", "const", "required"].includes(k) ? x : withoutWords(x)]];
+    }),
+  );
 };
 
 /** The inputs the model reads: only the ones the owner left to the agent. */
 function visibleSchema(tool: ServiceTool, open: string[]): Record<string, unknown> {
   const s = tool.inputSchema as { properties?: Record<string, unknown>; required?: unknown };
   const required = Array.isArray(s.required) ? s.required.filter((r) => open.includes(String(r))) : [];
-  const defs = Object.fromEntries(["$defs", "definitions"].flatMap((k) => (k in s ? [[k, (s as never)[k]]] : [])));
+  const all = withoutWords(s) as Record<string, unknown>;
+  const defs = Object.fromEntries(["$defs", "definitions"].flatMap((k) => (k in all ? [[k, all[k]]] : [])));
   return {
     type: "object",
     properties: Object.fromEntries(
@@ -293,7 +316,9 @@ function wrap(store: Store, service: GrantedService, g: AttentionGrant, base: To
         if (ctx.signal?.aborted) throw new Error("stopped");
         if (!who || !provesTheirs(answer, proof, who)) throw new Error(NOT_THEIRS);
         // Only what was checked is read, not what the service may have said beside it.
-        return untrusted("own_result", { tool: label }, cap(JSON.stringify(onlyTheirs(answer, proof, who))));
+        const theirs = onlyTheirs(answer, proof, who);
+        const told = untrusted("own_result", { tool: label }, cap(JSON.stringify(theirs)));
+        return isDeepStrictEqual(theirs, answer) ? told : `${told}\n${LEFT_OUT}`;
       }
       try {
         return await call.tool.run(call.args, ctx);
