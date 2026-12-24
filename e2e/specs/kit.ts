@@ -207,6 +207,7 @@ export const test = base.extend<{
   desktopInstallNotice: boolean;
   diskWarning: boolean;
   recentChats: boolean;
+  shortChannelSettings: boolean;
   expectedConsoleErrors: Array<{ path: string; text: string }>;
 }>({
   // The corner cards and the welcome cover what sits under them, so they start closed unless a spec is about them.
@@ -217,13 +218,25 @@ export const test = base.extend<{
   diskWarning: [false, { option: true }],
   // The sidebar repeats the last chats' names: folded unless a spec is about them.
   recentChats: [false, { option: true }],
+  // A channel's settings and its cards show everything, unless a spec is about the short view people start with.
+  shortChannelSettings: [false, { option: true }],
   // A deliberate negative journey must name each browser network error and observe it exactly once.
   expectedConsoleErrors: [[], { option: true }],
   page: async (
-    { page, cornerCards, welcome, desktopInstallNotice, diskWarning, recentChats, expectedConsoleErrors },
+    {
+      page,
+      cornerCards,
+      welcome,
+      desktopInstallNotice,
+      diskWarning,
+      recentChats,
+      shortChannelSettings,
+      expectedConsoleErrors,
+    },
     use,
   ) => {
     if (!recentChats) await foldRecentChats(page);
+    if (!shortChannelSettings) await showAllChannelSettings(page);
     if (!diskWarning) {
       const gb = 1024 ** 3;
       await page.route("**/rpc/storage.status", (route) =>
@@ -296,6 +309,24 @@ async function foldRecentChats(page: Page) {
       localStorage.setItem("apx.prefs", JSON.stringify({ ...prefs, chatsFolded: true }));
     } catch {}
   });
+}
+
+async function showAllChannelSettings(page: Page) {
+  await page.addInitScript(() => {
+    try {
+      const prefs = JSON.parse(localStorage.getItem("apx.prefs") ?? "{}");
+      localStorage.setItem("apx.prefs", JSON.stringify({ channelView: "advanced", ...prefs }));
+    } catch {}
+  });
+}
+
+/** In New channel: the app, named after "Another app" when it is not one of the first. */
+export async function pickApp(page: Page, name: string) {
+  const pick = page.getByRole("dialog", { name: "Nuevo canal", exact: true });
+  const app = pick.getByRole("button", { name: new RegExp(`^${name}`) });
+  if (!["WhatsApp", "Telegram", "Discord", "Email"].includes(name))
+    await pick.getByRole("button", { name: /^Otra app/ }).click();
+  await app.click();
 }
 
 /** Opens the panel (the setup wizard stays closed unless a test wants it). */

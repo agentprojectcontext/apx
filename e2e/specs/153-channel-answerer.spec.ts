@@ -132,10 +132,12 @@ for (const width of [1440, 412]) {
     const header = page.locator(".inbox__account");
     await expect(header.locator(".inbox__accountsubtext .answerer")).toBeVisible();
     // A phone keeps the account's tools in its menu, so the name has the room.
-    if (width > 640) await expect(header.getByRole("button", { name: "Salas" })).toBeVisible();
+    if (width > 640) await expect(header.getByRole("button", { name: "Canales" })).toBeVisible();
     else {
       await header.locator(".inbox__accountbtn").click();
-      await expect(page.getByRole("dialog", { name: "Cuentas" }).getByRole("button", { name: "Salas" })).toBeVisible();
+      await expect(
+        page.getByRole("dialog", { name: "Cuentas" }).getByRole("button", { name: "Canales" }),
+      ).toBeVisible();
       await page.keyboard.press("Escape");
     }
     // Which account it is and who answers, without the app's name again; what it does, as marks.
@@ -162,10 +164,10 @@ for (const width of [1440, 412]) {
     await open(page, "#channel=community-primary");
     const head = page.locator(".chan__head");
     await expect(head.locator(".chan__metatext .answerer")).toBeVisible();
-    if (width > 640) await expect(head.getByRole("button", { name: "Salas" })).toBeVisible();
+    if (width > 640) await expect(head.getByRole("button", { name: "Canales" })).toBeVisible();
     else {
       await head.locator(".chan__switch").click();
-      await expect(page.getByRole("menuitem", { name: "Salas" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "Canales" })).toBeVisible();
       await page.keyboard.press("Escape");
     }
     // As slim as the Inbox's: which account it is and who answers; no note under the list.
