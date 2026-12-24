@@ -32,6 +32,8 @@ export function MenuEntries({
   items: MenuEntry[];
   portal: RefObject<HTMLDivElement | null>;
 }): ReactNode {
+  // One column for the icons, so every label lines up; none in a menu without icons.
+  const icons = items.some((it) => "icon" in it && it.icon);
   return keyed(items, (it) => (it.type === "separator" ? "" : it.label)).map(({ item: it, key }) => {
     if (it.type === "separator") return <BaseMenu.Separator key={key} className="apx-menu__sep" />;
     if (it.type === "label")
@@ -44,7 +46,7 @@ export function MenuEntries({
       return (
         <BaseMenu.SubmenuRoot key={key}>
           <BaseMenu.SubmenuTrigger className="apx-menu__item" disabled={it.disabled}>
-            <span className="apx-menu__icon">{it.icon}</span>
+            {icons && <span className="apx-menu__icon">{it.icon}</span>}
             <span className="apx-menu__text">{it.label}</span>
             <ChevronRight className="apx-menu__chevron" size={14} />
           </BaseMenu.SubmenuTrigger>
@@ -65,7 +67,7 @@ export function MenuEntries({
         closeOnClick={!it.keepOpen}
         onClick={it.onSelect}
       >
-        <span className="apx-menu__icon">{it.icon}</span>
+        {icons && <span className="apx-menu__icon">{it.icon}</span>}
         <span className={cx("apx-menu__text", it.description && "apx-menu__text--two")}>
           {it.label}
           {it.description && <small>{it.description}</small>}

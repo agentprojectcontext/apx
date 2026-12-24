@@ -12,6 +12,7 @@ Dropdown / overflow menu driven by an `items` array: `{ label, description, icon
 - `onOpenChange` says when it opens: read fresh items then, never on the trigger's own press (a re-render mid-press
   can swallow the click).
 - `description` adds a muted line under the label (what picking it does); the item grows to fit both.
+- Icons take one column, so labels line up; a menu where no item has an icon has no such column.
 - Renders into the ApxProvider portal, so it keeps the look.
 
 ```tsx
