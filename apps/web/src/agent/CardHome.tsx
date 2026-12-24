@@ -1,18 +1,19 @@
 import type { Agent } from "@apx/protocol";
 import { hatName, hatsOf } from "@apx/protocol/hat-place";
 import { Button, Icons, PickRow } from "@apx/ui";
-import { type ReactNode, Suspense, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useState } from "react";
 import { shortWhen } from "../common/format.ts";
 import { HatMark } from "../common/Hats.tsx";
 import { useChannels } from "../data/channels.ts";
 import { PROFILE_KEY } from "../data/engines.ts";
 import { choiceLabel, useModels } from "../data/models.ts";
+import { activeProfileName, loadProfiles, useProfiles } from "../data/profiles.ts";
 import { useRoutines } from "../data/routines.ts";
 import { useData } from "../data/state.ts";
 import { useTasks } from "../data/tasks.ts";
 import { PickHats } from "../hats/PickHats.tsx";
 import { useHats } from "../hats/store.ts";
-import { type MessageKey, useT } from "../i18n/index.ts";
+import { type MessageKey, useLanguage, useT } from "../i18n/index.ts";
 import { startChat } from "../inbox/NewChatMenu.tsx";
 import { CallButton, MoveAgentDialog } from "../lazy.ts";
 import { DeleteAgentDialog } from "../project/team/AgentDialogs.tsx";
@@ -232,13 +233,24 @@ function HowItWorks({ agent, isSuper, open }: { agent: Agent; isSuper: boolean; 
       />
       <Row
         title={t("card.page.autonomy")}
-        value={agent.autonomy ? t(`team.autonomy.${agent.autonomy}`) : t("agentedit.fromProject")}
+        value={agent.autonomy ? t(`team.autonomy.${agent.autonomy}`) : agent.project_id && t("agentedit.fromProject")}
         onClick={() => open("autonomy")}
       />
-      {isSuper && <Row title={t("card.page.profile")} onClick={() => open("profile")} />}
+      {isSuper && <ProfileRow onClick={() => open("profile")} />}
       {isSuper && <Row title={t("card.page.reach")} onClick={() => open("reach")} />}
     </Group>
   );
+}
+
+function ProfileRow({ onClick }: { onClick(): void }) {
+  const t = useT();
+  const lang = useLanguage();
+  const profile = useProfiles((s) => activeProfileName(s, lang));
+  useEffect(() => {
+    void loadProfiles({ quiet: true });
+  }, []);
+  // Undefined while it is not read yet; null with none on.
+  return <Row title={t("card.page.profile")} value={profile === null ? t("prof.none") : profile} onClick={onClick} />;
 }
 
 function DayToDay({ agent, open }: { agent: Agent; open(page: CardPage): void }) {

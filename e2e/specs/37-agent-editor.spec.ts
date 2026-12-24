@@ -1,11 +1,12 @@
-// The agent editor: an area created on the spot, an agent marked orchestrator from its menu, a rule changed away from
+// An agent's card: an area created on the spot, an agent marked orchestrator from its menu, a rule changed away from
 // the project's after a warning, and the tools list searched.
 import path from "node:path";
+import { agentCard, cardPage, saveCard } from "../card.ts";
 import { expect, open, rpc, test } from "./kit.ts";
 
 const server = path.resolve("apps/core/src/mcp/fake-server.test-support.mjs");
 
-test("the editor creates an area, takes its own rules after a warning, and searches tools", async ({ page }) => {
+test("the card creates an area, takes its own rules after a warning, and searches tools", async ({ page }) => {
   await rpc("setup.finish", {});
   await rpc("projects.update_base", { kind: "company" });
   await rpc("agents.create", { slug: "ledger", name: "Ledger", role: "Bookkeeper" });
@@ -20,7 +21,8 @@ test("the editor creates an area, takes its own rules after a warning, and searc
 
   await page.locator(".teamcanvas__node", { hasText: "Ledger" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Editar" }).click();
-  const editor = page.getByRole("dialog", { name: "Editar a Ledger" });
+  const editor = agentCard(page);
+  await cardPage(page, "Rol y equipo");
 
   await editor.getByRole("combobox", { name: "Área" }).click();
   await page.getByRole("option", { name: "Nueva área…" }).click();
@@ -30,19 +32,18 @@ test("the editor creates an area, takes its own rules after a warning, and searc
   await expect(editor.getByRole("combobox", { name: "Área" })).toHaveText(/Finanzas/);
 
   // It followed the project's autonomy: changing one rule warns that it now keeps that mode as its own.
-  await editor.getByRole("button", { name: "Reglas por caso" }).click();
+  await cardPage(page, "Reglas por caso");
   await editor.getByRole("radio", { name: "Apagada" }).last().click();
   const warn = page.getByRole("dialog", { name: "¿Dejar de usar las reglas del proyecto?" });
   await warn.getByRole("button", { name: "Usar reglas propias" }).click();
   await expect(editor.getByText(/Usa reglas propias/)).toBeVisible();
 
-  await editor.getByRole("button", { name: "Tools" }).click();
+  await cardPage(page, "Herramientas");
   await editor.getByRole("searchbox", { name: "Buscar tools" }).fill("browser_cl");
   await expect(editor.getByText("browser_click")).toBeVisible();
   await expect(editor.getByText("file_read")).toHaveCount(0);
 
-  await editor.getByRole("button", { name: "Guardar y cerrar" }).click();
-  await expect(editor).toHaveCount(0);
+  await saveCard(page);
   const ledger = await rpc<{ agent: { area?: string; autonomy?: string; rules?: Record<string, string> } }>(
     "agents.get",
     {
@@ -80,8 +81,8 @@ test("the granted page searches by tool, server and condition, and says when not
     await open(page, "#project=~default&tab=team");
     await page.locator(".teamcanvas__node", { hasText: "Granter" }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Editar" }).click();
-    const editor = page.getByRole("dialog", { name: "Editar a Granter" });
-    await editor.getByRole("button", { name: /^Concedidos/ }).click();
+    const editor = agentCard(page);
+    await cardPage(page, "Permitido siempre");
     const search = editor.getByRole("searchbox", { name: "Buscar tools concedidas" });
     const row = (tool: string) =>
       editor.locator(".agentedit__grant").filter({ has: page.getByText(tool, { exact: true }) });

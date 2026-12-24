@@ -18,6 +18,7 @@ const SIDEBAR_VIEWS = [
 
 const SIDEBAR_SECTIONS = [
   { id: "projects", label: "nav.projects" },
+  { id: "agents", label: "nav.agents" },
   { id: "hats", label: "nav.hats" },
   { id: "sessions", label: "nav.externalSessions" },
   { id: "channels", label: "nav.channels" },
@@ -58,6 +59,8 @@ function inOrder<T extends string>(ids: readonly T[], order: readonly string[]):
 const VIEW_IDS = SIDEBAR_VIEWS.map((v) => v.id);
 const SECTION_IDS = SIDEBAR_SECTIONS.map((v) => v.id);
 type MenuId = ViewId | SectionId;
+/** Rows that came after orders were kept; they belong with Projects. */
+const LATE_IDS = ["agents", "hats"] as const;
 
 /**
  * Every row of the menu in the owner's order. Until a row crosses between views and sections, each keeps the order it
@@ -67,10 +70,10 @@ export function menuOrder(navOrder: readonly string[], sectionOrder: readonly st
   const order: MenuId[] = navOrder.some((id) => (SECTION_IDS as string[]).includes(id))
     ? inOrder<MenuId>([...VIEW_IDS, ...SECTION_IDS], navOrder)
     : [...inOrder(VIEW_IDS, navOrder), ...inOrder(SECTION_IDS, sectionOrder)];
-  if (navOrder.includes("hats")) return order;
   // A row newer than the order they keep goes beside the one it belongs with, not to the end.
-  const ids: MenuId[] = order.filter((id) => id !== "hats");
-  ids.splice(ids.indexOf("projects") + 1, 0, "hats");
+  const late = LATE_IDS.filter((id) => !navOrder.includes(id));
+  const ids = order.filter((id) => !(late as MenuId[]).includes(id));
+  ids.splice(ids.indexOf("projects") + 1, 0, ...late);
   return ids;
 }
 

@@ -40,7 +40,7 @@ test("a global agent is created from the team, edited and deleted from its right
     "Borrar agente",
   ]);
   await page.getByRole("menuitem", { name: "Editar" }).click();
-  await expect(page.getByRole("dialog", { name: "Editar a Northwind Analyst" })).toBeVisible();
+  await expect(page.locator(".acard").getByRole("heading", { name: "Northwind Analyst" })).toBeVisible();
   await page.keyboard.press("Escape");
 
   await card.click({ button: "right" });

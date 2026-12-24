@@ -7762,7 +7762,8 @@ Docs impact: updated `concepts/autonomy.mdx`, `office/routines.mdx` and `office/
 *Merges [D-237](#d-237), [D-238](#d-238), [D-309](#d-309), [D-320](#d-320) and the first half of [D-312](#d-312): this
 entry is the whole rule on who does the work, and their text as decided is in [HISTORY](HISTORY.md#merged-decisions).
 Amends [D-076](#d-076), [D-208](#d-208), [D-266](#d-266), [D-271](#d-271), [D-282](#d-282), [D-311](#d-311) and
-[D-315](#d-315). Rewritten 2026-12-19 with the one-agent model; what is built and what is not is under Status.*
+[D-315](#d-315). Rewritten 2026-12-19 with the one-agent model; what is built and what is not is under Status. Amended by
+[D-339](#d-339) (2026-12-24): the agent puts on a hat only when the owner asks for one.*
 
 Five decisions in a month tried to stop the super-agent from handing work on: prompt lines (D-237, D-238, D-309),
 then code (D-312, D-320). Each patched the one before: D-309 removed D-237's size of work, D-320 reversed what D-312
@@ -8603,6 +8604,9 @@ Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in E
 <a id="d-336"></a>
 ## D-336 — 2026-12-23 — An agent that serves other people has tools of its own, allowed one by one
 
+*Amended by [D-339](#d-339) (2026-12-24): an agent made for a channel takes one hat of the owner's as its personality,
+through the same mark.*
+
 An agent answering contacts had no tool of any connected service: for anything beyond the owner's notes it consulted the
 super-agent ([D-269](#d-269)), which reads the owner's chats and files. The owner wants the opposite: whoever answers
 people does the work itself, and the super-agent talks to nobody but them. This narrows [D-014](#d-014) for one kind of
@@ -8728,3 +8732,34 @@ from that project alone ([D-269](#d-269)). It is off unless set for that person.
 
 Docs impact: updated `channels/overview.mdx` and `reference/whats-new.mdx` under `apps/docs/src/content/docs/` in English
 and Spanish.
+
+<a id="d-339"></a>
+## D-339 — 2026-12-24 — A hat is the owner's to put on, and an agent has a card instead of a prompt
+
+The owner's words: the agent goes without a hat, and they choose to put one on. This amends [D-322](#d-322), where the
+agent could change hats when the work called for it, and adds hats that belong to no project.
+
+- **Only when asked.** The hat tool works in a turn only when the owner's own message there asks for a hat, or names one;
+  an answer that would put one on by itself is refused with that reason. The owner's pickers (`threads.hat`, the "+", "@")
+  and a hat given to a task or a routine are unchanged. Chats with outsiders keep [D-336](#d-336): the hats the owner
+  marked there, and no others.
+- **The owner's own hats** are kept like a project's, as an agent that no longer works, with no project. A project uses
+  all of them, new ones included, or a chosen list; the ones it already had are its own and always there. `noPlace` is
+  unchanged: a hat grants nothing, wherever it comes from. Only the owner's session writes them; a file is read into the
+  editor and kept when they save it. Hats shared by a project or by somebody else are not imported.
+- **Ready-made ones are never installed.** Eight are offered in the owner's language, each added by a press.
+- **No prompt per agent.** Every agent runs on APX's instructions. What is its own is its name, face, voice where there is
+  one, and `personality`. Text it has from before keeps counting, is shown in its card, and becomes a hat only when the
+  owner says so: the hat is saved and in place before the text leaves the agent. An agent of a project that did not
+  switch still writes its own, since that is what will be its hat.
+- **A channel's agent takes one hat as its personality**, or words written there. The hat goes through the mark of
+  [D-336](#d-336), read by the owner first and off again if its words change, one at a time.
+- **One card, from anywhere, by the agent's id** (`go.agent`). It replaces the dialog, the panel beside a chat and the tab
+  of a project with one agent. It opens in the shared side drawer; a draft survives going from page to page.
+- **The map of agents** ties an account to whoever answers people on it, not to who answers its owner: a line from the
+  super-agent to every account said nothing.
+
+Left out: hats shared between people, and choosing a hat for a call.
+
+Docs impact: updated `concepts/hats.mdx`, `concepts/agents.mdx` and `channels/overview.mdx` under
+`apps/docs/src/content/docs/` in English and Spanish.

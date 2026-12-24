@@ -50,6 +50,13 @@ test('a chat shows the hat it has on, "@" offers them and its header changes it'
     await page.getByRole("menuitem", { name: /Checks the copy/ }).click();
     await expect(header.getByRole("button", { name: "Sombrero de este chat: Checks the copy" })).toBeVisible();
 
+    // One click takes it off, and "@" puts it back.
+    await header.getByRole("button", { name: "Sacarle Checks the copy" }).click();
+    await expect(header.getByRole("button", { name: "Sombrero de este chat: Sin sombrero" })).toBeVisible();
+    await expect(header.getByRole("button", { name: /^Sacarle/ })).toHaveCount(0);
+    await header.getByRole("button", { name: "Sombrero de este chat: Sin sombrero" }).click();
+    await page.getByRole("menuitem", { name: /Checks the copy/ }).click();
+
     await page.setViewportSize({ width: 390, height: 844 });
     await input.fill("@");
     await expect(rows).toHaveCount(2);

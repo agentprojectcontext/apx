@@ -10,6 +10,7 @@ import { useThreadDialog } from "../data/threadAdmin.ts";
 import { useWake } from "../data/wake.ts";
 import {
   AgentCard,
+  AgentsScreen,
   AppScreen,
   CallCard,
   CallCompanion,
@@ -142,6 +143,8 @@ export function Shell() {
                     <ComputersScreen />
                   ) : view === "memory" ? (
                     <MemoryScreen />
+                  ) : view === "agents" ? (
+                    <AgentsScreen />
                   ) : view === "hats" ? (
                     <HatsScreen />
                   ) : view === "channels" ? (

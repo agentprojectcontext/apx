@@ -177,6 +177,15 @@ export function Sidebar({
       />
     ) : null,
     projects: <ProjectsNav rail={rail} />,
+    agents: (
+      <NavItem
+        collapsed={rail}
+        icon={<Icons.Bot />}
+        label={t("nav.agents")}
+        active={view === "agents"}
+        onClick={() => go.view("agents")}
+      />
+    ),
     hats: (
       <NavItem
         collapsed={rail}

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Agent, ModelChoice, RouterConfig, Thread } from "../../packages/protocol/src/domain.ts";
+import { agentCard, cardPage, closeCard } from "../card.ts";
 import { expect, open, openSettings, rpc, test } from "./kit.ts";
 
 test("agents and chats distinguish inheritance, primary models and explicit routing", async ({ page }) => {
@@ -62,13 +63,15 @@ test("agents and chats distinguish inheritance, primary models and explicit rout
       .getByRole("region", { name: "Model selection", exact: true })
       .getByRole("button", { name: `Ver a ${agent.name}`, exact: true })
       .click();
-    const detail = page.locator(".teamdetail");
+    await cardPage(page, "Modelo");
+    const detail = agentCard(page);
     await expect(detail.getByRole("button", { name: `Modelo de ${agent.name}`, exact: true })).toHaveText(
       "custom/fake-2 · Respaldo automático",
     );
     await detail.getByRole("button", { name: `Modelo de ${agent.name}`, exact: true }).click();
     await expect(picker.getByRole("option", { selected: true })).toContainText("fake-2");
     await page.keyboard.press("Escape");
+    await closeCard(page);
     await chat.click();
     // Now the agent's model, then the router if it fails.
     await expect(picker.getByRole("status").filter({ hasText: "En uso" })).toContainText("fake-2");

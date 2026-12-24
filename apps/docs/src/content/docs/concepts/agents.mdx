@@ -166,19 +166,14 @@ its own whatever a list says.
 2. Click **Agent** to write a new one, or **Import** to install a template (more on templates below).
 3. Give it a name, a role, a description and its instructions, then **Create agent**. APX writes the file to the
    project's `.apx/agents/`.
-4. Click any agent's name in a chat header to open its side panel: role, who it reports to, autonomy, model,
-   browser profile and its stats.
-5. Click the pencil to edit the whole agent: identity (pick an area and a role from the project or create one;
-   areas exist only in company projects), prompt, model and team (mark it **Orchestrator**), the tools and skills
-   it may use (each list has a search), its autonomy, its **rules by case**, what you **granted** it for good (narrow
-   a grant to some paths or domains, or give it an end date) and its browser profile. The agent's right-click menu
-   also has **Orchestrator**, with a crown.
+4. Click any agent's name in a chat header to open [its card](#the-agents-card), where you see and change everything
+   about it. The agent's right-click menu also has **Orchestrator**, with a crown.
 
 </Steps>
 
 <Shot name="team" alt="The Agents tab of Acme Store in Hierarchy view: Lucía at the top with Tomás, Vera and Desk under her" caption="Agents › Hierarchy" />
 
-<Shot name="agent-panel" alt="Lucía's side panel open beside her chat, with her role, autonomy and model" caption="Click an agent's name in a chat to open its panel" />
+<Shot name="agent-panel" alt="Lucía's card open beside her chat, with who she is, where she works and how" caption="Click an agent's name in a chat to open its card" />
 
 Create an agent from the base project and it becomes a global agent: it works in any project.
   </TabItem>
@@ -207,6 +202,36 @@ Pick its model (see [Models and engines](/concepts/models/)):
 <Terminal command="apx agents model 3f9a1c0d7e21-lucia gemini/gemini-3.8-flash --router">{`Lucía: gemini/gemini-3.8-flash → router`}</Terminal>
   </TabItem>
 </Tabs>
+
+### The agent's card
+
+An agent's card opens at the side of any page: from its name in a chat, from the project it works in, from the top bar
+for your super-agent, and from [**Agents**](#every-agent-in-one-place). It shows its face with
+[the hat it has on](/concepts/hats/), and each row opens a page:
+
+- **Who it is**: its name, its photo and an optional **Personality**, a few words on how it talks. Your super-agent also
+  has its voice.
+- **Hats**, for the agent of a project that works with one: which ones you can put on it.
+- **Where it works**: its project, what it knows about it, and the channels it answers on.
+- **How it works**: its model and spare models, and its permissions, with its budget without you.
+- **Day to day**: its routines, tasks and chats, and what it did.
+- **More settings**: role and team, tools, skills, **Rules by case**, what is **Always allowed** (narrow it to some paths or
+  domains, or give it an end date), browser, a computer of its own, what it can do with people, moving it to another
+  project and deleting it.
+
+Every agent works with APX's own instructions, the same for all. What changes is the project it works on, with its memory
+and context, and the hat you put on it. An agent that has instructions from before keeps following them: its card says so,
+and **Turn them into a hat** moves them to one of [your hats](/concepts/hats/#your-hats) when you want.
+
+### Every agent in one place
+
+**Agents**, in the menu on your computer, shows them all with a line to what each is tied to: its project on one side, the
+channels it answers on the other. Pass over one to light its ties. Press an agent for its card, or a project or a channel
+to go there. On a narrow screen it is a list.
+
+There are two kinds. A project's agent comes with the project. **Agent**, at the top, makes one for a channel: it serves
+people and stays out of your projects. Its personality is one row with two choices, a few words of yours or one of your
+hats, which you read before it is used with people.
 
 ### Templates
 

@@ -207,6 +207,7 @@
                       "**/ComputerNotice.tsx",
                       "**/HandBack.tsx",
                       "**/HatsScreen.tsx",
+                      "**/AgentsScreen.tsx",
                       "**/InputPart.tsx",
                       "**/InstallArtifact.tsx",
                       "**/ArtifactDialogs.tsx",

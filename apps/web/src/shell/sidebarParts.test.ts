@@ -14,23 +14,23 @@ const { menuOrder } = await import("./sidebarParts.ts");
 test("the menu starts with its views, then its sections, Projects first among them", () => {
   const order = menuOrder([], []);
   assert.equal(order[0], "inbox");
-  assert.deepEqual(order.slice(-5), ["projects", "hats", "sessions", "channels", "apps"]);
+  assert.deepEqual(order.slice(-6), ["projects", "agents", "hats", "sessions", "channels", "apps"]);
 });
 
 test("an order kept when views and sections were two lists still stands, each in its place", () => {
   const order = menuOrder(["tasks", "inbox"], ["apps", "channels"]);
   assert.deepEqual(order.slice(0, 2), ["tasks", "inbox"]);
-  assert.deepEqual(order.slice(-5), ["apps", "channels", "projects", "hats", "sessions"]);
+  assert.deepEqual(order.slice(-6), ["apps", "channels", "projects", "agents", "hats", "sessions"]);
 });
 
 test("a section moved among the views stays where the owner put it, and nothing is lost", () => {
   const order = menuOrder(["inbox", "projects", "tasks"], ["apps"]);
-  assert.deepEqual(order.slice(0, 4), ["inbox", "projects", "hats", "tasks"]);
+  assert.deepEqual(order.slice(0, 5), ["inbox", "projects", "agents", "hats", "tasks"]);
   assert.equal(new Set(order).size, menuOrder([], []).length);
 });
 
-test("Hats goes right after Projects in an order kept from before it, and where the owner moved it after", () => {
+test("Agents and Hats go right after Projects in an order kept from before them, and where the owner moved them after", () => {
   const old = menuOrder(["inbox", "projects", "tasks"], []);
-  assert.deepEqual(old.slice(0, 4), ["inbox", "projects", "hats", "tasks"]);
-  assert.deepEqual(menuOrder(["hats", "inbox", "projects"], []).slice(0, 3), ["hats", "inbox", "projects"]);
+  assert.deepEqual(old.slice(0, 5), ["inbox", "projects", "agents", "hats", "tasks"]);
+  assert.deepEqual(menuOrder(["hats", "inbox", "projects"], []).slice(0, 4), ["hats", "inbox", "projects", "agents"]);
 });

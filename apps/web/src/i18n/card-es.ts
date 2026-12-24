@@ -74,4 +74,11 @@ export const esCard: Record<keyof typeof enCard, string> = {
   "card.personality.hatHint": "De a uno. Leés lo que dice antes de que se use con la gente.",
   "card.personality.hatNone": "Todavía no tenés sombreros.",
   "card.personality.hatMake": "Crear uno",
+  "agents.lead": "Quién trabaja en cada proyecto y quién atiende cada canal.",
+  "agents.new": "Agente",
+  "agents.newHint": "Para atender un canal. El agente de un proyecto viene con el proyecto.",
+  "agents.wearing": "Con {hat}",
+  "agents.noHat": "Sin sombrero",
+  "agents.openProject": "Abrir el proyecto {name}",
+  "agents.openChannel": "Abrir {name}",
 };

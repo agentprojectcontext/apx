@@ -262,6 +262,9 @@ export const WidgetChatHost = lazy(() =>
   import("./surfaces/WidgetChat.tsx").then((m) => ({ default: m.WidgetChatHost })),
 );
 export const PhoneDialog = lazy(() => import("./shell/PhoneDialog.tsx").then((m) => ({ default: m.PhoneDialog })));
+export const AgentsScreen = lazy(
+  withPacks(["team", "card"], () => import("./agents/AgentsScreen.tsx").then((m) => ({ default: m.AgentsScreen }))),
+);
 export const HatsScreen = lazy(
   withPacks(["hats", "team"], () => import("./hats/HatsScreen.tsx").then((m) => ({ default: m.HatsScreen }))),
 );

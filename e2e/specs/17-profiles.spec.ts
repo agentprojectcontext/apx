@@ -1,5 +1,6 @@
-// Profiles: picked on the super-agent editor's Profile page, the secretary seeds the day's open and close (always arrive) and the watch on
+// Profiles: picked on the super-agent card's Profile page, the secretary seeds the day's open and close (always arrive) and the watch on
 // the super-agent; the time of the open is changed there and its routine follows. Another profile takes over.
+import { agentCard, cardPage } from "../card.ts";
 import { expect, open, rpc, test } from "./kit.ts";
 
 type Routine = { name: string; origin?: string; enabled: boolean; anchor: boolean; schedule: { cron?: string } };
@@ -14,19 +15,16 @@ test("picking the secretary seeds its routines; a new time moves the morning bri
     .getByRole("button", { name: /^Ver a / })
     .first()
     .click();
-  await page
-    .locator(".teamdetail.is-panel")
-    .getByRole("button", { name: /Perfil: / })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Editar super-agente" });
+  await cardPage(page, "Perfil");
+  const dialog = agentCard(page);
   await expect(dialog.getByRole("radio", { name: /Ninguno/ })).toBeChecked();
   await dialog.getByRole("radio", { name: /Secretaria/ }).click();
   for (const name of ["Abrir el día", "Cerrar el día", "Vigilar"])
     await expect(dialog.getByText(name, { exact: true }).last()).toBeVisible();
   // Team news is how it reaches the owner, on its own page.
-  await dialog.getByRole("button", { name: "Cómo te avisa" }).click();
+  await cardPage(page, "Cómo te avisa");
   await expect(dialog.getByRole("switch", { name: "Novedades del equipo", exact: true })).toBeVisible();
-  await dialog.getByRole("button", { name: /^Perfil/ }).click();
+  await cardPage(page, "Perfil");
 
   await dialog.getByLabel("Abrir el día", { exact: true }).fill("07:15");
   await expect

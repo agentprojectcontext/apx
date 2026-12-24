@@ -3,6 +3,7 @@
 
 import type { Page } from "@playwright/test";
 import type { Agent, Thread } from "../../packages/protocol/src/domain.ts";
+import { agentCard, cardPage, closeCard } from "../card.ts";
 import { expect, open, rpc, test } from "./kit.ts";
 
 /** Kept with the run's results, for the designer's review. */
@@ -21,8 +22,8 @@ test("the owner lists, orders and removes an agent's fallback models, and sees w
   await open(page, "#project=~default&tab=team");
   await page.locator(".teamcanvas__node", { hasText: "Writer" }).last().click({ button: "right" });
   await page.getByRole("menuitem", { name: "Editar" }).click();
-  const editor = page.getByRole("dialog", { name: "Editar a Wren" });
-  await editor.getByRole("button", { name: "Modelo y equipo" }).click();
+  const editor = agentCard(page);
+  await cardPage(page, "Modelo");
   await expect(editor.getByText("Modelos de respaldo")).toBeVisible();
 
   const add = editor.getByRole("button", { name: "Agregar respaldo" });
@@ -47,8 +48,7 @@ test("the owner lists, orders and removes an agent's fallback models, and sees w
   await rows.nth(0).getByRole("button", { name: "Quitar este respaldo" }).click();
   await expect.poll(async () => (await choiceOf())?.fallbacks).toEqual(["custom/fake-1"]);
   // Models save as they are picked: nothing is left for the editor to save.
-  await page.keyboard.press("Escape");
-  await expect(editor).toHaveCount(0);
+  await closeCard(page);
 
   // Its own model is at its limit: the fallback answers, and the reply says so.
   const thread = await rpc<Thread>("threads.create", {

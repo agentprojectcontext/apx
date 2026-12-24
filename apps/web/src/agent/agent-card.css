@@ -5,6 +5,11 @@
   margin-top: -36px;
   padding-bottom: 16px;
 }
+/* The home starts beside the cross, never over it. */
+.acard > .drawer__head > .drawer__close {
+  position: relative;
+  z-index: 1;
+}
 .acard__head {
   display: flex;
   align-items: center;

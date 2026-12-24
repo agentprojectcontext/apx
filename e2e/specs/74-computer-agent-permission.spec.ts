@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
 import { createVmLifecycle } from "../../apps/core/src/environments/lifecycle.ts";
 import { COMPUTER_GRANT } from "../../packages/protocol/src/environment-methods.ts";
+import { agentCard, cardPage } from "../card.ts";
 import { expect, test } from "./kit.ts";
 
 /** A desktop that answers the viewer's handshake, so the panel can show a running screen. */
@@ -129,8 +130,8 @@ test("an agent asks for the computer, starts and stops it, and the owner takes t
     await page.goto(`${env.core.url}/#project=~default&tab=team`);
     await page.locator(".teamcanvas__node", { hasText: "Scout" }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Editar" }).click();
-    const editor = page.getByRole("dialog", { name: /^Editar a/ });
-    await editor.getByRole("button", { name: /^Computadora/ }).click();
+    const editor = agentCard(page);
+    await cardPage(page, "Computadora propia");
     const allowed = editor.getByRole("switch", { name: "Computadora aislada" });
     await expect(allowed).toBeChecked();
     await allowed.click();

@@ -18,47 +18,45 @@ export function SuperAgentButton({ agent }: { agent: Agent }) {
     if (homeId) go.inboxThread(homeId);
   };
   return (
-    <>
-      <Popover
-        align="end"
-        width={340}
-        className="superagent"
-        open={open}
-        onOpenChange={setOpen}
-        label={agent.name}
-        trigger={
-          <IconButton
-            className="topbar__agent"
-            size="sm"
-            label={agent.name}
-            tooltip={false}
-            icon={
-              <>
-                <AgentAvatar name={agent.name} blob={blobOf(agent)} size={24} />
-                <span className="topbar__agentname">{agent.name}</span>
-                <span className="topbar__agentkbd" data-shortcut-modifier>
-                  ⌘J
-                </span>
-              </>
-            }
+    <Popover
+      align="end"
+      width={340}
+      className="superagent"
+      open={open}
+      onOpenChange={setOpen}
+      label={agent.name}
+      trigger={
+        <IconButton
+          className="topbar__agent"
+          size="sm"
+          label={agent.name}
+          tooltip={false}
+          icon={
+            <>
+              <AgentAvatar name={agent.name} blob={blobOf(agent)} size={24} />
+              <span className="topbar__agentname">{agent.name}</span>
+              <span className="topbar__agentkbd" data-shortcut-modifier>
+                ⌘J
+              </span>
+            </>
+          }
+        />
+      }
+    >
+      {open && (
+        <Suspense fallback={null}>
+          <SuperAgentCard
+            agent={agent}
+            homeId={homeId}
+            onOpenChat={openChat}
+            onEdit={() => {
+              setOpen(false);
+              go.agent(agent.id);
+            }}
+            onClose={() => setOpen(false)}
           />
-        }
-      >
-        {open && (
-          <Suspense fallback={null}>
-            <SuperAgentCard
-              agent={agent}
-              homeId={homeId}
-              onOpenChat={openChat}
-              onEdit={() => {
-                setOpen(false);
-                go.agent(agent.id);
-              }}
-              onClose={() => setOpen(false)}
-            />
-          </Suspense>
-        )}
-      </Popover>
-    </>
+        </Suspense>
+      )}
+    </Popover>
   );
 }

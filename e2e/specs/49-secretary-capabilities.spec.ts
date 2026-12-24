@@ -1,4 +1,5 @@
 import type { Routine } from "../../packages/protocol/src/index.ts";
+import { agentCard, cardPage } from "../card.ts";
 import { expect, open, rpc, test } from "./kit.ts";
 
 test("secretary switches preserve existing instructions and are absent from New routine", async ({ page }) => {
@@ -14,12 +15,8 @@ test("secretary switches preserve existing instructions and are absent from New 
     .getByRole("button", { name: /^Ver a / })
     .first()
     .click();
-  await page
-    .locator(".teamdetail.is-panel")
-    .getByRole("button", { name: /Perfil: / })
-    .click();
-  const config = page.getByRole("dialog", { name: "Editar super-agente" });
-  await config.getByRole("button", { name: "Cómo te avisa" }).click();
+  const config = agentCard(page);
+  await cardPage(page, "Cómo te avisa");
   await expect(config.getByRole("combobox", { name: "Por dónde te habla" })).toBeVisible();
   // Only rows with something to set: no heading without controls, no row that only links elsewhere.
   await expect(config.getByText("Capacidades de secretaría", { exact: true })).toHaveCount(0);
@@ -33,13 +30,13 @@ test("secretary switches preserve existing instructions and are absent from New 
     "Only customer deadlines",
   );
   await config.getByRole("textbox", { name: "Instrucciones", exact: true }).fill("Only urgent customer deadlines");
-  await config.locator(".config__inner").getByRole("button", { name: "Guardar", exact: true }).click();
+  await config.getByRole("button", { name: "Guardar", exact: true }).first().click();
   await expect(config.getByRole("textbox", { name: "Instrucciones", exact: true })).toBeHidden();
   await toggle.click();
   await expect(toggle).not.toBeChecked();
-  await config.getByRole("button", { name: /^Perfil/ }).click();
+  await cardPage(page, "Perfil");
   await config.getByRole("radio", { name: /Secretaria/ }).click();
-  await config.getByRole("button", { name: "Cómo te avisa" }).click();
+  await cardPage(page, "Cómo te avisa");
   await expect(toggle).not.toBeChecked();
   const after = (await rpc<{ routines: Routine[] }>("routines.list", {})).routines.filter((r) => r.action === "relay");
   expect(after).toHaveLength(1);

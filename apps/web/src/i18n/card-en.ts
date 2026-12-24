@@ -73,4 +73,11 @@ export const enCard = {
   "card.personality.hatHint": "One at a time. You read what it says before it is used with people.",
   "card.personality.hatNone": "You have no hats yet.",
   "card.personality.hatMake": "Make one",
+  "agents.lead": "Who works on each project and who answers on each channel.",
+  "agents.new": "Agent",
+  "agents.newHint": "To answer on a channel. A project's agent comes with the project.",
+  "agents.wearing": "With {hat}",
+  "agents.noHat": "No hat on",
+  "agents.openProject": "Open the project {name}",
+  "agents.openChannel": "Open {name}",
 } as const;

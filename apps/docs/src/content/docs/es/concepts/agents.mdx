@@ -174,19 +174,14 @@ super-agente siguen siendo suyas, diga lo que diga la lista.
 2. Tocá **Agente** para escribir uno nuevo, o **Importar** para instalar una plantilla (más abajo).
 3. Ponele nombre, rol, descripción e instrucciones, y tocá **Crear agente**. APX escribe el archivo en `.apx/agents/` del
    proyecto.
-4. Tocá el nombre de cualquier agente en la cabecera de un chat para abrir su panel lateral: rol, a quién reporta,
-   autonomía, modelo, perfil del navegador y sus números.
-5. Tocá el lápiz para editar el agente entero: identidad (elegí un área y un rol del proyecto o creá uno; las áreas
-   existen sólo en proyectos de tipo empresa), prompt, modelo y equipo (marcalo como **Orquestador**), las tools y
-   skills que puede usar (cada lista tiene buscador), su autonomía, sus **reglas por caso**, lo que le **concediste**
-   para siempre (limitá un permiso a ciertas rutas o dominios, o ponele vencimiento) y su perfil del navegador. El
-   menú del clic derecho del agente también tiene **Orquestador**, con una corona.
+4. Tocá el nombre de cualquier agente en la cabecera de un chat para abrir [su ficha](#la-ficha-del-agente), donde ves y
+   cambiás todo lo suyo. El menú del clic derecho del agente también tiene **Orquestador**, con una corona.
 
 </Steps>
 
 <Shot name="team" alt="La pestaña Agents de Acme Store en vista Hierarchy: Lucía arriba, con Tomás, Vera y Desk debajo" caption="Agentes › Jerarquía" />
 
-<Shot name="agent-panel" alt="El panel lateral de Lucía abierto junto a su chat, con su rol, autonomía y modelo" caption="Tocá el nombre de un agente en un chat para abrir su panel" />
+<Shot name="agent-panel" alt="La ficha de Lucía abierta junto a su chat, con quién es, dónde trabaja y cómo" caption="Tocá el nombre de un agente en un chat para abrir su ficha" />
 
 Si creás un agente desde el proyecto base, queda como agente global: trabaja en cualquier proyecto.
   </TabItem>
@@ -215,6 +210,37 @@ Elegí su modelo (mirá [Modelos y motores](/es/concepts/models/)):
 <Terminal command="apx agents model 3f9a1c0d7e21-lucia gemini/gemini-3.8-flash --router">{`Lucía: gemini/gemini-3.8-flash → router`}</Terminal>
   </TabItem>
 </Tabs>
+
+### La ficha del agente
+
+La ficha de un agente se abre al costado de cualquier página: desde su nombre en un chat, desde el proyecto donde trabaja,
+desde la barra de arriba para tu superagente y desde [**Agentes**](#todos-los-agentes-juntos). Muestra su cara con
+[el sombrero que tiene puesto](/es/concepts/hats/), y cada fila abre una página:
+
+- **Quién es**: su nombre, su foto y una **Personalidad** opcional, unas palabras sobre cómo habla. Tu superagente también
+  tiene su voz.
+- **Sombreros**, para el agente de un proyecto que trabaja con uno solo: cuáles le podés poner.
+- **Dónde trabaja**: su proyecto, lo que sabe de él y los canales que atiende.
+- **Cómo trabaja**: su modelo y los de respaldo, y sus permisos, con su presupuesto sin vos.
+- **Día a día**: sus rutinas, tareas y chats, y qué hizo.
+- **Más ajustes**: rol y equipo, herramientas, skills, **Reglas por caso**, lo que está **Permitido siempre** (limitalo a
+  ciertas rutas o dominios, o ponele vencimiento), navegador, una computadora propia, qué puede hacer con la gente,
+  moverlo a otro proyecto y borrarlo.
+
+Todos los agentes trabajan con las instrucciones de APX, las mismas para todos. Lo que cambia es el proyecto en el que
+trabajan, con su memoria y su contexto, y el sombrero que les ponés. Un agente que tiene instrucciones de antes las sigue:
+su ficha te lo dice, y **Pasarlas a un sombrero** las mueve a uno de
+[tus sombreros](/es/concepts/hats/#tus-sombreros) cuando quieras.
+
+### Todos los agentes juntos
+
+**Agentes**, en el menú de la compu, los muestra a todos con una línea hacia lo que está unido cada uno: su proyecto de un
+lado, los canales que atiende del otro. Pasá por encima de uno para ver sus uniones. Apretá un agente para abrir su ficha,
+o un proyecto o un canal para ir ahí. En una pantalla angosta es una lista.
+
+Hay dos clases. El agente de un proyecto viene con el proyecto. **Agente**, arriba, hace uno para un canal: atiende a la
+gente y queda fuera de tus proyectos. Su personalidad es una sola fila con dos opciones, unas palabras tuyas o uno de tus
+sombreros, que leés antes de que se use con la gente.
 
 ### Plantillas
 

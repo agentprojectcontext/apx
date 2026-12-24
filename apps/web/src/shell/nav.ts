@@ -55,6 +55,7 @@ type View =
   | "computers"
   | "memory"
   | "hats"
+  | "agents"
   | "channels"
   | "channel"
   | "engine";
@@ -214,6 +215,7 @@ const VIEWS: readonly string[] = [
   "computers",
   "memory",
   "hats",
+  "agents",
   "channels",
 ];
 
@@ -438,6 +440,7 @@ function syncHash(s: NavState): void {
     s.view === "computers" ||
     s.view === "memory" ||
     s.view === "hats" ||
+    s.view === "agents" ||
     s.view === "channels"
   ) {
     h.set("view", s.view);
@@ -653,7 +656,9 @@ export const go = {
   tables(flowProject?: string, flowTable?: string) {
     nav.set({ view: "flows", flowProject, flowId: undefined, flowEdit: false, flowTables: true, flowTable });
   },
-  view(view: "tasks" | "routines" | "resources" | "marketplace" | "files" | "computers" | "memory" | "channels") {
+  view(
+    view: "tasks" | "routines" | "resources" | "marketplace" | "files" | "computers" | "memory" | "agents" | "channels",
+  ) {
     nav.set({ view });
   },
   /** Every hat; with one, that one open, and with "" a new one. */

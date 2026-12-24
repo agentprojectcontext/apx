@@ -1,0 +1,110 @@
+/* The map of agents: projects, agents and channels tied by soft lines. A list on a phone. */
+.agentsmap {
+  display: flex;
+  flex-direction: column;
+}
+.agentsmap__map {
+  display: flex;
+  flex: 1;
+  min-height: 420px;
+}
+.agentsmap__map .teamcanvas {
+  border: 0;
+  border-radius: 0 0 16px 16px;
+}
+.agentsmap__stage {
+  position: absolute;
+}
+.agentsmap__col {
+  position: absolute;
+  top: 8px;
+  padding-left: 4px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-sm);
+}
+.agentsmap__tie {
+  fill: none;
+  stroke: var(--apx-border-strong);
+  stroke-width: 1.5;
+  transition: opacity var(--apx-duration) var(--apx-ease);
+}
+.agentsmap__tie.is-lit {
+  stroke: var(--apx-brand);
+  stroke-width: 2;
+}
+.agentsmap__tie.is-dim,
+.agentsmap__node.is-dim {
+  opacity: 0.35;
+}
+.agentsmap__node {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  overflow: hidden;
+  border: 1px solid var(--apx-border);
+  border-radius: 14px;
+  background: var(--apx-surface);
+  color: inherit;
+  font: inherit;
+  font-size: var(--apx-text-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: opacity var(--apx-duration) var(--apx-ease);
+}
+.agentsmap__node > :first-child {
+  flex: none;
+}
+.agentsmap__node.is-agent {
+  gap: 16px;
+  overflow: visible;
+  border-color: transparent;
+  border-radius: 20px;
+  background: none;
+}
+.agentsmap__node.is-agent.is-lit {
+  background: var(--apx-surface-raised);
+}
+.agentsmap__node.is-lit,
+.agentsmap__node[aria-current] {
+  border-color: var(--apx-brand);
+}
+.agentsmap__node:focus-visible {
+  outline: 2px solid var(--apx-accent);
+}
+.agentsmap__node strong {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--apx-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agentsmap__words {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.agentsmap__words small {
+  overflow: hidden;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agentsmap__list {
+  display: none;
+}
+.agentsmap__ties::before {
+  content: " · ";
+}
+@media (max-width: 767px) {
+  .agentsmap__map {
+    display: none;
+  }
+  .agentsmap__list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
