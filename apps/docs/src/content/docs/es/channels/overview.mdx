@@ -16,15 +16,41 @@ la barra lateral, bajo **Canales**, con sus contactos y sus chats; su nombre arr
 
 <Shot name="settings-channels" alt="La pantalla Canales: cada cuenta de mensajería con quién la atiende, su estado y quién espera aprobación" caption="Canales" />
 
-La configuración de una cuenta está agrupada en partes y se guarda junta con **Guardar**: **Cuenta** (su nombre,
-conexión y sesión), **Quién responde** (con quién hablás, dónde van tus mensajes, quién responde a tus contactos),
-**Comportamiento** (un mensaje mientras trabaja, la web, el horario, **Atiende a otras personas**, **Límites**, y **Lo que sabe y
-puede responder** y **Reglas** para todos los que escriben a la cuenta; las reglas propias de una sala o de un contacto
+### Creá un canal
+
+Tocá **Nuevo canal**, elegí la app y conectala: WhatsApp muestra el código solo, un bot te pide su token. Después decí
+**¿Quién atiende?**
+
+- **Un agente nuevo**, hecho para atender. Ya viene elegido.
+- **Uno que ya hiciste para atender**, en otro canal.
+- **Nadie**: ahí se te contesta solo a vos.
+
+A un agente nuevo le podés dar una **personalidad**, en tus palabras o copiada de uno de tus sombreros, para cambiarla
+como quieras. Y decís de quién es la cuenta: una **del negocio** le contesta a cualquiera desde el primer mensaje, hasta
+cierta cantidad de veces por hora a cada persona; en una **personal**, alguien nuevo espera hasta que lo aceptes. Tocá **Listo** y se abre
+su chat, para que le cuentes qué hacen. Si salís antes de **Listo**, el canal se borra.
+
+Un agente hecho para atender va aparte del resto. No aparece para tus propios chats, no tiene terminal, archivos ni
+herramientas que no le hayas permitido, y nunca ve tus chats, tu correo ni tu memoria, tampoco cuando le hablás vos. Lo que le contás en
+su chat le llega a la gente cuando lo pegás en **Lo que sabe y puede responder**.
+
+### Sus ajustes
+
+El engranaje abre lo que cambia la mayoría: **Prendido**, **Quién atiende**, **A quién le contesta**, **Cuándo
+contesta**, **Busca en internet** (apagado en una cuenta nueva), lo que sabe, sus contactos, a quién tenés
+**Bloqueados** y los grupos, canales o remitentes que tenga la app. **Listo** guarda y cierra.
+
+Prendé **Avanzado**, abajo, para ver todo lo demás. Queda como lo dejás en ese navegador, también para la ficha de un
+contacto o de un grupo. Si algo de ahí cambia lo que dice la vista corta, ella misma te avisa y te lleva.
+
+Lo avanzado está agrupado en partes: **Cuenta** (su nombre,
+conexión y sesión), **Comportamiento** (con quién hablás, dónde van tus mensajes, quién responde a tus contactos,
+un mensaje mientras trabaja, la web, el horario, **Atiende a otras personas**, **Límites**, y **Lo que sabe y
+puede responder** y **Reglas** para todos los que escriben a la cuenta; las reglas propias de un grupo o de un contacto
 van después y ganan), **Stickers y emojis** en las apps de chat,
-**Grupos**, **Espacios** o **Salas** donde la app los tiene (con el nombre que usa la app), **Contactos** (quienes escribieron en la cuenta, por privado o en sus salas, y los que agregaste; ver
+**Grupos**, **Espacios** o **Canales** donde la app los tiene (con el nombre que usa la app), **Contactos** (quienes escribieron en la cuenta, por privado o en sus grupos, y los que agregaste; ver
 [Quién está en una cuenta](#quién-está-en-una-cuenta)),
-**Aprobaciones** (qué recibe alguien nuevo, y quién espera) y **Actividad** (lo que salió). Una cuenta nueva abre en
-**Cuenta**: ponele nombre y conectala; el resto se habilita cuando está conectada, y **Crear canal** la guarda.
+**Aprobaciones** (qué recibe alguien nuevo, y quién espera), **Bloqueados** y **Actividad** (lo que salió).
 
 ## Canales disponibles
 
@@ -70,7 +96,7 @@ Cada chat con un contacto y cada sala queda guardado como una conversación de A
 meterte desde el panel. Los agentes usan las mismas palabras: pueden listar canales y contactos, escribirle a un
 contacto, leer una sala y publicar en una por su nombre exacto.
 
-Para dejar de lado los grupos de una cuenta por un tiempo, apagá **Usar grupos** (**Usar espacios**, **Usar salas**) arriba de esa parte de sus ajustes:
+Para dejar de lado los grupos de una cuenta por un tiempo, apagá **Usar grupos** (**Usar espacios**, **Usar canales**) arriba de esa parte de sus ajustes:
 todo lo que llega de ellos se descarta (no se guarda ni se contesta) y los agentes no pueden publicar ahí. Tu lista de
 salas y sus ajustes quedan para cuando lo vuelvas a prender.
 
@@ -169,7 +195,10 @@ la tarjeta llega sin botones y te dice dónde responderla.
 ## A quién le contesta
 
 APX te contesta a vos y a las personas que aprobás. Cualquier otra es un desconocido, y vos elegís qué pasa cuando
-escribe uno (**Desconocidos**, en la configuración del canal):
+escribe uno (**A quién le contesta** en los ajustes de la cuenta, **Desconocidos** en **Avanzado**):
+
+Una cuenta nueva te pregunta hasta que terminás de crearla; después, una del negocio contesta y una personal sigue
+preguntando. Ninguna manda códigos: eso es para las cuentas donde elegís **Mandar código**.
 
 | Opción | Qué pasa |
 |---|---|
@@ -189,13 +218,19 @@ apx pairing no 482913          # descartar el pedido
 apx pairing me 482913          # esta dirección es mía (tuya, la del dueño)
 ```
 
+## Vinculate
+
+Hasta que digas qué cuenta es la tuya, lo que le escribís a un canal es el mensaje de otra persona. Escribile desde tu
+cuenta, abrí ese chat y tocá **Esta cuenta es mía** en su ficha; te pregunta antes. En WhatsApp también podés poner tu
+número. Una cuenta que elegiste con **Mandar código** te contesta con uno: ponelo en **Tu cuenta**, en sus ajustes.
+
 ## Bloquear a alguien
 
 Una persona bloqueada no existe para APX en esa cuenta: lo que manda se descarta apenas llega, antes de que alguien lo
 lea. No queda contacto, ni chat, ni aviso, ni código, ni respuesta, y no lo ve ningún modelo. Sus fotos y archivos no
 se descargan.
 
-- **Desde la lista**: la configuración de la cuenta › **Bloqueados**. Agregá uno o pegá varios (uno por línea o
+- **Desde la lista**: la configuración de la cuenta › **Bloqueados**, con cuántos hay. Elegí a alguien que escribió, agregá uno o pegá varios (uno por línea o
   separados por comas), aunque nunca hayan escrito. En el correo, `@empresa.com` bloquea a todos los de ahí,
   subdominios incluidos. Una terminación que comparten muchas empresas, como `@com.ar`, no se acepta.
 - **Desde una persona**: **Bloquear** en su pedido para hablar, en el menú de su fila en **Contactos**, o el switch

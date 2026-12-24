@@ -46,13 +46,14 @@ const ROOMS_KINDS = [
 export type RoomsKind = (typeof ROOMS_KINDS)[number];
 export const isRoomsKind = (k: string): k is RoomsKind => (ROOMS_KINDS as readonly string[]).includes(k);
 
-/** What the app's people call its shared places: WhatsApp's groups, Google Chat's spaces, Discord's rooms. */
+/** What the app's people call its shared places: WhatsApp's groups, Google Chat's spaces, and channels ("rooms") on Discord. */
 export type RoomsWord = "groups" | "spaces" | "rooms";
 const WORD: Readonly<Record<string, RoomsWord>> = {
   whatsapp: "groups",
   telegram: "groups",
   line: "groups",
   signal: "groups",
+  nextcloud: "groups",
   googlechat: "spaces",
 };
 export const roomsWord = (kind: string): RoomsWord => WORD[kind] ?? "rooms";
@@ -67,8 +68,8 @@ const ONE_KEY = { groups: "ch.card.group", spaces: "ch.card.space", rooms: "ch.c
   MessageKey
 >;
 
-/** The button to an account's rooms, in the app's word ("Groups", "Spaces", "Rooms"). */
+/** The button to an account's rooms, in the app's word ("Groups", "Spaces", "Channels"). */
 export const roomsOpenKey = (kind: string): MessageKey => OPEN_KEY[roomsWord(kind)];
 
-/** One group's or room's chat, in the app's word ("Group", "Space", "Room"). */
+/** One group's or room's chat, in the app's word ("Group", "Space", "Channel"). */
 export const roomWord = (channel: ChannelInfo): MessageKey => ONE_KEY[roomsWord(channel.type)];

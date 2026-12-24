@@ -9,7 +9,7 @@ import { useT } from "../i18n/index.ts";
 import { soleFilter, useInboxFilter } from "../inbox/inboxFilter.ts";
 import { openAccount } from "../inbox/openAccount.ts";
 import { useNav } from "./nav.ts";
-import { QuickMark, quickItem } from "./quickItem.tsx";
+import { QuickMark } from "./quickItem.tsx";
 import { orderItems, SidebarNavRow } from "./SidebarNavRow.tsx";
 
 export function ChannelNavRow({
@@ -56,7 +56,6 @@ export function ChannelNavRow({
       items={[
         ...accountItems(channel, t, waiting, threads),
         { type: "separator" },
-        quickItem("account", channel.id),
         ...orderItems(t, channel.id, order, onMove),
       ]}
     />

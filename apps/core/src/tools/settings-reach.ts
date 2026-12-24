@@ -71,6 +71,10 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
     "the owner reviews the exact copy before publishing it; agents receive only the draft summary",
   "surfaces.public_discard": "the owner closes a private review; unused agent previews expire automatically",
   "channels.add": "a new account starts with its sign-in, which is the owner's to give (Channels › New channel)",
+  "channels.finish":
+    "the last step of the account the owner is connecting; an agent proposes changes to one with channels.set",
+  "channels.answerer":
+    "the owner makes who answers other people; an agent proposes changes to an account with channels.set",
   "contacts.add":
     "the panel's one-step Add contact; agents add a contact and its address with contacts.set and contacts.address",
   "contacts.keep":

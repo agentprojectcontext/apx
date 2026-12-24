@@ -61,6 +61,8 @@ function membersOf(store: Store, agentIds: string[]) {
   return ids.map((id) => {
     const a = store.agents.get(id);
     if (!a) throw new Error(`agent ${id} not found`);
+    // It would read what the owner tells the others (DECISIONS.md#d-338).
+    if (a.serving) throw new Error(`${a.name} answers other people: it does not join group chats`);
     return a;
   });
 }

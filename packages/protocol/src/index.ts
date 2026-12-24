@@ -36,6 +36,7 @@ export * from "./instance-methods.ts";
 export * from "./mail-methods.ts";
 export * from "./methods.ts";
 export * from "./my-hats.ts";
+export * from "./new-account.ts";
 export * from "./notices.ts";
 export * from "./office.ts";
 export * from "./own-tool-methods.ts";

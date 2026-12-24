@@ -16,7 +16,7 @@ APX needs outbound access, not a public webhook URL. You need permission to conf
 3. In Chat API configuration, name the app, select Cloud Pub/Sub with that topic and choose who may use it.
 4. In **Channels › New channel › Google Chat**, paste the subscription and the complete service-account
    JSON key. Select the answering agent and connect. Treat the JSON key as a secret, not a chat attachment.
-5. Send the Chat app a direct message and enter its code in **This is my Google Chat** for your own account.
+5. Send the Chat app a direct message, open that chat in APX and press **This account is mine** for your own account.
 
 For spaces, add the bot to the space and explicitly list it under **Spaces**. Choose when it answers: always, when
 called, when useful, or read only. A room absent from the list is not read. Test direct messages first, then a listed
@@ -27,7 +27,7 @@ space with a simple mention. If nothing arrives, check topic delivery, subscript
 1. Create a separate Nextcloud user for the bot. APX sends as that user.
 2. Signed in as that user, create an app password in **Personal settings › Security**.
 3. In **Channels › New channel › Nextcloud Talk**, enter the server address, user and app password.
-4. Write to the bot and enter its code in **This is my Nextcloud Talk** to link your account.
+4. Write to the bot, open that chat in APX and press **This account is mine** to link your account.
 5. For shared conversations, invite the bot and add their identifiers under **Rooms**; choose an answer mode.
 
 This supports direct chats and listed conversations. It does not grant APX general access to every Nextcloud file

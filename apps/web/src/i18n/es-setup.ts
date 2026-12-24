@@ -122,7 +122,7 @@ export const esSetup: Partial<Record<MessageKey, string>> = {
     "Tus servidores de imágenes, tus voces (la activa primero) y la transcripción de audios, con sus valores por defecto",
   "setup.v1.channels": "Canales",
   "setup.v1.channelsBody":
-    "Telegram, WhatsApp y Discord: tus cuentas, tus contactos, quién es cada uno y las salas de tu servidor",
+    "Telegram, WhatsApp y Discord: tus cuentas, tus contactos, quién es cada uno y los canales de tu servidor",
   "setup.v1.tasks": "Tareas abiertas",
   "setup.v1.tasksBody": "Con su vencimiento, prioridad y etiquetas; las terminadas quedan en v1",
   "setup.v1.commitments": "Compromisos",

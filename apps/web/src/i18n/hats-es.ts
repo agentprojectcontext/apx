@@ -24,7 +24,6 @@ export const esHats: Record<keyof typeof enHats, string> = {
   "hats.where": "Dónde se usa",
   "hats.whereNone": "Todavía no lo usa ningún proyecto.",
   "hats.project": "Proyecto",
-  "hats.serves": "Con él atiende a la gente: {names}.",
   "hats.stopUsing": "Dejar de usarlo en {project}",
   "hats.noProjects": "Ya lo usan todos los proyectos con un solo agente.",
   "hats.noPlaces": "Todavía ningún proyecto trabaja con un solo agente.",
@@ -68,8 +67,6 @@ export const esHats: Record<keyof typeof enHats, string> = {
   "hats.skillsEmpty": "Todavía no tenés skills.",
   "hats.modelAgent": "El del agente",
   "hats.same": "Un sombrero cambia cómo trabaja el agente. Lo que puede hacer sigue igual.",
-  "hats.servesNote":
-    "{names} atiende a la gente con este sombrero. Después de cambiarlo, volvé a leerlo en la ficha de ese agente.",
   "hats.of": "Sombreros de {project}",
   "hats.all": "Todos los míos",
   "hats.allHint": "Los que tenés ahora y los que crees después.",

@@ -3,6 +3,13 @@
 import { z } from "zod";
 import { deferMethod } from "./defer-method.ts";
 import { ChannelBlock, ChannelEmail, ChannelInfo, ChannelType, Id, Person } from "./domain.ts";
+import { CHANNEL_LINES } from "./new-account.ts";
+
+/** An agent made to answer people: its name, and how it is with them (`channels.guide` keeps it). */
+const NewAnswerer = {
+  name: z.string().trim().min(1).max(60).optional(),
+  personality: z.string().trim().max(12_000).optional(),
+};
 
 export const channelMethods = {
   /** Explicit, quiet recovery of one page of a mailbox's retained history; never changes the live cursor. */
@@ -52,6 +59,41 @@ export const channelMethods = {
         id: z.string(),
         channels: z.array(ChannelInfo),
       }),
+    effect: true,
+    access: "human",
+  }),
+  /**
+   * The last step of a new account: whose it is and who answers there. Until then nobody but the owner is answered. A new
+   * agent is made here, only to answer people, and `thread` is a chat with whoever answers, opened by them.
+   */
+  "channels.finish": deferMethod({
+    params: () =>
+      z
+        .object({
+          id: z.string().min(1).max(32),
+          line: z.enum(CHANNEL_LINES),
+          answers: z.discriminatedUnion("kind", [
+            z
+              .object({ kind: z.literal("new") })
+              .extend(NewAnswerer)
+              .strict(),
+            z.object({ kind: z.literal("agent"), agent: Id }).strict(),
+            z.object({ kind: z.literal("nobody") }).strict(),
+          ]),
+        })
+        .strict(),
+    result: () => z.object({ channels: z.array(ChannelInfo), thread: Id.optional() }),
+    effect: true,
+    access: "human",
+  }),
+  /** Makes a new agent only to answer people, and leaves an account already in use to it. */
+  "channels.answerer": deferMethod({
+    params: () =>
+      z
+        .object({ id: z.string().min(1).max(32) })
+        .extend(NewAnswerer)
+        .strict(),
+    result: () => z.object({ channels: z.array(ChannelInfo), agent: Id }),
     effect: true,
     access: "human",
   }),

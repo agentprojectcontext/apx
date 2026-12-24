@@ -35,19 +35,18 @@ test("the page of agents ties each to its project and its channels, and opens it
     await expect(node("Ver a Rosa")).toHaveClass(/is-dim/);
     await shot("map-1280");
 
-    // One that serves people starts with that, and takes a hat of the owner's as its personality once they read it.
+    // One that serves people starts with that, and its personality may start from a hat of the owner's.
     await node("Ver a Olga").click();
     const card = agentCard(page);
     await expect(card.getByRole("heading", { level: 3 }).first()).toHaveText("Con la gente");
     await expect(card.getByRole("region", { name: "Sombreros" })).toHaveCount(0);
     await cardPage(page, "Personalidad");
-    await card.getByRole("button", { name: "Calm" }).click();
-    const words = page.getByRole("dialog");
-    await expect(words.getByText("Answer calmly.")).toBeVisible();
-    await words.getByRole("button", { name: "Usar para atender" }).click();
-    await expect(card.getByRole("button", { name: "Calm" })).toHaveAttribute("aria-pressed", "true");
+    await card.getByRole("button", { name: "De un sombrero" }).click();
+    await page.getByRole("menuitem", { name: "Calm" }).click();
+    await expect(card.getByRole("textbox", { name: "Personalidad" })).toHaveValue("Answer calmly.");
+    await expect.poll(async () => (await h.call("channels.guide", { agent: door.id })).text).toBe("Answer calmly.");
     await card.getByRole("button", { name: /^Volver a / }).click();
-    await expect(card.getByRole("button", { name: /^Personalidad/ })).toContainText("Calm");
+    await expect(card.getByRole("button", { name: /^Personalidad/ })).toContainText("Answer calmly.");
     await closeCard(page);
 
     await node("Abrir Sales").click();

@@ -1,7 +1,7 @@
 import { Button, Input } from "@apx/ui";
 import { useState } from "react";
-import { addOwnerAddress } from "../data/channels.ts";
 import { useT } from "../i18n/index.ts";
+import { addOwnerAddress } from "./personWrites.ts";
 
 /** A phone number typed by hand becomes the owner's address on this channel. */
 export function PhoneForm({ channelId }: { channelId: string }) {

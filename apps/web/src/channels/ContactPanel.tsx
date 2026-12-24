@@ -2,15 +2,18 @@ import type { ChannelInfo, Person } from "@apx/protocol";
 import { Button, Icons, Input, SegmentedControl, Select, Switch, Textarea, Tooltip } from "@apx/ui";
 import { useEffect, useRef, useState } from "react";
 import { AgentSelect } from "../common/pickers/AgentSelect.tsx";
-import { claimAddress, neverRead, saveContact, setPersonRole, useChannels } from "../data/channels.ts";
+import { saveContact, useChannels } from "../data/channels.ts";
 import { notify } from "../data/notices.ts";
+import { setPrefs } from "../data/prefs.ts";
 import { useData, useShownAgents } from "../data/state.ts";
 import { type MessageKey, usePack, useT } from "../i18n/index.ts";
+import { AdvancedSwitch, useAdvancedView } from "./AdvancedSwitch.tsx";
 import { APPOINTMENT_LABEL, APPOINTMENT_MODES } from "./appointments.ts";
 import { CardField, ChatCard } from "./ChatCard.tsx";
 import { ContactTools } from "./ContactTools.tsx";
 import { PersonAvatar } from "./PersonAvatar.tsx";
 import { initials, RELATION_KEY, RELATIONS } from "./people.ts";
+import { claimAddress, neverRead, setPersonRole } from "./personWrites.ts";
 import { ownerOn } from "./StartRows.tsx";
 
 /** The rights a contact's card sets, in the order it shows them. */
@@ -57,7 +60,9 @@ export function ContactPanel({
     rules: person.rules ?? "",
     perms: person.perms,
     agent_id: person.agent_id,
+    how: howOf(person),
   });
+  const advanced = useAdvancedView();
   const [other, setOther] = useState(Boolean(person.agent_id));
   const accountAgent = useShownAgents()[channel.contacts_agent_id ?? channel.agent_id];
   const assignedAgent = useShownAgents()[d.agent_id ?? ""];
@@ -91,6 +96,7 @@ export function ContactPanel({
     d.note !== (person.note ?? "") ||
     d.rules !== (person.rules ?? "") ||
     d.agent_id !== person.agent_id ||
+    (!advanced && d.how !== howOf(person)) ||
     SAVED_RIGHTS.some((k) => d.perms[k] !== person.perms[k]);
   const save = async () => {
     setBusy(true);
@@ -98,8 +104,11 @@ export function ContactPanel({
     const perms = Object.fromEntries(
       SAVED_RIGHTS.filter((k) => d.perms[k] !== person.perms[k]).map((k) => [k, d.perms[k] ?? null]),
     );
+    const { how, ...card } = d;
     const ok = await saveContact(person.id, {
-      ...d,
+      ...card,
+      // Among all the settings these two are switches of their own, which apply at once.
+      ...(advanced || how === howOf(person) ? {} : HOW[how]),
       relation: d.relation ?? null,
       perms,
       agent_id: d.agent_id ?? null,
@@ -163,6 +172,7 @@ export function ContactPanel({
       onClose={onClose}
       footer={
         <>
+          <AdvancedSwitch on={advanced} />
           <span className="chan__spacer" />
           <Tooltip content={t("ch.saveHint")}>
             <Button size="sm" disabled={!dirty || !d.name.trim()} loading={busy} onClick={() => void save()}>
@@ -172,119 +182,224 @@ export function ContactPanel({
         </>
       }
     >
-      <div className="chan__pair">
-        <CardField label={t("ch.name")}>
-          <Input
-            aria-label={t("ch.name")}
-            value={d.name}
-            onChange={(e) => setD({ ...d, name: e.currentTarget.value })}
-          />
-        </CardField>
-        <CardField label={t("ch.nickname")}>
-          <Input
-            aria-label={t("ch.nickname")}
-            value={d.nickname}
-            onChange={(e) => setD({ ...d, nickname: e.currentTarget.value })}
-          />
-        </CardField>
-      </div>
-      <CardField label={t("ch.relation")} hint={t("ch.relation.hint")}>
-        <Select
-          size="sm"
-          label={t("ch.relation")}
-          placeholder={t("ch.relation.none")}
-          value={d.relation ?? ""}
-          onValueChange={(v) => setD({ ...d, relation: RELATIONS.find((r) => r === v) })}
-          options={[
-            { value: "", label: t("ch.relation.none") },
-            ...RELATIONS.map((r) => ({ value: r, label: t(RELATION_KEY[r]) })),
-          ]}
+      {!advanced && (
+        <SimpleContact
+          person={person}
+          name={d.name}
+          how={d.how}
+          note={d.note}
+          agent={d.agent_id ? assignedAgent?.name : undefined}
+          onChange={(patch) => setD((x) => ({ ...x, ...patch }))}
         />
-      </CardField>
-      <ContactSwitches person={person} mailbox={mailbox} />
-      {mailbox && <NeverRead person={person} account={channel.id} />}
-      <CardField label={t("ch.answers")} hint={other ? t("ch.answers.otherHint", { name: person.name }) : undefined}>
-        <SegmentedControl
-          size="sm"
-          className="chan__answers"
-          label={t("ch.answers")}
-          value={other ? "other" : "account"}
-          onValueChange={(v) => {
-            setOther(v === "other");
-            if (v === "account") selectAgent(undefined);
-          }}
-          options={[
-            { value: "account", label: t("ch.answers.account", { agent: accountAgent?.name ?? "" }) },
-            { value: "other", label: t("ch.answers.other") },
-          ]}
-        />
-        {other && (
-          <AgentSelect
-            size="sm"
-            channel
-            label={t("ch.answers.pick", { name: person.name })}
-            value={d.agent_id}
-            onChange={(id) => id && selectAgent(id)}
-          />
-        )}
-      </CardField>
-      <CardField label={t("ch.who.is")} hint={t("ch.who.isHint")}>
-        <Textarea
-          aria-label={t("ch.who.is")}
-          rows={3}
-          placeholder={t("ch.who.placeholder")}
-          value={d.note}
-          onChange={(e) => setD({ ...d, note: e.currentTarget.value })}
-        />
-      </CardField>
-      <CardField label={t("ch.rules")} hint={t("ch.rulesHint")}>
-        <Textarea
-          aria-label={t("ch.rules")}
-          rows={2}
-          placeholder={t("ch.rules.placeholder")}
-          value={d.rules}
-          onChange={(e) => setD({ ...d, rules: e.currentTarget.value })}
-        />
-      </CardField>
-      <CardField label={t("ch.may")} hint={t("ch.may.close")}>
-        <ul className="chan__perms">
-          {RIGHTS.slice(0, 3).map(right)}
-          <li className="chan__right">
-            <span className="chan__rightlabel">
-              {t("ch.perm.projectReading")}
-              <span className="chan__righthint">{projectReadingHint}</span>
-              {person.perms.project_reading && d.agent_id !== person.agent_id && (
-                <span className="chan__righthint">{t("ch.perm.projectReadingReset")}</span>
-              )}
-            </span>
-            <SegmentedControl
+      )}
+      {advanced && (
+        <>
+          <div className="chan__pair">
+            <CardField label={t("ch.name")}>
+              <Input
+                aria-label={t("ch.name")}
+                value={d.name}
+                onChange={(e) => setD({ ...d, name: e.currentTarget.value })}
+              />
+            </CardField>
+            <CardField label={t("ch.nickname")}>
+              <Input
+                aria-label={t("ch.nickname")}
+                value={d.nickname}
+                onChange={(e) => setD({ ...d, nickname: e.currentTarget.value })}
+              />
+            </CardField>
+          </div>
+          <CardField label={t("ch.relation")} hint={t("ch.relation.hint")}>
+            <Select
               size="sm"
-              label={t("ch.perm.projectReading")}
-              disabled={!projectAvailable}
-              value={projectAvailable && d.perms.project_reading ? "on" : "off"}
-              onValueChange={(v) => setD((x) => ({ ...x, perms: { ...x.perms, project_reading: v === "on" } }))}
+              label={t("ch.relation")}
+              placeholder={t("ch.relation.none")}
+              value={d.relation ?? ""}
+              onValueChange={(v) => setD({ ...d, relation: RELATIONS.find((r) => r === v) })}
               options={[
-                { value: "off", label: t("ch.right.no") },
-                { value: "on", label: t("ch.right.yes") },
+                { value: "", label: t("ch.relation.none") },
+                ...RELATIONS.map((r) => ({ value: r, label: t(RELATION_KEY[r]) })),
               ]}
             />
-          </li>
-          {right("any_hour")}
-        </ul>
-      </CardField>
-      <ContactTools person={person} />
+          </CardField>
+          <ContactSwitches person={person} mailbox={mailbox} />
+          {mailbox && <NeverRead person={person} account={channel.id} />}
+          <CardField
+            label={t("ch.answers")}
+            hint={other ? t("ch.answers.otherHint", { name: person.name }) : undefined}
+          >
+            <SegmentedControl
+              size="sm"
+              className="chan__answers"
+              label={t("ch.answers")}
+              value={other ? "other" : "account"}
+              onValueChange={(v) => {
+                setOther(v === "other");
+                if (v === "account") selectAgent(undefined);
+              }}
+              options={[
+                { value: "account", label: t("ch.answers.account", { agent: accountAgent?.name ?? "" }) },
+                { value: "other", label: t("ch.answers.other") },
+              ]}
+            />
+            {other && (
+              <AgentSelect
+                size="sm"
+                channel="both"
+                label={t("ch.answers.pick", { name: person.name })}
+                value={d.agent_id}
+                onChange={(id) => id && selectAgent(id)}
+              />
+            )}
+          </CardField>
+          <CardField label={t("ch.who.is")} hint={t("ch.who.isHint")}>
+            <Textarea
+              aria-label={t("ch.who.is")}
+              rows={3}
+              placeholder={t("ch.who.placeholder")}
+              value={d.note}
+              onChange={(e) => setD({ ...d, note: e.currentTarget.value })}
+            />
+          </CardField>
+          <CardField label={t("ch.rules")} hint={t("ch.rulesHint")}>
+            <Textarea
+              aria-label={t("ch.rules")}
+              rows={2}
+              placeholder={t("ch.rules.placeholder")}
+              value={d.rules}
+              onChange={(e) => setD({ ...d, rules: e.currentTarget.value })}
+            />
+          </CardField>
+          <CardField label={t("ch.may")} hint={t("ch.may.close")}>
+            <ul className="chan__perms">
+              {RIGHTS.slice(0, 3).map(right)}
+              <li className="chan__right">
+                <span className="chan__rightlabel">
+                  {t("ch.perm.projectReading")}
+                  <span className="chan__righthint">{projectReadingHint}</span>
+                  {person.perms.project_reading && d.agent_id !== person.agent_id && (
+                    <span className="chan__righthint">{t("ch.perm.projectReadingReset")}</span>
+                  )}
+                </span>
+                <SegmentedControl
+                  size="sm"
+                  label={t("ch.perm.projectReading")}
+                  disabled={!projectAvailable}
+                  value={projectAvailable && d.perms.project_reading ? "on" : "off"}
+                  onValueChange={(v) => setD((x) => ({ ...x, perms: { ...x.perms, project_reading: v === "on" } }))}
+                  options={[
+                    { value: "off", label: t("ch.right.no") },
+                    { value: "on", label: t("ch.right.yes") },
+                  ]}
+                />
+              </li>
+              {right("any_hour")}
+            </ul>
+          </CardField>
+          <ContactTools person={person} />
+        </>
+      )}
       <ItsMine person={person} onDone={onClose} />
     </ChatCard>
+  );
+}
+
+type How = "alone" | "show" | "none";
+/** The two switches a contact has for being answered, as one choice. */
+const HOW: Record<How, { muted: boolean; supervised: boolean }> = {
+  alone: { muted: false, supervised: false },
+  show: { muted: false, supervised: true },
+  none: { muted: true, supervised: false },
+};
+const howOf = (p: Person): How => (p.muted ? "none" : p.supervised ? "show" : "alone");
+
+/** The few things most people change of someone, and what else is set for them. */
+function SimpleContact({
+  person,
+  name,
+  how,
+  note,
+  agent,
+  onChange,
+}: {
+  person: Person;
+  name: string;
+  how: How;
+  note: string;
+  /** Who answers them, when it is not who answers the account. */
+  agent: string | undefined;
+  onChange(patch: { name?: string; how?: How; note?: string }): void;
+}) {
+  const t = useT();
+  const more = [
+    agent && t("card.note.agent", { agent }),
+    person.rules?.trim() && t("card.note.rules"),
+    SAVED_RIGHTS.some((k) => person.perms[k] !== undefined && person.perms[k] !== false && person.perms[k] !== "off") &&
+      t("card.note.perms"),
+  ].filter(Boolean);
+  return (
+    <>
+      <CardField label={t("ch.name")}>
+        <Input aria-label={t("ch.name")} value={name} onChange={(e) => onChange({ name: e.currentTarget.value })} />
+      </CardField>
+      <CardField label={t("card.how")} hint={t(`card.how.${how}Hint`)}>
+        <SegmentedControl
+          size="sm"
+          label={t("card.how")}
+          value={how}
+          onValueChange={(v) => onChange({ how: v === "show" || v === "none" ? v : "alone" })}
+          options={(["alone", "show", "none"] as const).map((value) => ({ value, label: t(`card.how.${value}`) }))}
+        />
+      </CardField>
+      <CardField label={t("card.knows")} hint={t("card.knowsHint")}>
+        <Textarea
+          aria-label={t("card.knows")}
+          rows={4}
+          placeholder={t("ch.who.placeholder")}
+          value={note}
+          onChange={(e) => onChange({ note: e.currentTarget.value })}
+        />
+      </CardField>
+      <div className="chan__switches">
+        <BlockSwitch person={person} />
+      </div>
+      {more.length > 0 && (
+        <p className="pform__hint">
+          {more.join(" ")}{" "}
+          <Button size="sm" variant="link" onClick={() => setPrefs({ channelView: "advanced" })}>
+            {t("simple.see")}
+          </Button>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Blocking keeps out all they send, on every account with their address; it applies at once. */
+function BlockSwitch({ person }: { person: Person }) {
+  const t = useT();
+  const hints = usePack("account");
+  const [blocking, setBlocking] = useState<boolean>();
+  return (
+    <Switch
+      size="sm"
+      label={t("tg.role.blocked")}
+      description={hints ? t("ch.blockHint") : undefined}
+      checked={blocking ?? person.role === "blocked"}
+      onCheckedChange={(on) => {
+        setBlocking(on);
+        void setPersonRole(person, on ? "blocked" : "contact").then(() => setBlocking(undefined));
+      }}
+    />
   );
 }
 
 /** Silenced and supervised apply at once, each a switch that shows where it stands. */
 function ContactSwitches({ person, mailbox }: { person: Person; mailbox: boolean }) {
   const t = useT();
-  const hints = usePack("account");
   // What was just switched shows right away; the saved contact catches up.
   const [mine, setMine] = useState<{ muted?: boolean; supervised?: boolean }>({});
-  const [blocking, setBlocking] = useState<boolean>();
   const muted = mine.muted ?? person.muted;
   const supervised = mine.supervised ?? person.supervised;
   const flip = async (key: "muted" | "supervised", on: boolean) => {
@@ -308,18 +423,7 @@ function ContactSwitches({ person, mailbox }: { person: Person; mailbox: boolean
         checked={Boolean(supervised)}
         onCheckedChange={(on) => void flip("supervised", on)}
       />
-      {!mailbox && (
-        <Switch
-          size="sm"
-          label={t("tg.role.blocked")}
-          description={hints ? t("ch.blockHint") : undefined}
-          checked={blocking ?? person.role === "blocked"}
-          onCheckedChange={(on) => {
-            setBlocking(on);
-            void setPersonRole(person, on ? "blocked" : "contact").then(() => setBlocking(undefined));
-          }}
-        />
-      )}
+      {!mailbox && <BlockSwitch person={person} />}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { ChannelInfo } from "@apx/protocol";
-import type { ChannelDraft, NewAccount } from "../../data/channels.ts";
+import type { ChannelDraft } from "../../data/channels.ts";
+import type { NewAccount } from "./writes.ts";
 
 /** What each part of an account's settings gets: the account, its settings with unsaved edits, and how to edit them. */
 export type PaneProps = {

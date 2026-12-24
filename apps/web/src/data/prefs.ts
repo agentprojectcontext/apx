@@ -74,6 +74,8 @@ export type Prefs = {
   resourcesBar: BarShow;
   /** Simple: everything but projects, with fewer settings; advanced: the whole panel. The core's word, kept here to draw at once. */
   panelMode: PanelMode;
+  /** An account's settings and a contact's card: the few things most people change, or everything. */
+  channelView: PanelMode;
   /** Sidebar views a simple panel leaves off until the owner turns them on (Flows). */
   simpleOn: string[];
 };
@@ -130,6 +132,7 @@ const DEFAULTS: Prefs = {
   quotaBar: "full",
   resourcesBar: "full",
   panelMode: "simple",
+  channelView: "simple",
   simpleOn: [],
 };
 
@@ -185,6 +188,7 @@ function load(): Prefs {
       quotaBar: raw.quotaBar === "mini" ? "mini" : "full",
       resourcesBar: raw.resourcesBar === "mini" ? "mini" : "full",
       panelMode: raw.panelMode === "advanced" ? "advanced" : "simple",
+      channelView: raw.channelView === "advanced" ? "advanced" : "simple",
       simpleOn: idsOf(raw.simpleOn),
     };
   } catch {

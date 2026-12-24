@@ -25,7 +25,7 @@ platform's messaging endpoint: a connected bot credential cannot fix delivery to
 4. Create an Azure Bot using that registration and set its **Messaging endpoint** to APX's channel address.
 5. Enable Microsoft Teams in the Azure Bot's Channels and install the bot in Teams using Developer Portal or a
    manifest with the bot's app ID.
-6. Write to it and enter its code in **This is my Microsoft Teams** for your own account. List shared channels or
+6. Write to it, open that chat in APX and press **This account is mine** for your own account. List shared channels or
    group chats in **Rooms** before expecting the bot to read them.
 
 If messages never arrive, check tenant and app IDs, secret expiry, bot installation and the exact messaging endpoint.
@@ -38,7 +38,7 @@ The channel supports personal chats and listed shared conversations, not unrestr
 2. In APX **Channels › New channel › LINE**, enter both values and configure Public address.
 3. Copy APX's exact channel address into LINE's **Webhook URL**, turn on **Use webhook** and press **Verify**.
 4. In Official Account Manager, disable greeting and auto-reply messages to avoid duplicate answers.
-5. Write to the account and enter its code in **This is my LINE** for your own account. Invite the bot to groups and
+5. Write to the account, open that chat in APX and press **This account is mine** for your own account. Invite the bot to groups and
    list them under **Groups** before using group replies.
 
 If verification fails, inspect public delivery and the channel secret. If APX sends twice alongside another answer,

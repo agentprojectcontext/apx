@@ -1,6 +1,6 @@
 import type { MessageKey } from "./en.ts";
 
-// La tarjeta de un chat (de un contacto, un grupo o una sala), el menú de clic derecho de la cuenta y los filtros de Canales.
+// La tarjeta de un chat (de un contacto, un grupo o un canal), el menú de clic derecho de la cuenta y los filtros de Canales.
 export const esChannelsSlim: Partial<Record<MessageKey, string>> = {
   "ch.rel.lead": "Lead",
   "ch.relation.hint": "Qué es de vos: cambia cómo le habla el agente",
@@ -24,21 +24,21 @@ export const esChannelsSlim: Partial<Record<MessageKey, string>> = {
   "ch.acctFlag.noRequests": "No toma pedidos",
   "ch.acctFlag.noNotes": "No contesta desde tus notas",
   "chs.contactsOf": "Contactos de {name}",
-  "ch.rooms.open": "Salas",
+  "ch.rooms.open": "Canales",
   "ch.groups.open": "Grupos",
   "ch.spaces.open": "Espacios",
   "room.card.answersPick": "Agente que contesta en {name}",
-  "room.card.answersHint": "Solo en {name}; las demás salas de la cuenta siguen igual.",
+  "room.card.answersHint": "Solo en {name}; el resto de la cuenta sigue igual.",
   "ch.card.group": "Grupo",
-  "ch.card.room": "Sala",
+  "ch.card.room": "Canal",
   "ch.card.space": "Espacio",
-  "room.card.speaks": "Cuándo habla en la sala",
+  "room.card.speaks": "Cuándo habla en el canal",
   "room.card.speaksGroup": "Cuándo habla en el grupo",
-  "room.card.rulesPlaceholder": "Ej.: no publicar precios en la sala",
+  "room.card.rulesPlaceholder": "Ej.: no publicar precios acá",
   "room.card.rulesHint":
-    "Para todas las salas de {account}. Van al final del prompt, así que le ganan a la cautela del agente.",
-  "room.card.gone": "Esta sala ya no está en la lista de la cuenta: el agente no lee ni contesta acá.",
-  "room.card.addAgain": "Abrir las salas de la cuenta",
+    "Las mismas para los demás de {account}. Van al final del prompt, así que le ganan a la cautela del agente.",
+  "room.card.gone": "Ya no está en la lista de la cuenta: el agente no lee ni contesta acá.",
+  "room.card.addAgain": "Abrir la lista",
   "room.card.saveHint": "Guardar cuándo habla acá y las reglas",
   "ch.saved.room": "Guardado.",
   "chs.menu.edit": "Editar cuenta…",

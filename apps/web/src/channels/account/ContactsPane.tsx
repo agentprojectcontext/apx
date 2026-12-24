@@ -17,14 +17,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { shortWhen } from "../../common/format.ts";
 import { SubHead } from "../../config/SectionHead.tsx";
-import {
-  addContact,
-  claimAddress,
-  removePerson,
-  saveContact,
-  setPersonRole,
-  useChannels,
-} from "../../data/channels.ts";
+import { saveContact, useChannels } from "../../data/channels.ts";
 import { client } from "../../data/client.ts";
 import { useData } from "../../data/state.ts";
 import { type MessageKey, useT } from "../../i18n/index.ts";
@@ -33,8 +26,10 @@ import { APPOINTMENT_LABEL, APPOINTMENT_MODES } from "../appointments.ts";
 import { PersonAvatar } from "../PersonAvatar.tsx";
 import { phoneOf } from "../PhoneForm.tsx";
 import { initials, RELATION_KEY, RELATIONS } from "../people.ts";
+import { claimAddress, removePerson, setPersonRole } from "../personWrites.ts";
 import { accountPeople, keepSeen, type Seen, unclaimAddress, useSeen } from "./seen.ts";
 import type { PaneProps } from "./types.ts";
+import { addContact } from "./writes.ts";
 
 /** A saved contact picked before they have a chat: the channel list names them instead of a chat. */
 const PERSON_PICK = "person:";

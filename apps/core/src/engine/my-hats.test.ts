@@ -125,29 +125,12 @@ test("many hats stay small in what the model reads each turn", async () => {
   assert.match(request, /drawer-29/);
 });
 
-test("an agent of no project takes one of the owner's hats to serve people, one at a time, once they read it", async () => {
+test("the owner's own hats are not among the ones an agent is marked to serve people with", async () => {
   const agent = await h.call("agents.create", { slug: "luz", name: "Luz", role: "Answers" });
   const kind = await save("Recepción", "Greet first.");
-  const brief = await save("Breve", "One line each.");
-  const hats = async () => (await h.call("attention.hats", { agent: agent.id })).hats;
-  const mark = async (hat: string) =>
-    h.call("attention.hats.mark", {
-      agent: agent.id,
-      hat,
-      serves: true,
-      seen: (await hats()).find((x) => x.id === hat)?.seen ?? "none",
-    });
-  const on = async () => (await hats()).filter((x) => x.serves).map((x) => x.id);
-  assert.deepEqual(await on(), []);
-  await mark(kind.id);
-  assert.deepEqual(await on(), [kind.id]);
-  await mark(brief.id);
-  assert.deepEqual(await on(), [brief.id]);
-  await h.call("hats.save", { hat: brief.id, name: "Breve", instructions: "Say everything." });
-  assert.deepEqual(await on(), [], "other words are read again before people hear them");
-  assert.equal(
-    (await h.call("attention.hats", { agent: h.lead })).hats.some((x) => x.id === kind.id),
-    false,
-    "a project's agent serves with that project's only",
-  );
+  for (const id of [agent.id, h.lead])
+    assert.equal(
+      (await h.call("attention.hats", { agent: id })).hats.some((x) => x.id === kind.id),
+      false,
+    );
 });

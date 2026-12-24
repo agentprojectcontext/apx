@@ -1,48 +1,64 @@
 // Discord and Slack, emulated: each bot is connected from Channels › New channel with its token(s), the owner writes to it
-// in a direct message, gets a code, links it as their own account, and from then on talks to the super-agent there.
+// in a direct message, says that chat is theirs, and from then on talks to the super-agent there.
 import type { Page } from "@playwright/test";
-import { ACCOUNT_NAME, expect, newChannel, open, openSection, pickAccount, rpc, test, until, world } from "./kit.ts";
+import {
+  ACCOUNT_NAME,
+  expect,
+  newChannel,
+  open,
+  openSection,
+  pickAccount,
+  pickApp,
+  rpc,
+  test,
+  until,
+  world,
+} from "./kit.ts";
 
 async function connect(page: Page, kind: "Discord" | "Slack", tokens: Array<[label: string, value: string]>) {
   await open(page);
   await newChannel(page);
-  await page
-    .getByRole("dialog", { name: "Nuevo canal" })
-    .getByRole("button", { name: new RegExp(`^${kind}`) })
-    .click();
-  const dialog = page.getByRole("dialog", { name: `Nuevo canal de ${kind}` });
+  await pickApp(page, kind);
+  const dialog = page.getByRole("dialog", { name: `Conectar ${kind}` });
   for (const [label, value] of tokens) await dialog.getByRole("textbox", { name: label, exact: true }).fill(value);
   await dialog.getByRole("button", { name: "Conectar", exact: true }).click();
-  await expect(page.getByText("@apx", { exact: false }).first()).toBeVisible();
-  await expect(page.getByText(`Este es mi ${kind}`)).toBeVisible();
+  await expect(page.getByText(`${kind} ya está conectado: @apx`, { exact: false })).toBeVisible();
 }
 
-/** Keeps the new account the dialog connected, and opens its chats. */
+/** Keeps the new account the dialog connected, for the owner alone. */
 async function create(page: Page) {
-  const done = page.getByRole("button", { name: "Crear canal" });
-  await expect(done).toBeEnabled();
-  await done.click();
+  const who = page.getByRole("dialog", { name: "¿Quién atiende?" });
+  await who.getByRole("button", { name: /^Nadie/ }).click();
+  await who.getByRole("button", { name: "Listo" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
+/** The owner writes to the bot, gets no code, and says on that chat's card that it is theirs. */
 async function linkAndTalk(page: Page, channel: "dc" | "sl", owner: { id: string; name: string }) {
+  const id = channel === "dc" ? "discord" : "slack";
   // The bot shows as connected before its socket is up; a message sent sooner never reaches it, as on the real app.
   await until(async () =>
     (await rpc<{ channels: Array<{ id: string; status: string }> }>("channels.list")).channels.some(
-      (c) => c.id === (channel === "dc" ? "discord" : "slack") && c.status === "running",
+      (c) => c.id === id && c.status === "running",
     ),
   );
   await world.dm(channel, owner, "hola bot");
-  const first = await until(async () =>
-    (await world.dmSentTo(channel, owner.id)).find((m) => /\d{6}/.test(m.text ?? "")),
+  await page
+    .locator(".chan__rows")
+    .getByRole("button", { name: /hola bot/ })
+    .first()
+    .click();
+  const card = page.getByRole("complementary", { name: "Contacto" });
+  if (!(await card.isVisible())) await page.getByRole("button", { name: "Abrir el contacto" }).first().click();
+  await card.getByRole("button", { name: "Esta cuenta es mía" }).click();
+  await card.getByRole("button", { name: "Sí, es mía" }).click();
+  await until(async () =>
+    (
+      await rpc<{ persons: Array<{ role: string; addresses: Array<{ channel: string }> }> }>("contacts.list")
+    ).persons.some((p) => p.role === "owner" && p.addresses.some((a) => a.channel === id)),
   );
-  const code = /(\d{6})/.exec(first.text ?? "")?.[1] ?? "";
-  await page.getByRole("textbox", { name: "Código" }).first().fill(code);
-  await page.getByRole("button", { name: "Vincular" }).first().click();
-  await expect(page.getByText("“hola bot”")).toBeHidden();
-  // Linked: no code to type any more, and with nobody waiting the approval list is gone too.
-  await expect(page.getByRole("textbox", { name: "Código" })).toHaveCount(0);
-  await expect(page.getByText("Esperando tu aprobación")).toHaveCount(0);
+  // Nobody got a code: the account does not send them.
+  expect((await world.dmSentTo(channel, owner.id)).some((m) => /\d{6}/.test(m.text ?? ""))).toBe(false);
 
   await world.dm(channel, owner, "Remind me to call Northwind");
   await until(async () =>
@@ -50,13 +66,28 @@ async function linkAndTalk(page: Page, channel: "dc" | "sl", owner: { id: string
   );
 }
 
+/** Leaves the account as one made before three steps were enough: the super-agent answers, strangers get a code. */
+async function answersPeople(id: string) {
+  const { channels } = await rpc<{ channels: Array<{ id: string; type: string; label: string; agent_id: string }> }>(
+    "channels.list",
+  );
+  const c = channels.find((x) => x.id === id);
+  if (c)
+    await rpc("channels.set", {
+      id,
+      channel: { type: c.type, label: c.label, agent_id: c.agent_id, strangers: "pair" },
+    });
+}
+
 test("Discord: the bot connects with its token, the owner links their account and talks to the super-agent", async ({
   page,
 }) => {
   const { discord } = await world.info();
   await connect(page, "Discord", [["Token del bot", discord]]);
-  await linkAndTalk(page, "dc", { id: "5150", name: "Owner" });
   await create(page);
+  await linkAndTalk(page, "dc", { id: "5150", name: "Owner" });
+  // The specs after this one are about rooms and people: from here on it answers them, as an account made before did.
+  await answersPeople("discord");
 });
 
 test("Discord rooms: the owner lists a server room, and the bot answers there when called by name", async ({
@@ -67,11 +98,11 @@ test("Discord rooms: the owner lists a server room, and the bot answers there wh
   await page.getByRole("button", { name: "Editar cuenta" }).click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: /^Salas/ })
+    .getByRole("button", { name: /^Canales/ })
     .click();
-  await expect(page.getByText("Salas del servidor")).toBeVisible();
+  await expect(page.getByText("Canales del servidor")).toBeVisible();
   // Rooms are picked from the bot's server; one it may not post in says so before anything is sent there.
-  const pick = page.getByRole("combobox", { name: "Agregar una sala del servidor…" });
+  const pick = page.getByRole("combobox", { name: "Agregar un canal del servidor…" });
   await pick.click();
   await expect(page.getByRole("option", { name: /#anuncios/ })).toContainText("no publicar");
   await page.getByRole("option", { name: /#general/ }).click();
@@ -81,7 +112,7 @@ test("Discord rooms: the owner lists a server room, and the bot answers there wh
   await expect(page.getByText("No puede escribir")).toBeVisible();
   // Typing an id stays possible.
   await page.getByRole("button", { name: "Agregar por ID" }).click();
-  await expect(page.getByRole("textbox", { name: "ID de la sala" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Su ID" })).toBeVisible();
   const names = page.getByRole("textbox", { name: "Cómo lo llaman" });
   await names.fill("roby");
   await names.blur();
@@ -157,10 +188,7 @@ test("a second Discord bot is an account of its own: its own row, its own settin
   const { discord } = await world.info();
   await open(page);
   await newChannel(page);
-  await page
-    .getByRole("dialog", { name: "Nuevo canal" })
-    .getByRole("button", { name: /^Discord/ })
-    .click();
+  await pickApp(page, "Discord");
   await page.getByRole("textbox", { name: "Token del bot", exact: true }).fill(discord);
   // Connecting already keeps the account: it is removed whatever fails below, so later specs see only the first one.
   try {
@@ -171,10 +199,13 @@ test("a second Discord bot is an account of its own: its own row, its own settin
       ),
     );
     expect(second.label).toBe("Discord 2");
+    await create(page);
+    await page.getByRole("button", { name: "Configuración del canal" }).click();
     const name = page.getByRole("textbox", { name: "Nombre", exact: true });
     await expect(name).toHaveValue("Discord 2");
     await name.fill("Acme support");
-    await create(page);
+    await page.getByRole("button", { name: "Guardar y cerrar" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await until(async () =>
       (await rpc<{ channels: Array<{ id: string; label: string }> }>("channels.list")).channels.some(
         (c) => c.id === second.id && c.label === "Acme support",
@@ -202,17 +233,15 @@ test("Slack: the app connects with both tokens, the owner links their account an
     ["Token del bot", slack.bot],
     ["Token de la app", slack.app],
   ]);
-  await linkAndTalk(page, "sl", { id: "U5150", name: "Owner" });
   await create(page);
+  await linkAndTalk(page, "sl", { id: "U5150", name: "Owner" });
+  await answersPeople("slack");
 });
 
 test("iMessage is a pair of tools on a Mac; elsewhere (this sandbox) the panel says so", async ({ page }) => {
   await open(page);
   await newChannel(page);
-  await page
-    .getByRole("dialog", { name: "Nuevo canal" })
-    .getByRole("button", { name: /^iMessage/ })
-    .click();
+  await pickApp(page, "iMessage");
   await expect(page.getByText("Solo en una Mac")).toBeVisible();
 });
 
@@ -220,6 +249,7 @@ test("new channels are offered; Google Chat takes its subscription and whole JSO
   await open(page);
   await newChannel(page);
   const pick = page.getByRole("dialog", { name: "Nuevo canal" });
+  await pick.getByRole("button", { name: /^Otra app/ }).click();
   for (const name of ["Google Chat", "SMS", "ntfy", "Nextcloud Talk", "IRC", "Twitch", "Microsoft Teams", "LINE"])
     await expect(pick.getByRole("button", { name: new RegExp(`^${name}`) })).toBeEnabled();
   await pick.getByRole("button", { name: /^Google Chat/ }).click();
@@ -237,10 +267,7 @@ test("Teams shows its public address: the owner's own https URL gives the addres
 }) => {
   await open(page);
   await newChannel(page);
-  await page
-    .getByRole("dialog", { name: "Nuevo canal" })
-    .getByRole("button", { name: /^Microsoft Teams/ })
-    .click();
+  await pickApp(page, "Microsoft Teams");
   await expect(page.getByText("Dirección pública", { exact: true })).toBeVisible();
   await page.getByRole("radio", { name: "Propia", exact: true }).click();
   await page.getByRole("textbox", { name: "Tu dirección", exact: true }).fill("https://hooks.example.com");

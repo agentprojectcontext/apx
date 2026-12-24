@@ -5,7 +5,6 @@ import type { AgentRecord } from "../domain/agents.ts";
 import type { AuxAbout } from "../domain/aux-calls.ts";
 import type { EngineIds } from "../domain/refs.ts";
 import type { Store } from "../domain/store.ts";
-import { markedHats } from "../engine/attention-hats.ts";
 import { onlyVisible } from "../engine/hidden-text.ts";
 import { badRequest, notFound } from "../errors.ts";
 import { refProblem } from "../models/choice.ts";
@@ -32,13 +31,6 @@ export function myHatsHandlers(store: Store, engines: EngineIds, ask: AskLight) 
       const uses = !fresh && store.myHats.pick(p.id) === "all" ? "all" : "chosen";
       return [{ id: p.id, name: p.name, uses, ...(fresh ? { fresh } : {}) }];
     });
-  const servedBy = (hat: string) =>
-    store.agents
-      .list()
-      .filter(
-        (a) => !a.project_id && a.kind === "agent" && markedHats(store, a).some((h) => h.serves && h.hat.id === hat),
-      )
-      .map((a) => ({ id: a.id, name: a.name }));
   const shown = (a: AgentRecord): OwnerHat => {
     const named = (id: string) => {
       const p = store.projects.get(id);
@@ -48,7 +40,7 @@ export function myHatsHandlers(store: Store, engines: EngineIds, ask: AskLight) 
     return {
       ...hatShown(store, a),
       ...(project ? { project } : {}),
-      now: { ...store.myHats.inUse(a.id), serves: project ? [] : servedBy(a.id) },
+      now: store.myHats.inUse(a.id),
       used_in: project ? [project] : (store.myHats.places().get(a.id) ?? []).flatMap(named),
     };
   };

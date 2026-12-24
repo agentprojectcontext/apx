@@ -1,10 +1,11 @@
 import { Button, EmptyState, Icons, SettingRow, Switch } from "@apx/ui";
 import { useState } from "react";
-import { setIMessage, useChannels } from "../../data/channels.ts";
+import { useChannels } from "../../data/channels.ts";
 import { useT } from "../../i18n/index.ts";
 import { KindTile } from "../KindIcon.tsx";
 import { ConnectionCard, OwnerLink } from "./parts.tsx";
 import type { Create, PaneProps } from "./types.ts";
+import { setIMessage } from "./writes.ts";
 
 /** iMessage as tools agents use on this Mac (read recent messages, send one with your OK); only a Mac has it. */
 function Tools() {

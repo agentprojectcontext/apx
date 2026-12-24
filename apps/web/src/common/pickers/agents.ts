@@ -1,6 +1,6 @@
 import type { Agent } from "@apx/protocol";
 import { teamHead } from "@apx/protocol/team-tree";
-import { DEFAULT_PID } from "../../data/identity.ts";
+import { DEFAULT_PID, forWork } from "../../data/identity.ts";
 
 /** Project tasks use their team and the super-agent; the base space keeps its specialists. */
 export function availableAgents(
@@ -13,6 +13,7 @@ export function availableAgents(
 ): Agent[] {
   const baseParent = parentId === DEFAULT_PID;
   return agents
+    .filter(forWork)
     .filter((a) =>
       a.project_id
         ? all || a.project_id === projectId || a.project_id === parentId
@@ -26,8 +27,12 @@ export function availableAgents(
     );
 }
 
+/** Who can answer the people on a channel: the agents made for that, and whoever does it now (`keep`). */
+export const servingAgents = (agents: readonly Agent[], keep?: string): Agent[] =>
+  agents.filter((a) => a.serving || a.id === keep).sort((a, b) => a.name.localeCompare(b.name));
+
 /**
- * Who a channel can be handed to: the super-agent and the head of each project's team. The rest of a team is reached
+ * Who the owner can talk to on a channel: the super-agent and the head of each project's team. The rest of a team is reached
  * through its head, so a channel's list stays one name per project. `keep` stays listed even when it is none of
  * those, so a channel set some other way still shows who answers.
  */

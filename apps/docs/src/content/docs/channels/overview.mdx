@@ -16,14 +16,40 @@ waiting; a row opens its chats, and its two buttons its contacts and its setting
 
 <Shot name="settings-channels" alt="The Channels screen: each messaging account with who answers it, its state and what waits for approval" caption="Channels" />
 
-An account's settings are grouped in parts and saved together with **Save**: **Account** (its name, connection and
-sign-in), **Who answers** (who you talk to, where your messages go, who answers your contacts), **Behavior** (a
+### Create a channel
+
+Press **New channel**, pick the app and connect it: WhatsApp shows its code by itself, a bot asks for its token. Then
+say **Who answers?**
+
+- **A new agent**, made to answer people. It is chosen for you.
+- **An agent you already made for people**, on another channel.
+- **Nobody**: only you are answered there.
+
+A new agent can take a **personality**, in your words or copied from one of your hats and then yours to edit. And you
+say whose the account is: a **business** one answers anyone from the first message, up to a number of times an hour
+each; on a **personal** one, someone new waits until you accept them. Press **Done** and its chat opens, for you to tell it what you do.
+Leaving before **Done** removes the channel.
+
+An agent made for people keeps apart from the rest. It is not offered for your own chats, has no terminal, files or
+tools you did not allow, and never sees your chats, mail or memory, also when it is you who talks to it. What you tell it in its chat
+reaches people once you paste it in **What it knows and can answer**.
+
+### Its settings
+
+The gear opens the few things most people change: **On**, **Who answers**, **Who it answers**, **When it answers**,
+**Search the web** (off on a new account), what it knows, its contacts, who is **Blocked**, and the groups, channels or
+senders the app has. **Done** saves and closes.
+
+Turn on **Advanced** at the bottom for everything else. It stays as you leave it in that browser, for a contact's or a
+group's card too. If something set there changes what the short view says, the short view tells you, with a link to it.
+
+Advanced settings are grouped in parts: **Account** (its name, connection and
+sign-in), **Behavior** (who you talk to, where your messages go, who answers your contacts, a
 message while it works, the web, hours, **Answers other people**, **Limits**, and **What it knows and can answer** and **Rules** for
-everyone who writes to the account; a room's or a contact's own rules go after and win), **Stickers and emoji** in chat apps, **Groups**, **Spaces** or **Rooms** where the app has them (named as the app names them),
-**Contacts** (everyone who wrote on the account, in private or in its rooms, and those you added; see
-[Who is on an account](#who-is-on-an-account)), **Approvals** (what someone new gets, and who waits) and
-**Activity** (what went out). A new account opens on **Account**: name it and connect it; the other parts open once it
-is connected, and **Create channel** keeps it.
+everyone who writes to the account; a group's or a contact's own rules go after and win), **Stickers and emoji** in chat apps, **Groups**, **Spaces** or **Channels** where the app has them (named as the app names them),
+**Contacts** (everyone who wrote on the account, in private or in its groups, and those you added; see
+[Who is on an account](#who-is-on-an-account)), **Approvals** (what someone new gets, and who waits), **Blocked** and
+**Activity** (what went out).
 
 ## Available channels
 
@@ -68,7 +94,7 @@ Every contact chat and every room is kept as an APX conversation, so you can rea
 panel. Agents use the same words: they can list channels and contacts, write to a contact, read a room and post in
 one by its exact name.
 
-To leave an account's groups aside for a while, turn off **Use groups** (**Use spaces**, **Use rooms**) at the top of that part of its settings:
+To leave an account's groups aside for a while, turn off **Use groups** (**Use spaces**, **Use channels**) at the top of that part of its settings:
 everything that arrives from them is dropped (nothing kept, nothing answered) and agents cannot post there. Your list
 of rooms and their settings stay for when you turn it on again.
 
@@ -168,7 +194,10 @@ channels a card arrives without buttons and says where to answer it.
 ## Who gets an answer
 
 APX answers you, and the people you approve. Everyone else is a stranger, and you choose what happens when one
-writes (**Strangers** in the channel's settings):
+writes (**Who it answers** in the account's settings, **Strangers** under **Advanced**):
+
+A new account asks you first until you finish creating it; then a business one answers and a personal one keeps asking.
+None of them sends a code: that is for accounts you set to **Send a code**.
 
 | Option | What happens |
 |---|---|
@@ -188,13 +217,19 @@ apx pairing no 482913          # drop the request
 apx pairing me 482913          # this address is mine (yours, the owner's)
 ```
 
+## Link yourself
+
+Until you say which account is yours, what you write to a channel is somebody else's message. Write to it from your own
+account, open that chat and press **This account is mine** on its card; it asks first. On WhatsApp you can also type
+your number. An account set to **Send a code** answers you with one: type it under **Your account** in its settings.
+
 ## Block someone
 
 A blocked person does not exist for APX on that account: what they send is thrown away as it arrives, before anyone
 reads it. No contact, no chat, no notice, no code, no answer, and no model sees it. Their pictures and files are not
 downloaded.
 
-- **From the list**: the account's settings › **Blocked**. Add one, or paste several (one per line, or separated by
+- **From the list**: the account's settings › **Blocked**, with how many there are. Pick someone who wrote, add one, or paste several (one per line, or separated by
   commas), even people who never wrote. On email, `@company.com` blocks everyone there, subdomains included. An ending many
   companies share, like `@co.uk`, is not taken.
 - **From a person**: **Block** on their request to talk, in the menu of their row in **Contacts**, or the **Blocked**

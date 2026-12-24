@@ -1,7 +1,6 @@
 // Channels the owner runs (channels.*), the people on them (contacts.*) and who waits for approval (pairing.*).
-import type { ChannelInfo, NoticePrefs, OutboxItem, PairingRequest, Person, Sticker, Thread } from "@apx/protocol";
-import { ApxError } from "@apx/protocol/client";
-import { type MessageKey, t } from "../i18n/index.ts";
+import type { ChannelInfo, NoticePrefs, OutboxItem, PairingRequest, Person, Thread } from "@apx/protocol";
+import { t } from "../i18n/index.ts";
 import { loadThread } from "./actions.ts";
 import { client } from "./client.ts";
 import { createStore, useSlice } from "./createStore.ts";
@@ -33,7 +32,7 @@ export const useChannels = <T>(select: (s: State) => T): T => useSlice(store, se
 /** The channel a pairing request came on, while it still waits. */
 export const pairingChannel = (code: string) => store.get().pairing.find((r) => r.code === code)?.channel;
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export async function loadChannels(): Promise<void> {
   try {
@@ -119,15 +118,6 @@ export const draftOf = (c: ChannelInfo): ChannelDraft => ({
   ...(c.limits ? { limits: c.limits } : {}),
 });
 
-/** Lets agents read and send iMessages on this Mac (or stops them). */
-export async function setIMessage(on: boolean): Promise<void> {
-  try {
-    store.set({ imessage: await client.call("imessage.set", { on }) });
-  } catch (e) {
-    notify(t("error.channels", { error: errText(e) }));
-  }
-}
-
 const TYPES = [
   "telegram",
   "whatsapp",
@@ -148,24 +138,8 @@ const TYPES = [
   "line",
 ] as const satisfies readonly ChannelInfo["type"][];
 
-/** What a new account is made with: the core names it and gives it the rest (the super-agent answers it). */
-export type NewAccount = Partial<Pick<ChannelInfo, "label" | "self_owner" | "email">>;
-
-/** Makes a new account of `type` with its sign-in, when there is one; its id, or undefined (and a notice). */
-export async function addChannel(
-  type: ChannelInfo["type"],
-  account: NewAccount,
-  token?: string,
-): Promise<string | undefined> {
-  try {
-    const r = await client.call("channels.add", { type, ...account, ...(token ? { token } : {}) });
-    store.set({ channels: r.channels });
-    return r.id;
-  } catch (e) {
-    notify(t("error.channels", { error: errText(e) }));
-    return undefined;
-  }
-}
+/** What a change made elsewhere (channels/account/writes.ts) left. */
+export const setChannels = (patch: Partial<Pick<State, "channels" | "imessage">>) => store.set(patch);
 
 /** Saves a channel (and its token when one was typed); the core restarts it. */
 export async function saveChannel(id: string, draft: ChannelDraft | null, token?: string): Promise<boolean> {
@@ -191,107 +165,6 @@ export async function saveChannel(id: string, draft: ChannelDraft | null, token?
     notify(t("error.channels", { error: errText(e) }));
     return false;
   }
-}
-
-/** What to tell the owner when a code was used already or ran out (the core says which in the error's detail). */
-const PAIRING_WAS: Record<string, MessageKey> = {
-  approved: "ch.code.approved",
-  denied: "ch.code.denied",
-  expired: "ch.code.expired",
-};
-
-export async function respondPairing(code: string, decision: "owner" | "contact" | "deny"): Promise<void> {
-  try {
-    await client.call("pairing.respond", { code, decision });
-  } catch (e) {
-    const was = e instanceof ApxError ? (e.detail as { pairing?: string } | undefined)?.pairing : undefined;
-    const key = was ? PAIRING_WAS[was] : undefined;
-    notify(key ? t(key, { code }) : t("error.channels", { error: errText(e) }));
-  }
-  await loadChannels();
-}
-
-/** The owner's own address on a channel, typed by hand (their phone number on WhatsApp). */
-export async function addOwnerAddress(channel: string, address: string): Promise<boolean> {
-  try {
-    await client.call("contacts.address", { channel, address });
-    notify(t("ch.claimed"), "info");
-    await loadChannels();
-    return true;
-  } catch (e) {
-    notify(t("error.channels", { error: errText(e) }));
-    return false;
-  }
-}
-
-/** A new contact on an account: their name and their address there (a number, a user); none is made if it is wrong. */
-export async function addContact(channel: string, name: string, address: string): Promise<boolean> {
-  try {
-    await client.call("contacts.add", { channel, name, address });
-    await loadChannels();
-    return true;
-  } catch (e) {
-    notify(t("error.channels", { error: errText(e) }));
-    return false;
-  }
-}
-
-/** "This account is mine": an address approved as a contact's becomes the owner's. */
-export async function claimAddress(address: string): Promise<boolean> {
-  try {
-    await client.call("contacts.claim", { address });
-    notify(t("ch.claimed"), "info");
-    await loadChannels();
-    return true;
-  } catch (e) {
-    notify(t("error.channels", { error: errText(e) }));
-    return false;
-  }
-}
-
-export async function setPersonRole(p: Person, role: "contact" | "blocked"): Promise<void> {
-  try {
-    await client.call("contacts.set", { id: p.id, name: p.name, role });
-  } catch (e) {
-    notify(t("error.channels", { error: errText(e) }));
-  }
-  await loadChannels();
-}
-
-/** An email account stops reading this sender, or their whole domain (blocked, card kept); `undo` reads them again. */
-export async function neverRead(
-  person: string,
-  channel: string,
-  scope: "address" | "domain",
-  undo = false,
-): Promise<boolean> {
-  try {
-    const { blocked } = await client.call("contacts.never_read", { person, channel, scope, undo });
-    notify(t(undo ? "ch.readAgainDone" : "ch.neverReadDone", { who: blocked }), "info");
-    await loadChannels();
-    return true;
-  } catch (e) {
-    notify(t("error.channels", { error: errText(e) }));
-    return false;
-  }
-}
-
-export async function removePerson(id: string): Promise<void> {
-  try {
-    await client.call("contacts.remove", { id });
-  } catch (e) {
-    notify(t("error.channels", { error: errText(e) }));
-  }
-  await loadChannels();
-}
-
-export async function unlinkAddress(address: string): Promise<void> {
-  try {
-    await client.call("contacts.remove", { address });
-  } catch (e) {
-    notify(t("error.channels", { error: errText(e) }));
-  }
-  await loadChannels();
 }
 
 export async function saveNotices(prefs: NoticePrefs): Promise<void> {
@@ -387,46 +260,5 @@ export async function loadPresence(channel: string): Promise<Record<string, Pres
     return Object.fromEntries(r.people.map(({ person_id, ...p }) => [person_id, p]));
   } catch {
     return {};
-  }
-}
-
-/** The stickers kept from a channel type, and whether new ones are the agent's to use as they come. */
-export async function loadStickers(platform: string): Promise<{ stickers: Sticker[]; auto: boolean } | undefined> {
-  try {
-    return await client.call("stickers.list", { platform });
-  } catch (e) {
-    notify(t("error.channels", { error: errText(e) }));
-    return undefined;
-  }
-}
-
-export async function setStickersAuto(on: boolean): Promise<boolean | undefined> {
-  try {
-    return (await client.call("stickers.auto", { on })).on;
-  } catch (e) {
-    notify(t("error.channels", { error: errText(e) }));
-    return undefined;
-  }
-}
-
-/** The owner's words for a sticker, or whether the agent may send it; the sticker as it is now. */
-export async function setSticker(
-  id: string,
-  patch: { meaning?: string; blocked?: boolean },
-): Promise<Sticker | undefined> {
-  try {
-    return await client.call("stickers.set", { id, ...patch });
-  } catch (e) {
-    notify(t("error.channels", { error: errText(e) }));
-    return undefined;
-  }
-}
-
-export async function removeSticker(id: string): Promise<boolean> {
-  try {
-    return (await client.call("stickers.remove", { id })).removed;
-  } catch (e) {
-    notify(t("error.channels", { error: errText(e) }));
-    return false;
   }
 }

@@ -10,7 +10,7 @@ import { Limit } from "./parts.tsx";
 import type { PaneProps } from "./types.ts";
 
 /** Hours a channel starts with when the owner turns them on: every day, a working day's span. */
-const FIRST_HOURS: ChannelHours = { days: [1, 2, 3, 4, 5, 6, 0], from: "08:00", to: "22:00" };
+export const FIRST_HOURS: ChannelHours = { days: [1, 2, 3, 4, 5, 6, 0], from: "08:00", to: "22:00" };
 
 /**
  * Who answers (the agent the owner talks to, the one for contacts) and how: a message while it works (unless its kind fixes it: mail waits its turn), the web, its hours, whom,

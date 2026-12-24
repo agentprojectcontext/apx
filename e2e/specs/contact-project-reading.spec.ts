@@ -6,7 +6,7 @@ for (const language of ["en", "es"] as const) {
     test(`project consultation is an explicit contact choice (${language}, ${width}px)`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((language) => {
-        localStorage.setItem("apx.prefs", JSON.stringify({ language }));
+        localStorage.setItem("apx.prefs", JSON.stringify({ language, channelView: "advanced" }));
       }, language);
       const suffix = `${language}-${width}`;
       const { project } = await rpc<{ project: { id: string } }>("projects.create", { name: `Acme ${suffix}` });

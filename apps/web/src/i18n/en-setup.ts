@@ -120,7 +120,7 @@ export const enSetup = {
     "Your image servers, your voices (the active one first) and voice-note transcription, with their defaults",
   "setup.v1.channels": "Channels",
   "setup.v1.channelsBody":
-    "Telegram, WhatsApp and Discord: your accounts, your contacts, who each one is and your server's rooms",
+    "Telegram, WhatsApp and Discord: your accounts, your contacts, who each one is and your server's channels",
   "setup.v1.tasks": "Open tasks",
   "setup.v1.tasksBody": "With their due date, priority and tags; finished ones stay in v1",
   "setup.v1.commitments": "Commitments",

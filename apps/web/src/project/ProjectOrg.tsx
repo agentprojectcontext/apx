@@ -4,7 +4,7 @@ import type { Organization } from "@apx/protocol";
 import { Button, Card, Dialog, EmptyState, Field, IconButton, Icons, Input, Select, Skeleton, Textarea } from "@apx/ui";
 import { type ReactNode, useMemo, useState } from "react";
 import { slugOf } from "../common/slug.ts";
-import { inProject, type ProjectEntry } from "../data/identity.ts";
+import { forWork, inProject, type ProjectEntry } from "../data/identity.ts";
 import { saveOrg, useOrg } from "../data/org.ts";
 import { updateBase, updateProject } from "../data/projects.ts";
 import { useData } from "../data/state.ts";
@@ -20,7 +20,10 @@ export function ProjectOrg({ project, switcher }: { project: ProjectEntry; switc
   const agents = useData((s) => s.agents);
   const [area, setArea] = useState<Area | "new">();
   const [role, setRole] = useState<{ role?: Role; area?: string }>();
-  const team = useMemo(() => Object.values(agents).filter((a) => inProject(a, project.id)), [agents, project.id]);
+  const team = useMemo(
+    () => Object.values(agents).filter((a) => forWork(a) && inProject(a, project.id)),
+    [agents, project.id],
+  );
   const agentCount = (n: number) => (n === 1 ? t("org.agents.one") : t("org.agents", { n }));
 
   if (project.kind !== "company") return <NotCompany project={project} switcher={switcher} />;

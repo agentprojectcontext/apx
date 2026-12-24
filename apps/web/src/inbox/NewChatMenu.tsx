@@ -1,6 +1,6 @@
 import type { Agent } from "@apx/protocol";
 import { type ReactElement, Suspense, useMemo } from "react";
-import { inProject, realProjectId } from "../data/identity.ts";
+import { forWork, inProject, realProjectId } from "../data/identity.ts";
 import { newChatId } from "../data/newChat.ts";
 import { useData } from "../data/state.ts";
 import { NewChatPicker } from "../lazy.ts";
@@ -10,7 +10,7 @@ import { go } from "../shell/nav.ts";
 export function useChatAgents(projectId: string | undefined): Agent[] {
   const agents = useData((s) => s.agents);
   return useMemo(() => {
-    const list = Object.values(agents);
+    const list = Object.values(agents).filter(forWork);
     const sec = list.filter((a) => a.kind === "secretary");
     const own = list
       .filter((a) => a.kind !== "secretary" && (projectId ? inProject(a, projectId) : !a.project_id))

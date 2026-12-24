@@ -6,10 +6,11 @@ import { draftOf, saveChannel } from "../data/channels.ts";
 import type { T } from "../i18n/index.ts";
 import { unreadWhere } from "../inbox/groupThreads.ts";
 import { go } from "../shell/nav.ts";
+import { quickItem } from "../shell/quickItem.tsx";
 import { askRemove } from "./account/removeAsk.ts";
 import { accountName, accountWhere, appName } from "./accountName.ts";
 import { KindIcon } from "./KindIcon.tsx";
-import { isChannelKind } from "./kinds.ts";
+import { isChannelKind, roomsWord } from "./kinds.ts";
 
 export function accountItems(
   channel: ChannelInfo,
@@ -30,6 +31,7 @@ export function accountItems(
       ),
     },
     { label: t("nav.open"), icon: <Icons.MessageCircle />, onSelect: () => go.channel(channel.id) },
+    quickItem("account", channel.id),
     ...(kind
       ? [
           {
@@ -91,7 +93,7 @@ export function accountLine(channel: ChannelInfo, t: T): string {
   const rooms = channel.rooms?.rooms.length ?? 0;
   const line = [
     accountWhere(channel, accountName(channel, t)),
-    rooms ? (rooms === 1 ? t("chs.rooms.one") : t("chs.rooms.other", { n: rooms })) : undefined,
+    rooms ? t(`chs.${roomsWord(channel.type)}.${rooms === 1 ? "one" : "other"}`, { n: rooms }) : undefined,
   ]
     .filter(Boolean)
     .join(" · ");

@@ -359,7 +359,7 @@ export const enFlow = {
   "flow.f.to": "To",
   "flow.f.toYou": "You",
   "flow.f.toPeople": "People",
-  "flow.f.toRooms": "Rooms",
+  "flow.f.toRooms": "Groups and channels",
   "flow.f.nobodyThere": "Nobody you know is on {channel} yet.",
   "flow.f.message": "Message",
   "flow.f.messageHint": "Add what arrived with $trigger.field, or a step's result with $steps.step.text.",
@@ -393,7 +393,7 @@ export const enFlow = {
   "flow.why.nothing_to_tell": "Nothing to tell: every value in the message was empty, so it didn't send.",
   "flow.why.rate_limited": "It already sent 20 messages in the last hour, so this one didn't go out.",
   "flow.why.destination_unavailable":
-    "That person or room isn't on the channel any more. Choose another in the editor.",
+    "That person or group isn't on the channel any more. Choose another in the editor.",
   "flow.why.send_failed": "The chat app refused the message. It didn't go out.",
   "flow.why.send_uncertain":
     "The chat app didn't confirm it. It may have gone out, so it isn't sent again: check the chat.",
@@ -402,7 +402,7 @@ export const enFlow = {
   "flow.why.request_uncertain": "No answer came back. The service may have done it anyway, so it isn't called again.",
   "flow.why.value_invalid": "A header came out on more than one line, so it wasn't sent.",
   "flow.why.secret_missing": "A secret it uses isn't in Secrets any more.",
-  "flow.issue.destination_unavailable": "«{step}» needs a person or room on a channel you have.",
+  "flow.issue.destination_unavailable": "«{step}» needs a person or group on a channel you have.",
   "flow.issue.message_empty": "«{step}» has no message.",
   "flow.issue.template_invalid": "«{step}» has a $ value that doesn't name a step or a field.",
   "flow.issue.outward_limit": "A flow can send or call out up to eight times.",

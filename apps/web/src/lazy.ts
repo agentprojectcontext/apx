@@ -92,7 +92,9 @@ export const MicWave = lazy(() => import("./chat/composer/VoiceRecording.tsx").t
 // Screens and dialogs loaded when first opened: the chat is what the panel opens on.
 export const AppScreen = lazy(() => import("./apps/AppScreen.tsx").then((m) => ({ default: m.AppScreen })));
 export const ChannelScreen = lazy(
-  withPacks(["resources"], () => import("./channels/ChannelScreen.tsx").then((m) => ({ default: m.ChannelScreen }))),
+  withPacks(["resources", "account"], () =>
+    import("./channels/ChannelScreen.tsx").then((m) => ({ default: m.ChannelScreen })),
+  ),
 );
 export const ChannelsScreen = lazy(() =>
   import("./channels/ChannelsScreen.tsx").then((m) => ({ default: m.ChannelsScreen })),
@@ -312,7 +314,9 @@ export const NoticeStrip = lazy(() => import("./shell/NoticeStrip.tsx").then((m)
 
 // An agent's card, over whatever page it is opened from.
 export const AgentCard = lazy(
-  withPacks(["team", "hats", "card"], () => import("./agent/AgentCard.tsx").then((m) => ({ default: m.AgentCard }))),
+  withPacks(["team", "hats", "card", "account"], () =>
+    import("./agent/AgentCard.tsx").then((m) => ({ default: m.AgentCard })),
+  ),
 );
 
 // Project dialogs, opened rarely.

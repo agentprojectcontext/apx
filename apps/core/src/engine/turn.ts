@@ -118,6 +118,7 @@ import { LIMIT_RESUME_NOTE } from "./provider-limit.ts";
 import { memoryText, recallFor } from "./recall.ts";
 import { keepContext } from "./received.ts";
 import { closeTurnLog, RESUME_NOTE } from "./recovery.ts";
+import { NO_ENGINE_SERVING, servingPrompt, servingTurn } from "./serving.ts";
 import { askedPick, type SkillPicker } from "./skill-pick.ts";
 import { markContinuedPart } from "./task-continue.ts";
 import { promotedBrief, seedIn } from "./task-handoff.ts";
@@ -580,7 +581,9 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
   // A contact's turn knows nothing of the owner's: no notes, no roster, no skills. An engine session is the engine
   // itself: none of an agent's notes, roster, skills or framing either.
   const direct = Boolean(thread.engine);
-  const sealed = turn.audience.kind === "contact" || direct;
+  // An agent made to answer other people knows nothing of the owner's in their chats either (DECISIONS.md#d-338).
+  const serving = servingTurn(turn);
+  const sealed = turn.audience.kind === "contact" || direct || serving;
   const ctxState = store.threads.context(thread.id);
   // A bot of a Flow keeps no memory; a Flow step that may not delegate needs no roster (DECISIONS.md#d-172).
   const step = ctxState.flow_step;
@@ -687,7 +690,7 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
   const files = attachmentsBlock(
     store,
     turn.input.attachments ?? [],
-    turn.audience.kind === "contact" ? undefined : { home: deps.home, thread },
+    turn.audience.kind === "contact" || serving ? undefined : { home: deps.home, thread },
   );
   const liveThread = store.threads.get(thread.id);
   if (!liveThread || liveThread.project_id !== thread.project_id || !liveThread.agent_ids.includes(agent.id))
@@ -759,13 +762,15 @@ async function buildContext(deps: TurnDeps, turn: Turn, run: RunRecord, mode: Au
                 (thread.kind === "home" && voiceWhileDriving(store))),
             driving: ownerTurn && thread.kind === "home" && ownerDriving(store),
             // A contact turn with no tools makes no call that could wait: it needs no mode.
-            mode: turn.audience.kind === "contact" && !told.mode ? undefined : mode,
+            mode: serving || (turn.audience.kind === "contact" && !told.mode) ? undefined : mode,
             told,
-            workspace: deps.vm?.hasThread(thread.id)
-              ? told.onComputer
-                ? `Folder: ${AGENT_WORKSPACE}, on the shared Linux computer`
-                : COMPUTER_WORKSPACE(AGENT_WORKSPACE)
-              : workspaceBlock(thread, readOnlyFolders(store, thread), workDir(store, deps.home, thread), told),
+            workspace: serving
+              ? undefined
+              : deps.vm?.hasThread(thread.id)
+                ? told.onComputer
+                  ? `Folder: ${AGENT_WORKSPACE}, on the shared Linux computer`
+                  : COMPUTER_WORKSPACE(AGENT_WORKSPACE)
+                : workspaceBlock(thread, readOnlyFolders(store, thread), workDir(store, deps.home, thread), told),
             computer,
             release: ownerTurn ? releaseBlock(store.threads.context(thread.id).release) : undefined,
             feedback: o.kind === "routine" ? ratingNote(store, `routine:${o.name}`) || undefined : undefined,
@@ -899,6 +904,8 @@ function systemFor(
         ? roomPrompt(turn.agent, turn.audience.room, lang, turn.web, turn.audience.account, services)
         : contactPrompt(turn.agent, turn.audience, lang, turn.web, [...services, ...sectionLines(told)]),
     );
+  if (servingTurn(turn))
+    return plain(servingPrompt(turn.agent, lang, store.settings.read("others_guide")[turn.agent.id]));
   // The thread's project when it has one (a global agent working there needs its AGENTS.md too).
   const projectId = turn.thread.project_id ?? turn.agent.project_id;
   if (turn.worker) {
@@ -978,6 +985,7 @@ function enginePick(deps: TurnDeps, turn: Turn, start: RunRecord, history: ChatI
   const own = turn.thread.engine;
   // The session is the engine, not the agent that opened it: never the agent's model (DECISIONS.md#d-274).
   if (own) {
+    if (turn.agent.serving) throw new Error(NO_ENGINE_SERVING);
     const ref = chosenHere?.model && engineOf(chosenHere.model) === own ? chosenHere.model : own;
     return { harness: harnessOf(ref), refs: [ref] };
   }

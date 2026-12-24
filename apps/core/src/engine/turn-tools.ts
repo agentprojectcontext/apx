@@ -23,6 +23,7 @@ import { attentionTools } from "./attention-tools.ts";
 import { consultTools } from "./contact-consult.ts";
 import { directTools } from "./direct-session.ts";
 import { MAX_DEPTH } from "./limits.ts";
+import { SERVING_KEEPS, servingTurn } from "./serving.ts";
 import type { Turn, TurnDeps } from "./turn.ts";
 
 /** What only a caller may use: a delegate asks no one (DECISIONS.md#d-074). */
@@ -153,14 +154,17 @@ export async function turnTools(deps: TurnDeps, turn: Turn, run: RunRecord) {
   const sealed = turn.audience.kind === "contact";
   // The super-agent answering a contact's agent reads that project and asks the owner, nothing more (DECISIONS.md#d-269).
   const consult = isConsult(turn.thread);
+  // One made to answer other people keeps to a closed list here too (DECISIONS.md#d-338).
+  const serving = servingTurn(turn);
   const callers = callersOf(deps.store, turn.thread.id);
   const step = deps.store.threads.context(turn.thread.id).flow_step;
   // MCP tools are reached through tool_search and tool_run; their servers start only when one is first used.
-  const servers = !sealed && !consult && !inVm && deps.mcpTools ? (deps.mcpServers?.(turn.thread) ?? []) : [];
+  const servers =
+    !sealed && !consult && !serving && !inVm && deps.mcpTools ? (deps.mcpServers?.(turn.thread) ?? []) : [];
   let loading: Promise<Tool[]> | undefined;
   // A contact's turn reaches no MCP tool here, not even one it names: those allowed for them are offered directly.
   const mcpLate = () => {
-    if (inVm || sealed || consult || step?.bot) return Promise.resolve([]);
+    if (inVm || sealed || consult || serving || step?.bot) return Promise.resolve([]);
     loading ??= (deps.mcpTools?.(turn.thread) ?? Promise.resolve([]))
       .catch(() => [])
       .then((all) => all.filter((t) => policy.allows(t.name) && (!only || only.has(t.name) || only.has(TOOL_RUN))));
@@ -220,6 +224,7 @@ export async function turnTools(deps: TurnDeps, turn: Turn, run: RunRecord) {
       (!only || only.has(t.name) || (t.name === TOOL_SEARCH && only.has(TOOL_RUN))),
   );
   if (o.kind === "mail" && o.source === "email") return { policy, tools: [], mcpLate: async () => [] };
+  if (serving) return { policy, tools: kept.filter((t) => SERVING_KEEPS.has(t.name)), mcpLate };
   if (consult) return { policy, tools: consultTools(deps.store, turn.thread.id, kept), mcpLate };
   // Allowed one by one by the owner for other people: its file's `tools:` list does not decide over them.
   const serves = sealed && !step && !turn.worker;

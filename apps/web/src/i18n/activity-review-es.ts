@@ -12,7 +12,7 @@ export const esActivityReview: Record<keyof typeof enActivityReview, string> = {
   "review.details": "Detalles extra",
   "review.detailsHint": "Opcional. Indicá qué te gustaría que tenga en cuenta.",
   "review.proposalOnly":
-    "Solo se consideran conversaciones recientes con vos, no contactos privados ni salas. Las propuestas aparecen en Tareas para aceptar o descartar. No se aplica nada automáticamente.",
+    "Solo se consideran conversaciones recientes con vos, no contactos privados ni grupos. Las propuestas aparecen en Tareas para aceptar o descartar. No se aplica nada automáticamente.",
   "review.unavailable":
     "Las revisiones están pausadas hasta que haya un modelo auxiliar disponible. Se conserva tu configuración.",
   "review.conflict":

@@ -15,7 +15,7 @@ arrive in **Home**, the same conversation you use in the app. You can send voice
 
 APX must be running on your computer or your own server. Telegram is a way to reach that installation, not a
 replacement for it. Before you start, [install APX](/start/install/) and have your Telegram account ready.
-Create a bot, connect it in **Channels**, then pair your own account using the code it sends you.
+Create a bot, connect it in **Channels**, then tell APX which Telegram account is yours.
 
 ## Create the bot
 
@@ -40,7 +40,8 @@ Create a bot, connect it in **Channels**, then pair your own account using the c
 
 2. Paste the token in **Bot token** and press **Connect**. The status turns to **Connected**.
 
-3. Choose **Who answers** (your super-agent by default) and press **Create channel**.
+3. Say **Who answers?** (a new agent, already chosen) and press **Done**. See
+   [Create a channel](/channels/overview/#create-a-channel).
 
 </Steps>
 
@@ -70,15 +71,14 @@ The bot doesn't know you yet: to it, you're a stranger like anyone else. Link yo
 
 <Steps>
 
-1. Write anything to your bot from your own Telegram. It answers with a 6-digit code.
+1. Write anything to your bot from your own Telegram.
 
-2. In the account's settings (**Channels**, its pencil), under **Your account**, type the code in **This is my
-   Telegram** and press **Link**.
-   (The channel's screen in the sidebar offers the same, as **Link your Telegram**.)
+2. On the channel's screen in the sidebar, open your chat and press **This account is mine** on its card.
 
 </Steps>
 
-From the terminal it's `apx pairing me <code>`. Only type a code your own bot sent you, never one someone else hands
+A bot added from the terminal, or set to **Send a code**, answers you with a 6-digit code instead. Type it in **This is
+my Telegram**, in the account's settings, or run `apx pairing me <code>`. Only type a code your own bot sent you, never one someone else hands
 you.
 
 From then on, what you write to the bot is you: it goes to **Home** (or to a chat of its own, if you set **Your
@@ -97,9 +97,8 @@ Another agent's question comes as one line saying who waits, to answer in the ap
 
 ## Other people
 
-Anyone else who finds your bot is a stranger. By default (**Send a code**) they get a code and wait until you approve
-it: from the request under **Waiting for your approval**, from your notice, by telling your agent, or with
-`apx pairing ok <code>`. You can switch to **Ask me**, **Answer** or **Ignore**; see
+Anyone else who finds your bot is a stranger. A business bot answers them right away; on a personal
+one they wait until you accept them. You can change it in **Who it answers**; see
 [Who gets an answer](/channels/overview/#who-gets-an-answer).
 
 Approved people are contacts: their chats are sealed (no tools, none of your memory). They show under **People on

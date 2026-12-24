@@ -1,9 +1,8 @@
 import type { Agent } from "@apx/protocol";
 import { Button, ConfirmDialog, HatIcon } from "@apx/ui";
 import { useState } from "react";
-import { client } from "../data/client.ts";
 import { notify } from "../data/notices.ts";
-import { updateAgent } from "../data/team.ts";
+import { agentGuide, saveAgentGuide, updateAgent } from "../data/team.ts";
 import { saveForm, setHatIn, useHats } from "../hats/store.ts";
 import { useT } from "../i18n/index.ts";
 import { OwnWordsPage } from "../project/team/editor/IdentityPages.tsx";
@@ -40,15 +39,11 @@ export function OwnWords({
     if (!hat) return;
     // Its new place first: the text leaves the agent only once it works from there.
     if (channel) {
-      try {
-        const { hats } = await client.call("attention.hats", { agent: agent.id });
-        const seen = hats.find((h) => h.id === hat)?.seen;
-        if (!seen) return;
-        await client.call("attention.hats.mark", { agent: agent.id, hat, serves: true, seen });
-      } catch (e) {
-        notify(t("error.save", { error: e instanceof Error ? e.message : String(e) }));
-        return;
-      }
+      // What it does with people is said in one place, and nothing it had there is lost.
+      const now = await agentGuide(agent.id);
+      if (now === undefined) return;
+      const words = [now.trim(), draft.prompt.trim()].filter(Boolean).join("\n\n").slice(0, 12_000);
+      if (!(await saveAgentGuide(agent.id, words))) return;
     } else if (place && place.uses !== "all" && !(await setHatIn(place, hat, true))) return;
     if (!(await updateAgent(agent.id, { prompt: "" }))) return;
     await d.read();

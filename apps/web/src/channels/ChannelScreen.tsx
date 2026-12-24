@@ -27,6 +27,8 @@ import { isChannelKind } from "./kinds.ts";
 import { LinkMe, LinkPhone, OwnerRow, ownerOn, PairingRow } from "./StartRows.tsx";
 
 /** A saved contact picked before they have a chat: the list's selection names them instead of a chat. */
+/** Where the owner's own chat is not linked by writing to a bot: their mailbox, their own phone or Mac, their topic. */
+const NO_LINK: ReadonlySet<string> = new Set(["email", "whatsapp", "imessage", "ntfy"]);
 const PERSON_PICK = "person:";
 
 /** What a mailbox's list shows: people (the default), everything, or the chats of one kind of marked mail. */
@@ -209,7 +211,7 @@ export function ChannelScreen() {
         )}
       </div>
       <ul className="chan__rows">
-        {!query && !linked && channel.type === "telegram" && <LinkMe channel={channel} />}
+        {!query && !linked && !NO_LINK.has(channel.type) && <LinkMe channel={channel} />}
         {!query && !linked && channel.type === "whatsapp" && !channel.self_owner && <LinkPhone channel={channel} />}
         {!query && waiting.map((r) => <PairingRow key={r.code} request={r} />)}
         {!query && linked && (channel.type !== "email" || ownerTarget) && (

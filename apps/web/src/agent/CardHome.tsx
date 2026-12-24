@@ -11,6 +11,7 @@ import { activeProfileName, loadProfiles, useProfiles } from "../data/profiles.t
 import { useRoutines } from "../data/routines.ts";
 import { useData } from "../data/state.ts";
 import { useTasks } from "../data/tasks.ts";
+import { agentGuide } from "../data/team.ts";
 import { PickHats } from "../hats/PickHats.tsx";
 import { useHats } from "../hats/store.ts";
 import { type MessageKey, useLanguage, useT } from "../i18n/index.ts";
@@ -117,7 +118,11 @@ export function CardHome({ agent, role, d, serves, open }: Props) {
       )}
       <Group title={t("card.who")}>
         <Row title={t("card.page.name")} value={name} onClick={() => open("name")} />
-        <Personality agent={agent} draft={d} role={role} onClick={() => open("personality")} />
+        {role === "channel" ? (
+          <Manner agent={agent.id} onClick={() => open("personality")} />
+        ) : (
+          <Personality draft={d} onClick={() => open("personality")} />
+        )}
         {isSuper && <Row title={t("card.voice")} onClick={() => go.config("voices")} />}
       </Group>
       {(role === "project" || role === "super") && (
@@ -154,25 +159,29 @@ function Channels({ accounts }: { accounts: ReturnType<typeof answers> }) {
   );
 }
 
-function Personality({
-  agent,
-  draft: d,
-  role,
-  onClick,
-}: {
-  agent: Agent;
-  draft: AgentDraft;
-  role: AgentRole;
-  onClick(): void;
-}) {
+function Personality({ draft: d, onClick }: { draft: AgentDraft; onClick(): void }) {
   const t = useT();
-  const { hats } = useHats();
-  // A channel's agent may have a hat for it.
-  const hat = role === "channel" ? hats.find((h) => h.now.serves.some((a) => a.id === agent.id)) : undefined;
+  return (
+    <Row title={t("card.page.personality")} value={d.draft?.personality.trim() || t("card.none")} onClick={onClick} />
+  );
+}
+
+/** The words an agent made for people has with them, as its accounts show them. */
+function Manner({ agent, onClick }: { agent: string; onClick(): void }) {
+  const t = useT();
+  const [words, setWords] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    void agentGuide(agent).then((text) => live && setWords(text));
+    return () => {
+      live = false;
+    };
+  }, [agent]);
+  const first = words?.trim().split("\n")[0];
   return (
     <Row
       title={t("card.page.personality")}
-      value={hat?.name ?? (d.draft?.personality.trim() || t("card.none"))}
+      value={words === undefined ? undefined : first || t("card.none")}
       onClick={onClick}
     />
   );
@@ -231,11 +240,14 @@ function HowItWorks({ agent, isSuper, open }: { agent: Agent; isSuper: boolean; 
         value={choice ? choiceLabel(choice, catalog, config) : t("card.modelUsual")}
         onClick={() => open("model")}
       />
-      <Row
-        title={t("card.page.autonomy")}
-        value={agent.autonomy ? t(`team.autonomy.${agent.autonomy}`) : agent.project_id && t("agentedit.fromProject")}
-        onClick={() => open("autonomy")}
-      />
+      {/* One made for people has no tools of the owner's, whatever its settings say (DECISIONS.md#d-338). */}
+      {!agent.serving && (
+        <Row
+          title={t("card.page.autonomy")}
+          value={agent.autonomy ? t(`team.autonomy.${agent.autonomy}`) : agent.project_id && t("agentedit.fromProject")}
+          onClick={() => open("autonomy")}
+        />
+      )}
       {isSuper && <ProfileRow onClick={() => open("profile")} />}
       {isSuper && <Row title={t("card.page.reach")} onClick={() => open("reach")} />}
     </Group>
@@ -305,29 +317,35 @@ function More({ agent, role, d, serves, open }: Props) {
         <Icons.ChevronDown size={14} />
       </summary>
       <div className="acard__rows">
-        {!isSuper && <Row title={t("card.page.role")} value={agent.role} onClick={() => open("role")} />}
+        {!isSuper && !agent.serving && (
+          <Row title={t("card.page.role")} value={agent.role} onClick={() => open("role")} />
+        )}
         {/* What a team's agent is told is what will be its hat: until its project changes, it is written here. */}
         {(team || role === "free") && !draft?.prompt.trim() && (
           <Row title={t("card.page.own")} onClick={() => open("own")} />
         )}
-        <Row title={t("card.page.tools")} value={tools || t("agentedit.all")} onClick={() => open("tools")} />
-        <Row
-          title={t("card.page.skills")}
-          value={draft?.skills.length || t("agentedit.all")}
-          onClick={() => open("skills")}
-        />
-        <Row
-          title={t("card.page.rules")}
-          value={rules ? t("agentedit.ownRules", { count: rules }) : undefined}
-          onClick={() => open("rules")}
-        />
-        <Row title={t("card.page.granted")} value={d.mine.length || undefined} onClick={() => open("granted")} />
-        <Row
-          title={t("card.page.browser")}
-          value={t(PROFILE_KEY[agent.browser_profile])}
-          onClick={() => open("browser")}
-        />
-        <Row title={t("card.page.computer")} onClick={() => open("computer")} />
+        {!agent.serving && (
+          <>
+            <Row title={t("card.page.tools")} value={tools || t("agentedit.all")} onClick={() => open("tools")} />
+            <Row
+              title={t("card.page.skills")}
+              value={draft?.skills.length || t("agentedit.all")}
+              onClick={() => open("skills")}
+            />
+            <Row
+              title={t("card.page.rules")}
+              value={rules ? t("agentedit.ownRules", { count: rules }) : undefined}
+              onClick={() => open("rules")}
+            />
+            <Row title={t("card.page.granted")} value={d.mine.length || undefined} onClick={() => open("granted")} />
+            <Row
+              title={t("card.page.browser")}
+              value={t(PROFILE_KEY[agent.browser_profile])}
+              onClick={() => open("browser")}
+            />
+            <Row title={t("card.page.computer")} onClick={() => open("computer")} />
+          </>
+        )}
         {role !== "channel" && (
           <Row title={t("card.page.others")} value={serves || undefined} onClick={() => open("others")} />
         )}

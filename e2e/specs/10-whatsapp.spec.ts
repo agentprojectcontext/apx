@@ -1,7 +1,7 @@
 // WhatsApp, emulated: a line of its own linked with the QR from Channels › New channel, the owner's phone linked by writing to it, strangers asked
 // about on the owner's phone, and the line turned into the owner's own phone ("Message yourself").
 import { readFileSync } from "node:fs";
-import { ACCOUNT_NAME, expect, newChannel, open, pickAccount, rpc, test, until, world } from "./kit.ts";
+import { ACCOUNT_NAME, expect, newChannel, open, pickAccount, pickApp, rpc, test, until, world } from "./kit.ts";
 
 // Done with the setup wizard: this spec must not depend on an earlier one having finished it.
 test.beforeAll(async () => {
@@ -16,24 +16,26 @@ const TELEGRAM_OWNER = 4242;
 
 test("the owner links a line with the QR, then their own phone by writing to it", async ({ page }) => {
   await open(page);
-  // A new account: pick the app, name it, connect it with the QR; the rest of its settings open once it is linked.
+  // A new account: the app, its code (asked for by itself) and who answers; nobody but the owner, for now.
   await newChannel(page);
-  await page.getByRole("button", { name: /^WhatsApp/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Nuevo canal de WhatsApp" });
-  await expect(dialog.getByRole("button", { name: "Crear canal" })).toBeDisabled();
-  await expect(dialog.getByRole("button", { name: "Comportamiento" })).toBeDisabled();
-  await dialog.getByRole("button", { name: "Conectar" }).click();
+  await pickApp(page, "WhatsApp");
   await expect(page.getByRole("img", { name: "Escaneá este código con tu teléfono" })).toBeVisible();
 
   await world.whatsapp.scan();
-  await expect(page.getByText("+5491100000001").first()).toBeVisible();
-  await expect(page.getByRole("img", { name: "Escaneá este código con tu teléfono" })).toBeHidden();
-  await expect(page.getByText("Todavía no está vinculado", { exact: false })).toBeVisible();
-  await expect(page.getByRole("switch", { name: "Esta línea es mi propio teléfono" })).not.toBeChecked();
-  await page.getByRole("button", { name: "Comportamiento" }).click();
-  await expect(page.getByText("El agente que responde a quienes escriben a WhatsApp.")).toBeVisible();
-  await page.getByRole("button", { name: "Crear canal" }).click();
+  const who = page.getByRole("dialog", { name: "¿Quién atiende?" });
+  await expect(who.getByText("WhatsApp ya está conectado: +5491100000001")).toBeVisible();
+  await who.getByRole("button", { name: /^Nadie/ }).click();
+  await who.getByRole("button", { name: "Listo" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The rest of this spec is about codes and the owner's notices: the account answers people, as those made before did.
+  const made = (
+    await rpc<{ channels: Array<Record<string, unknown> & { id: string }> }>("channels.list")
+  ).channels.find((c) => c.id === "whatsapp");
+  expect(made).toMatchObject({ owner_only: true, strangers: "ask", research: "off" });
+  await rpc("channels.set", {
+    id: "whatsapp",
+    channel: { type: "whatsapp", label: made?.label, agent_id: made?.agent_id, strangers: "pair" },
+  });
 
   // "Message yourself" on a line of its own is nobody.
   const calls = await world.llmCalls();

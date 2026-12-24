@@ -13,7 +13,7 @@ import {
   Tag,
   Textarea,
 } from "@apx/ui";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { client } from "../../../data/client.ts";
 import { notify } from "../../../data/notices.ts";
 import { agentGuide, saveAgentGuide } from "../../../data/team.ts";
@@ -25,11 +25,11 @@ type Props = {
   agent: Agent;
   /** How many things it may do, for whoever lists this page. */
   onCount?(n: number): void;
-  /** Its personality has a place of its own (an agent made for a channel), so no hats here. */
-  noHats?: boolean;
+  /** How it is with people has a place of its own (an agent made for a channel): neither its words nor hats here. */
+  ownPlace?: boolean;
 };
 
-function OthersPageBody({ agent, onCount, noHats }: Props) {
+function OthersPageBody({ agent, onCount, ownPlace }: Props) {
   const t = useT();
   const [now, setNow] = useState<Result<"attention.tools">>();
   const [problem, setProblem] = useState("");
@@ -128,8 +128,12 @@ function OthersPageBody({ agent, onCount, noHats }: Props) {
           </Button>
         </div>
       </section>
-      {!noHats && <ServingHats agent={agent.id} />}
-      <Guide agent={agent.id} />
+      {!ownPlace && (
+        <>
+          <ServingHats agent={agent.id} />
+          <Guide agent={agent.id} />
+        </>
+      )}
       {open && (
         <ToolDialog
           agent={agent.id}
@@ -145,19 +149,8 @@ function OthersPageBody({ agent, onCount, noHats }: Props) {
 
 type Hat = Result<"attention.hats">["hats"][number];
 
-/** The hats it may put on for other people, each read before it is used; one of no project has one at a time. */
-export function ServingHats({
-  agent,
-  title,
-  hint,
-  none,
-}: {
-  agent: string;
-  title?: string;
-  hint?: string;
-  /** What to say, and do, when there are none. */
-  none?: ReactNode;
-}) {
+/** The hats it may put on for other people, each read before it is used. */
+function ServingHats({ agent }: { agent: string }) {
   const t = useT();
   const [hats, setHats] = useState<Hat[]>([]);
   const [reading, setReading] = useState<Hat>();
@@ -170,7 +163,7 @@ export function ServingHats({
     [agent],
   );
   useEffect(() => void load(), [load]);
-  if (!hats.length) return none;
+  if (!hats.length) return null;
   const mark = async (h: Hat, serves: boolean) => {
     setReading(undefined);
     try {
@@ -183,8 +176,8 @@ export function ServingHats({
   };
   return (
     <section className="others__section">
-      <h3 className="others__sectiontitle">{title ?? t("others.hats")}</h3>
-      <fieldset className="others__chips" aria-label={title ?? t("others.hats")}>
+      <h3 className="others__sectiontitle">{t("others.hats")}</h3>
+      <fieldset className="others__chips" aria-label={t("others.hats")}>
         {hats.map((h) => (
           <Button
             key={h.id}
@@ -198,7 +191,7 @@ export function ServingHats({
           </Button>
         ))}
       </fieldset>
-      <p className="config__hint">{hint ?? t("others.hatsHint")}</p>
+      <p className="config__hint">{t("others.hatsHint")}</p>
       {reading && (
         <Dialog
           open

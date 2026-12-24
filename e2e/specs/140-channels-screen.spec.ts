@@ -130,22 +130,23 @@ test("leaving with unsaved edits asks first; contacts and what went out are list
   await expect(dialog.getByText("Got it: Remind me to call the bank").first()).toBeVisible();
 });
 
-test("New channel lists every app; a new account's other parts wait until it is connected", async ({ page }) => {
+test("New channel lists every app, the usual ones first; going back or closing leaves no account", async ({ page }) => {
   const ids = async () => (await rpc<Listed>("channels.list")).channels.map((c) => c.id).sort();
   const before = await ids();
   await open(page, "#view=channels");
   await page.getByRole("region", { name: "Canales" }).getByRole("button", { name: "Nuevo canal" }).click();
-  const pick = page.getByRole("dialog", { name: "Nuevo canal" });
+  const pick = page.getByRole("dialog", { name: "Nuevo canal", exact: true });
+  await expect(pick.getByRole("button", { name: /^Slack/ })).toHaveCount(0);
+  await pick.getByRole("button", { name: /^Otra app/ }).click();
   for (const app of ["WhatsApp", "Telegram", "Discord", "Slack", "Email", "Microsoft Teams"])
     await expect(pick.getByRole("button", { name: new RegExp(`^${app}`) })).toBeVisible();
   await pick.getByRole("button", { name: /^Telegram/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Nuevo canal de Telegram" });
-  await expect(dialog.getByText("Conectá la cuenta para continuar")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Contactos" })).toBeDisabled();
-  await expect(dialog.getByRole("button", { name: "Conectar" })).toBeDisabled();
-  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Conectar Telegram" });
+  await expect(dialog.getByRole("button", { name: "Conectar", exact: true })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Volver" }).click();
+  await expect(pick).toBeVisible();
+  await pick.getByRole("button", { name: "Cerrar" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  // Cancel leaves no account behind.
   expect(await ids()).toEqual(before);
 });
 

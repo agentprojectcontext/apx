@@ -165,12 +165,7 @@ export function HatEditor({
           </div>
           <p className="hatform__note">
             <Icons.Info size={14} />
-            <span>
-              {t("hats.same")}
-              {hat && hat.now.serves.length > 0 && (
-                <> {t("hats.servesNote", { names: hat.now.serves.map((a) => a.name).join(", ") })}</>
-              )}
-            </span>
+            <span>{t("hats.same")}</span>
           </p>
         </div>
       </div>

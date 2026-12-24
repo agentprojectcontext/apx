@@ -128,7 +128,7 @@ function Card({ agent, page }: { agent: Agent; page: CardPage | undefined }) {
       case "skills":
         return <SkillsTab agent={agent} value={draft.skills} onChange={(skills) => d.edit({ skills })} />;
       case "others":
-        return <OthersPage agent={agent} onCount={setServes} noHats={role === "channel"} />;
+        return <OthersPage agent={agent} onCount={setServes} ownPlace={role === "channel"} />;
       case "autonomy":
         return <AutonomyPage {...common} projectAutonomy={projectAutonomy} onRules={() => open("rules")} />;
       case "rules":

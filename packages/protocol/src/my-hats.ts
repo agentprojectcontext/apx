@@ -17,8 +17,6 @@ export const OwnerHat = Hat.extend({
       chats: z.number().int().nonnegative(),
       tasks: z.number().int().nonnegative(),
       routines: z.number().int().nonnegative(),
-      /** Agents of no project that serve other people with it. */
-      serves: z.array(Named),
     })
     .strict(),
 }).strict();

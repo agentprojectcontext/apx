@@ -3,14 +3,16 @@ import { Button, Icons, Input } from "@apx/ui";
 import { useState } from "react";
 import { shortWhen } from "../common/format.ts";
 import { useFlash } from "../common/useFlash.ts";
-import { respondPairing, useChannels } from "../data/channels.ts";
+import { useChannels } from "../data/channels.ts";
 import { notify } from "../data/notices.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { blockAddresses } from "./blocks.ts";
+import { CHANNEL_KINDS, isChannelKind } from "./kinds.ts";
 import { PersonAvatar } from "./PersonAvatar.tsx";
 import { PhoneForm, phoneOf } from "./PhoneForm.tsx";
 import { initials } from "./people.ts";
+import { respondPairing } from "./personWrites.ts";
 
 /**
  * Someone who wrote and waits to be let in, first in the list with what they said. "It's me" asks for the code the
@@ -153,8 +155,8 @@ const OWNER_LINE: OwnerLine = { home: "ch.waPhoneHome", own: "ch.waPhoneOwn", no
 const ownerLine = (c: ChannelInfo) => (c.type !== "whatsapp" ? OWNER_BOT : c.self_owner ? OWNER_WA : OWNER_LINE);
 
 /**
- * WhatsApp on a line of its own, until the owner's phone is linked: write to the line and tap "It's my number" when it
- * shows up in the list, or type the number.
+ * WhatsApp on a line of its own, until the owner's phone is linked: write to the line and say on that chat that it is
+ * theirs, or type the number.
  */
 export function LinkPhone({ channel }: { channel: ChannelInfo }) {
   const t = useT();
@@ -165,7 +167,11 @@ export function LinkPhone({ channel }: { channel: ChannelInfo }) {
         {t("ch.linkPhone.title")}
       </div>
       <ol className="chan__linksteps">
-        <li>{t("ch.linkPhone.step1", { line: channel.account ?? channel.label })}</li>
+        <li>
+          {t(channel.strangers === "pair" ? "ch.linkPhone.step1" : "ch.linkPhone.open", {
+            line: channel.account ?? channel.label,
+          })}
+        </li>
         <li>{t("ch.linkPhone.step2")}</li>
       </ol>
       <div className="chan__pendingact is-flat">
@@ -183,7 +189,10 @@ export function LinkMe({ channel }: { channel: ChannelInfo }) {
   const t = useT();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const bot = channel.account?.replace(/^@/, "");
+  const bot = channel.account ?? t("ch.link.yourBot");
+  const app = isChannelKind(channel.type) ? t(CHANNEL_KINDS[channel.type].name) : channel.label;
+  // Only an account that sends codes has one to type; on any other the owner says so on their chat's card.
+  const codes = channel.strangers === "pair";
   const link = async () => {
     if (code.length !== 6) return;
     setBusy(true);
@@ -195,38 +204,40 @@ export function LinkMe({ channel }: { channel: ChannelInfo }) {
     <li className="chan__link">
       <div className="chan__linktitle">
         <Icons.Link size={14} />
-        {t("ch.link.title")}
+        {t("ch.link.title", { app })}
       </div>
       <ol className="chan__linksteps">
         <li>
-          {bot ? (
+          {channel.type === "telegram" && channel.account ? (
             <button
               type="button"
               className="chan__linkbot"
-              onClick={() => window.open(`https://t.me/${bot}`, "_blank", "noopener")}
+              onClick={() => window.open(`https://t.me/${bot.replace(/^@/, "")}`, "_blank", "noopener")}
             >
-              {t("ch.link.step1", { bot: channel.account ?? bot })}
+              {t("ch.link.step1", { bot, app })}
               <Icons.ExternalLink size={12} />
             </button>
           ) : (
-            t("ch.link.step1", { bot: t("ch.link.yourBot") })
+            t("ch.link.step1", { bot, app })
           )}
         </li>
-        <li>{t("ch.link.step2")}</li>
+        <li>{t(codes ? "ch.link.step2" : "ch.link.open")}</li>
       </ol>
-      <div className="chan__pendingact is-flat">
-        <Input
-          aria-label={t("tg.code")}
-          inputMode="numeric"
-          placeholder="123456"
-          value={code}
-          onChange={(e) => setCode(e.currentTarget.value.replace(/\D/g, "").slice(0, 6))}
-          onKeyDown={(e) => e.key === "Enter" && void link()}
-        />
-        <Button size="sm" disabled={code.length !== 6} loading={busy} onClick={() => void link()}>
-          {t("tg.link")}
-        </Button>
-      </div>
+      {codes && (
+        <div className="chan__pendingact is-flat">
+          <Input
+            aria-label={t("tg.code")}
+            inputMode="numeric"
+            placeholder="123456"
+            value={code}
+            onChange={(e) => setCode(e.currentTarget.value.replace(/\D/g, "").slice(0, 6))}
+            onKeyDown={(e) => e.key === "Enter" && void link()}
+          />
+          <Button size="sm" disabled={code.length !== 6} loading={busy} onClick={() => void link()}>
+            {t("tg.link")}
+          </Button>
+        </div>
+      )}
     </li>
   );
 }

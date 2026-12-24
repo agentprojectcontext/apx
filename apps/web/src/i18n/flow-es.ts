@@ -364,7 +364,7 @@ export const esFlow: Record<keyof typeof enFlow, string> = {
   "flow.f.to": "Para",
   "flow.f.toYou": "Vos",
   "flow.f.toPeople": "Personas",
-  "flow.f.toRooms": "Salas",
+  "flow.f.toRooms": "Grupos y canales",
   "flow.f.nobodyThere": "Todavía no hay nadie que conozcas en {channel}.",
   "flow.f.message": "Mensaje",
   "flow.f.messageHint": "Sumá lo que llegó con $trigger.campo, o el resultado de un paso con $steps.paso.text.",
@@ -398,7 +398,8 @@ export const esFlow: Record<keyof typeof enFlow, string> = {
   "flow.skippedOne": "Se saltó una vez: la ronda anterior seguía corriendo, a las {time}.",
   "flow.why.nothing_to_tell": "Nada para contar: todos los valores del mensaje estaban vacíos, así que no mandó nada.",
   "flow.why.rate_limited": "Ya mandó 20 mensajes en la última hora, así que este no salió.",
-  "flow.why.destination_unavailable": "Esa persona o sala ya no está en el canal. Elegí otra en el editor.",
+  "flow.why.destination_unavailable":
+    "Esa persona o ese grupo ya no está en el canal. Elegí otro destino en el editor.",
   "flow.why.send_failed": "La app de chat rechazó el mensaje. No salió.",
   "flow.why.send_uncertain":
     "La app de chat no lo confirmó. Puede que haya salido, así que no se manda de nuevo: revisá el chat.",
@@ -408,7 +409,7 @@ export const esFlow: Record<keyof typeof enFlow, string> = {
     "No volvió respuesta. Puede que el servicio lo haya hecho igual, así que no se llama de nuevo.",
   "flow.why.value_invalid": "Un header quedó en más de una línea, así que no se mandó.",
   "flow.why.secret_missing": "Un secreto que usa ya no está en Secretos.",
-  "flow.issue.destination_unavailable": "«{step}» necesita una persona o sala de un canal que tengas.",
+  "flow.issue.destination_unavailable": "«{step}» necesita una persona o un grupo de un canal que tengas.",
   "flow.issue.message_empty": "«{step}» no tiene mensaje.",
   "flow.issue.template_invalid": "«{step}» tiene un valor con $ que no nombra un paso ni un campo.",
   "flow.issue.outward_limit": "Un flow puede mandar o llamar afuera hasta ocho veces.",

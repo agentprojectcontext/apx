@@ -1,5 +1,5 @@
 import type { EmailSignatureEntry, Result } from "../../packages/protocol/src/index.ts";
-import { expect, open, openExtension, openExtensionSettings, openSettings, rpc, test } from "./kit.ts";
+import { expect, open, openExtension, openExtensionSettings, openSettings, pickApp, rpc, test } from "./kit.ts";
 
 test("the personal default signature can be edited without connecting an account", async ({ page }) => {
   await rpc("setup.finish");
@@ -147,15 +147,12 @@ test("SMTP account signatures stay isolated across mailbox selection and reload"
     await page.keyboard.press("Escape");
     const newMailbox = async () => {
       await page.getByRole("region", { name: "Canales" }).getByRole("button", { name: "Nuevo canal" }).click();
-      await page
-        .getByRole("dialog", { name: "Nuevo canal" })
-        .getByRole("button", { name: /^Email/ })
-        .click();
-      return page.getByRole("dialog", { name: "Nuevo canal de Email" });
+      await pickApp(page, "Email");
+      return page.getByRole("dialog", { name: "Conectar Email" });
     };
     let added = await newMailbox();
     await expect(added.getByLabel("Dirección", { exact: true })).toBeVisible();
-    await added.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await added.getByRole("button", { name: "Cerrar", exact: true }).click();
     // The core makes the new mailbox and names its id: never "email" nor another mailbox's.
     const made = page.waitForResponse("**/rpc/channels.add");
     added = await newMailbox();

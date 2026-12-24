@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Agent } from "@apx/protocol";
-import { channelAgents } from "./agents.ts";
+import { availableAgents, channelAgents, servingAgents } from "./agents.ts";
 
 const agent = (id: string, fields: Partial<Agent> = {}): Agent => ({
   id,
@@ -19,6 +19,7 @@ const builder = agent("northwind-builder", { slug: "builder", project_id: "north
 const solo = agent("globex-writer", { slug: "writer", project_id: "globex" });
 const twoA = agent("initech-a", { slug: "a", project_id: "initech" });
 const twoB = agent("initech-b", { slug: "b", project_id: "initech" });
+const desk = agent("serving-1", { name: "Reception", serving: true });
 const roster = [twoB, builder, specialist, solo, lead, twoA, secretary];
 
 test("a channel can be handed to the super-agent and the head of each project, and no one else", () => {
@@ -38,4 +39,18 @@ test("a project whose head cannot be told lists no one, and the agent already ch
     channelAgents(roster, "andy").map((a) => a.id),
     ["superagent", "andy", "globex-writer", "northwind-lead"],
   );
+});
+
+test("the people on a channel are offered agents made for them, and whoever answers now; an ordinary chat never is", () => {
+  const all = [...roster, desk];
+  assert.deepEqual(
+    servingAgents(all).map((a) => a.id),
+    ["serving-1"],
+  );
+  assert.deepEqual(
+    servingAgents(all, "globex-writer").map((a) => a.id),
+    ["globex-writer", "serving-1"],
+  );
+  assert.ok(!availableAgents(all, undefined, true).some((a) => a.serving));
+  assert.ok(!channelAgents(all).some((a) => a.serving));
 });

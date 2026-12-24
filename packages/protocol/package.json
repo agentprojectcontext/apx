@@ -24,6 +24,7 @@
     "./restart-notice": "./src/restart-notice.ts",
     "./unanswered": "./src/unanswered.ts",
     "./hat-place": "./src/hat-place.ts",
+    "./new-account": "./src/new-account.ts",
     "./hats-step": "./src/hats-step.ts",
     "./notices-es": "./src/notices-es.ts",
     "./task-plan": "./src/task-plan.ts",

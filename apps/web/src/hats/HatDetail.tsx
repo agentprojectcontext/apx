@@ -15,14 +15,11 @@ const USED = ["chats", "tasks", "routines"] as const;
 
 /** What goes on without a hat, in words; empty when nothing works with it. */
 function usedWords(t: T, hat: OwnerHat): string {
-  return [
-    ...USED.flatMap((k) => {
-      const n = hat.now[k];
-      const key: MessageKey = n === 1 ? `hats.used.${k}.one` : `hats.used.${k}`;
-      return n ? [t(key, { n })] : [];
-    }),
-    ...hat.now.serves.map((a) => a.name),
-  ].join(", ");
+  return USED.flatMap((k) => {
+    const n = hat.now[k];
+    const key: MessageKey = n === 1 ? `hats.used.${k}.one` : `hats.used.${k}`;
+    return n ? [t(key, { n })] : [];
+  }).join(", ");
 }
 
 function download(form: HatForm) {
@@ -189,9 +186,6 @@ export function HatDetail({
         </div>
         {!hat.used_in.length && (
           <p className="hatview__quiet">{t(projects.length ? "hats.whereNone" : "hats.noPlaces")}</p>
-        )}
-        {hat.now.serves.length > 0 && (
-          <p className="hatview__quiet">{t("hats.serves", { names: hat.now.serves.map((a) => a.name).join(", ") })}</p>
         )}
       </section>
       {deleting && (

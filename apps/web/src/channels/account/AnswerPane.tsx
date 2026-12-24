@@ -4,6 +4,7 @@ import { AgentSelect } from "../../common/pickers/AgentSelect.tsx";
 import type { ChannelDraft } from "../../data/channels.ts";
 import { useData } from "../../data/state.ts";
 import { useT } from "../../i18n/index.ts";
+import { AnswererSelect } from "./AnswererSelect.tsx";
 import type { PaneProps } from "./types.ts";
 
 /**
@@ -59,13 +60,7 @@ export function AnswerPane({ channel, draft, set }: Pick<PaneProps, "channel" | 
       </SettingRow>
       {attends && (
         <SettingRow title={t("tg.contactsAgent")} description={t("tg.contactsAgentHint", { channel: channel.label })}>
-          <AgentSelect
-            size="sm"
-            className="tgagent"
-            channel
-            value={draft.contacts_agent_id ?? draft.agent_id}
-            onChange={(id) => id && set({ contacts_agent_id: id })}
-          />
+          <AnswererSelect channel={channel} draft={draft} set={set} />
         </SettingRow>
       )}
     </>

@@ -343,7 +343,20 @@ test("an account approved as a contact by mistake becomes the owner's: its chat 
     },
   );
 
+  tg.message(SECOND, "one more thing");
+  await waitFor(() => env.core.store.threads.ofPerson("tg", person?.id ?? "").length === 1, "their chat");
+  const told: Array<string | undefined> = [];
+  const off = env.core.bus.on((e) => {
+    if (e.type === "thread.updated") told.push(e.thread.channel?.person_id);
+  });
   assert.deepEqual(await env.client.call("contacts.claim", { address }), { moved: true });
+  off();
+  assert.ok(told.includes("owner"), "an open panel learns whose chat it is now");
+  assert.deepEqual(
+    await env.client.call("contacts.avatar", { person: person?.id ?? "" }),
+    {},
+    "their old messages stay",
+  );
   const { persons } = await env.client.call("contacts.list", {});
   assert.ok(!persons.some((p) => p.id === person?.id), "the contact is gone");
   assert.ok(persons.find((p) => p.role === "owner")?.addresses.some((a) => a.id === address));

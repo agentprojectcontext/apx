@@ -8733,6 +8733,54 @@ from that project alone ([D-269](#d-269)). It is off unless set for that person.
 Docs impact: updated `channels/overview.mdx` and `reference/whats-new.mdx` under `apps/docs/src/content/docs/` in English
 and Spanish.
 
+<a id="d-338"></a>
+## D-338 — 2026-12-24 — A new channel is three steps, and who answers people has nothing of the owner's
+
+Making a channel asked for a name, a connection and then eight pages of settings, and a stranger who wrote first got a
+code signed by the super-agent. The owner wants to pick the app, connect it, say who answers, and be done.
+
+- **Three questions.** Which app, its sign-in (a QR is asked for by itself), and who answers. `channels.add` makes the
+  account; `channels.finish` takes the last answers in one call. The choices behind them are one constant,
+  `NEW_ACCOUNT` in `packages/protocol/src/new-account.ts`.
+- **Until it is finished nobody is answered, and nobody gets a code.** A new account keeps what others write
+  (`strangers: "ask"`; mail lists them, as before). `finish` works once, on an account just added: it never rewrites one
+  in use, so the accounts that existed keep every setting they had.
+- **Business or personal.** A business account answers whoever writes, with a cap per person and hour. A personal one
+  keeps people waiting until the owner accepts them. Nobody to answer them is `owner_only`. In all three the owner still
+  talks to the super-agent there: what is chosen is who answers the others (`contacts_agent_id`). A new account does
+  not search the web until the owner turns it on.
+- **Two kinds of agent, never mixed.** People are answered by an agent made for that, never by one of a project:
+  `finish` refuses any other. An account a project agent already answers keeps it, and `channels.answerer` leaves an
+  account in use to a new one without touching its other settings.
+- **An agent made to serve.** The one offered is new, made in that same call and taken back if the save fails. It carries
+  `serving`, set by the core alone: no edit, file or clone writes it or takes it off. With people it is the sealed agent
+  of [D-014](#d-014), with what the owner allows one by one ([D-336](#d-336)), and nothing is allowed at first.
+- **Its personality is the owner's text.** It is kept as the agent's words for other people (`others_guide`,
+  [D-325](#d-325)), the only words of its own those turns read. A hat can fill that text in the panel, where the owner
+  reads and edits it before saving: the core takes no hat here, so there is nothing to mark.
+- **It knows no trade.** Nothing about bookings or orders is on, offered or said for a new account: what it does is what
+  the owner tells it and the tools they give it.
+- **It is closed with the owner too.** In their chat, a task or a routine it keeps the web and a question
+  (`engine/serving.ts`), whatever its settings say, and reads no notes, chats, team, projects, hats, skills, files or the
+  owner's own description. It opens no coding session and joins no group. Someone it talks to could otherwise leave
+  words that a later turn of the owner's, with every tool, would act on.
+- **It is not a teammate.** It is left out where an agent is picked for a chat, a group or a task, and of the team
+  another agent reads. It is listed in Settings › Agents, and wherever who answers a channel is picked.
+
+What the owner tells it in its chat does not reach people by itself: only what they save does ([D-325](#d-325)). Its
+first words say so, and it writes the text for them to save.
+
+**Two views, nothing removed.** An account's settings and the cards of a contact and a group open on the few things most
+people change; **Advanced** shows all of them, as before. The browser remembers which one the person left. Where an
+advanced value makes the short view untrue, it says so in a line that opens that part.
+
+Rejected: a mark on any agent the owner has (it would lose its tools, or keep them), and wearing a hat with people: the
+marks of [D-336](#d-336) belong to the agent and project that wear it, and its words would change under an account that
+answers strangers.
+
+Docs impact: updated `channels/*.mdx` and `reference/whats-new.mdx` under `apps/docs/src/content/docs/` in English
+and Spanish.
+
 <a id="d-339"></a>
 ## D-339 — 2026-12-24 — A hat is the owner's to put on, and an agent has a card instead of a prompt
 
@@ -8752,8 +8800,9 @@ agent could change hats when the work called for it, and adds hats that belong t
   one, and `personality`. Text it has from before keeps counting, is shown in its card, and becomes a hat only when the
   owner says so: the hat is saved and in place before the text leaves the agent. An agent of a project that did not
   switch still writes its own, since that is what will be its hat.
-- **A channel's agent takes one hat as its personality**, or words written there. The hat goes through the mark of
-  [D-336](#d-336), read by the owner first and off again if its words change, one at a time.
+- **A channel's agent has one personality, kept in one place**: the owner's words for people ([D-325](#d-325)), written
+  in its card or on its account, or copied there from a hat and then theirs to change ([D-338](#d-338)). The marks of
+  [D-336](#d-336) stay for a project's agent and that project's hats.
 - **One card, from anywhere, by the agent's id** (`go.agent`). It replaces the dialog, the panel beside a chat and the tab
   of a project with one agent. It opens in the shared side drawer; a draft survives going from page to page.
 - **The map of agents** ties an account to whoever answers people on it, not to who answers its owner: a line from the

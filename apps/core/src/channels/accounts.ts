@@ -1,7 +1,7 @@
 // A channel's accounts: how a new one is named and what it starts with, and the new ones not connected yet, which a
 // restart drops (the panel closed while one was added). See DECISIONS.md#d-205
 import { randomBytes } from "node:crypto";
-import { CHANNEL_DEFAULTS, type ChannelType, channelKindRules } from "@apx/protocol";
+import { CHANNEL_DEFAULTS, type ChannelType, channelKindRules, NEW_ACCOUNT } from "@apx/protocol";
 import type { Store } from "../domain/store.ts";
 import { CHANNEL_CATALOG } from "./catalog.ts";
 import type { ChannelConfig } from "./types.ts";
@@ -38,7 +38,14 @@ export function defaultLabel(type: ChannelType, id: string, saved: readonly Save
   return `${name} ${n}`;
 }
 
-/** What a new account starts with: the super-agent answers it, and the defaults every channel has. */
+/** Someone new is kept for the owner to accept, with no answer and no code: mail lists them, as it always does. */
+export const unanswered = (type: ChannelType): ChannelConfig["strangers"] =>
+  channelKindRules(type).strangersListed ? "pair" : NEW_ACCOUNT.personal.strangers;
+
+/**
+ * What a new account starts with: the super-agent answers its owner, the defaults every channel has, and nobody else is
+ * answered, nor sent a code, until the owner finishes it (finish.ts).
+ */
 export function newAccount(
   type: ChannelType,
   superAgent: string,
@@ -50,10 +57,10 @@ export function newAccount(
     label: o.label,
     enabled: true,
     agent_id: superAgent,
-    strangers: CHANNEL_DEFAULTS.strangers,
+    strangers: unanswered(type),
     concurrency: rules.concurrency ?? CHANNEL_DEFAULTS.concurrency,
     owner_thread: rules.ownerThread ?? CHANNEL_DEFAULTS.owner_thread,
-    research: CHANNEL_DEFAULTS.research,
+    research: NEW_ACCOUNT.research,
     ...(o.self_owner !== undefined ? { self_owner: o.self_owner } : {}),
     ...(o.email ? { email: o.email } : {}),
   };
@@ -70,30 +77,43 @@ export function kindFixed<C extends Pick<ChannelConfig, "type" | "owner_thread" 
 }
 
 const UNCONNECTED = "channels_unconnected";
-function unconnected(store: Store): string[] {
+/** New accounts the owner has not said whose they are and who answers yet (channels.finish). */
+const UNFINISHED = "channels_unfinished";
+type Marks = typeof UNCONNECTED | typeof UNFINISHED;
+
+function marked(store: Store, key: Marks): string[] {
   try {
-    const v = JSON.parse(store.settings.get(UNCONNECTED) ?? "[]") as unknown;
+    const v = JSON.parse(store.settings.get(key) ?? "[]") as unknown;
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
   } catch {
     return [];
   }
 }
+function mark(store: Store, key: Marks, id: string): void {
+  const ids = marked(store, key);
+  if (!ids.includes(id)) store.settings.set(key, JSON.stringify([...ids, id]));
+}
+function unmark(store: Store, key: Marks, id: string): void {
+  const ids = marked(store, key);
+  if (ids.includes(id)) store.settings.set(key, JSON.stringify(ids.filter((x) => x !== id)));
+}
 
-/** A new account is kept only once it connects. */
+/** A new account is kept only once it connects, and is the owner's to finish. */
 export function addedUnconnected(store: Store, id: string): void {
-  const ids = unconnected(store);
-  if (!ids.includes(id)) store.settings.set(UNCONNECTED, JSON.stringify([...ids, id]));
+  mark(store, UNCONNECTED, id);
+  mark(store, UNFINISHED, id);
 }
 
 /** It connected (or the owner saved it as it is): it stays. */
-export function keptConnected(store: Store, id: string): void {
-  const ids = unconnected(store);
-  if (ids.includes(id)) store.settings.set(UNCONNECTED, JSON.stringify(ids.filter((x) => x !== id)));
-}
+export const keptConnected = (store: Store, id: string): void => unmark(store, UNCONNECTED, id);
+
+export const isUnfinished = (store: Store, id: string): boolean => marked(store, UNFINISHED).includes(id);
+/** Finished, or taken out: it never starts over. */
+export const finished = (store: Store, id: string): void => unmark(store, UNFINISHED, id);
 
 /** At boot: the new accounts that never connected, taken out of the saved channels (their sign-in is the caller's). */
 export function dropUnconnected(store: Store): ChannelConfig[] {
-  const ids = new Set(unconnected(store));
+  const ids = new Set(marked(store, UNCONNECTED));
   if (!ids.size) return [];
   const all = store.settings.read("channels");
   store.tx(() => {
@@ -102,6 +122,7 @@ export function dropUnconnected(store: Store): ChannelConfig[] {
       all.filter((c) => !ids.has(c.id)),
     );
     store.settings.set(UNCONNECTED, "[]");
+    for (const id of ids) finished(store, id);
   });
   return all.filter((c) => ids.has(c.id));
 }
