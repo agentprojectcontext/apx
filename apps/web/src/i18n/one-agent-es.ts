@@ -29,6 +29,8 @@ export const esOneAgent: Record<keyof typeof enOneAgent, string> = {
   "oneagent.goingLead":
     "La copia ya está guardada. Podés seguir usando APX. Si lo cerrás, sigue donde quedó cuando vuelvas.",
   "oneagent.count": "{done} de {all}",
+  "oneagent.copy": "Guardando una copia de tus datos",
+  "oneagent.see": "Ver cómo va",
   "oneagent.keepUsing": "Seguir usando APX",
   "oneagent.state.done": "Listo",
   "oneagent.state.waiting": "Falta",

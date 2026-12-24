@@ -2,6 +2,7 @@ import type { HatsSwitch } from "@apx/protocol";
 import { type HatsState, hatsStep } from "@apx/protocol/hats-step";
 import { useEffect, useState } from "react";
 import { client } from "../data/client.ts";
+import { setOneAgentCard, useOneAgentCard } from "../data/oneAgentCard.ts";
 import { useData } from "../data/state.ts";
 import { AskOneAgent } from "./AskOneAgent.tsx";
 import { SwitchDone, SwitchGoing } from "./SwitchStatus.tsx";
@@ -14,7 +15,7 @@ export function OneAgentNotice() {
   const projects = useData((s) => s.projects);
   const online = useData((s) => s.connection === "online");
   const [state, setState] = useState<HatsState>();
-  const [hidden, setHidden] = useState<string>();
+  const away = useOneAgentCard((s) => s.away);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `projects` is read again on each `team.updated`
   useEffect(() => {
     let live = true;
@@ -28,9 +29,11 @@ export function OneAgentNotice() {
       live = false;
     };
   }, [projects, online]);
+  const last = state?.switch;
+  const step = state && hatsStep(state);
+  const card = step === "going" && away === last?.id ? last : undefined;
+  useEffect(() => setOneAgentCard({ now: card }), [card]);
   if (!state) return null;
-  const last = state.switch;
-  const step = hatsStep(state);
   if (step === "ask")
     return (
       <AskOneAgent
@@ -40,6 +43,7 @@ export function OneAgentNotice() {
       />
     );
   if (!step || !last) return null;
-  if (step === "going") return hidden === last.id ? null : <SwitchGoing now={last} onHide={() => setHidden(last.id)} />;
+  if (step === "going")
+    return card ? null : <SwitchGoing now={last} onHide={() => setOneAgentCard({ away: last.id })} />;
   return <SwitchDone now={last} onSeen={() => setState({ due: [], switch: { ...last, seen: true } })} />;
 }

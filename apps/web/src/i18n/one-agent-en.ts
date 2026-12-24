@@ -28,6 +28,8 @@ export const enOneAgent = {
   "oneagent.copying": "Saving a copy of your data first. You can go on using APX.",
   "oneagent.goingLead": "The copy is saved. You can go on using APX. If you close it, it picks up where it was.",
   "oneagent.count": "{done} of {all}",
+  "oneagent.copy": "Saving a copy of your data",
+  "oneagent.see": "See how it goes",
   "oneagent.keepUsing": "Go on using APX",
   "oneagent.state.done": "Done",
   "oneagent.state.waiting": "To do",

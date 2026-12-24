@@ -156,3 +156,57 @@ test("a project with many agents offers every one of them, down to the last", as
     await h.close();
   }
 });
+
+test("put away, it goes on as a card among the notices, with how far along it is", async ({ page }, info) => {
+  const h = await hatsProject({ port: 0, oneAgent: true });
+  try {
+    const shop = await h.register("Shop", TEAM);
+    await h.call("setup.finish", {});
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto(h.env.core.url);
+    const ask = page.getByRole("dialog", { name: "Vamos a pasar a un solo agente por proyecto" });
+    await expect(ask).toBeVisible();
+    // The real one takes a blink here: its steps are answered by hand.
+    const step = (state: string, first: string, second = "waiting") => ({
+      id: "s1",
+      state,
+      at: new Date().toISOString(),
+      backup: "copy.db",
+      projects: [
+        { project: h.project, agent: h.lead, id: "a", state: first },
+        { project: shop.project, agent: h.lead, id: "b", state: second },
+      ],
+    });
+    let now = step("copying", "waiting");
+    const answer = (result: unknown) => ({ json: { ok: true, result } });
+    await page.route("**/rpc/projects.hats_start", (route) => route.fulfill(answer(now)));
+    await page.route("**/rpc/projects.hats_switch", (route) => route.fulfill(answer({ due: [], switch: now })));
+    await ask.getByRole("button", { name: "Pasar mis proyectos" }).click();
+    const going = page.getByRole("dialog", { name: "Pasando tus proyectos" });
+    await expect(going.getByText("Guardando una copia de tus datos")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("going-1280.png") });
+    await going.getByRole("button", { name: "Seguir usando APX" }).click();
+    await expect(going).toHaveCount(0);
+    const card = page.locator('[data-card="one-agent"]');
+    const bar = card.getByRole("progressbar", { name: "Pasando tus proyectos" });
+    await expect(card.getByText("Guardando una copia de tus datos")).toBeVisible();
+    await expect(bar).not.toHaveAttribute("value");
+    now = step("going", "done");
+    await h.register("Later", TEAM);
+    await expect(card.getByText("1 de 2")).toBeVisible();
+    await expect(bar).toHaveAttribute("value", "1");
+    await page.screenshot({ path: info.outputPath("card-1280.png") });
+    await card.getByRole("button", { name: "Ver cómo va" }).click();
+    await expect(going.getByText("1 de 2")).toBeVisible();
+    await expect(card).toHaveCount(0);
+    await going.getByRole("button", { name: "Seguir usando APX" }).click();
+    await expect(card).toBeVisible();
+    now = step("done", "done", "done");
+    await h.register("Last", TEAM);
+    await expect(page.getByRole("dialog", { name: "Listo, un agente por proyecto" })).toBeVisible();
+    await expect(card).toHaveCount(0);
+  } finally {
+    await page.goto("about:blank");
+    await h.close();
+  }
+});

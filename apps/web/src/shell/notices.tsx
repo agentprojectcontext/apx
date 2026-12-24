@@ -4,6 +4,7 @@ import { closeCard, useClosedCards } from "../data/cornerCards.ts";
 import { diskWarning } from "../data/diskModel.ts";
 import { LINKS } from "../data/links.ts";
 import { useModels } from "../data/models.ts";
+import { setOneAgentCard, switchProgress, useOneAgentCard } from "../data/oneAgentCard.ts";
 import { usePrefs } from "../data/prefs.ts";
 import { useSetup } from "../data/setup.ts";
 import { freeText, useDiskStatus } from "../data/storage.ts";
@@ -75,7 +76,27 @@ export function useNotices(): Notice[] {
   const launches = useModels((s) => s.announcements);
   const language = usePrefs((s) => s.language);
 
+  const oneAgent = useOneAgentCard((s) => (s.closed === s.now?.id ? undefined : s.now));
+
   const notices: Notice[] = [];
+  // Under way because they started it: over anything else until it ends.
+  if (oneAgent) {
+    const far = switchProgress(oneAgent);
+    notices.push({
+      id: "one-agent",
+      tone: "brand",
+      icon: (size) => <Icons.Users size={size} />,
+      title: t("oneagent.going"),
+      description: far ? t("oneagent.count", far) : t("oneagent.copy"),
+      extra: (
+        <progress className="corner__progress" aria-label={t("oneagent.going")} max={far?.all} value={far?.done} />
+      ),
+      action: t("oneagent.see"),
+      keep: true,
+      onAction: () => setOneAgentCard({ away: undefined }),
+      onClose: () => setOneAgentCard({ closed: oneAgent.id }),
+    });
+  }
   // First: two APX daemons run the same routines and answer the same bots. Closed, it shows again next time.
   if (v1.running && !closed.v1)
     notices.push({

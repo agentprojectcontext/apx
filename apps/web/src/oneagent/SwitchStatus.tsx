@@ -3,6 +3,7 @@ import { useState } from "react";
 import { client } from "../data/client.ts";
 import { blobOf } from "../data/identity.ts";
 import { notify } from "../data/notices.ts";
+import { switchProgress } from "../data/oneAgentCard.ts";
 import { useData } from "../data/state.ts";
 import { type T, useLanguage, useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
@@ -19,6 +20,7 @@ const waitsFor = (t: T, p: Row): string | undefined => {
 export function SwitchGoing({ now, onHide }: { now: Switch; onHide(): void }) {
   const t = useT();
   const rows = now.projects.filter((p) => p.state !== "skipped");
+  const far = switchProgress(now);
   // One at a time, in order: the first still to do is the one under way.
   const current = now.state === "going" ? rows.find((p) => p.state === "waiting" && !p.waits) : undefined;
   return (
@@ -31,15 +33,14 @@ export function SwitchGoing({ now, onHide }: { now: Switch; onHide(): void }) {
       onOpenChange={(open) => !open && onHide()}
       footer={
         <>
-          <span className="oneask__note">
-            {t("oneagent.count", { done: rows.filter((p) => p.state !== "waiting").length, all: rows.length })}
-          </span>
+          <span className="oneask__note">{far ? t("oneagent.count", far) : t("oneagent.copy")}</span>
           <Button variant="secondary" onClick={onHide}>
             {t("oneagent.keepUsing")}
           </Button>
         </>
       }
     >
+      <progress className="corner__progress" aria-label={t("oneagent.going")} max={far?.all} value={far?.done} />
       <ul className="oneask__list" aria-live="polite">
         {rows.map((p) => (
           <li key={p.project} className="oneask__row">
