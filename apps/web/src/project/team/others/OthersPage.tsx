@@ -255,5 +255,5 @@ function Guide({ agent }: { agent: string }) {
  * hats it wears for them and how it serves. Everything is kept as it is changed.
  */
 export function OthersPage(props: Props) {
-  return usePack("others") ? <OthersPageBody {...props} /> : null;
+  return usePack("team") ? <OthersPageBody {...props} /> : null;
 }

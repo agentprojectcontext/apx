@@ -20,7 +20,7 @@ const STATE: Partial<Record<AttentionEntry["state"], { label: MessageKey; tone: 
  * shows only when there is something of it.
  */
 export function ContactTools({ person }: { person: Person }) {
-  const pack = usePack("others");
+  const pack = usePack("team");
   const t = useT();
   const lang = useLanguage();
   const [code, setCode] = useState<Result<"contacts.code">>();

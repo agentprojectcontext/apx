@@ -138,6 +138,11 @@ for (const width of [412, 1280]) {
         },
       }),
     );
+    // The card of a contact also asks what was done for them: these people are only in this page.
+    await page.route("**/rpc/contacts.code", (route) =>
+      route.fulfill({ json: { ok: true, result: { code: "", services: [], left_out: [] } } }),
+    );
+    await page.route("**/rpc/attention.log", (route) => route.fulfill({ json: { ok: true, result: { entries: [] } } }));
     const avatarCalls: string[] = [];
     await page.route("**/rpc/contacts.avatar", (route) => {
       const { person: id } = route.request().postDataJSON() as { person: string };

@@ -1,9 +1,11 @@
 // UI strings, Spanish (voseo): the Team screen.
 import type { MessageKey } from "./en.ts";
 import { esMigration } from "./migration-es.ts";
+import { esOthers } from "./others-es.ts";
 
 export const esTeam: Partial<Record<MessageKey, string>> = {
   ...esMigration,
+  ...esOthers,
   "team.hats.title": "Un solo agente para todo el proyecto",
   "team.hats.offNote":
     "Uno de estos agentes hace todo el trabajo, y se pone lo que sabe cada uno de los otros cuando hace falta.",

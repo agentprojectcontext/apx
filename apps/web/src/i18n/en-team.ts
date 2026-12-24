@@ -1,5 +1,8 @@
 // UI strings, English: the Team screen (org chart, agent details, importing templates).
+import { enOthers } from "./others-en.ts";
+
 export const enTeam = {
+  ...enOthers,
   "team.move.stays":
     "{chats} other shared chats stay in the original project without this agent. {tasks} other subtasks stay there and are separated from the moved tasks.",
   "team.move.done": "{name} and their work moved to {destination}.",

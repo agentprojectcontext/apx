@@ -34,8 +34,6 @@ import { enLogs } from "./logs-en.ts";
 import { esLogs } from "./logs-es.ts";
 import { enOneAgent } from "./one-agent-en.ts";
 import { esOneAgent } from "./one-agent-es.ts";
-import { enOthers } from "./others-en.ts";
-import { esOthers } from "./others-es.ts";
 import { enReceived } from "./received-en.ts";
 import { esReceived } from "./received-es.ts";
 import { enSecretary } from "./secretary-en.ts";
@@ -258,7 +256,6 @@ const en = {
   ...enApprovals,
   ...enCall,
   ...enComputer,
-  ...enOthers,
   ...enReceived,
   ...enSysUsage,
   ...enStorage,
@@ -286,7 +283,6 @@ const es = {
   ...esApprovals,
   ...esCall,
   ...esComputer,
-  ...esOthers,
   ...esReceived,
   ...esSysUsage,
   ...esStorage,

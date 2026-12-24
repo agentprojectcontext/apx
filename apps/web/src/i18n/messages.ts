@@ -104,10 +104,6 @@ const PACKS = {
     en: () => import("./computer-en.ts").then((m) => m.enComputer),
     es: () => import("./computer-es.ts").then((m) => m.esComputer),
   },
-  others: {
-    en: () => import("./others-en.ts").then((m) => m.enOthers),
-    es: () => import("./others-es.ts").then((m) => m.esOthers),
-  },
   received: {
     en: () => import("./received-en.ts").then((m) => m.enReceived),
     es: () => import("./received-es.ts").then((m) => m.esReceived),
@@ -129,7 +125,7 @@ const PACKS = {
     en: () => import("./en-setup.ts").then((m) => m.enSetup),
     es: () => import("./es-setup.ts").then((m) => m.esSetup),
   },
-  // An agent's editor, a project's team and org chart, and the agents' settings.
+  // An agent's editor, what it does for other people, a project's team and org chart, and the agents' settings.
   team: {
     en: () => import("./en-team.ts").then((m) => m.enTeam),
     es: () => import("./es-team.ts").then((m) => m.esTeam),
