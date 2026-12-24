@@ -6,7 +6,7 @@ import { AgentSelect } from "../common/pickers/AgentSelect.tsx";
 import { draftOf, saveChannel } from "../data/channels.ts";
 import { notify } from "../data/notices.ts";
 import { setPrefs } from "../data/prefs.ts";
-import { useShownAgents } from "../data/state.ts";
+import { useData, useShownAgents } from "../data/state.ts";
 import { usePack, useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { AdvancedSwitch, useAdvancedView } from "./AdvancedSwitch.tsx";
@@ -32,6 +32,8 @@ export function RoomPanel({ thread, channel, onClose }: { thread: Thread; channe
   const [other, setOther] = useState(Boolean(room?.agent_id));
   const ownName = useShownAgents()[room?.agent_id ?? ""]?.name;
   const accountAgent = useShownAgents()[channel.contacts_agent_id ?? channel.agent_id];
+  // Another one to choose only when there is one: an agent made to answer people, or the group's own already.
+  const others = useData((s) => Object.values(s.agents).some((a) => a.serving)) || Boolean(room?.agent_id);
   const [busy, setBusy] = useState(false);
   const group = roomsWord(channel.type) === "groups";
   const kind = isChannelKind(channel.type) ? channel.type : undefined;
@@ -92,7 +94,7 @@ export function RoomPanel({ thread, channel, onClose }: { thread: Thread; channe
                 onValueChange={(v) => setOther(v === "other")}
                 options={[
                   { value: "account", label: t("ch.answers.account", { agent: accountAgent?.name ?? "" }) },
-                  { value: "other", label: t("ch.answers.other") },
+                  ...(others ? [{ value: "other" as const, label: t("ch.answers.other") }] : []),
                 ]}
               />
               {other && (

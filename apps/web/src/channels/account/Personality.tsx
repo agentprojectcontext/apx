@@ -65,27 +65,29 @@ export function Personality({
           onBlur={(e) => onLeave?.(e.currentTarget.value)}
         />
       )}
-      <span className="acct__mannerdo">
-        {!open && (
-          <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
-            {t(value.trim() ? "simple.change" : "simple.write")}
-          </Button>
-        )}
-        {hats.length > 0 && (
-          <Menu
-            align="end"
-            items={[
-              { type: "label" as const, label: t("who.fromHatHint") },
-              ...hats.map((h) => ({ label: h.name, onSelect: () => void bring(h.id) })),
-            ]}
-            trigger={
-              <Button size="sm" variant="ghost" trailingIcon={<Icons.ChevronDown size={14} />}>
-                {t("who.fromHat")}
-              </Button>
-            }
-          />
-        )}
-      </span>
+      {(!open || hats.length > 0) && (
+        <span className="acct__mannerdo">
+          {!open && (
+            <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+              {t(value.trim() ? "simple.change" : "simple.write")}
+            </Button>
+          )}
+          {hats.length > 0 && (
+            <Menu
+              align="end"
+              items={[
+                { type: "label" as const, label: t("who.fromHatHint") },
+                ...hats.map((h) => ({ label: h.name, onSelect: () => void bring(h.id) })),
+              ]}
+              trigger={
+                <Button size="sm" variant="ghost" trailingIcon={<Icons.ChevronDown size={14} />}>
+                  {t("who.fromHat")}
+                </Button>
+              }
+            />
+          )}
+        </span>
+      )}
     </SettingRow>
   );
 }

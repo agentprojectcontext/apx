@@ -8,6 +8,7 @@ import { notify } from "../data/notices.ts";
 import { type MessageKey, useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
 import { blockAddresses } from "./blocks.ts";
+import { CHANNEL_KINDS, isChannelKind } from "./kinds.ts";
 import { PersonAvatar } from "./PersonAvatar.tsx";
 import { PhoneForm, phoneOf } from "./PhoneForm.tsx";
 import { initials } from "./people.ts";
@@ -188,7 +189,8 @@ export function LinkMe({ channel }: { channel: ChannelInfo }) {
   const t = useT();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const bot = channel.account?.replace(/^@/, "");
+  const bot = channel.account ?? t("ch.link.yourBot");
+  const app = isChannelKind(channel.type) ? t(CHANNEL_KINDS[channel.type].name) : channel.label;
   // Only an account that sends codes has one to type; on any other the owner says so on their chat's card.
   const codes = channel.strangers === "pair";
   const link = async () => {
@@ -202,21 +204,21 @@ export function LinkMe({ channel }: { channel: ChannelInfo }) {
     <li className="chan__link">
       <div className="chan__linktitle">
         <Icons.Link size={14} />
-        {t("ch.link.title")}
+        {t("ch.link.title", { app })}
       </div>
       <ol className="chan__linksteps">
         <li>
-          {bot ? (
+          {channel.type === "telegram" && channel.account ? (
             <button
               type="button"
               className="chan__linkbot"
-              onClick={() => window.open(`https://t.me/${bot}`, "_blank", "noopener")}
+              onClick={() => window.open(`https://t.me/${bot.replace(/^@/, "")}`, "_blank", "noopener")}
             >
-              {t("ch.link.step1", { bot: channel.account ?? bot })}
+              {t("ch.link.step1", { bot, app })}
               <Icons.ExternalLink size={12} />
             </button>
           ) : (
-            t("ch.link.step1", { bot: t("ch.link.yourBot") })
+            t("ch.link.step1", { bot, app })
           )}
         </li>
         <li>{t(codes ? "ch.link.step2" : "ch.link.open")}</li>

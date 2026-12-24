@@ -58,7 +58,7 @@ test("Telegram: a new agent answers anyone, with the owner's words for it, and i
   expect((await agents()).some((a) => a.serving)).toBe(false);
   await who.getByRole("button", { name: "Listo" }).click();
 
-  await expect(page.getByRole("main").getByText(/Contame qué hacen/)).toBeVisible();
+  await expect(page.locator("section.chat").getByText(/Contame qué hacen/)).toBeVisible();
   const made = (await agents()).find((a) => a.serving);
   expect(made?.name).toBe("Recepción");
   expect(await added("telegram")).toMatchObject({
@@ -91,7 +91,7 @@ test("Discord: leaving before Done leaves no account and no agent; a personal on
   await who.getByRole("radio", { name: "Personal" }).click();
   await expect(who.getByText("No le contesta a nadie sin que lo aceptes.")).toBeVisible();
   await who.getByRole("button", { name: "Listo" }).click();
-  await expect(page.getByRole("main").getByText(/Contame qué hacen/)).toBeVisible();
+  await expect(page.locator("section.chat").getByText(/Contame qué hacen/)).toBeVisible();
   expect(await added("discord")).toMatchObject({ strangers: "ask" });
 });
 

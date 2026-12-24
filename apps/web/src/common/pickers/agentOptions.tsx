@@ -36,8 +36,10 @@ export function useAgentOptions(
       value: a.id,
       label: a.name,
       icon: <AgentAvatar name={a.name} blob={blobOf(a)} size={16} animated={false} />,
-      group: a.project_id ? name(a.project_id) : baseName(),
-      ...(a.role ? { hint: a.role } : {}),
+      // Those made to answer people belong to no project and share one role: neither tells them apart.
+      ...(channel === "people" && a.serving
+        ? {}
+        : { group: a.project_id ? name(a.project_id) : baseName(), ...(a.role ? { hint: a.role } : {}) }),
     }));
   }, [agents, projects, projectId, all, globalAgents, channel, keep]);
 }

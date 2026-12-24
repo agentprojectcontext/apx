@@ -111,7 +111,8 @@
 .acct__manner textarea {
   width: 100%;
 }
-.acct__mannerdo {
+.acct__manner .apx-setting__control > .acct__mannerdo {
+  flex: none;
   display: flex;
   gap: 4px;
   align-items: center;

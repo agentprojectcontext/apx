@@ -1322,7 +1322,7 @@
     gap: 6px;
     padding: 10px 12px;
   }
-  .acct__state {
+  .acct__state:not(:empty) {
     flex-basis: 100%;
   }
   .acct__foot .apx-btn {

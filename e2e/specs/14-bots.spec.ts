@@ -45,7 +45,8 @@ async function linkAndTalk(page: Page, channel: "dc" | "sl", owner: { id: string
   await world.dm(channel, owner, "hola bot");
   await page
     .locator(".chan__rows")
-    .getByRole("button", { name: new RegExp(`^${owner.name}`) })
+    .getByRole("button", { name: new RegExp(`^@?${owner.name}`, "i") })
+    .first()
     .click();
   const card = page.getByRole("complementary", { name: "Contacto" });
   if (!(await card.isVisible())) await page.getByRole("button", { name: "Abrir el contacto" }).first().click();
@@ -110,7 +111,7 @@ test("Discord rooms: the owner lists a server room, and the bot answers there wh
   await expect(page.getByText("No puede escribir")).toBeVisible();
   // Typing an id stays possible.
   await page.getByRole("button", { name: "Agregar por ID" }).click();
-  await expect(page.getByRole("textbox", { name: "ID del canal" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Su ID" })).toBeVisible();
   const names = page.getByRole("textbox", { name: "Cómo lo llaman" });
   await names.fill("roby");
   await names.blur();
@@ -198,7 +199,7 @@ test("a second Discord bot is an account of its own: its own row, its own settin
     );
     expect(second.label).toBe("Discord 2");
     await create(page);
-    await page.getByRole("button", { name: "Editar cuenta" }).click();
+    await page.getByRole("button", { name: "Configuración del canal" }).click();
     const name = page.getByRole("textbox", { name: "Nombre", exact: true });
     await expect(name).toHaveValue("Discord 2");
     await name.fill("Acme support");

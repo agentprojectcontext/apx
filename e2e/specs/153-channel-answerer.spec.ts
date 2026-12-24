@@ -59,7 +59,11 @@ for (const width of [1440, 412]) {
       // What it does for everyone on it shows as marks beside its name.
       contacts: { appointments: true },
     };
+    const desk = { ...superagent, id: "agt_desk", slug: "desk", name: "Reception", kind: "agent", serving: true };
     const saved: unknown[] = [];
+    await page.route("**/rpc/agents.list", (route) =>
+      route.fulfill({ json: { ok: true, result: { agents: [...agents, desk] } } }),
+    );
     await page.setViewportSize({ width, height: 900 });
     await page.route("**/rpc/channels.list", (route) =>
       route.fulfill({ json: { ok: true, result: { channels: [account] } } }),
@@ -103,13 +107,14 @@ for (const width of [1440, 412]) {
 
     await card.getByRole("radio", { name: "Otro agente" }).click();
     await card.getByRole("combobox", { name: "Agente que contesta en #general" }).click();
-    // Only the super-agent and project heads answer channels; the super-agent is enough to give the room its own.
-    await page.getByRole("option", { name: new RegExp(superagent.name) }).click();
+    // Only the agents made to answer people are offered: neither the super-agent nor a project's.
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await page.getByRole("option", { name: /^Reception/ }).click();
     await card.getByRole("button", { name: "Guardar" }).click();
     await expect.poll(() => saved.length).toBe(1);
     await expect(page.getByText("Guardado.", { exact: true })).toBeVisible();
     const sent = saved[0] as { rooms: { rooms: Array<{ id: string; agent_id?: string }> } };
-    expect(sent.rooms.rooms).toEqual([expect.objectContaining({ id: "room-general", agent_id: superagent.id })]);
+    expect(sent.rooms.rooms).toEqual([expect.objectContaining({ id: "room-general", agent_id: desk.id })]);
 
     // Beside the chat the pill hides it; over it (a phone), its own close does.
     if (width >= 1280) {
