@@ -73,7 +73,8 @@ export function sql(db: Db) {
         db.exec("COMMIT");
         return out;
       } catch (err) {
-        db.exec("ROLLBACK");
+        // SQLite undoes it by itself when the disk is full or fails: what went wrong is what is told.
+        if (db.isTransaction) db.exec("ROLLBACK");
         throw err;
       }
     },
