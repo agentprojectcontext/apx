@@ -976,7 +976,6 @@ export const es: Partial<Record<MessageKey, string>> = {
   "link.go.settings": "Abrir Configuración",
   "link.go.settingsSection": "Abrir Configuración › {name}",
   "link.go.superProfile": "Abrir el perfil de tu super-agente",
-  "link.go.task": "Abrir la tarea «{name}» sobre el chat",
   "link.go.flow": "Abrir el flujo",
   "link.go.tasks": "Abrir el tablero de tareas",
   "link.go.resources": "Abrir Recursos › {name}",

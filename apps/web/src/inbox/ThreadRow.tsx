@@ -13,7 +13,7 @@ import { DEFAULT_PID, isWorking, projectName, routineName } from "../data/identi
 import { useData } from "../data/state.ts";
 import { useThreadPreview } from "../data/threadPreview.ts";
 import { type T, useT } from "../i18n/index.ts";
-import { AccountLine } from "../lazy.ts";
+import { AccountLine, TaskChatFace } from "../lazy.ts";
 import { useNav } from "../shell/nav.ts";
 import { chatDrag } from "./chatDrag.ts";
 import { canPick, togglePick, usePicked, usePicking } from "./chatPicks.ts";
@@ -68,6 +68,7 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
   const picked = usePicked(thread.id);
   const own = account && Boolean(thread.channel);
   const said = useThreadPreview(thread).replace(/\s+/g, " ").trim();
+  const face = <ThreadAvatar thread={thread} agent={agent} size={32} slot={36} />;
   return (
     <fieldset
       className="threadrow-wrap"
@@ -89,7 +90,15 @@ export function ThreadRow({ thread, agent, selected, account = false, bundled = 
           selected={selected}
           picked={picking ? picked : undefined}
           onClick={picking ? () => togglePick(thread.id) : onOpen}
-          avatar={<ThreadAvatar thread={thread} agent={agent} size={32} slot={36} />}
+          avatar={
+            thread.from_task ? (
+              <Suspense fallback={face}>
+                <TaskChatFace thread={thread} size={36} fallback={face} />
+              </Suspense>
+            ) : (
+              face
+            )
+          }
           title={thread.kind === "routine" ? routineName(thread) : chatTitle(thread, t, true)}
           titleTag={
             <>

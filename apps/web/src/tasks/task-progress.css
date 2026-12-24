@@ -1,12 +1,4 @@
-/* A task an agent keeps: its tile, where it stands, and its stages as a line of time. */
-.tasktile {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  border-radius: var(--apx-radius-md);
-  background: var(--apx-tone-soft, var(--apx-fill));
-  color: var(--apx-tone-soft-fg, var(--apx-fg-muted));
-}
+/* A task an agent keeps: where it stands, and its stages as a line of time. */
 .taskview__title {
   display: flex;
   align-items: flex-start;
@@ -136,6 +128,12 @@
   margin-right: 8px;
   color: var(--apx-fg);
   font-weight: var(--apx-weight-medium);
+}
+.progress__ahead {
+  display: inline-block;
+}
+.progress__ahead::first-letter {
+  text-transform: uppercase;
 }
 .taskview__active {
   display: flex;

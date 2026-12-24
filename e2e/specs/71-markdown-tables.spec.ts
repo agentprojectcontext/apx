@@ -23,7 +23,7 @@ test("an agent's table keeps its columns, scrolls in its frame, maximizes and co
   await box.press("Enter");
 
   const frame = main.locator(".apx-md__table").first();
-  await expect(frame.locator(".taskchip")).toBeVisible();
+  await expect(frame.locator(".steptask")).toBeVisible();
 
   // Headers keep their words on one line: never one letter per line.
   for (const name of ["Issue", "Classification", "Priority", "Assigned agent", "Result"]) {

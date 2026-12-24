@@ -1,3 +1,4 @@
+import "./task-tile.css";
 import type { Task } from "@apx/protocol";
 import { Icons } from "@apx/ui";
 import { TASK_LOOK } from "./taskLook.ts";

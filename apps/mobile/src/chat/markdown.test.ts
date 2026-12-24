@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseInline, parseMarkdown, plainText, previewLine } from "./markdown.ts";
+import { linkedTasks, parseInline, parseMarkdown, plainText, previewLine } from "./markdown.ts";
 
 test("bold, italic, code and links become runs; stray marks stay text", () => {
   assert.deepEqual(parseInline("**Hoy:** ver `reel-26` y [docs](https://example.com) *ya*"), [
@@ -165,4 +165,10 @@ test("many short blocks and pathological unmatched inline marks stay literal", (
   const line = "[".repeat(30000);
   assert.deepEqual(parseInline(line), [{ kind: "text", text: line }]);
   assert.deepEqual(parseMarkdown(line), literal(line));
+});
+
+test("the tasks a message links to come once each, in order", () => {
+  const text =
+    "[A](apx:tasks/task_0a) needs you. [B](apx:tasks/task_0b) and [A](apx:tasks/task_0a); [page](apx:tasks).";
+  assert.deepEqual(linkedTasks(text), ["task_0a", "task_0b"]);
 });

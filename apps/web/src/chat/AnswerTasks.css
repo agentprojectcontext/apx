@@ -29,6 +29,14 @@
 .steptask {
   max-width: 100%;
 }
+/* Inside a sentence it leaves room for the full stop after it. */
+.applink.steptask {
+  max-width: calc(100% - 1ch);
+}
+/* In a table cell a long title is cut short instead of widening its column. */
+.apx-md__scroll .steptask {
+  max-width: 22em;
+}
 .steptask .apx-btn__label {
   display: flex;
   gap: 8px;
@@ -43,6 +51,9 @@
   flex: none;
   color: var(--apx-fg-muted);
   font-weight: 400;
+}
+.steptask__mark.is-done {
+  color: var(--apx-brand-soft-fg);
 }
 .steptask__mark.is-waiting {
   color: var(--apx-warning-soft-fg);

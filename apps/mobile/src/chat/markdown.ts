@@ -187,6 +187,11 @@ function inline(text: string, budget: MarkdownBudget, depth = 0): Inline[] {
   return out;
 }
 
+/** The tasks a message links to, each once, in order. */
+export const linkedTasks = (text: string): string[] => [
+  ...new Set([...text.matchAll(/\]\(apx:tasks\/(task_\w+)\)/g)].flatMap((m) => m[1] ?? [])),
+];
+
 const runsText = (runs: Inline[]): string =>
   runs.map((run) => ("children" in run ? runsText(run.children) : run.text)).join("");
 

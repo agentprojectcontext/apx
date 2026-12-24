@@ -110,7 +110,6 @@ export const esOffice: Partial<Record<MessageKey, string>> = {
   "tasks.subtasks": "Subtareas",
   "tasks.parent": "Parte de",
   "tasks.subtask.open": "Abrir {title}",
-  "tasks.chipHint": "Abrir la tarea ({id})",
   "tasks.passed": "Le pasé esto, tal cual",
   "tasks.mark.waiting": "Te espera",
   "tasks.mark.paused": "Detenida",

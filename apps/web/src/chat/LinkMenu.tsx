@@ -1,9 +1,9 @@
 import { Button, ContextMenu, Icons, Tooltip } from "@apx/ui";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, Suspense } from "react";
 import { CONFIG_SECTION_LABELS } from "../config/sectionLabels.ts";
 import { useData } from "../data/state.ts";
-import { ensureTask, useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
+import { TaskLink } from "../lazy.ts";
 import { type AppPlace, appPlace } from "./appLinks.ts";
 import { useLinkItems } from "./linkItems.tsx";
 
@@ -18,10 +18,9 @@ function LinkMenu({ href, children }: { href: string; children: React.ReactEleme
   );
 }
 
-const PLACE_ICON: Record<AppPlace["kind"], ReactNode> = {
+const PLACE_ICON: Record<Exclude<AppPlace["kind"], "task">, ReactNode> = {
   settings: <Icons.Settings size={13} />,
   superAgent: <Icons.Calendar size={13} />,
-  task: <Icons.ListChecks size={13} />,
   tasks: <Icons.ListChecks size={13} />,
   flows: <Icons.GitBranch size={13} />,
   resources: <Icons.Wrench size={13} />,
@@ -37,12 +36,8 @@ const PLACE_ICON: Record<AppPlace["kind"], ReactNode> = {
 function usePlaceHint(place: AppPlace | undefined): string {
   const t = useT();
   const id = place && "id" in place ? place.id : "";
-  const task = useTasks((s) => (place?.kind === "task" ? s.tasks[id] : undefined));
   const chat = useData((s) => (place?.kind === "chat" ? s.threads[id]?.title : undefined));
   const project = useData((s) => (place?.kind === "project" ? s.projects.find((p) => p.id === id)?.name : undefined));
-  useEffect(() => {
-    if (place?.kind === "task") ensureTask(id);
-  }, [place?.kind, id]);
   switch (place?.kind) {
     case "settings": {
       const section = CONFIG_SECTION_LABELS[place.section];
@@ -50,8 +45,6 @@ function usePlaceHint(place: AppPlace | undefined): string {
     }
     case "superAgent":
       return t("link.go.superProfile");
-    case "task":
-      return t("link.go.task", { name: task?.title ?? id });
     case "tasks":
       return t("link.go.tasks");
     case "flows":
@@ -84,6 +77,12 @@ function AppLink({ href, label }: { href: string; label: ReactNode }) {
   const place = appPlace(href);
   const hint = usePlaceHint(place);
   if (!place) return <>{label}</>;
+  if (place.kind === "task")
+    return (
+      <Suspense fallback={label}>
+        <TaskLink id={place.id} label={label} />
+      </Suspense>
+    );
   return (
     <Tooltip content={hint}>
       <Button
