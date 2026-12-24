@@ -15,7 +15,7 @@ llegan a **Home**, la misma conversación que usás en la app. Podés enviar not
 
 APX tiene que estar funcionando en tu computadora o en tu propio servidor. Telegram es una forma de acceder a esa
 instalación, no la reemplaza. Antes de empezar, [instalá APX](/es/start/install/) y tené lista tu cuenta de Telegram.
-Creá un bot, conectalo en **Canales** y vinculá tu cuenta con el código que te envía.
+Creá un bot, conectalo en **Canales** y decile a APX cuál es tu cuenta de Telegram.
 
 ## Creá el bot
 
@@ -40,7 +40,8 @@ Creá un bot, conectalo en **Canales** y vinculá tu cuenta con el código que t
 
 2. Pegá el token en **Token del bot** y tocá **Conectar**. El estado pasa a **Conectado**.
 
-3. Elegí **Quién responde** (tu super-agente, de entrada) y tocá **Crear canal**.
+3. Decí **¿Quién atiende?** (un agente nuevo, ya elegido) y tocá **Listo**. Mirá
+   [Creá un canal](/es/channels/overview/#creá-un-canal).
 
 </Steps>
 
@@ -70,14 +71,14 @@ El bot todavía no te conoce: para él sos un desconocido más. Vinculá tu cuen
 
 <Steps>
 
-1. Escribile cualquier cosa a tu bot desde tu Telegram. Te contesta con un código de 6 números.
+1. Escribile cualquier cosa a tu bot desde tu Telegram.
 
-2. En la configuración de la cuenta (**Canales**, su lápiz), en **Tu cuenta**, escribí el código en **Este es mi Telegram** y tocá
-   **Vincular**. (La pantalla del canal en la barra lateral ofrece lo mismo, como **Vinculá tu Telegram**.)
+2. En la pantalla del canal, en la barra lateral, abrí tu chat y tocá **Esta cuenta es mía** en su ficha.
 
 </Steps>
 
-Desde la terminal es `apx pairing me <código>`. Poné solo un código que te mandó tu propio bot, nunca uno que te pase
+Un bot agregado desde la terminal, o puesto en **Mandar código**, te contesta con un código de 6 números. Ponelo en
+**Este es mi Telegram**, en los ajustes de la cuenta, o usá `apx pairing me <código>`. Poné solo un código que te mandó tu propio bot, nunca uno que te pase
 otra persona.
 
 Desde ahí, lo que le escribís al bot sos vos: va a **Home** (o a un chat propio, si pusiste **Tus mensajes** en
@@ -96,9 +97,8 @@ desde el teléfono. La pregunta de otro agente llega como una línea que dice qu
 
 ## Otras personas
 
-Cualquier otra persona que encuentre tu bot es un desconocido. De entrada (**Mandar código**) recibe un código y
-espera hasta que lo aprobás: desde el pedido en **Esperando tu aprobación**, desde tu aviso, diciéndoselo a tu agente
-o con `apx pairing ok <código>`. Podés cambiar a **Avisarme**, **Contestar** o **Ignorar**; mirá
+Cualquier otra persona que encuentre tu bot es un desconocido. Un bot del negocio le contesta
+enseguida; en uno personal espera hasta que lo aceptes. Se cambia en **A quién le contesta**; mirá
 [A quién le contesta](/es/channels/overview/#a-quién-le-contesta).
 
 Las personas aprobadas son contactos: sus chats están sellados (sin tools, sin nada de tu memoria). Aparecen en
