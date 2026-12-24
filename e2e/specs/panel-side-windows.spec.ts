@@ -1,5 +1,5 @@
-import type { Task } from "@apx/protocol";
 import type { Page } from "@playwright/test";
+import type { Task } from "../../packages/protocol/src/index.ts";
 import { expect, open, rpc, test } from "./kit.ts";
 
 const later = new Date(Date.now() + 9 * 86_400_000).toISOString();
