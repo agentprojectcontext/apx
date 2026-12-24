@@ -7,5 +7,6 @@ config.watchFolders = [
   path.resolve(__dirname, "../../packages/protocol/src"),
   path.resolve(__dirname, "../../packages/surfaces/src"),
   path.resolve(__dirname, "../../packages/ui/src/blobs"),
+  path.resolve(__dirname, "../../packages/ui/src/hats"),
 ];
 module.exports = config;

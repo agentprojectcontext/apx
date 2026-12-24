@@ -43,20 +43,22 @@ export function ProjectOverview({ project }: { project: ProjectEntry }) {
   const one = useData((s) => s.projects.find((p) => p.id === pid)?.hats);
 
   return (
-    <div className={`overview${wideBoard && hasTiles ? " is-wide" : ""}`}>
-      <div className="overview__main">
-        <OverviewStats project={project} chats={chats} waiting={waiting} />
-        <ProjectBoard projectId={pid} />
+    <div className="overview__room">
+      <div className={`overview${wideBoard && hasTiles ? " is-wide" : ""}`}>
+        <div className="overview__main">
+          <OverviewStats project={project} chats={chats} waiting={waiting} />
+          <ProjectBoard projectId={pid} />
+        </div>
+        <aside className="overview__side" aria-label={t("overview.summary")}>
+          <AgentFolderCard project={project} />
+          {!project.isDefault && <ProjectHelper key={pid} project={pid} />}
+          <WaitingCard waiting={waiting} pid={pid} />
+          <RecentChatsCard chats={chats} pid={pid} />
+          {/* With one agent, it floats over this same page. */}
+          {!one && <AgentsCard project={project} />}
+          <SubprojectsBlock project={project} />
+        </aside>
       </div>
-      <aside className="overview__side" aria-label={t("overview.summary")}>
-        <AgentFolderCard project={project} />
-        {!project.isDefault && <ProjectHelper key={pid} project={pid} />}
-        <WaitingCard waiting={waiting} pid={pid} />
-        <RecentChatsCard chats={chats} pid={pid} />
-        {/* With one agent, it floats over this same page. */}
-        {!one && <AgentsCard project={project} />}
-        <SubprojectsBlock project={project} />
-      </aside>
     </div>
   );
 }

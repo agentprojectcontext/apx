@@ -28,6 +28,9 @@ test("a project with one agent has it in sight with its hats, takes new ones, an
     await card.locator(".acard__more > summary").click();
     for (const name of ["Prompt", "Borrar agente"]) await expect(card.getByText(name, { exact: true })).toHaveCount(0);
     await shot("card-1280");
+    // The page beside the card goes to one column: its cards are never squeezed into strips.
+    const stat = await page.locator(".overview__stat").first().boundingBox();
+    expect(stat?.width ?? 0).toBeGreaterThan(110);
 
     // Its text from before hats still counts until the owner makes a hat of it.
     const own = () => h.store.agents.get(h.lead)?.prompt ?? "";

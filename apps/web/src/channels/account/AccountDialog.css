@@ -111,6 +111,13 @@
 .acct__manner textarea {
   width: 100%;
 }
+/* With words waiting for the owner's yes, what to do with them goes under the text. */
+.acct__manner .apx-setting__control:has(textarea) {
+  flex-wrap: wrap;
+}
+.acct__manner .apx-setting__control:has(textarea) > :not(.acct__mannerdo) {
+  flex: 1 0 100%;
+}
 .acct__manner .apx-setting__control > .acct__mannerdo {
   flex: none;
   display: flex;
