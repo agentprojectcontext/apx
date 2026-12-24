@@ -141,7 +141,7 @@ for (const width of [1440, 412]) {
     else {
       await header.locator(".inbox__accountbtn").click();
       await expect(
-        page.getByRole("dialog", { name: "Cuentas" }).getByRole("button", { name: "Canales" }),
+        page.getByRole("dialog", { name: "Cuentas" }).getByRole("button", { name: "Canales", exact: true }),
       ).toBeVisible();
       await page.keyboard.press("Escape");
     }
@@ -172,7 +172,7 @@ for (const width of [1440, 412]) {
     if (width > 640) await expect(head.getByRole("button", { name: "Canales" })).toBeVisible();
     else {
       await head.locator(".chan__switch").click();
-      await expect(page.getByRole("menuitem", { name: "Canales" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "Canales", exact: true })).toBeVisible();
       await page.keyboard.press("Escape");
     }
     // As slim as the Inbox's: which account it is and who answers; no note under the list.

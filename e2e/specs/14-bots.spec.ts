@@ -45,12 +45,13 @@ async function linkAndTalk(page: Page, channel: "dc" | "sl", owner: { id: string
   await world.dm(channel, owner, "hola bot");
   await page
     .locator(".chan__rows")
-    .getByRole("button", { name: new RegExp(`^@?${owner.name}`, "i") })
+    .getByRole("button", { name: /hola bot/ })
     .first()
     .click();
   const card = page.getByRole("complementary", { name: "Contacto" });
   if (!(await card.isVisible())) await page.getByRole("button", { name: "Abrir el contacto" }).first().click();
   await card.getByRole("button", { name: "Esta cuenta es mía" }).click();
+  await card.getByRole("button", { name: "Sí, es mía" }).click();
   await until(async () =>
     (
       await rpc<{ persons: Array<{ role: string; addresses: Array<{ channel: string }> }> }>("contacts.list")
