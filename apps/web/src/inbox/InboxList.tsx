@@ -3,12 +3,12 @@ import { Button, EmptyState, IconButton, Icons, SearchField, SegmentedControl, S
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { markAllRead } from "../data/actions.ts";
 import { useChannels } from "../data/channels.ts";
-import { findProject, isWorking } from "../data/identity.ts";
+import { findProject, inProject, isWorking } from "../data/identity.ts";
 import { INBOX_TABS, type InboxTab, setPrefs, usePrefs } from "../data/prefs.ts";
 import { useData } from "../data/state.ts";
-import { useTaskHomes } from "../data/tasks.ts";
+import { useTaskHomes, useTasks } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
-import { AccountContacts, AccountHeader, PicksBar } from "../lazy.ts";
+import { AccountContacts, AccountHeader, InboxTasks, PicksBar } from "../lazy.ts";
 import { useNav } from "../shell/nav.ts";
 import { contactsWithoutChat } from "./accountContacts.ts";
 import { clearPicks, usePicks, watchShift } from "./chatPicks.ts";
@@ -25,9 +25,10 @@ const TAB_ICON = {
   chats: <Icons.MessageSquare size={14} className="inbox__tabicon" aria-hidden />,
   channels: <Icons.Send size={14} className="inbox__tabicon" aria-hidden />,
   routines: <Icons.Clock size={14} className="inbox__tabicon" aria-hidden />,
+  tasks: <Icons.ListChecks size={14} className="inbox__tabicon" aria-hidden />,
 };
 
-/** Chat list: every chat (Inbox), or one project's (project › Chats); a task's chats are reached from the task. */
+/** Chat list: every chat (Inbox), or one project's (project › Chats); a task is one row of the Inbox's Tasks, never its chats. */
 export function InboxList() {
   const t = useT();
   const projectId = useNav((s) => (s.view === "project" ? s.projectId : undefined));
@@ -61,6 +62,8 @@ export function InboxList() {
   const pickedAt = useRef(Number.NEGATIVE_INFINITY);
   const openThread = useNav((s) => s.threadId);
   const openRoutine = useNav((s) => s.routineId);
+  const openTask = useNav((s) => s.inboxTaskId);
+  const allTasks = useTasks((s) => s.tasks);
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
@@ -79,9 +82,10 @@ export function InboxList() {
   // The chat opened elsewhere comes into view in the list (its tab and fold open in revealOpen); one picked here stays put.
   useEffect(() => {
     const list = listRef.current;
-    if (!list || !ready || (!openThread && !openRoutine) || performance.now() - pickedAt.current < PICK_MS) return;
+    if (!list || !ready || !(openThread || openRoutine || openTask) || performance.now() - pickedAt.current < PICK_MS)
+      return;
     return revealSelected(list);
-  }, [openThread, openRoutine, ready]);
+  }, [openThread, openRoutine, openTask, ready]);
   const taskHomes = useTaskHomes();
   const entries = useMemo(
     () => inboxEntries(threads, { projectId, query, routines: true, taskHomes }),
@@ -90,9 +94,8 @@ export function InboxList() {
   const allListed = useMemo(() => entries.flatMap((e) => (e.kind === "thread" ? [e.thread] : e.threads)), [entries]);
   // With no channel connected and no chat from one, that tab would only be empty.
   const hasChannels = (!projectId && channels.length > 0) || allListed.some((th) => th.channel);
-  const shownTabs: readonly InboxTab[] = hasChannels
-    ? INBOX_TABS
-    : INBOX_TABS.filter((v): v is InboxTab => v !== "channels");
+  // A project has its own Tasks tab.
+  const shownTabs = INBOX_TABS.filter((v) => (v === "channels" ? hasChannels : v !== "tasks" || !projectId));
   const tab: InboxTab = account ? "channels" : shownTabs.includes(savedTab) ? savedTab : "chats";
   // Marks are of the chats in sight: another tab, or another list, starts with none.
   // biome-ignore lint/correctness/useExhaustiveDependencies: leaving the tab or the project is what drops them
@@ -106,8 +109,15 @@ export function InboxList() {
       chats: alone.filter((th) => !th.channel),
       channels: alone.filter((th) => th.channel),
       routines: entries.flatMap((e) => (e.kind === "routine" && e.threads.some(ok) ? [e] : [])),
+      tasks: Object.values(allTasks).filter(
+        (x) =>
+          x.state === "open" &&
+          x.list === "tasks" &&
+          (!filter.agents.length || filter.agents.includes(x.assignee ?? "")) &&
+          (!filter.projects.length || filter.projects.some((p) => inProject(x, p))),
+      ),
     };
-  }, [entries, filter, projects, channels, hidden]);
+  }, [entries, filter, projects, channels, hidden, allTasks]);
   // What each tab's "Mark all as read" takes: its rows and the chats delegated under them.
   const unreadByTab = useMemo(
     () => ({
@@ -117,6 +127,7 @@ export function InboxList() {
         threads,
         tabs.routines.flatMap((e) => e.threads),
       ),
+      tasks: [],
     }),
     [threads, tabs],
   );
@@ -130,6 +141,11 @@ export function InboxList() {
       chats: of(tabs.chats.map((th) => [th])),
       channels: of(tabs.channels.map((th) => [th])),
       routines: of(tabs.routines.map((e) => e.threads)),
+      // A task has nothing to read: it tells how many wait for the owner.
+      tasks: {
+        working: tabs.tasks.filter((x) => x.view === "working").length,
+        news: tabs.tasks.filter((x) => x.view === "waiting").length,
+      },
     };
   }, [tabs]);
   const archived = useMemo(
@@ -242,6 +258,7 @@ export function InboxList() {
                   onValueChange={(v) => setPrefs({ inboxTab: v as InboxTab })}
                   menu={(v) => {
                     const ids = unreadByTab[v as InboxTab];
+                    if (v === "tasks") return undefined;
                     return [
                       {
                         label: t("inbox.markAllRead"),
@@ -257,7 +274,7 @@ export function InboxList() {
                       <>
                         <span className="inbox__tabname">
                           {TAB_ICON[v]}
-                          <span className="inbox__tabtext">{t(`inbox.tab.${v}`)}</span>
+                          <span className="inbox__tabtext">{t(v === "tasks" ? "nav.tasks" : `inbox.tab.${v}`)}</span>
                         </span>
                         {/* Running: a spinner and how many. Done: how many wait to be read. */}
                         {marks[v].working > 0 ? (
@@ -274,7 +291,9 @@ export function InboxList() {
                             <span
                               className="inbox__tabwork is-news"
                               role="img"
-                              aria-label={t("inbox.tabNews", { count: marks[v].news })}
+                              aria-label={t(v === "tasks" ? "inbox.tabWaiting" : "inbox.tabNews", {
+                                count: marks[v].news,
+                              })}
                             >
                               <span className="inbox__tabworkn">{capped(marks[v].news)}</span>
                             </span>
@@ -297,6 +316,10 @@ export function InboxList() {
           </EmptyState>
         ) : !ready ? (
           <InboxSkeleton />
+        ) : tab === "tasks" ? (
+          <Suspense fallback={<InboxSkeleton />}>
+            <InboxTasks tasks={tabs.tasks} words={query} />
+          </Suspense>
         ) : allListed.length === 0 && archived.length === 0 && contacts.length === 0 ? (
           <EmptyState
             icon={<Icons.Inbox />}
@@ -363,7 +386,7 @@ const REVEAL_MS = 10_000;
  */
 function revealSelected(list: HTMLElement): () => void {
   const look = (): boolean => {
-    const row = list.querySelector<HTMLElement>(".apx-convrow.is-selected, .tree__session.is-selected");
+    const row = list.querySelector<HTMLElement>(".is-selected:is(.apx-convrow, .tree__session, .tasklist__item)");
     if (!row) return false;
     const box = list.getBoundingClientRect();
     const at = row.getBoundingClientRect();

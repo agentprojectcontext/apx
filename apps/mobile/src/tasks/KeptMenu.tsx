@@ -4,6 +4,7 @@ import { Icon, type IconName } from "../ui/Icon";
 import { BottomSheet, ListRow } from "../ui/kit";
 import { useTheme } from "../ui/theme";
 import { confirmDelete, failAlert, type TaskActions } from "./TaskMenu";
+import { activeNow, weekMore } from "./taskWords";
 
 /** All that is done to a task by hand: see its work, stop it or let it go on, and delete it. The rest is asked for. */
 export function KeptMenu({
@@ -33,6 +34,9 @@ export function KeptMenu({
       }}
     />
   );
+  const until = activeNow(task) ? task.active_until : undefined;
+  const more = until && weekMore(until);
+  const endOn = (active_until: string) => void actions.update(task.id, { active_until }).catch(failAlert(task.title));
   const stopped = Boolean(task.paused_at);
   return (
     <BottomSheet title={task.title} onClose={onClose}>
@@ -43,6 +47,8 @@ export function KeptMenu({
             void actions.pause(task.id, !stopped).catch(failAlert(task.title));
           })
         : null}
+      {more ? item(t("tkWeekMore"), "Clock", () => endOn(more)) : null}
+      {until ? item(t("tkEndNow"), "Check", () => endOn(new Date().toISOString())) : null}
       {item(
         t("tkDelete"),
         "Trash2",

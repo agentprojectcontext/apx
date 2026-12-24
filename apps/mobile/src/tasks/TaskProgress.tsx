@@ -1,31 +1,46 @@
 import { useState } from "react";
 import { Linking, Text, View } from "react-native";
-import { ago } from "../format";
+import { ago, ahead, sentenceCase, untilDay } from "../format";
 import type { Task } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import type { TaskStage } from "../protocol";
 import { Icon } from "../ui/Icon";
 import { Button, useType } from "../ui/kit";
 import { makeStyles, useTheme } from "../ui/theme";
+import { activeNow, looksAgain } from "./taskWords";
 
 /** How many finished stages show before "See earlier stages". */
 const LAST_DONE = 3;
 const STATE = { done: "tkStageDone", doing: "tkStageDoing", pending: "tkStagePending" } as const;
 
 /** The task's stages as a line of time: done, going on, and what is left. */
-export function TaskProgress({ task, stages }: { task: Task; stages: TaskStage[] }) {
+export function TaskProgress({
+  task,
+  stages,
+  waits,
+  onWork,
+}: {
+  task: Task;
+  stages: TaskStage[];
+  /** Since when it waits for the owner. */
+  waits?: string | undefined;
+  /** Shows what was done; none while nothing was. */
+  onWork?: (() => void) | undefined;
+}) {
   const type = useType();
   const s = useStyles();
   const [all, setAll] = useState(false);
   const done = stages.filter((stage) => stage.state === "done");
   const early = all ? [] : done.slice(0, Math.max(0, done.length - LAST_DONE));
   const shown = stages.filter((stage) => !early.includes(stage));
+  const active = activeNow(task);
+  const again = looksAgain(task);
   return (
     <View accessibilityLabel={t("tkProgress")}>
       <Text accessibilityRole="header" style={s.head}>
         {t("tkProgress")}
       </Text>
-      <Line state="done" title={t("tkBegun")} when={task.created_at} last={!shown.length && !early.length} />
+      <Line state="done" title={t("tkBegun")} when={task.created_at} last={!shown.length && !early.length && !active} />
       {early.length ? (
         <View style={s.more}>
           <Button
@@ -44,10 +59,16 @@ export function TaskProgress({ task, stages }: { task: Task; stages: TaskStage[]
           note={stage.note}
           when={stage.state === "done" ? (stage.done_at ?? stage.updated_at) : stage.updated_at}
           links={stage.evidence}
-          last={i === shown.length - 1}
+          {...(stage.state === "doing" && waits ? { waits } : {})}
+          {...(stage.state === "done" && onWork ? { onWork } : {})}
+          last={i === shown.length - 1 && !active}
         />
       ))}
-      {stages.length ? null : <Text style={type.muted}>{t("tkNoStages")}</Text>}
+      {again ? <Line state="pending" title={t("tkLookAgain")} at={ahead(again)} last={false} /> : null}
+      {active ? (
+        <Line state="pending" title={t("tkTellEnd")} at={sentenceCase(untilDay(task.active_until).day)} last />
+      ) : null}
+      {stages.length || active ? null : <Text style={type.muted}>{t("tkNoStages")}</Text>}
     </View>
   );
 }
@@ -56,15 +77,22 @@ function Line({
   state,
   title,
   note,
+  at,
   when,
   links = [],
+  waits,
+  onWork,
   last,
 }: {
   state: TaskStage["state"];
   title: string;
   note?: string | undefined;
+  /** When APX does it by itself. */
+  at?: string;
   when?: string | undefined;
   links?: TaskStage["evidence"];
+  waits?: string;
+  onWork?: () => void;
   last: boolean;
 }) {
   const type = useType();
@@ -99,7 +127,22 @@ function Line({
             </Text>
           ),
         )}
-        {state === "pending" || !when ? null : <Text style={type.meta}>{ago(when)}</Text>}
+        {at ? <Text style={type.meta}>{at}</Text> : null}
+        {waits ? (
+          <Text style={type.meta}>{t("tkStageWaits", { when: ago(waits) })}</Text>
+        ) : state === "pending" || !when ? null : (
+          <View style={s.when}>
+            <Text style={type.meta}>{ago(when)}</Text>
+            {onWork ? (
+              <>
+                <Text style={type.meta}>·</Text>
+                <Text accessibilityRole="button" suppressHighlighting style={s.work} onPress={onWork}>
+                  {t("tkSeeWork")}
+                </Text>
+              </>
+            ) : null}
+          </View>
+        )}
       </View>
     </View>
   );
@@ -125,5 +168,7 @@ const useStyles = makeStyles((theme) => ({
   words: { flex: 1, gap: 2, paddingBottom: 18 },
   title: { color: theme.fg, fontSize: 15, lineHeight: 20, fontWeight: "500" },
   pending: { color: theme.fgMuted, fontWeight: "400" },
+  when: { flexDirection: "row", alignItems: "center", gap: 6 },
+  work: { color: theme.fgMuted, fontSize: 13, paddingVertical: 4, textDecorationLine: "underline" },
   link: { color: theme.brand, fontSize: 13 },
 }));

@@ -1,6 +1,6 @@
 // The hats an agent may work with when it serves other people: only the ones the owner marked for it, and only their
 // words, as they were then: a project's file others may edit never changes what strangers are told. No skill, model or permission comes with one, and nobody outside names it into place: neither "@name", nor
-// load_skill, nor the owner's pick reaches these chats (engine/hats.ts). See DECISIONS.md#d-331
+// load_skill, nor the owner's pick reaches these chats (engine/hats.ts). See DECISIONS.md#d-336
 import type { Thread } from "@apx/protocol";
 import { hatName } from "@apx/protocol/hat-place";
 import { z } from "zod";

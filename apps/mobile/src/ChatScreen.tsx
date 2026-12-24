@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, FlatList, InteractionManager, Pressable, StyleSheet, Text, View } from "react-native";
-import { aboutOf, useAbout, writeAbout } from "./chat/about";
 import { AnswerVisibility, useAnswerVisibility } from "./chat/answerVisibility";
 import { draftOf, keepDraft } from "./chat/drafts";
 import { latestPlan } from "./chat/media";
@@ -14,6 +13,7 @@ import type { Creds } from "./creds";
 import { dayLabel } from "./format";
 import { channelIdentity, engineName, isWorking, routineName, threadContext } from "./hooks/chatSelectors";
 import { continueSession, sessionState } from "./hooks/continueSession";
+import { takeToChat } from "./hooks/taskChat";
 import { useThread } from "./hooks/useThread";
 import type { Thread, Workspace } from "./hooks/useWorkspace";
 import { t } from "./i18n";
@@ -29,6 +29,7 @@ import {
   supersededRestarts,
   withOthers,
 } from "./protocol";
+import { FromTask, TaskToChat } from "./tasks/TaskToChat";
 import { BrowserConsents } from "./ui/BrowserConsents";
 import { ChatComposer } from "./ui/ChatComposer";
 import { ChatMenu } from "./ui/ChatMenu";
@@ -77,6 +78,7 @@ export function ChatScreen({
   onOpenRun,
   onRoutine,
   refreshInputs,
+  write,
 }: {
   creds: Creds;
   onUnpair: () => void;
@@ -102,11 +104,17 @@ export function ChatScreen({
   /** Opens a routine's page. */
   onRoutine?: (routineId: string) => void;
   refreshInputs?: () => Promise<void>;
+  /** Opened to write in it, from a task. */
+  write?: boolean | undefined;
 }) {
   const theme = useTheme();
   const s = useStyles();
   const live = useThread(creds, base.id, onUnpair, refreshInputs);
+  const client = live.client;
   const thread = (live.thread as Thread | undefined) ?? base;
+  // A task's work, or its old conversation: to look at, or to go on with (DECISIONS.md#d-331).
+  const work = data.tasks.find((item) => item.id === thread.task_id || item.thread_id === thread.id);
+  const from = data.tasks.find((item) => item.id === (thread.from_task ?? thread.about_task));
   const agent = data.agents.find((item) => item.id === thread.agent_ids[0]);
   // Kept to read: it still shows who answered there, a hat now, and goes on with its project's one agent.
   const were = thread.former ? data.former.filter((item) => thread.agent_ids.includes(item.id)) : [];
@@ -128,8 +136,6 @@ export function ChatScreen({
   // What is typed stays as the chat's draft until it is sent.
   const [text, setTextNow] = useState(() => draftOf(base.id));
   useEffect(() => keepDraft(base.id, text), [base.id, text]);
-  const aboutId = useAbout(base.id);
-  const about = data.tasks.find((task) => task.id === aboutId);
   const setText = (value: string) => {
     keepDraft(base.id, value);
     setTextNow(value);
@@ -210,17 +216,15 @@ export function ChatScreen({
     const words = text.trim() || (attachments.length ? t("attachedOnly") : "");
     if (!words) return;
     setText("");
-    writeAbout(base.id, undefined);
-    const draft = [base.id, about?.id ?? "", words, ...attachments].join("\u0000");
+    const draft = [base.id, words, ...attachments].join("\u0000");
     const key = sendKeys.take(draft);
     if (!fresh)
-      return void live.send(words, attachments, key, about?.id).catch(() => {
+      return void live.send(words, attachments, key).catch(() => {
         // Sent again as it is, the draft keeps its key: a message the core did save is not saved twice.
         sendKeys.giveBack(draft, key);
-        // Back with all it carried, over what was written since; a task picked since stays the one picked.
+        // Back with all it carried, over what was written since.
         setText([text.trim(), draftOf(base.id)].filter(Boolean).join("\n\n"));
         files.restore(carried);
-        if (about && !aboutOf(base.id)) writeAbout(base.id, about.id);
       });
     setMaking(true);
     make(base).then(
@@ -263,7 +267,8 @@ export function ChatScreen({
         ? t("waitsForYourAnswer")
         : routineId
           ? runWhen(thread.updated_at)
-          : // The hat beside it says enough of where it is.
+          : // A stage's chat is named after it: which task it is goes here. Else a hat says enough of where it is.
+            (thread.stage && work?.title) ||
             (hats.length && data.projects.find((item) => item.id === thread.project_id)?.name) ||
             threadContext(thread, data);
   const avatar = engine ? (
@@ -344,13 +349,14 @@ export function ChatScreen({
               {(thread.hat || (hats.length && !fresh)) && !working ? (
                 <HatPill look={hat?.look} name={wearing} onPress={() => setSheet("hat")} />
               ) : null}
-              {thread.promoted_from && !working ? (
+              {thread.promoted_from && !thread.from_task && !working ? (
                 <CameFrom from={thread.promoted_from} openThread={onOpenThread} />
               ) : null}
             </View>
           </View>
         </Pressable>
       </TopBar>
+      {from ? <FromTask task={from} about={Boolean(thread.about_task)} open={onOpenTask} /> : null}
       {!settled ? (
         <View style={s.empty} />
       ) : showsStartHint({ rows: rows.length, working, fresh, loaded: Boolean(live.thread) }) ? (
@@ -419,7 +425,8 @@ export function ChatScreen({
                         projects={data.projects}
                         last={item.message.id === live.messages.at(-1)?.id}
                         client={live.client}
-                        send={(words) => live.send(words)}
+                        // A card in a chat the owner only looks at has no buttons to write with.
+                        {...(thread.owner_writes !== false && { send: (words: string) => live.send(words) })}
                         respond={live.respond}
                         goOn={(thread, mode) => live.client.call("threads.go_on", { thread, mode })}
                         continueSession={(session) => continueSession(live.client, session)}
@@ -448,7 +455,14 @@ export function ChatScreen({
       {live.computer ? <ComputerProgress stage={live.computer} /> : null}
       {live.error ? <Text style={s.error}>{live.error}</Text> : null}
       {/* What waits for the agent's next turn sits on the composer, in the order it will run. */}
-      {thread.owner_writes === false ? (
+      {thread.owner_writes === false && work ? (
+        <TaskToChat
+          task={work}
+          data={data}
+          take={client && ((id) => takeToChat(client, id))}
+          openThread={(id) => onOpenThread?.(id)}
+        />
+      ) : thread.owner_writes === false ? (
         // The core decides where the owner writes (DECISIONS.md#d-311).
         <View style={s.readOnly}>
           <View style={s.readOnlyLine}>
@@ -482,7 +496,7 @@ export function ChatScreen({
             onSend={send}
             onStop={() => void live.stop()}
             onAttach={() => setSheet("attach")}
-            {...(about ? { about: { task: about, drop: () => writeAbout(base.id, undefined) } } : {})}
+            write={write}
             attachments={files.items}
             onRemoveAttachment={files.remove}
             voice={{ ...voice, start: () => void voice.start(), stop: () => void voice.stop() }}

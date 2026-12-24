@@ -5,12 +5,16 @@ import { canReadChat } from "../domain/chat-access.ts";
 import { ownerAgentOf } from "../domain/owner-work.ts";
 import { fromOutside, proposalFrom, strongestFrom } from "../domain/proposal-source.ts";
 import type { Store } from "../domain/store.ts";
+import { lookAt } from "../domain/task-active.ts";
 import { boardScope, reaches } from "../domain/tasks.ts";
 import { badRequest, conflict, notFound, unauthorized } from "../errors.ts";
 import type { CallContext } from "./context.ts";
 import { readableMedia } from "./media-access.ts";
 import type { Handlers } from "./router.ts";
 import { startsDoing, writableTask } from "./task-writer.ts";
+
+/** Findings of an active task kept for the one time a day Home tells them: past these, its agent sums them up. */
+const NEWS_KEPT = 12;
 
 export function taskStageHandlers(store: Store) {
   /** A link the caller may read itself: a stage never points where its agent has no way in. */
@@ -40,19 +44,29 @@ export function taskStageHandlers(store: Store) {
   };
 
   return {
-    "tasks.stages": ({ task, summary, icon, stages = [] }, ctx) => {
+    "tasks.stages": ({ task, summary, icon, look_at, news, stages = [] }, ctx) => {
       const caller = ctx.agent;
       if (!caller || !ownerAgentOf(store, ctx) || fromOutside(store, caller.run_id))
         throw unauthorized("only an agent working for the owner keeps a task's stages");
       const cur = writableTask(store, task, ctx);
       if (cur.state !== "open") throw conflict("the task is closed: reopen it first");
       for (const link of stages.flatMap((s) => s.evidence ?? [])) checkLink(link, ctx);
+      if (news && !cur.active_until) throw badRequest("news: only for a task with an end date (until)");
+      const look = look_at === undefined ? undefined : lookAt(cur, look_at);
+      if (news) {
+        const kept = store.threads.context(cur.thread_id).look_news ?? [];
+        if (kept.length >= NEWS_KEPT)
+          throw conflict("news: the owner has many to read already; put the rest in the summary or tell it tomorrow");
+        const look_news = [...kept, { text: news, at: new Date().toISOString() }];
+        store.threads.mergeContext(cur.thread_id, { look_news });
+      }
       const changed = store.taskStages.change(
         task,
         stages,
         {
           ...(summary !== undefined ? { summary } : {}),
           ...(icon !== undefined ? { icon } : {}),
+          ...(look ? { look_at: look } : {}),
           ...(stages.length && startsDoing(store, cur, ctx) ? { status: "doing" } : {}),
           // A proposal's card says what outside content any turn that wrote it had read (DECISIONS.md#d-322).
           ...(cur.proposed

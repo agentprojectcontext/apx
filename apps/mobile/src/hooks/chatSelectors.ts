@@ -28,7 +28,13 @@ export function activeThreads(threads: Thread[]): Thread[] {
 
 export function listedThreads(threads: Thread[]): Thread[] {
   return threads
-    .filter((thread) => !thread.archived && !thread.parent_id && !["a2a", "task", "routine"].includes(thread.kind))
+    .filter(
+      (thread) =>
+        !thread.archived &&
+        !thread.parent_id &&
+        !thread.about_task &&
+        !["a2a", "task", "routine"].includes(thread.kind),
+    )
     .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || textOrder(b.updated_at, a.updated_at));
 }
 
@@ -211,7 +217,7 @@ export function workingNow(threads: Thread[], jobs: Job[]): Array<{ thread: Thre
 
 type Office = Pick<Workspace, "threads" | "tasks">;
 
-/** Whether a chat is a task's work: the task's own, one an agent works it in, or a session started under either. */
+/** Whether a chat is reached from its task: its own, one an agent works it in, the owner's about it, or one under these. */
 export const ofTask = (thread: Thread, data: Office): boolean => workOf(thread, data) !== undefined;
 
 /** The task a chat is the work of, when it is known. */
@@ -225,6 +231,7 @@ function workOf(thread: Thread, data: Office): string | undefined {
     const { id, parent_id }: Thread = current;
     const task =
       current.task_id ??
+      current.about_task ??
       data.tasks.find((one) => one.thread_id && (one.thread_id === id || one.thread_id === parent_id))?.id;
     if (task || current.kind === "task") return task ?? "";
     seen.add(id);

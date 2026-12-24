@@ -1,5 +1,5 @@
 // The tools of connected services an agent may use for people who are not the owner, one by one, as the owner allowed
-// them (DECISIONS.md#d-331). A grant holds the tool as the owner saw it: `key` binds it to the service's definition and
+// them (DECISIONS.md#d-336). A grant holds the tool as the owner saw it: `key` binds it to the service's definition and
 // the tool's contract, so a change on the other side turns it off instead of widening it.
 import { randomUUID } from "node:crypto";
 import { AttentionChoice } from "@apx/protocol";

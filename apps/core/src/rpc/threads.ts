@@ -1,5 +1,5 @@
 import path from "node:path";
-import { type Author, CHROME_VIA, type Task, type Thread } from "@apx/protocol";
+import type { Thread } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
 import { ownerActsOn } from "../domain/channels.ts";
 import { canReadChat, canReadOwnScope } from "../domain/chat-access.ts";
@@ -8,23 +8,20 @@ import { ownerAgentOf, worksForOwner } from "../domain/owner-work.ts";
 import { ownerAcceptsSession } from "../domain/owner-yes.ts";
 import { OWNER_ID } from "../domain/persons.ts";
 import { engineOf } from "../domain/refs.ts";
-import { type Attachment, type Origin, ownerOrigin, publicRun, TERMINAL } from "../domain/runs.ts";
+import { type Attachment, type Origin, publicRun, TERMINAL } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { ownerSaid } from "../domain/task-asked.ts";
-import { acknowledgeTaskComment } from "../domain/task-input-wait.ts";
 import { boardScope, visibleTask } from "../domain/tasks.ts";
-import { previewOf } from "../domain/threads.ts";
 import { trimMessage } from "../domain/trim-parts.ts";
 import type { Aside } from "../engine/aside.ts";
 import { agentTripped, tree, tripped } from "../engine/breaker.ts";
-import type { Admit, Engine } from "../engine/engine.ts";
+import type { Engine } from "../engine/engine.ts";
 import { goOn } from "../engine/go-on.ts";
 import { createGroup, type Groups } from "../engine/group.ts";
-import { HAT_RECORD, hatInWords, isHatRecord, noHatsHere, wearNamed, workerFor } from "../engine/hats.ts";
+import { HAT_RECORD, isHatRecord, wearNamed, workerFor } from "../engine/hats.ts";
 import { MAX_ACTIVE_DELEGATIONS } from "../engine/limits.ts";
 import { relayOwnerWords } from "../engine/owner-relay.ts";
-import { answersOwner } from "../engine/task-inbox.ts";
-import { assignedTaskOf, sessionFor, startHeld } from "../engine/task-work.ts";
+import { startHeld } from "../engine/task-work.ts";
 import type { Upkeep } from "../engine/upkeep.ts";
 import { badRequest, conflict, notFound, unauthorized } from "../errors.ts";
 import { engineLabel } from "../harness/labels.ts";
@@ -32,6 +29,11 @@ import { insideReal } from "../paths.ts";
 import { folderInProject } from "../tools/folders.ts";
 import type { CallContext } from "./context.ts";
 import { checkExtensionReceipt } from "./extension-event-admission.ts";
+import { attachedFiles, postWords } from "./post-words.ts";
+
+/** Said to the owner who writes where a task is worked (DECISIONS.md#d-331). */
+const TASK_WORK =
+  "This is the work of a task: it is here to look at. Write about the task from your main chat, or go on with it in a chat of yours.";
 
 type SendMode = "queue" | "interrupt" | "steer" | "send";
 type ChannelSender = NonNullable<CallContext["channel"]>;
@@ -208,17 +210,6 @@ function ownerAskedFor(store: Store, ctx: CallContext, session: Parameters<typeo
   return ownerSaid(store, ctx.agent.run_id) || ownerAcceptsSession(store, ctx.agent, session);
 }
 
-/** The owner's attachments as a run keeps them: files uploaded to this chat (or to none) that exist, each once. */
-function attachedFiles(store: Store, thread: string, ids: string[]): Attachment[] {
-  return [...new Set(ids)].map((id) => {
-    const m = store.media.get(id);
-    // Not media APX made (it has a service) nor another chat's upload.
-    if (!m || m.service || store.taskAttachments.pending(id) || (m.thread_id && m.thread_id !== thread))
-      throw badRequest(`no attachment ${id}`);
-    return { media_id: m.id, kind: m.kind, mime: m.mime, name: m.prompt ?? m.id };
-  });
-}
-
 export function threadHandlers(
   store: Store,
   engine: Engine,
@@ -264,81 +255,6 @@ export function threadHandlers(
     return t;
   }
 
-  /** Words into a thread: the message, the preview, then the running turn (steer) or a new run. */
-  function post(
-    threadId: string,
-    text: string,
-    author: Author,
-    steer: boolean,
-    admit: Omit<Admit, "thread_id" | "text">,
-    attachmentNotes?: string[],
-  ) {
-    const files = admit.attachments ?? [];
-    const quiet = admit.origin.kind === "user";
-    return store.tx(() => {
-      const message = store.messages.add({
-        thread_id: threadId,
-        author,
-        quiet,
-        via:
-          admit.origin?.kind === "channel"
-            ? admit.origin.channel
-            : admit.origin?.kind === "user" && admit.origin.via === "chrome"
-              ? CHROME_VIA
-              : undefined,
-        parts: [
-          { type: "text", text, ...(attachmentNotes?.length ? { attachment_notes: attachmentNotes } : {}) },
-          ...files.map((f) =>
-            f.kind === "image"
-              ? ({ type: "image", media_id: f.media_id, mime: f.mime, alt: f.name } as const)
-              : f.kind === "audio"
-                ? ({ type: "audio", media_id: f.media_id, mime: f.mime } as const)
-                : ({
-                    type: "file",
-                    media_id: f.media_id,
-                    name: f.name,
-                    mime: f.mime,
-                    bytes: store.media.get(f.media_id)?.bytes ?? 0,
-                  } as const),
-          ),
-        ],
-      });
-      if (author.kind === "user" && admit.origin.kind === "user") {
-        const released = acknowledgeTaskComment(store, threadId);
-        if (released) engine.releaseTaskInputs(released);
-      }
-      store.threads.patch(threadId, { preview: previewOf(text) });
-      // Words that change its hat start with that done, so they get a turn of their own (DECISIONS.md#d-322).
-      const thread = store.threads.get(threadId);
-      const names = Boolean(thread && ownerOrigin(admit.origin) && !noHatsHere(store, thread));
-      const swaps = Boolean(names && thread && hatInWords(store, thread, text) !== undefined);
-      // Attachments need a turn of their own: a steer only carries words.
-      // The owner's words from the app show they wait until the turn takes them; a channel's are not shown so.
-      const into =
-        steer && !files.length && !swaps
-          ? engine.steer(threadId, text, admit.origin?.kind === "user" ? message.id : undefined)
-          : undefined;
-      // As stored now: the engine may have marked it as waiting for the agent.
-      const now = () => {
-        const saved = store.messages.get(message.id) ?? message;
-        if (quiet) store.messages.publishCreated(saved);
-        return saved;
-      };
-      if (into) {
-        store.runs.setReplyTo(into.id, store.threads.context(threadId).reply_to);
-        return { message: now(), run: publicRun(into), steered: true };
-      }
-      const run = engine.admit({
-        ...admit,
-        names_hat: names,
-        origin: ownerOrigin(admit.origin) ? { ...admit.origin, message_id: message.id } : admit.origin,
-        thread_id: threadId,
-        text,
-      });
-      return { message: now(), run: publicRun(run) };
-    });
-  }
-
   /** The owner, in a chat of theirs with an agent that reaches the task, and not in the one that works it. */
   function checkAboutTask(thread: string, id: string, ctx: CallContext): void {
     if (ctx.actor !== "human" || ctx.agent || ctx.client || ctx.channel || ctx.flowEvent)
@@ -351,29 +267,11 @@ export function threadHandlers(
     visibleTask(store, id, boardScope(store, { id: agent, thread_id: thread }));
   }
 
-  /**
-   * The owner writing in a task's conversation: a comment there, and the task's agent hears it in its chat for the task,
-   * inside the turn working there or as its next one; never a second turn of its own here (DECISIONS.md#d-101).
-   */
-  function toTaskWork(task: Task & { assignee: string }, text: string, mode: SendMode, attachments: string[]) {
-    return store.tx(() => {
-      const work = sessionFor(store, task, task.assignee);
-      if (mode === "interrupt") engine.interrupt(work.id);
-      // The session is the one conversation; the legacy task thread stays read-only.
-      const sent = post(work.id, text, { kind: "user" }, mode !== "interrupt" && mode !== "send", {
-        ...(mode === "send" ? { waitInChat: true } : {}),
-        agent_id: task.assignee,
-        trigger: "user",
-        origin: { kind: "user" },
-        ...(attachments.length ? { attachments: attachedFiles(store, task.thread_id, attachments) } : {}),
-      });
-      // Its answer comes back on the task, with any of the owner's comments still waiting.
-      if (!sent.steered) answersOwner(store, task, sent.run);
-
-      // As in any chat the owner writes in, a paused chain goes on (DECISIONS.md#d-082).
-      startHeld(store, engine.admit, tree(store, work.id));
-      return { message: sent.message, run: sent.run, ...(sent.steered ? { steered: true } : {}) };
-    });
+  /** The task a chat of the owner's is about, for what they write there; none once the task was deleted. */
+  function chatAbout(thread: string, ctx: CallContext): string | undefined {
+    if (ctx.actor !== "human" || ctx.agent || ctx.client || ctx.channel || ctx.flowEvent) return undefined;
+    const id = store.threads.context(thread).about_task;
+    return id && store.tasks.get(id) ? id : undefined;
   }
 
   /** A message that arrived on a channel: the owner's own words, or a contact's (a third party's). */
@@ -409,7 +307,9 @@ export function threadHandlers(
     store.threads.mergeContext(threadId, {
       reply_to: { channel: ch.id, conversation: ch.conversation, ...(ch.message ? { message: ch.message } : {}) },
     });
-    return post(
+    return postWords(
+      store,
+      engine,
       threadId,
       text,
       owner
@@ -517,7 +417,23 @@ export function threadHandlers(
       if (!shown) throw notFound(`part ${index} of message ${message}`);
       return { part: shown };
     },
-    "threads.create": (params, ctx) => createThread(store, params, ctx),
+    "threads.create": ({ about_task, ...params }, ctx) => {
+      if (!about_task) return createThread(store, params, ctx);
+      return store.tx(() => {
+        // One per task: made meanwhile from another window or device, or its answer lost, that one goes on.
+        const known = store.threads.aboutTask(about_task);
+        if (known) {
+          checkAboutTask(known.id, about_task, ctx);
+          if (known.archived) store.threads.arrange(known.id, { archived: false });
+          return store.threads.get(known.id) ?? known;
+        }
+        const title = store.tasks.get(about_task)?.title;
+        const chat = createThread(store, { ...params, ...(title ? { title } : {}) }, ctx);
+        checkAboutTask(chat.id, about_task, ctx);
+        store.threads.mergeContext(chat.id, { about_task, titled: true });
+        return store.threads.get(chat.id) ?? chat;
+      });
+    },
     "threads.group": ({ agent_ids, title, project_id }) => {
       if (!groups) throw conflict("group chats are not available in this core");
       try {
@@ -548,8 +464,9 @@ export function threadHandlers(
         throw badRequest((err as Error).message);
       }
     },
-    "threads.send": ({ thread, text, mode, attachments, continue_run, via, about_task }, ctx) => {
+    "threads.send": ({ thread, text, mode, attachments, continue_run, via, about_task: picked }, ctx) => {
       ownClientThread(thread, ctx);
+      const about_task = picked ?? chatAbout(thread, ctx);
       if (about_task) checkAboutTask(thread, about_task, ctx);
       if (store.threads.context(thread).audience_consult_record)
         throw conflict("This consultation is a read-only record");
@@ -578,7 +495,7 @@ export function threadHandlers(
         if (!latest.parent_run_id || !store.runs.get(latest.parent_run_id))
           throw conflict("the session's caller is no longer available");
         // Keep the delegated workspace, cap and result destination; the owner's click starts only one more turn.
-        return post(thread, text, { kind: "user" }, false, {
+        return postWords(store, engine, thread, text, { kind: "user" }, false, {
           agent_id: latest.agent_id,
           trigger: "a2a",
           origin: { kind: "user" },
@@ -591,7 +508,9 @@ export function threadHandlers(
       // Who may write is the core's call, not each app's (DECISIONS.md#d-311).
       if (ctx.actor === "human" && !ctx.agent && !ctx.channel && !ctx.client && target.owner_writes === false)
         throw conflict(
-          "This chat belongs to the agent that opened it: you can read it here. To change what it does, write in the chat it came from.",
+          target.task_id || target.kind === "task"
+            ? TASK_WORK
+            : "This chat belongs to the agent that opened it: you can read it here. To change what it does, write in the chat it came from.",
         );
       if (groups?.is(thread)) {
         if (ctx.actor !== "human" || ctx.agent || ctx.channel || ctx.client)
@@ -611,10 +530,7 @@ export function threadHandlers(
           throw badRequest("channel attachments must belong to this chat");
         return channelSend(thread, agent.id, text, mode === "send" ? "queue" : mode, ctx.channel, files);
       }
-      if (store.tasks.byThread(thread) && (ctx.actor === "agent" || !assignedTaskOf(store, thread)))
-        throw badRequest("task history is read-only; assign the task and continue in its primary session");
-      const task = ctx.actor === "agent" ? undefined : assignedTaskOf(store, thread);
-      if (task) return toTaskWork(task, text, mode, attachments ?? []);
+      if (store.tasks.byThread(thread)) throw badRequest("task history is read-only; continue in its primary session");
       if (mode === "interrupt") engine.interrupt(thread);
       // The agent that opened an owner's session gives it its first words, then it is the owner's (DECISIONS.md#d-311).
       const opener =
@@ -626,7 +542,7 @@ export function threadHandlers(
         if (!parent || !from || parent.agent_id !== from.id || parent.thread_id !== opener)
           throw unauthorized("the session's caller is no longer available");
         checkSessionBudget(store, opener, agent);
-        return post(thread, text, { kind: "agent", id: from.id }, false, {
+        return postWords(store, engine, thread, text, { kind: "agent", id: from.id }, false, {
           agent_id: agent.id,
           trigger: "a2a",
           origin: briefOrigin(from, parent.thread_id, parent.id, {
@@ -644,7 +560,7 @@ export function threadHandlers(
       if (ctx.actor === "agent")
         return store.tx(() => {
           if (ctx.extensionEvent) checkExtensionReceipt(store, ctx.extensionEvent, thread);
-          const sent = post(thread, text, { kind: "system" }, false, {
+          const sent = postWords(store, engine, thread, text, { kind: "system" }, false, {
             agent_id: agent.id,
             trigger: "channel",
             origin: {
@@ -686,7 +602,7 @@ export function threadHandlers(
           reply_to: contact ? { channel: contact.id, conversation: contact.conversation } : undefined,
         });
         // There the words need their own turn to be framed as what to answer: they never steer.
-        return post(thread, text, { kind: "user" }, mode === "steer" && !contact && !about_task, {
+        return postWords(store, engine, thread, text, { kind: "user" }, mode === "steer" && !contact && !about_task, {
           ...(mode === "send" ? { waitInChat: true } : {}),
           agent_id: agent.id,
           trigger: "user",
@@ -705,8 +621,8 @@ export function threadHandlers(
       return sent;
     },
     "threads.rewind": ({ thread, message, text }) => {
-      if (store.tasks.byThread(thread)) throw badRequest("task history is read-only; open its main session");
       const { thread: t, agent } = threadAgent(thread);
+      if (t.task_id || t.kind === "task") throw conflict(TASK_WORK);
       if (t.channel) throw conflict("this chat's messages were delivered on a channel: they cannot be taken back");
       if (t.engine) throw conflict("an engine session keeps its own history: it cannot be rewound");
       if (store.threads.busy([thread])) throw conflict("a turn is running in this chat: stop it first");
@@ -731,7 +647,7 @@ export function threadHandlers(
         // The blocks those turns carried left with them: the next turn says them again.
         store.threads.mergeContext(thread, { blocks_shown: undefined });
       });
-      return post(thread, words, { kind: "user" }, false, {
+      return postWords(store, engine, thread, words, { kind: "user" }, false, {
         agent_id: agent.id,
         trigger: "user",
         origin: { kind: "user", ...(about_task ? { about_task } : {}) },

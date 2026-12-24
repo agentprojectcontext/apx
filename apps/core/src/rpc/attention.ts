@@ -1,4 +1,4 @@
-// The tools of connected services the owner allows an agent with other people, one by one (DECISIONS.md#d-331). Only the
+// The tools of connected services the owner allows an agent with other people, one by one (DECISIONS.md#d-336). Only the
 // owner decides: no agent, outside app or channel changes who may do what for whom.
 import type { AttentionTool, Person } from "@apx/protocol";
 import { hatName } from "@apx/protocol/hat-place";

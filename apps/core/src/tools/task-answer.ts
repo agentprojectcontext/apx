@@ -19,6 +19,8 @@ export async function answerWithTheirWords(store: Store, ctx: ToolContext, task:
   if (kept === "late")
     return `not passed on: the task began to wait for this after they wrote, so their words are not its answer. Tell them what it needs now.\n${untrusted("task", {}, asks(waiting))}`;
   const cards = waiting.filter((w) => w.kind !== "hold");
+  if (kept === "held" && !cards.length)
+    return "not passed on: the task is not to go on now (stopped, for later or with nobody on it). It keeps their words, and whoever works it reads them when it goes on. Tell them so; if their words say to go on, change that now.";
   if (!cards.length) return undefined;
   if (kept === "held")
     return `not passed on: the task is not to go on now (stopped, in review, for later or with nobody on it); it keeps their words, and its question stays. Tell them so; if their words say to go on, change that first and then do this again.\n${untrusted("task", {}, asks(cards))}`;

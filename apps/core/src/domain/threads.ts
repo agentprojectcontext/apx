@@ -57,6 +57,14 @@ export type ThreadContext = {
   moved_to?: string;
   /** A session of the owner's made from that delegated one (DECISIONS.md#d-322). */
   promoted_from?: string;
+  /** That one was a task's work: the task it goes on from (tasks.to_chat, DECISIONS.md#d-331). */
+  from_task?: string;
+  /** The owner's chat with their agent about this task: all they write there is about it (DECISIONS.md#d-332). */
+  about_task?: string;
+  /** On a task's conversation: the chat where the owner went on with it (tasks.to_chat). */
+  task_chat?: string;
+  /** On a task's conversation: the owner's message last handed to who works it, so none goes twice (tasks.answer). */
+  told?: string;
   /** Its seed (engine/task-handoff.ts promotedBrief, engine/former-chats.ts) reached the model log: later turns have it in their history. */
   promoted_seeded?: boolean;
   /** Its delegated chain's mode, stricter than its agent's own when made: it keeps acting in it (engine/permissions.ts). */
@@ -128,6 +136,14 @@ export type ThreadContext = {
   owner_check?: { thread: string; agent_id: string; reply_to?: { channel: string; conversation: string } };
   /** A task chat an agent's turn started: the chat it came from, whose unattended limits its turns count against. */
   asked_from?: string;
+  /** A task's chat that leaves its next stage to a chat of its own (engine/task-next-stage.ts). */
+  by_stage?: true;
+  /** One of an active task's looks, not a stage: APX's clock opened it (engine/task-active.ts). */
+  look?: true;
+  /** It is named after the stages worked in it: one of several chats of its task. */
+  stage?: true;
+  /** The chat and turn this stage's chat goes on from. */
+  stage_from?: { thread: string; run: string };
   /** An immediate self-task takes execution from this run only; later owner turns stay independent. */
   task_handoff?: { task: string; run: string };
   /** One execution channel per teammate in a turn, including work started through task assignment. */
@@ -162,6 +178,21 @@ export type ThreadContext = {
   member_of?: string;
   /** A task chat that stalled: when APX last asked its agent to go on, and the stop since then the owner was told of. */
   stall?: { revived_at: string; told?: string };
+  /** An active task's conversation: what its agent found and Home has not told, and when Home last told the owner. */
+  look_news?: Array<{ text: string; at: string }>;
+  look_told?: string;
+  /** The end date its agent was already asked to close it by. */
+  last_look?: string;
+  last_look_at?: string;
+  /** When its latest look began (the progress guard counts from it), and how many in a row failed before it. */
+  looked_at?: string;
+  look_fails?: number | undefined;
+  /** Home's: tasks that ended and it has not said yet (engine/home-news.ts). */
+  task_news?: Array<{ task: string; at: string }>;
+  /** A task's conversation: since when it waits for the owner, when Home told them and when it reminded them. */
+  wait_told?: { since: string; at: string; again?: string };
+  /** A task's conversation: its last activity when Home asked whether to close it, so each quiet spell is asked once. */
+  quiet_told?: string;
   /** Tasks agents gave from this chat while it was paused: each starts once the owner lets agents go on. */
   held?: HeldTask[];
   /** Native task waits stay separate from an explicit manual blocker. */
@@ -580,6 +611,18 @@ export function threadsRepo(
       );
       return r ? toThread(r) : undefined;
     },
+    /** The owner's chat about this task (DECISIONS.md#d-332), put away or not. */
+    aboutTask(taskId: string): Thread | undefined {
+      const r = one(
+        qb
+          .selectFrom("threads")
+          .selectAll()
+          .where(sql<string>`json_extract(context, '$.about_task')`, "=", taskId)
+          .orderBy("created_at", "desc")
+          .limit(1),
+      );
+      return r && toThread(r);
+    },
     /** The chats a task is worked in, oldest first. */
     byTask(taskId: string): Thread[] {
       return all(
@@ -867,6 +910,13 @@ export function threadsRepo(
       const out = [id];
       for (let i = 0; i < out.length; i++) out.push(...repo.children(out[i] as string));
       return out;
+    },
+    /** Whether a turn is at work in any of these threads; one still in line changes nothing. */
+    turning(ids: string[]): boolean {
+      const states = ["submitted", "working", "input-required"];
+      return Boolean(
+        one(qb.selectFrom("runs").select("id").where("thread_id", "in", ids).where("state", "in", states).limit(1)),
+      );
     },
     /** Whether a turn is queued or running, or a terminal job runs, in any of these threads. */
     busy(ids: string[], exceptRun?: string): boolean {

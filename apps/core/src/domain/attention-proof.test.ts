@@ -1,4 +1,4 @@
-// Whose an answer is, told from the answer itself (DECISIONS.md#d-331).
+// Whose an answer is, told from the answer itself (DECISIONS.md#d-336).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { answerFields, provesTheirs } from "./attention-proof.ts";

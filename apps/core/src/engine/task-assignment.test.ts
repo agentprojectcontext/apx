@@ -68,9 +68,9 @@ function fixture(store: Store, taskThread = true) {
       deadline_at: "2099-01-01T00:00:00Z",
     });
   };
-  const continueFrom = (origin: Origin, input: Partial<NonNullable<RunRecord["input"]>> = {}) => {
+  const continueFrom = (origin: Origin, input: Partial<NonNullable<RunRecord["input"]>> = {}, chat = run.thread_id) => {
     run = store.runs.create({
-      thread_id: run.thread_id,
+      thread_id: chat,
       agent_id: run.agent_id,
       trigger: "system",
       input: { origin, text: "Continue", ...input },
@@ -336,6 +336,15 @@ test("assignment authority fails closed across revocations, stale runs and outsi
         verified: true,
         review: { author: "vera", reviewer: "scout", round: 1 },
       });
+      const staged = fixture(store);
+      const first = staged.run();
+      const next = store.threads.create({ kind: "loose", title: "Next", agent_ids: ["vera"], task_id: staged.task.id });
+      const goesOn = { kind: "task_continue" as const, task_id: staged.task.id, title: "Work", part: 1 };
+      staged.continueFrom({ ...goesOn, stage: "Next", from_run: first.id }, {}, next.id);
+      assert.equal(staged.reason("scout")?.verified, true, "a stage's own chat goes on with the owner's assignment");
+      const other = fixture(store);
+      staged.continueFrom({ ...goesOn, stage: "Next", from_run: other.run().id }, {}, next.id);
+      assert.equal(staged.reason("scout")?.verified, false, "never with another task's");
       const missing = fixture(store);
       missing.continueFrom({ kind: "task_continue", task_id: missing.task.id, title: "Work", part: 2, of: 4 });
       assert.equal(missing.reason("scout")?.verified, false);

@@ -162,17 +162,22 @@ export function harnessDir(
 }
 
 /**
- * Where a chat keeps temporary files: a folder of its own (shared with the sub-chats it delegated to) in the system's
+ * Where a chat keeps temporary files: a folder of its own (shared with the sub-chats it delegated to and, on a task,
+ * with the stages worked after it) in the system's
  * temp folder, outside the folder it works in and outside APX's home, so neither fills with downloads and test scripts.
  */
 export function scratchDir(store: Store, home: string, thread: { id: string; parent_id?: string | undefined }) {
   return path.join(scratchRoot(home), scratchName(store, thread));
 }
 
-/** The name of a chat's temp folder under scratchRoot: the id of the chat it was delegated from at the top. */
+/** The name of a chat's temp folder under scratchRoot: the id of the chat it was delegated from, or goes on from. */
 export function scratchName(store: Store, thread: { id: string; parent_id?: string | undefined }): string {
   let root = thread;
-  for (let i = 0; root.parent_id && i < 10; i++) root = store.threads.get(root.parent_id) ?? { id: root.id };
+  for (let i = 0; i < 100; i++) {
+    const above = root.parent_id ?? store.threads.context(root.id).stage_from?.thread;
+    if (!above) break;
+    root = store.threads.get(above) ?? { id: root.parent_id ? root.id : above };
+  }
   return scratchNameOf(root.id);
 }
 

@@ -132,6 +132,12 @@ export const seedIn = (input: string, chat: string | undefined): boolean =>
   Boolean(chat) && input.includes(`<${SEED_TAG} chat="${chat}"`);
 const PROMOTED_CHARS = 1500;
 
+const stagesOf = (store: Store, task: string): string[] =>
+  store.taskStages
+    .list(task)
+    .slice(-12)
+    .map((s) => redactSecrets(`Stage ${s.state}: ${s.title}${s.note ? ` (${cap(s.note, 200)})` : ""}`));
+
 /**
  * For the first turn of a session the owner made from a delegated one (sessions.promote): what that one was asked and
  * did, kept by APX from its turns, as data from the team or, when it read outside content, untrusted. None afterwards,
@@ -147,16 +153,27 @@ export function promotedBrief(store: Store, thread: Pick<Thread, "id" | "engine"
     .list(source.id, PROMOTED_RUNS)
     .filter((r) => r.ended_at)
     .reverse();
+  const task = ctx.from_task ? store.tasks.get(ctx.from_task) : undefined;
   const caller = store.agents.get(store.threads.get(source.parent_id ?? "")?.agent_ids[0] ?? "")?.name ?? "its caller";
-  const asked = cap(redactSecrets(runs[0]?.input?.text ?? ""), PROMOTED_CHARS);
+  // A later stage's first turn is APX's: what the owner asked is on the task.
+  const staged = task && store.threads.context(source.id).stage_from;
+  const words = staged ? `${task.title}\n${task.description}` : runs[0]?.input?.text;
+  const asked = cap(redactSecrets(words ?? ""), PROMOTED_CHARS);
   const body = [
     `Title: ${source.title}`,
     asked ? `Asked: ${asked}` : "",
+    ...(task ? stagesOf(store, task.id) : []),
     ...digest(store, runs, PROMOTED_CHARS).map(redactSecrets),
   ]
     .filter(Boolean)
     .join("\n");
   const wrap = readOutside(store, source.id) ? untrusted : fromTeam;
+  if (task)
+    return [
+      `This chat goes on from task ${task.id}, which is ${task.state !== "open" ? "finished" : task.paused_at ? "stopped" : "going on by itself"}: the owner took it here and does it with you. Leave the task as it is unless they say. What was done in it:`,
+      wrap(SEED_TAG, { chat: source.id }, body),
+      `read_chat ${source.id} reads all of it; task_get ${task.id}, the task.`,
+    ].join("\n");
   return [
     `This session was work ${caller} delegated (chat ${source.id}); the owner made it theirs. They write here now, and its result no longer goes back to ${caller}. What it did:`,
     wrap(SEED_TAG, { chat: source.id }, body),

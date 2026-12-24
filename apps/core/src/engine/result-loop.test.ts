@@ -135,6 +135,7 @@ test("a task whose work stopped is asked once to go on, then the owner hears it 
   assert.deepEqual(reviveStalled(store, admit, at(2 * STALL_AFTER_MS)), { revived: 0, told: 0 });
   store.tasks.change(task.id, { awaits_owner: false }, "owner");
   assert.deepEqual(reviveStalled(store, admit, at(2 * STALL_AFTER_MS)), { revived: 0, told: 1 });
+  assert.equal(store.tasks.get(task.id)?.awaits_owner, true, "it is the owner's to decide now, so it cannot stay open");
   assert.deepEqual(reviveStalled(store, admit, at(3 * STALL_AFTER_MS)), { revived: 0, told: 0 }, "told once");
   assert.deepEqual(reviveStalled(store, admit, at(20 * 3600_000)), { revived: 0, told: 0 }, "never revived again");
   assert.equal(revives.length, 1);
@@ -143,6 +144,7 @@ test("a task whose work stopped is asked once to go on, then the owner hears it 
   assert.equal(notice?.thread_id, chat.id);
 
   // Once the owner writes there again, a new stop may be revived again.
+  store.tasks.change(task.id, { awaits_owner: false }, "owner");
   store.threads.mergeContext(chat.id, { stall: { revived_at: new Date(Date.now() - 1000).toISOString() } });
   finished(chat.id, "vera", "user");
   assert.deepEqual(reviveStalled(store, admit, at(STALL_AFTER_MS + 60_000)).revived, 1);

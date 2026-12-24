@@ -1,4 +1,4 @@
-// Which of an agent's allowed tools a chat gets, and what each call checks (DECISIONS.md#d-331): a room
+// Which of an agent's allowed tools a chat gets, and what each call checks (DECISIONS.md#d-336): a room
 // is a crowd, a sender that can be made up is not proof of who writes, and a yes cannot be skipped.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";

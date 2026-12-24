@@ -1,8 +1,9 @@
 import type { Result, TaskAsked, TaskWaiting } from "@apx/protocol";
 import { client } from "./client.ts";
+import { data } from "./state.ts";
 
 /** A task's history, chats, consults, subtasks and usage, loaded with its panel. */
-export type TaskDetail = Omit<Result<"tasks.get">, "task" | "comments" | "comments_truncated" | "waiting"> & {
+export type TaskDetail = Omit<Result<"tasks.get">, "task" | "comments" | "comments_truncated" | "waiting" | "talk"> & {
   /** What it waits on the owner for; left out when it could not be read, which is not the same as nothing. */
   waiting?: TaskWaiting[];
   load_error?: boolean;
@@ -15,8 +16,11 @@ export async function taskDetail(task: string): Promise<TaskDetail> {
       task: _t,
       comments: _comments,
       comments_truncated: _truncated,
+      talk,
       ...detail
     } = await client.call("tasks.get", { task });
+    // The chat list holds the latest ones only: this one may be older, and the task shows it all the same.
+    if (talk) data.set((s) => (s.threads[talk.id] ? {} : { threads: { ...s.threads, [talk.id]: talk } }));
     return {
       ...detail,
       ...(_t?.asked?.length ? { original_requests: _t.asked } : {}),

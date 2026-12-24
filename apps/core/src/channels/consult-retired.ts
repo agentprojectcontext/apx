@@ -1,5 +1,5 @@
 // Accounts, rooms and contacts that could ask the super-agent before an agent had tools of its own for other people
-// (DECISIONS.md#d-332). Read once at start as they were saved: a contact there leaves the owner a request instead,
+// (DECISIONS.md#d-337). Read once at start as they were saved: a contact there leaves the owner a request instead,
 // unless the owner had said no to that, and one notice names the accounts it changed.
 
 import type { Db } from "../db/db.ts";

@@ -44,6 +44,7 @@ type TaskShape = {
   due_at?: string | undefined;
   remind_at?: string | undefined;
   start_at?: string | undefined;
+  active_until?: string | undefined;
   person?: string | undefined;
   owed_by?: string | undefined;
   kind?: string | undefined;
@@ -56,7 +57,7 @@ type TaskShape = {
  * place, or a note saved without starting work.
  */
 const tracked = (s: TaskShape): boolean =>
-  Boolean(s.due_at || s.remind_at || s.start_at || s.person || s.owed_by) ||
+  Boolean(s.due_at || s.remind_at || s.start_at || s.active_until || s.person || s.owed_by) ||
   s.kind === "commitment" ||
   (s.kind === "errand" && Boolean(s.place)) ||
   s.proposal_intent === "capture";

@@ -122,6 +122,8 @@ export const ConfigModal = lazy(
 export const McpPeek = lazy(
   withPacks(["resources"], () => import("./resources/McpPeek.tsx").then((m) => ({ default: m.McpPeek }))),
 );
+export const TaskWorkFoot = lazy(() => import("./tasks/TaskToChat.tsx").then((m) => ({ default: m.TaskWorkFoot })));
+export const FromTask = lazy(() => import("./tasks/TaskToChat.tsx").then((m) => ({ default: m.FromTask })));
 export const TaskPeek = lazy(() => import("./tasks/TaskPeek.tsx").then((m) => ({ default: m.TaskPeek })));
 // Shown on hover or click over the first screen, loaded when first needed: the super-agent's card, what fills a chat's
 // context, a side question, a channel account's header, and the tooltips that replace native titles.
@@ -202,6 +204,8 @@ export const SubthreadPart = lazy(() =>
   import("./chat/parts/SubthreadPart.tsx").then((m) => ({ default: m.SubthreadPart })),
 );
 export const StepTasks = lazy(() => import("./chat/AnswerTasks.tsx").then((m) => ({ default: m.StepTasks })));
+export const TaskLink = lazy(() => import("./chat/AnswerTasks.tsx").then((m) => ({ default: m.TaskLink })));
+export const TaskChatFace = lazy(() => import("./chat/AnswerTasks.tsx").then((m) => ({ default: m.TaskChatFace })));
 export const PassedWords = lazy(() => import("./chat/AnswerTasks.tsx").then((m) => ({ default: m.PassedWords })));
 export const WorkflowPart = lazy(() =>
   import("./chat/parts/WorkflowPart.tsx").then((m) => ({ default: m.WorkflowPart })),
@@ -258,7 +262,13 @@ export const WidgetChatHost = lazy(() =>
   import("./surfaces/WidgetChat.tsx").then((m) => ({ default: m.WidgetChatHost })),
 );
 export const PhoneDialog = lazy(() => import("./shell/PhoneDialog.tsx").then((m) => ({ default: m.PhoneDialog })));
-export const TasksScreen = lazy(() => import("./tasks/TasksScreen.tsx").then((m) => ({ default: m.TasksScreen })));
+export const TasksScreen = lazy(
+  withPacks(["taskPanel"], () => import("./tasks/TasksScreen.tsx").then((m) => ({ default: m.TasksScreen }))),
+);
+// The Inbox's Tasks tab, and the task picked there.
+const inboxTasks = withPacks(["taskPanel"], () => import("./tasks/InboxTasks.tsx"));
+export const InboxTasks = lazy(() => inboxTasks().then((m) => ({ default: m.InboxTasks })));
+export const InboxTask = lazy(() => inboxTasks().then((m) => ({ default: m.InboxTask })));
 export const FilesScreen = lazy(() => import("./files/FilesScreen.tsx").then((m) => ({ default: m.FilesScreen })));
 export const MemoryScreen = lazy(() => import("./memory/MemoryScreen.tsx").then((m) => ({ default: m.MemoryScreen })));
 export const ComputersScreen = lazy(() =>

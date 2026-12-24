@@ -30,7 +30,7 @@ apx tasks settle <id> renegotiated --due <date> [note…]
                                          How a commitment went; renegotiated keeps it open with the new date
 apx tasks move <id> <column>
 apx tasks done|drop|reopen <id>
-apx tasks say <id> <text…>               Send to the responsible agent's main session`;
+apx tasks say <id> <text…>               Tell your super-agent something about the task`;
 
 type Opts = {
   project?: string | undefined;
@@ -201,11 +201,10 @@ export async function tasks(client: ApxClient, [sub, id, ...rest]: string[], opt
   }
   if (sub === "say" && id && rest.length) {
     if (process.env.APX_AGENT !== undefined)
-      throw new Error("apx tasks say speaks as the owner; continue in your task session instead.");
-    const detail = await client.call("tasks.get", { task: id });
-    if (!detail.primary_session) throw new Error("Assign the task and wait for its main session before sending.");
-    await client.call("threads.send", { thread: detail.primary_session.id, text: rest.join(" "), mode: "queue" });
-    print("Sent to the task's main session");
+      throw new Error("apx tasks say speaks as the owner; use task_update or a comment instead.");
+    // The work is there to look at: words about it go to the owner's agent, as in the apps (DECISIONS.md#d-331).
+    await client.call("threads.send", { thread: "home", text: rest.join(" "), about_task: id });
+    print("Sent to your main chat, about this task");
     return;
   }
   if (sub) throw new Error(USAGE);

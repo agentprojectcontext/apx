@@ -328,6 +328,12 @@ export function approvalsRepo(q: Sql) {
       saveSessions();
       for (const listener of listeners) listener();
     },
+    /** What the owner let one chat do holds in the chat that goes on with its work; a browser consent never does. */
+    carrySession(from: string, to: string): void {
+      const given = [...sessions.values()].filter((g) => g.thread_id === from);
+      for (const g of given) sessions.set(sessionKey(g.key, to, g.agent_id), { ...g, thread_id: to });
+      if (given.length) saveSessions();
+    },
     endSession(thread: string): void {
       browser.endThread(thread);
       const before = sessions.size;

@@ -1,5 +1,5 @@
 // What agents did for contacts with the services' tools the owner allowed, read from the runs' own steps and cards: the
-// caps and the contact's card count the same thing (DECISIONS.md#d-331).
+// caps and the contact's card count the same thing (DECISIONS.md#d-336).
 import { sql as raw } from "kysely";
 import { qb, type Sql } from "./sql.ts";
 

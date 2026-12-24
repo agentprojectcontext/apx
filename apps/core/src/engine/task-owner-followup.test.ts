@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { taskWords } from "../testkit/task-words.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 test("owner follow-ups through the task and work chats preserve the current review budget", async () => {
@@ -36,7 +37,7 @@ test("owner follow-ups through the task and work chats preserve the current revi
     for (let round = 1; round <= 3; round++) {
       const source = work();
       action = { agent: "Vera", to: "scout", status: "review" };
-      const sent = await env.client.call("threads.send", {
+      const sent = await taskWords(env, {
         thread: round === 2 ? source.id : created.thread_id,
         text: "Please send the work for independent review.",
       });
@@ -51,7 +52,7 @@ test("owner follow-ups through the task and work chats preserve the current revi
       const review = work();
       await env.settle(review.id);
       action = { agent: "Scout", to: "vera", status: "doing" };
-      await env.client.call("threads.send", {
+      await taskWords(env, {
         thread: round === 1 ? created.thread_id : review.id,
         text: "Please return the independently reviewed work.",
       });

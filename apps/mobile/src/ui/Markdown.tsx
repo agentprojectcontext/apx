@@ -13,9 +13,12 @@ import { makeStyles, useTheme } from "./theme";
 /** Whether the words can be selected in place (not in the chat, where a long press opens the message's menu). */
 const Selectable = createContext(true);
 const RichBlocks = createContext(true);
+/** Opens a task named in the text; with none, its name is plain text. */
+const OpenTask = createContext<((task: string) => void) | undefined>(undefined);
 
 function Runs({ runs }: { runs: Inline[] }) {
   const s = useStyles();
+  const openTask = useContext(OpenTask);
   return runs.map((run, i) => {
     // Runs are positions in one line; they never reorder.
     const key = `${run.kind}:${i}`;
@@ -43,6 +46,14 @@ function Runs({ runs }: { runs: Inline[] }) {
           <Text key={key} style={s.link} accessibilityRole="link" onPress={() => void Linking.openURL(run.url)}>
             {run.text}
           </Text>
+        );
+      case "task":
+        return openTask ? (
+          <Text key={key} style={s.link} accessibilityRole="link" onPress={() => openTask(run.task)}>
+            {run.text}
+          </Text>
+        ) : (
+          run.text
         );
       default:
         return run.text;
@@ -196,6 +207,7 @@ export function Markdown({
   selectable = true,
   rich = true,
   onAsk,
+  openTask,
 }: {
   text: string;
   color?: string;
@@ -204,6 +216,7 @@ export function Markdown({
   rich?: boolean;
   /** Writes to the chat as the owner, for the cards' buttons that ask the agent something. */
   onAsk?: (text: string) => Promise<unknown>;
+  openTask?: ((task: string) => void) | undefined;
 }) {
   const theme = useTheme();
   const color = tint ?? theme.fg;
@@ -213,9 +226,11 @@ export function Markdown({
     <RichBlocks.Provider value={rich}>
       <Selectable.Provider value={selectable}>
         <InlineAsk.Provider value={onAsk}>
-          <View style={s.root}>
-            <Blocks blocks={blocks} color={color} />
-          </View>
+          <OpenTask.Provider value={openTask}>
+            <View style={s.root}>
+              <Blocks blocks={blocks} color={color} />
+            </View>
+          </OpenTask.Provider>
         </InlineAsk.Provider>
       </Selectable.Provider>
     </RichBlocks.Provider>

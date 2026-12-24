@@ -65,6 +65,8 @@ export type TaskPatch = {
   project?: string | null;
   assignee?: string | null;
   due_at?: string | null;
+  /** When a task that follows something ends; now: it ends with its summary. */
+  active_until?: string;
   awaits_owner?: boolean;
   /** An errand's place; `null` clears it. */
   place?: ErrandPlace | null;

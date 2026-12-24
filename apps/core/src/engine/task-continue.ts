@@ -7,6 +7,8 @@ import { columnsOf } from "../domain/tasks.ts";
 import { agentTrip, tellStuck, trip } from "./breaker.ts";
 import type { AdmitFn } from "./engine.ts";
 import { MAX_AUTO_PARTS, recordVerification, stalled, verifiedCheck } from "./progress.ts";
+import { leftBehind, nextStage, openStage, tooManyStages } from "./task-next-stage.ts";
+import { leaveToOwner } from "./task-stall.ts";
 
 type Continue = Extract<Origin, { kind: "task_continue" }>;
 
@@ -14,7 +16,8 @@ type Continue = Extract<Origin, { kind: "task_continue" }>;
 function parts(store: Store, threadId: string): RunRecord[] {
   const out: RunRecord[] = [];
   for (const r of store.runs.list(threadId, MAX_AUTO_PARTS + 2)) {
-    if (r.input?.origin.kind !== "task_continue") break;
+    // A stage's first turn begins a stretch, though APX started it.
+    if (r.input?.origin.kind !== "task_continue" || r.input.origin.stage) break;
     out.push(r);
   }
   return out;
@@ -58,7 +61,7 @@ export function continueTask(store: Store, admit: AdmitFn, run: RunRecord): RunR
   // In review it is someone else's turn; otherwise the agent working it is on it, unless it was parked.
   if (task.state !== "open" || task.status === "review" || task.awaits_owner || task.proposed || task.paused_at)
     return undefined;
-  if (parked(store, task)) return undefined;
+  if (parked(store, task) || leftBehind(store, task, thread)) return undefined;
   // Something else comes back here on its own: a subtask's close, a teammate's answer, or what `awaiting` names.
   if (
     store.tasks.list({ state: "open", parent: task.id, limit: 50 }).some(worked) ||
@@ -79,8 +82,36 @@ export function continueTask(store: Store, admit: AdmitFn, run: RunRecord): RunR
     tellStuck(store, thread.id);
     return undefined;
   }
+  // Its agent said when to look again, or it was its last turn: the clock goes on from here (engine/task-active.ts).
+  if (task.active_until && (task.look_at || ctx.last_look === task.active_until)) return undefined;
+  const stage = nextStage(store, task, thread);
+  if (stage && tooManyStages(store, task)) {
+    leaveToOwner(store, task, thread.id, "stages");
+    return undefined;
+  }
+  if (stage)
+    return store.tx(() =>
+      admit({
+        thread_id: openStage(store, task, thread, run, stage).id,
+        agent_id: run.agent_id,
+        trigger: "system",
+        origin: {
+          kind: "task_continue",
+          from_run: run.id,
+          task_id: task.id,
+          title: task.title.slice(0, 120),
+          part: 1,
+          stage: stage.title,
+        },
+        text: `${task.title}: ${stage.title}`,
+        reply_to: run.input?.reply_to,
+      }),
+    );
   const done = parts(store, thread.id);
   const capped = run.end_reason === "step_limit" && (run.harness ?? "native") === "native";
+  // A look that ended without saying when to look again found nothing to do: the next one is a day later.
+  const began = recent[done.length]?.input?.origin;
+  if (task.active_until && !capped && began?.kind === "task_continue" && began.look) return undefined;
   if (!capped && done.length >= MAX_AUTO_PARTS) return undefined;
   const previous = recent.slice(1);
   if (capped) {

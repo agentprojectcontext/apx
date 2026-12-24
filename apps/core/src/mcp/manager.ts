@@ -548,7 +548,7 @@ export function createMcp(deps: {
     /** The servers the owner may allow tools of in a project's chats, without starting any. */
     services: (project: string | undefined): McpDef[] => defsFor(project).filter((d) => d.enabled && config.trusted(d)),
     /**
-     * One tool as it was allowed (DECISIONS.md#d-331), without starting its server: none once the server is off or
+     * One tool as it was allowed (DECISIONS.md#d-336), without starting its server: none once the server is off or
      * gone, or its definition is not the one of `key`. The call checks the live tool against it again.
      */
     grantedTool(

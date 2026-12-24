@@ -1,5 +1,5 @@
 // The words that tell what a service's tool and its inputs are about, in English and Spanish
-// (DECISIONS.md#d-331). A word too many asks the owner once more; one too few could show someone's data.
+// (DECISIONS.md#d-336). A word too many asks the owner once more; one too few could show someone's data.
 
 /** "customerPhone", "customer_phone" and "customer-phone" as their words. */
 export const wordsOf = (name: string): string[] =>

@@ -1,4 +1,4 @@
-// What an agent gets of an answer that is theirs: all of it, and nothing of anyone else's (DECISIONS.md#d-331).
+// What an agent gets of an answer that is theirs: all of it, and nothing of anyone else's (DECISIONS.md#d-336).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { provesTheirs } from "./attention-proof.ts";

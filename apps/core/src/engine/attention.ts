@@ -11,6 +11,7 @@ import { previewOf } from "../domain/threads.ts";
 import { engineLabel } from "../harness/labels.ts";
 import { audienceOf } from "./audience.ts";
 import { tree } from "./breaker.ts";
+import { homeFollows } from "./home-news.ts";
 import { droppedWords } from "./owner-words.ts";
 import { droppedResult, silent } from "./run-outcome.ts";
 import { noticeTaskFailure, noticeTaskJobFailure } from "./task-failure.ts";
@@ -53,6 +54,9 @@ export function createAttention(deps: { store: Store; bus: Bus; now?: () => Date
     if (run.input?.origin?.kind === "channel" || run.end_reason === "provider_limit") return;
     const thread = store.threads.get(run.thread_id);
     if (!thread || QUIET_KINDS.has(thread.kind) || audienceOf(store, thread).kind !== "owner") return;
+    // A task that follows something tells what changed in Home, once a day: its turns are no news (DECISIONS.md#d-335).
+    const task = thread.task_id ? store.tasks.get(thread.task_id) : undefined;
+    if (task?.active_until && run.trigger !== "user" && run.state === "completed" && homeFollows(store, task)) return;
     const dropped = droppedResult(store, run);
     if (ended.has(run.id)) return;
     ended.add(run.id);

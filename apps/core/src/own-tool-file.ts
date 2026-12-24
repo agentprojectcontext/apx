@@ -1,5 +1,5 @@
 // Runs the file a tool was made of (own-tools.ts): exactly the bytes the owner saw, alone, with what it is asked on its
-// standard input and none of APX's credentials around it. See DECISIONS.md#d-331
+// standard input and none of APX's credentials around it. See DECISIONS.md#d-336
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";

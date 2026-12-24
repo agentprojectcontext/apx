@@ -161,7 +161,8 @@ test("each agent becomes a hat under its own id and what was its goes to the pro
   assert.equal(store.memories.get(p.apart.id)?.agent_id, "vera", "a global agent's note stays apart");
 
   const talk = store.threads.get(p.talk.id);
-  assert.deepEqual([talk?.agent_ids, talk?.hat, talk?.owner_writes], [[p.lead], p.writer, true], "a task's goes on");
+  assert.deepEqual([talk?.agent_ids, talk?.hat, talk?.former], [[p.lead], p.writer, undefined], "a task's goes on");
+  assert.equal(talk?.owner_writes, false, "the owner only reads a task's work (D-331)");
   const chat = store.threads.get(p.chat.id);
   assert.deepEqual(
     [chat?.agent_ids, chat?.hat, chat?.former, chat?.owner_writes],
@@ -188,6 +189,44 @@ test("undoing brings every agent back with what was theirs", async () => {
   assert.deepEqual(rows(), was);
   assert.deepEqual(await h.call("projects.hats_restore", { project: p.project }), back, "undoing twice is once");
   assert.equal((await h.apply(p.project)).state, "on", "and it can be switched again");
+});
+
+test("undoing keeps the link of a chat that had gone on in another before the switch", async () => {
+  const { store } = h;
+  const next = store.threads.create({ kind: "agent", title: "Next", agent_ids: [p.lead], project_id: p.project });
+  store.threads.mergeContext(p.asked.id, { moved_to: next.id });
+  store.threads.arrange(p.asked.id, { archived: true });
+  const row = () => h.db.prepare("SELECT archived, context FROM threads WHERE id = ?").get(p.asked.id);
+  const was = row();
+  await h.apply(p.project);
+  assert.equal(store.threads.context(p.asked.id).hat_record, p.project);
+  await h.call("projects.hats_restore", { project: p.project });
+  assert.deepEqual(row(), was);
+});
+
+test("a chat and a task of two projects are given back whichever is undone first", async () => {
+  const { store } = h;
+  const other = await build();
+  const talk = store.threads.create({ kind: "task", title: "Both", agent_ids: [p.writer, other.reviewer] });
+  const task = store.tasks.create({
+    title: "Both",
+    status: "todo",
+    assignee: p.writer,
+    thread_id: talk.id,
+    by: "owner",
+  });
+  store.tasks.change(task.id, { reviewer: other.reviewer }, "owner");
+  const was = rows();
+  for (const order of [
+    [p, other],
+    [other, p],
+  ]) {
+    await h.apply(p.project);
+    await h.apply(other.project);
+    assert.deepEqual(store.threads.get(talk.id)?.agent_ids, [p.lead, other.lead]);
+    for (const { project } of order) await h.call("projects.hats_restore", { project });
+    assert.deepEqual(rows(), was);
+  }
 });
 
 test("undoing leaves what changed since as it is now", async () => {

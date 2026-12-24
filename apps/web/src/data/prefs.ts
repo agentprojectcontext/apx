@@ -33,7 +33,7 @@ export type Prefs = {
   channelOrderAt: string;
   projectOrder: string[];
   engineOrder: string[];
-  /** The Inbox's tab: chats or routines. */
+  /** The Inbox's tab. */
   inboxTab: InboxTab;
   /** Rows of the Inbox the owner opened (a chat's delegated chats, a section): closed until opened. */
   inboxOpen: string[];
@@ -87,7 +87,7 @@ export type BoardPrefs = {
   widths: Record<string, number>;
 };
 
-export const INBOX_TABS = ["chats", "channels", "routines"] as const;
+export const INBOX_TABS = ["chats", "channels", "routines", "tasks"] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 
 const KEY = "apx.prefs";

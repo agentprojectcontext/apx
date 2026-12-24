@@ -30,6 +30,7 @@ import { continueSession } from "./continueSession";
 import { keepSame, RELOADS } from "./keepSame";
 import { reloadGate } from "./reloadGate";
 import { respondToInput } from "./respondToInput";
+import { takeToChat } from "./taskChat";
 import { useSecondaryWorkspace } from "./useSecondaryWorkspace";
 
 export type Agent = {
@@ -84,6 +85,12 @@ export type Thread = {
   moved_to?: string;
   /** The owner's session made from a delegated one: where it came from. */
   promoted_from?: string;
+  /** The task the owner went on with in this chat (DECISIONS.md#d-331). */
+  from_task?: string;
+  /** The task it is about: the owner's chat with their super-agent, read from the task. */
+  about_task?: string;
+  /** One of several chats a task was worked in, named after its stages (DECISIONS.md#d-334). */
+  stage?: boolean;
   /** Kept to read: who answered here is a hat now (DECISIONS.md#d-322). */
   former?: boolean;
   /** That earlier chat, in the one that goes on from it. */
@@ -98,6 +105,7 @@ export type Thread = {
   /** The last line is how a turn ended: said in the app's language (chatSelectors `said`). */
   preview_notice?: { code: string; vars?: Record<string, string | number> };
   unread: number;
+  created_at?: string;
   updated_at: string;
 };
 export type DeletedTask = { id: string; title: string; project_id?: string; deleted_at: string };
@@ -130,7 +138,7 @@ export type Task = {
   proposed?: boolean;
   /** A commitment: the person on the other side, and how it ended once closed. */
   person_name?: string;
-  outcome?: "kept" | "missed" | "dropped";
+  outcome?: "kept" | "missed" | "dropped" | "expired";
   renegotiated?: number;
   activity_at: string;
   created_at?: string;
@@ -143,6 +151,8 @@ export type Task = {
   icon?: string;
   paused_at?: string;
   start_at?: string;
+  active_until?: string;
+  look_at?: string;
   remind_at?: string;
   proposed_by?: string;
   /** What accepting a proposal does: keep it as an idea, or start its work. */
@@ -594,11 +604,15 @@ export function useWorkspace(creds: Creds) {
         sessions: Thread[];
         consults?: Thread[];
         primary_session?: Thread;
+        talk?: Thread;
         contact_updates?: { at: string; summary: string; when?: string; details?: string }[];
         result?: { text: string; thread_id?: string; message_id?: string };
         usage?: TaskUsage[];
       }>(client, "tasks.get", { task: taskId });
       putTask(result.task);
+      // Only the latest chats are loaded: the one about this task may be older.
+      const talk = result.talk;
+      if (talk) setData((d) => (d.threads.some((x) => x.id === talk.id) ? d : { ...d, threads: [...d.threads, talk] }));
       const conversation = await rpc<{ messages: Message[] }>(client, "threads.get", {
         thread: result.task.thread_id,
       }).catch(() => undefined);
@@ -631,13 +645,7 @@ export function useWorkspace(creds: Creds) {
       rpc<TaskWorkPage>(client, "tasks.work", { task: taskId, ...(before ? { before } : {}) }),
     [client],
   );
-  /** Writes to the super-agent about it, in Home; asked again with the same key when the answer is lost. */
-  const sayAboutTask = useCallback(
-    async (taskId: string, text: string, key: string) => {
-      await client.callOnce("threads.send", { thread: "home", text, mode: "send", about_task: taskId }, key);
-    },
-    [client],
-  );
+  const taskToChat = useCallback((taskId: string) => takeToChat(client, taskId), [client]);
   /** Accepts a proposal as it was read, or turns an idea into a task. */
   const startTask = useCallback(
     async (task: Task, choice: { assignee?: string; description?: string }) =>
@@ -830,11 +838,12 @@ export function useWorkspace(creds: Creds) {
   );
 
   const createChat = useCallback(
-    async (agentId: string, projectId?: string) => {
+    async (agentId: string, projectId?: string, taskId?: string) => {
       const thread = await rpc<Thread>(client, "threads.create", {
         kind: "loose",
         agent_id: agentId,
         ...(projectId ? { project_id: projectId } : {}),
+        ...(taskId ? { about_task: taskId } : {}),
       });
       setData((d) => ({ ...d, threads: [thread, ...d.threads] }));
       return thread;
@@ -849,7 +858,7 @@ export function useWorkspace(creds: Creds) {
       if (!spec) throw new Error(`not a new chat: ${base.id}`);
       return spec.engine && spec.project
         ? createSession(spec.engine, spec.project, spec.agent)
-        : createChat(spec.agent, spec.project);
+        : createChat(spec.agent, spec.project, spec.task);
     },
     [createSession, createChat],
   );
@@ -884,7 +893,7 @@ export function useWorkspace(creds: Creds) {
     closeTask,
     pauseTask,
     taskWork,
-    sayAboutTask,
+    taskToChat,
     startTask,
     deleteTask,
     deletedTasks,

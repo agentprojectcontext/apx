@@ -1,4 +1,4 @@
-// An agent serving other people with its own tools (DECISIONS.md#d-331), on a simulated Telegram and a
+// An agent serving other people with its own tools (DECISIONS.md#d-336), on a simulated Telegram and a
 // made-up shop: a granted tool answers with no super-agent in between, one not granted never reaches the turn, nobody
 // sees or changes another person's things, and what cannot be undone waits for the owner.
 import assert from "node:assert/strict";

@@ -1,7 +1,7 @@
 import { type ReactNode, useContext, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { DocumentNavigation } from "../chat/documents";
-import { parseMarkdown, plainText } from "../chat/markdown";
+import { linkedTasks, parseMarkdown, plainText } from "../chat/markdown";
 import { type MediaItem, mediaRows } from "../chat/media";
 import { isSkipAnswer } from "../chat/signals";
 import { viaOf } from "../chat/via";
@@ -220,7 +220,7 @@ export function ChatMessage({
             {mine ? (
               <Text style={s.mineText}>{part.text}</Text>
             ) : (
-              <Markdown text={part.text} selectable={false} onAsk={send} />
+              <Markdown text={part.text} selectable={false} onAsk={send} openTask={openTask} />
             )}
           </Pressable>
         );
@@ -319,6 +319,13 @@ export function ChatMessage({
         return null;
     }
   });
+  // What its steps touched shows above the words; a task only named in them, under.
+  const touched = stepTasks(message.parts);
+  const named = mine
+    ? []
+    : message.parts
+        .flatMap((part) => (part.type === "text" ? linkedTasks(part.text) : []))
+        .filter((id) => !touched.includes(id));
   const content = (
     <>
       {skills?.type === "skills" ? <SkillsRow part={skills} client={client} projectId={thread?.project_id} /> : null}
@@ -329,8 +336,9 @@ export function ChatMessage({
           ended={runState === "completed" || runState === "failed" || runState === "canceled"}
         />
       ) : null}
-      {tasks && openTask ? <TaskChips ids={stepTasks(message.parts)} tasks={tasks} open={openTask} /> : null}
+      {tasks && openTask ? <TaskChips ids={touched} tasks={tasks} open={openTask} /> : null}
       {body}
+      {tasks && openTask ? <TaskChips ids={named} tasks={tasks} open={openTask} /> : null}
       <PassedWords words={wordsPassed(message.parts)} />
       {generating ? <ImageGenerating /> : null}
     </>

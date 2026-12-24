@@ -1,5 +1,5 @@
 // What is handed over of an answer that proved to belong to who is writing (attention-proof.ts): what is theirs, and of
-// the rest only what names nobody else (DECISIONS.md#d-331).
+// the rest only what names nobody else (DECISIONS.md#d-336).
 import type { AttentionProof } from "@apx/protocol";
 import { phoneKey, record, same } from "./attention-proof.ts";
 import { AMOUNTS, hasAny, MAIL, PERSONAL, PHONE, wordsOf } from "./attention-words.ts";

@@ -17,9 +17,11 @@ import type { Attention } from "./engine/attention.ts";
 import { type BackgroundCheck, createBackground } from "./engine/background.ts";
 import { finishContinuation, tickContinuations } from "./engine/continuations.ts";
 import type { AdmitFn } from "./engine/engine.ts";
+import { HOME_NEWS_EVERY_MS, homeNews } from "./engine/home-news.ts";
 import { createNudges } from "./engine/nudges.ts";
 import { createStallNotices, LIMIT_RESUME_EVERY_MS, resumeLimited } from "./engine/provider-limit.ts";
 import { createScheduler } from "./engine/routines.ts";
+import { ACTIVE_CHECK_EVERY_MS, tickActive } from "./engine/task-active.ts";
 import { handOwnerComments } from "./engine/task-inbox.ts";
 import { reviveStalled } from "./engine/task-stall.ts";
 import { PICKUP_EVERY_MS, pickUpTasks, startScheduled } from "./engine/task-work.ts";
@@ -39,6 +41,12 @@ export function officeScheduler(deps: {
   attention: Attention;
   /** Puts a message on the owner's channel; false when there is none. */
   notifyOwner: (body: Presentation, threadId: string | undefined) => boolean;
+  /** The same for words already in Home, by their message. */
+  tellHome?: (body: Presentation, threadId: string, messageId: string) => boolean;
+  /** Lets go of the turns a task kept, once it closed. */
+  thaw?: (task: string) => void;
+  /** Stops what a task that reached its last day still had open: a question's turn, results kept for it. */
+  endTask?: (task: string) => void;
   /** Answers contacts' chats whose channel's attention hours began; how many it started. */
   openHeld?: () => number;
   /** Schedule Flows due at this beat start their runs (flows.ts): the same clock, no second one. */
@@ -76,6 +84,12 @@ export function officeScheduler(deps: {
         if (revived || told) deps.log.info({ revived, told }, "stalled tasks");
       },
     },
+    {
+      id: "active-tasks",
+      everyMs: ACTIVE_CHECK_EVERY_MS,
+      run: (at) => void tickActive(store, deps.admit, at, deps.endTask),
+    },
+    { id: "home-news", everyMs: HOME_NEWS_EVERY_MS, run: (at) => void homeNews(store, at, deps.tellHome, deps.thaw) },
     {
       id: "limit-resume",
       everyMs: LIMIT_RESUME_EVERY_MS,

@@ -95,6 +95,8 @@ export type NavState = {
   routineId: string | undefined;
   /** A saved contact with no chat yet, open in the Inbox narrowed to their account (instead of a thread). */
   contactId: string | undefined;
+  /** The task open in the Inbox (instead of a thread). */
+  inboxTaskId: string | undefined;
   appId: string | undefined;
   panel: PanelKind | null;
   /** The side panel takes half the chat area (files, changes, a terminal), instead of its usual column. */
@@ -219,6 +221,15 @@ function fromHash(): Partial<NavState> {
     ...(h.get("routine")
       ? { view: "inbox" as const, routineId: h.get("routine") ?? undefined, threadId: undefined }
       : {}),
+    ...(h.get("inbox_task")
+      ? {
+          view: "inbox" as const,
+          inboxTaskId: h.get("inbox_task") ?? undefined,
+          threadId: undefined,
+          routineId: undefined,
+          contactId: undefined,
+        }
+      : {}),
     ...(h.get("task") ? { taskId: h.get("task") ?? undefined } : {}),
     ...(panel && (PANELS as readonly string[]).includes(panel) ? { panel: panel as PanelKind } : {}),
     panelDocument: panel === "document" ? (h.get("document") ?? undefined) : undefined,
@@ -266,6 +277,7 @@ export const nav = createStore<NavState>({
   threadId: "home",
   routineId: undefined,
   contactId: undefined,
+  inboxTaskId: undefined,
   appId: undefined,
   panel: null,
   panelWide: false,
@@ -315,6 +327,7 @@ const PLACE = [
   "threadId",
   "routineId",
   "contactId",
+  "inboxTaskId",
   "appId",
   "channelId",
   "channelThread",
@@ -427,6 +440,7 @@ function syncHash(s: NavState): void {
     h.set("engine", s.engineId);
     if (s.threadId) h.set("thread", s.threadId);
   } else if (s.view === "inbox" && s.routineId) h.set("routine", s.routineId);
+  else if (s.view === "inbox" && s.inboxTaskId) h.set("inbox_task", s.inboxTaskId);
   else if (s.threadId) h.set("thread", s.threadId);
   if (s.panel && showsChat(s)) h.set("panel", s.panel);
   if (s.panel === "document" && showsChat(s) && s.panelDocument) h.set("document", s.panelDocument);
@@ -448,6 +462,11 @@ nav.subscribe(() => {
       return;
     }
   }
+  // Before the place is remembered, so Back never stops on one that was only half left. A contact picked before they
+  // have a chat gives way to whatever opens next: a chat, a routine, another screen.
+  if (s.contactId && (s.threadId || s.routineId || s.view !== "inbox")) return nav.set({ contactId: undefined });
+  // A task open in the Inbox does too, but it is still there when the owner comes back from another screen.
+  if (s.inboxTaskId && (s.threadId || s.routineId || s.contactId)) return nav.set({ inboxTaskId: undefined });
   syncHash(s);
   rememberPlace(placeOf(s));
 });
@@ -462,12 +481,6 @@ nav.subscribe(() => {
   shownThread = s.threadId;
   shownPanel = s.panel;
   if (left) nav.set({ panel: null });
-});
-
-// A contact picked before they have a chat gives way to whatever opens next: a chat, a routine, another screen.
-nav.subscribe(() => {
-  const s = nav.get();
-  if (s.contactId && (s.threadId || s.routineId || s.view !== "inbox")) nav.set({ contactId: undefined });
 });
 
 // A deep link followed in place (a link in a message, the address bar); replaceState above never fires this. What it
@@ -563,6 +576,18 @@ export const go = {
   /** A routine's runs as one chat in the Inbox. */
   routine(routineId: string) {
     nav.set({ view: "inbox", routineId, threadId: undefined, panel: null, listInFront: false });
+  },
+  /** A task open in the Inbox, in the chat's place. */
+  inboxTask(inboxTaskId: string) {
+    nav.set({
+      view: "inbox",
+      inboxTaskId,
+      threadId: undefined,
+      routineId: undefined,
+      contactId: undefined,
+      panel: null,
+      listInFront: false,
+    });
   },
   /** Phone width: back from a chat to the chat list. */
   showList() {

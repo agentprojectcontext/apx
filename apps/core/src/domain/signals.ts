@@ -179,7 +179,7 @@ function brokenTask(
     return { why: "reviewer_gone", severity: "normal", subject: "In review by an agent that no longer exists" };
   if (agent && t.start_at && !chats.length && now - Date.parse(t.start_at) >= MISSED_START_HOURS * HOUR)
     return { why: "missed_start", severity: "normal", subject: `Its start (${t.start_at}) passed and it never began` };
-  if (t.status === "doing" && chats.length) {
+  if (t.status === "doing" && chats.length && !t.active_until) {
     const ended = chats
       .flatMap((c) => store.runs.list(c.id, 1))
       .map((r) => r.ended_at ?? "")

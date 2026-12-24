@@ -1,5 +1,5 @@
 // Runs the tools the owner made out of a Flow or a file of a project (domain/own-tools.ts). What they are asked goes in
-// as data, never as part of a command, and what they answer comes out as outside content. See DECISIONS.md#d-331
+// as data, never as part of a command, and what they answer comes out as outside content. See DECISIONS.md#d-336
 import fs from "node:fs";
 import path from "node:path";
 import type { OwnTool, OwnToolEffect } from "@apx/protocol";

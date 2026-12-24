@@ -1,4 +1,4 @@
-// Who a contact is for a service, from their chat alone (DECISIONS.md#d-331).
+// Who a contact is for a service, from their chat alone (DECISIONS.md#d-336).
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { AttentionChoice, ContactIdentity } from "@apx/protocol";

@@ -36,6 +36,7 @@ const rows = (threads: Record<string, Thread>, opts: Parameters<typeof inboxEntr
 /** Every shape a task's chat comes in, unread, plus one chat of the owner's. */
 const taskChats = {
   chat: thread("chat", { unread: 1, preview: "Inventory by hand" }),
+  talk: thread("talk", { about_task: "task_inventory", unread: 1, preview: "Inventory" }),
   home: thread("home", { kind: "task", unread: 1, preview: "Inventory" }),
   work: thread("work", { task_id: "task_inventory", unread: 1, preview: "Inventory" }),
   session: thread("session", {

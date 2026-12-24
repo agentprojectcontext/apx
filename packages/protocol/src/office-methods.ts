@@ -122,6 +122,8 @@ export const officeMethods = {
         comments_truncated: z.boolean().default(false),
         sessions: z.array(Thread),
         primary_session: Thread.optional(),
+        /** The owner's chat about it (`threads.create` with `about_task`), read only by them. */
+        talk: Thread.optional(),
         /** What it waits on the owner for, oldest first; none when it does not. */
         waiting: z.array(TaskWaiting).default([]),
         /** Explicit updates passed on by the contact, never owner instructions or task comments. */
@@ -186,6 +188,8 @@ export const officeMethods = {
           due_at: z.string().max(40).optional(),
           remind_at: z.string().max(40).optional(),
           start_at: z.string().max(40).optional(),
+          /** A task that follows something for days: when it ends, a month from now at most. */
+          active_until: z.string().max(40).optional(),
           /** Its first stages, all still to do. */
           stages: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
           /** A proposal: it waits for the owner to accept it before anything starts. */
@@ -225,6 +229,8 @@ export const officeMethods = {
           due_at: z.string().max(40).nullable().optional(),
           remind_at: z.string().max(40).nullable().optional(),
           start_at: z.string().max(40).nullable().optional(),
+          /** Now or earlier (the owner only): it ends now, with its summary. null: it no longer ends by date. */
+          active_until: z.string().max(40).nullable().optional(),
           /** Who checks it in review: "owner" or an agent (id or name); null: the owner again. */
           reviewer: z.string().max(80).nullable().optional(),
           goal: z.string().trim().max(500).nullable().optional(),
@@ -262,6 +268,10 @@ export const officeMethods = {
           task: Id,
           summary: z.string().trim().max(300).nullable().optional(),
           icon: TaskIcon.nullable().optional(),
+          /** An active task: when its agent looks again. */
+          look_at: z.string().max(40).optional(),
+          /** An active task: what changed that the owner would want to know; Home tells it, at most once a day. */
+          news: z.string().trim().min(1).max(600).optional(),
           stages: z
             .array(
               z
@@ -338,8 +348,21 @@ export const officeMethods = {
     effect: true,
   }),
   /**
-   * The owner wrote about this task from another chat and their message answers what it waits for: hands it their words
-   * as they wrote them and lets it go on. Only the agent they wrote to, in that turn. `passed`: what it handed over;
+   * The owner goes on with a task themselves: a chat of theirs with the agent that worked it, which knows what was done
+   * (DECISIONS.md#d-331). An open task stops, with all it did; a closed one stays closed. No model turn runs. Again with
+   * nothing done on the task since: the same chat. Refusals carry `detail.reason`: `no_work` (nobody worked it) and
+   * `outside` (someone other than the owner's), both bad_request; `busy` (stopped, but something is still finishing),
+   * `agent_inactive` and `project_moving`, conflict.
+   */
+  "tasks.to_chat": deferMethod({
+    params: () => z.object({ task: Id }).strict(),
+    result: () => Thread,
+    effect: true,
+    access: "human",
+  }),
+  /**
+   * The owner wrote about this task from another chat: hands their words to who works it, as they wrote them. When it
+   * waits for them they are the answer; when it waits for nothing, something it must hear. Only the agent they wrote to, in that turn. `passed`: what it handed over;
    * without it nothing was, and `waiting` says what only the owner can answer. `files`: what the message carried, which
    * the task does not have yet. `kept`: the words stay on the task only,
    * since it began to wait after they wrote (`late`) or is not to go on now (`held`).

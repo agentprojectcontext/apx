@@ -1,5 +1,5 @@
 // Tools the owner makes for their agents out of a Flow or a file of a project, to be allowed for other people like a
-// connected service's. See DECISIONS.md#d-331
+// connected service's. See DECISIONS.md#d-336
 import { z } from "zod";
 import { deferMethod } from "./defer-method.ts";
 import { Id } from "./domain.ts";

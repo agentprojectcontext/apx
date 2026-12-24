@@ -2,6 +2,7 @@
 // asked, wherever the owner connected it from (the card, Settings, the terminal) and however the chat moved on.
 import type { Store } from "../domain/store.ts";
 import type { AdmitFn } from "./engine.ts";
+import { chatAtWork } from "./task-next-stage.ts";
 
 /** An offer older than this is not waiting anymore: connecting it then is the owner's own business. */
 const WAITING_MS = 2 * 24 * 60 * 60 * 1000;
@@ -19,9 +20,11 @@ export function wakeAfterConnect(store: Store, admit: AdmitFn, c: Connected, at 
     const agent = store.agents.get(m.author.id);
     const thread = store.threads.get(m.thread_id);
     if (!agent || !thread || thread.archived) continue;
+    // Its task may have gone on in another chat since: that one goes on with it.
+    const chat = chatAtWork(store, thread);
     // Connected again (signed in once more, a second account): the card was already answered.
     const answered = store.runs
-      .list(m.thread_id, 50)
+      .list(chat, 50)
       .some((r) => r.input?.origin.kind === "connected" && r.input.origin.message_id === m.id);
     if (answered) continue;
     const offer = m.parts
@@ -29,7 +32,7 @@ export function wakeAfterConnect(store: Store, admit: AdmitFn, c: Connected, at 
       .find((o) => o.kind === c.what && o.id === c.id);
     const label = offer?.label ?? c.id;
     admit({
-      thread_id: m.thread_id,
+      thread_id: chat,
       agent_id: agent.id,
       // The owner's own step, like answering a question the agent asked.
       trigger: "user",

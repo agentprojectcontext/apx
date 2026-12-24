@@ -1,5 +1,5 @@
 // Who a contact is for a connected service, from the chat they write in and never from what they or a model say: the
-// address their messages come from, or the code the owner wrote on their card (DECISIONS.md#d-331).
+// address their messages come from, or the code the owner wrote on their card (DECISIONS.md#d-336).
 import type { AttentionChoice, AttentionTool, ContactIdentity, Person, Thread } from "@apx/protocol";
 import { codeFor } from "./attention-grants.ts";
 import { ownerActsOn } from "./channels.ts";

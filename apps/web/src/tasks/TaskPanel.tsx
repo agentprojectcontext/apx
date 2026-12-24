@@ -23,6 +23,7 @@ import { columnLabel } from "./TaskForms.tsx";
 import { TaskResult } from "./TaskResult.tsx";
 import { TaskSessions } from "./TaskSessions.tsx";
 import { ProjectChip, TaskStatusLine } from "./TaskStatusLine.tsx";
+import { TaskTalk } from "./TaskTalk.tsx";
 import { TaskView } from "./TaskView.tsx";
 import { copyItems } from "./taskActions.tsx";
 import { agentKeeps } from "./taskLists.ts";
@@ -33,6 +34,8 @@ type Props = {
   actions?: ReactNode;
   /** Opened from a chat: it sits beside the chat, under its header. */
   peek?: boolean;
+  /** The Tasks page: it is the page beside the list. */
+  page?: boolean;
 };
 
 /** What an agent keeps reads as its progress; an idea, an errand or a commitment as the entry the owner looks after. */
@@ -45,7 +48,7 @@ export function TaskPanel(props: Props) {
  * An entry of the owner's (an idea, an errand, a commitment): its project, state and dates; what waits on the owner;
  * what was asked and what must end up done; details and history folded; one action per state at the foot.
  */
-function TaskPanelBody({ task, onClose, actions, peek = false }: Props) {
+function TaskPanelBody({ task, onClose, actions, peek = false, page = false }: Props) {
   const t = useT();
   // Another task's history never shows while this one's is read.
   const [read, setRead] = useState<TaskDetail & { task: string }>();
@@ -68,6 +71,7 @@ function TaskPanelBody({ task, onClose, actions, peek = false }: Props) {
     <Drawer
       className="taskpanel"
       peek={peek}
+      page={page}
       label={task.title}
       title={
         <>
@@ -98,7 +102,12 @@ function TaskPanelBody({ task, onClose, actions, peek = false }: Props) {
           />
         </>
       }
-      footer={<TaskFooter task={task} main={main} />}
+      footer={
+        <>
+          <TaskTalk key={task.id} task={task} />
+          <TaskFooter task={task} />
+        </>
+      }
     >
       <div className="taskpanel__body">
         <TaskStatusLine task={task} events={events} sessions={detail?.sessions} deliveredAt={detail?.result?.at} />

@@ -303,7 +303,7 @@ const inChrome = () =>
 export async function send(
   threadId: string,
   text: string,
-  opts: { attachments?: Attached[]; queue?: boolean; key?: string; aboutTask?: string } = {},
+  opts: { attachments?: Attached[]; queue?: boolean; key?: string } = {},
 ): Promise<void> {
   const files = opts.attachments ?? [];
   const list = data.get().messages[threadId] ?? [];
@@ -339,7 +339,6 @@ export async function send(
         mode: opts.queue ? "queue" : "send",
         ...(files.length ? { attachments: files.map((f) => f.id) } : {}),
         ...(inChrome() ? { via: "chrome" as const } : {}),
-        ...(opts.aboutTask ? { about_task: opts.aboutTask } : {}),
       },
       key,
     );
@@ -375,6 +374,8 @@ export async function createThread(
     code?: { write: "ask" | "auto" | "read-only" };
     /** A code session with an outside engine itself ("claude", "codex"…). */
     engine?: string;
+    /** The owner's chat about this task. */
+    task?: string | undefined;
   },
   idem?: string,
 ): Promise<Thread> {
@@ -387,6 +388,7 @@ export async function createThread(
       title: input.title,
       ...(input.code ? { write: input.code.write } : {}),
       ...(input.engine ? { engine: input.engine } : {}),
+      ...(input.task ? { about_task: input.task } : {}),
     },
     idem,
   );
@@ -407,6 +409,7 @@ export async function makeChat(id: string): Promise<Thread> {
   try {
     thread = await createThread({
       agentId: spec.agent,
+      task: spec.task,
       ...(spec.project ? { projectId: spec.project } : {}),
       // Omit the display placeholder so the core can generate a title after the first turn.
       ...(spec.engine

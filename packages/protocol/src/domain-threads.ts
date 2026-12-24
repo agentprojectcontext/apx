@@ -114,7 +114,8 @@ export const Thread = z.object(
     auto_title: () => z.string().optional(),
     /**
      * Whether the owner may write in this chat; the core decides and refuses their words where it is false (an
-     * agent's sub-thread, a consult record, a chat whose agent is a hat now). See DECISIONS.md#d-311.
+     * agent's sub-thread, a task's work, a consult record, a chat whose agent is a hat now). See DECISIONS.md#d-311
+     * and #d-331.
      */
     owner_writes: () => z.boolean().optional(),
     /** Someone besides the owner speaks here (an outside app, a Flow's bot): its agent puts on no hat. */
@@ -127,6 +128,12 @@ export const Thread = z.object(
     moved_to: () => Id.optional(),
     /** A session of the owner's made from a delegated one (sessions.promote): that one. */
     promoted_from: () => Id.optional(),
+    /** A chat of the owner's that goes on from a task's work (tasks.to_chat): that task. */
+    from_task: () => Id.optional(),
+    /** The owner's chat with their agent about this task, read in the task itself (threads.create `about_task`). */
+    about_task: () => Id.optional(),
+    /** One of several chats a task was worked in, named after the stages done in it (DECISIONS.md#d-334). */
+    stage: () => z.boolean().optional(),
     /** Pinned by the owner: first within its group in every list. */
     pinned: () => z.boolean().optional(),
     /** Archived by the owner: out of the lists (threads.list `include_archived`) until unarchived. */

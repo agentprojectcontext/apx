@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
+import { taskWords } from "../../apps/core/src/testkit/task-words.ts";
 import { expect, openTaskList, test } from "./kit.ts";
 
 const title = "Review Northwind onboarding";
@@ -105,9 +106,10 @@ test("the original chat request survives a summary edit; one responsible session
       location.hash = `thread=${id}`;
     }, primary.id);
     await expect(page.locator(".transcript")).toContainText("Ready in this session.");
-    const workBox = page.getByRole("textbox", { name: /^Escribile a Builder/ });
-    await workBox.fill(revision);
-    await workBox.press("Enter");
+    // The owner looks at the work and may take it to a chat; what they want of the task they ask for elsewhere.
+    await expect(page.getByRole("textbox", { name: /^Escribile a Builder/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Seguir en Chats", exact: true })).toBeVisible();
+    await taskWords(env, { thread: primary.id, text: revision });
     await expect(page.locator(".transcript")).toContainText(delivery);
     await expect.poll(async () => (await task()).result?.text).toBe(delivery);
 
@@ -191,7 +193,7 @@ test("task panel keeps project scope, editable summary, status and read-only leg
     );
     await expect(env.client.call("tasks.tidy", { task: created.id, remove: [legacy.id] })).rejects.toThrow(/read-only/);
     await expect(env.client.call("threads.send", { thread: created.thread_id, text: "A new message" })).rejects.toThrow(
-      /task history is read-only/,
+      /here to look at/,
     );
     expect((await task()).comments.map((m) => m.id)).toEqual([legacy.id]);
     const secondTitle = "Second Northwind task";

@@ -71,7 +71,7 @@ const isKept = (place: Place): place is Kept => (KEPT as readonly Place[]).inclu
 
 /** What opens over a place, with the bar still under it: a chat, an app, a routine, a task, the archived chats. */
 type Page =
-  | { kind: "chat"; thread: Thread; focus?: string }
+  | { kind: "chat"; thread: Thread; focus?: string; write?: boolean }
   | { kind: "surface"; surface: Surface }
   | { kind: "archived" }
   | { kind: "deletedTasks" }
@@ -170,7 +170,7 @@ export function WorkspaceScreen({
       remove: workspace.deleteTask,
       pause: workspace.pauseTask,
       work: workspace.taskWork,
-      say: workspace.sayAboutTask,
+      toChat: workspace.taskToChat,
       start: workspace.startTask,
     }),
     [
@@ -180,7 +180,7 @@ export function WorkspaceScreen({
       workspace.deleteTask,
       workspace.pauseTask,
       workspace.taskWork,
-      workspace.sayAboutTask,
+      workspace.taskToChat,
       workspace.startTask,
     ],
   );
@@ -219,9 +219,14 @@ export function WorkspaceScreen({
   const { opened: chatOpened } = lastChat;
   /** A chat opens over what is on screen; the one already on top stays as it is. */
   const showChat = useCallback(
-    (thread: Thread, how: "push" | "replace" = "push", focus?: string) => {
+    (thread: Thread, how: "push" | "replace" = "push", focus?: string, write = false) => {
       if (viewing === thread.id && !focus) return;
-      (how === "replace" ? replace : push)({ kind: "chat", thread, ...(focus ? { focus } : {}) });
+      (how === "replace" ? replace : push)({
+        kind: "chat",
+        thread,
+        ...(focus ? { focus } : {}),
+        ...(write ? { write } : {}),
+      });
       chatOpened(thread);
       if (!isNewChat(thread.id) && thread.unread > 0) void readThreads([thread.id]).catch(() => undefined);
     },
@@ -311,6 +316,7 @@ export function WorkspaceScreen({
             onUnpair={onUnpair}
             base={item.thread}
             {...(item.focus ? { focus: item.focus } : {})}
+            write={item.write}
             data={workspace.data}
             onSwitch={() => setPicker("switch")}
             onNewChat={newChat}
@@ -374,6 +380,7 @@ export function WorkspaceScreen({
             back={back}
             actions={taskActions}
             openThread={openById}
+            talk={(chat) => showChat(chat, "push", undefined, true)}
             openWork={() => push({ kind: "taskWork", id: item.id })}
           />
         );
@@ -384,6 +391,8 @@ export function WorkspaceScreen({
             data={workspace.data}
             back={back}
             load={taskActions.work}
+            take={taskActions.toChat}
+            openThread={openById}
           />
         );
       case "settings":

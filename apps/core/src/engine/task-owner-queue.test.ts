@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { waitFor } from "../testkit/platform.ts";
+import { taskWords } from "../testkit/task-words.ts";
 import { acceptProposal, callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 test("queued owner follow-ups retain, but cannot refresh, an accepted assignment", async (t) => {
@@ -37,7 +38,7 @@ test("queued owner follow-ups retain, but cannot refresh, an accepted assignment
           const store = env.core.store;
           const work = store.threads.byTask(task).find((thread) => thread.agent_ids[0] === "vera");
           assert.ok(work);
-          const queued = await env.client.call("threads.send", {
+          const queued = await taskWords(env, {
             thread: work.id,
             text: "Queue review after the current turn finishes.",
             mode: "queue",

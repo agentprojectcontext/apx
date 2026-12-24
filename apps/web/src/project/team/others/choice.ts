@@ -1,4 +1,4 @@
-// What the owner is deciding about one tool, as the form holds it, and the choice it amounts to (DECISIONS.md#d-331).
+// What the owner is deciding about one tool, as the form holds it, and the choice it amounts to (DECISIONS.md#d-336).
 import type { AttentionChoice, AttentionOffer, AttentionProof, AttentionTool, ContactIdentity } from "@apx/protocol";
 
 /** Who fills in an input: the agent from the chat, always the same value, APX with who writes, or nobody. */

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { commentTaskWait, manualTaskWait } from "../domain/task-input-wait.ts";
 import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
+import { taskWords } from "../testkit/task-words.ts";
 
 test("a main-session reply answers a legacy question without removing a separate manual hold or history", async () => {
   const env = await startCore({ llm: scriptedLlm(() => say("I received your answer.")) });
@@ -24,7 +25,7 @@ test("a main-session reply answers a legacy question without removing a separate
       if (manual) manualTaskWait(env.core.store, task, true);
       const waiting = commentTaskWait(env.core.store, task, true);
       env.core.store.tasks.change(task.id, { awaits_owner: waiting }, "superagent");
-      await env.client.call("threads.send", { thread: main, text: "Use the blue option" });
+      await taskWords(env, { thread: main, text: "Use the blue option" });
       await env.settle(main);
       const after = await env.client.call("tasks.get", { task: task.id });
       assert.equal(after.task.awaits_owner, manual);

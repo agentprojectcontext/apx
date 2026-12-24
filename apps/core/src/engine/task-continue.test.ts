@@ -22,7 +22,7 @@ const llm = scriptedLlm(async (req, { system, said, afterTool }) => {
         : callTool("bd", "task_close", { task: taskOf(said), state: "done", note: "both halves shipped" });
     if (afterTool) return say("First half done, I'll continue.");
     await new Promise<void>((r) => (releaseDraft = r));
-    return callTool("bh", "plan", { steps: "- [x] First half shipped\n- [ ] Ship second half" });
+    return callTool("bh", "plan", { steps: "- [~] First half shipped\n- [ ] Ship second half" });
   }
   const task = taskOf(/Task (task_\w+)/.exec(all)?.[0] ?? all);
   if (said.includes("<delegation_result") && said.includes("Yes, final.")) {
@@ -98,7 +98,7 @@ const llm = scriptedLlm(async (req, { system, said, afterTool }) => {
     if (!afterTool) return callTool("close", "task_close", { task, state: "done", note: "both halves shipped" });
     return say("Done.");
   }
-  if (!afterTool) return callTool("half", "plan", { steps: "- [x] First half shipped\n- [ ] Ship second half" });
+  if (!afterTool) return callTool("half", "plan", { steps: "- [~] First half shipped\n- [ ] Ship second half" });
   return say("First half done, I'll continue.");
 });
 

@@ -17,6 +17,8 @@ export const newStagesArg = z
 export const stageArgs = {
   summary: z.string().trim().max(300).optional().describe("where it stands and what is missing, for the owner"),
   icon: TaskIcon.optional(),
+  look_at: z.string().max(40).optional().describe("task with until: when to look again"),
+  news: z.string().trim().min(1).max(600).optional().describe("task with until: what changed, for the owner"),
   paused: z.boolean().optional().describe("when the owner asks to stop it, or to let it go on"),
   stages: z
     .array(
@@ -38,6 +40,10 @@ export const stageArgs = {
     .optional()
     .describe("only the ones that change"),
 };
+
+/** What marking a stage done says while others are left. */
+export const STAGE_ENDS =
+  " If a stage just ended and the next one is real work, end this turn now with what it needs to know: APX opens it in a clean chat.";
 
 type Kept = { [K in keyof typeof stageArgs]?: z.output<(typeof stageArgs)[K]> };
 
@@ -66,15 +72,19 @@ export async function keepStages(
       : await hold("tasks.pause", { task, paused: a.paused }).then(() =>
           a.paused ? "stopped: nothing starts on it until the owner says so." : "it goes on.",
         );
-  if (a.summary === undefined && a.icon === undefined && !a.stages?.length) return told;
-  const { stages } = await ctx.call("tasks.stages", {
+  if ([a.summary, a.icon, a.look_at, a.news].every((v) => v === undefined) && !a.stages?.length) return told;
+  const { task: now, stages } = await ctx.call("tasks.stages", {
     task,
     summary: a.summary,
     icon: a.icon,
+    look_at: a.look_at,
+    news: a.news,
     stages: a.stages?.map(({ stage, ...s }) => ({ ...s, ...(stage ? { id: stage } : {}) })),
   });
   const kept = stages.length
     ? `kept. Stages now:\n${stages.map((s) => `- ${s.title} (${s.id}, ${STATE[s.state]})`).join("\n")}`
     : "kept.";
-  return [told, kept].filter(Boolean).join("\n");
+  const back = a.look_at && now.look_at ? `APX brings you back at ${now.look_at}: end this turn.` : "";
+  const ended = !back && a.stages?.some((s) => s.state === "done") && stages.some((s) => s.state !== "done");
+  return [told, kept, ended ? STAGE_ENDS.trim() : "", back].filter(Boolean).join("\n");
 }

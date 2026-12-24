@@ -1,5 +1,5 @@
 // What an agent may do on its own for people who are not the owner: tools of connected services the owner allowed one by
-// one, kept in APX and never in the project's agent file. See DECISIONS.md#d-331
+// one, kept in APX and never in the project's agent file. See DECISIONS.md#d-336
 import { z } from "zod";
 import { deferMethod } from "./defer-method.ts";
 import { Id } from "./domain.ts";

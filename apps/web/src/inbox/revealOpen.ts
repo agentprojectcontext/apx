@@ -9,6 +9,7 @@ import { listTab } from "./listTab.ts";
 
 let shownThread = nav.get().threadId;
 let shownRoutine = nav.get().routineId;
+let shownTask = nav.get().inboxTaskId;
 /** The chat opened last, until it is loaded and its tab known. */
 let pending = shownThread;
 
@@ -37,6 +38,10 @@ nav.subscribe(() => {
     shownRoutine = s.routineId;
     if (s.routineId) turnTo("routines");
   }
+  if (s.inboxTaskId !== shownTask) {
+    shownTask = s.inboxTaskId;
+    if (s.inboxTaskId) turnTo("tasks");
+  }
   if (s.threadId === shownThread) return;
   shownThread = s.threadId;
   pending = s.threadId;
@@ -57,4 +62,5 @@ prefs.subscribe(() => {
 });
 
 if (shownRoutine) turnTo("routines");
+if (shownTask) turnTo("tasks");
 settle();

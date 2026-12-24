@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createLog } from "../log.ts";
+import { taskWords } from "../testkit/task-words.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 test("one agent delivers in its main session; the original request survives summary edits and no comments are written", async () => {
@@ -20,7 +21,7 @@ test("one agent delivers in its main session; the original request survives summ
   try {
     const source = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
     const original = `Prepare the blue option. Keep this request intact. ${"Original detail. ".repeat(350)}`;
-    const sent = await env.client.call("threads.send", { thread: source.id, text: original });
+    const sent = await taskWords(env, { thread: source.id, text: original });
     await env.settle(source.id);
     const task = await env.client.call("tasks.create", {
       title: "Prepare the option",
@@ -53,7 +54,7 @@ test("one agent delivers in its main session; the original request survives summ
     assert.equal(edited.task.description, "A revised summary, not the original request");
     const sourceRead = await env.client.call("threads.get", { thread: source.id });
     assert.equal(sourceRead.messages.find((m) => m.id === sent.message.id)?.parts[0]?.type, "text");
-    await env.client.call("threads.send", { thread: main, text: "Use green instead and finish" });
+    await taskWords(env, { thread: main, text: "Use green instead and finish" });
     await env.settle(main);
     const done = await env.client.call("tasks.get", { task: task.id });
     assert.equal(done.task.state, "done");
@@ -64,7 +65,7 @@ test("one agent delivers in its main session; the original request survives summ
     assert.ok(done.result?.message_id);
     assert.deepEqual(done.comments, []);
     assert.deepEqual(done.task.asked, initial.task.asked);
-    await env.client.call("threads.send", { thread: main, text: "Thanks for the result" });
+    await taskWords(env, { thread: main, text: "Thanks for the result" });
     await env.settle(main);
     assert.deepEqual(
       (await env.client.call("tasks.get", { task: task.id })).result,
@@ -83,7 +84,7 @@ test("an owner's source cannot be forged by an agent, and editing a summary cann
   const env = await startCore({ llm: scriptedLlm(() => say("ok")) });
   try {
     const source = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-    const sent = await env.client.call("threads.send", { thread: source.id, text: "Keep my exact request" });
+    const sent = await taskWords(env, { thread: source.id, text: "Keep my exact request" });
     await env.settle(source.id);
     const input = { title: "Linked request", source_message: sent.message.id };
     const forged = await env.core.dispatch(

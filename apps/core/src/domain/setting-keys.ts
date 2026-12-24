@@ -234,13 +234,13 @@ export const SETTINGS = {
   imessage: entry(z.object({ on: z.boolean().catch(false) }), { on: false }),
   /** How each agent serves people who are not the owner, in the owner's words, by agent (DECISIONS.md#d-325). */
   others_guide: entry(z.record(z.string(), z.string()).catch({}), {}),
-  /** The tools each agent may use for people who are not the owner, by agent (DECISIONS.md#d-331). */
+  /** The tools each agent may use for people who are not the owner, by agent (DECISIONS.md#d-336). */
   attention_tools: entry(z.record(z.string(), listOf(AttentionGrant)).catch({}), {}),
-  /** The tools the owner made out of a Flow or a project's file (DECISIONS.md#d-331). */
+  /** The tools the owner made out of a Flow or a project's file (DECISIONS.md#d-336). */
   own_tools: entry(listOf(OwnTool), []),
-  /** The hats the owner marked to serve people who are not them, each with its words as they were then (DECISIONS.md#d-331). */
+  /** The hats the owner marked to serve people who are not them, each with its words as they were then (DECISIONS.md#d-336). */
   attention_hats: entry(z.record(z.string(), z.string()).catch({}), {}),
-  /** The number or code a service knows each contact by, as the owner wrote it (DECISIONS.md#d-331). */
+  /** The number or code a service knows each contact by, as the owner wrote it (DECISIONS.md#d-336). */
   contact_codes: entry(z.record(z.string(), ContactCode).catch({}), {}),
   skills_off: entry(OffLists, {}),
   mcp_off: entry(OffLists, {}),

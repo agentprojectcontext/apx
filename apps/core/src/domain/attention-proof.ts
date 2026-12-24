@@ -1,5 +1,5 @@
 // Whether what a service answered belongs to who is writing: a contact can give any order number, so the answer itself
-// has to say it is theirs before an agent reads it (DECISIONS.md#d-331). What of it is handed over: attention-theirs.ts.
+// has to say it is theirs before an agent reads it (DECISIONS.md#d-336). What of it is handed over: attention-theirs.ts.
 import type { AttentionProof, ContactIdentity } from "@apx/protocol";
 import { hasAny, MAIL, PERSONAL, PHONE } from "./attention-words.ts";
 

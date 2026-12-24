@@ -6,6 +6,7 @@ import { after, before, test } from "node:test";
 import type { Message } from "@apx/protocol";
 import { versioned } from "../rpc/task-assets.ts";
 import { waitFor } from "../testkit/platform.ts";
+import { taskWords } from "../testkit/task-words.ts";
 import { showTurnFiles } from "./task-files.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
@@ -56,7 +57,7 @@ async function taskForVera(title: string) {
   return { task, chat };
 }
 async function turn(chat: string, text: string) {
-  const sent = await env.client.call("threads.send", { thread: chat, text });
+  const sent = await taskWords(env, { thread: chat, text });
   const done = await env.settle(chat);
   return { ...done, messages: done.messages.filter((m) => m.run_id === sent.run?.id) };
 }
@@ -175,7 +176,7 @@ test("a full task reports incomplete delivery instead of publishing a private so
 test("waiting on the owner shows the files it is about with what they must decide", async () => {
   fs.writeFileSync(path.join(work, "poster.png"), Buffer.from("89504e470d0a1a0a0000", "hex"));
   const { task, chat } = await taskForVera("Poster");
-  await env.client.call("threads.send", { thread: chat.id, text: "Ask with the file." });
+  await taskWords(env, { thread: chat.id, text: "Ask with the file." });
   await waitFor(() => env.core.store.inputs.pending(chat.id).length === 1, "poster approval question");
   const pending = env.core.store.inputs.pending(chat.id)[0];
   assert.ok(pending);

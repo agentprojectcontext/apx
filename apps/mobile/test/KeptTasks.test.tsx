@@ -1,7 +1,8 @@
 // The phone's Tasks: its four lists with their filter and search, a task an agent keeps, and the log of its work.
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { emptyWorkspace, type Task, type Workspace } from "../src/hooks/useWorkspace";
+import { isNewChat } from "../src/chat/newChat";
+import { emptyWorkspace, type Task, type Thread, type Workspace } from "../src/hooks/useWorkspace";
 import { t } from "../src/i18n";
 import { TaskDetailPage } from "../src/pages/TaskDetailPage";
 import { TasksPage } from "../src/pages/TasksPage";
@@ -34,7 +35,7 @@ const api = (more: object = {}) => ({
   remove: jest.fn(async () => {}),
   pause: jest.fn(async () => task("one")),
   work: jest.fn(),
-  say: jest.fn(async (_task: string, _text: string, _key: string) => {}),
+  toChat: jest.fn(),
   start: jest.fn(async () => task("one")),
   ...more,
 });
@@ -51,14 +52,21 @@ const list = (tasks: Task[], actions = api(), more: { create?: jest.Mock; loadEn
     />
   </SafeAreaProvider>
 );
-const page = (item: Task, actions = api(), openThread = jest.fn(), openWork = jest.fn()) => (
+const page = (
+  item: Task,
+  actions = api(),
+  openThread = jest.fn(),
+  openWork = jest.fn(),
+  { talk = jest.fn(), threads = [] }: { talk?: jest.Mock; threads?: Thread[] } = {},
+) => (
   <SafeAreaProvider initialMetrics={metrics}>
     <TaskDetailPage
       task={item}
-      data={{ ...emptyWorkspace, agents: [agent] }}
+      data={{ ...emptyWorkspace, agents: [agent], threads }}
       actions={actions as never}
       back={jest.fn()}
       openThread={openThread}
+      talk={talk}
       openWork={openWork}
     />
   </SafeAreaProvider>
@@ -221,20 +229,19 @@ test("a kept task shows its stages and where it stands, with no field to edit", 
   await ui.unmount();
 });
 
-test("writing about the task goes to Home, and a retry after a failure reuses the key", async () => {
-  jest.spyOn(require("react-native").Alert, "alert").mockImplementation(() => {});
-  const actions = api();
-  actions.say.mockRejectedValueOnce(new Error("offline"));
-  const openThread = jest.fn();
-  const ui = await render(page(task("Trip"), actions, openThread));
-  const box = ui.getByLabelText(t("tkReply", { name: "Nova" }));
-  await fireEvent.changeText(box, "Only direct flights");
-  await fireEvent.press(ui.getByRole("button", { name: t("send") }));
-  expect(openThread).not.toHaveBeenCalled();
-  await fireEvent.press(ui.getByRole("button", { name: t("send") }));
-  await waitFor(() => expect(openThread).toHaveBeenCalledWith("home"));
-  expect(actions.say.mock.calls[0]).toEqual(actions.say.mock.calls[1]);
-  expect(actions.say.mock.calls[0]?.slice(0, 2)).toEqual(["Trip", "Only direct flights"]);
+test("its box opens the chat about it: a new one first, then the same with what was last said", async () => {
+  const talk = jest.fn();
+  const box = { name: t("tkReply", { name: "Nova" }) };
+  const ui = await render(page(task("Trip"), api(), jest.fn(), jest.fn(), { talk }));
+  await fireEvent.press(ui.getByRole("button", box));
+  expect(talk).toHaveBeenLastCalledWith(expect.objectContaining({ about_task: "Trip", agent_ids: [agent.id] }));
+  expect(isNewChat(talk.mock.calls[0]?.[0].id)).toBe(true);
+  const made = { id: "th_trip", about_task: "Trip", created_at: AT, preview: "Only direct ones, then." } as Thread;
+  const other = { id: "th_other", about_task: "Prices", created_at: AT, preview: "Not here" } as Thread;
+  await ui.rerender(page(task("Trip"), api(), jest.fn(), jest.fn(), { talk, threads: [other, made] }));
+  expect(ui.getByText(made.preview)).toBeVisible();
+  await fireEvent.press(ui.getByRole("button", box));
+  expect(talk).toHaveBeenLastCalledWith(made);
   await ui.unmount();
 });
 
@@ -262,7 +269,14 @@ test("the work is a log to read: the newest first, older on request, nothing to 
     });
   const ui = await render(
     <SafeAreaProvider initialMetrics={metrics}>
-      <TaskWorkPage task={task("Trip")} data={{ ...emptyWorkspace, agents: [agent] }} back={jest.fn()} load={load} />
+      <TaskWorkPage
+        task={task("Trip")}
+        data={{ ...emptyWorkspace, agents: [agent] }}
+        back={jest.fn()}
+        load={load}
+        take={jest.fn()}
+        openThread={jest.fn()}
+      />
     </SafeAreaProvider>,
   );
   await waitFor(() => expect(ui.getByText("Compare")).toBeVisible());
@@ -275,7 +289,7 @@ test("the work is a log to read: the newest first, older on request, nothing to 
   await ui.unmount();
 });
 
-test("a question is answered from Home, with its task set there; its chat stays one tap away", async () => {
+test("a question is answered in the chat about its task", async () => {
   const openThread = jest.fn();
   const waiting = [
     { kind: "question", text: "Table or workshop?", at: AT, input: "inp_1", options: ["Table", "Workshop"] },
@@ -284,16 +298,18 @@ test("a question is answered from Home, with its task set there; its chat stays 
     detail: jest.fn(async () => ({ events: [], comments: [], sessions: [], stages: [], waiting })),
   });
   const asking = task("Catalog", { view: "waiting", awaits_owner: true, assignee: "agt_1" });
-  const ui = await render(page(asking, actions, openThread));
+  const talk = jest.fn();
+  const ui = await render(page(asking, actions, openThread, jest.fn(), { talk }));
   expect(await ui.findByText("Table or workshop?")).toBeVisible();
   expect(ui.getByText("Table · Workshop")).toBeVisible();
-  await fireEvent.press(ui.getByRole("button", { name: t("tkOpenItsChat") }));
-  expect(openThread).toHaveBeenLastCalledWith("thr_Catalog");
+  expect(ui.queryByRole("button", { name: t("tkOpenItsChat") })).toBeNull();
   await fireEvent.press(ui.getByRole("button", { name: t("tkAnswer", { name: "Nova" }) }));
-  expect(openThread).toHaveBeenLastCalledWith("home");
-  // In review it is not to go on: from Home the words would only be kept, so its chat is the one way.
+  expect(talk).toHaveBeenLastCalledWith(expect.objectContaining({ about_task: "Catalog" }));
+  // In review it is not to go on: from there the words would only be kept, so its chat is the one way.
   await ui.rerender(page({ ...asking, status: "review" }, actions, openThread));
   expect(ui.queryByRole("button", { name: t("tkAnswer", { name: "Nova" }) })).toBeNull();
+  await fireEvent.press(ui.getByRole("button", { name: t("tkOpenItsChat") }));
+  expect(openThread).toHaveBeenLastCalledWith("thr_Catalog");
   await ui.unmount();
 });
 

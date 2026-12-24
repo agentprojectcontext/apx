@@ -18,12 +18,14 @@ export function TaskAttachments({
   task,
   onBusy,
   disabled = false,
+  title,
 }: {
   value: Attached[];
   onChange: (value: Attached[]) => void;
   task?: Task;
   onBusy?: (busy: boolean) => void;
   disabled?: boolean;
+  title?: string;
 }) {
   const t = useT();
   const limit = task ? 50 : 20;
@@ -101,9 +103,9 @@ export function TaskAttachments({
     else void downloadMedia(a.id, a.name).catch((e) => setError(e instanceof Error ? e.message : String(e)));
   };
   return (
-    <section className="taskattachments" aria-label={t("tasks.attachments")} aria-busy={busy}>
+    <section className="taskattachments" aria-label={title ?? t("tasks.attachments")} aria-busy={busy}>
       <div className="taskattachments__header">
-        <span>{t("tasks.attachments")}</span>
+        <span>{title ?? t("tasks.attachments")}</span>
         <Button
           size="sm"
           variant="secondary"

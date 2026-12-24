@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { say, scriptedLlm, startCore } from "../engine/testkit.ts";
 import { createLog } from "../log.ts";
+import { taskWords } from "../testkit/task-words.ts";
 import type { CallContext } from "./context.ts";
 
 test("the designated main session does not change when newer sessions are linked", async () => {
@@ -24,7 +25,7 @@ test("the designated main session does not change when newer sessions are linked
     const detail = await env.client.call("tasks.get", { task: task.id });
     assert.equal(detail.primary_session?.id, first.primary_session.id);
     assert.ok(detail.sessions.some((s) => s.id === other.id));
-    await env.client.call("threads.send", { thread: task.thread_id, text: "Continue in the main session" });
+    await taskWords(env, { thread: task.thread_id, text: "Continue in the main session" });
     await env.settle(first.primary_session.id);
     assert.equal(env.core.store.runs.list(other.id).length, 0);
     assert.ok(

@@ -30,9 +30,9 @@
   padding: 0 calc(var(--shell-main-inset) + var(--window-controls-end, 0px)) 0 4px;
   background: var(--apx-sidebar);
 }
-/* Folded, the sidebar is narrower than the window's buttons: the bar starts after them. */
-.topbar.is-rail.is-desktop {
-  padding-left: max(4px, calc(var(--window-controls-start, 0px) - 30px));
+/* Folded, the sidebar is narrower than the window's buttons: the arrows stay where the open sidebar has them. */
+.topbar.is-rail.is-mac:not(.is-fullscreen) {
+  padding-left: calc(82px - var(--shell-sidebar-w));
 }
 .navarrows {
   display: flex;
@@ -56,6 +56,15 @@
   height: var(--topbar-control);
   min-width: var(--topbar-control);
   border-radius: var(--apx-radius-pill);
+}
+.topbar.is-mac:not(.is-fullscreen) .navarrows {
+  /* The sidebar's strip is 46px high and this bar 50px: the same height as there. */
+  margin-top: -4px;
+}
+.topbar.is-mac:not(.is-fullscreen) .navarrows .apx-iconbtn {
+  height: var(--apx-control-h-sm);
+  min-width: 0;
+  border-radius: var(--apx-radius-md);
 }
 .topbar .running {
   width: auto;
@@ -95,124 +104,6 @@
   font-size: var(--apx-text-2xs);
   font-weight: var(--apx-weight-regular);
   color: var(--apx-fg-subtle);
-}
-/* The super-agent's card, on resting over its button: who, what it does now, its last words, open or edit. */
-.superagent.apx-popover {
-  padding: 14px;
-  border-radius: 14px;
-}
-.superagent__card {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-}
-.superagent__head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-.superagent__head > .apx-iconbtn {
-  margin-left: -6px;
-  color: var(--apx-fg-subtle);
-}
-.superagent__who {
-  flex: 1;
-  min-width: 0;
-}
-.superagent__name {
-  font-size: var(--apx-text-md);
-  font-weight: var(--apx-weight-semibold);
-}
-.superagent__role {
-  font-size: var(--apx-text-xs);
-  color: var(--apx-fg-muted);
-}
-.superagent__working {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 8px;
-  border-radius: var(--apx-radius-pill);
-  background: var(--apx-brand-soft);
-  color: var(--apx-brand-soft-fg);
-  font-size: var(--apx-text-2xs);
-}
-.superagent__working > span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--apx-brand);
-}
-.superagent__now,
-.superagent__last {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.superagent__now {
-  gap: 8px;
-}
-.superagent__label {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: var(--apx-text-2xs);
-  color: var(--apx-fg-subtle);
-}
-.superagent__row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  font-size: var(--apx-text-sm);
-}
-.superagent__text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.superagent__project {
-  flex: none;
-  max-width: 40%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--apx-text-2xs);
-  color: var(--apx-fg-subtle);
-}
-.superagent__idle {
-  font-size: var(--apx-text-sm);
-  color: var(--apx-fg-muted);
-}
-.superagent__last {
-  gap: 4px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--apx-fill);
-}
-.superagent__words {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  font-size: var(--apx-text-sm);
-  overflow-wrap: anywhere;
-}
-.superagent__actions {
-  display: flex;
-  gap: 8px;
-}
-.superagent__open {
-  flex: 1;
-}
-.superagent__kbd {
-  font-size: var(--apx-text-2xs);
-  opacity: 0.7;
 }
 html[data-shortcuts-active] [data-shortcut-modifier] {
   color: var(--apx-fg);

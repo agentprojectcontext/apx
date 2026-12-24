@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseInline, parseMarkdown, plainText, previewLine } from "./markdown.ts";
+import { linkedTasks, parseInline, parseMarkdown, plainText, previewLine } from "./markdown.ts";
 
 test("bold, italic, code and links become runs; stray marks stay text", () => {
   assert.deepEqual(parseInline("**Hoy:** ver `reel-26` y [docs](https://example.com) *ya*"), [
@@ -52,6 +52,18 @@ test("quoted lines become one quote holding their own blocks, with blank quoted 
 test("a link into the desktop panel shows as its label on the phone", () => {
   const blocks = parseMarkdown("Prendelo en [Config › Escritorio](apx:settings/desktop).");
   assert.deepEqual(blocks, parseMarkdown("Prendelo en Config › Escritorio."));
+});
+
+test("a task's link keeps the task it opens; the list of tasks shows as its label", () => {
+  const [block] = parseMarkdown(
+    "Vera terminó la tarea [Pedir muestras](apx:tasks/task_0a1b). Mirá [Tareas](apx:tasks).",
+  );
+  assert.deepEqual(block?.kind === "paragraph" && block.inline, [
+    { kind: "text", text: "Vera terminó la tarea " },
+    { kind: "task", text: "Pedir muestras", task: "task_0a1b" },
+    { kind: "text", text: ". Mirá Tareas." },
+  ]);
+  assert.equal(plainText(block ? [block] : []), "Vera terminó la tarea Pedir muestras. Mirá Tareas.");
 });
 
 test("a copy is the text as it reads: no marks, list markers kept, a quote's own words", () => {
@@ -153,4 +165,10 @@ test("many short blocks and pathological unmatched inline marks stay literal", (
   const line = "[".repeat(30000);
   assert.deepEqual(parseInline(line), [{ kind: "text", text: line }]);
   assert.deepEqual(parseMarkdown(line), literal(line));
+});
+
+test("the tasks a message links to come once each, in order", () => {
+  const text =
+    "[A](apx:tasks/task_0a) needs you. [B](apx:tasks/task_0b) and [A](apx:tasks/task_0a); [page](apx:tasks).";
+  assert.deepEqual(linkedTasks(text), ["task_0a", "task_0b"]);
 });

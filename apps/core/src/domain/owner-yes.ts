@@ -29,7 +29,11 @@ export function ownerSpoke(store: Store, runId: string): Said[] {
 export function ownerYes(store: Store, runId: string, agents: string[] = []): Message | undefined {
   const origin = store.runs.get(runId)?.input?.origin;
   // Said about a task they picked, it answers that task's news: no card here is accepted by it (DECISIONS.md#d-326).
-  if (origin?.kind === "user" && origin.about_task) return undefined;
+  // In the chat about the task everything is, so a yes there is one unless the task itself waits for it.
+  const about = origin?.kind === "user" ? origin.about_task : undefined;
+  const thread = store.runs.get(runId)?.thread_id ?? "";
+  if (about && (store.threads.context(thread).about_task !== about || store.tasks.get(about)?.awaits_owner))
+    return undefined;
   const last = ownerSpoke(store, runId).at(-1);
   return last && saysYes(last.text, agents) ? last.message : undefined;
 }

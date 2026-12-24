@@ -58,6 +58,7 @@ export function WorkSheet({
         [...sessions].reverse().map((session) => (
           <WorkRow
             key={session.id}
+            task={task}
             session={session}
             data={data}
             onPress={() => {
@@ -78,17 +79,29 @@ export function WorkSheet({
   );
 }
 
-function WorkRow({ session, data, onPress }: { session: Thread; data: Workspace; onPress: () => void }) {
+function WorkRow({
+  task,
+  session,
+  data,
+  onPress,
+}: {
+  task: Task;
+  session: Thread;
+  data: Workspace;
+  onPress: () => void;
+}) {
   const type = useType();
   // The live list knows if it is working now; the task's copy is from when the page was read.
   const chat = data.threads.find((item) => item.id === session.id) ?? session;
   const agent = data.agents.find((item) => item.id === session.agent_ids[0]);
   const name = session.engine ? engineName(session.engine) : (agent?.name ?? session.agent_ids[0] ?? "APX");
   const working = isWorking(chat.state);
+  // A stage has a chat of its own, named after it.
+  const stage = session.stage ? session.title : undefined;
   return (
     <ListRow
-      label={session.kind === "a2a" ? `${name} · ${t("tkConsult")}` : name}
-      sub={chatPreview(chat) || chat.title}
+      label={session.kind === "a2a" ? `${name} · ${t("tkConsult")}` : (stage ?? name)}
+      sub={chatPreview(chat) || (stage ? name : chat.title)}
       leading={
         session.engine === "claude" || session.engine === "codex" ? (
           <EngineIcon engine={session.engine} size={32} />

@@ -1,0 +1,50 @@
+/* The owner's chat about a task, at the foot of the task: folded to one line, or its messages over the box. */
+.tasktalk {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tasktalk__head.apx-btn {
+  justify-content: flex-start;
+  width: 100%;
+  color: var(--apx-fg-muted);
+}
+.tasktalk__head .apx-btn__label {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
+.tasktalk__head b {
+  flex: none;
+  color: var(--apx-fg);
+  font-weight: var(--apx-weight-medium);
+}
+.tasktalk__head span span {
+  overflow: hidden;
+  font-weight: var(--apx-weight-regular);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tasktalk__chat {
+  display: flex;
+  flex-direction: column;
+  max-height: min(46vh, 460px);
+}
+.tasktalk .transcript {
+  max-width: none;
+  padding: 10px 6px 14px;
+}
+/* It is read inside the task: no way back to it. */
+.tasktalk .fromtask {
+  display: none;
+}
+.tasktalk .chat__composer {
+  max-width: none;
+  padding: 0;
+}
+/* Over the raised panel the usual ground does not show in dark. */
+.tasktalk .composer--slim.apx-composer--box {
+  background: var(--apx-fill-strong);
+}

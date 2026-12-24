@@ -9,7 +9,8 @@ import { worksIn } from "../domain/projects.ts";
 import { proposalFrom, strongestFrom } from "../domain/proposal-source.ts";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
-import { linkedOwnerWords, ownerWordsOf } from "../domain/task-asked.ts";
+import { activeUntil, untilOnAccept } from "../domain/task-active.ts";
+import { linkedOwnerWords, ownerRelayed, ownerWordsOf } from "../domain/task-asked.ts";
 import { noticeTaskProposed, noticeTaskWaiting } from "../domain/task-attention.ts";
 import { contactUpdateOf, taskContactUpdates } from "../domain/task-contact-updates.ts";
 import { manualTaskWait, taskWaiting } from "../domain/task-input-wait.ts";
@@ -51,6 +52,7 @@ import type { CallContext } from "./context.ts";
 import { assetCaller } from "./media-access.ts";
 import type { Handlers } from "./router.ts";
 import { taskAssets } from "./task-assets.ts";
+import { takeUp } from "./task-hold.ts";
 import { asksToStart } from "./task-start.ts";
 import { startsDoing, writableTask } from "./task-writer.ts";
 
@@ -58,6 +60,10 @@ const SHOWN = ["title", "description", "goal", "assignee", "hat", "project_id"] 
 /** An agent's accept that would also change what the card showed the owner; filling in what was empty does not. */
 const rewritesProposal = (cur: Task, change: Partial<Record<(typeof SHOWN)[number], string | null | undefined>>) =>
   SHOWN.some((k) => change[k] !== undefined && cur[k] && change[k] !== cur[k]);
+
+/** Its next look, when its end moves: never after it, and none for a task that no longer ends by date. */
+const lookBefore = (cur: Task, until: string | null) =>
+  until && cur.look_at ? (cur.look_at < until ? cur.look_at : until) : null;
 
 export function taskHandlers(
   store: Store,
@@ -68,6 +74,16 @@ export function taskHandlers(
   const assets = taskAssets(store, home);
   const agentScope = (ctx: CallContext) => boardScope(store, ctx.agent, ctx);
   const by = (ctx: CallContext) => ctx.agent?.id ?? "owner";
+  /** Its end is the owner's to push back: not its own agent's, whoever asked for the task (DECISIONS.md#d-335). */
+  const endsWhen = (text: string | null, ctx: CallContext, cur?: Task) =>
+    activeUntil(text, {
+      cur: cur?.active_until,
+      owner: ctx.agent
+        ? store.threads.get(ctx.agent.thread_id)?.task_id !== cur?.id &&
+          ownerRelayed(store, ctx.agent.run_id) &&
+          !proposalFrom(store, ctx.agent.run_id, 1)
+        : true,
+    });
   /** What outside content a proposal comes from: what its agent's turn read, or who called (DECISIONS.md#d-322). */
   const outsideOf = (ctx: CallContext): ProposalFrom | undefined =>
     ctx.agent
@@ -191,7 +207,6 @@ export function taskHandlers(
     const working = ctx.agent && store.threads.get(ctx.agent.thread_id)?.task_id === t.id;
     if (t.state !== "open" && !working)
       reportClose(store, engine.admit, t.id, {
-        notify: engine.notifyOwner,
         immediate: true,
         runStartedAt: ctx.agent ? store.runs.get(ctx.agent.run_id)?.started_at : undefined,
       });
@@ -325,6 +340,7 @@ export function taskHandlers(
         attachments: root.length && readsAssets ? assets.list(t.id) : [],
         sessions,
         primary_session: sessions.find((s) => s.id === primaryTaskSession(store, t)?.id),
+        ...(owner ? { talk: store.threads.aboutTask(t.id) } : {}),
         waiting: taskWaiting(store, t).filter(
           ({ input }) => !input || sessions.some((s) => s.id === store.inputs.get(input)?.thread_id),
         ),
@@ -354,6 +370,9 @@ export function taskHandlers(
       const due = dueOf(p.due_at);
       const remind = dueOf(p.remind_at);
       const start = dueOf(p.start_at);
+      const until = p.active_until ? endsWhen(p.active_until, ctx) : undefined;
+      if (until && ((p.kind ?? "task") !== "task" || person || until <= (start ?? new Date().toISOString())))
+        throw badRequest("active_until: for a task an agent works for days, and after its start");
       const forced = ctx.agent ? proposalReason(store, parent, p.assignee, ctx.agent.id) : undefined;
       const proposed = Boolean(p.propose) || Boolean(forced);
       if (p.proposal_intent === "capture" && (p.assignee || p.status === "review" || start))
@@ -385,6 +404,7 @@ export function taskHandlers(
           due_at: due ?? undefined,
           remind_at: remind ?? undefined,
           start_at: start ?? undefined,
+          active_until: until ?? undefined,
           goal: p.goal,
           plan: p.stages?.length ? planText(p.stages.map((step) => ({ step, state: "pending" }))) : undefined,
           asked: sourceWords(p.source_message, ctx),
@@ -426,6 +446,7 @@ export function taskHandlers(
         due_at,
         remind_at,
         start_at,
+        active_until,
         reviewer,
         project,
         parent,
@@ -517,6 +538,13 @@ export function taskHandlers(
         if (ctx.agent && taskDepth(store, taskParent) < taskDepth(store, cur.parent_id))
           throw unauthorized("parent: an agent cannot move a task higher up; the owner can");
         checkAssignee(store, c.assignee, target, Boolean(ctx.agent));
+        const until =
+          active_until === undefined ? (accepting ? untilOnAccept(cur) : undefined) : endsWhen(active_until, ctx, cur);
+        const end = until === undefined ? cur.active_until : until;
+        if (end && start_at && (dueOf(start_at) ?? "") >= end)
+          throw badRequest("start_at: before its last day (active_until)");
+        if (until && ((c.kind ?? cur.kind) !== "task" || cur.state !== "open"))
+          throw badRequest("active_until: for an open task an agent works for days");
         const checker = reviewerOf(reviewer, target);
         // Verified owner-started execution counts actual transfers, not the task's historical hierarchy.
         const assignment =
@@ -663,6 +691,7 @@ export function taskHandlers(
             ...(due_at !== undefined ? { due_at: dueOf(due_at) } : {}),
             ...(remind_at !== undefined ? { remind_at: dueOf(remind_at) } : {}),
             ...(start_at !== undefined ? { start_at: dueOf(start_at) } : {}),
+            ...(until !== undefined ? { active_until: until, look_at: lookBefore(cur, until) } : {}),
             ...(checker !== undefined ? { reviewer: checker } : {}),
             ...choice(target),
             ...(rescoped && looserThanOwn(cur, unassign ? null : keeper) ? { mode: null } : {}),
@@ -736,6 +765,9 @@ export function taskHandlers(
       ) as Task;
       engine.thawTask(t.id, !ctx.agent);
       settleTaskOffers(store, t);
+      // It expired waiting for the owner, who takes it up: its agent goes on. Any other reopening starts nothing.
+      if (state === "open" && cur.outcome === "expired" && !ctx.agent && t.status !== "review")
+        takeUp(store, engine, t, { kind: "owner" });
       return reported(t, ctx);
     },
     "tasks.settle": ({ task, outcome, due_at, note }, ctx) => {

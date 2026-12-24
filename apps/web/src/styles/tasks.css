@@ -473,3 +473,52 @@
   top: 6px;
   right: 6px;
 }
+/* The page itself, beside its list: no card, and no × while the list is in sight. */
+.drawer.drawer--page {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  gap: 16px;
+  padding: 24px 28px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.drawer--page > .drawer__foot {
+  bottom: -16px;
+  margin: auto -28px -16px;
+  padding: 12px 28px 16px;
+  border-top: 0;
+  background: var(--apx-bg);
+}
+@media (min-width: 640px) {
+  .drawer--page > .drawer__head > .drawer__close {
+    display: none;
+  }
+}
+@media (max-width: 639px) {
+  .drawer.drawer--page {
+    padding: 16px 14px;
+  }
+  .drawer--page > .drawer__foot {
+    margin: auto -14px -16px;
+    padding: 10px 14px 14px;
+  }
+}
+/* The first task picked slides in from the edge while the list makes room for it. */
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .tasks.is-arriving > .drawer {
+    animation: task-arrives 0.2s ease;
+  }
+}
+@keyframes task-arrives {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}

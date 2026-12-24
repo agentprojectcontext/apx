@@ -1,5 +1,5 @@
 // What the owner may allow of a service's tool for other people, decided from the tool alone: which inputs say whose
-// data is asked for, which tools always ask, and where the owner starts from (DECISIONS.md#d-331).
+// data is asked for, which tools always ask, and where the owner starts from (DECISIONS.md#d-336).
 import type { AttentionBlock, AttentionChoice, AttentionLock, ContactIdentity } from "@apx/protocol";
 import type { ServiceTool } from "./attention-grants.ts";
 import {

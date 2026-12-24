@@ -78,7 +78,18 @@ export type Origin =
   /** The owner let agents go on after a pause: with a fresh budget, or with no limit this round (DECISIONS.md#d-081). */
   | { kind: "go_on"; mode: "reset" | "release" }
   /** The agent's task turn ended with the task still in progress: APX starts its next part (engine/task-continue.ts). */
-  | { kind: "task_continue"; task_id: string; title: string; part: number; of?: number; from_run?: string }
+  | {
+      kind: "task_continue";
+      task_id: string;
+      title: string;
+      part: number;
+      of?: number;
+      from_run?: string;
+      /** The stage this turn opens a chat for (engine/task-next-stage.ts). */
+      stage?: string;
+      /** An active task's turn to look again, or its last one (engine/task-active.ts). */
+      look?: "again" | "last";
+    }
   /**
    * A chat's own plan going on after a result turn that only reported, or after the owner's turn that stopped with
    * steps left (`after: "owner"`), see engine/plan-continue.ts.
@@ -103,7 +114,6 @@ export type Origin =
       state: "done" | "dropped";
       agent_id: string;
       name: string;
-      by?: string;
     }
   | ({ kind: "delegation_result" } & DelegationResult)
   /** Answers of teammates asked in one turn, delivered together once all are in or the hold ran out (DECISIONS.md#d-194). */
@@ -958,6 +968,21 @@ export function runsRepo({ one, all, run }: Sql, bus: Bus) {
           order by c.n desc limit ${limit}
         `.compile(qb),
       }).map((r) => ({ ...r, state: r.state as StepState, result: r.result ?? undefined }));
+    },
+    /** Whether a chat's turns called a tool after `at`, other than these. */
+    workedSince(threadId: string, at: string, except: readonly string[]): boolean {
+      return Boolean(
+        one(
+          qb
+            .selectFrom("steps")
+            .innerJoin("runs", "runs.id", "steps.run_id")
+            .select("steps.call_id")
+            .where("runs.thread_id", "=", threadId)
+            .where("steps.started_at", ">", at)
+            .where("steps.tool", "not in", except)
+            .limit(1),
+        ),
+      );
     },
     steps(runId: string): Step[] {
       return all(qb.selectFrom("steps").selectAll().where("run_id", "=", runId).orderBy("seq")).map((r) => ({

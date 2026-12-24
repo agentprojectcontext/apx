@@ -2676,6 +2676,9 @@ Rejected: raising the default to 100 turns (still a stop the owner did not ask f
 
 <a id="d-161"></a>
 ## D-161 — 2026-10-27 — The app is where the owner is always told; the super-agent tells what its team finished and what the owner added
+
+*Amended by [D-333](#d-333) (2026-12-23): APX tells the owner in Home what ended, with no turn of the super-agent's.*
+
 Until now a chat app was the owner's main place to be told: phones got a push only for a finished turn or an agent
 waiting for their OK, and picking a phone as "where notices go" replaced the channel. The owner wants the opposite:
 APX's apps always tell them, and a chat app is an extra they may pick or not.
@@ -7348,7 +7351,8 @@ Docs impact: updated rules/PROMPT_SIZE.md; none in apps/docs, which do not descr
 <a id="d-308"></a>
 ## D-308 — 2026-12-08 — The assigned agent’s main session is where task work happens
 
-*Supersedes the comment workflow in [D-073](#d-073) and [D-202](#d-202); preserves the close report in [D-076](#d-076).*
+*Supersedes the comment workflow in [D-073](#d-073) and [D-202](#d-202); preserves the close report in [D-076](#d-076).
+Amended by [D-334](#d-334) (2026-12-23): the main session is the one of the stage at work, not one for the whole task.*
 
 The task board used to carry a second conversation. Progress, requests to teammates and decisions could land there
 rather than in the session that actually ran the work. An editable description could also blur what the owner asked
@@ -8208,7 +8212,7 @@ English and Spanish.
 A turn with a contact or a room read the agent's name and the account's notes and rules, and nothing the owner wrote for
 that agent. Choosing another agent ([D-324](#d-324)) changed who signed, not how they were served.
 
-- **A guide per agent** (`settings.others_guide`), written on the agent's **With other people** page (its Prompt page before [D-331](#d-331)).
+- **A guide per agent** (`settings.others_guide`), written on the agent's **With other people** page (its Prompt page before [D-336](#d-336)).
   `audienceOf` adds it to a contact's chat, a room and a draft, after the fixed rules and before the owner's rules for
   the account, the person and the room, so those still win. It grants nothing: the turn stays sealed.
 - **Not the agent's prompt.** Rejected: sending the whole prompt, which was written when no outsider read its effects and
@@ -8458,7 +8462,145 @@ Docs impact: updated `channels/overview.mdx` and `concepts/projects.mdx` under `
 and Spanish.
 
 <a id="d-331"></a>
-## D-331 — 2026-12-23 — An agent that serves other people has tools of its own, allowed one by one
+## D-331 — 2026-12-23 — A task's work is there to look at; the owner goes on with it in a chat of theirs
+
+The owner sees the sessions inside a task as a log. Writing in one steered the work behind the task's back: the task did
+not know, its super-agent neither. Amends [D-101](#d-101), [D-308](#d-308), [D-311](#d-311) and [D-326](#d-326), where
+the owner could write in a task's session.
+
+- **The owner does not write in a task's threads.** `threads.get` says `owner_writes: false` and `threads.send`, a
+  rewind and the like refuse it. Cards there are still answered there. What the owner wants of a task they write from
+  Home about it (`about_task`), and it reaches who works it, waiting or not; on a delivery in review it is the changes
+  they ask for, and the task goes back to work with them. A stopped one keeps the words until it goes on. One message
+  reaches a task once. `apx tasks say` does the same.
+- **One way to take it over: `tasks.to_chat`.** The task stops, with all it did, and a chat of the owner's opens with the
+  same agent and its last words (`from_task` names the task). Pressed again it is the same chat, until the task works
+  again. A finished task stays finished. The work is never moved nor copied whole: the agent reads the task.
+- **A stopped task goes on with its button, or when the owner asks for it.** The chat never ends the task by itself.
+- **The Inbox has a Tasks tab** with the open tasks agents keep, each opened in the chat's place (`#inbox_task=`). The
+  Tasks screen keeps its four lists and the panel at the side: both show the same task view.
+
+Rejected: moving the session itself to Chats (the task would lose its record); one two-column Tasks screen in place of
+the panel (built, and the owner preferred it in the Inbox).
+
+Docs impact: updated `office/tasks.mdx`, `office/chat.mdx`, `devices/phone.mdx` and `reference/cli.mdx` under
+`apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-332"></a>
+## D-332 — 2026-12-23 — What the owner writes on a task is a chat of its own, in the task
+
+The box at the foot of a task sent to Home and took the owner there. It had none of the chat's box (files, dictation,
+model), and picking a model for one question would have changed Home's. Amends [D-326](#d-326) and [D-331](#d-331).
+
+- **A task has the owner's chat with their super-agent about it**, made with its first message
+  (`threads.create` with `about_task`, kept in the chat). Each message there is about the task with nothing to add: the
+  core sets it, so no app has to. It keeps the task's title. There is
+  one per task: asked for again (another device, an answer that got lost) the same one comes back. It goes with the task
+  when the task is deleted for good.
+- **The panel shows it in the task**, wherever a task opens: the chat's own box, its messages over it, folded to a line.
+  The phone's box opens it as a chat. It is out of the chat lists, as the task's work is.
+- **Its model is its own**, as in any chat.
+- **Answering is the same as before**: `tasks.answer` hands over the owner's own words. `threads.send` still takes an
+  `about_task` for one message (`apx tasks say`, from Home). The chip that set it over Home's box is gone.
+
+Rejected: a new chat for each message (a second question would not know the first); the picker over Home (it changes the
+model of everything said there).
+
+Docs impact: updated `office/tasks.mdx` and `devices/phone.mdx` under `apps/docs/src/content/docs/` in English and
+Spanish.
+
+<a id="d-333"></a>
+## D-333 — 2026-12-23 — Home tells the owner of a task for three reasons, and every task ends
+
+The owner found tasks open for weeks that nobody would ever finish, and heard of the rest only while the super-agent
+had a model to answer with. Amends [D-161](#d-161) and the notices of [D-322](#d-322).
+
+- **Three reasons, no model.** Home says a task ended, needs the owner, or got stuck (`engine/home-news.ts`, on the
+  office clock). APX writes the message in the super-agent's name, so it goes out with no model left. Ends that come
+  close together are one message. What the owner did themself, or asked for in the chat where it closed, is not told.
+  A chat that gave the task still gets its report and its turn, and then Home stays quiet.
+- **A task that waits for the owner is told once they had a minute to see it, reminded at 3 days and expires at 14**,
+  counted from when Home told them, and again from the start when they stop it and let it go on, or open it again. Never
+  while its agent works. It closes as dropped with the outcome `expired`, keeps all it did, and opening it again puts its
+  agent to work.
+- **Stuck work is tried once more, then it waits for the owner**, so it is reminded and expires too. Work that stopped
+  over a day ago is told and not started again: they may have forgotten it. The same for a model's limit nobody came
+  back from within a day.
+- **A task quiet for a month is asked about once**, all in one list, stopped ones too. Nothing closes by itself there.
+  Errands, ideas, commitments and what starts later are left out.
+
+What this costs: the super-agent no longer checks, in a turn in Home, a delivery it did not ask for. The agent's own
+check before closing, a reviewer and the owner's review stay, as D-322 already had it for tasks made from Home.
+
+Rejected: a turn of the super-agent per close (it needs a model, and wrote a second version of the report); expiring
+stopped tasks (the owner stopped them); a daily digest (D-161).
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-334"></a>
+## D-334 — 2026-12-23 — Each stage of a task is worked in a short session of its own
+
+A task worked in one session carried its whole history into every turn: long tasks cost more at each step, were
+summarized over and over, and read to the owner as a pile of sessions. Amends [D-308](#d-308) and [D-162](#d-162).
+
+- **A stage's end is its session's end** (`engine/task-next-stage.ts`). When a turn ends having marked a stage done, with
+  nothing worked after it and a stage left, the next part starts in a new session named after that stage, and that one
+  is the task's main session from then on. What still comes back to a session (a helper, a subtask, a command left
+  running, a question, a time it asked to be woken at) keeps the task in it.
+- **It starts from what is kept, not from the history**: the owner's words, the goal, the stages, the notes of those
+  done, the last session's final words and what APX recorded of its tool calls. Under a page. The rest is one
+  `read_chat` away.
+- **The agent decides what is worth a session.** The guide and the answer to marking a stage ask it to end the turn
+  there; short stages done in one turn share a session. Nothing cuts a turn that goes on working.
+- **Same work, same terms.** The new session keeps the agent, hat, folder, model, a stricter mode, and what the owner
+  allowed "for this chat": it is one task to them. Browser consents never carry. Its turns count against the same
+  unattended limits (`asked_from`), and the stuck guard still counts over all the task's sessions. A hand-over the
+  owner authorized is traced through the stages.
+- **What cannot move stays**: work on the shared computer, or with a question still open, goes on in its session. What
+  comes back late to one left behind (an app connected, a command run) wakes the one at work. The owner's answers and
+  the temp folder go along to every later stage.
+- **Twenty stages in a row with no word from the owner stop the task**, and it waits for them: finishing stages resets
+  the stuck guard, so nothing else would bound an agent that keeps adding more.
+- **Work that began in one long session ends in it**: only sessions opened since carry `by_stage`.
+
+Rejected: a session per stage forced by the core (cutting a turn loses what it had in hand, and small steps would each
+pay for a fresh start); the super-agent starting each stage (a turn of it per stage, and none with no model left).
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-335"></a>
+## D-335 — 2026-12-23 — A task that follows something has an end, and a clock of its own
+
+"Keep an eye on this for a week" had no shape: a routine never ends and asks for a schedule, a chat's one-time check
+lives seven days and expires if the computer slept, and a task ends when its work does. Amends [D-333](#d-333).
+
+- **A task with `active_until`** (a week when nobody says, a month from today at most). Only the owner pushes it back,
+  from its menu or through an agent they ask; the agent that works it may only bring it closer.
+- **Its agent says when to look again** (`look_at`, 15 minutes away at least); with nothing said, a day later. The office
+  clock (`engine/task-active.ts`) brings it back then, in a session per day that starts from what is kept, as stages do
+  ([D-334](#d-334)). These sessions are not stages: they do not count towards the twenty that stop a task.
+- **It always ends.** On the last day the agent is asked, once, for the summary that closes it. If it does not close it,
+  APX does, with the task's last line on where it stands. A question, a pause of the agent's or a helper still out hold
+  it six hours past its end, no more. A task the owner stopped neither looks nor ends until they let it go on. One with
+  nobody on it, or whose work never began, ends as dropped. One a teammate reviews ends by its date too; one in the
+  owner's hands to check has their two weeks ([D-333](#d-333)). If the computer was off on its last day, it is asked
+  first and has its six hours from then.
+- **Each look has the progress guard's whole measure** ([D-188](#d-188)): counted across looks, the guard would stop a
+  good watch on its twelfth. What bounds it instead is the end date, one look per 15 minutes at most, no automatic
+  follow-up after a look that asked for none, and an hour's wait after a failure that doubles up to a day.
+- **Its turns send no notice of their own** when they end well; a run of failures is told once.
+- **Home tells what changed, once a day at most per task**, with no model: the agent leaves it as `news`, and what comes
+  within the day is told together. This is the one reason to speak of a task that is going well.
+- **A computer that slept** finds at most three tasks to bring back per check, and each looks once, not once per missed
+  look.
+
+Rejected: a routine with an end date (its results live apart from the task's stages and summary); the chat's own
+continuation (seven days, one shot, drops what is late); telling every look (the owner asked not to be on top of it).
+
+Docs impact: updated `office/tasks.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
+
+<a id="d-336"></a>
+## D-336 — 2026-12-23 — An agent that serves other people has tools of its own, allowed one by one
 
 An agent answering contacts had no tool of any connected service: for anything beyond the owner's notes it consulted the
 super-agent ([D-269](#d-269)), which reads the owner's chats and files. The owner wants the opposite: whoever answers
@@ -8546,11 +8688,11 @@ answers them or three days pass.
 
 Docs impact: updated `channels/overview.mdx` under `apps/docs/src/content/docs/` in English and Spanish.
 
-<a id="d-332"></a>
-## D-332 — 2026-12-23 — Nobody but the owner reaches the super-agent for a general answer
+<a id="d-337"></a>
+## D-337 — 2026-12-23 — Nobody but the owner reaches the super-agent for a general answer
 
 A chat could be allowed to ask the super-agent for a second opinion (`audience_consult`, per account, room and contact).
-The owner wants the super-agent to understand nobody but them, and with tools of its own ([D-331](#d-331)) whoever answers
+The owner wants the super-agent to understand nobody but them, and with tools of its own ([D-336](#d-336)) whoever answers
 people has no need of it. The tool, its settings, its rows on the screens and the special way its answer was sent are
 gone. A record of an old consultation stays readable, and read only.
 

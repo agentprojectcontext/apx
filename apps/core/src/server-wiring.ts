@@ -108,6 +108,7 @@ import {
 import { taskAnswerHandlers } from "./rpc/task-answer.ts";
 import { taskHoldHandlers } from "./rpc/task-hold.ts";
 import { taskStageHandlers } from "./rpc/task-stages.ts";
+import { taskToChatHandlers } from "./rpc/task-to-chat.ts";
 import { taskWorkHandlers } from "./rpc/task-work-log.ts";
 import { taskHandlers } from "./rpc/tasks.ts";
 import { teamHandlers } from "./rpc/team.ts";
@@ -484,6 +485,7 @@ export function coreHandlers(d: HandlerDeps & { vm?: Computer | undefined }) {
     ...taskStageHandlers(d.store),
     ...taskHoldHandlers(d.store, d.engine),
     ...taskAnswerHandlers(d.store, d.engine),
+    ...taskToChatHandlers(d.store, d.engine, (agent, thread) => d.permissions.agentIn(agent, thread)),
     ...taskWorkHandlers(d.store),
     ...routineHandlers(d.store, d.scheduler, d.profileRoots),
     ...continuationHandlers(d.store, d.clock),

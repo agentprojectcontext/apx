@@ -10,6 +10,10 @@ export function noticeTaskFailure(store: Store, run: RunRecord): boolean {
   const scope = currentTaskRun(store, run);
   const thread = scope?.chain.at(-1);
   if (!scope || !thread || audienceOf(store, thread).kind !== "owner") return false;
+  // A look that fails again: told the first time, and its task tries later by itself (engine/task-active.ts).
+  const origin = run.input?.origin;
+  if (origin?.kind === "task_continue" && origin.look && store.threads.context(scope.task.thread_id).look_fails)
+    return true;
   const en = store.settings.get("owner_language") === "en";
   store.notifications.resolve("run", run.thread_id);
   store.notifications.resolve("run", thread.id);

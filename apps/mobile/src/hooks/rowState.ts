@@ -11,7 +11,8 @@ export function rowState(
     if (at.busy) return { label: "stateRunning", color: "info" };
     return at.failed ? { label: "inboxFailed", color: "danger" } : { label: "stateDone", color: "brand" };
   }
-  if (at.task?.state === "dropped") return { label: "stateDropped", color: "danger" };
+  if (at.task?.state === "dropped")
+    return { label: at.task.outcome === "expired" ? "tkOutcomeExpired" : "stateDropped", color: "danger" };
   if (at.task && at.task.state !== "open") return { label: "stateDone", color: "brand" };
   if (at.waiting || at.task?.awaits_owner) return { label: "waitsForYou", color: "warning" };
   if (at.busy || at.task?.status === "doing") return { label: "stateRunning", color: "info" };

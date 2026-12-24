@@ -1,5 +1,5 @@
 // The hats an agent works with when it serves other people: only the owner's marked ones, only their words, and never
-// at the word of whoever writes (DECISIONS.md#d-331).
+// at the word of whoever writes (DECISIONS.md#d-336).
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { fakeTelegram } from "../channels/fake-telegram.test-support.ts";

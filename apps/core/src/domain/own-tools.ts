@@ -1,5 +1,5 @@
 // The tools the owner makes for an agent out of what they already have: a published Flow or a file of a project. They
-// are allowed for other people one by one, like a connected service's (DECISIONS.md#d-331).
+// are allowed for other people one by one, like a connected service's (DECISIONS.md#d-336).
 import { createHash, randomUUID } from "node:crypto";
 import { OwnTool, type OwnToolDraft, type OwnToolEffect } from "@apx/protocol";
 import type { FlowGraph, FlowNode } from "@apx/protocol/flow-graph";

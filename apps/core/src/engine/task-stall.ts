@@ -2,22 +2,27 @@
 // closing it or saying what it waits for. The office clock finds these from the store alone (no model call), asks the
 // agent once to go on, and tells the owner if it stops again.
 import type { Task, Thread } from "@apx/protocol";
+import { LIMIT_RESUME_WITHIN_MS } from "@apx/protocol/unanswered";
 import type { RunRecord } from "../domain/runs.ts";
 import type { Store } from "../domain/store.ts";
 import { noticeTaskStalled } from "../domain/task-attention.ts";
+import { manualTaskWait } from "../domain/task-input-wait.ts";
 import { agentTrip, trip } from "./breaker.ts";
 import type { AdmitFn } from "./engine.ts";
+import { homeFollows, QUIET_MS, STALL_BY, takenUpAt } from "./home-news.ts";
 import { stalledWords } from "./owner-words.ts";
 
 /** How long after its last turn ended, with nothing running, a task counts as stalled. */
 export const STALL_AFTER_MS = 20 * 60_000;
-/** Only recent stops: a task left open for days is the owner's backlog, not a stall. */
-const STALL_WITHIN_MS = 24 * 3600_000;
+/** Work stopped longer ago is told, not started again: the owner may have forgotten it, or not want it any more. */
+const REVIVE_WITHIN_MS = LIMIT_RESUME_WITHIN_MS;
+/** Left alone for this long, Home asks once whether to close it instead (home-news.ts). */
+const STALL_WITHIN_MS = QUIET_MS;
 
-type Stall = { task: Task; thread: Thread; last: RunRecord; ids: string[] };
+type Stall = { task: Task; thread: Thread; last: RunRecord; ids: string[]; quiet: number; up: string };
 
 /** The latest finished turn in these threads, or undefined when one is still running, queued or asking the owner. */
-function lastTurn(store: Store, ids: string[]): RunRecord | undefined {
+export function lastTurn(store: Store, ids: string[]): RunRecord | undefined {
   if (store.threads.busy(ids) || ids.some((id) => store.inputs.blocks(id))) return undefined;
   return ids
     .flatMap((id) => store.runs.list(id, 1))
@@ -32,8 +37,8 @@ export const STALL_AT_ONCE = 3;
 const STALL_CURSOR = "task_stall_after";
 
 /**
- * A task in progress whose agent's chats went quiet: not waiting for the owner, on a subtask or on the breaker, and
- * stopped neither by the owner nor by a provider's limit.
+ * A task in progress whose agent's chats went quiet: not waiting for the owner, on a subtask or on the breaker, nor
+ * stopped by the owner.
  */
 function stalledTask(store: Store, id: string, now: Date, held: ReadonlySet<string>): Stall | undefined {
   const task = store.tasks.get(id);
@@ -43,10 +48,16 @@ function stalledTask(store: Store, id: string, now: Date, held: ReadonlySet<stri
   if (!thread || trip(store, thread.id) || agentTrip(store, thread.id, agent)) return undefined;
   const ids = [task.thread_id, ...store.threads.family(thread.id)];
   const last = lastTurn(store, ids);
-  const quiet = last?.ended_at ? now.getTime() - Date.parse(last.ended_at) : 0;
-  if (!last || last.state === "canceled" || last.end_reason === "provider_limit") return undefined;
+  // Taken up again, it is quiet since then: its last turn may be weeks old.
+  const up = takenUpAt(store, id);
+  const quiet = last?.ended_at ? now.getTime() - Date.parse(up > last.ended_at ? up : last.ended_at) : 0;
+  if (!last || last.state === "canceled") return undefined;
+  // Within a day the limit's own clock picks it up (provider-limit.ts); after that nothing would.
+  if (last.end_reason === "provider_limit" && quiet <= REVIVE_WITHIN_MS) return undefined;
+  // A commitment, or a task with a blocked contact: Home never follows those, so old ones are left alone.
+  if (quiet > REVIVE_WITHIN_MS && !homeFollows(store, task)) return undefined;
   if (quiet < STALL_AFTER_MS || quiet > STALL_WITHIN_MS) return undefined;
-  return { task, thread, last, ids };
+  return { task, thread, last, ids, quiet, up };
 }
 
 /**
@@ -65,13 +76,27 @@ function nextInProgress(store: Store): { ids: string[]; save: (upTo: string) => 
   };
 }
 
+/** From here it is the owner's to decide: it waits for them, so it is reminded and ends like any other wait. */
+export function leaveToOwner(
+  store: Store,
+  task: Task,
+  threadId: string,
+  why: Parameters<typeof stalledWords>[2],
+  quiet = false,
+): void {
+  const words = stalledWords(store, store.agents.get(task.assignee ?? "")?.name ?? task.assignee ?? "", why);
+  if (homeFollows(store, task))
+    store.tasks.change(task.id, { awaits_owner: manualTaskWait(store, task, true) }, STALL_BY, words);
+  if (!quiet) noticeTaskStalled(store, task, threadId, words);
+}
+
 /** Whether the owner wrote in these chats since `at`: the agent may be asked to go on again after a new stop. */
 const ownerWroteSince = (store: Store, ids: string[], at: string) =>
   ids.some((id) => store.runs.list(id, 20).some((r) => r.trigger === "user" && r.started_at > at));
 
 /**
  * Asks each stalled task's agent to go on, once until the owner writes there again; a task that stops again meanwhile
- * goes to the owner's tray, once per stop.
+ * waits for the owner, who hears it in the tray and in Home (home-news.ts), once per stop.
  */
 export function reviveStalled(store: Store, admit: AdmitFn, now: Date): { revived: number; told: number } {
   let revived = 0;
@@ -87,17 +112,22 @@ export function reviveStalled(store: Store, admit: AdmitFn, now: Date): { revive
     upTo = id;
     const stalled = stalledTask(store, id, now, held);
     if (!stalled) continue;
-    const { task, thread, last, ids: chats } = stalled;
-    const stall = store.threads.context(thread.id).stall;
-    if (stall && !ownerWroteSince(store, chats, stall.revived_at)) {
-      if (stall.told === last.id) continue;
-      const agent = store.agents.get(task.assignee ?? "")?.name ?? task.assignee ?? "";
-      noticeTaskStalled(store, task, thread.id, stalledWords(store, agent));
-      store.threads.mergeContext(thread.id, { stall: { ...stall, told: last.id } });
+    const { task, thread, last, ids: chats, quiet, up } = stalled;
+    const asked = store.threads.context(thread.id).stall;
+    const stall = asked && up >= asked.revived_at ? undefined : asked;
+    const old = quiet > REVIVE_WITHIN_MS;
+    if (old || (stall && !ownerWroteSince(store, chats, stall.revived_at))) {
+      if (stall?.told === last.id) continue;
+      const why = last.end_reason === "provider_limit" ? "limit" : old ? "old" : "again";
+      store.tx(() => {
+        // Found days later, often several at once: Home tells them together, with no notice each.
+        leaveToOwner(store, task, thread.id, why, old);
+        store.threads.mergeContext(thread.id, { stall: { revived_at: now.toISOString(), ...stall, told: last.id } });
+      });
       told++;
       continue;
     }
-    store.messages.add({
+    const said = store.messages.add({
       thread_id: thread.id,
       author: { kind: "system" },
       parts: [
@@ -110,14 +140,20 @@ export function reviveStalled(store: Store, admit: AdmitFn, now: Date): { revive
       ],
     });
     // Not the owner's words: it starts no new budget window and releases nothing the breaker holds.
-    admit({
-      thread_id: thread.id,
-      agent_id: task.assignee ?? "",
-      trigger: "system",
-      origin: { kind: "stalled_task", task_id: task.id, title: task.title },
-      text: "",
-      depth: last.depth,
-    });
+    try {
+      admit({
+        thread_id: thread.id,
+        agent_id: task.assignee ?? "",
+        trigger: "system",
+        origin: { kind: "stalled_task", task_id: task.id, title: task.title },
+        text: "",
+        depth: last.depth,
+      });
+    } catch {
+      // Refused for now (its project is moving, say): the next check asks again, and the others go on.
+      store.messages.drop(thread.id, [said.id]);
+      continue;
+    }
     store.threads.mergeContext(thread.id, { stall: { revived_at: now.toISOString() } });
     revived++;
   }

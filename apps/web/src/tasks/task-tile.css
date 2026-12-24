@@ -1,0 +1,9 @@
+/* What a task is about, at a glance: apart, for the places that show only the tile. */
+.tasktile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: var(--apx-radius-md);
+  background: var(--apx-tone-soft, var(--apx-fill));
+  color: var(--apx-tone-soft-fg, var(--apx-fg-muted));
+}

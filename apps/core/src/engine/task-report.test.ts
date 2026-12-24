@@ -3,6 +3,7 @@ import { after, before, test } from "node:test";
 import { createLog } from "../log.ts";
 import { waitFor } from "../testkit/platform.ts";
 import { tree } from "./breaker.ts";
+import { homeNews } from "./home-news.ts";
 import { pickUpTasks, startTaskWork } from "./task-work.ts";
 import { callTool, say, scriptedLlm, startCore, texts } from "./testkit.ts";
 
@@ -227,7 +228,7 @@ test("closing through RPC from another session labels a review from an earlier r
   assert.match(text, /Closing turn's final answer pending\./);
 });
 
-test("the super-agent hears in Home of a task it did not give, closed by its team, to tell the owner", async () => {
+test("Home tells the owner of a task their team closed, with no turn of the super-agent's", async () => {
   const before = (await env.client.call("threads.get", { thread: "home" })).runs.length;
   const task = await env.client.call("tasks.create", {
     title: "Owner's own goal",
@@ -235,16 +236,15 @@ test("the super-agent hears in Home of a task it did not give, closed by its tea
     assignee: "vera",
   });
   await waitFor(async () => (await allTasks()).find((t) => t.id === task.id)?.state === "done", "Vera closes it");
-  const { runs } = await runsOf("home", before + 1);
-  assert.equal(runs.filter((r) => r.trigger === "a2a_result").length >= 1, true);
-  const input = llm.calls.findLast((c) =>
-    String(c.messages.at(-1)?.content).includes(`<task_result task="${task.id}"`),
-  );
-  const told = String(input?.messages.at(-1)?.content);
-  assert.match(told, /Vera closed a task the owner gave \(done\)/);
-  // It checks the delivery: back to its agent when not ready, the owner asked only for a hard step, always told.
-  assert.match(told, /1-2, something asked is missing or broken: send it back with task_close state:open, rework:true/);
-  assert.match(told, /a hard step \(a release or tag, a payment, a message as the owner\) you put to the owner first/);
+  const { store } = env.core;
+  const queued = () => (store.threads.context("home").task_news ?? []).some((n) => n.task === task.id);
+  await waitFor(queued, "the end is left for Home to tell");
+  homeNews(store, new Date(Date.now() + 60_000));
+  const { runs, messages } = await env.client.call("threads.get", { thread: "home" });
+  assert.equal(runs.length, before, "no turn, so no model is needed");
+  const told = messages.at(-1);
+  assert.match(JSON.stringify(told?.parts), new RegExp(`Vera .*apx:tasks/${task.id}`));
+  assert.ok(!queued(), "told once");
   // The agent that did it was told it owns the delivery.
   const worked = llm.calls.find((c) => JSON.stringify(c.messages).includes(`Task ${task.id}:`));
   assert.match(JSON.stringify(worked?.messages), /You own this task until it is delivered/);

@@ -1,4 +1,4 @@
-// What the owner may allow of a service's tool for other people, from the tool alone (DECISIONS.md#d-331).
+// What the owner may allow of a service's tool for other people, from the tool alone (DECISIONS.md#d-336).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AttentionChoice } from "@apx/protocol";

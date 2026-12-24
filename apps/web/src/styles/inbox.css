@@ -391,7 +391,7 @@ button.chatprocesses {
   color: var(--apx-fg-muted);
   font-size: var(--apx-text-sm);
 }
-@container inbox-switch (max-width: 270px) {
+@container inbox-switch (max-width: 290px) {
   .inbox__tabicon {
     display: block;
   }
@@ -494,6 +494,17 @@ button.chatprocesses {
 .inbox__views .apx-segmented__item.is-selected {
   background: var(--apx-fill-strong);
   box-shadow: none;
+}
+/* Four tabs fit the list's usual width by their names; what they still lack scrolls. */
+.inbox__views.apx-segmented {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+@container inbox-switch (max-width: 380px) {
+  .inbox__views .apx-segmented__item {
+    gap: 5px;
+    padding: 0 9px;
+  }
 }
 /* The filter: agents or projects with their counts, the chosen ones ticked. */
 .inboxfilter.apx-popover {

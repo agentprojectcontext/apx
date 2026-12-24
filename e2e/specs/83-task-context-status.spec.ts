@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import net, { type AddressInfo } from "node:net";
 import { callTool, say, scriptedLlm, startCore } from "../../apps/core/src/engine/testkit.ts";
-import type { Message, Task, Thread } from "../../packages/protocol/src/index.ts";
+import type { Task, Thread } from "../../packages/protocol/src/index.ts";
 import { expect, open, rpc, test } from "./kit.ts";
 
 test("a task's chat keeps the task's status live, and archived it remains readable", async ({ page }) => {
@@ -88,54 +88,9 @@ test("a task's chat keeps the task's status live, and archived it remains readab
   await expect(page.locator(".inboxsec__toggle")).toHaveCount(0);
 });
 
-test("the initial task instruction shows a formatted description without adding messages or resuming work", async ({
+test("a task's first instruction shows its description, formatted, without adding messages or resuming work", async ({
   page,
 }) => {
-  await rpc("setup.finish", {});
-  const description = "First line\nSecond line\n\nAnother paragraph\n\n- First item\n- Second item";
-  const task = await rpc<Task>("tasks.create", {
-    title: "Readable task description",
-    description,
-    assignee: "superagent",
-  });
-  let session = "";
-  await expect
-    .poll(async () => {
-      const detail = await rpc<{ sessions: Thread[] }>("tasks.get", { task: task.id });
-      session = detail.sessions[0]?.id ?? "";
-      return session;
-    })
-    .not.toBe("");
-  await expect
-    .poll(async () => (await rpc<{ thread: Thread }>("threads.get", { thread: session })).thread.state)
-    .toBe("idle");
-  const initial = await rpc<{ messages: Message[] }>("threads.get", { thread: session });
-  // Reproduce the existing generic kickoff through the public message editor, without altering task execution code.
-  await rpc("threads.rewind", { thread: session, message: initial.messages[0]?.id, text: "Work on this task." });
-  await expect
-    .poll(async () => (await rpc<{ thread: Thread }>("threads.get", { thread: session })).thread.state)
-    .toBe("idle");
-  await rpc("threads.read", { thread: session });
-  const before = await rpc("threads.get", { thread: session });
-  const runs = await rpc("runs.list", { agent: "superagent" });
-  await open(page, `#thread=${session}`);
-  const block = page.getByRole("region", { name: "Resumen de trabajo", exact: true });
-  await expect(block).toHaveCount(1);
-  await expect(block.locator("p").first()).toHaveText("First line\nSecond line", { useInnerText: true });
-  await expect(block.locator("p").first().locator("br")).toHaveCount(1);
-  await expect(block.locator("p").first()).toHaveCSS("white-space", "pre-wrap");
-  await expect(block.locator("p")).toHaveCount(2);
-  await expect(block.locator("li")).toHaveText(["First item", "Second item"]);
-  await page.reload();
-  await expect(block).toHaveCount(1);
-  expect(await rpc("threads.get", { thread: session })).toEqual(before);
-  expect(await rpc("runs.list", { agent: "superagent" })).toEqual(runs);
-  await rpc("tasks.update", { task: task.id, description: "" });
-  await expect(block).toHaveCount(0);
-  expect(await rpc("runs.list", { agent: "superagent" })).toEqual(runs);
-});
-
-test("an agent-created task shows its real generic kickoff with the formatted description", async ({ page }) => {
   const listener = net.createServer();
   await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
   const port = (listener.address() as AddressInfo).port;
@@ -181,10 +136,16 @@ test("an agent-created task shows its real generic kickoff with the formatted de
     const block = page.getByRole("region", { name: "Resumen de trabajo", exact: true });
     await expect(block).toHaveCount(1);
     await expect(block.locator("p").first()).toHaveText("First line\nSecond line", { useInnerText: true });
+    await expect(block.locator("p").first().locator("br")).toHaveCount(1);
+    await expect(block.locator("p").first()).toHaveCSS("white-space", "pre-wrap");
+    await expect(block.locator("p")).toHaveCount(2);
     await expect(block.locator("li")).toHaveText(["First item", "Second item"]);
     await page.reload();
     await expect(block).toHaveCount(1);
     expect((await env.client.call("threads.get", { thread: session })).messages).toEqual(initial.messages);
+    expect(await env.client.call("runs.list", { agent: "superagent" })).toEqual(runs);
+    await env.client.call("tasks.update", { task: taskId, description: "" });
+    await expect(block).toHaveCount(0);
     expect(await env.client.call("runs.list", { agent: "superagent" })).toEqual(runs);
   } finally {
     await page.goto("about:blank");

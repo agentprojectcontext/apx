@@ -5,6 +5,7 @@ import { createBus } from "../bus.ts";
 import { openDb } from "../db/db.ts";
 import { createStore } from "../domain/store.ts";
 import { manualTimers, waitFor } from "../testkit/platform.ts";
+import { taskWords } from "../testkit/task-words.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 const model = scriptedLlm((_, { afterTool, said }) =>
@@ -257,13 +258,13 @@ test("the deadline closes a live card in the chat and Inbox without a restart, t
 
   for (const message of ["Check the other chat", "Find the other question"]) {
     const reader = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent", title: message });
-    await env.client.call("threads.send", { thread: reader.id, text: message });
+    await taskWords(env, { thread: reader.id, text: message });
     await env.settle(reader.id);
     const result = String(llm.calls.at(-1)?.messages.at(-1)?.content);
     assert.match(result, new RegExp(`Question ${input.id} (?:\\(expired\\)|is expired)`));
     assert.doesNotMatch(result, /question stays open/);
   }
-  await env.client.call("threads.send", { thread: source, text: "Check this chat" });
+  await taskWords(env, { thread: source, text: "Check this chat" });
   await env.settle(source);
   const history = llm.calls.at(-1)?.messages ?? [];
   assert.ok(history.some((m) => m.role === "tool" && m.content.includes(`${input.id} is expired`)));

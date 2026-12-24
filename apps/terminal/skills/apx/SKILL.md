@@ -83,7 +83,7 @@ relay the question to the user and let them decide.
 apx tasks [--project p]                       # the board, by column
 apx tasks add <title…> [--project p] [--agent a] [--due 2026-10-05]
 apx tasks move <id> <column> | done|drop|reopen <id>
-apx tasks say <id> <text…>                    # send to the responsible agent's main session
+apx tasks say <id> <text…>                    # tell the super-agent something about the task (goes to Home)
 
 apx routines                                  # scheduled work and when it runs next
 apx routines add <name> <prompt…> --agent a (--cron "30 8 * * 1-5" | --every 60 | --at <ISO date>)

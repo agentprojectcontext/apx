@@ -1,6 +1,6 @@
 // The tools of connected services an agent has in the turn of someone who is not the owner: only those the owner allowed
 // it one by one, each wrapped so that who the contact is comes from their chat and never from a model, what asks always
-// asks, and the caps hold. Everything is checked again when the call runs. See DECISIONS.md#d-331
+// asks, and the caps hold. Everything is checked again when the call runs. See DECISIONS.md#d-336
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { type AttentionGrant, attentionGrants, type ServiceTool } from "../domain/attention-grants.ts";

@@ -118,7 +118,13 @@ export function aboutTaskBlock(store: Store, id: string): string | undefined {
   const t = store.tasks.get(id);
   if (!t) return undefined;
   const who = t.assignee ? (store.agents.get(t.assignee)?.name ?? t.assignee) : "nobody";
-  const now = t.paused_at ? "stopped by the owner" : t.proposed ? "proposed, not accepted" : t.state;
+  const now = t.paused_at
+    ? "stopped by the owner"
+    : t.proposed
+      ? "proposed, not accepted"
+      : t.status === "review" && t.state === "open"
+        ? "in review"
+        : t.state;
   const stands = [t.summary ? `Where it stands: ${t.summary}` : "", t.plan?.trim() ? planNow(t.plan.trim()) : ""];
   const waiting = taskWaiting(store, t);
   const asks = waiting.flatMap((w) => {
@@ -134,10 +140,22 @@ export function aboutTaskBlock(store: Store, id: string): string | undefined {
       ? [
           "If their message answers what it waits for, task_update awaits_owner:false hands it their own words: do not retell them. A question of theirs is not an answer.",
         ]
-      : []),
+      : t.state !== "open" || t.proposed
+        ? []
+        : [
+            t.paused_at
+              ? "It keeps their message for who works it, and goes on only if they ask for that (task_update paused:false)."
+              : t.status === "review"
+                ? "It is delivered. If they ask for changes, task_update awaits_owner:false sends it back to work with their own words."
+                : "If who works it must hear their message (a correction, a detail), task_update awaits_owner:false hands it their own words.",
+          ]),
     "Answer from this and task_get; what they ask to change, change with task_update. The work itself goes on in the task, not here.",
   ].join("\n");
 }
+
+/** How its agent works a task that follows something for days (DECISIONS.md#d-335). */
+const activeNote = (until: string) =>
+  `Active until ${until}: it follows something until then. After each look, end your turn with task_update look_at (when to look again): APX brings you back. What changed and the owner should know goes in task_update news. That day APX asks you for the summary that closes it.`;
 
 /**
  * The task a chat works on, as each turn there reads it: title, the owner's words, where it must arrive ("done when",
@@ -204,6 +222,7 @@ export function taskBlock(
     `${asked ? `Brief by ${creator}` : "What it is"}:\n${taskWords(asWritten(store, t), briefOf(t))}`,
     brief,
     state,
+    t.active_until && t.state === "open" && !parent ? activeNote(t.active_until) : "",
     plan,
     // Transferred findings open the session; later turns have them in their history, not again here.
     store.runs.list(thread.id, 2).length <= 1 ? handoffBrief(store, thread.id) : "",

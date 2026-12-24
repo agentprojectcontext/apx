@@ -111,7 +111,7 @@ export function CommandPalette() {
       })),
     ].map((i) => ({ ...i, group: "palette.places" as MessageKey }));
     const chats: Item[] = Object.values(threads)
-      .filter(isListed)
+      .filter((th) => isListed(th) && !th.about_task)
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
       .map((th) => ({
         key: `t:${th.id}`,
@@ -146,7 +146,7 @@ export function CommandPalette() {
       icon: <AgentAvatar name={a.name} blob={a.blob} size={18} animated={false} />,
       run: close(() => {
         const chat = Object.values(threads)
-          .filter((th) => isListed(th) && th.kind !== "call" && th.agent_ids?.[0] === a.id)
+          .filter((th) => isListed(th) && !th.about_task && th.kind !== "call" && th.agent_ids?.[0] === a.id)
           .sort((x, y) => y.updated_at.localeCompare(x.updated_at))[0];
         if (chat) go.thread(chat.id);
         else go.inbox();

@@ -21,7 +21,7 @@ const STOP_POLL_MS = 50;
  * Every chat where the task is worked: its own, its agents' and what those opened, down to another task's (a subtask
  * is stopped, deleted and gone on its own). The same ones when it stops, when it is deleted and when it goes for good.
  */
-function chatsOf(store: Store, task: Pick<Task, "id" | "thread_id">): string[] {
+export function chatsOf(store: Store, task: Pick<Task, "id" | "thread_id">): string[] {
   const others = (id: string): boolean => {
     const thread = store.threads.get(id);
     return !thread || Boolean((thread.task_id ?? store.tasks.byThread(id)?.id ?? task.id) !== task.id);
@@ -42,6 +42,28 @@ function stopIn(store: Store, engine: Engine, ids: string[]): number {
   for (const id of ids) stopped += engine.cancel(id);
   for (const job of store.jobs.running()) if (ids.includes(job.thread_id) && engine.jobs.cancel(job.id)) stopped++;
   return stopped;
+}
+
+/** Stops a task and what is under it: marked first, so what a stopped turn wakes finds them already paused. */
+export function stopWork(store: Store, engine: Engine, task: Task, by: Parameters<typeof stopTask>[2]): number {
+  return stopIn(store, engine, [...new Set(stopTask(store, task, by).flatMap((t) => chatsOf(store, t)))]);
+}
+
+/** Whether nothing runs in these chats, given a while: a turn half-way through a tool may still be changing things. */
+export async function settled(ids: string[], busy: (ids: string[]) => boolean): Promise<boolean> {
+  const until = Date.now() + STOP_WAIT_MS;
+  while (busy(ids) && Date.now() < until) await new Promise((r) => setTimeout(r, STOP_POLL_MS));
+  return !busy(ids);
+}
+
+/** Gives its agent a turn to go on with a task, or to begin it. */
+export function takeUp(store: Store, engine: Pick<Engine, "admit">, task: Task, asker: Asker): void {
+  if (!task.assignee || !store.agents.get(task.assignee)) return;
+  if (!store.threads.byTask(task.id).length) startTaskWork(store, engine.admit, task, task.assignee, asker);
+  else
+    ask(store, engine.admit, task, task.assignee, "Go on with this task from where it stands.", asker, {
+      kind: "system",
+    });
 }
 
 export function taskHoldHandlers(store: Store, engine: Engine) {
@@ -81,18 +103,10 @@ export function taskHoldHandlers(store: Store, engine: Engine) {
             depth: (store.runs.get(ctx.agent.run_id)?.depth ?? 0) + 1,
           }
         : { kind: "owner" };
-    if (!store.threads.byTask(task.id).length) {
-      startTaskWork(store, engine.admit, task, task.assignee, asker);
-      return;
-    }
-    ask(store, engine.admit, task, task.assignee, "Go on with this task from where it stands.", asker, {
-      kind: "system",
-    });
+    takeUp(store, engine, task, asker);
   };
 
-  /** Stops a task and what is under it: marked first, so what a stopped turn wakes finds them already paused. */
-  const stop = (task: Task, by: Parameters<typeof stopTask>[2]): number =>
-    stopIn(store, engine, [...new Set(stopTask(store, task, by).flatMap((t) => chatsOf(store, t)))]);
+  const stop = (task: Task, by: Parameters<typeof stopTask>[2]): number => stopWork(store, engine, task, by);
 
   /** Whether whoever asks could bring this one back: a task out of their reach is not named to them. */
   const restorable = (id: string, ctx: CallContext): boolean => {
@@ -129,10 +143,7 @@ export function taskHoldHandlers(store: Store, engine: Engine) {
       if (cur.state === "open" && !cur.paused_at && !cur.proposed) stop(cur, { by: "owner" });
       engine.thawTask(task, true, true);
       stopIn(store, engine, ids);
-      // A turn half-way through a tool may still be changing things: it is gone only once that ends.
-      const until = Date.now() + STOP_WAIT_MS;
-      while (store.threads.busy(ids) && Date.now() < until) await new Promise((r) => setTimeout(r, STOP_POLL_MS));
-      if (store.threads.busy(ids))
+      if (!(await settled(ids, (chats) => store.threads.busy(chats))))
         throw conflict("something is still finishing in this task: it is stopped now, delete it in a moment");
       store.tx(() => {
         const put = ids.filter((id) => {
@@ -161,7 +172,7 @@ export function taskHoldHandlers(store: Store, engine: Engine) {
         for (const id of store.threads.context(chat).put_away ?? [])
           if (store.threads.get(id) && !store.threads.context(id).moved_to)
             store.threads.arrange(id, { archived: false });
-        store.threads.mergeContext(chat, { put_away: undefined });
+        store.threads.mergeContext(chat, { put_away: undefined, wait_told: undefined });
         return store.tasks.shown(store.taskTrash.restore(task));
       });
     },
@@ -180,6 +191,8 @@ export async function purgeDeletedTasks(
   for (const { id, thread_id } of gone) {
     // A chat the owner took out of the archive is in use again: it stays, no longer naming the task.
     const ids = chatsOf(store, { id, thread_id }).filter((c) => c === thread_id || store.threads.get(c)?.archived);
+    const talk = store.threads.aboutTask(id);
+    if (talk) ids.push(talk.id);
     if (store.threads.busy(ids)) continue;
     await beforeDelete?.(ids);
     // Brought back meanwhile, or at work: it stays for the next round.

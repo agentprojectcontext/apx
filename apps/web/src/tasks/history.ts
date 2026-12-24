@@ -21,6 +21,7 @@ type HistoryKey =
   | "reopen"
   | "kept"
   | "missed"
+  | "expired"
   | "renegotiate"
   | "priority"
   | "due"
@@ -84,7 +85,7 @@ export function historyLines(events: readonly TaskEvent[], columns: readonly Tas
       case "done":
         return line(d.outcome === "kept" ? "kept" : "done");
       case "drop":
-        return line(d.outcome === "missed" ? "missed" : "drop");
+        return line(d.outcome === "missed" || d.outcome === "expired" ? d.outcome : "drop");
       case "renegotiate":
         return line("renegotiate", { when: typeof d.to === "string" ? n.when(d.to) : "" });
       case "comment":

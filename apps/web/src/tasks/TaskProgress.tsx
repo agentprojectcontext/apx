@@ -1,9 +1,10 @@
 import type { Task, TaskStage, TaskStageLink } from "@apx/protocol";
 import { Button, Icons } from "@apx/ui";
 import { useState } from "react";
-import { shortWhen } from "../common/format.ts";
+import { aheadLabel, shortWhen, untilDay } from "../common/format.ts";
 import { useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
+import { activeNow, looksAgain } from "./taskWords.ts";
 
 /** How many finished stages show before "See earlier stages". */
 const LAST_DONE = 3;
@@ -35,9 +36,22 @@ function Evidence({ link }: { link: TaskStageLink }) {
 }
 
 /** The task's stages as a line of time: done, going on, and what is left. */
-export function TaskProgress({ task, stages }: { task: Task; stages: TaskStage[] }) {
+export function TaskProgress({
+  task,
+  stages,
+  waits,
+  onWork,
+}: {
+  task: Task;
+  stages: TaskStage[];
+  /** Since when it waits for the owner. */
+  waits?: string | undefined;
+  /** Shows what was done in a stage; none while nothing was. */
+  onWork?: ((stage: string) => void) | undefined;
+}) {
   const t = useT();
   const [all, setAll] = useState(false);
+  const again = looksAgain(task);
   const done = stages.filter((s) => s.state === "done");
   const early = all ? [] : done.slice(0, Math.max(0, done.length - LAST_DONE));
   const shown = stages.filter((s) => !early.includes(s));
@@ -73,20 +87,53 @@ export function TaskProgress({ task, stages }: { task: Task; stages: TaskStage[]
                   ))}
                 </p>
               )}
-              <StageTime stage={s} />
+              <p className="progress__when">
+                <StageTime stage={s} waits={waits} />
+                {s.state === "done" && onWork && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <Button size="sm" variant="link" onClick={() => onWork(s.title)}>
+                      {t("taskPanel.seeWork")}
+                    </Button>
+                  </>
+                )}
+              </p>
             </div>
           </li>
         ))}
+        {activeNow(task) && (
+          <>
+            {again && <Ahead title={t("taskPanel.lookAgain")} when={aheadLabel(again)} />}
+            <Ahead title={t("taskPanel.tellEnd")} when={untilDay(task.active_until).day} />
+          </>
+        )}
       </ol>
-      {!stages.length && <p className="progress__none">{t("taskPanel.noStages")}</p>}
+      {!stages.length && !activeNow(task) && <p className="progress__none">{t("taskPanel.noStages")}</p>}
     </section>
   );
 }
 
-function StageTime({ stage }: { stage: TaskStage }) {
+/** What APX does by itself on an active task: look again, and tell how it ended. */
+function Ahead({ title, when }: { title: string; when: string }) {
+  return (
+    <li className="progress__stage is-pending">
+      <Mark state="pending" />
+      <div>
+        <h4>{title}</h4>
+        <p className="progress__when">
+          <time className="progress__ahead">{when}</time>
+        </p>
+      </div>
+    </li>
+  );
+}
+
+function StageTime({ stage, waits }: { stage: TaskStage; waits: string | undefined }) {
   const t = useT();
   const at = stage.state === "done" ? (stage.done_at ?? stage.updated_at) : stage.updated_at;
   if (stage.state === "pending") return <time>{t("taskPanel.stage.pending")}</time>;
+  if (stage.state === "doing" && waits)
+    return <time dateTime={waits}>{t("taskPanel.stage.since", { when: shortWhen(waits) })}</time>;
   return at ? <time dateTime={at}>{shortWhen(at)}</time> : null;
 }
 

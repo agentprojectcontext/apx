@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ApxClient } from "@apx/protocol/client";
 import { waitFor } from "../testkit/platform.ts";
+import { taskWords } from "../testkit/task-words.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 for (const failure of ["empty", "failed"] as const) {
@@ -29,7 +30,7 @@ for (const failure of ["empty", "failed"] as const) {
         task_id: created.id,
       });
       caller = chat.id;
-      await env.client.call("threads.send", { thread: chat.id, text: "Ask @Helper" });
+      await taskWords(env, { thread: chat.id, text: "Ask @Helper" });
       await env.settle(chat.id);
       const child = env.core.store.threads.children(chat.id)[0];
       assert.ok(child);

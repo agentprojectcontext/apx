@@ -59,7 +59,10 @@ export function inboxTree(
   };
   // Its parent may be past the newest chats, which are all that is loaded: then the task says that chat is its own.
   const isTask = (item: Thread) =>
-    item.kind === "task" || Boolean(item.task_id) || taskOf.has(item.id) || taskOf.has(item.parent_id ?? "");
+    item.kind === "task" ||
+    Boolean(item.task_id ?? item.about_task) ||
+    taskOf.has(item.id) ||
+    taskOf.has(item.parent_id ?? "");
   const agents = options.agents?.length ? new Set(options.agents) : undefined;
   const hidden = new Set(options.hiddenChannels ?? []);
   const projects = options.projects?.length ? new Set(options.projects) : undefined;

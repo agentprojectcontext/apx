@@ -272,3 +272,11 @@ test("a chat shows failed only when its latest run failed, not for an old failed
   assert.ok(broken);
   assert.equal(nodeFailed(broken), true);
 });
+
+test("the chat about a task is read in the task, never as a chat of its own", () => {
+  const nodes = inboxTree([thread("talk", { kind: "loose", about_task: "task_a" }), thread("normal")], {
+    ...options,
+    tasks: false,
+  });
+  assert.deepEqual(ids(nodes), ["normal"]);
+});

@@ -97,11 +97,24 @@ export const droppedWords = (store: Store, from: string) =>
     ? `Did not act on ${from}'s result, even after a second try. Open the chat to go on.`
     : `No retomó el resultado de ${from}, ni en un segundo intento. Abrí el chat para seguir.`;
 
-/** A task still open with nobody working on it, after APX asked its agent once to go on. */
-export const stalledWords = (store: Store, agent: string) =>
+/**
+ * A task still open with nobody working on it: it stopped again after one more try, days ago, at a model's limit, or
+ * after many stages in a row with no word from the owner.
+ */
+export const stalledWords = (store: Store, agent: string, why: "again" | "old" | "limit" | "stages") =>
   english(store)
-    ? `Nobody is working on it: ${agent} was asked to go on and stopped again without closing it or saying what it waits for.`
-    : `Nadie la está trabajando: se le pidió a ${agent} que siguiera y volvió a frenar sin cerrarla ni decir qué espera.`;
+    ? {
+        again: `${agent} tried again and stopped without finishing it.`,
+        old: `${agent} stopped before finishing it.`,
+        limit: `${agent}'s model ran out of its limit. Ask it to go on with another one, or once it is back.`,
+        stages: `${agent} finished many steps in a row and keeps adding more. Does it go on, or is it enough?`,
+      }[why]
+    : {
+        again: `${agent} lo intentó otra vez y frenó sin terminarla.`,
+        old: `${agent} frenó antes de terminarla.`,
+        limit: `El modelo de ${agent} se quedó sin cupo. Pedile que siga con otro, o cuando vuelva.`,
+        stages: `${agent} terminó muchos pasos seguidos y sigue sumando. ¿Continúa o ya está bien así?`,
+      }[why];
 
 /** A deletion card's question: the owner decides on what is deleted, not on a command (DECISIONS.md#d-266). */
 export const deletePrompt = (store: Store, agent: string) =>

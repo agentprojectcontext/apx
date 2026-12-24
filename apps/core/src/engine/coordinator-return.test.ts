@@ -179,8 +179,8 @@ test("once the owner gives the task to someone else and starts it, its old head 
     store.tasks.change(task.id, { state: "done" }, "scout");
     reportClose(store, admit, task.id);
     assert.ok(
-      admitted.some((a) => a.origin.kind === "task_result"),
-      "the close is reported",
+      store.threads.context("home").task_news?.some((n) => n.task === task.id),
+      "Home tells the owner instead",
     );
     assert.ok(!admitted.some((a) => a.thread_id === chat.id && a.origin.kind === "task_result"));
   } finally {

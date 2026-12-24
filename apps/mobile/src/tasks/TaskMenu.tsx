@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Alert } from "react-native";
+import type { TakeResult } from "../hooks/taskChat";
 import type { TaskDetail } from "../hooks/useTaskDetail";
 import type { Task, Workspace } from "../hooks/useWorkspace";
 import { type Key, t } from "../i18n";
@@ -20,8 +21,9 @@ export type TaskActions = {
   remove: (taskId: string) => Promise<void>;
   pause: (taskId: string, paused: boolean) => Promise<Task>;
   work: (taskId: string, before?: string) => Promise<TaskWorkPage>;
+  /** The chat where the owner goes on with it themselves; an open task stops. */
+  toChat: (taskId: string) => Promise<TakeResult>;
   /** Writes about it to the super-agent, in Home. */
-  say: (taskId: string, text: string, key: string) => Promise<void>;
   start: (task: Task, choice: { assignee?: string; description?: string }) => Promise<Task>;
 };
 

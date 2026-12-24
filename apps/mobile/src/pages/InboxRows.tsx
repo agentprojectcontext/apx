@@ -17,6 +17,7 @@ import type { Agent, Thread, Workspace } from "../hooks/useWorkspace";
 import { t } from "../i18n";
 import { hatName } from "../protocol";
 import { scheduleText } from "../routines/view";
+import { TaskTile } from "../tasks/TaskTile";
 import { ChannelMark } from "../ui/ChannelMark";
 import { EngineIcon } from "../ui/EngineIcon";
 import { Icon } from "../ui/Icon";
@@ -114,6 +115,12 @@ export function ThreadAvatar({
   );
 }
 
+/** In the list, a chat the owner took from a task shows what the task is about. */
+function ChatFace({ data, ...props }: Parameters<typeof ThreadAvatar>[0] & { data: Workspace }) {
+  const task = props.thread.from_task && data.tasks.find((item) => item.id === props.thread.from_task);
+  return task ? <TaskTile task={task} size={props.size} /> : <ThreadAvatar {...props} data={data} />;
+}
+
 /** Memoized: a list re-render (a sheet opening, another chat changing) leaves the rows that did not change alone. */
 export const InboxRow = memo(function InboxRow({
   node,
@@ -201,7 +208,7 @@ export const InboxRow = memo(function InboxRow({
           ) : channel ? (
             <ChannelMark type={data.channels.find((item) => item.id === node.ref)?.type} size={LIST_FACE - 3} />
           ) : (
-            <ThreadAvatar
+            <ChatFace
               thread={node.thread}
               agents={data.agents}
               data={data}

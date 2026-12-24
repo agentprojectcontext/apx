@@ -21,6 +21,7 @@ type Entry = {
   activity_at: string;
   list?: string | undefined;
   view?: string | undefined;
+  outcome?: string | undefined;
   paused_at?: string | undefined;
   awaits_owner?: boolean | undefined;
   proposed?: boolean | undefined;
@@ -51,10 +52,19 @@ export function standOf(t: Entry): TaskStand {
 }
 
 /** Where one task stands, for its chip in a chat. */
-export type TaskMark = "waiting" | "paused" | "scheduled" | "queued" | "working" | "pending" | "done" | "dropped";
+export type TaskMark =
+  | "waiting"
+  | "paused"
+  | "scheduled"
+  | "queued"
+  | "working"
+  | "pending"
+  | "done"
+  | "dropped"
+  | "expired";
 
 export function markOf(t: Entry): TaskMark {
-  if (t.state !== "open") return t.state === "dropped" ? "dropped" : "done";
+  if (t.state !== "open") return t.state === "done" ? "done" : t.outcome === "expired" ? "expired" : "dropped";
   const stand = standOf(t);
   if (stand === "paused") return "paused";
   if (stand === "pending") return listOf(t) === "tasks" ? "waiting" : "pending";

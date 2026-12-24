@@ -29,6 +29,17 @@ function startable(held: readonly string[]) {
     .where(raw<boolean>`tasks.id not in (select value from json_each(${JSON.stringify(held)}))`);
 }
 
+/** Open tasks an agent has, accepted, whatever they stand at; not the owner's commitments and errands. */
+const withAgent = () =>
+  qb
+    .selectFrom("tasks")
+    .select("tasks.id")
+    .where("tasks.state", "=", "open")
+    .where("tasks.deleted_at", "is", null)
+    .where("tasks.proposed", "=", 0)
+    .where("tasks.kind", "=", "task")
+    .where((eb) => eb.exists(eb.selectFrom("agents").select("agents.id").whereRef("agents.id", "=", "tasks.assignee")));
+
 export function taskLanesRepo({ all }: Sql) {
   return {
     /** Tasks whose start time came and whose work never began, the longest waiting first. */
@@ -55,6 +66,92 @@ export function taskLanesRepo({ all }: Sql) {
           .limit(limit),
       ).map((r) => r.id);
     },
+    /** Agents' tasks that wait for the owner, a delivery to check among them, the longest quiet first. */
+    waiting(): string[] {
+      return all(
+        withAgent()
+          .where((eb) =>
+            eb.or([
+              eb("tasks.awaits_owner", "=", 1),
+              eb.and([eb("tasks.status", "=", "review"), eb("tasks.reviewer", "is", null)]),
+            ]),
+          )
+          .where("tasks.paused_at", "is", null)
+          .orderBy("tasks.activity_at")
+          .orderBy("tasks.id"),
+      ).map((r) => r.id);
+    },
+    /**
+     * Agents' tasks nothing happened to since `before`, stopped ones too, whose owner was not asked about this quiet
+     * spell: not those waiting for them, starting later or with open work under them.
+     */
+    quiet(before: string, at: string): string[] {
+      return all(
+        withAgent()
+          .innerJoin("threads", "threads.id", "tasks.thread_id")
+          .where("tasks.activity_at", "<", before)
+          // Waiting for the owner has a clock of its own, except while they have it stopped.
+          .where((eb) =>
+            eb.or([
+              eb("tasks.paused_at", "is not", null),
+              eb.and([
+                eb("tasks.awaits_owner", "=", 0),
+                eb.or([eb("tasks.status", "!=", "review"), eb("tasks.reviewer", "is not", null)]),
+              ]),
+            ]),
+          )
+          .where((eb) => eb.or([eb("tasks.start_at", "is", null), eb("tasks.start_at", "<=", at)]))
+          .where(raw<boolean>`json_extract(threads.context, '$.quiet_told') is not tasks.activity_at`)
+          .where(raw<boolean>`not exists (select 1 from tasks c where c.parent_id = tasks.id and c.state = 'open'
+            and c.deleted_at is null)`)
+          .orderBy("tasks.activity_at")
+          .orderBy("tasks.id"),
+      ).map((r) => r.id);
+    },
+    /**
+     * Agents' tasks that follow something until a date and are not stopped by the owner nor in their hands to check:
+     * that wait has a clock of its own.
+     */
+    active(): string[] {
+      return all(
+        withAgent()
+          .where("tasks.active_until", "is not", null)
+          .where("tasks.paused_at", "is", null)
+          .where((eb) => eb.or([eb("tasks.status", "!=", "review"), eb("tasks.reviewer", "is not", null)]))
+          .orderBy("tasks.active_until")
+          .orderBy("tasks.id"),
+      ).map((r) => r.id);
+    },
+    /** Tasks whose agent found something Home has not told, ended ones too. */
+    withNews(): string[] {
+      return all(
+        qb
+          .selectFrom("tasks")
+          .innerJoin("threads", "threads.id", "tasks.thread_id")
+          .select("tasks.id")
+          .where("tasks.deleted_at", "is", null)
+          .where("tasks.proposed", "=", 0)
+          .where(raw<boolean>`json_array_length(threads.context, '$.look_news') > 0`)
+          .orderBy("tasks.id"),
+      ).map((r) => r.id);
+    },
+    /** Tasks past their last day with no agent on them, so nothing else would end them. */
+    endedUnheld(at: string): string[] {
+      return all(
+        qb
+          .selectFrom("tasks")
+          .select("tasks.id")
+          .where("tasks.state", "=", "open")
+          .where("tasks.deleted_at", "is", null)
+          .where("tasks.paused_at", "is", null)
+          .where("tasks.proposed", "=", 0)
+          .where("tasks.active_until", "<=", at)
+          .where((eb) =>
+            eb.not(eb.exists(eb.selectFrom("agents").select("agents.id").whereRef("agents.id", "=", "tasks.assignee"))),
+          )
+          .orderBy("tasks.id"),
+      ).map((r) => r.id);
+    },
     /**
      * Tasks in progress with an agent and no open subtask, after `after` in id order: the stall check walks them a page
      * at a time, so each is looked at whatever its activity.
@@ -66,6 +163,8 @@ export function taskLanesRepo({ all }: Sql) {
           .select("tasks.id")
           .where("tasks.state", "=", "open")
           .where("tasks.status", "=", "doing")
+          // One that follows something for days has a clock of its own (engine/task-active.ts).
+          .where("tasks.active_until", "is", null)
           .where("tasks.deleted_at", "is", null)
           .where("tasks.paused_at", "is", null)
           .where("tasks.awaits_owner", "=", 0)

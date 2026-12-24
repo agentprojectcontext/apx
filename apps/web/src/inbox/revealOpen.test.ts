@@ -12,7 +12,7 @@ Object.defineProperty(globalThis, "window", {
 Object.defineProperty(globalThis, "history", { configurable: true, value: { replaceState: () => undefined } });
 const { data } = await import("../data/state.ts");
 const { prefs } = await import("../data/prefs.ts");
-const { nav } = await import("../shell/nav.ts");
+const { go, nav } = await import("../shell/nav.ts");
 await import("./revealOpen.ts");
 
 const thread = (id: string, extra: Partial<Thread> = {}) => ({ id, kind: "loose", agent_ids: [], ...extra }) as Thread;
@@ -21,7 +21,7 @@ const load = (...list: Thread[]) =>
 const run = thread("run", { kind: "routine", routine_id: "daily" });
 
 beforeEach(() => {
-  nav.set({ threadId: undefined, routineId: undefined });
+  nav.set({ threadId: undefined, routineId: undefined, inboxTaskId: undefined });
   data.set({ threads: {} });
   prefs.set({ inboxTab: "routines" });
 });
@@ -48,4 +48,16 @@ test("a task's chat that loads late does not turn the tab either", () => {
   nav.set({ threadId: "work" });
   load(thread("work", { task_id: "task_1" }));
   assert.equal(prefs.get().inboxTab, "routines");
+});
+
+test("a task opened in the Inbox turns it to Tasks, and gives its place to the next chat", () => {
+  load(thread("chat"));
+  go.inboxTask("task_1");
+  assert.equal(prefs.get().inboxTab, "tasks");
+  assert.equal(nav.get().inboxTaskId, "task_1");
+  nav.set({ view: "tasks" });
+  assert.equal(nav.get().inboxTaskId, "task_1", "still there on the way back");
+  go.thread("chat");
+  assert.equal(prefs.get().inboxTab, "chats");
+  assert.equal(nav.get().inboxTaskId, undefined);
 });

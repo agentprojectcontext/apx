@@ -1,4 +1,4 @@
-// An agent serving other people with tools its owner made out of a Flow and of a project's file (DECISIONS.md#d-331):
+// An agent serving other people with tools its owner made out of a Flow and of a project's file (DECISIONS.md#d-336):
 // the same identity, checks and pins as a connected service's.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

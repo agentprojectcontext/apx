@@ -59,6 +59,17 @@ const answeredSince = (store: Store, run: RunRecord): boolean => {
   );
 };
 
+/** When a turn its provider's limit stopped may be picked back up. */
+const dueAt = (run: RunRecord, ended: string): number =>
+  run.resets_at ? Date.parse(run.resets_at) + RESET_GRACE_MS : Date.parse(ended) + UNSAID_STALL_MS;
+
+/** Whether `resumeLimited` takes this turn up, now or once the limit lifts: no other clock starts one beside it. */
+export function resumes(store: Store, run: RunRecord, at: Date): boolean {
+  if (run.state !== "failed" || run.end_reason !== "provider_limit" || !run.input || !run.ended_at) return false;
+  const gone = Date.parse(run.ended_at) + RESUME_WITHIN_MS;
+  return at.getTime() <= gone && dueAt(run, run.ended_at) <= gone && resumesBefore(store, run) < MAX_RESUMES;
+}
+
 /**
  * Turns a provider's usage limit stopped are picked back up once it lifts (or, unsaid, an hour later), in the same
  * chat with what they had done. Only the chat's last turn, never a routine's (its next run comes on schedule) nor a
@@ -76,11 +87,13 @@ export function resumeLimited(store: Store, admit: AdmitFn, at: Date): number {
       !run.ended_at
     )
       continue;
-    const due = run.resets_at ? Date.parse(run.resets_at) + RESET_GRACE_MS : Date.parse(run.ended_at) + UNSAID_STALL_MS;
-    if (now < due) continue;
+    if (now < dueAt(run, run.ended_at)) continue;
     // The owner wrote again, or it was already picked up: that turn is the one that goes on.
     if (store.runs.list(run.thread_id, 1)[0]?.id !== run.id) continue;
     if (answeredSince(store, run)) continue;
+    const { origin } = run.input;
+    // Its task ended meanwhile: there is nothing to go on with.
+    if (origin.kind === "task_continue" && store.tasks.get(origin.task_id)?.state !== "open") continue;
     if (!store.threads.get(run.thread_id) || !store.agents.get(run.agent_id)) continue;
     if (trip(store, run.thread_id) || agentTrip(store, run.thread_id, run.agent_id)) continue;
     if (resumesBefore(store, run) >= MAX_RESUMES) continue;

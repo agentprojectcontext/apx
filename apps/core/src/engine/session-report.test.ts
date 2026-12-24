@@ -6,7 +6,8 @@ import type { Part } from "@apx/protocol";
 import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Harness } from "../harness/index.ts";
 import { tempDir, waitFor } from "../testkit/platform.ts";
-import { reportSession, reportTask } from "./session-report.ts";
+import { homeNews } from "./home-news.ts";
+import { reportSession } from "./session-report.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
 let project = "";
@@ -104,6 +105,14 @@ async function ask(text: string, thread = HOME_THREAD_ID) {
     .steps(sent.run.id)
     .find((s) => s.tool === "start_session" || s.tool === "task_create");
   return { run: sent.run.id, result: step?.result ?? "" };
+}
+
+/** The office clock's next look, once Home's own turn is over: what it had to say about tasks is said. */
+async function news(task: string) {
+  const { store } = env.core;
+  await waitFor(() => store.threads.context(HOME_THREAD_ID).task_news?.some((n) => n.task === task), "the end is kept");
+  await settled(HOME_THREAD_ID);
+  homeNews(store, new Date(Date.now() + 60_000));
 }
 
 /** Waits for the session's runs to end: what they tell is posted in the same step, before the next run starts. */
@@ -209,6 +218,7 @@ test("a task given from Home is told there when it closes, with no turn; one giv
   const task = /created (task_\w+)/.exec(result)?.[1] ?? "";
   assert.ok(task, result);
   await waitFor(() => env.core.store.tasks.get(task)?.state === "done", "Vera closes it");
+  await news(task);
   await waitFor(
     () =>
       homeMessages()
@@ -245,6 +255,7 @@ test("a task Home's agent gave itself from Home is told there when it closes it 
   const task = /created (task_\w+)/.exec(result)?.[1] ?? "";
   assert.ok(task, result);
   await waitFor(() => env.core.store.tasks.get(task)?.state === "done", "it closes the task");
+  await news(task);
   await waitFor(
     () => homeMessages().some((m) => !m.run_id && lineOf(m.parts).includes(`apx:tasks/${task}`)),
     "the notice in Home",
@@ -307,30 +318,4 @@ test("a first turn a limit cut short is told as such, not as finished", () => {
   const child = storeSession("Long audit");
   const id = reportSession(store, store.runs.setState(child, "completed", undefined, { reason: "step_limit" }));
   assert.match(lineOf(store.messages.get(id ?? "")?.parts), /se quedó sin pasos en la primera parte de «Long audit»/);
-});
-
-test("a task the closer names by id reads as that task's name, linked in the chat", () => {
-  const { store } = env.core;
-  const made = (title: string) =>
-    store.tasks.create({
-      title,
-      status: "todo",
-      thread_id: store.threads.create({ kind: "task", title, agent_ids: ["superagent"] }).id,
-      by: "superagent",
-    });
-  const closed = made("Link the phone");
-  const merged = made("Phone link and store release");
-  const sent: string[] = [];
-  reportTask(
-    store,
-    closed,
-    "Vera",
-    "dropped",
-    { report: "Closing note: merged into the other", shown: `Merged into ${merged.id}.` },
-    (m) => sent.push(m.text),
-  );
-  const notice = store.messages.list(HOME_THREAD_ID, 1000).at(-1);
-  assert.match(lineOf(notice?.parts), new RegExp(`\\[Phone link and store release\\]\\(apx:tasks/${merged.id}\\)`));
-  assert.doesNotMatch(lineOf(notice?.parts), /task_[a-f0-9]{16}\./);
-  assert.match(sent[0] ?? "", /«Phone link and store release»/);
 });

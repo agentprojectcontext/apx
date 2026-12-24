@@ -1,4 +1,4 @@
-// The tools the owner makes for their agents out of a Flow or a project's file (DECISIONS.md#d-331). Making one gives it
+// The tools the owner makes for their agents out of a Flow or a project's file (DECISIONS.md#d-336). Making one gives it
 // to nobody: each agent is allowed it apart (rpc/attention.ts).
 import { flowEffect, flowInputs } from "../domain/own-tools.ts";
 import { worksIn } from "../domain/projects.ts";

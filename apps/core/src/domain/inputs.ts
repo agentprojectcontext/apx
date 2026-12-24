@@ -186,6 +186,19 @@ export function inputsRepo({ one, all, run }: Sql, clock = Date.now) {
       if (threadId) q = q.where("thread_id", "=", threadId);
       return all(q.orderBy("created_at")).map(toInput);
     },
+    /** The questions the owner answered in a chat, the latest ones. */
+    answered(threadId: string): InputRecord[] {
+      return all(
+        qb
+          .selectFrom("pending_inputs")
+          .selectAll()
+          .where("thread_id", "=", threadId)
+          .where("kind", "=", "question")
+          .where("state", "=", "answered")
+          .orderBy("answered_at", "desc")
+          .limit(20),
+      ).map(toInput);
+    },
     /** An answerable card may be optional and not hold the chat or its work. */
     blocks(threadId: string): boolean {
       return Boolean(

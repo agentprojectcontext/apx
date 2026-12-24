@@ -1637,4 +1637,8 @@ export const MIGRATIONS: readonly string[] = [
   // A new install starts on the simple panel: one already in use, with no mode chosen, keeps the advanced one it had.
   `INSERT OR IGNORE INTO meta (key, value)
      SELECT 'setting:panel_mode', 'advanced' WHERE EXISTS (SELECT 1 FROM threads);`,
+  // A task that follows something for days: when it ends, and when its agent looks again (DECISIONS.md#d-335).
+  `ALTER TABLE tasks ADD COLUMN active_until TEXT;
+   ALTER TABLE tasks ADD COLUMN look_at TEXT;
+   CREATE INDEX tasks_active ON tasks(state, active_until) WHERE active_until IS NOT NULL;`,
 ];

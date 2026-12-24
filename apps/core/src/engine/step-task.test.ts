@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { taskWords } from "../testkit/task-words.ts";
 import { callTool, pendingInput, say, scriptedLlm, startCore } from "./testkit.ts";
 
 // The owner's message is the call: a tool's name and its arguments.
@@ -20,7 +21,7 @@ after(async () => {
 /** The step the owner sees for that call, in a chat of its own or in the one given. */
 async function stepOf(tool: string, args: unknown, thread?: string) {
   const at = thread ?? (await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" })).id;
-  await env.client.call("threads.send", { thread: at, text: `${tool}|${JSON.stringify(args)}` });
+  await taskWords(env, { thread: at, text: `${tool}|${JSON.stringify(args)}` });
   await env.settle(at);
   const { messages } = await env.client.call("threads.get", { thread: at });
   const step = messages.flatMap((m) => m.parts).findLast((p) => p.type === "tool");
@@ -54,7 +55,7 @@ test("a change the owner approved on its card names its task too", async () => {
   const task = await env.client.call("tasks.create", { title: "Prepare the fair", assignee: "superagent" });
   await env.client.call("tasks.pause", { task: task.id, paused: true });
   const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
-  await env.client.call("threads.send", {
+  await taskWords(env, {
     thread: chat.id,
     text: `task_update|${JSON.stringify({ task: task.id, paused: false })}`,
   });

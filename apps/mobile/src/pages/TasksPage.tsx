@@ -11,7 +11,7 @@ import { FilterChips, LIST_KEY, narrowed, TaskFilterSheet } from "../tasks/TaskF
 import { type CloseChoice, confirmClose, failAlert, type TaskActions, TaskMenu } from "../tasks/TaskMenu";
 import { TaskTile } from "../tasks/TaskTile";
 import { agentKeeps, NO_FILTER, sortLists, TASK_LISTS, type TaskFilter, type TaskListId } from "../tasks/taskLists";
-import { standing, viewWord } from "../tasks/taskWords";
+import { activeNow, standing, viewWord } from "../tasks/taskWords";
 import { Icon } from "../ui/Icon";
 import {
   Button,
@@ -250,7 +250,11 @@ function KeptRow(props: RowProps) {
         </Text>
         {word || line ? (
           <Text numberOfLines={2} style={type.muted}>
-            {word ? <Text style={[s.word, task.view === "waiting" && s.waiting]}>{`${word}  `}</Text> : null}
+            {word ? (
+              <Text
+                style={[s.word, task.view === "waiting" ? s.waiting : activeNow(task) && s.active]}
+              >{`${word}  `}</Text>
+            ) : null}
             {line}
           </Text>
         ) : null}
@@ -325,4 +329,5 @@ const useStyles = makeStyles((theme) => ({
   action: { alignSelf: "center" },
   word: { color: theme.fg, fontWeight: "600" },
   waiting: { color: theme.warningSoftFg },
+  active: { color: theme.brandSoftFg },
 }));

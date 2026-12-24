@@ -6,8 +6,6 @@ export type ContextRef = {
   kind: "project" | "chat" | "task" | "file" | "widget";
   id: string;
   label: string;
-  /** The message is about this task (threads.send `about_task`): its agent hears the words themselves. */
-  about?: true;
 };
 
 const refs = new Map<string, readonly ContextRef[]>();
@@ -56,10 +54,8 @@ export const refsOf = (chat: string): readonly ContextRef[] => {
 
 export function addRef(chat: string, ref: ContextRef): void {
   const all = refsOf(chat);
-  // A message is about one task: picking another, or the same one that was only context, takes its place.
-  const now = ref.about ? all.filter((r) => !r.about && !(r.kind === ref.kind && r.id === ref.id)) : all;
-  if (now.some((r) => r.kind === ref.kind && r.id === ref.id)) return;
-  refs.set(chat, [...now, ref]);
+  if (all.some((r) => r.kind === ref.kind && r.id === ref.id)) return;
+  refs.set(chat, [...all, ref]);
   saveWidget(chat);
   changed();
 }
@@ -85,9 +81,7 @@ export function takeRefs(chat: string): readonly ContextRef[] {
 }
 
 export function restoreRefs(chat: string, back: readonly ContextRef[]): void {
-  // A task picked since stays: the one given back would send the next words to the wrong task.
-  const picked = refsOf(chat).some((r) => r.about);
-  for (const r of back) if (!r.about || !picked) addRef(chat, r);
+  for (const r of back) addRef(chat, r);
 }
 
 export function useContextRefs(chat: string): readonly ContextRef[] {
@@ -98,8 +92,7 @@ export function useContextRefs(chat: string): readonly ContextRef[] {
  * The message with what was added to it, as a block after the owner's words the agent reads: each by its kind, its
  * name and its id (or a file's path), so the agent can open it with its tools.
  */
-export function withRefs(words: string, given: readonly ContextRef[]): string {
-  const added = given.filter((r) => !r.about);
+export function withRefs(words: string, added: readonly ContextRef[]): string {
   if (!added.length) return words;
   const lines = added.map((r) => (r.kind === "file" ? `- file: ${r.id}` : `- ${r.kind} ${r.id}: ${r.label}`));
   return `${words}\n\n[context the owner added]\n${lines.join("\n")}`;

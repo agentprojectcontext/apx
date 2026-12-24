@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
 import type { LlmRequest } from "../providers/llm.ts";
+import { taskWords } from "../testkit/task-words.ts";
 import { changedBlocks } from "./block-deltas.ts";
 import { callTool, say, scriptedLlm, startCore } from "./testkit.ts";
 
@@ -62,7 +63,7 @@ test("over many turns a task's chat stores its task block once, and again when t
     });
     const chat = store.threads.create({ kind: "loose", title: "Work", agent_ids: ["superagent"], task_id: task.id });
     for (let n = 1; n <= 8; n++) {
-      await env.client.call("threads.send", { thread: chat.id, text: `part ${n}` });
+      await taskWords(env, { thread: chat.id, text: `part ${n}` });
       await env.settle(chat.id);
     }
     const eighth = turnsOf(llm, "part 8");
@@ -76,7 +77,7 @@ test("over many turns a task's chat stores its task block once, and again when t
     assert.deepEqual(eighth.slice(0, 7).map(text), seventh.map(text));
 
     store.tasks.change(task.id, { plan: "- [x] Reproduce\n- [~] Fix the click" }, "superagent");
-    await env.client.call("threads.send", { thread: chat.id, text: "part 9" });
+    await taskWords(env, { thread: chat.id, text: "part 9" });
     await env.settle(chat.id);
     const ninth = turnsOf(llm, "part 9");
     assert.match(text(ninth.at(-1)), /\[task\][\s\S]*Fix the click/, "a changed task is sent whole");
@@ -102,7 +103,7 @@ test("a chat's plan is told while it changes and called over when it ends", asyn
   try {
     const chat = await env.client.call("threads.create", { kind: "loose", agent_id: "superagent" });
     const input = async (said: string) => {
-      await env.client.call("threads.send", { thread: chat.id, text: said });
+      await taskWords(env, { thread: chat.id, text: said });
       await env.settle(chat.id);
       return text(turnsOf(llm, said).at(-1));
     };
@@ -135,7 +136,7 @@ test("another session of a task, and a chat after its summary, start from what t
     const session = (title: string) =>
       store.threads.create({ kind: "loose", title, agent_ids: ["superagent"], task_id: task.id }).id;
     const send = async (thread: string, said: string) => {
-      await env.client.call("threads.send", { thread, text: said });
+      await taskWords(env, { thread, text: said });
       await env.settle(thread);
       return text(turnsOf(llm, said).at(-1));
     };
@@ -182,7 +183,7 @@ test("a memory change drops the summary of the chat that was shown the note, and
     const summarized = async (agent_id: string) => {
       const chat = await env.client.call("threads.create", { kind: "loose", agent_id });
       for (const said of ["Northwind invoices: which prefix?", "two", "three", "four"]) {
-        await env.client.call("threads.send", { thread: chat.id, text: said });
+        await taskWords(env, { thread: chat.id, text: said });
         await env.settle(chat.id);
       }
       assert.equal((await env.client.call("threads.compact", { thread: chat.id })).compacted, true);

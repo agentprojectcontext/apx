@@ -1,4 +1,4 @@
-// Characters an owner cannot see in what they are asked to approve (DECISIONS.md#d-331).
+// Characters an owner cannot see in what they are asked to approve (DECISIONS.md#d-336).
 
 /** They show nothing, or show the text in another order than it is sent in. */
 const HIDDEN = /[\p{Default_Ignorable_Code_Point}\p{Bidi_Control}\u2800]/gu;

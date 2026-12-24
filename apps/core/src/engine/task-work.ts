@@ -14,7 +14,6 @@ import { taskWords } from "../tools/tasks.ts";
 import { agentTrip, heldNotice, trip } from "./breaker.ts";
 import { REVIEW } from "./context.ts";
 import { actionsOf, failedSteps, reportCard } from "./delegation.ts";
-import type { NotifyOwner } from "./discovery-deliver.ts";
 import type { AdmitFn } from "./engine.ts";
 import { taskCommentAttention } from "./office.ts";
 import { outcomeOf } from "./run-outcome.ts";
@@ -60,7 +59,7 @@ export function sessionFor(store: Store, task: Task, agentId: string, source?: T
     ...(source?.cwd && source.write ? { cwd: source.cwd, write: source.write } : {}),
   });
   if (agentId === task.assignee) {
-    if (task.hat) store.threads.mergeContext(thread.id, { hat: task.hat });
+    store.threads.mergeContext(thread.id, { by_stage: true, ...(task.hat ? { hat: task.hat } : {}) });
     designateTaskSession(store, task, thread.id);
   }
   store.tasks.touched(task.id, agentId, "update");
@@ -662,7 +661,6 @@ export function afterWorkTurn(
   run: RunRecord,
   share?: ShareOnTask,
   signal?: AbortSignal,
-  notify?: NotifyOwner,
 ): void {
   const thread = store.threads.get(run.thread_id);
   const consulted = thread?.kind === "a2a" ? store.threads.context(thread.id).consult : undefined;
@@ -680,7 +678,7 @@ export function afterWorkTurn(
   if (text && message) showTurnFiles(store, task, run, message, share);
   store.tasks.touched(task.id, run.agent_id, "update");
   // Closed in this turn: whoever created the task hears now, with the answer just posted as its report.
-  if (closed) reportClose(store, admit, task.id, { notify });
+  if (closed) reportClose(store, admit, task.id);
   else if (!signal?.aborted) continueTask(store, admit, run);
 }
 

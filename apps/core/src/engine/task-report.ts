@@ -3,15 +3,13 @@
 import type { Task, Thread } from "@apx/protocol";
 import type { AgentRecord } from "../domain/agents.ts";
 import type { Origin, RunRecord } from "../domain/runs.ts";
-import { HOME_THREAD_ID } from "../domain/seed.ts";
 import type { Store } from "../domain/store.ts";
 import { taskResult } from "../domain/task-session.ts";
 import { keepWhilePaused } from "./breaker.ts";
 import { frameInput } from "./context.ts";
-import type { NotifyOwner } from "./discovery-deliver.ts";
 import type { AdmitFn } from "./engine.ts";
-import { madeInHome, reportTask } from "./session-report.ts";
 import { filesNote } from "./task-files.ts";
+import { queueTaskNews } from "./task-news.ts";
 
 /** How much of the closer's report its creator reads. */
 const REPORT_CHARS = 4000;
@@ -89,8 +87,7 @@ function ownerReport(store: Store, task: Task, closer: string, note: unknown): s
   );
 }
 
-/** `watch`: the super-agent, told of a task it did not create so it tells the owner; `by` is who created it. */
-type Recipient = { agent: AgentRecord; thread: Thread; run?: RunRecord | undefined; by?: string };
+type Recipient = { agent: AgentRecord; thread: Thread; run?: RunRecord | undefined };
 
 /** The verified coordinator and the exact task execution it started, if that coordination is still recorded. */
 export function coordinatedTaskSource(store: Store, task: Task): { thread: string; run: RunRecord } | undefined {
@@ -133,41 +130,49 @@ function recipients(store: Store, task: Task, closer: string, created: Record<st
   const coordination = coordinatedTaskSource(store, task);
   if (coordination && coordination.run.agent_id !== closer) add(coordination.thread, coordination.run.id);
   if (task.created_by !== closer) add(created.from_thread, created.from_run, task.created_by);
-  // The super-agent hears of every task its team closes, so the owner does: unless it gave or closed it itself.
-  const boss = store.agents.list().find((a) => a.kind === "secretary");
-  const home = store.threads.get(HOME_THREAD_ID);
-  if (boss && home && closer !== boss.id && task.created_by !== boss.id && !out.some((r) => r.agent.id === boss.id)) {
-    const by = task.created_by === "owner" ? "the owner" : (store.agents.get(task.created_by)?.name ?? task.created_by);
-    out.push({ agent: boss, thread: home, by });
-  }
   return out;
 }
 
-/** Reports once to the current transfer's source and, separately, a different historical creator. */
+/** How a task closed by an agent ended, in words for the owner; none while it is open or was closed by them. */
+export function closeNews(store: Store, task: Task) {
+  const close = lastClose(store, task);
+  const closer = close && store.agents.get(close.event.by);
+  if (!close || !closer) return undefined;
+  const state = task.state === "dropped" ? ("dropped" as const) : ("done" as const);
+  return { closer: closer.name, state, shown: ownerReport(store, task, closer.id, close.event.data.note) };
+}
+
+/**
+ * Whether Home tells the owner of this close: not when it is a piece of other work or a chat of theirs gets the report,
+ * nor when they were there asking for it (DECISIONS.md#d-333).
+ */
+function homeTells(store: Store, task: Task, from: unknown, others: Recipient[]): boolean {
+  if (task.proposed || store.tasks.quiet(task)) return false;
+  // A piece an agent cut from its own work is part of that work; one the owner made is theirs to hear of.
+  if (task.parent_id && task.created_by !== "owner") return false;
+  if (others.some(({ thread }) => thread.task_id || thread.kind === "task" || ["loose", "agent"].includes(thread.kind)))
+    return false;
+  const place = typeof from === "string" ? store.threads.get(from) : undefined;
+  return !place || Boolean(place.task_id) || !["home", "loose", "agent"].includes(place.kind);
+}
+
+/** Reports once to the current transfer's source and, separately, a different historical creator; Home is told apart. */
 export function reportClose(
   store: Store,
   admit: AdmitFn,
   taskId: string,
-  options: { immediate?: boolean; runStartedAt?: string | undefined; notify?: NotifyOwner | undefined } = {},
+  options: { immediate?: boolean; runStartedAt?: string | undefined } = {},
 ): RunRecord | undefined {
   const task = store.tasks.get(taskId);
   const close = task && lastClose(store, task);
   if (!task || !close) return undefined;
   const closer = store.agents.get(close.event.by);
   if (!closer || store.threads.context(task.thread_id).close_reported === close.index) return undefined;
-  const createdIn = close.created?.data.from_thread;
-  const targets = recipients(store, task, closer.id, close.created?.data ?? {});
-  // Home's agent closing a task it gave from Home is told there too, unless it closed it in Home (DECISIONS.md#d-322).
-  const home = store.threads.get(HOME_THREAD_ID);
-  if (
-    home &&
-    closer.id === task.created_by &&
-    madeInHome(store, task, createdIn) &&
-    close.event.data.from_thread !== HOME_THREAD_ID &&
-    !targets.some((t) => t.thread.id === HOME_THREAD_ID && t.agent.id === closer.id)
-  )
-    targets.push({ thread: home, agent: closer });
-  if (!targets.length) return undefined;
+  // Home hears with no turn, from the office clock (home-news.ts): no delivery check, and no model needed.
+  const targets = recipients(store, task, closer.id, close.created?.data ?? {}).filter((t) => t.thread.kind !== "home");
+  const tells = homeTells(store, task, close.event.data.from_thread, targets);
+  if (!targets.length && !tells) return undefined;
+  if (tells) queueTaskNews(store, task.id);
   store.threads.mergeContext(task.thread_id, { close_reported: close.index });
   const state = task.state === "dropped" ? "dropped" : "done";
   const origin: Origin = {
@@ -193,20 +198,14 @@ export function reportClose(
     typeof close.event.data.from_run === "string" ? close.event.data.from_run : undefined,
   );
   let first: RunRecord | undefined;
-  for (const { thread, agent, run, by } of targets) {
-    // A task Home's agent gave from Home is told there, with no turn and so no delivery check (DECISIONS.md#d-322).
-    if (!by && thread.id === HOME_THREAD_ID && agent.id === task.created_by && madeInHome(store, task, createdIn)) {
-      const shown = ownerReport(store, task, closer.id, close.event.data.note);
-      reportTask(store, task, closer.name, state, { report: text, shown }, options.notify);
-      continue;
-    }
+  for (const { thread, agent, run } of targets) {
     const note = `A task you handed off was closed while agents were paused:\n${frameInput(origin, text)}`;
     if (keepWhilePaused(store, { thread_id: thread.id, agent_id: agent.id, who: closer.name, note })) continue;
     const reported = admit({
       thread_id: thread.id,
       agent_id: agent.id,
       trigger: "a2a_result",
-      origin: by ? { ...origin, by } : origin,
+      origin,
       text,
       depth: run?.depth ?? 0,
     });

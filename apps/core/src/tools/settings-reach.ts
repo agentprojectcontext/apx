@@ -244,6 +244,7 @@ export const OWNER_ONLY: Readonly<Record<string, string>> = {
   "sessions.resume": PANEL,
   // A tap takes the work from its caller and never widens its write (DECISIONS.md#d-322).
   "sessions.promote": AS_OWNER,
+  "tasks.to_chat": AS_OWNER,
   "runs.respond": AS_OWNER,
   // The owner's messages waiting for their agent (DECISIONS.md#d-186): an agent never changes what the owner said.
   "runs.update_queued": AS_OWNER,

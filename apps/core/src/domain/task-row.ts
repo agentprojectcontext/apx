@@ -144,6 +144,8 @@ const toEntry = (
   ...opt("due_at", r.due_at),
   ...opt("remind_at", r.remind_at),
   ...opt("start_at", r.start_at),
+  ...opt("active_until", r.active_until),
+  ...opt("look_at", r.look_at),
   ...opt("reviewer", r.reviewer),
   ...opt("goal", r.goal),
   ...askedField(r.asked),
@@ -162,7 +164,9 @@ const toEntry = (
         owed_by: (r.owed_by ?? "owner") as "owner" | "person",
       }
     : {}),
-  ...(r.outcome === "kept" || r.outcome === "missed" || r.outcome === "dropped" ? { outcome: r.outcome } : {}),
+  ...(r.outcome === "kept" || r.outcome === "missed" || r.outcome === "dropped" || r.outcome === "expired"
+    ? { outcome: r.outcome }
+    : {}),
   renegotiated: r.renegotiated,
   chats: Number(r.chats ?? 0),
   agents: tookPart(r.hat ?? r.assignee, r.agents),
