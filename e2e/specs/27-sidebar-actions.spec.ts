@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, open, projectList, rpc, test, world } from "./kit.ts";
+import { expect, menuRow, open, projectList, rpc, test, world } from "./kit.ts";
 
 test.beforeAll(async () => {
   await rpc("setup.finish");
@@ -39,10 +39,7 @@ test("Canales: acciones integradas en la fila y el mismo menú con clic derecho"
   await page.setViewportSize({ width: 1480, height: 900 });
   await mockChannels(page);
   await open(page, "#view=tasks");
-  await page
-    .locator(".sidebar")
-    .getByRole("button", { name: /^Canales/ })
-    .click();
+  await (await menuRow(page, "Canales")).click();
   const list = page.getByRole("dialog", { name: "Canales" });
   await expect(list.locator("[data-channel-id]")).toHaveCount(channelIds.length);
   const row = list.locator('[data-channel-id="telegram"]');
@@ -63,11 +60,7 @@ test("Canales: acciones integradas en la fila y el mismo menú con clic derecho"
   await expect(page.getByRole("menuitem", { name: "Abrir", exact: true })).toBeVisible();
   const labels = await page.getByRole("menuitem").allTextContents();
   await page.keyboard.press("Escape");
-  if (!(await row.isVisible()))
-    await page
-      .locator(".sidebar")
-      .getByRole("button", { name: /^Canales/ })
-      .click();
+  if (!(await row.isVisible())) await (await menuRow(page, "Canales")).click();
   await row.click({ button: "right" });
   await expect.poll(() => page.getByRole("menuitem").allTextContents()).toEqual(labels);
 });
@@ -175,7 +168,7 @@ test("Sesiones externas: orden por acceso y mismas opciones en ambos menús", as
     }),
   );
   await open(page, "#view=tasks");
-  const nav = page.locator(".sidebar").getByRole("button", { name: /^Sesiones externas/ });
+  const nav = await menuRow(page, "Sesiones externas");
   const list = page.getByRole("dialog", { name: "Sesiones externas" });
   const ids = () =>
     list.locator("[data-engine-id]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-engine-id")));
@@ -185,7 +178,7 @@ test("Sesiones externas: orden por acceso y mismas opciones en ambos menús", as
   await codex.locator(".apx-nav").click();
   await expect(list).toBeHidden();
   await page.reload();
-  await nav.click();
+  await (await menuRow(page, "Sesiones externas")).click();
   await expect.poll(ids).toEqual(["codex", "claude"]);
   await codex.hover();
   await codex.getByRole("button", { name: "Opciones de Codex" }).click();

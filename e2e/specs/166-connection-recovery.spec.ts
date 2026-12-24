@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ErrorCode } from "../../packages/protocol/src/constants.ts";
-import { expect, open, rpc, test, world } from "./kit.ts";
+import { expect, menuRow, open, rpc, test, world } from "./kit.ts";
 
 test.use({
   expectedConsoleErrors: async ({ baseURL: _baseURL }, use, info) => {
@@ -82,7 +82,7 @@ for (const language of ["en", "es"] as const) {
       });
       await page.addInitScript((language) => localStorage.setItem("apx.prefs", JSON.stringify({ language })), language);
       await open(page);
-      await page.getByRole("button", { name: "Marketplace", exact: true }).first().click();
+      await (await menuRow(page, "Marketplace")).click();
       await page.getByRole("button", { name, exact: true }).click();
       const connect = language === "en" ? "Connect" : "Conectar";
       await page.getByRole("button", { name: connect, exact: true }).click();

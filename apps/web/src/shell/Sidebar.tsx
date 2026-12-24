@@ -1,184 +1,37 @@
-import { Button, ContextMenu, IconButton, Icons, Kbd, NavItem, ResizeHandle } from "@apx/ui";
-import { type ReactNode, Suspense, useEffect, useMemo } from "react";
-import { markAllRead } from "../data/actions.ts";
+import { Button, ContextMenu, IconButton, Icons, Kbd, ResizeHandle } from "@apx/ui";
+import { Suspense, useEffect } from "react";
 import { loadChannels } from "../data/channels.ts";
-import { inInbox } from "../data/identity.ts";
 import { setPrefs, usePrefs } from "../data/prefs.ts";
-import { useData } from "../data/state.ts";
-import { useTaskHomes } from "../data/tasks.ts";
 import { useT } from "../i18n/index.ts";
-import { ofTask, unreadListed } from "../inbox/groupThreads.ts";
-import { clearFilter, soleFilter, useInboxFilter } from "../inbox/inboxFilter.ts";
 import { NewChatMenu } from "../inbox/NewChatMenu.tsx";
-import { AppsDock, CornerCards, DesktopInstallNotice } from "../lazy.ts";
+import { CornerCards, DesktopInstallNotice } from "../lazy.ts";
 import { AccountRow } from "./AccountRow.tsx";
-import { ChannelsNav } from "./ChannelsNav.tsx";
 import { DiskMark } from "./DiskMark.tsx";
 import { macButtons, useDesktopClass } from "./desktop.ts";
-import { ExternalSessionsNav } from "./ExternalSessionsNav.tsx";
 import { HelpMenu } from "./HelpMenu.tsx";
 import { LAYOUT } from "./layout.ts";
 import { FoldButton, type OnFold, SearchIcon } from "./NavArrows.tsx";
-import { go, useNav } from "./nav.ts";
-import { ProjectsNav } from "./ProjectsNav.tsx";
+import { go } from "./nav.ts";
 import { RecentChats, useRecentChats } from "./RecentChats.tsx";
-import { SidebarReorder } from "./SidebarReorder.tsx";
-import {
-  menuOrder,
-  moveSidebarPart,
-  type SectionId,
-  useSidebarMenu,
-  useSidebarShows,
-  type ViewId,
-} from "./sidebarParts.ts";
+import { SidebarMenu } from "./SidebarMenu.tsx";
+import { useSidebarMenu, useSidebarShows } from "./sidebarParts.ts";
 
 /**
- * Search and the fold button, in line with the top bar · new chat · the menu, each row a screen or a section whose items open beside it, in the owner's order · the
- * last chats · the account with the APX in use, and help. `rail` = a column of icons (LAYOUT.sidebarRailW). Its edge folds
- * and unfolds it (click or drag) and sets its width, as `onFold` does; without `onFold` (a phone) it stays a rail.
+ * Search and the fold button, in line with the top bar · new chat · the menu · the last chats · the account with the APX in use, and help. `rail` = a column of icons (LAYOUT.sidebarRailW). Its edge
+ * folds and unfolds it (click or drag) and sets its width, as `onFold` does; without `onFold` (a phone) it stays a rail.
  */
 export function Sidebar({ rail, width, onFold }: { rail: boolean; width: number; onFold: OnFold }) {
   const t = useT();
-  const view = useNav((s) => s.view);
-  const threads = useData((s) => s.threads);
-  const computers = useData((s) => s.computers.shown);
-  const screensInUse = useData((s) => s.computers.inUse);
   useEffect(() => {
     void loadChannels();
   }, []);
 
   const desktop = useDesktopClass();
-  const shows = useSidebarShows();
-  const routines = usePrefs((s) => s.inboxRoutines);
   // The width it opens to: the one the owner dragged it to.
   const open = usePrefs((s) => s.sidebarW) || undefined;
-  const taskHomes = useTaskHomes();
-  // The same chats the Inbox's own button reads.
-  const unreadIds = useMemo(() => unreadListed(threads, { routines, taskHomes }), [threads, routines, taskHomes]);
-  const unread = useMemo(() => {
-    let n = 0;
-    for (const t of Object.values(threads)) if (inInbox(t, routines) && !ofTask(t, threads, taskHomes)) n += t.unread;
-    return n;
-  }, [threads, routines, taskHomes]);
-
-  // An account picked under Channels narrows the Inbox to its chats: Channels is where the owner is, and Inbox leads
-  // back to every chat.
-  const accountView = useInboxFilter((f) => soleFilter(f)?.kind === "accounts");
+  const shows = useSidebarShows();
   const recent = useRecentChats();
   const sidebarMenu = useSidebarMenu();
-  const navOrder = usePrefs((s) => s.navOrder);
-  const sectionOrder = usePrefs((s) => s.sectionOrder);
-  const parts: Record<ViewId | SectionId, ReactNode> = {
-    inbox: (
-      <ContextMenu
-        items={[
-          {
-            label: t("inbox.markAllRead"),
-            icon: <Icons.CheckCheck />,
-            disabled: unreadIds.length === 0,
-            onSelect: () => void markAllRead(unreadIds),
-          },
-          { type: "separator" },
-          ...sidebarMenu,
-        ]}
-      >
-        <NavItem
-          collapsed={rail}
-          icon={<Icons.Inbox />}
-          label={t("nav.inbox")}
-          count={unread}
-          active={view === "inbox" && !accountView}
-          onClick={() => {
-            if (accountView) clearFilter();
-            go.inbox();
-          }}
-        />
-      </ContextMenu>
-    ),
-    tasks: (
-      <NavItem
-        collapsed={rail}
-        icon={<Icons.ListChecks />}
-        label={t("nav.tasks")}
-        active={view === "tasks"}
-        onClick={() => go.view("tasks")}
-      />
-    ),
-    flows: (
-      <NavItem
-        collapsed={rail}
-        icon={<Icons.GitBranch />}
-        label={t("nav.flows")}
-        active={view === "flows"}
-        onClick={() => go.flows()}
-      />
-    ),
-    routines: (
-      <NavItem
-        collapsed={rail}
-        icon={<Icons.Clock />}
-        label={t("nav.routines")}
-        active={view === "routines"}
-        onClick={() => go.view("routines")}
-      />
-    ),
-    resources: (
-      <NavItem
-        collapsed={rail}
-        icon={<Icons.Layers />}
-        label={t("nav.resources")}
-        active={view === "resources"}
-        onClick={() => go.view("resources")}
-      />
-    ),
-    marketplace: (
-      <NavItem
-        collapsed={rail}
-        icon={<Icons.Store />}
-        label={t("nav.marketplace")}
-        active={view === "marketplace"}
-        onClick={() => go.marketplace()}
-      />
-    ),
-    files: (
-      <NavItem
-        collapsed={rail}
-        icon={<Icons.Paperclip />}
-        label={t("nav.files")}
-        active={view === "files"}
-        onClick={() => go.view("files")}
-      />
-    ),
-    memory: (
-      <NavItem
-        collapsed={rail}
-        icon={<Icons.Brain />}
-        label={t("nav.memory")}
-        active={view === "memory"}
-        onClick={() => go.view("memory")}
-      />
-    ),
-    computers: computers ? (
-      <NavItem
-        collapsed={rail}
-        icon={<Icons.Monitor />}
-        label={t("nav.computers")}
-        count={screensInUse || undefined}
-        active={view === "computers"}
-        onClick={() => go.view("computers")}
-      />
-    ) : null,
-    projects: <ProjectsNav rail={rail} />,
-    sessions: <ExternalSessionsNav rail={rail} />,
-    channels: <ChannelsNav rail={rail} />,
-    apps: (
-      <Suspense fallback={null}>
-        <AppsDock rail={rail} />
-      </Suspense>
-    ),
-  };
-  const menuIds = menuOrder(navOrder, sectionOrder).filter((id) => shows(id) && parts[id] != null);
-
   return (
     <aside className={`sidebar${rail ? " is-rail" : ""}${desktop}`} aria-label={t("nav.label")}>
       {onFold && (
@@ -226,7 +79,13 @@ export function Sidebar({ rail, width, onFold }: { rail: boolean; width: number;
                 icon={<Icons.SquarePen />}
               />
             ) : (
-              <Button className="sidebar__newchat" fullWidth leadingIcon={<Icons.SquarePen size={16} />}>
+              // A picker's button takes no name from its words.
+              <Button
+                aria-label={t("nav.newChat")}
+                className="sidebar__newchat"
+                fullWidth
+                leadingIcon={<Icons.SquarePen size={16} />}
+              >
                 {t("nav.newChat")}
               </Button>
             )
@@ -234,18 +93,7 @@ export function Sidebar({ rail, width, onFold }: { rail: boolean; width: number;
         />
       </div>
       <ContextMenu items={sidebarMenu} render={<div className="sidebar__scroll" />}>
-        <nav className="sidebar__nav" aria-label={t("nav.showViews")}>
-          {menuIds.map((id) => (
-            <SidebarReorder
-              key={id}
-              id={id}
-              order={menuIds}
-              onMove={(moved, index) => moveSidebarPart(menuIds, moved, index)}
-            >
-              {parts[id]}
-            </SidebarReorder>
-          ))}
-        </nav>
+        <SidebarMenu rail={rail} />
         {!rail && shows("chats") && <RecentChats chats={recent} />}
       </ContextMenu>
       {!rail && (

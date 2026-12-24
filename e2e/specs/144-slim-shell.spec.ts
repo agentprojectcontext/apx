@@ -1,4 +1,4 @@
-import { expect, open, openSettings, projectList, rpc, test } from "./kit.ts";
+import { expect, menuRow, open, openSettings, projectList, rpc, test } from "./kit.ts";
 
 type Project = { id: string; name: string; parent?: string };
 type Agent = { id: string; kind?: string; name: string };
@@ -34,6 +34,12 @@ test("the sidebar lists the projects, a subproject under its own", async ({ page
 
 test("Settings switches the view, and the menu behind it changes at once", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  // Projects above "Más", as an owner who uses them leaves it: in sight with no click.
+  await page.addInitScript(() => {
+    if (localStorage.getItem("apx.prefs")?.includes("navOrder")) return;
+    const prefs = JSON.parse(localStorage.getItem("apx.prefs") ?? "{}");
+    localStorage.setItem("apx.prefs", JSON.stringify({ ...prefs, navOrder: ["inbox", "projects", "more"] }));
+  });
   await open(page);
   const projects = page.locator(".sidebar__nav").getByRole("button", { name: /^Proyectos/, includeHidden: true });
   await expect(projects).toBeVisible();
@@ -50,7 +56,7 @@ test("Settings switches the view, and the menu behind it changes at once", async
 test("Memory opens what the agents remember, and picking a project, that project's", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Memoria", exact: true }).click();
+  await (await menuRow(page, "Memoria")).click();
   await expect(page).toHaveURL(/view=memory/);
   const screen = page.getByRole("region", { name: "Memoria" });
   await expect(screen.getByRole("heading", { name: "Memoria" }).first()).toBeVisible();

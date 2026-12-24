@@ -1,5 +1,5 @@
 import { ErrorCode } from "../../packages/protocol/src/constants.ts";
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, menuRow, open, rpc, test } from "./kit.ts";
 
 test.use({
   expectedConsoleErrors: [
@@ -56,7 +56,7 @@ test("an address connector with uncertain rollback opens its current status", as
   try {
     await page.addInitScript(() => localStorage.setItem("apx.prefs", JSON.stringify({ language: "es" })));
     await open(page);
-    await page.getByRole("button", { name: "Marketplace", exact: true }).first().click();
+    await (await menuRow(page, "Marketplace")).click();
     await page.getByRole("button", { name: "Agregar", exact: true }).first().click();
     await page.getByRole("menuitem", { name: /Desde una dirección/ }).click();
     const box = page.getByRole("dialog");

@@ -1,6 +1,6 @@
 // Channels, a screen of its own: every account with who answers it and what waits there, and each account's settings
 // in a dialog of parts, saved together. Builds on the setup's Telegram and WhatsApp accounts.
-import { ACCOUNT_NAME, expect, open, openSection, pickAccount, rpc, test, until } from "./kit.ts";
+import { ACCOUNT_NAME, expect, menuRow, open, openSection, pickAccount, rpc, test, until } from "./kit.ts";
 
 type Listed = {
   channels: Array<{
@@ -154,10 +154,7 @@ test("in the folded sidebar the channels list names Manage channels in words", a
   await open(page);
   const sidebar = page.locator(".sidebar");
   await expect(sidebar).toHaveClass(/is-rail/);
-  await sidebar
-    .getByRole("button", { name: /^Canales/ })
-    .first()
-    .click();
+  await (await menuRow(page, "Canales")).click();
   const manage = page.getByRole("button", { name: "Administrar canales" });
   await expect(manage.locator(".apx-nav__label")).toHaveText("Administrar canales");
 });
@@ -165,7 +162,7 @@ test("in the folded sidebar the channels list names Manage channels in words", a
 test("an account picked under Channels lights Channels, and Inbox leads back to every chat", async ({ page }) => {
   await open(page);
   const sidebar = page.locator(".sidebar");
-  await sidebar.getByRole("button", { name: /^Canales/ }).click();
+  await (await menuRow(page, "Canales")).click();
   const list = page.getByRole("dialog", { name: "Canales" });
   await list.getByRole("button", { name: ACCOUNT_NAME.whatsapp, exact: true }).click();
   // The Inbox narrowed to that account: its header, and Channels is where the owner is.

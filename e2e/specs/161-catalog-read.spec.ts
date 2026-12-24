@@ -2,7 +2,7 @@
 // has, and one that can't be read says so with a way to try again.
 import fs from "node:fs";
 import path from "node:path";
-import { expect, open, rpc, test, world } from "./kit.ts";
+import { expect, menuRow, open, rpc, test, world } from "./kit.ts";
 
 async function catalogFolder() {
   const { dir } = await world.info();
@@ -51,7 +51,7 @@ test("a catalog is read in the background: its row lists it once read, or says i
 }) => {
   const root = await catalogFolder();
   await open(page);
-  await page.getByRole("button", { name: "Marketplace", exact: true }).first().click();
+  await (await menuRow(page, "Marketplace")).click();
   await page.getByRole("button", { name: "Avanzado" }).click();
 
   await addCatalog(page, root);
@@ -116,7 +116,7 @@ for (const language of ["en", "es"] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((language) => localStorage.setItem("apx.prefs", JSON.stringify({ language })), language);
       await open(page);
-      await page.getByRole("button", { name: "Marketplace", exact: true }).first().click();
+      await (await menuRow(page, "Marketplace")).click();
       const row = page.locator(".apx-catalogrow").filter({ hasText: "Acme unread" }).first();
       await expect(row.locator('.mkt__tile[aria-hidden="true"] svg')).toBeVisible();
       await row.getByRole("button", { name: language === "en" ? "View details" : "Ver detalle", exact: true }).click();

@@ -19,6 +19,8 @@ export interface NavItemProps {
   depth?: 0 | 1;
   /** Shown but not clickable (a feature that is coming). */
   disabled?: boolean;
+  /** The row unfolds others under it: whether they show now. */
+  expanded?: boolean;
   href?: string;
   onClick?: () => void;
   className?: string;
@@ -35,6 +37,7 @@ export function NavItem({
   collapsed = false,
   depth = 0,
   disabled = false,
+  expanded,
   href,
   onClick,
   className,
@@ -70,6 +73,7 @@ export function NavItem({
       className={cls}
       aria-current={active ? "page" : undefined}
       aria-label={name}
+      aria-expanded={expanded}
       disabled={disabled}
       onClick={onClick}
     >

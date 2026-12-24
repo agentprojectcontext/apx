@@ -11,21 +11,21 @@ const chat = (id: string, minute: number, extra: object = {}) => ({
 });
 
 test("the sidebar keeps the last chats, newest first, external sessions among them", () => {
-  const list = [1, 2, 3, 4, 5, 6].map((n) => chat(`c${n}`, n));
+  const list = [1, 2, 3, 4, 5, 6, 7, 8, 10].map((n) => chat(`c${n}`, n));
   const shown = recentChats([...list, { ...chat("code", 9), kind: "code" as const }]);
   assert.equal(shown.length, RECENT_CHATS);
   assert.deepEqual(
     shown.map((t) => t.id),
-    ["code", "c6", "c5", "c4", "c3"],
+    ["c10", "code", "c8", "c7", "c6", "c5", "c4", "c3"],
   );
 });
 
 test("what works now is always in sight, the super-agent's own chat too", () => {
-  const list = [2, 3, 4, 5, 6].map((n) => chat(`c${n}`, n));
+  const list = [2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => chat(`c${n}`, n));
   const shown = recentChats([...list, chat("home", 1, { kind: "home", state: "working" })]);
   assert.deepEqual(
     shown.map((t) => t.id),
-    ["home", "c6", "c5", "c4", "c3"],
+    ["home", "c10", "c9", "c8", "c7", "c6", "c5", "c4"],
   );
 });
 

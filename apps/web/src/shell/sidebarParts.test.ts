@@ -9,7 +9,7 @@ Object.defineProperty(globalThis, "window", {
   },
 });
 Object.defineProperty(globalThis, "history", { configurable: true, value: { replaceState: () => undefined } });
-const { menuOrder } = await import("./sidebarParts.ts");
+const { menuOrder, menuRows, MORE } = await import("./sidebarParts.ts");
 
 test("the menu starts with its views, then its sections, Projects first among them", () => {
   const order = menuOrder([], []);
@@ -27,4 +27,38 @@ test("a section moved among the views stays where the owner put it, and nothing 
   const order = menuOrder(["inbox", "projects", "tasks"], ["apps"]);
   assert.deepEqual(order.slice(0, 3), ["inbox", "projects", "tasks"]);
   assert.equal(new Set(order).size, menuOrder([], []).length);
+});
+
+const all = () => true;
+
+test("with nothing saved, the first six rows of the owner's order stay in sight", () => {
+  assert.equal(menuRows([], [], all).indexOf(MORE), 6);
+  assert.deepEqual(menuRows(["memory", "tasks", "inbox"], [], all).slice(0, 3), ["memory", "tasks", "inbox"]);
+  // Six that show: a hidden one takes no place.
+  const rows = menuRows([], [], (id) => id !== "inbox" && id !== "flows");
+  assert.equal(rows.indexOf(MORE), 8);
+});
+
+test("More keeps the place it was given, whatever is hidden or new", () => {
+  const saved = ["inbox", "projects", MORE, "tasks", "apps"];
+  assert.deepEqual(menuRows(saved, [], all).slice(0, 4), ["inbox", "projects", MORE, "tasks"]);
+  assert.equal(menuRows(saved, [], (id) => id !== "projects").indexOf(MORE), 2);
+  assert.equal(new Set(menuRows(saved, [], all)).size, menuOrder([], []).length + 1);
+  // Everything above it, or everything under it.
+  assert.equal(menuRows([...menuOrder([], []), MORE], [], all).at(-1), MORE);
+  assert.equal(menuRows([MORE, ...menuOrder([], [])], [], all)[0], MORE);
+});
+
+test("a row the menu gets later goes beside its own in an order saved without it", () => {
+  // As if Memory had come after the owner saved their order, to go after Projects.
+  const later = { memory: "projects" };
+  const saved = [
+    "projects",
+    "tasks",
+    MORE,
+    ...menuOrder([], []).filter((id) => !["projects", "tasks", "memory"].includes(id)),
+  ];
+  assert.deepEqual(menuOrder(saved, [], later).slice(0, 3), ["projects", "memory", "tasks"]);
+  // One already placed by hand stays where it is.
+  assert.deepEqual(menuOrder(["memory", "projects"], [], later).slice(0, 2), ["memory", "projects"]);
 });

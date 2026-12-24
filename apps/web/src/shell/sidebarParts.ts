@@ -23,11 +23,10 @@ const SIDEBAR_SECTIONS = [
   { id: "apps", label: "nav.apps" },
 ] as const satisfies readonly { id: string; label: MessageKey }[];
 
-/** The list in sight under the menu. */
-const SIDEBAR_LISTS = [{ id: "chats", label: "nav.recentChats" }] as const satisfies readonly {
-  id: string;
-  label: MessageKey;
-}[];
+/** The lists in sight under the menu. */
+const SIDEBAR_LISTS = [
+  { id: "chats", label: "nav.recentChats" },
+] as const satisfies readonly { id: string; label: MessageKey }[];
 
 export type ViewId = (typeof SIDEBAR_VIEWS)[number]["id"];
 export type SectionId = (typeof SIDEBAR_SECTIONS)[number]["id"];
@@ -45,30 +44,65 @@ export function useSidebarShows(): (id: PartId) => boolean {
       : !hidden.includes(id);
 }
 
-/** Ids in the owner's order: the ones they placed first, then the rest as they come. */
-function inOrder<T extends string>(ids: readonly T[], order: readonly string[]): T[] {
+/** Rows the menu got later, each with the one it goes after in an order saved before it existed. */
+const LATER: Readonly<Record<string, string>> = {};
+
+/** Ids in the owner's order: the ones they placed first, then the rest as they come; a later row beside its own. */
+function inOrder<T extends string>(ids: readonly T[], order: readonly string[], later: typeof LATER): T[] {
   const rank = (id: string) => {
     const i = order.indexOf(id);
     return i < 0 ? order.length + ids.indexOf(id as T) : i;
   };
-  return [...ids].sort((a, b) => rank(a) - rank(b));
+  const fresh = (id: string) => id in later && order.length > 0 && !order.includes(id);
+  const out = ids.filter((id) => !fresh(id)).sort((a, b) => rank(a) - rank(b));
+  for (const id of ids.filter(fresh)) {
+    const at = (out as string[]).indexOf(later[id] ?? "");
+    out.splice(at < 0 ? out.length : at + 1, 0, id);
+  }
+  return out;
 }
 
 const VIEW_IDS = SIDEBAR_VIEWS.map((v) => v.id);
 const SECTION_IDS = SIDEBAR_SECTIONS.map((v) => v.id);
-type MenuId = ViewId | SectionId;
+export type MenuId = ViewId | SectionId;
+
+/** The "More" row's place in the order: the rows before it are always in sight, the rest unfold under it. */
+export const MORE = "more";
+/** Rows in sight until the owner moves one across "More". */
+const IN_SIGHT = 6;
 
 /**
  * Every row of the menu in the owner's order. Until a row crosses between views and sections, each keeps the order it
  * had on its own (`sectionOrder`), views first.
  */
-export function menuOrder(navOrder: readonly string[], sectionOrder: readonly string[]): MenuId[] {
+export function menuOrder(
+  navOrder: readonly string[],
+  sectionOrder: readonly string[],
+  later: typeof LATER = LATER,
+): MenuId[] {
   if (navOrder.some((id) => (SECTION_IDS as string[]).includes(id)))
-    return inOrder<MenuId>([...VIEW_IDS, ...SECTION_IDS], navOrder);
-  return [...inOrder(VIEW_IDS, navOrder), ...inOrder(SECTION_IDS, sectionOrder)];
+    return inOrder<MenuId>([...VIEW_IDS, ...SECTION_IDS], navOrder, later);
+  return [...inOrder(VIEW_IDS, navOrder, later), ...inOrder(SECTION_IDS, sectionOrder, later)];
 }
 
-/** Puts `id` at `index` of the rows in sight and keeps the whole menu's order. */
+/** The whole menu in order with "More" in its place, hidden rows (`shows` says which are not) included. */
+export function menuRows(
+  navOrder: readonly string[],
+  sectionOrder: readonly string[],
+  shows: (id: MenuId) => boolean,
+): (MenuId | typeof MORE)[] {
+  const ids = menuOrder(navOrder, sectionOrder);
+  const saved = navOrder.indexOf(MORE);
+  const above =
+    saved < 0
+      ? ids.filter(shows).slice(0, IN_SIGHT)
+      : ids.filter((id) => navOrder.includes(id) && navOrder.indexOf(id) < saved);
+  const last = above.at(-1);
+  const at = last ? ids.indexOf(last) + 1 : 0;
+  return [...ids.slice(0, at), MORE, ...ids.slice(at)];
+}
+
+/** Puts `id` at `index` of the menu's other rows and keeps the whole order, "More" among them. */
 export function moveSidebarPart(order: readonly string[], id: string, index: number) {
   const ids = order.filter((x) => x !== id);
   ids.splice(Math.max(0, Math.min(index, ids.length)), 0, id);

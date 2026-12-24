@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, open, openExtension, openExtensionSettings, rpc, test, world } from "./kit.ts";
+import { expect, menuRow, open, openExtension, openExtensionSettings, rpc, test, world } from "./kit.ts";
 
 test("notices and keys save together, notices are opt-in and stay off after reconnecting", async ({ page }, info) => {
   const { dir } = await world.info();
@@ -74,7 +74,7 @@ test("notices and keys save together, notices are opt-in and stay off after reco
   await rpc("extensions.enable", { id: "northwind-events", enabled: false });
   await rpc("extensions.enable", { id: "northwind-events", enabled: true });
   await open(page);
-  await page.getByRole("button", { name: "Marketplace", exact: true }).first().click();
+  await (await menuRow(page, "Marketplace")).click();
   // The tab carries a count when an extension waits on the owner (another spec may leave one).
   await page.getByRole("button", { name: /^Tus extensiones(\s+\d+)?$/ }).click();
   await page

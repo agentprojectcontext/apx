@@ -1204,6 +1204,39 @@
 .sidebar-reorder.is-drop-after {
   box-shadow: inset 0 -2px var(--apx-fg-muted);
 }
+/* Rows fold and unfold under "More": one line each, so the tallest (the rail's) sets the limit. */
+.sidebar__nav > .sidebar-reorder {
+  max-height: 38px;
+  transition:
+    max-height 180ms var(--apx-ease),
+    margin 180ms var(--apx-ease),
+    opacity 180ms var(--apx-ease),
+    visibility 180ms;
+}
+.sidebar__nav > .sidebar-reorder.is-folded {
+  max-height: 0;
+  /* The gap it would leave. */
+  margin-top: -2px;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar__nav > .sidebar-reorder {
+    transition: none;
+  }
+}
+/* Dropped on a folded "More" it goes inside, not after. */
+.sidebar-reorder.is-into.is-drop-after {
+  box-shadow: inset 0 0 0 2px var(--apx-fg-muted);
+}
+/* Nothing under it: it only shows to take a row being dragged. */
+.sidebar-reorder.is-empty {
+  display: none;
+}
+.sidebar__nav:has(.is-dragging) .sidebar-reorder.is-empty {
+  display: block;
+}
 .sidebar-navrow.is-dragging {
   opacity: 0.5;
 }

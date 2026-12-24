@@ -2,7 +2,7 @@
 // from its Marketplace page; other apps' skills with their tag, duplicates and the engines filter; skills imported from a folder after a preview.
 import fs from "node:fs";
 import path from "node:path";
-import { expect, expectHint, open, openExtension, rpc, test, world } from "./kit.ts";
+import { expect, expectHint, menuRow, open, openExtension, rpc, test, world } from "./kit.ts";
 
 test("variables: the imported one is listed, a new one is saved and shown with the eye", async ({ page }) => {
   await open(page);
@@ -159,7 +159,7 @@ test("integrations: the Marketplace is searched; Home Assistant connects with it
   page,
 }) => {
   await open(page);
-  await page.getByRole("button", { name: "Marketplace", exact: true }).first().click();
+  await (await menuRow(page, "Marketplace")).click();
   await page.getByRole("searchbox", { name: "Buscar en el Marketplace" }).fill("home");
   const results = page.locator(".mkt-browse");
   await expect(results.getByRole("button", { name: /^GitHub/ })).toHaveCount(0);
@@ -186,7 +186,7 @@ test("integrations: the Marketplace is searched; Home Assistant connects with it
 test("an extension's routine says what and when, waits to be added, and once in Routines says so", async ({ page }) => {
   await rpc("extensions.install", { path: path.resolve(import.meta.dirname, "../../examples/extensions/daily-brief") });
   await open(page);
-  await page.getByRole("button", { name: "Marketplace", exact: true }).first().click();
+  await (await menuRow(page, "Marketplace")).click();
   // Installed, it is one of the owner's own: its page lists what it brings, the routine among them.
   await page.getByRole("button", { name: "Daily brief" }).first().click();
   await expect(page.getByRole("heading", { name: "Rutinas", exact: true })).toBeVisible();

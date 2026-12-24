@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, menuRow, open, rpc, test } from "./kit.ts";
 
 test.beforeAll(async () => {
   await rpc("setup.finish");
@@ -140,7 +140,7 @@ test("in the rail the projects are one icon whose list opens beside it", async (
   const sidebar = page.locator(".sidebar");
   await expect(sidebar).toHaveClass(/is-rail/);
   await expect(sidebar.locator("[data-project-id]")).toHaveCount(0);
-  await sidebar.getByRole("button", { name: "Proyectos", exact: true }).click();
+  await (await menuRow(page, "Proyectos")).click();
   const list = page.getByRole("dialog", { name: "Proyectos" });
   await expect(list.locator('[data-project-id="~default"]')).toBeVisible();
   await expect(list.getByRole("button", { name: "Nuevo proyecto" })).toBeVisible();
@@ -149,9 +149,9 @@ test("in the rail the projects are one icon whose list opens beside it", async (
 test.describe("recent chats", () => {
   test.use({ recentChats: true });
 
-  test("the last five chats are a click away from any screen, and fold away", async ({ page }) => {
+  test("the last eight chats are a click away from any screen, and fold away", async ({ page }) => {
     const ids: string[] = [];
-    for (const title of ["Uno", "Dos", "Tres", "Cuatro", "Cinco", "Seis"])
+    for (const title of ["Uno", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho", "Nueve"])
       ids.push(
         (
           await rpc<{ id: string }>("threads.create", {
@@ -164,8 +164,8 @@ test.describe("recent chats", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, "#view=tasks");
     const rows = page.locator(".sidebar [data-recent-chat]");
-    await expect(rows).toHaveCount(5);
-    await expect(rows.first()).toContainText("Reciente Seis");
+    await expect(rows).toHaveCount(8);
+    await expect(rows.first()).toContainText("Reciente Nueve");
     await rows.first().getByRole("button").click();
     await expect(page).toHaveURL(new RegExp(`#thread=${ids.at(-1)}`));
     // The open chat is marked on its own row, and the Inbox says it is the screen they are on.

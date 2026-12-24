@@ -1,5 +1,5 @@
 import type { Thread } from "../../packages/protocol/src/index.ts";
-import { expect, open, rpc, test } from "./kit.ts";
+import { expect, menuRow, open, rpc, test } from "./kit.ts";
 
 test.beforeAll(async () => {
   await rpc("setup.finish");
@@ -193,16 +193,15 @@ test("Sesiones externas y Canales son una fila que abre su lista al lado, tambi�
     }),
   );
   await open(page);
-  const sidebar = page.locator(".sidebar");
   const engine = page.getByRole("dialog", { name: "Sesiones externas" }).getByRole("button", { name: /^Codex/ });
   const manage = page.getByRole("dialog", { name: "Canales" }).getByRole("button", { name: "Administrar canales" });
   for (const rail of [false, true]) {
     if (rail) await page.getByRole("separator", { name: "Plegar o cambiar el ancho de la barra", exact: true }).click();
-    await sidebar.getByRole("button", { name: /^Sesiones externas/ }).click();
+    await (await menuRow(page, "Sesiones externas")).click();
     await expect(engine).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(engine).toBeHidden();
-    await sidebar.getByRole("button", { name: /^Canales/ }).click();
+    await (await menuRow(page, "Canales")).click();
     await expect(manage).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(manage).toBeHidden();
@@ -248,7 +247,7 @@ test("Canales: todos en su lista, con sin leer, y el orden que les da el dueño 
     await route.fulfill({ response, json: body });
   });
   await open(page);
-  const nav = page.locator(".sidebar").getByRole("button", { name: /^Canales/ });
+  const nav = await menuRow(page, "Canales");
   const rows = page.locator(".channelsnav__shown [data-channel-id]");
   const ids = () => rows.evaluateAll((all) => all.map((row) => row.getAttribute("data-channel-id")));
   await expect(nav.locator(".sideflyout__alert")).toBeAttached();
@@ -264,6 +263,6 @@ test("Canales: todos en su lista, con sin leer, y el orden que les da el dueño 
     .click();
   await page.getByRole("menuitem", { name: "Mostrar primero" }).click();
   await page.reload();
-  await nav.click();
+  await (await menuRow(page, "Canales")).click();
   await expect.poll(async () => (await ids())[0]).toBe(last);
 });

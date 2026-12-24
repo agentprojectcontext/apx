@@ -304,11 +304,26 @@ export async function open(page: Page, hash = "") {
   await expect(page.getByRole("button", { name: "Inbox" })).toBeVisible();
 }
 
+/** A row of the sidebar's menu, in sight: one of those under "Más" after unfolding it. */
+export async function menuRow(page: Page, name: string) {
+  const nav = page.locator(".sidebar__nav");
+  const row = nav.getByRole("button", { name: new RegExp(`^${name}`) }).first();
+  const more = nav.getByRole("button", { name: /^(Más|More)/ });
+  await expect(async () => {
+    if (!(await row.isVisible())) await more.click({ timeout: 2_000 });
+    await expect(row).toBeVisible({ timeout: 2_000 });
+    // Still there: while the panel loads, or the screen it belongs to closes, it may be on its way under "Más".
+    await page.waitForTimeout(250);
+    await expect(row).toBeVisible({ timeout: 100 });
+  }).toPass({ timeout: 10_000 });
+  return row;
+}
+
 /** Opens a section of the sidebar whose items are beside its row (Proyectos, Canales, Sesiones externas, Apps). */
 export async function openSection(page: Page, name: "Canales" | "Sesiones externas" | "Apps" | "Proyectos") {
   const list = page.getByRole("dialog", { name, exact: true });
-  const row = page.locator(".sidebar__nav").getByRole("button", { name: new RegExp(`^${name}`) });
   await expect(async () => {
+    const row = await menuRow(page, name);
     // Its row says so, not the list: one still fading out is visible.
     if ((await row.getAttribute("aria-expanded", { timeout: 2_000 })) !== "true") await row.click({ timeout: 2_000 });
     await expect(list).toBeVisible({ timeout: 2_000 });
@@ -376,7 +391,7 @@ export async function openTaskList(page: Page, list: keyof typeof TASK_LISTS) {
 
 /** Opens an extension's page in the Marketplace: searched by name, then its row. */
 export async function openExtension(page: Page, name: string) {
-  await page.getByRole("button", { name: "Marketplace", exact: true }).first().click();
+  await (await menuRow(page, "Marketplace")).click();
   await page.getByRole("searchbox", { name: "Buscar en el Marketplace" }).fill(name);
   await page
     .getByRole("main")

@@ -290,6 +290,11 @@ export const EngineUsageButton = lazy(() => import("./shell/EngineUsageButton.ts
 export const UsageButton = lazy(() => import("./shell/UsageButton.tsx").then((m) => ({ default: m.UsageButton })));
 
 // The sidebar's extras: not needed for the first paint.
+export const ProjectsNav = lazy(() => import("./shell/ProjectsNav.tsx").then((m) => ({ default: m.ProjectsNav })));
+export const ExternalSessionsNav = lazy(() =>
+  import("./shell/ExternalSessionsNav.tsx").then((m) => ({ default: m.ExternalSessionsNav })),
+);
+export const ChannelsNav = lazy(() => import("./shell/ChannelsNav.tsx").then((m) => ({ default: m.ChannelsNav })));
 export const AppsDock = lazy(() => import("./shell/AppsDock.tsx").then((m) => ({ default: m.AppsDock })));
 export const DesktopInstallNotice = lazy(() =>
   import("./shell/DesktopInstallNotice.tsx").then((m) => ({ default: m.DesktopInstallNotice })),

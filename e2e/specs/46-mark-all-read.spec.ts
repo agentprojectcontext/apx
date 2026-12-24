@@ -1,4 +1,4 @@
-import { expect, open, projectList, rpc, test } from "./kit.ts";
+import { expect, menuRow, open, projectList, rpc, test } from "./kit.ts";
 
 test.beforeAll(async () => {
   await rpc("setup.finish");
@@ -166,12 +166,14 @@ test.describe("secciones", () => {
     read.length = 0;
     await page.reload();
     const section = (name: string) => page.locator(".sidebar__scroll").getByRole("button", { name, exact: true });
+    await menuRow(page, "Proyectos");
     await section("Proyectos").click({ button: "right" });
     await expect(page.getByRole("menu")).toContainText("Listas");
     await markAll.click();
     await expect(dialog).toContainText("Chats que se marcarán como leídos: 1.");
     await confirm.click();
     await expect.poll(() => read).toEqual([chat.id]);
+    await menuRow(page, "Sesiones externas");
     await section("Sesiones externas").click({ button: "right" });
     await expect(markAll).toBeDisabled();
     await page.keyboard.press("Escape");

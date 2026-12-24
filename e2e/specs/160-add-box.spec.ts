@@ -3,7 +3,7 @@
 // ready on Add (DECISIONS.md#d-255).
 import fs from "node:fs";
 import path from "node:path";
-import { expect, open, openExtension, openExtensionSettings, rpc, test, world } from "./kit.ts";
+import { expect, menuRow, open, openExtension, openExtensionSettings, rpc, test, world } from "./kit.ts";
 
 const SERVER = path.resolve(import.meta.dirname, "../../apps/core/src/mcp/fake-server.test-support.mjs");
 
@@ -18,7 +18,7 @@ async function folder(name: string, manifest: Record<string, unknown>, listing?:
 
 async function fromFolder(page: import("@playwright/test").Page, root: string) {
   await open(page);
-  await page.getByRole("button", { name: "Marketplace", exact: true }).first().click();
+  await (await menuRow(page, "Marketplace")).click();
   await page.getByRole("button", { name: "Avanzado" }).click();
   await page.getByRole("button", { name: "Desde una carpeta" }).click();
   const box = page.getByRole("dialog");
@@ -189,7 +189,7 @@ test("its settings keep each part apart: the keys, reading it again and trying i
 
 test("a server added by its address is one of your extensions, not a plain server in Resources", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Marketplace", exact: true }).first().click();
+  await (await menuRow(page, "Marketplace")).click();
   await page.getByRole("button", { name: "Agregar", exact: true }).first().click();
   await page.getByRole("menuitem", { name: /Desde una dirección/ }).click();
   const box = page.getByRole("dialog");
@@ -210,7 +210,7 @@ test("a server added by its address is one of your extensions, not a plain serve
 
 test("Explore says what each one is, filters by kind and keeps the channels together", async ({ page }, info) => {
   await open(page);
-  await page.getByRole("button", { name: "Marketplace", exact: true }).first().click();
+  await (await menuRow(page, "Marketplace")).click();
   const filters = page.getByRole("radiogroup", { name: "Qué trae" });
   await expect(filters.getByRole("radio", { name: /^Canales/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Incluidas con APX" })).toHaveCount(0);

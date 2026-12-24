@@ -73,7 +73,7 @@ test("search and new chat still open from the sidebar, open and folded", async (
     await page.locator(".sidebar__top").getByRole("button", { name: "Buscar", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Buscar", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
-    await page.locator(".sidebar").getByRole("button", { name: "Nuevo chat", exact: true }).click();
+    await page.locator(".sidebar").getByRole("combobox", { name: "Nuevo chat", exact: true }).click();
     await expect(page.locator(".newchat")).toBeVisible();
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: next, exact: true }).click();
