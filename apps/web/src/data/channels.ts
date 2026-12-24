@@ -1,5 +1,15 @@
 // Channels the owner runs (channels.*), the people on them (contacts.*) and who waits for approval (pairing.*).
-import type { ChannelInfo, NoticePrefs, OutboxItem, PairingRequest, Person, Sticker, Thread } from "@apx/protocol";
+import type {
+  ChannelInfo,
+  ChannelLine,
+  NoticePrefs,
+  OutboxItem,
+  PairingRequest,
+  Params,
+  Person,
+  Sticker,
+  Thread,
+} from "@apx/protocol";
 import { ApxError } from "@apx/protocol/client";
 import { type MessageKey, t } from "../i18n/index.ts";
 import { loadThread } from "./actions.ts";
@@ -161,6 +171,34 @@ export async function addChannel(
     const r = await client.call("channels.add", { type, ...account, ...(token ? { token } : {}) });
     store.set({ channels: r.channels });
     return r.id;
+  } catch (e) {
+    notify(t("error.channels", { error: errText(e) }));
+    return undefined;
+  }
+}
+
+/** Ends a new account: whose it is and who answers people there. The chat opened with them, or undefined (and a notice). */
+export async function finishChannel(
+  id: string,
+  line: ChannelLine,
+  answers: Params<"channels.finish">["answers"],
+): Promise<{ thread?: string | undefined } | undefined> {
+  try {
+    const r = await client.call("channels.finish", { id, line, answers });
+    store.set({ channels: r.channels });
+    return { thread: r.thread };
+  } catch (e) {
+    notify(t("error.channels", { error: errText(e) }));
+    return undefined;
+  }
+}
+
+/** Leaves an account in use to a new agent made to answer people; its id, or undefined (and a notice). */
+export async function newAnswerer(id: string): Promise<string | undefined> {
+  try {
+    const r = await client.call("channels.answerer", { id });
+    store.set({ channels: r.channels });
+    return r.agent;
   } catch (e) {
     notify(t("error.channels", { error: errText(e) }));
     return undefined;

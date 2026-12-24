@@ -184,6 +184,8 @@ export function LinkMe({ channel }: { channel: ChannelInfo }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const bot = channel.account?.replace(/^@/, "");
+  // Only an account that sends codes has one to type; on any other the owner says so on their chat's card.
+  const codes = channel.strangers === "pair";
   const link = async () => {
     if (code.length !== 6) return;
     setBusy(true);
@@ -212,21 +214,23 @@ export function LinkMe({ channel }: { channel: ChannelInfo }) {
             t("ch.link.step1", { bot: t("ch.link.yourBot") })
           )}
         </li>
-        <li>{t("ch.link.step2")}</li>
+        <li>{t(codes ? "ch.link.step2" : "ch.link.open")}</li>
       </ol>
-      <div className="chan__pendingact is-flat">
-        <Input
-          aria-label={t("tg.code")}
-          inputMode="numeric"
-          placeholder="123456"
-          value={code}
-          onChange={(e) => setCode(e.currentTarget.value.replace(/\D/g, "").slice(0, 6))}
-          onKeyDown={(e) => e.key === "Enter" && void link()}
-        />
-        <Button size="sm" disabled={code.length !== 6} loading={busy} onClick={() => void link()}>
-          {t("tg.link")}
-        </Button>
-      </div>
+      {codes && (
+        <div className="chan__pendingact is-flat">
+          <Input
+            aria-label={t("tg.code")}
+            inputMode="numeric"
+            placeholder="123456"
+            value={code}
+            onChange={(e) => setCode(e.currentTarget.value.replace(/\D/g, "").slice(0, 6))}
+            onKeyDown={(e) => e.key === "Enter" && void link()}
+          />
+          <Button size="sm" disabled={code.length !== 6} loading={busy} onClick={() => void link()}>
+            {t("tg.link")}
+          </Button>
+        </div>
+      )}
     </li>
   );
 }

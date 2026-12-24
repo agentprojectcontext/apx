@@ -5,9 +5,11 @@ import { useState } from "react";
 import { AgentSelect } from "../common/pickers/AgentSelect.tsx";
 import { draftOf, saveChannel } from "../data/channels.ts";
 import { notify } from "../data/notices.ts";
+import { setPrefs } from "../data/prefs.ts";
 import { useShownAgents } from "../data/state.ts";
 import { usePack, useT } from "../i18n/index.ts";
 import { go } from "../shell/nav.ts";
+import { AdvancedSwitch, useAdvancedView } from "./AdvancedSwitch.tsx";
 import { CardField, ChatCard } from "./ChatCard.tsx";
 import { ChoiceChips } from "./ChoiceChips.tsx";
 import { isChannelKind, roomsWord, roomWord } from "./kinds.ts";
@@ -21,12 +23,14 @@ export function RoomPanel({ thread, channel, onClose }: { thread: Thread; channe
   const t = useT();
   // The modes' explanations are the account settings' own words.
   const hints = usePack("account");
+  const advanced = useAdvancedView();
   const rooms = channel.rooms;
   const room = rooms?.rooms.find((r) => r.id === thread.channel?.conversation);
   const [mode, setMode] = useState<RoomMode | undefined>(room?.mode);
   const [rules, setRules] = useState(rooms?.rules ?? "");
   const [agentId, setAgentId] = useState(room?.agent_id);
   const [other, setOther] = useState(Boolean(room?.agent_id));
+  const ownName = useShownAgents()[room?.agent_id ?? ""]?.name;
   const accountAgent = useShownAgents()[channel.contacts_agent_id ?? channel.agent_id];
   const [busy, setBusy] = useState(false);
   const group = roomsWord(channel.type) === "groups";
@@ -58,6 +62,7 @@ export function RoomPanel({ thread, channel, onClose }: { thread: Thread; channe
       onClose={onClose}
       footer={
         <>
+          <AdvancedSwitch on={advanced} />
           <span className="chan__spacer" />
           <Tooltip content={t("room.card.saveHint")}>
             <Button
@@ -74,31 +79,33 @@ export function RoomPanel({ thread, channel, onClose }: { thread: Thread; channe
     >
       {room && mode ? (
         <>
-          <CardField
-            label={t("ch.answers")}
-            hint={other ? t("room.card.answersHint", { name: thread.title }) : undefined}
-          >
-            <SegmentedControl
-              size="sm"
-              className="chan__answers"
+          {advanced && (
+            <CardField
               label={t("ch.answers")}
-              value={other ? "other" : "account"}
-              onValueChange={(v) => setOther(v === "other")}
-              options={[
-                { value: "account", label: t("ch.answers.account", { agent: accountAgent?.name ?? "" }) },
-                { value: "other", label: t("ch.answers.other") },
-              ]}
-            />
-            {other && (
-              <AgentSelect
+              hint={other ? t("room.card.answersHint", { name: thread.title }) : undefined}
+            >
+              <SegmentedControl
                 size="sm"
-                channel
-                label={t("room.card.answersPick", { name: thread.title })}
-                value={agentId}
-                onChange={(id) => id && setAgentId(id)}
+                className="chan__answers"
+                label={t("ch.answers")}
+                value={other ? "other" : "account"}
+                onValueChange={(v) => setOther(v === "other")}
+                options={[
+                  { value: "account", label: t("ch.answers.account", { agent: accountAgent?.name ?? "" }) },
+                  { value: "other", label: t("ch.answers.other") },
+                ]}
               />
-            )}
-          </CardField>
+              {other && (
+                <AgentSelect
+                  size="sm"
+                  channel="people"
+                  label={t("room.card.answersPick", { name: thread.title })}
+                  value={agentId}
+                  onChange={(id) => id && setAgentId(id)}
+                />
+              )}
+            </CardField>
+          )}
           <CardField
             label={t(group ? "room.card.speaksGroup" : "room.card.speaks")}
             hint={hints ? t(`rooms.modeHint.${mode}`) : undefined}
@@ -114,16 +121,31 @@ export function RoomPanel({ thread, channel, onClose }: { thread: Thread; channe
               }))}
             />
           </CardField>
-          <CardField label={t("ch.rules")} hint={t("room.card.rulesHint", { account: channel.label })}>
-            <Textarea
-              aria-label={t("ch.rules")}
-              rows={3}
-              maxLength={2000}
-              placeholder={t("room.card.rulesPlaceholder")}
-              value={rules}
-              onChange={(e) => setRules(e.currentTarget.value)}
-            />
-          </CardField>
+          {!advanced && hints && (room.agent_id || rules.trim()) && (
+            <p className="pform__hint">
+              {[
+                room.agent_id && t("card.note.agentPlace", { agent: ownName ?? "" }),
+                rules.trim() && t("card.note.rulesPlace"),
+              ]
+                .filter(Boolean)
+                .join(" ")}{" "}
+              <Button size="sm" variant="link" onClick={() => setPrefs({ channelView: "advanced" })}>
+                {t("simple.see")}
+              </Button>
+            </p>
+          )}
+          {advanced && (
+            <CardField label={t("ch.rules")} hint={t("room.card.rulesHint", { account: channel.label })}>
+              <Textarea
+                aria-label={t("ch.rules")}
+                rows={3}
+                maxLength={2000}
+                placeholder={t("room.card.rulesPlaceholder")}
+                value={rules}
+                onChange={(e) => setRules(e.currentTarget.value)}
+              />
+            </CardField>
+          )}
         </>
       ) : (
         <div className="chan__cardgone">

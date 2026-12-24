@@ -1075,56 +1075,6 @@
   margin-bottom: 2px;
 }
 
-/* ── New channel: the apps to connect ─────────────────────────────────────────────────────────────────── */
-.chpick {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px;
-}
-/* Each app is a card: its mark on top, then its name and how it connects, wrapped in its own column. */
-.chpick .apx-pickrow.chpick__kind {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  min-width: 0;
-  height: 100%;
-  padding: 14px;
-  border: 1px solid var(--apx-border);
-  border-radius: var(--apx-row-radius);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.chpick .apx-pickrow.chpick__kind:hover,
-.chpick .apx-pickrow.chpick__kind:focus-visible {
-  border-color: var(--apx-border-strong);
-  background: var(--apx-fill-hover);
-}
-.chpick__kind .apx-pickrow__main {
-  gap: 2px;
-  width: 100%;
-}
-.chpick__kind .apx-pickrow__title {
-  font-weight: var(--apx-weight-medium);
-}
-.chpick__kind .apx-pickrow__desc {
-  overflow: visible;
-  color: var(--apx-fg-subtle);
-  font-size: var(--apx-text-2xs);
-  white-space: normal;
-  text-wrap: pretty;
-}
-.chpick__name {
-  font-size: var(--apx-text-sm);
-  font-weight: var(--apx-weight-medium);
-}
-.chpick__how {
-  color: var(--apx-fg-muted);
-  font-size: var(--apx-text-xs);
-}
-
 /* ── An account's settings: the config dialog's layout, with the account on top of its nav and Save below ── */
 .apx-dialog.acct {
   overflow: hidden;

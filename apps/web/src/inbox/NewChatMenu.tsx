@@ -2,7 +2,7 @@ import type { Agent } from "@apx/protocol";
 import { Button, Icons, type SelectOption } from "@apx/ui";
 import { type ReactElement, Suspense, useMemo, useState } from "react";
 import { useAgentOptions } from "../common/pickers/agentOptions.tsx";
-import { DEFAULT_PID, findProject, inProject, isListed, realProjectId } from "../data/identity.ts";
+import { DEFAULT_PID, findProject, forWork, inProject, isListed, realProjectId } from "../data/identity.ts";
 import { newChatId } from "../data/newChat.ts";
 import { useData } from "../data/state.ts";
 import { useT } from "../i18n/index.ts";
@@ -16,7 +16,7 @@ const RECENT = 5;
 export function useChatAgents(projectId: string | undefined): Agent[] {
   const agents = useData((s) => s.agents);
   return useMemo(() => {
-    const list = Object.values(agents);
+    const list = Object.values(agents).filter(forWork);
     const sec = list.filter((a) => a.kind === "secretary");
     const own = list
       .filter((a) => a.kind !== "secretary" && (projectId ? inProject(a, projectId) : !a.project_id))

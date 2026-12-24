@@ -138,11 +138,11 @@ export const enChannels = {
   "ch.research.off": "Off",
   "ch.research.owner": "Only you",
   "ch.research.everyone": "Everyone",
-  "ch.researchHint.off": "In rooms and contacts' chats it never searches the web; it only talks.",
+  "ch.researchHint.off": "In groups and contacts' chats it never searches the web; it only talks.",
   "ch.researchHint.owner":
-    "When you ask in a room (or from the app in a contact's chat), it searches the web and reads public pages. Never your computer, files or memory.",
+    "When you ask in a group (or from the app in a contact's chat), it searches the web and reads public pages. Never your computer, files or memory.",
   "ch.researchHint.everyone":
-    "Anyone it answers in rooms and contacts' chats can have it search the web and read public pages. Never your computer, files or memory.",
+    "Anyone it answers in groups and contacts' chats can have it search the web and read public pages. Never your computer, files or memory.",
   "ch.hours": "Attention hours",
   "ch.hoursDays": "Days it answers",
   "ch.hoursHint.off": "It answers contacts at any hour.",
@@ -151,10 +151,10 @@ export const enChannels = {
   "ch.hoursDiscord.hoursHint": "The bot follows these hours when answering others. It answers you at any time.",
   "ch.hoursDiscord.notice": "Show an after-hours notice",
   "ch.hoursDiscord.noticeHint":
-    "If someone calls the bot while it’s closed, it posts the next opening time once in that Discord room.",
+    "If someone calls the bot while it’s closed, it posts the next opening time once in that Discord channel.",
   "ch.hoursDiscord.reopen": "Answer when attention hours begin",
   "ch.hoursDiscord.reopenHint":
-    "The bot answers pending requests addressed to it in Discord rooms, not the whole conversation.",
+    "The bot answers pending requests addressed to it in Discord channels, not the whole conversation.",
   "ch.hoursWhen": "Days and hours",
   "ch.hoursZone": "In {zone}, your account's time zone.",
   "ch.hoursZoneLocal": "On the clock of the computer APX runs on: your account has no time zone set.",
@@ -276,8 +276,7 @@ export const enChannels = {
   "gc.step2": "Create a service account, give it the Subscriber role on the subscription and download a JSON key.",
   "gc.step3":
     "In the Chat API's Configuration, name the app, choose Cloud Pub/Sub with your topic and choose who may use it.",
-  "gc.step4":
-    "Paste the subscription and the whole JSON key below, write to the app and type its code in “This is my Google Chat”.",
+  "gc.step4": "Paste the subscription and the whole JSON key below.",
   "gc.subscription": "Subscription",
   "gc.key": "Service account key (JSON)",
   "sms.step1": "In Twilio, buy or pick a number that sends SMS.",
@@ -294,29 +293,19 @@ export const enChannels = {
   "nt.token": "Access token (optional)",
   "nc.step1": "On your Nextcloud, create a user for the bot (APX answers as that user).",
   "nc.step2": "Signed in as it, create an app password in Personal settings › Security.",
-  "nc.step3":
-    "Paste the server, the user and the app password below, write to the bot and type its code in “This is my Nextcloud Talk”.",
+  "nc.step3": "Paste the server, the user and the app password below.",
   "nc.user": "User",
   "nc.password": "App password",
   "irc.step1": "Pick a network and a nick for the bot; register the nick with the network's NickServ if it asks.",
   "irc.step2": "Paste the server (ircs:// for TLS), the nick and its password, if it has one.",
-  "irc.step3": "Send the bot a private message and type its code in “This is my IRC”.",
   "irc.nick": "Nick",
   "irc.password": "Password (optional)",
   "tw.step1": "Create a Twitch account for the bot (or use yours).",
   "tw.step2": "Get a chat token with the chat:read and chat:edit scopes for that account.",
-  "tw.step3": "Paste the bot's login, the token and the channel below, then add the channel's chat under Rooms.",
+  "tw.step3": "Paste the bot's login, the token and the channel below. Then add your channel's chat under Channels.",
   "tw.login": "Bot login",
   "tw.token": "Chat token",
   "tw.channel": "Channel",
-  "rooms.any.title": "Rooms",
-  "rooms.any.lead":
-    "The rooms where the bot reads and may speak. A room not on the list does not exist for APX. There it answers in public and sealed: no memory and nothing of yours, also when you write; at most it searches the web, as “Search the web” says.",
-  "rooms.any.pick": "Add a room the bot is in…",
-  "rooms.any.allListed": "Every room the bot was seen in is listed",
-  "rooms.any.none": "No rooms yet: add the bot to one or write there",
-  "rooms.any.idPlaceholder": "Room id",
-  "rooms.any.idHint": "Rooms show up here once the bot is in them; you can also type a room's id.",
   "im.answer": "Answer chats",
   "im.answerHint":
     "The people who write to you on iMessage get answered by your agent, once you approve them. Your own messages are never answered.",
@@ -328,8 +317,7 @@ export const enChannels = {
     "Create an Azure Bot with that app registration (single tenant) and set its Messaging endpoint to this channel's address, below.",
   "tm.step4":
     "In the Azure Bot's Channels, turn on Microsoft Teams, then install the bot in Teams (Developer Portal or an app manifest with its id).",
-  "tm.step5":
-    "Paste the three values here, write to the bot in Teams and type its code in “This is my Microsoft Teams”.",
+  "tm.step5": "Paste the three values here.",
   "tm.appId": "App (client) ID",
   "tm.secret": "Client secret",
   "tm.tenant": "Directory (tenant) ID",
@@ -338,7 +326,7 @@ export const enChannels = {
   "ln.step2": "On the Messaging API tab, issue a long-lived channel access token and copy it.",
   "ln.step3":
     "Paste this channel's address (below) as the Webhook URL, turn on “Use webhook” and press Verify; in the Official Account Manager, turn off auto-reply and greeting messages.",
-  "ln.step4": "Paste the secret and the token here, write to the account and type its code in “This is my LINE”.",
+  "ln.step4": "Paste the secret and the token here.",
   "ln.secret": "Channel secret",
   "ln.token": "Channel access token",
   "nav.manageChannels": "Manage channels",
@@ -346,8 +334,8 @@ export const enChannels = {
   "chs.new": "New channel",
   "chs.all": "All",
   "chs.waiting": "{n} to approve",
-  "chs.rooms.one": "1 room",
-  "chs.rooms.other": "{n} rooms",
+  "chs.rooms.one": "1 channel",
+  "chs.rooms.other": "{n} channels",
   "chs.settings": "Settings of {name}",
   "chs.hint": "Right-click an account, here or in the sidebar, for more options.",
   "chs.empty": "No channel connected yet",
@@ -380,4 +368,8 @@ export const enChannels = {
   "ch.right.account": "Account: {value}",
   "ch.right.yes": "Yes",
   "ch.right.no": "No",
+  "chs.groups.one": "1 group",
+  "chs.groups.other": "{n} groups",
+  "chs.spaces.one": "1 space",
+  "chs.spaces.other": "{n} spaces",
 } as const;

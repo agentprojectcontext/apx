@@ -65,15 +65,28 @@ export function OwnerLink({ channelId, type, name }: { channelId: string; type: 
   return channelKindRules(type).ownerLink === "address" ? (
     <OwnerAddresses channelId={channelId} />
   ) : (
-    <OwnerCode channelId={channelId} name={name} />
+    <OwnerChat channelId={channelId} name={name} />
   );
 }
 
-function OwnerCode({ channelId, name }: { channelId: string; name: string }) {
+/** Linking the owner's own chat: with the code the account sent them, or on their chat's card where it sends none. */
+function OwnerChat({ channelId, name }: { channelId: string; name: string }) {
   const t = useT();
   const linked = useChannels((s) => ownerOn(s.persons, channelId));
-  const [code, setCode] = useState("");
+  const codes = useChannels((s) => s.channels.find((c) => c.id === channelId)?.strangers === "pair");
   if (linked) return null;
+  if (codes) return <OwnerCode name={name} />;
+  return (
+    <>
+      <SubHead>{t("tg.yourAccount")}</SubHead>
+      <SettingRow title={t("tg.itsMe", { channel: name })} description={t("tg.itsMeAnswered", { channel: name })} />
+    </>
+  );
+}
+
+function OwnerCode({ name }: { name: string }) {
+  const t = useT();
+  const [code, setCode] = useState("");
   return (
     <>
       <SubHead>{t("tg.yourAccount")}</SubHead>

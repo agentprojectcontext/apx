@@ -39,7 +39,7 @@ const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a
 const BOTS: Record<BotKind, { name: string; steps: MessageKey[]; tokens: TokenSpec[] }> = {
   telegram: {
     name: "Telegram",
-    steps: ["tg.step1", "tg.step2", "tg.step3"],
+    steps: ["tg.step1", "tg.step2"],
     // What BotFather hands out: the bot's number, a colon and its secret.
     tokens: [{ label: "tg.token", placeholder: "123456789:AA…", pattern: /^\d+:[\w-]{20,}$/ }],
   },
@@ -127,7 +127,7 @@ const BOTS: Record<BotKind, { name: string; steps: MessageKey[]; tokens: TokenSp
   },
   irc: {
     name: "IRC",
-    steps: ["irc.step1", "irc.step2", "irc.step3"],
+    steps: ["irc.step1", "irc.step2"],
     tokens: [
       { label: "mm.server", placeholder: "ircs://irc.libera.chat:6697", pattern: /^ircs?:\/\/\S+$/, plain: true },
       {
@@ -168,7 +168,12 @@ const BOTS: Record<BotKind, { name: string; steps: MessageKey[]; tokens: TokenSp
 };
 
 /** Kinds that deliver only to a webhook: their screen shows the public address to paste into the platform. */
-const WEBHOOK_KINDS: readonly BotKind[] = ["teams", "line"];
+export const WEBHOOK_KINDS: readonly BotKind[] = ["teams", "line"];
+
+/** Kinds whose last step, for the first run's own bot, is to link the owner with a code: a new channel sends none. */
+const LINKS_BY_CODE: readonly BotKind[] = ["discord", "slack"];
+const connectSteps = (kind: BotKind): MessageKey[] =>
+  LINKS_BY_CODE.includes(kind) ? [...BOTS[kind].steps.slice(0, -1), "new.paste"] : BOTS[kind].steps;
 
 /** Kinds whose single owner writes from a place only they know (an ntfy topic): that place is the owner. */
 const SELF_OWNER: readonly BotKind[] = ["ntfy"];
@@ -210,7 +215,7 @@ export function BotConnect({ kind, create }: { kind: BotKind; create: Create }) 
     <>
       <div className="tgsetup">
         <ol className="tgsetup__steps">
-          {BOTS[kind].steps.map((k) => (
+          {connectSteps(kind).map((k) => (
             <li key={k}>{t(k)}</li>
           ))}
         </ol>

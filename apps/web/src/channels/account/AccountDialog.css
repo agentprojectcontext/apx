@@ -40,3 +40,94 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A new channel: the apps in one list, the code beside how to scan it, and who answers. */
+.chpick {
+  display: flex;
+  flex-direction: column;
+}
+.chpick__kind .apx-pickrow__trail {
+  color: var(--apx-fg-subtle);
+}
+.chnew__scan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  align-items: center;
+  justify-content: center;
+}
+.chnew__qr {
+  display: grid;
+  place-items: center;
+  min-width: 200px;
+  min-height: 200px;
+}
+.chnew__steps {
+  flex: 1;
+  min-width: 200px;
+  font-size: var(--apx-text-sm);
+}
+.chnew__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The few things most people change: one column of rows, each opening what it holds under itself. */
+.apx-dialog.acct--simple {
+  display: flex;
+  flex-direction: column;
+  max-height: min(88vh, 860px);
+}
+.acct--simple .acct__head {
+  flex: none;
+  margin-right: 44px;
+  padding: 18px 20px 10px;
+}
+.acct__simplebody {
+  flex: 1;
+  min-height: 0;
+  padding: 0 20px 8px;
+  overflow-y: auto;
+}
+.acct__simple > .apx-setting,
+.chnew__who > .apx-setting {
+  border-top: 1px solid var(--apx-border);
+}
+.acct__note {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 10px;
+  color: var(--apx-fg-muted);
+  font-size: var(--apx-text-xs);
+}
+.acct__fold {
+  padding: 0 0 14px;
+}
+.acct__manner textarea {
+  width: 100%;
+}
+.acct__mannerdo {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: flex-end;
+}
+.acct__blockpick {
+  margin-bottom: 12px;
+}
+
+@media (max-width: 640px) {
+  .chpick__kind,
+  .chnew__list .apx-pickrow {
+    min-height: 50px;
+  }
+  .chnew__done,
+  .acct__done {
+    min-height: 42px;
+  }
+}

@@ -1531,12 +1531,8 @@ export const es: Partial<Record<MessageKey, string>> = {
   "memory.restore": "Traer de vuelta",
   "memory.deleteForever": "Borrar para siempre",
   "tg.step1": "En Telegram abrí @BotFather, mandá /newbot y seguí los pasos.",
-  "tg.step2": "Pegá abajo el token que te da y elegí quién responde.",
-  "tg.step3": "Escribile a tu bot: te contesta con un código. Ponelo abajo en “Este es mi Telegram”.",
-  "wa.step1": "Tocá Vincular: aparece un código acá.",
+  "tg.step2": "Pegá abajo el token que te da.",
   "wa.step2": "En tu teléfono: WhatsApp › Configuración › Dispositivos vinculados › Vincular un dispositivo.",
-  "wa.step3":
-    "Apuntá el teléfono al código. Después vinculá tu propio teléfono abajo (o indicá que esta línea es tu teléfono).",
   "wa.link": "Vincular",
   "wa.waitingScan": "Esperando que escanees",
   "wa.relink": "Vincular de nuevo",
@@ -1832,20 +1828,17 @@ export const es: Partial<Record<MessageKey, string>> = {
   "sl.appToken": "Token de la app",
   "mx.step1": "Creá una cuenta para el agente en tu servidor de Matrix (o usá una que tengas para eso).",
   "mx.step2": "Entrá con ella en Element, abrí Ajustes › Ayuda y acerca de, y copiá su token de acceso.",
-  "mx.step3":
-    "Pegá la dirección del servidor y el token acá abajo. Empezá un chat con el cifrado apagado, escribile y poné su código en “Este es mi Matrix”.",
+  "mx.step3": "Pegá la dirección del servidor y el token acá abajo. Solo lee los chats con el cifrado apagado.",
   "mx.server": "Dirección del servidor",
   "mx.token": "Token de acceso",
   "mm.step1": "En System Console › Integrations › Bot accounts, activá las cuentas de bot.",
   "mm.step2": "En Integrations › Bot accounts, agregá un bot y copiá su token.",
-  "mm.step3":
-    "Pegá la dirección del servidor y el token acá abajo, escribile al bot y poné su código en “Este es mi Mattermost”.",
+  "mm.step3": "Pegá la dirección del servidor y el token acá abajo.",
   "mm.server": "Dirección del servidor",
   "sg.step1":
     "Instalá signal-cli y vinculalo a un número (uno propio para el agente, o el tuyo como dispositivo vinculado).",
   "sg.step2": "Arrancalo como daemon: signal-cli -a +NUMERO daemon --http 127.0.0.1:8080",
-  "sg.step3":
-    "Pegá la dirección del daemon y el número acá abajo, escribile desde Signal y poné su código en “Este es mi Signal”.",
+  "sg.step3": "Pegá la dirección del daemon y el número acá abajo.",
   "sg.daemon": "Dirección de signal-cli",
   "sg.number": "Número",
   "im.toggle": "Los agentes pueden usar iMessage",

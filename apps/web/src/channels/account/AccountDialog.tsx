@@ -1,32 +1,37 @@
 import "../../styles/screens.css";
 import "./AccountDialog.css";
 import type { ChannelInfo } from "@apx/protocol";
-import { Button, Dialog, Icons, Kbd, Menu, NavItem, PickRow } from "@apx/ui";
+import { Button, Dialog, Icons, Kbd, Menu, NavItem } from "@apx/ui";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { MOD } from "../../common/modKey.ts";
 import { SectionHead } from "../../config/SectionHead.tsx";
-import { addChannel, type ChannelDraft, draftOf, loadChannels, saveChannel, useChannels } from "../../data/channels.ts";
+import { type ChannelDraft, draftOf, saveChannel, useChannels } from "../../data/channels.ts";
 import { useShownAgents } from "../../data/state.ts";
 import { type MessageKey, usePack, useT } from "../../i18n/index.ts";
 import { LAYOUT } from "../../shell/layout.ts";
 import { type AccountEdit, go, type AccountPane as Pane, useNav } from "../../shell/nav.ts";
+import { AdvancedSwitch, useAdvancedView } from "../AdvancedSwitch.tsx";
 import { accountLine } from "../accountMenu.tsx";
 import { accountName } from "../accountName.ts";
 import { useAccountCounts } from "../counts.ts";
 import { KindTile } from "../KindIcon.tsx";
-import { CHANNEL_KINDS, isChannelKind, isRoomsKind, roomsWord } from "../kinds.ts";
-import { AccountPane, NewAccountPane } from "./AccountPane.tsx";
+import { CHANNEL_KINDS, type ChannelKind, isChannelKind, isRoomsKind, roomsWord } from "../kinds.ts";
+import { AccountPane } from "./AccountPane.tsx";
 import { ActivityPane } from "./ActivityPane.tsx";
 import { ApprovalsPane } from "./ApprovalsPane.tsx";
 import { BehaviorPane } from "./BehaviorPane.tsx";
 import { BlockedPane } from "./BlockedPane.tsx";
+import { Confirm } from "./Confirm.tsx";
 import { ContactsPane } from "./ContactsPane.tsx";
 import { keptAfter } from "./draft.ts";
+import { KindPicker, NewChannel } from "./NewChannel.tsx";
+import { useFreshChannels } from "./polling.ts";
 import { RoomsSection } from "./RoomsPane.tsx";
 import { clearRemoveAsk, removeAsked } from "./removeAsk.ts";
+import { SimpleAccount } from "./SimpleAccount.tsx";
 import { hasStickersPane, StickersPane } from "./StickersPane.tsx";
 import { accountPeople, loadSeen, useSeen } from "./seen.ts";
-import type { Create, PaneProps } from "./types.ts";
+import type { PaneProps } from "./types.ts";
 
 // The dialog portals outside .shell, so it gets its sizes here instead of the --shell-* variables.
 const SIZE = {
@@ -73,19 +78,19 @@ export function ChannelDialogs() {
   const edit = useNav((s) => s.channelEdit);
   return (
     <>
-      {pick && <KindPicker />}
+      {pick && <WithStrings key="pick" />}
       {edit && <WithStrings key={`${edit.kind}:${edit.id ?? "new"}`} edit={edit} />}
     </>
   );
 }
 
 /** An account's settings, or only the question to disconnect it when "Disconnect" was picked in its menu. */
-function AccountOrRemove({ edit }: { edit: AccountEdit }) {
+function AccountOrRemove({ edit, id }: { edit: AccountEdit; id: string }) {
   const t = useT();
-  const [removing] = useState(() => removeAsked(edit.id));
+  const [removing] = useState(() => removeAsked(id));
   useEffect(() => clearRemoveAsk(), []);
-  const channel = useChannels((s) => s.channels.find((c) => c.id === edit.id));
-  if (!removing || !channel) return <AccountDialog edit={edit} />;
+  const channel = useChannels((s) => s.channels.find((c) => c.id === id));
+  if (!removing || !channel) return <AccountDialog edit={edit} id={id} />;
   return (
     <Confirm
       danger
@@ -98,109 +103,34 @@ function AccountOrRemove({ edit }: { edit: AccountEdit }) {
   );
 }
 
-/** The account's settings, or the question to disconnect it, once their strings are here: a moment on the first open. */
-function WithStrings({ edit }: { edit: AccountEdit }) {
-  return usePack("account") ? <AccountOrRemove edit={edit} /> : null;
-}
-
-/** The apps to connect, each with how it connects; iMessage, one per Mac, opens its settings when it is on. */
-function KindPicker() {
-  const t = useT();
-  const channels = useChannels((s) => s.channels);
-  return (
-    <Dialog
-      size="lg"
-      title={t("chs.new")}
-      description={t("chs.pickLead")}
-      closeLabel={t("common.close")}
-      open
-      onOpenChange={(open) => !open && go.closeChannelDialogs()}
-    >
-      <div className="chpick">
-        {(Object.keys(CHANNEL_KINDS) as (keyof typeof CHANNEL_KINDS)[]).map((kind) => (
-          <PickRow
-            key={kind}
-            className="chpick__kind"
-            leading={<KindTile kind={kind} size={24} />}
-            title={t(CHANNEL_KINDS[kind].name)}
-            description={t(`chs.how.${kind}`)}
-            onClick={() => {
-              const only = kind === "imessage" ? channels.find((c) => c.type === kind) : undefined;
-              if (only) go.channelSettings(kind, only.id);
-              else go.newChannel(kind);
-            }}
-          />
-        ))}
-      </div>
-    </Dialog>
-  );
-}
-
-/** Asks before something that cannot be taken back, or before unsaved edits are lost. */
-function Confirm({
-  title,
-  body,
-  yes,
-  danger,
-  onYes,
-  onClose,
-}: {
-  title: string;
-  body: string;
-  yes: string;
-  danger?: boolean;
-  onYes(): void;
-  onClose(): void;
-}) {
-  const t = useT();
-  return (
-    <Dialog
-      open
-      size="sm"
-      title={title}
-      description={body}
-      closeLabel={t("common.close")}
-      onOpenChange={(open) => !open && onClose()}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button variant={danger ? "danger" : "primary"} onClick={onYes}>
-            {yes}
-          </Button>
-        </>
-      }
-    />
-  );
+/** The dialog asked for, once its strings are here: a moment on the first open. */
+function WithStrings({ edit }: { edit?: AccountEdit }) {
+  if (!usePack("account")) return null;
+  if (!edit) return <KindPicker />;
+  return edit.id ? <AccountOrRemove edit={edit} id={edit.id} /> : <NewChannel kind={edit.kind} />;
 }
 
 /**
- * One account's settings, in parts listed on the left, saved together with Save. A new account starts on its
- * connection; the other parts open once it is connected, and Create channel keeps it.
+ * One account's settings, saved together with Save: the few things most people change, or all of them in parts listed
+ * on the left. Asked for one of its parts, it opens there.
  */
-function AccountDialog({ edit }: { edit: AccountEdit }) {
+function AccountDialog({ edit, id }: { edit: AccountEdit; id: string }) {
   const t = useT();
   const channels = useChannels((s) => s.channels);
   const agents = useShownAgents();
   const counts = useAccountCounts();
-  const [made, setMade] = useState<string>();
+  // Another part than the first was asked for: it is among all the settings, without changing what is remembered.
+  const [advanced, setAdvanced] = useState(useAdvancedView() || edit.pane !== "account");
   const [pane, setPane] = useState<Pane>(edit.pane);
   const [edits, setEdits] = useState<Partial<ChannelDraft>>({});
   const [asking, setAsking] = useState<"leave" | "remove">();
   const [leaveTo, setLeaveTo] = useState<() => void>();
-  useEffect(() => setPane(edit.pane), [edit.pane]);
-  const isNew = !edit.id;
-  const id = edit.id ?? made;
-  const channel = channels.find((c) => c.id === id);
-  const connected = channel?.status === "running";
-  // While a QR waits it changes every few seconds: read it often then, rarely otherwise.
-  const linking = channel?.status === "starting";
   useEffect(() => {
-    void loadChannels();
-    const timer = setInterval(() => void loadChannels(), linking ? 1500 : 5000);
-    return () => clearInterval(timer);
-  }, [linking]);
+    setPane(edit.pane);
+    if (edit.pane !== "account") setAdvanced(true);
+  }, [edit.pane]);
+  const channel = channels.find((c) => c.id === id);
+  useFreshChannels(channel?.status === "starting");
 
   const base = channel ? draftOf(channel) : undefined;
   const draft: ChannelDraft | undefined = base && { ...base, ...edits };
@@ -209,7 +139,7 @@ function AccountDialog({ edit }: { edit: AccountEdit }) {
   );
   const set = (patch: Partial<ChannelDraft>) => setEdits((e) => ({ ...e, ...patch }));
   const save = async (secret?: string) => {
-    if (!id || !draft) return false;
+    if (!draft) return false;
     const sent = edits;
     const label = draft.label?.trim();
     const { label: _typed, ...rest } = draft;
@@ -218,46 +148,21 @@ function AccountDialog({ edit }: { edit: AccountEdit }) {
     if (ok) setEdits((now) => keptAfter(now, sent));
     return ok;
   };
-  const create: Create = async (account, secret) => {
-    const sent = edits;
-    const label = edits.label?.trim() || account.label;
-    const id = await addChannel(edit.kind, { ...account, ...(label ? { label } : {}) }, secret);
-    if (id) {
-      setMade(id);
-      setEdits((now) => keptAfter(now, sent));
-    }
-    return Boolean(id);
-  };
   const close = () => go.closeChannelDialogs();
-  // A new account half made (never connected) is not kept; a connected one is, as it is.
-  const dropHalfMade = () => {
-    if (isNew && made && !connected) void saveChannel(made, null);
-  };
   const leave = (then: () => void) => {
-    if (!isNew && dirty) {
+    if (dirty) {
       setLeaveTo(() => then);
       setAsking("leave");
       return;
     }
-    dropHalfMade();
     then();
-  };
-  const finish = async () => {
-    if (!made) return;
-    if (dirty && !(await save())) return;
-    close();
-    go.channel(made);
-  };
-  const cancelNew = () => {
-    if (made) void saveChannel(made, null);
-    close();
   };
   // ⌘S saves, as in the editors.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        if (dirty && !isNew) void save();
+        if (dirty) void save();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -267,7 +172,6 @@ function AccountDialog({ edit }: { edit: AccountEdit }) {
   const kindName = t(CHANNEL_KINDS[edit.kind].name);
   const paneProps: PaneProps | undefined =
     channel && draft ? { channel, draft, set, saveNow: (secret) => save(secret) } : undefined;
-  const open = !isNew || connected;
   const panes = GROUPS.map((g) => ({
     ...g,
     panes: g.panes.filter(
@@ -295,112 +199,109 @@ function AccountDialog({ edit }: { edit: AccountEdit }) {
     const { onFile, wroteOnly } = accountPeople(s.persons, seen, channel.id);
     return onFile.length + wroteOnly.length;
   });
-  const shown: Pane = open ? pane : "account";
-  // The rooms part takes the platform's own word: Groups on WhatsApp, Spaces on Google Chat, Rooms on Discord.
+  const mine = useChannels((s) =>
+    s.persons.some((p) => p.role === "owner" && p.addresses.some((a) => a.channel === id)),
+  );
+  // Mail has senders. The rooms part takes the platform's own word: Groups on WhatsApp, Spaces on Google Chat, Channels on Discord.
   const word = roomsWord(edit.kind);
-  const paneLabel = (p: Pane): string => t(p === "rooms" ? `acct.pane.${word}` : `acct.pane.${p}`);
+  const paneLabel = (p: Pane): string =>
+    t(
+      p === "rooms"
+        ? `acct.pane.${word}`
+        : p === "contacts" && edit.kind === "email"
+          ? "acct.pane.senders"
+          : `acct.pane.${p}`,
+    );
   const paneIcon = (p: { id: Pane; icon: ReactNode }): ReactNode =>
     p.id === "rooms" && word === "groups" ? <Icons.MessagesSquare /> : p.icon;
+
+  const done = () => void (dirty ? save().then((ok) => ok && close()) : close());
+  const toggle = <AdvancedSwitch on={advanced} onChange={setAdvanced} />;
+  const head = (
+    <Head
+      channel={channel}
+      title={channel?.label ?? kindName}
+      sub={channel ? accountLine(channel, t) : ""}
+      kind={edit.kind}
+      onSwitch={(c) => {
+        const kind = c.type;
+        if (isChannelKind(kind)) leave(() => go.channelSettings(kind, c.id, advanced ? pane : "account"));
+      }}
+    />
+  );
 
   return (
     <Dialog
       bare
-      size="xl"
-      title={channel?.label ?? t("acct.newTitle", { kind: kindName })}
+      size={advanced ? "xl" : "md"}
+      title={channel?.label ?? kindName}
       closeLabel={t("common.close")}
       open
       onOpenChange={(o) => !o && leave(close)}
-      className="config acct"
-      style={SIZE}
+      className={advanced ? "config acct" : "acct acct--simple"}
+      {...(advanced ? { style: SIZE } : {})}
     >
-      <div className="acct__side">
-        <Head
-          channel={channel}
-          title={isNew && !connected ? t("acct.newTitle", { kind: kindName }) : (channel?.label ?? kindName)}
-          sub={channel && (connected || !isNew) ? accountLine(channel, t) : t("acct.notConnected")}
-          kind={edit.kind}
-          switchable={!isNew}
-          onSwitch={(c) => {
-            const kind = c.type;
-            if (isChannelKind(kind)) leave(() => go.channelSettings(kind, c.id, pane));
-          }}
-        />
-        <nav className="config__nav" aria-label={t("ch.settings")}>
-          {panes.map((g) => (
-            <div key={g.label} className="config__group">
-              <div className="config__grouplabel">{t(g.label)}</div>
-              {g.panes.map((p) => (
-                <NavItem
-                  key={p.id}
-                  className="config__navitem"
-                  icon={paneIcon(p)}
-                  label={paneLabel(p.id)}
-                  disabled={!open && p.id !== "account"}
-                  count={p.id === "contacts" ? contactsCount : undefined}
-                  trailing={open ? <span className="acct__trail">{trailing(p.id)}</span> : undefined}
-                  active={shown === p.id}
-                  onClick={() => setPane(p.id)}
-                />
-              ))}
-            </div>
-          ))}
-        </nav>
-      </div>
-      <div className="acct__main">
-        <div className="config__content">
-          <div className="config__inner">
-            <SectionHead
-              title={paneLabel(shown)}
-              lead={t(
-                isNew && !connected && shown === "account"
-                  ? "acct.lead.accountNew"
-                  : shown === "rooms"
-                    ? `acct.lead.${word}`
-                    : LEAD[shown],
-              )}
-            />
-            {!paneProps || (isNew && !made) ? (
-              <NewAccountPane kind={edit.kind} label={edits.label ?? ""} set={set} create={create} />
-            ) : shown === "account" ? (
-              <AccountPane kind={edit.kind} onRemove={() => setAsking("remove")} {...paneProps} />
-            ) : shown === "behavior" ? (
-              <BehaviorPane {...paneProps} />
-            ) : shown === "stickers" ? (
-              <StickersPane {...paneProps} />
-            ) : shown === "rooms" && isRoomsKind(edit.kind) ? (
-              <RoomsSection
-                channel={{ ...paneProps.channel, ...(paneProps.draft.rooms ? { rooms: paneProps.draft.rooms } : {}) }}
+      {!advanced ? (
+        <>
+          {head}
+          <div className="acct__simplebody">
+            {paneProps && (
+              <SimpleAccount
                 kind={edit.kind}
-                ownLine={edit.kind === "whatsapp" && paneProps.draft.self_owner === true}
-                accountOwnerOnly={paneProps.draft.owner_only === true}
-                save={async (rooms) => set({ rooms })}
+                {...paneProps}
+                people={contactsCount - (mine ? 1 : 0)}
+                waiting={counts.get(id)?.waiting ?? 0}
+                open={(p) => {
+                  setPane(p);
+                  setAdvanced(true);
+                }}
               />
-            ) : shown === "contacts" ? (
-              <ContactsPane {...paneProps} />
-            ) : shown === "approvals" ? (
-              <ApprovalsPane {...paneProps} />
-            ) : shown === "blocked" ? (
-              <BlockedPane channel={paneProps.channel} />
-            ) : (
-              <ActivityPane channel={paneProps.channel} />
             )}
           </div>
-        </div>
-        <footer className="acct__foot">
-          <span className="acct__state">
-            {isNew && !connected ? t("acct.connectFirst") : dirty ? t("acct.unsaved") : t("acct.saved")}
-          </span>
-          {isNew ? (
-            <>
-              <Button variant="ghost" onClick={cancelNew}>
-                {t("common.cancel")}
-              </Button>
-              <Button disabled={!connected} onClick={() => void finish()}>
-                {t("acct.create")}
-              </Button>
-            </>
-          ) : (
-            <>
+          <footer className="acct__foot">
+            {toggle}
+            <span className="acct__state">{dirty && t("acct.unsaved")}</span>
+            <Button className="acct__done" onClick={done}>
+              {t("common.done")}
+            </Button>
+          </footer>
+        </>
+      ) : (
+        <>
+          <div className="acct__side">
+            {head}
+            <nav className="config__nav" aria-label={t("ch.settings")}>
+              {panes.map((g) => (
+                <div key={g.label} className="config__group">
+                  <div className="config__grouplabel">{t(g.label)}</div>
+                  {g.panes.map((p) => (
+                    <NavItem
+                      key={p.id}
+                      className="config__navitem"
+                      icon={paneIcon(p)}
+                      label={paneLabel(p.id)}
+                      count={p.id === "contacts" ? contactsCount : undefined}
+                      trailing={<span className="acct__trail">{trailing(p.id)}</span>}
+                      active={pane === p.id}
+                      onClick={() => setPane(p.id)}
+                    />
+                  ))}
+                </div>
+              ))}
+            </nav>
+          </div>
+          <div className="acct__main">
+            <div className="config__content">
+              <div className="config__inner">
+                <SectionHead title={paneLabel(pane)} lead={t(pane === "rooms" ? `acct.lead.${word}` : LEAD[pane])} />
+                {paneProps && (
+                  <PaneOf pane={pane} kind={edit.kind} onRemove={() => setAsking("remove")} {...paneProps} />
+                )}
+              </div>
+            </div>
+            <footer className="acct__foot">
+              {toggle}
+              <span className="acct__state">{dirty ? t("acct.unsaved") : t("acct.saved")}</span>
               <Button variant="ghost" disabled={!dirty} onClick={() => setEdits({})}>
                 {t("acct.discard")}
               </Button>
@@ -412,13 +313,11 @@ function AccountDialog({ edit }: { edit: AccountEdit }) {
               >
                 {t("common.save")}
               </Button>
-              <Button onClick={() => void (dirty ? save().then((ok) => ok && close()) : close())}>
-                {t("acct.saveClose")}
-              </Button>
-            </>
-          )}
-        </footer>
-      </div>
+              <Button onClick={done}>{t("acct.saveClose")}</Button>
+            </footer>
+          </div>
+        </>
+      )}
       {asking === "leave" && (
         <Confirm
           title={t("acct.discardTitle")}
@@ -449,20 +348,40 @@ function AccountDialog({ edit }: { edit: AccountEdit }) {
   );
 }
 
+/** One part of the full settings. */
+function PaneOf({ pane, kind, onRemove, ...props }: PaneProps & { pane: Pane; kind: ChannelKind; onRemove(): void }) {
+  const { channel, draft, set } = props;
+  if (pane === "account") return <AccountPane kind={kind} onRemove={onRemove} {...props} />;
+  if (pane === "behavior") return <BehaviorPane {...props} />;
+  if (pane === "stickers") return <StickersPane {...props} />;
+  if (pane === "rooms")
+    return isRoomsKind(kind) ? (
+      <RoomsSection
+        channel={{ ...channel, ...(draft.rooms ? { rooms: draft.rooms } : {}) }}
+        kind={kind}
+        ownLine={kind === "whatsapp" && draft.self_owner === true}
+        accountOwnerOnly={draft.owner_only === true}
+        save={async (rooms) => set({ rooms })}
+      />
+    ) : null;
+  if (pane === "contacts") return <ContactsPane {...props} />;
+  if (pane === "approvals") return <ApprovalsPane {...props} />;
+  if (pane === "blocked") return <BlockedPane channel={channel} />;
+  return <ActivityPane channel={channel} />;
+}
+
 /** Which account the dialog shows: its app, name and line; the name opens the others to switch to. */
 function Head({
   channel,
   title,
   sub,
   kind,
-  switchable,
   onSwitch,
 }: {
   channel: ChannelInfo | undefined;
   title: string;
   sub: string;
   kind: keyof typeof CHANNEL_KINDS;
-  switchable: boolean;
   onSwitch(c: ChannelInfo): void;
 }) {
   const t = useT();
@@ -478,7 +397,7 @@ function Head({
       <span className="chs__tile">
         <KindTile kind={kind} size={22} />
       </span>
-      {switchable && channels.length > 1 ? (
+      {channels.length > 1 ? (
         <Menu
           align="start"
           trigger={

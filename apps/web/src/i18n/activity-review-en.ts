@@ -10,7 +10,7 @@ export const enActivityReview = {
   "review.details": "Extra details",
   "review.detailsHint": "Optional. Add anything you’d like it to consider.",
   "review.proposalOnly":
-    "Only recent conversations with you are considered, not private contacts or rooms. Proposals appear in Tasks for you to accept or drop. Nothing is applied automatically.",
+    "Only recent conversations with you are considered, not private contacts or groups. Proposals appear in Tasks for you to accept or drop. Nothing is applied automatically.",
   "review.unavailable": "Reviews are paused until an auxiliary model is available. Your settings are kept.",
   "review.conflict":
     "These settings changed elsewhere. Reload them before saving. Reloading replaces your unsaved edits.",

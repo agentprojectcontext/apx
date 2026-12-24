@@ -11,7 +11,7 @@ import type { PaneProps } from "./types.ts";
  * On the owner's own WhatsApp number, or a kind that never sends codes (email), a stranger never gets a code: "pair"
  * only lists them.
  */
-const listsOnly = (c: Pick<ChannelInfo, "type" | "self_owner">) =>
+export const listsOnly = (c: Pick<ChannelInfo, "type" | "self_owner">) =>
   (c.type === "whatsapp" && c.self_owner === true) || channelKindRules(c.type).strangersListed;
 const HINT: Record<ChannelInfo["strangers"] | "list" | "listMail", MessageKey> = {
   pair: "ch.strangersHint.pair",

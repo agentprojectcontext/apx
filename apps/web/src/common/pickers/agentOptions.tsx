@@ -2,18 +2,22 @@ import { AgentAvatar, type SelectOption } from "@apx/ui";
 import { useMemo } from "react";
 import { baseName, blobOf } from "../../data/identity.ts";
 import { useData } from "../../data/state.ts";
-import { availableAgents, channelAgents } from "./agents.ts";
+import { availableAgents, channelAgents, servingAgents } from "./agents.ts";
+
+/** Whose agents a channel's picker lists: the owner's own, those made to answer people, or both. */
+export type ChannelPick = boolean | "people" | "both";
 
 /**
  * The agents to pick from, grouped by project (global ones first). `projectId` keeps the global agents and that
- * project's; undefined lists every project's. `channel` lists the super-agent and each project's head instead, plus
- * `keep` as the agent already chosen.
+ * project's; undefined lists every project's. `channel` lists who can be on a channel instead: with the owner, the super-agent and each
+ * project's head; with "people", the agents made to answer them; "both", for one person of the owner's choice. `keep`
+ * is the agent already chosen.
  */
 export function useAgentOptions(
   projectId?: string | undefined,
   all = false,
   globalAgents: "all" | "secretary" = "all",
-  channel = false,
+  channel: ChannelPick = false,
   keep?: string | undefined,
 ): SelectOption[] {
   const agents = useData((s) => s.agents);
@@ -21,9 +25,13 @@ export function useAgentOptions(
   return useMemo(() => {
     const name = (pid: string) => projects.find((p) => p.id === pid)?.name ?? pid;
     const parent = projectId ? projects.find((p) => p.id === projectId)?.parent : undefined;
-    const list = channel
-      ? channelAgents(Object.values(agents), keep)
-      : availableAgents(Object.values(agents), projectId, all, globalAgents, parent);
+    const every = Object.values(agents);
+    const list = !channel
+      ? availableAgents(every, projectId, all, globalAgents, parent)
+      : [
+          ...(channel === true ? [] : servingAgents(every, channel === "people" ? keep : undefined)),
+          ...(channel === "people" ? [] : channelAgents(every, keep).filter((a) => channel === true || !a.serving)),
+        ];
     return list.map((a) => ({
       value: a.id,
       label: a.name,

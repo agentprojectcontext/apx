@@ -1,0 +1,91 @@
+import { hatName } from "@apx/protocol/hat-place";
+import { Button, Icons, Menu, SettingRow, Textarea } from "@apx/ui";
+import { useMemo, useState } from "react";
+import { useData } from "../../data/state.ts";
+import { getAgent } from "../../data/team.ts";
+import { useT } from "../../i18n/index.ts";
+
+/** As much as an agent's words for other people hold (`channels.guide.set`). */
+const MAX = 12_000;
+
+/** The owner's hats, by name, and what one says: read when it is picked, never before. */
+function useHats(): { id: string; name: string }[] {
+  const former = useData((s) => s.former);
+  return useMemo(
+    () =>
+      Object.values(former)
+        .filter((a) => a.is_hat)
+        .map((a) => ({ id: a.id, name: hatName(a) }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [former],
+  );
+}
+const wordsOf = async (hat: string): Promise<string | undefined> => (await getAgent(hat))?.prompt.trim().slice(0, MAX);
+
+/**
+ * How an agent is with the people it answers, in the owner's words: written here, or copied from one of their hats and
+ * then theirs to change, so nobody is answered with a text the owner has not seen.
+ */
+export function Personality({
+  value,
+  onChange,
+  onLeave,
+}: {
+  value: string;
+  onChange(text: string): void;
+  /** What is in the field when they are done with it: leaving it, or bringing a hat's words. */
+  onLeave?(text: string): void;
+}) {
+  const t = useT();
+  const hats = useHats();
+  const [open, setOpen] = useState(false);
+  const bring = async (hat: string) => {
+    const words = await wordsOf(hat);
+    if (words === undefined) return;
+    setOpen(true);
+    onChange(words);
+    onLeave?.(words);
+  };
+  return (
+    <SettingRow
+      stacked={open}
+      title={t("who.manner")}
+      description={!open && value.trim() ? value.trim().split("\n")[0] : t("who.mannerHint")}
+      className="acct__manner"
+    >
+      {open && (
+        <Textarea
+          autoFocus
+          aria-label={t("who.manner")}
+          rows={4}
+          maxLength={MAX}
+          placeholder={t("who.mannerPlaceholder")}
+          value={value}
+          onChange={(e) => onChange(e.currentTarget.value)}
+          onBlur={(e) => onLeave?.(e.currentTarget.value)}
+        />
+      )}
+      <span className="acct__mannerdo">
+        {!open && (
+          <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+            {t(value.trim() ? "simple.change" : "simple.write")}
+          </Button>
+        )}
+        {hats.length > 0 && (
+          <Menu
+            align="end"
+            items={[
+              { type: "label" as const, label: t("who.fromHatHint") },
+              ...hats.map((h) => ({ label: h.name, onSelect: () => void bring(h.id) })),
+            ]}
+            trigger={
+              <Button size="sm" variant="ghost" trailingIcon={<Icons.ChevronDown size={14} />}>
+                {t("who.fromHat")}
+              </Button>
+            }
+          />
+        )}
+      </span>
+    </SettingRow>
+  );
+}

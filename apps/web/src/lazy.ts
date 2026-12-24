@@ -92,7 +92,9 @@ export const MicWave = lazy(() => import("./chat/composer/VoiceRecording.tsx").t
 // Screens and dialogs loaded when first opened: the chat is what the panel opens on.
 export const AppScreen = lazy(() => import("./apps/AppScreen.tsx").then((m) => ({ default: m.AppScreen })));
 export const ChannelScreen = lazy(
-  withPacks(["resources"], () => import("./channels/ChannelScreen.tsx").then((m) => ({ default: m.ChannelScreen }))),
+  withPacks(["resources", "account"], () =>
+    import("./channels/ChannelScreen.tsx").then((m) => ({ default: m.ChannelScreen })),
+  ),
 );
 export const ChannelsScreen = lazy(() =>
   import("./channels/ChannelsScreen.tsx").then((m) => ({ default: m.ChannelsScreen })),

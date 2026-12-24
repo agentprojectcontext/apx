@@ -1,51 +1,21 @@
 import { Button, EmptyState, IconButton, Icons, SettingRow, Spinner, Switch } from "@apx/ui";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { QrCode } from "../../common/QrCode.tsx";
 import { SubHead } from "../../config/SectionHead.tsx";
 import { unlinkAddress, useChannels } from "../../data/channels.ts";
 import { useT } from "../../i18n/index.ts";
 import { PhoneForm, phoneOf } from "../PhoneForm.tsx";
 import { ConnectionCard } from "./parts.tsx";
-import type { Create, PaneProps } from "./types.ts";
+import type { PaneProps } from "./types.ts";
 
-function Steps() {
+export function ScanSteps() {
   const t = useT();
   return (
     <ol className="tgsetup__steps">
-      <li>{t("wa.step1")}</li>
-      <li>{t("wa.step2")}</li>
-      <li>{t("wa.step3")}</li>
+      <li>{t("new.scan.1")}</li>
+      <li>{t("new.scan.2")}</li>
+      <li>{t("new.scan.3")}</li>
     </ol>
-  );
-}
-
-/**
- * A new WhatsApp account, linked like WhatsApp Web: connecting asks the core for a QR, which shows here to scan from
- * the phone.
- */
-export function WhatsAppConnect({ create }: { create: Create }) {
-  const t = useT();
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className="acct__connect">
-      <div className="acct__qr is-empty">{t("wa.qr")}</div>
-      <div className="acct__connecttext">
-        <b>{t("wa.linkTitle")}</b>
-        <Steps />
-        <div>
-          <Button
-            loading={busy}
-            leadingIcon={<Icons.Zap size={14} />}
-            onClick={() => {
-              setBusy(true);
-              void create({ self_owner: false }).finally(() => setBusy(false));
-            }}
-          >
-            {t("acct.connect")}
-          </Button>
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -62,7 +32,7 @@ export function WhatsAppAccount({ channel, draft, set, saveNow }: PaneProps) {
               <QrCode value={channel.qr} label={t("wa.scan")} />
               <div className="waqr__text">
                 <b>{t("wa.scan")}</b>
-                <Steps />
+                <ScanSteps />
                 <span className="waqr__hint">{t("wa.scanHint")}</span>
               </div>
             </div>
