@@ -32,26 +32,27 @@ test("every project switches to one agent from one notice: pick who stays, start
     });
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto(h.env.core.url);
-    const ask = page.getByRole("dialog", { name: "Cada proyecto pasa a tener un solo agente" });
+    const ask = page.getByRole("dialog", { name: "Vamos a pasar a un solo agente por proyecto" });
     await expect(ask).toBeVisible();
     await expect(ask.getByText("Queda para leer 1 chat con")).toBeVisible();
+    await expect(ask.getByText("Es un cambio obligatorio de esta versión.")).toBeVisible();
     await shot("ask-1280");
     // It is answered, not closed.
     await page.keyboard.press("Escape");
     await expect(ask).toBeVisible();
     await expect(ask.getByRole("button", { name: "Cerrar" })).toHaveCount(0);
 
-    await ask.getByRole("button", { name: "Rosa queda en Acme. Cambiar" }).click();
-    await expect(page.getByText("¿Quién queda en Acme?")).toBeVisible();
+    await ask.getByRole("button", { name: "Rosa es el agente principal de Acme. Cambiar" }).click();
+    await expect(page.getByText("Cambiar el agente principal de Acme")).toBeVisible();
     await shot("pick-1280");
     await page.getByRole("menuitem", { name: /Writer/ }).click();
-    await expect(ask.getByRole("button", { name: "Writer queda en Acme. Cambiar" })).toBeVisible();
+    await expect(ask.getByRole("button", { name: "Writer es el agente principal de Acme. Cambiar" })).toBeVisible();
     await ask.getByRole("button", { name: "Ver los otros 2 proyectos" }).click();
     await page.setViewportSize({ width: 390, height: 844 });
     await shot("ask-390");
     await page.setViewportSize({ width: 1280, height: 860 });
 
-    await ask.getByRole("button", { name: "Empezar" }).click();
+    await ask.getByRole("button", { name: "Pasar mis proyectos" }).click();
     const done = page.getByRole("dialog", { name: "Listo, un agente por proyecto" });
     await expect(done).toBeVisible();
     await expect(done.getByText("Hay rutinas de Papers que te van a pedir permiso")).toBeVisible();
@@ -91,12 +92,49 @@ test("one with work under way is said and holds nothing back", async ({ page }, 
     });
     await h.call("setup.finish", {});
     await page.goto(h.env.core.url);
-    await page.getByRole("button", { name: "Empezar", exact: true }).click();
+    await page.getByRole("button", { name: "Pasar mis proyectos" }).click();
     const done = page.getByRole("dialog", { name: "Listo, un agente por proyecto" });
     await expect(done.getByText("Espera a que termine un trabajo")).toBeVisible();
     await page.screenshot({ path: info.outputPath("waits-1280.png") });
     h.store.runs.setState(run, "completed");
     await expect(done.getByText("Espera a que termine un trabajo")).toHaveCount(0);
+  } finally {
+    await page.goto("about:blank");
+    await h.close();
+  }
+});
+
+test("a project with many agents offers every one of them, down to the last", async ({ page }, info) => {
+  const h = await hatsProject({ port: 0, oneAgent: true });
+  try {
+    const names = Array.from({ length: 16 }, (_, i) => `Desk ${String.fromCharCode(65 + i)}`);
+    await h.register(
+      "Aaa",
+      Object.fromEntries(
+        names.map((n) => [n.toLowerCase().replace(" ", "-"), `---\nname: ${n}\nrole: Helper\n---\nHelp.\n`]),
+      ),
+    );
+    await h.call("setup.finish", {});
+    await page.addInitScript(() => {
+      if (location.protocol === "http:") localStorage.setItem("apx.prefs", JSON.stringify({ language: "es" }));
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(h.env.core.url);
+    await page.getByRole("button", { name: /es el agente principal de Aaa\. Cambiar/ }).click();
+    const menu = page.getByRole("menu");
+    await expect(menu.getByText("Cambiar el agente principal de Aaa")).toBeVisible();
+    const box = await menu.boundingBox();
+    if (!box) throw new Error("no menu");
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(720);
+    await page.screenshot({ path: info.outputPath("many-1280.png") });
+    const last = menu.getByRole("menuitem", { name: /Desk P/ });
+    await expect(last).not.toBeInViewport();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, 2000);
+    await expect(last).toBeInViewport();
+    await last.click();
+    await expect(page.getByRole("button", { name: "Desk P es el agente principal de Aaa. Cambiar" })).toBeVisible();
   } finally {
     await page.goto("about:blank");
     await h.close();

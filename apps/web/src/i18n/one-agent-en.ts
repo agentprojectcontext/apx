@@ -1,14 +1,15 @@
 // The switch of every project to one agent: the notice, how it goes and how it ended.
 export const enOneAgent = {
-  "oneagent.title": "Each project now has a single agent",
+  "oneagent.title": "Let's move to a single agent per project",
   "oneagent.lead":
-    "These are the ones that stay. The others become hats: ways of working you put on them when you want.",
-  "oneagent.who": "Who stays in {project}?",
-  "oneagent.row": "{agent} stays in {project}. Change",
+    "This version needs this change. Here is the main agent of each project: press it if you prefer another. The others become hats, ways of working you put on it when you want.",
+  "oneagent.who": "Change the main agent of {project}",
+  "oneagent.row": "{agent} is the main agent of {project}. Change",
   "oneagent.head": "Leads the team",
   "oneagent.more": "See the other {n} projects",
   "oneagent.more.one": "See the other project",
-  "oneagent.goes": "Your tasks, routines, notes and Flows go on by themselves.",
+  "oneagent.goes":
+    "Your tasks, routines, notes and Flows go on by themselves. Agents no longer hand work to each other.",
   "oneagent.chats": "{n} chats with agents that won't be there are kept to read. The rest go on as they are.",
   "oneagent.chats.one": "1 chat with an agent that won't be there is kept to read. The rest go on as they are.",
   "oneagent.answers": "{names} will go on answering other people.",
@@ -16,14 +17,13 @@ export const enOneAgent = {
   "oneagent.asks": "These routines will ask for your OK: {names}.",
   "oneagent.words":
     "Your AI takes out of their instructions what was about the team. What they may not do stays, and you can go back to the original.",
-  "oneagent.back": "A copy is saved first, and you can go back for 30 days.",
-  "oneagent.note": "They will no longer hand work to each other.",
-  "oneagent.start": "Start",
+  "oneagent.note": "A copy is saved first, and you can go back for 30 days.",
+  "oneagent.start": "Move my projects",
   "oneagent.names.more": "{n} more",
   "oneagent.error.no_room":
-    "There isn't enough disk space for the copy, so nothing changed. Free some space and start again.",
+    "There isn't enough disk space for the copy, so nothing changed. Free some space and try again.",
   "oneagent.error.copy_failed": "The copy couldn't be made, so nothing changed. Try again.",
-  "oneagent.error.start": "Something changed in your projects. Check the list and start again.",
+  "oneagent.error.start": "Something changed in your projects. Check the list and try again.",
   "oneagent.going": "Switching your projects",
   "oneagent.copying": "Saving a copy of your data first. You can go on using APX.",
   "oneagent.goingLead": "The copy is saved. You can go on using APX. If you close it, it picks up where it was.",

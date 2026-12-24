@@ -191,7 +191,6 @@ function Ask({
     ...(limits.length ? [["KeyRound", t("oaLimits", { names: namesOf(limits) })] as [IconName, string]] : []),
     ...(asks.length ? [["Bell", t("oaAsks", { names: namesOf(asks) })] as [IconName, string]] : []),
     ["Pencil", t("oaWords")],
-    ["RotateCcw", t("oaBack")],
   ];
   const more = seen.length - FIRST;
   const problem = error ?? failed;
@@ -217,12 +216,11 @@ function Ask({
             onPress={() => setPicking(p)}
             style={({ pressed }) => [s.row, i > 0 && s.line, pressed && s.pressed]}
           >
-            <Who agent={agentOf(p.agent?.id)} project={p.project_name} />
+            <Who agent={agentOf(p.agent?.id)} project={p.project_name} changes />
             <View style={s.hats}>
               {p.hats.slice(0, HATS).map((h) => (h.look ? <HatMark key={h.id} look={h.look} size={22} /> : null))}
               {p.hats.length > HATS ? <Text style={s.muted}>+{p.hats.length - HATS}</Text> : null}
             </View>
-            <Icon name="ChevronDown" size={14} color={theme.fgSubtle} />
           </Pressable>
         ))}
       </View>
@@ -396,13 +394,28 @@ function Done({
   );
 }
 
-function Who({ agent, project, note }: { agent: Agent | undefined; project: string; note?: string | undefined }) {
+function Who({
+  agent,
+  project,
+  note,
+  changes,
+}: {
+  agent: Agent | undefined;
+  project: string;
+  note?: string | undefined;
+  /** Pressing it picks another. */
+  changes?: boolean;
+}) {
+  const theme = useTheme();
   const s = useStyles();
   return (
     <>
       <AgentAvatar name={agent?.name ?? ""} blob={agent?.blob} id={agent?.id} size={44} />
       <View style={s.who}>
-        <Text style={s.name}>{agent?.name}</Text>
+        <View style={s.project}>
+          <Text style={[s.name, s.shrink]}>{agent?.name}</Text>
+          {changes ? <Icon name="ChevronDown" size={14} color={theme.fgSubtle} /> : null}
+        </View>
         <View style={s.project}>
           <ProjectAvatar name={project} size={17} />
           <Text numberOfLines={1} style={[s.muted, s.shrink]}>

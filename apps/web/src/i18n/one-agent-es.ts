@@ -1,15 +1,15 @@
 import type { enOneAgent } from "./one-agent-en.ts";
 
 export const esOneAgent: Record<keyof typeof enOneAgent, string> = {
-  "oneagent.title": "Cada proyecto pasa a tener un solo agente",
+  "oneagent.title": "Vamos a pasar a un solo agente por proyecto",
   "oneagent.lead":
-    "Estos son los que quedan. Los demás pasan a ser sombreros: formas de trabajar que les ponés cuando querés.",
-  "oneagent.who": "¿Quién queda en {project}?",
-  "oneagent.row": "{agent} queda en {project}. Cambiar",
+    "Es un cambio obligatorio de esta versión. Este es el agente principal de cada proyecto: tocalo si preferís otro. Los demás pasan a ser sombreros, formas de trabajar que le ponés cuando querés.",
+  "oneagent.who": "Cambiar el agente principal de {project}",
+  "oneagent.row": "{agent} es el agente principal de {project}. Cambiar",
   "oneagent.head": "Encabeza el equipo",
   "oneagent.more": "Ver los otros {n} proyectos",
   "oneagent.more.one": "Ver el otro proyecto",
-  "oneagent.goes": "Tus tareas, rutinas, notas y Flows siguen solos.",
+  "oneagent.goes": "Tus tareas, rutinas, notas y Flows siguen solos. Los agentes ya no se pasan trabajo entre ellos.",
   "oneagent.chats": "Quedan para leer {n} chats con agentes que ya no van a estar. Los demás siguen igual.",
   "oneagent.chats.one": "Queda para leer 1 chat con un agente que ya no va a estar. Los demás siguen igual.",
   "oneagent.answers": "Siguen atendiendo a otras personas: {names}.",
@@ -17,14 +17,13 @@ export const esOneAgent: Record<keyof typeof enOneAgent, string> = {
   "oneagent.asks": "Estas rutinas te van a pedir permiso: {names}.",
   "oneagent.words":
     "Tu IA saca de sus instrucciones lo que hablaba del equipo. Lo que tenían prohibido se queda, y podés volver al original.",
-  "oneagent.back": "Antes se guarda una copia, y podés volver atrás durante 30 días.",
-  "oneagent.note": "Ya no se van a pasar trabajo entre ellos.",
-  "oneagent.start": "Empezar",
+  "oneagent.note": "Antes se guarda una copia, y podés volver atrás durante 30 días.",
+  "oneagent.start": "Pasar mis proyectos",
   "oneagent.names.more": "{n} más",
   "oneagent.error.no_room":
-    "No hay lugar en el disco para la copia, así que no cambió nada. Liberá espacio y empezá de nuevo.",
+    "No hay lugar en el disco para la copia, así que no cambió nada. Liberá espacio y probá de nuevo.",
   "oneagent.error.copy_failed": "No se pudo hacer la copia, así que no cambió nada. Probá de nuevo.",
-  "oneagent.error.start": "Algo cambió en tus proyectos. Revisá la lista y empezá de nuevo.",
+  "oneagent.error.start": "Algo cambió en tus proyectos. Revisá la lista y probá de nuevo.",
   "oneagent.going": "Pasando tus proyectos",
   "oneagent.copying": "Primero se guarda una copia de tus datos. Podés seguir usando APX.",
   "oneagent.goingLead":

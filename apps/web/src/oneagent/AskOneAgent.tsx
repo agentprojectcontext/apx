@@ -13,7 +13,7 @@ const FIRST = 4;
 const HATS = 5;
 const NAMES = 4;
 
-/** Who stays in each project, what happens with the rest, and the start. It is answered, not closed. */
+/** The main agent of each project, what happens with the rest, and the start. It is answered, not closed. */
 export function AskOneAgent({
   due,
   failed,
@@ -101,7 +101,6 @@ export function AskOneAgent({
       ? [["asks", <Icons.Bell key="i" size={16} />, t("oneagent.asks", { names: names(asks) })] as const]
       : []),
     ["words", <Icons.Eraser key="i" size={16} />, t("oneagent.words")],
-    ["back", <Icons.RotateCcw key="i" size={16} />, t("oneagent.back")],
   ].map(([k, i, s]) => [k as string, i, s as string]);
   const more = seen.length - FIRST;
   const problem = error ?? failed;
@@ -161,7 +160,6 @@ function StaysRow({ seen: p, disabled, onPick }: { seen: HatsPreview; disabled: 
   const over = p.hats.length - HATS;
   return (
     <Menu
-      align="end"
       trigger={
         <Button
           variant="ghost"
@@ -170,17 +168,17 @@ function StaysRow({ seen: p, disabled, onPick }: { seen: HatsPreview; disabled: 
           aria-label={t("oneagent.row", { agent: stays.name, project: p.project_name })}
           leadingIcon={<AgentAvatar name={stays.name} blob={blobOf(agents[stays.id])} size={44} />}
           trailingIcon={
-            <>
-              <span className="oneask__hats" aria-hidden="true">
-                {p.hats.slice(0, HATS).map((h) => h.look && <HatMark key={h.id} look={h.look} size={24} />)}
-                {over > 0 && <span>+{over}</span>}
-              </span>
-              <Icons.ChevronDown size={15} className="oneask__change" />
-            </>
+            <span className="oneask__hats" aria-hidden="true">
+              {p.hats.slice(0, HATS).map((h) => h.look && <HatMark key={h.id} look={h.look} size={24} />)}
+              {over > 0 && <span>+{over}</span>}
+            </span>
           }
         >
           <span className="oneask__who">
-            <b>{stays.name}</b>
+            <b>
+              {stays.name}
+              <Icons.ChevronDown size={15} className="oneask__change" />
+            </b>
             <span>
               <ProjectTile tone={projectTone(p.project)} initial={projectInitial(p.project_name)} size={18} />
               {p.project_name}

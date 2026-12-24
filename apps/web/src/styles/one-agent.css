@@ -47,6 +47,9 @@
   overflow-wrap: anywhere;
 }
 .oneask__who b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-weight: var(--apx-weight-semibold);
 }
 .oneask__who > span {

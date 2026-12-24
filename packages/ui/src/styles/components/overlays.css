@@ -26,6 +26,10 @@
   min-width: 200px;
   /* A long label wraps instead of pushing the menu off the screen. */
   max-width: min(340px, calc(100vw - 16px));
+  /* A long one scrolls inside the window. */
+  max-height: calc(var(--available-height, 100dvh - 16px) - 8px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border-radius: calc(var(--apx-row-radius) + 6px);
   background: var(--apx-surface-raised);
