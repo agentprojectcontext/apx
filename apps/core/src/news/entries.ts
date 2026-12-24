@@ -69,6 +69,7 @@ import { SERVER_BROWSER_CONTROL_NEWS } from "./server-browser-control.ts";
 import { SESSION_PROMOTE_NEWS } from "./session-promote.ts";
 import { SIDE_QUESTION_NEWS } from "./side-question.ts";
 import { SIGN_IN_CARDS_NEWS } from "./sign-in-cards.ts";
+import { SIMPLE_CHANNELS_NEWS } from "./simple-channels.ts";
 import { SIMPLE_PANEL_NEWS } from "./simple-panel.ts";
 import { SPLIT_CHATS_NEWS } from "./split-chats.ts";
 import { STALLED_TASKS_NEWS } from "./stalled-tasks.ts";
@@ -192,6 +193,7 @@ export type NewsEntry = {
 
 export const NEWS: readonly NewsEntry[] = [
   BLOCKED_LIST_NEWS,
+  SIMPLE_CHANNELS_NEWS,
   OTHERS_ANSWERED_NEWS,
   GOOGLE_PHONE_NEWS,
   MEMORY_CONFLICTS_NEWS,

@@ -60,7 +60,7 @@ export function newAccount(
     strangers: unanswered(type),
     concurrency: rules.concurrency ?? CHANNEL_DEFAULTS.concurrency,
     owner_thread: rules.ownerThread ?? CHANNEL_DEFAULTS.owner_thread,
-    research: CHANNEL_DEFAULTS.research,
+    research: NEW_ACCOUNT.research,
     ...(o.self_owner !== undefined ? { self_owner: o.self_owner } : {}),
     ...(o.email ? { email: o.email } : {}),
   };

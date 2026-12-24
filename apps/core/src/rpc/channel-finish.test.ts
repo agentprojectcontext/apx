@@ -85,10 +85,10 @@ test("a personal account answers nobody until the owner accepts, and nobody mean
   await env.client.call("channels.finish", {
     id: env.id,
     line: "personal",
-    answers: { kind: "agent", agent: "superagent" },
+    answers: { kind: "new" },
   });
   const now = await env.saved();
-  assert.deepEqual([now.strangers, now.contacts_agent_id, now.owner_only], ["ask", "superagent", undefined]);
+  assert.deepEqual([now.strangers, now.owner_only, now.research], ["ask", undefined, "off"]);
   await env.heard(ANA, "hello you");
   assert.equal(env.tg.messagesTo(ANA.id).length, 0);
   assert.equal(env.runsOf(ANA).length, 0);
@@ -111,6 +111,15 @@ test("an agent that is not there, or a save that fails, leaves the account as it
   await assert.rejects(
     env.client.call("channels.finish", { id: env.id, line: "business", answers: { kind: "agent", agent: "nobody" } }),
     /nobody/,
+  );
+  await assert.rejects(
+    env.client.call("channels.finish", {
+      id: env.id,
+      line: "business",
+      answers: { kind: "agent", agent: "superagent" },
+    }),
+    /made for that/,
+    "the owner's own agents answer nobody else",
   );
   t.mock.method(env.core.channels, "set", async () => {
     throw new Error("the disk is full");
@@ -166,4 +175,25 @@ test("with the owner too, it has the web and a question, and nothing of theirs",
   await env.client.call("threads.send", { thread: other.id, text: "hi" });
   await waitFor(() => env.llm.calls.length > 0, "the other answers");
   assert.ok(!JSON.stringify(env.llm.calls[0]?.messages).includes(agent));
+});
+
+test("its personality is what people are answered with, and an account in use can be left to a new one", async (t) => {
+  const env = await desk(t);
+  await env.client.call("channels.finish", {
+    id: env.id,
+    line: "business",
+    answers: { kind: "new", name: "Desk", personality: "You are calm and never use slang." },
+  });
+  const first = await env.saved();
+  const one = first.contacts_agent_id ?? "";
+  assert.equal((await env.client.call("channels.guide", { agent: one })).text, "You are calm and never use slang.");
+  await env.heard(LEO, "good morning");
+  await waitFor(() => env.tg.messagesTo(LEO.id).length === 1, "answered");
+  assert.match(JSON.stringify(env.llm.calls), /never use slang/);
+
+  const r = await env.client.call("channels.answerer", { id: env.id, name: "Night desk" });
+  const now = await env.saved();
+  assert.equal(now.contacts_agent_id, r.agent);
+  assert.ok(env.store.agents.get(r.agent)?.serving);
+  assert.deepEqual([now.strangers, now.limits, now.label], [first.strangers, first.limits, first.label]);
 });

@@ -79,12 +79,13 @@ export const CHANNEL_LINES = ["business", "personal"] as const;
 export type ChannelLine = (typeof CHANNEL_LINES)[number];
 /**
  * How a new account starts, the one place each choice is made (DECISIONS.md#d-338): what each line gives someone new, and
- * who answers unless the owner picks somebody else. Until the owner finishes it, an account is as strict as a personal one.
+ * who answers unless the owner picks somebody else, and whether it may search the web for people. Until the owner finishes it, an account is as strict as a personal one.
  */
 export const NEW_ACCOUNT = {
   business: { strangers: "answer", limits: { per_contact_hour: 20, per_account_hour: 0 } },
   personal: { strangers: "ask" },
   answers: "new",
+  research: "off",
 } as const;
 
 /**

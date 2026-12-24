@@ -5,6 +5,12 @@ import { CHANNEL_LINES } from "./constants.ts";
 import { deferMethod } from "./defer-method.ts";
 import { ChannelBlock, ChannelEmail, ChannelInfo, ChannelType, Id, Person } from "./domain.ts";
 
+/** An agent made to answer people: its name, and how it is with them (`channels.guide` keeps it). */
+const NewAnswerer = {
+  name: z.string().trim().min(1).max(60).optional(),
+  personality: z.string().trim().max(12_000).optional(),
+};
+
 export const channelMethods = {
   /** Explicit, quiet recovery of one page of a mailbox's retained history; never changes the live cursor. */
   "channels.email_history": deferMethod({
@@ -67,13 +73,27 @@ export const channelMethods = {
           id: z.string().min(1).max(32),
           line: z.enum(CHANNEL_LINES),
           answers: z.discriminatedUnion("kind", [
-            z.object({ kind: z.literal("new"), name: z.string().trim().min(1).max(60).optional() }).strict(),
+            z
+              .object({ kind: z.literal("new") })
+              .extend(NewAnswerer)
+              .strict(),
             z.object({ kind: z.literal("agent"), agent: Id }).strict(),
             z.object({ kind: z.literal("nobody") }).strict(),
           ]),
         })
         .strict(),
     result: () => z.object({ channels: z.array(ChannelInfo), thread: Id.optional() }),
+    effect: true,
+    access: "human",
+  }),
+  /** Makes a new agent only to answer people, and leaves an account already in use to it. */
+  "channels.answerer": deferMethod({
+    params: () =>
+      z
+        .object({ id: z.string().min(1).max(32) })
+        .extend(NewAnswerer)
+        .strict(),
+    result: () => z.object({ channels: z.array(ChannelInfo), agent: Id }),
     effect: true,
     access: "human",
   }),

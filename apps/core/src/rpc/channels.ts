@@ -27,7 +27,7 @@ import type { AdmitFn } from "../engine/engine.ts";
 import { moveHome } from "../engine/home-channel.ts";
 import type { Nudges } from "../engine/nudges.ts";
 import { badRequest, CallError, conflict, errorMessage, notFound, unauthorized } from "../errors.ts";
-import { finishChannel } from "./channel-finish.ts";
+import { finishChannel, newAnswerer } from "./channel-finish.ts";
 import type { CallContext } from "./context.ts";
 import type { Handlers } from "./router.ts";
 
@@ -192,6 +192,10 @@ export function channelHandlers(
     "channels.finish": (p, ctx) => {
       ownerOnly(ctx, "only the owner says who answers a new account");
       return finishChannel(store, channels, p);
+    },
+    "channels.answerer": ({ id, ...wanted }, ctx) => {
+      ownerOnly(ctx, "only the owner says who answers an account");
+      return newAnswerer(store, channels, id, wanted);
     },
     "channels.send": ({ thread, text, omit_signature }) => {
       if (!store.threads.get(thread)) throw notFound(`thread ${thread}`);

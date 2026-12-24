@@ -8742,10 +8742,19 @@ code signed by the super-agent. The owner wants to pick the app, connect it, say
   in use, so the accounts that existed keep every setting they had.
 - **Business or personal.** A business account answers whoever writes, with a cap per person and hour. A personal one
   keeps people waiting until the owner accepts them. Nobody to answer them is `owner_only`. In all three the owner still
-  talks to the super-agent there: what is chosen is who answers the others (`contacts_agent_id`).
+  talks to the super-agent there: what is chosen is who answers the others (`contacts_agent_id`). A new account does
+  not search the web until the owner turns it on.
+- **Two kinds of agent, never mixed.** People are answered by an agent made for that, never by one of a project:
+  `finish` refuses any other. An account a project agent already answers keeps it, and `channels.answerer` leaves an
+  account in use to a new one without touching its other settings.
 - **An agent made to serve.** The one offered is new, made in that same call and taken back if the save fails. It carries
   `serving`, set by the core alone: no edit, file or clone writes it or takes it off. With people it is the sealed agent
   of [D-014](#d-014), with what the owner allows one by one ([D-336](#d-336)), and nothing is allowed at first.
+- **Its personality is the owner's text.** It is kept as the agent's words for other people (`others_guide`,
+  [D-325](#d-325)), the only words of its own those turns read. A hat can fill that text in the panel, where the owner
+  reads and edits it before saving: the core takes no hat here, so there is nothing to mark.
+- **It knows no trade.** Nothing about bookings or orders is on, offered or said for a new account: what it does is what
+  the owner tells it and the tools they give it.
 - **It is closed with the owner too.** In their chat, a task or a routine it keeps the web and a question
   (`engine/serving.ts`), whatever its settings say, and reads no notes, chats, team, projects, hats, skills, files or the
   owner's own description. It opens no coding session and joins no group. Someone it talks to could otherwise leave
@@ -8756,9 +8765,13 @@ code signed by the super-agent. The owner wants to pick the app, connect it, say
 What the owner tells it in its chat does not reach people by itself: only what they save does ([D-325](#d-325)). Its
 first words say so, and it writes the text for them to save.
 
-Rejected: a mark on any agent the owner has (it would lose its tools, or keep them), and starting it from a hat: the
-marks of [D-336](#d-336) belong to the agent and project that wear the hat, and copying its words would carry instructions
-nobody read for people outside.
+**Two views, nothing removed.** An account's settings and the cards of a contact and a group open on the few things most
+people change; **Advanced** shows all of them, as before. The browser remembers which one the person left. Where an
+advanced value makes the short view untrue, it says so in a line that opens that part.
 
-Docs impact: updated `channels/overview.mdx` and `reference/whats-new.mdx` under `apps/docs/src/content/docs/` in English
+Rejected: a mark on any agent the owner has (it would lose its tools, or keep them), and wearing a hat with people: the
+marks of [D-336](#d-336) belong to the agent and project that wear it, and its words would change under an account that
+answers strangers.
+
+Docs impact: updated `channels/*.mdx` and `reference/whats-new.mdx` under `apps/docs/src/content/docs/` in English
 and Spanish.

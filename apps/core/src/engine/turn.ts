@@ -904,7 +904,8 @@ function systemFor(
         ? roomPrompt(turn.agent, turn.audience.room, lang, turn.web, turn.audience.account, services)
         : contactPrompt(turn.agent, turn.audience, lang, turn.web, [...services, ...sectionLines(told)]),
     );
-  if (servingTurn(turn)) return plain(servingPrompt(turn.agent, lang));
+  if (servingTurn(turn))
+    return plain(servingPrompt(turn.agent, lang, store.settings.read("others_guide")[turn.agent.id]));
   // The thread's project when it has one (a global agent working there needs its AGENTS.md too).
   const projectId = turn.thread.project_id ?? turn.agent.project_id;
   if (turn.worker) {
