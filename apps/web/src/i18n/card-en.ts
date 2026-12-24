@@ -62,7 +62,8 @@ export const enCard = {
   "card.own.hatTitle": "Turn them into the hat {name}?",
   "card.own.hatBody": "They leave {agent} and stay in the hat. {agent} works that way only when you put it on.",
   "card.own.hatBodyChannel":
-    "They are kept in a hat and copied into {agent}'s personality: that is how it works with people from now on.",
+    "They are kept in a hat and go into {agent}'s personality. Whoever writes to it gets answers based on this text: take out anything private first.",
+  "card.own.long": "With these, the personality of {agent} is too long. Shorten them first.",
   "card.own.hatDo": "Turn into a hat",
   "card.own.done": "Now it is the hat {name}.",
   "card.own.name": "How {agent} worked",

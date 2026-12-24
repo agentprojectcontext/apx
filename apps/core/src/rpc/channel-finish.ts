@@ -5,9 +5,14 @@ import type { Channels } from "../channels/manager.ts";
 import type { ChannelConfig } from "../channels/types.ts";
 import { createServingAgent, discardServingAgent, openServingChat, type Wanted } from "../domain/serving-agents.ts";
 import type { Store } from "../domain/store.ts";
+import { onlyVisible } from "../engine/hidden-text.ts";
 import { badRequest, conflict, notFound } from "../errors.ts";
 import type { Handlers } from "./router.ts";
 
+const clean = ({ name, personality }: Wanted): Wanted => ({
+  name,
+  personality: personality && onlyVisible(personality),
+});
 type Finish = Parameters<Handlers["channels.finish"]>[0];
 
 /** What the account answers from now on. With nobody to answer them, or on a personal account, someone new waits. */
@@ -38,7 +43,7 @@ export async function finishChannel(store: Store, channels: Channels, p: Finish)
     if (!chosen.serving)
       throw badRequest(`${chosen.name} works for you: people are answered by an agent made for that`);
   }
-  const made = p.answers.kind === "new" ? createServingAgent(store, p.answers) : undefined;
+  const made = p.answers.kind === "new" ? createServingAgent(store, clean(p.answers)) : undefined;
   const agent = made ?? chosen;
   try {
     const list = await channels.set(p.id, finishedAs(saved as ChannelConfig, p.line, agent?.id));
@@ -61,9 +66,10 @@ function dropUnused(store: Store, channel: string, made: string | undefined): vo
 export async function newAnswerer(store: Store, channels: Channels, id: string, wanted: Wanted) {
   const saved = store.settings.read("channels").find((c) => c.id === id);
   if (!saved) throw notFound(`channel ${id}`);
-  const made = createServingAgent(store, wanted);
+  const made = createServingAgent(store, clean(wanted));
   try {
-    const { id: _id, owner_only: _only, ...rest } = saved as ChannelConfig;
+    // One that answers only the owner goes on so: opening it to people is a change of its own, saved in its settings.
+    const { id: _id, ...rest } = saved as ChannelConfig;
     return { channels: await channels.set(id, { ...rest, contacts_agent_id: made.id }), agent: made.id };
   } catch (err) {
     dropUnused(store, id, made.id);

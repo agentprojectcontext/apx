@@ -302,6 +302,8 @@ export const enAccount = {
   "who.mannerHint": "Optional. How it talks and works with people.",
   "who.mannerPlaceholder": "E.g.: warm and brief; asks what they need before answering; says when it does not know.",
   "who.fromHat": "From a hat",
+  "who.hatUse": "Use it with people",
+  "who.hatBack": "Leave what I had",
   "who.fromHatHint": "Its words are copied here, to change as you like",
   "simple.web": "Search the web",
   "simple.web.off": "It answers only with what it knows.",

@@ -304,6 +304,8 @@ export const esAccount: Record<keyof typeof enAccount, string> = {
   "who.mannerHint": "Opcional. Cómo habla y cómo trabaja con la gente.",
   "who.mannerPlaceholder": "Ej.: cálida y breve; pregunta qué necesitan antes de contestar; avisa cuando no sabe.",
   "who.fromHat": "De un sombrero",
+  "who.hatUse": "Usar con la gente",
+  "who.hatBack": "Dejar lo que tenía",
   "who.fromHatHint": "Se copia acá lo que dice, para cambiarlo como quieras",
   "simple.web": "Busca en internet",
   "simple.web.off": "Contesta solo con lo que sabe.",

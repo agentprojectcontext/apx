@@ -63,7 +63,8 @@ export const esCard: Record<keyof typeof enCard, string> = {
   "card.own.hatTitle": "¿Pasarlas al sombrero {name}?",
   "card.own.hatBody": "Salen de {agent} y quedan en el sombrero. {agent} trabaja así solo cuando se lo ponés.",
   "card.own.hatBodyChannel":
-    "Quedan guardadas en un sombrero y se copian en la personalidad de {agent}: así trabaja con la gente desde ahora.",
+    "Se guardan en un sombrero y pasan a la personalidad de {agent}. Quien le escriba va a recibir respuestas basadas en este texto: antes sacale lo que sea privado.",
+  "card.own.long": "Con esto, la personalidad de {agent} queda demasiado larga. Acortalas primero.",
   "card.own.hatDo": "Pasar a un sombrero",
   "card.own.done": "Ahora es el sombrero {name}.",
   "card.own.name": "Como trabajaba {agent}",

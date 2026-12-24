@@ -30,24 +30,34 @@ export function Personality({
   value,
   onChange,
   onLeave,
+  live = false,
   opened = false,
 }: {
   value: string;
   onChange(text: string): void;
   /** What is in the field when they are done with it: leaving it, or bringing a hat's words. */
   onLeave?(text: string): void;
+  /** Used with people already: a hat's words wait in the field until they say so, or go back to what there was. */
+  live?: boolean;
   /** The field is there from the start, where it is all there is to see. */
   opened?: boolean;
 }) {
   const t = useT();
   const hats = useHats();
   const [open, setOpen] = useState(opened);
+  // What was there before a hat's words, while the owner reads them.
+  const [before, setBefore] = useState<string>();
+  const settle = (text: string) => {
+    setBefore(undefined);
+    onChange(text);
+    onLeave?.(text);
+  };
   const bring = async (hat: string) => {
     const words = await wordsOf(hat);
     if (words === undefined) return;
     setOpen(true);
+    if (live) setBefore((had) => had ?? value);
     onChange(words);
-    onLeave?.(words);
   };
   return (
     <SettingRow
@@ -65,10 +75,20 @@ export function Personality({
           placeholder={t("who.mannerPlaceholder")}
           value={value}
           onChange={(e) => onChange(e.currentTarget.value)}
-          onBlur={(e) => onLeave?.(e.currentTarget.value)}
+          onBlur={(e) => before === undefined && onLeave?.(e.currentTarget.value)}
         />
       )}
-      {(!open || hats.length > 0) && (
+      {before !== undefined && (
+        <span className="acct__mannerdo">
+          <Button size="sm" onClick={() => settle(value)}>
+            {t("who.hatUse")}
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => settle(before)}>
+            {t("who.hatBack")}
+          </Button>
+        </span>
+      )}
+      {before === undefined && (!open || hats.length > 0) && (
         <span className="acct__mannerdo">
           {!open && (
             <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
@@ -113,6 +133,7 @@ export function AgentPersonality({ agent, opened }: { agent: string; opened?: bo
   if (saved === undefined) return null;
   return (
     <Personality
+      live
       value={text}
       onChange={setText}
       onLeave={(words) => {

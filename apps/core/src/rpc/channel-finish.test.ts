@@ -196,4 +196,27 @@ test("its personality is what people are answered with, and an account in use ca
   assert.equal(now.contacts_agent_id, r.agent);
   assert.ok(env.store.agents.get(r.agent)?.serving);
   assert.deepEqual([now.strangers, now.limits, now.label], [first.strangers, first.limits, first.label]);
+  assert.ok((first.limits?.per_account_hour ?? 0) > 0, "however many write, an hour has an end");
+
+  // Nothing the owner could not see in the field is told to people.
+  await env.client.call("channels.guide.set", { agent: r.agent, text: "Be\u200b brief\u202e." });
+  assert.equal((await env.client.call("channels.guide", { agent: r.agent })).text, "Be brief.");
+
+  await env.client.call("channels.set", {
+    id: env.id,
+    channel: {
+      type: "telegram",
+      agent_id: now.agent_id,
+      enabled: now.enabled,
+      strangers: now.strangers,
+      owner_thread: now.owner_thread,
+      owner_only: true,
+    },
+  });
+  await env.client.call("channels.answerer", { id: env.id, name: "Late desk" });
+  assert.equal(
+    (await env.saved()).owner_only,
+    true,
+    "a new agent does not open an account that answers only its owner",
+  );
 });

@@ -92,7 +92,10 @@ export function createApcSync(deps: {
 
   /** An id for a new file's agent: the natural one unless another agent (e.g. a renamed one) already holds it. */
   function freshId(base: string, slug: string, used: string[]): string {
-    const free = (id: string) => !used.includes(id) && (store.agents.get(id)?.slug ?? slug) === slug;
+    const free = (id: string) => {
+      const held = store.agents.get(id);
+      return !used.includes(id) && !held?.serving && (held?.slug ?? slug) === slug;
+    };
     if (free(base)) return base;
     for (let n = 2; ; n++) if (free(`${base}-${n}`)) return `${base}-${n}`;
   }

@@ -33,7 +33,8 @@ export function createServingAgent(store: Store, wanted: Wanted = {}): AgentReco
     wanted.name?.trim() || t.name,
     store.agents.list().map((a) => a.name),
   );
-  const id = `serving-${randomBytes(5).toString("hex")}`;
+  // No id a project's file can spell: those have no underscore.
+  const id = `serving_${randomBytes(5).toString("hex")}`;
   store.agents.upsert({ id, name, role: t.role, kind: "agent", browser_profile: "isolated", serving: true });
   const made = store.agents.get(id);
   if (!made) throw new Error("the agent was not kept");

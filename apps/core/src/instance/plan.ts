@@ -219,10 +219,17 @@ function planAgents(deps: ImportDeps, file: InstanceFile, c: Ctx) {
     }
     const here = store.agents.get(id);
     // As for projects, Total is the owner's choice on this computer: one here keeps its own, a new one has none.
-    const { autonomy: asked, rules: askedRules, ...rest } = a;
+    // Nor does a file turn one already here into an agent made only for other people.
+    const { autonomy: asked, rules: askedRules, serving, ...rest } = a;
     const autonomy = asked === "total" ? here?.autonomy : asked;
     const rules = askedRules && rulesHere(askedRules, here?.rules);
-    const want = { ...rest, id, ...(autonomy ? { autonomy } : {}), ...(rules ? { rules } : {}) };
+    const want = {
+      ...rest,
+      id,
+      ...(serving && (!here || here.serving) ? { serving } : {}),
+      ...(autonomy ? { autonomy } : {}),
+      ...(rules ? { rules } : {}),
+    };
     if (here?.source === "apc") {
       agents.add(id);
       skip("agents", id, a.name, "kept_here");

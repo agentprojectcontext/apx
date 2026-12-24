@@ -24,6 +24,7 @@ import type { Sticker } from "../domain/stickers.ts";
 import type { Store } from "../domain/store.ts";
 import { previewOf } from "../domain/threads.ts";
 import type { AdmitFn } from "../engine/engine.ts";
+import { onlyVisible } from "../engine/hidden-text.ts";
 import { moveHome } from "../engine/home-channel.ts";
 import type { Nudges } from "../engine/nudges.ts";
 import { badRequest, CallError, conflict, errorMessage, notFound, unauthorized } from "../errors.ts";
@@ -101,9 +102,11 @@ export function channelHandlers(
       if (!store.agents.get(agent)) throw notFound(`agent ${agent}`);
       return { text: store.settings.read("others_guide")[agent] ?? "" };
     },
-    "channels.guide.set": ({ agent, text }, ctx) => {
+    "channels.guide.set": ({ agent, text: given }, ctx) => {
       ownerOnly(ctx, "only the owner writes how an agent serves other people");
       if (!store.agents.get(agent)) throw notFound(`agent ${agent}`);
+      // People are answered with it: nothing the owner cannot see in the field goes in, wherever the words came from.
+      const text = onlyVisible(given);
       const { [agent]: _old, ...rest } = store.settings.read("others_guide");
       store.settings.write("others_guide", text ? { ...rest, [agent]: text } : rest);
       return { text };

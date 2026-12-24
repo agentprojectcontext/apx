@@ -135,12 +135,14 @@ function askedFor(store: Store, run: RunRecord, hat: AgentRecord | undefined): b
   const { input } = run;
   const spoke = ownerSpoke(store, run.id);
   if (!spoke.length) {
-    const handed = input?.origin.kind === "agent" ? plain(input.text) : "";
+    const handed = input?.origin.kind === "agent" && !input.origin.outside ? plain(input.text) : "";
     return !!hat && [hat.id, hat.slug].some((n) => n && handed.includes(` hat${plain(n)}`));
   }
   const before = store.messages.ownerBefore(run.thread_id, spoke[0]?.message.seq)?.parts ?? [];
   const said = plain(
-    [...before.flatMap((p) => (p.type === "text" ? [p.text] : [])), ...spoke.map((s) => s.text)].join(" "),
+    [...before.flatMap((p) => (p.type === "text" ? [p.text] : [])), ...spoke.map((s) => s.text)]
+      .join("\n")
+      .replaceAll(QUOTED, " "),
   );
   const names = hat ? [hat.slug, hatName(hat), hat.name].flatMap((n) => (n ? [plain(n)] : [])) : [];
   return HAT_WORD.test(said) || names.some((n) => said.includes(n));

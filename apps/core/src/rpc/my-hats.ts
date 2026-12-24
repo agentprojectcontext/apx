@@ -60,11 +60,14 @@ export function myHatsHandlers(store: Store, engines: EngineIds, ask: AskLight) 
       if (p.hat) mine(p.hat);
       const why = p.model ? refProblem(p.model, engines) : undefined;
       if (why) throw badRequest(why);
+      // An imported file's words reach every agent that may wear it: only what the owner can see.
+      const name = onlyVisible(p.name).trim();
+      if (!name) throw badRequest("a hat needs a name");
       const saved = store.myHats.save(p.hat, {
-        name: p.name,
-        description: p.description ?? "",
+        name,
+        description: onlyVisible(p.description ?? ""),
         prompt: onlyVisible(p.instructions),
-        skills: p.skills ?? [],
+        skills: (p.skills ?? []).map(onlyVisible),
         model: p.model ?? undefined,
         shape: p.shape,
       });

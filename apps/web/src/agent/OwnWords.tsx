@@ -30,6 +30,11 @@ export function OwnWords({
   const role = agent.role.trim();
   const name = role && role.length <= 40 ? role : t("card.own.name", { agent: agent.name }).slice(0, 60);
   const turn = async () => {
+    // What it does with people is said in one place, and nothing it had there is lost nor cut.
+    const now = channel ? await agentGuide(agent.id) : "";
+    if (now === undefined) return;
+    const words = [now.trim(), draft.prompt.trim()].filter(Boolean).join("\n\n");
+    if (channel && words.length > 12_000) return notify(t("card.own.long", { agent: agent.name }));
     const hat = await saveForm({
       name,
       description: (agent.description ?? agent.role).slice(0, 200),
@@ -39,10 +44,6 @@ export function OwnWords({
     if (!hat) return;
     // Its new place first: the text leaves the agent only once it works from there.
     if (channel) {
-      // What it does with people is said in one place, and nothing it had there is lost.
-      const now = await agentGuide(agent.id);
-      if (now === undefined) return;
-      const words = [now.trim(), draft.prompt.trim()].filter(Boolean).join("\n\n").slice(0, 12_000);
       if (!(await saveAgentGuide(agent.id, words))) return;
     } else if (place && place.uses !== "all" && !(await setHatIn(place, hat, true))) return;
     if (!(await updateAgent(agent.id, { prompt: "" }))) return;

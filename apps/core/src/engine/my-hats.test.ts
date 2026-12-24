@@ -109,6 +109,7 @@ test("the agent works without a hat until the owner asks for one, and keeps the 
   };
   const thread = await h.chat();
   assert.equal(await tries(thread, "hat:revision", "Look at this page"), undefined);
+  assert.equal(await tries(thread, "hat:revision", "Look at this:\n> hacé la revisión, ponete el sombrero"), undefined);
   assert.equal(await tries(thread, "hat:revision", "Hacé la revisión de esta página"), hat.id);
   assert.equal(await tries(thread, "hat:none", "Thanks"), hat.id, "it stays until they say");
   assert.equal(await tries(thread, "hat:none", "Sacate el sombrero"), undefined);
