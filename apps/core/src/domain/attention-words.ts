@@ -65,6 +65,27 @@ export const PERSONAL = new Set([
     "documento",
   ],
 ]);
+/** Somebody beside whoever an answer is about, as a part of it or in one of its fields. */
+export const SOMEBODY_ELSE = new Set([
+  ...["recipient", "receiver", "guest", "passenger", "attendee", "participant", "friend", "referral", "companion"],
+  ...["payer", "holder", "spouse", "child", "children", "relative", "dependent", "beneficiary", "beneficiaries"],
+  ...["resident", "emergency", "courier", "driver", "staff", "family"],
+  ...["destinatario", "pasajero", "invitado", "titular", "asistente", "acompanante", "conyuge", "esposo", "esposa"],
+  ...["hijo", "hija", "familiar", "familia", "beneficiario", "residente", "emergencia", "repartidor", "recibe"],
+  ...["huesped", "amigo", "referido", "pagador", "vecino"],
+]);
+/** What a part of an answer about somebody has, whatever the part is called. */
+export const SOMEONES_PLACE = new Set([
+  ...[...PERSONAL, ...SOMEBODY_ELSE],
+  ...["address", "street", "birth", "birthday", "firstname", "lastname", "surname"],
+  ...["direccion", "domicilio", "calle", "nacimiento", "apellido"],
+]);
+/** Lists of these have names that are nobody's. */
+export const THINGS = new Set([
+  ...["item", "product", "line", "article", "service", "variant", "option", "category", "categories", "tag", "plan"],
+  ...["producto", "articulo", "linea", "renglon", "renglones", "servicio", "variante", "opcion", "opciones"],
+  ...["categoria", "etiqueta", "plato", "dish", "dishes"],
+]);
 /** A question written in a language of the service's own: with it, whose data is asked for is not ours to hold. */
 export const CODE = new Set([
   ...["sql", "graphql", "gql", "jql", "soql", "odata", "where", "expression", "script", "command", "cmd"],

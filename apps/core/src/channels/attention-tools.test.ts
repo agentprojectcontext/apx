@@ -148,8 +148,14 @@ test("an order given by its number is answered only when it is theirs, and any o
     /only a tool that reads/,
   );
 
-  await allow("get_order", { ...own, proof: { path: ["customer", "telegram"], from: "address" } });
-  assert.match(await does(ANA, "mcp_shop_get_order", { number: "1042" }), /on its way/);
+  const reads = [["status"], ["items", "name"]];
+  await allow("get_order", { ...own, proof: { path: ["customer", "telegram"], from: "address", reads } });
+  const told = await does(ANA, "mcp_shop_get_order", { number: "1042" });
+  assert.match(told, /on its way/);
+  assert.match(told, /Mate/);
+  // Neither what the owner did not mark, nor what may be about somebody else.
+  assert.doesNotMatch(told, /PRIVATE|arrives|quantity/);
+  assert.match(told, /left out/);
   const refusals: string[] = [];
   for (const number of ["2077", "9999", "5000"]) {
     const n = tg.messagesTo(ANA.id).length;

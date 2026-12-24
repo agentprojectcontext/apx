@@ -88,13 +88,13 @@ test("a reading tool about people's things needs its answer to say whose they ar
     assert.deepEqual([s.choice.data, s.choice.open, s.doubts], ["own", ["order_id"], []], name);
     assert.match(String(choiceProblem(t, s.choice)), /who is writing/, name);
     assert.match(String(choiceProblem(t, { ...s.choice, data: "public" })), /someone's things/, name);
-    const proof = { path: ["customer", "phone"], from: "phone" as const };
+    const proof = { path: ["customer", "phone"], from: "phone" as const, reads: [["state"]] };
     assert.equal(choiceProblem(t, { ...s.choice, proof }), undefined, name);
     assert.match(String(choiceProblem(t, { ...s.choice, data: "public", proof })), /checked by what/, name);
   }
   // Checked after the deed, a change would be made to someone else's first.
   const change = tool("move_order", { order_id: str }, { reads: false, destructive: false });
-  const proof = { path: ["phone"], from: "phone" as const };
+  const proof = { path: ["phone"], from: "phone" as const, reads: [["state"]] };
   assert.match(
     String(choiceProblem(change, choice({ data: "own", open: ["order_id"], mode: "ask", proof }))),
     /checked by/,

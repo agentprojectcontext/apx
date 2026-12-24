@@ -135,6 +135,7 @@ export function ToolDialog({
     if (!gap || step.at !== "form") return "";
     if (gap.kind === "country") return t("others.needsCountry");
     if (gap.kind === "proof") return t("others.needsProof");
+    if (gap.kind === "reads") return t("others.needsReads");
     if (gap.kind === "times") return t("others.needsTimes");
     const p = step.offer.params.find((x) => x.name === gap.param);
     return t("others.needsOpen", { field: p?.description || worded(gap.param) });

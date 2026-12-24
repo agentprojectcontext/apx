@@ -1,12 +1,14 @@
 // The tools of connected services an agent has in the turn of someone who is not the owner: only those the owner allowed
 // it one by one, each wrapped so that who the contact is comes from their chat and never from a model, what asks always
 // asks, and the caps hold. Everything is checked again when the call runs. See DECISIONS.md#d-336
+
 import { isDeepStrictEqual } from "node:util";
+import type { AttentionProof } from "@apx/protocol";
 import { z } from "zod";
 import { type AttentionGrant, attentionGrants, type ServiceTool } from "../domain/attention-grants.ts";
 import { identitiesOf, identityOf, provenWriter, type Writer, writerIn } from "../domain/attention-identity.ts";
 import { NOT_SENT } from "../domain/attention-log.ts";
-import { provesTheirs } from "../domain/attention-proof.ts";
+import { onlyReads, provesTheirs } from "../domain/attention-proof.ts";
 import { choiceProblem, reads, SHOWN_DESCRIPTION, SHOWN_INPUT } from "../domain/attention-rules.ts";
 import { onlyTheirs } from "../domain/attention-theirs.ts";
 import type { Store } from "../domain/store.ts";
@@ -37,6 +39,15 @@ const LEFT_OUT =
   "Part of the answer was left out, as it does not say it is theirs. If what they ask for is not here, say you cannot see it, never that there is none.";
 const NOT_THEIRS =
   "nothing of theirs was found with that. Say you could not find it among their things and ask them to check what they gave you. Never say whether it exists or belongs to someone else, and do not try others yourself.";
+
+/** What the agent may read of an answer; nothing when it is not theirs, or is of a shape that cannot be checked. */
+function readable(answer: unknown, proof: AttentionProof, who: string): unknown {
+  try {
+    return provesTheirs(answer, proof, who) ? onlyReads(onlyTheirs(answer, proof, who), proof.reads) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** A tool that can also give its answer as data, to be checked before anyone reads it. */
 export type GrantedTool = Tool & {
@@ -322,9 +333,9 @@ function wrap(store: Store, service: GrantedService, g: AttentionGrant, base: To
         const who = call.writer && identityOf(store, call.writer, proof.from);
         const answer = await call.tool.data(call.args, { signal: ctx.signal }).catch(() => undefined);
         if (ctx.signal?.aborted) throw new Error("stopped");
-        if (!who || !provesTheirs(answer, proof, who)) throw new Error(NOT_THEIRS);
         // Only what was checked is read, not what the service may have said beside it.
-        const theirs = onlyTheirs(answer, proof, who);
+        const theirs = who && readable(answer, proof, who);
+        if (!theirs) throw new Error(NOT_THEIRS);
         const told = untrusted("own_result", { tool: label }, cap(JSON.stringify(theirs)));
         return isDeepStrictEqual(theirs, answer) ? told : `${told}\n${LEFT_OUT}`;
       }

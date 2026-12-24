@@ -205,7 +205,7 @@ export type Suggestion = {
 };
 
 /** Any proof: to tell whether the tool would do with one the owner has yet to point at. */
-const SOME_PROOF = { path: ["-"], from: "code" as const };
+const SOME_PROOF = { path: ["-"], from: "code" as const, reads: [["-"]] };
 
 /**
  * Where the owner starts from: the most careful way the tool still works, once they decided the doubts it needs.

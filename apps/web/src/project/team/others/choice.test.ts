@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { AttentionOffer } from "@apx/protocol";
-import { askedWhy, choiceOf, formOf, gapOf, wantsProof, whoseIsOpen } from "./choice.ts";
+import { askedWhy, choiceOf, formOf, gapOf, maybeOthers, wantsProof, whoseIsOpen } from "./choice.ts";
 
 const input = (name: string, more = {}) => ({ name, required: true, personal: false, type: "string", ...more });
 const offer = (o: Partial<AttentionOffer>): AttentionOffer => ({
@@ -22,8 +22,9 @@ test("an order looked up by its number cannot be allowed until what says whose i
   const f = formOf(o);
   assert.ok(wantsProof(o, f) && !whoseIsOpen(o, f));
   assert.deepEqual(gapOf(o, f), { kind: "proof" });
-  const proof = { path: ["order", "phone"], from: "phone" as const, country: "54" };
+  const proof = { path: ["order", "phone"], from: "phone" as const, country: "54", reads: [["order", "state"]] };
   assert.equal(gapOf(o, { ...f, proof }), undefined);
+  assert.deepEqual(gapOf(o, { ...f, proof: { ...proof, reads: [] } }), { kind: "reads" });
   const { country: _none, ...bare } = proof;
   assert.deepEqual(gapOf(o, { ...f, proof: bare, noCountry: true }), { kind: "country" });
   assert.deepEqual(choiceOf(o, { ...f, proof }), { ...start, open: ["order"], proof });
@@ -55,4 +56,15 @@ test("what is always the same goes as its input takes it, and an input nobody fi
   });
   assert.deepEqual(choiceOf(o, { ...f, fills: { branch: { by: "value", value: "2" } } }).fixed, { branch: 2 });
   assert.deepEqual(gapOf(o, { ...f, perDay: "0", fills: { branch: { by: "chat" } } }), { kind: "times" });
+});
+
+test("what may be about somebody else starts unmarked, and the part that says whose it is does not", () => {
+  const at = (path: string, people: number[]) => ({ path: path.split("."), value: "x", people });
+  const proof = ["order", "customer", "phone"];
+  assert.equal(maybeOthers(at("order.state", [1]), proof), false);
+  assert.equal(maybeOthers(at("order.customer.name", [1, 2]), proof), false);
+  assert.equal(maybeOthers(at("order.lines.sku", [1]), proof), false);
+  assert.equal(maybeOthers(at("order.courier.phone", [1, 2]), proof), true);
+  assert.equal(maybeOthers(at("recent.address", [1]), proof), true);
+  assert.equal(maybeOthers(at("page", []), proof), false);
 });

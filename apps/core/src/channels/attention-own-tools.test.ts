@@ -64,7 +64,7 @@ const allow = async (tool: string, more: Partial<AttentionChoice> = {}, as?: str
       mode: "alone",
       open: ["number"],
       per_day: 30,
-      proof: { path: ["who"], from: "address" },
+      proof: { path: ["who"], from: "address", reads: [["who"], ["state"]] },
       ...more,
     } as AttentionChoice,
   });

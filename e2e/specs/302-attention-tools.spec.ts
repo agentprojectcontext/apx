@@ -70,7 +70,13 @@ test("the owner gives an agent tools for other people, and it answers with them"
     await add.getByRole("button", { name: /9001/ }).click();
     await add.getByRole("combobox", { name: "Cómo la reconoce" }).click();
     await page.getByRole("option", { name: "Por su usuario en el canal" }).click();
+    // What the agent reads: the order, and nothing that may be about somebody else until the owner marks it.
+    await expect(add.getByRole("checkbox", { name: /^Status/ })).toBeChecked();
+    await expect(add.getByRole("checkbox", { name: /^Recent › Street/ })).not.toBeChecked();
+    await add.getByRole("checkbox", { name: /^Margin/ }).click();
     await both("5-comprobado");
+    await add.getByRole("checkbox", { name: /^Recent › Street/ }).scrollIntoViewIfNeeded();
+    await both("5b-puede-leer");
     await add.getByRole("button", { name: "Sumar", exact: true }).click();
     await expect(editor.getByRole("button", { name: /Get order/ })).toBeVisible();
 

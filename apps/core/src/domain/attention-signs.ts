@@ -1,18 +1,24 @@
 // What a field of a service's answer says of whose it is, compared with who is writing (DECISIONS.md#d-336).
-import type { AttentionProof } from "@apx/protocol";
-import { phoneKey, record, same } from "./attention-proof.ts";
+import { phoneKey, record, same, type Whose } from "./attention-proof.ts";
 import { AMOUNTS, MAIL, PHONE, wordsOf } from "./attention-words.ts";
 
-/** They name the person a record is about. */
-const PERSON = new Set([
-  ...["customer", "cust", "client", "buyer", "shopper", "patient", "member", "guest", "subscriber", "person", "people"],
-  ...["passenger", "traveler", "traveller", "attendee", "participant", "companion", "friend", "referral", "student"],
-  ...["tenant", "holder", "insured", "debtor", "payer", "cliente", "comprador", "paciente", "socio", "miembro"],
-  ...["huesped", "persona", "pasajero", "viajero", "asistente", "participante", "acompanante", "invitado", "amigo"],
-  ...["referido", "alumno", "inquilino", "titular", "asegurado", "deudor", "pagador"],
+/** Whoever a record is about, called one way or another. */
+const SERVED = new Set([
+  ...["customer", "cust", "client", "buyer", "shopper", "patient", "member", "subscriber", "person", "student"],
+  ...["insured", "debtor", "cliente", "comprador", "paciente", "socio", "miembro", "persona", "alumno", "asegurado"],
+  ...["inquilino", "titular", "deudor"],
 ]);
+/** Somebody else in it, as often as not. */
+const BESIDE = [
+  ...["people", "guest", "passenger", "traveler", "traveller", "attendee", "participant", "companion", "friend"],
+  ...["referral", "holder", "payer", "huesped", "pasajero", "viajero", "asistente", "participante", "acompanante"],
+  ...["invitado", "amigo", "referido", "pagador", "spouse", "conyuge", "esposo", "esposa", "hijo", "hija"],
+  ...["beneficiary", "beneficiaries", "beneficiario", "relative", "familiar"],
+];
+const PERSON = new Set([...SERVED, ...BESIDE]);
 /** They may name them, or someone they share it with: the account, the seller's user. */
 const SHARED = new Set([
+  "tenant",
   ...["account", "user", "username", "owner", "contact", "login", "who", "cuenta", "usuario", "contacto", "quien"],
 ]);
 /** The number a country gives a person. */
@@ -28,6 +34,8 @@ const NUMBERS = new Set([
 const NAMES = new Set(["name", "fullname", "firstname", "lastname", "surname", "nombre", "apellido"]);
 /** What goes beside a phone or a mail without making it someone else's. */
 const PLAIN = new Set(["address", "direccion", "home", "work", "main", "primary", "secondary", "principal", "whole"]);
+/** They go before a name and are not part of it. */
+const TITLES = new Set(["mr", "mrs", "ms", "miss", "dr", "dra", "sr", "sra", "srta", "don", "dona", "lic", "ing"]);
 const MEASURES = new Set([...AMOUNTS, "rating", "score", "since", "puntaje"]);
 const VOCABULARY = [PERSON, SHARED, PAPERS, NUMBERS, NAMES, PHONE, MAIL];
 
@@ -71,11 +79,23 @@ const paperOf = (v: unknown): string | undefined => {
     .replace(/^0+/, "");
   return text.length >= 5 && /[1-9]/.test(text) ? text : undefined;
 };
-const wordsIn = (text: string) => wordsOf(asRead(text));
+/** Also a "document" with a number in it, which is as often a sale's. */
+const isPaper = (key: Key, text: string) =>
+  !DATE.test(text) && (key.paper || (key.document && PAPER_NUMBER.test(text)));
+const wordsIn = (text: string) =>
+  asRead(text)
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .split(/[^\p{L}\d]+/u)
+    .filter(Boolean);
 
 export type Key = {
   person: boolean;
-  shared: boolean;
+  /** It names the person as the proof does. */
+  theirs: boolean;
+  /** Or as whoever the business serves; not another one there: a guest, whoever pays. */
+  main: boolean;
   phone: boolean;
   mail: boolean;
   paper: boolean;
@@ -88,9 +108,11 @@ export type Key = {
   many: boolean;
   /** Nothing in it that is not known here. */
   direct: boolean;
+  /** Nor what goes beside a phone: a "customer_address_id" is an address's. */
+  strict: boolean;
   /** Only the person, with no word of what about them. */
   whole: boolean;
-  /** Whose number, and which of theirs: "customer_id" and "clientId" are one. */
+  /** Whose number, and which of theirs. */
   whose: string;
   which: string;
   long: boolean;
@@ -116,16 +138,24 @@ function apart(word: string): string[] {
   return ways[word.length] ?? [word];
 }
 
-function readKey(key: string): Key {
+function readKey(key: string, proof: ReadonlySet<string>): Key {
   const long = key.length > KEY_CHARS;
-  const said = long ? [] : wordsIn(key.replace(/whats[\s_-]?app/gi, "whatsapp"));
+  const said = long
+    ? []
+    : wordsOf(
+        asRead(key)
+          .replace(/whats[\s_-]?app/gi, "whatsapp")
+          .replace(/e[\s_-]mail/gi, "email"),
+      );
   const words = said.flatMap((w) => apart(w.replace(/(\p{L})\d+$/u, "$1"))).filter((w) => !/^\d+$/.test(w));
   const some = (set: ReadonlySet<string>) => words.some((w) => set.has(w));
   const person = some(PERSON);
   const numbers = words.filter((w) => NUMBERS.has(w));
+  const who = words.filter((w) => PERSON.has(w) || SHARED.has(w));
   return {
     person,
-    shared: some(SHARED),
+    theirs: who.length > 0 && who.every((w) => proof.has(w)),
+    main: who.length > 0 && who.every((w) => proof.has(w) || SERVED.has(w)),
     phone: some(PHONE),
     mail: some(MAIL),
     paper: some(PAPERS),
@@ -136,7 +166,8 @@ function readKey(key: string): Key {
     many: /s$/i.test(key) || words.includes("people"),
     direct: words.length > 0 && words.every((w) => known(w) !== undefined || PLAIN.has(w)),
     whole: words.length > 0 && words.every((w) => PERSON.has(w)),
-    whose: person ? "@" : words.filter((w) => SHARED.has(w)).join(" "),
+    strict: words.length > 0 && words.every((w) => known(w) !== undefined),
+    whose: who.join(" "),
     which: numbers.join(" "),
     long,
   };
@@ -144,7 +175,7 @@ function readKey(key: string): Key {
 
 /**
  * - `theirs`: it names who is writing, and nobody else could be meant.
- * - `linked`: it is their phone or mail, in a field others may share.
+ * - `linked`: it is their phone or mail, in a field about somebody else: a guest, a contact.
  * - `other`: it names somebody else. `strange`: it names somebody, and nothing says it is them.
  * - `maybe`: it agrees with them, or may not be about anyone. `aside`: somebody else's, beside whoever it is about.
  * - `mention`: somebody else's number or mail among other words.
@@ -152,16 +183,23 @@ function readKey(key: string): Key {
 export type Sign = "theirs" | "linked" | "other" | "strange" | "maybe" | "aside" | "mention" | undefined;
 
 type Numbers = Map<string, Set<string>>;
-const put = (into: Numbers, key: Key, holder: Key, value: string) => {
-  const kind = `${key.whose || holder.whose}:${key.which}`;
-  into.set(kind, (into.get(kind) ?? new Set()).add(value));
+const THEM = "@";
+const kindOf = (key: Key, holder: Key): string => {
+  const about = key.whose ? key : holder;
+  return `${about.theirs ? THEM : about.whose}:${key.which}`;
 };
 
 /** Who is writing, as the answer itself knows them: what proved it, and what their own record says beside it. */
-export function signsOf(answer: unknown, proof: AttentionProof, who: string) {
+export function signsOf(answer: unknown, proof: Whose, who: string) {
+  const proofWords = new Set(
+    proof.path
+      .slice(-2)
+      .flatMap((k) => readKey(k, new Set()).whose.split(" "))
+      .filter(Boolean),
+  );
   const keys = new Map<string, Key>();
   const keyOf = (key: string): Key => {
-    const read = keys.get(key) ?? readKey(key);
+    const read = keys.get(key) ?? readKey(key, proofWords);
     keys.set(key, read);
     return read;
   };
@@ -178,22 +216,22 @@ export function signsOf(answer: unknown, proof: AttentionProof, who: string) {
   const beside = { phones: new Set<string>(), mails: new Set<string>(), ids: new Map() as Numbers };
   const names = new Set<string>();
 
+  const put = (into: Numbers, kind: string, value: string) => into.set(kind, (into.get(kind) ?? new Set()).add(value));
   const learnField = (key: Key, holder: Key, v: string | number) => {
     const text = asRead(v);
-    // A bare "email" is the person's inside a person; a word that is not known here says it may be anybody's.
-    const own = key.direct && !key.shared && (key.person || holder.person || holder.shared);
+    const own = (key.whose ? key : holder).theirs;
     if (key.phone || key.mail) {
       if (!key.direct) return;
       for (const mail of mailsIn(text)) (own ? mails : beside.mails).add(mail.toLowerCase());
       if (key.phone && !DATE.test(text))
         for (const phone of text.slice(0, 200).match(IN_PHONE) ?? [])
           if (digits(phone).length >= 7) (own ? phones : beside.phones).add(phoneOf(phone));
-    } else if (key.paper || (key.document && PAPER_NUMBER.test(text) && !DATE.test(text))) {
+    } else if (isPaper(key, text)) {
       const paper = paperOf(v);
-      if (paper && key.direct) papers.add(paper);
-    } else if (key.number && key.direct && /[1-9\p{L}]/u.test(text)) {
-      if (exact(v)) put(own ? ids : beside.ids, key, holder, text);
-    } else if (key.name && (key.person || !key.whose)) for (const w of wordsIn(text.slice(0, 200))) names.add(w);
+      if (paper && key.direct && (own || !key.whose)) papers.add(paper);
+    } else if (key.number && key.strict && /[1-9\p{L}]/u.test(text)) {
+      if (exact(v)) put(own ? ids : beside.ids, kindOf(key, holder), text);
+    } else if (key.name && (own || !key.whose)) for (const w of wordsIn(text.slice(0, 200))) names.add(w);
   };
   const learn = (v: unknown, path: readonly string[]): void => {
     if (Array.isArray(v)) for (const x of v) learn(x, path);
@@ -212,33 +250,37 @@ export function signsOf(answer: unknown, proof: AttentionProof, who: string) {
   const noMailNews = (x: string) => isMine(x) || beside.mails.has(x.toLowerCase());
   /** Written the way it is dialled there: it may be theirs, or the same one somewhere else. */
   const perhaps = (x: string) => !/^(\+|00)/.test(x) && digits(x).length >= 8 && endings.has(digits(x).slice(-8));
-  const anyId = (text: string) => [ids, beside.ids].some((all) => [...all.values()].some((set) => set.has(text)));
+  const mine = new Set([...ids].flatMap(([kind, set]) => (kind.startsWith(THEM) ? [...set] : [])));
   const foreign = (text: string): boolean =>
     mailsIn(text).some((x) => !noMailNews(x)) || phonesIn(text).some((x) => !noPhoneNews(x));
 
   /** A phone or a mail in a field that says it is one. */
-  const reached = (key: Key, found: string[], mine: (x: string) => boolean, noNews: (x: string) => boolean): Sign => {
-    if (found.every(mine)) return !key.direct ? "maybe" : key.shared ? "linked" : "theirs";
+  const reached = (key: Key, found: string[], isIt: (x: string) => boolean, noNews: (x: string) => boolean): Sign => {
+    const about = !key.whose || key.main;
+    // In a field that calls whoever it is about something else, it is theirs and the rest may not be.
+    if (found.every(isIt)) return !key.direct ? "maybe" : !key.whose || key.theirs ? "theirs" : "linked";
     if (found.every(noNews)) return "maybe";
-    return key.person || key.direct ? "other" : "aside";
+    return key.main || (key.direct && about) ? "other" : "aside";
   };
   const numbered = (key: Key, holder: Key, v: unknown): Sign => {
+    const about = key.whose ? key : holder;
+    // Another person's number says nothing of theirs, also when it is the same one.
+    if (!key.strict || !about.main) return !key.whose ? undefined : key.person && key.strict ? "aside" : "maybe";
     const text = exact(v);
-    const kind = `${key.whose || holder.whose}:${key.which}`;
-    const person = key.person || (!key.whose && holder.person);
-    if (text === undefined) return person ? "other" : "maybe";
-    if (ids.has(kind)) return ids.get(kind)?.has(text) ? "theirs" : "other";
-    if (beside.ids.has(kind)) return beside.ids.get(kind)?.has(text) ? "maybe" : "other";
-    return !person || anyId(text) ? "maybe" : "strange";
+    if (text === undefined) return "other";
+    const kind = kindOf(key, holder);
+    const same = ids.get(kind) ?? beside.ids.get(kind);
+    if (same) return !same.has(text) ? "other" : ids.has(kind) ? "theirs" : "maybe";
+    return mine.has(text) || beside.ids.get(`:${key.which}`)?.has(text) ? "maybe" : "strange";
   };
+  /** Their name, whole or in part: "Sra. Ana M. Perez". */
   const named = (text: string): boolean => {
-    const words = wordsIn(text.slice(0, 200));
-    return (
-      names.size > 0 &&
-      words.length > 0 &&
-      (words.every((w) => names.has(w)) || [...names].every((w) => words.includes(w)))
-    );
+    const words = wordsIn(text.slice(0, 200)).filter((w) => !TITLES.has(w));
+    const initial = (w: string) => w.length === 1 && [...names].some((n) => n.startsWith(w));
+    return words.some((w) => names.has(w)) && words.every((w) => names.has(w) || initial(w));
   };
+  /** Somebody by another name, called as nobody is where they are known: it is not them. */
+  const notThem = (about: Key): Sign => (names.size > 0 && !about.theirs ? "other" : "strange");
 
   /** What a value says, by the name of its field and of the record it is in. */
   const sign = (v: unknown, name: string, inside: string, listed = false): Sign => {
@@ -259,12 +301,12 @@ export function signsOf(answer: unknown, proof: AttentionProof, who: string) {
       if (found.length) return reached(key, found, isMine, noMailNews);
       if (key.direct && text.includes("@")) return "other";
     }
-    const generic = !key.person && !key.shared && (key.number || key.name || name.toLowerCase() === "value");
-    if (name === last && (!generic || keyOf(inside).whose === keyOf(above).whose) && (!generic || inside === above))
-      return is(v) ? "theirs" : "other";
-    if (key.paper || (key.document && PAPER_NUMBER.test(text) && !DATE.test(text))) {
+    const generic = !key.whose && (key.number || key.name || name.toLowerCase() === "value");
+    if (name === last && (!generic || inside === above)) return is(v) ? "theirs" : "other";
+    if (isPaper(key, text)) {
       const paper = paperOf(v);
-      if (!paper || !key.direct) return undefined;
+      if (!paper) return undefined;
+      if (!key.direct || (key.whose && !key.main)) return papers.has(paper) ? "maybe" : "aside";
       return papers.has(paper) ? "theirs" : papers.size ? "other" : "strange";
     }
     if (foreign(text)) return "mention";
@@ -272,9 +314,18 @@ export function signsOf(answer: unknown, proof: AttentionProof, who: string) {
     if (key.number && (key.whose || (key.direct && holder.whose))) return numbered(key, holder, v);
     const count = !listed && /^\d{1,3}$/.test(text) && key.many;
     if (count || (key.measure && typeof v === "number")) return undefined;
-    if (key.name && (key.person || (holder.person && !key.shared))) return named(text) ? "maybe" : "strange";
-    if (key.whole) return named(text) || (exact(v) !== undefined && anyId(text)) ? "maybe" : "strange";
-    return key.person || key.shared ? "maybe" : undefined;
+    const about = key.whose ? key : holder;
+    if (key.name && about.whose) {
+      if (named(text)) return "maybe";
+      return about.main ? notThem(about) : key.person ? "aside" : key.whose ? "maybe" : undefined;
+    }
+    if (key.whole)
+      return named(text) || (key.main && (mine.has(text) || beside.ids.get(":id")?.has(text)))
+        ? "maybe"
+        : key.main
+          ? "strange"
+          : "aside";
+    return key.whose ? "maybe" : undefined;
   };
 
   const LEFT_OUT = "(left out)";
@@ -292,6 +343,6 @@ export function signsOf(answer: unknown, proof: AttentionProof, who: string) {
     is(key) ||
     (key.startsWith("+") && isPhone(key)) ||
     isMine(key) ||
-    ((numbersToo || /\D/.test(key)) && [...ids.values()].some((set) => set.has(key)));
+    ((numbersToo || /\D/.test(key)) && mine.has(key));
   return { sign, keyOf, cleaned, foreign: (text: string) => foreign(asRead(text)), calledThem };
 }

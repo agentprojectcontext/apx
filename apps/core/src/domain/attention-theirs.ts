@@ -1,7 +1,6 @@
 // What is handed over of an answer that proved to belong to who is writing (attention-proof.ts): whatever names a
 // person has to be them, and what cannot be told goes (DECISIONS.md#d-336). How a field is read: attention-signs.ts.
-import type { AttentionProof } from "@apx/protocol";
-import { record } from "./attention-proof.ts";
+import { record, type Whose } from "./attention-proof.ts";
 import { type Key, LONG_NUMBER, type Sign, signsOf } from "./attention-signs.ts";
 
 const plain = (v: unknown) => typeof v !== "object" || v === null;
@@ -12,7 +11,7 @@ type Where = "in" | "far";
 /** What is left of a part. Nothing: it was somebody else's, and with `clash` so is whatever it is a part of. */
 type Left = { value?: { of: unknown }; theirs?: boolean; less?: boolean; clash?: boolean };
 
-export function onlyTheirs(answer: unknown, proof: AttentionProof, who: string): unknown {
+export function onlyTheirs(answer: unknown, proof: Whose, who: string): unknown {
   const them = signsOf(answer, proof, who);
 
   /** Whether a record, a row or a value stays, by all it says of whose it is. `about`: it is in a list of people. */
@@ -20,9 +19,9 @@ export function onlyTheirs(answer: unknown, proof: AttentionProof, who: string):
     if (said.includes("other")) return false;
     if (said.includes("theirs")) return true;
     if (said.includes("strange")) return false;
-    if (said.includes("linked")) return true;
-    if (where === "far") return !about && !less && said.every((x) => x === undefined);
-    return !about || said.includes("maybe");
+    const linked = said.includes("linked");
+    if (where === "far") return (linked || (!about && !less)) && said.every((x) => x === undefined || x === "linked");
+    return !about || linked || said.includes("maybe");
   };
   /** The fields that are not called by somebody else. Where people are kept by their number, only theirs. */
   const fieldsOf = (v: Record<string, unknown>, holder: Key, where: Where) => {
@@ -45,10 +44,14 @@ export function onlyTheirs(answer: unknown, proof: AttentionProof, who: string):
       if (Array.isArray(x) && !flat(x)) return list(x, key, where);
       // A value of a list, or a row of them.
       const said = (flat(x) ? x : [x]).map((y) => them.sign(y, key, "", true));
-      return stays(said, where) ? { value: { of: them.cleaned(x) } } : {};
+      const goes = said.includes("aside") || !stays(said, where);
+      return goes ? { clash: them.keyOf(key).main } : { value: { of: them.cleaned(x) } };
     });
     const kept = parts.flatMap((p) => (p.value ? [p.value.of] : []));
-    return { value: { of: kept }, less: kept.length < v.length || parts.some((p) => p.less) };
+    const less = kept.length < v.length || parts.some((p) => p.less);
+    // "customers": [somebody else], in a record that is then about them.
+    const clash = them.keyOf(key).main && !kept.length && parts.some((p) => p.clash);
+    return { value: { of: kept }, less, clash };
   };
 
   /** A record that is not on the way to the proof speaks for itself. */
@@ -64,7 +67,7 @@ export function onlyTheirs(answer: unknown, proof: AttentionProof, who: string):
       if (plain(x) || flat(x)) {
         const signs = flat(x) ? x.map((y) => them.sign(y, k, key, true)) : [them.sign(x, k, key)];
         said.push(...signs);
-        clash ||= (field.person || holder.person) && signs.some((s) => s === "other" || s === "strange");
+        clash ||= (field.whose ? field : holder).main && signs.some((s) => s === "other" || s === "strange");
         if (signs.includes("aside")) less = true;
         else out.push([k, them.cleaned(x)]);
         continue;
@@ -73,18 +76,17 @@ export function onlyTheirs(answer: unknown, proof: AttentionProof, who: string):
       less ||= left.less ?? false;
       if (left.value) out.push([k, left.value.of]);
       else less = true;
-      if (left.theirs && field.person) said.push("theirs");
-      else if (left.theirs && field.shared) said.push("linked");
+      if (left.theirs && field.whose) said.push(field.main ? "theirs" : "linked");
       // Whoever a part of it is about, it is about them.
       if (left.clash) {
         clash = true;
-        said.push("strange");
+        said.push(field.main ? "other" : "strange");
       }
     }
     // How many of each: "guests": { "adults": 2 }.
     const amounts = fields.length > 0 && fields.every(([, x]) => typeof x === "number" || typeof x === "boolean");
-    const about = holder.person && !amounts;
-    if (!stays(said, where, about, less)) return { less: true, clash: clash || about };
+    const about = !amounts && (holder.person || (holder.whose !== "" && (where === "far" || holder.many)));
+    if (!stays(said, where, about, less)) return { less: true, clash: clash || (about && holder.main) };
     return { value: { of: Object.fromEntries(out) }, theirs: said.includes("theirs"), less };
   };
 

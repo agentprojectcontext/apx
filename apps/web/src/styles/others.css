@@ -109,7 +109,11 @@
   border: 0;
   overflow-y: auto;
 }
+.others__found.is-reads {
+  gap: 8px;
+}
 .others__foundlabel {
+  margin: 0;
   padding: 4px 0 6px;
   font-size: var(--apx-text-sm);
 }

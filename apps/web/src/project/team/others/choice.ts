@@ -1,5 +1,12 @@
 // What the owner is deciding about one tool, as the form holds it, and the choice it amounts to (DECISIONS.md#d-336).
-import type { AttentionChoice, AttentionOffer, AttentionProof, AttentionTool, ContactIdentity } from "@apx/protocol";
+import type {
+  AttentionChoice,
+  AttentionOffer,
+  AttentionProof,
+  AttentionTool,
+  ContactIdentity,
+  Result,
+} from "@apx/protocol";
 
 /** Who fills in an input: the agent from the chat, always the same value, APX with who writes, or nobody. */
 export type Fill =
@@ -62,7 +69,12 @@ function typed(p: Param, raw: string): string | number | boolean | undefined {
 export const byPhone = (from: ContactIdentity): boolean => from === "phone" || from === "phone_digits";
 
 /** What is still missing before it can be allowed. */
-export type Gap = { kind: "proof" } | { kind: "country" } | { kind: "input"; param: string } | { kind: "times" };
+export type Gap =
+  | { kind: "proof" }
+  | { kind: "reads" }
+  | { kind: "country" }
+  | { kind: "input"; param: string }
+  | { kind: "times" };
 
 export function gapOf(o: AttentionOffer, f: Form): Gap | undefined {
   for (const p of o.params) {
@@ -73,6 +85,7 @@ export function gapOf(o: AttentionOffer, f: Form): Gap | undefined {
   if (wantsProof(o, f)) {
     if (!f.proof) return { kind: "proof" };
     if (f.noCountry && byPhone(f.proof.from) && !f.proof.country) return { kind: "country" };
+    if (!f.proof.reads.length) return { kind: "reads" };
   }
   const n = Number(f.perDay);
   return Number.isInteger(n) && n >= 1 && n <= 200 ? undefined : { kind: "times" };
@@ -97,6 +110,12 @@ export function choiceOf(o: AttentionOffer, f: Form): AttentionChoice {
   };
 }
 
+export type Found = Result<"attention.try">["fields"][number];
+
+/** It is in a part that may be about somebody, and not the one that says whose the answer is. */
+export const maybeOthers = (f: Found, proof: string[]): boolean =>
+  f.people.some((n) => n > proof.length || f.path.slice(0, n).some((name, i) => name !== proof[i]));
+
 /** An input or a field of an answer by its name in the service, as words: "order_id" → "Order id". */
 export function worded(name: string): string {
   const s = name
@@ -107,11 +126,7 @@ export function worded(name: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** Where a value of the answer is, as words; list positions are left out. */
-export const pathWords = (path: string[]): string =>
-  path
-    .filter((p) => !/^\d+$/.test(p) && p !== "*" && p !== "[]")
-    .map(worded)
-    .join(" › ");
+/** Where a value of the answer is, as words. */
+export const pathWords = (path: string[]): string => path.map(worded).join(" › ");
 
 export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));

@@ -1,7 +1,7 @@
 // Whose an answer is, told from the answer itself (DECISIONS.md#d-336).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answerFields, provesTheirs } from "./attention-proof.ts";
+import { answerFields, onlyReads, provesTheirs } from "./attention-proof.ts";
 
 const phone = (value: unknown, who: string, country?: string) =>
   provesTheirs({ customer: { phone: value } }, { path: ["customer", "phone"], from: "phone", country }, who);
@@ -60,4 +60,94 @@ test("the owner is shown what an answer holds, what looks like a person first", 
     ],
   );
   assert.deepEqual(answerFields("Open 9 to 18"), []);
+});
+
+test("the agent reads only the values the owner left marked, and none that came later", () => {
+  const answer = {
+    order: {
+      state: "sent",
+      paid: true,
+      tags: ["a"],
+      customer: { name: "Ana", phone: "+1" },
+      lines: [{ sku: "A", cost: 3 }],
+    },
+    recent: [{ id: 1, address: "PRIVATE" }],
+    note: { from: "PRIVATE" },
+  };
+  const reads = [
+    ["order", "state"],
+    ["order", "paid"],
+    ["order", "tags"],
+    ["order", "lines", "sku"],
+    ["recent", "id"],
+    ["note"],
+  ];
+  assert.deepEqual(onlyReads(answer, reads), {
+    order: { state: "sent", paid: true, tags: ["a"], lines: [{ sku: "A" }] },
+    recent: [{ id: 1 }],
+  });
+  assert.deepEqual(onlyReads(answer, [["gone"]]), {});
+  assert.deepEqual(onlyReads([{ a: 1, b: 2 }], [["a"]]), [{ a: 1 }]);
+  const cells = {
+    rows: [
+      ["1", null, "sent"],
+      ["2", "gift", "ready"],
+    ],
+  };
+  assert.deepEqual(onlyReads(cells, [["rows"]]), cells, "a cell stays in its row and its place");
+  let deep: unknown = "x";
+  for (let i = 0; i < 100_000; i++) deep = [deep];
+  assert.ok(JSON.stringify(onlyReads({ a: 1, deep }, [["a"], ["deep"]])).length < 200);
+  assert.deepEqual(onlyReads({ __proto__: null, constructor: "x" }, [["toString"]]), {});
+});
+
+test("each part of an answer that may be about somebody says so, by its name or by what is in it", () => {
+  const fields = answerFields({
+    order: { customer: { phone: "+1" }, sent_at: null, paid: false, lines: [{ sku: "A", name: "Mate" }] },
+    recent: [{ id: 1, address: "Main 1" }],
+    contacts: [{ name: "Bob" }],
+    visits: [{ reason: "Checkup", who: { first_name: "Bob" } }],
+  });
+  const people = Object.fromEntries(fields.map((f) => [f.path.join("."), f.people]));
+  assert.deepEqual(people, {
+    "order.customer.phone": [1, 2],
+    "order.sent_at": [1],
+    "order.paid": [1],
+    "order.lines.sku": [1],
+    "order.lines.name": [1],
+    "recent.id": [1],
+    "recent.address": [1],
+    "contacts.name": [1],
+    "visits.reason": [1],
+    "visits.who.first_name": [1, 2],
+  });
+});
+
+test("a part is somebody's by what it is called, by a name in its rows, or because nothing says what it is", () => {
+  const peopleIn = (answer: unknown) =>
+    Object.fromEntries(answerFields(answer).map((f) => [f.path.join("."), f.people.length > 0]));
+  for (const key of ["children", "hijos", "spouse", "receiver", "destinatario", "companions", "agenda", "residents"])
+    assert.equal(peopleIn({ [key]: [{ name: "Bob", detail: "x" }] })[`${key}.detail`], true, key);
+  for (const key of ["items", "products", "lineas", "servicios"])
+    assert.equal(peopleIn({ [key]: [{ name: "Mate", detail: "x" }] })[`${key}.detail`], false, key);
+  assert.deepEqual(peopleIn({ table: { columns: ["a"], rows: [["Bob", "x"]] } }), {
+    "table.columns": false,
+    "table.rows": true,
+  });
+  assert.deepEqual(peopleIn({ balances: { "C-77": 3 }, address_1: "x", total: 3, delivered_at: "x" }), {
+    "balances.C-77": true,
+    address_1: false,
+    total: false,
+    delivered_at: false,
+  });
+  const order = answerFields({ order: { recipient_name: "Bob", state: "sent" } });
+  assert.deepEqual(
+    order.map((f) => f.people),
+    [[1, 2], [1]],
+    "the name is somebody else's also in an order of theirs",
+  );
+  const notes = Array.from({ length: 9 }, (_, id) => ({ id, note: "x" }));
+  assert.equal(peopleIn({ recent: [...notes, { id: 9, note: "x", customer_name: "Bob" }] })["recent.note"], true);
+  const long = Array.from({ length: 30_000 }, () => 1);
+  assert.equal(peopleIn({ recent: notes, long })["recent.note"], true, "not seen whole, so it may be");
 });

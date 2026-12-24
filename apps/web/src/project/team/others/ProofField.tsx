@@ -1,14 +1,12 @@
-import type { AttentionOffer, AttentionProof, ContactIdentity, Result } from "@apx/protocol";
-import { Button, Field, Icons, Input, PickRow, Select } from "@apx/ui";
+import type { AttentionOffer, AttentionProof, ContactIdentity } from "@apx/protocol";
+import { Button, Checkbox, Field, Icons, Input, PickRow, Select } from "@apx/ui";
 import { useState } from "react";
 import { client } from "../../../data/client.ts";
 import { useT } from "../../../i18n/index.ts";
-import { byPhone, errorText, type Fill, pathWords, worded } from "./choice.ts";
+import { byPhone, errorText, type Fill, type Found, maybeOthers, pathWords, worded } from "./choice.ts";
 import { useIdentityOptions } from "./identities.ts";
 
-type Found = Result<"attention.try">["fields"];
-
-/** Which value of the answer says whose it is: the owner tries it once with a real one and picks it. */
+/** Which value of the answer says whose it is, and which ones the agent reads: the owner tries it once with a real one. */
 export function ProofField({
   agent,
   service,
@@ -28,7 +26,7 @@ export function ProofField({
   const t = useT();
   const ways = useIdentityOptions();
   const [args, setArgs] = useState<Record<string, string>>({});
-  const [found, setFound] = useState<Found>();
+  const [found, setFound] = useState<Found[]>();
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   const asked = offer.params.filter((p) => fills[p.name]?.by === "chat");
@@ -58,6 +56,11 @@ export function ProofField({
     }
   };
 
+  const pick = (f: Found) => {
+    const reads = (found ?? []).filter((x) => x.value && !maybeOthers(x, f.path)).map((x) => x.path);
+    onChange({ path: f.path, from: f.whose ?? "code", reads }, !/^\s*(\+|00)/.test(f.value));
+  };
+
   if (value) {
     const phone = byPhone(value.from);
     return (
@@ -74,7 +77,9 @@ export function ProofField({
             label={t("others.knows")}
             value={value.from}
             options={ways}
-            onValueChange={(from) => from && onChange({ path: value.path, from: from as ContactIdentity })}
+            onValueChange={(from) =>
+              from && onChange({ path: value.path, from: from as ContactIdentity, reads: value.reads })
+            }
           />
         </Field>
         {phone && (
@@ -88,13 +93,14 @@ export function ProofField({
                 value={value.country ?? ""}
                 onChange={(e) => {
                   const country = e.currentTarget.value.replace(/\D/g, "").replace(/^0+/, "");
-                  onChange({ path: value.path, from: value.from, ...(country ? { country } : {}) });
+                  onChange({ path: value.path, from: value.from, ...(country ? { country } : {}), reads: value.reads });
                 }}
               />
             )}
           </Field>
         )}
         <p className="config__hint">{t("others.proofDone")}</p>
+        <Reads value={value} found={found} onChange={(reads) => onChange({ ...value, reads })} />
       </div>
     );
   }
@@ -134,17 +140,61 @@ export function ProofField({
       {found && (
         <fieldset className="others__found">
           <legend className="others__foundlabel">{t("others.pickField")}</legend>
-          {found.map((f) => (
-            <PickRow
-              key={f.path.join("/")}
-              title={f.value}
-              description={pathWords(f.path)}
-              trailing={<Icons.ChevronRight size={14} aria-hidden="true" />}
-              onClick={() => onChange({ path: f.path, from: f.whose ?? "code" }, !/^\s*(\+|00)/.test(f.value))}
-            />
-          ))}
+          {found
+            .filter(({ value }) => value)
+            .map((f) => (
+              <PickRow
+                key={f.path.join("/")}
+                title={f.value}
+                description={pathWords(f.path)}
+                trailing={<Icons.ChevronRight size={14} aria-hidden="true" />}
+                onClick={() => pick(f)}
+              />
+            ))}
         </fieldset>
       )}
     </div>
+  );
+}
+
+/** The values of the answer the agent reads. With no answer at hand, the ones it reads now, to take any away. */
+function Reads({
+  value,
+  found,
+  onChange,
+}: {
+  value: AttentionProof;
+  found: Found[] | undefined;
+  onChange(reads: string[][]): void;
+}) {
+  const t = useT();
+  const [kept] = useState(value.reads);
+  const all: Found[] = found ?? kept.map((path) => ({ path, value: "", people: [] }));
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const rows = (list: Found[]) =>
+    list.map((f) => (
+      <Checkbox
+        key={f.path.join("/")}
+        label={pathWords(f.path) || f.value}
+        description={f.value || undefined}
+        checked={value.reads.some((r) => same(r, f.path))}
+        onCheckedChange={(on) => onChange(on ? [...value.reads, f.path] : value.reads.filter((r) => !same(r, f.path)))}
+      />
+    ));
+  const others = all.filter((f) => maybeOthers(f, value.path));
+  return (
+    <>
+      <fieldset className="others__found is-reads">
+        <legend className="others__foundlabel">{t("others.canRead")}</legend>
+        {rows(all.filter((f) => !others.includes(f)))}
+        {others.length > 0 && (
+          <>
+            <p className="others__foundlabel">{t("others.readsOthers")}</p>
+            {rows(others)}
+          </>
+        )}
+      </fieldset>
+      <p className="config__hint">{t(found ? "others.readsHint" : "others.readsLess")}</p>
+    </>
   );
 }

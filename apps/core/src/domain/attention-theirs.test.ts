@@ -408,3 +408,87 @@ test("a long name of a field, or thousands of people, never hold the core", () =
   const others = many.map((_, i) => ({ phone: `11 ${50_000_000 + i}` }));
   assert.ok(!leaks({ customer: many, others }));
 });
+
+test("a number they share, or somebody else's kept in their record, is not learned as theirs", () => {
+  for (const [shared, x] of [
+    [{ tenant_id: 1 }, { tenant_id: 1, customer_name: "Bob" }],
+    [{ client_id: 5 }, { client_id: 5, customer_name: "Bob" }],
+    [{ tenant_id: 1 }, { customer_id: 1 }],
+    [{ referral_email: "bob@example.com" }, { email: "bob@example.com", name: "Bob" }],
+    [{ referral_id: 78 }, { customer_id: 78 }],
+    [{ guest_phone: "+5491155550000" }, { phone: "+5491155550000" }],
+    [{ companion_dni: "30111222" }, { dni: "30111222" }],
+  ] as const)
+    assert.ok(!leaks({ customer: { ...me, ...shared }, recent: [{ id: 9, ...x, ...PRIVATE }] }), JSON.stringify(x));
+  for (const orders of [[{ id: 2, customer: 1, ship_to: "PRIVATE" }], [{ id: 2, customer_number: 1, to: "PRIVATE" }]])
+    assert.ok(!leaks({ customer: { ...me, account_id: 1, orders } }), JSON.stringify(orders));
+});
+
+test("being somebody's guest, payer or friend does not hand over what is theirs", () => {
+  const bob = { id: 78, name: "Bob" };
+  for (const x of [
+    { patient: bob, payer: { phone: MINE } },
+    { customer: { ...bob, phone: "+5491155550000" }, guest: { phone: MINE } },
+    { customer_name: "Bob", friend_phone: MINE },
+    { patient_name: "Bob", payer_phone: MINE },
+    { user_id: 78, contact_phone: MINE },
+    { receiver_dni: "30111222" },
+  ])
+    assert.ok(!leaks({ customer: me, recent: [{ id: 9, ...x, ...PRIVATE }] }), JSON.stringify(x));
+});
+
+test("a list of users, contacts or guests is of people, and a row's number is not theirs for being the same", () => {
+  const bob = { name: "Bob", ...PRIVATE };
+  for (const key of ["users", "contacts", "accounts", "contactos", "cuentas", "guests", "passengers"]) {
+    assert.ok(!leaks({ customer: me, [key]: [{ ...bob }] }), key);
+    assert.ok(!leaks({ customer: { ...me, [key]: [{ id: 5, ...bob }] } }), key);
+    assert.ok(!leaks({ customer: { ...me, [key]: [{ id: 77, ...bob }] } }), key);
+    assert.ok(!leaks({ customer: me, [key]: { uB: bob } }), key);
+  }
+  assert.ok(!leaks({ customer: me, order: { id: 3, contact: { first_name: "Bob", street: "PRIVATE" } } }));
+  assert.ok(!leaks({ customer: { ...me, orders: [{ id: 2, customers: [{ id: 78, name: "Bob" }], to: "PRIVATE" }] } }));
+  assert.ok(!leaks({ customer: { ...me, name: "Анна Smith", guests: [{ name: "Борис Smith", ...PRIVATE }] } }));
+});
+
+test("an ordinary field about the customer never takes their own order away", () => {
+  const name = "Ana Maria Perez";
+  for (const x of [
+    { customer_address_id: 4 },
+    { customer_group_id: 1 },
+    { client_order_id: "A-9" },
+    { customer_tax_id: 3 },
+    { contact_phone: "+5491155550000" },
+    { customer_type_code: "R" },
+    { customer_order_number: 12 },
+    { customer_name: "Ana M. Perez" },
+    { customer_name: "Sra. Ana Perez" },
+    { passenger: { name: "Leo" } },
+  ]) {
+    const inside = { customer: { ...me, name, orders: [{ id: 1, ...x, total: 3 }] } };
+    const beside = { customer: { ...me, name }, orders: [{ id: 1, customer_id: 77, ...x, total: 3 }] };
+    for (const answer of [inside, beside])
+      assert.ok(JSON.stringify(onlyTheirs(answer, byPhone, MINE)).includes('"total":3'), JSON.stringify(x));
+  }
+  const anna = { ...me, name: "Анна Петрова", "E-mail": "anna@example.com" };
+  const answer = { customer: { ...anna, orders: [{ id: 1, customer_name: "Анна Петрова" }] } };
+  assert.deepEqual(onlyTheirs(answer, byPhone, MINE), answer);
+});
+
+test("called another way than where they are known, somebody by another name is not them", () => {
+  for (const x of [
+    { member_id: 77, name: "Bob" },
+    { patient_id: 77, name: "Bob" },
+    { patient_name: "Bob", client_phone: MINE },
+    { spouse_name: "Bob", client_id: 77 },
+  ])
+    assert.ok(!leaks({ customer: me, recent: [{ id: 9, ...x, ...PRIVATE }] }), JSON.stringify(x));
+  assert.ok(!leaks({ customer: me, clients: [{ id: 77, name: "Bob", ...PRIVATE }] }));
+  const mine = { ...me, name: "Ana Maria Perez Gomez" };
+  assert.ok(!leaks({ customer: { ...mine, orders: [{ id: 1, customer_name: "Maria Perez Lopez", ...PRIVATE }] } }));
+});
+
+test("their number as the only thing that says whose an order is keeps it", () => {
+  const subscriptions = { data: [{ id: "sub_1", customer: "cus_1", status: "active" }] };
+  const answer = { data: [{ id: "cus_1", phone: MINE, subscriptions }] };
+  assert.deepEqual(onlyTheirs(answer, { path: ["data", "phone"], from: "phone" }, MINE), answer);
+});

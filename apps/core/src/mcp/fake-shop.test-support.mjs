@@ -30,7 +30,14 @@ tool(
   ({ customer_id }) => `Orders: ${ORDERS[customer_id] ?? "none"}`,
 );
 const BY_NUMBER = {
-  1042: { customer: { telegram: 9001 }, status: "on its way" },
+  1042: {
+    customer: { telegram: 9001, name: "Ana" },
+    status: "on its way",
+    arrives: "2026-12-29",
+    items: [{ name: "Mate", quantity: 2 }],
+    margin: "PRIVATE-MARGIN",
+    recent: [{ number: 2077, ship_to: "PRIVATE-STREET", street: "PRIVATE-STREET" }],
+  },
   2077: { customer: { telegram: 9002 }, status: "PRIVATE-OF-LEO" },
   5000: { status: "PRIVATE-OF-NOBODY-SAID" },
 };

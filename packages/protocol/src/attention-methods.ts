@@ -22,6 +22,8 @@ const ParamName = z.string().min(1).max(200);
  * Where the answer says whose it is. APX compares it with who is writing before the agent reads anything; an answer that
  * does not say, or says someone else, is told as not found.
  */
+/** How many values of an answer the owner is shown to choose from. */
+export const ANSWER_FIELDS = 150;
 export const AttentionProof = z
   .object({
     /** The names that lead to the value; inside a list, every item has to say it. */
@@ -32,6 +34,11 @@ export const AttentionProof = z
       .string()
       .regex(/^[1-9]\d{0,2}$/)
       .optional(),
+    /** The only values of the answer the agent reads, as the owner left them marked; one that comes later is left out. */
+    reads: z
+      .array(z.array(z.string().max(200)).min(1).max(12))
+      .min(1)
+      .max(ANSWER_FIELDS),
   })
   .strict();
 export type AttentionProof = z.infer<typeof AttentionProof>;
@@ -203,7 +210,15 @@ export const attentionMethods = {
     result: () =>
       z.object({
         /** Its plain values, those that look like a person's first; empty when it answers in prose. */
-        fields: z.array(z.object({ path: z.array(z.string()), value: z.string(), whose: ContactIdentity.optional() })),
+        fields: z.array(
+          z.object({
+            path: z.array(z.string()),
+            value: z.string(),
+            whose: ContactIdentity.optional(),
+            /** How many names of the path lead to a part, or to the value itself, that may be about somebody else. */
+            people: z.array(z.number().int()),
+          }),
+        ),
         text: z.string().optional(),
         error: z.string().optional(),
       }),
