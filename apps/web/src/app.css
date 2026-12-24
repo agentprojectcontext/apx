@@ -51,7 +51,8 @@ body {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  min-height: 620px;
+  /* The sidebar's fixed ends, one icon each, still fit in this. */
+  min-height: 340px;
   overflow: hidden;
   background: var(--apx-bg);
   color: var(--apx-fg);

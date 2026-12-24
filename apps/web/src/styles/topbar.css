@@ -30,7 +30,7 @@
   padding: 0 calc(var(--shell-main-inset) + var(--window-controls-end, 0px)) 0 4px;
   background: var(--apx-sidebar);
 }
-/* Folded, the sidebar is narrower than the window's buttons: the arrows stay where the open sidebar has them. */
+/* Folded, the sidebar is narrower than the window's buttons: the bar starts where they end. */
 .topbar.is-rail.is-mac:not(.is-fullscreen) {
   padding-left: calc(82px - var(--shell-sidebar-w));
 }

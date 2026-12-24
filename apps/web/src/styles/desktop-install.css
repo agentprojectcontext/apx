@@ -3,3 +3,10 @@
   flex: none;
   padding: 8px 8px 0;
 }
+/* In the rail it is one more icon of the foot, at the same step. */
+.sidebar.is-rail .desktop-launch {
+  padding-inline: 6px;
+}
+.sidebar.is-rail .desktop-launch + .sidebar__foot {
+  padding-top: 2px;
+}

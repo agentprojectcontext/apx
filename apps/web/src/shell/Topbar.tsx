@@ -6,7 +6,7 @@ import { useT } from "../i18n/index.ts";
 import { CallButton, EngineUsageButton, RunningIndicator, UsageButton } from "../lazy.ts";
 import { AttentionTray } from "./AttentionTray.tsx";
 import { macButtons, useDesktopClass } from "./desktop.ts";
-import { NavArrows } from "./NavArrows.tsx";
+import { NavArrows, type OnFold } from "./NavArrows.tsx";
 import { go } from "./nav.ts";
 import { usePanelSimple } from "./panelMode.ts";
 import { SuperAgentButton } from "./SuperAgentButton.tsx";
@@ -14,7 +14,7 @@ import { WhatsNewPill } from "./UpdatePill.tsx";
 import { useTopbarFit } from "./useTopbarFit.ts";
 
 /** Over every page, beside the sidebar: back and forward, what is going on, and the super-agent with its call and chat. */
-export function Topbar({ rail, onFold }: { rail: boolean; onFold: ((fold: boolean) => void) | undefined }) {
+export function Topbar({ rail, onFold }: { rail: boolean; onFold: OnFold }) {
   const t = useT();
   const desktop = useDesktopClass();
   const rightRef = useTopbarFit();
@@ -24,8 +24,7 @@ export function Topbar({ rail, onFold }: { rail: boolean; onFold: ((fold: boolea
   const simple = usePanelSimple();
   return (
     <header className={`topbar${rail ? " is-rail" : ""}${desktop}`}>
-      {/* Beside the Mac's own buttons when the sidebar has room for them there. */}
-      {(rail || !macButtons(desktop)) && <NavArrows rail={rail} onFold={onFold} />}
+      <NavArrows rail={rail} search={rail && macButtons(desktop)} onFold={onFold} />
       <div className="topbar__right" ref={rightRef}>
         <AttentionTray />
         <WhatsNewPill />

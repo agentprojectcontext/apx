@@ -178,21 +178,3 @@ test.describe("recent chats", () => {
     await expect(rows).toHaveCount(0);
   });
 });
-
-test("on a Mac, folding the sidebar leaves its button and the arrows where they were", async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.assign(window, { apxDesktop: { platform: "darwin", setBrowserBounds() {}, isFullScreen: () => false } });
-  });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/?lang=es");
-  const at = () =>
-    page
-      .locator(".navarrows .apx-iconbtn")
-      .evaluateAll((all) => all.map((b) => JSON.stringify(b.getBoundingClientRect())));
-  await page.getByRole("button", { name: "Plegar la barra", exact: true }).waitFor();
-  const open = await at();
-  expect(open).toHaveLength(3);
-  await page.getByRole("button", { name: "Plegar la barra", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir la barra", exact: true }).waitFor();
-  await expect.poll(at).toEqual(open);
-});

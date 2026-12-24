@@ -1,4 +1,4 @@
-import { ContextMenu, IconButton, Icons, Kbd, NavItem, ResizeHandle } from "@apx/ui";
+import { Button, ContextMenu, IconButton, Icons, Kbd, NavItem, ResizeHandle } from "@apx/ui";
 import { type ReactNode, Suspense, useEffect, useMemo } from "react";
 import { markAllRead } from "../data/actions.ts";
 import { loadChannels } from "../data/channels.ts";
@@ -18,7 +18,7 @@ import { macButtons, useDesktopClass } from "./desktop.ts";
 import { ExternalSessionsNav } from "./ExternalSessionsNav.tsx";
 import { HelpMenu } from "./HelpMenu.tsx";
 import { LAYOUT } from "./layout.ts";
-import { NavArrows } from "./NavArrows.tsx";
+import { FoldButton, type OnFold, SearchIcon } from "./NavArrows.tsx";
 import { go, useNav } from "./nav.ts";
 import { ProjectsNav } from "./ProjectsNav.tsx";
 import { RecentChats, useRecentChats } from "./RecentChats.tsx";
@@ -33,19 +33,11 @@ import {
 } from "./sidebarParts.ts";
 
 /**
- * Search and new chat · the menu, each row a screen or a section whose items open beside it, in the owner's order · the
+ * Search and the fold button, in line with the top bar · new chat · the menu, each row a screen or a section whose items open beside it, in the owner's order · the
  * last chats · the account with the APX in use, and help. `rail` = a column of icons (LAYOUT.sidebarRailW). Its edge folds
  * and unfolds it (click or drag) and sets its width, as `onFold` does; without `onFold` (a phone) it stays a rail.
  */
-export function Sidebar({
-  rail,
-  width,
-  onFold,
-}: {
-  rail: boolean;
-  width: number;
-  onFold: ((fold: boolean) => void) | undefined;
-}) {
+export function Sidebar({ rail, width, onFold }: { rail: boolean; width: number; onFold: OnFold }) {
   const t = useT();
   const view = useNav((s) => s.view);
   const threads = useData((s) => s.threads);
@@ -189,8 +181,6 @@ export function Sidebar({
 
   return (
     <aside className={`sidebar${rail ? " is-rail" : ""}${desktop}`} aria-label={t("nav.label")}>
-      {/* On a Mac the window's own buttons sit here. */}
-      <div className="sidebar__window">{!rail && macButtons(desktop) && <NavArrows rail={rail} onFold={onFold} />}</div>
       {onFold && (
         <ResizeHandle
           className="sidebar__resize"
@@ -205,33 +195,41 @@ export function Sidebar({
           hint={t(rail ? "nav.unfoldHint" : "nav.resizeHint")}
         />
       )}
+      {/* The Mac's own buttons come first here; folded, they take the whole strip and search moves to the top bar. */}
       <div className="sidebar__top">
-        {rail ? (
-          <IconButton
-            className="sidebar__railbtn"
-            label={t("nav.search")}
-            tooltipSide="right"
-            icon={<Icons.Search />}
+        {!rail ? (
+          <button
+            type="button"
+            className="sidebar__search"
+            aria-label={t("nav.search")}
             onClick={() => go.palette(true)}
-          />
-        ) : (
-          <button type="button" className="sidebar__search" onClick={() => go.palette(true)}>
+          >
             <Icons.Search size={16} />
             <span className="sidebar__searchlabel">{t("nav.search")}</span>
             <Kbd keys={["⌘", "K"]} data-shortcut-modifier />
           </button>
+        ) : (
+          !macButtons(desktop) && <SearchIcon className="sidebar__railbtn" side="right" />
         )}
+        {!rail && onFold && <FoldButton rail={false} onFold={onFold} />}
+      </div>
+      <div className="sidebar__new">
         <NewChatMenu
           projectId={undefined}
           trigger={
-            <IconButton
-              className="sidebar__newchat"
-              variant="primary"
-              shape="circle"
-              label={t("nav.newChat")}
-              tooltipSide={rail ? "right" : "bottom"}
-              icon={<Icons.SquarePen />}
-            />
+            rail ? (
+              <IconButton
+                className="sidebar__newchat"
+                variant="primary"
+                label={t("nav.newChat")}
+                tooltipSide="right"
+                icon={<Icons.SquarePen />}
+              />
+            ) : (
+              <Button className="sidebar__newchat" fullWidth leadingIcon={<Icons.SquarePen size={16} />}>
+                {t("nav.newChat")}
+              </Button>
+            )
           }
         />
       </div>
