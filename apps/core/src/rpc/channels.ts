@@ -412,7 +412,11 @@ export function channelHandlers(
         .flatMap((p) => p.addresses)
         .find((x) => x.id === address);
       if (a) refuseBlocked(a.channel, a.external_id);
-      return { moved: store.persons.giveToOwner(address) };
+      const chats = a ? store.threads.ofPerson(a.channel, a.person_id) : [];
+      const moved = store.persons.giveToOwner(address);
+      // Whoever shows those chats as the contact's learns they are the owner's now.
+      if (moved) for (const chat of chats) store.threads.write(chat.id, {});
+      return { moved };
     },
     "contacts.unclaim": ({ address }) => {
       const mine = store.persons.owner().addresses.find((a) => a.id === address);
@@ -455,7 +459,8 @@ export function channelHandlers(
       return store.persons.get(id) as NonNullable<ReturnType<typeof store.persons.get>>;
     },
     "contacts.avatar": async ({ person }) => {
-      if (!store.persons.get(person)) throw notFound(`person ${person}`);
+      // Old messages may be signed by a contact who is no longer one (the owner said that account is theirs).
+      if (!store.persons.get(person)) return {};
       const media = await channels.avatar(person);
       return media ? { media_id: media } : {};
     },
